@@ -26,6 +26,7 @@ const expect = want => p => { const at = where(); return settled(p).then(got => 
   await (await import('./rules-conflicts-read.mjs')).default(x);   // the Architect's own requests about roster conflicts (the read of step T8a)
   await (await import('./rules-employed.mjs')).default(x);   // the employed mark on a person's card (T8a-2, F1)
   await (await import('./rules-employed-read.mjs')).default(x);   // the Architect's own requests about the employed mark (the second read, T8b-2)
+  await (await import('./rules-serving-read.mjs')).default(x);   // the Architect's own requests about serving less at once (the read of step B1b)
   console.log(fails ? `\n${fails} FAILED` : '\nAll draft-roster and team-leader checks passed');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

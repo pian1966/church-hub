@@ -198,7 +198,7 @@ Also asked: SMS limit. Text message reminders. Monthly SMS limit. BulkSMS.
 
 Only an Administrator sees **Reminders by SMS** on **Settings → Reminders**, because each SMS costs the church money. Tick **Send reminders by SMS**,
 set **Most SMS each month**, and tap **Save SMS settings**. An SMS goes only to someone with no email address on their record who agreed to it (see
-**How should we remind you?** on **Me → Serving**), and never beyond the monthly limit. When the reminder robot has run, the page says how many SMS
+**How should we remind you?** under **More options** on **Me → Serving**), and never beyond the monthly limit. When the reminder robot has run, the page says how many SMS
 are left this month; the **Church health tests** on your Home also tell you when fewer than 10 are left, or when reminders could not be sent.
 
 ## Who is told when someone can't make a scheduled position?

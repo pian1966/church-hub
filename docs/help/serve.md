@@ -5,17 +5,16 @@ whether a child-protection check comes first. Roles you already serve in are on 
 
 ## How do I join a position?
 For: Everyone
-Also asked: I want to volunteer. How can I help? Sign up to serve. Offer to join. Ask to join.
+Also asked: I want to volunteer. How can I help? Sign up to serve. Offer to join. Ask to join. Join a team position. How often will I be asked?
 
-Open **Serve**, find the role and tap **Offer to join** or **Ask to join**. A role anyone can join says **You'll join straight away**; for a role where someone looks first, the card says who will look at your request (the leader, or the church office). Two questions are already filled in: **How often could
-you serve?** and **Which service?** (when the role is at more than one). Confirm. You don't have to be good at it already.
+Open **Serve**, find the role and tap **Join** or **Ask to join**. A role anyone can join says **You'll join straight away**; for a role where someone looks first, the card says who will look at your request (the leader, or the church office). One window opens. It says **You'll usually be asked about once a month.** Tap **Change** if you'd like **Weekly**, **Every 2 weeks**, **Monthly**, **Quarterly** or **Emergency only**. When the role is at more than one service, **Which services?** has them all switched on: tap a service to switch it off. Under **Any of my services**, one "how often" covers them together, at whichever service suits; tap **Different for each service** to give each its own. The line underneath says what you chose, for example "Reader: Monthly, at 8am or 10am". Tap **Join** or **Ask to join** in the window. You don't have to be good at it already.
 
-## What is the difference between Offer to join and Ask to join?
+## What is the difference between Join and Ask to join?
 For: Everyone
-Also asked: Why do I have to ask? Who says yes? Waiting for an answer.
+Also asked: Why do I have to ask? Who says yes? Waiting for an answer. Offer to join.
 
-**Offer to join** puts you in the position at once, and the leaders are told. **Ask to join** sends your request to the department's leader
-or the roster coordinator, and the card says **Waiting for an answer** until they reply; **Take back** takes it back. On **Me → Serving**, a waiting request also says who is looking at it, the day you sent it and the services you asked for. If they
+**Join** puts you in the position at once, and the leaders are told. **Ask to join** sends your request, with everything you chose, to the department's leader
+or the church office, and the card says **Waiting for an answer** until they reply; **Take back** takes it back. On **Me → Serving**, a waiting request also says what you asked for, who is looking at it and the day you sent it. If they
 answer **Not now**, you get a message, and a note at the top of **Me** with their reply.
 
 ## What does "Child-protection check first" mean?
@@ -23,14 +22,15 @@ For: Everyone
 Also asked: Sunday School check. Working with children. Police clearance.
 
 The church checks people before they serve in that role, usually because it is with children. Ask to join, and the leader or
-coordinator will tell you what to do. Church & Trellis does not do the check itself or keep its results here.
+the church office will tell you what to do. Church & Trellis does not do the check itself or keep its results here.
 
 ## What happens after I join a position?
 For: Everyone
 Also asked: Welcome message. What do I do next? First Sunday.
 
 You see three things to do: add any days you're away, answer your requests with **Yes** or **I can't make it**, and ask your department
-leader what to expect on your first Sunday. Your leader or the roster coordinator can send the same as a welcome in **Messages**.
+leader what to expect on your first Sunday. Your leader or the church office can send the same as a welcome in **Messages**. If you join
+another position in the same visit, a short line says **You've joined** it, with **Add days away**.
 
 ## How do I join a team?
 For: Everyone who serves
@@ -51,7 +51,7 @@ For: Roster coordinators, Administrators
 Also asked: Open roles. Approval. Child-protection check setting. How people join.
 
 Open **Rosters → People and positions**, and tap **How people join…** beside the position. **They ask first** is the usual choice.
-**Anyone can join** puts people in the position as soon as they offer. Tick **Needs a child-protection check first** for roles with
+**Anyone can join** puts people in the position as soon as they tap **Join**. Tick **Needs a child-protection check first** for roles with
 children: people then always have to ask.
 
 ## Someone joined or asked to join my department. What do I do?
@@ -67,6 +67,6 @@ mind who hasn't asked, tap **Ask for someone to join** on your department's rost
 For: Everyone who serves
 Also asked: Join at 8am and 10am. Two services on the same day.
 
-You can join a position at more than one service. Being scheduled at more than one service on the same day is your own choice: switch on **I'm happy to serve at more than one service on the same day** on **Me → Serving**. See [me.md](me.md).
+You can join a position at more than one service. Being scheduled at more than one service on the same day is your own choice: on **Me → Serving**, tap **More options** and switch on **I'm happy to serve at more than one service on the same day**. The switch shows once you serve at two or more services. See [me.md](me.md).
 
 What happens next: until you switch it on, you are only ever scheduled at one service a day, even if you joined at two. Nobody is told when you change it.

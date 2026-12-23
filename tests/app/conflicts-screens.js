@@ -87,6 +87,7 @@ module.exports = async function (ctx) {
 
   /* ---------- 27: Me → Serving ---------- */
   s = await session('tim.jacobs@example.com', base()); await s.go('me/serve'); await s.settle();
+  await s.page.click('#me-more > summary');   // By service and the switches are under More options
   check(!!(await s.page.$('.cf-by')) && (await s.page.$$('.cf-by .cf-svc')).length >= 1 && /Sound desk/.test(await s.page.textContent('.cf-by')), '27 Me → Serving: By service lists the services with the positions in them');
   check(!!(await s.page.$('#cf-many')) && !(await s.page.$eval('#cf-many', e => e.checked)) && /Off: you are only ever scheduled at one service a day/.test(await s.page.textContent('.cf-me')), '27 the switch “happy to serve at more than one service on the same day” is off, with its line');
   await s.page.evaluate(() => document.getElementById('cf-many').click()); await s.settle(); docs = await s.docsNow();
@@ -99,7 +100,7 @@ module.exports = async function (ctx) {
   await finishQuiet(s);
   s = await session('ayanda.nkosi@example.com', base()); await s.go('me/serve'); await s.settle();
   check(/happy to cover two positions that conflict/.test(await s.page.textContent('main')) && !!(await s.page.$('[data-act="rosters:cftakeoff"]')), '27 listed as happy to cover: the explanation and Take me off');
-  await s.page.click('[data-act="rosters:cftakeoff"]'); await s.page.waitForSelector('#modal [data-act="rosters:cftakeoffgo"]');
+  await s.page.click('#me-more > summary'); await s.page.click('[data-act="rosters:cftakeoff"]'); await s.page.waitForSelector('#modal [data-act="rosters:cftakeoffgo"]');
   check(/Take yourself off\? Only the church office can put you back on\./.test(await s.page.textContent('#modal')), '27 Take me off asks once, in those words');
   await s.page.click('[data-act="rosters:cftakeoffgo"]'); await s.settle(); await sleep(s, 3200); docs = await s.docsNow();
   check(docs['people/p22'].serveDouble === false && /You are off the list/.test(await s.page.evaluate(() => document.body.innerText)) || docs['people/p22'].serveDouble === false, '27 …saved, with “You are off the list. Ask the church office if you change your mind.”');
@@ -109,10 +110,10 @@ module.exports = async function (ctx) {
 
   /* ---------- 28: Serve: two of three services ---------- */
   s = await session('tim.jacobs@example.com', base()); await s.go('serve'); await s.settle();
-  await s.page.click('[data-act="serve:join"][data-p="prayer"]'); await s.page.waitForSelector('#sv-t .pchip');
-  check((await s.page.$$('#sv-t .pchip')).length === 3 && (await s.page.$$('#sv-t .pchip[aria-pressed="true"]')).length === 3, '28 Serve: the services are chips (all three), all on to begin with');
-  await s.page.click('#sv-t [data-v="17:00"]');
-  check(await s.page.getAttribute('#sv-t [data-v="17:00"]', 'aria-pressed') === 'false' && (await s.page.$$('#sv-t .pchip[aria-pressed="true"]')).length === 2, '28 …tapping one clears it: two of three');
+  await s.page.click('[data-act="serve:join"][data-p="prayer"]'); await s.page.waitForSelector('#sv-choice .sc-services .pchip');
+  check((await s.page.$$('#sv-choice .sc-services .pchip')).length === 3 && (await s.page.$$('#sv-choice .sc-services .pchip[aria-pressed="true"]')).length === 3, '28 Serve: the services are chips (all three), all on to begin with');
+  await s.page.click('#sv-choice .sc-services [data-v="17:00"]');
+  check(await s.page.getAttribute('#sv-choice .sc-services [data-v="17:00"]', 'aria-pressed') === 'false' && (await s.page.$$('#sv-choice .sc-services .pchip[aria-pressed="true"]')).length === 2, '28 …tapping one clears it: two of three');
   await s.page.click('[data-act="serve:send"]'); await s.settle(); docs = await s.docsNow();
   const sk = Object.keys(docs).filter(k => /^(skills|serveOffers)\//.test(k) && docs[k].personId === 'p14' && docs[k].positionId === 'prayer').map(k => docs[k])[0];
   check(!!sk && JSON.stringify((sk.times || []).slice().sort()) === JSON.stringify(['08:00', '10:00']), '28 …and the two services are what is saved (' + JSON.stringify(sk && sk.times) + ')');

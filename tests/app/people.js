@@ -329,9 +329,9 @@ module.exports = async function (ctx) {
   await finish(s);
   s = await session('tim.jacobs@example.com', (() => { const d = seedDocs(); d['settings/church'] = Object.assign({}, d['settings/church'], { serviceSlots: slotsNow }); return d; })());
   await s.go('serve'); await s.page.click('[data-act="serve:join"][data-p="tea"]');
-  check(await s.page.$$eval('#sv-t .pchip', o => o.length === 4 && o.every(x => x.getAttribute('aria-pressed') === 'true') && o.some(x => x.textContent.includes('Hilton hall'))), 'offering to help asks which services – the new venue included, every one ticked to begin with');
-  for (const c of await s.page.$$('#sv-t .pchip')) if ((await c.getAttribute('data-v')) !== hilton.id) await c.click();
-  await s.page.selectOption('#sv-f', 'monthly'); await s.page.click('[data-act="serve:send"]'); await s.settle(); docs = await s.docsNow();
+  check(await s.page.$$eval('#sv-choice .sc-services .pchip', o => o.length === 4 && o.every(x => x.getAttribute('aria-pressed') === 'true') && o.some(x => x.textContent.includes('Hilton hall'))), 'offering to help asks which services – the new venue included, every one ticked to begin with');
+  for (const v of await s.page.$$eval('#sv-choice .sc-services .pchip', o => o.map(x => x.dataset.v))) if (v !== hilton.id) await s.page.click('#sv-choice .sc-services [data-v="' + v + '"]');   // each tap draws the chips again
+  await s.page.click('[data-act="serve:send"]'); await s.settle(); docs = await s.docsNow();
   const hOff = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14' && docs[k].positionId === 'tea')[0];
   check(hOff && JSON.stringify(docs[hOff].times) === JSON.stringify([hilton.id]), 'the offer remembers which services they chose');
   await finish(s);

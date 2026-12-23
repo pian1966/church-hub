@@ -16,4 +16,6 @@ I18n.rows([
     ["Any of them", "Enige een", "Noma iyiphi", "Nayiphi na"],
     ["{name} has joined {role}.", "{name} het by {role} aangesluit.", "U-{name} ujoyine i-{role}.", "U-{name} ujoyine i-{role}."],
     ["Sent to {name}", "Aan {name} gestuur", "Kuthunyelwe ku-{name}", "Ithunyelwe ku-{name}"],
+    ["Join", "Sluit aan", "Joyina", "Joyina"],   // zu, xh: needs a fluent speaker
+    ["You’ve joined {role}.", "Jy het by {role} aangesluit.", "Usujoyine i-{role}.", "Ujoyine i-{role}."],   // zu, xh: needs a fluent speaker
 ]);

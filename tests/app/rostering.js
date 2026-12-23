@@ -957,7 +957,7 @@ module.exports = async function (ctx) {
 
   // Me → Serving: How should we remind you? (at phone width)
   s = await session('tim.jacobs@example.com', screenSeed(), phone);
-  await s.go('me/serve'); await s.page.waitForSelector('#me-remind');
+  await s.go('me/serve'); await s.page.click('#me-more > summary'); await s.page.waitForSelector('#me-remind');
   let txt = await s.page.textContent('#me-remind');
   check(/How should we remind you\?/.test(txt) && /In Messages/.test(txt) && /Always on/.test(txt) && /By email/.test(txt) && /Sent to tim\.jacobs@example\.com/.test(txt) && /SMS reminders are only for people without an email address/.test(txt)
     && !(await s.page.$('#me-remind [data-act="me:remindsms"]')), 'Me → Serving: Messages always on; email on, with its address; SMS only for someone without an email address');
@@ -966,7 +966,7 @@ module.exports = async function (ctx) {
   check(docs['remindPrefs/p14'].email === false && /Switched off/.test(await s.page.textContent('#me-remind')) && !!(await s.page.$('#me-remind [data-act="me:remindemail"][data-v="on"]')), '…switching email off is saved, and the button becomes Switch on');
   await finish(s);
   s = await session('tim.jacobs@example.com', screenSeed({ noEmail: true }), phone);
-  await s.go('me/serve'); await s.page.waitForSelector('#me-remind');
+  await s.go('me/serve'); await s.page.click('#me-more > summary'); await s.page.waitForSelector('#me-remind');
   txt = await s.page.textContent('#me-remind');
   check(/Send me an SMS reminder/.test(txt) && /The church pays for each one/.test(txt) && /stop at any time/.test(txt) && !/082 000/.test(txt) && /We don’t have an email address for you/.test(txt), 'no email address: Send me an SMS reminder, with plain words about cost and stopping (and never the number)');
   await s.page.click('#me-remind [data-act="me:remindsms"]'); await s.settle(); docs = await s.docsNow();
@@ -975,7 +975,7 @@ module.exports = async function (ctx) {
   check(docs['remindPrefs/p14'].sms === false && !!docs['remindPrefs/p14'].smsOffAt && !docs['remindTo/p14'], '…and stopping them removes the robot’s copy of the number');
   await finish(s);
   s = await session('tim.jacobs@example.com', screenSeed({ noMobile: true }), phone);
-  await s.go('me/serve'); await s.page.waitForSelector('#me-remind');
+  await s.go('me/serve'); await s.page.click('#me-more > summary'); await s.page.waitForSelector('#me-remind');
   check(/Ask the office to add your cellphone number/.test(await s.page.textContent('#me-remind')) && !(await s.page.$('#me-remind [data-act="me:remindsms"]')), 'no email address and no cellphone number: Ask the office to add your cellphone number');
   await finish(s);
 

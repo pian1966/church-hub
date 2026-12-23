@@ -9,7 +9,7 @@ You choose how you would like to be reminded. The church office decides when rem
 ## The steps
 
 1. Tap **Me**, then the **Serving** tab.
-2. Find **How should we remind you?**
+2. Tap **More options**, then find **How should we remind you?**
 
 ![How should we remind you? The heading is ringed.](img/reminders.png)
 

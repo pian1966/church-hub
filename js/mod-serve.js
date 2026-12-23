@@ -1,8 +1,9 @@
 /* Church & Trellis – Serve: a card per role, and offering to help (docs/ROSTERING-PLAN.md "Me and Serve").
  * Rules (which cards, open or ask first, the child-protection check) are in js/serving.js; firestore.rules says the same.
- *   open role      → the person goes onto the team at once (skills), the leaders and roster team are told (Messages: joined),
- *                    and the person sees the three things to do next;
- *   anything else  → an offer (serveOffers, kind join, teamId) for the team's leader or the roster coordinator to answer.
+ *   open role      → the person goes onto the team at once, the leaders and roster team are told (Messages: joined), and the person
+ *                    sees the three things to do next (the first time in a visit; after that a line with Add days away);
+ *   anything else  → a request for the team's leader or the church office to answer.
+ * Joining is one window with one question at most (which services, js/serve-choice.js); Store.joinServing does the writing.
  * Answering turns and changing how you serve are on Me. */
 (function () {
   'use strict';
@@ -19,11 +20,6 @@
     return (team.leaderIds || []).map(function (id) { var p = S.get('people', id); return p ? H.name(p) : ''; }).filter(Boolean).join(', ');
   }
   function chip(x) { return '<span class="svc-chip" style="' + RosterServices.themeStyle(Serving.themeOf(x)) + '">' + esc(Serving.slotLabel(x.id, S.settings())) + '</span>'; }
-  function askedFirst(c) {
-    var who = leaders(c.team);
-    return who ? T('{name} will be asked first', { name: who }) : T('The church office will be asked first');
-  }
-
   /** Who looks at a request to join first: the leaders if the phone can name them, otherwise the church office. */
   function lookAt(team) {
     var who = leaders(team);
@@ -35,19 +31,19 @@
     return '<article class="panel serve-card" data-role="' + esc(c.pos.id) + '"><h3>' + esc(c.pos.name) + '</h3>' +
       (c.pos.tooltip ? '<p class="serve-what">' + esc(c.pos.tooltip) + '</p>' : '') +
       '<span class="svc-chips">' + c.slots.map(chip).join('') + '</span>' +
-      '<p class="serve-line">' + (c.communion ? T('On communion Sundays') : c.special ? T('At special services') : T('You choose how often')) + '</p>' +
+      (c.communion || c.special ? '<p class="serve-line">' + (c.communion ? T('On communion Sundays') : T('At special services')) + '</p>' : '') +
       (c.check ? '<p class="serve-line serve-check">' + H.icon(H.ICON.check, 15) + T('Child-protection check first') + '</p>' : '') +
       (c.open && !waiting ? '<p class="serve-line muted">' + T('New to this? You can learn alongside someone.') + '</p>' : '') +
       (c.open && !waiting ? '<p class="serve-line serve-next">' + T('You’ll join straight away.') + '</p>' : '') +
       (waiting ? '<div class="serve-foot"><span class="tag warn">' + T('Waiting for an answer') + '</span><button class="btn small" data-act="serve:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button></div>'
-        : '<div class="serve-foot"><button class="btn" data-act="serve:join" data-p="' + esc(c.pos.id) + '">' + (c.open ? T('Offer to join') : T('Ask to join')) + '</button>' +
+        : '<div class="serve-foot"><button class="btn" data-act="serve:join" data-p="' + esc(c.pos.id) + '">' + (c.open ? T('Join') : T('Ask to join')) + '</button>' +
           (c.open ? '' : '<small class="muted serve-next">' + esc(lookAt(c.team)) + '</small>') + '</div>') + '</article>';
   }
 
   function render() {
     var list = cards(), mine = mySkills().length;
     var html = '<div class="page-head"><div><h1>' + T('Serve') + '</h1><p class="lead">' + T('See where you could help, and join in') + '</p></div>' +
-      (mine ? '<div class="btns"><a class="btn" href="#/me/serve">' + T('Where I serve') + '</a></div>' : '') + '</div>';
+      (mine ? '<div class="btns"><a class="btn" href="#/me/serve">' + T('How I serve') + '</a></div>' : '') + '</div>';
     if (!list.length) return html + '<p class="empty">' + T('Nothing to sign up for yet.') + '</p>';
     var seen = {};
     list.forEach(function (c) {
@@ -59,17 +55,15 @@
     return html;
   }
 
-  /** Two questions, both already answered: how often, and which service. */
+  var joining = null;   // { card, st }: the window that is open
   function joinDialog(c) {
-    var title = c.open ? T('Offer to join') : T('Ask to join');
-    var usual = mySkills().map(function (k) { return k.times && k.times.length === 1 ? k.times[0] : ''; }).filter(function (id) { return id && c.slots.some(function (x) { return x.id === id; }); })[0] || '';
-    var opt = function (v, label, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(label) + '</option>'; };   // how often
-    H.modal(H.dialogHead(title, c.pos.name + ' · ' + c.team.name) + '<div class="dlg-body">' +
-      '<label class="field">' + T('How often could you serve?') + '<select id="sv-f" data-plain>' + Serving.FREQUENCIES.map(function (f) { return opt(f[0], T(f[1]), f[0] === Serving.USUAL_FREQ); }).join('') + '</select></label>' +
-      (c.slots.length > 1 ? '<div class="field"><span class="fl">' + T('Which services?') + '</span><div class="pchips" id="sv-t" role="group" aria-label="' + esc(T('Which services?')) + '">' +
-        c.slots.map(function (x) { var on = !usual || usual === x.id; return '<button type="button" class="pchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="serve:svc" data-v="' + esc(x.id) + '">' + esc(Serving.slotLabel(x.id, S.settings())) + '</button>'; }).join('') +
-        '</div><small class="hint">' + T('Tap each service you could serve at.') + '</small></div><p id="sv-err" class="note bad" hidden></p>' : '') +
-      (c.open ? '' : '<p class="hint">' + esc(askedFirst(c)) + '</p>') + '</div>' +
+    var title = c.open ? T('Join') : T('Ask to join');
+    joining = { card: c, st: ServeChoice.start({ pos: c.pos, folded: true }) };
+    H.modal(H.dialogHead(title, c.pos.name + ' · ' + c.team.name) + '<div class="dlg-body sc-win">' +
+      '<div id="sv-choice">' + ServeChoice.html(joining.st, 'serve', true) + '</div>' +
+      '<p id="sv-sum" class="sc-sum" aria-live="polite">' + esc(ServeChoice.summary(joining.st, c.pos.name)) + '</p>' +
+      '<p class="sc-next">' + (c.open ? T('You’ll join straight away.') : esc(lookAt(c.team))) + '</p>' +
+      '<p id="sv-err" class="note bad" hidden></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="serve:send" data-p="' + esc(c.pos.id) + '">' + title + '</button></div>', title);
   }
 
@@ -81,30 +75,41 @@
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button><button class="btn primary" data-act="rosters:addaway">' + T('Add days away') + '</button></div>', title);
   }
 
-  function send(positionId) {
-    var c = card(positionId), u = me(); if (!c) return H.closeModal();
-    var f = document.getElementById('sv-f').value, box = document.getElementById('sv-t');
-    // The services they ticked: every one of the role's services is kept as [] (as skills and offers have always kept it)
-    var chosen = box ? [].map.call(box.querySelectorAll('.pchip[aria-pressed="true"]'), function (x) { return x.dataset.v; }) : [];
-    if (box && !chosen.length) { var er = document.getElementById('sv-err'); er.textContent = T('Please tick at least one service.'); er.hidden = false; return; }
-    var times = Serving.timesFor(chosen, c.slots);
-    // One offer per role: an earlier answer is replaced
-    myOffers().filter(function (o) { return o.positionId === positionId; }).forEach(function (o) { S.remove('serveOffers', o.id); });
-    var role = c.pos.name + ' · ' + c.team.name;
-    if (c.open) {
-      // Its id is the person and the role: the rules allow only one for each (firestore.rules joinsTeam)
-      var k = S.put('skills', { id: u.id + '_' + positionId, personId: u.id, positionId: positionId, frequency: f, times: times }, 'Joined a team: ' + role);
-      if (H.isOn('messages')) {
-        var m = Msg.rosterNote('joined', (c.team.leaderIds || []).concat(S.rosterTeam()), [k.id, positionId], u, T('Someone has joined your department'), T('{name} has joined {role}.', { name: Msg.nameOf(u), role: role }));
-        if (!m.error) S.put('messages', m, 'Told the leaders someone joined their team');
+  /* The welcome shows for the first join of a visit; after that a line at the foot of the screen with Add days away. */
+  var welcomed = '', popTimer = null;
+  function popClose() { var x = document.getElementById('sv-pop'); if (x) x.remove(); clearTimeout(popTimer); }
+  function pop(c) {
+    popClose();
+    var x = document.createElement('div'); x.id = 'sv-pop'; x.className = 'serve-pop'; x.setAttribute('role', 'status');
+    x.innerHTML = '<span>' + esc(T('You’ve joined {role}.', { role: c.pos.name })) + '</span><button type="button" class="btn small" data-act="rosters:addaway">' + T('Add days away') + '</button>';
+    x.addEventListener('click', function (e) { if (e.target.closest('button')) setTimeout(popClose, 0); });   // after the app has had the tap
+    document.body.appendChild(x); popTimer = setTimeout(popClose, 9000);
+  }
+  function problem(words) { var er = document.getElementById('sv-err'); if (er) { er.textContent = words; er.hidden = false; } }
+
+  function send(positionId, button) {
+    var j = joining, u = me(); if (!j || j.card.pos.id !== positionId) return H.closeModal();
+    var c = j.card, why = ServeChoice.problem(j.st); if (why) return problem(why);
+    if (button) button.disabled = true;
+    S.joinServing(positionId, ServeChoice.value(j.st)).then(function (r) {
+      joining = null;
+      if (r.how === 'saved') {
+        if (H.isOn('messages')) {
+          var role = c.pos.name + ' · ' + c.team.name;
+          var m = Msg.rosterNote('joined', (c.team.leaderIds || []).concat(S.rosterTeam()), [r.record.id, positionId], u, T('Someone has joined your department'), T('{name} has joined {role}.', { name: Msg.nameOf(u), role: role }));
+          if (!m.error) S.put('messages', m, 'Told the leaders someone joined their team');
+        }
+        H.closeModal(); H.render();
+        if (welcomed === u.id) pop(c); else { welcomed = u.id; welcome(c); }
+        return;
       }
-      H.closeModal(); H.render(); welcome(c);
-      return;
-    }
-    S.put('serveOffers', { personId: u.id, positionId: positionId, teamId: c.team.id, kind: 'join', frequency: f, times: times, note: '', status: 'waiting' }, 'Offered to serve: ' + role);
-    var who = leaders(c.team);
-    H.closeModal(); H.render();
-    H.toast(who ? T('Sent to {name}', { name: who }) : T('Sent – the church office will be in touch'));
+      var who = leaders(c.team);
+      H.closeModal(); H.render();
+      H.toast(who ? T('Sent to {name}', { name: who }) : T('Sent – the church office will be in touch'));
+    }, function (e) {
+      if (button) button.disabled = false;
+      if (!e || e.message !== 'view only') problem(T((e && e.message) || 'That didn’t work – please try again'));
+    });
   }
 
   H.register({
@@ -113,8 +118,13 @@
     render: render,
     actions: {
       join: function (el) { var c = card(el.dataset.p); if (c) joinDialog(c); },
-      send: function (el) { send(el.dataset.p); },
-      svc: function (el) { var on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', on); el.classList.toggle('on', on); var er = document.getElementById('sv-err'); if (er) er.hidden = true; },
+      send: function (el) { send(el.dataset.p, el); },
+      choose: function (el) {
+        var box = document.getElementById('sv-choice'); if (!joining || !box) return;
+        ServeChoice.redraw(joining.st, el, box, 'serve', true);
+        document.getElementById('sv-sum').textContent = ServeChoice.summary(joining.st, joining.card.pos.name);
+        document.getElementById('sv-err').hidden = true;
+      },
       withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.render(); }
     }
   });

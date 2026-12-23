@@ -104,19 +104,20 @@
   }
 
   /* ---------- 7.2 Me → Serving ---------- */
-  /** By service, the "more than one service a day" switch (a line for staff instead), and happy to cover with Take me off. '' when the person serves nowhere. */
-  function meBlocks() {
-    var u = H.user(); if (!u) return '';
+  /** By service, then `between` (what Me puts there: reminders, family), then the "more than one service a day" switch (a line for staff
+   *  instead; only for someone who serves at two or more services) and happy to cover with Take me off. Just `between` when the person serves nowhere. */
+  function meBlocks(between) {
+    var u = H.user(), mid = between || ''; if (!u) return mid;
     var per = S.get('people', u.id) || {}, st = S.settings(), sk = S.find('skills', function (k) { return k.personId === u.id && pos(k.positionId); });
-    if (!sk.length) return '';
+    if (!sk.length) return mid;
     var by = {};
     sk.forEach(function (k) { var p = pos(k.positionId); Serving.skillSlots(k, p, st).forEach(function (x) { (by[x.id] = by[x.id] || []).push(p); }); });
     var rows = Serving.allSlots(st).filter(function (x) { return by[x.id]; }).map(function (x) {
       return '<div class="item cf-svc"><span class="grow"><span class="svc-chips"><span class="svc-chip" style="' + RosterServices.themeStyle(Serving.themeOf(x)) + '">' + esc(Serving.slotLabel(x.id, st)) + '</span></span>' +
         '<small class="cf-svc-pos">' + by[x.id].map(function (p) { return '<button type="button" class="link" data-act="me:change" data-p="' + esc(p.id) + '">' + esc(p.name) + '</button>'; }).join(', ') + '</small></span></div>';
     }).join('');
-    var html = rows ? '<section class="block cf-by"><h2>' + T('By service') + '</h2><div class="list">' + rows + '</div></section>' : '';
-    if (Serving.allSlots(st).length > 1) {
+    var html = (rows ? '<section class="block cf-by"><h2>' + T('By service') + '</h2><div class="list">' + rows + '</div></section>' : '') + mid;
+    if (Object.keys(by).length > 1) {
       var staff = S.staffIds().indexOf(u.id) >= 0, many = per.serveMany === true;
       html += staff ? '<section class="panel cf-me"><p style="margin:0">' + T('As staff you may be scheduled at each service you chose.') + '</p></section>'
         : '<section class="panel cf-me"><div class="set-rows" style="margin:0"><label class="set-row"><span class="set-l"><b>' + T('I’m happy to serve at more than one service on the same day') + '</b><small>' +

@@ -4,46 +4,61 @@ You choose how often you serve. You can change it later, take a break or stop se
 
 ## What is it for?
 
-When you joined a role you chose how often you could serve. People who serve less often are asked less often. Use these steps when life changes.
+When you joined a role you were asked about once a month, unless you chose something else. People who serve less often are asked less often. Use these steps when life changes.
 
 ## Change how often, or which services
 
 1. Tap **Me**, then the **Serving** tab.
-2. Under **Where I serve**, find the role. It shows the services and how often, for example *Every 2 weeks*.
+2. Under **How I serve**, find the role. It says how often and at which services, for example *Every 2 weeks, at 8am or 10am*.
 3. Tap **Change**.
 
-![Where I serve on Me → Serving. Change is ringed.](img/me-serving.png)
+![How I serve on Me → Serving. Change is ringed.](img/me-serving.png)
 
-4. Under **At which services?** tap each service you could serve at.
-5. Under **How often could you serve?** tap **Weekly**, **Every 2 weeks**, **Monthly**, **Quarterly** or **Emergency only**.
-6. Tap **Save**.
+4. There are three choices: **Change how often or where**, **Take a break** and **Stop serving here**.
 
-If you serve less than before, it starts at once. If you serve more, see *What happens next* below.
+![The Change window. Take a break is ringed.](img/serving-change.png)
 
-## Take a break, or stop serving here
+5. Tap **Change how often or where**.
+6. Under **Which services?** tap a service to switch it on or off.
+7. Tap **Weekly**, **Every 2 weeks**, **Monthly**, **Quarterly** or **Emergency only**. Under **Any of my services** that one choice covers all your services together, at whichever service suits.
+8. Read what the window says will happen, then tap **Save** (or **Send**).
 
-The same window has two more choices.
+![Changing how often. Different for each service is ringed.](img/serving-how.png)
 
-- **I'd like a break for now**: you stay in the department, but you are not asked until you change this back.
-- **I'd like to stop serving here**: you leave the role.
+To choose for each service on its own, tap **Different for each service**. *Monthly* at 8am and *monthly* at 10am can be two services a month. *Monthly* at either is one.
 
-Tap one, and tap **Save**. It starts at once: nobody has to say yes. To end a break, tap **Change** again and choose how often.
+## Take a break, and come back
 
-Places already on the published roster stay yours until you tap **I can't make it**. If you stop in a role where someone looks first, you would need to ask to join again.
+1. Tap **Change** beside the role, then **Take a break**.
+2. If you serve there at more than one service, choose under **From where?**: all of the role, or just one service.
+3. Under **For how long?** tap **4 weeks**, **3 months** or **Until I say**. For a date of your own, tap **Another date**.
+4. Tap **Take a break**.
 
-![The Change window. I'd like a break for now is ringed.](img/serving-change.png)
+![Taking a break. The button at the bottom is ringed.](img/serving-break.png)
+
+It starts at once: nobody has to say yes. If you serve in other roles too, you are asked once whether to take a break from those as well.
+
+While you are on a break the role says so, with **I'm back** beside it. Tap **I'm back** to end the break. A break with a last day ends by itself after that day.
+
+![A role on a break. I'm back is ringed.](img/serving-on-break.png)
+
+## Stop serving here
+
+Tap **Change** beside the role, then **Stop serving here**. The app asks once. Tap **Stop serving here** again to confirm. You leave the role at once. If you stop in a role where someone looks first, you would need to ask to join again.
 
 ## What happens next, and who is told
 
-Serving less, a break or stopping starts at once, and the app says so.
+Places already on the published roster stay yours until you tap **I can't make it**. This is so after a change, a break or stopping.
 
-Serving more often, or at one more service, also starts at once in a role anyone can join. In a role where someone looks first it goes to the church office as a request. The role then says *Waiting for an answer* and when you sent it, and you serve as before until someone answers. Under **Anything you'd like to add?** you can leave a note with a request; only the church office sees it. If you change your mind, tap **Take back**.
+Serving less, a break or stopping starts at once, and there is no Undo. In a role where someone looks first, the app asks you once before you serve less, because going back to more often will need a yes from the church office.
 
-For days when you cannot serve, use **Days away** instead of a break. See [Days away](#/volunteer/days-away).
+Serving more often, or at one more service, also starts at once in a role anyone can join. In a role where someone looks first it goes to the church office as a request. The window says so before you tap. The role then says *Waiting for an answer* and when you sent it, and you serve as before until someone answers. Under **Anything you'd like to add?** you can leave a note with a request; only the church office sees it. If you change your mind, tap **Take back**.
+
+For particular days when you cannot serve, use **Days away** instead of a break. See [Days away](#/volunteer/days-away).
 
 ## More than one service on a day
 
-Under **By service** you see each role with its services. Below that is a switch, **I'm happy to serve at more than one service on the same day**. It is your own choice. While it says it is off, you are only ever scheduled at one service a day, even if you joined at two. Nobody is told when you change it.
+Tap **More options** at the bottom of **Me → Serving**. If you serve at two or more services, **By service** shows each service with your roles. Below that is a switch, **I'm happy to serve at more than one service on the same day**. It is your own choice. While it says it is off, you are only ever scheduled at one service a day, even if you joined at two. Nobody is told when you change it.
 
 ## If you serve in a team
 

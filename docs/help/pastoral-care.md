@@ -226,7 +226,15 @@ For: Pastors, Coordinators
 Also asked: Yearly report. Report every six months. Download as PDF.
 
 On **Reports**, the **Council report** (every six months) and the **Yearly report** show totals only, each beside the period before, and never a name. In the Council report you can type what went well,
-what was hard and what you ask of Council, and the fuel figure. Choose **Print** or **Download as PDF**. What you type is not kept: print or download it before you leave the page.
+what was hard and what you ask of Council, and the fuel figure. Choose **Print** or **Download as PDF**. What you type saves by itself and is kept with that half-year; pastors and the
+coordinator can change it. Please leave out names.
+
+## The numbers on the Overview or in a report look wrong
+For: Pastors, Coordinators
+Also asked: Count again. Recount the visits. A visit recorded by mistake is still counted.
+
+Choose **Reports**, pick the month and tap **Count again**. Church & Trellis counts that month's visits afresh, leaves out the ones marked as a mistake, and shows the counts
+before and now. Nothing changes until you tap **Use the new counts**, and then you can still tap **Undo**. If you had already prepared that month's summary, tap **Prepare this month's summary** again.
 
 ## What is the coordinator's weekly checklist?
 For: Pastors, Coordinators

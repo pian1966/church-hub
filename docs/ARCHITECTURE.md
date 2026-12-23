@@ -681,6 +681,7 @@ The design is `docs/PASTORAL-VISITS-PLAN.md`; the handovers are `docs/architectu
   minister, flag), then `careFollow` – write 2 (the entry and its timetable `careDue`, together) and write 3 (`careTally`), each safe to
   repeat; offline, write 1 waits whole (`Live.careQueue`) and writes 2 and 3 are done when it is sent. `needSave` / `needDone`, `referSend` /
   `referHandle`, `flagDone`, `visitVoid` / `visitUnvoid`, `careReturnSave`, `careTeamSave`, `roundMake` / `roundTick`, `careMonthSave`,
+  `careCouncilSave` (the Council report's boxes), `careRecount` / `careRecountSave` / `careRecountUndo` (Count again: a month's counts from its visits),
   `placeSave`, `careConcernSave` / `careConcernOk`, `careLeadsSync` (every Care Group leader into `settings/careLeads`). Writes change only the
   boxes that change (a time read back from the database is plain numbers on the phone). `careOps` applies them (live: one batch).
 - **Loading** (`extras()`): only once Pastoral care is switched on (`settings.modules.visits`), and only for the people with a care job: the

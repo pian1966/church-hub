@@ -19,15 +19,17 @@ var VisitsOverview = (function () {
     return cache[path].v;
   }
   function forget() { cache = {}; }
+  /** What was just saved, so the page shows it without asking for it again. */
+  function put(path, v) { cache[path] = { v: v, at: Date.now(), busy: false }; }
   function st() { return S.settings() || {}; }
   function monthsBack(n) {
     var out = [], t = P.day(), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
     for (var i = n - 1; i >= 0; i--) { var mm = m - i, yy = y; while (mm < 1) { mm += 12; yy--; } out.push(yy + '-' + String(mm).padStart(2, '0')); }
     return out;
   }
-  /** A household is a family record (familyId); a person with none counts as their own. The data layer counts a visit under `householdId` or the person
-   *  (the phone's people carry familyId), so the last visit of a household is the latest of every key its people could be held under. */
-  function hhOf(p) { return p.familyId || p.householdId || p.id; }
+  /** A household is a family record (Visits.household). Before 23 Dec 2026 a visit was counted under the person, and those dates stay, so the last
+   *  visit of a household is the latest of every key its people could be held under. */
+  var hhOf = Visits.household;
   function lastDays(last) {
     var h = (last && last.h) || {}, out = {};
     O_people().forEach(function (p) {
@@ -106,7 +108,7 @@ var VisitsOverview = (function () {
     var gs = (S.list('careGroups') || []).filter(function (g) { return g.type !== 'life'; }), ret = {};
     (S.list('careReturns') || []).forEach(function (r) { ret[r.id] = 1; });
     var leaderIds = []; gs.forEach(function (g) { (g.leaderIds || []).forEach(function (x) { if (leaderIds.indexOf(x) < 0) leaderIds.push(x); }); });
-    return { entries: entries(), visitors: (st().carers || {}).visits || [], returns: ret, team: S.list('careTeam') || [], careLeads: (S.get('settings', 'careLeads') || {}).ids || [], leaderIds: leaderIds, settings: st() };
+    return { entries: entries(), visitors: (st().carers || {}).visits || [], returns: ret, team: S.list('careTeam') || [], careLeads: S.careWho().careLeads, leaderIds: leaderIds, settings: st() };
   }
   function healthWords(l) {
     var n = l.n, w = {
@@ -159,5 +161,5 @@ var VisitsOverview = (function () {
     return '<section class="panel v-check-card"><h2>' + P.ico('ok', 20) + ' ' + esc(T('Pastoral care this week')) + '</h2>' +
       (ls.length ? '<ul class="v-ov-list">' + ls.map(function (l) { return '<li><a href="' + l.href + '">' + P.ico(l.icon, 16) + '<span>' + esc(l.text) + '</span></a></li>'; }).join('') + '</ul>' : '<p class="hint">' + esc(T('All clear this week. Thank you.')) + '</p>') + '</section>';
   }
-  return { page: page, homeCard: homeCard, checklist: checklist, healthLines: healthLines, healthWords: healthWords, doc: doc, forget: forget, households: households, hhLabel: hhLabel, hhPeople: hhPeople, hhOf: hhOf, lastDays: lastDays, notMonths: notMonths, monthsBack: monthsBack };
+  return { page: page, homeCard: homeCard, checklist: checklist, healthLines: healthLines, healthWords: healthWords, doc: doc, forget: forget, put: put, households: households, hhLabel: hhLabel, hhPeople: hhPeople, hhOf: hhOf, lastDays: lastDays, notMonths: notMonths, monthsBack: monthsBack };
 })();

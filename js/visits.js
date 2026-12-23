@@ -432,6 +432,43 @@ var Visits = (function () {
   }
   function council(period, before) { return { now: totals(period), before: totals(before) }; }
   function yearly(months12) { return totals(months12, true); }
+  /** The household a person's visits count under (careTally/last): a family record's id (familyId); a person with none is their own. The one
+   *  place this is decided: js/store.js writes it and the overview and the map read it. householdId is a name older records may carry. */
+  function household(p) { return p ? p.familyId || p.householdId || p.id || '' : ''; }
+  /** Count again: a month's counts worked out from its visits, and what careTally/last needs putting right. visits: every visit of the
+   *  month ym, mistakes too (they say which households to look at); last: careTally/last; people: the church's people. Changes nothing.
+   *  { v: the newest visit's id ('' when there is none; the rules want a visit that exists), n: by kind, by: by who recorded it, visits: how
+   *    many, set: { key: day }, drop: [key] – dates in careTally/last,
+   *    look: [{ key, keys }] – households whose last visit was only a mistake in this month: their earlier visits must be looked up }
+   *  A date from a later month is left alone, and so is a household with no visit in this month. */
+  function recount(visits, ym, last, people) {
+    var out = { v: '', n: {}, by: {}, visits: 0, set: {}, drop: [], look: [] }, h = (last && last.h) || {}, who = {}, keys = {}, best = {}, newest = -1;
+    (people || []).forEach(function (p) { who[p.id] = p; });
+    (visits || []).forEach(function (v) {
+      if (!v || !v.day || v.day.slice(0, 7) !== ym) return;
+      var at = tsMs(v.createdAt), p = who[v.pid], key = (p && household(p)) || v.hh || v.pid;
+      if (at > newest || !out.v) { newest = at; out.v = v.id; }
+      (keys[key] = keys[key] || {})[key] = 1; keys[key][v.pid] = 1; if (v.hh) keys[key][v.hh] = 1;
+      if (v.void) return;
+      out.visits++; out.n[v.kind] = (out.n[v.kind] || 0) + 1; out.by[v.createdBy] = (out.by[v.createdBy] || 0) + 1;
+      if (!best[key] || v.day > best[key]) best[key] = v.day;
+    });
+    // Before 23 Dec 2026 a visit counted under the person, so a household's date may still be held under any of its people
+    (people || []).forEach(function (p) { var k = keys[household(p)]; if (k) { k[p.id] = 1; if (p.householdId) k[p.householdId] = 1; } });
+    Object.keys(keys).forEach(function (key) {
+      var all = Object.keys(keys[key]), now = all.map(function (k) { return h[k] || ''; }).sort().pop();
+      if (now.slice(0, 7) > ym) return;
+      if (best[key]) { if (best[key] !== now) lastFix(out, h, key, all, best[key]); }
+      else if (now.slice(0, 7) === ym) out.look.push({ key: key, keys: all });
+    });
+    return out;
+  }
+  /** Puts one household's last visit right in a recount: day ('' when it has no visit left), and no later date under an older key. */
+  function lastFix(out, h, key, keys, day) {
+    if (day && h[key] !== day) out.set[key] = day;
+    keys.forEach(function (k) { if (h[k] && h[k] > day && !(k === key && day)) out.drop.push(k); });
+    return out;
+  }
   /** Households not visited in N months (from careTally/last: { h: { household: day } }). */
   function notVisited(last, households, n, today) {
     var h = (last && last.h) || {}, cut = addMonths(today, -n);
@@ -506,7 +543,7 @@ var Visits = (function () {
     logLine: logLine, logAdd: logAdd, initials: initials, initialsFor: initialsFor,
     item: item, parseItem: parseItem, schedule: schedule, churchSchedule: churchSchedule, ownSchedule: ownSchedule, remindersFor: remindersFor,
     robotWork: robotWork, sentence: sentence, sentKey: sentKey, robotDue: robotDue, visitWeek: visitWeek, flagTo: flagTo, concernCheckDue: concernCheckDue, concernNotices: concernNotices,
-    measures: measures, statsOf: statsOf, council: council, yearly: yearly, notVisited: notVisited, coverage: coverage,
+    measures: measures, statsOf: statsOf, council: council, yearly: yearly, household: household, recount: recount, lastFix: lastFix, notVisited: notVisited, coverage: coverage,
     roundWeek: roundWeek, roundFor: roundFor, fuzz: fuzz, sweep: sweep, cutoffs: cutoffs, healthLines: healthLines
   };
 })();

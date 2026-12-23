@@ -3924,6 +3924,9 @@ var Store = (function () {
         if (pcPastor || pcCo) {
           want['care:open'] = c('care').where('open', '==', true); want['careNeeds:open'] = c('careNeeds').where('done', '==', false);
           want['careRefs:open'] = refsOpen(); want['careTeam:all'] = c('careTeam'); want['careRounds:' + ymNow] = fs.doc('careRounds/' + ymNow);
+          // Every Care Group leader, as the rules read it: only so that Church health can compare it with the Care Groups, on a phone that
+          // holds all of them (a coordinator may hold only their own). One read a start; anyone signed in may read it, as before
+          if (pcPastor || is('admin')) want.careLeads = fs.doc('settings/careLeads');
           want['careFlags:team'] = (pcPastor ? c('careFlags').where('kind', 'in', ['ref', 'concern']) : c('careFlags').where('kind', '==', 'ref')).where('open', '==', true);
         } else {
           if (pcVis) ids.forEach(function (x) { want['care:v:' + x] = c('care').where('visitors', 'array-contains', x); });
@@ -4395,6 +4398,7 @@ var Store = (function () {
       db.groups = db.groups.filter(function (g) { return g.kind !== 'apart' || (rosterer() && !apartSeen[g.id]); });
       if (!rosterer()) db.teamPools.forEach(function (x) { if (x.groups) x.groups = x.groups.filter(function (g) { return g.kind !== 'apart'; }); });   // …nor from a department's list the office's app hasn't written again yet
       db.rosterConfig = copy((raw.rosterConfig || {}).main) || {};
+      db.careLeads = copy((raw.careLeads || {}).careLeads) || null;   // every Care Group leader: a pastor's phone only (plan())
       db.lifeList = copy((raw.lifeList || {}).lifeList) || null;   // Find a Midweek Group, once the page has asked for it (need('lifeList'))
       var rps = merged('remindPrefs', 'remindPrefsMe');   // how people want to be reminded: everyone's (the office) or their own
       db.remindPrefs = Object.keys(rps).map(function (id) { var o = copy(rps[id]); o.id = id; return o; });
@@ -5563,8 +5567,10 @@ var Store = (function () {
   function careMe() { return myIds()[0] || ''; }
   function careWho() {
     var st = settings() || {}, ids = myIds(), r = LIVE ? (Live.session() || {}).role : (user || {}).appRole;
-    var groups = {}; all('careGroups').forEach(function (g) { groups[g.id] = { leaderIds: g.leaderIds || [], memberIds: g.memberIds || [], type: g.type || '' }; });
-    return { ids: ids, pastor: isPastor(), staff: ['admin', 'pastor', 'rosters', 'kids'].indexOf(r) >= 0, settings: st, groups: groups, careLeads: (db.careLeads || {}).ids || [] };
+    var groups = {}, led = []; all('careGroups').forEach(function (g) { groups[g.id] = { leaderIds: g.leaderIds || [], memberIds: g.memberIds || [], type: g.type || '' }; if (g.type !== 'life') led = led.concat(g.leaderIds || []); });
+    // careLeads: the church's list (settings/careLeads) where this phone holds it (a pastor's: plan()); otherwise the leaders of the Care
+    // Groups this phone holds – a leader always holds their own group, so Visits.leader() is right about them without a read
+    return { ids: ids, pastor: isPastor(), staff: ['admin', 'pastor', 'rosters', 'kids'].indexOf(r) >= 0, settings: st, groups: groups, careLeads: db.careLeads ? db.careLeads.ids || [] : led };
   }
   /** Apply several records' changes as one write (live: one batch the rules check together; demo: this browser's copy). Every write of an
    *  entry (not a delete) carries _at, the server's time: the Seriously ill list's small record may change only beside an entry stamped
@@ -5753,7 +5759,7 @@ var Store = (function () {
    *  v: { pid, day, time, kind, where, place, by, two, paper }; note: { text, privacy } or null; concern: { text, minister: bool } or null.
    *  Offline, write 1 waits on this device whole and is sent when back. Resolves with the visit's id. */
   function visitSave(v, note, concern) {
-    var me = careMe(), id = v.id || uid('vi'), e = get('care', v.pid), grp = Visits.visitGroup(v.pid, e, careWho().groups), hh = (get('people', v.pid) || {}).householdId || v.pid;
+    var me = careMe(), id = v.id || uid('vi'), e = get('care', v.pid), grp = Visits.visitGroup(v.pid, e, careWho().groups), hh = Visits.household(get('people', v.pid)) || v.pid;
     var by = (v.by || []).slice(0, 6); if (by.indexOf(me) < 0) by.unshift(me);
     // The caring group: an open entry's; otherwise each Care Group the person is in, then none – the first the rules accept (a closed
     // entry, or one waiting for consent, that this phone can't see)
@@ -5820,8 +5826,11 @@ var Store = (function () {
     // month's counts or every household's last visit
     var month = { v: v.id, n: {}, by: {} }; month.n[v.kind] = { __inc: 1 }; month.by[me] = { __inc: 1 };
     var lastOp = { v: v.id, h: {} }; lastOp.h[v.hh] = v.day;
-    var tally = careOps([{ how: 'set', merge: true, path: 'careTally/' + v.ym, data: month }]).catch(function () {}).then(function () {
-      return careOps([{ how: 'set', merge: true, path: 'careTally/last', data: lastOp }]).catch(function () {});
+    // A household's date only ever moves on. The rules see to it for a visitor (who can't read this record); they let the team write any
+    // date (Count again), so a pastor's or the coordinator's phone looks first: a visit recorded late must not put the date back
+    var later = !Visits.team(careWho()) ? Promise.resolve(true) : careFresh('careTally/last').then(function (r) { return !(((r || {}).h || {})[v.hh] >= v.day); }, function () { return true; });
+    var tally = careOps([{ how: 'set', merge: true, path: 'careTally/' + v.ym, data: month }]).catch(function () {}).then(function () { return later; }).then(function (ok) {
+      return ok ? careOps([{ how: 'set', merge: true, path: 'careTally/last', data: lastOp }]).catch(function () {}) : null;
     });
     jobs.push(tally);
     return Promise.all(jobs);
@@ -5928,6 +5937,61 @@ var Store = (function () {
     var st = {}; Object.keys(stats || {}).forEach(function (k) { if (Visits.STAT_KEYS.indexOf(k) >= 0) st[k] = stats[k]; });
     return careOps([{ how: 'set', path: 'careMonth/' + ym, data: copy(summary) }, { how: 'set', path: 'careStats/' + ym, data: st }]);
   }
+  /** The Council report's own words and the fuel fund figure (careStats/council-<half>, half: 'yyyy-1' January to June, 'yyyy-2'): what is
+   *  typed in, kept beside the months' totals – never a name. Only the boxes passed are written, so two people typing in two boxes keep
+   *  both; an empty fuel figure takes it out. Pastors and the coordinator write it (firestore.rules careStats), Council may read it. */
+  function careCouncilSave(half, boxes) {
+    if (!/^\d{4}-[12]$/.test(half)) return Promise.reject(new Error('Which half-year is this?'));
+    var y = half.slice(0, 4), first = half.slice(5) === '1', d = { from: y + (first ? '-01' : '-07'), to: y + (first ? '-06' : '-12') }, b = boxes || {};
+    ['well', 'hard', 'ask'].forEach(function (k) { if (b[k] !== undefined) d[k] = String(b[k]).slice(0, 600); });
+    if (b.fuel !== undefined) { var f = String(b.fuel).trim() === '' ? NaN : Number(b.fuel); d.fuel = f >= 0 && isFinite(f) ? f : { __del: true }; }
+    return careOps([{ how: 'set', merge: true, path: 'careStats/council-' + half, data: d }]);
+  }
+  /** One care record as the database has it now (never this device's copy); demo: this browser's. */
+  function careFresh(path) { var b = path.split('/'); return LIVE ? Live.careGet(path, true) : Promise.resolve(copy(get(b[0], b[1]))); }
+  function careTallyMark(t) { var n = (t && t.n) || {}; return ((t && t.v) || '') + ':' + Object.keys(n).reduce(function (a, k) { return a + (n[k] || 0); }, 0); }
+  /** Count again (pastors and the coordinator; docs/PASTORAL-VISITS-PLAN.md section 6): a month's counts worked out afresh from its visits
+   *  (Visits.recount), mistakes left out, and each household's last visit with them. Writes nothing: resolves what it found, for the screen
+   *  to show, then careRecountSave(found) writes it and careRecountUndo(found) puts it back.
+   *  Reads: the month's visits once and the two counts; and, only for a household whose last visit was a mistake, that household's visits.
+   *  { ym, v, visits, n, by, was: { n, by }, set, drop, back: { key: day or '' }, seen, same: nothing to change, none: no visits to count } */
+  function careRecount(ym) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    if (!Visits.team(careWho())) { var no = new Error('permission-denied'); no.code = 'permission-denied'; return Promise.reject(no); }
+    if (LIVE && offline()) return Promise.reject(careLookFailed(null));
+    var ask = function (w) { return LIVE ? Live.careQuery('visits', [w]) : Promise.resolve(copy(all('visits')).filter(function (v) { return w[1] === 'in' ? w[2].indexOf(v[w[0]] || v.pid) >= 0 : (v.day || '').slice(0, 7) === w[2]; })); };
+    return Promise.all([ask(['ym', '==', ym]), careFresh('careTally/' + ym), careFresh('careTally/last')]).then(function (r) {
+      var t = r[1] || {}, h = (r[2] || {}).h || {}, x = Visits.recount(r[0], ym, r[2], all('people'));
+      return Promise.all(x.look.map(function (l) {
+        return ask(['hh', 'in', l.keys.slice(0, 10)]).then(function (vs) {
+          Visits.lastFix(x, h, l.key, l.keys, vs.filter(function (v) { return !v.void && v.day; }).map(function (v) { return v.day; }).sort().pop() || '');
+        });
+      })).then(function () {
+        var flat = function (o) { return JSON.stringify(Object.keys(o || {}).filter(function (k) { return o[k]; }).sort().map(function (k) { return [k, o[k]]; })); };
+        var out = { ym: ym, v: x.v, visits: x.visits, n: x.n, by: x.by, was: { n: t.n || {}, by: t.by || {} }, set: x.set, drop: x.drop, back: {}, seen: careTallyMark(r[1]), none: !x.v };
+        Object.keys(x.set).concat(x.drop).forEach(function (k) { out.back[k] = h[k] || ''; });
+        out.same = !Object.keys(out.back).length && flat(t.n) === flat(x.n) && flat(t.by) === flat(x.by);
+        return out;
+      });
+    }).catch(function (x) { throw careLookFailed(x); });
+  }
+  /** Writes one month's counts and the households' dates in one batch. Refused with code 'moved' when a visit was counted since they were
+   *  looked at (seen), so nobody's visit is lost; a household's date that has changed since (was) is left as it is. */
+  function careRecountPut(ym, v, n, by, seen, days, was) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    if (LIVE && offline()) return Promise.reject(careLookFailed(null));
+    return Promise.all([careFresh('careTally/' + ym), careFresh('careTally/last')]).catch(function (x) { throw careLookFailed(x); }).then(function (r) {
+      if (careTallyMark(r[0]) !== seen) { var e = new Error('moved'); e.code = 'moved'; throw e; }
+      var ops = [{ how: 'set', path: 'careTally/' + ym, data: { v: v, n: copy(n), by: copy(by) } }], h = (r[1] || {}).h || {}, d = {}, any = false;
+      Object.keys(days).forEach(function (k) { if ((h[k] || '') === (was[k] || '')) { d[k] = days[k] || { __del: true }; any = true; } });
+      if (any) ops.push(r[1] ? { how: 'update', path: 'careTally/last', data: Object.keys(d).reduce(function (o, k) { o['h.' + k] = d[k]; return o; }, { v: v }) }
+        : { how: 'set', path: 'careTally/last', data: { v: v, h: Object.keys(d).reduce(function (o, k) { if (days[k]) o[k] = days[k]; return o; }, {}) } });
+      return careOps(ops);
+    }).then(function () { audit('Pastoral care: a month’s counts were worked out again', 'care'); });
+  }
+  function careRecountDays(x) { var d = {}; x.drop.forEach(function (k) { d[k] = ''; }); Object.keys(x.set).forEach(function (k) { d[k] = x.set[k]; }); return d; }
+  function careRecountSave(x) { return careRecountPut(x.ym, x.v, x.n, x.by, x.seen, careRecountDays(x), x.back); }
+  function careRecountUndo(x) { return careRecountPut(x.ym, x.v, x.was.n, x.was.by, careTallyMark({ v: x.v, n: x.n }), x.back, careRecountDays(x)); }
   /** A saved place. With an id (renaming, or Undo after removing): the boxes passed are merged in, so those not passed (its area, its map
    *  position) are kept, and a removed place comes back. */
   function placeSave(place) { var id = place.id || uid('pl'), d = copy(place); delete d.id; return careOps([{ how: 'set', merge: !!place.id, path: 'visitPlaces/' + id, data: d }]).then(function () { return id; }); }
@@ -5958,8 +6022,8 @@ var Store = (function () {
   /** Every Care Group leader (settings/careLeads), rebuilt from all Care Groups whenever a Care Group's leaders change (Administrators
    *  and Pastors), and once a session (careTick). Church health counts anyone on it who leads none.
    *  The record must exist even when nobody leads a Care Group: the rules read it (get) for the Seriously ill list (careIll), and with no
-   *  record they refuse the secretary too. A phone never reads this record (that would cost a read), so "missing" and "not known on this
-   *  phone yet" look the same: until this phone has written it this session (careLeadsSent), it writes it – empty or not – but only once
+   *  record they refuse the secretary too. "Missing" and "not arrived on this phone yet" look the same (only a pastor's phone asks for
+   *  it, for Church health), so what this phone holds never decides: until this phone has written it this session (careLeadsSent), it writes it – empty or not – but only once
    *  every list has arrived (Live.loaded: all of careGroups, so an empty list is the truth, never "not loaded yet"). After that, the same
    *  list is not written again. No reads; at most one small write a session, as before at a church with leaders. */
   var careLeadsSent = null;   // the list this phone wrote this session (sorted); null: not yet (every new start of the database's lists clears it)
@@ -6612,7 +6676,7 @@ var Store = (function () {
     // Pastoral care and visits (js/visits.js decides; firestore.rules enforces)
     careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, careFollowed: careFollowed, visitVoid: visitVoid, visitUnvoid: visitUnvoid,
     needSave: needSave, needDone: needDone, referSend: referSend, referHandle: referHandle, flagDone: flagDone, careReturnSave: careReturnSave, careTeamSave: careTeamSave,
-    roundMake: roundMake, roundTick: roundTick, careMonthSave: careMonthSave, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, lifeList: lifeList, syncLifeList: syncLifeList, lifeAsk: lifeAsk, lifeAskWithdraw: lifeAskWithdraw, lifeAnswer: lifeAnswer, lifeAsks: lifeAsks, lifeTidy: lifeTidy, careConcernSave: careConcernSave,
+    roundMake: roundMake, roundTick: roundTick, careMonthSave: careMonthSave, careCouncilSave: careCouncilSave, careRecount: careRecount, careRecountSave: careRecountSave, careRecountUndo: careRecountUndo, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, lifeList: lifeList, syncLifeList: syncLifeList, lifeAsk: lifeAsk, lifeAskWithdraw: lifeAskWithdraw, lifeAnswer: lifeAnswer, lifeAsks: lifeAsks, lifeTidy: lifeTidy, careConcernSave: careConcernSave,
     careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders

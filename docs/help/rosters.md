@@ -350,7 +350,9 @@ Also asked: Married couple on the same Sunday. Parents shouldn't serve at the sa
 Open **Rosters → Serving together**.
 - **Serve together**: choose at least two people and how important it is – **Always together** (rostered together or not
   at all, e.g. a family sharing a car) or **Together when possible**. "Together" means the same service, not always the same job.
-- **Keep apart**: they will never be rostered at the same service – e.g. parents taking turns with a baby.
+- **Keep apart**: they will never be rostered at the same service – e.g. parents taking turns with a baby. Only the church
+  office (Administrators, Roster coordinators and a Pastor who may manage rosters) is shown the **Keep apart** button, its box
+  and the Keep apart groups; volunteers are not, also not their own.
 
 Members can tap **Ask to serve with someone** there, or use **Serve with family or friends** on the Me page.
 

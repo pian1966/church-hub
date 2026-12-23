@@ -9,10 +9,10 @@
  * KEEP THIS UP TO DATE (CLAUDE.md, "Setup tool"):
  * - A new part of the app (a new Hub.register id) needs a GROW item (or an essential STEP) naming it in `mods`, or a line in
  *   NOT_SETUP saying why there is nothing to set up. tests/setup-kit.test.js fails until it has one.
- * - A new feature an Administrator would want to switch on or fill in gets a GROW item with `since` = the version that
+ * - A new feature an Administrator would want to switch on or fill in gets a GROW item (at the weekly release) with `since` = the version that
  *   brings it (major.minor): returning Administrators see it marked "New".
  * - When docs/FIREBASE-SETUP.md changes, change the matching STEP here.
- * - When something in COMING is built, move it to GROW.
+ * - When something in COMING is built, move it to GROW (at the weekly release).
  * - When the middle version number goes up (the weekly release), read this file and set reviewed-for in site/setup.html (tests/versions.test.js).
  *
  * Pure: no DOM. Step and item bodies are functions of `c` (Kit.ctx(church)) returning HTML made with the helpers in H.
@@ -586,6 +586,13 @@ var SetupKit = (function () {
     { id: 'autorules', group: 'care', title: 'Let GitHub publish the security rules', mods: [], since: '0.31',
       what: 'A one-time setup (about 10 minutes) so the rules update themselves whenever Church & Trellis changes them.',
       how: function () { return ol([open(DOCS + 'RULES-AUTOPUBLISH.md', 'Follow the guide') + ' in the church’s copy.']); } },
+    { id: 'publishing', group: 'care', title: 'Let GitHub publish the church’s website', mods: [], since: '0.164',
+      what: 'For a church set up before 23 December 2026: change one GitHub setting, once, so that every phone is offered each new version and What’s new shows on Home. Set up since then? It is already done – just tick it.',
+      how: function (c) {
+        return ol([(c.repo ? open(c.repo + '/actions', 'Open the copy’s Actions tab') : 'In the church’s copy, click ' + ui('Actions')) + '. If GitHub asks, click ' + ui('I understand my workflows, go ahead and enable them') + '.',
+          (c.repo ? open(c.repo + '/settings/pages', 'Open the website settings') : 'Click ' + ui('Settings') + ' → ' + ui('Pages')) + '. Under ' + ui('Build and deployment') + ', Source: choose ' + ui('GitHub Actions') + '.',
+          (c.repo ? open(c.repo + '/actions/workflows/publish.yml', 'Open Publish the app') : 'Click ' + ui('Actions') + ' → ' + ui('Publish the app')) + ', click ' + ui('Run workflow') + ' and the green ' + ui('Run workflow') + ' button. If it isn’t there yet, bring the copy up to date first (' + ui('Get the latest Church & Trellis') + ').']);
+      } },
     { id: 'sync', group: 'care', title: 'Get the latest Church & Trellis', mods: ['about'], since: '0.1', every: 30,
       what: 'New features arrive on the main Church & Trellis first. Bring them into the church’s copy about once a month.',
       how: function (c) {

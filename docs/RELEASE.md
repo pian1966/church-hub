@@ -1,5 +1,7 @@
 # Before Church & Trellis goes to other churches
 
+(The weekly release is something else: `docs/RELEASING.md`.)
+
 While Church & Trellis is used by Christ Church Howick only, some work is saved up and done once, just before it is released.
 
 ## 1. Translate the 21 extra languages

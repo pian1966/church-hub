@@ -111,6 +111,8 @@ jobs:
         run: node tests/versions.test.js
       - name: Each pull request's own changelog and What's new files
         run: node tests/new-lines.test.js
+      - name: The weekly release (tools/release.js)
+        run: node tests/release.test.js
       - name: The manual (pictures, button names, version lines, links)
         run: node tests/manual.test.js
       - name: Why Firebase refused the rules (what the publish workflow may print)

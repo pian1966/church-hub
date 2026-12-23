@@ -5,7 +5,7 @@ Plain HTML/CSS/JavaScript, no build step (`index.html`, or the GitHub Pages site
 **Don't read every doc at the start.** Use this page to find the file for the task, then read only the part that applies:
 `docs/ARCHITECTURE.md` (find the section by its `##` heading) and, for anything touching personal information, the matching
 section of `docs/POPIA.md`. `docs/ROADMAP.md` lists only work still to do; finished work goes to `docs/CHANGELOG.md`, which nobody needs to read. A pull request
-edits neither: it writes its own small file in `docs/changes/` ("Rules" below), and the weekly release gathers them.
+edits neither: it writes its own small file in `docs/changes/` ("Rules" below), and the weekly release gathers them ("The weekly release" below).
 
 ## Which file does what
 | Area | Code | Words (`T('…')`) | Tests |
@@ -48,6 +48,7 @@ edits neither: it writes its own small file in `docs/changes/` ("Rules" below), 
 | Help: ask a question (typed or said), answered by AI only from `docs/help/`, or the matching pages without AI; browse by topic; the pages are read from the website | `js/mod-help.js`, `js/help.js` (rules), `css/help.css`; the answers are `docs/help/*.md` | `js/i18n/help.js` | `tests/help.test.js`, `tests/app/help.js` |
 | About (version, check for updates, developer) | `js/mod-about.js`, `js/version.js` | `js/i18n/common.js` | `tests/app/roles.js` |
 | Publishing the website (`docs/PUBLISHING.md`): after every merge to main, **Publish the app** copies the repository, sets the version (one higher than the live site's), date, time and build id, writes What’s new (`js/news.js`) from the files in `news/`, gives every file in `index.html` and every language file its fingerprint, checks its work and hands it to GitHub Pages. The repository itself holds no fingerprints and an empty What’s new, and opens as it is. Runs in a church's own copy too | `.github/workflows/publish.yml`, `tools/publish-site.js`, `js/version.js`, `js/file-versions.js` (empty here) | – | `tests/versions.test.js` |
+| The weekly release ("The weekly release" below; the owner's prompt is in `docs/RELEASING.md`) | `tools/release.js` | – | `tests/release.test.js` |
 | Brochures (printable, three: for members, for other churches and for administrators; admins open them from About) | `brochure.html` | – (English) | `tests/versions.test.js`, `tests/app/roles.js` |
 | Settings (incl. Attendees), countries, terminology, Translations | `js/mod-settings.js`, `js/countries.js`, `js/wording.js`, `js/mod-words.js` | `js/i18n/settings.js` | `tests/countries.test.js`, `wording.test.js`, `tests/app/languages.js` |
 | Language engine, 22 more languages (Sesotho kept up to date; the other 21 before a release); Sesotho as written in Lesotho, made from `st.js` | `js/i18n.js`, `js/lang/<code>.js`, `js/sesotho.js` | – | `tests/i18n.test.js`, `sesotho.test.js` |
@@ -147,10 +148,19 @@ A session should say which tier it is running at, and stop and ask if the task's
   *Likewise, a branch that added a What's new line to `js/tips.js`, or lines to `docs/CHANGELOG.md` or `docs/ROADMAP.md`:* when you bring main
   in, take main's `docs/CHANGELOG.md` and `docs/ROADMAP.md`, take your What's new line and its words back out of `js/tips.js`,
   `js/i18n/tips.js` and `js/lang/st.js` (keep your other words), and write them as the two small files below.
-- **Due only at the weekly release** (when the middle number changes), so no longer a pull request's job: reading the brochures, rebuilding the
-  slides, the `reviewed-for` marks, and gathering `docs/changes/` into `docs/CHANGELOG.md` and `docs/ROADMAP.md` (those files are then deleted,
-  as are `news/` files older than 15 days). But a pull request that makes a sentence untrue – in a brochure, a slide's source, the setup tool, a help
-  page or the manual – still corrects that sentence itself: adding new things waits for the release, correcting wrong things never does.
+- **The weekly release** (once a week, in one pull request, so these chores cannot clash with themselves; the owner starts it with the prompt in
+  `docs/RELEASING.md`). `node tools/release.js` raises the middle number in `js/version.js`, moves the lines in `docs/changes/` into
+  `docs/CHANGELOG.md` under a new release heading, deletes `news/` files older than 15 days, and prints the roadmap notes and a reading list.
+  **Only that pull request** then does these:
+  - the roadmap notes, applied to `docs/ROADMAP.md`;
+  - `brochure.html`: what the week brought that members, other churches or administrators would notice, then its `reviewed-for`;
+  - the presentation: `docs/presentation/build.js` and the .pptx, rebuilt once;
+  - the setup tool's list of things to switch on (`GROW` and `COMING` in `site/setup-kit.js`), then `reviewed-for` in `site/setup.html`;
+  - new Did you know? tips;
+  - the `Checked against version` line of manual pages whose screens changed.
+- **In every pull request**, for anything it changes: help pages; manual pages with their pictures; the entry in `site/setup-kit.js` for a new
+  part of the app; a changed setup step; and any sentence in a brochure or in the slides' source that the change makes untrue. Adding new
+  things waits for the release, correcting wrong things never does.
 - Brochures: at the weekly release (middle number up), read `brochure.html` (three brochures: members, other churches, administrators) and add or change what members, other churches or administrators
   would notice – keep each panel within its A4 third – then set its `reviewed-for` to the new version (`node tests/versions.test.js` checks it).
   Never claim anything the app doesn't do, and no prices.
@@ -162,12 +172,11 @@ A session should say which tier it is running at, and stop and ask if the task's
   the .pptx in the same pull request (README there; new screenshots with `capture.py` when screens changed). Features worth showing are
   added at the weekly release, which rebuilds it anyway so its last slide names the new version. Never edit the Google Slides copy: it is replaced from the .pptx after each merge.
 - **Setup tool** (`site/setup.html`, `site/setup-kit.js`): keep it in step with the app, in the same pull request.
-  A new part of the app (a new `Hub.register` id) needs a `GROW` item (or a `STEPS` entry) with it in `mods`, or a `NOT_SETUP` line
-  saying why – `node tests/setup-kit.test.js` fails until it has one. A feature an Administrator would switch on, fill in or set up
-  gets a `GROW` item with `since` = the next weekly release's first two numbers (returning Administrators see it marked "New"); something on `COMING` that is now
-  built moves to `GROW`; a change to `docs/FIREBASE-SETUP.md` (or to the shape of `js/firebase-config.js`) changes the matching
-  step (or `configFile()`). At the weekly release, read `site/setup-kit.js` and set `reviewed-for` in `site/setup.html`
-  (`node tests/versions.test.js` checks it). Plain, warm English for people who are not technical; never ask for passwords.
+  In every pull request: a new part of the app (a new `Hub.register` id) needs a `GROW` item (or a `STEPS` entry) with it in `mods`, or a `NOT_SETUP` line
+  saying why – `node tests/setup-kit.test.js` fails until it has one. A change to `docs/FIREBASE-SETUP.md` (or to the shape of `js/firebase-config.js`) changes the matching
+  step (or `configFile()`). At the weekly release, read `site/setup-kit.js`: a feature an Administrator would switch on, fill in or set up
+  gets a `GROW` item with `since` = the new first two numbers (returning Administrators see it marked "New"), and something on `COMING` that is
+  now built moves to `GROW`; then set `reviewed-for` in `site/setup.html` (`node tests/versions.test.js` checks it). Plain, warm English for people who are not technical; never ask for passwords.
 - **Changelog, roadmap and What's new: a small file of your own, never a list everyone shares** (so two pull requests can't clash
   over them). Never edit `docs/CHANGELOG.md`, `docs/ROADMAP.md` or a shared list for these lines: only the weekly release does.
   `node tests/new-lines.test.js` checks both kinds of file. If a file name is already taken, add `-2`.
@@ -206,11 +215,11 @@ A session should say which tier it is running at, and stop and ask if the task's
     ```
   - Home shows the lines of the last 14 days, two at most; `tools/publish-site.js` puts the last 15 days into the published
     `js/news.js`. The repository's `js/news.js` stays empty.
-  - Add a Did you know? tip too (`TIPS` in `js/tips.js`, words in `js/i18n/tips.js` and `js/lang/st.js`) when there's a new thing worth
-    discovering.
+  - Did you know? tips (`TIPS` in `js/tips.js`, words in `js/i18n/tips.js` and `js/lang/st.js`) are added at the weekly release, when there's a
+    new thing worth discovering.
   The church can reword the brochures (About → Brochures → Edit): their edits are tied to the original wording, so a line you
   change stops carrying their edit of it (Church & Trellis lists it for them) – change wording only where the feature changed.
-- **The manual** (`docs/manual/`): keep it true, in the same pull request. Any change to a screen, a button, tab or menu name, or a step that a manual page describes updates that page and takes its pictures again (`node tools/manual-shots.js`; it needs Playwright, like the browser test), or the pull request says **no manual change** in its `Manual:` line (the pull request template has it). Write a button's exact name in `**bold**` and ordinary emphasis in `*italic*`; describe only what is built (a planned thing is not described); only demo data in pictures; set each page's last line to `Checked against version x.y.z.` when you have checked it against that version. `node tests/manual.test.js` (quick, no browser) and the browser part `manual` fail on a missing picture, a renamed button or a page without its version line. Add a new page to `docs/manual/manual.json`.
+- **The manual** (`docs/manual/`): keep it true, in the same pull request. Any change to a screen, a button, tab or menu name, or a step that a manual page describes updates that page and takes its pictures again (`node tools/manual-shots.js`; it needs Playwright, like the browser test), or the pull request says **no manual change** in its `Manual:` line (the pull request template has it). Write a button's exact name in `**bold**` and ordinary emphasis in `*italic*`; describe only what is built (a planned thing is not described); only demo data in pictures; every page ends with `Checked against version x.y.z.`, naming the version in `js/version.js` in the repository (never a guessed one); the weekly release sets it on the pages whose screens changed that week. `node tests/manual.test.js` (quick, no browser) and the browser part `manual` fail on a missing picture, a renamed button or a page without its version line. Add a new page to `docs/manual/manual.json`.
 - **Help answers** (`docs/help/*.md`): Help (`js/mod-help.js`) answers people's questions only from these pages, so they must stay true. When a change
   alters how something works, or what a button, tab or menu is called, change its answer in the same pull request (use the words on the screen,
   in `**bold**`; `For:` says who it is for; `Also asked:` lists other ways people say it; never describe what the app doesn't do). A new page must

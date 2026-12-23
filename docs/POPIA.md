@@ -232,8 +232,11 @@ from a parent or guardian.
 The app is the church's website shown by the phone's own browser, so it keeps what that browser keeps for the website and
 nothing of its own, and shares the sign-in with it (signing out in one signs out both). Google sign-in is the website's. The app
 is downloaded from GitHub (not the Play Store yet). Remind people to sign out (Me → My details) before giving a phone to someone
-else. **After updating from the older app**, that app's saved sign-in and offline copy may stay in its private storage on the
-phone, unused; uninstalling the app, or Android **Settings → Apps → Church & Trellis → Storage → Clear storage**, removes it.
+else. **After updating from the older app**, that app's saved sign-in, offline copy of church records, waiting changes, cached files and
+photos are still in the app's private storage until the new app is first opened; it then deletes them (`OldAppCleanup.java`; tried
+again at the next start if something could not be deleted). Backups and phone-to-phone copies made with the new app leave them
+out. A backup the phone made earlier, with the old app, may stay in that person's Google account until Android replaces it; the
+church cannot reach it.
 
 ## Leave reasons
 The kind of leave and its reason (which can be about health) are shown only to the staff member and Administrators – on Leave and on Rosters → Away dates. Everyone's leave (who is on leave, when, and their balances) is seen only by Administrators and the Rector (Senior Pastor), and by the stand-in approver between their dates; only the Rector can be given the leave tick (decided 4 Dec 2026, 0.137.2). The people who make rosters (Roster coordinators, Pastors with the rosters tick, Children's ministry) receive approved leave only as dates away and see it only as "Away", so nobody is rostered while away. A leader who rosters their own serving team sees staff on that team as "Away" on those dates, and nothing else (7 Dec 2026). Other Pastors, the church's employees, members and attendees see only their own leave; the database never sends them anyone else's.

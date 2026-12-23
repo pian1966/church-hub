@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cloud backup and phone-to-phone copy from Android 12. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- What the older app's WebView left (OldAppCleanup.java). Android never backs up cache or code_cache anyway. -->
+        <exclude domain="root" path="app_webview" />
+        <exclude domain="root" path="app_textures" />
+        <exclude domain="sharedpref" path="WebViewChromiumPrefs.xml" />
+        <exclude domain="sharedpref" path="WebViewProfilePrefsDefault.xml" />
+        <exclude domain="sharedpref" path="AwOriginVisitLoggerPrefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <!-- What the older app's WebView left (OldAppCleanup.java). Android never backs up cache or code_cache anyway. -->
+        <exclude domain="root" path="app_webview" />
+        <exclude domain="root" path="app_textures" />
+        <exclude domain="sharedpref" path="WebViewChromiumPrefs.xml" />
+        <exclude domain="sharedpref" path="WebViewProfilePrefsDefault.xml" />
+        <exclude domain="sharedpref" path="AwOriginVisitLoggerPrefs.xml" />
+    </device-transfer>
+</data-extraction-rules>

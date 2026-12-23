@@ -1,8 +1,9 @@
 # Church & Trellis for Android
 
 The Android app is **the website, installed** (Google calls this a *Trusted Web Activity*). The phone's own browser (usually
-Chrome) shows **https://app.churchandtrellis.com** full screen, under the Church & Trellis icon. It has no screens or code of its
-own, so new features appear in it straight away. It can receive the website's notifications, which the older app never could
+Chrome) shows **https://app.churchandtrellis.com** full screen, under the Church & Trellis icon. It has no screens of its own,
+so new features appear in it straight away; its only code of its own clears what the older app left on the phone. It can
+receive the website's notifications, which the older app never could
 (notifications themselves are a later step).
 
 Download link for members: **https://github.com/pian1966/church-hub/releases/download/android/ChurchHub.apk**
@@ -27,7 +28,8 @@ Do these in order. **Merging does not give anyone the new app** – only step 3 
 ### What to tell people
 
 - **Before you update, open the old app once with internet.** Anything you changed without internet is sent then. A change still
-  waiting in the old app does not move to the new one.
+  waiting in the old app does not move to the new one: the first time the new app opens, it is **deleted** with the rest of what
+  the old app kept on the phone, and cannot be got back.
 - Install the new app over the old one (tap **ChurchHub.apk**, then **Install**). If Android asks, allow your browser to install
   apps; if Play Protect warns you, tap **More details → Install anyway**.
 - **You sign in once more.** The app now shares its sign-in with Chrome: if you are already signed in to Church & Trellis in
@@ -81,6 +83,16 @@ These cannot be tried by GitHub: no address bar; sign in with Google, and with t
 from the gallery; download a roster PDF and open it; a phone number, email and WhatsApp link; the back button; switch on the
 fingerprint lock, leave the app and come back; the microphone in a name box; open it with no internet.
 
+### What happens to the old app's saved copy
+
+The old app kept its own sign-in, an offline copy of church records and any change still waiting, in its private storage. The
+first time the new app opens, it deletes them. Nothing else is touched: what Chrome keeps, and files you saved in Downloads,
+stay.
+
+To see it on your own phone (GitHub cannot): install the old app, sign in and look around; look at its size under Android
+**Settings → Apps → Church & Trellis → Storage**; install the new one **over** it (do not uninstall first); open it once; then
+look at the size again. It should be much smaller.
+
 ## The signing key (done once, October 2026)
 
 Android only installs updates signed with the same key. Church & Trellis's key is the file **ChurchHub-ANDROID_KEYSTORE.txt**,
@@ -98,11 +110,17 @@ Screen** → **Add**.
 
 ## For developers
 
-`android/` holds no code: `AndroidManifest.xml` sets up Google's `androidbrowserhelper` (`LauncherActivity`, with a Custom Tabs
+`android/` holds no screens: `AndroidManifest.xml` sets up Google's `androidbrowserhelper` (`LauncherActivity`, with a Custom Tabs
 fallback), `DelegationService` (the TrustedWebActivityService that shows the website's notifications), the permission activity
 for Android 13's question, and the status-bar icon `ic_notification.xml`. compileSdk and targetSdk 36. The web address is in the
 manifest and in `strings.xml` (`asset_statements`); the website's side is `.well-known/assetlinks.json`, which
 `tools/publish-site.js` publishes (every other name starting with a dot is left out).
+
+The only Java is the clean-up of the older app's files: `ChurchAndTrellisApp` starts `OldAppCleanup` off the main thread each
+time the app starts, until nothing on its named list is left (the note is `no_backup/old_app_cleared`). The list, and what
+`androidbrowserhelper` keeps and must stay, are in `OldAppCleanup.java`: check both when the library's version changes. Backups
+and phone-to-phone copies leave the old folders out (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`). Its tests
+(`android/app/src/test`) run in the Android build.
 
 `.github/workflows/build-android.yml` builds `ChurchHub.apk` and `ChurchHub.aab` on a pull request and on main, and publishes the
 `.apk` on the Releases page only when run by hand.

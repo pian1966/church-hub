@@ -47,4 +47,6 @@ android {
 dependencies {
     // Google's library for showing a website full screen as an app (a Trusted Web Activity) and its notifications
     implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.4'
+    // For the tests only (src/test), never part of the app
+    testImplementation 'junit:junit:4.13.2'
 }

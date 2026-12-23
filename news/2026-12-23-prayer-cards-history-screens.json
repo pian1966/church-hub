@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin"],
+  "app": "support",
+  "btn": ["Subscription", "Prayer card for your church", "Our past prayer cards"],
+  "text": {
+    "en": "You can look back at your church’s earlier prayer cards: <b>Subscription</b>, <b>Prayer card for your church</b>, then <b>Our past prayer cards</b>.",
+    "af": "Julle kan na julle kerk se vorige gebedskaarte terugkyk: <b>Intekening</b>, <b>Gebedskaart vir julle kerk</b>, dan <b>Ons vorige gebedskaarte</b>.",
+    "zu": "Ningabheka emuva emakhadini omthandazo adlule esonto lenu: <b>Ukubhalisa</b>, <b>Ikhadi lomthandazo lesonto lenu</b>, bese <b>Amakhadi ethu omthandazo adlule</b>.",
+    "xh": "Ninokujonga emva kumakhadi omthandazo angaphambili ecawe yenu: <b>Umrhumo</b>, <b>Ikhadi lomthandazo lecawe yenu</b>, uze <b>Amakhadi ethu omthandazo angaphambili</b>.",
+    "st": "Le ka sheba morao dikareteng tsa thapelo tsa nakong e fetileng tsa kereke ya lona: <b>Peeletso</b>, <b>Karete ya thapelo bakeng sa kereke ya lona</b>, ebe <b>Dikarete tsa rona tsa thapelo tsa nakong e fetileng</b>."
+  }
+}

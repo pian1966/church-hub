@@ -99,6 +99,49 @@ module.exports = async function (ctx) {
   check(await s.page.isChecked('#sp-cardson') && await s.page.isDisabled('#sp-cardson') && /stays on/.test(await s.text()), 'a church that prays instead of paying can’t turn the weekly prayer card off');
   await finish(s);
 
+  /* ---------- Our past prayer cards (the screen; the history itself is checked further down) ---------- */
+  console.log('Our past prayer cards:');
+  {
+  const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const old = (points, x) => Object.assign({ place: 'Howick', points, discreet: false, needsHelp: false, hadPhoto: false, by: '' }, x);
+  const inUse = { place: 'Howick', points: ['The card in use now'], discreet: false, needsHelp: false, photo: '', photoOk: false, updated: ago(2) };
+  const withPast = (cards, now) => { const d = seedDocs(); if (now) d['settings/church'].prayerCard = now; if (cards) d['settings/prayerCards'] = { cards, updatedAt: 'x' }; return d; };
+  const lindaId = seedDocs()['roles/linda.pillay@example.com'].personId;
+  const cards = { [ago(2)]: old(['The card in use now']), [ago(40)]: old(['A hidden point'], { discreet: true, place: 'Secretville' }), [ago(70)]: old(['A point with a photo'], { hadPhoto: true, by: lindaId }), [ago(800)]: old(['A point by somebody gone'], { by: 'nobody-here' }) };
+  for (let i = 0; i < 12; i++) cards[ago(100 + i * 30)] = old(['Earlier point number ' + i]);
+  const watch = () => s.page.evaluate(() => { window.__asked = 0; const f = Store.cardHistory; Store.cardHistory = () => { window.__asked++; return f(); }; });
+  const open = async () => { await s.page.click('#sp-past > summary'); await s.settle(); };
+  let s = await session('linda.pillay@example.com', withPast(cards, inUse));
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await watch(); await s.go('support/card'); await s.settle();
+  check(await s.page.isVisible('#sp-past > summary') && !(await s.page.$('.sp-old')) && await s.page.evaluate(() => window.__asked === 0), 'Our past prayer cards is folded, and the list isn’t asked for until it is opened');
+  await s.page.fill('#sp-pt0', 'Typed but not saved'); await open();
+  check(await s.page.inputValue('#sp-pt0') === 'Typed but not saved', 'opening it keeps what was typed in the form');
+  let rows = await s.page.$$eval('.sp-old', l => l.map(e => e.innerText.replace(/\s+/g, ' ')));
+  check(rows.length === 12 && /A hidden point/.test(rows[0]) && /A point with a photo/.test(rows[1]) && /Earlier point number 0/.test(rows[2]) && !rows.some(r => /card in use now/.test(r)), 'newest first, without the card in use, twelve at first');
+  check(/This card was hidden/.test(rows[0]) && !/Secretville/.test(rows[0]), 'a hidden card says so');
+  check(/It had a photo\. Old photos are not kept\./.test(rows[1]) && /Saved by \S+/.test(rows[1]) && !/Saved by/.test(rows[2]), 'a card with a photo says so, and who saved it is named when known');
+  await s.page.click('[data-act="support:pastall"]');
+  rows = await s.page.$$eval('.sp-old', l => l.map(e => e.innerText.replace(/\s+/g, ' ')));
+  const years = await s.page.$$eval('.sp-year', l => l.map(e => e.textContent));
+  check(rows.length === 15 && /somebody gone/.test(rows[14]) && !/Saved by/.test(rows[14]) && years.length > 1 && years.join() === [...years].sort().reverse().join(), 'a button shows the rest, grouped by year; a person not found isn’t named');
+  check(!(await s.page.$('#sp-past input, #sp-past textarea, #sp-past a, #sp-past button')), 'it is read only');
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll('.sp-old')].every(e => e.getBoundingClientRect().right <= window.innerWidth)), 'it fits a phone at 390px');
+  await s.page.click('#sp-past > summary'); await open();
+  check(await s.page.evaluate(() => window.__asked === 1), 'folding and opening again doesn’t ask a second time');
+  await s.page.fill('#sp-pt0', 'A brand new point'); await s.page.click('[data-act="support:savecard"]'); await s.settle(); await s.page.waitForSelector('.sp-old');
+  check(/The card in use now/.test(await s.page.textContent('.sp-old >> nth=0')) && !/A brand new point/.test(await s.page.textContent('#sp-past')), 'after a save, the card just replaced is in the list');
+  await finish(s);
+  s = await session('linda.pillay@example.com', withPast(null, inUse));
+  await s.go('support/card'); await s.settle(); await open();
+  check(/Each time you change your prayer card, the old one is kept here\./.test(await s.page.textContent('#sp-past')) && !(await s.page.$('.sp-old')), 'nothing to show yet: one friendly line');
+  await finish(s);
+  s = await session('grace.ndlovu@example.com', withPast(cards, inUse));
+  await watch(); await s.go('support/card'); await s.settle();
+  check(!(await s.page.$('#sp-past')) && await s.page.evaluate(() => window.__asked === 0), 'a member can’t reach it');
+  await finish(s);
+  }
+
   /* ---------- The prayer circle through Church & Trellis's office (js/office.js, Store.card…/circle…; the stand-in office counts every call) ---------- */
   console.log('The prayer circle through the office:');
   const LINDA = 'linda.pillay@example.com', THANDI = 'thandi.mokoena@example.com', PID = 'demo-church-hub';

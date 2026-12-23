@@ -50,3 +50,17 @@ Came with pull requests 629 and 630. "Change your prayer card" is an older line 
 |---|---|---|---|
 | {n} churches pray for each other | Amasonto angu-{n} ayathandazelana | Iicawe ezingu-{n} ziyathandazelana | Dikereke tse {n} di a rapellana |
 | A church to pray for appears here after your church has sent its own prayer card. | Isonto ongalithandazela livela lapha ngemva kokuba isonto lakho selithumele ikhadi lalo lomthandazo. | Icawe onokuyithandazela ivela apha emva kokuba icawe yakho ithumele ikhadi layo lomthandazo. | Kereke eo le ka e rapellang e hlaha mona ka mora hore kereke ya lona e romele karete ya yona ya thapelo. |
+
+## Our past prayer cards (Subscription → Prayer card)
+
+Added in step `prayer-cards-history-screens` (23 Dec 2026). These lines **are** seen now, without the prayer circle.
+
+| English | isiZulu | isiXhosa | Sesotho |
+|---|---|---|---|
+| Our past prayer cards | Amakhadi ethu omthandazo adlule | Amakhadi ethu omthandazo angaphambili | Dikarete tsa rona tsa thapelo tsa nakong e fetileng |
+| This card was hidden | Leli khadi belifihliwe | Eli khadi belifihliwe | Karete ena e ne e patilwe |
+| It had a photo. Old photos are not kept. | Belinesithombe. Izithombe ezindala azigcinwa. | Belinefoto. Iifoto ezindala azigcinwa. | E ne e na le senepe. Dinepe tsa kgale ha di bolokwe. |
+| Saved by {name} | Lilondolozwe ngu-{name} | Ligcinwe ngu-{name} | E bolokilwe ke {name} |
+| Each time you change your prayer card, the old one is kept here. | Njalo uma nishintsha ikhadi lenu lomthandazo, elidala ligcinwa lapha. | Qho xa nitshintsha ikhadi lenu lomthandazo, elidala ligcinwa apha. | Nako le nako ha le fetola karete ya lona ya thapelo, ya kgale e bolokwa mona. |
+| Show the other {n} | Bonisa amanye angu-{n} | Bonisa amanye ayi-{n} | Bontsha tse ding tse {n} |
+| Couldn’t fetch your past cards just now. Close this and open it again to try. | Asikwazanga ukulanda amakhadi enu adlule manje. Valani lokhu bese nikuvula futhi ukuze nizame. | Asikwazanga ukulanda amakhadi enu angaphambili ngoku. Valani oku nize nikuvule kwakhona ukuze nizame. | Ha rea kgona ho lata dikarete tsa lona tsa nakong e fetileng hona jwale. Kwalang sena, le se bule hape ho leka. |

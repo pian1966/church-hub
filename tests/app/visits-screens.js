@@ -398,6 +398,8 @@ module.exports = async function (ctx) {
   // the Team tab copes with a visitor chosen in Settings, who has no Team record yet
   s = await session('thandi.mokoena@example.com', chosen); await s.go('visits/team'); await s.page.waitForTimeout(600); t = await s.text();
   check(/Megan/.test(t) && /Trained on/.test(t) && !s.errs.length, 'the Team tab lists a visitor who was chosen in Settings' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.page.fill('.v-team-row[data-id="p17"] [data-vt="trained"]', '2026-03-01'); await s.settle(); await s.page.waitForTimeout(500);
+  check(((await s.docsNow())['careTeam/p17'] || {}).trained === '2026-03-01' && (await s.denied()).length === 0, '… and a pastor can type their dates, which makes their Team record' + JSON.stringify(await s.denied()));
   await s.close();
 
   // the Senior Pastor (Rector) may choose the coordinator
@@ -452,12 +454,16 @@ module.exports = async function (ctx) {
     await shot(s, 'take-off-coordinator-' + id); await s.page.evaluate(() => Hub.closeModal()); await s.page.waitForTimeout(200);
     return out;
   };
+  check(await s.page.locator('.v-card[data-id="p19"]').count() === 1 && await s.page.locator('.v-hold').count() === 0, 'the coordinator’s care list shows no safeguarding lock on the person who is kept');
   const withHold = await takeOffWords('p19'), without = await takeOffWords('p20'), may = /A pastor can keep records for longer if they are needed for safeguarding\./;
   check(withHold.moved === without.moved && /kept for the time set in Settings, and they can be put back on the list\./.test(withHold.moved) && may.test(withHold.moved), 'the coordinator reads the same words with and without a hold: the usual ones for the reason, and that a pastor can keep records longer');
   check(withHold.declined === without.declined && /deleted after 30 days\./.test(withHold.declined) && may.test(withHold.declined), '… the same for "Asked not to be listed"');
   check(withHold.check === without.check && may.test(withHold.check), '… and the same in "Please check first"');
   check(![withHold.moved, withHold.declined, withHold.check].some(x => /Nothing is deleted|stays on/.test(x)), '… and nothing there says a hold is on');
   check(!s.errs.length, 'no errors on those windows' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+  s = await session('thandi.mokoena@example.com', held); await s.go('visits'); await s.page.waitForTimeout(600);
+  check(await s.page.locator('.v-card[data-id="p19"] .v-hold').count() === 1 && await s.page.locator('.v-card[data-id="p20"] .v-hold').count() === 0, 'a pastor sees the safeguarding lock on the person who is kept, and on nobody else');
   await s.close();
 
   // ================= step 6: the overview, the map, the graphs and the reports (part 2) =================
@@ -707,5 +713,40 @@ module.exports = async function (ctx) {
   await s.page.click('#v-undo [data-v-undo]'); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow();
   check((d['careTeam/p17'] || {}).renew === '2027-02-01' && d['careTeam/p17'].state === 'break', '… and Undo puts the old date back');
   check(!s.errs.length, 'no errors on the Team tab' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+
+  // ---- saves that used to stop half-way: the Team tab and the communion assistants ----
+  s = await session('thandi.mokoena@example.com', seed2); await s.go('visits/team'); await s.page.waitForTimeout(700);
+  const team = async () => (((await s.docsNow())['settings/church'].carers || {}).visits || []).join();
+  const wait = async () => { await s.settle(); await s.page.waitForTimeout(500); };
+  const undo = async () => { await s.page.click('#v-undo [data-v-undo]'); await wait(); };
+  const bar = () => s.page.locator('#v-undo [data-v-undo]').isVisible();
+  // nothing saved (as when viewing only): no Team record and no message
+  await s.page.evaluate(() => { window.realSet = Store.setSettings; Store.setSettings = () => {}; });
+  await pick(s, 'vteam', 'david smi'); await wait();
+  check(!(await s.docsNow())['careTeam/p18'] && !(await bar()) && !s.errs.length, 'when the setting is not saved, nothing else is written and no Undo is offered');
+  await s.page.evaluate(() => { Store.setSettings = window.realSet; }); await s.go('visits/team'); await s.page.waitForTimeout(500);
+  await pick(s, 'vteam', 'david smi'); await wait();
+  let rec = (await s.docsNow())['careTeam/p18'] || {};
+  check(await team() === 'p17,p18' && rec.state === 'active' && rec.since === today, 'a pastor appoints a visitor on the Team tab, and their Team record is made' + JSON.stringify(await s.denied()));
+  check(await bar() && /is on the team/.test(await s.page.textContent('#v-undo')) && await s.page.locator('.v-team-row[data-id="p18"]').count() === 1, '… with Undo, and they show at once');
+  await undo();
+  check(await team() === 'p17' && await s.page.locator('.v-team-row[data-id="p18"]').count() === 0, '… and Undo takes them off again');
+  const takeOff = '.v-team-row[data-id="p17"] [data-act="visits:teamremove"]';
+  await s.page.click(takeOff); await s.page.click(takeOff); await wait();
+  check(await team() === '' && await bar() && await s.page.locator('.v-team-row').count() === 0, 'taking someone off the team saves, shows at once and offers Undo');
+  await undo();
+  check(await team() === 'p17' && await s.page.locator('.v-team-row[data-id="p17"]').count() === 1, '… and Undo puts them back');
+  await s.go('settings/visits'); await s.page.waitForTimeout(700);
+  const comm = async () => ((await s.docsNow())['settings/church'].communionIds || []).join();
+  await pick(s, 'vcomm', 'david smi'); await wait();
+  check(await comm() === 'p15,p18' && await bar() && await s.page.locator('[data-act="visits:commoff"]').count() === 2, 'adding a communion assistant saves, shows at once and offers Undo');
+  await undo();
+  check(await comm() === 'p15' && await s.page.locator('[data-act="visits:commoff"]').count() === 1, '… and Undo takes them off');
+  await s.page.click('[data-act="visits:commoff"][data-id="p15"]'); await wait();
+  check(await comm() === '' && await bar(), 'removing a communion assistant saves and offers Undo');
+  await undo();
+  check(await comm() === 'p15', '… and Undo puts them back');
+  check(!s.errs.length && (await s.denied()).length === 0, 'no page errors and nothing refused' + (s.errs.length ? ': ' + s.errs[0] : JSON.stringify(await s.denied())));
   await s.close();
 };

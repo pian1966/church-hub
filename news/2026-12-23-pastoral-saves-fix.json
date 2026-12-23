@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin", "senior"],
+  "app": "visits",
+  "text": {
+    "en": "Pastoral care: adding or taking off a visitor and the settings now finish saving and offer Undo. Only pastors see the safeguarding lock.",
+    "af": "Pastorale sorg: om ’n besoeker by te voeg of te verwyder en die instellings stoor nou klaar en bied Ontdoen. Net pastore sien die beskermingslot.",
+    "zu": "Ukwelusa: ukwengeza noma ukususa isivakashi nezilungiselelo manje kuyaqeda ukulondoloza futhi kunikeza ukuhlehlisa. Abefundisi kuphela ababona ukhiye wokuvikela.",
+    "xh": "Ukwalusa: ukongeza okanye ukususa umtyeleli neesetingi ngoku kuyagqiba ukugcina kwaye kunikezela ngokubuyisela. Ngabefundisi kuphela ababona isitshixo sokhuseleko.",
+    "st": "Tlhokomelo ya boruti: ho eketsa kapa ho tlosa moeti le disetting di se di qeta ho boloka mme di fana ka ho etsolla. Ke baruti feela ba bonang senotlelo sa tshireletso."
+  }
+}

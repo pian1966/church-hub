@@ -63,3 +63,5 @@ span.tm-chip { cursor: default; }
 .crew-lineup { margin: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted, inherit); }
 @media print { .tm-chips, .tm-bar { display: none !important; } }
 @media print { #print-only.roster tr.ro-teamline th, #print-only.roster tr.ro-teamline td { font-weight: 700; } }
+/* The team window: the two rarer choices wait under More options */
+.tm-more { margin-top: 14px; } .tm-more > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }

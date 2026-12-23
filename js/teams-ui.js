@@ -102,12 +102,18 @@
     opts = opts || {};
     var may = H.can('rosters.lineups', dp.id), all = teamsOf(dp.id), list = opts.slot ? all.filter(function (g) { return (g.times || []).indexOf(opts.slot) >= 0; }) : all;
     var asks = asksFor(dp.id, '');
-    if (!all.length && !may && !asks.length) return '';
+    if (!all.length && !asks.length) return '';   // no team yet: only the quiet link at the department's foot (groupLink)
     return '<div class="tm-strip" data-dept="' + esc(dp.id) + '"><p class="team-who-h"><b>' + T('Teams') + '</b></p>' +
-      (all.length ? '' : '<p class="hint">' + T('People who always serve together, such as a band.') + '</p>') +
       (list.length ? '<div class="tm-cards">' + list.map(function (g) { return card(g, d, may); }).join('') + '</div>' : '') +
       (asks.length ? '<div class="tm-cards">' + asks.map(function (o) { return '<article class="tm-card tm-newask">' + askBlock(o, may) + '</article>'; }).join('') + '</div>' : '') +
       (may ? '<button class="btn small" data-act="rosters:tmnew" data-id="' + esc(dp.id) + '">' + H.icon(H.ICON.plus, 16) + T('New team') + '</button>' : '') + '</div>';
+  }
+
+  /** "Group people into a team", at the foot of a department with no team – only once it has people in positions, for whoever may set one up. */
+  function groupLink(dp, d) {
+    if (!H.can('rosters.lineups', dp.id) || teamsOf(dp.id).length || asksFor(dp.id, '').length) return '';
+    var h = holders(dp, d), any = S.find('positions', function (p) { return p.teamId === dp.id; }).some(function (p) { return Object.keys(h.by[p.id] || {}).length; });
+    return any ? '<p class="tm-group-link"><button type="button" class="link" data-act="rosters:tmnew" data-id="' + esc(dp.id) + '">' + T('Group people into a team') + '</button></p>' : '';
   }
 
   /* ---------- the New team window (and the same window for changing a team: it saves as you go) ---------- */
@@ -160,7 +166,8 @@
     var rows = ps.map(function (p) {
       var ids = Object.keys(h.by[p.id] || {}).sort(function (a, b) { var x = shortOf(h.people[a]), y = shortOf(h.people[b]); return x < y ? -1 : x > y ? 1 : 0; });
       return '<div class="tm-pos"><p class="tm-posn"><b>' + esc(p.name) + '</b></p>' + (ids.length ? '<div class="pchips">' + ids.map(function (id) {
-        var k = h.by[p.id][id], note = R.onBreak(k, p, H.today()) ? T('Taking a break') : k.frequency === 'emergency' ? T('Emergency only') : k.trainee ? T('learning') : '';
+        var k = h.by[p.id][id], backup = tw.times.length ? tw.times.every(function (t) { return R.freqAt(k, t, H.today()) === 'emergency'; }) : k.frequency === 'emergency';
+        var note = R.onBreak(k, p, H.today()) ? T('Taking a break') : backup ? T('Emergency only') : k.trainee ? T('learning') : '';
         return chip(seatOn(id, p.id), 'tmseat', ' data-id="' + esc(id) + '" data-p="' + esc(p.id) + '"', esc(shortOf(h.people[id])), note);
       }).join('') + '</div>' : '<p class="hint">' + T('No one yet.') + '</p>') + '</div>';
     }).join('');
@@ -177,12 +184,13 @@
       (tw.pick ? '<p class="hint" style="margin-bottom:0">' + T('Tap the Sundays the team serves.') + '</p><div class="pchips">' + [1, 2, 3, 4, 5].map(function (n) {
         return chip(tw.weeks.indexOf(String(n)) >= 0, 'tmweek', ' data-v="' + n + '"', esc(ord(n)));
       }).join('') + '</div>' : '') +
+      '<details class="tm-more"' + (tw.more ? ' open' : '') + '><summary>' + T('More options') + '</summary>' +
       '<p class="tm-q"><b>' + T('If someone is away') + '</b></p><div class="tm-opts">' + AWAY.map(function (x) {
         return '<button type="button" class="tm-opt' + (tw.ifAway === x[0] ? ' on' : '') + '" aria-pressed="' + (tw.ifAway === x[0]) + '" data-act="rosters:tmaway" data-v="' + x[0] + '"><b>' + esc(T(x[1])) + '</b><small>' + esc(T(x[2])) + '</small></button>';
       }).join('') + '</div>' +
       '<p class="tm-q"><b>' + T('Band leader') + '</b></p><div class="pchips">' + chosen.map(function (id) {
         return chip(tw.leaderId === id, 'tmlead', ' data-id="' + esc(id) + '"', esc((tw.seats.filter(function (s) { return s.id === id; })[0] || {}).n || personName(id)));
-      }).join('') + chip(!tw.leaderId, 'tmlead', ' data-id=""', esc(T('Nobody'))) + '</div>' + '<p class="hint">' + esc(T('A band leader has no extra rights. Department leaders make the roster.')) + '</p>';
+      }).join('') + chip(!tw.leaderId, 'tmlead', ' data-id=""', esc(T('Nobody'))) + '</div>' + '<p class="hint">' + esc(T('A band leader has no extra rights. Department leaders make the roster.')) + '</p></details>';
     var shown = d ? tmIssues(d) : [];
     if (shown.length) body += '<p class="tm-warn">⚠ ' + esc(shown[0].text) + '</p>';
     var title = isNew ? T('New team') : tw.name || T('Change team');
@@ -193,6 +201,9 @@
       : '<div class="dlg-foot"><button class="btn primary" data-act="rosters:tmdone">' + T('Done') + '</button></div>';
     H.modal(H.dialogHead(title, dp.name) + '<div class="dlg-body tm-win">' + menu + body + '</div>' + foot, title);
   }
+  if (typeof document !== 'undefined') document.addEventListener('toggle', function (ev) {   // More options stays open when the window redraws
+    var d = ev.target; if (tw && d && d.matches && d.matches('#modal details.tm-more')) tw.more = d.open;
+  }, true);
   /** The amber lines for the team in the window, from what the data says as it is saved (not for a team not saved yet). */
   function tmIssues(d) {
     if (!tw || !tw.id) return [];
@@ -651,7 +662,7 @@
     return '<p class="msg-body">' + esc(m.body || '') + '</p>' + (href ? '<p style="margin:8px 0 0"><a class="btn small" href="' + href + '">' + T('Open the team’s card') + '</a></p>' : '');
   }
 
-  window.TeamsUI = {
+  window.TeamsUI = { groupLink: groupLink,
     askNote: askNote, actions: actions, strip: strip, meCards: meCards, withTeam: withTeam, withLine: withLine, serveLine: serveLine, personTeams: personTeams, rhythm: rhythm,
     dateChips: dateChips, hasChips: hasChips, suggestLines: suggestLines, checkText: checkText, inTeams: inTeams, crewTeam: crewTeam, dayNote: dayNote,
     setHelpers: function (h) { help = h || {}; },

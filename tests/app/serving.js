@@ -116,7 +116,7 @@ module.exports = async function (ctx) {
     'serveOffers/oStop': { personId: 'p10', positionId: 'door', kind: 'stop', frequency: '', times: [], note: '', status: 'waiting', createdAt: '2026-10-01 09:00' } });
   s = await session('sipho.dlamini@example.com', seed);
   await s.go('rosters/teams'); await s.page.waitForSelector('[data-act="rosters:offeryes"][data-id="so3"]');
-  check(/every 2 weeks at 5pm \(now monthly at 10am, 5pm\)/.test(await s.text()), 'an offer about one service names it, and how they serve now');
+  check(/[^·]+· 5pm: every 2 weeks \(now once a month\)/.test(await s.page.$eval('.offer-item:has([data-id="so3"])', e => e.querySelector('small').textContent)), 'an offer about one service names it (position · service), and how often they serve there now');
   // Johan serves less at 10am while his request waits, on his own phone: a yes to 5pm keeps that
   await s.page.evaluate(() => { const d = window.__fake.docs['skills/kp23prayer']; d.frequency = 'quarterly'; d.updatedAt = '2027-01-01 09:00'; window.__fake.redeliver(); }); await sleep(s, 300);
   await s.page.click('[data-act="rosters:offeryes"][data-id="so3"]'); await s.settle(); docs = await s.docsNow();

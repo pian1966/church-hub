@@ -33,8 +33,8 @@ module.exports = async function (ctx) {
   await s.go('rosters/setup'); await s.settle();
   check(!!(await s.page.$('#cf-panel')) && /No conflicts yet/.test(await s.page.textContent('#cf-panel')) && !!(await s.page.$('#cf-panel [data-act="rosters:cfadd"]')), '25 the Conflicts panel on Set up: one friendly line and the main button, Add a conflict');
   await s.go('rosters/teams'); await s.settle();
-  await s.page.click('details.row-menu:has([data-act="rosters:cfpos"][data-p="tea"]) > summary');                                  // tap 1: the position’s ⋯
-  await s.page.click('[data-act="rosters:cfpos"][data-p="tea"]');                                                                    // tap 2: Conflicts with…
+  await s.page.click('.pos-more[data-p="tea"]');                                                                                     // tap 1: the position’s ☰ (Position settings)
+  await s.page.click('#modal [data-act="rosters:cfpos"][data-p="tea"]');                                                                    // tap 2: Conflicts with…
   await s.page.waitForSelector('#modal .cf-win');
   check(/Conflicts with/.test(await s.page.textContent('#modal')) && /Tea & coffee/.test(await s.page.textContent('#modal')) && (await s.page.$$('#modal .pchip')).length === 10, '25 the window names the position and shows every other position as a chip, grouped by department (10)');
   await s.page.click('#modal [data-act="rosters:cftoggle"][data-a="tea"][data-b="door"]');                                           // tap 3: a chip
@@ -47,7 +47,7 @@ module.exports = async function (ctx) {
   check(pairs.length === 1 && /Door/.test(pairs[0]) && /Tea & coffee/.test(pairs[0]), '25 the Conflicts panel lists the pair once (' + pairs.join(' | ') + ')');
   // Position window on the other side: it shows the same pair set, and tapping again clears it
   await s.go('rosters/teams'); await s.settle();
-  await s.page.click('details.row-menu:has([data-act="rosters:cfpos"][data-p="door"]) > summary'); await s.page.click('[data-act="rosters:cfpos"][data-p="door"]'); await s.page.waitForSelector('#modal .cf-win');
+  await s.page.click('.pos-name[data-p="door"]'); await s.page.click('#modal [data-act="rosters:cfpos"][data-p="door"]'); await s.page.waitForSelector('#modal .cf-win');
   check(await s.page.getAttribute('#modal [data-a="door"][data-b="tea"]', 'aria-pressed') === 'true', '25 the other position shows it too');
   await s.page.click('#modal [data-a="door"][data-b="tea"]'); await s.page.waitForFunction(() => document.querySelector('#modal [data-b="tea"][aria-pressed="false"]')); await s.settle(); docs = await s.docsNow();
   check(!clashOf(docs, 'tea').includes('door') && !clashOf(docs, 'door').includes('tea'), '25 tapping again clears it, on both positions');
@@ -82,7 +82,7 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('#cf-panel')) && !(await s.page.$('#cf-switch')) && !(await s.page.$('.cf-cover')), '26 a Roster coordinator sees the Conflicts panel without the switch or the Happy to cover list');
   await finishQuiet(s);
   s = await session('tim.jacobs@example.com', base()); await s.go('rosters/teams'); await s.settle();
-  check(!(await s.page.$('#cf-panel')) && !(await s.page.$('[data-act="rosters:cfpos"]')), '26 a department’s leader and a volunteer see no Conflicts panel and no Conflicts with…');
+  check(!(await s.page.$('#cf-panel')) && !(await s.page.$('[data-act="rosters:cfpos"]')) && !(await s.page.$('[data-act="rosters:posset"]')), '26 a department’s leader and a volunteer see no Conflicts panel, no Position settings and no Conflicts with…');
   await finishQuiet(s);
 
   /* ---------- 27: Me → Serving ---------- */
@@ -216,7 +216,7 @@ module.exports = async function (ctx) {
     const w1 = await s.page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, panel: !!document.querySelector('#cf-panel') }));
     check(w1.panel && w1.sw <= w1.cw + 1, '32 ' + lang + ' at 390px: the Conflicts panel fits the screen (' + w1.sw + ' of ' + w1.cw + ')');
     await s.go('rosters/teams'); await s.settle();
-    await s.page.click('details.row-menu:has([data-act="rosters:cfpos"][data-p="tea"]) > summary'); await s.page.click('[data-act="rosters:cfpos"][data-p="tea"]'); await s.page.waitForSelector('#modal .cf-win');
+    await s.page.click('.pos-more[data-p="tea"]'); await s.page.click('#modal [data-act="rosters:cfpos"][data-p="tea"]'); await s.page.waitForSelector('#modal .cf-win');
     const w2 = await s.page.evaluate(() => { const m = document.querySelector('#modal'); const r = m.getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, over: m.scrollWidth > m.clientWidth + 1, r: r.width }; });
     check(w2.sw <= w2.cw + 1 && !w2.over, '32 ' + lang + ' at 390px: the Conflicts with window fits');
     await s.page.click('#modal [data-act="hub:close"]');

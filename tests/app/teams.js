@@ -236,6 +236,19 @@ module.exports = async function (ctx) {
   check(!/Offers to serve/.test(await text(s)) || !/Elsa/.test((await s.page.evaluate(() => (document.querySelector('.offers-panel') || {}).innerText || ''))), '…and not among the ordinary offers to serve');
   await finish(s);
 
+  /* a department with no team: one quiet link at its foot, and only once it has people in positions; no strip */
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
+  const quiet = await s.page.$$eval('.team-panel', els => els.map(e => ({ id: e.dataset.sort, strip: !!e.querySelector('.tm-strip'), link: !!e.querySelector('.tm-group-link [data-act="rosters:tmnew"]'), people: !!e.querySelector('.pos-names') })));
+  check(quiet.filter(q => !q.strip).length > 0 && quiet.every(q => q.strip ? !q.link : q.link === q.people) && quiet.some(q => !q.strip && q.link), 'a department with no team shows the link and no strip (' + quiet.map(q => q.id + (q.strip ? ' strip' : q.link ? ' link' : ' -')).join(', ') + ')');
+  const g = quiet.filter(q => q.link)[0];
+  await s.page.click('.team-panel[data-sort="' + g.id + '"] .tm-group-link button'); await s.page.waitForSelector('#tm-name');
+  check(/New team/.test(await modalText(s)) && !(await s.page.isVisible('#modal [data-act="rosters:tmaway"]')) && !(await s.page.isVisible('#modal [data-act="rosters:tmlead"]')), '…it opens New team, with If someone is away and Band leader folded away');
+  await s.page.click('#modal details.tm-more > summary');
+  await s.page.click('#modal .pchip.svc');
+  check(await s.page.isVisible('#modal [data-act="rosters:tmaway"]') && await s.page.isVisible('#modal [data-act="rosters:tmlead"]'), '…under More options, which stays open while the window redraws');
+  await finish(s);
+
   /* a new team in six taps and no typing (test 49) */
   s = await session('linda.pillay@example.com', seedDocs());
   await s.go('rosters/teams'); await s.page.waitForSelector('.tm-strip'); taps = 0;

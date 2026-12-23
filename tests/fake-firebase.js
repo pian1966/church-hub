@@ -219,6 +219,13 @@
       && isMe(c, d.updatedBy) && (d.askedAt === undefined || Number.isInteger(d.askedAt))
       && typeof d.personId === 'string' && !!d.personId && ['pending', 'accepted', 'declined'].indexOf(d.status) >= 0 && (d.reason === undefined || (typeof d.reason === 'string' && d.reason.length <= 300));
   }
+  /* Serving together (firestore.rules groups: asks, leaves) */
+  function textOf(v, n, need) { return v === undefined ? !need : typeof v === 'string' && v.length <= n && (!need || v.length > 0); }
+  function asksTogether(c, d) { return mine(c, d.byId) && d.memberIds.indexOf(d.byId) >= 0 && Array.isArray(d.memberIds) && d.memberIds.length <= 12 && textOf(d.byName, 80); }
+  function leavesGroup(c, b, a) {
+    var was = b.memberIds, now = a.memberIds, gone = was.filter(function (x) { return now.indexOf(x) < 0; });
+    return is(c, ANY) && onlyChanges(b, a, ['memberIds', 'updatedAt', '_at']) && now.every(function (x) { return was.indexOf(x) >= 0; }) && now.length === was.length - 1 && gone.length === 1 && meIn(c, gone);
+  }
   /* Teams (groups with kind lineup; firestore.rules groups okLineup) */
   function isLineup(d) { return !!d && d.kind === 'lineup'; }
   function okLineup(d) {
@@ -1154,10 +1161,16 @@
         if (op !== 'create' && op !== 'delete' && isLineup(a) !== team) return false;
         if (team && op !== 'delete') return okLineup(a) && (rosterer(c) || (is(c, ANY) && (op === 'create' || a.teamId === b.teamId) && rostersTeam(c, a.teamId)
           && (a.memberIds || []).every(function (m) { return ((docs['teamPools/' + a.teamId] || {}).ids || []).indexOf(m) >= 0; })));
-        if (rosterer(c)) return true;
-        if (!is(c, ANY)) return false;
-        if (team) return rostersTeam(c, b.teamId);
-        return (op === 'create' || meIn(c, b.memberIds)) && (op === 'delete' || meIn(c, a.memberIds));
+        if (op === 'delete') return rosterer(c) || (is(c, ANY) && (team ? rostersTeam(c, b.teamId)
+          : b.kind === 'together' && (isMe(c, b.byId) || (b.memberIds.length < 3 && meIn(c, b.memberIds)))));
+        // Serving together: the church office; the person who asked (byId, who stays in it: asks); anyone in it takes only themselves out (leaves)
+        return a.kind === 'together' && (rosterer(c) || ((op === 'create' || (a.byId || '') === (b.byId || '')) && asksTogether(c, a)) || (op !== 'create' && leavesGroup(c, b, a)));
+      } },
+    // Keep apart (firestore.rules apart): the church office only; a member may send a private request (otherId) and never read, change or remove it
+    apart: { read: function (c) { return rosterer(c); }, list: function (c) { return rosterer(c); },
+      write: function (c, op, id, b, a) {
+        return rosterer(c) || (op === 'create' && mine(c, a.personId) && onlyKeys(a, ['personId', 'otherId', 'note', 'createdAt'])
+          && textOf(a.otherId, 40, true) && textOf(a.note, 300) && textOf(a.createdAt, 40));
       } },
     customGroups: { read: function (c, id, d) { return is(c, ['admin']) || (is(c, ANY) && !!d && (d.visibility === 'church' || meIn(c, d.memberIds || []))); },
       write: function (c, op, id, b, a) {

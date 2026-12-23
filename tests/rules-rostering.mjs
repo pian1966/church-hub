@@ -888,9 +888,8 @@ export default async function (x) {
     // a member reads the team they are in, and can't change or delete it
     await can(vol.doc('groups/lnA').get()); await can(mate.doc('groups/lnA').get()); await cannot(visitor.doc('groups/lnA').get());
     await cannot(vol.doc('groups/lnA').update({ name: 'Our band' })); await cannot(vol.doc('groups/lnA').delete());
-    // a family group works exactly as today for its members
-    await can(vol.doc('groups/gfam').update({ name: 'Family (8am)' })); await can(vol.doc('groups/gfam2').set({ name: 'Us', kind: 'together', strength: 'must', memberIds: ['p51', 'p53'] }));
-    await can(vol.doc('groups/gfam2').delete());
+    // a family group from before "who asked" was kept: its members read it, and change nothing but themselves (the S2 tests below)
+    await can(vol.doc('groups/gfam').get()); await cannot(vol.doc('groups/gfam').update({ name: 'Family (8am)' }));
     // a serving group never becomes a team, a team never a serving group, and a leader never moves a team to another department
     await cannot(rosters.doc('groups/gfam').update({ kind: 'lineup', teamId: 'rband', seats: [], every: 'weekly' }));
     await cannot(lead.doc('groups/gfam').update(L()));
@@ -1141,5 +1140,128 @@ export default async function (x) {
     for (const w of ['', 'two', 'week', 'Half', 6, null]) await cannot(rosters.doc('rosterConfig/main').set({ rosterEvery: w }, { merge: true }));
     await cannot(leader.doc('rosterConfig/main').set({ rosterEvery: 'year' }, { merge: true })); await cannot(pastor.doc('rosterConfig/main').set({ rosterEvery: 'year' }, { merge: true }));
   });
+  }
+
+  /* ---------- Serving together, Keep apart and a private request (step S2; docs/architecture/handover/serving-together-privacy-design.md 8) ---------- */
+  {
+  await seed({
+    'settings/church': Object.assign({}, church, { seniorPastorId: 'g70' }),
+    'people/g70': person('g70', 'Staff'), 'roles/grector@example.com': { role: 'pastor', personId: 'g70' },                       // the Rector, without the roster tick
+    'people/g71': person('g71', 'Staff'), 'roles/gtick@example.com': { role: 'pastor', personId: 'g71', can: ['rosters'] },      // a Pastor with it
+    'people/g1': person('g1'), 'roles/g1@example.com': { role: 'member', personId: 'g1' }, 'people/g2': person('g2'), 'roles/g2@example.com': { role: 'member', personId: 'g2' },
+    'people/g3': person('g3', 'Attender'), 'roles/g3@example.com': { role: 'member', personId: 'g3' }, 'people/g4': person('g4'), 'roles/g4@example.com': { role: 'member', personId: 'g4' },
+    'people/g5': person('g5'), 'people/g6': person('g6'), 'people/g7': person('g7'), 'roles/gcouple@example.com': { role: 'member', personId: 'g5', also: ['g6'] },
+    'roles/gfour@example.com': { role: 'member', personId: 'g5', also: ['g6', 'g3', 'g7'] },                                     // g7 is the fourth on one sign-in
+    'people/g8': person('g8'), 'roles/glead@example.com': { role: 'member', personId: 'g8' },
+    'teams/gdept': { name: 'Welcome desk', leaderIds: ['g8'], rosteredBy: 'leaders' }, 'teamPools/gdept': { ids: ['g1', 'g2', 'g8'], people: [], skills: [], away: [], groups: [] }
+  });
+  const rector = user('grector@example.com'), tick = user('gtick@example.com'), one = user('g1@example.com'), two = user('g2@example.com'), three = user('g3@example.com'), out = user('g4@example.com');
+  const couple = user('gcouple@example.com'), four = user('gfour@example.com'), leader = user('glead@example.com');
+  const office = { admin, rosters, tick }, others = { one, two, out, couple, leader, pastor, kids, rector };
+  const APART = { kind: 'apart', name: 'Made-up', memberIds: ['g1', 'g2'], note: 'A made-up note', createdAt: 'x', updatedAt: 'x' };
+  const G = (o) => Object.assign({ kind: 'together', name: 'Friends', strength: 'prefer', memberIds: ['g1', 'g2', 'g3'], note: '', byId: 'g1', byName: 'A g1', askedAt: '2026-12-23' }, o);
+  const R = (o) => Object.assign({ personId: 'g1', otherId: 'g2', note: 'A made-up reason', createdAt: '2026-12-23 10:00' }, o);
+  const inIt = (db, pid) => db.collection('groups').where('memberIds', 'array-contains', pid).get();
+  const fresh = (o) => seed({ 'groups/gt': G(o) });
+
+  await t('Keep apart (S2): read by nobody but the church office – not the people in it, a leader, a Pastor without the roster tick, Children’s ministry or the Rector', async () => {
+    await seed({ 'apart/ka1': APART });
+    for (const k of Object.keys(others)) { await cannot(others[k].doc('apart/ka1').get()); await cannot(others[k].collection('apart').get()); await cannot(others[k].doc('apart/none').get()); }
+    for (const db of [one, two]) await cannot(db.collection('apart').where('memberIds', 'array-contains', db === one ? 'g1' : 'g2').get());
+    for (const k of Object.keys(office)) { await can(office[k].doc('apart/ka1').get()); await can(office[k].collection('apart').get()); }
+  });
+  await t('Keep apart (S2): made, changed and deleted by the church office only', async () => {
+    for (const k of Object.keys(others)) {
+      await cannot(others[k].doc('apart/kb_' + k).set(APART)); await cannot(others[k].doc('apart/ka1').update({ name: 'Ours' }));
+      await cannot(others[k].doc('apart/ka1').update({ memberIds: ['g1', 'g4'] })); await cannot(others[k].doc('apart/ka1').delete());
+    }
+    for (const k of Object.keys(office)) { const d = office[k].doc('apart/kc_' + k); await can(d.set(APART)); await can(d.update({ memberIds: ['g1', 'g3'], updatedAt: 'y' })); await can(d.delete()); }
+  });
+  await t('Keep apart (S2): nobody can make one in groups any more, nor turn a together group into one – the church office too', async () => {
+    await fresh();
+    for (const k of Object.keys(office).concat(Object.keys(others))) {
+      const db = office[k] || others[k];
+      await cannot(db.doc('groups/old_' + k).set(G({ kind: 'apart', strength: 'must', byId: { one: 'g1', two: 'g2', out: 'g4', couple: 'g5', leader: 'g8' }[k] || 'g1', memberIds: ['g1', 'g2', 'g4', 'g5', 'g8'] })));
+      await cannot(db.doc('groups/gt').update({ kind: 'apart' })); await cannot(db.doc('groups/gt').update({ kind: '' }));
+    }
+    await cannot(one.doc('groups/nokind').set({ name: 'No kind', memberIds: ['g1', 'g2'], byId: 'g1', byName: 'A g1' }));
+  });
+  await t('Keep apart (S2): one still in groups from before – its members can’t change or leave it; the church office moves it in one write, with the note for other devices', async () => {
+    await seed({ 'groups/oldka': Object.assign({ strength: 'must' }, APART) });
+    await cannot(one.doc('groups/oldka').update({ name: 'Ours' })); await cannot(one.doc('groups/oldka').update({ memberIds: ['g2'] })); await cannot(one.doc('groups/oldka').update({ kind: 'together' })); await cannot(one.doc('groups/oldka').delete());
+    const move = (db) => { const b = db.batch(); b.set(db.doc('apart/oldka'), APART); b.delete(db.doc('groups/oldka')); b.set(db.doc('gone/groups~oldka'), { c: 'groups', id: 'oldka', _at: x.at() }); return b.commit(); };
+    await cannot(move(one)); await cannot(move(pastor)); await can(move(rosters));
+    await cannot(one.doc('apart/oldka').get()); await can(rosters.doc('apart/oldka').get()); await can(rosters.doc('apart/oldka').delete());
+  });
+  await t('Reading groups is unchanged (S2): “every group I am in”, a Pastor’s and Children’s ministry’s whole list, a leader’s teams – also with a Keep apart group still in the list', async () => {
+    await seed({ 'groups/oldkb': Object.assign({ strength: 'must' }, APART), 'groups/gt': G() });
+    await can(inIt(one, 'g1')); await can(inIt(two, 'g2')); await can(inIt(couple, 'g5')); await can(inIt(four, 'g7')); await cannot(inIt(one, 'g2')); await cannot(one.collection('groups').get());
+    for (const db of [admin, rosters, pastor, kids, tick, rector]) await can(db.collection('groups').get());
+    await can(leader.collection('groups').where('kind', '==', 'lineup').where('teamId', '==', 'gdept').get()); await cannot(leader.collection('groups').get());
+    await can(one.doc('groups/gt').get()); await cannot(out.doc('groups/gt').get());
+    await can(admin.doc('groups/oldkb').delete());
+  });
+
+  await t('a private request (S2): a member sends one for themselves, with or without a reason, and nothing more in it', async () => {
+    await can(one.doc('apart/rq1').set(R())); await can(one.doc('apart/rq2').set(R({ note: '' }))); const bare = R(); delete bare.note; await can(one.doc('apart/rq3').set(bare));
+    await can(four.doc('apart/rq4').set(R({ personId: 'g7' }))); await can(three.doc('apart/rq5').set(R({ personId: 'g3', note: 'x'.repeat(300) })));   // the fourth on one sign-in; an attendee, the longest reason
+    const no = (o) => cannot(one.doc('apart/rqx').set(R(o)));
+    await no({ personId: 'g2', otherId: 'g1' }); await no({ personId: 'g4' }); await no({ personId: '' }); await no({ status: 'waiting' }); await no({ memberIds: ['g1', 'g2'] }); await no({ kind: 'apart' });
+    await no({ note: 'x'.repeat(301) }); await no({ note: 7 }); await no({ otherId: '' }); await no({ otherId: ['g2'] }); await no({ otherId: 'x'.repeat(41) }); await no({ createdAt: 'x'.repeat(41) });
+    const none = R(); delete none.otherId; await cannot(one.doc('apart/rqx').set(none)); const nobody = R(); delete nobody.personId; await cannot(one.doc('apart/rqx').set(nobody));
+    await cannot(user('stranger@example.com').doc('apart/rqx').set(R()));
+  });
+  await t('a private request (S2): the sender can’t read, list, change, delete or send it again; nor can the person named or anyone else', async () => {
+    await cannot(one.doc('apart/rq1').get()); await cannot(one.collection('apart').where('personId', '==', 'g1').get()); await cannot(one.doc('apart/rq1').update({ note: 'More' })); await cannot(one.doc('apart/rq1').delete());
+    await cannot(one.doc('apart/rq1').set(R())); await cannot(one.doc('apart/rq1').set(R({ note: 'Again' })));             // an id that exists: refused
+    await cannot(two.doc('apart/rq1').get()); await cannot(two.collection('apart').where('otherId', '==', 'g2').get()); await cannot(two.doc('apart/rq1').delete());
+    for (const db of [leader, pastor, kids, rector]) { await cannot(db.doc('apart/rq1').get()); await cannot(db.collection('apart').where('otherId', '==', 'g2').get()); }
+  });
+  await t('a private request (S2): the church office reads and answers it – the Keep apart group made and the request deleted in one write, or only deleted', async () => {
+    await can(rosters.doc('apart/rq1').get()); await can(tick.doc('apart/rq2').get()); await can(admin.collection('apart').get());
+    const b = rosters.batch(); b.set(rosters.doc('apart/kd'), Object.assign({}, APART, { name: '', note: '' })); b.delete(rosters.doc('apart/rq1')); await can(b.commit());
+    await can(tick.doc('apart/rq2').delete()); await can(admin.doc('apart/rq3').delete()); await cannot(one.doc('apart/kd').get());
+  });
+
+  await t('serve with (S2): a member asks for a group they are in, as its asker, with at most 12 people', async () => {
+    const many = (n) => ['g1'].concat(Array.from({ length: n - 1 }, (_, i) => 'x' + i));
+    await can(one.doc('groups/ga1').set(G())); await can(one.doc('groups/ga2').set(G({ memberIds: many(12) }))); await can(four.doc('groups/ga3').set(G({ byId: 'g7', memberIds: ['g7', 'g1'] })));
+    const no = (o) => cannot(one.doc('groups/gax').set(G(o)));
+    await no({ byId: 'g2' }); await no({ byId: '' }); await no({ memberIds: ['g2', 'g3'] }); await no({ memberIds: many(13) }); await no({ byName: 'x'.repeat(81) }); await no({ memberIds: 'g1' });
+    const none = G(); delete none.byId; await cannot(one.doc('groups/gax').set(none));
+    await can(rosters.doc('groups/ga4').set(G({ byId: 'p05', memberIds: ['g2', 'g3'] }))); await can(admin.doc('groups/ga4').update({ name: 'Family' })); await can(tick.doc('groups/ga4').delete());   // the church office: any group
+  });
+  await t('serve with (S2): the asker changes and deletes their group, and stays its asker', async () => {
+    await fresh();
+    await can(one.doc('groups/gt').update({ memberIds: ['g1', 'g2', 'g4'], updatedAt: 'y' })); await can(one.doc('groups/gt').update({ strength: 'must', name: 'Us', note: 'Made-up', updatedAt: 'y' }));
+    await cannot(one.doc('groups/gt').update({ byId: 'g2' })); await cannot(one.doc('groups/gt').update({ byId: x.del() })); await cannot(one.doc('groups/gt').update({ memberIds: ['g1'].concat(Array.from({ length: 12 }, (_, i) => 'x' + i)) }));
+    await cannot(one.doc('groups/gt').update({ memberIds: ['g2', 'g4'], name: 'Theirs' }));                             // out of it, and still changing it
+    await can(one.doc('groups/gt').delete());
+  });
+  await t('serve with (S2): someone else in the group changes nothing', async () => {
+    await fresh(); const no = (o) => cannot(two.doc('groups/gt').update(o));
+    await no({ name: 'Ours' }); await no({ strength: 'must' }); await no({ note: 'x' }); await no({ memberIds: ['g1', 'g2', 'g3', 'g4'] }); await no({ memberIds: ['g1', 'g2'] }); await no({ memberIds: ['g1'] });
+    await no({ byId: 'g2' }); await no({ byId: 'g2', byName: 'A g2' }); await no({ memberIds: ['g1', 'g4'] }); await no({ memberIds: ['g1', 'g3'], name: 'Without me' });
+    await no({ memberIds: ['g1', 'g1'] });                                                                               // the same length as leaving, but two people are out
+    await cannot(two.doc('groups/gt').delete());                                                                         // a group of three, and they did not ask
+  });
+  await t('serve with (S2): anyone in a group takes themselves out, whoever made it – and only themselves', async () => {
+    await fresh(); await can(two.doc('groups/gt').update({ memberIds: ['g1', 'g3'], updatedAt: 'y', _at: x.at() })); await can(three.doc('groups/gt').update({ memberIds: ['g1'], updatedAt: 'y', _at: x.at() }));
+    await fresh({ memberIds: ['g5', 'g6', 'g1'] }); await can(couple.doc('groups/gt').update({ memberIds: ['g5', 'g1'], updatedAt: 'y' }));   // the second person on a shared sign-in; the first stays
+    await fresh({ memberIds: ['g5', 'g6', 'g1'] }); await cannot(couple.doc('groups/gt').update({ memberIds: ['g1'], updatedAt: 'y' }));      // both at once
+    await fresh({ memberIds: ['g1', 'g2', 'g7'] }); await can(four.doc('groups/gt').update({ memberIds: ['g1', 'g2'], updatedAt: 'y' }));
+    await fresh({ byId: 'p05', memberIds: ['g1', 'g2', 'g3'] }); await can(two.doc('groups/gt').update({ memberIds: ['g1', 'g3'], updatedAt: 'y' }));   // one the church office made
+    const old = G(); delete old.byId; delete old.byName; delete old.askedAt;                                             // from before who asked was kept
+    await seed({ 'groups/gt': old }); await cannot(two.doc('groups/gt').update({ name: 'Ours' })); await can(two.doc('groups/gt').update({ memberIds: ['g1', 'g3'], updatedAt: 'y' }));
+    await fresh(); await can(one.doc('groups/gt').update({ memberIds: ['g2', 'g3'], updatedAt: 'y' }));                  // the asker too
+    await fresh(); await cannot(out.doc('groups/gt').update({ memberIds: ['g1', 'g2'], updatedAt: 'y' })); await cannot(out.doc('groups/gt').delete());
+  });
+  await t('serve with (S2): a member of a group of two leaves it by deleting it, with the note for other devices', async () => {
+    const drop = (db) => { const b = db.batch(); b.delete(db.doc('groups/gt')); b.set(db.doc('gone/groups~gt'), { c: 'groups', id: 'gt', _at: x.at() }); return b.commit(); };
+    await fresh({ memberIds: ['g1', 'g2'] }); await cannot(drop(out)); await can(drop(two));
+    await fresh({ memberIds: ['g1', 'g2'] }); await can(two.doc('groups/gt').delete());
+    const old = G({ memberIds: ['g1', 'g2'] }); delete old.byId; await seed({ 'groups/gt': old }); await can(one.doc('groups/gt').delete());
+  });
+  await seed({ 'settings/church': church });
   }
 }

@@ -30,6 +30,8 @@
  * SA to SC (a person serving less at once, stopping, and asking to serve more at one service; the fourth on one sign-in) were added by
  * per-service-frequency-data (docs/architecture/handover/per-service-frequency-design.md 6.3). SD (the same record, but every line of its own
  * taken away while the services stay: the longest way through the check stays()) was added by roster-opens-itself.
+ * GL and GA (leaving a together group, and asking for one; the fourth person on one sign-in) were added by serving-together-privacy-data
+ * (docs/architecture/handover/serving-together-privacy-design.md 6.4).
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -108,6 +110,9 @@ const teamSeed = () => ({ 'teams/tdept': { name: 'Music', rosteredBy: 'leaders',
   'rosterConfig/main': { draftsOn: true }, ['rosterPeriods/' + ym]: { state: 'draft', teams: {} }, 'services/tsv': { date: today, time: '10:00', name: 'Morning' } });
 const lineupDoc = more => Object.assign({ kind: 'lineup', name: 'Band A', teamId: 'tdept', memberIds: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'],
   seats: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'].map(id => ({ id, p: 'tp1', n: id.toUpperCase() + '.' })), times: ['10:00'], every: 'fortnightly', weeks: '', ifAway: 'standin', leaderId: 'm1', order: 1, note: '' }, more);
+// Serving together (GL, GA): twelve people, the fourth on one sign-in the last of them
+const TWELVE = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'q4'];
+const togetherDoc = more => Object.assign({ kind: 'together', name: 'Friends', strength: 'prefer', memberIds: TWELVE, note: '', byId: 'q4', byName: 'Di Four', askedAt: today, createdAt: today, updatedAt: today }, more);
 const batch = (d, ops) => { const b = d.batch(); ops.forEach(([k, p, x]) => k === 'set' ? b.set(d.doc(p), x) : k === 'update' ? b.update(d.doc(p), x) : b.delete(d.doc(p))); return b.commit(); };
 
 // A person's serving record (SA to SC): seven services, six of them with their own "how often"
@@ -233,6 +238,13 @@ const PATHS = [
   { id: 'W', what: 'the fourth person on one sign-in ticks "more than one service a day" on their own record (and takes themselves off happy to cover)', anchor: ['match /people/{id}', '      allow update: if (manager()'],
     seed: () => Object.assign(base(), { 'people/q4': P('Di', 'Four', { serveDouble: true, noCelebrate: true }) }),
     run: db => db('four@example.com').doc('people/q4').update({ serveMany: true, serveDouble: false, updatedAt: '2026-12-18 09:00' }) },
+  // Serving together (serving-together-privacy-data): a group of twelve, the most a member may ask for. GL: neither the church office nor the
+  // asker, so the check for leaving is the last one tried
+  { id: 'GL', what: 'the fourth person on one sign-in takes themselves out of a together group of 12 that someone else asked for', anchor: ['match /groups/{id}', '      allow update: if okAt() && (lineup(resource.data)'],
+    seed: () => Object.assign(base(), { 'groups/tg1': togetherDoc({ byId: 'm1', byName: 'Mo One' }) }),
+    run: db => db('four@example.com').doc('groups/tg1').update({ memberIds: TWELVE.slice(0, 11), updatedAt: today, _at: at() }) },
+  { id: 'GA', what: 'the fourth person on one sign-in asks to serve with 11 people', anchor: "      allow create: if okAt() && (lineup(request.resource.data) ? setsLineup(",
+    seed: () => base(), run: db => db('four@example.com').doc('groups/tg2').set(togetherDoc({ _at: at() })) },
   // Serving less at once (per-service-frequency-data): the dearest record there may be – six services with their own "how often" and seven
   // breaks, the last line looked at the one that decides – and one request about a service, with the shape check
   { id: 'SA', what: 'the fourth person on one sign-in serves less in a position where someone looks first: six services with their own how often, seven breaks', anchor: "      allow update: if (anyone() && resource.data.personId in myIds() && ownChange(",

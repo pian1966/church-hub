@@ -93,7 +93,8 @@ Open their card and choose **Take off the care list**, then say why they are com
 happens: reminders stop, their visitors no longer see their entry, their visits and notes are kept for the time set in Settings, and they can
 be put back on the list. If you choose **Asked not to be listed**, their records are deleted after 30 days instead; for a current member you are
 asked to check first, and for someone under 18, check with their parent or guardian. Pastors can tick **Keep for safeguarding** on the card
-(see above): while it stays on, nothing about the person is deleted.
+(see above): while it stays on, nothing about the person is deleted. A pastor is told in the window when it is on for this person. Anyone else
+reads there that a pastor can keep records for longer if they are needed for safeguarding.
 
 ## Can someone be put back on the care list?
 For: Pastors, Coordinators

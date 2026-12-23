@@ -6455,6 +6455,7 @@ I18n.add('st', {
     "Take off the care list": "Tlosa lethathamong la tlhokomelo",
     "Reminders stop, and their visitors no longer see their entry.": "Dikgopotso di a ema, mme baeti ba bona ha ba sa bona se ngotsweng ka bona.",
     "Nothing is deleted while Keep for safeguarding stays on. They can be put back on the list.": "Ha ho letho le hlakolwang ha Boloka bakeng sa tshireletso e sa tshwailwe. Ba ka kgutlisetswa lethathamong.",
+    "A pastor can keep records for longer if they are needed for safeguarding.": "Moruti a ka boloka direkoto nako e telele haeba di hlokeha bakeng sa tshireletso.",
     "Their records are deleted after 30 days.": "Direkoto tsa bona di hlakolwa kamora matsatsi a 30.",
     "Their visits and notes are kept for the time set in Settings, and they can be put back on the list.": "Diketelo le dintlha tsa bona di bolokwa nako e behilweng ho Disetting, mme ba ka kgutlisetswa lethathamong.",
     "Take {name} off the care list?": "Tlosa {name} lethathamong la tlhokomelo?",

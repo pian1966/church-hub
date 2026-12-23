@@ -240,11 +240,16 @@
 
   /* ---------- closing ("Take off the care list") ---------- */
   /** What happens next, in the words of what the store and the sweep really do (Store.careClose, Visits.sweep): a held entry is never
-   *  deleted; "Asked not to be listed" goes after 30 days; anything else is kept for visitsKeep months and can be put back. */
+   *  deleted; "Asked not to be listed" goes after 30 days; anything else is kept for visitsKeep months and can be put back. Only a
+   *  pastor is told that Keep for safeguarding is on (as holdPart): everyone else reads the same words whether it is or not. */
   function closeWords(e, why) {
-    return T('Reminders stop, and their visitors no longer see their entry.') + ' ' + (e && e.hold ? T('Nothing is deleted while Keep for safeguarding stays on. They can be put back on the list.') :
-      why === 'declined' ? T('Their records are deleted after 30 days.') : T('Their visits and notes are kept for the time set in Settings, and they can be put back on the list.'));
+    var pastor = S.careWho().pastor;
+    return T('Reminders stop, and their visitors no longer see their entry.') + ' ' + (pastor && e && e.hold ? heldWords() :
+      why === 'declined' ? T('Their records are deleted after 30 days.') : T('Their visits and notes are kept for the time set in Settings, and they can be put back on the list.')) +
+      (pastor ? '' : ' ' + mayHoldWords());
   }
+  function heldWords() { return T('Nothing is deleted while Keep for safeguarding stays on. They can be put back on the list.'); }
+  function mayHoldWords() { return T('A pastor can keep records for longer if they are needed for safeguarding.'); }
   function closeAsk(pid) {
     var cur = V.closeWhy || '', title = T('Take {name} off the care list?', { name: P.nameOf(pid) });
     H.modal(H.dialogHead(title) + '<div class="dlg-body"><p>' + T('Why are they coming off the list?') + '</p>' + P.chips('why', Visits.CLOSED_WHY.map(function (w) { return [w, P.closedWord(w)]; }), cur, 'visits:closewhy') +
@@ -255,7 +260,8 @@
     var child = (P.person(pid) || {}).familyRole === 'child';
     var text = kind === 'member' ? (child ? T('This person is a current member. Taking them off the care list as “Asked not to be listed” deletes their records after 30 days. Please check that they really want this (or their parent or guardian).') : T('This person is a current member. Taking them off the care list as “Asked not to be listed” deletes their records after 30 days. Please check that they really want this.'))
       : (child ? T('Taking this person off the care list as “Asked not to be listed” deletes their records after 30 days. Please check that this is really what they want (or their parent or guardian).') : T('Taking this person off the care list as “Asked not to be listed” deletes their records after 30 days. Please check that this is really what they want.'));
-    H.modal(H.dialogHead(T('Please check first'), P.nameOf(pid)) + '<div class="dlg-body"><p>' + esc(text) + '</p>' + ((P.entry(pid) || {}).hold ? '<p class="note info">' + esc(T('Nothing is deleted while Keep for safeguarding stays on. They can be put back on the list.')) + '</p>' : '') + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
+    var note = !S.careWho().pastor ? mayHoldWords() : (P.entry(pid) || {}).hold ? heldWords() : '';   // as in closeWords: a hold shows to pastors only
+    H.modal(H.dialogHead(T('Please check first'), P.nameOf(pid)) + '<div class="dlg-body"><p>' + esc(text) + '</p>' + (note ? '<p class="note info">' + esc(note) + '</p>' : '') + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
       '<button type="button" class="btn primary" data-act="visits:declinego" data-id="' + esc(pid) + '">' + T('Confirm') + '</button></div>', T('Please check first'));
   }
   function closeGo(pid, why, confirmed) {

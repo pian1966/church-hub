@@ -434,7 +434,30 @@ module.exports = async function (ctx) {
   await s.page.click('#v-entry input[data-act="visits:hold"]'); await s.settle(); await s.page.waitForTimeout(600);
   await s.page.click('#v-entry [data-act="visits:closeask"]'); await s.page.waitForTimeout(300); await s.page.click('[data-act="visits:closewhy"][data-v="declined"]'); await s.page.waitForTimeout(200);
   t = await s.page.textContent('#modal');
-  check(/Nothing is deleted while Keep for safeguarding stays on\. They can be put back on the list\./.test(t) && !/30 days/.test(t), 'for someone kept for safeguarding the window says nothing is deleted while that stays on');
+  check(/Nothing is deleted while Keep for safeguarding stays on\. They can be put back on the list\./.test(t) && !/30 days/.test(t) && !/A pastor can keep records/.test(t), 'for someone kept for safeguarding the window tells a pastor that nothing is deleted while that stays on');
+  await s.page.evaluate(async () => { Hub.closeModal(); await Store.careSave('p20', { level: 3, why: 'ill', consent: 'none', visitors: [], card: { name: 'Kavi Govender' } }, 'added'); await new Promise(x => setTimeout(x, 400)); });
+  await s.settle(); const held = await s.docsNow(); await s.close();
+
+  // the window tells only a pastor that a hold is on: the coordinator reads the same words for someone with it and someone without
+  held['settings/church'].careCoordIds = ['p14'];
+  check(held['care/p19'].hold === true && !held['care/p20'].hold, 'set-up: of two people on the list, one is kept for safeguarding');
+  s = await session('tim.jacobs@example.com', held, phone); await s.go('visits'); await s.page.waitForTimeout(600);
+  const takeOffWords = async id => {
+    await s.page.click('[data-act="visits:entry"][data-id="' + id + '"]'); await s.page.waitForSelector('#v-entry');
+    await s.page.click('#v-entry [data-act="visits:closeask"]'); await s.page.waitForTimeout(300);
+    const out = {};
+    await s.page.click('[data-act="visits:closewhy"][data-v="moved"]'); await s.page.waitForTimeout(200); out.moved = await s.page.innerText('#modal .dlg-body');
+    await s.page.click('[data-act="visits:closewhy"][data-v="declined"]'); await s.page.waitForTimeout(200); out.declined = await s.page.innerText('#modal .dlg-body');
+    await s.page.click('[data-act="visits:closego"]'); await s.page.waitForSelector('[data-act="visits:declinego"]'); out.check = await s.page.innerText('#modal .dlg-body');
+    await shot(s, 'take-off-coordinator-' + id); await s.page.evaluate(() => Hub.closeModal()); await s.page.waitForTimeout(200);
+    return out;
+  };
+  const withHold = await takeOffWords('p19'), without = await takeOffWords('p20'), may = /A pastor can keep records for longer if they are needed for safeguarding\./;
+  check(withHold.moved === without.moved && /kept for the time set in Settings, and they can be put back on the list\./.test(withHold.moved) && may.test(withHold.moved), 'the coordinator reads the same words with and without a hold: the usual ones for the reason, and that a pastor can keep records longer');
+  check(withHold.declined === without.declined && /deleted after 30 days\./.test(withHold.declined) && may.test(withHold.declined), '… the same for "Asked not to be listed"');
+  check(withHold.check === without.check && may.test(withHold.check), '… and the same in "Please check first"');
+  check(![withHold.moved, withHold.declined, withHold.check].some(x => /Nothing is deleted|stays on/.test(x)), '… and nothing there says a hold is on');
+  check(!s.errs.length, 'no errors on those windows' + (s.errs.length ? ': ' + s.errs[0] : ''));
   await s.close();
 
   // ================= step 6: the overview, the map, the graphs and the reports (part 2) =================

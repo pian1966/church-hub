@@ -1864,7 +1864,7 @@
     var gs = S.find('groups', function (g) { return g.kind === 'together' || g.kind === 'apart'; }), me = H.user();   // Serving together only: a team (kind lineup) is shown in its department
     // Keep apart is for the church office only: nobody else is shown the box, a row or Edit for one
     var mine = manager() ? gs : gs.filter(function (g) { return g.kind === 'together' && g.memberIds.indexOf(me.id) >= 0; });
-    var html = head(T('Serving together'), manager() ? T('Families and friends who want to serve at the same service – and people who mustn’t serve at the same time.') : T('Families and friends who want to serve at the same service.'),
+    var html = head(T('Serving together'), manager() ? T('Families and friends who want to serve at the same service – and people who mustn’t serve at the same time.') : T('Families and friends who would like to serve at the same service.'),
       '<button class="btn primary" data-act="rosters:group" data-kind="together">' + H.icon(H.ICON.link, 18) + (manager() ? T('Serve together') : T('Ask to serve with someone')) + '</button>' +
       (manager() ? '<button class="btn" data-act="rosters:group" data-kind="apart">' + H.icon(H.ICON.split, 18) + T('Keep apart') + '</button>' : '')) + tabs('together');
     html += '<div' + (manager() ? ' class="grid2"' : '') + ' style="margin-bottom:16px"><div class="note info" style="margin:0"><b>' + H.icon(H.ICON.link, 16) + ' ' + T('Serve together') + '</b><br>' + T('“Always” = rostered together or not at all (e.g. a family sharing a car). “When possible” = together when it works, otherwise separately.') + '</div>' +

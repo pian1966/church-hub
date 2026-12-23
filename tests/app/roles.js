@@ -606,23 +606,48 @@ module.exports = async function (ctx) {
   check((await s.page.textContent('.note.warn [data-act="rosters:reply"][data-s="declined"]')).trim() === 'I can’t make it', 'Days away: the button on a scheduled position that clashes says “I can’t make it”');
   await finish(s);
 
-  // Keep apart (the sample church's “Megan & David Smith”) is for the church office only: not shown to the people in it, nor to a Pastor without the roster tick
+  // Keep apart is for the church office only. The office first makes a group that includes the demo's volunteer (Tim, p14)
   console.log('Keep apart is shown only to the church office:');
   const APART = /Kept apart from|Keep apart|mustn’t serve/;
-  for (const [who, mail] of [['the member in the group', 'megan.smith@example.com'], ['a Pastor without the roster tick', 'thandi.mokoena@example.com']]) {
-    s = await session(mail, seedDocs());
-    await s.go('rosters/together'); t = await s.text();
-    check(t.includes('Serving together') && !APART.test(t) && !t.includes('Megan & David Smith') && !(await s.page.$('[data-id="g4"], [data-kind="apart"]')), 'Serving together shows ' + who + ' no Keep apart box, button, row or Edit');
-    await s.page.evaluate(() => { const b = document.createElement('button'); b.setAttribute('data-act', 'rosters:group'); b.setAttribute('data-id', 'g4'); document.querySelector('main').appendChild(b); b.click(); });
-    check(!(await s.page.$('#gr-id')), 'the Keep apart window does not open for ' + who);
-    await s.go('people/p/p17'); t = await s.text();
-    check(t.includes('Volunteering') && !APART.test(t), 'a person’s page shows ' + who + ' no “Kept apart from”');
-    await finish(s);
+  const makeApart = async (other, name) => {
+    await s.go('rosters/together'); await s.page.click('[data-act="rosters:group"][data-kind="apart"]');
+    await s.page.check('.gr-m[value="p14"]'); await s.page.check('.gr-m[value="' + other + '"]'); await s.page.fill('#gr-name', name);
+    await s.page.click('[data-act="rosters:savegroup"]'); await s.settle();
+  };
+  s = await session('linda.pillay@example.com', seedDocs());
+  await makeApart('p15', 'Tim and Clare apart');
+  let apartDocs = await s.docsNow();
+  const apartId = Object.keys(apartDocs).filter(k => k.startsWith('groups/') && apartDocs[k].name === 'Tim and Clare apart' && apartDocs[k].kind === 'apart').map(k => k.slice(7))[0];
+  t = await s.text();
+  check(!!apartId && APART.test(t) && t.includes('Tim and Clare apart') && t.includes('Megan & David Smith') && !!(await s.page.$('.note.warn')), 'an Administrator: Keep apart makes a group; the amber box, the groups and Edit are as before');
+  await s.go('people/p/p14'); check((await s.text()).includes('Kept apart from Clare Jacobs'), '…and “Kept apart from” on a person’s page');
+  await s.go('rosters'); await s.page.click('[data-act="rosters:slot"][data-id="kTim"]');
+  check((await s.page.textContent('#modal')).includes('Kept apart from Clare Jacobs.'), '…and in a person’s window on the grid');
+  await finish(s);
+  s = await session('sipho.dlamini@example.com', apartDocs);
+  await makeApart('p18', 'Tim and David apart'); t = await s.text();
+  check(t.includes('Tim and Clare apart') && t.includes('Tim and David apart') && !!(await s.page.$('[data-act="rosters:group"][data-id="' + apartId + '"]')), 'a Roster coordinator: sees the groups with Edit, and Keep apart makes a group');
+  await s.go('people/p/p14'); check((await s.text()).includes('Kept apart from'), '…and “Kept apart from” on a person’s page');
+  apartDocs = await s.docsNow(); await finish(s);
+  s = await session('tim.jacobs@example.com', apartDocs); await s.page.setViewportSize({ width: 390, height: 844 });
+  for (const lang of ['en', 'xh', 'st']) {
+    await s.page.evaluate(l => I18n.set(l), lang); await s.go('rosters/together'); await s.page.waitForTimeout(250); t = await s.text();
+    check(!(await s.page.$('.note.warn')) && !!(await s.page.$('.note.info')) && !/Keep apart|Tim and Clare apart|Tim and David apart/.test(t) && !(await s.page.$('[data-id="' + apartId + '"], [data-kind="apart"]')),
+      lang + ' at 390px: a volunteer in a Keep apart group sees no amber box, no row and no Edit for it');
+    const over = await s.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(over <= 0, lang + ' at 390px: Serving together is not wider than the screen (' + over + 'px)');
   }
-  s = await session('sipho.dlamini@example.com', seedDocs());
-  await s.go('rosters/together'); t = await s.text();
-  check(APART.test(t) && t.includes('Megan & David Smith') && !!(await s.page.$('[data-id="g4"]')), 'a Roster coordinator still sees the Keep apart box and group, with Edit');
-  await s.go('people/p/p17'); check((await s.text()).includes('Kept apart from David Smith'), '…and “Kept apart from” on a person’s page');
+  await s.page.evaluate(() => I18n.set('en'));
+  await s.go('home'); await s.go('rosters/together'); await s.page.waitForTimeout(250); check((await s.text()).includes('Families and friends who would like to serve at the same service.'), 'the volunteer’s lead says nothing about keeping people apart');
+  await s.page.evaluate(id => { const b = document.createElement('button'); b.setAttribute('data-act', 'rosters:group'); b.setAttribute('data-id', id); document.querySelector('main').appendChild(b); b.click(); }, apartId);
+  check(!(await s.page.$('#gr-id')), 'the Keep apart window does not open for a volunteer');
+  await s.go('me/serve'); t = await s.text();
+  check(t.includes('Serve with family or friends') && !/Kept apart|Keep apart|Tim and (Clare|David) apart/.test(t), 'nothing about it on Me → Serving');
+  await s.go('people/p/p14'); t = await s.text();
+  check(t.includes('Volunteering') && !APART.test(t), 'nothing about it on their own page in People');
+  await finish(s);
+  s = await session('thandi.mokoena@example.com', apartDocs); await s.go('people/p/p14'); t = await s.text();
+  check(t.includes('Volunteering') && !APART.test(t), 'a Pastor without the roster tick: no “Kept apart from” on a person’s page');
   await finish(s);
 
   /* ---------- Elvanto: approved leave → Unavailable Volunteers ---------- */

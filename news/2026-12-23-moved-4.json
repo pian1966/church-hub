@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin", "pastor", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "The next roster now opens by itself, as a draft, on the reminder date in Roster settings. Rosters can also be made every six months or every year. Nobody is told until you publish.",
+    "af": "Die volgende rooster maak nou self oop, as ’n konsep, op die herinneringsdatum in Roosterinstellings. Roosters kan ook elke ses maande of elke jaar gemaak word. Niemand word ingelig voordat jy publiseer nie.",
+    "zu": "Irosta elandelayo manje izivulekela yona, njengohlaka, ngosuku lwesikhumbuzo oluku-Izilungiselelo zohlelo. Amarosta angenziwa futhi njalo ezinyangeni eziyisithupha noma njalo ngonyaka. Akekho ozaziswayo uze ushicilele.",
+    "xh": "Irosta elandelayo ngoku izivulela yona, njengoyilo, ngomhla wesikhumbuzo okwi-Useto loludwe. Iirosta zingenziwa nakwiinyanga ezintandathu okanye rhoqo ngonyaka. Akukho mntu uzaziswayo de upapashe.",
+    "st": "Lenane le latelang jwale le ipulela ka bolona, e le moralo, ka letsatsi la kgopotso le ho Litlhophiso tsa lenane. Mananeo a ka etswa le ka likhoeli tse tšeletseng kapa selemo le selemo. Ha ho motho ya tsebiswang ho fihlela o phatlalatsa."
+  }
+}

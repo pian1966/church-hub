@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-15",
+  "who": ["senior"],
+  "app": "rosters",
+  "btn": ["Departments"],
+  "text": {
+    "en": "You can now see everyone’s volunteering: what they offer to do, their departments, offers to serve and who has been asked to take a place. The roster team still makes the rosters.",
+    "af": "Jy kan nou almal se vrywilligerswerk sien: wat hulle aanbied om te doen, hul departemente, aanbiedinge om te dien en wie gevra is om ’n plek te vul. Die roosterspan maak steeds die roosters.",
+    "zu": "Manje usungabona ukuvolontiya kwabo bonke: lokho abakunikelayo ukukwenza, iminyango yabo, ukuzinikela ukukhonza nokuthi ubani ocelwe ukuthatha indawo. Iqembu lohlelo yilo elisenza izinhlelo.",
+    "xh": "Ngoku ungabona ukuvolontiya kwabo bonke: oko bakunikelayo ukukwenza, amasebe abo, ukuzinikela ukukhonza nokuba ngubani ocelwe ukuthabatha indawo. Iqela loludwe lilo elenza iindwendwe.",
+    "st": "Jwale o ka bona boithaopo ba bohle: seo ba ithaopang ho se etsa, mafapha a bona, boithaopo ba ho sebeletsa le hore na ke mang ya kopuweng ho nka sebaka. Sehlopha sa lenane se ntse se etsa manane."
+  }
+}

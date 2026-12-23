@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-15",
+  "who": ["admin"],
+  "app": "leave",
+  "text": {
+    "en": "Leave → Team balances now shows pictures: a ring counting down the days left in the leave year, a bar for each kind of leave showing what the team has taken, what is waiting and what is left, and a small bar under every person’s number.",
+    "af": "Verlof → Spanbalanse wys nou prente: ’n ring wat die dae oor in die verlofjaar aftel, ’n balk vir elke soort verlof wat wys wat die span geneem het, wat wag en wat oor is, en ’n klein balkie onder elke persoon se getal.",
+    "zu": "Ikhefu → Amabhalansi eqembu manje abonisa izithombe: indandatho ebala phansi izinsuku ezisele onyakeni wekhefu, ibha yohlobo ngalunye lwekhefu ebonisa okuthathwe yiqembu, okulindile nokusele, nebha encane ngaphansi kwenombolo yomuntu ngamunye.",
+    "xh": "Ikhefu → Amanani eqela ngoku abonisa imifanekiso: indandatho ebala ngasemva iintsuku eziseleyo kunyaka wekhefu, ibha yohlobo ngalunye lwekhefu ebonisa okuthathwe liqela, okulindileyo nokuseleyo, nebha encinci phantsi kwenani lomntu ngamnye.",
+    "st": "Phomolo → Lipalo tsa sehlopha jwale li bontsha diswantsho: selikalikoe se balang matsatsi a setseng selemong sa phomolo, mohala bakeng sa mofuta o mong le o mong wa phomolo o bontshang seo sehlopha se se nkileng, se emetseng le se setseng, le mohala o monyenyane ka tlase ho nomoro ya motho e mong le e mong."
+  }
+}

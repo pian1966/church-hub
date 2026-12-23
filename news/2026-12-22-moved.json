@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-22",
+  "who": ["everyone"],
+  "app": "me",
+  "btn": ["Me", "Serving"],
+  "text": {
+    "en": "Serving less, taking a break or stopping now happens straight away.",
+    "af": "Minder dien, ’n blaaskans neem of ophou gebeur nou dadelik.",
+    "zu": "Ukukhonza kancane, ukuphumula noma ukuyeka manje kwenzeka ngokushesha.",
+    "xh": "Ukukhonza kancinci, ukuphumla okanye ukuyeka ngoku kwenzeka kwangoko.",
+    "st": "Ho sebeletsa hanyane, ho phomola kapa ho emisa jwale ho etsahala hanghang."
+  }
+}

@@ -86,8 +86,11 @@ function seedDocs(opts) {
 
 /* ---------- a tiny web server for the app ---------- */
 function serve() {
+  const P = require('../tools/publish-site.js'), news = P.newsJs(P.newsList(ROOT, P.sastNow().date));
   return new Promise(res => {
     const srv = http.createServer((req, rsp) => {
+      // js/news.js is empty in the repository: answered as the published site has it, from news/*.json, in memory
+      if (req.url.split('?')[0] === '/js/news.js') { rsp.writeHead(200, { 'Content-Type': 'text/javascript' }); return rsp.end(news); }
       let f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
       if (f.startsWith(ROOT) && fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');   // like GitHub Pages: a folder shows its index.html (sw.js keeps ./)
       if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rsp.writeHead(404); return rsp.end(); }

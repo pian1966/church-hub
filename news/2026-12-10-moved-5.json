@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-10",
+  "who": ["admin", "pastor", "rosters", "kids"],
+  "app": "petty",
+  "btn": ["Petty cash"],
+  "text": {
+    "en": "Petty cash now calls a cash tin a wallet, and an Administrator can choose your church’s own word for it under Settings → Terminology (Church Words).",
+    "af": "Kleinkas noem ’n kontantblik nou ’n beursie, en ’n Administrateur kan julle kerk se eie woord daarvoor kies onder Instellings → Terminologie (Kerkwoorde).",
+    "zu": "Imali encane yezindleko: uMlawuli manje angakhetha igama lesonto lenu lethini.",
+    "xh": "Imali encinci yeendleko: uMlawuli ngoku angakhetha igama lecawe yenu lethini.",
+    "st": "Tjhelete e nyane ya ditshenyehelo: Motsamaisi jwale a ka kgetha lentswe la kereke ya lona bakeng sa tini."
+  }
+}

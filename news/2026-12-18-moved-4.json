@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-18",
+  "who": ["everyone"],
+  "app": "me",
+  "btn": ["Me", "Serving"],
+  "text": {
+    "en": "Me → Serving now shows your positions by service, and a switch if you are happy to serve at more than one service on the same day. Serve lets you choose more than one service when you offer to help.",
+    "af": "Ek → Diens wys nou jou posisies per diens, en ’n skakelaar as jy graag by meer as een diens op dieselfde dag dien. Dien laat jou meer as een diens kies wanneer jy aanbied om te help.",
+    "zu": "Mina → Ukukhonza manje kubonisa izikhundla zakho ngenkonzo, nokushintshayo uma ujabulela ukukhonza enkonzweni engaphezu kweyodwa ngosuku olufanayo. Khonza ikuvumela ukuthi ukhethe inkonzo engaphezu kweyodwa uma unikela ngokusiza.",
+    "xh": "Mna → Ukukhonza ngoku kubonisa izikhundla zakho ngenkonzo, kunye nenqaku lokutshintsha ukuba unwabele ukukhonza kwiinkonzo ezingaphezu kwenye ngemini enye. Khonza ikuvumela ukuba ukhethe inkonzo engaphezu kwenye xa unikela ngokunceda.",
+    "st": "Nna → Ho sebeletsa jwale ho bontsha mebaka ya hao ka tshebeletso, le switjhi haeba o thabela ho sebeletsa ditshebeletsong tse fetang e le nngwe ka letsatsi le le leng. Sebeletsa e o lumella ho kgetha tshebeletso e fetang e le nngwe ha o iketsetsa ho thusa."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-14",
+  "who": ["everyone"],
+  "not": ["attendee"],
+  "app": "people",
+  "text": {
+    "en": "Home now shows Birthdays and anniversaries this week (the day only, never a year) for people in the church directory, and the Archives tab in Library now lists documents the church has shared with everyone.",
+    "af": "Tuisblad wys nou Verjaarsdae en huweliksherdenkings hierdie week (net die dag, nooit ’n jaar nie) vir mense in die kerkgids, en die Argiewe-oortjie in Biblioteek lys nou dokumente wat die kerk met almal gedeel het.",
+    "zu": "Ikhaya manje liyabonisa Imigubho yokuzalwa nezikhumbuzo zomshado kuleli sonto (usuku kuphela, hhayi unyaka) kubantu abalotshwa encwadini yebandla, futhi ithebhu ye-Archives ku-Library manje ibhala amadokhumenti ibandla elabelane ngawo nabo bonke.",
+    "xh": "Ikhaya ngoku libonisa Iminyhadala yokuzalwa nezikhumbuzo zomtshato kule veki (usuku kuphela, ungengomnyaka), kubantu abakwincwadi yebandla, kwaye ithebhu ye-Archives kwi-Library ngoku idwelisa amaxwebhu ibandla elabelane ngawo nabo bonke.",
+    "st": "Lehae jwale le bontša Matsatsi a tsoalo le ditlhokomelo tsa lenyalo beke ena (letsatsi feela, ha ho selemo), bakeng sa batho ba ka bukeng ya kereke, 'me tab ya Archives ho Library jwale e thathamisa ditokomane tseo kereke e di arolelaneng le bohle."
+  }
+}

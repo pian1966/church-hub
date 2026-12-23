@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-09",
+  "who": ["admin", "pastor", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "Rosters: each team can now choose what happens when someone can’t make it, including Ask the next free person.",
+    "af": "Rosters: elke span kan nou kies wat gebeur wanneer iemand nie kan kom nie, insluitend Vra die volgende vrye persoon.",
+    "zu": "Uhlelo lokusebenza: iqembu ngalinye sekungakhetha manje ukuthi kuzenzakalani uma othile engakwazi ukuza, kuhlanganise noCela umuntu okhululekile olandelayo.",
+    "xh": "Uludwe lomsebenzi: iqela ngalinye lingakhetha ngoku ukuba kuya kwenzeka ntoni xa umntu engakwazi ukuza, kuquka uCela umntu okhululekileyo olandelayo.",
+    "st": "Lenane: sehlopha se seng le se seng se ka khetha jwale se etsahalang ha motho a sa kgone ho tla, ho kenyeletsa Kopa motho ya lokolohileng ya latellang."
+  }
+}

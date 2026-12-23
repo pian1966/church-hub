@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-16",
+  "who": ["attendee"],
+  "app": "board",
+  "btn": ["Community board"],
+  "text": {
+    "en": "The Community board is now open to you: you can read the notices the church family has pinned. Look for it in the menu.",
+    "af": "Die Gemeenskapsbord is nou oop vir jou: jy kan die kennisgewings lees wat die kerkfamilie vasgespeld het. Soek dit in die kieslys.",
+    "zu": "I-Community board manje ivulelwe wena: ungafunda izaziso ezibhalwe umndeni webandla. Yifune kumenyu.",
+    "xh": "I-Community board ngoku ivulelwe wena: ungafunda izaziso ezibhalwe yintsapho yebandla. Yikhangele kwimenyu.",
+    "st": "Community board jwale e bulehetse wena: o ka bala diteng tseo lelapa la kereke le di fometseng. E batle lethathamong."
+  }
+}

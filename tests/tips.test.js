@@ -41,7 +41,9 @@ ok(Tips.news(member, '2026-11-15', 2, NEWS).map(n => n.text).join() === 'A,D', '
 ok(Tips.news(noLibrary, '2026-11-15', 3, NEWS).map(n => n.text).join() === 'A', 'news only for those it is for');
 ok(Tips.news(librarian, '2026-11-15', 3, NEWS).map(n => n.text).join() === 'A,D,B', 'librarians get their own news too');
 ok(Tips.news(member, '2027-03-01').length === 0, 'old news isn’t shown');
-ok(Tips.NEWS.every(n => /^\d{4}-\d\d-\d\d$/.test(n.date) && n.text && (n.who || []).length), 'every news line has a date, a text and an audience');
+ok(Tips.news(member, '2026-11-15').length === 0, 'no list yet (js/news.js not loaded): no news, and no error');
+global.ChurchHubNews = NEWS;   // js/news.js loads after js/tips.js
+ok(Tips.news(member, '2026-11-15').map(n => n.text).join() === 'A,D', 'the published list (js/news.js) is read when the news is asked for');
 
 console.log(fails ? fails + ' failed' : 'All passed');
 process.exit(fails ? 1 : 0);

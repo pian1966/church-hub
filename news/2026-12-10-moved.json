@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-10",
+  "who": ["everyone"],
+  "app": "me",
+  "text": {
+    "en": "Wording: your list on Me → Serving is now your “schedule”, and something waiting for your answer is a “request” (it used to be called a “turn”).",
+    "af": "Nuwe woorde: jou lys op Ek → Dien is nou jou “rooster”, en iets wat op jou antwoord wag, is ’n “versoek” (voorheen ’n “beurt”).",
+    "zu": "Amagama amasha: uhlu lwakho ku-Mina → Ukukhonza manje luthiwa “uhlelo lwakho”, futhi okulinde impendulo yakho kuthiwa “isicelo” (bekuthiwa “ithuba”).",
+    "xh": "Amagama amatsha: uluhlu lwakho kwi-Mna → Ukukhonza ngoku luthiwa “uludwe lwakho”, kwaye okulinde impendulo yakho kuthiwa “sisicelo” (kwakuthiwa “lithuba”).",
+    "st": "Mantsoe a macha: lenane la hao ho Nna → Tshebeletso jwale ke “lenane la hao”, mme se emetseng karabo ya hao ke “kopo” (pele e ne e bitswa “nako”)."
+  }
+}

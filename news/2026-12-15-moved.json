@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-15",
+  "who": ["admin"],
+  "app": "settings",
+  "btn": ["Settings"],
+  "text": {
+    "en": "Settings → General now has Currency: Church & Trellis suggests one from your country, you confirm it, and amounts on Petty cash, the Subscription page and reports show the right symbol.",
+    "af": "Instellings → Algemeen het nou Geldeenheid: Church & Trellis stel een voor volgens jou land, jy bevestig dit, en bedrae op Kleinkas, die Intekening-bladsy en verslae wys die regte simbool.",
+    "zu": "Izilungiselelo → Jikelele manje zinoHlobo lwemali: i-Church & Trellis iphakamisa olunye ngokwezwe lakho, uyaluqinisekisa, futhi imali ku-Imali encane yezindleko, ikhasi Lokubhalisa nemibiko ibonisa uphawu olufanele.",
+    "xh": "Iisetingi → Jikelele ngoku zinoHlobo lwemali: i-Church & Trellis icebisa olunye ngokwelizwe lakho, uyaluqinisekisa, kwaye imali kwi-Imali encinci yeendleko, iphepha Lomrhumo neengxelo ibonisa uphawu olufanelekileyo.",
+    "st": "Ditlhophiso → Kakaretso jwale e na le Mofuta wa tjhelete: Church & Trellis e fana ka o mong ho latela naha ya hao, o a o netefatsa, mme tjhelete ho Tjhelete e nyane ya ditshenyehelo, leqephe la Peeletso le ditlaleho di bonahatsa letshwao le nepahetseng."
+  }
+}

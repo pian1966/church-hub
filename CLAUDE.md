@@ -4,7 +4,8 @@ Plain HTML/CSS/JavaScript, no build step (`index.html`, or the GitHub Pages site
 
 **Don't read every doc at the start.** Use this page to find the file for the task, then read only the part that applies:
 `docs/ARCHITECTURE.md` (find the section by its `##` heading) and, for anything touching personal information, the matching
-section of `docs/POPIA.md`. `docs/ROADMAP.md` lists only work still to do; finished work goes to `docs/CHANGELOG.md`, which nobody needs to read.
+section of `docs/POPIA.md`. `docs/ROADMAP.md` lists only work still to do; finished work goes to `docs/CHANGELOG.md`, which nobody needs to read. A pull request
+edits neither: it writes its own small file in `docs/changes/` ("Rules" below), and the weekly release gathers them.
 
 ## Which file does what
 | Area | Code | Words (`T('…')`) | Tests |
@@ -46,7 +47,7 @@ section of `docs/POPIA.md`. `docs/ROADMAP.md` lists only work still to do; finis
 | The manual (`/manual/`; two manuals with pictures, for volunteers and for roster coordinators – with a part for department leaders; read by `manual/index.html` straight from `docs/manual/`, nothing is built): the pages are plain Markdown in `docs/manual/volunteer/` and `docs/manual/coordinator/`, listed in `docs/manual/manual.json`; the pictures in `docs/manual/img/` are taken by a robot from the demo church at 390px (`node tools/manual-shots.js`, steps in `docs/manual/shots.json`) – never by hand. A button, tab or menu name is written in `**bold**` and checked: it must be in the app's own words (`tests/manual.test.js`, no browser) and on a real screen the robot visits (`tests/app/manual.js`); every page ends with `Checked against version x.y.z.`; `docs/manual/README.md` says how to add a page or a picture | `manual/index.html`, `manual/manual.js`, `manual/manual-core.js` (rules), `manual/manual.css`, `tools/manual-shots.js`, `docs/manual/` | – (English) | `tests/manual.test.js`, `tests/app/manual.js` |
 | Help: ask a question (typed or said), answered by AI only from `docs/help/`, or the matching pages without AI; browse by topic; the pages are read from the website | `js/mod-help.js`, `js/help.js` (rules), `css/help.css`; the answers are `docs/help/*.md` | `js/i18n/help.js` | `tests/help.test.js`, `tests/app/help.js` |
 | About (version, check for updates, developer) | `js/mod-about.js`, `js/version.js` | `js/i18n/common.js` | `tests/app/roles.js` |
-| Publishing the website (`docs/PUBLISHING.md`): after every merge to main, **Publish the app** copies the repository, sets the version (one higher than the live site's), date, time and build id, gives every file in `index.html` and every language file its fingerprint, checks its work and hands it to GitHub Pages. The repository itself holds no fingerprints and opens as it is. Runs in a church's own copy too | `.github/workflows/publish.yml`, `tools/publish-site.js`, `js/version.js`, `js/file-versions.js` (empty here) | – | `tests/versions.test.js` |
+| Publishing the website (`docs/PUBLISHING.md`): after every merge to main, **Publish the app** copies the repository, sets the version (one higher than the live site's), date, time and build id, writes What’s new (`js/news.js`) from the files in `news/`, gives every file in `index.html` and every language file its fingerprint, checks its work and hands it to GitHub Pages. The repository itself holds no fingerprints and an empty What’s new, and opens as it is. Runs in a church's own copy too | `.github/workflows/publish.yml`, `tools/publish-site.js`, `js/version.js`, `js/file-versions.js` (empty here) | – | `tests/versions.test.js` |
 | Brochures (printable, three: for members, for other churches and for administrators; admins open them from About) | `brochure.html` | – (English) | `tests/versions.test.js`, `tests/app/roles.js` |
 | Settings (incl. Attendees), countries, terminology, Translations | `js/mod-settings.js`, `js/countries.js`, `js/wording.js`, `js/mod-words.js` | `js/i18n/settings.js` | `tests/countries.test.js`, `wording.test.js`, `tests/app/languages.js` |
 | Language engine, 22 more languages (Sesotho kept up to date; the other 21 before a release); Sesotho as written in Lesotho, made from `st.js` | `js/i18n.js`, `js/lang/<code>.js`, `js/sesotho.js` | – | `tests/i18n.test.js`, `sesotho.test.js` |
@@ -59,7 +60,7 @@ section of `docs/POPIA.md`. `docs/ROADMAP.md` lists only work still to do; finis
 | Rules lab (`.github/workflows/rules-lab.yml`, check **Rules lab**, `docs/RULES-AUTOPUBLISH.md` "The rules lab"): a pull request that changes `firestore.rules`, `firebase.json` or the workflow is tested on the emulator and then **published for real** to the separate project `church-trellis-rules-lab` (no church information; hard-coded – it never reads `js/firebase-config.js` – and guarded by `tests/rules-true-size.test.js`), so Firebase's own refusals (compiled size above all) stop a pull request before it is merged; on success the true compiled size is on the run's summary against the 247,000 guard (our stop sign) and Firebase's 256,000. Needs the secret `FIREBASE_LAB_KEY` (the lab's own key, never the church's `FIREBASE_RULES_KEY`); without it the check says so and passes. Other pull requests skip it (shown as passed). It blocks a merge only once the owner adds "Rules lab" to the "Protect main" ruleset's required checks | `.github/workflows/rules-lab.yml`, `tools/rules-true-size.mjs`, `tools/rules-release-reason.mjs` | – | `tests/rules-true-size.test.js` (the guard), `tests/rules-release-reason.test.js` |
 | Thread gate (Thread Keeper's merge gate, `pian1966/thread-keeper`): every pull request gets the check **Thread gate**. While its description says `Architect read: needed` (until the owner adds the label `architect-approved` or comments `/architect-ok`), names an unmerged PR in `Depends on: #…`, or has the label `do-not-merge`, the check is red and the title starts "🔴 DO NOT MERGE – reason \|"; it turns green and takes the warning off by itself (also after each merge to main, and hourly). It never merges anything or checks out a pull request's code. It locks Merge only once the owner adds "Thread gate" to "Protect main" | `.github/workflows/thread-gate.yml`, `.github/thread-gate/gate.js` | – | `tests/thread-gate.test.js` |
 | Subscription: a coffee a month, payment holidays, gifts, paying for another church; the prayer circle and prayer cards (`homeCard` on Home) | `js/mod-support.js`, `js/coffee.js`; paying: PayFast through `tools/payfast-door.mjs` (`docs/PAYFAST-SETUP.md`) – never put bank or account details in the repository | `js/i18n/support.js` | `tests/coffee.test.js` (the doorway too), `tests/app/support.js` |
-| Home: What’s new and Did you know? (tips by access level; add news to `NEWS` with its date) | `js/tips.js`, `js/app.js` (`tipsCard`, `homeTags`) | `js/i18n/tips.js` | `tests/tips.test.js`, `tests/app/records.js` |
+| Home: What’s new and Did you know? (tips by access level are `TIPS`; a What’s new line is a file of its own, `news/<date>-<thread>.json`, “Rules” below) | `js/tips.js`, `js/app.js` (`tipsCard`, `homeTags`), `news/`, `js/news.js` (empty here; made when the site is published) | `js/i18n/tips.js` (tips; a news file holds its own) | `tests/tips.test.js`, `tests/new-lines.test.js`, `tests/app/records.js` |
 | Birthdays and wedding anniversaries: the card on your own Home and Me page on the day; 🎂 / 💍 beside a name where that date is shown – including the church directory, which carries the day and month (`birthDay`, `weddingDay`, never a year) for adults who agreed to Church directory; Birthdays and anniversaries this week on Home (Pastors and Administrators: everyone; carers and Midweek Group leaders: their groups' cards); Pastors' "May be a hard day" (audit-logged); no separate opt-out (removed 28 Nov 2026 – an old `noCelebrate` / `quiet` is ignored; the Church directory consent decides). Never for someone who has died, left, or is widowed, divorced or separated | `js/celebrate.js` (rules), `js/celebrate-ui.js` (screens), `css/celebrate.css`, `js/store.js` (`syncDirectory`) | `js/i18n/common.js` | `tests/celebrate.test.js`, `tests/app/celebrate.js`, `tests/rules.test.mjs` |
 | Church health: the card on Administrators' Home – what is worth a look, marked Weekly / Every 2 weeks / Monthly (counts only, never names; each line opens the page to put it right; petty cash lines from `Petty.health` when it is on – lost slips, own approvals, possible splits and count differences for this financial year only) | `js/health.js` (rules), `js/health-ui.js` (the card; `homeCard` of People) | `js/i18n/health.js` | `tests/health.test.js`, `tests/app/health.js` |
 | Usage: who is on the app, on right now, most used parts, versions, each person's level (Not on the app yet … Power user) – Administrators and Pastors only; each person's own app records `appUse/{personId}` (counts only, 35 days, POPIA "How Church & Trellis is used") | `js/usage.js` (rules), `js/usage-record.js` (the writer), `js/mod-usage.js`, `css/usage.css`, `js/store.js` (`usageAll`, `usageSave`) | `js/i18n/usage.js` | `tests/usage.test.js`, `tests/app/usage.js`, `tests/rules.test.mjs` |
@@ -75,7 +76,7 @@ section of `docs/POPIA.md`. `docs/ROADMAP.md` lists only work still to do; finis
 
 The browser test is `node tests/app.test.js` (needs Playwright); it starts the browser and runs each part in `tests/app/` in turn.
 GitHub runs every test, including the rules against the Firestore emulator, on every pull request and on main after each merge (`.github/workflows/tests.yml`; a branch is tested once its pull request is open) –
-in parallel jobs (the rules that need the emulator run in their own job, `rules`; the browser test is cut into eight parts, A–H, each running some of `tests/app/` through `PARTS=…`; a **new file in `tests/app/` must be added to exactly one of the eight lists in `tests.yml`** – the check fails until it is – and to the default list in `tests/app.test.js`; the last job, `test`, is the one "Protect main" waits for), except when a change only touches the public website (`site/index.html`) or the documentation (`docs/`, `*.md`): then the check skips the tests and turns green at once. One slow check in the `rules` job, **Rule steps** (`tools/rule-steps.mjs`), runs only when `firestore.rules`, `firebase.json`, `tools/rule-steps.mjs`, `js/visits.js` or `.github/workflows/tests.yml` changes (or the list of changed files can't be worked out); the `changes` job's log says when it is skipped. If the tool starts reading another file, add that file to the list in `tests.yml`.
+in parallel jobs (the rules that need the emulator run in their own job, `rules`; the browser test is cut into eight parts, A–H, each running some of `tests/app/` through `PARTS=…`; a **new file in `tests/app/` must be added to exactly one of the eight lists in `tests.yml`** – the check fails until it is – and to the default list in `tests/app.test.js`; the last job, `test`, is the one "Protect main" waits for), except when a change only touches the public website (`site/index.html`) or the documentation (`docs/`, `*.md`): then the check skips the tests and turns green at once (with a file in `docs/changes/` among them, the quick `checks` job still runs). One slow check in the `rules` job, **Rule steps** (`tools/rule-steps.mjs`), runs only when `firestore.rules`, `firebase.json`, `tools/rule-steps.mjs`, `js/visits.js` or `.github/workflows/tests.yml` changes (or the list of changed files can't be worked out); the `changes` job's log says when it is skipped. If the tool starts reading another file, add that file to the list in `tests.yml`.
 A pull request that changes `firestore.rules` (or `firebase.json`) also goes through **Rules lab** (`.github/workflows/rules-lab.yml`), which publishes the rules to a separate lab project and prints their true compiled size – see its row above.
 
 **Before pushing: quick checks, and only the browser parts you touched.** Don't run the whole browser test yourself:
@@ -143,8 +144,12 @@ A session should say which tier it is running at, and stop and ask if the task's
   Don't write a version number in a changelog line (nobody knows it yet): the date and the branch are enough.
   *For the next few days – a branch started before this change (23 Dec 2026):* when you bring main in, take main's `js/version.js` and
   `js/file-versions.js`, take main's `index.html`, and add back only your own new lines.
+  *Likewise, a branch that added a What's new line to `js/tips.js`, or lines to `docs/CHANGELOG.md` or `docs/ROADMAP.md`:* when you bring main
+  in, take main's `docs/CHANGELOG.md` and `docs/ROADMAP.md`, take your What's new line and its words back out of `js/tips.js`,
+  `js/i18n/tips.js` and `js/lang/st.js` (keep your other words), and write them as the two small files below.
 - **Due only at the weekly release** (when the middle number changes), so no longer a pull request's job: reading the brochures, rebuilding the
-  slides, the `reviewed-for` marks and `NEWS_FOR`. But a pull request that makes a sentence untrue – in a brochure, a slide's source, the setup tool, a help
+  slides, the `reviewed-for` marks, and gathering `docs/changes/` into `docs/CHANGELOG.md` and `docs/ROADMAP.md` (those files are then deleted,
+  as are `news/` files older than 15 days). But a pull request that makes a sentence untrue – in a brochure, a slide's source, the setup tool, a help
   page or the manual – still corrects that sentence itself: adding new things waits for the release, correcting wrong things never does.
 - Brochures: at the weekly release (middle number up), read `brochure.html` (three brochures: members, other churches, administrators) and add or change what members, other churches or administrators
   would notice – keep each panel within its A4 third – then set its `reviewed-for` to the new version (`node tests/versions.test.js` checks it).
@@ -163,11 +168,46 @@ A session should say which tier it is running at, and stop and ask if the task's
   built moves to `GROW`; a change to `docs/FIREBASE-SETUP.md` (or to the shape of `js/firebase-config.js`) changes the matching
   step (or `configFile()`). At the weekly release, read `site/setup-kit.js` and set `reviewed-for` in `site/setup.html`
   (`node tests/versions.test.js` checks it). Plain, warm English for people who are not technical; never ask for passwords.
-- What's new on Home: every change to what people see or can do – features and noticeable fixes – adds one plain
-  sentence to the top of `NEWS` in `js/tips.js` (today's date; `who`/`not`/`app` so only the people it concerns see it), with its
-  words in `js/i18n/tips.js` and `js/lang/st.js`. Add a Did you know? tip too when there's a new thing worth discovering. The weekly
-  release sets `NEWS_FOR` to the new middle number (`node tests/versions.test.js` checks it). When merging main into a branch, keep
-  both sides' news lines.
+- **Changelog, roadmap and What's new: a small file of your own, never a list everyone shares** (so two pull requests can't clash
+  over them). Never edit `docs/CHANGELOG.md`, `docs/ROADMAP.md` or a shared list for these lines: only the weekly release does.
+  `node tests/new-lines.test.js` checks both kinds of file. If a file name is already taken, add `-2`.
+  - `docs/changes/<date>-<thread>.md`, one per pull request: first the changelog line, written like the lines in `docs/CHANGELOG.md`
+    but with no version number (date, thread, model and effort, what changed); then, if needed, a `Roadmap:` list in plain words,
+    `done: <the start of the roadmap line>` and `add under <heading>: <the new line>`. GitHub's `test` check fails a pull request that
+    changes the app (anything but `docs/`, `*.md`, `tests/`, `tools/` and `.github/`) without one. For example,
+    `docs/changes/2026-12-31-roster-one-page.md`:
+    ```markdown
+    - ✅ **The roster prints on one page** (31 Dec 2026, branch and thread `roster-one-page`, Sonnet 5.6, effort high): the dates now
+      run across the page, so a month fits on one sheet. No rules or access change.
+
+    Roadmap:
+    - done: ⬜ Print the roster on one page
+    - add under Phase 3 – Rosters: ⬜ Print two months side by side
+    ```
+  - What's new on Home: every change to what people see or can do – features and noticeable fixes – adds one plain sentence, as
+    `news/<date>-<thread>.json`, one file per line (no file when there is nothing people would notice). `date` is today; `who`, `not` and
+    `app` so only the people it concerns see it (the tags are listed at the top of `js/tips.js`; `app` is a `Hub.register` id); `btn` is
+    the button names in the sentence, in English; `text` has all five languages – translated, never the English copied, with the same
+    `{…}` parts and `<b>` marks. These words go in no other file. For example, `news/2026-12-31-roster-one-page.json`:
+    ```json
+    {
+      "date": "2026-12-31",
+      "who": ["admin", "rosters"],
+      "app": "rosters",
+      "btn": ["Rosters"],
+      "text": {
+        "en": "The roster now prints on one page.",
+        "af": "Die rooster word nou op een bladsy gedruk.",
+        "zu": "Irosta manje iphrintwa ekhasini elilodwa.",
+        "xh": "Irosta ngoku iprintwa kwiphepha elinye.",
+        "st": "Lenane jwale le hatiswa leqepheng le le leng."
+      }
+    }
+    ```
+  - Home shows the lines of the last 14 days, two at most; `tools/publish-site.js` puts the last 15 days into the published
+    `js/news.js`. The repository's `js/news.js` stays empty.
+  - Add a Did you know? tip too (`TIPS` in `js/tips.js`, words in `js/i18n/tips.js` and `js/lang/st.js`) when there's a new thing worth
+    discovering.
   The church can reword the brochures (About → Brochures → Edit): their edits are tied to the original wording, so a line you
   change stops carrying their edit of it (Church & Trellis lists it for them) – change wording only where the feature changed.
 - **The manual** (`docs/manual/`): keep it true, in the same pull request. Any change to a screen, a button, tab or menu name, or a step that a manual page describes updates that page and takes its pictures again (`node tools/manual-shots.js`; it needs Playwright, like the browser test), or the pull request says **no manual change** in its `Manual:` line (the pull request template has it). Write a button's exact name in `**bold**` and ordinary emphasis in `*italic*`; describe only what is built (a planned thing is not described); only demo data in pictures; set each page's last line to `Checked against version x.y.z.` when you have checked it against that version. `node tests/manual.test.js` (quick, no browser) and the browser part `manual` fail on a missing picture, a renamed button or a page without its version line. Add a new page to `docs/manual/manual.json`.
@@ -183,4 +223,4 @@ A session should say which tier it is running at, and stop and ask if the task's
   `Thread: <the prompt's thread name>`, `Depends on: #<PR>, #<PR>` (only pull requests it needs that are still open; leave the line out if none) and
   `Architect read: needed` – for anything touching `firestore.rules`, who sees what, sign-in, or a file on `docs/architecture/RISKS.md`'s list, or when the prompt says so –
   otherwise `Architect read: not needed`. The Thread gate reads them. Never add the label `architect-approved` or write `/architect-ok` yourself: only the owner does.
-- At the end of a session: tick finished work off `docs/ROADMAP.md` by moving it to `docs/CHANGELOG.md`, and add new to-dos.
+- At the end of a session: write your `docs/changes/` file (above): the changelog line, what is now done on the roadmap, and any new to-dos.

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-10",
+  "who": ["everyone"],
+  "app": "library",
+  "btn": ["Library"],
+  "text": {
+    "en": "The Library has a new Message the librarians button: ask about a book or the library, and a librarian replies to you in Messages.",
+    "af": "Die Biblioteek het ’n nuwe knoppie, Stuur ’n boodskap aan die bibliotekarisse: vra oor ’n boek of die biblioteek, en ’n bibliotekaris antwoord jou in Boodskappe.",
+    "zu": "UMtapo wezincwadi unenkinobho entsha ethi Thumela umlayezo kubagcini bomtapo: buza ngebhuku noma ngomtapo, futhi umgcini womtapo uzokuphendula eMilayezweni.",
+    "xh": "IThala leencwadi lineqhosha elitsha elithi Thumela umyalezo kubagcini-thala: buza ngencwadi okanye ngethala, kwaye umgcini-thala uza kukuphendula kwiMiyalezo.",
+    "st": "Laeborari e na le konopo e ntjha ya Romela basebetsi ba laeborari molaetsa: botsa ka buka kapa ka laeborari, mme mosebetsi wa laeborari o tla o araba Melaetseng."
+  }
+}

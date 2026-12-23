@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-18",
+  "who": ["lifelead"],
+  "app": "life",
+  "btn": ["Midweek Groups", "Add to the group"],
+  "text": {
+    "en": "Group leaders: tick Open to new people at the top of your group’s page to let people find your group. People who ask to join appear on your group with Add to the group and Not now…, and under To do on Home.",
+    "af": "Groepleiers: merk Oop vir nuwe mense boaan jou groep se bladsy sodat mense jou groep kan vind. Mense wat vra om aan te sluit verskyn by jou groep met Voeg by die groep en Nie nou nie…, en onder Om te doen op Tuis.",
+    "zu": "Abaholi beqembu: khetha Livulekele abantu abasha phezulu ekhasini leqembu lakho ukuze abantu bathole iqembu lakho. Abantu abacela ukujoyina bavela eqenjini lakho nge-Engeza eqenjini ne-Hhayi manje…, nasezansi kwe-Okufanele kwenziwe ku-Ekhaya.",
+    "xh": "Iinkokeli zeqela: khetha Livulekele abantu abatsha ngaphezulu kwiphepha leqela lakho ukuze abantu bafumane iqela lakho. Abantu abacela ukujoyina bavela kwiqela lakho nge-Yongeza eqeleni ne-Hayi ngoku…, naphantsi kwe-Okufuneka kwenziwe kwi-Ekhaya.",
+    "st": "Baetapele ba dihlopha: tobetsa E bulehetse batho ba bacha hodima leqephe la sehlopha sa hao hore batho ba fumane sehlopha sa hao. Batho ba kopang ho kena ba hlaha sehlopheng sa hao ba na le Kenya sehlopheng le Eseng jwale…, le tlasa Tse lokelang ho etswa ho Hae."
+  }
+}

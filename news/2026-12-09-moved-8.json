@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-09",
+  "who": ["librarian"],
+  "app": "library",
+  "btn": ["Library"],
+  "text": {
+    "en": "Library: librarians can hide or delete a review, see the newest ones on a new Reviews tab, and see who borrowed a book under Borrowing history.",
+    "af": "Biblioteek: bibliotekarisse kan ’n resensie versteek of uitvee, die nuutste op ’n nuwe Resensies-oortjie sien, en onder Leningsgeskiedenis sien wie ’n boek geleen het.",
+    "zu": "Umtapo: abagcini bomtapo bangafihla noma basuse ukubuyekeza, babone okusha kakhulu kuthebhu entsha ethi Ukubuyekeza, futhi babone ukuthi ubani oboleke incwadi ngaphansi kwe-Umlando wokuboleka.",
+    "xh": "Ithala leencwadi: abagcini bethala banokufihla okanye bacime uphononongo, babone olutsha kakhulu kwithebhu entsha ethi Uphononongo, kwaye babone ukuba ngubani oboleke incwadi phantsi kwe-Imbali yokuboleka.",
+    "st": "Laeborari: bahlokomedi ba laeborari ba ka pata kapa ba hlakola tlhahlobo, ba bone tse ntjha ka ho fetisisa tabeng e ntjha ya Ditlhahlobo, ’me ba bone hore ke mang ya adimileng buka tlasa Nalane ya ho adima."
+  }
+}

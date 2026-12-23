@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-12",
+  "who": ["admin", "pastor"],
+  "app": "visits",
+  "btn": ["Pastoral care"],
+  "text": {
+    "en": "Pastoral care: the monthly return now counts your visits and calls for you, someone’s care can be reopened from their page, and saved places can be removed in Settings → Pastoral care.",
+    "af": "Pastorale sorg: die maandelikse verslag tel nou jou besoeke en oproepe vir jou, iemand se sorg kan van hul bladsy af heropen word, en gestoorde plekke kan in Instellings → Pastorale sorg verwyder word.",
+    "zu": "Ukwelusa: umbiko wenyanga manje ukubalela ukuvakasha kwakho nezingcingo, ukunakekelwa komuntu kungavulwa kabusha ekhasini lakhe, futhi izindawo ezigciniwe zingasuswa ku-Izilungiselelo → Ukwelusa.",
+    "xh": "Ukwalusa: ingxelo yenyanga ngoku ikubalela utyelelo lwakho neefowuni, ukhathalelo lomntu lunokuvulwa kwakhona kwiphepha lakhe, kwaye iindawo ezigciniweyo zinokususwa kwi-Iisetingi → Ukwalusa.",
+    "st": "Tlhokomelo ya boruti: tlaleho ya kgwedi jwale e o balela ketelo le megala ya hao, tlhokomelo ya motho e ka bulwa hape leqepheng la hae, mme dibaka tse bolokilweng di ka tloswa ho Disetting → Tlhokomelo ya boruti."
+  }
+}

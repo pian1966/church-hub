@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-15",
+  "who": ["everyone"],
+  "app": "me",
+  "btn": ["Me"],
+  "text": {
+    "en": "New: lock Church & Trellis with your fingerprint or face on your phone. Switch it on under Me → Keep it private on this phone.",
+    "af": "Nuut: sluit Church & Trellis op jou foon met jou vingerafdruk of gesig. Skakel dit aan onder Ek → Hou dit privaat op hierdie foon.",
+    "zu": "Okusha: khiya i-Church & Trellis ngesigxivizo somunwe noma ubuso bakho efonini yakho. Kuvule ngaphansi kwe-Mina → Gcina kuyimfihlo kule foni.",
+    "xh": "Okutsha: khiya i-Church & Trellis ngomkhondo womnwe okanye ngobuso bakho kwifowuni yakho. Kuvule phantsi kwe-Mna → Gcina kuyimfihlo kule fowuni.",
+    "st": "Ntjha: notlella Church & Trellis ka letshwao la hao la monoana kapa sefahleho mohaleng wa hao. E bule tlasa Nna → E boloke e le lekunutu mohaleng ona."
+  }
+}

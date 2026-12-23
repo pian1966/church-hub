@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-20",
+  "who": ["everyone"],
+  "app": "help",
+  "btn": ["Help"],
+  "text": {
+    "en": "New: the Volunteer manual, with pictures, for signing in, finding a place to serve, days away and answering a turn. Open it from Help.",
+    "af": "Nuut: die Vrywilligershandleiding, met foto’s, oor aanmeld, ’n plek om te dien vind, dae weg en ’n beurt beantwoord. Maak dit oop by Hulp.",
+    "zu": "Okusha: incwadi yemiyalelo yabazinikele, enezithombe, mayelana nokungena, ukuthola indawo yokukhonza, izinsuku ongekho nokuphendula inkathi yokukhonza. Yivule ku-Usizo.",
+    "xh": "Entsha: incwadi yemiyalelo yamavolontiya, enemifanekiso, malunga nokungena, ukufumana indawo yokukhonza, iintsuku ongekho nokuphendula ithuba lokukhonza. Yivule kuNcedo.",
+    "st": "E ncha: buka ea litaelo ea baithaopi, e nang le litšoantšo, mabapi le ho kena, ho fumana sebaka sa ho sebeletsa, matsatsi a ho ba siyo le ho araba nako ea ho sebeletsa. E bule ho Thuso."
+  }
+}

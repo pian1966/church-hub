@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-18",
+  "who": ["rosters", "admin"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "On the roster, tap a team’s name under a date to put the whole team on that Sunday in one tap, and tap it again to take it off. Teams also show on the leader’s page and the printed roster, and messages say “with” the team’s name.",
+    "af": "Op die rooster, tik op ’n span se naam onder ’n datum om die hele span met een tik op daardie Sondag te sit, en tik weer om dit af te haal. Spanne wys ook op die leier se bladsy en die gedrukte rooster, en boodskappe sê “saam met” die span se naam.",
+    "zu": "Ohlwini lwabakhonzi, thinta igama leqembu ngaphansi komhla ukuze lonke iqembu libekwe ngalelo Sonto ngokuthinta kanye, bese uthinta futhi ukulisusa. Amaqembu abonakala nakhona ekhasini lomholi nasohlwini olunyathelisiwe, futhi imiyalezo isho ukuthi “nelinye” iqembu.",
+    "xh": "Kuludwe lwabakhonzi, cofa igama leqela phantsi komhla ukuze lonke iqela libekwe kuloo Cawa ngokucofa kanye, uze ucofe kwakhona ukulisusa. Amaqela abonakala nakweli phepha lenkokeli nakuludwe oluprintiweyo, kwaye imiyalezo ithi “kunye” negama leqela.",
+    "st": "Lenaneng la ba sebeletsang, tobetsa lebitso la sehlopha tlas’a letsatsi ho kenya sehlopha sohle ka Sontaha seo ka ho tobetsa hang, ’me u tobetse hape ho se tlosa. Dihlopha le tsona di hlaha leqepheng la moetapele le lenaneng le hatisitsoeng, ’me melaetsa e re “le” lebitso la sehlopha."
+  }
+}

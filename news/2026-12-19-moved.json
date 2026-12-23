@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-19",
+  "who": ["everyone"],
+  "app": "me",
+  "btn": ["Me", "Serving"],
+  "text": {
+    "en": "Serve and Me now say what happens next: who will look at your request, when you sent it, and that your place is still yours until someone says yes. On Rosters, a published month says that volunteers can see it and answer.",
+    "af": "Dien en Ek sê nou wat volgende gebeur: wie na jou versoek sal kyk, wanneer jy dit gestuur het, en dat jou plek joune bly totdat iemand ja sê. By Roosters sê ’n gepubliseerde maand dat vrywilligers dit kan sien en antwoord.",
+    "zu": "I-Serve ne-Mina manje zithi kwenzekani ngokulandelayo: ubani ozobheka isicelo sakho, ngubani usithumele nini, nokuthi indawo yakho isiyakho kuze kube yilapho othile ethi yebo. KuMarosta, inyanga eshicilelwe ithi abazinikele bangakubona futhi baphendule.",
+    "xh": "I-Serve ne-Mna ngoku zithi kwenzeka ntoni emva koko: ngubani oza kujonga isicelo sakho, usithumele nini, nokuba indawo yakho isaphela ingeyakho de umntu athi ewe. Kwiirosta, inyanga epapashiweyo ithi abaxhasi banokuyibona baphendule.",
+    "st": "Serve le Nna di bolela jwale se tla etsahala hamorao: ya tla sheba kopo ya hao, ha o e rometse neng, le hore sebaka sa hao e sa ntse e le sa hao ho fihlela motho a re ee. Ho Mananeo, khoeli e phatlalalitsweng e re bahlanka ba ka e bona mme ba araba."
+  }
+}

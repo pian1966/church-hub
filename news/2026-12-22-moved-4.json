@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-22",
+  "who": ["admin", "pastor", "rosters"],
+  "app": "rosters",
+  "text": {
+    "en": "The lead of a team is now called Band leader.",
+    "af": "Die leier van ’n span heet nou Bandleier.",
+    "zu": "Umholi weqembu manje ubizwa ngokuthi umholi webhendi.",
+    "xh": "Inkokheli yeqela ngoku ibizwa ngokuthi inkokheli yebhendi.",
+    "st": "Moetapele wa sehlopha jwale o bitswa Moetapele wa bande."
+  }
+}

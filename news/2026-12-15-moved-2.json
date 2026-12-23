@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-15",
+  "who": ["admin", "pastor"],
+  "app": "visits",
+  "btn": ["Pastoral care"],
+  "text": {
+    "en": "Pastoral care now says so when someone is already on the care list or their care was closed before: you are asked before they are reopened, and nothing about their care changes by mistake.",
+    "af": "Pastorale sorg sê nou so wanneer iemand reeds op die sorglys is of hul sorg voorheen gesluit is: jy word gevra voordat hulle heropen word, en niks oor hul sorg verander per ongeluk nie.",
+    "zu": "Ukunakekelwa kwabefundisi manje kuyasho uma umuntu esevele ohlwini lokunakekelwa noma ukunakekelwa kwakhe kwavalwa ngaphambili: uyabuzwa ngaphambi kokuba avulwe kabusha, futhi akukho okushintshayo ekunakekelweni kwakhe ngephutha.",
+    "xh": "Ukhathalelo lwabefundisi ngoku luyakuxelela xa umntu sele ekuluhlu lokhathalelo okanye ukhathalelo lwakhe lwavalwa ngaphambili: uyabuzwa phambi kokuba avulwe kwakhona, kwaye akukho nto itshintshayo kukhathalelo lwakhe ngempazamo.",
+    "st": "Tlhokomelo ya bodisa jwale e a bolela ha motho a se a le lethathamong la tlhokomelo kapa tlhokomelo ya hae e ne e koetswe pele: o botswa pele ba bulwa hape, mme ha ho letho le fetohang tlhokomelong ya hae ka phoso."
+  }
+}

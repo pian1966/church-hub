@@ -8,9 +8,10 @@ When you merge a pull request, GitHub publishes the website by itself. It takes 
 
 Each time, GitHub:
 1. copies the files,
-2. gives the site its **version number, date and time** – always a higher number than the one phones already have,
-3. marks every file that changed, so that phones download only those,
-4. checks its own work, and only then puts it on the website.
+2. writes What’s new on Home from the small files in `news/` (those of the last 15 days),
+3. gives the site its **version number, date and time** – always a higher number than the one phones already have,
+4. marks every file that changed, so that phones download only those,
+5. checks its own work, and only then puts it on the website.
 
 If anything is wrong, nothing is published: the run is red, and the website stays exactly as it was.
 
@@ -50,12 +51,15 @@ GitHub lets you re-run a run for 30 days. For anything older, use Revert only: t
 
 ## The old way (if publishing itself is broken)
 **Settings → Pages → Source → Deploy from a branch**, branch **main**, folder **/ (root)** → **Save**. After a few minutes the website is made
-straight from the files on GitHub again. The app works the same; it only uses a little more data. Two things to know:
+straight from the files on GitHub again. The app works the same; it only uses a little more data. Some things to know:
 - About then shows the release number with a 0 at the end (such as `0.163.0`), which can be lower than what phones had. They still get
   the newest files when they open the app, but no "Version … is ready" notice until the next weekly release.
+- A copy made this way has no fingerprints, so an old file can linger for up to 10 minutes.
+- **What's new** on Home is empty, because only publishing the new way writes it.
 - **Publish the app** turns red after each merge while the setting is like this. That is only a reminder.
 
-To go back to the new way, choose **GitHub Actions** again and run it by hand.
+To go back to the new way, choose **GitHub Actions** again and run it by hand. The numbers then count on from the one the old way
+showed, so phones that had a higher one get no "Version … is ready" notice until the number passes theirs.
 
 ## If a run is red
 | What the red line says | What to do |
@@ -72,6 +76,6 @@ to click. The last number is counted per website, so a church's copy may show an
 brackets on About says which files they are.
 
 ## For developers
-The tool is `tools/publish-site.js` (Node, no packages), the workflow `.github/workflows/publish.yml`, the test `node tests/versions.test.js`. To make the site on
+The tool is `tools/publish-site.js` (Node, no packages; it also writes `js/news.js`), the workflow `.github/workflows/publish.yml`, the test `node tests/versions.test.js`. To make the site on
 your own computer: `node tools/publish-site.js _site --live https://app.churchandtrellis.com --commit $(git rev-parse HEAD)`. The rules
 for pull requests are in `CLAUDE.md`, "Version and fingerprints".

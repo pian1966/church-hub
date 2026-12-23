@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-11",
+  "who": ["admin", "rosters"],
+  "app": "settings",
+  "btn": ["Reminders"],
+  "text": {
+    "en": "Settings → Reminders is new: choose the days and times of roster reminders, see what they do for a Sunday and for Good Friday, and switch them on (Administrators also set SMS).",
+    "af": "Instellings → Herinnerings is nuut: kies die dae en tye van roosterherinnerings, sien wat hulle vir ’n Sondag en vir Goeie Vrydag doen, en skakel hulle aan (Administrateurs stel ook SMS).",
+    "zu": "Izilungiselelo → Izikhumbuzo kusha: khetha izinsuku nezikhathi zezikhumbuzo zohlelo lokusebenza, bona ukuthi zenzani eSontweni nakuLwesihlanu Olunhle, bese uzivula (Abaphathi basetha ne-SMS).",
+    "xh": "Useto → Izikhumbuzo kutsha: khetha iintsuku namaxesha ezikhumbuzo zoludwe lomsebenzi, bona ukuba zenza ntoni ngeCawa nangeLwesihlanu eNtle, uze uzivule (Abaphathi basetha ne-SMS).",
+    "st": "Disetting → Dikgopotso ke tse ntjha: kgetha matsatsi le dinako tsa dikgopotso tsa lenane la tshebeletso, bona seo di se etsang bakeng sa Sontaha le Labohlano le Letle, mme o di bule (Balaodi le bona ba beha SMS)."
+  }
+}

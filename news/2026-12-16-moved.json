@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-16",
+  "who": ["everyone"],
+  "app": "life",
+  "btn": ["Midweek Groups", "Ask to join"],
+  "text": {
+    "en": "Midweek Groups now has Find a group: see which groups are looking for new people – when they meet, where and who leads them – and tap Ask to join. The answer comes back to you on Me.",
+    "af": "Lewensgroepe het nou Vind ’n groep: kyk watter groepe nuwe mense soek – wanneer hulle vergader, waar en wie hulle lei – en tik op Vra om aan te sluit. Die antwoord kom terug na jou op Ek.",
+    "zu": "Amaqembu empilo manje anokuthi Thola iqembu: buka ukuthi yimaphi amaqembu afuna abantu abasha – ahlangana nini, kuphi nokuthi ubani obahola – bese uthinta Cela ukujoyina. Impendulo ibuyela kuwe ku-Mina.",
+    "xh": "Amaqela obomi ngoku anokuthi Fumana iqela: jonga ukuba ngawaphi amaqela afuna abantu abatsha – adibana nini, phi nokuba ngubani abawakhokelayo – uze ucofe Cela ukujoyina. Impendulo ibuyela kuwe kwi-Mna.",
+    "st": "Dihlopha tsa bophelo jwale di na le Fumana sehlopha: sheba hore ke dihlopha dife tse batlang batho ba bacha – di kopana neng, kae le hore ke mang ya di etellang pele – mme o tobetse Kopa ho kena. Karabo e boela ho wena ho Nna."
+  }
+}

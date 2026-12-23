@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-15",
+  "who": ["oldapp"],
+  "btn": ["About", "Me"],
+  "text": {
+    "en": "The fingerprint and face lock now works in the Android app too. Install the newest app (About → Check for updates), then switch it on under Me → Keep it private on this phone.",
+    "af": "Die vingerafdruk- en gesigslot werk nou ook in die Android-toep. Installeer die nuutste toep (Oor → Kyk vir opdaterings) en skakel dit dan aan onder Ek → Hou dit privaat op hierdie foon.",
+    "zu": "Ukukhiya ngesigxivizo somunwe nobuso manje kusebenza nasku-app ye-Android. Faka i-app entsha kunazo zonke (Mayelana → Hlola izibuyekezo), bese uyivula ngaphansi kwe-Mina → Gcina kuyimfihlo kule foni.",
+    "xh": "Ukutshixa ngomkhondo womnwe nobuso ngoku kusebenza nakwi-app ye-Android. Faka i-app entsha (Malunga → Jonga uhlaziyo), uze uvule phantsi kwe-Mna → Gcina kuyimfihlo kule fowuni.",
+    "st": "Ho notlella ka letshwao la monoana kapa sefahleho ho sebetsa jwale le ho app ya Android. Kenya app e ncha ka ho fetisisa (Ka → Hlahloba dintlafatso), ebe o e bula tlasa Nna → E boloke e le lekunutu mohaleng ona."
+  }
+}

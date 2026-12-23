@@ -40,7 +40,34 @@ neighbouring English line with grep and add yours next to it.
 - Work on your own branch from the latest `main`; finish with a pull request. Never push to `main`.
 - Never change `js/version.js` or `js/file-versions.js`, never write `?v=` and never run a stamp tool: the version number and the fingerprints are made when the site is published (`docs/PUBLISHING.md`; `CLAUDE.md`, "Version and fingerprints"). `index.html` changes only to add or remove a file's line; on a merge conflict there, keep the lines from both sides (never drop a `<script>` or `<link>` line).
 - For the next few days, on a branch started before 23 Dec 2026: when you bring main in, take main's `js/version.js` and `js/file-versions.js`, take main's `index.html`, and add back only your own new lines.
-- Update `docs/CHANGELOG.md` and `docs/ROADMAP.md`. The brochures, slides, `reviewed-for` marks and `NEWS_FOR` wait for the weekly release, but a sentence your change makes untrue is corrected in your pull request.
+- Never edit `docs/CHANGELOG.md`, `docs/ROADMAP.md` or a list everyone shares for changelog, roadmap or What's new lines. Write two small files of your own instead (`CLAUDE.md`, "Rules"; if a name is taken, add `-2`; `node tests/new-lines.test.js` checks them):
+  - `docs/changes/<date>-<thread>.md`, one per pull request (GitHub's check fails a change to the app without it): the changelog line with no version number, then a `Roadmap:` list if needed. For example, `docs/changes/2026-12-31-roster-one-page.md`:
+    ```markdown
+    - ✅ **The roster prints on one page** (31 Dec 2026, branch and thread `roster-one-page`, Sonnet 5.6, effort high): the dates now
+      run across the page, so a month fits on one sheet. No rules or access change.
+
+    Roadmap:
+    - done: ⬜ Print the roster on one page
+    - add under Phase 3 – Rosters: ⬜ Print two months side by side
+    ```
+  - `news/<date>-<thread>.json`, one per What's new line, only for something people would notice, in all five languages. For example, `news/2026-12-31-roster-one-page.json`:
+    ```json
+    {
+      "date": "2026-12-31",
+      "who": ["admin", "rosters"],
+      "app": "rosters",
+      "btn": ["Rosters"],
+      "text": {
+        "en": "The roster now prints on one page.",
+        "af": "Die rooster word nou op een bladsy gedruk.",
+        "zu": "Irosta manje iphrintwa ekhasini elilodwa.",
+        "xh": "Irosta ngoku iprintwa kwiphepha elinye.",
+        "st": "Lenane jwale le hatiswa leqepheng le le leng."
+      }
+    }
+    ```
+- On a branch started before these small files: when you bring main in, take main's `docs/CHANGELOG.md` and `docs/ROADMAP.md`, and write your lines as those files instead.
+- The brochures, slides and `reviewed-for` marks wait for the weekly release, but a sentence your change makes untrue is corrected in your pull request.
 - Help answers people's questions only from `docs/help/*.md`: when a screen, button or menu changes, change its answer in the same pull request (`CLAUDE.md`, "Help answers").
 - The manual (`docs/manual/`, shown at `/manual/`) describes screens with pictures: when a screen, button or menu a manual page describes changes, update the page and take its pictures again (`node tools/manual-shots.js`), or write `no manual change` on the pull request's `Manual:` line (`CLAUDE.md`, "The manual").
 - A new part of the app, or a feature an Administrator sets up, gets an item in the setup tool (`site/setup-kit.js`; `CLAUDE.md`, "Setup tool").

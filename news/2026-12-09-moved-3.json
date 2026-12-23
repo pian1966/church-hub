@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-09",
+  "who": ["admin", "pastor", "rosters"],
+  "app": "rosters",
+  "text": {
+    "en": "Home now reminds team leaders and the roster team to ask their team for dates they are away before a roster is due, and rosters can be made every month or every quarter.",
+    "af": "Tuis herinner spanleiers en die roosterspan nou om hul span te vra vir die datums wat hulle weg is voordat ’n rooster verskuldig is, en roosters kan elke maand of elke kwartaal gemaak word.",
+    "zu": "Ikhaya manje likhumuza abaholi bamaqembu nethimba lezinhlelo ukuthi bacele ithimba labo ngemihla abazobe bengekho ngaphambi kokuthi uhlelo lufike, futhi izinhlelo zingenziwa njalo ngenyanga noma njalo ngekota.",
+    "xh": "Ikhaya ngoku likhumbuza abakhokheli beqela neqela loonikezelo ukuba bacele iqela labo imihla abayakuba bengekho phambi kokuba uludwe lufike, kwaye uludwe lunokwenziwa rhoqo ngenyanga okanye rhoqo ngekota.",
+    "st": "Lehae joale le khothaletsa baetapele ba sehlopha le sehlopha sa roster ho kopa sehlopha sa bona matsatsi ao ba tla ba sa le teng pele roster e lokela ho etsoa, ’me li-roster li ka etsoa khoeli le khoeli kapa kota le kota."
+  }
+}

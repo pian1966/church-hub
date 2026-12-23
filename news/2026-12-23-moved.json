@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin"],
+  "app": "about",
+  "btn": ["About"],
+  "text": {
+    "en": "Each new version of Church & Trellis now gets its number, date and time by itself when it goes live. About shows them, with a short code to give whoever looks after Church & Trellis if something looks wrong.",
+    "af": "Elke nuwe weergawe van Church & Trellis kry nou vanself sy nommer, datum en tyd wanneer dit beskikbaar word. Oor wys dit, met ’n kort kode om te gee vir wie ook al na Church & Trellis omsien as iets verkeerd lyk.",
+    "zu": "Inguqulo entsha ngayinye ye-Church & Trellis manje izitholela yona ngokwayo inombolo, usuku nesikhathi uma isiyatholakala. Mayelana ikubonisa, kanye nekhodi emfushane ongayinika lowo onakekela i-Church & Trellis uma kukhona okubonakala kungalungile.",
+    "xh": "Uguqulelo olutsha ngalunye lwe-Church & Trellis ngoku luzifumanela ngokwalo inombolo, umhla nexesha xa luqala ukufumaneka. Malunga iyakubonisa oku, kunye nekhowudi emfutshane onokuyinika lowo ukhathalela i-Church & Trellis ukuba kukho into ekhangeleka ingalunganga.",
+    "st": "Phetolelo e nngwe le e nngwe e ntjha ya Church & Trellis jwale e iphumanela nomoro, letsatsi le nako ha e qala ho fumaneha. Ka e di bontsha, mmoho le khoutu e kgutshwane eo o ka e fang ya hlokomelang Church & Trellis ha ho na le ntho e shebahalang e fosahetse."
+  }
+}

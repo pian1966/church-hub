@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-18",
+  "who": ["admin", "pastor", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "Who may be overcommitted on the roster has changed: employed staff (set up in Leave) are never marked, while Administrators, Pastors and Roster coordinators who aren’t employed now can be. Two positions at one service are no longer marked, but a volunteer at more than one service on the same day is.",
+    "af": "Wie dalk oorlaai is op die rooster het verander: personeel in diens (in Verlof opgestel) word nooit gemerk nie, terwyl Administrateurs, Pastore en Roosterkoördineerders wat nie in diens is nie, nou gemerk kan word. Twee posisies by een diens word nie meer gemerk nie, maar ’n vrywilliger by meer as een diens op dieselfde dag wel.",
+    "zu": "Ukuthi ngubani ongaba nemisebenzi eminingi kakhulu ohlwini kushintshile: abasebenzi abaqashiwe (abamiswe kuKhefu) abasoze bamakwa, kanti abaPhathi, abeFundisi nabaHleli bohlelo lokusebenza abangaqashiwe manje bangamakwa. Izikhundla ezimbili enkonzweni eyodwa azisamakwa, kodwa ivolontiya elisezinkonzweni ezingaphezu kweyodwa ngosuku olufanayo liyamakwa.",
+    "xh": "Ukuba ngubani onokuba nemisebenzi emininzi kakhulu kuludwe kutshintshile: abasebenzi abaqeshiweyo (abamiselwe kwiKhefu) abasoze baphawulwe, ngelixa abaLawuli, abaFundisi nabaQuququzeleli boludwe abangaqeshwanga ngoku banokuphawulwa. Izikhundla ezibini kwinkonzo enye azisaphawulwa, kodwa ivolontiya elikwiinkonzo ezingaphezu kwenye ngemini enye liyaphawulwa.",
+    "st": "Hore na ke mang ya ka bang le mesebetsi e mengata haholo lenaneng ho fetohile: basebetsi ba hirilweng (ba hlophisitsweng ho Phomolo) ha ba ke ba tshwauwa, athe Batsamaisi, Baruti le Bahlophisi ba manane ba sa hirwang jwale ba ka tshwauwa. Maemo a mabedi tshebeletsong e le nngwe ha a sa tshwauwa, empa moithaopi ya leng ditshebeletsong tse fetang e le nngwe ka letsatsi le le leng o a tshwauwa."
+  }
+}

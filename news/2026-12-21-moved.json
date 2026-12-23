@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-21",
+  "who": ["admin"],
+  "app": "leave",
+  "btn": ["Leave"],
+  "text": {
+    "en": "While Leave Manager and Church & Trellis’s Leave run side by side, a robot compares them once a day and tells Administrators and the Senior Pastor when a booking is in one and not the other. Leave → Leave Manager check shows which.",
+    "af": "Terwyl Leave Manager en Church & Trellis se Verlof langs mekaar loop, vergelyk ’n robot hulle een keer per dag en laat Administrateurs en die Senior Pastoor weet wanneer ’n bespreking in die een is en nie in die ander nie. Verlof → Leave Manager-kontrole wys watter.",
+    "zu": "Ngesikhathi i-Leave Manager neKhefu le-Church & Trellis kusetshenziswa ndawonye, irobhothi likuqhathanisa kanye ngosuku futhi lazise abaPhathi noMfundisi Omkhulu uma ukubhukha kukolunye kodwa kungekho kolunye. Ikhefu → Ukuhlola kwe-Leave Manager kukhombisa ukuthi yiziphi.",
+    "xh": "Ngelixa i-Leave Manager neKhefu le-Church & Trellis zisebenza kunye, irobhothi lizithelekisa kanye ngosuku lize lixelele abaLawuli noMfundisi oMkhulu xa ukubhukisha kukwenye kodwa kungekho kwenye. Ikhefu → Ukujonga i-Leave Manager kubonisa ukuba zeziphi.",
+    "st": "Ha Leave Manager le Phomolo ya Church & Trellis di sebetsa mmoho, roboto e di bapisa hanngwe ka letsatsi mme e tsebise Batsamaisi le Moruti e Moholo ha peeletso e le ho e nngwe empa e se ho e nngwe. Phomolo → Tlhahlobo ya Leave Manager e bontsha hore ke dife."
+  }
+}

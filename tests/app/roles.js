@@ -620,7 +620,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', seedDocs());
   await makeApart('p15', 'Tim and Clare apart');
   let apartDocs = await s.docsNow();
-  const apartId = Object.keys(apartDocs).filter(k => k.startsWith('groups/') && apartDocs[k].name === 'Tim and Clare apart' && apartDocs[k].kind === 'apart').map(k => k.slice(7))[0];
+  const apartId = Object.keys(apartDocs).filter(k => k.startsWith('apart/') && apartDocs[k].name === 'Tim and Clare apart' && apartDocs[k].kind === 'apart').map(k => k.slice(6))[0];
   t = await s.text();
   check(!!apartId && APART.test(t) && t.includes('Tim and Clare apart') && t.includes('Megan & David Smith') && !!(await s.page.$('.note.warn')), 'an Administrator: Keep apart makes a group; the amber box, the groups and Edit are as before');
   await s.go('people/p/p14'); check((await s.text()).includes('Kept apart from Clare Jacobs'), '…and “Kept apart from” on a person’s page');

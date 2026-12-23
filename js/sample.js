@@ -144,9 +144,13 @@ function makeSampleData() {
   });
   var groups = [
     { id: 'g1', name: 'Naidoo family', kind: 'together', strength: 'must', memberIds: ['p10', 'p11'], note: 'Jason and Priya share one car.' },
-    { id: 'g2', name: 'Tim & Liam Jacobs (father and son)', kind: 'together', strength: 'must', memberIds: ['p14', 'p16'], note: 'Liam is learning projection with his dad.' },
-    { id: 'g3', name: 'Sam & Kavi', kind: 'together', strength: 'prefer', memberIds: ['p19', 'p20'], note: 'Friends who like to serve on the door together.' },
-    { id: 'g4', name: 'Megan & David Smith', kind: 'apart', strength: 'must', memberIds: ['p17', 'p18'], note: 'One stays with the baby.' }
+    { id: 'g2', name: 'Tim & Liam Jacobs (father and son)', kind: 'together', strength: 'must', memberIds: ['p14', 'p16'], note: 'Liam is learning projection with his dad.' },   // from before who asked was kept
+    { id: 'g3', name: 'Sam & Kavi', kind: 'together', strength: 'prefer', memberIds: ['p19', 'p20'], note: 'Friends who like to serve on the door together.', byId: 'p19', byName: 'Sam Peters', askedAt: off(-3), createdAt: off(-3) + ' 09:00', updatedAt: off(-3) + ' 09:00' }
+  ];
+  // Keep apart groups, and a member's private request not to serve with someone (otherId): the church office only (js/store.js, "serving together")
+  var apart = [
+    { id: 'g4', kind: 'apart', name: 'Megan & David Smith', memberIds: ['p17', 'p18'], note: 'One stays with the baby.', createdAt: off(-60) + ' 09:00', updatedAt: off(-60) + ' 09:00' },
+    { id: 'demorequestone', personId: 'p25', otherId: 'p26', note: 'A made-up reason.', createdAt: off(-1) + ' 10:00' }
   ];
   // Teams (people who serve together within a department; teams-design.md): two bands in Worship that take turns every 2 weeks.
   // One of Band B's singers is away on one of its Sundays, and Band B's keys player chose monthly – so its card has something to show.
@@ -237,7 +241,7 @@ function makeSampleData() {
       privacyNotice: 'Christ Church Howick collects your personal information to keep church records, care for you, organise serving rosters and keep in touch. We only use it for these purposes, keep it secure, and store it in South Africa. You may ask to see, correct or delete your information at any time by contacting our Information Officer.'
     },
     people: people, families: fam, consents: consents, notes: notes, teams: teams, positions: positions, skills: skills,
-    services: services, assignments: assignments, groups: groups, blockouts: blockouts, serveOffers: serveOffers, guardians: guardians, noCollect: noCollect,
+    services: services, assignments: assignments, groups: groups, apart: apart, blockouts: blockouts, serveOffers: serveOffers, guardians: guardians, noCollect: noCollect,
     dsr: [{ id: 'd1', personId: 'p23', kind: 'Access', received: off(-6), due: off(24), status: 'Open', notes: 'Asked for a copy of everything we hold.' }],
     breaches: [], audit: [], leave: leave,
     // Draft rosters (docs/ROSTERING-PLAN.md): switched on in the demo, so Rosters shows the month steps. Every turn above has no state, which counts as published.

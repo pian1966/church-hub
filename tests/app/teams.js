@@ -25,7 +25,7 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => Store.saveLineup({ teamId: 'worship', name: 'Solo', seats: [{ id: 'p26', p: 'keys' }] })); await s.settle();
   const solo = await s.page.evaluate(() => Store.find('groups', g => g.name === 'Solo')[0].id);
   await s.page.evaluate(() => Store.groupsWithout('p18')); await s.settle(); docs = await s.docsNow();
-  check(docs['groups/' + made] && docs['groups/' + made].memberIds.join() === 'p09' && docs['groups/' + made].leaderId === '' && !docs['teams/worship'].lineupLeads[made] && !docs['groups/g4'],
+  check(docs['groups/' + made] && docs['groups/' + made].memberIds.join() === 'p09' && docs['groups/' + made].leaderId === '' && !docs['teams/worship'].lineupLeads[made] && !docs['apart/g4'] && !docs['groups/g4'],
     'someone who leaves: out of their team (no longer its leader), the team with one person left is kept; their "keep apart" pair goes as always (test 33)');
   await s.page.evaluate(() => Store.groupsWithout('p26')); await s.settle(); docs = await s.docsNow();
   check(!docs['groups/' + solo] && !(solo in docs['teams/worship'].lineupNames), 'a team with nobody left is deleted, and its name leaves its department');

@@ -64,3 +64,14 @@ Added in step `prayer-cards-history-screens` (23 Dec 2026). These lines **are** 
 | Each time you change your prayer card, the old one is kept here. | Njalo uma nishintsha ikhadi lenu lomthandazo, elidala ligcinwa lapha. | Qho xa nitshintsha ikhadi lenu lomthandazo, elidala ligcinwa apha. | Nako le nako ha le fetola karete ya lona ya thapelo, ya kgale e bolokwa mona. |
 | Show the other {n} | Bonisa amanye angu-{n} | Bonisa amanye ayi-{n} | Bontsha tse ding tse {n} |
 | Couldn’t fetch your past cards just now. Close this and open it again to try. | Asikwazanga ukulanda amakhadi enu adlule manje. Valani lokhu bese nikuvula futhi ukuze nizame. | Asikwazanga ukulanda amakhadi enu angaphambili ngoku. Valani oku nize nikuvule kwakhona ukuze nizame. | Ha rea kgona ho lata dikarete tsa lona tsa nakong e fetileng hona jwale. Kwalang sena, le se bule hape ho leka. |
+
+## Answers to prayer (June and December)
+
+Added in step `prayer-cards-review-data` (23 Dec 2026). Nobody sees these until the page is built (`Coffee.REVIEW_LIVE`). The first is a heading, the third a button.
+
+| English | isiZulu | isiXhosa | Sesotho |
+|---|---|---|---|
+| Answers to prayer | Izimpendulo zemithandazo | Iimpendulo zemithandazo | Dikarabo tsa dithapelo |
+| Look back at your church’s prayer points from the last six months. Were any of them answered? | Bhekani emuva ezintweni zokuthandazela zesonto lenu zezinyanga eziyisithupha ezedlule. Zikhona yini eziphenduliwe? | Jongani emva kwizinto zokuthandazela zecawe yenu zeenyanga ezintandathu ezidlulileyo. Zikho na eziphenduliweyo? | Shebang morao dintlheng tsa thapelo tsa kereke ya lona tsa dikgwedi tse tsheletseng tse fetileng. Na ho na le tse arabilweng? |
+| Look back | Bheka emuva | Jonga emva | Sheba morao |
+| This page is coming soon. Here your church will look back at its prayer points and give thanks for the answers. | Leli khasi liyeza maduze. Lapha isonto lenu lizobheka emuva ezintweni zalo zokuthandazela, libonge ngezimpendulo. | Eli phepha liyeza kungekudala. Apha icawe yenu iza kujonga emva kwizinto zayo zokuthandazela, ibulele ngeempendulo. | Leqephe lena le tla haufinyane. Mona kereke ya lona e tla sheba morao dintlheng tsa yona tsa thapelo, e lebohele dikarabo. |

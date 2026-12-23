@@ -341,6 +341,73 @@ var Coffee = (function () {
     var next = card.updated ? addMonths(card.updated, 1) : '';
     return { state: !next || next <= today ? 'due' : 'ok', next: next };
   }
+  /* ---------- Answers to prayer: twice a year the church looks back on its own prayer points ----------
+   * (decided 21 Dec 2026; docs/architecture/handover/prayer-cards-office-design.md section 11). Fixed months for every church. The answers
+   * are kept with the card they belong to, in the church's own history of cards (settings/prayerCards.cards[day].review), and go nowhere else.
+   * REVIEW_LIVE: the one switch for the reminder. While false nobody is reminded and no phone reads the history for it; the step that builds
+   * the page (#/support/answers) turns it on. Read each time as Coffee.REVIEW_LIVE, so a test can switch it. */
+  var REVIEW_MONTHS = [6, 12], REVIEW_LIVE = false, THANKS_MAX = 160, REVIEW_STATES = ['yes', 'part', 'still'];
+  /**
+   * The round a day falls in: { round: 'yyyy-mm', opens, from, to } – open from the 1st of June or December until the next one begins; it
+   * looks at the cards of the six months before (from … to, both days included). null for a bad date.
+   */
+  function reviewRound(today) {
+    var m = /^(\d{4})-(\d{2})-\d{2}$/.exec(today || ''); if (!m) return null;
+    var y = +m[1], mo = REVIEW_MONTHS.filter(function (x) { return x <= +m[2]; }).pop();
+    if (!mo) { y--; mo = REVIEW_MONTHS[REVIEW_MONTHS.length - 1]; }
+    var opens = y + '-' + ('0' + mo).slice(-2) + '-01';
+    return { round: opens.slice(0, 7), opens: opens, from: addMonths(opens, -6), to: new Date(utc(opens) - 864e5).toISOString().slice(0, 10) };
+  }
+  /** One point's answer as it is kept: { state: 'yes' | 'part' | 'still' | '' (not answered), thanks, share } – or null when there is none. */
+  function reviewAnswer(card, i) {
+    var a = (((card || {}).review || {}).points || [])[i];
+    return a && typeof a === 'object' ? { state: REVIEW_STATES.indexOf(a.state) >= 0 ? a.state : '', thanks: String(a.thanks || '').slice(0, THANKS_MAX), share: a.share === true } : null;
+  }
+  /**
+   * What the church is asked about now: null (nothing to ask), or { round: 'yyyy-mm', items: [{ day, i, point }], done }.
+   * cards: settings/prayerCards.cards. The cards of the round's six months, and the card in use when they began, even if it is older –
+   * unless that one was reviewed in an earlier round. A point that is on several of them (capitals and spaces don't count) is asked once, on
+   * the newest. Newest card first, its points in order. done: every item has its answer kept (one left blank on purpose counts too).
+   */
+  function reviewDue(cards, today) {
+    var r = reviewRound(today), seen = {}, items = []; if (!r) return null;
+    cards = cards || {};
+    var days = Object.keys(cards).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d) && cards[d]; }).sort();
+    var before = days.filter(function (d) { return d < r.from; }).pop(), use = days.filter(function (d) { return d >= r.from && d <= r.to; });
+    if (before) { var rv = cards[before].review; if (!rv || String(rv.at || '') >= r.opens) use.unshift(before); }
+    use.reverse().forEach(function (d) {
+      (cards[d].points || []).forEach(function (p, i) {
+        var key = String(p || '').toLowerCase().replace(/\s+/g, ''); if (!key || seen[key]) return;
+        seen[key] = 1; items.push({ day: d, i: i, point: String(p) });
+      });
+    });
+    return items.length ? { round: r.round, items: items, done: items.every(function (x) { return !!reviewAnswer(cards[x.day], x.i); }) } : null;
+  }
+  /**
+   * The answers as they are written to the history: { cards: { day: { review: { at, by, points } } } }, one answer for each point of each card
+   * asked about – what was given now, else what was there already, else blank. The cards' own words are never in it.
+   * answers: [{ day, i, state, thanks }]. null when one of them isn't being asked now (the round or the cards changed meanwhile), so that
+   * nothing anyone typed is dropped without a word.
+   */
+  function reviewPatch(cards, due, answers, today, by) {
+    var given = {}, asked = {}, out = {}; if (!due) return null;
+    due.items.forEach(function (x) { asked[x.day + '|' + x.i] = 1; });
+    if (!(answers || []).every(function (a) { var k = a && a.day + '|' + a.i; if (!a || !asked[k]) return false; given[k] = a; return true; })) return null;
+    due.items.forEach(function (x) {
+      if (out[x.day]) return;
+      out[x.day] = { review: { at: today, by: by || '', points: (cards[x.day].points || []).map(function (p, i) {
+        var a = given[x.day + '|' + i], was = reviewAnswer(cards[x.day], i) || { state: '', thanks: '', share: false };
+        return a ? { state: REVIEW_STATES.indexOf(a.state) >= 0 ? a.state : '', thanks: String(a.thanks || '').replace(/\s+/g, ' ').trim().slice(0, THANKS_MAX), share: false } : was;
+      }) } };
+    });
+    return { cards: out };
+  }
+  /**
+   * Who is asked: a person's id, or 'admins' (every Administrator). First whoever wrote the newest card (by), then the Senior Pastor.
+   * may: fn(id) → is this person still here, and may they change the card? by '' = not known.
+   */
+  function reviewWho(by, seniorId, may) { return by && may(by) ? by : seniorId && may(seniorId) ? seniorId : 'admins'; }
+
   /** May this church turn off the weekly prayer card? Yes if it pays; no while it prays instead of paying. */
   function mayHideCards(sub) { return (sub || {}).plan !== 'pray'; }
   /** Does everyone's Home show the weekly prayer card? Yes, unless a paying church's Administrator turned it off. */
@@ -441,6 +508,7 @@ var Coffee = (function () {
     TAKE_CARE: TAKE_CARE, POINT_MAX: POINT_MAX, POINTS: POINTS,
     reference: reference, HOLIDAY_FROM: HOLIDAY_FROM, addMonths: addMonths, status: status, holidayAllowed: holidayAllowed, takeHoliday: takeHoliday, switchToMonthly: switchToMonthly, recordPayment: recordPayment, nextAmount: nextAmount, kind: kind, example: example, cupOf: cupOf, parse: parse, currency: currency, currencyFor: currencyFor, allCurrencies: allCurrencies, confirmed: confirmed, money: money, quote: quote, giftOf: giftOf, payLink: payLink,
     takeCare: takeCare, region: region, isDiscreet: isDiscreet, screen: screen, points: points, publicCard: publicCard, monthKey: monthKey, weekNo: weekNo, weekKey: weekKey, cardForWeek: cardForWeek, partnerFor: partnerFor, cardCheck: cardCheck, mayHideCards: mayHideCards, showsCards: showsCards, needing: needing,
+    REVIEW_MONTHS: REVIEW_MONTHS, REVIEW_LIVE: REVIEW_LIVE, THANKS_MAX: THANKS_MAX, reviewRound: reviewRound, reviewDue: reviewDue, reviewAnswer: reviewAnswer, reviewPatch: reviewPatch, reviewWho: reviewWho,
     CIRCLE_LIVE: CIRCLE_LIVE, PHOTO_MAX: PHOTO_MAX, PHOTO_SIDE: PHOTO_SIDE, officeCard: officeCard, cardSig: cardSig, photoSize: photoSize, circleCard: circleCard, circleCopy: circleCopy, circleStamp: circleStamp, officePhoto: officePhoto };
 })();
 if (typeof module !== 'undefined') module.exports = Coffee;

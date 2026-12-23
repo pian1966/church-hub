@@ -166,6 +166,47 @@ check(C.showsCards({}) && !C.showsCards({ plan: 'year', cardsOff: true }) && C.s
 check(C.monthKey('2026-11-16') === '2026-11', 'the month of a date');
 check(C.needing([{ id: 'x', needsHelp: true }, { id: 'y' }, { id: 'me', needsHelp: true }], 'me').map(c => c.id).join() === 'x', 'churches asking for help (not ourselves)');
 
+console.log('Answers to prayer: June and December');
+{
+  const card = (points, x) => Object.assign({ points, by: 'p1' }, x), J = JSON.stringify;
+  const rev = (at, n) => ({ at, by: 'p1', points: Array.from({ length: n }, () => ({ state: '', thanks: '', share: false })) });
+  const due = (cards, day) => C.reviewDue(cards, day), what = r => r && r.round + ': ' + r.items.map(x => x.day + '/' + x.i + ' ' + x.point).join(', ');
+  check(C.REVIEW_MONTHS.join() === '6,12' && C.REVIEW_LIVE === false, 'June and December for every church; the reminder is held back until its page is built');
+  check(J(C.reviewRound('2027-06-01')) === J({ round: '2027-06', opens: '2027-06-01', from: '2026-12-01', to: '2027-05-31' }) && J(C.reviewRound('2027-12-01')) === J({ round: '2027-12', opens: '2027-12-01', from: '2027-06-01', to: '2027-11-30' }), 'June looks at 1 December to 31 May, December at 1 June to 30 November');
+  check(C.reviewRound('2027-05-31').round === '2026-12' && C.reviewRound('2027-11-30').round === '2027-06' && C.reviewRound('2027-12-31').round === '2027-12' && C.reviewRound('2028-01-01').round === '2027-12', 'a round stays open until the next one begins, over the year’s end too');
+  check(C.reviewRound('') === null && due(null, '2027-06-02') === null && due({}, '2027-06-02') === null && due({ '2027-02-01': card([]) }, '2027-06-02') === null && due({ '2027-02-01': card(['  ']) }, '2027-06-02') === null, 'no cards, or no prayer points: nothing to ask');
+  const edge = { '2026-12-01': card(['First day']), '2027-05-31': card(['Last day']), '2027-06-01': card(['Next round']) };
+  check(what(due(edge, '2027-06-01')) === '2027-06: 2027-05-31/0 Last day, 2026-12-01/0 First day', 'the June round: a card of 31 May is in it, one of 1 June is not; newest first');
+  check(what(due(edge, '2027-12-01')) === '2027-12: 2027-06-01/0 Next round, 2027-05-31/0 Last day', '… that one is in the December round, with the card that was in use when it began');
+  check(what(due({ '2026-11-30': card(['Old']), '2026-12-31': card(['New year’s eve']), '2027-01-01': card(['New year']) }, '2027-06-15')) === '2027-06: 2027-01-01/0 New year, 2026-12-31/0 New year’s eve, 2026-11-30/0 Old', 'over the year’s end');
+  check(what(due(edge, '2027-05-31')) === null, 'on 31 May the December round is still open, and nothing was made before December');
+  // one card kept for a year
+  const year = { '2026-09-10': card(['Rain', 'Our hall']) };
+  check(what(due(year, '2026-12-05')) === '2026-12: 2026-09-10/0 Rain, 2026-09-10/1 Our hall' && what(due(year, '2027-06-05')) === '2027-06: 2026-09-10/0 Rain, 2026-09-10/1 Our hall', 'a card kept for a year, not looked at in December, is asked about in June');
+  const kept = rev0 => ({ '2026-09-10': card(['Rain', 'Our hall'], { review: rev(rev0, 2) }) });
+  check(due(kept('2026-12-05'), '2027-06-05') === null, '… looked at in December: June has nothing to ask');
+  check(due(kept('2027-05-31'), '2027-06-05') === null && due(kept('2027-06-05'), '2027-06-06').done === true, '… looked at in this round: it is done, not forgotten');
+  // the same point on several cards
+  const thrice = { '2027-01-05': card(['Rain for our farmers', 'The camp']), '2027-02-05': card(['rain  for our Farmers ', 'The hall']), '2027-03-05': card(['Jobs', 'RAIN FOR OUR FARMERS']) };
+  check(what(due(thrice, '2027-06-05')) === '2027-06: 2027-03-05/0 Jobs, 2027-03-05/1 RAIN FOR OUR FARMERS, 2027-02-05/1 The hall, 2027-01-05/1 The camp', 'one point on three cards is asked once, on the newest');
+  // the answers
+  const d1 = due(thrice, '2027-06-05');
+  const p = C.reviewPatch(thrice, d1, [{ day: '2027-03-05', i: 1, state: 'yes', thanks: '  It   rained! ' + 'x'.repeat(300), share: true }, { day: '2027-01-05', i: 1, state: 'nonsense' }], '2027-06-05', 'p7');
+  check(J(Object.keys(p.cards).sort()) === J(Object.keys(thrice)) && Object.values(p.cards).every(c => J(Object.keys(c)) === '["review"]' && c.review.points.length === 2 && c.review.at === '2027-06-05' && c.review.by === 'p7'), 'one answer for every point of each card asked about; the card’s words are not in it');
+  const a = p.cards['2027-03-05'].review.points[1];
+  check(a.state === 'yes' && a.thanks.length === 160 && /^It rained!/.test(a.thanks) && a.share === false && p.cards['2027-01-05'].review.points[1].state === '' && J(p.cards['2027-02-05'].review.points[0]) === '{"state":"","thanks":"","share":false}', 'an answer is tidied, at most 160 characters, never shared; what was left blank is blank');
+  const after = J(thrice), done = JSON.parse(after); Object.keys(p.cards).forEach(k => { done[k].review = p.cards[k].review; });
+  check(due(done, '2027-06-05').done === true && d1.done === false && J(thrice) === after, 'then the round is done');
+  const again = C.reviewPatch(done, due(done, '2027-06-06'), [{ day: '2027-02-05', i: 1, state: 'still', thanks: '' }], '2027-06-06', 'p7');
+  check(again.cards['2027-03-05'].review.points[1].state === 'yes' && again.cards['2027-02-05'].review.points[1].state === 'still', 'answering one more keeps the answers already there');
+  check(C.reviewPatch(thrice, d1, [{ day: '2027-01-05', i: 0, state: 'yes' }], '2027-06-05', 'p7') === null && C.reviewPatch(thrice, null, [], '2027-06-05', 'p7') === null, 'an answer to something that isn’t asked: refused, not dropped quietly');
+  const half = JSON.parse(after); half['2027-03-05'].review = rev('2027-06-02', 2);
+  check(due(half, '2027-06-05').done === false, 'a card that turns up later in the round opens it again');
+  // who is asked
+  const may = ids => id => ids.includes(id);
+  check(C.reviewWho('w', 's', may(['w', 's'])) === 'w' && C.reviewWho('w', 's', may(['s'])) === 's' && C.reviewWho('', 's', may(['s'])) === 's' && C.reviewWho('w', '', may([])) === 'admins' && C.reviewWho('w', 's', may([])) === 'admins', 'the writer; gone or not known: the Senior Pastor; none who may: the Administrators');
+}
+
 (async function () {
   console.log('The payment doorway (tools/payfast-door.mjs)');
   const D = (await import('../tools/payfast-door.mjs')).default._, crypto = require('crypto');

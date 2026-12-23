@@ -130,6 +130,7 @@ function serve() {
   async function session(email, docs, opts) {
     // No service worker (sw.js) here: it would keep its own copies and step around page.route; tests/app/offline.js tests it
     const context = await browser.newContext(Object.assign({ serviceWorkers: 'block' }, opts && opts.ua ? { userAgent: opts.ua, viewport: { width: 390, height: 844 } } : {})), page = await context.newPage(), errs = [];
+    if (opts && opts.date) await page.clock.setFixedTime(new Date(opts.date));   // a day of the test's choosing (timers still run)
     page.on('pageerror', e => errs.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) errs.push(m.text()); });
     const HOME = opts && opts.localhost ? BASE.replace('127.0.0.1', 'localhost') : BASE;   // Chrome's pretend fingerprint (tests/app/biolock.js) only works on a name, not an IP address

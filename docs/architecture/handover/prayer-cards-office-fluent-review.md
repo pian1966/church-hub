@@ -67,11 +67,31 @@ Added in step `prayer-cards-history-screens` (23 Dec 2026). These lines **are** 
 
 ## Answers to prayer (June and December)
 
-Added in step `prayer-cards-review-data` (23 Dec 2026). Nobody sees these until the page is built (`Coffee.REVIEW_LIVE`). The first is a heading, the third a button.
+Added in step `prayer-cards-review-data` (23 Dec 2026). The reminder’s words: the first is a heading, the third a button. These are seen from step `prayer-cards-review-screens`.
 
 | English | isiZulu | isiXhosa | Sesotho |
 |---|---|---|---|
 | Answers to prayer | Izimpendulo zemithandazo | Iimpendulo zemithandazo | Dikarabo tsa dithapelo |
 | Look back at your church’s prayer points from the last six months. Were any of them answered? | Bhekani emuva ezintweni zokuthandazela zesonto lenu zezinyanga eziyisithupha ezedlule. Zikhona yini eziphenduliwe? | Jongani emva kwizinto zokuthandazela zecawe yenu zeenyanga ezintandathu ezidlulileyo. Zikho na eziphenduliweyo? | Shebang morao dintlheng tsa thapelo tsa kereke ya lona tsa dikgwedi tse tsheletseng tse fetileng. Na ho na le tse arabilweng? |
 | Look back | Bheka emuva | Jonga emva | Sheba morao |
-| This page is coming soon. Here your church will look back at its prayer points and give thanks for the answers. | Leli khasi liyeza maduze. Lapha isonto lenu lizobheka emuva ezintweni zalo zokuthandazela, libonge ngezimpendulo. | Eli phepha liyeza kungekudala. Apha icawe yenu iza kujonga emva kwizinto zayo zokuthandazela, ibulele ngeempendulo. | Leqephe lena le tla haufinyane. Mona kereke ya lona e tla sheba morao dintlheng tsa yona tsa thapelo, e lebohele dikarabo. |
+
+Added in step `prayer-cards-review-screens` (23 Dec 2026): the page "Answers to prayer" and the answers beside past cards.
+
+| English | isiZulu | isiXhosa | Sesotho |
+|---|---|---|---|
+| Take a quiet moment to look back: which of these prayers has God answered? | Thathani isikhashana sokuthula nibheke emuva: imiphi kule mithandazo uNkulunkulu ayiphendulile? | Thathani ixeshana lokuzola nijonge emva: yeyiphi kule mithandazo uThixo ayiphendulileyo? | Ipheng motsotso wa kgutso ho sheba morao: ke dife dithapeleng tsena tseo Modimo a di arabileng? |
+| Answered | Uphendulwe | Uphendulwe | E arabilwe |
+| Partly answered | Uphendulwe ngokwengxenye | Uphendulwe ngokuyinxalenye | E arabilwe karolo |
+| Still praying | Sisathandaza | Sisathandaza | Re sa rapela |
+| Give thanks in a line, if you like | Bongani ngomugqa owodwa, uma nithanda | Bulelani ngomgca omnye, ukuba niyathanda | Lebohang ka mola o le mong, ha le rata |
+| You may leave any of them blank. | Ningashiya noma yimuphi ungenalutho. | Ningashiya nawuphi na ungenanto. | Le ka tlohela efe kapa efe e se na letho. |
+| Thanks be to God! | Makabongwe uNkulunkulu! | Makabulelwe uThixo! | Ho lebohuwe Modimo! |
+| Thank you for looking back and giving thanks. May these answers encourage your church to keep praying. | Siyabonga ngokubheka emuva nibonge. Kwangathi lezi zimpendulo zingalikhuthaza isonto lenu ukuba liqhubeke lithandaza. | Enkosi ngokujonga emva nibulele. Ngamana ezi mpendulo zingayikhuthaza icawe yenu iqhubeke ithandaza. | Re a leboha ha le shebile morao mme la leboha. Eka dikarabo tsena di ka kgothaletsa kereke ya lona ho tswela pele ho rapela. |
+| Thank you for praying | Siyabonga ngokuthandaza | Enkosi ngokuthandaza | Re a leboha ha le rapela |
+| God hears every prayer, also those we are still waiting on. Thank you for looking back – keep on praying. | UNkulunkulu uyawuzwa yonke imithandazo, naleyo esisayilindile. Siyabonga ngokubheka emuva – qhubekani nithandaza. | UThixo uyayiva yonke imithandazo, naleyo sisayilindileyo. Enkosi ngokujonga emva – qhubekani nithandaza. | Modimo o utlwa thapelo e nngwe le e nngwe, le tseo re sa di emetseng. Re a leboha ha le shebile morao – tswelang pele ho rapela. |
+| Change an answer | Shintsha impendulo | Tshintsha impendulo | Fetola karabo |
+| There is nothing to look back on just now. We’ll ask again in June and December. | Akukho lutho lokubheka emuva okwamanje. Sizobuza futhi ngoJuni nangoDisemba. | Akukho nto yokujonga emva okwangoku. Siza kubuza kwakhona ngoJuni nangoDisemba. | Ha ho letho leo re ka le shebang morao hona jwale. Re tla botsa hape ka Phupjane le Tshitwe. |
+| Couldn’t fetch your prayer points just now. | Asikwazanga ukulanda izinto zenu zokuthandazela manje. | Asikwazanga ukulanda izinto zenu zokuthandazela ngoku. | Ha rea kgona ho lata dintlha tsa lona tsa thapelo hona jwale. |
+| The prayer points have changed. Please check your answers and tap Done again. | Izinto zokuthandazela zishintshile. Sicela nihlole izimpendulo zenu bese nithepha u-Kwenziwe futhi. | Izinto zokuthandazela zitshintshile. Nceda nijonge iimpendulo zenu nize nicofe u-Kwenziwe kwakhona. | Dintlha tsa thapelo di fetohile. Ka kopo hlahlobang dikarabo tsa lona mme le tobetse Ho entswe hape. |
+| Couldn’t save just now. Please try again. | Asikwazanga ukulondoloza manje. Sicela uzame futhi. | Asikwazanga ukugcina ngoku. Nceda uzame kwakhona. | Ha rea kgona ho boloka hona jwale. Ka kopo leka hape. |
+| The card you use now | Ikhadi enilisebenzisayo manje | Ikhadi enilisebenzisayo ngoku | Karete eo le e sebedisang jwale |

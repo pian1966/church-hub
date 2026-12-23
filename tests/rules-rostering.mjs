@@ -817,6 +817,26 @@ export default async function (x) {
     for (const c of ['people', 'blockouts', 'declineNotes', 'messages', 'awayAsks', 'remindTo']) await cannot(bot.collection(c).get());
   });
 
+  await t('rosters: reminders – the robot reads less (step robot-fewer-reads): its own note of the last run, and each narrower question', async () => {
+    await seed({ 'robotStatus/reminders': { lastRun: 'x', reads: 5 }, 'robotStatus/elvanto': { lastRun: 'x' }, 'robotStatus/eventMail': { sent: 1 }, 'robotStatus/care': { sentMail: 1 },
+      'turnReminders/rold': { personId: 'p61', teamId: 'rrem', date: gone, mail: [], sms: [], fail: [], v: 1 }, 'rosterPeriods/2027-08': { state: 'published', publishedAt: '2027-07-10 08:00', teams: {} } });
+    // Its own note, by name only: never the other robots' notes, never the list; nobody else gets more than before
+    await can(bot.doc('robotStatus/reminders').get()); await can(bot.doc('robotStatus/reminders').set({ fullAt: 1, reads: 5 }, { merge: true }));
+    for (const id of ['elvanto', 'eventMail', 'care']) await cannot(bot.doc('robotStatus/' + id).get());
+    await cannot(bot.collection('robotStatus').get());
+    for (const who of [rem, lead, pastor, rosters]) { await cannot(who.doc('robotStatus/reminders').get()); await cannot(who.collection('robotStatus').get()); }
+    await can(admin.doc('robotStatus/reminders').get()); await can(admin.collection('robotStatus').get());
+    // The questions robot/roster-reminders.js asks now
+    const ids = ['rsoon'].concat(Array.from({ length: 29 }, (_, i) => 'rnone' + i));
+    await can(bot.collection('assignments').where('state', '==', 'published').where('serviceId', 'in', ids).get());
+    await cannot(bot.collection('assignments').where('serviceId', 'in', ids).get());                 // without "published" it could return a draft
+    await can(bot.collection('services').where('date', '>=', gone).where('date', '<=', far).get());
+    await can(bot.collection('rosterPeriods').where('publishedAt', '>', '2027-07-01 08:00').get());
+    await can(bot.collection('turnReminders').where('date', '<', soon).get()); await can(bot.collection('away').where('to', '>=', gone).get());
+    for (const c of ['turnReminders', 'remindPrefs', 'positions', 'teams', 'rosterPeriods']) await can(bot.collection(c).where('__name__', 'in', ['rr61', 'p61', 'rremp', 'rrem', '2027-08', 'rnone']).get());
+    await cannot(bot.collection('remindTo').where('__name__', 'in', ['p61', 'p62']).get());           // an address is never asked for in a list
+  });
+
   /* ---------- The Rector reads everyone's volunteering, and only reads it (15 Dec 2026) ----------
    * firestore.rules teamPools, serveSwaps, crews, awayAsks, turnReminders, smsUse, serveOffers: each read ends "|| rector()".
    * The Rector is a Pastor whose person id is settings.seniorPastorId - never inside rosterer(), which also gates the writes. */

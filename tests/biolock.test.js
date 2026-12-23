@@ -147,7 +147,9 @@ const web = read('js/biolock.js'), shell = read('js/app.js'), manifest = read('a
 ok(/app\(\)\.unlockAvailable\(\)/.test(web) && /app\(\)\.unlock\(token, /.test(web), 'the page still calls the old app’s two functions with their shape');
 ok(/window\.churchHubUnlocked = function \(token, result\)/.test(web), 'and still listens for its answer (window.churchHubUnlocked)');
 ok(/window\.churchHubAway = /.test(shell) && /window\.churchHubReturn = /.test(shell), 'and still has what it calls when it is left and come back to');
-ok(!fsA.existsSync(pathA.join(__dirname, '..', 'android/app/src/main/java')) && !/USE_BIOMETRIC|WebView/i.test(manifest.replace(/<!--[\s\S]*?-->/g, '')) &&
+const javaDir = 'android/app/src/main/java/org/christchurchhowick/churchhub';
+const java = fsA.readdirSync(pathA.join(__dirname, '..', javaDir)).map(f => read(javaDir + '/' + f)).join('\n');
+ok(!/android\.webkit|JavascriptInterface|biometric/i.test(java) && !/USE_BIOMETRIC|WebView/i.test(manifest.replace(/<!--[\s\S]*?-->/g, '')) &&
   /com\.google\.androidbrowserhelper\.trusted\.LauncherActivity/.test(manifest), 'the new app is the website in the phone’s browser, with no bridge of its own, so the browser’s lock is used');
 
 console.log('Telling the browser a key is gone (where it can)');

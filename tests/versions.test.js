@@ -12,6 +12,20 @@ const v = (/version:\s*'(\d+\.\d+\.\d+)'/.exec(vs) || [])[1], d = (/date:\s*'(\d
 let fails = 0;
 function ok(c, what) { if (!c) { fails++; console.log('  ✗ ' + what); } else console.log('  ✓ ' + what); }
 
+console.log('The Android app clears what the older app left (android/…/OldAppCleanup.java; its own tests run in "Build Android app"):');
+{
+  const read = f => fs.readFileSync(path.join(root, 'android/app', f), 'utf8');
+  const dir = 'src/main/java/org/christchurchhowick/churchhub/';
+  const clean = read(dir + 'OldAppCleanup.java'), app = read(dir + 'ChurchAndTrellisApp.java'), manifest = read('src/main/AndroidManifest.xml');
+  const list = n => ((new RegExp('String\\[\\] ' + n + ' = \\{([\\s\\S]*?)\\};').exec(clean) || [])[1] || '').replace(/\/\/.*$/gm, '');
+  const has = (n, names) => names.every(x => list(n).includes('"' + x + '"'));
+  ok(/android:name="\.ChurchAndTrellisApp"/.test(manifest) && /OldAppCleanup\.run\(/.test(app), 'it runs when the app starts');
+  ok(has('OLD', ['app_webview', 'app_textures', 'cache/WebView', 'cache/camera']), 'and still deletes the older app’s sign-in, offline copy, caches and photos');
+  ok(has('KEPT', ['shared_prefs/com.google.androidbrowserhelper.xml', 'shared_prefs/TrustedWebActivityLauncherPrefs.xml']), 'and still names what the new app keeps');
+  ok(/FALLBACK_STRATEGY"\s+android:value="customtabs"/.test(manifest), 'and the new app never opens a WebView of its own, whose folders these would be');
+  ok(/testReleaseUnitTest/.test(fs.readFileSync(path.join(root, '.github/workflows/build-android.yml'), 'utf8')), 'and GitHub’s Android build runs its tests');
+}
+
 console.log('The repository:');
 const tm = (/time:\s*'(\d\d:\d\d)'/.exec(vs) || [])[1];
 ok(!!v && !!d && !!tm && +tm.slice(0, 2) < 24 && +tm.slice(3) < 60, 'js/version.js has a version (' + v + '), a date (' + d + ') and a time (' + tm + ', South African time)');

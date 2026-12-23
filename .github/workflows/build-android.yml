@@ -60,21 +60,26 @@ jobs:
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Build the app
+      # testReleaseUnitTest runs android/app/src/test (the clean-up of the older app's files); a failing test stops the build.
+      - name: Test and build the app
         env:
           KEYSTORE_PASSWORD: church-hub-signing   # the key file itself (the secret) is what must stay private
         run: |
           set +e
-          gradle -p android assembleRelease bundleRelease --no-daemon --console=plain > build.log 2>&1
+          gradle -p android testReleaseUnitTest assembleRelease bundleRelease --no-daemon --console=plain > build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
             # Show the useful part of the error as an annotation (job logs aren't always viewable).
             msg=$(grep -E "error:|What went wrong|FAILED|Could not|> " build.log | grep -v "^> Task" | head -25 | sed 's/%/%25/g' | tr '\n' '|' | sed 's/|/%0A/g')
-            echo "::error::Android build failed:%0A${msg}"
+            echo "::error::Android tests or build failed:%0A${msg}"
             tail -60 build.log
             exit $code
           fi
           tail -5 build.log
+          # Say how many tests ran, and stop if none did (Gradle is quiet when it finds no tests).
+          ran=$(cat android/app/build/test-results/testReleaseUnitTest/*.xml 2>/dev/null | grep -o '<testsuite [^>]*')
+          if ! echo "$ran" | grep -q 'tests="[1-9]'; then echo "::error::The Android tests did not run."; exit 1; fi
+          echo "Android tests: $(echo "$ran" | grep -oE '(name|tests|skipped|failures|errors)="[^"]*"' | tr '\n' ' ')"
           mkdir -p out
           cp android/app/build/outputs/apk/release/*.apk out/ChurchHub.apk
           cp android/app/build/outputs/bundle/release/*.aab out/ChurchHub.aab

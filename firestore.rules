@@ -101,14 +101,11 @@ service cloud.firestore {
     // The other people who share this sign-in (a shared email address), and "is this one of us?"
     function also() { return access().get('also', []); }
     function myIds() { return [me()].concat(also()); }
-    function isMe(pid) {
-      return pid != '' && (pid == me() || (also().size() > 0 && pid == also()[0])
-        || (also().size() > 1 && pid == also()[1]) || (also().size() > 2 && pid == also()[2]));
-    }
-    function meIn(list) {
-      return (me() != '' && me() in list) || (also().size() > 0 && also()[0] in list)
-        || (also().size() > 1 && also()[1] in list) || (also().size() > 2 && also()[2] in list);
-    }
+    // isMe and meIn open the access entry at most twice (it was up to eight times: the fourth person on a shared sign-in ran out of
+    // steps hiding a Library review, 23 Dec 2026). The answer is the same for every entry the rules let anyone save (also: at most
+    // 3, checked by okRoles since 0.28.0), as myIds() has always counted.
+    function isMe(pid) { return pid != '' && (pid == me() || pid in also()); }
+    function meIn(list) { return (me() != '' && me() in list) || list.hasAny(also()); }
     function mine(personId) { return anyone() && isMe(personId); }
     // Church Partner access or an attendee (see the top of this file): an attendee has only Basic access and none of the
     // people on this sign-in is a Church Partner or on the staff (their category).

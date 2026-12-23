@@ -234,6 +234,8 @@ function makeSampleData() {
   return {
     version: 1,
     settings: {
+      // The card in use: the same words as the newest entry of prayerCards below (Our past prayer cards leaves that one out)
+      prayerCard: { place: 'Howick, KwaZulu-Natal', points: ['Our Christmas services', 'The holiday club for children'], discreet: false, needsHelp: false, photo: '', photoOk: false, updated: off(-27) },
       churchName: 'Christ Church Howick', demo: true, keepers: { petty: ['p05'] }, location: { lat: -29.47, lng: 30.23, place: 'KwaZulu-Natal, South Africa', checked: '2026-11-29' }, dataVersion: 5,
       modules: { people: true, rosters: true, leave: true, privacy: true, import: true, settings: true, board: true, market: true, events: true },
       informationOfficer: { name: '[Information Officer]', email: '[email]', phone: '[phone]', registered: false, deputy: '' },

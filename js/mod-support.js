@@ -286,7 +286,57 @@
     var preview = '<section class="sp-preview"><p class="sp-kicker">' + T('How other churches see it') + '</p><div id="sp-prev">' + prayerCard(ourCard(), { big: true }) + '</div>' +
       (S.isLive() && !st().demo && !circleLive() ? '<p class="hint">' + T('Kept in your own church’s settings until Church & Trellis opens to other churches.') + '</p>' : '') + '</section>';
     var out = officePanel();
-    return head('card') + (circleLive() && admin() ? '<div id="sp-office">' + out + '</div>' : '') + '<div class="sp-card-grid">' + form + preview + '</div>';
+    return head('card') + (circleLive() && admin() ? '<div id="sp-office">' + out + '</div>' : '') + '<div class="sp-card-grid">' + form + preview + '</div>' + pastSection();
+  }
+
+  /* ---------- our past prayer cards (read only; Store.cardHistory) ---------- */
+  var PAST_FIRST = 12;
+  var past = null;   // this visit to the page: { who, open, all, asking, failed, list: null until asked for }
+  function pastShown() { return admin() && !S.preview(); }
+  function pastVisit() {
+    // A new visit (the card page wasn't on the screen, or somebody else has signed in): folded again, and asked for again when opened.
+    if (!past || past.who !== H.user().id || !document.querySelector('.sp-cardform')) past = { who: H.user().id, open: false, all: false, asking: false, failed: false, list: null };
+    return past;
+  }
+  function pastSection() {
+    if (!pastShown()) return '';
+    var v = pastVisit();
+    return '<details class="panel sp-past" id="sp-past"' + (v.open ? ' open' : '') + '><summary>' + H.icon(PRAY, 18) + '<h2>' + T('Our past prayer cards') + '</h2></summary><div id="sp-past-body" aria-live="polite">' + (v.open ? pastBody() : '') + '</div></details>';
+  }
+  function paintPast() { var box = document.getElementById('sp-past-body'); if (box) box.innerHTML = pastBody(); }
+  /** Ask the Store for the list (once a visit) and fill in only this section, so that unsaved typing in the form stays. */
+  function askPast() {
+    var v = past;
+    if (!v || v.list || v.asking) return;
+    v.asking = true; v.failed = false; paintPast();
+    S.cardHistory().then(function (list) { v.asking = false; v.list = list; if (v === past) paintPast(); },
+      function (e) { console.warn('Past prayer cards', e && (e.code || e.message)); v.asking = false; v.failed = true; if (v === past) paintPast(); });
+  }
+  /** Is this entry of the history the card in use (the one in the form above)? */
+  function inUse(x) {
+    var c = card();
+    return JSON.stringify([x.place, x.points, x.discreet, x.needsHelp, x.hadPhoto]) ===
+      JSON.stringify([String(c.place || '').trim().slice(0, 120), C.points(c.points), C.isDiscreet(c, country().code), !!c.needsHelp, !!c.photo]);
+  }
+  function pastBody() {
+    var v = past;
+    if (v.failed) return '<p class="note warn">' + T('Couldn’t fetch your past cards just now. Close this and open it again to try.') + '</p>';
+    if (!v.list) return '<p class="hint">' + T('Loading…') + '</p>';
+    var list = v.list.filter(function (x, i) { return !(i === 0 && inUse(x)); });
+    if (!list.length) return '<p class="empty">' + T('Each time you change your prayer card, the old one is kept here.') + '</p>';
+    var shown = v.all ? list : list.slice(0, PAST_FIRST), year = '', html = '';
+    shown.forEach(function (x) {
+      var y = x.day.slice(0, 4), who = x.by && S.get('people', x.by);
+      if (y !== year) { html += (year ? '</ol>' : '') + '<h3 class="sp-year">' + esc(y) + '</h3><ol class="sp-line">'; year = y; }
+      html += '<li class="sp-old"><p class="sp-old-day">' + esc(H.fmt(x.day, true)) + '</p>' +
+        (x.discreet ? '<p class="pc-place">' + H.icon('M12 2l7 4v6c0 5-3 8-7 10-4-2-7-5-7-10V6z', 14) + T('This card was hidden') + '</p>' : x.place ? '<p class="pc-place">' + esc(x.place) + '</p>' : '') +
+        '<ul class="pc-points">' + x.points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' +
+        (x.hadPhoto ? '<p class="sp-old-note">' + T('It had a photo. Old photos are not kept.') + '</p>' : '') +
+        (who ? '<p class="sp-old-note">' + esc(T('Saved by {name}', { name: H.name(who) })) + '</p>' : '') + '</li>';
+    });
+    html += '</ol>';
+    if (list.length > shown.length) html += '<div class="btns"><button class="btn" data-act="support:pastall">' + esc(T('Show the other {n}', { n: list.length - shown.length })) + '</button></div>';
+    return html;
   }
 
   /* ---------- sending the card to Church & Trellis's office (only while Coffee.CIRCLE_LIVE; the Store does all the work) ---------- */
@@ -353,7 +403,12 @@
     return '<section class="panel sp-office"><h2>' + T('Share our prayer card with other churches') + '</h2>' + body + '</section>';
   }
   /** Every save of the prayer card goes through here: the Store saves it at once and keeps the church's history of cards; then look again. */
-  function saveCard(c, what) { S.cardSave(c, what).then(officeLook); }
+  function saveCard(c, what) {
+    S.cardSave(c, what).then(function (day) {
+      if (day && past) { past.list = null; if (past.open) askPast(); }   // something was added to the history: ask again
+      officeLook();
+    });
+  }
   function officeDone() { sending = false; officeLook(); }
   var SEND_FAILS = {
     'office/taken': 'This church was registered with Church & Trellis’s office by another Google account. Write to Church & Trellis to change it.',
@@ -578,6 +633,16 @@
       var on = document.getElementById('sp-cardson');
       if (on) on.addEventListener('change', function () { setCards(on.checked); });
       if (parts && parts[0] === 'card') {
+        var pd = document.getElementById('sp-past');
+        if (pd) {
+          pd.addEventListener('toggle', function () {
+            if (!past) return;
+            var opened = pd.open && !past.open;
+            past.open = pd.open;
+            if (opened) { if (past.failed) past.failed = false; if (past.list) paintPast(); else askPast(); }
+          });
+          if (past && past.open) askPast();
+        }
         ['sp-place', 'sp-pt0', 'sp-pt1'].forEach(function (id) { var e = document.getElementById(id); if (e) e.addEventListener('input', liveCheck); });
         ['sp-photook', 'sp-help'].forEach(function (id) { var e = document.getElementById(id); if (e) e.addEventListener('change', liveCheck); });
         var d = document.getElementById('sp-discreet');
@@ -701,6 +766,7 @@
           officeDone();
         });
       },
+      pastall: function () { if (past) { past.all = true; paintPast(); } },
       cardout: function () { setCardOut(true); },
       cardin: function () { setCardOut(false); },
       editcard: function () { var i = document.getElementById('sp-pt0'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }

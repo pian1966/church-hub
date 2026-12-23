@@ -1582,6 +1582,25 @@ html[data-mode=dark] .comm-chip.on { background: #4A1F26; color: #F4B9C0; border
 .sp-hide { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); margin-bottom: 14px; }
 .sp-photo { display: flex; gap: 14px; align-items: center; margin: 4px 0 10px; } .sp-photo > img, .sp-photo > .pc-pic { width: 120px; height: 90px; border-radius: 12px; object-fit: cover; flex: 0 0 auto; aspect-ratio: auto; }
 .sp-photo p { margin: 2px 0 8px; } .sp-photo .pc-ph svg { width: 40px; height: 40px; }
+/* our past prayer cards: folded; a warm line of earlier cards, each marked with a small flame */
+.sp-past { margin-top: 22px; }
+.sp-past > summary { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; list-style: none; color: #B9770E; }
+.sp-past > summary::-webkit-details-marker { display: none; }
+.sp-past > summary h2 { margin: 0; flex: 1; font-size: 17px; color: var(--ink); }
+.sp-past > summary::after { content: ''; width: 8px; height: 8px; margin-right: 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.sp-past[open] > summary::after { transform: rotate(-135deg); }
+.sp-past[open] > summary { margin-bottom: 10px; }
+.sp-year { margin: 18px 0 10px; font: 600 22px Georgia, 'Times New Roman', serif; color: var(--ink); }
+.sp-line { list-style: none; margin: 0 0 0 6px; padding: 0 0 0 18px; border-left: 2px solid color-mix(in srgb, #F5B53B 45%, var(--line)); display: flex; flex-direction: column; gap: 12px; max-width: 660px; }
+.sp-old { position: relative; min-width: 0; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(160deg, color-mix(in srgb, #F5B53B 11%, var(--surface)), var(--surface) 65%); overflow-wrap: anywhere; }
+.sp-old::before { content: ''; position: absolute; left: -25px; top: 19px; width: 12px; height: 12px; border-radius: 50%; background: #F5B53B; box-shadow: 0 0 0 3px var(--surface); }
+.sp-old p { margin: 0; }
+.sp-old .sp-old-day { font: 600 17px Georgia, 'Times New Roman', serif; }
+.sp-old .pc-place { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+.sp-old .sp-old-note { margin-top: 8px; color: var(--muted); font-size: 12.5px; }
+.sp-old .sp-old-note + .sp-old-note { margin-top: 2px; }
+.sp-past .btns { margin-top: 14px; }
+html[data-mode=dark] .sp-past > summary { color: #F5B53B; }
 .sp-point textarea { resize: vertical; } .sp-point textarea.sp-flag { border-color: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
 .sp-count { display: flex; justify-content: space-between; gap: 10px; font-weight: 500; color: var(--muted); font-size: 12.5px; } .sp-warn { color: var(--warn); font-weight: 600; }
 /* dialogs */

@@ -27,7 +27,8 @@ const CARD = ['firstName', 'lastName', 'preferredName', 'familyId', 'householdId
 function seedDocs(opts) {
   const d = JSON.parse(JSON.stringify(sampleData())), out = {}, put = (p, v) => { out[p] = JSON.parse(JSON.stringify(v)); };
   const strip = o => { const c = Object.assign({}, o); delete c.id; return c; };
-  d.settings.demo = false; put('settings/church', d.settings);
+  d.settings.demo = false; delete d.settings.prayerCard;   // the demo church has a card; the tests' church makes its own
+  put('settings/church', d.settings);
   const lv = d.leave; put('leave/config', { settings: lv.settings, rules: lv.rules, terms: lv.terms, types: lv.types, levels: lv.levels, holidays: lv.holidays, autoApprove: [] });
   lv.requests.forEach(r => { put('leaveRequests/' + r.id, strip(r)); if (r.status === 'Approved') put('away/' + r.id, { personId: r.staffId, from: r.start, to: r.end }); });
   const consentGiven = (pid, pur) => d.consents.some(c => c.personId === pid && c.purpose === pur && c.given && !c.withdrawnAt);

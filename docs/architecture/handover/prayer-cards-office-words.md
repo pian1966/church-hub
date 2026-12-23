@@ -1,5 +1,9 @@
 # Prayer cards through the office – the words (for step `prayer-cards-office-words`)
 
+> **Replaced (23 Dec 2026).** Don't run this step. Its documents (`docs/OFFICE-SETUP.md`, `js/office-config.js`, the list for a fluent
+> speaker) were done in step `prayer-cards-office-ready`. Help, What's new and the setup tool come with the switch (step
+> `prayer-cards-go-live`).
+
 Written by the Senior builder (Claude Opus 5.5) in step `prayer-cards-office-data` (app 0.160.10), 21 Dec 2026.
 
 **Run at Claude Haiku 5.5, effort low, on the same branch as the screens step (`prayer-cards-office-screens`), after it.**

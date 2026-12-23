@@ -325,6 +325,7 @@
       var reg = S.cardRegistration();
       body = '<p>' + T('Church & Trellis’s office keeps this card so other churches can pray for you. Andy at Church & Trellis looks at it before it goes out.') + '</p>' + asItGoes() +
         '<p>' + T('The first time, your church is also registered with Church & Trellis’s office: its name, country, the Google address that sends the card and a contact address.') + '</p>' +
+        '<p>' + T('Use a Google account that belongs to the church, not to one person. The first account to send becomes your church’s only account with Church & Trellis’s office.') + '</p>' +
         '<ul class="sp-reg"><li>' + esc(reg.name) + '</li><li>' + esc(T(reg.country)) + '</li></ul>' +
         (S.officeCanSignIn() && email ? '<label class="field"><span>' + T('Contact address for Church & Trellis') + '</span><input id="sp-contact" type="email" maxlength="254" autocomplete="email" placeholder="' + esc(email) + '"></label>' : '') +
         sendButtons(email);
@@ -398,6 +399,9 @@
     });
     var pv = document.getElementById('sp-prev'), co = country();
     if (pv) pv.innerHTML = prayerCard(C.publicCard(c, { id: selfId(), name: st().churchName, country: co.code, countryName: co.name, continent: co.continent, where: ChurchPlace.shared(st(), C.isDiscreet(c, co.code)) }), { big: true });
+    // While something is not saved, a change arriving from another device must not redraw the page and wipe it (data-keep, js/app.js)
+    var form = document.querySelector('.sp-cardform');
+    if (form) form.toggleAttribute('data-keep', unsavedCard());
   }
 
   /** Turn the weekly prayer card on Home on or off (Administrators; churches that pray instead of paying can't turn it off). */

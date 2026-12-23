@@ -712,24 +712,15 @@ locked or deleted for being late. Still to do:
   taken on trust. Later, PayFast's payment notifications (ITN) to the doorway could confirm each payment.
 - ⬜ Pray for the nations (built, 0.121.0): ask Operation World (info@operationworld.org) whether the web widget may be shown inside an app, whether it is free for a paid product, and whether it shows the daily country.
 - ⬜ Bible reading (M'Cheyne's plan built, 0.126.0): keep each person's ticks with their other devices (handover `docs/architecture/handover/reading-sync-opus.md`, Opus); other reading options alongside M'Cheyne's, with a plan chooser (asked again 2 Dec 2026); optional sharing of progress with a group; letting people apply to join a group such as the church's prayer group, where local prayers are posted.
-- ⬜ Share prayer cards between churches through the office, so the prayer circle works outside the demo.
-  The weekly card, the monthly reminder and the on/off switch are built (0.95.0); the office still has to collect each church's
-  card (only the public card, `Coffee.publicCard`), let Church & Trellis's owner check new cards before they go out, and give every
-  church the list. It can also keep a true history of who saw which card, so a joining church never causes an early repeat.
-  Designed 21 Dec 2026: `docs/architecture/handover/prayer-cards-office-design.md` (the robot gives each church one card a week;
-  the churches' own rules do not change). The owner answered the decisions on 21 Dec 2026 (reminders in June and December; if the
-  writer has left, the Senior Pastor, else the Administrators; photos with people allowed with the existing tick, each one checked).
-  **Step `prayer-cards-office-data` built (0.160.10; Opus 5.5)** – the office's rules and tests, the rotation (`office/circle-rules.js`),
-  the robot's part, `js/office.js`, the `Store` functions, `Coffee.CIRCLE_LIVE` (off) and `Coffee.cardSig`; no screens. The Architect
-  read it on 22 Dec 2026; the six fixes asked for are in (step `prayer-cards-office-fixes`, 0.160.11), and the Architect's short second
-  read (step `prayer-cards-office-read-2`, 22 Dec 2026) found them sound: **safe to merge once the owner adds `architect-approved`**;
-  after merging the owner re-publishes the office's rules (`docs/OFFICE-SETUP.md` step 6). Before go-live: a wrong registration is
-  put right by hand in the Firebase console (design section 7), and the robot does not verify registrations yet. Then `prayer-cards-office-screens` (Sonnet, `docs/architecture/handover/prayer-cards-office-screens-sonnet.md`)
-  and `prayer-cards-office-words` (Haiku, `prayer-cards-office-words.md`). History, the six-monthly reminder and thanksgiving follow as later steps.
-  **Screens built (0.160.12; Sonnet 5.6)**, still behind `Coffee.CIRCLE_LIVE`. Pastors with the "settings" tick may send too (0.160.14). At go-live, with the switch: add the Help answer
-  (`docs/help/subscription.md`) and a What's new line.
-  **Tidied (0.160.13):** when the office can't be reached the panel says "please try again later", and Send refuses while the card
-  form has unsaved changes.
+- ⬜ Share prayer cards between churches through the office. Built and merged on 22 Dec 2026 (pull request 628 rules, robot and
+  data; 629 screens; 630 tidy; 631 Pastors may send), **switched off** (`Coffee.CIRCLE_LIVE`). Design:
+  `docs/architecture/handover/prayer-cards-office-design.md`. Left, in this order:
+  1. History of past cards (data, then screens).
+  2. The June and December reminder (data, then screens).
+  3. Sharing answers with other churches (design first).
+  4. The switch, with Help, a What's new line and the setup tool (step `prayer-cards-go-live`). Before it: the office's rules
+     published again (`docs/OFFICE-SETUP.md` step 6) and a fluent speaker's check (`prayer-cards-office-fluent-review.md`).
+     A wrong registration is put right by hand in the Firebase console; the robot does not verify registrations yet.
 - ⬜ Refresh coffee prices twice a year, and the "start hidden" countries each January (`docs/PRICES.md`).
 - ⬜ Ask an accountant: is subscription money taxable income for the owner (it is, unless a registered NPO/PBO receives it)?
 

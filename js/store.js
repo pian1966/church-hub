@@ -3766,9 +3766,11 @@ var Store = (function () {
         var m = fromSnap(s.key, snap), known = Object.assign({}, rec.dead), pre = s.coll + '~', from = goneFrom(rec);
         withoutDead(s, m, gone.notes);
         var n = Object.keys(m).length, lost = Object.keys(gone.notes).filter(function (k) { return k.indexOf(pre) === 0 && gone.notes[k] > from && !known[k.slice(pre.length)] && !m[k.slice(pre.length)]; }).length;
-        // The copy looks wrong (records missing or too many, or saved before _at): load the whole list instead. A short list must have every
-        // record it had, less those deleted since (lost) – "a tenth fewer" would let a list of two be opened from a copy that was emptied
-        var few = rec.n <= 50 ? n + lost < rec.n : !n || n < rec.n * 0.9 - 2;
+        // The copy looks wrong (records missing or too many, or saved before _at): load the whole list instead. Too few is: nothing at all, or
+        // a tenth fewer than last time (as always); and a short list must also have every record it had, less those deleted since (lost) –
+        // "a tenth fewer" alone would let a list of two be opened from a copy that was emptied. Never "lost" alone: it also counts records
+        // made and deleted elsewhere that this copy never held, so it can make an emptied copy look complete
+        var few = !n || n < rec.n * 0.9 - 2 || (rec.n <= 50 && n + lost < rec.n);
         if (noAt[s.key] || few || n > rec.n * 1.1 + 5) { delete syncRecs[s.key]; return startFull(s, gen, total); }
         raw[s.key] = m; mode[s.key] = 'delta';
         unsubs.push(follow(s, s.ref.where('_at', '>', fb.firestore.Timestamp.fromMillis(rec.at - EARLIER)), function (dsnap) {

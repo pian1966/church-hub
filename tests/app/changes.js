@@ -199,6 +199,14 @@ module.exports = async function (ctx) {
   await d.leave(); await d.elsewhere((db, copy) => { Object.keys(db).filter(k => k.startsWith('positions/')).slice(0, 2).forEach(k => { delete copy[k]; }); });
   await d.open({ skew: 19 * DAY });
   check(await d.how('positions') === 'whole', 'a short list with records missing from the copy is downloaded in full');
+  // …also when, meanwhile, as many records were made and deleted elsewhere as the list had: their notes say nothing about this copy
+  await d.leave(); await d.elsewhere((db, copy, x, at) => {
+    const all = Object.keys(db).filter(k => k.startsWith('positions/'));
+    all.forEach(k => { delete copy[k]; }); for (let i = 0; i <= all.length; i++) db['gone/positions~made' + i] = { c: 'positions', id: 'made' + i, _at: at(0) };
+  });
+  await d.open({ skew: 19 * DAY });
+  check(await d.how('positions') === 'whole' && (await d.page.evaluate(() => Store.list('positions').length)) === inDb('positions'),
+    'a short list whose copy was emptied is downloaded in full, however many records were made and deleted elsewhere meanwhile');
   await finish(d.s);
 
   // Deleted by someone else while the page was open, and then other records changed: the newest change says nothing about the deletion

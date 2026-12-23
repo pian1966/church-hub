@@ -194,7 +194,8 @@ keep My leave and Who's away. (Approved leave still reaches every signed-in pers
 `away` in firestore.rules.)
 **Android app** (`android/`, built by `.github/workflows/build-android.yml`, setup in `docs/ANDROID.md`): a Trusted Web
 Activity – the phone's browser shows `https://app.churchandtrellis.com` full screen, so it is the website in every way (one
-sign-in and one set of storage with that browser; no bridge, no code of its own), and it can be given the website's
+sign-in and one set of storage with that browser; no bridge; its only code of its own, `OldAppCleanup.java`, deletes what the
+older app left on the phone), and it can be given the website's
 notifications (`DelegationService`). The website vouches for it in `.well-known/assetlinks.json`.
 **The older app** (a WebView, up to Dec 2026) is still on phones that have not updated. It adds `window.ChurchHubApp`, so the
 website keeps that side: `version()`; `saveFile` / `saveFileBase64` for downloads; `listen` for the microphone;

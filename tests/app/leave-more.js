@@ -80,7 +80,7 @@ module.exports = async function (ctx) {
 
   // The Leave Manager check (robot/leave-check.js): what the robot found, for Administrators and the Rector; the note in Messages; the robot's card
   console.log('Leave – the Leave Manager check:');
-  const lcSeed = seedDocs(), lcDay = new Date(Date.now() + 2 * 36e5).toISOString().slice(0, 10);
+  const lcSeed = seedDocs(), lcNow = new Date(), lcDay = lcNow.getFullYear() + '-' + String(lcNow.getMonth() + 1).padStart(2, '0') + '-' + String(lcNow.getDate()).padStart(2, '0');   // the browser's own day (a result dated tomorrow isn't fresh)
   const lcReq = Object.keys(lcSeed).find(k => k.startsWith('leaveRequests/') && lcSeed[k].status === 'Approved').split('/')[1];
   lcSeed['leaveCheck/result'] = { day: lcDay, ctDay: lcDay, at: new Date().toISOString(), n: 3, lmOnly: ['LRX1|p06|SSL|2031-04-01|2031-04-02|Approved'], ctOnly: [lcReq], lmStaffOut: ['S9'], ctStaffOut: [] };
   s = await session('linda.pillay@example.com', lcSeed); await s.go('leave/check');

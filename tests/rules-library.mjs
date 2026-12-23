@@ -298,6 +298,104 @@ export default async function (x) {
     await can(del1(reader, 'p70', 'bk4'));
   });
 
+  /* ---------- a sign-in shared by four: is this one of us? (step shared-sign-in-steps) ----------
+   * Firestore stops a check at 1,000 steps, counted for each record of a write. "Is this one of us?" (isMe, meIn in firestore.rules) used to
+   * open the access entry up to eight times for the fourth person on a sign-in, who then ran out of steps hiding a review. Each check
+   * below stands on its own (it seeds the review and the score it starts from), so a list of what fails is the list of what is refused. */
+  const OURS = ['p80', 'p81', 'p82', 'p83'], ORD = ['first', 'second', 'third', 'fourth'];   // four7@example.com
+  await seed({ 'books/bk5': { title: 'The Pilgrim’s Progress', copies: 1, out: 0 }, 'books/bk9': { title: 'Not reviewed yet', copies: 1, out: 0 } });
+  // A review of bk5 by pid as it stands before the check, with the score that goes with it (4 stars, and another person's 3)
+  const stand = async (pid, name, hiddenBy) => {
+    const r = Object.assign({}, await peek('libraryStats/ratings'));
+    r.b = Object.assign({}, r.b, { bk5: hiddenBy ? { s: 3, c: 1 } : { s: 7, c: 2 } });
+    await seed({ 'libraryStats/ratings': r, ['bookReviews/' + rid(pid, 'bk5')]: Object.assign({ bookId: 'bk5', personId: pid, name, stars: 4, text: 'A good read', agreed: true, notice: 1, at: '2026-12-20', hidden: !!hiddenBy },
+      hiddenBy ? { hiddenBy, hiddenAt: '2026-12-21', hiddenWhy: 'Off the subject' } : {}) });
+  };
+  const path5 = 'bookReviews/' + rid('p70', 'bk5');
+  const hide5 = (db, by, more) => write(db, [['update', path5, Object.assign({ hidden: true, hiddenBy: by, hiddenAt: at() }, more)], ['merge', 'libraryStats/ratings', move('bk5', -4, -1, rid('p70', 'bk5'))]]);
+  for (const [i, pid] of OURS.entries()) {
+    const who = 'library, a librarian who is the ' + ORD[i] + ' of four on one sign-in: ';
+    await seed({ 'settings/church': Object.assign({}, church, { librarianIds: [pid] }) });
+    await t(who + 'hides someone else’s review', async () => {
+      await stand('p70', NAMES.p70);
+      await can(hide5(four, pid));
+      await same('bk5', '3,1');
+    });
+    await t(who + 'shows it again', async () => {
+      await stand('p70', NAMES.p70, pid);
+      await can(write(four, [['update', path5, { hidden: false, hiddenBy: del(), hiddenAt: del(), hiddenWhy: del() }], ['merge', 'libraryStats/ratings', move('bk5', 4, 1, rid('p70', 'bk5'))]]));
+      await same('bk5', '7,2');
+    });
+    await t(who + 'hides it with a reason', async () => {
+      await stand('p70', NAMES.p70);
+      await can(hide5(four, pid, { hiddenWhy: 'Off the subject' }));
+      await same('bk5', '3,1');
+    });
+    await t(who + 'deletes it, shown or hidden', async () => {
+      await stand('p70', NAMES.p70);
+      await can(write(four, [['delete', path5], ['merge', 'libraryStats/ratings', move('bk5', -4, -1, rid('p70', 'bk5'))]]));
+      await same('bk5', '3,1');
+      await stand('p70', NAMES.p70, pid);
+      await can(write(four, [['delete', path5]]));                                                                 // hidden: nothing to move
+      await same('bk5', '3,1');
+    });
+    await t(who + 'can’t hide in the name of someone who is not on the sign-in, nor in nobody’s name', async () => {
+      await stand('p70', NAMES.p70);
+      await cannot(hide5(four, 'p77')); await cannot(hide5(four, 'p70')); await cannot(hide5(four, ''));
+      await same('bk5', '7,2');
+    });
+  }
+  await seed({ 'settings/church': church, [path5]: null });
+
+  for (const [i, pid] of OURS.entries()) await t('library reviews: the ' + ORD[i] + ' of four attendees on one sign-in looks for their own review before it exists', async () => {
+    await can(four.doc('bookReviews/' + rid(pid, 'bk9')).get());
+  });
+  await t('library reviews: four on one sign-in can’t look for someone else’s review, nor for one with no writer', async () => {
+    await cannot(four.doc('bookReviews/' + rid('p70', 'bk9')).get()); await cannot(four.doc('bookReviews/' + rid('', 'bk9')).get());
+  });
+
+  await t('library checks: a sign-in of four reads the note when any one of the four is a librarian, not when only a stranger is', async () => {
+    for (const pid of OURS) {
+      await seed({ 'settings/church': Object.assign({}, church, { librarianIds: [pid] }) });
+      await can(four.doc('libraryChecks/summary').get());
+    }
+    await seed({ 'settings/church': Object.assign({}, church, { librarianIds: ['p77'] }) });
+    await cannot(four.doc('libraryChecks/summary').get());
+    await seed({ 'settings/church': church });
+  });
+
+  await t('library: a sign-in with no person of its own is nobody – not the empty name in the librarians’ list, nor the writer of a review with no writer', async () => {
+    const nameless = user('nameless7@example.com');
+    await seed({ 'roles/nameless7@example.com': { role: 'member', personId: '' }, 'settings/church': Object.assign({}, church, { librarianIds: [''] }) });
+    await cannot(nameless.doc('libraryChecks/summary').get());
+    await cannot(nameless.doc('bookReviews/' + rid('', 'bk9')).get());
+    await seed({ 'settings/church': church, 'roles/nameless7@example.com': null });
+  });
+
+  // A deletion request, or tidying after someone leaves: a Pastor with the "people" tick, sharing one sign-in with three others
+  Object.assign(NAMES, { pf1: 'Paul Shared', pf2: 'Mia Shared', pf3: 'Ned Shared', pf4: 'Ola Shared', pw1: 'Una Gone' });
+  const pastorFour = user('pastorfour7@example.com');
+  await seed({ 'people/pf1': person('pf1', 'Staff'), 'people/pf2': person('pf2'), 'people/pf3': person('pf3'), 'people/pf4': person('pf4'), 'people/pw1': person('pw1', 'Former member', { active: false }),
+    'roles/pastorfour7@example.com': { role: 'pastor', personId: 'pf1', also: ['pf2', 'pf3', 'pf4'], can: ['people'] } });
+  await t('library reviews: a Pastor with the “people” tick on a sign-in shared by four deletes the review of someone who has left', async () => {
+    await stand('pw1', NAMES.pw1);
+    await can(write(pastorFour, [['delete', 'bookReviews/' + rid('pw1', 'bk5')], ['merge', 'libraryStats/ratings', move('bk5', -4, -1, rid('pw1', 'bk5'))]]));
+    await same('bk5', '3,1');
+  });
+  await t('library reviews: the same Pastor takes the name off a review of someone who has left', async () => {
+    await stand('pw1', NAMES.pw1);
+    await can(write(pastorFour, [['update', 'bookReviews/' + rid('pw1', 'bk5'), { name: '', former: true }]]));
+    await same('bk5', '7,2');
+  });
+  await seed({ ['bookReviews/' + rid('pw1', 'bk5')]: null });
+
+  await t('library checks: the fourth of four on one sign-in, a librarian, saves the note with ten lines of each', async () => {
+    const ten = what => Array.from({ length: 10 }, (_, i) => what + ' ' + (i + 1) + ': The Pilgrim’s Progress / Pilgrims Progress, The');
+    await seed({ 'settings/church': Object.assign({}, church, { librarianIds: ['p83'] }) });
+    await can(four.doc('libraryChecks/summary').set({ checkedAt: '2026-12-23 08:00', duplicateCount: 12, authorCount: 11, duplicates: ten('Duplicate'), authors: ten('Author'), updatedAt: '2026-12-23 08:00' }));
+    await seed({ 'settings/church': church });
+  });
+
   /* ---------- the catalogue on a few pages and what is on loan (docs/architecture/handover/library-reads-design.md, sections 5 and 12) ---------- */
   await seed({
     'settings/church': church,

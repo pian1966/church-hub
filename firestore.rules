@@ -1907,10 +1907,10 @@ service cloud.firestore {
         return !exists(ref) || get(ref).data.get('active', true) == false;
       }
 
-      allow read: if (anyone() && resource.data.hidden == false && seesNames())
-        || mineOld() || librarian() || may('people');
       // "Have I reviewed this yet?": looking up one's own review before it exists (the transaction that posts it starts so)
       allow get: if resource == null && anyone() && isMe(rid.split('~')[0]);
+      allow read: if (anyone() && resource.data.hidden == false && seesNames())
+        || mineOld() || librarian() || may('people');
 
       allow create: if mineNew() && okReview(request.resource.data)
         && request.resource.data.hidden == false

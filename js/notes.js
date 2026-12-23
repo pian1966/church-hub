@@ -343,7 +343,7 @@ var Notes = (function () {
     return extra.length ? s.concat(extra) : s;
   }
 
-  return { TOGETHER_LIVE: false, together: together, togetherId: togetherId, cantTell: cantTell, cantTellId: cantTellId, apartAsks: apartAsks, apartAskId: apartAskId,
+  return { TOGETHER_LIVE: true, together: together, togetherId: togetherId, cantTell: cantTell, cantTellId: cantTellId, apartAsks: apartAsks, apartAskId: apartAskId,
     SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

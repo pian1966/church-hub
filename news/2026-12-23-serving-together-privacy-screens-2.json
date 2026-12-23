@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Serving together"],
+  "text": {
+    "en": "Private requests not to serve with someone now come to <b>Serving together</b>.",
+    "af": "Privaat versoeke om nie saam met iemand te dien nie kom nou na <b>Saam dien</b>.",
+    "zu": "Izicelo eziyimfihlo zokungakhonzi nomuthile manje zifika ku-<b>Ukukhonza ndawonye</b>.",
+    "xh": "Izicelo zabucala zokungakhonzi nomntu othile ngoku zifika ku-<b>Ukukhonza kunye</b>.",
+    "st": "Dikopo tsa lekunutu tsa ho se sebeletse le motho ya itseng jwale di tla ho <b>Ho sebeletsa mmoho</b>."
+  }
+}

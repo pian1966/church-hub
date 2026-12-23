@@ -1,0 +1,14 @@
+/* Church & Trellis – Serving together: the screens (js/together-ui.js). Colours and sizes come from hub.css; this only lays things out. */
+.tg-asks { margin-bottom: 16px; border-left: 4px solid var(--warn); }   /* amber: waiting for an answer */
+.tg-asks h2 { margin-top: 0; }
+.tg-ask + .tg-ask { border-top: 1px solid var(--line-2); margin-top: 14px; padding-top: 14px; }
+.tg-ask p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.tg-ask .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.tg-why { white-space: pre-wrap; }
+.tg-quiet { margin: 14px 0 0; }
+.tg-quiet .link { font-weight: 500; text-align: left; padding: 6px 0; }
+.tg-said { font-size: 15px; line-height: 1.5; margin: 0; }
+.tg-str .seg { align-self: flex-start; max-width: 100%; }
+.tg-str .seg button { flex: 1 1 auto; justify-content: center; }   /* on a narrow phone each choice takes its own whole line */
+.tg-will { margin: 12px 0 0; }
+.me-family { scroll-margin-top: 80px; }

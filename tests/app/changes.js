@@ -127,23 +127,24 @@ module.exports = async function (ctx) {
   let d = await device(LINDA, timed(seedDocs()));
   await d.leave(); await d.open();
   check(await d.all('since'), 'opened again: the big lists come from the device’s copy and what changed since');
-  for (const mode of ['refused', 'copy, then refused']) {
+  for (const mode of ['refused', 'copy, then refused', 'copy only']) {
     await d.leave(); const before = JSON.stringify(await d.remembered(LINDA));
     await d.elsewhere((db, copy, m, at) => {   // meanwhile someone changes a person, and deletes a serving record
       db['people/p15'].lastName = 'While-' + m.length; db['people/p15']._at = at(0);
       const k = Object.keys(db).find(x => x.startsWith('skills/')); delete db[k]; db['goneStaff/skills~' + k.slice(7)] = { c: 'skills', id: k.slice(7), _at: at(0) };
     }, mode);
     await d.open({ mode });
-    check(await d.page.evaluate(() => Store.quotaView() && Store.list('people').length > 5 && Store.list('skills').length > 5), 'the allowance used up (' + mode + '): the lists are shown from the device’s copy, view-only');
+    check(await d.page.evaluate(only => (only || Store.quotaView()) && Store.list('people').length > 5 && Store.list('skills').length > 5, mode === 'copy only'),
+      mode === 'copy only' ? 'the database can’t be reached at all: the lists are shown from the device’s copy' : 'the allowance used up (' + mode + '): the lists are shown from the device’s copy, view-only');
     // the heartbeat (coming back to the page) and leaving it are what save the device's memory
     await d.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('online')); });
     await d.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     check(before.length > 100 && JSON.stringify(await d.remembered(LINDA)) === before, '… and what the device remembers of the lists is left as it was');
     d.quiet(); await d.open();
-    check(await d.all('since'), '… so the next opening, once the allowance has started again, asks only for what changed');
+    check(await d.all('since'), '… so the next opening, once the database answers again, asks only for what changed');
     const docs = await d.s.docsNow(), had = l => Object.keys(docs).filter(k => k.startsWith(l + '/')).length;
     check((await has(d, 'people', 'p15')).lastName === 'While-' + mode.length && (await d.page.evaluate(() => Store.list('skills').length)) === had('skills') && (await d.page.evaluate(() => Store.list('people').length)) === had('people'),
-      '… and shows what was changed and deleted on that day, with nothing missing');
+      '… and shows what was changed and deleted meanwhile, with nothing missing');
   }
 
   // Half-way: the allowance runs out while the lists are being asked for

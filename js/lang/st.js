@@ -6713,7 +6713,7 @@ I18n.add('st', {
     "This department already has a position with that name.": "Lefapha lena le se le na le boemo bo bitswang ka lebitso leo.",   // needs a fluent speaker
     "There is already a department with that name.": "Ho se ho ena le lefapha le bitswang ka lebitso leo.",   // needs a fluent speaker
     "Change the name. Everything that uses it shows the new name; messages already sent keep the old one.": "Fetola lebitso. Tsohle tse le sebedisang di tla bontsha lebitso le lecha; melaetsa e seng e rometswe e boloka la khale.",   // needs a fluent speaker
-    "To rename a department or a position, use Rename… beside it on Rosters → People and positions. It keeps its people and settings.": "Ho fetola lebitso la lefapha kapa la boemo, sebedisa Fetola lebitso… haufi le lona ho Manane a tshebeletso → Batho le maemo. Le boloka batho ba lona le disetting.",   // needs a fluent speaker
+    "To rename a department or a position, tap ☰ beside it on Rosters → People and positions, then Rename…. It keeps its people and settings.": "Ho fetola lebitso la lefapha kapa la boemo, tobetsa ☰ haufi le lona ho Manane a tshebeletso → Batho le maemo, ebe Fetola lebitso…. Le boloka batho ba lona le disetting.",   // needs a fluent speaker
     "Teams": "Dihlopha",   // needs a fluent speaker
     "People who always serve together, such as a band.": "Batho ba sebeletsang hammoho kamehla, joaloka sehlopha sa mmino.",   // needs a fluent speaker
     "New team": "Sehlopha seseng",   // needs a fluent speaker
@@ -6792,7 +6792,7 @@ I18n.add('st', {
     "The church office will see this. Nothing changes until it answers.": "Ofisi ya kereke e tla bona sena. Ha ho letho le fetohang ho fihlela e araba.",   // needs a fluent speaker
     "In {team} ({department}), as {position}": "Ho {team} ({department}), e le {position}",   // needs a fluent speaker
     "Serve in a band or a crew? On Serve, Ask to join a team puts you in the team you choose, or asks for a new one with people you would like to serve with. Nothing changes until the church office or the team’s leader answers.": "Ho sebeletsa sehlopheng sa mmino kapa sehlopheng? Ho Sebeletsa, Kopa ho kena sehlopheng se kenya sehlopheng seo o se kgethang, kapa se kopa se seng le batho bao o ratang ho sebeletsa le bona. Ha ho letho le fetohang ho fihlela ofisi ya kereke kapa moetapele wa sehlopha a araba.",   // needs a fluent speaker
-    "Two bands in one department? Make each one a team (Rosters → People and positions → New team). They take turns by themselves, and one tap under a date puts a team on a Sunday.": "Dihlopha tse pedi lefapheng le le leng? Etsa e nngwe le e nngwe sehlopha (Manane a tshebeletso → Batho le maemo → Sehlopha seseng). Di nka dikhato ka bodi, mme ho tobetsa hang tlasa letsatsi ho beha sehlopha ka Sontaha.",   // needs a fluent speaker
+    "Two bands in one department? Make each one a team (Rosters → People and positions, then Group people into a team or New team). They take turns by themselves, and one tap under a date puts a team on a Sunday.": "Dihlopha tse pedi lefapheng le le leng? Etsa e nngwe le e nngwe sehlopha (Manane a tshebeletso → Batho le maemo, ebe Kopanya batho sehlopheng kapa Sehlopha seseng). Di nka dikhato ka bodi, mme ho tobetsa hang tlasa letsatsi ho beha sehlopha ka Sontaha.",   // needs a fluent speaker
     "{team} is on {date}. Tap to take it off.": "{team} e sebetsa ka {date}. Tobetsa ho e tlosa.",   // needs a fluent speaker
     "Put {team} on {date} (it is due next)": "Kenya {team} ka {date} (ke yona e latelang)",   // needs a fluent speaker
     "Put {team} on {date}": "Kenya {team} ka {date}",   // needs a fluent speaker
@@ -6872,6 +6872,48 @@ I18n.add('st', {
     "Add with an Okay…": "Kenya ka Ho lokile…",   // needs a fluent speaker
     "Tap each service you could serve at.": "Tobetsa tshebeletso e nngwe le e nngwe eo o ka sebeletsang ho yona.",   // needs a fluent speaker
     "Positions one person can’t do at the same service as this one": "Mebaka eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe le ona ona",   // needs a fluent speaker
+    "A different number at one service": "Palo e fapaneng tshebeletsong e le nngwe",   // needs a fluent speaker
+    "How many are needed?": "Ho hlokahala ba bakae?",   // needs a fluent speaker
+    "Choose the services under Set up → Services.": "Kgetha ditshebeletso tlasa Seta → Ditshebeletso.",   // needs a fluent speaker
+    "What it involves": "Seo ho kenyang tsohle",   // needs a fluent speaker
+    "Volunteers read this on Serve, and when someone points at this position on the roster.": "Baithaopi ba bala sena ho Sebeletsa, le ha motho a supa boemo bona lenaneng.",   // needs a fluent speaker
+    "Position settings": "Disetting tsa boemo",   // needs a fluent speaker
+    "Find a name": "Batla lebitso",   // needs a fluent speaker
+    "Who would you like to add?": "O batla ho eketsa mang?",   // needs a fluent speaker
+    "Everyone is on this position already.": "Motho e mong le e mong o se a ntse a le boemong bona.",   // needs a fluent speaker
+    "Department settings": "Disetting tsa lefapha",   // needs a fluent speaker
+    "Who rosters it": "Ke mang ea etsang lenane",   // needs a fluent speaker
+    "Let a leader roster {department}": "Lumella moetapele a etse lenane la {department}",   // needs a fluent speaker
+    "A department can be deleted once it has no positions.": "Lefapha le ka hlakolwa ha le se le se na maemo.",   // needs a fluent speaker
+    "Rostered by the office": "Lenane le etswa ke ofisi",   // needs a fluent speaker
+    "Rostered by {names}": "Lenane le etswa ke {names}",   // needs a fluent speaker
+    "{services} {how}": "{services} {how}",   // needs a fluent speaker
+    "On a break until {date}": "O phomotse ho fihlela ka {date}",   // needs a fluent speaker
+    "On a break": "O phomotse",   // needs a fluent speaker
+    "{service}: {what}": "{service}: {what}",   // needs a fluent speaker
+    "No departments yet.": "Ha ho mafapha hajwale.",   // needs a fluent speaker
+    "Use the starter departments": "Sebedisa mafapha a qalang",   // needs a fluent speaker
+    "Add the first department": "Eketsa lefapha la pele",   // needs a fluent speaker
+    "Department settings: {team}": "Disetting tsa lefapha: {team}",   // needs a fluent speaker
+    "Position settings: {position}": "Disetting tsa boemo: {position}",   // needs a fluent speaker
+    "Still learning": "O ntse a ithuta",   // needs a fluent speaker
+    "Add the first position": "Eketsa boemo ba pele",   // needs a fluent speaker
+    "They need to be able to sign in to Church & Trellis.": "Ba tlameha ho kgona ho kena ho Church & Trellis.",   // needs a fluent speaker
+    "Let {name} roster {department}?": "O lumella {name} a etse lenane la {department}?",   // needs a fluent speaker
+    "{name} will make this department’s roster and will see other departments’ drafts (names and dates only). The church office still publishes.": "{name} o tla etsa lenane la lefapha lena mme o tla bona dikopi tsa moralo tsa mafapha a mang (mabitso le matsatsi feela). Ofisi ya kereke ke yona e ntseng e phatlalatsa.",   // needs a fluent speaker
+    "Let {name} roster": "Lumella {name} a etse lenane",   // needs a fluent speaker
+    "every week": "beke le beke",   // needs a fluent speaker
+    "every 2 weeks": "beke tse ding le tse ding tse 2",   // needs a fluent speaker
+    "once a month": "hang ka kgwedi",   // needs a fluent speaker
+    "once a quarter": "hang ka kotara",   // needs a fluent speaker
+    "emergency only": "maemong a tshohanyetso feela",   // needs a fluent speaker
+    "a break for now": "phomolo hajwale",   // needs a fluent speaker
+    "there too, at whichever service suits": "le moo, tshebeletsong efe kapa efe e loketseng",   // needs a fluent speaker
+    "{position} · {service}: {what}": "{position} · {service}: {what}",   // needs a fluent speaker
+    "on a break": "o phomotse",   // needs a fluent speaker
+    "{name} can now make the {department} roster": "Jwale {name} a ka etsa lenane la {department}",   // needs a fluent speaker
+    "Group people into a team": "Kopanya batho sehlopheng",   // needs a fluent speaker
+    "Not serving in any position yet.": "Ha a sebeletse boemong bofe kapa bofe hajwale.",   // needs a fluent speaker
     "Two positions that one person can’t do at the same service, such as Tea duty and Drums? Tap ☰ beside either under Rosters → People and positions, then Conflicts with…. The roster then asks you for an Okay before it puts one person on both.": "Mebaka e mmedi eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe, jwalo ka Tee le Meropa? Tobetsa ☰ haufi le e nngwe tlasa Mananeo → Batho le maemo, ebe E hanyetsana le…. Lenane le tla u kopa Ho lokile pele le beha motho a le mong ho tsona ka bobedi.",   // needs a fluent speaker
 },
 

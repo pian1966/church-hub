@@ -471,7 +471,8 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', drafts());
   await s.go('rosters/setup'); await s.page.waitForSelector('#setup-who .team-who');
   const rows = await s.page.$$eval('#setup-who .setup-dept', els => els.map(e => ({ who: [...e.querySelectorAll('[data-act="rosters:teamby"]')].map(b => b.textContent).join('|'), leader: !!e.querySelector('[data-act="rosters:leaderadd"]'), when: e.querySelectorAll('[data-act="rosters:teamwhen"]').length })));
-  check(rows.length === (await s.page.evaluate(() => Store.list('teams').length)) && rows.every(r => r.who === 'Office|Department leaders' && r.leader && r.when === 3), 'Set up: a row per department – Office or Department leaders, Add a leader, and When someone can’t make it');
+  check(rows.length === (await s.page.evaluate(() => Store.list('teams').length)) && rows.every(r => r.who === 'Office|Department leaders' && r.leader && r.when === 3), 'Set up: a row per department – Office or Department leaders, Let a leader roster it, and When someone can’t make it');
+  check(/Let a leader roster Welcome/.test(await s.page.textContent('.setup-dept[data-dept="welcome"]')), '…the button names the department it hands over');
   await s.page.click('.team-who [data-act="rosters:teamby"][data-id="welcome"][data-v="leaders"]'); await s.settle(); docs = await s.docsNow();
   check(docs['teams/welcome'].rosteredBy === 'leaders', 'a team can be switched to Team leaders');
   await s.page.check('#rs-late'); await s.settle(); docs = await s.docsNow();
@@ -1076,7 +1077,14 @@ module.exports = async function (ctx) {
 
   /* ---------- Rename… a department or a position (departments-rename; docs/architecture/handover/departments-design.md section 9, items 12–20) ---------- */
   console.log('Rename a department or a position:');
-  const Serving = ctx.Serving, rnTap = (sess, sel) => sess.page.evaluate(q => document.querySelector(q).click(), sel);
+  const Serving = ctx.Serving;
+  const rnTap = async (sess, sel) => {   // Rename… lives in Position settings and Department settings: open that window first
+    if (/rosters:rename"/.test(sel)) {
+      const id = sel.match(/data-id="([^"]+)"/)[1];
+      await sess.page.evaluate(q => document.querySelector(q).click(), /data-kind="position"/.test(sel) ? '[data-act="rosters:posset"][data-p="' + id + '"]' : '[data-act="rosters:deptset"][data-id="' + id + '"]');
+    }
+    await sess.page.evaluate(q => document.querySelector(q).click(), sel);
+  };
   const starterSeed = more => drafts(d => {   // the starter departments are all there, with a draft month, a published month and a waiting request on Piano
     const tl = Object.keys(d).filter(k => k.startsWith('teams/')).map(k => Object.assign({ id: k.slice(6) }, d[k])), pl = Object.keys(d).filter(k => k.startsWith('positions/')).map(k => Object.assign({ id: k.slice(10) }, d[k]));
     const add = Serving.missing(tl, pl);
@@ -1096,7 +1104,8 @@ module.exports = async function (ctx) {
   check(/as a starter set/.test(starterTxt) && !/Elvanto/.test(starterTxt), 'Rosters → Teams: the starter set says “a starter set”, never “as in Elvanto”');
   await finish(s);
   s = await session('linda.pillay@example.com', starterSeed()); await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
-  check(!!(await s.page.$('[data-act="rosters:rename"][data-kind="department"][data-id="dept-music"]')) && !!(await s.page.$('[data-act="rosters:rename"][data-kind="position"][data-id="pos-piano"]')) && !(await s.page.$('[data-act="rosters:setupdepts"]')), 'Rename… is in the ⋯ of every department and position (an Administrator); the starter note is not shown');
+  const inWindow = async (open, want) => { await s.page.click(open); const there = !!(await s.page.$('#modal ' + want)); await s.page.click('#modal [data-act="rosters:deptdone"], #modal [data-act="rosters:posdone"]'); return there; };
+  check(await inWindow('.team-more[data-id="dept-music"]', '[data-act="rosters:rename"][data-kind="department"]') && await inWindow('.pos-more[data-p="pos-piano"]', '[data-act="rosters:rename"][data-kind="position"]') && !(await s.page.$('[data-act="rosters:setupdepts"]')), 'Rename… is in the settings of every department and position (an Administrator); the starter note is not shown');
   const rnWas = await s.docsNow(), pianoBefore = JSON.parse(JSON.stringify(rnWas['positions/pos-piano']));
   await rnTap(s, '[data-act="rosters:rename"][data-kind="position"][data-id="pos-piano"]'); await s.page.waitForSelector('#rn-name');
   const rnWin = await s.page.textContent('#modal');
@@ -1126,7 +1135,7 @@ module.exports = async function (ctx) {
   check(['assignments/pPiano', 'assignments/dPiano', 'serveOffers/oPiano', 'rosterPeriods/2031-01'].every(k => JSON.stringify(docs[k]) === JSON.stringify(rnWas[k])) && !(await s.page.$('[data-act="rosters:setupdepts"]')), '…its draft and published months and waiting request are untouched, and the starter note stays away');
   // the New position box has the same comma check
   await rnTap(s, '[data-act="rosters:newpos"][data-t="dept-music"]'); await s.page.waitForSelector('#np-name');
-  check(/Tooltip/.test(await s.page.textContent('#modal')) && !/optional/i.test(await s.page.textContent('#modal')), 'New position: no “(optional)” beside Tooltip');
+  check(/What it involves/.test(await s.page.textContent('#modal')) && !/optional/i.test(await s.page.textContent('#modal')), 'New position: no “(optional)” beside What it involves');
   await s.page.fill('#np-name', 'Pad, Strings'); await s.page.click('[data-act="rosters:newposgo"]'); await s.page.waitForSelector('#modal .field-err');
   check(/Use \/ or & instead of a comma/.test(await s.page.textContent('#modal')) && !Object.values(await s.docsNow()).some(x => x && x.name === 'Pad, Strings'), 'New position: a comma is refused with the same words, and nothing is saved');
   await finish(s);
@@ -1143,6 +1152,7 @@ module.exports = async function (ctx) {
   // who doesn't see it
   for (const [who, mail, where] of [['a volunteer', 'tim.jacobs@example.com', 'rosters/team'], ['a Pastor without the Manage rosters tick', 'thandi.mokoena@example.com', 'rosters/teams'], ['a department’s leader', 'tim.jacobs@example.com', 'rosters/team/tech']]) {
     s = await session(mail, starterSeed()); await s.go(where); await s.page.waitForTimeout(400);
+    await s.page.evaluate(() => { const b = document.querySelector('[data-act="rosters:posset"], [data-act="rosters:deptset"]'); if (b) b.click(); }); await s.page.waitForTimeout(200);
     check(!(await s.page.$('[data-act="rosters:rename"]')) && !(await s.page.$('[data-act="rosters:renamego"]')), 'Rename… is not offered to ' + who);
     await finish(s);
   }
@@ -1169,7 +1179,7 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('.setup a[href="#/rosters/services"]')) && !!(await s.page.$('.setup [data-act="rosters:rhythm"]')) && !!(await s.page.$('#setup-who')) && !!(await s.page.$('.setup a[href="#/rosters/together"]')) && !!(await s.page.$('.setup #cf-panel #cf-switch')) && !!(await s.page.$('.setup .rs-prep')),
     'Set up, an Administrator: Services, How often, Who rosters, Serving together, Conflicts, Prepare existing rosters');
   await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
-  check(!(await s.page.$('.team-who')) && !(await s.page.$('#cf-panel')) && (await s.page.$$('.who-line')).length === (await s.page.$$('.team-panel')).length && /Who rosters it: Office/.test(await s.page.textContent('.who-line')), 'People and positions: a small line says who rosters each department; the settings and Conflicts are gone');
+  check(!(await s.page.$('.team-who')) && !(await s.page.$('#cf-panel')) && (await s.page.$$('.who-line')).length === (await s.page.$$('.team-panel')).length && /^\s*Rostered by the office\s*$/.test(await s.page.textContent('.who-line')), 'People and positions: one line says who rosters each department; the settings and Conflicts are gone');
   await s.page.click('.who-line a[href="#/rosters/setup/welcome"]'); await s.page.waitForSelector('.setup-dept[data-dept="welcome"]');
   check(await h1(s) === 'Set up', '…with a link to Set up');
   await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.click('.page-head details.menu > summary');
@@ -1190,6 +1200,59 @@ module.exports = async function (ctx) {
   for (const [who, docs3] of [['a department’s leader', led], ['a volunteer', seedDocs()]]) {
     s = await session('tim.jacobs@example.com', docs3); await s.go('rosters/setup'); await s.page.waitForTimeout(300);
     check(!(await s.page.$('.setup')) && !(await s.page.$('[data-act="rosters:teamby"]')) && !(await s.page.$('main nav.seg a[href="#/rosters/setup"]')), who + ': no Set up page and no tabs for it'); await finish(s);
+  }
+  {
+  /* ---------- People and positions, slim (step P) ---------- */
+  console.log('People and positions, slim:');
+  const slim = seedDocs(); slim['rosterConfig/main'] = { draftsOn: true };
+  s = await session('linda.pillay@example.com', slim); await s.go('rosters/teams'); await s.page.waitForSelector('.pos-row');
+  const rowsNow = await s.page.$$eval('.pos-row', els => els.map(r => ({ acts: [...r.querySelectorAll('button')].filter(b => !b.closest('.pos-names')).map(b => b.dataset.act).join(), extra: !!r.querySelector('.need-step, .tip, .need-line'), name: !!r.querySelector('.pos-name'), chips: !!r.querySelector('.svc-chips'), fill: !!r.querySelector('.pos-names > summary, p.hint') })));
+  check(rowsNow.length > 3 && rowsNow.every(r => r.acts === 'rosters:posset,rosters:addmember,rosters:posset' && !r.extra && r.name && r.chips && r.fill), 'a position row shows only its name, its service chips, the fill line and Add (and the ☰ to its settings)');
+  // add three people in one go, with one “how often”
+  const inPos = async pid => Object.values(await s.docsNow()).filter(d => d.positionId === pid && d.personId && !d.serviceId && !d.kind).map(d => d.personId);
+  const teaBefore = await inPos('tea');
+  await s.page.click('.pos-row[data-p="tea"] [data-act="rosters:addmember"]'); await s.page.waitForSelector('#modal .am-who');
+  check(await s.page.isDisabled('#modal [data-act="rosters:savemember"]') && (await s.page.textContent('#modal .sc .pchip.on[data-k="freq"]')) === 'Monthly' && !(await s.page.$('#modal select, #modal input[type="checkbox"]')), 'Add: a list of people to tap, Monthly to start with, and the button waits for someone');
+  const who = await s.page.$$eval('#modal .am-who', els => els.slice(0, 3).map(e => ({ id: e.dataset.id, n: e.textContent.replace(/ \(child\/teen\)$/, '') })));
+  await s.page.fill('#am-find', who[2].n.split(' ')[0]);
+  check(await s.page.isVisible('#modal .am-who[data-id="' + who[2].id + '"]') && (await s.page.$$eval('#modal .am-who', els => els.filter(e => !e.hidden).length)) < (await s.page.$$eval('#modal .am-who', els => els.length)), '…the find box narrows the list');
+  await s.page.fill('#am-find', '');
+  for (const w of who) await s.page.click('#modal .am-who[data-id="' + w.id + '"]');
+  check((await s.page.textContent('#modal [data-act="rosters:savemember"]')).trim() === 'Add 3 people', '…and the button says Add 3 people');
+  await s.page.click('#modal [data-act="rosters:savemember"]'); await s.settle(); docs = await s.docsNow();
+  const added = (await inPos('tea')).filter(x => !teaBefore.includes(x));
+  check(added.sort().join() === who.map(w => w.id).sort().join() && added.every(id => docs['skills/' + id + '_tea'].frequency === 'monthly') && !(await s.page.$('#modal .overlay')), 'three people are added in one go, each monthly');
+  // hand a department to a leader: one confirmation; Cancel leaves everything as it was
+  const state = async () => { const d = await s.docsNow(); return JSON.stringify([d['teams/welcome'], d['rosterConfig/leaders'] || null]); };
+  const was = await state();
+  const choose = async () => {
+    await s.page.click('.team-more[data-id="welcome"]'); await s.page.click('#modal [data-act="rosters:leaderadd"]'); await s.page.waitForSelector('#ld-who', { state: 'attached' });
+    await s.page.selectOption('#ld-who', 'p14'); await s.page.click('#modal [data-act="rosters:leaderaddgo"]'); await s.page.waitForSelector('#modal [data-act="rosters:leadergo"]');
+  };
+  await choose();
+  const asked = await s.page.textContent('#modal');
+  check(/Let Tim Jacobs roster Welcome\?/.test(asked) && /Tim Jacobs will make this department’s roster and will see other departments’ drafts \(names and dates only\)\. The church office still publishes\./.test(asked), 'Let a leader roster: one question says what it means');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  check(await state() === was, '…Cancel leaves everything as it was');
+  await choose(); await s.page.evaluate(() => { window.__fake.writes.length = 0; });
+  await s.page.click('#modal [data-act="rosters:leadergo"]'); await s.settle(); docs = await s.docsNow();
+  const writes = await s.page.evaluate(() => window.__fake.writes.filter(w => w.includes('teams/welcome') || w.includes('rosterConfig/leaders')));
+  check(docs['teams/welcome'].rosteredBy === 'leaders' && docs['teams/welcome'].leaderIds.join() === 'p14' && writes.length === 1 && writes[0].includes('teams/welcome') && writes[0].includes('rosterConfig/leaders'), '…yes adds the leader and sets Department leaders in one save');
+  check(/Rostered by Tim Jacobs/.test(await s.page.textContent('.team-panel[data-sort="welcome"] .who-line')), '…and the department says who rosters it');
+  await finish(s);
+  // who may not change a thing sees no settings for it
+  s = await session('tim.jacobs@example.com', (() => { const d = seedDocs(); d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { leaderIds: ['p14'], rosteredBy: 'leaders' }); d['rosterConfig/main'] = { draftsOn: true }; d['rosterConfig/leaders'] = { by: { welcome: 'p14' } }; d['teamPools/welcome'] = { people: [], skills: [], away: [], groups: [] }; return d; })());
+  await s.go('rosters/team'); await s.page.waitForTimeout(400);
+  check(!(await s.page.$('[data-act="rosters:posset"], [data-act="rosters:deptset"], [data-act="rosters:needed"], [data-act="rosters:leaderadd"], [data-act="rosters:addmember"]')), 'a department’s leader sees no position or department settings on their page');
+  await finish(s);
+  const seen = seedDocs(); Object.assign(seen['settings/church'], { pastorCan: [], seniorPastorId: 'p02' }); seen['rosterConfig/main'] = { draftsOn: true };
+  s = await session('thandi.mokoena@example.com', seen); await s.go('rosters/teams'); await s.page.waitForSelector('.pos-name');
+  await s.page.click('.pos-name[data-p="tea"]'); await s.page.waitForSelector('#modal .pos-set');
+  check(!!(await s.page.$('#pi-text')) && !(await s.page.$('#modal [data-act="rosters:needed"], #modal [data-act="rosters:joinset"], #modal [data-act="rosters:joincheck"], #modal [data-act="rosters:rename"], #modal [data-act="rosters:posdel"], #modal [data-act="rosters:cfpos"]')) && !(await s.page.$('[data-act="rosters:addmember"]')),
+    'a Senior Pastor without the rosters tick may only write what a position involves: no other position settings');
+  await s.page.click('#modal [data-act="rosters:posdone"]'); await s.page.click('.team-more[data-id="welcome"]'); await s.page.waitForSelector('#modal .pos-set');
+  check(!!(await s.page.$('#modal [data-act="rosters:leaderadd"]')) && !(await s.page.$('#modal [data-act="rosters:rename"], #modal [data-act="rosters:teammerge"], #modal [data-act="rosters:teamdel"]')), '…and in Department settings only who rosters it, which they may change');
+  await finish(s);
   }
   // 390px: the tabs and both pages, in English, isiXhosa and Sesotho
   for (const lang of ['en', 'xh', 'st']) {

@@ -44,7 +44,6 @@
   function links() { return P.links.apply(this, arguments); }
   function members() { return P.members.apply(this, arguments); }
   function serveTimes() { return P.serveTimes.apply(this, arguments); }
-  function slotIds() { return P.slotIds.apply(this, arguments); }
   function slotName() { return P.slotName.apply(this, arguments); }
   function survivingSpouses() { return P.survivingSpouses.apply(this, arguments); }
   function visiblePeople() { return P.visiblePeople.apply(this, arguments); }
@@ -296,13 +295,13 @@
     S.list('positions').forEach(function (x) { pos[x.id] = x; });
     var office = Hub.can('rosters.manage') || Hub.can('*');   // Keep apart is for the church office only, also on your own page
     var gr = S.find('groups', function (g) { return (g.kind === 'together' || (g.kind === 'apart' && office)) && g.memberIds.indexOf(p.id) >= 0; });   // a team (kind lineup) is listed under them by TeamsUI.personTeams
-    var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + (k.frequency ? ' · ' + Serving.shortly(k, x, S.settings(), H.today(), function (d) { return H.fmt(d, true); }) : '')); });
+    var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + ': ' + RosterHelpers.serveShort(k, x) + (k.trainee ? ' (' + T('Still learning') + ')' : '')); });
     var teams = S.list('teams').filter(function (t) { return byTeam[t.id]; });
     if (!sk.length && !canVolunteerView() && !me) return '';
     return '<section class="panel"><h2>' + T('Volunteering') + '</h2><dl class="kv">' +
       '<dt>' + F('Volunteer') + '</dt><dd>' + (sk.length ? T('Yes') : T('No')) + '</dd>' +
       (sk.length ? '<dt>' + F('Services') + '</dt><dd>' + esc(serveTimes(sk).map(slotName).join(', ')) + '</dd>' +
-        teams.map(function (t) { return '<dt>' + esc(t.name) + '</dt><dd>' + esc(byTeam[t.id].join(', ')) + '</dd>'; }).join('') : '') + '</dl>' +
+        teams.map(function (t) { return '<dt>' + esc(t.name) + '</dt><dd>' + byTeam[t.id].map(esc).join('<br>') + '</dd>'; }).join('') : '') + '</dl>' +
       gr.map(function (g) { var names = esc(g.memberIds.filter(function (m) { return m !== p.id; }).map(function (m) { return H.name(S.get('people', m)); }).join(', ')); return '<p class="hint">' + H.icon(g.kind === 'together' ? H.ICON.link : H.ICON.split, 14) + ' ' + T(g.kind === 'together' ? 'Serves together with {names}' : 'Kept apart from {names}', { names: names }) + ' (' + esc(T(g.strength === 'must' ? 'always' : 'when possible')) + ')</p>'; }).join('') +
       TeamsUI.personTeams(p) +
       (sk.length && !me ? smsRecord(p) : '') +
@@ -321,72 +320,64 @@
     return '<p class="hint" style="margin-top:10px"><b>' + T('Reminders by SMS') + '</b> · ' + esc(line) + '</p>' + (btn ? '<p style="margin:6px 0 0">' + btn + '</p>' : '');
   }
   function smsSave(id, on) { S.setRemindPrefs(id, { sms: on }).then(function () { H.render(); H.toast(T('Saved')); }, function (e) { H.toast(e && e.message || T('Couldn’t save it. Please try again.')); }); }
+  /* ---------- Edit volunteering: each position has its own line and its own Change, so one never changes another ----------
+   * The chips are the same as on Serve and Me (js/serve-choice.js); what is saved goes through Store.addServing and setServing. */
+  var vol = null;   // { person, pos, st } while one position is being chosen or changed
+  function servingPos(pid) { return S.find('skills', function (k) { return k.personId === pid && S.get('positions', k.positionId); }); }
   function volunteerDialog(p) {
-    var sk = S.find('skills', function (k) { return k.personId === p.id; }), mine = {}; sk.forEach(function (k) { mine[k.positionId] = k; });
-    var teams = S.list('teams'), times = serveTimes(sk);
-    var body = !teams.length ? '<p class="note warn">' + T('There are no departments yet. Set them up under {link} first.', { link: '<a href="#/rosters/teams" data-act="hub:close">' + T('Rosters → People and positions') + '</a>' }) + '</p>' :
-      '<fieldset class="vol-yes"><legend class="field-l">' + T('Volunteer') + '</legend><label class="check" style="display:inline-flex;margin-right:16px"><input type="radio" name="vol" value="yes"' + (sk.length ? ' checked' : '') + '><span>' + T('Yes') + '</span></label>' +
-        '<label class="check" style="display:inline-flex"><input type="radio" name="vol" value="no"' + (sk.length ? '' : ' checked') + '><span>' + T('No') + '</span></label></fieldset>' +
-      '<div id="vol-f" data-t0="' + esc(sk.length ? times.slice().sort().join(',') : '') + '"' + (sk.length ? '' : ' hidden') + '><fieldset><legend class="field-l">' + T('Services') + '</legend>' +
-        (sk.length ? '<p class="hint" style="margin:0 0 6px">' + T('Changing the services here changes them for every position this person serves in.') + '</p>' : '') + '<div class="row" style="gap:4px 16px;flex-wrap:wrap">' +
-        Serving.slots(S.settings()).map(function (x) { return [x.id, slotName(x.id)]; }).map(function (t) { return '<label class="check" style="margin:0"><input type="checkbox" class="vol-t" value="' + t[0] + '"' + (sk.length && times.indexOf(t[0]) >= 0 ? ' checked' : '') + '><span>' + t[1] + '</span></label>'; }).join('') + '</div></fieldset>' +
-        '<p class="field-l" style="margin:14px 0 4px">' + T('Departments and positions') + '</p>' +
-        teams.map(function (t) {
-          var ps = S.find('positions', function (x) { return x.teamId === t.id; }), on = ps.some(function (x) { return mine[x.id]; });
-          return '<fieldset class="panel vol-dept" style="padding:10px 12px;margin:0 0 8px"><label class="check" style="margin:0"><input type="checkbox" class="vol-d" data-t="' + t.id + '"' + (on ? ' checked' : '') + '><span><b>' + esc(t.name) + '</b></span></label>' +
-            '<div class="vol-ps" data-t="' + t.id + '"' + (on ? '' : ' hidden') + ' style="margin:6px 0 0 28px">' + ps.map(function (x) {
-              var only = x.times && x.times.length && x.times.length < slotIds().length ? ' <span class="muted small">(' + esc(T('{times} only', { times: x.times.map(slotName).join(', ') })) + ')</span>' : '';
-              return '<label class="check" style="margin:2px 0"><input type="checkbox" class="vol-p" value="' + x.id + '"' + (mine[x.id] ? ' checked' : '') + '><span>' + esc(x.name) + only + '</span></label>';
-            }).join('') + '</div></fieldset>';
-        }).join('') +
-        '<label class="field" style="margin-top:8px">' + T('How often (for new positions)') + '<select id="vol-freq">' + Serving.FREQUENCIES.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === Serving.USUAL_FREQ ? ' selected' : '') + '>' + esc(T(f[1])) + '</option>'; }).join('') + '</select></label></div>' +
-      '<p id="vol-err" class="note bad" hidden></p>';
-    // Saved as you go (data-autoscope + the hidden data-autosave button, like Edit details); Done saves what is waiting and closes
-    H.modal(H.dialogHead(T('Volunteering: {name}', { name: H.name(p) }), T('Which services they serve at, and in which departments and positions. Rostering uses this.') + (teams.length ? ' ' + T('Changes are saved as you go.') : '')) +
-      '<div class="dlg-body"' + (teams.length ? ' data-autoscope' : '') + '>' + (teams.length ? '<button type="button" data-autosave data-act="people:autovolunteer" data-id="' + p.id + '" tabindex="-1">' + T('Save') + '</button>' : '') + body + '</div>' +
-      '<div class="dlg-foot">' + (teams.length ? '<button class="btn primary save" data-act="people:savevolunteer" data-id="' + p.id + '">' + T('Done') + '</button>' : '<button class="btn" data-act="hub:close">' + T('Close') + '</button>') + '</div>', T('Volunteering'));
-    document.querySelectorAll('input[name="vol"]').forEach(function (r) { r.addEventListener('change', function () { document.getElementById('vol-f').hidden = r.value !== 'yes' || !r.checked; }); });
-    document.querySelectorAll('.vol-d').forEach(function (d) { d.addEventListener('change', function () { document.querySelector('.vol-ps[data-t="' + d.dataset.t + '"]').hidden = !d.checked; }); });
-  }
-
-  /** Volunteering window. quiet = saving as you go: the window stays open; a half-finished choice (a service but no position yet)
-   *  waits quietly, with a note, until it is complete. Done (not quiet) asks for it to be complete, saves and closes. */
-  function saveVolunteer(el, quiet) {
-    var p = S.get('people', el.dataset.id), err = document.getElementById('vol-err'); if (!p || !err) return;
-    var yes = (document.querySelector('input[name="vol"]:checked') || {}).value === 'yes';
-    var times = [].map.call(document.querySelectorAll('.vol-t:checked'), function (x) { return x.value; });
-    var want = [].filter.call(document.querySelectorAll('.vol-p:checked'), function (x) { return !x.closest('.vol-ps').hidden; }).map(function (x) { return x.value; });
-    var missing = yes && !times.length ? T('Tick at least one service they serve at.') : yes && !want.length ? T('Tick at least one department and position.') : '';
-    if (missing) { err.textContent = missing; err.className = 'note ' + (quiet ? 'warn' : 'bad'); err.hidden = false; return; }
-    if (!yes) want = [];
-    var sk = S.find('skills', function (k) { return k.personId === p.id; }), freq = document.getElementById('vol-freq') ? document.getElementById('vol-freq').value : Serving.USUAL_FREQ;
-    var allTimes = times.length === slotIds().length ? [] : times;   // every service: no restriction
-    // A position they already have keeps its own services unless the service ticks were changed in this window (then they apply to every position)
-    var box = document.getElementById('vol-f'), key = function (a) { return a.slice().sort().join(','); };
-    var ticksChanged = !!box && key(times) !== (box.dataset.t0 || '');
-    var kept = function (pid) { return sk.filter(function (x) { return x.positionId === pid; })[0]; };
-    // Saving as you go: a change to the ticks that would reach positions they already have waits for Done (and says so); new positions are saved at once
-    var held = quiet && yes && ticksChanged && want.some(function (pid) { var k = kept(pid); return k && key(k.times && k.times.length ? k.times : slotIds()) !== key(allTimes.length ? allTimes : slotIds()); });
-    if (held) { err.textContent = T('This changes the services for every position they serve in. Press Done to save it.'); err.className = 'note warn'; err.hidden = false; }
-    else err.hidden = true;
-    var sig = function (a) { return a.map(function (k) { return k.positionId + ':' + (k.times || []).join('+'); }).sort().join('|'); };
-    var before = sig(sk);
-    sk.forEach(function (k) { if (want.indexOf(k.positionId) < 0) S.remove('skills', k.id); });
-    var after = [];
-    want.forEach(function (pid) {
-      var k = kept(pid), isNew = !k;
-      k = k ? JSON.parse(JSON.stringify(k)) : { personId: p.id, positionId: pid, frequency: freq };
-      if (isNew || (ticksChanged && !held)) k.times = allTimes;
-      after.push(k);
-      if (!sk.some(function (x) { return x.positionId === pid && sig([x]) === sig([k]); })) S.put('skills', k);
+    var sk = servingPos(p.id), teams = Serving.orderTeams(S.list('teams')), have = {};
+    sk.forEach(function (k) { have[k.positionId] = k; });
+    var mine = '', add = '';
+    teams.forEach(function (t) {
+      var free = [];
+      S.find('positions', function (x) { return x.teamId === t.id; }).forEach(function (x) {
+        var k = have[x.id];
+        if (!k) { free.push(x); return; }
+        mine += '<div class="item vol-row" data-p="' + esc(x.id) + '"><span class="grow"><b>' + esc(x.name) + '</b>' + (k.trainee ? ' <span class="tag grey">' + T('Still learning') + '</span>' : '') +
+          '<small>' + esc(t.name) + ' · ' + esc(RosterHelpers.serveShort(k, x)) + '</small></span>' +
+          '<button type="button" class="btn small" data-act="people:volchange" data-id="' + esc(p.id) + '" data-p="' + esc(x.id) + '">' + T('Change') + '</button>' +
+          '<button type="button" class="icon-btn ghost" data-act="people:voloff" data-id="' + esc(p.id) + '" data-p="' + esc(x.id) + '" aria-label="' + esc(T('Remove {name} from {position}', { name: H.name(p), position: x.name })) + '">' + H.icon(H.ICON.x, 18) + '</button></div>';
+      });
+      if (free.length) add += '<p class="field-l vol-team">' + esc(t.name) + '</p><div class="pchips">' + free.map(function (x) {
+        return '<button type="button" class="pchip" data-act="people:voladd" data-id="' + esc(p.id) + '" data-p="' + esc(x.id) + '">' + esc(x.name) + '</button>';
+      }).join('') + '</div>';
     });
-    if (box && ticksChanged && !held) box.dataset.t0 = key(times);   // saved as you go: from here on, only a further change to the ticks reaches the positions they already have
-    if (before !== sig(after)) {   // only a real change goes in the audit log, so saving as you go doesn't fill it
-      var names = want.map(function (id) { return (S.get('positions', id) || {}).name; });
-      S.audit(yes ? 'Volunteering for ' + H.name(p) + ': ' + times.map(slotName).join(', ') + ' – ' + names.join(', ') : 'Not volunteering: ' + H.name(p), 'people/' + p.id);
-    }
-    if (quiet) { H.render(); H.toast(T('Saved')); return; }   // the page behind shows the change; the window stays open
-    H.closeModal(); H.render(); H.toast(T('Saved'));
+    var body = !teams.length ? '<p class="note warn">' + T('There are no departments yet. Set them up under {link} first.', { link: '<a href="#/rosters/teams" data-act="hub:close">' + T('Rosters → People and positions') + '</a>' }) + '</p>'
+      : (mine ? '<div class="list vol-list">' + mine + '</div>' : '<p class="hint">' + T('Not serving in any position yet.') + '</p>') +
+        (add ? '<details class="vol-add"' + (mine ? '' : ' open') + '><summary>' + T('Add a position') + '</summary>' + add + '</details>' : '');
+    H.modal(H.dialogHead(T('Volunteering: {name}', { name: H.name(p) }), T('Which services they serve at, and in which departments and positions. Rostering uses this.')) +
+      '<div class="dlg-body">' + body + '</div><div class="dlg-foot"><button class="btn primary" data-act="people:voldone">' + T('Done') + '</button></div>', T('Volunteering'));
+  }
+  /** One position: the services and how often, for adding it or changing it. */
+  function volunteerChoose(p, positionId) {
+    var po = S.get('positions', positionId); if (!po || !canVolunteer()) return;
+    var k = servingPos(p.id).filter(function (x) { return x.positionId === positionId; })[0];
+    vol = { person: p.id, pos: positionId, st: ServeChoice.start({ pos: po, skill: k }) };
+    H.modal(H.dialogHead(po.name, H.name(p)) + '<div class="dlg-body"><div id="vol-how">' + ServeChoice.html(vol.st, 'people') + '</div><p class="note warn" id="vol-err" role="alert" hidden></p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="people:volunteer" data-id="' + esc(p.id) + '">' + T('Cancel') + '</button><button class="btn primary" data-act="people:volsave">' + T('Save') + '</button></div>', po.name);
+  }
+  function volunteerSave(el) {
+    if (!vol || !canVolunteer() || el.disabled) return;
+    var why = ServeChoice.problem(vol.st), err = document.getElementById('vol-err');
+    if (why) { if (err) { err.textContent = why; err.hidden = false; } return; }
+    var v = vol, p = S.get('people', v.person), have = servingPos(v.person).some(function (k) { return k.positionId === v.pos; });
+    el.disabled = true;
+    (have ? S.setServing(v.person, v.pos, ServeChoice.value(v.st)) : S.addServing(v.pos, [v.person], ServeChoice.value(v.st))).then(function () {
+      vol = null; H.render(); H.toast(T('Saved')); if (p) volunteerDialog(S.get('people', p.id));
+    }, function (e) { el.disabled = false; if (e && e.message !== 'view only') H.toast(T(e.message), true); });
+  }
+  function volunteerOff(p, positionId) {
+    var po = S.get('positions', positionId); if (!po || !canVolunteer()) return;
+    var title = T('Take {name} off {position}?', { name: H.name(p), position: po.name });
+    H.modal(H.dialogHead(title) + '<div class="dlg-body"><p>' + T('They won’t be rostered for it any more.') + '</p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="people:volunteer" data-id="' + esc(p.id) + '">' + T('Cancel') + '</button><button class="btn primary" data-act="people:voloffgo" data-id="' + esc(p.id) + '" data-p="' + esc(positionId) + '">' + T('Yes, take them off') + '</button></div>', title);
+  }
+  function volunteerOffGo(p, positionId) {
+    if (!canVolunteer()) return;
+    var po = S.get('positions', positionId) || {};
+    servingPos(p.id).filter(function (k) { return k.positionId === positionId; }).forEach(function (k) { S.remove('skills', k.id); });
+    S.audit('Removed from a team: ' + H.name(p) + ' – ' + po.name, 'people/' + p.id);
+    H.render(); H.toast(T('Saved')); volunteerDialog(S.get('people', p.id));
   }
 
   /* ---------- parents, guardians and collection (children) ---------- */
@@ -710,8 +701,14 @@
     volunteer: function (el) { volunteerDialog(S.get('people', el.dataset.id)); },
     smsagree: function (el) { smsSave(el.dataset.id, true); },
     smsstop: function (el) { smsSave(el.dataset.id, false); },
-    savevolunteer: function (el) { saveVolunteer(el, false); },
-    autovolunteer: function (el) { saveVolunteer(el, true); }
+    voldone: function () { H.closeModal(); },
+    volchange: function (el) { volunteerChoose(S.get('people', el.dataset.id), el.dataset.p); },
+    voladd: function (el) { volunteerChoose(S.get('people', el.dataset.id), el.dataset.p); },
+    choose: function (el) { if (vol) ServeChoice.redraw(vol.st, el, document.getElementById('vol-how'), 'people'); },
+    volsave: function (el) { volunteerSave(el); },
+    voloff: function (el) { volunteerOff(S.get('people', el.dataset.id), el.dataset.p); },
+    voloffgo: function (el) { volunteerOffGo(S.get('people', el.dataset.id), el.dataset.p); },
+
   });
 
   Object.assign(P, { adultOptions: adultOptions, canPhoto: canPhoto, coupleLine: coupleLine, coupleTodo: coupleTodo, coupleWord: coupleWord, exportPerson: exportPerson, guardiansPanel: guardiansPanel, homeDialog: homeDialog, leaveButton: leaveButton, linkDialog: linkDialog, ncDialog: ncDialog, needsTidy: needsTidy, codeable: codeable, renderPerson: renderPerson, tidyDeath: tidyDeath, volunteerDialog: volunteerDialog, volunteerPanel: volunteerPanel, wedOf: wedOf });

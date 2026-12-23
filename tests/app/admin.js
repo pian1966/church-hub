@@ -168,16 +168,17 @@ module.exports = async function (ctx) {
   const posDocs = Object.keys(docs).filter(k => k.startsWith('positions/pos-'));
   check(docs['teams/dept-operational'] && docs['teams/dept-music'] && docs['teams/dept-creche'] && posDocs.length === 30 && docs['positions/pos-verger'] && docs['positions/pos-collection'] && docs['positions/pos-ushers'] && docs['positions/pos-recorded'] && docs['teams/dept-memorial'] && JSON.stringify(docs['positions/pos-creche'].times) === '["08:00"]' && docs['positions/pos-host'].times.length === 0,
     'Rosters → Departments adds the church’s 8 departments and 30 positions, with Verger, Ushers, Collection Servers and Recorded Music (Creche Duty only at 8:00): ' + posDocs.length);
-  await s.page.click('[data-act="rosters:needed"][data-p="pos-sound"][data-d="1"]'); await s.settle(); docs = await s.docsNow();
-  check(docs['positions/pos-sound'].needed === 2 && /2 needed at each service/.test(await s.text()), 'Departments: + makes it 2 on the Sound Desk');
-  await s.page.click('[data-act="rosters:needed"][data-p="pos-sound"][data-d="-1"]'); await s.settle(); docs = await s.docsNow();
-  check(docs['positions/pos-sound'].needed === 1 && await s.page.isDisabled('[data-act="rosters:needed"][data-p="pos-sound"][data-d="-1"]'), '… − takes it back to 1, and no fewer');
-  await s.page.click('[data-act="rosters:teamslot"][data-s="10:00"]'); await s.settle();
-  await s.page.click('[data-act="rosters:needed"][data-p="pos-sound"][data-s="10:00"][data-d="1"]'); await s.settle(); docs = await s.docsNow();
-  check(docs['positions/pos-sound'].needed === 1 && docs['positions/pos-sound'].neededBy && docs['positions/pos-sound'].neededBy['10:00'] === 2 && /2 needed at the 10am service/.test(await s.text()), 'Teams: with the 10am chosen, + makes the Sound Desk 2 at the 10am only');
-  await s.page.click('[data-act="rosters:needed"][data-p="pos-sound"][data-s="10:00"][data-d="-1"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('.pos-name[data-p="pos-sound"]');
+  await s.page.click('#modal [data-act="rosters:needed"][data-p="pos-sound"]:not([data-s])[data-d="1"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['positions/pos-sound'].needed === 2 && /2 needed at each service/.test(await s.page.textContent('#modal')), 'Position settings: + makes it 2 on the Sound Desk');
+  await s.page.click('#modal [data-act="rosters:needed"][data-p="pos-sound"]:not([data-s])[data-d="-1"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['positions/pos-sound'].needed === 1 && await s.page.isDisabled('#modal [data-act="rosters:needed"][data-p="pos-sound"]:not([data-s])[data-d="-1"]'), '… − takes it back to 1, and no fewer');
+  await s.page.click('#modal details.ps-per > summary');
+  await s.page.click('#modal [data-act="rosters:needed"][data-p="pos-sound"][data-s="10:00"][data-d="1"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['positions/pos-sound'].needed === 1 && docs['positions/pos-sound'].neededBy && docs['positions/pos-sound'].neededBy['10:00'] === 2 && /2 needed at the 10am service/.test(await s.page.textContent('#modal')) && await s.page.isVisible('#modal [data-act="rosters:needed"][data-s="10:00"][data-d="-1"]'), 'A different number at one service: + makes the Sound Desk 2 at the 10am only, and the fold stays open');
+  await s.page.click('#modal [data-act="rosters:needed"][data-p="pos-sound"][data-s="10:00"][data-d="-1"]'); await s.settle(); docs = await s.docsNow();
   check(docs['positions/pos-sound'].needed === 1 && !docs['positions/pos-sound'].neededBy, '… − at the 10am goes back to the usual number and the special number is dropped');
-  await s.page.click('[data-act="rosters:teamslot"][data-s=""]'); await s.settle();
+  await s.page.click('#modal [data-act="rosters:posdone"]');
   check(docs['positions/pos-tea'].teamId === 'hosp' && !docs['teams/dept-hospitality'], 'an existing team with the same name (Hospitality) is used, not doubled');
   check(!(await s.page.$('[data-act="rosters:setupdepts"]')) && await s.page.$$eval('.pos-row', rs => { const r = rs.find(x => x.querySelector('[data-p="pos-creche"]')); return !!r && [...r.querySelectorAll('.svc-chip')].map(c => c.textContent).join() === '8am'; }), 'once added, the offer goes, and 8am-only positions show only the 8am chip');
   check(docs['teams/dept-operational'].name === 'Service Leading', 'the department for preaching, hosting, reading and prayer is called Service Leading');
@@ -188,7 +189,7 @@ module.exports = async function (ctx) {
   order = await s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
   check(order.indexOf('Technical') < order.indexOf('Teens') && typeof docs['teams/tech'].order === 'number', 'the ↑ key on its handle moves Technical above Teens, and the order is saved');
   const worshipPos = Object.keys(docs).filter(k => k.startsWith('positions/') && docs[k].teamId === 'worship');
-  await s.page.click('[data-act="rosters:teammerge"][data-id="worship"]');
+  await s.page.click('.team-more[data-id="worship"]'); await s.page.click('#modal [data-act="rosters:teammerge"][data-id="worship"]');
   await s.page.selectOption('#tm-to', 'dept-music'); await s.page.click('[data-act="rosters:teammergego"]'); await s.settle(); await s.page.waitForTimeout(300); docs = await s.docsNow();
   check(worshipPos.length && !docs['teams/worship'] && !Object.keys(docs).some(k => k.startsWith('positions/') && docs[k].teamId === 'worship'), 'Join with another department: Worship’s positions move into Music and Worship goes');
   await s.go('rosters');
@@ -256,31 +257,33 @@ module.exports = async function (ctx) {
   await s.page.fill('#sv-special', 'Palm Sunday'); await s.page.click('[data-act="rosters:svcadd"]'); await s.settle(); docs = await s.docsNow();
   const sl2 = docs['settings/church'].serviceSlots;
   check(sl2.find(x => x.id === 'tenebrae').removed && sl2.find(x => x.label === 'Palm Sunday' && x.special) && (await s.text()).includes('Palm Sunday'), 'a special service can be removed (Tenebrae) or added (Palm Sunday)');
-  await s.go('people/p/p15'); await s.page.click('[data-act="people:volunteer"]');
-  await s.page.check('input[name="vol"][value="yes"]'); await s.page.check('.vol-t[value="08:00"]'); await s.page.check('.vol-t[value="10:00"]'); await s.page.uncheck('.vol-t[value="17:00"]');
-  await s.page.check('.vol-d[data-t="dept-music"]'); await s.page.check('.vol-p[value="pos-sound"]'); await s.page.check('.vol-p[value="pos-drums"]');
-  await s.settle(); docs = await s.docsNow();
-  check(Object.keys(docs).some(k => k.startsWith('skills/') && docs[k].personId === 'p15' && docs[k].positionId === 'pos-drums'), 'volunteering saves as you go: the ticks are kept before anyone presses Done');
-  await s.page.click('[data-act="people:savevolunteer"]'); await s.settle(); docs = await s.docsNow(); tt = await s.text();
-  const vsk = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p15').map(k => docs[k]);
-  check(vsk.some(k => k.positionId === 'pos-sound' && JSON.stringify(k.times) === '["08:00","10:00"]') && vsk.some(k => k.positionId === 'pos-drums') && tt.includes('8am, 10am') && tt.includes('Sound Desk'),
-    'volunteering: services, department and positions are saved as their serving, and shown');
-  // Bug fix (rostering-bug-fixes): two positions at different services, then a third – the first two keep their own services
-  await s.page.evaluate(() => { Store.list('skills').filter(x => x.personId === 'p15' && !['pos-sound', 'pos-drums'].includes(x.positionId)).forEach(x => Store.remove('skills', x.id)); for (const [pid, t] of [['pos-sound', ['10:00']], ['pos-drums', ['17:00']]]) { const k = Object.values(Store.list('skills')).find(x => x.personId === 'p15' && x.positionId === pid); Store.put('skills', Object.assign({}, JSON.parse(JSON.stringify(k)), { times: t })); } }); await s.settle();
-  const third = await s.page.evaluate(() => { const x = Store.list('positions').find(q => q.id !== 'pos-sound' && q.id !== 'pos-drums' && q.teamId !== 'dept-music'); return { id: x.id, team: x.teamId }; });
-  await s.go('people/p/p15'); await s.page.click('[data-act="people:volunteer"]');
-  check(/every position/.test(await s.page.innerText('#vol-f')), 'Edit volunteering says the services apply to every position');
-  await s.page.check('.vol-d[data-t="' + third.team + '"]'); await s.page.check('.vol-p[value="' + third.id + '"]'); await s.page.click('[data-act="people:savevolunteer"]'); await s.settle(); docs = await s.docsNow();
-  const vs3 = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p15').map(k => docs[k]), tm = id => JSON.stringify((vs3.find(k => k.positionId === id) || {}).times);
-  check(vs3.length === 3 && tm('pos-sound') === '["10:00"]' && tm('pos-drums') === '["17:00"]' && tm(third.id) === '["10:00","17:00"]', 'a third position is added and the first two keep their own services (10am and 5pm)');
-  await s.page.click('[data-act="people:volunteer"]'); await s.page.uncheck('.vol-t[value="10:00"]'); await s.settle(); docs = await s.docsNow();
-  const held = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p15').map(k => docs[k]);
-  check(held.find(k => k.positionId === 'pos-sound').times.join() === '10:00' && /Press Done/.test(await s.page.innerText('#vol-err')), 'changing the service ticks is held for the positions they already have, with a note, until Done');
-  await s.page.click('[data-act="people:savevolunteer"]'); await s.settle(); docs = await s.docsNow();
-  const all = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p15').map(k => docs[k]);
-  check(all.length === 3 && all.every(k => k.times.join() === '17:00'), 'Done applies the changed ticks to every position');
-  await s.page.click('[data-act="people:volunteer"]'); await s.page.check('input[name="vol"][value="no"]'); await s.page.click('[data-act="people:savevolunteer"]'); await s.settle(); docs = await s.docsNow();
-  check(!Object.keys(docs).some(k => k.startsWith('skills/') && docs[k].personId === 'p15') && (await s.text()).includes('Volunteer'), '“No” takes them off all positions (an offer to serve they made stays)');
+  // Edit volunteering: each position has its own line and its own Change (the same chips as Serve); one position never changes another's
+  const mineSk = async () => Object.entries(await s.docsNow()).filter(([k, v]) => k.startsWith('skills/') && v.personId === 'p15').map(([, v]) => v);
+  const openVol = async () => { await s.page.click('[data-act="people:volunteer"]'); await s.page.waitForSelector('#modal .vol-row, #modal .vol-add'); };
+  const addPos = async (pid, off) => {   // Add a position → tap it → (tap services off) → Save
+    await s.page.evaluate(() => { const d = document.querySelector('#modal details.vol-add'); if (d) d.open = true; });
+    await s.page.click('#modal [data-act="people:voladd"][data-p="' + pid + '"]');
+    for (const t of off) await s.page.click('#modal [data-act="people:choose"][data-k="svc"][data-v="' + t + '"]');
+    await s.page.click('#modal [data-act="people:volsave"]'); await s.settle(); await s.page.waitForSelector('#modal .vol-row[data-p="' + pid + '"]');
+  };
+  await s.go('people/p/p15'); await openVol();
+  await addPos('pos-sound', ['17:00']); await addPos('pos-drums', ['08:00', '10:00']);
+  let vsk = await mineSk(); const times = (l, id) => JSON.stringify((l.find(k => k.positionId === id) || {}).times);
+  check(times(vsk, 'pos-sound') === '["08:00","10:00"]' && times(vsk, 'pos-drums') === '["17:00"]' && vsk.find(k => k.positionId === 'pos-sound').frequency === 'monthly',
+    'volunteering: a position is added with its own services, starting monthly; the second keeps its own (' + times(vsk, 'pos-sound') + ' ' + times(vsk, 'pos-drums') + ')');
+  await s.page.click('#modal .vol-row[data-p="pos-sound"] [data-act="people:volchange"]');
+  await s.page.click('#modal [data-act="people:choose"][data-k="svc"][data-v="08:00"]'); await s.page.click('#modal [data-act="people:choose"][data-k="freq"][data-v="weekly"]');
+  await s.page.click('#modal [data-act="people:volsave"]'); await s.settle(); vsk = await mineSk();
+  check(times(vsk, 'pos-sound') === '["10:00"]' && vsk.find(k => k.positionId === 'pos-sound').frequency === 'weekly' && times(vsk, 'pos-drums') === '["17:00"]' && vsk.find(k => k.positionId === 'pos-drums').frequency === 'monthly',
+    'changing one position’s services and how often leaves the other exactly as it was');
+  const vrow = await s.page.textContent('#modal .vol-row[data-p="pos-sound"] small');
+  await s.page.click('#modal [data-act="people:voldone"]'); await s.settle(); tt = await s.text();
+  check(/10am weekly/.test(vrow) && tt.includes('Sound Desk: 10am weekly') && tt.includes('5pm monthly'), 'each position shows its own plain line, in the window and on the person’s page (' + vrow + ')');
+  await openVol();
+  await s.page.click('#modal .vol-row[data-p="pos-sound"] [data-act="people:voloff"]'); await s.page.click('#modal [data-act="people:voloffgo"]'); await s.settle();
+  await s.page.click('#modal .vol-row[data-p="pos-drums"] [data-act="people:voloff"]'); await s.page.click('#modal [data-act="people:voloffgo"]'); await s.settle();
+  check(!(await mineSk()).some(k => ['pos-sound', 'pos-drums'].includes(k.positionId)) && (await s.text()).includes('Volunteer'), 'a position is taken off after asking (an offer to serve they made stays)');
+  await s.page.click('#modal [data-act="people:voldone"]');
   await s.go('people'); let tDead = await s.text();
   check(!tDead.includes('Merwe, Johan'), 'someone who has died is not in the Everyone list');
   await s.page.click('[data-act="people:filter"][data-f="deceased"]'); tDead = await s.text();

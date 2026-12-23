@@ -1,9 +1,11 @@
 name: Build Android app
 
-# Builds the Church & Trellis Android app (ChurchHub.apk) and publishes it on the Releases page, where members
-# download it from: https://github.com/pian1966/church-hub/releases/download/android/ChurchHub.apk
+# Builds the Church & Trellis Android app: ChurchHub.apk (to download and install) and ChurchHub.aab (for the Play Store).
+# A merge only builds them (a test copy under the run's "Artifacts"). The owner publishes with "Run workflow", which puts the
+# .apk on the Releases page, where members download it from:
+# https://github.com/pian1966/church-hub/releases/download/android/ChurchHub.apk
 #
-# The app shows the live website, so it only needs rebuilding when something in android/ changes.
+# The app is the installed website, so it only needs rebuilding when something in android/ changes.
 # One-time setup (docs/ANDROID.md): add the repository secret ANDROID_KEYSTORE – Church & Trellis's own signing key
 # (ChurchHub-ANDROID_KEYSTORE.txt). Without it the build still runs as a check, but nothing is published.
 
@@ -17,6 +19,9 @@ on:
     paths:
       - 'android/**'
       - '.github/workflows/build-android.yml'
+      - '.github/workflows/publish.yml'
+      - '.well-known/**'
+      - 'tools/publish-site.js'
   workflow_dispatch:
 
 permissions:
@@ -39,7 +44,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.11.1'
 
       - name: Prepare the signing key
         id: key
@@ -60,7 +65,7 @@ jobs:
           KEYSTORE_PASSWORD: church-hub-signing   # the key file itself (the secret) is what must stay private
         run: |
           set +e
-          gradle -p android assembleRelease --no-daemon --console=plain > build.log 2>&1
+          gradle -p android assembleRelease bundleRelease --no-daemon --console=plain > build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
             # Show the useful part of the error as an annotation (job logs aren't always viewable).
@@ -72,18 +77,49 @@ jobs:
           tail -5 build.log
           mkdir -p out
           cp android/app/build/outputs/apk/release/*.apk out/ChurchHub.apk
+          cp android/app/build/outputs/bundle/release/*.aab out/ChurchHub.aab
           ls -la out
 
-      - name: Keep the test build
-        if: steps.key.outputs.signed != 'true' || github.event_name == 'pull_request'
+      # The certificate's fingerprint is public: the website names it in .well-known/assetlinks.json, and without a match the
+      # app shows the browser's address bar.
+      - name: The signing certificate's fingerprint
+        env:
+          SIGNED: ${{ steps.key.outputs.signed }}
+        run: |
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          certs=$("$signer" verify --print-certs out/ChurchHub.apk)
+          echo "$certs"
+          sha=$(echo "$certs" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          sha1=$(echo "$certs" | grep -m1 'certificate SHA-1 digest' | awk '{print $NF}' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          if [ -z "$sha" ]; then echo "::error::The certificate's fingerprint could not be read."; exit 1; fi
+          if [ "$SIGNED" != 'true' ]; then
+            echo "::notice::Signed with a throwaway test key (no ANDROID_KEYSTORE secret), so its fingerprint means nothing."
+            exit 0
+          fi
+          echo "::notice title=Signing certificate::SHA-256 $sha (SHA-1 $sha1)"
+          echo "Signing certificate SHA-256: \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+          if ! grep -q "\"$sha\"" .well-known/assetlinks.json; then
+            echo "::error::.well-known/assetlinks.json does not name this fingerprint, so the app would show the address bar. Add $sha to it."
+            exit 1
+          fi
+
+      - name: Keep the app (for a try on a phone)
         uses: actions/upload-artifact@v4
         with:
           name: ChurchHub-test-build
           path: out/ChurchHub.apk
-          retention-days: 7
+          retention-days: 30
+
+      - name: Keep the Play Store bundle
+        if: steps.key.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChurchHub-play-store
+          path: out/ChurchHub.aab
+          retention-days: 90
 
       - name: Publish on the Releases page
-        if: steps.key.outputs.signed == 'true' && github.event_name != 'pull_request'
+        if: steps.key.outputs.signed == 'true' && github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -93,7 +129,34 @@ jobs:
           gh release delete android --yes --cleanup-tag || true
           gh release create android out/ChurchHub.apk \
             --title "Church & Trellis for Android ${ver}" \
-            --notes "Install on Android: download **ChurchHub.apk** below, open it and tap Install. If your phone asks, allow your browser to install apps, and if Play Protect warns you tap More details → Install anyway. Installing a newer version keeps you signed in." \
+            --notes "Install on Android: download **ChurchHub.apk** below, open it and tap Install. If your phone asks, allow your browser to install apps, and if Play Protect warns you tap More details → Install anyway. Coming from the older app: first open it with internet so anything waiting is sent; after the update you sign in once more and switch the fingerprint lock on again." \
             --latest=false
           echo "### Published Church & Trellis for Android ${ver}" >> "$GITHUB_STEP_SUMMARY"
           echo "Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/android/ChurchHub.apk" >> "$GITHUB_STEP_SUMMARY"
+
+  # "Publish the app" never runs on a pull request, so this makes the site the same way, packs it with the same upload step (nothing
+  # is deployed) and looks inside: the Android app's link file must be there.
+  link-file:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Make the site as "Publish the app" does
+        env: { SHA: '${{ github.sha }}' }
+        run: |
+          node tools/publish-site.js _site --live https://app.churchandtrellis.com --commit "$SHA"
+          node tools/publish-site.js --check _site --live https://app.churchandtrellis.com
+      - name: Pack it as for GitHub Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          name: pages-check
+          path: _site
+          include-hidden-files: true
+      - name: The published copy holds the link file
+        run: |
+          tar -tf "$RUNNER_TEMP/artifact.tar" | grep -x './.well-known/assetlinks.json'
+          if tar -tf "$RUNNER_TEMP/artifact.tar" | grep -E '(^|/)\.[^/]' | grep -v '^\./\.well-known/'; then
+            echo "::error::Another hidden file would be published."; exit 1
+          fi

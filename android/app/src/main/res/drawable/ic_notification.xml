@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The small icon in Android's status bar: the Cup & Cross of the app's icon as a plain white shape (Android uses only
+     the outline, not the colours). Drawn on the same 120 grid as ic_launcher_foreground. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="86" android:viewportHeight="86">
+    <group android:translateX="-16" android:translateY="-17">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
+            android:pathData="M43,38 C38.5,32.5 47.5,29.5 43,23 M64,38 C59.5,32.5 68.5,29.5 64,23" />
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M28,47 H78 V76 A14,14 0 0 1 64,90 H42 A14,14 0 0 1 28,76 Z M49.5,52 H56.5 V62 H66 V69 H56.5 V84 H49.5 V69 H40 V62 H49.5 Z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round"
+            android:pathData="M78,55.5 H83 A9.5,9.5 0 0 1 83,74.5 H78" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
+            android:pathData="M27.3,95.2 H78.7" />
+    </group>
+</vector>

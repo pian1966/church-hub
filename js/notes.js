@@ -23,6 +23,9 @@
  *   - the Leave Manager check (robot/leave-check.js; js/leave-check.js): for Administrators and the Rector, one note while the robot's
  *     last result (from the last 3 days) has bookings that don't match – a count only, never a name, a date or a kind of leave.
  *     Id lc_<the day it ran>_<reader>; never stored (the robot writes no message).
+ *   - answers to prayer (prayer-cards-office-design.md 11): in June and December, for the one who wrote the church's prayer card (else the
+ *     Senior Pastor, else the Administrators – Store.cardReviewAsked decides), one note until the church has looked back on its prayer
+ *     points. Never a prayer point or a name in it. Id pc_review_<yyyymm>_<reader>; never stored. Held back by Coffee.REVIEW_LIVE;
  *   - serving together (serving-together-privacy-design.md 5): for a person named in a together group, who asked and that they can leave
  *     (id sw_<group>_<reader>); for the church office, someone named who can't be told in the app (swo_<group>_<person>_<reader>), and that
  *     a private request waits, naming nobody (ap_<reader>). None is made while TOGETHER_LIVE is false: step S4 switches it on with the
@@ -161,6 +164,15 @@ var Notes = (function () {
     return [local({ id: leaveCheckId(d.day, d.me), kind: 'direct', groupId: '', audience: '', about: 'leaveCheck', aboutId: d.day, title: T('Leave Manager check'),
       body: TN('{n} leave booking doesn’t match between Leave Manager and Church & Trellis', '{n} leave bookings don’t match between Leave Manager and Church & Trellis', d.n, { n: d.n }),
       fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, Date.parse(d.at || '') || now)];
+  }
+  /* ---------- answers to prayer (June and December) ---------- */
+  function cardReviewId(round, me) { return 'pc_review_' + digits(round) + '_' + me; }
+  /** d = { me, round ('yyyy-mm', the round this person is asked about – Store.cardReviewAsked), T }. Dated the 1st of that month. */
+  function cardReview(d, now) {
+    var T = d.T || fill; if (!d.me || !/^\d{4}-\d{2}$/.test(d.round || '')) return [];
+    return [local({ id: cardReviewId(d.round, d.me), kind: 'direct', groupId: '', audience: '', about: 'cardReview', aboutId: d.round, title: T('Answers to prayer'),
+      body: T('Look back at your church’s prayer points from the last six months. Were any of them answered?'),
+      fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, Math.min(Date.parse(d.round + '-01T00:00:00Z'), now))];
   }
   /* ---------- scheduled positions that no longer match (step B1b) ---------- */
   function unmatchedId(x, me) { return 'um_' + x.personId + '_' + x.positionId + '_' + x.why + '_' + (x.last ? digits(x.last) : 'c' + Math.floor((x.at || 0) / DAY)) + '_' + me; }
@@ -306,12 +318,12 @@ var Notes = (function () {
 
   /* ---------- everything, and the one list ---------- */
   /** All the notes this phone works out for its person: { notes, lowSince }. d = { roster, events, office, teams, unmatched, petty, together (serving together and
-   *  private requests) } – each part's data
+   *  private requests), cardReview (answers to prayer) } – each part's data
    *  as above, or missing when that part is off (or Messages is). */
   function work(d, now) {
     d = d || {}; var t = now === undefined ? Date.now() : now, out = [], low = {};
     var take = function (fn, part) { if (!part) return; try { var r = fn(part, t); out = out.concat(r.notes || r); if (r.lowSince) low = r.lowSince; } catch (e) { if (typeof console !== 'undefined') console.error('notes', e); } };
-    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(unmatched, d.unmatched); take(petty, d.petty); take(together, d.together); take(cantTell, d.together); take(apartAsks, d.together);
+    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(unmatched, d.unmatched); take(petty, d.petty); take(together, d.together); take(cantTell, d.together); take(apartAsks, d.together); take(cardReview, d.cardReview);
     var ov = d.over !== undefined ? d.over : providers.over ? providers.over(d, t) : null; take(over, ov);
     var lc = d.leaveCheck !== undefined ? d.leaveCheck : providers.leaveCheck ? providers.leaveCheck(d, t) : null; take(leaveCheck, lc);
     var seen = {}; out = out.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; });
@@ -344,6 +356,6 @@ var Notes = (function () {
   }
 
   return { TOGETHER_LIVE: true, together: together, togetherId: togetherId, cantTell: cantTell, cantTellId: cantTellId, apartAsks: apartAsks, apartAskId: apartAskId,
-    SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
+    SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, cardReview: cardReview, cardReviewId: cardReviewId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

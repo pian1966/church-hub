@@ -309,5 +309,9 @@ I18n.rows([
     ["Each time you change your prayer card, the old one is kept here.", "Elke keer as julle jul gebedskaart verander, word die oue hier gehou.", "Njalo uma nishintsha ikhadi lenu lomthandazo, elidala ligcinwa lapha.", "Qho xa nitshintsha ikhadi lenu lomthandazo, elidala ligcinwa apha."],
     ["Show the other {n}", "Wys die ander {n}", "Bonisa amanye angu-{n}", "Bonisa amanye ayi-{n}"],
     ["Couldn’t fetch your past cards just now. Close this and open it again to try.", "Kon nie julle vorige kaarte nou haal nie. Maak dit toe en weer oop om te probeer.", "Asikwazanga ukulanda amakhadi enu adlule manje. Valani lokhu bese nikuvula futhi ukuze nizame.", "Asikwazanga ukulanda amakhadi enu angaphambili ngoku. Valani oku nize nikuvule kwakhona ukuze nizame."],
+    ["Answers to prayer", "Antwoorde op gebed", "Izimpendulo zemithandazo", "Iimpendulo zemithandazo"],
+    ["Look back at your church’s prayer points from the last six months. Were any of them answered?", "Kyk terug na julle kerk se gebedspunte van die afgelope ses maande. Is enige daarvan beantwoord?", "Bhekani emuva ezintweni zokuthandazela zesonto lenu zezinyanga eziyisithupha ezedlule. Zikhona yini eziphenduliwe?", "Jongani emva kwizinto zokuthandazela zecawe yenu zeenyanga ezintandathu ezidlulileyo. Zikho na eziphenduliweyo?"],
+    ["Look back", "Kyk terug", "Bheka emuva", "Jonga emva"],
+    ["This page is coming soon. Here your church will look back at its prayer points and give thanks for the answers.", "Hierdie bladsy kom binnekort. Hier sal julle kerk terugkyk na sy gebedspunte en dankie sê vir die antwoorde.", "Leli khasi liyeza maduze. Lapha isonto lenu lizobheka emuva ezintweni zalo zokuthandazela, libonge ngezimpendulo.", "Eli phepha liyeza kungekudala. Apha icawe yenu iza kujonga emva kwizinto zayo zokuthandazela, ibulele ngeempendulo."],
     ["See where on the map", "Sien waar op die kaart", "Bona lapho kumephu", "Jonga apho kwimaphu"],
 ]);

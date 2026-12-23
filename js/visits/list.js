@@ -20,7 +20,7 @@
     var vis = (e.visitors || []).map(function (id) { return P.nameOf(id); });
     var needs = openNeeds(e.id), lateNeed = needs.some(function (n) { return n.by && n.by < P.day(); });
     return '<button type="button" class="v-card" data-act="visits:entry" data-id="' + esc(e.id) + '" aria-label="' + esc(P.nameOf(e.id, e)) + '">' +
-      '<span class="v-card-top">' + H.avatar(P.person(e.id) || { firstName: P.nameOf(e.id, e) }, 40) + '<span class="grow"><b>' + esc(P.nameOf(e.id, e)) + '</b><small>' + P.ico(e.where === 'hospital' ? 'hospital' : e.where === 'carehome' ? 'home' : 'home', 14) + esc(P.whereWord(e.where || 'home')) + (e.ward ? ' · ' + esc(e.ward) : '') + '</small></span>' + (e.hold ? '<span class="v-hold" title="' + esc(T('Kept for safeguarding')) + '">' + P.ico('lock', 16) + '</span>' : '') + '</span>' +
+      '<span class="v-card-top">' + H.avatar(P.person(e.id) || { firstName: P.nameOf(e.id, e) }, 40) + '<span class="grow"><b>' + esc(P.nameOf(e.id, e)) + '</b><small>' + P.ico(e.where === 'hospital' ? 'hospital' : e.where === 'carehome' ? 'home' : 'home', 14) + esc(P.whereWord(e.where || 'home')) + (e.ward ? ' · ' + esc(e.ward) : '') + '</small></span>' + (e.hold && S.careWho().pastor ? '<span class="v-hold" title="' + esc(T('Kept for safeguarding')) + '">' + P.ico('lock', 16) + '</span>' : '') + '</span>' +
       '<span class="v-card-line">' + P.ico('user', 14) + '<span>' + (vis.length ? esc(vis.join(', ')) : '<i>' + esc(T('No visitor named yet')) + '</i>') + '</span></span>' +
       '<span class="v-card-line v-consent-' + esc(e.consent || 'none') + '">' + P.ico(P.consentIcon(e.consent), 14) + '<span>' + esc(P.consentWord(e.consent)) + '</span></span>' +
       '<span class="v-card-line">' + (P.dueBit(e) || '') + '</span>' +

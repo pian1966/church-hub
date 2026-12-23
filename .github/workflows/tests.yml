@@ -92,7 +92,7 @@ jobs:
             [ "$c" = 1 ] || { echo "::error title=Browser test part listed twice::tests/app/$n.js is listed $c times in the Browser lists in .github/workflows/tests.yml. Keep it in one list only."; exit 1; }
           done
       - name: Rostering rules
-        run: node tests/roster.test.js && node tests/roster-pdf.test.js
+        run: node tests/roster.test.js && node tests/roster-pdf.test.js && node tests/getting-started.test.js
       - name: Leave Manager import, and the Leave Manager check robot
         run: node tests/leave-import.test.js && node tests/leave-check.test.js
       - name: Elvanto import
@@ -202,7 +202,7 @@ jobs:
           - { name: A, parts: 'rostering,imports,leave-more,ask,health' }
           - { name: B, parts: 'visits-screens,conflicts,community,history,place,changes' }
           - { name: C, parts: 'records,partners,signin,serving,celebrate,currency-symbol' }
-          - { name: D, parts: 'biolock,life,manual,offline,languages,profile-card-headers' }
+          - { name: D, parts: 'biolock,life,manual,offline,languages,profile-card-headers,getting-started' }
           - { name: E, parts: 'roles,care,conflicts-screens,usage,dates,menu-search,wallet-tooltips' }
           - { name: F, parts: 'library-pages,people,visits,pastors,events,leave-settings-look,reading' }
           - { name: G, parts: 'support,people-details,petty,household,names,welcome,prayer,together' }

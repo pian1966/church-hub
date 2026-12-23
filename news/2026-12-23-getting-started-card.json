@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Home"],
+  "text": {
+    "en": "Until your church’s first roster is published, <b>Home</b> shows <b>Getting started with rosters</b>: the next thing to do, one step at a time.",
+    "af": "Totdat jou kerk se eerste rooster gepubliseer is, wys <b>Tuis</b> <b>Begin met roosters</b>: die volgende ding om te doen, een stap op ’n slag.",
+    "zu": "Kuze kushicilelwe irosta yokuqala yebandla lakho, <b>Ikhaya</b> libonisa <b>Ukuqala ngezinhlelo zokusebenza</b>: into elandelayo okufanele uyenze, isinyathelo ngasinye.",
+    "xh": "Kude kupapashwe uludwe lokuqala lwebandla lakho, <b>Ekhaya</b> kubonisa <b>Ukuqalisa ngoludwe lomsebenzi</b>: into elandelayo ekufuneka uyenze, inyathelo ngalinye.",
+    "st": "Ho fihlela lenane la pele la kereke ya hao le phatlalatswa, <b>Hae</b> ho bontsha <b>Ho qala ka manane a tshebeletso</b>: ntho e latelang eo o lokelang ho e etsa, mohato ka mong."
+  }
+}

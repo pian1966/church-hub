@@ -66,6 +66,24 @@ ok(K.growState(ch, K.GROW.find(g => g.id === 'sync'), '2026-11-17') === 'due' &&
 ok(K.growState(ch, K.GROW.find(g => g.id === 'ai'), '2026-11-17') === 'skip' && K.growState(ch, K.GROW.find(g => g.id === 'people'), '2026-11-17') === 'done' && K.growState(ch, K.GROW.find(g => g.id === 'care'), '2026-11-17') === 'todo', 'done, not for us, still to do');
 ok(K.isNew({ since: '0.84' }, '0.83') && !K.isNew({ since: '0.83' }, '0.83') && !K.isNew({ since: '0.90' }, '') && K.isNew({ since: '1.0' }, '0.99'), 'marked New only when it arrived after the church last looked');
 
+// Honest states: only what the page can look at says done; every other tick says Confirm; saving progress is as it was
+ok(K.SIDES.map(x => x.title).join() === 'Technical setup,People setup' && [].concat(...K.SIDES.map(x => x.chapters)).join() === K.CHAPTERS.map(c => c.id).join(), 'two groups, Technical setup and People setup, holding every chapter once, in order');
+const told = { name: 'St Mark’s', country: 'ZA', cfgText: pasted, done: { church: '2026-11-01', gmail: '2026-11-01', 'fb-web': '2026-11-01', signin: '2026-11-01' } };
+ok(K.stepState(told, 'church') === 'done' && K.stepState(told, 'fb-web') === 'done', 'what was typed or pasted here can be checked: done');
+ok(K.stepState(told, 'gmail') === 'confirm' && K.stepState(told, 'signin') === 'confirm' && K.stepState(told, 'fb-rules') === 'todo', 'a tick it can’t check says Confirm; no tick, to do');
+ok(K.stepState({ done: { church: 1, 'fb-web': 1 } }, 'church') === 'confirm' && K.stepState({ done: { 'fb-web': 1 }, cfgText: 'nope' }, 'fb-web') === 'confirm', '…also when what it would check is gone');
+ok(K.STEPS.every(s => K.stepState({ done: {} }, s.id) === 'todo') && K.STEPS.filter(s => s.checks).length === 2, 'only two steps can ever say done');
+ok(Object.keys(told.done).length === 4 && K.progress(told).done === 4 && K.progress(told).next.id === 'safety', 'the saved ticks and the progress count are unchanged by it');
+const last = K.STEPS[K.STEPS.length - 1].body(full);
+ok(/carry on there/.test(last) && last.includes(full.site), 'the last step hands over to the app');
+const serving = K.GROW.filter(g => g.group === 'serving');
+ok(serving.map(g => g.id).join() === 'service-dates,teams,serve,serving-teams,serving-conflicts,roster-drafts,team-decline,roster-rhythm,rosters,roster-reminders,roster-reminders-on', 'Serving is in the order of the seven steps');
+ok(serving.every(g => g.optional) && !K.GROW.some(g => g.group !== 'serving' && g.optional), '…and marked optional');
+const hows = serving.map(g => g.what + g.how(full)).join(' ');
+ok(!/Roster settings|Print the roster|Keep quiet|beside a position, choose <b class="ui">How people join|Add a tooltip/.test(hows), 'no button names that are no longer on the screens');
+const page = fs.readFileSync(path.join(root, 'site/setup.html'), 'utf8');
+ok(/Progress is kept in this browser, or in the progress file you save\. It is not shared\./.test(page), 'the page says where progress is kept');
+
 // The page loads what it needs, and has been read for this version (see tests/versions.test.js)
 const html = fs.readFileSync(path.join(root, 'site/setup.html'), 'utf8');
 ok(['../js/version.js', '../js/countries.js', '../js/qr.js', 'setup-kit.js', '../firestore.rules'].every(f => html.includes(f)), 'setup.html loads the version, countries, QR codes, this file and the rules');

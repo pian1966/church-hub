@@ -192,6 +192,8 @@ Home is the first page you see, and it is different for each person, because it 
   **Every 2 weeks** or **Monthly** for how often it is worth looking. Tap a line to go and put it right. It shows counts, not
   names. **All clear** means nothing needs a look.
 - **Coming up** – events at church you can sign up for (**Events**).
+- **Getting started with rosters** – for Administrators and Roster coordinators, until the church's first roster is published
+  (see below).
 - **What's new** – a short line for each change in Church & Trellis that you would notice. You only see the ones that concern
   you, so an Administrator and a member see different lists.
 - **Did you know?** – a tip about something useful you may not have found yet, chosen for what you can do. It changes each time you sign in.
@@ -200,6 +202,21 @@ Home is the first page you see, and it is different for each person, because it 
 
 If something you expect isn't on Home, the part of Church & Trellis may be switched off, or your access doesn't include it –
 see **Why can't I see a page or button that someone else can?** below.
+
+## What is the Getting started with rosters card?
+For: Administrators, Roster coordinators
+Also asked: How do I start with rosters? First roster. What do I do next? Where do I begin? How do I hide the card? How do I get the card back?
+Go: home
+
+**Getting started with rosters** is on **Home** until your church's first roster is published. It says how many of the seven
+steps are done and shows the **Next step**: what it is, why it matters and one button that opens the right screen. Tap
+**See all steps** for the whole list: services, departments and positions, people, who rosters, asking who's away, filling the
+roster, and **Check and publish**. Choosing who rosters and asking who's away are **Optional**. **Confirm** means Church &
+Trellis can't tell whether you have decided, so it gives no tick.
+
+A church that was rostering before there were drafts has one step first, for an Administrator: **Prepare existing rosters**.
+
+**Hide this card** takes it off your Home, on this device only. To get it back, open **Help** and tap **Show it on Home again**.
 
 ## What is the 🎂 or 💍 beside someone's name?
 For: Everyone

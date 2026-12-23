@@ -943,7 +943,8 @@ var Hub = (function () {
   /** Cards a module puts on everyone's Home (module.homeCard), e.g. the church we pray for this month – shown when the
    * module is switched on, even to people who can't open the module itself. */
   function homeCards() {
-    return modules.filter(function (m) { return m.homeCard && isOn(m.id); }).map(function (m) { try { return m.homeCard(user) || ''; } catch (e) { console.error('homeCard', m.id, e); return ''; } }).join('');
+    return (window.GettingStartedCard ? GettingStartedCard.card() : '') +   // js/getting-started-card.js
+      modules.filter(function (m) { return m.homeCard && isOn(m.id); }).map(function (m) { try { return m.homeCard(user) || ''; } catch (e) { console.error('homeCard', m.id, e); return ''; } }).join('');
   }
   /** A card on your own birthday or wedding anniversary (js/celebrate-ui.js). */
   function celebrateCard() { try { return window.CelebrateUI ? CelebrateUI.card(Store.get('people', user.id) || user) : ''; } catch (e) { console.error('celebrate', e); return ''; } }

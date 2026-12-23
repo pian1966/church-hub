@@ -1076,4 +1076,22 @@ I18n.rows([
     ["on a break", "met ruskans", "usekhefini", "usekhefini"],   // zu, xh: needs a fluent speaker
     ["{name} can now make the {department} roster", "{name} kan nou die rooster vir {department} opstel", "U-{name} manje angenza uhlelo lwe-{department}", "U-{name} ngoku angenza uludwe lwe-{department}"],   // zu, xh: needs a fluent speaker
     ["Group people into a team", "Groepeer mense in ’n span", "Hlanganisa abantu babe yiqembu", "Dibanisa abantu babe liqela"],   // zu, xh: needs a fluent speaker
+    ["Getting started with rosters", "Begin met roosters", "Ukuqala ngezinhlelo zokusebenza", "Ukuqalisa ngoludwe lomsebenzi"],   // zu, xh: needs a fluent speaker
+    ["{n} of 7 done", "{n} van 7 klaar", "{n} kwezingu-7 kwenziwe", "{n} kwezi-7 zenziwe"],   // zu, xh: needs a fluent speaker
+    ["Next step", "Volgende stap", "Isinyathelo esilandelayo", "Inyathelo elilandelayo"],   // zu, xh: needs a fluent speaker
+    ["See all steps", "Sien al die stappe", "Bona zonke izinyathelo", "Bona onke amanyathelo"],   // zu, xh: needs a fluent speaker
+    ["Hide this card", "Versteek hierdie kaart", "Fihla leli khadi", "Fihla eli khadi"],   // zu, xh: needs a fluent speaker
+    ["Optional", "Opsioneel", "Uma uthanda", "Ukuba uyathanda"],   // zu, xh: needs a fluent speaker
+    ["Who rosters", "Wie die rooster maak", "Obani abenza uhlelo", "Ngubani owenza uludwe"],   // zu, xh: needs a fluent speaker
+    ["Fill the roster", "Vul die rooster", "Gcwalisa uhlelo lokusebenza", "Zalisa uludwe lomsebenzi"],   // zu, xh: needs a fluent speaker
+    ["A roster needs dates: add the services that are coming.", "’n Rooster het datums nodig: voeg die komende dienste by.", "Uhlelo lokusebenza ludinga izinsuku: faka izinkonzo ezizayo.", "Uludwe lomsebenzi ludinga imihla: faka iinkonzo ezizayo."],   // zu, xh: needs a fluent speaker
+    ["These are the jobs on the roster, such as welcoming or sound.", "Dit is die take op die rooster, soos verwelkoming of klank.", "Lezi yizibopho ezisohlelweni, njengokwamukela noma umsindo.", "Le yimisebenzi ekuludwe, njengokwamkela okanye isandi."],   // zu, xh: needs a fluent speaker
+    ["Only people in a position can be put on the roster.", "Net mense in ’n posisie kan op die rooster geplaas word.", "Abantu abasesikhundleni kuphela abangafakwa ohlelweni.", "Ngabantu abakwisikhundla kuphela abanokufakwa kuludwe."],   // zu, xh: needs a fluent speaker
+    ["The office makes every roster unless you choose a leader.", "Die kantoor maak elke rooster, tensy jy ’n leier kies.", "Ihhovisi lenza zonke izinhlelo, ngaphandle uma ukhetha umholi.", "I-ofisi yenza lonke uludwe, ngaphandle kokuba ukhetha inkokeli."],   // zu, xh: needs a fluent speaker
+    ["Ask before you fill the roster, so nobody is put on a day they are away.", "Vra voordat jy die rooster vul, sodat niemand op ’n dag geplaas word wanneer hulle weg is nie.", "Buza ngaphambi kokugcwalisa uhlelo, ukuze kungabikho ofakwa ngosuku angekho ngalo.", "Buza phambi kokuzalisa uludwe, ukuze kungabikho mntu ofakwa ngomhla angekhoyo ngawo."],   // zu, xh: needs a fluent speaker
+    ["Start a draft and put names on it. Volunteers don’t see a draft.", "Begin ’n konsep en sit name daarop. Vrywilligers sien nie ’n konsep nie.", "Qala uhlaka bese ufaka amagama. Amavolontiya alubone uhlaka.", "Qala uyilo uze ufake amagama. Amavolontiya akaluboni uyilo."],   // zu, xh: needs a fluent speaker
+    ["Volunteers are told only when it is published.", "Vrywilligers hoor eers daarvan wanneer dit gepubliseer is.", "Amavolontiya atshelwa kuphela uma selushicilelwe.", "Amavolontiya axelelwa kuphela xa lupapashiwe."],   // zu, xh: needs a fluent speaker
+    ["Hidden. You can bring it back from Help.", "Versteek. Jy kan dit van Hulp af terugbring.", "Lifihliwe. Ungalibuyisa ku-Usizo.", "Lifihliwe. Ungalibuyisa kuNcedo."],   // zu, xh: needs a fluent speaker
+    ["You hid the Getting started with rosters card.", "Jy het die kaart “Begin met roosters” versteek.", "Ulifihlile ikhadi elithi Ukuqala ngezinhlelo zokusebenza.", "Ulifihlile ikhadi elithi Ukuqalisa ngoludwe lomsebenzi."],   // zu, xh: needs a fluent speaker
+    ["Show it on Home again", "Wys dit weer op Tuis", "Libonise futhi Ekhaya", "Libonise kwakhona eKhaya"],   // zu, xh: needs a fluent speaker
 ]);

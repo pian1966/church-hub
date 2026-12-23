@@ -144,6 +144,15 @@ main { padding: 36px 0 120px; min-height: 70vh; }
 .tick.on::after { content: ''; width: 10px; height: 6px; border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg) translate(1px, -1px); }
 .tick.here { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
 .chapter.done > header .tick { width: 34px; height: 34px; }
+.tick.confirm { border-color: var(--sun); background: var(--sun-soft); }
+.tick.confirm::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--sun); }
+.rail .tick.confirm::after { width: 6px; height: 6px; }
+.steps a.is-next { background: var(--brand-soft); }
+.side { margin-top: 36px; }
+.side > p { color: var(--ink-2); margin-top: 4px; }
+.side .chapters { margin-top: 14px; }
+.honest { margin-top: 18px; color: var(--ink-2); font-size: .95rem; max-width: 70ch; }
+.rail h3.sidename { margin: 22px 0 -6px; font-size: .95rem; }
 .section-head { margin-top: 56px; display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .section-head .grow p { color: var(--ink-2); margin-top: 6px; max-width: 60ch; }
 .seg { display: inline-flex; background: var(--stone); border-radius: 999px; padding: 4px; gap: 2px; }
@@ -291,7 +300,7 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
     return '<div class="ring"' + (size ? ' style="width:' + size + 'px;height:' + size + 'px"' : '') + '><svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">' +
       '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="#E7E5DE" stroke-width="9"/>' +
       '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="' + (f >= 1 ? '#1F6B3A' : '#24584D') + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - f)).toFixed(1) + '"/></svg>' +
-      '<div class="num"><span>' + Math.round(f * 100) + '%' + (size ? '' : '<small>' + done + ' of ' + total + ' steps</small>') + '</span></div></div>';
+      '<div class="num"><span>' + Math.round(f * 100) + '%' + (size ? '' : '<small>' + done + ' of ' + total + ' ticked</small>') + '</span></div></div>';
   }
   function confetti() {
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -338,14 +347,14 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
     }).join('') + '</ol></div>';
     if (!cs.length) {
       return '<section class="hello"><div><p class="eyebrow">Welcome</p><h1>Let’s set up Church & Trellis for your church.</h1>' +
-        '<p class="lead">One friendly step at a time, from the church’s own Google account to your first sign-in. Stop whenever you like – this page remembers where you were.</p>' +
+        '<p class="lead">One friendly step at a time, from the church’s own Google account to your first sign-in. Stop whenever you like. Progress is kept in this browser, or in the progress file you save. It is not shared.</p>' +
         '<div class="need"><span class="chip">' + icon('M3 5h18v12H3zM8 21h8M12 17v4', 16) + 'A computer</span><span class="chip">' + icon('M7 3h10v18H7zM11 18h2', 16) + 'The church office’s phone</span><span class="chip">' + icon('M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 16) + 'About an hour</span><span class="chip">' + icon('M12 3v18M6 9h12', 16) + 'No technical knowledge</span></div>' +
         '<div class="actions"><a class="btn primary" href="#/new">Start</a><button type="button" class="btn ghost" data-act="load">I have a progress file</button></div></div>' + journey + '</section>';
     }
-    return '<div class="section-head" style="margin-top:0"><div class="grow"><p class="eyebrow">Setting up</p><h1>Your churches</h1><p>Pick up where you left off.</p></div><a class="btn primary" href="#/new">Set up another church</a></div>' +
+    return '<div class="section-head" style="margin-top:0"><div class="grow"><p class="eyebrow">Setting up</p><h1>Your churches</h1><p>Pick up where you left off. Progress is kept in this browser, or in the progress file you save. It is not shared.</p></div><a class="btn primary" href="#/new">Set up another church</a></div>' +
       '<div class="churches">' + cs.map(function (ch) {
         var p = K.progress(ch);
-        return '<a class="card church" href="#/c/' + esc(ch.id) + '">' + ring(p.done, p.total, 64) + '<span><b>' + esc(ch.name) + '</b><small>' + (p.next ? 'Next: ' + esc(p.next.title) : 'All set up') + '</small></span></a>';
+        return '<a class="card church" href="#/c/' + esc(ch.id) + '">' + ring(p.done, p.total, 64) + '<span><b>' + esc(ch.name) + '</b><small>' + (p.next ? 'Next: ' + esc(p.next.title) : 'Every step ticked') + '</small></span></a>';
       }).join('') + '</div>';
   }
 
@@ -358,23 +367,31 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
       '<div class="foot"><span class="grow"></span><button class="btn primary">Begin</button></div></form></div></div>';
   }
 
+  function tickClass(state, here) { return state === 'done' ? ' on' : state === 'confirm' ? ' confirm' : here ? ' here' : ''; }
+
   function overview(ch) {
     var p = K.progress(ch), c = K.ctx(ch, Countries), t = today();
-    var head = '<section class="over-head">' + ring(p.done, p.total) + '<div class="grow"><p class="eyebrow">' + (p.live ? 'Church & Trellis is live' : 'Setting up') + '</p><h1>' + esc(ch.name) + '</h1>' +
+    var head = '<section class="over-head">' + ring(p.done, p.total) + '<div class="grow"><p class="eyebrow">' + (p.live ? 'First sign-in ticked' : 'Setting up') + '</p><h1>' + esc(ch.name) + '</h1>' +
       '<p class="lead">' + (c.site && p.live ? '<a href="' + esc(c.site) + '" target="_blank" rel="noopener">' + esc(c.site.replace('https://', '')) + '</a> · ' : '') + esc(c.countryName) + ' · information kept in ' + esc(c.place) + '</p></div></section>';
     var next = p.next ? '<section class="card next' + (p.live ? ' live' : '') + '"><div><p class="eyebrow">Next up · about ' + p.next.mins + ' min</p><h2>' + esc(p.next.title) + '</h2><p>' + esc(p.next.why) + '</p></div>' +
       '<a class="btn primary" href="#/c/' + esc(ch.id) + '/s/' + p.next.id + '">' + (p.done ? 'Continue' : 'Start') + '</a></section>'
-      : '<section class="card next live"><div><p class="eyebrow">All set up</p><h2>' + esc(ch.name) + ' is running on Church & Trellis.</h2><p>Everything else below can be done whenever the church is ready.</p></div>' + (c.site ? '<a class="btn primary" href="' + esc(c.site) + '" target="_blank" rel="noopener">Open Church & Trellis</a>' : '') + '</section>';
-    var chapters = '<div class="chapters">' + K.CHAPTERS.map(function (chap) {
+      : '<section class="card next live"><div><p class="eyebrow">Every step is ticked</p><h2>Open Church & Trellis and carry on there</h2><p>For rosters, Home shows “Getting started with rosters” with the next thing to do. The list below is here whenever the church is ready.</p></div><a class="btn primary" href="' + esc(c.site || c.app()) + '" target="_blank" rel="noopener">Open Church & Trellis</a></section>';
+    var honest = '<p class="honest">Progress is kept in this browser, or in the progress file you save. It is not shared. <b>Done</b> means this page could check it. <b>Confirm</b> means you ticked it and this page can’t tell.</p>';
+    function chapterCard(chap) {
       var ss = K.stepsIn(chap.id), n = ss.filter(function (s) { return K.stepDone(ch, s.id); }).length, all = n === ss.length;
-      return '<section class="card chapter' + (all ? ' done' : '') + '"><header><span class="tick' + (all ? ' on' : '') + '" style="width:40px;height:40px">' + (all ? '' : icon(ICON[chap.id], 18, '#4A5563')) + '</span>' +
-        '<div class="grow"><h3>' + esc(chap.title) + '</h3><p>' + esc(chap.blurb) + '</p></div><span class="badge' + (all ? ' ok' : '') + '">' + n + ' of ' + ss.length + '</span></header>' +
+      var sure = all && ss.every(function (s) { return K.stepState(ch, s.id) === 'done'; });
+      return '<section class="card chapter' + (all ? ' done' : '') + '"><header><span class="tick' + (sure ? ' on' : all ? ' confirm' : '') + '" style="width:40px;height:40px">' + (all ? '' : icon(ICON[chap.id], 18, '#4A5563')) + '</span>' +
+        '<div class="grow"><h3>' + esc(chap.title) + '</h3><p>' + esc(chap.blurb) + '</p></div><span class="badge' + (sure ? ' ok' : '') + '">' + n + ' of ' + ss.length + ' ticked</span></header>' +
         (all ? '<details><summary class="linkbtn" style="margin:10px 0 0 54px;display:inline-block">Show the steps</summary>' + stepList(ss) + '</details>' : stepList(ss)) + '</section>';
-    }).join('') + '</div>';
+    }
+    var chapters = honest + K.SIDES.map(function (side) {
+      return '<div class="side" data-side="' + side.id + '"><h2>' + esc(side.title) + '</h2><p>' + esc(side.blurb) + '</p><div class="chapters">' +
+        side.chapters.map(function (id) { return chapterCard(K.chapterOf(id)); }).join('') + '</div></div>';
+    }).join('');
     function stepList(ss) {
       return '<ul class="steps">' + ss.map(function (s) {
-        var d = K.stepDone(ch, s.id), here = p.next && p.next.id === s.id;
-        return '<li><a href="#/c/' + esc(ch.id) + '/s/' + s.id + '"><span class="tick' + (d ? ' on' : here ? ' here' : '') + '"></span>' + esc(s.title) + '<span class="m">' + (d ? 'Done' : s.mins + ' min') + '</span></a></li>';
+        var st = K.stepState(ch, s.id), here = !!p.next && p.next.id === s.id;
+        return '<li><a' + (here ? ' class="is-next"' : '') + ' href="#/c/' + esc(ch.id) + '/s/' + s.id + '"><span class="tick' + tickClass(st, here) + '"></span>' + esc(s.title) + '<span class="m">' + (st === 'done' ? 'Done' : st === 'confirm' ? 'Confirm' : (here ? 'Next · ' : '') + s.mins + ' min') + '</span></a></li>';
       }).join('') + '</ul>';
     }
     // Grow: what the church can do whenever it is ready
@@ -389,7 +406,7 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
     var newCount = items.filter(function (x) { return K.isNew(x.it, prev) && x.bucket === 'todo'; }).length;
     var grow = '<div class="section-head"><div class="grow"><p class="eyebrow">' + (p.live ? 'Whenever you’re ready' : 'After setting up') + '</p><h2>Everything else Church & Trellis can do</h2>' +
       '<p>Come back to this list any time. Tick what the church has done, or put aside what it doesn’t need' + (newCount ? ' – <b>' + newCount + ' new since you last looked</b>' : '') + '.</p></div>' +
-      '<div class="seg" role="tablist">' + [['todo', 'Still to do'], ['done', 'Done'], ['skip', 'Not for us']].map(function (x) {
+      '<div class="seg" role="tablist">' + [['todo', 'Still to do'], ['done', 'Ticked'], ['skip', 'Not for us']].map(function (x) {
         return '<button type="button" role="tab" aria-selected="' + (growTab === x[0]) + '" class="' + (growTab === x[0] ? 'on' : '') + '" data-tab="' + x[0] + '">' + x[1] + ' · ' + counts[x[0]] + '</button>';
       }).join('') + '</div></div>';
     grow += shown.length ? '<div class="grow-groups">' + K.GROUPS.map(function (g) {
@@ -405,9 +422,10 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
   function growItem(ch, c, x, prev, t) {
     var it = x.it, g = (ch.grow || {})[it.id] || {}, badge = '';
     if (x.st === 'due') badge = '<span class="badge due">Due now</span>';
-    else if (x.st === 'done' && it.every) { var left = Math.max(1, Math.ceil(it.every - (Date.parse(t) - Date.parse(g.at)) / 864e5)); badge = '<span class="badge ok">Next in ' + left + ' day' + (left === 1 ? '' : 's') + '</span>'; }
-    else if (x.st === 'done') badge = '<span class="badge ok">Done</span>';
+    else if (x.st === 'done' && it.every) { var left = Math.max(1, Math.ceil(it.every - (Date.parse(t) - Date.parse(g.at)) / 864e5)); badge = '<span class="badge">Next in ' + left + ' day' + (left === 1 ? '' : 's') + '</span>'; }
+    else if (x.st === 'done') badge = '<span class="badge due">Confirm</span>';
     else if (K.isNew(it, prev)) badge = '<span class="badge new">New</span>';
+    if (it.optional && x.st !== 'done') badge += '<span class="badge">Optional</span>';
     var acts = x.bucket === 'todo'
       ? '<button type="button" class="btn small" data-grow="done" data-id="' + it.id + '">' + (it.every ? 'Done today' : 'Done') + '</button>' + (it.every ? '' : '<button type="button" class="btn small ghost" data-grow="skip" data-id="' + it.id + '">Not for us</button>')
       : '<button type="button" class="btn small ghost" data-grow="undo" data-id="' + it.id + '">' + (x.bucket === 'skip' ? 'Put back on the list' : 'Not done after all') + '</button>' + (it.every ? '<button type="button" class="btn small" data-grow="done" data-id="' + it.id + '">Done today</button>' : '');
@@ -418,19 +436,20 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
   function stepPage(ch, sid) {
     var s = K.STEPS.filter(function (x) { return x.id === sid; })[0];
     if (!s) return overview(ch);
-    var c = K.ctx(ch, Countries), p = K.progress(ch), chap = K.chapterOf(s.chapter), idx = K.STEPS.indexOf(s), done = K.stepDone(ch, s.id);
+    var c = K.ctx(ch, Countries), p = K.progress(ch), chap = K.chapterOf(s.chapter), idx = K.STEPS.indexOf(s), done = K.stepDone(ch, s.id), state = K.stepState(ch, s.id);
     var rail = '<aside class="rail"><a class="back" href="#/c/' + esc(ch.id) + '">‹ ' + esc(ch.name) + '</a><div class="bar" aria-hidden="true"><i style="width:' + Math.round(p.done / p.total * 100) + '%"></i></div><nav aria-label="Steps">' +
-      K.CHAPTERS.map(function (h) {
-        return '<h4>' + esc(h.title) + '</h4>' + K.stepsIn(h.id).map(function (x) {
-          var d = K.stepDone(ch, x.id);
-          return '<a class="s' + (x.id === s.id ? ' on' : '') + '" href="#/c/' + esc(ch.id) + '/s/' + x.id + '"' + (x.id === s.id ? ' aria-current="step"' : '') + '><span class="tick' + (d ? ' on' : '') + '"></span>' + esc(x.title) + '</a>';
+      K.SIDES.map(function (side) {
+        return '<h3 class="sidename">' + esc(side.title) + '</h3>' + side.chapters.map(function (cid) {
+          return '<h4>' + esc(K.chapterOf(cid).title) + '</h4>' + K.stepsIn(cid).map(function (x) {
+            return '<a class="s' + (x.id === s.id ? ' on' : '') + '" href="#/c/' + esc(ch.id) + '/s/' + x.id + '"' + (x.id === s.id ? ' aria-current="step"' : '') + '><span class="tick' + tickClass(K.stepState(ch, x.id), !!p.next && p.next.id === x.id) + '"></span>' + esc(x.title) + '</a>';
+          }).join('');
         }).join('');
       }).join('') + '</nav></aside>';
     var fields = (s.fields || []).map(function (f) { return field(ch, c, f); }).join('');
     var extra = s.id === 'church' ? placePicker(ch) : '';
     var prevStep = K.STEPS[idx - 1];
     var body = '<article class="card step"><p class="eyebrow">' + esc(chap.title) + ' · step ' + (idx + 1) + ' of ' + K.STEPS.length + '</p><h1>' + esc(s.title) + '</h1>' +
-      '<p class="why">' + esc(s.why) + '</p><div class="meta"><span class="chip">' + icon('M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 15) + 'About ' + s.mins + ' min</span>' + (done ? '<span class="badge ok">Done</span>' : '') + '</div>' +
+      '<p class="why">' + esc(s.why) + '</p><div class="meta"><span class="chip">' + icon('M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 15) + 'About ' + s.mins + ' min</span>' + (state === 'done' ? '<span class="badge ok">Done</span>' : state === 'confirm' ? '<span class="badge due">Confirm</span><span class="muted">You ticked this. This page can’t check it.</span>' : '') + '</div>' +
       '<div class="body"><div id="instr">' + s.body(c) + '</div>' + fields + '<div id="extra">' + extra + '</div></div>' +
       '<div class="foot">' + (prevStep ? '<a class="btn ghost" href="#/c/' + esc(ch.id) + '/s/' + prevStep.id + '">‹ Back</a>' : '') + '<span class="grow"></span>' +
       (done ? '<button type="button" class="btn ghost" data-act="undone">Not done after all</button>' : '<a class="btn ghost" href="#/c/' + esc(ch.id) + '">Later</a>') +
@@ -530,9 +549,9 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
     var goTo = '#/c/' + ch.id + (next && !K.stepDone(ch, next.id) ? '/s/' + next.id : p.next ? '/s/' + p.next.id : '');
     var chapNow = K.stepsIn(s.chapter).every(function (x) { return K.stepDone(ch, x.id); });
     location.hash = goTo;
-    if (!was && s.id === 'signin') cheer('Church & Trellis is live!', esc(ch.name) + ' now has its own Church & Trellis. A few more things before anyone else joins.', 'Keep going', goTo);
-    else if (!was && !p.next) cheer('All set up!', esc(ch.name) + ' is ready for its people. Everything else Church & Trellis can do is waiting on the church’s list, whenever you’re ready.', 'See the list', '#/c/' + ch.id);
-    else if (!was && chapNow && !chapDoneBefore) { confetti(); toast('“' + K.chapterOf(s.chapter).title + '” – done!'); }
+    if (!was && s.id === 'signin') cheer('First sign-in ticked!', 'Well done. A few more things before anyone else joins ' + esc(ch.name) + '’s Church & Trellis.', 'Keep going', goTo);
+    else if (!was && !p.next) cheer('Every step is ticked!', 'Open Church & Trellis and carry on there. Everything else it can do is waiting on the church’s list, whenever you’re ready.', 'See the list', '#/c/' + ch.id);
+    else if (!was && chapNow && !chapDoneBefore) { confetti(); toast('“' + K.chapterOf(s.chapter).title + '” – all ticked!'); }
   }
 
   /* ---------- clicks anywhere ---------- */

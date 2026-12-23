@@ -106,6 +106,19 @@ theirs (already accepted) and the church office is told, so there is nothing for
 Only the church office and the person who can't come can stop a chain. While someone is being asked, the scheduled position shows **They can come after all**: tap it, and it goes back to them and nobody else is asked. Department leaders see the **Asked: …** list but have no stop button.
 **Church health** on the Administrators' Home counts late changes (people who said they can't make it close to the day).
 
+## We have never made a roster here. Where do I start?
+For: Roster coordinators, Administrators
+Also asked: Getting started with rosters. First roster. Set up rosters. What order do I do things in?
+Go: home
+
+Start on **Home**: the **Getting started with rosters** card shows the next thing to do, and **See all steps** lists them all.
+The order is: add the coming services (**Rosters → Service dates**), add departments and positions, put people in them
+(**Rosters → People and positions**), choose who rosters if it isn't the church office, ask who's away, fill a draft, then
+**Check and publish**.
+
+Start a draft before you put names on a month: in a month that isn't a draft, volunteers can see the names as soon as you add
+them. The card goes once something is published.
+
 ## How do I make next month's roster as a draft?
 For: Roster coordinators, Administrators
 Also asked: Draft roster. Nobody should be told yet. Publish the roster. Ready and published. Check before I publish.

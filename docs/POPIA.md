@@ -256,7 +256,8 @@ keeps nothing there once it has finished.
   record kept by Administrators' apps: staff members' person ids and emails, and the emails of the Administrators and the Rector to tell.
 - **What it finds** (codes, ids and dates of bookings in one system only) is kept in the church's database and seen only by
   Administrators and the Rector; opening the page is noted in the audit log, as it can include sick leave. The email and the note in
-  Messages say only how many – never a name, a date or the kind of leave – and the public log shows counts only.
+  Messages say only how many – never a name, a date or the kind of leave; when the check is waiting, the email (to the same people) says
+  only for how many days – and the public log shows counts only.
 - Nothing is written back to either system. Everything (the robot, its rules and its three records) is removed at switch-over
   (`docs/ELVANTO-ROBOT.md` step 6).
 

@@ -3323,13 +3323,17 @@ var Store = (function () {
     }
     /** Which of the lists the church office's app judges by (SURE: Store.staleSure) stand as the database has them – false while an answer comes
      *  only from this device's copy. Firestore says so with "metadata" answers, which it sends only when asked; those that change no record
-     *  stop here, so everything else sees exactly the answers it always did. Nothing more is downloaded or charged. */
+     *  stop here, so everything else sees exactly the answers it always did. Nothing more is downloaded or charged. Everyone's leave
+     *  (Administrators' leaveRequests, the Rector's leaveRequests:all) is followed the same way: the Leave Manager check's list of open
+     *  bookings is made only from what the database has confirmed (syncLeaveOpen), also when it confirms that nothing changed. */
     var fromServer = {}, SURE = { skills: 1, services: 1, assignments: 1 }, MONTHS = { rosterPeriods: 1, rosterConfig: 1 };   // MONTHS: these too before a month is opened (Store.openDue)
     function follow(s, q, next, fail) {
-      if (!(SURE[s.key] || MONTHS[s.key]) || !rosterer()) return q.onSnapshot(next, fail);
+      var leave = s.key === 'leaveRequests:all' || (s.key === 'leaveRequests' && is('admin'));
+      if (!leave && (!(SURE[s.key] || MONTHS[s.key]) || !rosterer())) return q.onSnapshot(next, fail);
       var told = false, last = '';
       return q.onSnapshot({ includeMetadataChanges: true }, function (snap) {
-        var sure = rosterSure(), months = monthsSure(); fromServer[s.key] = !(snap.metadata && snap.metadata.fromCache);
+        var sure = rosterSure(), months = monthsSure(), had = fromServer[s.key]; fromServer[s.key] = !(snap.metadata && snap.metadata.fromCache);
+        if (leave && !had && fromServer[s.key]) leaveOpenSoon();
         if ((!sure && rosterSure()) || (!months && monthsSure())) setTimeout(changed, 0);   // the last of them has just been confirmed: what waited for that may go on (clearDrafts, the office's lines, openDue)
         var one = typeof snap.docChanges !== 'function', is1 = one ? JSON.stringify((snap.exists && snap.data()) || null) : '';   // one record (rosterConfig/main) has no list of changes
         if (told && (one ? is1 === last : !snap.docChanges().length)) return;
@@ -3612,7 +3616,7 @@ var Store = (function () {
       Object.keys(want).forEach(function (k) {
         if (extraSubs[k]) return;
         var firstX = true;
-        extraSubs[k] = want[k].onSnapshot(function (snap) {
+        extraSubs[k] = follow({ key: k }, want[k], function (snap) {
           var m = fromSnap(k, snap); raw[k] = m;   // a collection, or one document
           counted(k, snap, firstX); firstX = false; seen(k, snap);
           if (ready) rebuildSoon(!snap.metadata.hasPendingWrites);
@@ -3927,20 +3931,23 @@ var Store = (function () {
      *  can't read leave requests (leaveCheck/open; js/leave-check.js openList: ids, kind of leave, dates, status, the day asked – never a
      *  reason, a note or a name). Quietly, a moment after everyone's leave has loaded or changed (a save on this phone or a change from the
      *  database: rebuildLeave). Written when the list differs from what is stored – and, so the robot can tell it is still true, once a
-     *  church day when it was last written on an earlier day. Never offline, never in "View as", never while Leave is off. */
-    var openTimer = null, openSent = '';
+     *  church day when it was last written on an earlier day. Never offline, never in "View as", never while Leave is off, and never from
+     *  leave that is only this device's kept copy so far (fromServer: a phone last online days ago would stamp old bookings with today's
+     *  time). Refused by the database (openNo: whose sign-in), it isn't tried again until the app is next opened. */
+    var openTimer = null, openSent = '', openNo = '';
     function leaveOpenSoon() { if (openTimer) clearTimeout(openTimer); openTimer = setTimeout(function () { openTimer = null; syncLeaveOpen(); }, 1500); }
     function syncLeaveOpen() {
       if (!ready || !session || previewRole || offlineNow() || typeof LeaveCheck === 'undefined' || !partOn('leave')) return;
       var admin = is('admin'); if (!admin && !rectorNow()) return;
       var reqKey = admin ? 'leaveRequests' : 'leaveRequests:all', lcKey = admin ? 'leaveCheck' : 'leaveCheck:all';
       if (raw[reqKey] === undefined || raw[lcKey] === undefined) return;   // everyone's leave, and what is stored, haven't arrived yet
+      if (fromServer[reqKey] !== true || rebuildTimer || openNo === session.email) return;   // only this device's copy so far, or the database's answer is about to be put together (rebuildLeave asks again)
       var today = LeaveCheck.churchDay(Date.now()), list = LeaveCheck.openList(((db.leave || {}).requests) || [], today);
       var was = (raw[lcKey] || {}).open, wasAt = (atOf[lcKey] || {}).open || 0, sig = JSON.stringify(list);
       if (was && JSON.stringify(was.list || null) === sig && wasAt && LeaveCheck.churchDay(wasAt) === today) return;
       if (openSent === sig + today) return;   // already sent from this phone today (the database's answer may not be back yet)
-      openSent = sig + today; lastWrite = Date.now(); stats.writes++;
-      doc('leaveCheck/open').set({ list: list, updatedAt: new Date().toISOString(), _at: serverTime() }).catch(function (e) { openSent = ''; console.warn('Not sent: leaveCheck', e && e.code); });
+      var who = session.email; openSent = sig + today; lastWrite = Date.now(); stats.writes++;
+      doc('leaveCheck/open').set({ list: list, updatedAt: new Date().toISOString(), _at: serverTime() }).catch(function (e) { openSent = ''; if (e && e.code === 'permission-denied') openNo = who; console.warn('Not sent: leaveCheck', e && e.code); });
     }
     /** Administrators: the ministers' names in Settings (settings.ministers), so everyone may write to them. */
     function syncMinisters() {

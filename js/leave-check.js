@@ -20,7 +20,8 @@
  * see everyone's leave (Administrators and the Rector) keep a list of the open bookings for it, leaveCheck/open: { list: ['id|personId|
  * kind|start|end|status|asked'], updatedAt, _at } (openList, readOpen) – never a reason, a note or a name. It is as fresh as the last time
  * one of them had the app open, so the robot judges by the list's day (_at): a Leave Manager booking asked on that day or later isn't
- * judged yet (Church & Trellis may have it since), and a list more than FRESH_DAYS days old isn't compared at all.
+ * judged yet (Church & Trellis may have it since), and a list more than FRESH_DAYS days old isn't compared at all: the robot waits, and
+ * emails the same people that it is waiting on the first such day and every 7th day after (waitMail).
  * Ids, people and kinds of leave are compared in their coded form (code) on both sides, so a code with a space still matches.
  *
  * The result the robot writes (leaveCheck/result; firestore.rules "Leave Manager check" checks its shape) holds codes, ids and dates only –
@@ -162,6 +163,12 @@ var LeaveCheck = (function () {
   /** Is Church & Trellis's list too old to compare against (more than FRESH_DAYS days, by its day)? Also when it has no day. */
   function openStale(ctDay, today) { var d = day(ctDay); return !d || d < addDays(today, -FRESH_DAYS); }
 
+  /** How many days old Church & Trellis's list is, by its day (0 = today; -1 when it has no day, or one still to come). */
+  function openAge(ctDay, today) { var d = day(ctDay); return d && d <= today ? Math.round((Date.parse(today) - Date.parse(d)) / 864e5) : -1; }
+  /** Is the robot's email that it is waiting due today? On the first day the list is too old to compare (FRESH_DAYS + 1 days) and every
+   *  7th day after that (11, 18 …). Never while the list is fresh enough, or has no day. */
+  function waitMail(ctDay, today) { var n = openAge(ctDay, today) - FRESH_DAYS - 1; return n >= 0 && n % 7 === 0; }
+
   /**
    * What Administrators' apps keep for the robot (leaveCheck/card): { staff: [{ id, email }] – everyone with staff details and an email,
    * to match Leave Manager's Staff tab; tell: [{ id, email }] – every Administrator and the Rector who has an email and hasn't left or
@@ -180,6 +187,6 @@ var LeaveCheck = (function () {
   }
 
   return { PENDING_DAYS: PENDING_DAYS, FRESH_DAYS: FRESH_DAYS, MAX: MAX, OPEN_MAX: OPEN_MAX, OPEN: OPEN, flaggable: flaggable, slim: slim, compare: compare, record: record, read: read,
-    fresh: fresh, count: count, stale: stale, openStale: openStale, openList: openList, readOpen: readOpen, churchDay: churchDay, card: card, code: code, addDays: addDays };
+    fresh: fresh, count: count, stale: stale, openStale: openStale, openAge: openAge, waitMail: waitMail, openList: openList, readOpen: readOpen, churchDay: churchDay, card: card, code: code, addDays: addDays };
 })();
 if (typeof module !== 'undefined') module.exports = LeaveCheck;

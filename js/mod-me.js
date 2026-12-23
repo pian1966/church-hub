@@ -251,7 +251,7 @@
       }).join('') + '</div>' : '<p class="empty">' + esc(why) + '</p>') + '</section>';
     html += daysAway() + howIServe(sk, skillPos) + TeamsUI.meCards();
     // More options: by service, reminders, serving with family, more than one service a day, happy to cover
-    var more = ConflictsUI.meBlocks((sk.length || turns.length ? remindCard() : '') + family());   // js/conflicts-ui.js
+    var more = ConflictsUI.meBlocks((sk.length || turns.length ? remindCard() : '') + TogetherUI.meBlock());   // js/conflicts-ui.js, js/together-ui.js
     html += '<details class="me-more" id="me-more"' + (moreOpen ? ' open' : '') + '><summary>' + T('More options') + '</summary>' + more + '</details>';
     if (H.can('serve.view')) html += '<section class="panel serve-link"><p style="margin-top:0">' + T('Would you like to help somewhere new?') + '</p><a class="btn" href="#/serve">' + T('See where you could help') + '</a></section>';
     return html;
@@ -327,14 +327,6 @@
       return '<div class="item"><span class="grow"><b>' + esc(dates(a)) + '</b><small>' + esc(reasonText(a.reason)) + '</small></span></div>';
     }).join('') + '</div>' + (away.length > 3 ? '<p class="hint">' + esc(TN('and {n} more', 'and {n} more', away.length - 3)) + '</p>' : '') : '<p class="muted" style="margin-top:0">' + T('None – you can be asked on any Sunday you serve.') + '</p>') +
     '<p style="margin:10px 0 0"><button class="btn small" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 16) + T('Add days away') + '</button> ' + (away.length ? '<a class="btn small" href="#/me/away">' + T('See all') + '</a>' : '') + '</p></div></section>';
-  }
-  /** Who I serve with – with a way to change it. */
-  function family() {
-    var u = me(), gs = S.find('groups', function (g) { return g.kind === 'together' && (g.memberIds || []).indexOf(u.id) >= 0; });
-    return '<section class="panel me-family"><h2>' + T('Serve with family or friends') + '</h2>' + (gs.length ? '<div class="list">' + gs.map(function (g) {
-      return '<div class="item"><span class="grow"><b>' + esc(g.name) + '</b><small>' + esc(g.memberIds.filter(function (m) { return m !== u.id; }).map(function (m) { return H.name(S.get('people', m)); }).filter(Boolean).join(', ')) + '</small></span><span class="tag">' + T(g.strength === 'must' ? 'Always together' : 'Together when possible') + '</span></div>';
-    }).join('') + '</div>' : '<p class="muted" style="margin-top:0">' + T('Tell us who you’d like to serve with, and the roster will keep you together.') + '</p>') +
-    '<p style="margin:10px 0 0"><a class="btn small" href="#/rosters/together">' + (gs.length ? T('Change') : T('Serving together')) + '</a></p></section>';
   }
   /** Who looks at a request: a change – the church office; joining – the team's leaders too, if this phone can name them. */
   function lookLine(o) {

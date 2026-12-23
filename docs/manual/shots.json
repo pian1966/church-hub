@@ -7,7 +7,8 @@
     "coordinator": "p05",
     "leader": "p08",
     "volunteer2": "p03",
-    "volunteer3": "p15"
+    "volunteer3": "p15",
+    "volunteer4": "p20"
   },
   "sourceOnly": {
     "Yes, that's me": "the screen after a real sign-in code, which the demo cannot give",
@@ -275,6 +276,102 @@
       },
       "mustShow": [
         "How important is it?"
+      ]
+    },
+    {
+      "id": "together-mine",
+      "file": "together-mine.png",
+      "who": "volunteer",
+      "route": "rosters/together",
+      "steps": [
+        {
+          "click": {
+            "text": "Ask to serve with someone"
+          }
+        },
+        {
+          "click": {
+            "css": ".gr-m[value=\"p19\"]"
+          }
+        },
+        {
+          "click": {
+            "text": "Save",
+            "exact": true
+          },
+          "wait": 600
+        },
+        {
+          "click": {
+            "css": "#modal .dlg-foot [data-act=\"hub:close\"]"
+          },
+          "wait": 600
+        }
+      ],
+      "ring": {
+        "text": "Edit",
+        "exact": true
+      },
+      "mustShow": [
+        "Serving together"
+      ]
+    },
+    {
+      "id": "together-note",
+      "file": "together-note.png",
+      "who": "volunteer4",
+      "route": "messages",
+      "ring": {
+        "text": "See the group"
+      },
+      "mustShow": [
+        "Messages",
+        "See the group"
+      ]
+    },
+    {
+      "id": "together-leave",
+      "file": "together-leave.png",
+      "who": "volunteer4",
+      "route": "me/serve",
+      "steps": [
+        {
+          "click": {
+            "text": "More options"
+          }
+        },
+        {
+          "click": {
+            "css": ".me-family [data-act=\"rosters:tgleave\"]"
+          },
+          "wait": 500
+        }
+      ],
+      "ring": {
+        "css": "#modal [data-act=\"rosters:tgleavego\"]"
+      },
+      "mustShow": [
+        "Places already on a roster stay"
+      ]
+    },
+    {
+      "id": "together-private",
+      "file": "together-private.png",
+      "who": "volunteer",
+      "route": "rosters/together",
+      "steps": [
+        {
+          "click": {
+            "text": "Rather not serve with someone?"
+          },
+          "wait": 500
+        }
+      ],
+      "ring": {
+        "text": "Send privately"
+      },
+      "mustShow": [
+        "This goes only to the church office"
       ]
     },
     {

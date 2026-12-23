@@ -1,8 +1,8 @@
 /* Church & Trellis – browser test, part: serving together, Keep apart and private requests (step S2;
- * docs/architecture/handover/serving-together-privacy-design.md 8). What can be seen before the new screens (step S4): Keep apart groups
- * move once to the church office's own list, and nobody else's phone or screen has any sign of one; the office still sees a clash before
- * publishing; who asked for a serving group, leaving one, and a private request are the Store's. Who may do what in the database is tested in
- * tests/rules-rostering.mjs. One part of tests/app.test.js: node tests/app.test.js (or PARTS=together). */
+ * docs/architecture/handover/serving-together-privacy-design.md 8). Keep apart groups move once to the church office's own list, and nobody
+ * else's phone or screen has any sign of one; the office still sees a clash before publishing; who asked for a serving group, leaving one,
+ * and a private request are the Store's; and the screens of step S4 (the note, Leave this group, the private request, the office's card).
+ * Who may do what in the database is tested in tests/rules-rostering.mjs. One part of tests/app.test.js: node tests/app.test.js (or PARTS=together). */
 'use strict';
 module.exports = async function (ctx) {
   const { check, finish, seedDocs, session, browser, BASE } = ctx;
@@ -129,9 +129,11 @@ module.exports = async function (ctx) {
   const no = await s.page.evaluate(id => { const go = f => { try { f(); return ''; } catch (e) { return e.message; } }; const c = o => Object.assign({}, Store.get('groups', id), o);
     return [go(() => Store.put('groups', c({ memberIds: ['p15', 'p19'] }))), go(() => Store.put('groups', c({ memberIds: ['p14'].concat(Array.from({ length: 12 }, (_, i) => 'x' + i)) }))), go(() => Store.put('groups', { kind: 'together', name: 'Not me', memberIds: ['p15', 'p19'] })), go(() => Store.remove('groups', 'gThree'))]; }, mine.slice(7));
   check(/you stay in it/.test(no[0]) && /at most 12/.test(no[1]) && /you are in yourself/.test(no[2]) && /Only the person who asked/.test(no[3]), 'what the rules would refuse is refused first, each with its reason');
-  // Today's window for a group someone else asked for: nothing is saved, the window stays, and this phone's copy is as it was
-  await s.go('rosters/together'); await s.page.click('[data-act="rosters:group"][data-id="gThree"]'); await s.page.fill('#gr-name', 'Mine now'); await s.page.click('[data-act="rosters:savegroup"]'); await s.page.waitForTimeout(200);
-  check(!!(await s.page.$('#gr-id')) && /Only the person who asked/.test(await s.page.textContent('#toast')) && (await s.docsNow())['groups/gThree'].name === 'Three friends' && await s.page.evaluate(() => Store.get('groups', 'gThree').name === 'Three friends'), 'Edit on someone else’s group: the reason is shown, the window stays open, and nothing changed');
+  // The window opened for a group someone else asked for (no button leads there): nothing is saved, the window stays, and this phone's copy is as it was
+  await s.go('rosters/together'); await s.page.waitForSelector('[data-act="rosters:tgleave"][data-id="gThree"]');
+  check(!(await s.page.$('[data-act="rosters:group"][data-id="gThree"]')), 'someone else’s group has no Edit for a volunteer');
+  await s.page.evaluate(() => { const b = document.createElement('button'); b.setAttribute('data-act', 'rosters:group'); b.setAttribute('data-id', 'gThree'); document.querySelector('main').appendChild(b); b.click(); }); await s.page.fill('#gr-name', 'Mine now'); await s.page.click('[data-act="rosters:savegroup"]'); await s.page.waitForTimeout(200);
+  check(!!(await s.page.$('#gr-id')) && /Only the person who asked/.test(await s.page.textContent('#toast')) && (await s.docsNow())['groups/gThree'].name === 'Three friends' && await s.page.evaluate(() => Store.get('groups', 'gThree').name === 'Three friends'), 'a change to someone else’s group: the reason is shown, the window stays open, and nothing changed');
   check(s.errs.length === 1 && /Only the person who asked/.test(s.errs[0]), '…stopped before “Saved” could be said'); s.errs.length = 0;
   await s.page.click('#modal [data-act="hub:close"]');
 
@@ -200,7 +202,7 @@ module.exports = async function (ctx) {
   const sees = await s.page.evaluate(() => ['p19', 'p05', 'p17'].map(id => Store.seesApartAsk(id)).concat(Store.seesApartAsk('p05', 'Sipho Dlamini')));
   check(sees[0].sees === true && sees[0].shares && sees[1].sees === true && !sees[1].shares && /^This person is part of the church office/.test(sees[1].why) && /^Sipho Dlamini is part of the church office/.test(sees[3].why) && sees[2].sees === false && !sees[2].why, 'a screen can ask first: would this person see it, and the sentence to show');
   check(await s.page.evaluate(() => !Store.groupMay('gSam').office && !Store.groupMay('gLeft').office && Store.groupMay('gSam').asker.name === 'Sam Peters' && !Store.rosterOfficeIds().includes('p19')), 'a group asked for by someone who only shares the sign-in was not set up by the church office');
-  await s.page.evaluate(() => { Notes.TOGETHER_LIVE = true; }); await wait(s, () => { Store.put('blockouts', { personId: 'p14', from: '2031-02-01', to: '2031-02-01' }); return Store.list('messages').some(m => m.about === 'together'); });
+  await wait(s, () => { Store.put('blockouts', { personId: 'p14', from: '2031-02-01', to: '2031-02-01' }); return Store.list('messages').some(m => m.about === 'together'); });
   const told = await s.page.evaluate(() => Store.list('messages').filter(m => m.about === 'together').map(m => m.body));
   check(told.length === 1 && /^Sam Peters asked to serve at the same service as you/.test(told[0]), '…and the note says who asked, never “The church office”: ' + told.join(' / '));
   await finish(s);
@@ -223,8 +225,7 @@ module.exports = async function (ctx) {
   let asks = await s.page.evaluate(() => Store.apartAsks());
   check(asks.length === 2 && asks.some(a => a.personId === 'p14' && a.otherId === 'p19') && await s.page.evaluate(() => !Store.list('groups').some(g => g.otherId || g.personId)), 'the church office has the waiting requests, and none is mistaken for a group');
   const noteOf = () => s.page.evaluate(() => Store.list('messages').filter(m => ['apartAsk', 'together', 'togetherTell'].includes(m.about)).map(m => m.about + ': ' + m.body + ' ' + (m.readBy || []).includes(Store.myIds()[0])));
-  check(!(await noteOf()).length, 'no note yet: they are switched off until the screens exist');
-  await s.page.evaluate(() => { Notes.TOGETHER_LIVE = true; });
+  check((await noteOf()).some(x => /^apartAsk: /.test(x)) && await s.page.evaluate(() => Notes.TOGETHER_LIVE === true), 'the church office has the note that a request is waiting (the notes are on with the screens)');
   const mineId = asks.filter(a => a.personId === 'p14')[0].id, nWrites = await s.page.evaluate(() => window.__fake.writes.length);
   r = await s.page.evaluate(id => Store.answerApart(id, true), mineId); await s.settle(); docs = await s.docsNow();
   writes = await s.page.evaluate(n => window.__fake.writes.slice(n).map(w => w.join('|')).filter(w => /apart\//.test(w)), nWrites);
@@ -238,14 +239,14 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => Store.answerApart('demorequestone', true).then(() => false, e => /already been answered/.test(e.message))), 'one already answered can’t be answered again');
   s.errs.length = 0; await finish(s);
 
-  /* ---------- the notes, with their switch on ---------- */
+  /* ---------- the notes ---------- */
   const noted = together(seedDocs()); noted['groups/gThree'].askedAt = today; noted['groups/gThree'].memberIds = ['p15', 'p14', 'p16'];
-  s = await session('tim.jacobs@example.com', noted); await s.page.evaluate(() => { Notes.TOGETHER_LIVE = true; });
+  s = await session('tim.jacobs@example.com', noted); 
   await wait(s, () => { Store.put('blockouts', { personId: 'p14', from: '2031-02-01', to: '2031-02-01' }); return Store.list('messages').some(m => m.about === 'together'); });
   let notes = await noteOf();
   check(notes.some(n => /^together: Clare Jacobs asked to serve at the same service as you: Together when possible\. The roster will keep you together/.test(n)) && !(await s.docsNow())['messages/sw_gThree_p14'], 'a person named: the note is worked out on their own phone and never stored: ' + notes[0]);
   await finish(s);
-  s = await session('linda.pillay@example.com', noted); await s.page.evaluate(() => { Notes.TOGETHER_LIVE = true; });
+  s = await session('linda.pillay@example.com', noted);
   await wait(s, () => { Store.put('blockouts', { personId: 'p01', from: '2031-02-01', to: '2031-02-01' }); return Store.list('messages').some(m => m.about === 'apartAsk'); });
   notes = await noteOf();
   check(notes.includes('apartAsk: A private request about serving is waiting. false') && notes.some(n => /^togetherTell: Clare Jacobs asked to serve with Liam Jacobs\. Liam Jacobs can’t be told in the app/.test(n)), 'the church office: a request is waiting (nobody named), and a child who can’t be told');
@@ -269,6 +270,171 @@ module.exports = async function (ctx) {
   const died = seedDocs(); Object.assign(died['people/p18'], { category: 'Deceased', active: false }); died['apart/r5'] = { personId: 'p18', otherId: 'p20', note: '', createdAt: 'x' };
   s = await session('sipho.dlamini@example.com', died); await wait(s, () => !window.__fake.docs['apart/g4'] && !window.__fake.docs['apart/r5']); await s.settle(); docs = await s.docsNow();
   check(!docs['apart/g4'] && !docs['apart/r5'], 'someone who has died, recorded by an app that may not change these: the office’s app takes them out at its next start');
+  await finish(s);
+
+  /* ---------- the screens (step S4) ---------- */
+  const modal = () => s.page.evaluate(() => (document.getElementById('modal').textContent || '').replace(/\s+/g, ' ').trim());
+  const gone = () => s.page.evaluate(() => !document.querySelector('#modal .dialog'));
+  const narrow = async what => { const o = await s.page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('#modal .dialog, #modal .dlg-body')].map(e => e.scrollWidth - e.clientWidth))); check(o <= 0, what + ' is not wider than a 390px screen (' + o + 'px)'); };
+  const reload = async () => { await s.page.reload(); await s.page.waitForSelector('.app'); await s.settle(); };
+  const row = id => `.list .item:has([data-id="${id}"])`;
+  const screens = (d) => { together(d); d['directory/p05'] = { firstName: 'Sipho', lastName: 'Dlamini', preferredName: '' };   // a church office member this phone knows
+    d['groups/gOffice'] = { kind: 'together', name: 'Office made', strength: 'prefer', memberIds: ['p14', 'p21'], note: '', byId: 'p01', byName: 'Linda Pillay', askedAt: today, createdAt: 'x', updatedAt: 'x' };
+    d['groups/gOld'] = { kind: 'together', name: 'From before', strength: 'prefer', memberIds: ['p14', 'p22'], note: '', createdAt: 'x', updatedAt: 'x' }; return d; };
+  const long = d => s.page.evaluate(x => RosterCore && Hub.fmt(x, false), d);
+
+  // Asking to serve with someone
+  s = await session('tim.jacobs@example.com', screens(seedDocs())); await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('rosters/together'); await s.page.waitForSelector('.tg-quiet');
+  check(await s.page.textContent('.page-head .btn.primary').then(x => x.trim() === 'Ask to serve with someone') && !(await s.page.$('[data-kind="apart"], .note.warn, .tg-asks')) && (await s.page.textContent('.tg-quiet')).trim() === 'Rather not serve with someone?', 'a volunteer: one blue box, “Ask to serve with someone” and the quiet link “Rather not serve with someone?”');
+  t = await s.text(); const on = await long(today);
+  check((await s.page.textContent(row('gThree'))).includes('Clare Jacobs asked on ') && (await s.page.textContent(row('gOffice'))).includes('Set up by the church office') && !/asked on|church office/.test(await s.page.textContent(row('gOld'))), 'each group says who asked and when, “Set up by the church office”, or nothing for one from before');
+  check(await s.page.$$eval('[data-act="rosters:tgleave"]', l => l.length) === await s.page.$$eval('.page-body .list .item', l => l.length) && !(await s.page.$('.list [data-act="rosters:group"]')), 'a member who did not ask has Leave this group on every group, and no Edit');
+  await s.page.click('[data-act="rosters:group"][data-kind="together"]'); await s.page.waitForSelector('.gr-m');
+  t = await modal();
+  check(/^Ask to serve with someone/.test(t) && t.includes('To serve with a child, ask the church office.') && !(await s.page.$('#modal input[type=radio]')) && await s.page.$$eval('#modal .tg-str .seg button', l => l.map(b => b.textContent + ' ' + b.getAttribute('aria-pressed')).join()) === 'Always together false,Together when possible true'
+    && !(await s.page.$('.gr-m[value="p16"]')), 'the window: who may be ticked is adults only, the line about a child, and how important is a segmented choice (no round buttons)');
+  check(await s.page.isHidden('#gr-will'), '…no line about a note until someone is ticked');
+  await s.page.check('.gr-m[value="p19"]');
+  check(await s.page.textContent('#gr-will') === 'Sam Peters will see a note in the app and can leave the group.', '…then it says who will see a note');
+  await s.page.click('.tg-str button[data-v="must"]'); await s.page.fill('#gr-name', 'Tim and Sam');
+  check(await s.page.textContent('#gr-str-h') === 'If one can’t serve, none of them are rostered that week.', '…and what the choice means');
+  await narrow('the window, in English,');
+  await s.page.click('[data-act="rosters:savegroup"]'); await s.settle(); docs = await s.docsNow();
+  const tsId = keys(docs, 'groups/').filter(k => docs[k].name === 'Tim and Sam')[0].slice(7);
+  check((await modal()).includes('Saved. Sam Peters will see a note the next time they open Church & Trellis, and can leave the group if they would rather not.') && docs['groups/' + tsId].strength === 'must' && docs['groups/' + tsId].byId === 'p14', 'afterwards: the words about the note, and it is saved');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  check((await s.page.textContent(row(tsId))).includes('Tim Jacobs asked on ' + on) && !!(await s.page.$(row(tsId) + ' [data-act="rosters:group"]')) && !(await s.page.$(row(tsId) + ' [data-act="rosters:tgleave"]')), 'their own group says who asked and has Edit');
+
+  // Leave this group: three people, with Cancel first
+  const msgs = keys(docs, 'messages/').length;
+  await s.page.click('[data-act="rosters:tgleave"][data-id="gThree"]'); t = await modal();
+  check(t.includes('Leave Three friends? The roster will no longer keep you with Clare Jacobs, Sam Peters. Places already on a roster stay. Clare Jacobs is not sent a message. They will see on their own Me page that you are no longer in the group.') && !t.includes('This removes the group.'), 'Leave this group (three people): the one confirmation: ' + t);
+  await narrow('that confirmation');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['groups/gThree'].memberIds.join() === 'p15,p14,p19' && !!(await s.page.$(row('gThree'))), 'Cancel leaves everything as it was');
+  await s.page.click('[data-act="rosters:tgleave"][data-id="gThree"]'); await s.page.click('[data-act="rosters:tgleavego"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['groups/gThree'].memberIds.join() === 'p15,p19' && (await s.page.textContent('#toast')).includes('You have left Three friends.') && !(await s.page.$(row('gThree'))) && keys(docs, 'messages/').length === msgs, 'left: only they are taken out, the page says so, and nothing is sent');
+  await s.page.click('[data-act="rosters:tgleave"][data-id="gOffice"]'); t = await modal();
+  check(t.includes('This removes the group.') && !/not sent a message|Linda/.test(t), 'one the church office set up: no words about an asker, who would not see it on their own Me page: ' + t);
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await s.page.click('[data-act="rosters:tgleave"][data-id="gOld"]'); t = await modal();
+  check(t.includes('This removes the group.') && !/not sent a message/.test(t), 'one from before who asked was kept: no words about an asker either');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+
+  // Me → Serving: a group of two
+  await s.go('me/serve'); await s.page.click('#me-more > summary');
+  t = await s.page.textContent('.me-family');
+  check(t.includes('Kavi Govender asked on ') && t.includes('Set up by the church office') && !!(await s.page.$('.me-family [data-act="rosters:tgleave"][data-id="gPair"]')) && !!(await s.page.$('.me-family [data-act="rosters:group"][data-id="' + tsId + '"]')) && !(await s.page.$('.me-family [data-act="rosters:tgleave"][data-id="' + tsId + '"]')) && !!(await s.page.$('.me-family [data-act="rosters:tgask"]')), 'Me → Serving: each group with who asked, Leave this group or Edit, and the private link');
+  await s.page.click('.me-family [data-act="rosters:tgleave"][data-id="gPair"]'); t = await modal();
+  check(t.includes('Leave A pair?') && t.includes('Kavi Govender is not sent a message.') && t.includes('This removes the group.'), 'a group of two: it says the group goes: ' + t);
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  check(!!(await s.docsNow())['groups/gPair'], 'Cancel: still there');
+  await s.page.click('.me-family [data-act="rosters:tgleave"][data-id="gPair"]'); await s.page.click('[data-act="rosters:tgleavego"]'); await s.settle(); docs = await s.docsNow();
+  check(!docs['groups/gPair'] && !(await s.page.$('.me-family [data-group="gPair"]')), 'left: the group of two is gone');
+
+  // The private request, from Me
+  const askFrom = async where => { await s.page.click(where + ' [data-act="rosters:tgask"]'); await s.page.waitForSelector('#tg-who', { state: 'attached' }); };
+  const reqs = async () => { const d = await s.docsNow(); return keys(d, 'apart/').filter(k => d[k].otherId && d[k].personId === 'p14').map(k => d[k]); };
+  await askFrom('.me-family'); t = await modal();
+  check(/^Ask not to serve with someone/.test(t) && t.includes('This goes only to the church office. They decide. The other person is never told.') && t.includes('You don’t have to say why. Only the church office reads this. If you feel unsafe, please speak to a pastor.') && !/optional/i.test(t)
+    && await s.page.$$eval('#modal .dlg-foot button', l => l.map(b => b.textContent.trim()).join()) === 'Send privately' && !(await s.page.$('#tg-who option[value="p14"]')), 'the private window: the words, one person, a reason that isn’t asked for, one button');
+  await narrow('the private window');
+  await s.page.selectOption('#tg-who', 'p05');
+  check(await s.page.textContent('#tg-sees') === 'Sipho Dlamini is part of the church office and would see this request. Please speak to a pastor instead.' && await s.page.isHidden('#tg-go'), 'someone in the church office: it says so, and there is no Send privately button');
+  await s.page.evaluate(() => document.querySelector('[data-act="rosters:tgsend"]').click()); await s.settle();
+  check(!(await reqs()).length, '…and nothing is sent, even if the button is pressed');
+  await s.page.selectOption('#tg-who', 'p19');
+  check(await s.page.isHidden('#tg-sees') && await s.page.isVisible('#tg-go'), '…someone else: the button is back');
+  await s.page.fill('#tg-why', 'SECRET from Me');
+  await s.page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); window.dispatchEvent(new Event('offline')); });
+  check(await s.page.isDisabled('#tg-go') && (await s.page.textContent('#tg-off')) === 'You need to be online to send this. Nothing is kept on this phone.' && await s.page.isVisible('#tg-off'), 'offline: the button is off, and it says why');
+  await s.page.evaluate(() => document.querySelector('[data-act="rosters:tgsend"]').click()); await s.page.waitForTimeout(150);
+  check(!(await reqs()).length && !(await s.page.evaluate(() => JSON.stringify(Object.assign({}, localStorage)))).includes('SECRET'), '…it can’t be sent, and nothing is kept on the phone');
+  await s.page.evaluate(() => { delete navigator.onLine; window.dispatchEvent(new Event('online')); });
+  const logged = audits(await s.docsNow()).length;
+  await s.page.click('#tg-go'); await s.page.waitForSelector('#modal .tg-said'); await s.settle();
+  check((await modal()).includes('Sent privately to the church office. They will decide, and will speak to you if they need to. Sam Peters is not told. To keep this private, nothing more about it shows in the app. If you would like to know what was decided, ask the church office.') && await s.page.$$eval('#modal .dlg-foot button', l => l.map(b => b.textContent.trim()).join()) === 'Done', 'sent: a window says what happens next, with one button, Done');
+  check((await reqs()).length === 1 && (await reqs())[0].note === 'SECRET from Me' && audits(await s.docsNow()).length === logged, '…one request, and nothing in the log (so nothing in the Undo bar either)');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  const clean = async when => {
+    await s.page.waitForTimeout(350);
+    for (const r1 of ['me/serve', 'rosters/together', 'messages', 'home']) { await s.go(r1); await s.page.waitForTimeout(120); const all = await s.page.evaluate(() => document.body.innerText + document.body.innerHTML.replace(/<script[\s\S]*?<\/script>/g, '')); if (/SECRET|Sent privately|rivate request|>Waiting</.test(all.replace(/me-offer[\s\S]{0,0}/g, ''))) return check(false, when + ': something about the request shows on ' + r1); }
+    check(await gone(), when + ': nothing about it on Me, Serving together, Messages or Home, and no window left open');
+  };
+  await clean('straight after sending');
+
+  // …and from Serving together, without a reason
+  await s.go('rosters/together'); await askFrom('.tg-quiet'); await s.page.selectOption('#tg-who', 'p22'); await s.page.click('#tg-go'); await s.page.waitForSelector('#modal .tg-said'); await s.settle();
+  check((await reqs()).length === 2 && (await reqs()).some(x => x.otherId === 'p22' && x.note === ''), 'sent from Serving together too, with no reason');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await clean('after the second');
+  const sent4 = await s.docsNow();
+
+  // 390px in isiXhosa and Sesotho
+  for (const lang of ['xh', 'st']) {
+    await s.page.evaluate(l => I18n.set(l), lang); await s.page.waitForFunction(l => l !== 'st' || I18n.t('Send privately') !== 'Send privately', lang);
+    await s.go('rosters/together'); await s.page.waitForSelector('.tg-quiet'); await narrow(lang + ': Serving together');
+    await s.page.click('[data-act="rosters:group"][data-kind="together"]'); await s.page.check('.gr-m[value="p19"]'); await narrow(lang + ': the window Ask to serve with someone'); await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+    await s.page.click('[data-act="rosters:tgleave"][data-id="' + 'gOffice' + '"]'); await narrow(lang + ': Leave this group'); await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+    await askFrom('.tg-quiet'); await s.page.selectOption('#tg-who', 'p05'); await narrow(lang + ': the private window'); await s.page.click('#modal [data-act="hub:close"]');
+    await s.go('me/serve'); if (!(await s.page.isVisible('.me-family'))) await s.page.click('#me-more > summary'); await narrow(lang + ': Me → Serving');
+  }
+  await s.page.evaluate(() => I18n.set('en'));
+  await reload(); await clean('after a reload');   // last on this phone: the test's database starts again with the page
+  await finish(s);
+
+  // The other person: the note, and the way to Me → Serving
+  s = await session('sam.peters@example.com', sent4); await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('messages'); await s.page.waitForSelector('.msg [data-act="rosters:tgsee"]');
+  t = await s.text();
+  check(t.includes('Tim Jacobs would like to serve with you') && t.includes('Tim Jacobs asked to serve at the same service as you: Always together. The roster will keep you together from now on. If you would rather not, open Me → Serving and tap Leave this group.') && !/SECRET|rivate request/.test(t), 'the person named: the note in Messages, and nothing about a private request');
+  await s.page.click('.msg [data-act="rosters:tgsee"]'); await s.page.waitForSelector('.me-family', { state: 'visible' });
+  check(/#\/me\/serve$/.test(s.page.url()) && !!(await s.page.$('.me-family [data-act="rosters:tgleave"][data-id="' + tsId + '"]')) && !(await s.page.$('.me-family [data-act="rosters:group"][data-id="' + tsId + '"]')) && (await s.page.textContent('.me-family')).includes('Tim Jacobs asked on '), 'the note opens Me → Serving at the group: Leave this group, and no Edit');
+  await finish(s);
+
+  // The church office: the card, the To do line and the notes
+  s = await session('linda.pillay@example.com', sent4); await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('home'); await s.page.waitForSelector('ul.todo');
+  t = await s.page.$$eval('ul.todo li', l => l.map(x => x.textContent).filter(x => /private request/i.test(x)));
+  check(t.length === 1 && t[0].includes('A private request about serving is waiting') && !/Tim|Sam|Jacobs|Peters|SECRET/.test(t[0]), 'the office’s To do line: one, naming nobody');
+  await s.go('rosters/together'); await s.page.waitForSelector('.tg-asks'); t = await s.page.textContent('.tg-asks');
+  const mineAsk = '.tg-ask:has-text("Tim Jacobs would rather not serve with Sam Peters")';
+  check(t.includes('Private requests') && t.includes('SECRET from Me') && t.includes('Tell Tim Jacobs yourself, in person or by phone. Nothing is sent.') && await s.page.$$eval('.tg-ask', l => l.length) === 3
+    && await s.page.$eval('.tg-asks', e => !!(e.compareDocumentPosition(document.querySelector('.page-body .note.info')) & 4)) && !!(await s.page.$('[data-kind="apart"]')), 'the church office: Private requests on top, each with who, the reason, the date and two buttons');
+  check((await s.page.textContent(row('gThree'))).includes('Clare Jacobs asked on ') && !/Set up by/.test(await s.text()) && !(await s.page.$('.list [data-act="rosters:tgleave"]')), '…a group a volunteer asked for says who and when, and every group keeps Edit');
+  await narrow('the office’s Serving together');
+  for (const lang of ['xh', 'st']) { await s.page.evaluate(l => I18n.set(l), lang); await s.page.waitForFunction(l => l !== 'st' || I18n.t('Keep them apart') !== 'Keep them apart', lang); await s.go('home'); await s.go('rosters/together'); await s.page.waitForSelector('.tg-asks'); await narrow(lang + ': the office’s Serving together'); }
+  await s.page.evaluate(() => I18n.set('en')); await s.go('home'); await s.go('rosters/together'); await s.page.waitForSelector('.tg-asks');
+  await s.page.click(mineAsk + ' [data-act="rosters:tgno"]');
+  check((await modal()).includes('Remove this request? Nothing is sent to Tim Jacobs.'), 'Not now asks once');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  check(await s.page.$$eval('.tg-ask', l => l.length) === 3, '…Cancel keeps it');
+  await s.page.click(mineAsk + ' [data-act="rosters:tgno"]'); await s.page.click('[data-act="rosters:tgnogo"]'); await s.settle(); docs = await s.docsNow();
+  check(await s.page.$$eval('.tg-ask', l => l.length) === 2 && !keys(docs, 'apart/').some(k => docs[k].note === 'SECRET from Me') && !keys(docs, 'apart/').some(k => (docs[k].memberIds || []).join() === 'p14,p19'), 'Not now: it is removed, and nobody is kept apart');
+  await s.page.click('.tg-ask:has-text("Tim Jacobs would rather") [data-act="rosters:tgkeep"]'); await s.page.waitForSelector('#modal .tg-said'); await s.settle(); docs = await s.docsNow();
+  check((await modal()).includes('Tim Jacobs and Ayanda Nkosi will not be rostered at the same service. Nobody has been told.'), 'Keep them apart says what happens, and that nobody was told: ' + await modal());
+  check(keys(docs, 'apart/').some(k => (docs[k].memberIds || []).join() === 'p14,p22') && !keys(docs, 'messages/').some(k => /private request|kept apart|SECRET/i.test(JSON.stringify(docs[k]))), '…the Keep apart group is made, and no message');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await s.page.click('.tg-ask [data-act="rosters:tgkeep"]'); await s.page.waitForSelector('#modal .tg-said'); await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  await s.go('home'); await s.go('rosters/together'); await s.page.waitForTimeout(150);
+  check(!(await s.page.$('.tg-asks')), 'with nothing waiting there is no card');
+  await s.go('home'); await s.page.waitForTimeout(150);
+  check(!/private request about serving/i.test(await s.text()), '…and no To do line');
+  await finish(s);
+  const waiting = together(seedDocs()); waiting['groups/gThree'].askedAt = today; waiting['groups/gThree'].memberIds = ['p15', 'p14', 'p16'];
+  s = await session('linda.pillay@example.com', waiting); await s.go('messages'); await s.page.waitForSelector('.msg [data-act="rosters:tgopen"][data-id="gThree"]');
+  await s.page.click('.msg [data-act="rosters:tgopen"][data-id="gThree"]'); await s.page.waitForSelector('#gr-id', { state: 'attached' });
+  check(/#\/rosters\/together$/.test(s.page.url()) && await s.page.inputValue('#gr-id') === 'gThree' && await s.page.inputValue('#gr-name') === 'Three friends', 'the office’s note about someone who can’t be told opens that group on Serving together');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await s.go('messages'); await s.page.click('.msg a[href="#/rosters/together"]'); await s.page.waitForSelector('.tg-asks');
+  check(true, 'its note about a waiting request opens Serving together, at the requests');
+  await finish(s);
+
+  // A department's leader, with a request waiting: none of it is theirs
+  s = await session('tim.jacobs@example.com', roster(seedDocs()));
+  await s.go('rosters/together'); await s.page.waitForSelector('.tg-quiet'); const dl = await s.text(); await s.go('home'); await s.page.waitForTimeout(150); const dh = await s.text(); await s.go('me/serve'); await s.page.waitForTimeout(150);
+  check(!SIGN.test(dl + dh + await s.text()) && !/private request about serving|Private requests/i.test(dl + dh), 'a department’s leader: no “kept apart”, no Private requests and no To do line');
   await finish(s);
 
   /* ---------- the demo: the same, in one browser ---------- */

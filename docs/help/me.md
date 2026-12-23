@@ -134,7 +134,8 @@ For: Everyone
 Also asked: Put me on the same Sunday as my wife. Keep us together.
 
 Yes. On **Me → Serving**, use **Serve with family or friends** and say who you'd like to serve with. The roster will try
-to keep you together. (Roster coordinators can also set people to be kept apart – e.g. parents taking turns with a baby.)
+to keep you together. The **Serving together** page lists the groups you are in that serve together. *Keep apart* groups
+are shown only to the church office. If you need to be at a different service from someone, ask the church office.
 
 ## Can I download the Android app from here?
 For: Everyone

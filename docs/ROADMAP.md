@@ -347,6 +347,10 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
 - ⬜ Late declines (within a day) noted quietly for coordinators and pastors only, as a possible sign of overload
 - Left out on purpose: reading volunteers' own calendars for clashes (intrusive, data-hungry); a "fifth Sunday only" frequency
 
+- ⬜ **Serving together and Keep apart, who sees what** (23 Dec 2026; `docs/architecture/handover/serving-together-privacy-design.md`):
+  step S1 (hidden on the screens) is built. Still to do: S2 data and rules (until then the group still reaches the two people's
+  phones and they can change it), S3 the Architect's read, S4 the screens.
+
 ### Service and worship planning – being the best (noted 2 Dec 2026) ⬜
 Builds on the Service outline above and on the roster. Aim: better than Planning Center Services (with Music Stand), Elvanto
 and ChurchSuite Planning, while staying light on data and free of add-on costs. Suggested order: 1 the outline and green light,

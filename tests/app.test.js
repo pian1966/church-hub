@@ -47,6 +47,8 @@ function seedDocs(opts) {
   out['settings/church'].rosterTeam = d.people.filter(p => (p.appRole === 'admin' || p.appRole === 'rosters') && p.active !== false).map(p => p.id).sort();
   // who is the church office, and so reads a private request (kept in Settings by Administrators; no Pastor has the roster tick here)
   out['settings/church'].rosterOffice = out['settings/church'].rosterTeam.slice();
+  // who only shares a sign-in with one of them (kept beside it): in the demo church everyone has an email address of their own
+  out['settings/church'].rosterOfficeShares = [];
   const notes = {}; d.notes.forEach(n => { (notes[n.personId] = notes[n.personId] || []).push(strip(n)); });
   Object.keys(notes).forEach(pid => put('notes/' + pid, { entries: notes[pid].map(n => { delete n.personId; return n; }) }));
   ['families', 'consents', 'teams', 'positions', 'skills', 'services', 'assignments', 'groups', 'apart', 'blockouts', 'dsr', 'breaches', 'guardians', 'noCollect', 'serveOffers', 'board', 'market', 'events', 'eventSignups', 'pettyTins', 'pettyEntries'].forEach(c => d[c].forEach(x => put(c + '/' + x.id, strip(x))));

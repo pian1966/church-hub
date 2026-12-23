@@ -164,6 +164,55 @@ module.exports = async function (ctx) {
   check(!/SECRET|rivate request/.test(t), '…nor on any of their screens');
   const asked = await s.docsNow(); await finish(s);
 
+  /* ---------- someone who shares a sign-in with the church office could read it too (step S2b) ---------- */
+  // Sam (p19) signs in with the Administrator's address, Kavi (p20) with the Roster coordinator's, Bongani (p26) with that of a Pastor who has
+  // the roster tick; Megan (p17) lives with the Administrator and has a sign-in of her own
+  const pairs = [['p01', 'p19'], ['p05', 'p20'], ['p03', 'p26']], couple = seedDocs(), role0 = id => couple['people/' + id].appRole, mail = id => couple['people/' + id].email.toLowerCase();
+  couple['settings/church'].pastorCan = ['rosters']; keys(couple, 'roles/').forEach(k => { if (couple[k].role === 'pastor') couple[k].can = ['rosters']; });
+  pairs.forEach(([a, b]) => { delete couple['roles/' + mail(b)]; Object.assign(couple['people/' + b], { email: couple['people/' + a].email, appRole: 'member' });
+    couple['roles/' + mail(a)] = Object.assign({}, couple['roles/' + mail(a)], { roles: [role0(a), 'member'], also: [b], people: { [a]: { role: role0(a), name: a }, [b]: { role: 'member', name: b } } }); });
+  couple['people/p17'].familyId = couple['people/p01'].familyId;
+  delete couple['settings/church'].rosterOfficeShares; delete couple['settings/church'].rosterOffice;
+  // Asked for by someone who only shares the sign-in: once in the group, once no longer
+  couple['groups/gSam'] = { kind: 'together', name: 'Sam asks', strength: 'must', memberIds: ['p19', 'p14'], note: '', byId: 'p19', byName: 'Sam Peters', askedAt: today, createdAt: 'x', updatedAt: 'x' };
+  couple['groups/gLeft'] = Object.assign({}, couple['groups/gSam'], { name: 'Sam left', memberIds: ['p14', 'p21'] });
+  // Before an Administrator's app has kept the lists: nobody can be checked, so nobody is let through
+  const made0 = docs => keys(docs, 'apart/').filter(k => docs[k].personId === 'p14').length;
+  s = await session('tim.jacobs@example.com', couple);
+  const early = [await ask('p17', 'SECRET early'), await ask('p19', 'SECRET early')];
+  check(early.every(x => /^unsure: This phone can’t check yet/.test(x)) && await s.page.evaluate(() => Store.seesApartAsk('p17').sees === null) && !made0(await s.docsNow()), 'until the lists have arrived on this phone a request is refused, kindly, and nothing is written');
+  await finish(s);
+  const admin = async (d) => { s = await session('linda.pillay@example.com', d); if (await s.page.$('[data-act="hub:choose"][data-id="p01"]')) await s.page.click('[data-act="hub:choose"][data-id="p01"]'); await s.page.waitForSelector('.app'); await s.settle(); };
+  const listWrites = () => s.page.evaluate(() => window.__fake.writes.map(w => w.join('|')).filter(w => /settings\/church/.test(w)).length);
+  await admin(couple); await wait(s, () => !!window.__fake.docs['settings/church'].rosterOfficeShares); await s.settle(); docs = await s.docsNow();
+  check(docs['settings/church'].rosterOffice.join() === 'p01,p02,p03,p05' && docs['settings/church'].rosterOfficeShares.join() === 'p19,p20,p26' && await listWrites() === 1, 'an Administrator’s app keeps who shares a sign-in with the church office in a list of their own, in one write with who the office is');
+  const lists = docs; await finish(s);
+  await admin(lists); await s.page.waitForTimeout(2600); await s.settle();
+  check(await listWrites() === 0, '…and writes nothing when nothing has changed');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', lists);
+  for (const [i, who, name] of [['p19', 'an Administrator', 'Sam Peters'], ['p20', 'a Roster coordinator', 'Kavi Govender'], ['p26', 'a Pastor with the roster tick', 'Bongani Mthembu']]) {
+    const said = await ask(i, 'SECRET shared');
+    check(said === 'office: ' + name + ' shares a sign-in with someone in the church office and could see this request. Please speak to a pastor instead.' && !made0(await s.docsNow()), 'sharing a sign-in with ' + who + ': refused, with a reason that is true, and nothing is written: ' + said);
+  }
+  check(/^office: This person is part of the church office/.test(await ask('p03')), 'the church office itself is refused as before');
+  check((await ask('p17')) === 'sent true' && made0(await s.docsNow()) === 1, 'someone in the Administrator’s household with a sign-in of their own can be named');
+  const sees = await s.page.evaluate(() => ['p19', 'p05', 'p17'].map(id => Store.seesApartAsk(id)).concat(Store.seesApartAsk('p05', 'Sipho Dlamini')));
+  check(sees[0].sees === true && sees[0].shares && sees[1].sees === true && !sees[1].shares && /^This person is part of the church office/.test(sees[1].why) && /^Sipho Dlamini is part of the church office/.test(sees[3].why) && sees[2].sees === false && !sees[2].why, 'a screen can ask first: would this person see it, and the sentence to show');
+  check(await s.page.evaluate(() => !Store.groupMay('gSam').office && !Store.groupMay('gLeft').office && Store.groupMay('gSam').asker.name === 'Sam Peters' && !Store.rosterOfficeIds().includes('p19')), 'a group asked for by someone who only shares the sign-in was not set up by the church office');
+  await s.page.evaluate(() => { Notes.TOGETHER_LIVE = true; }); await wait(s, () => { Store.put('blockouts', { personId: 'p14', from: '2031-02-01', to: '2031-02-01' }); return Store.list('messages').some(m => m.about === 'together'); });
+  const told = await s.page.evaluate(() => Store.list('messages').filter(m => m.about === 'together').map(m => m.body));
+  check(told.length === 1 && /^Sam Peters asked to serve at the same service as you/.test(told[0]), '…and the note says who asked, never “The church office”: ' + told.join(' / '));
+  await finish(s);
+  // Kavi gets an email address of their own: the list follows, in one write
+  await admin(lists);
+  await s.page.evaluate(() => { Store.put('people', Object.assign({}, Store.get('people', 'p20'), { email: 'kavi.own@example.com' })); }); await s.settle(); docs = await s.docsNow();
+  check(docs['settings/church'].rosterOfficeShares.join() === 'p19,p26' && await listWrites() === 1, 'when they no longer share a sign-in, the list follows');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', docs);
+  check((await ask('p20')) === 'sent true', '…and they can be named');
+  await finish(s);
+
   /* ---------- the church office answers ---------- */
   for (const [who, email] of [['the person named', 'sam.peters@example.com'], ['a Pastor without the roster tick', 'thandi.mokoena@example.com']]) {
     s = await session(email, asked); await s.page.waitForTimeout(200);

@@ -871,7 +871,9 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   a Keep apart group, a message, Version history or the audit log; deleted when the office answers. The sender can't read it back, so it does not
   show on a shared sign-in; it is sent only while online and never kept on the device. Someone who is part of the church office can't be named
   in one, as they would read it: the app says to speak to a pastor instead (`settings.rosterOffice`, record numbers only, kept by
-  Administrators' apps, is how a volunteer's phone knows). The person named is not told by the app; they may ask the church what it holds about
+  Administrators' apps, is how a volunteer's phone knows). Nor can someone who only shares a sign-in (one email address) with a person in the
+  church office, as that sign-in could read it too: they are kept as record numbers in a list of their own (`settings.rosterOfficeShares`),
+  and while a phone does not have both lists yet it sends no private request at all. The person named is not told by the app; they may ask the church what it holds about
   them in the ordinary way, and the Information Officer answers.
 - **The church office's phones** hold this list for as long as they are signed in, like the other lists they read; it is cleared with everything
   else (sign-out, a wipe, a shared or public computer).

@@ -12,12 +12,11 @@
   /** An Administrator who is not also a pastor: the only person who may change the concern contacts. */
   function mayChangeContacts() { return H.can('*') && !S.careWho().pastor; }
   function names(ids) { return (ids || []).map(function (id) { return P.nameOf(id); }); }
+  /** Store.setSettings gives nothing to wait for: save, then look whether the setting really changed (view only: it did not). */
   function put(key, value, back, said) {
-    var c = {}; c[key] = value;
-    return S.setSettings(c, 'Pastoral care: ' + key + ' changed').then(function () {
-      P.say(said || T('Saved.'), function () { var b = {}; b[key] = back; return S.setSettings(b, 'Pastoral care: ' + key + ' put back'); });
-      return P.whenHeld(function () { return JSON.stringify(st()[key]) === JSON.stringify(value); }, 2500);
-    }).then(function () { H.render(); }, P.fail);
+    var write = function (v, log) { var c = {}; c[key] = v; S.setSettings(c, log); H.render(); return JSON.stringify(st()[key]) === JSON.stringify(v); };
+    if (!write(value, 'Pastoral care: ' + key + ' changed')) return;   // not saved: the store has said why
+    P.say(said || T('Saved.'), function () { write(back, 'Pastoral care: ' + key + ' put back'); return Promise.resolve(); });
   }
   function section(title, hint, inner) { return '<section class="panel v-set"><h2>' + esc(title) + '</h2>' + (hint ? '<p class="hint">' + esc(hint) + '</p>' : '') + inner + '</section>'; }
 

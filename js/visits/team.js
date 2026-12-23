@@ -53,18 +53,26 @@
       return P.whenHeld(function () { var d = dataOf(id); return Object.keys(ch).every(function (k) { return (d[k] || '') === (ch[k] || ''); }); }, 2500);
     }).then(function () { H.render(); }, P.fail);
   }
+  /** Save who the visitors are. Store.setSettings gives nothing to wait for, so look whether the setting really changed: false when
+   *  nothing was saved (view only: the store has said why). Every other key in carers stays. */
+  function setVisitors(list, log) {
+    S.setSettings({ carers: Object.assign({}, (S.settings() || {}).carers || {}, { visits: list }) }, log);
+    H.render();
+    return JSON.stringify(ids()) === JSON.stringify(list);
+  }
+  function others(id) { return ids().filter(function (x) { return x !== id; }); }
+  /** The visitor goes into the settings first, and only then is their Team record written. Undo takes them off the team again (their
+   *  record and dates are kept, as for anyone taken off). */
   function appoint(id) {
-    var st = S.settings() || {}, list = ids().concat([id]);
-    S.setSettings({ carers: Object.assign({}, st.carers || {}, { visits: list }) }, 'A pastoral visitor was appointed').then(function () {
-      return S.careTeamSave(id, { since: P.day(), state: 'active' });
-    }).then(function () { P.say(T('{name} is on the team.', { name: P.nameOf(id) })); return P.whenHeld(function () { return ids().indexOf(id) >= 0; }, 2500); }).then(function () { H.render(); }, P.fail);
+    if (ids().indexOf(id) >= 0 || !setVisitors(ids().concat([id]), 'A pastoral visitor was appointed')) return;
+    S.careTeamSave(id, { since: P.day(), state: 'active' }).then(function () {
+      P.say(T('{name} is on the team.', { name: P.nameOf(id) }), function () { setVisitors(others(id), 'A pastoral visitor was appointed (undone)'); return Promise.resolve(); });
+      return P.whenHeld(function () { return !!S.get('careTeam', id); }, 2500);
+    }).then(function () { H.render(); }, P.fail);
   }
   function remove(id) {
-    var st = S.settings() || {}, list = ids().filter(function (x) { return x !== id; });
-    S.setSettings({ carers: Object.assign({}, st.carers || {}, { visits: list }) }, 'A pastoral visitor was taken off the team').then(function () {
-      P.say(T('{name} is off the team.', { name: P.nameOf(id) }), function () { return S.setSettings({ carers: Object.assign({}, S.settings().carers || {}, { visits: ids().concat([id]) }) }, 'A pastoral visitor was put back'); });
-      return P.whenHeld(function () { return ids().indexOf(id) < 0; }, 2500);
-    }).then(function () { H.render(); }, P.fail);
+    if (!setVisitors(others(id), 'A pastoral visitor was taken off the team')) return;
+    P.say(T('{name} is off the team.', { name: P.nameOf(id) }), function () { setVisitors(others(id).concat([id]), 'A pastoral visitor was put back'); return Promise.resolve(); });
   }
 
   /* ---------- Add from the paper list ---------- */

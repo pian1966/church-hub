@@ -300,6 +300,75 @@ var Remind = (function () {
       return { turnId: w.id, personId: w.toId, kind: 'ask' };
     }).filter(Boolean);
   }
+  /* ---------- the robot reads only when something can have become due (step robot-fewer-reads, 23 Dec 2026) ---------- */
+  /** Longer than an hourly run is ever late (GitHub starts them a little late), so a reading planned this long before a service still counts. */
+  var LATE = 90 * MIN;
+  /** Every day's reading moments in (from, to]: each reminder time that is on, the morning after a day away (firstAt) and the end of quiet
+   *  hours, each moved out of quiet hours. In order. */
+  function readings(cfg, from, to, o) {
+    var s = settings(cfg), times = [s.firstAt], out = [];
+    if (s.nudgeOn) times.push(s.nudgeAt);
+    if (s.lastOn) times.push(s.lastAt);
+    if (s.quietFrom !== s.quietTo) times.push(s.quietTo);
+    for (var day = addDays(local(from, o).date, -1), end = local(to, o).date; day <= end; day = addDays(day, 1)) {
+      times.forEach(function (t) { var x = outOfQuiet(at(day, t, o), s, o); if (x > from && x <= to && out.indexOf(x) < 0) out.push(x); });
+    }
+    return out.sort(function (a, b) { return a - b; });
+  }
+  /**
+   * Must the robot read everything now, because a reminder can have become due since its last full reading? Why, or '' for no:
+   * 'hand' (a run started by hand), 'first' (never read fully, or the last one didn't finish), 'settings' (the settings, or the ways that are set
+   * up, changed), 'day' (24 hours ago or more), 'time' (one of readings() has passed since), 'month' (a month from this one on was published
+   * since), 'again' (after 'first', 'settings' or 'month' some copies of an address weren't there yet: two more hourly tries). Always '' while
+   * reminders are off or in quiet hours: nothing could be sent.
+   * x = { cfg, last: the last full reading (ms), key and lastKey: the settings now and then, as text, months: rosterPeriods published lately, seen:
+   *   those the last full reading knew (publishedId), again: tries left, byHand, offsetMin }.
+   */
+  function fullDue(x, now) {
+    var d = x || {}, s = settings(d.cfg), last = typeof d.last === 'number' ? d.last : 0, seen = d.seen || [];
+    if (!s.remindOn || quiet(now, s, d.offsetMin)) return '';
+    if (d.byHand) return 'hand';
+    if (!(last > 0) || last > now) return 'first';
+    if ((d.key || '') !== (d.lastKey || '')) return 'settings';
+    if (now - last >= DAY) return 'day';
+    if (readings(s, last, now, d.offsetMin).length) return 'time';
+    var month = local(now, d.offsetMin).date.slice(0, 7);
+    if ((d.months || []).some(function (m) { return m && m.state === 'published' && m.id >= month && seen.indexOf(publishedId(m)) < 0; })) return 'month';
+    return d.again > 0 ? 'again' : '';
+  }
+  /** One publishing of a month: published again, it is another one. */
+  function publishedId(m) { return m.id + ' ' + (m.publishedAt || ''); }
+  /**
+   * The last chance: a service that starts before the next planned reading can be relied on (LATE after it). Someone put on it now would
+   * otherwise get no reminder at all, so until it starts every run reads the services up to this day ('yyyy-mm-dd'; '' when there is none).
+   * starts: when the coming services start (ms), as the last full reading found them.
+   */
+  function nearDay(x, now) {
+    var d = x || {}, s = settings(d.cfg); if (!s.remindOn || quiet(now, s, d.offsetMin)) return '';
+    var next = readings(s, now, now + 2 * DAY, d.offsetMin)[0];
+    var hit = (d.starts || []).filter(function (t) { return typeof t === 'number' && t > now && t <= next + LATE; });
+    return hit.length ? local(Math.max.apply(null, hit), d.offsetMin).date : '';
+  }
+  /** The furthest day a full reading asks services for: the most days before a service any reminder by email or SMS goes, plus one. */
+  function lastDay(cfg, now, o) {
+    var s = settings(cfg), n = 1;
+    MAIL_KINDS.forEach(function (k) { if (s[KEYS[k][0]]) n = Math.max(n, s[KEYS[k][1]]); });
+    return addDays(local(now, o).date, n + 1);
+  }
+  /**
+   * The kinds that could be due for this turn by now, before days away, choices and what was sent are known: none means it needn't be
+   * looked at. Days away and quiet hours only ever move a reminder later, so nothing robotWork finds is missing here.
+   */
+  function mayBeDue(turn, svc, cfg, now, o) {
+    if (!live(turn, svc, now, o)) return [];
+    var s = settings(cfg), m = moments(svc, s, o);
+    return MAIL_KINDS.filter(function (k) { return s[KEYS[k][0]] && (k === 'first' || turn.status !== 'accepted') && m[k] <= now; });
+  }
+  /** Has the last of these kinds, or a later one, been sent already (sent: sentBy)? Then nothing is due, whatever the days away. */
+  function settled(kinds, sent) {
+    var from = Math.max.apply(null, kinds.map(function (k) { return KINDS.indexOf(k); }));
+    return (sent || []).some(function (k) { return KINDS.indexOf(k) >= from; });
+  }
   /** Which way, once the robot has opened the copy (remindTo): 'mail', 'sms' or ''. smsLeft: how many more this month. */
   function pickWay(copy, prefs, cfg, smsLeft) {
     var c = copy || {}, p = prefs || {}, s = settings(cfg);
@@ -397,7 +466,8 @@ var Remind = (function () {
     messageId: messageId, messaged: messaged, toWrite: toWrite, message: message, dayText: dayText,
     switchedOff: switchedOff, comingTurns: comingTurns, offNoteId: offNoteId, offNote: offNote,
     toldAbout: toldAbout, leaderNotices: leaderNotices, noticeId: noticeId, notice: notice,
-    noteItem: noteItem, sentBy: sentBy, anyWay: anyWay, robotWork: robotWork, askWork: askWork, pickWay: pickWay, smsLeft: smsLeft,
+    noteItem: noteItem, sentBy: sentBy, anyWay: anyWay, robotWork: robotWork, askWork: askWork,
+    readings: readings, fullDue: fullDue, publishedId: publishedId, nearDay: nearDay, lastDay: lastDay, mayBeDue: mayBeDue, settled: settled, pickWay: pickWay, smsLeft: smsLeft,
     copyFor: copyFor, gone: gone, sameCopy: sameCopy, awayDates: awayDates, awayRanges: awayRanges, sameAway: sameAway
   };
 })();

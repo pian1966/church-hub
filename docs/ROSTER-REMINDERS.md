@@ -77,10 +77,11 @@ has happened already. Otherwise copy the rules again as in `docs/FIREBASE-SETUP.
 - the rules file: **https://raw.githubusercontent.com/pian1966/church-hub/main/firestore.rules**
 - paste them here and click **Publish**: **https://console.firebase.google.com/project/church-hub-7ec02/firestore/databases/-default-/security/rules**
 
-## Step 5 – Make one index (so the robot reads only this month's schedule)
-The robot asks for published scheduled positions from this month on. The database needs an **index** for that question, or each run would have to
-read every scheduled position ever published, which would slowly use up the free plan's 50,000 reads a day. Until the index is made, the robot
-still works and its log says "the index for published turns isn't made yet".
+## Step 5 – Make one index (the robot's second way of finding the schedule)
+The robot asks for the published scheduled positions of the coming services only. If the database ever refuses that question, the robot asks for
+everything published from this month on instead, and that needs an **index**: without it, it would have to read every scheduled position ever
+published, which would slowly use up the free plan's 50,000 reads a day. It still works then, and its log says "the index for published turns
+isn't made yet". Make the index once, so the second way is ready. If you made it before, leave it as it is.
 1. Open **https://console.firebase.google.com/project/church-hub-7ec02/firestore/databases/-default-/indexes**.
 2. On the **Composite** tab, click **Create index** (or **Add index**).
 3. **Collection ID:** `assignments`.
@@ -105,7 +106,8 @@ still works and its log says "the index for published turns isn't made yet".
    - Once reminders are on, a wrong password or token works the same way: nothing goes that way, nothing is lost (those reminders
      wait and go once it is put right), and the run shows a red cross so GitHub emails you.
 4. If it says email or SMS **isn't set up**, check the secret names in Step 3 – they must be spelt exactly as above.
-5. If it says the **index isn't made yet**, check Step 5 (or wait a few minutes for it to finish building).
+5. If it says the **index isn't made yet**, check Step 5 (or wait a few minutes for it to finish building). If it says the robot **can't
+   read its own note yet**, the latest rules aren't published: do Step 4. The reminders still go as they should; the robot only reads more.
 6. Once reminders are switched on, the next reminders that are due show as counts in the same place, and on Administrators' **Church health**.
 
 ## Step 7 – Prepare the rosters once more (an Administrator)
@@ -133,6 +135,16 @@ Scheduled positions made before about 8 December 2026 need their month written o
   If a run is missed, only the latest reminder goes, and never an earlier one after it (nobody gets the 4-days-before one on the day before).
 - **Every service on its own:** a roster made for a whole quarter doesn't send everyone a nudge on the day it is published – each
   service's nudge comes a week before that service.
+- **How often it reads the roster:** the robot runs every hour, but reads the roster only when a reminder can have become due: after each
+  reminder time (10:00), when quiet hours end (07:00), when a month is published, when the settings change, when you start a run by hand,
+  and at least once a day. In between, a run costs about 5 database reads. If a run didn't finish or Gmail didn't answer, the next run
+  reads the roster again.
+- **What that costs – someone added late.** Someone put on a roster that is **already published**, after that day's reminder time, gets a
+  reminder that is already due at the **next reminder time or within 24 hours**, not within the hour. The same goes for someone whose email
+  address, choices or days away change after that day's reminder time. Their reminder in Messages doesn't wait for the robot.
+  When a service starts before the robot's next reading, the robot looks at that service every hour until it starts, so a late change
+  still gets its reminder. In a church of 500 that costs about 260 reads a day. The one gap: a **new service** added to the calendar for
+  the same day, or for early the next morning, is found only at the next reading.
 - **Quiet hours:** nothing is sent between 20:00 and 07:00; what falls inside waits until 07:00.
 - **Who gets what:** nobody is reminded about a request they declined, a cancelled service, or a day they are away. A reminder never
   gives a reason for declining, and never says anything about anyone else.

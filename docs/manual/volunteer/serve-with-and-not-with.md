@@ -40,12 +40,8 @@ The app can keep two people at different services. It is called *Keep apart*, fo
 
 A volunteer cannot set this. The *Keep apart* button is only for the church office and the roster coordinators. If you do need to be at a different service from someone, ask the church office. Open **Messages**, tap **Write** and send your message to the **Office**. Keep it short.
 
-If the office has set one up that includes you, it is listed on the **Serving together** page.
-
-> The **Serving together** page shows a short note headed *Keep apart* to everyone. It is only an explanation. It does not mean you can set one.
-
 ## Teams are not the same
 
 A team, such as a band, is a few people in one department who serve as one. You ask to join a team on **Serve**. See [Finding a place to serve](#/volunteer/finding-a-place).
 
-Checked against version 0.160.8.
+Checked against version 0.162.1.

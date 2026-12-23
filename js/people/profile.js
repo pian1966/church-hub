@@ -294,7 +294,8 @@
   function volunteerPanel(p, me) {
     var sk = S.find('skills', function (k) { return k.personId === p.id; }), pos = {};
     S.list('positions').forEach(function (x) { pos[x.id] = x; });
-    var gr = S.find('groups', function (g) { return (g.kind === 'together' || g.kind === 'apart') && g.memberIds.indexOf(p.id) >= 0; });   // a team (kind lineup) is listed under them by TeamsUI.personTeams
+    var office = Hub.can('rosters.manage') || Hub.can('*');   // Keep apart is for the church office only, also on your own page
+    var gr = S.find('groups', function (g) { return (g.kind === 'together' || (g.kind === 'apart' && office)) && g.memberIds.indexOf(p.id) >= 0; });   // a team (kind lineup) is listed under them by TeamsUI.personTeams
     var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + (k.frequency ? ' · ' + Serving.shortly(k, x, S.settings(), H.today(), function (d) { return H.fmt(d, true); }) : '')); });
     var teams = S.list('teams').filter(function (t) { return byTeam[t.id]; });
     if (!sk.length && !canVolunteerView() && !me) return '';

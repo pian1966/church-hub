@@ -179,6 +179,7 @@ I18n.rows([
     ['{n} request to reply to', '{n} versoek om op te antwoord', 'Isicelo esi-{n} okufanele usiphendule', 'Isicelo esi-{n} ekufuneka usiphendule'],
     ['{n} requests to reply to', '{n} versoeke om op te antwoord', 'Izicelo ezingu-{n} okufanele uziphendule', 'Izicelo ezi-{n} ekufuneka uziphendule'],
     ['Your serving', 'Jou diens', 'Ukukhonza kwakho', 'Ukukhonza kwakho'],
+    ['Families and friends who want to serve at the same service.', 'Gesinne en vriende wat by dieselfde diens wil dien.', 'Imindeni nabangane abafuna ukukhonza enkonzweni efanayo.', 'Iintsapho nabahlobo abafuna ukukhonza kwinkonzo enye.'],
     ['Families and friends who want to serve at the same service – and people who mustn’t serve at the same time.', 'Gesinne en vriende wat by dieselfde diens wil dien – en mense wat nie gelyk mag dien nie.', 'Imindeni nabangane abafuna ukukhonza enkonzweni efanayo – nabantu okungafanele bakhonze ngesikhathi esisodwa.', 'Iintsapho nabahlobo abafuna ukukhonza kwinkonzo enye – nabantu ekungafanelekanga bakhonze ngexesha elinye.'],
     ['Ask to serve with someone', 'Vra om saam met iemand te dien', 'Cela ukukhonza nomunye umuntu', 'Cela ukukhonza nomnye umntu'],
     ['Serve together', 'Dien saam', 'Khonzani ndawonye', 'Khonzani kunye'],

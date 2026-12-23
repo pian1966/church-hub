@@ -606,5 +606,24 @@ module.exports = async function (ctx) {
   check((await s.page.textContent('.note.warn [data-act="rosters:reply"][data-s="declined"]')).trim() === 'I can’t make it', 'Days away: the button on a scheduled position that clashes says “I can’t make it”');
   await finish(s);
 
+  // Keep apart (the sample church's “Megan & David Smith”) is for the church office only: not shown to the people in it, nor to a Pastor without the roster tick
+  console.log('Keep apart is shown only to the church office:');
+  const APART = /Kept apart from|Keep apart|mustn’t serve/;
+  for (const [who, mail] of [['the member in the group', 'megan.smith@example.com'], ['a Pastor without the roster tick', 'thandi.mokoena@example.com']]) {
+    s = await session(mail, seedDocs());
+    await s.go('rosters/together'); t = await s.text();
+    check(t.includes('Serving together') && !APART.test(t) && !t.includes('Megan & David Smith') && !(await s.page.$('[data-id="g4"], [data-kind="apart"]')), 'Serving together shows ' + who + ' no Keep apart box, button, row or Edit');
+    await s.page.evaluate(() => { const b = document.createElement('button'); b.setAttribute('data-act', 'rosters:group'); b.setAttribute('data-id', 'g4'); document.querySelector('main').appendChild(b); b.click(); });
+    check(!(await s.page.$('#gr-id')), 'the Keep apart window does not open for ' + who);
+    await s.go('people/p/p17'); t = await s.text();
+    check(t.includes('Volunteering') && !APART.test(t), 'a person’s page shows ' + who + ' no “Kept apart from”');
+    await finish(s);
+  }
+  s = await session('sipho.dlamini@example.com', seedDocs());
+  await s.go('rosters/together'); t = await s.text();
+  check(APART.test(t) && t.includes('Megan & David Smith') && !!(await s.page.$('[data-id="g4"]')), 'a Roster coordinator still sees the Keep apart box and group, with Edit');
+  await s.go('people/p/p17'); check((await s.text()).includes('Kept apart from David Smith'), '…and “Kept apart from” on a person’s page');
+  await finish(s);
+
   /* ---------- Elvanto: approved leave → Unavailable Volunteers ---------- */
 };

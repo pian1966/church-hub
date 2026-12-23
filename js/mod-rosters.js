@@ -1279,7 +1279,7 @@
   function slotDialog(a) {
     var p = person(a.personId), s = S.get('services', a.serviceId), po = pos(a.positionId);
     var isPreview = state.preview && state.preview.assignments.indexOf(a) >= 0;
-    var groups = S.find('groups', function (g) { return (g.kind === 'together' || g.kind === 'apart') && g.memberIds.indexOf(a.personId) >= 0; });   // a team (kind lineup) is neither
+    var groups = S.find('groups', function (g) { return (g.kind === 'together' || (g.kind === 'apart' && manager())) && g.memberIds.indexOf(a.personId) >= 0; });   // a team (kind lineup) is neither; Keep apart: the church office only
     H.modal(H.dialogHead(H.name(p), po.name + ' · ' + H.fmt(s.date, true) + ' ' + s.time) + '<div class="dlg-body">' +
       (a.reason ? '<p class="note info">' + esc(a.reason) + '</p>' : '') +
       groups.map(function (g) { return '<p class="hint">' + esc(T(g.kind === 'together' ? 'Serves together with {names}.' : 'Kept apart from {names}.', { names: g.memberIds.filter(function (m) { return m !== p.id; }).map(function (m) { return H.name(person(m)); }).join(', ') })) + '</p>'; }).join('') +
@@ -1862,12 +1862,13 @@
   /* ---------- serving together / apart ---------- */
   function renderTogether() {
     var gs = S.find('groups', function (g) { return g.kind === 'together' || g.kind === 'apart'; }), me = H.user();   // Serving together only: a team (kind lineup) is shown in its department
-    var mine = manager() ? gs : gs.filter(function (g) { return g.memberIds.indexOf(me.id) >= 0; });
-    var html = head(T('Serving together'), T('Families and friends who want to serve at the same service – and people who mustn’t serve at the same time.'),
+    // Keep apart is for the church office only: nobody else is shown the box, a row or Edit for one
+    var mine = manager() ? gs : gs.filter(function (g) { return g.kind === 'together' && g.memberIds.indexOf(me.id) >= 0; });
+    var html = head(T('Serving together'), manager() ? T('Families and friends who want to serve at the same service – and people who mustn’t serve at the same time.') : T('Families and friends who want to serve at the same service.'),
       '<button class="btn primary" data-act="rosters:group" data-kind="together">' + H.icon(H.ICON.link, 18) + (manager() ? T('Serve together') : T('Ask to serve with someone')) + '</button>' +
       (manager() ? '<button class="btn" data-act="rosters:group" data-kind="apart">' + H.icon(H.ICON.split, 18) + T('Keep apart') + '</button>' : '')) + tabs('together');
-    html += '<div class="grid2" style="margin-bottom:16px"><div class="note info" style="margin:0"><b>' + H.icon(H.ICON.link, 16) + ' ' + T('Serve together') + '</b><br>' + T('“Always” = rostered together or not at all (e.g. a family sharing a car). “When possible” = together when it works, otherwise separately.') + '</div>' +
-      '<div class="note warn" style="margin:0"><b>' + H.icon(H.ICON.split, 16) + ' ' + T('Keep apart') + '</b><br>' + T('Never rostered at the same service – e.g. parents taking turns with a baby.') + '</div></div>';
+    html += '<div' + (manager() ? ' class="grid2"' : '') + ' style="margin-bottom:16px"><div class="note info" style="margin:0"><b>' + H.icon(H.ICON.link, 16) + ' ' + T('Serve together') + '</b><br>' + T('“Always” = rostered together or not at all (e.g. a family sharing a car). “When possible” = together when it works, otherwise separately.') + '</div>' +
+      (manager() ? '<div class="note warn" style="margin:0"><b>' + H.icon(H.ICON.split, 16) + ' ' + T('Keep apart') + '</b><br>' + T('Never rostered at the same service – e.g. parents taking turns with a baby.') + '</div>' : '') + '</div>';
     html += mine.length ? '<div class="list">' + mine.map(function (g) {
       return '<div class="item wrap-phone"><span class="ic" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:' + (g.kind === 'together' ? '#E6EEF7;color:#1E4E8C' : '#FFF1CC;color:#7A5300') + '">' + H.icon(g.kind === 'together' ? H.ICON.link : H.ICON.split) + '</span>' +
         '<span class="grow"><b>' + esc(g.name) + '</b><span class="chip-row">' + g.memberIds.map(person).filter(Boolean).sort(byName).map(nameLink).join('') + '</span>' + (g.note ? '<small>' + esc(g.note) + '</small>' : '') + '</span>' +
@@ -1877,7 +1878,11 @@
     return html;
   }
 
+  /** Keep apart is opened, saved and deleted only by the church office. */
+  function officeOnly(g, kind) { return !manager() && ((g && g.kind === 'apart') || kind === 'apart'); }
+
   function groupDialog(g, kind) {
+    if (officeOnly(g, kind)) return;
     var isNew = !g; g = g || { name: '', kind: kind || 'together', strength: 'prefer', memberIds: manager() ? [] : [H.user().id], note: '' };
     var people = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' || (p.familyRole === 'child' && S.find('skills', function (k) { return k.personId === p.id; }).length); })
       .sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
@@ -2356,6 +2361,7 @@
       group: function (el) { groupDialog(el.dataset.id ? S.get('groups', el.dataset.id) : null, el.dataset.kind); },
       savegroup: function () {
         var id = document.getElementById('gr-id').value, kind = document.getElementById('gr-kind').value;
+        if (officeOnly(id && S.get('groups', id), kind)) { H.closeModal(); return; }
         var ids = Array.prototype.map.call(document.querySelectorAll('.gr-m:checked'), function (b) { return b.value; });
         var nm = document.getElementById('gr-name').value.trim(), err = document.getElementById('gr-err');
         if (ids.length < 2) { err.textContent = T('Choose at least two people.'); err.hidden = false; return; }
@@ -2365,7 +2371,7 @@
         Object.assign(g, { name: nm || ids.map(function (i) { return person(i).firstName; }).join(' & '), kind: kind, strength: kind === 'apart' ? 'must' : (str ? str.value : 'prefer'), memberIds: ids, note: document.getElementById('gr-note').value.trim() });
         S.put('groups', g, (id ? 'Updated' : 'Created') + ' serving group ' + g.name); H.closeModal(); H.render(); H.toast(T('Saved – the roster will follow this from now on'));
       },
-      delgroup: function (el) { if (!H.confirmBtn(el, T('Click again to delete'))) return; S.remove('groups', el.dataset.id, 'Deleted serving group'); H.closeModal(); H.render(); },
+      delgroup: function (el) { if (officeOnly(S.get('groups', el.dataset.id))) return; if (!H.confirmBtn(el, T('Click again to delete'))) return; S.remove('groups', el.dataset.id, 'Deleted serving group'); H.closeModal(); H.render(); },
       addaway: function (el) {
         var me = H.user(), people = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child'; }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
         // Upcoming service days in the next 3 months, one tick box per day (several services on one day = one box)

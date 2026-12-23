@@ -2217,6 +2217,8 @@ I18n.add('st', {
     "{n} request to reply to": "Kopo e le {n} ya ho araba",
     "{n} requests to reply to": "Dikopo tse {n} tsa ho araba",
     "Your serving": "Tshebeletso ya hao",
+    "Families and friends who want to serve at the same service.": "Malapa le metswalle ba batlang ho sebeletsa tshebeletsong e le nngwe.",
+    "On Serving together and on a person’s page, Keep apart is now shown only to the church office. Until a further update, keep anything private out of a Keep apart group’s name and note.": "Leqepheng la Serving together le leqepheng la motho, Keep apart e se e bontshwa ofisi ya kereke feela. Ho fihlela ntlafatso e latelang, o se ke wa ngola letho la lekunutu lebitsong kapa noutong ya sehlopha sa Keep apart.",
     "Families and friends who want to serve at the same service – and people who mustn’t serve at the same time.": "Malapa le metswalle ba batlang ho sebeletsa tshebeletsong e le nngwe – le batho ba sa lokelang ho sebeletsa ka nako e le nngwe.",
     "Ask to serve with someone": "Kopa ho sebeletsa le motho",
     "Serve together": "Sebeletsa mmoho",

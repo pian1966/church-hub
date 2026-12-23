@@ -76,6 +76,10 @@ jobs:
             exit $code
           fi
           tail -5 build.log
+          # Say how many tests ran, and stop if none did (Gradle is quiet when it finds no tests).
+          ran=$(cat android/app/build/test-results/testReleaseUnitTest/*.xml 2>/dev/null | grep -o '<testsuite [^>]*')
+          if ! echo "$ran" | grep -q 'tests="[1-9]'; then echo "::error::The Android tests did not run."; exit 1; fi
+          echo "Android tests: $(echo "$ran" | grep -oE '(name|tests|skipped|failures|errors)="[^"]*"' | tr '\n' ' ')"
           mkdir -p out
           cp android/app/build/outputs/apk/release/*.apk out/ChurchHub.apk
           cp android/app/build/outputs/bundle/release/*.aab out/ChurchHub.aab

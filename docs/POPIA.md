@@ -352,7 +352,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
   Adults' messages go to exactly the librarians, as before. Purpose: safeguarding – a librarian is a volunteer, and a child's
   private message to them is also seen by someone the church has made responsible for children. Basis: the church's legitimate
   interest in caring for children. The two lists are designated jobs (not access levels), chosen by name by an Administrator in
-  Settings → Access and roles → Designated jobs; they hold record numbers only, readable by everyone signed in (as the
+  Settings → Access and roles → Designated jobs (the church secretary also in Settings → Pastoral care → Who does what); they hold record numbers only, readable by everyone signed in (as the
   librarians'), and are never worked out from roles. "Under 18" means marked as a child in their household, or a birth date less
   than 18 years before today (the database's own date), so a 17-year-old not marked as a child is still covered; someone still
   marked as a child after turning 18 is treated as under 18 until their record is changed, as elsewhere in Church & Trellis.

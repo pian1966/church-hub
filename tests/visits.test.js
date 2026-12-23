@@ -194,5 +194,15 @@ console.log('Reopening a closed entry (0.150.1)');
   ok(V.reopenWarning(Object.assign({}, closed, { closedWhy: 'died' })) === 'died' && V.reopenWarning(Object.assign({}, closed, { closedWhy: 'declined' })) === 'declined'
     && V.reopenWarning(closed) === '' && V.reopenWarning(entry({ closedWhy: 'died' })) === '', 'a second look for someone who died or asked not to be listed');
 }
+console.log('Who may choose who does what (Settings → Pastoral care; as firestore.rules allows for settings/church)');
+{
+  const can = me => ['coord', 'visitors', 'secretary'].filter(job => V.mayChoose(job, me)).join();
+  ok(can({ admin: true }) === 'coord,visitors,secretary', 'an Administrator, with or without a care job: all three');
+  ok(can({ pastor: true, rector: true }) === 'coord,visitors', 'the Rector: the coordinator and deputy and the visitors – the secretary only with the settings tick');
+  ok(can({ pastor: true, rector: true, settingsTick: true }) === 'coord,visitors,secretary', '… the Rector with the settings tick: all three');
+  ok(can({ pastor: true }) === 'visitors' && can({ pastor: true, settingsTick: true }) === 'visitors,secretary', 'another Pastor: the visitors, and with the settings tick the secretary – never the coordinator');
+  ok(can({ coord: true }) === 'visitors', 'the coordinator or deputy: the visitors only');
+  ok(can({}) === '' && can(null) === '' && can({ settingsTick: true }) === '' && !V.mayChoose('communion', { admin: true }), 'anyone else, and a job this does not know: none');
+}
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exit(fails ? 1 : 0);

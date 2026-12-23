@@ -12,6 +12,18 @@ Open **Home** or **Me**, find **Know someone who is unwell?** and tap **Tell us*
 telling us and whether they would like a visit, then tap **Send**. It goes to the pastoral care coordinator and the ministers. You
 will not see it again afterwards, and nothing is kept for you to open. If it is urgent, phone the church. You can send 5 a day.
 
+## How do I choose the pastoral care coordinator?
+For: Administrators, Senior Pastor
+Also asked: Choose the coordinator and deputy. Who looks after the care list? Nobody chosen. Who does what. Choose the secretary.
+
+Open **Settings → Pastoral care**. Under **Who does what**, tap **Choose** (or **Change**) beside **Pastoral care coordinator and deputy**,
+and type part of their name. The first person you choose is the coordinator and the second the deputy; to choose someone else, take one
+off with the **×** beside their name first. Only adults who are Church Partners or on the staff are offered. It saves at once, with **Undo**; tap **Done**
+when you are finished. Administrators and the Senior Pastor choose the coordinator and deputy.
+
+The lines below work the same way: **Pastoral visitors** (chosen by Administrators, Pastors and the coordinator) and **Secretary** (chosen by
+Administrators, and by Pastors who may change the church's settings). If you have no button, you see the names only.
+
 ## How do I record a visit?
 For: Pastors, Visitors, Coordinators
 Also asked: Add a visit. Write a visit note. Record a hospital visit.
@@ -59,7 +71,7 @@ For: Pastors
 Also asked: Safeguarding. Keep a care record. Stop records being deleted. Hold.
 
 Safeguarding means keeping people safe, especially children and vulnerable adults. Normally everything about someone’s care is deleted a set
-time after their care ends (up to five years; the church chooses it in **Settings → Pastoral care**). If you tick **Keep everything about this person**
+time after they come off the care list (up to five years; the church chooses it in **Settings → Pastoral care**). If you tick **Keep everything about this person**
 on their card, nothing about them is deleted: not their entry, their visits, their notes or what they need. It stays until a pastor unticks it.
 Tick it when there is a safeguarding concern, a complaint or an investigation, so that the records are still there if they are needed. Only pastors see this box.
 The **i** beside **Keep for safeguarding** says the same.
@@ -73,26 +85,28 @@ Open their card and look under **What they need**. Choose what is needed (**A me
 tap **By when** and pick the day from the calendar; the button then shows the day, and the **×** next to it clears it. A date is not needed.
 The need appears in the list above, where you can give it to a helper and tick it **Done**.
 
-## What do I do when someone's care ends?
+## How do I take someone off the care list?
 For: Pastors, Coordinators
-Also asked: Close their care. Declined. Moved away. Recovered.
+Also asked: Close their care. What do I do when someone's care ends? Declined. Moved away. Recovered.
 
-Open the card and choose **Close their care**, then say why. Closing stops the reminders. Their visitors no longer see the entry, and
-the notes are deleted after the time set in Settings. If you close it as **Asked not to be listed** for a current member, you are asked
-to confirm first, because their records are deleted after 30 days. For someone under 18, check with their parent or guardian.
-Pastors can instead tick **Keep for safeguarding** on the card (see below), so that nothing about the person is deleted until a pastor unticks it.
+Open their card and choose **Take off the care list**, then say why they are coming off the list. Before you confirm, the window says what
+happens: reminders stop, their visitors no longer see their entry, their visits and notes are kept for the time set in Settings, and they can
+be put back on the list. If you choose **Asked not to be listed**, their records are deleted after 30 days instead; for a current member you are
+asked to check first, and for someone under 18, check with their parent or guardian. Pastors can tick **Keep for safeguarding** on the card
+(see above): while it stays on, nothing about the person is deleted.
 
-## Can someone's care be reopened?
+## Can someone be put back on the care list?
 For: Pastors, Coordinators
-Also asked: Reopen their care. Put someone back on the care list. They are unwell again.
+Also asked: Reopen their care. Can someone's care be reopened? They are unwell again.
 
-Yes. On the person's page under **Care**, choose **Add to the care list** (or **Reopen their care**), or find them with **Add someone**.
-Church & Trellis says that their care was closed and why, and the button becomes **Reopen their care**. Choose **How are they?** (it starts at
-the care level their care ended at) and tap **Reopen their care**. Their visits and notes are as they were; name their visitors again on the
-next page. If they had asked not to be on the care list, reopen it only if they now want care, and record their consent again.
-The same happens when you choose **Add to the care list** on a referral, or add someone from the paper list, and their care was closed
-before: nothing is saved until you press **Reopen their care**, and the referral is then linked and marked as dealt with. If someone else
-closes a person's care while you have their entry open, it says "Their care was closed" and why, and offers **Reopen their care**.
+Yes. On the person's page under **Care**, choose **Add to the care list** (or **Put back on the care list**), or find them with **Add someone**.
+Church & Trellis says that they were taken off the care list and why, and the button becomes **Put back on the care list**. Choose **How are they?**
+(it starts at the care level they had) and tap **Put back on the care list**. Their visits and notes are as they were; name their visitors again on the
+next page. If they had asked not to be on the care list, put them back only if they now want care, and record their consent again.
+The same happens when you choose **Add to the care list** on a referral, or add someone from the paper list, and they were taken off the list
+before: nothing is saved until you press **Put back on the care list**, and the referral is then linked and marked as dealt with. If someone else
+takes a person off the care list while you have their entry open, it says "They were taken off the care list" and why, and offers
+**Put back on the care list**.
 
 ## What if I made a mistake in a visit?
 For: Pastors, Visitors, Coordinators
@@ -119,7 +133,7 @@ For: Pastors, Coordinators
 Also asked: Someone is unwell messages. Where do the concerns go.
 
 The **Referrals** tab shows what members have told the church about someone who is unwell. Choose **Contact made** when you have
-spoken to them, or **Add to the care list**. If the person was on the list before and their care was closed, **Reopen their care** opens first;
+spoken to them, or **Add to the care list**. If the person was taken off the list before, **Put back on the care list** opens first;
 if they are already on it, the referral is linked to their entry and their care level stays as it is. The **Concerns** tab shows concerns waiting for the people who may read them. Open one with **Read it**, then mark it dealt with.
 
 ## How do I see and look after my people?
@@ -139,15 +153,16 @@ Also asked: My group. People in my group who are unwell.
 **I visited**. You do not see a pastor’s notes, and you only see someone whose person or next of kin agreed.
 
 ## How do I manage the visitors?
-For: Pastors, Coordinators
-Also asked: Team page. Training. Safeguarding check. Take a break. Paper list.
+For: Administrators, Pastors, Coordinators
+Also asked: Team page. Choose the visitors. Training. Safeguarding check. Take a break. Paper list.
 
-On **Pastoral care → Team** choose **Add a pastoral visitor**. Each visitor shows how many people they have and three dates: **Trained on**,
+Choose who visits under **Settings → Pastoral care → Who does what**: tap **Choose** (or **Change**) beside **Pastoral visitors**. The pastors and
+the coordinator can also choose **Add a pastoral visitor** on **Pastoral care → Team**, where each visitor shows how many people they have and three dates: **Trained on**,
 **Safeguarding check done** and **Check to be renewed by**. They save by themselves. A check past its renewal date is marked in words as well
 as colour. If the list has not arrived yet, a date you type changes only that date (and there is no **Undo**, because Church & Trellis cannot
 know what to put back). To bring in the list you keep on paper, choose **More → Add from the paper list**. The paper list is the church’s own written record of the people it looks after; you type it in once, when you start (the **i** at the top of the dialog says so). Each person leaves the list as
-they are added. Someone already on the care list is named and left as they are, and their **Last visited** is not recorded; someone whose care was
-closed before is named with **Reopen their care** beside them.
+they are added. Someone already on the care list is named and left as they are, and their **Last visited** is not recorded; someone who was taken
+off the list before is named with **Put back on the care list** beside them.
 
 ## How does the communion round work?
 For: Pastors, Coordinators, Communion assistants
@@ -177,9 +192,9 @@ For: Administrators
 Also asked: Concern contacts. How often people are visited. Communion assistants.
 
 Choose how often people at each care level are visited, how many people one visitor should have, saved places such as hospitals (add one,
-rename it in its box, or remove it with the bin button – **Undo** puts it back), the prayer team’s message group, the communion assistants and how long records are kept. The **Who does what** lines show the designated jobs; they are
-chosen under Access and roles. The **concern contacts** are the only people who read a concern about a minister. Once a year Home asks whether the list is still
-right: choose **This list is right**, or **Change the list**. An Administrator who is also a minister cannot change it; a second Administrator is needed.
+rename it in its box, or remove it with the bin button – **Undo** puts it back), the prayer team’s message group, the communion assistants and how long records are kept. Under **Who does what**, choose the coordinator and deputy,
+the visitors and the secretary. The **concern contacts** are the only people who read a concern about a minister. Once a year Home asks whether the list is still
+right: choose **This list is right**, or **Change the list** (while nobody is chosen, **Choose people**). An Administrator who is also a minister cannot change it; a second Administrator is needed.
 
 ## Where do I see how pastoral care is going?
 For: Pastors, Coordinators

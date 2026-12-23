@@ -66,17 +66,17 @@
   function startLevel(pid) { var e = closedEntry(pid); return !e ? 3 : e.levelEnd >= 1 && e.levelEnd <= 4 ? e.levelEnd : e.why === 'bereaved' ? 'b' : e.why === 'other' ? 'o' : 3; }
   function addDialog() {
     var a = V.add || (V.add = { pid: '', level: 3 }), on = {}, was = closedEntry(a.pid), warn = Visits.reopenWarning(was); P.openEntries().forEach(function (e) { on[e.id] = 1; });
-    var title = was ? T('Reopen their care') : T('Add someone to the care list');
+    var title = was ? T('Put back on the care list') : T('Add someone to the care list');
     var inner = !a.pid ? P.field(T('Who is unwell or in need of care?'), '', 'req') + CareUI.finder('vadd', P.people().filter(function (p) { return !on[p.id]; }), 'visits:addpick', {}, null, T('Type part of their name'), { keep: false }) :
       '<div class="v-person">' + H.avatar(P.person(a.pid) || {}, 36) + '<b>' + esc(P.nameOf(a.pid, was)) + '</b><button type="button" class="link" data-act="visits:addother">' + T('Someone else') + '</button></div>' +
-      (was ? '<p class="hint">' + esc(T('Their care was closed: {why}.', { why: P.closedWord(was.closedWhy) })) + ' ' + esc(T('Reopening puts them back on the care list, with their visits and notes as they were. Name their visitors again on the next page.')) + '</p>' : '') +
-      (warn === 'declined' ? '<p class="note bad">' + P.ico('lock', 16) + ' ' + esc(T('They asked not to be on the care list. Reopen only if they have said they would now like care, and record their consent again.')) + '</p>' : '') +
-      (warn === 'died' ? '<p class="note bad">' + P.ico('alert', 16) + ' ' + esc(T('Their care was closed because they died. Reopen only if that was a mistake.')) + '</p>' : '') +
+      (was ? '<p class="hint">' + esc(T('They were taken off the care list: {why}.', { why: P.closedWord(was.closedWhy) })) + ' ' + esc(T('This puts them back on the care list, with their visits and notes as they were. Name their visitors again on the next page.')) + '</p>' : '') +
+      (warn === 'declined' ? '<p class="note bad">' + P.ico('lock', 16) + ' ' + esc(T('They asked not to be on the care list. Put them back only if they have said they would now like care, and record their consent again.')) + '</p>' : '') +
+      (warn === 'died' ? '<p class="note bad">' + P.ico('alert', 16) + ' ' + esc(T('They were taken off the care list because they died. Put them back only if that was a mistake.')) + '</p>' : '') +
       '<div class="field"><span>' + T('How are they?') + '</span>' + P.chips('addlevel', LEVELS.map(function (l) { return [String(l[0]), T(l[1])]; }).concat([['b', T('Bereaved')], ['o', T('Other')]]), String(a.level), 'visits:addset') + '</div>' +
       (a.failed ? '<p class="note bad">' + P.ico('alert', 16) + ' ' + esc(P.failText(a.failed)) + '</p><div class="btns"><button type="button" class="btn" data-act="visits:addretry">' + T('Try again') + '</button></div>' : '') +
       '<p class="hint">' + T('You can add where they are, who visits and everything else on the next page.') + '</p>';
     H.modal(H.dialogHead(title) + '<div class="dlg-body">' + inner + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-      (a.pid ? '<button type="button" class="btn primary" data-act="visits:addgo"' + (a.looking || a.failed || a.saving ? ' disabled' : '') + '>' + (was ? T('Reopen their care') : T('Add to the care list')) + '</button>' : '') + '</div>', title);
+      (a.pid ? '<button type="button" class="btn primary" data-act="visits:addgo"' + (a.looking || a.failed || a.saving ? ' disabled' : '') + '>' + (was ? T('Put back on the care list') : T('Add to the care list')) + '</button>' : '') + '</div>', title);
   }
   function addGo() {
     var a = V.add; if (!a || !a.pid || a.looking || a.failed || a.saving) return; var p = P.person(a.pid), lv = a.level, was = closedEntry(a.pid), r = a.refId && S.get('careRefs', a.refId);
@@ -201,23 +201,23 @@
   function holdPart(e) {
     if (!S.careWho().pastor) return '';
     var why = T('Safeguarding means keeping people safe, especially children and vulnerable adults.') + ' ' +
-      T('Normally everything about someone’s care is deleted a set time after their care ends (up to five years; the church chooses it in Settings → Pastoral care).') + ' ' +
+      T('Normally everything about someone’s care is deleted a set time after they come off the care list (up to five years; the church chooses it in Settings → Pastoral care).') + ' ' +
       T('If you tick this box, nothing about this person is deleted: not their entry, their visits, their notes or what they need. It stays until a pastor unticks it.') + ' ' +
       T('Tick it when there is a safeguarding concern, a complaint or an investigation, so that the records are still there if they are needed.') + ' ' +
       T('Only pastors can see this box.');
     return '<section class="v-sec"><h3>' + esc(T('Keep for safeguarding')) + ' ' + H.tip(why) + '</h3><label class="check"><input type="checkbox" data-act="visits:hold" data-id="' + esc(e.id) + '"' + (e.hold ? ' checked' : '') + '><span><b>' + T('Keep everything about this person') + '</b><small>' + T('Nothing about them is deleted, ever, until a pastor unticks this.') + '</small></span></label></section>';
   }
-  /** A closed entry: why, and Reopen their care for those who may. */
+  /** A closed entry: why, and Put back on the care list for those who may. */
   function closedBody(pid, why) {
-    return '<p class="muted">' + esc(T('Their care was closed: {why}.', { why: P.closedWord(why) })) + '</p>' +
-      (Visits.team(S.careWho()) && H.can('visits.list') ? '<div class="btns"><button type="button" class="btn" data-act="visits:reopen" data-id="' + esc(pid) + '">' + P.ico('heart', 16) + T('Reopen their care') + '</button></div>' : '');
+    return '<p class="muted">' + esc(T('They were taken off the care list: {why}.', { why: P.closedWord(why) })) + '</p>' +
+      (Visits.team(S.careWho()) && H.can('visits.list') ? '<div class="btns"><button type="button" class="btn" data-act="visits:reopen" data-id="' + esc(pid) + '">' + P.ico('heart', 16) + T('Put back on the care list') + '</button></div>' : '');
   }
   function entryBody(pid) {
     var e = P.entry(pid);
     if (!e) { var shut = V.shut && V.shut[pid]; return shut !== undefined ? closedBody(pid, shut) : '<p class="muted">' + T('This person is no longer on the care list.') + '</p>'; }   // shut: the reason from the store's refusal – a closed entry is no longer on this phone
     if (e.open === false) return closedBody(pid, e.closedWhy);
     return '<div class="v-entry">' + levelPart(e) + wherePart(e) + visitorsPart(e) + groupPart(e) + switchesPart(e) + datesPart(e) + needsPart(e) + consentPart(e) + holdPart(e) +
-      '<div class="v-entry-foot"><button type="button" class="btn" data-act="visits:record" data-id="' + esc(pid) + '">' + P.ico('plus', 18) + T('Record a visit') + '</button><span class="grow"></span><button type="button" class="btn quiet" data-act="visits:closeask" data-id="' + esc(pid) + '">' + T('Close their care') + '</button></div></div>';
+      '<div class="v-entry-foot"><button type="button" class="btn" data-act="visits:record" data-id="' + esc(pid) + '">' + P.ico('plus', 18) + T('Record a visit') + '</button><span class="grow"></span><button type="button" class="btn quiet" data-act="visits:closeask" data-id="' + esc(pid) + '">' + T('Take off the care list') + '</button></div></div>';
   }
   function openEntry(pid) {
     var e = P.entry(pid); if (V.shut) delete V.shut[pid]; V.kinEdit = {}; V.need = null;
@@ -238,23 +238,30 @@
     redrawEntry(pid); H.render();
   }
 
-  /* ---------- closing ---------- */
+  /* ---------- closing ("Take off the care list") ---------- */
+  /** What happens next, in the words of what the store and the sweep really do (Store.careClose, Visits.sweep): a held entry is never
+   *  deleted; "Asked not to be listed" goes after 30 days; anything else is kept for visitsKeep months and can be put back. */
+  function closeWords(e, why) {
+    return T('Reminders stop, and their visitors no longer see their entry.') + ' ' + (e && e.hold ? T('Nothing is deleted while Keep for safeguarding stays on. They can be put back on the list.') :
+      why === 'declined' ? T('Their records are deleted after 30 days.') : T('Their visits and notes are kept for the time set in Settings, and they can be put back on the list.'));
+  }
   function closeAsk(pid) {
-    var cur = V.closeWhy || '';
-    H.modal(H.dialogHead(T('Close their care'), P.nameOf(pid)) + '<div class="dlg-body"><p>' + T('Why is their care ending?') + '</p>' + P.chips('why', Visits.CLOSED_WHY.map(function (w) { return [w, P.closedWord(w)]; }), cur, 'visits:closewhy') +
-      '<p class="hint">' + T('Closing stops the reminders. Their visitors will no longer see this entry, and the notes are deleted after the time chosen in Settings.') + '</p></div>' +
-      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" data-act="visits:closego" data-id="' + esc(pid) + '"' + (cur ? '' : ' disabled') + '>' + T('Close their care') + '</button></div>', T('Close their care'));
+    var cur = V.closeWhy || '', title = T('Take {name} off the care list?', { name: P.nameOf(pid) });
+    H.modal(H.dialogHead(title) + '<div class="dlg-body"><p>' + T('Why are they coming off the list?') + '</p>' + P.chips('why', Visits.CLOSED_WHY.map(function (w) { return [w, P.closedWord(w)]; }), cur, 'visits:closewhy') +
+      '<p class="hint v-off-what">' + esc(closeWords(P.entry(pid), cur)) + '</p></div>' +
+      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" data-act="visits:closego" data-id="' + esc(pid) + '"' + (cur ? '' : ' disabled') + '>' + T('Take off the care list') + '</button></div>', title);
   }
   function confirmDeclined(pid, kind) {
     var child = (P.person(pid) || {}).familyRole === 'child';
-    var text = kind === 'member' ? (child ? T('This person is a current member. Closing their care as declined deletes their records after 30 days. Please check that they really want this (or their parent or guardian).') : T('This person is a current member. Closing their care as declined deletes their records after 30 days. Please check that they really want this.'))
-      : (child ? T('Closing this person’s care as declined deletes their records after 30 days. Please check that this is really what they want (or their parent or guardian).') : T('Closing this person’s care as declined deletes their records after 30 days. Please check that this is really what they want.'));
-    H.modal(H.dialogHead(T('Please check first'), P.nameOf(pid)) + '<div class="dlg-body"><p>' + esc(text) + '</p></div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
+    var text = kind === 'member' ? (child ? T('This person is a current member. Taking them off the care list as “Asked not to be listed” deletes their records after 30 days. Please check that they really want this (or their parent or guardian).') : T('This person is a current member. Taking them off the care list as “Asked not to be listed” deletes their records after 30 days. Please check that they really want this.'))
+      : (child ? T('Taking this person off the care list as “Asked not to be listed” deletes their records after 30 days. Please check that this is really what they want (or their parent or guardian).') : T('Taking this person off the care list as “Asked not to be listed” deletes their records after 30 days. Please check that this is really what they want.'));
+    H.modal(H.dialogHead(T('Please check first'), P.nameOf(pid)) + '<div class="dlg-body"><p>' + esc(text) + '</p>' + ((P.entry(pid) || {}).hold ? '<p class="note info">' + esc(T('Nothing is deleted while Keep for safeguarding stays on. They can be put back on the list.')) + '</p>' : '') + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
       '<button type="button" class="btn primary" data-act="visits:declinego" data-id="' + esc(pid) + '">' + T('Confirm') + '</button></div>', T('Please check first'));
   }
   function closeGo(pid, why, confirmed) {
+    var name = P.nameOf(pid);   // before: a closed entry leaves this phone
     return S.careClose(pid, why, confirmed ? { confirmed: true } : undefined).then(function () {
-      V.closeWhy = ''; H.closeModal(); H.toast(T('Their care is closed.'));
+      V.closeWhy = ''; H.closeModal(); H.toast(T('{name} is off the care list.', { name: name }));
       return P.whenHeld(function () { var x = P.entry(pid); return !x || x.open === false; }, 3000);
     }).then(function () { H.render(); }, function (e) { if (e && e.code === 'needs-confirm') { confirmDeclined(pid, e.kind); return; } P.fail(e); });
   }

@@ -1,5 +1,6 @@
 /* Church & Trellis – Pastoral care: Settings → Pastoral care (the times for each care level, the visitor load, saved places, communion assistants, the
- * prayer team's message group, "not visited in N months", the map, how long records are kept), the Designated jobs lines, the concern contacts
+ * prayer team's message group, "not visited in N months", the map, how long records are kept), Who does what (the coordinator and deputy, the
+ * visitors and the secretary, chosen right there), the concern contacts
  * ("This list is right", changing the list) and the Home card when that list is 12 months old. Every setting saves by itself through
  * Store.setSettings; the concern contacts only through Store.careConcernSave / careConcernOk (Administrators; never someone who is also a pastor:
  * the rules refuse it). Words: js/i18n/visits.js. */
@@ -64,16 +65,88 @@
     var s = st(), map = s.visitsMap || 'on';
     return section(T('Other settings'), '', P.field(T('“Not visited in a while” after (months)'), '<input type="number" min="1" max="36" data-vs="months" value="' + esc(s.visitsMonths || 6) + '">', '', T('The church’s own list of households nobody has visited for this long.')) +
       '<div class="field"><span>' + esc(T('The map')) + '</span>' + P.chips('map', [['on', T('Show places')], ['area', T('Area only')], ['off', T('No map')]], map, 'visits:setmap') + '<small class="hint">' + esc(T('Area only shows a spot about a kilometre away, never the house.')) + '</small></div>' +
-      P.field(T('Keep records for (months, up to 60)'), '<input type="number" min="6" max="60" data-vs="keep" value="' + esc(s.visitsKeep || 60) + '">', '', T('After this, closed entries, their visits and notes are deleted. Anything kept for safeguarding stays until a pastor lets it go.')));
+      P.field(T('Keep records for (months, up to 60)'), '<input type="number" min="6" max="60" data-vs="keep" value="' + esc(s.visitsKeep || 60) + '">', '', T('This long after someone comes off the care list, their entry, visits and notes are deleted. Anything kept for safeguarding stays until a pastor lets it go.')));
   }
 
-  /* ---------- Designated jobs and the concern contacts ---------- */
-  function jobsPart() {
-    var s = st(), line = function (label, ids) { return '<div class="v-job"><b>' + esc(label) + '</b><span>' + (ids && ids.length ? esc(names(ids).join(', ')) : '<i>' + esc(T('Nobody chosen')) + '</i>') + '</span></div>'; };
-    return section(T('Who does what'), T('These are chosen under Access and roles → Designated jobs.'),
-      line(T('Pastoral care coordinator and deputy'), s.careCoordIds) + line(T('Pastoral visitors'), (s.carers || {}).visits) + line(T('Secretary'), s.secretaryIds) +
-      '<p><a class="btn small" href="#/settings/access">' + esc(T('Open Designated jobs')) + '</a></p>');
+  /* ---------- Who does what: the coordinator and deputy, the pastoral visitors and the secretary ---------- */
+  /** label: on the page; title and does: in the window; who: said on the page to someone who may not choose, while nobody is chosen. */
+  function jobInfo(job) {
+    if (job === 'coord') return { label: T('Pastoral care coordinator and deputy'), title: T('Pastoral care coordinator and deputy'),
+      does: T('They look after the whole care list: they see everyone on it, every visit date and need, and the notes marked Team.'),
+      who: T('An Administrator or the Senior Pastor chooses them.') };
+    if (job === 'visitors') return { label: T('Pastoral visitors'), title: T('Pastoral visitors'),
+      does: T('They visit the people they are named for, and see only those people’s entry, needs, visit dates and Team notes.'),
+      who: T('An Administrator, a Pastor or the coordinator chooses them.') };
+    return { label: T('Secretary'), title: T('Church secretary'),
+      does: T('They see the Seriously ill list and the dates of visits to the people on it, but no notes.'),
+      who: T('An Administrator, or a Pastor who may change the church’s settings, chooses them.') };
   }
+  function jobIds(job) {
+    return job === 'coord' ? Access.holders('careCoord', st()) : job === 'secretary' ? Access.holders('secretary', st()) : (st().carers || {}).visits || [];
+  }
+  /** Who may choose is Visits.mayChoose (as the rules allow); nobody while viewing as someone else. */
+  function mayChoose(job) {
+    if (S.preview()) return false;
+    return Visits.mayChoose(job, { admin: S.isAdmin(), pastor: S.isPastor(), rector: S.isRector(), coord: Visits.coord(S.careWho()), settingsTick: H.can('settings.manage') });
+  }
+  function jobsPart() {
+    var line = function (job) {
+      var j = jobInfo(job), ids = jobIds(job), can = mayChoose(job), word = ids.length ? T('Change') : T('Choose');
+      return '<div class="v-who" data-job="' + job + '"><div class="v-who-text"><b>' + esc(j.label) + '</b><span>' + (ids.length ? esc(names(ids).join(', ')) : '<i>' + esc(T('Nobody chosen')) + '</i>') + '</span>' +
+        (!can && !ids.length ? '<small class="hint">' + esc(j.who) + '</small>' : '') + '</div>' +
+        (can ? '<button type="button" class="btn' + (ids.length ? ' quiet' : '') + '" data-act="visits:jobopen" data-job="' + job + '" aria-label="' + esc(word + ': ' + j.label) + '">' + esc(word) + '</button>' : '') + '</div>';
+    };
+    return section(T('Who does what'), '', line('coord') + line('visitors') + line('secretary'));
+  }
+  /** Who is offered for a job. The coordinator and deputy: adults who are Church Partners (or on the staff, as everywhere:
+   *  Msg.partnerLevel). Visitors: the same people as the Team tab. The secretary: the same people as under Designated jobs. */
+  function offered(job, have) {
+    if (job === 'secretary') return S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.binnedAt && !p.mergedInto && !have[p.id]; });
+    var l = P.people().filter(function (p) { return !have[p.id]; });
+    return job === 'coord' ? l.filter(function (p) { return Msg.partnerLevel(p) && p.familyRole !== 'child' && !Access.under18(p, P.day()); }) : l;
+  }
+  function jobDialog(job) {
+    if (!mayChoose(job)) return;
+    var j = jobInfo(job), ids = jobIds(job), have = {}; ids.forEach(function (x) { have[x] = 1; });
+    var rows = ids.map(function (id, i) {
+      var name = P.nameOf(id);
+      return '<div class="v-pick">' + H.avatar(P.person(id) || {}, 32) + '<span class="v-pick-name"><b>' + esc(name) + '</b>' + (job === 'coord' ? '<small>' + esc(i ? T('Deputy') : T('Coordinator')) + '</small>' : '') + '</span>' +
+        '<button type="button" class="icon-btn ghost" data-act="visits:jobout" data-job="' + job + '" data-id="' + esc(id) + '" aria-label="' + esc(T('Take {name} off', { name: name })) + '">' + H.icon(H.ICON.x, 18) + '</button></div>';
+    }).join('');
+    var full = job === 'coord' && ids.length >= 2;
+    var html = H.dialogHead(j.title, j.does) + '<div class="dlg-body v-choose" data-v-job="' + job + '">' +
+      (job === 'coord' ? '<p class="hint">' + esc(T('The first is the coordinator, the second the deputy. Only adults who are Church Partners or on the staff are offered.')) + '</p>' : '') +
+      (rows || '<p class="v-none"><i>' + esc(T('Nobody chosen')) + '</i></p>') +
+      (full ? '<p class="note info">' + esc(T('Take one off first to choose someone else.')) + '</p>' :
+        CareUI.finder('vjob', offered(job, have), 'visits:jobadd', { job: job }, null, T('Type part of their name'), { keep: false })) +
+      '</div><div class="dlg-foot"><button type="button" class="btn primary" data-act="hub:close">' + P.ico('check', 16) + esc(T('Done')) + '</button></div>';
+    H.modal(html, j.title);
+    // never start on a ×: the name box while nobody is chosen, otherwise Done (on a phone that also keeps the keyboard away)
+    var at = document.querySelector(ids.length ? '#modal .dlg-foot .btn' : '#modal .cg-q'); if (at) at.focus();
+  }
+  /** Save who holds a job at once, show it (the line behind the window too) and offer Undo. Only the settings: never careTeam (the
+   *  rules refuse an Administrator without a care job there, and the Team tab copes with a visitor who has no record yet). */
+  function setJob(job, ids, said, what) {
+    var was = jobIds(job).slice();
+    var write = function (list, log) {
+      var c = {};
+      if (job === 'visitors') c.carers = Object.assign({}, st().carers || {}, { visits: list });   // every other key in carers stays
+      else c[job === 'coord' ? 'careCoordIds' : 'secretaryIds'] = list;
+      S.setSettings(c, log);
+      H.render();
+      var open = document.querySelector('#modal [data-v-job]'); if (open) jobDialog(open.getAttribute('data-v-job'));
+    };
+    write(ids, what);
+    if (JSON.stringify(jobIds(job)) !== JSON.stringify(ids)) return;   // not saved (view only): the store has said why
+    P.say(said, function () { write(was, what + ' (undone)'); return Promise.resolve(); });
+  }
+  function jobWhat(job, id, added) {
+    if (job === 'visitors') return added ? 'A pastoral visitor was appointed' : 'A pastoral visitor was taken off the team';
+    var who = P.nameOf(id), j = job === 'coord' ? 'pastoral care coordinator or deputy' : 'Church secretary';
+    return who + (added ? ' is now a ' : ' is no longer a ') + j;
+  }
+
+  /* ---------- the concern contacts ---------- */
   function confirmedWord() {
     var ok = st().careConcernOk, on = ok && ok.on ? String(ok.on) : '';
     return on.length === 8 ? T('The list was last checked on {d}.', { d: H.fmt(on.slice(0, 4) + '-' + on.slice(4, 6) + '-' + on.slice(6), true) }) : T('The list has not been checked yet.');
@@ -82,7 +155,8 @@
     var ids = st().careConcernIds || [], can = mayChangeContacts(), pastorAdmin = H.can('*') && S.careWho().pastor;
     return section(T('The concern contacts'), T('They are the only people who read a concern about a minister. No minister sees it.'),
       '<div class="v-job"><b>' + esc(T('Now')) + '</b><span>' + (ids.length ? esc(names(ids).join(', ')) : '<i>' + esc(T('Nobody chosen')) + '</i>') + '</span></div><p class="hint">' + esc(confirmedWord()) + '</p>' +
-      (can ? '<div class="btns"><button type="button" class="btn primary" data-act="visits:ccok">' + P.ico('check', 16) + esc(T('This list is right')) + '</button><button type="button" class="btn" data-act="visits:ccchange">' + esc(T('Change the list')) + '</button></div>' :
+      (can ? '<div class="btns">' + (ids.length ? '<button type="button" class="btn primary" data-act="visits:ccok">' + P.ico('check', 16) + esc(T('This list is right')) + '</button><button type="button" class="btn" data-act="visits:ccchange">' + esc(T('Change the list')) + '</button>' :
+        '<button type="button" class="btn primary" data-act="visits:ccchange">' + esc(T('Choose people')) + '</button>') + '</div>' :
         pastorAdmin ? '<p class="note info">' + esc(T('You are an Administrator and a minister, so you cannot change this list: no minister may. A church whose only Administrator is a minister needs a second Administrator for this.')) + '</p>' :
         '<p class="hint">' + esc(T('Only an Administrator who is not a minister can change this list.')) + '</p>'));
   }
@@ -127,6 +201,16 @@
     },
     commadd: function (el) { var l = (st().communionIds || []).concat([el.dataset.id]); put('communionIds', l, st().communionIds || [], T('{name} can use the communion round.', { name: P.nameOf(el.dataset.id) })); },
     commoff: function (el) { put('communionIds', (st().communionIds || []).filter(function (x) { return x !== el.dataset.id; }), st().communionIds || [], T('Saved.')); },
+    jobopen: function (el) { jobDialog(el.dataset.job); },
+    jobadd: function (el) {
+      var job = el.dataset.job, id = el.dataset.id, ids = jobIds(job);
+      if (!mayChoose(job) || ids.indexOf(id) >= 0 || (job === 'coord' && ids.length >= 2)) return;
+      setJob(job, ids.concat([id]), T('{name} added', { name: P.nameOf(id) }), jobWhat(job, id, true));
+    },
+    jobout: function (el) {
+      var job = el.dataset.job, id = el.dataset.id; if (!mayChoose(job)) return;
+      setJob(job, jobIds(job).filter(function (x) { return x !== id; }), T('Saved.'), jobWhat(job, id, false));
+    },
     ccok: function () { S.careConcernOk().then(function () { P.say(T('Thank you. The list is marked as right.')); return P.whenHeld(function () { return !checkDue(); }, 2500); }).then(function () { H.render(); }, P.fail); },
     ccchange: function () { V.cc = (st().careConcernIds || []).slice(); V.ccAsk = false; ccDialog(); },
     ccadd: function (el) { V.cc = V.cc || []; if (V.cc.length < 5 && V.cc.indexOf(el.dataset.id) < 0) V.cc.push(el.dataset.id); V.ccAsk = false; ccDialog(); },

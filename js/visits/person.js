@@ -18,10 +18,10 @@
     var il = !e && illOf(p.id);
     var sum = il ? '<p class="v-sum"><b>' + esc(P.levelWord(il.level)) + '</b> · ' + esc(P.whereWord(il.where || 'home')) + (il.since ? ' · ' + esc(T('Since {d}', { d: H.fmt(il.since, true) })) : '') + '</p><p class="v-sum">' + esc(il.last ? T('Last visited {d}', { d: H.fmt(il.last, true) }) : T('Not visited yet')) + '</p>'
       : e && e.open ? '<p class="v-sum"><b>' + esc(P.levelName(e.level)) + '</b>' + (e.level ? ' · ' + esc(P.levelWord(e.level)) : ' · ' + esc(P.whyWord(e.why))) + ' · ' + esc(P.whereWord(e.where || 'home')) + '</p><p class="v-sum">' + P.dueBit(e) + '</p>'
-      : e ? '<p class="hint">' + esc(T('Their care was closed: {why}.', { why: P.closedWord(e.closedWhy) })) + '</p>' : '<p class="hint">' + T('They are not on the care list.') + '</p>';
+      : e ? '<p class="hint">' + esc(T('They were taken off the care list: {why}.', { why: P.closedWord(e.closedWhy) })) + '</p>' : '<p class="hint">' + T('They are not on the care list.') + '</p>';
     var btns = (Visits.mayRecord(w, p.id, e) ? '<button type="button" class="btn small primary" data-act="visits:record" data-id="' + esc(p.id) + '">' + P.ico('plus', 16) + T('Record a visit') + '</button>' : '') +
       (e && e.open && Visits.canSeeEntry(w, e) && Visits.team(w) ? '<button type="button" class="btn small" data-act="visits:entry" data-id="' + esc(p.id) + '">' + T('Their care list entry') + '</button>' : '') +
-      (!(e && e.open) && Visits.team(w) && H.can('visits.list') ? (e ? '<button type="button" class="btn small" data-act="visits:reopen" data-id="' + esc(p.id) + '">' + P.ico('heart', 16) + T('Reopen their care') + '</button>'
+      (!(e && e.open) && Visits.team(w) && H.can('visits.list') ? (e ? '<button type="button" class="btn small" data-act="visits:reopen" data-id="' + esc(p.id) + '">' + P.ico('heart', 16) + T('Put back on the care list') + '</button>'
         : '<button type="button" class="btn small" data-act="visits:addthis" data-id="' + esc(p.id) + '">' + P.ico('plus', 16) + T('Add to the care list') + '</button>') : '') +
       (!st ? '<button type="button" class="btn small" data-act="visits:timeline" data-id="' + esc(p.id) + '">' + P.ico('clock', 16) + T('Show their visits') + '</button>' : '');
     return '<section class="panel v-care-panel" id="v-care-' + esc(p.id) + '">' + head + sum + '<div class="btns">' + btns + '</div>' + (st ? timeline(p.id, st) : '') + '</section>';

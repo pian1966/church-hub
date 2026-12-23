@@ -72,10 +72,10 @@ Everything about access is on one page: **Settings → Access and roles**. From 
 1. **Who can do what** – a card for each kind of person (Administrator, Senior Pastor, Pastors, Roster coordinators,
    Children's ministry, Church Partners, attendees): what they **see** and what they **can** do, in plain words, how many
    people have it (tap the number to see who), **View as** to see Church & Trellis as they do, and **Change**.
-2. **Jobs in one part of the app** – carers, Midweek Group leaders, keepers, librarians, the church secretary for roster
-   replies and the Council: who they are, and where each is chosen.
+2. **Jobs in one part of the app** – carers, Midweek Group leaders, keepers, the pastoral care coordinator, deputy and visitors, librarians,
+   the church secretary for roster replies and the Council: who they are, and where each is chosen.
    **Designated jobs** – choose the **Children's ministers** and the **Church secretary** here, by name (type part of a name to
-   add someone; **✕** takes them out). They need not be on the staff, and their access stays as it is. Today they are used for
+   add someone; **✕** takes them out; the Church secretary can also be chosen under **Settings → Pastoral care**). They need not be on the staff, and their access stays as it is. Today they are used for
    one thing: when someone under 18 writes to the librarians, the message also goes to the children's ministers – or, if
    there are none, the church secretary; if neither, the Senior Pastor.
 3. **Other people's contact details** – tick which details (mobile, email, home address, spouse) each kind of access sees of

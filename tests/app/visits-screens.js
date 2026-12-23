@@ -163,10 +163,17 @@ module.exports = async function (ctx) {
   t = await s.page.textContent('#v-entry');
   check(/would now visit 7 people/.test(t), 'naming a visitor who already has six people shows a gentle warning, and it is still up to the pastor' + (JSON.stringify(await s.denied())));
   check(await wide(s), 'the entry fits at 390 px');
+  check(await s.page.locator('#v-entry [data-act="visits:closeask"]').innerText() === 'Take off the care list', 'the button on an entry says Take off the care list');
   await s.page.click('#v-entry [data-act="visits:closeask"]'); await s.page.waitForTimeout(300);
   t = await s.page.textContent('#modal');
-  check(/Why is their care ending/.test(t) && /Asked not to be listed/.test(t), 'closing asks for a reason');
+  const kaviName = await s.page.evaluate(() => Hub.name(Store.get('people', 'p20')));
+  check(/Why are they coming off the list\?/.test(t) && /Asked not to be listed/.test(t) && t.includes('Take ' + kaviName + ' off the care list?'), 'taking someone off the care list asks why, in a window that names them');
+  check(/Reminders stop, and their visitors no longer see their entry\. Their visits and notes are kept for the time set in Settings, and they can be put back on the list\./.test(t) && !/30 days/.test(t), '… and says what happens, before the buttons');
+  check(await s.page.locator('#modal [data-act="visits:closego"]').innerText() === 'Take off the care list' && await s.page.locator('#modal [data-act="visits:closego"]').isDisabled(), '… the main button says Take off the care list, and waits for a reason');
   await s.page.click('[data-act="visits:closewhy"][data-v="declined"]'); await s.page.waitForTimeout(200);
+  t = await s.page.textContent('#modal'); await shot(s, 'take-off-declined');
+  check(/Their records are deleted after 30 days\./.test(t) && !/kept for the time set in Settings/.test(t), '… for "Asked not to be listed" it says their records are deleted after 30 days');
+  check(await wide(s), '… and the window fits at 390 px');
   await s.page.click('[data-act="visits:closego"]'); await s.page.waitForTimeout(700);
   t = await s.page.textContent('#modal'); d = await s.docsNow();
   check(/Please check first/.test(t) && d['care/p20'] && d['care/p20'].open !== false, 'closing as declined asks the pastor to confirm, and nothing has changed yet');
@@ -289,7 +296,7 @@ module.exports = async function (ctx) {
   await s.go('people/p/p20'); await s.page.waitForTimeout(700);
   await s.page.click('#v-care-p20 [data-act="visits:addthis"], #v-care-p20 [data-act="visits:reopen"]'); await s.page.waitForTimeout(800);
   t = await s.page.textContent('#modal') || ''; await shot(s, 'reopen');
-  check(/Reopen their care/.test(t) && /Their care was closed: Recovered/.test(t), 'on their page, the pastor reopens their care: the dialog says it was closed and why');
+  check(/Put back on the care list/.test(t) && /They were taken off the care list: Recovered/.test(t), 'on their page, the pastor puts them back on the care list: the dialog says they were taken off and why');
   await s.page.click('[data-act="visits:addgo"]'); await s.settle(); await s.page.waitForTimeout(800); d = await s.docsNow();
   const re = d['care/p20'] || {};
   check(re.open === true && !re.closedWhy && !re.closedAt && !re.closedBy && re.times === 1 && re.level === 3 && !!d['careDue/p20'],
@@ -321,6 +328,113 @@ module.exports = async function (ctx) {
   await s.page.click('.v-concern-card [data-act="visits:ccok"]'); await s.settle(); await s.page.waitForTimeout(600); d = await s.docsNow();
   check(d['settings/church'] && d['settings/church'].careConcernOk && d['settings/church'].careConcernOk.on >= Number(today.replace(/-/g, '')), '"This list is right" records the check' + JSON.stringify(await s.denied()));
   check(!s.errs.length, 'no errors on the new screens' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+
+  // ================= Settings → Pastoral care → Who does what: choose the people there and then (step pastoral-choose-people) =================
+  console.log('  Who does what:');
+  const who = JSON.parse(JSON.stringify(seed));   // nobody chosen for any care job; carers holds other keys that must stay as they are
+  who['settings/church'] = Object.assign({}, who['settings/church'], { careCoordIds: [], carers: { visits: [], hospital: ['p03'], lifts: ['p04'] }, secretaryIds: [], careConcernIds: [], pastorCan: ['settings'] });
+  const line = job => '.v-who[data-job="' + job + '"]';
+  const lineText = async (x, job) => (await x.page.textContent(line(job))) || '';
+  const openJob = async (x, job) => { await x.page.click(line(job) + ' [data-act="visits:jobopen"]'); await x.page.waitForSelector('#modal [data-v-job="' + job + '"]'); };
+  const hits = async (x, q) => { await x.page.fill('#modal .cg-q[data-for="vjob"]', q); await x.page.waitForTimeout(400); return x.page.locator('#modal .cg-hits[data-for="vjob"] .cg-pick').count(); };
+  const choose = async (x, q) => { await pick(x, 'vjob', q); await x.settle(); await x.page.waitForTimeout(200); };
+  const church = async x => (await x.docsNow())['settings/church'];
+  const done = async x => { await x.page.click('#modal .dlg-foot [data-act="hub:close"]'); await x.page.waitForTimeout(200); };
+  const tall = (x, sel) => x.page.evaluate(q => Array.from(document.querySelectorAll(q)).map(e => { const r = e.getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }), sel);
+
+  // an Administrator with no care job, on a phone
+  s = await session('linda.pillay@example.com', who, phone); await s.page.waitForTimeout(300); await s.go('settings/visits'); await s.page.waitForTimeout(700); t = await s.text(); await shot(s, 'who-nobody');
+  check((await s.page.locator('.v-who').count()) === 3 && (await s.page.locator('.v-who [data-act="visits:jobopen"]').allInnerTexts()).join() === 'Choose,Choose,Choose' && /Nobody chosen/.test(await lineText(s, 'coord')), 'each of the three jobs says Nobody chosen and has its own Choose button');
+  check(!/chosen under|Open Designated jobs/.test(t) && await s.page.locator('.v-settings a[href="#/settings/access"]').count() === 0, '… and nobody is sent to another page to choose');
+  check(await s.page.locator('[data-act="visits:ccchange"]').innerText() === 'Choose people' && await s.page.locator('[data-act="visits:ccok"]').count() === 0, 'with no concern contacts the button says Choose people, and there is no "This list is right" yet');
+  await s.page.click('[data-act="visits:ccchange"]'); await s.page.waitForSelector('.cg-q[data-for="vcc"]');
+  check(true, '… and it opens the window for choosing them'); await s.page.click('[data-act="visits:ccclose"]'); await s.page.waitForTimeout(200);
+
+  await openJob(s, 'coord'); t = await s.page.textContent('#modal'); await shot(s, 'who-coord-empty');
+  check(/Pastoral care coordinator and deputy/.test(t) && /They look after the whole care list/.test(t) && /Only adults who are Church Partners or on the staff are offered/.test(t), 'the window says what the job does and who is offered');
+  check(await hits(s, 'jason nai') === 0 && await hits(s, 'liam jac') === 0 && await hits(s, 'tim jac') === 1, 'someone who is not a Church Partner, and a child, are not offered as coordinator');
+  check((await tall(s, '#modal .cg-q, #modal .cg-pick, #modal .dlg-foot .btn, #modal .dlg-h .x')).every(h => h >= 44), '… the name box, the names, Done and the close cross are at least 44 pixels to tap');
+  await choose(s, 'tim jac');
+  let c = await church(s);
+  check((c.careCoordIds || []).join() === 'p14' && /Tim Jacobs/.test(await lineText(s, 'coord')) && await s.page.locator(line('coord') + ' [data-act="visits:jobopen"]').innerText() === 'Change', 'choosing saves at once, and the line behind shows the name, with Change' + JSON.stringify(await s.denied()));
+  check(/Coordinator/.test(await s.page.textContent('#modal .v-pick')), '… the first one is labelled Coordinator');
+  await choose(s, 'sam pet'); c = await church(s); await shot(s, 'who-coord-two');
+  check((c.careCoordIds || []).join() === 'p14,p19' && /Deputy/.test(await s.page.textContent('#modal .v-pick >> nth=1')) && /Tim Jacobs, Sam Peters/.test(await lineText(s, 'coord')), 'the second is the deputy');
+  check(await s.page.locator('#modal .cg-q').count() === 0 && /Take one off first to choose someone else\./.test(await s.page.textContent('#modal')), 'with two chosen there is no name box, and it says to take one off first');
+  await s.page.evaluate(() => { const b = document.createElement('button'); b.setAttribute('data-act', 'visits:jobadd'); b.dataset.job = 'coord'; b.dataset.id = 'p20'; b.textContent = 'x'; document.querySelector('#modal .dlg-body').appendChild(b); b.click(); });
+  await s.settle(); c = await church(s);
+  check((c.careCoordIds || []).join() === 'p14,p19', 'a third coordinator cannot be added');
+  check((await tall(s, '#modal .v-pick .icon-btn, #v-undo .btn, #v-undo .icon-btn, .v-who .btn')).every(h => h >= 44), 'the × beside each name, the Undo bar and the Change buttons are at least 44 pixels to tap');
+  check(await s.page.evaluate(() => { const a = document.getElementById('v-undo').getBoundingClientRect(), b = document.querySelector('#modal .dlg-foot .btn').getBoundingClientRect(); return b.bottom <= a.top || b.top >= a.bottom; }), '… and the Undo bar does not cover Done');
+  check(await wide(s), 'the window fits at 390 px');
+  await s.page.evaluate(() => { document.documentElement.dataset.mode = 'dark'; }); await shot(s, 'who-coord-two-dark'); await s.page.evaluate(() => { delete document.documentElement.dataset.mode; });
+  await s.page.click('#v-undo [data-v-undo]'); await s.settle(); await s.page.waitForTimeout(400); c = await church(s);
+  check((c.careCoordIds || []).join() === 'p14' && await s.page.locator('#modal .cg-q').count() === 1 && !/Sam Peters/.test(await lineText(s, 'coord')), 'Undo takes the last choice back, in the window and on the line behind');
+  await s.page.click('#modal [data-act="visits:jobout"][data-id="p14"]'); await s.settle(); await s.page.waitForTimeout(300); c = await church(s);
+  check((c.careCoordIds || []).length === 0 && /Nobody chosen/.test(await lineText(s, 'coord')), 'the × takes someone off');
+  await s.page.click('#v-undo [data-v-undo]'); await s.settle(); await s.page.waitForTimeout(300); c = await church(s);
+  check((c.careCoordIds || []).join() === 'p14', '… and Undo puts them back');
+  await choose(s, 'sam pet');
+  await done(s);
+  check(await s.page.locator('#modal .dialog').count() === 0 && /#\/settings\/visits$/.test(s.page.url()) && /Tim Jacobs, Sam Peters/.test(await lineText(s, 'coord')), 'Done closes the window, on the same page, with the new names');
+
+  await openJob(s, 'visitors'); await choose(s, 'megan smi'); c = await church(s); await shot(s, 'who-visitors');
+  check((c.carers.visits || []).join() === 'p17' && (c.carers.hospital || []).join() === 'p03' && (c.carers.lifts || []).join() === 'p04', 'choosing a visitor changes only the visitors: the other lists of carers stay');
+  check(!(await s.docsNow())['careTeam/p17'] && /Megan Smith/.test(await lineText(s, 'visitors')), '… only the setting is written, and the name shows at once');
+  await done(s);
+  await openJob(s, 'secretary'); await choose(s, 'lerato'); c = await church(s);
+  check((c.secretaryIds || []).join() === 'p06' && /Lerato Khumalo/.test(await lineText(s, 'secretary')), 'the church secretary is chosen the same way, into the same setting as Designated jobs');
+  await done(s); await shot(s, 'who-chosen');
+  check(await wide(s), 'Who does what fits at 390 px');
+  check((await s.denied()).length === 0, 'none of an Administrator’s choices is refused' + JSON.stringify(await s.denied()));
+  await s.go('settings/access'); await s.page.waitForTimeout(600); await shot(s, 'who-access');
+  const jobRow = async id => (await s.page.textContent('#access-jobs [data-job="' + id + '"]')) || '';
+  check(/Tim Jacobs/.test(await jobRow('carecoord')) && /Sam Peters/.test(await jobRow('carecoord')) && /Megan Smith/.test(await jobRow('visitors')) && await s.page.locator('#access-jobs [data-job="carecoord"] a[href="#/settings/visits"], #access-jobs [data-job="visitors"] a[href="#/settings/visits"]').count() === 2,
+    'Access and roles lists the coordinator, deputy and visitors among the jobs, with where each is chosen');
+  check(!s.errs.length, 'no errors while an Administrator chooses' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  const chosen = await s.docsNow(); await s.close();
+
+  // the Team tab copes with a visitor chosen in Settings, who has no Team record yet
+  s = await session('thandi.mokoena@example.com', chosen); await s.go('visits/team'); await s.page.waitForTimeout(600); t = await s.text();
+  check(/Megan/.test(t) && /Trained on/.test(t) && !s.errs.length, 'the Team tab lists a visitor who was chosen in Settings' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+
+  // the Senior Pastor (Rector) may choose the coordinator
+  s = await session('thandi.mokoena@example.com', who); await s.page.waitForTimeout(300); await s.go('settings/visits'); await s.page.waitForTimeout(700);
+  await openJob(s, 'coord'); await choose(s, 'tim jac'); c = await church(s);
+  check((c.careCoordIds || []).join() === 'p14' && (await s.denied()).length === 0, 'the Senior Pastor chooses the coordinator' + JSON.stringify(await s.denied()));
+  await s.close();
+
+  // another Pastor (with the settings tick): visitors and the secretary, not the coordinator
+  const tickDocs = JSON.parse(JSON.stringify(who)); tickDocs['roles/pieter.vanwyk@example.com'].can = ['settings'];
+  s = await session('pieter.vanwyk@example.com', tickDocs); await s.page.waitForTimeout(300); await s.go('settings/visits'); await s.page.waitForTimeout(700); await shot(s, 'who-pastor');
+  check(await s.page.locator(line('coord') + ' button').count() === 0 && /An Administrator or the Senior Pastor chooses them\./.test(await lineText(s, 'coord')), 'another Pastor gets no button for the coordinator, and reads who can choose');
+  await openJob(s, 'visitors'); await choose(s, 'megan smi'); c = await church(s);
+  check((c.carers.visits || []).join() === 'p17' && (c.carers.hospital || []).join() === 'p03' && (await s.denied()).length === 0, '… and may choose the visitors' + JSON.stringify(await s.denied()));
+  await done(s); await openJob(s, 'secretary'); await choose(s, 'lerato'); c = await church(s);
+  check((c.secretaryIds || []).join() === 'p06' && (await s.denied()).length === 0, '… and, with the settings tick, the secretary' + JSON.stringify(await s.denied()));
+  await s.close();
+
+  // the coordinator: visitors, not the coordinator or the secretary
+  const coordDocs = JSON.parse(JSON.stringify(who)); coordDocs['settings/church'].careCoordIds = ['p14'];
+  s = await session('tim.jacobs@example.com', coordDocs, phone); await s.page.waitForTimeout(300); await s.go('settings/visits'); await s.page.waitForTimeout(700); await shot(s, 'who-coordinator');
+  check(/Tim Jacobs/.test(await lineText(s, 'coord')) && await s.page.locator(line('coord') + ' button, ' + line('secretary') + ' button').count() === 0, 'the coordinator sees the names, with no button for the coordinator or the secretary');
+  check(/or a Pastor who may change the church’s settings, chooses them\./.test(await lineText(s, 'secretary')), '… and where nobody is chosen, reads who can choose');
+  await openJob(s, 'visitors'); await choose(s, 'david smi'); c = await church(s);   // the coordinator is offered the people their phone holds, as on the Team tab
+  check((c.carers.visits || []).join() === 'p18' && (c.carers.lifts || []).join() === 'p04' && (await s.denied()).length === 0, '… and may choose the visitors' + JSON.stringify(await s.denied()));
+  check(!s.errs.length, 'no errors while the coordinator chooses' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+
+  // Keep for safeguarding: the window that takes someone off says nothing is deleted while it stays on
+  s = await session('thandi.mokoena@example.com', who, phone); await s.go('home');
+  await s.page.evaluate(async () => { await Store.careSave('p19', { level: 3, why: 'ill', consent: 'none', visitors: [], card: { name: 'Sam Peters' } }, 'added'); await new Promise(x => setTimeout(x, 400)); });
+  await s.settle(); await s.go('visits'); await s.page.waitForTimeout(600);
+  await s.page.click('[data-act="visits:entry"][data-id="p19"]'); await s.page.waitForSelector('#v-entry');
+  await s.page.click('#v-entry input[data-act="visits:hold"]'); await s.settle(); await s.page.waitForTimeout(600);
+  await s.page.click('#v-entry [data-act="visits:closeask"]'); await s.page.waitForTimeout(300); await s.page.click('[data-act="visits:closewhy"][data-v="declined"]'); await s.page.waitForTimeout(200);
+  t = await s.page.textContent('#modal');
+  check(/Nothing is deleted while Keep for safeguarding stays on\. They can be put back on the list\./.test(t) && !/30 days/.test(t), 'for someone kept for safeguarding the window says nothing is deleted while that stays on');
   await s.close();
 
   // ================= step 6: the overview, the map, the graphs and the reports (part 2) =================
@@ -443,18 +557,18 @@ module.exports = async function (ctx) {
   });
   check(words[0] === 'Church & Trellis could not save that. Ask the coordinator or a pastor.', 'a look-up that was refused says "could not save that, ask the coordinator or a pastor" (what a visitor meets once their person\'s care is closed)');
   check(words[1] === words[2] && /could not check the care list just now\. Nothing was saved\. Please try again when you are back online\./.test(words[1]), 'any other failed look-up says it could not check, and that nothing was saved');
-  check(words[3] === 'Their care was closed: Moved away.' && words[4] === words[0], '… "closed" has its own plain sentence, with the reason');
+  check(words[3] === 'They were taken off the care list: Moved away.' && words[4] === words[0], '… "closed" has its own plain sentence, with the reason');
   await s.close();
 
-  // ---- job 1: a referral for someone whose care was closed opens Reopen their care; nothing is saved until the pastor presses it ----
+  // ---- job 1: a referral for someone whose care was closed opens Put back on the care list; nothing is saved until the pastor presses it ----
   s = await session('thandi.mokoena@example.com', d); await s.go('visits/referrals'); await s.page.waitForTimeout(700);
   await s.page.click('[data-act="visits:refadd"][data-id="rfA"]'); await s.page.waitForSelector('[data-act="visits:addgo"]', { timeout: 8000 }); await s.page.waitForTimeout(500);
   t = await s.page.textContent('#modal'); d = await s.docsNow(); await shot(s, 'ref-closed');
-  check(/Reopen their care/.test(t) && /Their care was closed: Died/.test(t) && /Their care was closed because they died/.test(t), 'a referral for someone whose care was closed opens Reopen their care, with the warning for someone who died');
+  check(/Put back on the care list/.test(t) && /They were taken off the care list: Died/.test(t) && /They were taken off the care list because they died/.test(t), 'a referral for someone whose care was closed opens Put back on the care list, with the warning for someone who died');
   check(d['care/p24'].open === false && d['careRefs/rfA'].state === 'new', '… and nothing is saved yet: their care is still closed and the referral is still waiting');
   check(await wide(s), '… and it fits the page width');
   await s.page.click('[data-act="visits:addgo"]'); await s.settle(); await s.page.waitForTimeout(900); d = await s.docsNow();
-  check(d['care/p24'].open === true && !d['care/p24'].closedWhy && d['care/p24'].ref && d['care/p24'].ref.id === 'rfA' && d['careRefs/rfA'].state === 'added', 'pressing Reopen their care reopens them, links the referral and marks it handled' + JSON.stringify(await s.denied()));
+  check(d['care/p24'].open === true && !d['care/p24'].closedWhy && d['care/p24'].ref && d['care/p24'].ref.id === 'rfA' && d['careRefs/rfA'].state === 'added', 'pressing Put back on the care list reopens them, links the referral and marks it handled' + JSON.stringify(await s.denied()));
   check(!s.errs.length, 'no errors on the reopen from a referral' + (s.errs.length ? ': ' + s.errs[0] : ''));
   await s.close();
 
@@ -488,14 +602,14 @@ module.exports = async function (ctx) {
   check(poff && n2 === 3, 'while the paper list saves, its button is off and a second tap sends nothing more (' + n2 + ' saves for 3 rows)');
   check(d['care/p20'] && d['care/p20'].open !== false, 'the paper list adds the new person' + JSON.stringify(await s.denied()));
   check(Object.keys(d).filter(k => /^visits\//.test(k) && d[k].paper === true && d[k].pid === 'p20').length === 1 && !Object.keys(d).some(k => /^visits\//.test(k) && d[k].pid === 'p19') && !Object.keys(d).some(k => /^visits\//.test(k) && d[k].pid === 'p26'), '… records only their last visit: not Sam\'s (already on the list), not Bongani\'s (not added)');
-  check(/Bongani Mthembu/.test(t) && /Their care was closed: Died/.test(t) && /Reopen their care/.test(t) && /1 person is on the care list/.test(t) && /Sam Peters is already on the care list, not changed/.test(t),
+  check(/Bongani Mthembu/.test(t) && /They were taken off the care list: Died/.test(t) && /Put back on the care list/.test(t) && /1 person is on the care list/.test(t) && /Sam Peters is already on the care list, not changed/.test(t),
     'it says plainly who was added, who was already on the list (not changed) and who was not added because their care was closed, with a way to reopen them');
   check(d['care/p26'].open === false && d['care/p19'].level === 1, '… Bongani is still closed and Sam is as he was');
   check(await s.page.evaluate(() => !VisitsParts.V.paper || !VisitsParts.V.paper.length), '… and every row has left the list');
   check(await wide(s), 'the paper list\'s summary fits the page width');
   await s.page.click('[data-act="visits:paperreopen"][data-id="p26"]'); await s.page.waitForSelector('[data-act="visits:addgo"]', { timeout: 8000 }); await s.page.waitForTimeout(500);
   t = await s.page.textContent('#modal'); d = await s.docsNow();
-  check(/Their care was closed because they died/.test(t) && d['care/p26'].open === false, 'Reopen their care on the summary shows the warnings first, and saves nothing until it is pressed');
+  check(/They were taken off the care list because they died/.test(t) && d['care/p26'].open === false, 'Put back on the care list on the summary shows the warnings first, and saves nothing until it is pressed');
   await s.page.click('[data-act="visits:addgo"]'); await s.settle(); await s.page.waitForTimeout(900); d = await s.docsNow();
   check(d['care/p26'].open === true, '… then it reopens them');
   await s.close();
@@ -543,17 +657,17 @@ module.exports = async function (ctx) {
   await s.page.evaluate(async () => { await Store.careClose('p19', 'moved'); for (let i = 0; i < 40 && Store.get('care', 'p19'); i++) await new Promise(x => setTimeout(x, 100)); });   // another team member closes it: it leaves this phone
   await s.page.click('#v-undo [data-v-undo]'); await s.settle(); await s.page.waitForTimeout(700);
   t = await toastText(s); d = await s.docsNow(); const dlg = await s.page.textContent('#v-entry').catch(() => '');
-  check(/Their care was closed: Moved away\./.test(t) && /Their care was closed: Moved away\./.test(dlg) && d['care/p19'].open === false, 'Undo on an entry someone else closed says so (with why) in a toast and in the open dialog, and saves nothing');
-  check(await s.page.locator('#v-entry [data-act="visits:reopen"]').count() === 1, '… the dialog offers Reopen their care to those who may');
+  check(/They were taken off the care list: Moved away\./.test(t) && /They were taken off the care list: Moved away\./.test(dlg) && d['care/p19'].open === false, 'Undo on an entry someone else closed says so (with why) in a toast and in the open dialog, and saves nothing');
+  check(await s.page.locator('#v-entry [data-act="visits:reopen"]').count() === 1, '… the dialog offers Put back on the care list to those who may');
   await s.page.evaluate(() => Hub.closeModal()); await s.page.waitForTimeout(200);
   await s.page.click('[data-act="visits:entry"][data-id="p10"]'); await s.page.waitForSelector('#v-entry');
   await s.page.evaluate(async () => { await Store.careClose('p10', 'recovered'); for (let i = 0; i < 40 && Store.get('care', 'p10'); i++) await new Promise(x => setTimeout(x, 100)); });
   await s.page.click('#v-entry [data-act="visits:where"][data-v="hospital"]'); await s.settle(); await s.page.waitForTimeout(700);
   d = await s.docsNow(); const dlg2 = await s.page.textContent('#v-entry').catch(() => '');
-  check(/Their care was closed: Recovered\./.test(dlg2) && !/no longer on the care list/.test(dlg2) && d['care/p10'].open === false && d['care/p10'].where !== 'hospital', 'a tap in an entry whose care was closed meanwhile shows "Their care was closed: Recovered." in the dialog, saves nothing, and their care stays closed');
-  check(await s.page.locator('#v-entry [data-act="visits:reopen"]').count() === 1, '… with Reopen their care');
+  check(/They were taken off the care list: Recovered\./.test(dlg2) && !/no longer on the care list/.test(dlg2) && d['care/p10'].open === false && d['care/p10'].where !== 'hospital', 'a tap in an entry whose care was closed meanwhile shows "They were taken off the care list: Recovered." in the dialog, saves nothing, and their care stays closed');
+  check(await s.page.locator('#v-entry [data-act="visits:reopen"]').count() === 1, '… with Put back on the care list');
   await s.page.click('#v-entry [data-act="visits:reopen"]'); await s.page.waitForFunction(() => { const b = document.querySelector('[data-act="visits:addgo"]'); return b && !b.disabled; }, null, { timeout: 8000 }); d = await s.docsNow();
-  check(/Reopen their care/.test(await s.page.textContent('#modal')) && d['care/p10'].open === false, '… which opens the dialog with its warnings, and nothing changes until it is pressed');
+  check(/Put back on the care list/.test(await s.page.textContent('#modal')) && d['care/p10'].open === false, '… which opens the dialog with its warnings, and nothing changes until it is pressed');
   check(!s.errs.length, 'no errors when the care was closed under an open entry' + (s.errs.length ? ': ' + s.errs[0] : ''));
   await s.close();
 

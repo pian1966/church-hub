@@ -3,7 +3,8 @@
 **Me** is everyone's own page: **My details**, **Consent**, **Days away** and **Serving**. On a phone it is the first tab
 for members. Your own details come first on the page and your groups (your Care Group, then your Midweek Groups) come last.
 A request waiting for your answer is at the top of **Me**. **Serving** is the one place for everything about your own serving:
-your schedule, each position you serve in with its services (8am, 10am, 5pm), your days away and who you serve with. To find
+your schedule, your days away, and under **How I serve** each position with how often and at which services (8am, 10am, 5pm).
+The rarer choices, such as reminders and serving with family, are under **More options**. To find
 somewhere new to help, open **Serve** (see [serve.md](serve.md)).
 
 ## How do I change my phone number, email or address?
@@ -47,7 +48,7 @@ Also asked: When am I on duty? My roster. What's my next turn? What's my schedul
 
 Open **Me**. If a request is waiting for your answer, it is at the top under **Can you serve?**: tap **Yes** or **I can't make it**.
 If more requests are waiting in the same month, **Yes to all in** that month answers them together; a line under the button says it answers your requests in that month only. Below it, **Coming up** shows
-your next scheduled positions; **All my serving** (or **Me → Serving**) shows them all, with **Where I serve**. You also get a message in
+your next scheduled positions; **All my serving** (or **Me → Serving**) shows them all, with **How I serve**. You also get a message in
 **Messages** when you're put on the roster. If you are learning a role, your scheduled position says who you are learning with.
 
 ## I can't make a scheduled position I accepted. What do I do?
@@ -93,39 +94,52 @@ Administrator can change this under **Settings → Church Services**).
 For: Everyone
 Also asked: I'd like to join the Welcome department. How do I volunteer? Join a position. Help with tea.
 
-Open **Serve** in the menu (or **See where you could help** on **Me**). Find the role and tap **Offer to join** or **Ask to join**.
-Two questions are already filled in – how often, and which service – change them if you like, and confirm. With **Offer to join**
-you are in the position at once. With **Ask to join**, the department's leader or the roster coordinator answers first. If the answer is
+Open **Serve** in the menu (or **See where you could help** on **Me**). Find the role and tap **Join** or **Ask to join**. One window says how
+often you'd usually be asked (tap **Change** for something else) and, when the role is at more than one service, which services. With **Join**
+you are in the position at once. With **Ask to join**, the department's leader or the church office answers first. If the answer is
 **Not now**, you get a message and a note at the top of **Me** with their reply; tap **OK** to put it away. See [serve.md](serve.md).
 
 ## How do I serve more or less often, or stop serving somewhere?
 For: Everyone
-Also asked: I'm too busy, can I serve less? Leave a position. Change services. Serve once a quarter. Take a break for now. How do I end my break? Must someone say yes before I stop?
+Also asked: I'm too busy, can I serve less? Leave a position. Change services. Serve once a quarter. Different how often at 8am and 10am. Must someone say yes before I stop?
 
-On **Me → Serving**, find the position under **Where I serve** and tap **Change**. Choose how often (**Weekly**, **Every 2 weeks**,
-**Monthly**, **Quarterly** or **Emergency only**) or other services, **I'd like a break for now** (you stay in the department), or
-**I'd like to stop serving here**. Then tap **Save**.
+On **Me → Serving**, find the position under **How I serve** and tap **Change**. There are three choices.
+
+**Change how often or where:** tap the services on or off under **Which services?**, and tap **Weekly**, **Every 2 weeks**, **Monthly**, **Quarterly** or **Emergency only**. **Any of my services** is one "how often" for all of them together, at whichever service suits. **Different for each service** gives each its own: monthly at 8am and monthly at 10am can be two services a month, while monthly at either is one. The window says what will happen, then tap **Save** (or **Send**).
+
+**Stop serving here:** asks once, then tap **Stop serving here**.
+
+**Take a break:** see **How do I take a break, and come back?**
 
 **What happens next**
-- **Serving less often, at fewer services, a break, or stopping starts at once.** Nobody has to say yes.
+- **Serving less often, at fewer services, or stopping starts at once.** Nobody has to say yes, and there is no Undo. In a position where someone looks first, you are asked once before you serve less, because going back to more often will need a yes from the church office.
 - **Serving more often, or at another service,** also starts at once in a position anyone can join. In a position where someone looks
-  first it goes to the church office as a request: the position says **Waiting for an answer**, and **Take back** removes it. You may add
-  a note for the church office (e.g. *I have more time from June*). Until they answer, you serve as before.
+  first it goes to the church office as a request: the position says what you asked and **Waiting for an answer**, and **Take back** removes it. You may add
+  a note for the church office (e.g. *I have more time from June*). Until they answer, you serve as before. When part of your choice is less and part is more, the window says which **Starts now** and which is **Sent to the church office first**.
 - **Places already on the published roster stay yours** until you tap **I can't make it**.
-- **To end a break,** tap **Change** again and choose how often. It ends at once.
 - After you stop in a position where someone looks first, you would need to ask to join again.
+
+## How do I take a break, and come back?
+For: Everyone
+Also asked: Take a break for now. Pause serving. Exams. New baby. How do I end my break? I'm back. Break from one service.
+
+On **Me → Serving**, find the position under **How I serve**, tap **Change**, then **Take a break**. If you serve there at more than one service, choose **All of** the position or just one service under **From where?**. Under **For how long?** tap **4 weeks**, **3 months** or **Until I say**, or **Another date** for a last day of your own. Tap **Take a break**.
+
+It starts at once, and nobody has to say yes. Places already on the published roster stay yours until you tap **I can't make it**. If you serve in other positions too, you are asked once whether to take a break from those as well.
+
+While you are on a break the position says, for example, "Taking a break until" the date, with **I'm back** beside it. Tap **I'm back** to end it at once. A break with a last day ends by itself after that day.
 
 ## I serve in a team. What do I see?
 For: Everyone who serves
 Also asked: My band. Who is in my team? Who is my band leader? Leave a team. What is Band A? My teams. Why does my roster say "with Band A"?
 
-A team is a few people who serve together in one department, such as a band. If you are in one, **Me → Serving** has **My teams** above your scheduled positions. Each team shows its name and department, who you serve with ("You serve with Clare J. (Keys) and Pieter v. (Guitar)"), your position, its services and how often it serves, and its leader if it has one. You see the names of the people in your team even where your church has switched **Who's serving with you** off. Only names and positions are shown, never contact details.
+A team is a few people who serve together in one department, such as a band. If you are in one, **Me → Serving** has **My teams** under **How I serve**. Each team shows its name and department, who you serve with ("You serve with Clare J. (Keys) and Pieter v. (Guitar)"), your position, its services and how often it serves, and its leader if it has one. You see the names of the people in your team even where your church has switched **Who's serving with you** off. Only names and positions are shown, never contact details.
 
 What happens next: your scheduled positions say "with" the team's name, and so do your messages and reminders. **Yes**, **Yes to all** and **I can't make it** work as for any other scheduled position. You are not told anything extra when a team is set up or changed; you hear with the roster, when it is published. If you asked to join a team, **Waiting for an answer** and **Take back** are here too.
 
 Who sees it: the church office, the department's leaders and the people in your team can see the team. Everyone who can see the roster sees the team's name on the dates the team serves.
 
-How to change it: you can't leave a team yourself. The page says who to ask: "To change your team, ask {leader} or the church office." To serve less, or take a break, use **Change** under **Where I serve**: a break or days away always win over the team's rhythm. Your own choice of how often still decides the rest of your serving, and being in a team never changes it. To ask to join another team, see **How do I join a team?** on the Serve page.
+How to change it: you can't leave a team yourself. The page says who to ask: "To change your team, ask {leader} or the church office." To serve less, or take a break, use **Change** under **How I serve**: a break or days away always win over the team's rhythm. Your own choice of how often still decides the rest of your serving, and being in a team never changes it. To ask to join another team, see **How do I join a team?** on the Serve page.
 
 Who is told: nobody is told that you are in a team. If you can't make a Sunday, use **I can't make it**; who is told is as for any other scheduled position.
 
@@ -133,7 +147,7 @@ Who is told: nobody is told that you are in a team. If you can't make a Sunday, 
 For: Everyone
 Also asked: Put me on the same Sunday as my wife. Keep us together.
 
-Yes. On **Me → Serving**, use **Serve with family or friends** and say who you'd like to serve with. The roster will try
+Yes. On **Me → Serving**, tap **More options**, then use **Serve with family or friends** and say who you'd like to serve with. The roster will try
 to keep you together. The **Serving together** page lists the groups you are in that serve together. A group you asked for
 yourself you can change or delete there (**Edit**). A group someone else asked for is changed by that person or by the church
 office: if you would rather not be in it, ask the church office. *Keep apart* groups are private to the church office. If you
@@ -164,8 +178,8 @@ church directory.
 For: Everyone who serves
 Also asked: Stop the emails about serving. I don't want reminder emails. SMS reminders. Text message reminders. Switch off reminders.
 
-When the church office has switched reminders on, you are reminded before you serve, counting back from each service's own day. Open **Me → Serving**
-and find **How should we remind you?**:
+When the church office has switched reminders on, you are reminded before you serve, counting back from each service's own day. Open **Me → Serving**,
+tap **More options** and find **How should we remind you?**:
 - **In Messages** is **Always on**, so you never miss a reminder.
 - **By email** is on unless you tap **Switch off** (and **Switch on** brings it back). The church office is told when you switch it off, so they can phone you.
 - **By SMS** is only for people with no email address on their record. Tap **Send me an SMS reminder** to agree: it goes to the cellphone number the
@@ -184,7 +198,7 @@ Items I have borrowed**. See [library.md](library.md).
 For: Everyone who serves
 Also asked: Two services on the same day. 8am and 10am. Why am I only scheduled once a day? I'm happy to serve at more than one service.
 
-Yes, if you say so. On **Me → Serving**, switch on **I'm happy to serve at more than one service on the same day**. When it is on you may be scheduled at more than one service on the same day; when it is off you are only ever scheduled at one service a day. It is your own choice, and **By service** shows each position with its services (8am, 10am, 5pm).
+Yes, if you say so. On **Me → Serving**, tap **More options** and switch on **I'm happy to serve at more than one service on the same day** (it shows once you serve at two or more services). When it is on you may be scheduled at more than one service on the same day; when it is off you are only ever scheduled at one service a day. It is your own choice, and **By service** shows each position with its services (8am, 10am, 5pm).
 
 What happens next: employed staff do not have the switch: as staff you may be scheduled at each service you chose.
 
@@ -194,7 +208,7 @@ Who sees it: it is your own choice, kept on your own record.
 For: Everyone who serves
 Also asked: Happy to cover two positions. Take me off the list. Why does it say the church office listed me?
 
-Some positions can't be done by one person at the same service, such as Tea duty and Drums. If the church office listed you as happy to cover two positions that conflict, **Me → Serving** says so, and a person on the roster is asked for you last, when nobody else can. Only the church office adds you to the list, never yourself.
+Some positions can't be done by one person at the same service, such as Tea duty and Drums. If the church office listed you as happy to cover two positions that conflict, **Me → Serving** says so under **More options**, and a person on the roster is asked for you last, when nobody else can. Only the church office adds you to the list, never yourself.
 
 To come off the list, tap **Take me off** under that line. It asks "Take yourself off?" and tells you only the church office can put you back on. Tap **Take me off** again to confirm. There is no Undo for this, because only the church office can put you back.
 

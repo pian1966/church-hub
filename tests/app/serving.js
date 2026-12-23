@@ -1,4 +1,4 @@
-/* Church & Trellis – browser test, part: how someone serves, through the real Store and today's windows (step B1b,
+/* Church & Trellis – browser test, part: how someone serves, through the real Store and Me → Serving's windows (step B1b,
  * docs/architecture/handover/per-service-frequency-design.md; what the screens may call: per-service-frequency-screens-sonnet.md).
  *   1 a person serves less, takes a break, comes back and stops at once; more, one more service or a service's own "how often" is a request
  *     where someone looks first, and saved at once where anyone may join; each answer says which;
@@ -18,13 +18,18 @@ module.exports = async function (ctx) {
 
   /* ---------- 1. the person themselves ---------- */
   let s = await session('tim.jacobs@example.com', tidy(seedDocs())), docs;
+  // Me → Serving → Change → one of the three choices
+  const open = async what => { await s.go('home'); await s.go('me/serve'); await s.page.click('[data-act="me:change"][data-p="sound"]'); await s.page.click('#modal [data-act="me:' + what + '"]'); };
+  let told = false;   // was the "Serve less?" question asked
   const change = async (value, more) => {
-    await s.go('home'); await s.go('me/serve'); await s.page.click('[data-act="me:change"][data-p="sound"]');
+    await open('how'); await s.page.click('#modal [data-act="me:choose"][data-k="freq"][data-v="' + value + '"]');
     if (more) await more();
-    await s.page.check('input[name=mo-f][value=' + value + ']'); await s.page.click('[data-act="me:send"]'); await s.settle(); docs = await s.docsNow();
+    await s.page.click('#mo-save'); told = !!(await s.page.$('#modal [data-act="me:howgo"]'));
+    if (told) await s.page.click('#modal [data-act="me:howgo"]');
+    await s.settle(); docs = await s.docsNow();
   };
   await change('monthly');
-  check(docs['skills/kp14sound'].frequency === 'monthly' && !offersOf(docs, 'p14', 'sound').length && (await toast(s)).includes('Saved. This starts now.'), 'less often is saved at once, and the window says so; no request is made');
+  check(told && docs['skills/kp14sound'].frequency === 'monthly' && !offersOf(docs, 'p14', 'sound').length && (await toast(s)).includes('Saved. This starts now.'), 'less often is asked about once, then saved at once, and the window says so; no request is made');
   await change('weekly', async () => { await s.page.fill('#mo-note', 'I have more time now'); });
   let asked = offersOf(docs, 'p14', 'sound');
   check(asked.length === 1 && asked[0].slot === 'any' && asked[0].frequency === 'weekly' && asked[0].kind === 'change' && asked[0].note === 'I have more time now' && !('times' in asked[0]) && docs['skills/kp14sound'].frequency === 'monthly' && (await toast(s)).includes('Sent'), 'more often is a request about the shared “how often”, with the note; the window says it was sent; nothing changes yet');
@@ -46,17 +51,17 @@ module.exports = async function (ctx) {
   r = await call(s, 'serveChange', 'sound', { frequency: 'quarterly', times: [] });
   check(r.how === 'same', 'the same choice again: nothing to do');
   // A break
-  await change('break');
+  await open('rest'); await s.page.click('#modal [data-act="me:restgo"]'); await s.settle(); docs = await s.docsNow();
   check(j(docs['skills/kp14sound'].pause) === j({ '*': '' }) && docs['skills/kp14sound'].frequency === 'quarterly' && (await toast(s)).includes('Saved. This starts now.') && offersOf(docs, 'p14', 'sound').length === 1, 'a break starts at once and keeps how often they serve; a request that waits stays');
   await s.go('home'); await s.go('me/serve');
-  check(/Taking a break/.test(await s.page.textContent('.my-pos .svc-note')), 'Me → Serving says they are taking a break');
-  await s.page.click('[data-act="me:change"][data-p="sound"]');
-  check(await s.page.$eval('input[name=mo-f]:checked', x => x.value) === 'break' && !(await s.page.$('input[name=mo-f][value=break] ~ span b')), 'the window shows the break as how they serve now');
-  await s.page.click('[data-act="me:send"]'); await sleep(s, 80);
+  check((await s.page.textContent('.my-pos .my-break')).includes('Taking a break until I say') && !!(await s.page.$('.my-pos .my-break [data-act="me:back"]')), 'Me → Serving says they are taking a break, with I’m back');
+  await open('how');
+  check((await s.page.textContent('#mo-after')).includes('That’s how you serve now.'), 'changing how often keeps the break out of it: nothing is different yet');
+  await s.page.click('#mo-save'); await sleep(s, 80);
   check(await s.page.isVisible('#mo-err'), '…and Save without another answer changes nothing');
-  await s.page.click('[data-act="hub:close"]');
-  await change('quarterly');
-  check(!docs['skills/kp14sound'].pause && docs['skills/kp14sound'].frequency === 'quarterly', 'any other answer ends the break, at once');
+  await s.page.click('#modal [data-act="hub:close"]');
+  await s.page.click('.my-pos .my-break [data-act="me:back"]'); await s.settle(); docs = await s.docsNow();
+  check(!docs['skills/kp14sound'].pause && docs['skills/kp14sound'].frequency === 'quarterly', 'I’m back ends the break, at once');
   const day = await s.page.evaluate(() => RosterCore.churchDay(Date.now())), plus = n => new Date(Date.parse(day + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   r = await call(s, 'takeBreak', 'sound', '10:00', plus(30)); await s.settle(); docs = await s.docsNow();
   check(r.how === 'saved' && j(docs['skills/kp14sound'].pause) === j({ '10:00': plus(30) }), 'a break from one service, with a last day');
@@ -69,7 +74,7 @@ module.exports = async function (ctx) {
   const w = (await s.page.evaluate(() => window.__fake.writes)).filter(x => x.some(p => p === 'skills/kp14sound'));
   check(w.length > 0 && docs['skills/kp14sound'].personId === 'p14' && docs['skills/kp14sound'].positionId === 'sound' && !!docs['skills/kp14sound']._at, 'only the record itself is written, stamped with the database’s time');
   // Stop
-  await change('stop');
+  await open('stop'); await s.page.click('#modal [data-act="me:stopgo"]'); await s.settle(); docs = await s.docsNow();
   check(!docs['skills/kp14sound'] && !offersOf(docs, 'p14', 'sound').length && !!docs['goneStaff/skills~kp14sound'] && (await toast(s)).includes('Saved'), 'stopping takes them off at once, with every request about it; other phones hear it');
   r = await call(s, 'joinServing', 'sound', { frequency: 'monthly', times: [] }); await s.settle(); docs = await s.docsNow(); asked = offersOf(docs, 'p14', 'sound');
   check(r.how === 'sent' && asked.length === 1 && asked[0].kind === 'join' && asked[0].teamId === 'tech' && !docs['skills/p14_sound'], 'where someone looks first, coming back is a request to join');
@@ -95,6 +100,16 @@ module.exports = async function (ctx) {
   check((await call(s, 'takeBreak', 'sound', '', '')).how === 'same' && !!(await call(s, 'takeBreak', 'sound', '', plus(20))).refused, '…and they are on a break already');
   await finish(s);
   seed = docs;
+
+  // …and on the screen: I’m back asks how often, and says it goes to the church office first
+  const old = tidy(seedDocs()); old['skills/kp14sound'].frequency = 'break';
+  s = await session('tim.jacobs@example.com', old);
+  await s.go('me/serve'); await s.page.click('.my-pos .my-break [data-act="me:back"]');
+  check(!(await s.page.$('#modal select, #modal input')) && (await s.page.textContent('#mo-back .pchip.on')) === 'Monthly' && (await s.page.textContent('#modal')).includes('The church office will be asked first'), 'an old “break”: I’m back asks how often, starting at Monthly, and says who is asked');
+  await s.page.click('#modal [data-act="me:choose"][data-v="quarterly"]'); await s.page.click('#modal [data-act="me:backgo"]'); await s.settle();
+  const came = offersOf(await s.docsNow(), 'p14', 'sound');
+  check(came.length === 1 && came[0].frequency === 'quarterly' && (await toast(s)).includes('Sent to the church office'), '…and the answer is sent');
+  await finish(s);
 
   /* ---------- 2. the church office ---------- */
   Object.assign(seed, { 'serveOffers/oOld': { personId: 'p19', positionId: 'door', kind: 'change', frequency: 'break', times: [], note: '', status: 'waiting', createdAt: '2026-10-01 09:00' },

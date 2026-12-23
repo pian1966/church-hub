@@ -767,4 +767,13 @@ I18n.rows([
     ["support, questions, guide, how to", "ondersteuning, vrae, gids, hoe om", "support, questions, guide, how to", "support, questions, guide, how to"],
     ["translate, language, wording", "vertaal, taal, bewoording", "translate, language, wording", "translate, language, wording"],
     ["version, update, developer, brochure", "weergawe, opdatering, ontwikkelaar, brosjure", "version, update, developer, brochure", "version, update, developer, brochure"],
+    ["Tap at least one service.", "Tik op ten minste een diens.", "Thepha okungenani inkonzo eyodwa.", "Cofa ubuncinane inkonzo enye."],   // zu, xh: needs a fluent speaker
+    ["Tap how often.", "Tik op hoe gereeld.", "Thepha ukuthi kangaki.", "Cofa ukuba kangaphi."],   // zu, xh: needs a fluent speaker
+    ["{name}: {what}", "{name}: {what}", "{name}: {what}", "{name}: {what}"],   // zu, xh: needs a fluent speaker
+    ["You’ll usually be asked about once a month.", "Jy sal gewoonlik omtrent een keer per maand gevra word.", "Ngokuvamile uzocelwa cishe kanye ngenyanga.", "Ngokuqhelekileyo uya kucelwa malunga kanye ngenyanga."],   // zu, xh: needs a fluent speaker
+    ["Any of my services", "Enige van my dienste", "Noma iyiphi yezinkonzo zami", "Nayiphi na kwiinkonzo zam"],   // zu, xh: needs a fluent speaker
+    ["One “how often” for all of them together, at whichever service suits.", "Een “hoe gereeld” vir almal saam, by watter diens ook al pas.", "Okuthi “kangaki” okukodwa kuzo zonke ndawonye, kunoma iyiphi inkonzo efanelekayo.", "Enye “kangaphi” yazo zonke kunye, nakweyiphi inkonzo ekulungelayo."],   // zu, xh: needs a fluent speaker
+    ["Different for each service", "Anders vir elke diens", "Kuhlukile enkonzweni ngayinye", "Yahluke kwinkonzo nganye"],   // zu, xh: needs a fluent speaker
+    ["at whichever service suits", "by watter diens ook al pas", "kunoma iyiphi inkonzo efanelekayo", "nakweyiphi inkonzo ekulungelayo"],   // zu, xh: needs a fluent speaker
+    ["Monthly at {a} and monthly at {b} can be two services a month. Monthly at either is one.", "Maandeliks by {a} en maandeliks by {b} kan twee dienste per maand wees. Maandeliks by enige een is een.", "Ngenyanga ku-{a} nangenyanga ku-{b} kungaba izinkonzo ezimbili ngenyanga. Ngenyanga kunoma iyiphi kuyinye.", "Ngenyanga kwi-{a} nangenyanga kwi-{b} zingaba ziinkonzo ezimbini ngenyanga. Ngenyanga nakweyiphi na yinye."],   // zu, xh: needs a fluent speaker
 ]);

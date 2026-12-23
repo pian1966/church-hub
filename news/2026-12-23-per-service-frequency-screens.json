@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["everyone"],
+  "app": "serve",
+  "btn": ["Join", "Change"],
+  "text": {
+    "en": "Joining to serve now takes one question at most: tap Join. Under Me → Serving, Change lets you set how often you serve at each service, take a break or stop.",
+    "af": "Om aan te sluit om te dien, vra nou hoogstens een vraag: tik op Sluit aan. Onder Ek → Dien laat Verander jou stel hoe gereeld jy by elke diens dien, ’n blaaskans neem of ophou.",
+    "zu": "Ukujoyina ukukhonza manje kubuza umbuzo owodwa ubuningi: thepha okuthi Joyina. Ngaphansi kokuthi Mina → Ukukhonza, okuthi Shintsha kukuvumela ukuthi ubeke ukuthi ukhonza kangaki enkonzweni ngayinye, uphumule noma uyeke.",
+    "xh": "Ukujoyina ukukhonza ngoku kubuza umbuzo omnye ubuninzi: cofa u-Joyina. Phantsi kwethi Mna → Ukukhonza, u-Tshintsha ukuvumela umisele ukuba ukhonza kangaphi kwinkonzo nganye, uphumle okanye uyeke.",
+    "st": "Ho kena tshebeletsong jwale ho botsa potso e le nngwe feela: tobetsa Kena. Tlasa Nna → Tshebeletso, Fetola e o dumella ho beha hore o sebeletsa hangata hakae tshebeletsong ka nngwe, ho phomola kapa ho kgaotsa."
+  }
+}

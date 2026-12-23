@@ -9,7 +9,7 @@ The roster tries to put people who serve together at the same service. A family 
 ## The steps
 
 1. Tap **Me**, then the **Serving** tab.
-2. Find **Serve with family or friends**. If you are already in a group, it is listed here with how strict it is, for example *Always together*. Tap **Change**. If you are not in one yet, tap **Serving together**.
+2. Tap **More options**, then find **Serve with family or friends**. If you are already in a group, it is listed here with how strict it is, for example *Always together*. Tap **Change**. If you are not in one yet, tap **Serving together**.
 
 ![Serve with family or friends on Me → Serving. The link is ringed.](img/me-serving-together.png)
 

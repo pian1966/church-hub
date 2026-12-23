@@ -274,30 +274,36 @@ module.exports = async function (ctx) {
   check(Object.keys(docs).filter(k => k.startsWith('blockouts/') && docs[k].personId === 'p14').length === 2, 'they can remove a day away');
   await s.go('me/serve'); t = await s.text();
   check(t.includes('Sound desk') && t.includes('Every 2 weeks') && t.includes('See where you could help') && !t.includes('Where would you like to help?'), 'Me → Serving shows where they serve; finding somewhere new is on Serve');
-  check(await s.page.$$eval('.my-pos', rs => rs.length > 0 && rs.every(r => !!r.querySelector('.svc-chip'))) && t.includes('When I can serve') && t.includes('Days away') && t.includes('Serve with family or friends'), 'Serving: each position names its services, with days away and serving together on the same page');
+  check((await s.page.textContent('.my-pos .my-line')) === 'Every 2 weeks, at 8am, 10am or 5pm' && t.includes('How I serve') && t.includes('When I can serve') && t.includes('Days away') && t.includes('Serve with family or friends'), 'Serving: a record from before says how often and at which services in one plain line, with days away and serving with family on the same page');
+  check(!(await s.page.isVisible('.me-family')) && await s.page.locator('#me-more > summary').textContent() === 'More options', 'serving with family and the rarer choices are under one More options fold');
   check(!(await s.page.$('nav a[href="#/rosters"]')), 'a member has no separate Rosters entry: their serving is on Me and Serve');
   await s.go('serve'); t = await s.text();
   check(!!(await s.page.$('.serve-card[data-role="tea"]')) && !(await s.page.$('.serve-card[data-role="sound"]')) && !/Needs approval|Open role|safeguarding/i.test(t), 'Serve: a card per role they aren’t in yet, with no “Open” or “Needs approval” chips');
   check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Ask to join', 'a role with nothing set asks first');
   check(/church office will look at your request\./i.test(await s.page.textContent('.serve-card[data-role="tea"]')) && !/You’ll join straight away/.test(await s.page.textContent('.serve-card[data-role="tea"]')), 'a role where someone looks first says who will look at the request (the leader or the church office)');
   await s.page.click('.serve-card[data-role="tea"] [data-act="serve:join"]');
-  check(await s.page.$$eval('#sv-f option', xs => xs.map(x => x.textContent).join()) === 'Weekly,Every 2 weeks,Monthly,Quarterly,Emergency only' && await s.page.inputValue('#sv-f') === 'fortnightly', 'two questions, already filled in: how often (the one shared list)');
-  await s.page.selectOption('#sv-f', 'monthly'); await s.page.click('[data-act="serve:send"]'); await s.settle();
+  const chipWords = sel => s.page.$$eval(sel, xs => xs.map(x => x.textContent).join());
+  check((await s.page.textContent('#modal h2')) === 'Ask to join' && (await s.page.textContent('#modal [data-act="serve:send"]')).trim() === 'Ask to join' && !(await s.page.$('#modal select, #modal input, #modal textarea')), 'the window and its button say Ask to join too; no lists, tick boxes or writing');
+  check((await s.page.textContent('.sc-usual')).startsWith('You’ll usually be asked about once a month.') && !(await s.page.$('#modal .sc-how')) && await s.page.$$eval('.sc-services .pchip.on', x => x.length) === 3 &&
+    (await s.page.textContent('#sv-sum')) === 'Tea & coffee: Monthly, at 8am, 10am or 5pm' && (await s.page.textContent('.sc-next')).includes('will look at your request'), 'one question at most (which services, all on already), how often in one line, the summary and what happens next');
+  await s.page.click('#modal [data-act="serve:choose"][data-k="open"]');
+  check(await chipWords('#modal .sc-how .pchip') === 'Weekly,Every 2 weeks,Monthly,Quarterly,Emergency only' && (await chipWords('#modal .sc-how .pchip.on')) === 'Monthly', 'Change opens the five choices, starting at Monthly');
+  await s.page.click('[data-act="serve:send"]'); await s.settle();
   docs = await s.docsNow(); let offs = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14');
-  check(offs.length === 1 && docs[offs[0]].kind === 'join' && docs[offs[0]].positionId === 'tea' && !!docs[offs[0]].teamId && docs[offs[0]].frequency === 'monthly' && docs[offs[0]].status === 'waiting', 'asking to join saves an offer for the team’s leader or the coordinator');
+  check(offs.length === 1 && docs[offs[0]].kind === 'join' && docs[offs[0]].positionId === 'tea' && !!docs[offs[0]].teamId && docs[offs[0]].frequency === 'monthly' && docs[offs[0]].status === 'waiting', 'asking to join saves an offer for the team’s leader or the coordinator, Monthly unless they changed it');
   check((await s.page.textContent('.serve-card[data-role="tea"]')).includes('Waiting for an answer'), 'the card shows it is waiting');
   await s.go('me/serve'); await s.page.waitForSelector('.wait-line');
-  const waitTxt = await s.page.textContent('.wait-line');
-  check(/look at your request/.test(waitTxt) && /Sent on /.test(waitTxt) && !!(await s.page.$('[data-act="me:withdraw"]')), 'Me → Serving: a waiting request says who is looking at it and when it was sent, and keeps Take back');
-  await s.go('me/serve');
+  const waitTxt = await s.page.textContent('.my-wait');
+  check(/Tea & coffee/.test(waitTxt) && /You asked to join: Monthly/.test(waitTxt) && /church office will look at your request/.test(waitTxt) && /Sent on /.test(waitTxt) && !!(await s.page.$('.my-wait [data-act="me:withdraw"]')), 'Me → Serving: a waiting request says the position, what was asked, who is looking at it and when it was sent, and keeps Take back');
   await s.page.click('[data-act="me:change"][data-p="sound"]');
-  check(await s.page.$$eval('input[name="mo-f"]', xs => xs.map(x => x.value).join() === 'weekly,fortnightly,monthly,quarterly,emergency,break,stop') &&
-    (await s.page.locator('#modal').textContent()).includes('Emergency only'), 'changing how often offers the same list, a break, or stopping');
-  check((await s.page.locator('#modal').textContent()).includes('You won’t be asked or scheduled to serve then.'),
-    'the frequency form explains that away days are not scheduled');
-  await s.page.check('input[name=mo-f][value=weekly]'); await s.page.click('[data-act="me:send"]'); await s.settle();
+  check(await s.page.$$eval('#modal .choice b', xs => xs.map(x => x.textContent).join()) === 'Change how often or where,Take a break,Stop serving here', 'Change opens three plain choices');
+  await s.page.click('#modal [data-act="me:how"]');
+  check(await chipWords('#modal .sc-how .pchip') === 'Weekly,Every 2 weeks,Monthly,Quarterly,Emergency only' && !(await s.page.$('#modal select, #modal input[type=radio], #modal input[type=checkbox]')) && !(await s.page.isVisible('#mo-note-f')), 'how often: the same five chips, no drop-down or tick boxes');
+  await s.page.click('#modal [data-act="me:choose"][data-k="freq"][data-v="weekly"]');
+  check((await s.page.textContent('#mo-after')).includes('The church office will be asked first') && (await s.page.textContent('#mo-save')).trim() === 'Send' && await s.page.isVisible('#mo-note'), 'serving more: the window says before the tap that the church office is asked first, and the button says Send');
+  await s.page.click('#mo-save'); await s.settle();
   docs = await s.docsNow(); offs = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14');
-  check(offs.some(k => docs[k].kind === 'change' && docs[k].slot === 'any' && docs[k].frequency === 'weekly' && docs[k].positionId === 'sound') && docs['skills/kp14sound'].frequency === 'fortnightly', 'asking to serve more often is a request – how they serve is unchanged until the church office says yes (serving less: tests/app/serving.js)');
+  check(offs.some(k => docs[k].kind === 'change' && docs[k].slot === 'any' && docs[k].frequency === 'weekly' && docs[k].positionId === 'sound') && docs['skills/kp14sound'].frequency === 'fortnightly' && (await s.page.textContent('#toast')).includes('Sent to the church office'), 'asking to serve more often is a request – how they serve is unchanged until the church office says yes, and it says it was sent (serving less: below)');
   await s.page.click('.my-pos [data-act="me:withdraw"]'); await s.settle(); docs = await s.docsNow();
   check(Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14').length === 1, 'they can withdraw an offer');
   check(await s.page.evaluate(() => Store.list('serveOffers').every(o => o.personId === 'p14')), 'they see only their own offers');
@@ -350,14 +356,110 @@ module.exports = async function (ctx) {
   await tap1('.soon-all [data-act="rosters:addaway"]'); await s.page.locator('.aw-d').first().check(); taps++; await tap1('[data-act="rosters:saveaway"]'); budget(3, 'add days away');
   await s.go('me');
   await tap1('.soon-all a[href="#/serve"]');
-  check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Offer to join' && (await s.page.textContent('.serve-card[data-role="ss"]')).includes('Child-protection check first'), 'an open role says Offer to join; a role with a check says so');
+  check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Join' && (await s.page.textContent('.serve-card[data-role="ss"]')).includes('Child-protection check first') && !(await s.text()).includes('You choose how often'), 'an open role says Join; a role with a check says so');
   check((await s.page.textContent('.serve-card[data-role="tea"]')).includes('You’ll join straight away.') && !(await s.page.textContent('.serve-card[data-role="ss"]')).includes('straight away'), 'an open role says what happens next: You’ll join straight away');
-  await tap1('.serve-card[data-role="tea"] [data-act="serve:join"]'); await tap1('[data-act="serve:send"]'); budget(3, 'offer to join an open role');
+  await tap1('.serve-card[data-role="tea"] [data-act="serve:join"]'); await tap1('[data-act="serve:send"]'); budget(3, 'join an open role');
   docs = await s.docsNow();
   const joined = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p14' && docs[k].positionId === 'tea');
   const note = Object.values(docs).filter(d => d.roster === 'joined')[0];
-  check(joined.length === 1 && !!note && note.to.length > 0, 'they are on the team at once, and the leaders are told');
+  check(joined.length === 1 && docs[joined[0]].frequency === 'monthly' && !!note && note.to.length > 0, 'they are on the team at once, Monthly, and the leaders are told');
   check((await s.page.textContent('#modal')).includes('Add any days you’re away.') && (await s.page.$$('#modal .welcome-list li')).length === 3, '…and see the three things to do');
+  await s.page.click('#modal [data-act="hub:close"]'); await s.go('serve');
+  await s.page.click('.serve-card[data-role="greet"] [data-act="serve:join"]'); await s.page.click('[data-act="serve:send"]'); await s.settle();
+  check(!(await s.page.$('#modal .welcome-list')) && (await s.page.textContent('#sv-pop')).includes('You’ve joined Greeter.') && (await s.page.textContent('#sv-pop [data-act="rosters:addaway"]')).trim() === 'Add days away', 'a second join in the same visit shows a small line with Add days away, not the welcome again');
+  await s.page.click('#sv-pop [data-act="rosters:addaway"]');
+  check(!!(await s.page.$('#modal .aw-d')), '…which opens days away');
+  await finish(s);
+
+  console.log('Serving: joining from Home with nothing changed (Tim):');
+  s = await session('tim.jacobs@example.com', tapSeed);
+  await s.go('home'); taps = 0;
+  await tap1('main a[href="#/serve"]'); await tap1('.serve-card[data-role="tea"] [data-act="serve:join"]');
+  check(!(await s.page.$('#modal select, #modal input, #modal textarea, #modal .sc-how')) && await s.page.$$eval('#modal .sc-part.sc-services', x => x.length) === 1, 'the window asks one question at most: which services');
+  await tap1('[data-act="serve:send"]'); budget(3, 'join from Home with nothing changed');
+  docs = await s.docsNow(); const tk = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p14' && docs[k].positionId === 'tea')[0];
+  check(!!tk && docs[tk].frequency === 'monthly' && !docs[tk].at && (docs[tk].times || []).length === 0, '…Monthly, at any of the services');
+  await finish(s);
+
+  /* ---------- How I serve: a reader monthly at 10am and on guitar weekly at 5pm ---------- */
+  console.log('Serving: three plain choices (Tim):');
+  const mine = seedDocs();
+  mine['skills/kp14read'] = { personId: 'p14', positionId: 'read', frequency: 'monthly', times: ['10:00'] };
+  mine['skills/kp14guitar'] = { personId: 'p14', positionId: 'guitar', frequency: 'weekly', times: ['17:00'] };
+  mine['skills/kp14prayer'] = { personId: 'p14', positionId: 'prayer', frequency: 'monthly', times: ['10:00', '17:00'], at: { '10:00': 'monthly', '17:00': 'monthly' } };
+  s = await session('tim.jacobs@example.com', mine);
+  const lineOf = async p => s.page.$$eval('.my-pos[data-pos="' + p + '"] .my-line', x => x.map(y => y.textContent.trim()).join(' | '));
+  const open = async (p, what) => { await s.go('home'); await s.go('me/serve'); await s.page.click('[data-act="me:change"][data-p="' + p + '"]'); await s.page.click('#modal [data-act="me:' + what + '"]'); };
+  const chip = (k, v, slot) => s.page.click('#modal [data-act="me:choose"][data-k="' + k + '"]' + (v ? '[data-v="' + v + '"]' : '') + (slot ? '[data-s="' + slot + '"]' : ''));
+  const done = async () => { await s.settle(); docs = await s.docsNow(); };
+  await s.go('me/serve');
+  check(await lineOf('read') === 'Monthly, at 10am' && await lineOf('guitar') === 'Weekly, at 5pm', 'each position says how often and where in plain words');
+  const guitar = JSON.stringify((await s.docsNow())['skills/kp14guitar']);
+  await open('read', 'how'); await chip('freq', 'quarterly');
+  check((await s.page.textContent('#mo-after')).includes('This starts as soon as you tap Save.'), 'serving less: the window says it starts at once');
+  await s.page.click('#mo-save');
+  check((await s.page.textContent('#modal')).includes('Going back to more often will need a yes from the church office.'), 'where someone looks first, they are told once that going back up needs a yes');
+  await s.page.click('#modal [data-act="me:howgo"]'); await done();
+  check(docs['skills/kp14read'].frequency === 'quarterly' && JSON.stringify(docs['skills/kp14guitar']) === guitar && !Object.keys(docs).some(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14') && (await s.page.textContent('#toast')).includes('Saved. This starts now.') && !(await s.page.$('#toast button, .undo-bar:not([hidden])')), 'changing only the reading leaves guitar exactly as it was; saved at once, with no Undo');
+  // One position, two services, two "how often"
+  await open('prayer', 'how'); await chip('freq', 'quarterly', '17:00');
+  check((await s.page.textContent('#modal .sc-how')).includes('Monthly at 10am and monthly at 5pm can be two services a month. Monthly at either is one.'), 'different for each service says what that means');
+  await s.page.click('#mo-save'); await s.page.click('#modal [data-act="me:howgo"]'); await done();
+  const two = docs['skills/kp14prayer'];
+  check(two.at['10:00'] === 'monthly' && two.at['17:00'] === 'quarterly' && two.times.join() === '10:00,17:00' && await lineOf('prayer') === 'Monthly, at 10am | Quarterly, at 5pm', 'one position, two services, two “how often”, each on its own line (' + await lineOf('prayer') + ')');
+  // More often, at one service: a request that names it
+  await open('prayer', 'how'); await chip('freq', 'weekly', '17:00');
+  check(/Prayer: Monthly, at 10am · Weekly, at 5pm\s*The church office will be asked first/.test(await s.page.textContent('#mo-after')) && (await s.page.textContent('#mo-save')).trim() === 'Send', 'serving more at one service: the window says what was chosen and that the church office is asked first');
+  await s.page.click('#mo-save'); await done();
+  const req = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14');
+  check(req.length === 1 && docs[req[0]].kind === 'change' && docs[req[0]].slot === '17:00' && docs[req[0]].frequency === 'weekly' && docs['skills/kp14prayer'].at['17:00'] === 'quarterly', 'asking for more at one service is a request about that service; nothing changes until the yes');
+  await s.go('me/serve'); await s.page.waitForSelector('.my-pos[data-pos="prayer"] .wait-line');
+  const askText = await s.page.textContent('.my-pos[data-pos="prayer"] .my-ask');
+  check(/You asked to serve: Weekly, at 5pm\./.test(askText) && /The church office will look at your request\./.test(askText) && /Sent on /.test(askText) && /Take back/.test(askText), 'the waiting request names the position and service, who looks, when it was sent, and Take back');
+  await s.page.click('.my-pos[data-pos="prayer"] [data-act="me:withdraw"]'); await done();
+  check(!(await s.page.$('.my-ask')) && !Object.keys(docs).some(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14'), 'Take back removes it');
+  // From one "how often" for all to one each: the part that starts now and the part that is sent are both said before the tap
+  await open('sound', 'how'); await chip('svc', '08:00'); await chip('each'); await chip('freq', 'monthly', '10:00'); await chip('freq', 'quarterly', '17:00');
+  check(/Starts now[\s\S]*Every 2 weeks, at 10am or 5pm[\s\S]*Sent to the church office first[\s\S]*Monthly, at 10am[\s\S]*Quarterly, at 5pm/.test(await s.page.textContent('#mo-after')) && (await s.page.textContent('#mo-save')).trim() === 'Save and send', 'part less and part more: the window says which starts now and which is sent');
+  await s.page.click('#modal [data-act="hub:close"]');
+  // A break from one service to a date, then I'm back
+  const day = await s.page.evaluate(() => RosterCore.churchDay(Date.now())), until = new Date(Date.parse(day + 'T12:00:00Z') + 40 * 864e5).toISOString().slice(0, 10);
+  await open('prayer', 'rest');
+  check(await s.page.$$eval('#modal [data-k="slot"]', x => x.map(y => y.textContent).join()) === 'All of Prayer,Just the 10am service,Just the 5pm service' && (await s.page.textContent('#modal [data-k="len"].on')) === 'Until I say' && (await s.page.textContent('#mo-say')).startsWith('Starts now.'), 'a break asks which service (at two or more) and how long, starting at Until I say');
+  await s.page.click('#modal [data-k="slot"][data-v="10:00"]'); await s.page.click('#modal [data-k="len"][data-v="date"]'); await s.page.fill('#mo-until', until);
+  await s.page.click('#modal [data-act="me:restgo"]'); await done();
+  check(JSON.stringify(docs['skills/kp14prayer'].pause) === JSON.stringify({ '10:00': until }), 'a break from just one service, with a last day, starts at once');
+  check((await s.page.textContent('#modal h2')).startsWith('Take a break from') && /Guitar/.test(await s.page.textContent('#modal h2')), '…and they are asked once about their other positions');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await s.go('me/serve');
+  check(/Taking a break from 10am until /.test(await lineOf('prayer')), 'the break shows in plain words with its last day');
+  await s.page.click('.my-pos[data-pos="prayer"] [data-act="me:back"]'); await done();
+  check(!docs['skills/kp14prayer'].pause && docs['skills/kp14prayer'].at['10:00'] === 'monthly' && !/break/.test(await lineOf('prayer')), '“I’m back” ends it at once, with how often as before');
+  // Stop
+  await open('guitar', 'stop');
+  check((await s.page.textContent('#modal')).includes('The church office can see that you have stopped.') && (await s.page.textContent('#modal')).includes('you would need to ask to join'), 'stopping asks once, and says what it means');
+  await s.page.click('#modal [data-act="me:stopgo"]'); await done();
+  check(!docs['skills/kp14guitar'] && !!docs['skills/kp14read'] && !(await s.page.$('.my-pos[data-pos="guitar"]')), 'Stop serving here takes only that position off');
+  // Isixhosa and Sesotho on a phone: nothing runs off the side, no button is cut off
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  const fits = () => s.page.evaluate(() => [document.documentElement.scrollWidth > window.innerWidth].concat([].filter.call(document.querySelectorAll('#modal button, main button'), e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim())).filter(Boolean));
+  for (const lang of ['xh', 'st']) {
+    await s.page.click('body', { position: { x: 1, y: 1 } }).catch(() => {});
+    await s.go('me/serve'); await s.page.evaluate(l => I18n.set(l), lang); await s.page.waitForFunction(() => !document.querySelector('main').textContent.includes('How I serve'));
+    const bad = [], look = async what => { const f = await fits(); if (f.length) bad.push(what + ': ' + f.join(', ')); };
+    await s.page.click('#me-more > summary'); await look('Me → Serving');
+    await s.page.click('[data-act="me:change"][data-p="sound"]'); await look('Change');
+    await s.page.click('#modal [data-act="me:how"]'); await look('how often');
+    await s.page.click('#modal [data-act="hub:close"]'); await s.page.click('[data-act="me:change"][data-p="sound"]'); await s.page.click('#modal [data-act="me:rest"]'); await look('a break');
+    await s.page.click('#modal [data-act="hub:close"]'); await s.page.click('[data-act="me:change"][data-p="sound"]'); await s.page.click('#modal [data-act="me:stop"]'); await look('stopping');
+    await s.page.click('#modal [data-act="hub:close"]');
+    await s.go('serve'); await look('Serve');
+    await s.page.click('.serve-card [data-act="serve:join"]'); await s.page.click('#modal [data-act="serve:choose"][data-k="open"]'); await look('joining');
+    await s.page.click('#modal [data-act="serve:choose"][data-k="each"]'); await look('joining, each service');
+    await s.page.click('#modal [data-act="hub:close"]');
+    check(!bad.length, 'at 390px in ' + lang + ', everything fits' + (bad.length ? ': ' + bad.join(' | ') : ''));
+  }
+  await s.page.evaluate(() => I18n.set('en'));
   await finish(s);
 
   console.log('Serving: just tell my leader (Tim):');

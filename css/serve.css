@@ -22,3 +22,36 @@
 .soon-all a, .soon-all .link { font-size: 15px; padding: 4px 0; }
 .vol-chip { text-decoration: none; }
 .serve-link { margin-top: 16px; }
+
+/* "Which services, how often" (js/serve-choice.js) and the windows that use it */
+.sc-part { margin: 0 0 14px; }
+.sc-part > .fl { display: block; font-weight: 700; font-size: 14px; }
+.sc-hint { margin: 2px 0 0; }
+.sc-part .pchips { margin-top: 6px; }
+.sc .pchip { border-style: solid; }
+.sc-link { margin-top: 10px; min-height: 32px; text-align: left; }
+.sc-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+.sc-usual { font-size: 15px; }
+.sc-usual .sc-link { min-height: 0; margin: -8px -4px; padding: 8px 4px; font-size: inherit; vertical-align: baseline; }
+.sc-row { border-top: 1px solid var(--line-2); padding: 10px 0; margin-top: 8px; }
+.sc-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.sc-sum { font-weight: 700; font-size: 16px; margin: 0 0 6px; overflow-wrap: anywhere; }
+.sc-sum:empty { display: none; }
+.sc-next { margin: 0 0 8px; }
+.sc-plan { margin: 0 0 10px; }
+.sc-win .field { margin-top: 10px; }
+.serve-pop { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 59; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; box-sizing: border-box; width: max-content; max-width: calc(100% - 24px); background: #1D1B19; color: #fff; padding: 10px 14px; border-radius: 14px; font-weight: 600; font-size: 14px; }
+.serve-pop .btn { white-space: normal; }
+@media (max-width: 860px) { .serve-pop { bottom: 86px; } }
+
+/* How I serve (Me → Serving) */
+.how-serve .item { align-items: flex-start; }
+.my-line { display: block; margin-top: 4px; font-size: 14px; overflow-wrap: anywhere; }
+.my-break { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.my-break .btn, .my-ask .btn { white-space: normal; }
+.my-ask { display: block; margin-top: 8px; }
+.my-ask .btn { margin-top: 6px; }
+.me-more { margin-top: 16px; }
+.me-more > summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
+.me-more > .panel, .me-more > .block { margin-top: 12px; }
+.me-family h2 { margin-top: 0; }

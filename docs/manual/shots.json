@@ -150,7 +150,8 @@
       "who": "volunteer",
       "route": "serve",
       "ring": {
-        "text": "Offer to join"
+        "text": "Join",
+        "exact": true
       },
       "mustShow": [
         "You’ll join straight away"
@@ -164,7 +165,8 @@
       "steps": [
         {
           "click": {
-            "text": "Offer to join"
+            "text": "Join",
+            "exact": true
           }
         }
       ],
@@ -172,7 +174,7 @@
         "css": "#modal .btn.primary"
       },
       "mustShow": [
-        "How often could you serve?"
+        "usually be asked"
       ]
     },
     {
@@ -183,7 +185,8 @@
       "steps": [
         {
           "click": {
-            "text": "Offer to join"
+            "text": "Join",
+            "exact": true
           }
         },
         {
@@ -207,7 +210,8 @@
       "steps": [
         {
           "click": {
-            "text": "Ask to join"
+            "text": "Ask to join",
+            "exact": true
           }
         },
         {
@@ -283,7 +287,7 @@
         "exact": true
       },
       "mustShow": [
-        "Where I serve"
+        "How I serve"
       ]
     },
     {
@@ -291,6 +295,13 @@
       "file": "me-serving-together.png",
       "who": "volunteer",
       "route": "me/serve",
+      "steps": [
+        {
+          "click": {
+            "text": "More options"
+          }
+        }
+      ],
       "ring": {
         "css": "a[href=\"#/rosters/together\"]"
       },
@@ -312,10 +323,67 @@
         }
       ],
       "ring": {
-        "text": "I’d like a break for now"
+        "text": "Take a break"
       },
       "mustShow": [
-        "Change how you serve"
+        "Change how often or where"
+      ]
+    },
+    {
+      "id": "serving-how",
+      "file": "serving-how.png",
+      "who": "volunteer",
+      "route": "me/serve",
+      "steps": [
+        {
+          "click": { "text": "Change", "exact": true }
+        },
+        {
+          "click": { "css": "#modal [data-act=\"me:how\"]" }
+        }
+      ],
+      "ring": { "text": "Different for each service" },
+      "mustShow": [
+        "Any of my services"
+      ]
+    },
+    {
+      "id": "serving-break",
+      "file": "serving-break.png",
+      "who": "volunteer",
+      "route": "me/serve",
+      "steps": [
+        {
+          "click": { "text": "Change", "exact": true }
+        },
+        {
+          "click": { "css": "#modal [data-act=\"me:rest\"]" }
+        }
+      ],
+      "ring": { "css": "#modal [data-act=\"me:restgo\"]" },
+      "mustShow": [
+        "For how long?"
+      ]
+    },
+    {
+      "id": "serving-on-break",
+      "file": "serving-on-break.png",
+      "who": "volunteer",
+      "route": "me/serve",
+      "steps": [
+        {
+          "click": { "text": "Change", "exact": true }
+        },
+        {
+          "click": { "css": "#modal [data-act=\"me:rest\"]" }
+        },
+        {
+          "click": { "css": "#modal [data-act=\"me:restgo\"]" }
+        }
+      ],
+      "ring": { "text": "I’m back" },
+      "mustShow": [
+        "I’m back"
       ]
     },
     {
@@ -437,6 +505,13 @@
       "file": "reminders.png",
       "who": "volunteer",
       "route": "me/serve",
+      "steps": [
+        {
+          "click": {
+            "text": "More options"
+          }
+        }
+      ],
       "ring": {
         "text": "How should we remind you?"
       },

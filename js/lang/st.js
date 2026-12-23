@@ -2034,6 +2034,8 @@ I18n.add('st', {
     "New to this? You can learn alongside someone.": "O motjha tabeng ena? O ka ithuta o le haufi le motho e mong.",
     "Offer to join": "Ithaope ho kena",
     "Ask to join": "Kopa ho kena",
+    "Join": "Kena",   // needs a fluent speaker
+    "You’ve joined {role}.": "O kene ho {role}.",   // needs a fluent speaker
     "Which service?": "Tshebeletso efe?",
     "Any of them": "Efe kapa efe",
     "{name} has joined {role}.": "{name} o kene ho {role}.",
@@ -3893,6 +3895,50 @@ I18n.add('st', {
     "Places already on the published roster stay yours until you tap “I can’t make it”.": "Dibaka tse seng di le lenaneng le phatlaladitsweng di dula e le tsa hao ho fihlela o tobetsa “Nke ke ka kgona”.",   // needs a fluent speaker
     "It goes with a request, and only the church office sees it. A change that starts at once has no note.": "E tsamaya le kopo, mme ke ofisi ya kereke feela e e bonang. Phetoho e qalang hanghang ha e na lengolwana.",   // needs a fluent speaker
     "Saved. This starts now.": "E bolokilwe. Sena se qala jwale.",   // needs a fluent speaker
+    "How I serve": "Kamoo ke sebeletsang kateng",   // needs a fluent speaker
+    "More options": "Dikgetho tse ding",   // needs a fluent speaker
+    "Taking a break until I say": "Ke phomotse ho fihlela ke re",   // needs a fluent speaker
+    "Taking a break from {service} until I say": "Ke phomotse ho {service} ho fihlela ke re",   // needs a fluent speaker
+    "I’m back": "Ke kgutlile",   // needs a fluent speaker
+    "You asked for a break from {service}.": "O kopile phomolo ho {service}.",   // needs a fluent speaker
+    "You asked to serve at {service} too.": "O kopile ho sebeletsa le ho {service}.",   // needs a fluent speaker
+    "one more service": "tshebeletso e nngwe hape",   // needs a fluent speaker
+    "{how}, at whichever service suits": "{how}, tshebeletsong efe kapa efe e lokelang",   // needs a fluent speaker
+    "{n} scheduled position already published stays yours until you tap I can’t make it.": "Sebaka se {n} lenaneng se seng se phatlaladitswe se dula e le sa hao ho fihlela o tobetsa Nke ke ka kgona.",   // needs a fluent speaker
+    "{n} scheduled positions already published stay yours until you tap I can’t make it.": "Dibaka tse {n} lenaneng tse seng di phatlaladitswe di dula e le tsa hao ho fihlela o tobetsa Nke ke ka kgona.",   // needs a fluent speaker
+    "Sent to the church office": "E rometswe ofising ya kereke",   // needs a fluent speaker
+    "That’s how you serve now.": "Ke kamoo o sebeletsang kateng hona jwale.",   // needs a fluent speaker
+    "Change how often or where": "Fetola hore hangata hakae kapa hokae",   // needs a fluent speaker
+    "Your services, and how often you serve.": "Ditshebeletso tsa hao, le hore o sebeletsa hangata hakae.",   // needs a fluent speaker
+    "For a few weeks, or until you say.": "Ka dibeke tse mmalwa, kapa ho fihlela o re.",   // needs a fluent speaker
+    "Stop serving here": "Kgaotsa ho sebeletsa mona",   // needs a fluent speaker
+    "Starts now": "E qala jwale",   // needs a fluent speaker
+    "Sent to the church office first": "E romelwa ofising ya kereke pele",   // needs a fluent speaker
+    "{service} too, at whichever service suits": "Le {service}, tshebeletsong efe kapa efe e lokelang",   // needs a fluent speaker
+    "This starts as soon as you tap Save.": "Sena se qala hang ha o tobetsa Boloka.",   // needs a fluent speaker
+    "The church office will be asked first. You serve as before until they answer.": "Ho tla botswa ofisi ya kereke pele. O sebeletsa jwaloka pele ho fihlela ba araba.",   // needs a fluent speaker
+    "Save and send": "Boloka o be o romele",   // needs a fluent speaker
+    "It goes with a request, and only the church office sees it.": "E tsamaya le kopo, mme ke ofisi ya kereke feela e e bonang.",   // needs a fluent speaker
+    "Serve less?": "Sebeletsa ha nyane?",   // needs a fluent speaker
+    "Going back to more often will need a yes from the church office.": "Ho kgutlela ho sebeletsa kgafetsa ho tla hloka e ya ofisi ya kereke.",   // needs a fluent speaker
+    "Starts now.": "E qala jwale.",   // needs a fluent speaker
+    "From where?": "Ho tswa hokae?",   // needs a fluent speaker
+    "All of {position}": "{position} kaofela",   // needs a fluent speaker
+    "Just the {service} service": "Tshebeletso ya {service} feela",   // needs a fluent speaker
+    "For how long?": "Ka nako e kae?",   // needs a fluent speaker
+    "3 months": "dikgwedi tse 3",   // needs a fluent speaker
+    "Until I say": "Ho fihlela ke re",   // needs a fluent speaker
+    "Last day of the break": "Letsatsi la ho qetela la phomolo",   // needs a fluent speaker
+    "Another date": "Letsatsi le leng",   // needs a fluent speaker
+    "Take a break from {other} too?": "O phomole le ho {other}?",   // needs a fluent speaker
+    "The same break, until {date}.": "Phomolo e tshwanang, ho fihlela {date}.",   // needs a fluent speaker
+    "The same break, until you say.": "Phomolo e tshwanang, ho fihlela o re.",   // needs a fluent speaker
+    "No, thank you": "Tjhe, kea leboha",   // needs a fluent speaker
+    "Yes, take a break": "E, phomola",   // needs a fluent speaker
+    "Stop serving here?": "O kgaotse ho sebeletsa mona?",   // needs a fluent speaker
+    "The church office is told.": "Ofisi ya kereke e a tsebiswa.",   // needs a fluent speaker
+    "The church office can see that you have stopped.": "Ofisi ya kereke e ka bona hore o kgaoditse.",   // needs a fluent speaker
+    "The church office will be asked first. Until they answer, you stay on a break.": "Ho tla botswa ofisi ya kereke pele. Ho fihlela ba araba, o dula o phomotse.",   // needs a fluent speaker
     "What serves less is saved and starts now. The rest was sent to the church office.": "Se fokotsang tshebeletso se bolokilwe mme se qala jwale. Tse ding di rometswe ofising ya kereke.",   // needs a fluent speaker
     "What serves less was saved. The rest couldn’t be sent – please try again.": "Se fokotsang tshebeletso se bolokilwe. Tse ding ha di a kgona ho romelwa – ka kopo leka hape.",   // needs a fluent speaker
     "Please choose a day from today on.": "Ka kopo kgetha letsatsi ho tloha kajeno.",   // needs a fluent speaker
@@ -6621,6 +6667,15 @@ I18n.add('st', {
     "Who is in it?": "Ke bomang ba ka ho sona?",   // needs a fluent speaker
     "This department has no positions yet.": "Lefapha lena ha le na maemo ho fihlela jwale.",   // needs a fluent speaker
     "Which services?": "Ditshebeletso dife?",   // needs a fluent speaker
+    "Tap at least one service.": "Tobetsa bonyane tshebeletso e le nngwe.",   // needs a fluent speaker
+    "Tap how often.": "Tobetsa hore hangata hakae.",   // needs a fluent speaker
+    "{name}: {what}": "{name}: {what}",   // needs a fluent speaker
+    "You’ll usually be asked about once a month.": "Hangata o tla kopuwa hanngwe ka kgwedi.",   // needs a fluent speaker
+    "Any of my services": "Efe kapa efe ya ditshebeletso tsa ka",   // needs a fluent speaker
+    "One “how often” for all of them together, at whichever service suits.": "“Hangata hakae” e le nngwe bakeng sa tsohle mmoho, tshebeletsong efe kapa efe e lokelang.",   // needs a fluent speaker
+    "Different for each service": "E fapane bakeng sa tshebeletso ka nngwe",   // needs a fluent speaker
+    "at whichever service suits": "tshebeletsong efe kapa efe e lokelang",   // needs a fluent speaker
+    "Monthly at {a} and monthly at {b} can be two services a month. Monthly at either is one.": "Ka kgwedi ho {a} le ka kgwedi ho {b} e ka ba ditshebeletso tse pedi ka kgwedi. Ka kgwedi ho efe kapa efe ke e le nngwe.",   // needs a fluent speaker
     "How often?": "Hangata hakae?",   // needs a fluent speaker
     "Certain Sundays": "Disontaha tse ding",   // needs a fluent speaker
     "Tap the Sundays the team serves.": "Tobetsa Disontaha tseo sehlopha se sebeletsang ho tsona.",   // needs a fluent speaker

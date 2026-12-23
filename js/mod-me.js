@@ -4,9 +4,10 @@
  *
  * Answering a turn is the top of Me: one card, Yes / I can't make it (and Yes to all for a month). Finding somewhere new to
  * help is the Serve page (js/mod-serve.js).
- * Serving less, a break or stopping is saved at once; serving more is an offer (collection serveOffers), as is joining where someone looks first.
- * The roster coordinator (or the team's leader) answers under Rosters: Yes changes the team; "Not now" sends a short reply back.
- *   { personId, positionId, kind: join|change|stop, frequency, note, status: waiting|declined, reply }
+ * Serving less, a break or stopping is saved at once; serving more is a request (collection serveOffers), as is joining where someone looks first.
+ * The church office (or, for joining, the team's leader) answers under Rosters: Yes changes the team; "Not now" sends a short reply back.
+ *   { personId, positionId, kind: join|change|stop, slot, frequency, note, status: waiting|declined, reply }
+ * The Store decides and writes all of it (docs/architecture/handover/per-service-frequency-screens-sonnet.md); nothing here writes skills.
  */
 (function () {
   'use strict';
@@ -19,6 +20,13 @@
   function team(id) { return S.get('teams', id); }
   function posName(id) { var p = pos(id); return p ? p.name + ' · ' + ((team(p.teamId) || {}).name || '') : T('A role that has been removed'); }
   function freqText(f) { return T(Serving.freqShort(f)); }
+  function day() { return RosterCore.churchDay(Date.now()); }
+  function fmtDay(d) { return H.fmt(d, true); }
+  function slotName(id) { return Serving.slotLabel(id, S.settings()); }
+  /** The words of a choice, for a request: "Monthly, at 8am or 10am". */
+  function choiceWords(positionId, c) {
+    return Serving.choice({ positionId: positionId, frequency: c.frequency, times: c.times, at: c.at }, pos(positionId), S.settings(), day()).lines.join(' · ');
+  }
   function myOffers() { var u = me(); return u ? S.find('serveOffers', function (o) { return o.personId === u.id && o.kind !== 'team'; }) : []; }   // a request to join a team has its own card (js/teams-ui.js)
   function mySkills() { var u = me(); return S.find('skills', function (k) { return k.personId === u.id && pos(k.positionId); }); }
   function service(id) { return S.get('services', id); }
@@ -215,18 +223,18 @@
   }
 
   /* ---------- serving: the one place for a person's own serving ----------
-   * The cards above, then Coming up, Where I serve (each position with its services and how often) and When I can serve. */
+   * The cards above, then Coming up, days away and How I serve (each position in plain lines); the rest is under More options. */
   function renderServe() {
     var turns = upcomingTurns(), sk = mySkills(), skillPos = sk.map(function (k) { return k.positionId; }), st = S.settings();
     var print = window.RosterHelpers && RosterHelpers.canPrint() ? '<button class="btn" data-act="rosters:print">' + T('Print or download the roster') + '</button>' : '';
-    var html = head(T('Serving'), T('Your schedule, where you serve, and when you can serve.'), print, 'serve') + serveTop() + TeamsUI.meCards();
+    var html = head(T('Serving'), T('Your schedule, where you serve, and when you can serve.'), print, 'serve') + serveTop();
     var RH = window.RosterHelpers, u = me(), td = H.today();
     var inCard = cardTurns().concat(asksMe()).map(function (a) { return a.id; });
     var rest = turns.filter(function (a) { return inCard.indexOf(a.id) < 0; });
     // My own turns that someone else is now taking (they are theirs now, so they aren't in my list any more)
     var passed = S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return x.fromId === u.id && x.status === 'taken' && sv && sv.date >= td; });
     var why = !sk.length ? T('You’re not serving in a department yet.')
-      : sk.every(function (k) { return k.frequency === 'emergency'; }) ? T('You’re a backup, so you’ll only be asked when someone is needed.')
+      : sk.every(function (k) { return RosterCore.freqsOf(k, pos(k.positionId), td).every(function (f) { return f === 'emergency'; }); }) ? T('You’re a backup, so you’ll only be asked when someone is needed.')
       : T('You’re not on the roster in the coming weeks.');
     if (rest.length || passed.length || !inCard.length) html += '<section class="block"><h2>' + T('Coming up') + '</h2>' +
       (rest.length || passed.length ? '<div class="list">' + rest.map(function (a) {
@@ -241,26 +249,39 @@
         var sv = service(x.serviceId), p = pos(x.positionId);
         return '<div class="item svc-tint turn passed" style="' + RosterServices.svcStyle(sv) + '"><span class="grow"><b>' + esc(p ? p.name : '') + '</b><small>' + esc(H.fmt(sv.date, true)) + '</small><small class="me-offer">' + esc(RH.swapLine(x)) + '</small></span><span class="tag ok">' + T('Someone else is serving') + '</span></div>';
       }).join('') + '</div>' : '<p class="empty">' + esc(why) + '</p>') + '</section>';
-    // Where I serve: every position names its services – never a blank that means "all". "Not now" is the note at the top.
-    if (sk.length) html += '<section class="block"><h2>' + T('Where I serve') + '</h2><div class="list">' + sk.map(function (k) {
-      var asks = myOffers().filter(function (o) { return o.positionId === k.positionId && o.status !== 'declined'; }), pp = pos(k.positionId), at = Serving.skillSlots(k, pp, st), tm = pp && team(pp.teamId);   // one request for each service
-      return '<div class="item my-pos"><span class="grow"><b>' + esc(pp.name) + '</b>' + (pp.tooltip ? ' ' + H.tip(pp.tooltip) : '') + (tm ? ' <span class="muted small">' + esc(tm.name) + '</span>' : '') +
-        '<span class="svc-chips">' + (at.length ? at.map(chip).join('') : '<span class="tag grey">' + T('Not at any service at the moment') + '</span>') + '<span class="svc-note">' + esc(Serving.shortly(k, pp, st, td, function (x) { return H.fmt(x, true); })) + '</span></span>' + asks.map(offerLine).join('') + '</span>' +
-        '<span class="btns">' + asks.map(function (o) { return '<button class="btn small" data-act="me:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button>'; }).join('') +
-        '<button class="btn small" data-act="me:change" data-p="' + esc(k.positionId) + '">' + T('Change') + '</button></span></div>';
-    }).join('') + '</div></section>';
-    html += ConflictsUI.meBlocks();   // By service, more than one service a day, happy to cover (js/conflicts-ui.js)
-    // Offers to join a team that are still waiting
-    var asked = myOffers().filter(function (o) { return o.status === 'waiting' && skillPos.indexOf(o.positionId) < 0; });
-    if (asked.length) html += '<section class="block"><h2>' + T('Waiting for an answer') + '</h2><div class="list">' + asked.map(function (o) {
-      return '<div class="item"><span class="grow"><b>' + esc(posName(o.positionId)) + '</b>' + offerLine(o) + '</span><button class="btn small" data-act="me:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button></div>';
-    }).join('') + '</div></section>';
-    // How should we remind you? (roster reminders; only for someone who serves)
-    if (sk.length || turns.length) html += remindCard();
-    // When I can serve: days away and serving with family or friends, side by side
-    html += availability();
+    html += daysAway() + howIServe(sk, skillPos) + TeamsUI.meCards();
+    // More options: by service, reminders, serving with family, more than one service a day, happy to cover
+    var more = ConflictsUI.meBlocks((sk.length || turns.length ? remindCard() : '') + family());   // js/conflicts-ui.js
+    html += '<details class="me-more" id="me-more"' + (moreOpen ? ' open' : '') + '><summary>' + T('More options') + '</summary>' + more + '</details>';
     if (H.can('serve.view')) html += '<section class="panel serve-link"><p style="margin-top:0">' + T('Would you like to help somewhere new?') + '</p><a class="btn" href="#/serve">' + T('See where you could help') + '</a></section>';
     return html;
+  }
+  var moreOpen = false;   // stays open while the page is drawn again (a reminder switched off, say)
+  document.addEventListener('toggle', function (ev) { if (ev.target && ev.target.id === 'me-more') moreOpen = ev.target.open; }, true);
+
+  /** How I serve: each position in plain lines (Serving.choice), a break with I’m back, and what is waiting for an answer. */
+  function howIServe(sk, skillPos) {
+    var st = S.settings(), td = day(), seen = {};
+    var mine = sk.filter(function (k) { if (seen[k.positionId]) return false; seen[k.positionId] = true; return true; });
+    var asked = myOffers().filter(function (o) { return o.status === 'waiting' && skillPos.indexOf(o.positionId) < 0; });
+    if (!mine.length && !asked.length) return '';
+    var rows = mine.map(function (k) {
+      var pp = pos(k.positionId), tm = pp && team(pp.teamId), c = Serving.choice(k, pp, st, td, fmtDay);
+      var lines = c.lines.slice(0, c.commits.length).map(function (l) { return '<span class="my-line">' + esc(l) + '</span>'; }).join('') +
+        c.breaks.map(function (b) {
+          var words = b.slot === '*' ? (b.until ? T('Taking a break until {date}', { date: fmtDay(b.until) }) : T('Taking a break until I say'))
+            : b.until ? T('Taking a break from {service} until {date}', { service: slotName(b.slot), date: fmtDay(b.until) }) : T('Taking a break from {service} until I say', { service: slotName(b.slot) });
+          return '<span class="my-line my-break"><span>' + esc(words) + '</span> <button class="btn small" data-act="me:back" data-p="' + esc(k.positionId) + '" data-s="' + esc(b.slot) + '">' + T('I’m back') + '</button></span>';
+        }).join('');
+      var asks = myOffers().filter(function (o) { return o.positionId === k.positionId && o.status !== 'declined'; });   // one request for each service
+      return '<div class="item my-pos" data-pos="' + esc(k.positionId) + '"><span class="grow"><b>' + esc(pp.name) + '</b>' + (pp.tooltip ? ' ' + H.tip(pp.tooltip) : '') + (tm ? ' <span class="muted small">' + esc(tm.name) + '</span>' : '') +
+        lines + (c.served.length ? '' : '<span class="my-line"><span class="tag grey">' + T('Not at any service at the moment') + '</span></span>') + asks.map(askBlock).join('') + '</span>' +
+        '<span class="btns"><button class="btn small" data-act="me:change" data-p="' + esc(k.positionId) + '">' + T('Change') + '</button></span></div>';
+    }).join('');
+    var waiting = asked.map(function (o) {
+      return '<div class="item my-wait"><span class="grow"><b>' + esc(posName(o.positionId)) + '</b>' + askBlock(o) + '</span></div>';
+    }).join('');
+    return '<section class="block how-serve"><h2>' + T('How I serve') + '</h2><div class="list">' + rows + waiting + '</div></section>';
   }
   /* ---------- how should we remind you? (roster reminders, catch-up plan step 7; the choices are Store.setRemindPrefs) ----------
    * Messages are always on. Email: on unless they switch it off (the roster team is told, by the store, so they can phone). SMS: only for someone
@@ -299,38 +320,53 @@
     }   // "Ask the next free person": how it is going, and a way to stop it
     return '<span class="turn-more"><small class="me-offer">' + esc(RH.swapLine(sw)) + '</small></span>';
   }
-  /** When I can serve: my next days away, and who I serve with – with a way to change each. */
-  function availability() {
-    var u = me(), away = myAway(), gs = S.find('groups', function (g) { return g.kind === 'together' && (g.memberIds || []).indexOf(u.id) >= 0; });
-    return '<section class="block"><h2>' + T('When I can serve') + '</h2><div class="grid2">' +
-      '<div class="panel" style="margin:0"><h3 style="margin-top:0">' + T('Days away') + '</h3>' + (away.length ? '<div class="list">' + away.slice(0, 3).map(function (a) {
-        return '<div class="item"><span class="grow"><b>' + esc(dates(a)) + '</b><small>' + esc(reasonText(a.reason)) + '</small></span></div>';
-      }).join('') + '</div>' + (away.length > 3 ? '<p class="hint">' + esc(TN('and {n} more', 'and {n} more', away.length - 3)) + '</p>' : '') : '<p class="muted" style="margin-top:0">' + T('None – you can be asked on any Sunday you serve.') + '</p>') +
-      '<p style="margin:10px 0 0"><button class="btn small" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 16) + T('Add days away') + '</button> ' + (away.length ? '<a class="btn small" href="#/me/away">' + T('See all') + '</a>' : '') + '</p></div>' +
-      '<div class="panel" style="margin:0"><h3 style="margin-top:0">' + T('Serve with family or friends') + '</h3>' + (gs.length ? '<div class="list">' + gs.map(function (g) {
-        return '<div class="item"><span class="grow"><b>' + esc(g.name) + '</b><small>' + esc(g.memberIds.filter(function (m) { return m !== u.id; }).map(function (m) { return H.name(S.get('people', m)); }).filter(Boolean).join(', ')) + '</small></span><span class="tag">' + T(g.strength === 'must' ? 'Always together' : 'Together when possible') + '</span></div>';
-      }).join('') + '</div>' : '<p class="muted" style="margin-top:0">' + T('Tell us who you’d like to serve with, and the roster will keep you together.') + '</p>') +
-      '<p style="margin:10px 0 0"><a class="btn small" href="#/rosters/together">' + (gs.length ? T('Change') : T('Serving together')) + '</a></p></div></div></section>';
+  /** When I can serve: my next days away, with a way to add one. */
+  function daysAway() {
+    var away = myAway();
+    return '<section class="block"><h2>' + T('When I can serve') + '</h2><div class="panel" style="margin:0"><h3 style="margin-top:0">' + T('Days away') + '</h3>' + (away.length ? '<div class="list">' + away.slice(0, 3).map(function (a) {
+      return '<div class="item"><span class="grow"><b>' + esc(dates(a)) + '</b><small>' + esc(reasonText(a.reason)) + '</small></span></div>';
+    }).join('') + '</div>' + (away.length > 3 ? '<p class="hint">' + esc(TN('and {n} more', 'and {n} more', away.length - 3)) + '</p>' : '') : '<p class="muted" style="margin-top:0">' + T('None – you can be asked on any Sunday you serve.') + '</p>') +
+    '<p style="margin:10px 0 0"><button class="btn small" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 16) + T('Add days away') + '</button> ' + (away.length ? '<a class="btn small" href="#/me/away">' + T('See all') + '</a>' : '') + '</p></div></section>';
   }
-  /** Under a position: what the person asked for and what the roster coordinator said. */
-  /** Who looks at a request first: the team's leaders if this phone can name them, otherwise the church office. */
+  /** Who I serve with – with a way to change it. */
+  function family() {
+    var u = me(), gs = S.find('groups', function (g) { return g.kind === 'together' && (g.memberIds || []).indexOf(u.id) >= 0; });
+    return '<section class="panel me-family"><h2>' + T('Serve with family or friends') + '</h2>' + (gs.length ? '<div class="list">' + gs.map(function (g) {
+      return '<div class="item"><span class="grow"><b>' + esc(g.name) + '</b><small>' + esc(g.memberIds.filter(function (m) { return m !== u.id; }).map(function (m) { return H.name(S.get('people', m)); }).filter(Boolean).join(', ')) + '</small></span><span class="tag">' + T(g.strength === 'must' ? 'Always together' : 'Together when possible') + '</span></div>';
+    }).join('') + '</div>' : '<p class="muted" style="margin-top:0">' + T('Tell us who you’d like to serve with, and the roster will keep you together.') + '</p>') +
+    '<p style="margin:10px 0 0"><a class="btn small" href="#/rosters/together">' + (gs.length ? T('Change') : T('Serving together')) + '</a></p></section>';
+  }
+  /** Who looks at a request: a change – the church office; joining – the team's leaders too, if this phone can name them. */
   function lookLine(o) {
     var p = pos(o.positionId), tm = team(o.teamId || (p || {}).teamId);
-    var who = ((tm && tm.leaderIds) || []).map(function (id) { var x = S.get('people', id); return x ? H.name(x) : ''; }).filter(Boolean).join(', ');
+    var who = o.kind === 'join' ? ((tm && tm.leaderIds) || []).map(function (id) { var x = S.get('people', id); return x ? H.name(x) : ''; }).filter(Boolean).join(', ') : '';
     return who ? T('{name} or the church office will look at your request.', { name: who }) : T('The church office will look at your request.');
   }
-  /** Under a waiting request: who is looking at it, when it was sent and the services asked for. */
-  function waitLine(o) {
-    var parts = [lookLine(o)], sent = (o.createdAt || '').slice(0, 10), st = S.settings();
-    if (sent) parts.push(T('Sent on {date}', { date: H.fmt(sent, true) }));
-    var at = o.slot ? (o.slot === 'any' ? [] : [o.slot]) : o.times || [];
-    if (at.length) parts.push(T('At {services}', { services: at.map(function (id) { return Serving.slotLabel(id, st); }).join(', ') }));
-    return '<small class="me-offer muted wait-line">' + esc(parts.join(' · ')) + '</small>';
+  /** Where the services that share one "how often" are only one service, its name (so a request can say it), otherwise ''. */
+  function onlyShared(positionId, c) {
+    var m = Serving.choice(Object.assign({}, c, { pause: null }), pos(positionId), S.settings(), day()).commits.filter(function (x) { return !x.slot; })[0];
+    return m && m.slots.length === 1 ? slotName(m.slots[0]) : '';
   }
-  function offerLine(o) {
-    if (!o) return '';
-    var asked = o.kind === 'stop' ? T('You asked to stop serving here.') : o.frequency === 'break' ? T('You asked for a break here.') : o.kind === 'change' && !o.frequency ? T('You asked to serve at one more service.') : o.kind === 'change' ? T('You asked to serve: {how}.', { how: freqText(o.frequency).toLowerCase() }) : T('You offered to help: {how}.', { how: freqText(o.frequency).toLowerCase() });
-    return '<small class="me-offer">' + esc(asked) + ' <span class="tag warn">' + T('Waiting for an answer') + '</span></small>' + (o.status === 'waiting' ? waitLine(o) : '');
+  /** What was asked for, in words, with the service it is about. */
+  function askedWords(o) {
+    if (o.kind === 'stop') return T('You asked to stop serving here.');
+    var one = o.slot && o.slot !== 'any' ? slotName(o.slot) : '';
+    if (o.slot === 'any' && o.frequency && o.frequency !== 'break' && record(o.positionId)) one = onlyShared(o.positionId, record(o.positionId));
+    if (o.frequency === 'break') return one ? T('You asked for a break from {service}.', { service: one }) : T('You asked for a break here.');
+    if (o.kind === 'change' && o.slot) {
+      if (!o.frequency) return T('You asked to serve at {service} too.', { service: one || T('one more service') });
+      return T('You asked to serve: {how}.', { how: one ? T('{how}, at {services}', { how: freqText(o.frequency), services: one }) : T('{how}, at whichever service suits', { how: freqText(o.frequency) }) });
+    }
+    if (o.kind === 'change' && !o.frequency) return T('You asked to serve at one more service.');
+    return T(o.kind === 'change' ? 'You asked to serve: {how}.' : 'You asked to join: {how}.', { how: choiceWords(o.positionId, o) });
+  }
+  /** A waiting request: the service it is about, who is looking at it, when it was sent, and Take back. */
+  function askBlock(o) {
+    var sent = String(o.createdAt || '').slice(0, 10), line = [lookLine(o)];
+    if (sent) line.push(T('Sent on {date}', { date: fmtDay(sent) }));
+    return '<span class="my-ask"><small class="me-offer">' + esc(askedWords(o)) + ' <span class="tag warn">' + T('Waiting for an answer') + '</span></small>' +
+      '<small class="me-offer muted wait-line">' + esc(line.join(' · ')) + '</small>' +
+      '<button class="btn small" data-act="me:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button></span>';
   }
 
   function remindSave(change) {
@@ -338,33 +374,196 @@
     S.setRemindPrefs(u.id, change).then(function () { H.render(); H.toast(T('Saved')); }, function (e) { H.toast(e && e.message || T('Couldn’t save it. Please try again.')); });
   }
 
-  /** The services this position runs at (all the church's regular services when it isn't narrowed down). */
-  function slotsFor(positionId) {
-    var p = pos(positionId);
-    return p ? Serving.allSlots(S.settings()).filter(function (x) { return Serving.runsAtSlot(p, x); }) : [];
+  /* ---------- Change: how often or where, a break, or stopping (Serve is where someone joins a new position) ----------
+   * What happens – saved now, or a request – is only ever the Store's to say (servePlan, serveChange, takeBreak, endBreak, stopServing). */
+  function record(positionId) { return mySkills().filter(function (k) { return k.positionId === positionId; })[0]; }
+  function openRole(positionId) { return Serving.joinMode(pos(positionId)) === 'open'; }
+  /** A record that still has the old word "break": how often they served was lost, so coming back means saying it again. */
+  function oldBreak(k) { return RosterCore.freqAt(Object.assign({}, k, { pause: null }), '', day()) === 'break'; }
+  /** My scheduled positions already published in a position (at one service, up to a day), which stay mine. */
+  function published(positionId, slot, until) {
+    return upcomingTurns().filter(function (a) {
+      var s = service(a.serviceId);
+      return a.positionId === positionId && a.status !== 'declined' && !RosterCore.isCancelled(s) && (!slot || Serving.slotOf(s) === slot) && (!until || s.date <= until);
+    }).length;
   }
-  /** Change how I serve in a role I already have (joining a new one is on the Serve page). */
-  function offerDialog(positionId, current) {
-    // On a break from the whole position: that is how they serve now, and any other answer ends it. What an answer does – saved now, or a request –
-    // is only ever the Store's to say (S.serveChange, takeBreak, stopServing)
-    var now = Serving.wholeBreak(current, H.today()) ? 'break' : current.frequency, open = Serving.joinMode(pos(positionId)) === 'open';
-    var title = T('Change how you serve'), sl = slotsFor(positionId), onList = Serving.FREQUENCIES.some(function (f) { return f[0] === now; });
-    var mine = current.times && current.times.length ? current.times.slice() : sl.map(function (x) { return x.id; });
-    H.modal(H.dialogHead(title, posName(positionId)) + '<div class="dlg-body">' +
-      (sl.length > 1 ? '<fieldset class="field" style="border:0;padding:0;margin:0 0 12px" id="mo-slots"><legend style="margin-bottom:6px">' + T('At which services?') + '</legend>' +
-        sl.map(function (x) { return '<label class="check"><input type="checkbox" class="mo-t" value="' + esc(x.id) + '"' + (mine.indexOf(x.id) >= 0 ? ' checked' : '') + '><span>' + esc(Serving.slotLabel(x.id, S.settings())) + '</span></label>'; }).join('') + '</fieldset>' : '') +
-      '<fieldset class="field" style="border:0;padding:0;margin:0 0 12px"><legend style="margin-bottom:6px">' + T('How often could you serve?') + '</legend>' +
-      (onList ? '' : '<label class="check"><input type="radio" name="mo-f" value="' + esc(now) + '" checked><span>' + T('Keep your current preference: {how}', { how: freqText(now) }) + '</span></label>') +
-      Serving.FREQUENCIES.map(function (f) {
-        return '<label class="check"><input type="radio" name="mo-f" value="' + f[0] + '"' + (now === f[0] ? ' checked' : '') + '><span>' + esc(T(f[1])) + (now === f[0] ? ' <span class="muted small">' + T('(now)') + '</span>' : '') + '</span></label>';
-      }).join('') +
-      '<p class="hint">' + T('Add any days you’re unavailable under Days away. You won’t be asked or scheduled to serve then.') + '</p>' +
-      (now !== 'break' ? '<label class="check"><input type="radio" name="mo-f" value="break"><span><b>' + T('I’d like a break for now') + '</b><br><span class="muted small">' + T('You stay in the department, but aren’t asked until you change this back.') + '</span></span></label>' : '') +
-      '<label class="check"><input type="radio" name="mo-f" value="stop"><span><b>' + T('I’d like to stop serving here') + '</b><br><span class="muted small">' + (open ? T('You can join again whenever you like.') : T('To serve here again you would need to ask to join.')) + '</span></span></label></fieldset>' +
-      '<p class="note info" id="mo-when">' + (open ? T('Your change starts as soon as you tap Save.') : T('Serving less often, a break or stopping starts as soon as you tap Save. Anything more is sent to the church office first.')) + ' ' + T('Places already on the published roster stay yours until you tap “I can’t make it”.') + '</p>' +
-      '<label class="field">' + T('Anything you’d like to add?') + '<textarea id="mo-note" rows="2" maxlength="300" placeholder="' + T('e.g. busy with exams until June') + '"></textarea><small>' + T('It goes with a request, and only the church office sees it. A change that starts at once has no note.') + '</small></label>' +
-      '<p id="mo-err" class="note bad" hidden></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="me:send" data-p="' + esc(positionId) + '">' + T('Save') + '</button></div>', title);
+  function staysLine(n) {
+    return TN('{n} scheduled position already published stays yours until you tap I can’t make it.', '{n} scheduled positions already published stay yours until you tap I can’t make it.', n);
+  }
+  function problem(words) { var er = document.getElementById('mo-err'); if (er) { er.textContent = words; er.hidden = false; } }
+  function toastHow(how) {
+    H.toast(how === 'saved' ? T('Saved. This starts now.') : how === 'both' ? T('What serves less is saved and starts now. The rest was sent to the church office.') : T('Sent to the church office'));
+  }
+  /** Run a Store job from a window: say what happened, or why not. then(r) after a change that was made or sent. */
+  function run(button, job, then) {
+    if (button) button.disabled = true;
+    job.then(function (r) {
+      if (r.how === 'same') { if (button) button.disabled = false; problem(T('That’s how you serve now.')); return; }
+      H.closeModal(); H.render(); toastHow(r.how);
+      if (then) then(r);
+    }, function (e) {
+      if (button) button.disabled = false;
+      if (e && e.saved) H.render();
+      if (e && e.message === 'view only') return;   // the app has already said why
+      var words = T((e && e.message) || 'That didn’t work – please try again');
+      if (document.getElementById('mo-err')) problem(words); else H.toast(words, true);
+    });
+  }
+  function foot(primary) { return '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' + primary + '</div>'; }
+  var ERR = '<p id="mo-err" class="note bad" hidden></p>';
+
+  function changeWindow(positionId) {
+    var k = record(positionId); if (!k || !pos(positionId)) return;
+    var title = T('Change'), card = function (act, name, line) {
+      return '<button class="btn choice" data-act="me:' + act + '" data-p="' + esc(positionId) + '"><b>' + name + '</b><span class="small muted">' + line + '</span></button>';
+    };
+    H.modal(H.dialogHead(title, posName(positionId)) + '<div class="dlg-body"><div class="choices">' +
+      card('how', T('Change how often or where'), T('Your services, and how often you serve.')) +
+      (oldBreak(k) ? '' : card('rest', T('Take a break'), T('For a few weeks, or until you say.'))) +
+      card('stop', T('Stop serving here'), openRole(positionId) ? T('You can join again whenever you like.') : T('To serve here again you would need to ask to join.')) +
+      '</div></div>' + foot(''), title);
+  }
+
+  /* ----- change how often or where ----- */
+  var how = null;   // { pid, st (ServeChoice), note }
+  function howWanted() {
+    var k = record(how.pid), wanted = ServeChoice.value(how.st);
+    if (oldBreak(k)) { wanted.pause = Object.assign({}, k.pause); delete wanted.pause['*']; }   // choosing how often ends the old "break"
+    return wanted;
+  }
+  /** What the Store would do with what is chosen now, or null while something is still missing. */
+  function howPlan() { return ServeChoice.problem(how.st) ? null : S.servePlan(how.pid, howWanted()); }
+  /** The lines of what starts now and what goes to the church office. */
+  function planLines(plan) {
+    var pid = how.pid, out = '';
+    if (plan.save) out += '<p class="sc-plan"><b>' + T('Starts now') + '</b><br>' + esc(choiceWords(pid, plan.save)) + '</p>';
+    if (plan.ask.length) out += '<p class="sc-plan"><b>' + T('Sent to the church office first') + '</b><br>' + plan.ask.map(function (q) {
+      var one = q.slot && q.slot !== 'any' ? slotName(q.slot) : q.slot ? onlyShared(pid, Object.assign({ positionId: pid }, howWanted())) : '';
+      return esc(!q.slot ? choiceWords(pid, q) : one ? (q.frequency ? T('{how}, at {services}', { how: freqText(q.frequency), services: one }) : T('{service} too, at whichever service suits', { service: one }))
+        : T('{how}, at whichever service suits', { how: freqText(q.frequency) }));
+    }).join('<br>') + '</p>';
+    return out;
+  }
+  function howAfter(plan) {
+    var name = (pos(how.pid) || {}).name, sum = ServeChoice.summary(how.st, name);
+    var html = '<p class="sc-sum">' + esc(sum) + '</p>';
+    if (!plan) return html;
+    if (plan.how === 'same') return html + '<p class="hint">' + T('That’s how you serve now.') + '</p>';
+    if (plan.how === 'saved') html += '<p class="sc-next">' + T('This starts as soon as you tap Save.') + '</p>';
+    else if (plan.how === 'sent') html += '<p class="sc-next">' + T('The church office will be asked first. You serve as before until they answer.') + '</p>';
+    else html += planLines(plan);
+    var n = published(how.pid);
+    return html + (plan.save && n ? '<p class="hint">' + staysLine(n) + '</p>' : '');
+  }
+  function howButton(plan) { return !plan || plan.how === 'saved' || plan.how === 'same' ? T('Save') : plan.how === 'sent' ? T('Send') : T('Save and send'); }
+  function howWindow() {
+    var title = T('Change how often or where'), plan = howPlan();
+    H.modal(H.dialogHead(title, posName(how.pid)) + '<div class="dlg-body sc-win"><div id="mo-choice">' + ServeChoice.html(how.st, 'me') + '</div>' +
+      '<div id="mo-after" aria-live="polite">' + howAfter(plan) + '</div>' +
+      '<label class="field" id="mo-note-f"' + (plan && plan.ask.length ? '' : ' hidden') + '>' + T('Anything you’d like to add?') + '<textarea id="mo-note" rows="2" maxlength="300" placeholder="' + esc(T('e.g. busy with exams until June')) + '">' + esc(how.note) + '</textarea>' +
+      '<small>' + T('It goes with a request, and only the church office sees it.') + '</small></label>' + ERR + '</div>' +
+      foot('<button class="btn primary" id="mo-save" data-act="me:howsave">' + howButton(plan) + '</button>'), title);
+  }
+  function howRedraw() {
+    var plan = howPlan(), b = document.getElementById('mo-save');
+    document.getElementById('mo-after').innerHTML = howAfter(plan);
+    document.getElementById('mo-note-f').hidden = !(plan && plan.ask.length);
+    b.textContent = howButton(plan); document.getElementById('mo-err').hidden = true;
+  }
+  function howSend(button) { run(button, S.serveChange(how.pid, howWanted(), how.note)); }
+  function howSave(button) {
+    var why = ServeChoice.problem(how.st); if (why) return problem(why);
+    var box = document.getElementById('mo-note'), plan = howPlan();
+    how.note = box ? box.value.trim().slice(0, 300) : '';
+    if (plan.how === 'same') return problem(T('That’s how you serve now.'));
+    // Serving less where someone looks first can't be undone by the person: asked once, before it is saved
+    if (!openRole(how.pid) && plan.save) {
+      var title = T('Serve less?');
+      H.modal(H.dialogHead(title, posName(how.pid)) + '<div class="dlg-body sc-win"><p>' + T('Going back to more often will need a yes from the church office.') + '</p>' + planLines(plan) + ERR + '</div>' +
+        '<div class="dlg-foot"><button class="btn" data-act="me:howback">' + T('Back') + '</button><button class="btn primary" data-act="me:howgo">' + howButton(plan) + '</button></div>', title);
+      return;
+    }
+    howSend(button);
+  }
+
+  /* ----- take a break ----- */
+  var rest = null;   // { pid, slot ('' = all of the position), len: 'say' | '4w' | '3m' | 'date', date }
+  function addDays(d, n) { return new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+  function addMonths(d, n) {
+    var x = new Date(Date.parse(d + 'T12:00:00Z')), dd = x.getUTCDate(); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() + n);
+    x.setUTCDate(Math.min(dd, new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate()));
+    return x.toISOString().slice(0, 10);
+  }
+  function restUntil() { return rest.len === '4w' ? addDays(day(), 28) : rest.len === '3m' ? addMonths(day(), 3) : rest.len === 'date' ? rest.date : ''; }
+  function pick(data, on, text) {
+    return '<button type="button" class="pchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="me:restpick" data-k="' + data[0] + '" data-v="' + esc(data[1]) + '">' + esc(text) + '</button>';
+  }
+  function restSay() {
+    var n = published(rest.pid, rest.slot, restUntil());
+    return T('Starts now.') + (n ? ' ' + staysLine(n) : '');
+  }
+  function restBody() {
+    var k = record(rest.pid), name = (pos(rest.pid) || {}).name, served = Serving.choice(k, pos(rest.pid), S.settings(), day()).served;
+    var html = '';
+    if (served.length > 1) html += '<div class="sc-part"><span class="fl">' + T('From where?') + '</span><div class="pchips" role="group" aria-label="' + esc(T('From where?')) + '">' +
+      pick(['slot', ''], !rest.slot, T('All of {position}', { position: name })) + served.map(function (id) { return pick(['slot', id], rest.slot === id, T('Just the {service} service', { service: slotName(id) })); }).join('') + '</div></div>';
+    html += '<div class="sc-part"><span class="fl">' + T('For how long?') + '</span><div class="pchips" role="group" aria-label="' + esc(T('For how long?')) + '">' +
+      pick(['len', '4w'], rest.len === '4w', T('4 weeks')) + pick(['len', '3m'], rest.len === '3m', T('3 months')) + pick(['len', 'say'], rest.len === 'say', T('Until I say')) + '</div>' +
+      (rest.len === 'date' ? '<label class="field">' + T('Last day of the break') + '<input type="date" id="mo-until" min="' + day() + '" value="' + esc(rest.date) + '"></label>'
+        : '<button type="button" class="link sc-link" data-act="me:restpick" data-k="len" data-v="date">' + T('Another date') + '</button>') + '</div>';
+    return html + '<p class="sc-next" id="mo-say" aria-live="polite">' + esc(restSay()) + '</p>';
+  }
+  function restWindow(positionId) {
+    rest = { pid: positionId, slot: '', len: 'say', date: '' };
+    var title = T('Take a break');
+    H.modal(H.dialogHead(title, posName(positionId)) + '<div class="dlg-body sc-win"><div id="mo-rest">' + restBody() + '</div>' + ERR + '</div>' +
+      foot('<button class="btn primary" data-act="me:restgo">' + title + '</button>'), title);
+  }
+  function restDraw() {
+    document.getElementById('mo-rest').innerHTML = restBody(); document.getElementById('mo-err').hidden = true;
+    var d = document.getElementById('mo-until');
+    if (d) d.addEventListener('input', function () { rest.date = d.value; document.getElementById('mo-say').textContent = restSay(); });
+  }
+  /** Once, after a break: the other positions they serve in that aren't on a break. */
+  function othersToRest(positionId) {
+    var td = day(), seen = {};
+    return mySkills().filter(function (k) {
+      if (k.positionId === positionId || seen[k.positionId]) return false; seen[k.positionId] = true;
+      return !oldBreak(k) && !RosterCore.onBreak(k, pos(k.positionId), td);
+    }).map(function (k) { return k.positionId; });
+  }
+  var also = null;   // { pids, until }
+  function alsoWindow(positionId, until) {
+    var pids = othersToRest(positionId); if (!pids.length) return;
+    also = { pids: pids, until: until };
+    var names = pids.map(function (id) { return pos(id).name; }).join(', '), title = T('Take a break from {other} too?', { other: names });
+    var n = pids.reduce(function (sum, id) { return sum + published(id, '', until); }, 0);
+    H.modal(H.dialogHead(title) + '<div class="dlg-body sc-win"><p>' + esc((until ? T('The same break, until {date}.', { date: fmtDay(until) }) : T('The same break, until you say.')) + (n ? ' ' + staysLine(n) : '')) + '</p>' + ERR + '</div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('No, thank you') + '</button><button class="btn primary" data-act="me:restalso">' + T('Yes, take a break') + '</button></div>', title);
+  }
+
+  /* ----- stopping ----- */
+  function stopWindow(positionId) {
+    if (!record(positionId)) return;
+    var title = T('Stop serving here?'), n = published(positionId);
+    H.modal(H.dialogHead(title, posName(positionId)) + '<div class="dlg-body sc-win"><p>' +
+      (n ? staysLine(n) + ' ' + T('The church office is told.') : T('The church office can see that you have stopped.')) + '</p><p class="hint">' +
+      (openRole(positionId) ? T('You can join again whenever you like.') : T('To serve here again you would need to ask to join.')) + '</p>' + ERR + '</div>' +
+      foot('<button class="btn primary" data-act="me:stopgo" data-p="' + esc(positionId) + '">' + T('Stop serving here') + '</button>'), title);
+  }
+
+  /* ----- "I'm back" for a record with the old word "break" ----- */
+  var back = null;   // { pid, f }
+  function backBody() {
+    var q = T('How often');
+    return '<div class="sc-part"><span class="fl">' + q + '</span>' + ServeChoice.freqRow('me', back.f, '', q) + '</div>';
+  }
+  function backWindow(positionId) {
+    back = { pid: positionId, f: Serving.JOIN_FREQ };
+    var title = T('I’m back');
+    H.modal(H.dialogHead(title, posName(positionId)) + '<div class="dlg-body sc-win"><div id="mo-back">' + backBody() + '</div>' +
+      (openRole(positionId) ? '' : '<p class="sc-next">' + T('The church office will be asked first. Until they answer, you stay on a break.') + '</p>') + ERR + '</div>' +
+      foot('<button class="btn primary" data-act="me:backgo">' + title + '</button>'), title);
   }
 
   /* ---------- module ---------- */
@@ -405,38 +604,46 @@
         S.pref('myLook', v); H.render(); H.toast(T('Saved'));
       },
       'mytheme-reset': function () { S.pref('myColor', ''); S.pref('myLook', ''); H.applyTheme(H.themeFor(S.settings())); H.render(); H.toast(T('Saved')); },
-      change: function (el) { var k = mySkills().filter(function (k) { return k.positionId === el.dataset.p; })[0]; if (k) offerDialog(el.dataset.p, k); },
+      change: function (el) { changeWindow(el.dataset.p); },
+      how: function (el) { var k = record(el.dataset.p); if (!k) return; how = { pid: el.dataset.p, st: ServeChoice.start({ pos: pos(el.dataset.p), skill: k }), note: '' }; howWindow(); },
+      choose: function (el) {
+        if (el.closest('#mo-back')) { if (back) { back.f = el.dataset.v; document.getElementById('mo-back').innerHTML = backBody(); } return; }
+        var box = document.getElementById('mo-choice'); if (!how || !box) return;
+        ServeChoice.redraw(how.st, el, box, 'me'); howRedraw();
+      },
+      howsave: function (el) { if (how && record(how.pid)) howSave(el); },
+      howback: function () { if (how && record(how.pid)) howWindow(); },
+      howgo: function (el) { if (how && record(how.pid)) howSend(el); },
+      rest: function (el) { if (record(el.dataset.p)) restWindow(el.dataset.p); },
+      restpick: function (el) {
+        var k = el.dataset.k, v = el.dataset.v; if (!rest || !record(rest.pid)) return;
+        rest[k] = v; restDraw();
+        var on = document.getElementById('mo-until') || [].filter.call(document.querySelectorAll('#mo-rest [data-k="' + k + '"]'), function (b) { return b.dataset.v === v; })[0];
+        if (on) on.focus();
+      },
+      restgo: function (el) {
+        if (!rest || !record(rest.pid)) return;
+        var until = restUntil(), pid = rest.pid;
+        if (rest.len === 'date' && (!until || until < day())) return problem(T('Please choose a day from today on.'));
+        run(el, S.takeBreak(pid, rest.slot, until), function (r) { if (r.how === 'saved') alsoWindow(pid, until); });
+      },
+      restalso: function (el) {
+        if (!also) return;
+        var list = also.pids, until = also.until;
+        run(el, list.reduce(function (before, id) { return before.then(function () { return S.takeBreak(id, '', until); }); }, Promise.resolve()).then(function () { return { how: 'saved' }; }));
+      },
+      stop: function (el) { stopWindow(el.dataset.p); },
+      stopgo: function (el) { run(el, S.stopServing(el.dataset.p)); },
+      back: function (el) {
+        var pid = el.dataset.p, k = record(pid); if (!k) return;
+        if (oldBreak(k)) return backWindow(pid);
+        run(el, S.endBreak(pid, el.dataset.s === '*' ? '' : el.dataset.s));
+      },
+      backgo: function (el) { if (back && record(back.pid)) run(el, S.endBreak(back.pid, '', back.f)); },
       yesall: function () {
         var list = cardTurns(); if (!list.length) return;
         list.forEach(function (a) { var c = JSON.parse(JSON.stringify(a)); c.status = 'accepted'; S.put('assignments', c, 'Accepted a serving turn'); });
         H.render(); H.toast(T('Thank you!'));
-      },
-      send: function (el) {
-        var u = me(), pid = el.dataset.p, f = document.querySelector('input[name=mo-f]:checked'), err = document.getElementById('mo-err');
-        var current = mySkills().filter(function (k) { return k.positionId === pid; })[0];
-        if (!f) { err.textContent = T('Please choose how often.'); err.hidden = false; return; }
-        var note = document.getElementById('mo-note').value.trim().slice(0, 300), sl = slotsFor(pid), resting = !!Serving.wholeBreak(current, H.today()), now = resting ? 'break' : (current || {}).frequency;
-        var bad = function (words) { err.textContent = words; err.hidden = false; };
-        // Saved now, or sent as a request: the Store decides and says which (r.how)
-        var go = function (job) {
-          el.disabled = true;
-          job.then(function (r) {
-            if (r.how === 'same') { el.disabled = false; bad(T('That’s how you serve now. Choose another answer, or Cancel.')); return; }
-            H.closeModal(); H.render();
-            H.toast(r.how === 'saved' ? T('Saved. This starts now.') : r.how === 'both' ? T('What serves less is saved and starts now. The rest was sent to the church office.') : T('Sent – the church office will be in touch'));
-          }, function (e) { el.disabled = false; if (e && e.saved) H.render(); if (!e || e.message !== 'view only') bad(T((e && e.message) || 'That didn’t work – please try again')); });
-        };
-        if (f.value === 'stop') return go(S.stopServing(pid));
-        if (f.value === 'break' && !resting) return go(S.takeBreak(pid, '', '', note));
-        var times = sl.length > 1 ? [].map.call(document.querySelectorAll('.mo-t:checked'), function (x) { return x.value; }) : [];
-        if (sl.length > 1 && !times.length) return bad(T('Please tick at least one service.'));
-        if (times.length === sl.length) times = [];   // every service
-        var sameTimes = current && JSON.stringify((current.times || []).slice().sort()) === JSON.stringify(times.slice().sort());
-        if (f.value === 'break' || (now === f.value && sameTimes)) return bad(T('That’s how you serve now. Choose another answer, or Cancel.'));
-        // This window has one answer for every service: a service's own "how often" stays only when that answer wasn't changed (js/serving.js split)
-        var wanted = { frequency: f.value, times: times, at: now === f.value ? current.at : {} };
-        if (resting) { wanted.pause = Object.assign({}, current.pause); delete wanted.pause['*']; }   // back from the break; one of a single service stays
-        go(S.serveChange(pid, wanted, note));
       },
       withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.closeModal(); H.render(); },
       remindemail: function (el) { remindSave({ email: el.dataset.v === 'on' }); },

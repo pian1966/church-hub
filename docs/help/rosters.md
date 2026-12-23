@@ -347,7 +347,7 @@ If you are asked too often, you can serve less often on **Me → Serving** (see 
 For: Roster coordinators, Administrators (members can ask to serve with someone)
 Also asked: Married couple on the same Sunday. Parents shouldn't serve at the same time. Difference between serving together and a team.
 
-Open **Rosters → Set up → Serving together** (members open it from **Me → Serving**).
+Open **Rosters → Set up → Serving together** (members open it from **Me → Serving → More options**).
 - **Serve together**: choose at least two people and how important it is – **Always together** (rostered together or not
   at all, e.g. a family sharing a car) or **Together when possible**. "Together" means the same service, not always the same job.
 - **Keep apart**: they will never be rostered at the same service – e.g. parents taking turns with a baby. Only the church
@@ -355,7 +355,7 @@ Open **Rosters → Set up → Serving together** (members open it from **Me → 
   and the Keep apart groups; volunteers are not, also not their own. **Department leaders** are not shown them either, so a
   leader may put the two people at the same service: **Please check** on the roster tells the church office before publishing.
 
-Members can tap **Ask to serve with someone** there, or use **Serve with family or friends** on the Me page. The person who
+Members can tap **Ask to serve with someone** there, or use **Serve with family or friends** under **More options** on **Me → Serving**. The person who
 asked can change or delete that group, and so can the church office; the others in it can't change it.
 
 This is not a team. **Serving together** keeps people at the same service (or at different ones) and puts nobody in a position. A **team** is a few people in one department who each hold a named position and serve as one, on a rhythm of their own (see **What is a team?**).

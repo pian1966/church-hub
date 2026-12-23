@@ -139,8 +139,8 @@ Members see their own family (and give consent for their children), smart lists 
        read, R2): eleven repeated checks written once, nothing decides differently. 45,596 tokens to 44,549; true size (Rules lab)
        245,210 bytes to 237,744 (7,466 saved, 7.13 for each token), so 9,256 left under 247,000. Rule steps A to W as on `main`.
        Guards now: 247,000 by the estimate (our stop sign, was 250,000) and 100 functions on the database level (was 92; 95 used).
-       Step B1b (0.161.0) used 2,808 bytes of it: true size 240,552, 6,448 left. Step B1c (0.162.0) used about 1,840 by the estimate
-       (the Rules lab's true figure is on its pull request and in `claude/roster-opens-itself-status.md`).
+       Step B1b (0.161.0) used 2,808 bytes of it: true size 240,552, 6,448 left. Step B1c (0.162.0) used 1,727 bytes: true size
+       242,279, 4,721 left. Rule steps: SA 701 (was 545), SC 725, the new SD 754; everything else as it was.
     7. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
     **Three more writes are watched since 22 Dec 2026** (`rule-steps-open-paths`, the fourth on one sign-in): X, a petty cash spend sent
     with its slip, 850 steps; Y, a Keeper approving a transfer between tins, 880; Z, posting a Library review, 713 (the tool stops above 900).

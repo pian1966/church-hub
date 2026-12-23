@@ -41,6 +41,7 @@ module.exports = async function (ctx) {
   await page.fill('#q', 'who does what'); await page.click('#results a >> nth=0');
   await page.waitForFunction(() => /who-does-what$/.test(location.hash) && (document.querySelector('main h1') || {}).textContent === 'Who does what', null, { timeout: 8000 }).catch(() => {});
   check(/#\/coordinator\/who-does-what$/.test(page.url()) && (await page.textContent('main h1')) === 'Who does what', 'tapping a result opens the page');
+  await page.$$eval('main img', a => a.forEach(i => { i.loading = 'eager'; }));   // the pictures load as you scroll to them: a longer page leaves the last one waiting
   await page.waitForFunction(() => Array.from(document.images).every(i => i.complete));
   const imgs = await page.$$eval('main img', a => a.map(i => i.naturalWidth));
   check(imgs.length === 3 && imgs.every(w => w > 300), 'the page shows its pictures (' + imgs.length + ')');

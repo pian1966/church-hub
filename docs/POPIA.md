@@ -761,6 +761,15 @@ paying, whether there was a photo – never the old photo itself – the day, an
 so the church can look back, and give thanks, on what it asked others to pray for. Kept **for ever, by the owner's decision of 21 Dec
 2026**; an Administrator can delete it. Only Administrators, and Pastors with the "settings" tick, add to it or are given it by the app;
 like all settings, the record itself could be read by anyone signed in to the church. It goes to nobody outside the church.
+**Answers to prayer (from 23 Dec 2026; the reminder and its page are still switched off, `Coffee.REVIEW_LIVE`):** in June and December the church is
+asked which of its own prayer points were answered. An answer is kept with the card it belongs to, in the same record and as long: for each
+prayer point "yes", "partly", "still praying" or left blank, a thank-you line of at most 160 characters, the day, and who answered. Purpose: giving
+thanks. It is about the church's prayer points, not a person; the page must remind people to give thanks without naming anyone. **Who reads it:** the
+app gives it only to Administrators and Pastors with the "settings" tick, but, like all settings, the record itself could be read by anyone
+signed in to the church. Nothing is shared with other churches (`share` stays false). The reminder ("Answers to prayer") is worked out on the
+phone of the one who wrote the card (else the Senior Pastor, else the Administrators), is never stored, and holds no prayer point and no name.
+The audit log says only that the church looked back. The phone keeps which round it looked at, when, whether it is done and the record number
+of who wrote the newest card – never a prayer point; never on a shared or public computer; wiped at sign-out with the other worked-out notes.
 
 ### The prayer circle through Church & Trellis's office (0.160.10, built but switched off until the owner says go – `Coffee.CIRCLE_LIVE`; `js/office.js`, `office/firestore.rules`, `office/circle-rules.js`, `robot/office.js`, `docs/architecture/handover/prayer-cards-office-design.md`)
 - **What is shared:** the church's prayer card as other churches see it – a photo, the town or area, two prayer points, the wide

@@ -175,6 +175,16 @@ console.log('The Leave Manager check (Administrators and the Rector)');
   ok(N.work({}, Date.now()).notes.map(m => m.about).join() === 'leaveCheck' && N.work({ leaveCheck: null }, Date.now()).notes.length === 0, 'the Leave screen supplies it (Notes.provide)');
 }
 
+console.log('Answers to prayer: June and December');
+{
+  const NOW = Date.parse('2027-06-10T10:00:00Z'), d = { me: 'p01', round: '2027-06' }, n = N.cardReview(d, NOW);
+  ok(n.length === 1 && n[0].id === 'pc_review_202706_p01' && n[0].id === N.cardReviewId('2027-06', 'p01') && n[0].local === true && n[0].about === 'cardReview' && n[0].fromId === 'robot' && n[0].to.join() === 'p01', 'one note for the reader, its id the round and the reader');
+  ok(n[0].title === 'Answers to prayer' && n[0].body === 'Look back at your church’s prayer points from the last six months. Were any of them answered?', '…the same words for every church: never a prayer point or a name');
+  ok(n[0].createdAt === '2027-06-01 00:00' && N.cardReview(d, Date.parse('2027-05-31T23:00:00Z'))[0].createdAt === '2027-05-31 23:00', '…dated the 1st of the month, never later than now');
+  ok(!N.cardReview({ me: '', round: '2027-06' }, NOW).length && !N.cardReview({ me: 'p01' }, NOW).length, 'nobody reading, or no round: no note');
+  ok(N.work({ cardReview: d, over: null, leaveCheck: null }, NOW).notes.map(m => m.about).join() === 'cardReview' && !N.work({ over: null, leaveCheck: null }, NOW).notes.length, 'made with the others when the Store says this person is asked');
+}
+
 console.log('Serving together: told who asked, and that they can leave (step S2)');
 N.provide('over', () => null); N.provide('leaveCheck', () => null);
 {

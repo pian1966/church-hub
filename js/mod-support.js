@@ -4,6 +4,7 @@
  *   #/support/pray   the prayer circle: the church we pray for this week, our promise, and the weekly card on/off
  *   #/support/card   our church's prayer card: photo, two prayer points, "keep us hidden"
  *   #/support/thanks where PayFast sends a church back after paying (#/support/notpaid if it didn't)
+ *   #/support/answers  answers to prayer, in June and December (a placeholder until step prayer-cards-review-screens builds the page; Store.cardReview)
  * Paying: Pay opens Church & Trellis's payment doorway (Coffee.PAY_URL → PayFast, docs/PAYFAST-SETUP.md). No bank or account
  * details are in the app. The payment on its way is kept on this device (Store.pref 'payPending') and recorded on return.
  * Every church is in the prayer circle (decided Nov 2026): everyone's Home shows a new church's prayer card every week
@@ -542,6 +543,10 @@
       '<div class="btns"><a class="btn primary" href="#/home">' + T('Home') + '</a><a class="btn" href="#/support">' + T('Subscription') + '</a></div></div></section>';
   }
   /** One-tap gift coffees: [+1] [+2] [+5] … on the subscription card and Home. */
+  /** Answers to prayer: the page is the next step (Store.cardReview, cardReviewSave are ready). Until then nothing in the app leads here (Coffee.REVIEW_LIVE). */
+  function renderAnswers() {
+    return head('card') + '<section class="panel"><h2>' + T('Answers to prayer') + '</h2><p>' + T('This page is coming soon. Here your church will look back at its prayer points and give thanks for the answers.') + '</p></section>';
+  }
   function giftChips() {
     var c = myCup();
     return '<div class="sp-quick" role="group" aria-label="' + esc(T('Add a gift')) + '"><span>' + T('Add a gift:') + '</span>' + [1, 2, 5].map(function (n) {
@@ -610,7 +615,7 @@
     stat: function () { return pledged() ? T('In the prayer circle') : T('One coffee a month'); },
     render: function (parts) {
       var p = parts && parts[0];
-      return p === 'pray' ? renderPray() : p === 'card' ? renderCard() : p === 'thanks' ? renderThanks() : renderChoose();
+      return p === 'pray' ? renderPray() : p === 'card' ? renderCard() : p === 'thanks' ? renderThanks() : p === 'answers' ? renderAnswers() : renderChoose();
     },
     after: function (parts) {
       // Back from PayFast: record the payment that went through (once), or forget the one that didn't.

@@ -154,6 +154,13 @@ church, written by the robot, is cheaper to read (one read) and keeps the true h
   people in a photo agreed to it being *shown*, not kept for ever (decision D2).
 - `review` is filled by the six-monthly thanksgiving (section 10). It is the only part of an entry ever added later.
 - `settings.prayerCard` stays exactly as it is: it is the working copy, and older copies of the app keep using it.
+- **23 Dec 2026 (step `prayer-cards-history-data`):** the history no longer waits for `CIRCLE_LIVE`: every church's cards are kept from now
+  on. Every save goes through `Store.cardSave(card, auditText)`, which also adds the card being replaced if it was never recorded (under
+  its own date); opening the card page adds the card in use if it was never recorded (`Store.cardCatchUp`, one read at most, once a session). For such
+  a caught-up card `by` is `''` (somebody else may have written it), so the June and December reminder must treat `''` as "writer not known".
+  When a caught-up card's own date already has an entry, or is before the newest one, it goes on the first free day after the newest entry:
+  an entry of an earlier day is never written over. Removing the photo is an entry of the day it was removed. `Store.cardHistory()` gives the list, newest first,
+  without the key.
 
 **`settings/circle`** – the church's copy of its `turns/{key}` record, written by an Administrator's app.
 
@@ -523,7 +530,7 @@ leaves a key that the next try reuses, never two keys.
 - `js/office.js`: sign-in to a second Firebase project. It must never be able to touch the church's own project, and the
   church's own sign-in must be untouched.
 - Everything in `js/store.js`: `circleFetch` (once a day per church, Administrators only, never on a shared computer or
-  offline), `circleNow` (the copy, lazily read when `circleAt` moves), `cardHistoryAdd`, `cardSend`, `cardOut`.
+  offline), `circleNow` (the copy, lazily read when `circleAt` moves), `cardHistoryAdd` (since 23 Dec 2026 `cardSave`, `cardCatchUp`, `cardHistory`), `cardSend`, `cardOut`.
 - Proving older copies are unharmed.
 - The Android app: the Google window for the office inside the WebView (the church sign-in already has a native route at
   `js/store.js` ~2231). If it cannot be made to work in this step, say so plainly on the screen list: "send from a browser".
@@ -552,7 +559,8 @@ Chosen for you because nobody was there to ask. Each is the safest option; say i
 
 - **D1 – The office keeps no history.** Old cards live only in the church's own database. The office holds the waiting card and
   the last checked card. (Less to protect centrally, above all for hidden churches.)
-- **D2 – The history keeps the words, not old photos.**
+- **D2 – The history keeps the words, not old photos.** *23 Dec 2026: built for every church, whether or not the circle is switched on; kept
+  for ever (the owner's decision of 21 Dec 2026).*
 - **D3 – A photo with people may go through the office**, only with the existing tick, and you look at each one. The office's
   promise is reworded to say so. *The stricter alternative:* no photos of people leave a church at all.
 - **D4 – You check every new or changed card; taking away never waits for you.**

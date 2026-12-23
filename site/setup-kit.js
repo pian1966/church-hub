@@ -165,14 +165,21 @@ var SetupKit = (function () {
     { id: 'first', title: 'Before anyone joins', blurb: 'Privacy, the church’s words, services and staff.' }
   ];
 
+  // The chapters in two groups, shown apart: the accounts and database, then what the church does inside Church & Trellis.
+  var SIDES = [
+    { id: 'tech', title: 'Technical setup', blurb: 'The church’s accounts, website and database.', chapters: ['ready', 'website', 'database', 'open'] },
+    { id: 'people', title: 'People setup', blurb: 'What the church does inside Church & Trellis before anyone joins.', chapters: ['first'] }
+  ];
+
   // Each step: id, chapter, title, mins, why (one sentence), body(c) → HTML, fields?, ready?(church) → true when it may be ticked.
+  // `checks` marks the few steps this page can look at itself (what was typed or pasted); every other tick shows as Confirm.
   // `mods` names the app parts (Hub.register ids) a step sets up – see NOT_SETUP and the test.
   var STEPS = [
     { id: 'church', chapter: 'ready', title: 'About the church', mins: 1,
       why: 'Church & Trellis uses these to suggest addresses and choose where the church’s information is kept.',
       fields: [{ key: 'name', label: 'Church name', req: true }, { key: 'country', label: 'Country', type: 'country', req: true }, { key: 'you', label: 'Your name' }],
       body: function (c) { return note('The church’s information will be kept in <b>' + esc(c.place) + '</b>, the nearest place Google offers. You can change this until the database is made – after that it is fixed.'); },
-      ready: function (ch) { return !!(ch.name && ch.country); } },
+      ready: function (ch) { return !!(ch.name && ch.country); }, checks: true },
 
     { id: 'gmail', chapter: 'ready', title: 'A Google account for the church', mins: 10,
       why: 'Whoever owns this account owns the church’s information, so it must belong to the church, not to you.',
@@ -280,7 +287,7 @@ var SetupKit = (function () {
           'Select all the code Firebase shows (it starts with ' + ui('import') + ' or ' + ui('const firebaseConfig') + '), copy it, and paste it in the box below.'
         ]) + note('These lines are not passwords – every visitor’s phone receives them. Sign-in and the security rules keep the information safe.');
       },
-      ready: function (ch) { return parseConfig(ch.cfgText).ok; } },
+      ready: function (ch) { return parseConfig(ch.cfgText).ok; }, checks: true },
 
     { id: 'fb-admin', chapter: 'database', title: 'Make yourself the first Administrator', mins: 3,
       why: 'Church & Trellis only lets in people on its access list. The first name goes on by hand; after that you add people inside Church & Trellis.',
@@ -389,12 +396,13 @@ var SetupKit = (function () {
         return ol([
           (c.projectId ? open(c.fb('settings/iam'), 'Open Users and permissions') : 'Firebase → ' + ui('Project settings') + ' → ' + ui('Users and permissions')) + '.',
           ui('Add member') + ': the Google email of a trusted leader (the Rector, a warden or the treasurer). Role: ' + ui('Owner') + '. ' + ui('Add member') + '.'
-        ]);
+        ]) + note(open(c.app(), 'Open Church & Trellis and carry on there') + '. For rosters, ' + ui('Home') + ' shows ' + ui('Getting started with rosters') + ' with the next thing to do.');
       } }
   ];
 
   /* ---------- Grow: what the church can switch on or fill in whenever it is ready ---------- */
   // id, group, title, what (one sentence), how(c) → HTML, mods (Hub.register ids), since (major.minor), every (days) for repeating jobs.
+  // optional: marked so on the page. The Serving items are in the order of Getting started with rosters (js/getting-started.js).
   var GROUPS = [
     { id: 'people', title: 'People' }, { id: 'groups', title: 'Groups' }, { id: 'serving', title: 'Serving' },
     { id: 'talk', title: 'Messages' }, { id: 'office', title: 'Office and staff' }, { id: 'records', title: 'Records' },
@@ -429,12 +437,50 @@ var SetupKit = (function () {
     { id: 'custom', group: 'groups', title: 'Staff and your own groups', mods: ['customgroups', 'staffgroup'], since: '0.80',
       what: 'A Staff group that keeps itself up to date, plus any other groups you need (choir, youth leaders…).',
       how: function (c) { return ol([open(c.app('groups'), 'Open Groups') + ' and add a group.']); } },
-    { id: 'teams', group: 'serving', title: 'Serving departments and positions', mods: ['rosters'], since: '0.1',
+    { id: 'service-dates', group: 'serving', optional: true, title: 'Choose who sets service dates', mods: ['rosters'], since: '0.142',
+      what: 'Upcoming Sundays and special services are added, changed and cancelled under Rosters → Service dates. Administrators, Roster coordinators and Pastors can do this already; add the church secretary if she is not one of them.',
+      how: function (c) { return ol([open(c.app('settings/services'), 'Open Settings → Church Services') + ' and, under ' + ui('Who hears about roster replies') + ', add the church secretary. Everyone added there can also set service dates and hears when a volunteer can’t serve.',
+        open(c.app('rosters/dates'), 'Open Rosters → Service dates') + ' to add the coming weeks.']); } },
+    { id: 'teams', group: 'serving', optional: true, title: 'Serving departments and positions', mods: ['rosters'], since: '0.1',
       what: 'Departments and positions – one click sets up a starter set you can change.',
-      how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → People and positions') + ' and choose the starter departments, or add your own.', 'Put the departments in the order of your service: drag a department by the dots beside its name (the roster follows that order).']); } },
-    { id: 'rosters', group: 'serving', title: 'Make the first roster', mods: ['rosters'], since: '0.1',
+      how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → People and positions') + ' and tap ' + ui('Use the starter departments') + ', or ' + ui('Add the first department') + ' to make your own.', 'Put the departments in the order of your service: drag a department by the dots beside its name (the roster follows that order).']); } },
+    { id: 'serve', group: 'serving', optional: true, title: 'Serve: people offer to join a position', mods: ['serve'], since: '0.140',
+      what: 'Everyone gets a Serve page with a card for each role. They ask to join, and the department’s leader or the roster coordinator says yes or not now – or, for roles you open to all, they are in the position at once. Someone new gets a welcome with three things to do.',
+      how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → People and positions') + ', tap a position’s name and find ' + ui('How people join') + '.',
+        'Tap ' + ui('Anyone can join') + ' for roles that need no check, and ' + ui('Needs a child-protection check first') + ' for roles with children.',
+        'In the same window, fill in ' + ui('What it involves') + ': the words people read on ' + ui('Serve') + '.']); } },
+    { id: 'serving-teams', group: 'serving', optional: true, title: 'Teams: people who always serve together', mods: ['rosters', 'serve'], since: '0.159',
+      what: 'A team is a few people who serve together in one department, such as a band: its own services, how often it serves (every week, every two weeks, certain Sundays…), and what happens when someone is away. Two teams in a department take turns by themselves, and when a roster is filled the team whose turn it is is offered first. The church office and a department’s leaders (while they roster it) set teams up; volunteers see their team on Me → Serving and can ask to join one on Serve. Nobody is told until a roster is published.',
+      how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → People and positions') + ' and find the department’s card.',
+        'Once people are in its positions, tap ' + ui('Group people into a team') + ' at the foot of the card (after the first, ' + ui('New team') + ' under ' + ui('Teams') + '). Tap the people in their positions and the services, then ' + ui('Create team') + '.',
+        'To put a team on a Sunday, tap its name under the date on ' + ui('Rosters') + '; tap ' + ui('Fill the gaps for me') + ' to let the teams take their turns.', 'When someone asks to join a team, it shows on the team’s card: ' + ui('Add to the team') + ' or ' + ui('Not now') + '.']); } },
+    { id: 'serving-conflicts', group: 'serving', optional: true, title: 'Conflicts: positions one person can’t do at the same service', mods: ['rosters', 'me'], since: '0.160',
+      what: 'Some positions can’t be done by one person at one service, such as Tea duty and Drums. The church office sets each pair once; the roster then asks for an Okay before it puts one person on both, and Fill the gaps for me never does it for a volunteer. Administrators can switch on, in the same panel, that Fill the gaps for me may give one person more than one position at a service, and list volunteers who are happy to cover two positions that conflict when nobody else can. Volunteers choose for themselves on Me → Serving whether they are happy to serve at more than one service on the same day. Until the switch is on, Fill the gaps for me works as it always did.',
+      how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → People and positions') + '.',
+        'Tap ☰ beside a position, tap ' + ui('Conflicts with…') + ', and tap each position that conflicts with it. The ' + ui('Conflicts') + ' panel under ' + ui('Set up') + ' lists every pair.',
+        'Administrators: in that panel, switch on ' + ui('Let Suggest give one person more than one position at a service') + ' when you are ready, and add the volunteers who are happy to cover.']); } },
+    { id: 'roster-drafts', group: 'serving', optional: true, title: 'Draft rosters and department leaders', mods: ['rosters'], since: '0.139',
+      what: 'Make next month’s roster as a draft that nobody sees or hears about until you check it and publish. Each department can be rostered by its own leaders, who see only their department’s roles (and other days away as “Away”, never why) and may start the next roster early. After publishing, changes wait for you to choose Send updates or Don’t tell them.',
+      how: function (c) { return ol([open(c.app('rosters'), 'Open Rosters') + '. A new church has drafts from the first time an Administrator opens Rosters. Only if your church already has scheduled positions: ' + ui('Set up') + ' → ' + ui('Prepare existing rosters') + ', once. Nothing changes for anyone, and nobody is told.',
+        'Under ' + ui('Set up') + ' → ' + ui('How often rosters are made') + ', choose how often rosters are made (every month, quarter, six months or year) and when they are due. The next roster then opens by itself as a draft on the reminder date.',
+        open(c.app('rosters/setup'), 'Open Rosters → Set up') + ' and, under ' + ui('Who rosters each department') + ', for a department whose leaders should roster it, tap ' + ui('Let a leader roster …') + ' (the button names the department) and choose the person.',
+        'Decide whether ' + ui('Allow leaders to edit after publishing') + ' should be on (on the same card, under the departments).']); } },
+    { id: 'team-decline', group: 'serving', optional: true, title: 'What happens when someone can’t make it', mods: ['rosters'], since: '0.144',
+      what: 'Each department chooses what happens when someone serving in it can’t make a service they are scheduled for: tell their leader, ask the next free person one at a time, or ask everyone in the position. Roster coordinators, Administrators, Pastors and a department’s own leaders can change it. “Ask the next free person” works only when Messages is switched on.',
+      how: function (c) { return ol([open(c.app('rosters/setup'), 'Open Rosters → Set up') + ' and find the department under ' + ui('Who rosters each department') + '.',
+        'Under ' + ui('When someone can’t make it') + ', choose ' + ui('Tell my leader') + ', ' + ui('Ask the next free person') + ' or ' + ui('Ask everyone in this position') + '.']); } },
+    { id: 'roster-rhythm', group: 'serving', optional: true, title: 'How often rosters are made, and asking departments for days away', mods: ['rosters'], since: '0.145',
+      what: 'Choose whether rosters are made every month or every quarter, the day each one is due, and how many days before to remind leaders. Department leaders and the church office then see a card on Home to ask their department for dates they are away.',
+      how: function (c) { return ol([open(c.app('rosters/setup'), 'Open Rosters → Set up') + ' → ' + ui('How often rosters are made') + ' and choose ' + ui('Every month') + ' or ' + ui('Every quarter') + '.', 'Check the due day and the reminder days, then tap ' + ui('Save') + '.']); } },
+    { id: 'rosters', group: 'serving', optional: true, title: 'Make the first roster', mods: ['rosters'], since: '0.1',
       what: 'Church & Trellis fills the roster fairly, keeps families together and asks volunteers in Messages – and someone who can’t make it can ask a free volunteer to take their place. Volunteers see who else is serving with them (Settings → Church Services can switch that off).',
-      how: function (c) { return ol([open(c.app('rosters'), 'Open Rosters') + '. Before filling a new term, ' + ui('More') + ' → ' + ui('Ask who’s away…') + ' asks every volunteer to add their days away or say they’re free.', 'Choose a service and fill it. If a service is cancelled, tap ⋯ under its date and choose ' + ui('Cancel this service…') + ' – it stays on the roster as a narrow column, and you can tell everyone on it.', 'To put it up on the noticeboard: ' + ui('More') + ' → ' + ui('Print the roster') + '. Choose the term and the services – each service gets its own A4 page with only the positions it uses. Choose “Save as PDF” as the printer to make a PDF.']); } },
+      how: function (c) { return ol([open(c.app('rosters'), 'Open Rosters') + '. Before filling a new term, ' + ui('More') + ' → ' + ui('Ask who’s away…') + ' asks every volunteer to add their days away or say they’re free.', 'Tap ' + ui('Start a draft for …') + ' (the button names the month) first: volunteers don’t see a draft. Then, in that month, tap ' + ui('Fill the gaps for me') + ', look at the suggestions and tap ' + ui('Keep these and ask people') + '. If a service is cancelled, tap ⋯ under its date and choose ' + ui('Cancel this service…') + ' – it stays on the roster as a narrow column, and you can tell everyone on it.', 'Nobody is asked while the month is a draft. When it is right, tap ' + ui('Mark … ready') + ' (the button names the month), then ' + ui('Check and publish') + '.', 'To put it up on the noticeboard, tap ' + ui('Print') + ', choose how long and which services, then ' + ui('Download PDF') + ' or ' + ui('Print') + '.']); } },
+    { id: 'roster-reminders', group: 'serving', optional: true, title: 'Roster reminders by email and SMS', mods: ['rosters'], since: '0.145',
+      what: 'A robot on GitHub emails people on the roster before they serve – 7, 4 and 2 days before each service, whatever day it falls on (and sends an SMS to someone with no email address who agreed) – and asks the next free person when somebody doesn’t answer in time. Reminders in Messages, including one the day before, need nothing more. Nothing is emailed or texted until the church office switches reminders on.',
+      how: function () { return ol(['Follow ' + open(DOCS + 'ROSTER-REMINDERS.md', 'Roster reminders by email and SMS') + ' – the church’s Gmail, a BulkSMS token if you want SMS, one database index, and a test run (about 30 minutes, once).']); } },
+    { id: 'roster-reminders-on', group: 'serving', optional: true, title: 'Switch on roster reminders', mods: ['rosters'], since: '0.148',
+      what: 'Once the setup above is done, the church office chooses how many days before each service every reminder goes, and at what time, and switches reminders on. Each person chooses on their Me page how they are reminded; someone with no email address can agree to SMS, which an Administrator switches on and limits each month.',
+      how: function (c) { return ol([open(c.app('settings/reminders'), 'Open Settings → Reminders') + ', check the days and times (the example shows a Sunday and Good Friday), then tap ' + ui('Save') + '.', 'When the setup steps are done, tap ' + ui('Switch reminders on') + '. An Administrator can also switch on ' + ui('Send reminders by SMS') + ' and set the monthly limit.']); } },
     { id: 'msggroups', group: 'talk', title: 'Message groups', mods: ['messages'], since: '0.1',
       what: 'Write to a care group, the staff or any list of people inside Church & Trellis – no data costs for SMS.',
       how: function (c) { return ol([open(c.app('messages/groups'), 'Open Messages → Groups') + ' and make the groups you write to often.', open(c.app('messages/send'), 'Send a first message') + ' to the staff.']); } },
@@ -467,39 +513,6 @@ var SetupKit = (function () {
       what: 'Take a photo of a paper sign-up sheet (Events) or of visitor cards (People → From a photo): Church & Trellis reads the handwriting, finds each name in People, and someone checks every name before it is added – with guests for each person. On Android, Choose a photo also opens Google Photos. Names can also be typed or said with the microphone.',
       how: function () { return ol(['Reading photos uses the same AI as Ask in your own words: ' + open(DOCS + 'AI-SEARCH-SETUP.md', 'follow the AI setup guide') + ' if you haven’t, then switch AI on in Settings → Apps.',
         'Tell your privacy notice that photos of sign-up sheets and visitor cards are read by Google’s Gemini (and not kept). Without AI, people can still type or say the names.']); } },
-    { id: 'service-dates', group: 'serving', title: 'Choose who sets service dates', mods: ['rosters'], since: '0.142',
-      what: 'Upcoming Sundays and special services are added, changed and cancelled under Rosters → Service dates. Administrators, Roster coordinators and Pastors can do this already; add the church secretary if she is not one of them.',
-      how: function (c) { return ol([open(c.app('settings/services'), 'Open Settings → Church Services') + ' and, under ' + ui('Who hears about roster replies') + ', add the church secretary. Everyone added there can also set service dates and hears when a volunteer can’t serve.',
-        open(c.app('rosters/dates'), 'Open Rosters → Service dates') + ' to add the coming weeks.']); } },
-    { id: 'roster-drafts', group: 'serving', title: 'Draft rosters and department leaders', mods: ['rosters'], since: '0.139',
-      what: 'Make next month’s roster as a draft that nobody sees or hears about until you check it and publish. Each department can be rostered by its own leaders, who see only their department’s roles (and other days away as “Away”, never why) and may start the next roster early. After publishing, changes wait for you to choose Send updates or Keep quiet.',
-      how: function (c) { return ol([open(c.app('rosters'), 'Open Rosters') + '. A new church has drafts from the first time an Administrator opens Rosters. Only if your church already has scheduled positions: ' + ui('Set up') + ' → ' + ui('Prepare existing rosters') + ', once. Nothing changes for anyone, and nobody is told.',
-        'Under ' + ui('Set up') + ' → ' + ui('How often rosters are made') + ', choose how often rosters are made (every month, quarter, six months or year) and when they are due. The next roster then opens by itself as a draft on the reminder date.',
-        open(c.app('rosters/setup'), 'Open Rosters → Set up') + ' and, under ' + ui('Who rosters each department') + ', for a department whose leaders should roster it, choose ' + ui('Department leaders') + ' and ' + ui('Add a leader') + '.',
-        'Decide whether ' + ui('Allow leaders to edit after publishing') + ' should be on (on the same card, under the departments).']); } },
-    { id: 'serving-teams', group: 'serving', title: 'Teams: people who always serve together', mods: ['rosters', 'serve'], since: '0.159',
-      what: 'A team is a few people who serve together in one department, such as a band: its own services, how often it serves (every week, every two weeks, certain Sundays…), and what happens when someone is away. Two teams in a department take turns by themselves, and when a roster is filled the team whose turn it is is offered first. The church office and a department’s leaders (while they roster it) set teams up; volunteers see their team on Me → Serving and can ask to join one on Serve. Nobody is told until a roster is published.',
-      how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → People and positions') + ' and open the department.',
-        'Under ' + ui('Teams') + ', tap ' + ui('New team') + ', tap the people in their positions and the services, then ' + ui('Create team') + '.',
-        'To put a team on a Sunday, tap its name under the date on ' + ui('Rosters') + '; tap ' + ui('Fill the gaps for me') + ' to let the teams take their turns.', 'When someone asks to join a team, it shows on the team’s card: ' + ui('Add to the team') + ' or ' + ui('Not now') + '.']); } },
-    { id: 'serving-conflicts', group: 'serving', title: 'Conflicts: positions one person can’t do at the same service', mods: ['rosters', 'me'], since: '0.160',
-      what: 'Some positions can’t be done by one person at one service, such as Tea duty and Drums. The church office sets each pair once; the roster then asks for an Okay before it puts one person on both, and Fill the gaps for me never does it for a volunteer. Administrators can switch on, in the same panel, that Fill the gaps for me may give one person more than one position at a service, and list volunteers who are happy to cover two positions that conflict when nobody else can. Volunteers choose for themselves on Me → Serving whether they are happy to serve at more than one service on the same day. Until the switch is on, Fill the gaps for me works as it always did.',
-      how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → People and positions') + '.',
-        'Tap ☰ beside a position, tap ' + ui('Conflicts with…') + ', and tap each position that conflicts with it. The ' + ui('Conflicts') + ' panel under ' + ui('Set up') + ' lists every pair.',
-        'Administrators: in that panel, switch on ' + ui('Let Suggest give one person more than one position at a service') + ' when you are ready, and add the volunteers who are happy to cover.']); } },
-    { id: 'team-decline', group: 'serving', title: 'What happens when someone can’t make it', mods: ['rosters'], since: '0.144',
-      what: 'Each department chooses what happens when someone serving in it can’t make a service they are scheduled for: tell their leader, ask the next free person one at a time, or ask everyone in the position. Roster coordinators, Administrators, Pastors and a department’s own leaders can change it. “Ask the next free person” works only when Messages is switched on.',
-      how: function (c) { return ol([open(c.app('rosters/setup'), 'Open Rosters → Set up') + ' and find the department under ' + ui('Who rosters each department') + '.',
-        'Under ' + ui('When someone can’t make it') + ', choose ' + ui('Tell my leader') + ', ' + ui('Ask the next free person') + ' or ' + ui('Ask everyone in this position') + '.']); } },
-    { id: 'roster-rhythm', group: 'serving', title: 'How often rosters are made, and asking departments for days away', mods: ['rosters'], since: '0.145',
-      what: 'Choose whether rosters are made every month or every quarter, the day each one is due, and how many days before to remind leaders. Department leaders and the church office then see a card on Home to ask their department for dates they are away.',
-      how: function (c) { return ol([open(c.app('rosters/setup'), 'Open Rosters → Set up') + ' → ' + ui('How often rosters are made') + ' and choose ' + ui('Every month') + ' or ' + ui('Every quarter') + '.', 'Check the due day and the reminder days, then tap ' + ui('Save') + '.']); } },
-    { id: 'roster-reminders', group: 'serving', title: 'Roster reminders by email and SMS', mods: ['rosters'], since: '0.145',
-      what: 'A robot on GitHub emails people on the roster before they serve – 7, 4 and 2 days before each service, whatever day it falls on (and sends an SMS to someone with no email address who agreed) – and asks the next free person when somebody doesn’t answer in time. Reminders in Messages, including one the day before, need nothing more. Nothing is emailed or texted until the church office switches reminders on.',
-      how: function () { return ol(['Follow ' + open(DOCS + 'ROSTER-REMINDERS.md', 'Roster reminders by email and SMS') + ' – the church’s Gmail, a BulkSMS token if you want SMS, one database index, and a test run (about 30 minutes, once).']); } },
-    { id: 'roster-reminders-on', group: 'serving', title: 'Switch on roster reminders', mods: ['rosters'], since: '0.148',
-      what: 'Once the setup above is done, the church office chooses how many days before each service every reminder goes, and at what time, and switches reminders on. Each person chooses on their Me page how they are reminded; someone with no email address can agree to SMS, which an Administrator switches on and limits each month.',
-      how: function (c) { return ol([open(c.app('settings/reminders'), 'Open Settings → Reminders') + ', check the days and times (the example shows a Sunday and Good Friday), then tap ' + ui('Save') + '.', 'When the setup steps are done, tap ' + ui('Switch reminders on') + '. An Administrator can also switch on ' + ui('Send reminders by SMS') + ' and set the monthly limit.']); } },
     { id: 'visits', group: 'groups', title: 'Pastoral care: visits and the care list', mods: ['visits'], since: '0.149',
       what: 'Pastors, the care coordinator and named visitors record a visit in about thirty seconds, see their own people, send a monthly return, run the communion round, keep a quiet care list (who is unwell, where, who visits, what they need) and are reminded when a visit is due. Every note says who may read it, a concern can be raised privately (including one about a minister), and any member can tell the church about someone who is unwell. The pastors and the coordinator also get an overview with graphs, a map of who has been visited (exact places, the area only, or no map – your choice) and a monthly summary and reports for Council that carry no names. It stays off until you switch it on, and only once the church’s database rules are up to date.',
       how: function (c) { return ol(['First check that the church’s security rules are up to date (they publish themselves if you set up automatic publishing, otherwise publish them again as in the Firebase setup guide).',
@@ -509,11 +522,6 @@ var SetupKit = (function () {
     { id: 'care-reminders', group: 'groups', title: 'Pastoral care reminders by email', mods: ['visits'], since: '0.158',
       what: 'The robot that sends roster reminders can also email each pastoral visitor, the coordinator and the Rector their own care reminders – once a day, with initials only, never a name, a place or a reason – and tell the pastors, the concern contacts or the coordinator at once when a concern or a referral is waiting. Reminders in Messages need nothing more. Nothing is emailed until it is switched on.',
       how: function (c) { return ol(['It uses the robot of ' + open(DOCS + 'ROSTER-REMINDERS.md', 'Roster reminders by email and SMS') + ': once its sign-in and the church’s Gmail are set up (steps 1, 3 and 4), there is nothing more to set up.', open(c.app('settings/reminders'), 'Open Settings → Reminders') + ' and, under ' + ui('Pastoral care reminders') + ', tap ' + ui('Switch reminders on') + '. Then a Pastor opens Church & Trellis for a few minutes, so the robot has the email addresses it needs.']); } },
-    { id: 'serve', group: 'serving', title: 'Serve: people offer to join a position', mods: ['serve'], since: '0.140',
-      what: 'Everyone gets a Serve page with a card for each role. They ask to join, and the department’s leader or the roster coordinator says yes or not now – or, for roles you open to all, they are in the position at once. Someone new gets a welcome with three things to do.',
-      how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → People and positions') + ' and, in the ⋯ beside a position, choose ' + ui('How people join…') + '.',
-        'Pick ' + ui('Anyone can join') + ' for roles that need no check, and tick ' + ui('Needs a child-protection check first') + ' for roles with children.',
-        'Add a tooltip to each position (the same ⋯ menu): it is the description people read on ' + ui('Serve') + '.']); } },
     { id: 'leave', group: 'office', title: 'Staff leave', mods: ['leave'], since: '0.1',
       what: 'Staff ask for leave, it is approved in one tap, and rosters know who is away.',
       how: function (c) { return ol([open(c.app('leave'), 'Open Leave') + ' and check the leave rules.', 'Coming from Leave Manager? ' + open(c.app('import/leave'), 'Import its records') + '.']); } },
@@ -625,6 +633,12 @@ var SetupKit = (function () {
     var n = STEPS.filter(function (s) { return stepDone(ch, s.id); }).length;
     return { done: n, total: STEPS.length, next: STEPS.filter(function (s) { return !stepDone(ch, s.id); })[0] || null, live: stepDone(ch, 'signin') };
   }
+  /** What the page can honestly say about a step: 'done' (ticked, and looked at here), 'confirm' (ticked – you told us so) or 'todo'. */
+  function stepState(ch, id) {
+    if (!stepDone(ch, id)) return 'todo';
+    var s = STEPS.filter(function (x) { return x.id === id; })[0];
+    return s && s.checks && (!s.ready || s.ready(ch)) ? 'done' : 'confirm';
+  }
   function chapterOf(id) { return CHAPTERS.filter(function (x) { return x.id === id; })[0]; }
   function stepsIn(chapter) { return STEPS.filter(function (s) { return s.chapter === chapter; }); }
   function minor(v) { var p = String(v || '0.0').split('.'); return (+p[0] || 0) * 1000 + (+p[1] || 0); }
@@ -640,10 +654,10 @@ var SetupKit = (function () {
   function isNew(item, seen) { return !!seen && minor(item.since) > minor(seen); }
 
   return {
-    UPSTREAM: UPSTREAM, CHAPTERS: CHAPTERS, STEPS: STEPS, GROUPS: GROUPS, GROW: GROW, COMING: COMING, NOT_SETUP: NOT_SETUP, PLACES: PLACES, H: H,
+    UPSTREAM: UPSTREAM, SIDES: SIDES, CHAPTERS: CHAPTERS, STEPS: STEPS, GROUPS: GROUPS, GROW: GROW, COMING: COMING, NOT_SETUP: NOT_SETUP, PLACES: PLACES, H: H,
     slug: slug, initials: initials, emailIdeas: emailIdeas, githubIdea: githubIdea, validGithub: validGithub, validEmail: validEmail,
     projectName: projectName, place: place, parseConfig: parseConfig, configFile: configFile, ctx: ctx,
-    progress: progress, stepDone: stepDone, chapterOf: chapterOf, stepsIn: stepsIn, growState: growState, isNew: isNew, minor: minor, esc: esc
+    progress: progress, stepDone: stepDone, stepState: stepState, chapterOf: chapterOf, stepsIn: stepsIn, growState: growState, isNew: isNew, minor: minor, esc: esc
   };
 })();
 if (typeof module !== 'undefined') module.exports = SetupKit;

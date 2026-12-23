@@ -2537,6 +2537,24 @@ I18n.add('st', {
     "{n} haven’t answered yet": "{n} ha ba so arabe",
     "Ask who’s away…": "Botsa hore na ke mang ya tla be a le siyo…",
     "Ask who’s away": "Botsa hore na ke mang ya tla be a le siyo",
+    "Getting started with rosters": "Ho qala ka manane a tshebeletso",   // needs a fluent speaker
+    "{n} of 7 done": "{n} ho tse 7 di phethetswe",   // needs a fluent speaker
+    "Next step": "Mohato o latelang",   // needs a fluent speaker
+    "See all steps": "Bona mehato yohle",   // needs a fluent speaker
+    "Hide this card": "Pata karete ena",   // needs a fluent speaker
+    "Optional": "Ha o rata",   // needs a fluent speaker
+    "Who rosters": "Ke mang ya etsang lenane",   // needs a fluent speaker
+    "Fill the roster": "Tlatsa lenane la tshebeletso",   // needs a fluent speaker
+    "A roster needs dates: add the services that are coming.": "Lenane la tshebeletso le hloka matsatsi: kenya ditshebeletso tse tlang.",   // needs a fluent speaker
+    "These are the jobs on the roster, such as welcoming or sound.": "Ena ke mesebetsi e lenaneng, jwalo ka ho amohela kapa modumo.",   // needs a fluent speaker
+    "Only people in a position can be put on the roster.": "Ke batho ba nang le boemo feela ba ka kengwang lenaneng.",   // needs a fluent speaker
+    "The office makes every roster unless you choose a leader.": "Ofisi e etsa manane ohle ntle le ha o kgetha moetapele.",   // needs a fluent speaker
+    "Ask before you fill the roster, so nobody is put on a day they are away.": "Botsa pele o tlatsa lenane, e le hore ho se be motho ya kengwang ka letsatsi leo a leng siyo.",   // needs a fluent speaker
+    "Start a draft and put names on it. Volunteers don’t see a draft.": "Qala moralo mme o kenye mabitso. Baithaopi ha ba bone moralo.",   // needs a fluent speaker
+    "Volunteers are told only when it is published.": "Baithaopi ba bolellwa feela ha le phatlaladitswe.",   // needs a fluent speaker
+    "Hidden. You can bring it back from Help.": "E patilwe. O ka e kgutlisa ho Thuso.",   // needs a fluent speaker
+    "You hid the Getting started with rosters card.": "O patile karete ya Ho qala ka manane a tshebeletso.",   // needs a fluent speaker
+    "Show it on Home again": "E bontshe Hae hape",   // needs a fluent speaker
     "{n} taking a break": "{n} ba phomotse",
     "would like a break from {where} for now (staying in the department)": "a ka rata phomolo ho {where} hajwale (a dula lefapheng)",
     "Are you away between {dates}? Tell the church office": "Na o tla be o le siyo pakeng tsa {dates}? Tsebisa ofisi ya kereke",

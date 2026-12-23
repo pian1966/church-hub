@@ -144,8 +144,14 @@ Members see their own family (and give consent for their children), smart lists 
     7. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
     **Three more writes are watched since 22 Dec 2026** (`rule-steps-open-paths`, the fourth on one sign-in): X, a petty cash spend sent
     with its slip, 850 steps; Y, a Keeper approving a transfer between tins, 880; Z, posting a Library review, 713 (the tool stops above 900).
-    ⬜ **A librarian who is the fourth person on one sign-in cannot hide a review**: the database refuses it at 1,000 steps, on the rules
-    before and after round 3 (the main person on a shared sign-in, and one person alone, can). Needs the Architect.
+    **"Is this one of us?" asked more simply** (`shared-sign-in-steps`, 0.162.2, step S1 of `claude/library-hide-steps-design-fable.md`;
+    built 23 Dec 2026, waiting for the Architect's read, S2): `isMe` and `meIn` open the access entry at most twice (it was up to eight
+    times), a review's score is read once instead of twice (`moved`), and "have I reviewed this yet?" is asked first. The same answers;
+    refused before at 1,000 steps, now allowed: the fourth person on one sign-in hiding a review, any of four attendees on one sign-in
+    looking for their own review before it exists (so none of them could post a first one), a Pastor with the "people" tick on a sign-in
+    of four deleting the review of someone who has left, and the fourth person saving the Library checks note. 45,491 tokens to 45,357;
+    true size (Rules lab) 242,279 bytes to 241,687, 5,313 left under 247,000. Rule steps before and after: O 892 to 659, Z 713 to 539, V 737 to 497, M 617 to 497, N 359 to 240, T 341 to 222, U 760 to 641, W 401 to 281, SB 473 to 353, SC 725 to 605, every other path the same; new LA (the fourth person hides a review) 647; measured once: the Library checks note saved by the fourth person 886, the Pastor's delete 725. The closest path is now Y (880), then X (850).
+    **The 1,000 steps are counted for each record of a write, not for the write as a whole**: a path's figure is that of its one padded record.
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt

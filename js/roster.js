@@ -1140,26 +1140,30 @@ var RosterCore = (function () {
   function coverName(a, id) { var i = ((a && a.cover) || []).indexOf(id); return i >= 0 ? String(((a.coverNames || [])[i]) || '').slice(0, 120) : ''; }
 
   /* ---------- When a roster is due, and asking a team for their days away first (catch-up plan step 3; the owner's answers of 9 Dec 2026) ----------
-   * One church-wide rhythm in rosterConfig/main (firestore.rules okRosterMain says the same): rosterEvery 'month' (the default) or 'quarter',
+   * One church-wide rhythm in rosterConfig/main (firestore.rules okRosterMain says the same): rosterEvery 'month' (the default), 'quarter',
+   * 'half' (six months) or 'year',
    * dueDay (the day of the month before the roster starts that it is due; 20) and promptDays (how many days before that the person who makes
-   * the roster is reminded to ask for days away; 10). A quarterly roster is the three months of a calendar quarter (Jan–Mar, Apr–Jun,
-   * Jul–Sep, Oct–Dec, as terms() offers), opened and published together; each month keeps its own rosterPeriods record.
+   * the roster is reminded to ask for days away; 10). A longer roster is a block of whole months counted from January (ROSTER_MONTHS: a quarter is
+   * Jan–Mar, Apr–Jun, Jul–Sep or Oct–Dec, as terms() offers; six months Jan–Jun or Jul–Dec), opened and published together; each month keeps its own rosterPeriods record.
    * Dates are days on the church's own clock (churchDay), as yyyy-mm-dd. Nothing here reads the database. */
   var DUE = { every: 'month', day: 20, before: 10 }, DUE_MAX = 28;
+  /** How many months a roster covers, for each word rosterEvery may be. */
+  var ROSTER_MONTHS = { month: 1, quarter: 3, half: 6, year: 12 };
+  function rosterLength(every) { return Object.prototype.hasOwnProperty.call(ROSTER_MONTHS, every) ? ROSTER_MONTHS[every] : 0; }
   /** The church's rhythm from rosterConfig/main, with the defaults filled in: { every, day, before }. */
   function dueSettings(cfg) {
     var c = cfg || {}, n = function (x, d) { return typeof x === 'number' && x % 1 === 0 && x >= 1 && x <= DUE_MAX ? x : d; };
-    return { every: c.rosterEvery === 'quarter' ? 'quarter' : 'month', day: n(c.dueDay, DUE.day), before: n(c.promptDays, DUE.before) };
+    return { every: rosterLength(c.rosterEvery) ? c.rosterEvery : DUE.every, day: n(c.dueDay, DUE.day), before: n(c.promptDays, DUE.before) };
   }
   /** Today on the church's clock (offsetMin: minutes ahead of UTC; South Africa +120, the default – as serviceMs). */
   function churchDay(nowMs, offsetMin) { return new Date(nowMs + (offsetMin === undefined ? 120 : offsetMin) * 60000).toISOString().slice(0, 10); }
   function ymAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; return (y + Math.floor(m / 12)) + '-' + ('0' + ((m % 12 + 12) % 12 + 1)).slice(-2); }
-  /** The months one roster covers, for the month ym: ['2027-02'], or the whole quarter ['2027-01', '2027-02', '2027-03']. */
+  /** The months one roster covers, for the month ym: ['2027-02'], the whole quarter ['2027-01', '2027-02', '2027-03'], six months or the year. */
   function rosterMonths(cfg, ym) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym || '')) return [];
-    if (dueSettings(cfg).every === 'month') return [ym];
-    var first = ymAdd(ym, -((+ym.slice(5, 7) - 1) % 3));
-    return [first, ymAdd(first, 1), ymAdd(first, 2)];
+    var n = rosterLength(dueSettings(cfg).every), first = ymAdd(ym, -((+ym.slice(5, 7) - 1) % n)), out = [];
+    for (var i = 0; i < n; i++) out.push(ymAdd(first, i));
+    return out;
   }
   /**
    * The roster that month ym is part of: { months, from (its first day), to (its last day), due (the dueDay of the month before it starts),
@@ -1187,6 +1191,24 @@ var RosterCore = (function () {
       if (d.from > today) return Object.assign(d, { late: today > d.due });
     }
     return null;
+  }
+  /** The next roster: the first one that begins after the month today is in, whether or not its reminder date has come (a department's leader
+   *  may open one of its months early: Store.openEarly). dueFor of it. */
+  function nextRoster(cfg, today) {
+    for (var k = 1, ym = String(today).slice(0, 7); k <= 12; k++) { var d = dueFor(cfg, ymAdd(ym, k)); if (d && d.months[0] > ym) return d; }
+    return null;
+  }
+  /**
+   * The months of a roster that may still be opened as a draft: those with no record at all and no scheduled position in them. A month with no
+   * record reads as published (periodState), so one that already holds scheduled positions is out, or was made another way: it is left to the
+   * church office. data: { periods, assignments, services }.
+   */
+  function openable(months, data) {
+    var d = data || {}, has = {}, date = {};
+    (d.periods || []).forEach(function (p) { has[p.id] = true; });
+    (d.services || []).forEach(function (s) { date[s.id] = s.date; });
+    (d.assignments || []).forEach(function (a) { has[monthOf(date[a.serviceId]) || a.periodId || ''] = true; });
+    return (months || []).filter(function (m) { return !has[m]; });
   }
   /** Who is asked to find out a team's days away: 'leaders' when the team's own leaders make its roster (and it has one), else 'office'. */
   function asksAway(team) { return team && team.rosteredBy === 'leaders' && (team.leaderIds || []).length ? 'leaders' : 'office'; }
@@ -1510,7 +1532,7 @@ var RosterCore = (function () {
   return { draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
-    DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, asksAway: asksAway, askCovers: askCovers,
+    DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,
     freqAt: freqAt, servesAt: servesAt, commitOf: commitOf, freqsOf: freqsOf, onBreak: onBreak, notRegular: notRegular, stale: stale, staleParts: staleParts, LINEUP_EVERY: LINEUP_EVERY, IF_AWAY: IF_AWAY, lineupWeek: lineupWeek, lineupDays: lineupDays, lineupsOf: lineupsOf, lineupLast: lineupLast,
     lineupDue: lineupDue, lineupSeats: lineupSeats, placeLineup: placeLineup, lineupWithout: lineupWithout, lineupIssues: lineupIssues,

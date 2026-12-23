@@ -997,6 +997,26 @@ export default async function (x) {
     }
   });
 
+  await t('serving less (B1c): the empty word is no line of its own, a break is at most 7 dates in all, and no service becomes more often without a yes', async () => {
+    for (const p of ['rsdesk', 'rscup']) {                                                           // also where anyone may join
+      await start(p, { times: ['08:00', '10:00'], at: { '10:00': 'monthly' } });
+      await cannot(mineIs(me, p).update({ at: { '10:00': '' } })); await cannot(mineIs(me, p).update({ at: { '08:00': 'weekly', '10:00': '' } }));
+      for (const n of [14, 1000]) { await cannot(mineIs(me, p).update({ pause: { '*': '2027-03-31'.repeat(n) } })); await cannot(mineIs(me, p).update({ pause: { '10:00': Array(n).fill('2027-03-31').join(',') } })); }
+      await can(mineIs(me, p).update({ pause: Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => [id, '2027-03-31'])) }));
+      await can(mineIs(me, p).update({ frequency: '' }));                                             // the shared word may still be empty: every 2 weeks
+    }
+    const asks = (o) => Object.assign({ personId: 's81', positionId: 'rsdesk', kind: 'change', slot: '10:00', frequency: 'weekly', note: '', status: 'waiting' }, o);
+    await cannot(me.doc('serveOffers/sb1').set(asks({ slot: 'any', at: { '10:00': '' } }))); await cannot(me.doc('serveOffers/sb1').set(asks({ pause: { '*': '2027-03-31'.repeat(14) } }))); await can(me.doc('serveOffers/sb1').set(asks({ frequency: '' })));
+    // Every week at 10am and once a quarter at 5pm, changed to every week at 5pm only: refused where someone looks first – less, or the same there, is saved
+    const both = { frequency: 'weekly', times: ['10:00', '17:00'], at: { '17:00': 'quarterly' } };
+    await start('rsdesk', both); await cannot(mineIs(me, 'rsdesk').update({ times: ['17:00'], at: {} })); await cannot(mineIs(me, 'rsdesk').update({ at: gone() })); await cannot(mineIs(me, 'rsdesk').update({ times: gone(), at: gone() }));
+    await cannot(mineIs(fourth, 'rsdesk').update({ times: ['17:00'], at: gone() }));
+    await can(mineIs(me, 'rsdesk').update({ times: ['17:00'], frequency: 'quarterly', at: { '17:00': 'quarterly' } }));
+    await start('rsdesk', both); await can(mineIs(fourth, 'rsdesk').update({ frequency: 'quarterly', at: gone() }));
+    await start('rsdesk', both); await can(mineIs(me, 'rsdesk').update({ times: ['10:00'], at: gone() }));
+    await start('rscup', both); await can(mineIs(me, 'rscup').update({ times: ['17:00'], at: gone() }));
+  });
+
   await t('serving less (29): never another person’s record, and never who it is for, which position, or “still learning”', async () => {
     for (const p of ['rsdesk', 'rscup']) {
       await start(p, { trainee: true });
@@ -1071,6 +1091,55 @@ export default async function (x) {
     const shapes = {}; for (const k of DEMO.skills.concat([{ frequency: 'fortnightly', times: [] }, { frequency: 'fortnightly', times: ['10:00', '17:00'] }, { frequency: '' }, {}])) { const d = {}; for (const f of ['frequency', 'times', 'at', 'pause']) if (k[f] !== undefined) d[f] = k[f]; shapes[JSON.stringify(d)] = d; }
     for (const d of Object.values(shapes)) { await start('rscup'); await can(mineIs(me, 'rscup').set(Object.assign({ personId: 's81', positionId: 'rscup', createdAt: 'x' }, d))); }
     for (const o of DEMO.serveOffers.filter((q) => q.kind !== 'team')) { const d = Object.assign({}, o, { personId: 's81', positionId: 'rsdesk' }); delete d.id; if (d.teamId) d.teamId = 'rsdept'; await can(me.doc('serveOffers/demo' + o.id).set(d)); }
+  });
+
+  /* ---------- a department's leader opens a month early; longer rosters (step B1c; the rule opensOwn). s83 leads rsdept, which its leaders roster ---------- */
+  const ym = (n) => { const d = new Date(), k = d.getUTCFullYear() * 12 + d.getUTCMonth() + n; return Math.floor(k / 12) + '-' + String(k % 12 + 1).padStart(2, '0'); };   // months from now, on the database's own clock
+  const early = (o) => Object.assign({ state: 'draft', teams: { rsdept: 'draft' }, lastTeam: 'rsdept', createdAt: 'x', updatedAt: 'x' }, o), month = (db, n) => db.doc('rosterPeriods/' + ym(n));
+  await seed({ 'rosterConfig/main': { draftsOn: true }, 'roles/serve5@example.com': { role: 'member', personId: 's85' }, 'people/s85': person('s85'), 'teams/rsoffice': { name: 'Teas', leaderIds: ['s83', 's85'], rosteredBy: 'office' },
+    'roles/serve6@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 's83'] } });
+  const officeLed = user('serve5@example.com'), sharedLead = user('serve6@example.com');
+
+  await t('opening early: a department’s leader makes a later month a draft that names only their own department', async () => {
+    await can(month(leader, 39).set(early())); await can(month(sharedLead, 40).set(early())); await can(month(leader, 50).set(early()));
+    for (const n of [1, 2]) if (!(await month(leader, n).get()).exists) await can(month(leader, n).set(early()));   // next month too (unless a check above has made it already)
+    for (const n of [0, -1, -12]) await cannot(month(leader, n).set(early()));                      // this month, or an earlier one: it is out
+    for (const o of [{ state: 'ready' }, { state: 'published' }, { state: 'maybe' }, { teams: {} }, { teams: { rsoffice: 'draft' } }, { teams: { rsdept: 'draft', rsoffice: 'draft' } }, { teams: { rsdept: 'ready' } }, { teams: { rsdept: 'x'.repeat(500) } },
+      { lastTeam: 'rsoffice', teams: { rsoffice: 'draft' } }, { lastTeam: 'rwel', teams: { rwel: 'draft' } }, { lastTeam: 'nosuch', teams: { nosuch: 'draft' } }, { lastTeam: '' }, { lastTeam: 5 }, { note: 'x' }]) await cannot(month(leader, 41).set(early(o)));
+    const bare = early(); delete bare.lastTeam; await cannot(month(leader, 41).set(bare)); const none = early(); delete none.teams; await cannot(month(leader, 41).set(none));
+    await cannot(leader.doc('rosterPeriods/soon').set(early()));
+  });
+
+  await t('opening early: nobody else – a volunteer, a leader of a department the office rosters, a Pastor with no ticks, Children’s ministry', async () => {
+    for (const db of [me, other, vol, officeLed, pastor, kids]) await cannot(month(db, 42).set(early()));
+    await cannot(month(officeLed, 42).set(early({ lastTeam: 'rsoffice', teams: { rsoffice: 'draft' } })));
+    await can(month(rosters, 42).set({ state: 'draft', teams: {} }));                                // the church office, as before – any month
+    await seed({ 'rosterConfig/main': { draftsOn: false } }); await cannot(month(leader, 43).set(early())); await cannot(month(rosters, 43).set({ state: 'draft', teams: {} }));
+    await seed({ 'rosterConfig/main': { draftsOn: true } }); await can(month(leader, 43).set(early()));
+  });
+
+  await t('opening early: a month that has a record is never overwritten, and only the church office takes it further', async () => {
+    for (const state of ['published', 'ready', 'draft']) {
+      await seed({ ['rosterPeriods/' + ym(44)]: { state, teams: { rwel: 'ready' }, createdAt: 'before', updatedAt: 'before' } });
+      await cannot(month(leader, 44).set(early())); await cannot(month(leader, 44).set(early({ teams: { rwel: 'ready', rsdept: 'draft' } })));
+    }
+    await seed({ ['rosterPeriods/' + ym(45)]: early() });
+    await cannot(month(leader, 45).update({ state: 'published' })); await cannot(month(leader, 45).update({ state: 'ready' })); await cannot(month(leader, 45).delete());
+    await can(month(leader, 45).set({ teams: { rsdept: 'ready' }, lastTeam: 'rsdept', updatedAt: 'y' }, { merge: true })); await can(month(rosters, 45).update({ state: 'published', updatedAt: 'z' }));
+    await cannot(month(leader, 45).set(early()));                                                     // published: never a draft again by a leader
+  });
+
+  await t('opening early: what the leader then rosters is a draft no volunteer sees', async () => {
+    await seed({ 'services/rsearly': { date: ym(46) + '-08', time: '10:00', name: 'Morning' } }); const place = (o) => Object.assign({ serviceId: 'rsearly', positionId: 'rsdesk', personId: 's81', status: 'pending', source: 'manual', state: 'draft', periodId: ym(46), teamId: 'rsdept', updatedBy: 's83' }, o);
+    await cannot(leader.doc('assignments/early1').set(place())); await cannot(leader.doc('assignments/early1').set(place({ state: 'published' })));   // not before the month is open – and never straight to published
+    await can(month(leader, 46).set(early())); await cannot(leader.doc('assignments/early1').set(place({ state: 'published' }))); await can(leader.doc('assignments/early1').set(place()));
+    await cannot(me.doc('assignments/early1').get()); await cannot(vol.doc('assignments/early1').get());
+  });
+
+  await t('roster lengths: a month, a quarter, six months or a year – anything else is refused', async () => {
+    for (const w of ['month', 'quarter', 'half', 'year']) await can(rosters.doc('rosterConfig/main').set({ rosterEvery: w }, { merge: true }));
+    for (const w of ['', 'two', 'week', 'Half', 6, null]) await cannot(rosters.doc('rosterConfig/main').set({ rosterEvery: w }, { merge: true }));
+    await cannot(leader.doc('rosterConfig/main').set({ rosterEvery: 'year' }, { merge: true })); await cannot(pastor.doc('rosterConfig/main').set({ rosterEvery: 'year' }, { merge: true }));
   });
   }
 }

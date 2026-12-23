@@ -4050,6 +4050,9 @@ I18n.add('st', {
     "{n} draft place to look at": "Sebaka se {n} sa moralo se lokelang ho shejwa",   // needs a fluent speaker
     "{n} draft places to look at": "Dibaka tse {n} tsa moralo tse lokelang ho shejwa",   // needs a fluent speaker
     "Places that no longer match": "Dibaka tse sa hlolang di dumellana",   // needs a fluent speaker
+    "The next roster now opens by itself, as a draft, on the reminder date in Roster settings. Rosters can also be made every six months or every year. Nobody is told until you publish.": "Lenane le latelang jwale le ipulela ka bolona, e le moralo, ka letsatsi la kgopotso le ho Litlhophiso tsa lenane. Mananeo a ka etswa le ka likhoeli tse tšeletseng kapa selemo le selemo. Ha ho motho ya tsebiswang ho fihlela o phatlalatsa.",   // needs a fluent speaker
+    "Department leaders: you can now open a month of the next roster early for your own department. Go to that month on My department and tap Start early. Volunteers see nothing until the church office publishes.": "Baetapele ba mafapha: jwale o ka bula khoeli ya lenane le latelang pele ho nako bakeng sa lefapha la hao. Eya khoeling eo ho Lefapha la ka mme o tobetse konopo ya ho qala pele ho nako. Baithaopi ha ba bone letho ho fihlela ofisi ya kereke e phatlalatsa.",   // needs a fluent speaker
+    "Pastors can make rosters too, with everything the church office can do there. In a new church this is on from the start; in yours an Administrator ticks Manage rosters, teams and services under Settings → Access and roles.": "Baruti le bona ba ka etsa mananeo, ka tsohle tseo ofisi ya kereke e ka di etsang moo. Kerekeng e ntjha sena se buletswe ho tloha qalong; ho ya hao Motsamaisi o tshwaya Laola manane, dihlopha le ditshebeletso tlasa Disetting → Phihlello le mesebetsi.",   // needs a fluent speaker
     "On Subscription → Prayer card, what you are typing is no longer wiped when something else changes before you save.": "Ho Peeletso → Karete ya thapelo, seo o se thaepang ha se sa hlakolwa ha ho na le ho hong ho fetohang pele o boloka.",
     "Serving less, taking a break or stopping now happens straight away.": "Ho sebeletsa hanyane, ho phomola kapa ho emisa jwale ho etsahala hanghang.",   // needs a fluent speaker
     "When someone stops serving, drops a service or takes a break, their draft places are cleared by themselves. Home’s To do says what was cleared, and which published places stay until they say they can’t make it.": "Ha motho a emisa ho sebeletsa, a tlohela tirelo kapa a phomola, dibaka tsa hae tsa moralo di hlakolwa ka botsona. Tse lokelang ho etswa lehae di bolela se hlakotsweng, le dibaka tse phatlaladitsweng tse dulang ho fihlela a re a ke ke a kgona.",   // needs a fluent speaker
@@ -6012,6 +6015,13 @@ I18n.add('st', {
     "They add their days away, or say they’re free. You will see how many have answered, never their dates.": "Ba kenya matsatsi ao ba tla ba siyo ka wona, kapa ba re ba lokolohile. O tla bona hore na ba bakae ba arabileng, empa o ke ke wa bona matsatsi a bona.",
     "Rosters are made": "Manane a etswa",
     "Every month": "Khoeli le khoeli",
+    "Every six months": "Likhoeli tse ling le tse ling tse tšeletseng",   // needs a fluent speaker
+    "Every year": "Selemo le selemo",   // needs a fluent speaker
+    "Six months start in January or July, a year in January. Publishing a long roster tells everyone about all of its dates at once.": "Likhoeli tse tšeletseng li qala ka Pherekgong kapa Phupu, selemo se qala ka Pherekgong. Ho phatlalatsa lenane le lelelele ho bolella bohle ka matsatsi ohle a lona ka nako e le ’ngoe.",   // needs a fluent speaker
+    "Start {month} early for {department}": "Qala {month} pele ho nako bakeng sa {department}",   // needs a fluent speaker
+    "Nobody sees it until the church office publishes.": "Ha ho motho ya e bonang ho fihlela ofisi ya kereke e phatlalatsa.",   // needs a fluent speaker
+    "{month} is open for {department}. Nobody sees it until the church office publishes.": "{month} e bulehile bakeng sa {department}. Ha ho motho ya e bonang ho fihlela ofisi ya kereke e phatlalatsa.",   // needs a fluent speaker
+    "This month can’t be opened early. Ask the church office.": "Khoeli ena e ke ke ya bulwa pele ho nako. Botsa ofisi ya kereke.",   // needs a fluent speaker
     "Every quarter": "Kotara e nngwe le e nngwe",
     "A quarter is three months in a row, starting in January, April, July or October. They are opened and published together.": "Kotara ke likhoeli tse tharo tse latellanang, tse qalang ka Pherekgong, Mmesa, Phupu kapa Mphalane. Di buloa le ho phatlalatswa hammoho.",
     "Due on day {n} of the month before": "E lokela ho phethwa ka letsatsi la {n} la khoeli e fetileng",

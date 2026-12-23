@@ -621,14 +621,16 @@ var Serving = (function () {
    * Does this change serve no more than before? The same answer as the rule `eases` in firestore.rules, which decides whether someone may save
    * it themselves on a position where someone looks first (tests/fixtures/serving-less.js runs against both – change them together):
    * the shared "how often" is no more often; no service is added (and a list never becomes "every service"); no service gets a line of its own
-   * in `at`; and no line there is more often than it was. Breaks are free: taking one is less, ending one only restores what was agreed.
+   * in `at`; no line there is more often than it was; and a service that loses its line and is still served joins the others only when their
+   * word is no more often than its line was (so no service ever becomes more often without a yes). Breaks are free: taking one is less, ending one only restores what was agreed.
    */
   function eases(now, was) {
     var a = (now && now.at) || {}, b = (was && was.at) || {}, t = (was && was.times) || [], n = (now && now.times) || [];
     var word = function (r) { return r.frequency === undefined ? USUAL_FREQ : r.frequency; };
     if (!now || !was || !rarer(word(now), word(was))) return false;
     if (t.length && !(n.length && n.every(function (id) { return t.indexOf(id) >= 0; }))) return false;
-    return Object.keys(a).every(function (id) { return id in b && rarer(a[id], b[id]); });
+    return Object.keys(a).every(function (id) { return id in b && rarer(a[id], b[id]); })
+      && Object.keys(b).every(function (id) { return id in a || (n.length > 0 && n.indexOf(id) < 0) || rarer(word(now), b[id]); });
   }
   /**
    * A new choice, cut in two: what may be saved at once and what needs a yes (section 8.1). record: as it is now; wanted: { frequency, times,
@@ -636,12 +638,15 @@ var Serving = (function () {
    * all of it is saved. Returns
    *   save: the tidied record to save now, or null;
    *   ask: one request for each service, [{ slot, frequency }] – slot 'any' is the shared group (never when there is none: it would do
-   *     nothing), frequency '' is "there too, at whichever suits";
+   *     nothing), frequency '' is "there too, at whichever suits" (also for a service with its own "how often" that is to join the others:
+   *     the yes takes its line away);
    *   touched: the slots this choice changes.
-   * Nothing to do: save null and ask []. Two cases are one request for the whole choice, with no slot ({ slot: '', frequency, times, at }):
-   * a record with the old word "break" or an unknown one, which nobody may ease themselves (firestore.rules); and a swap of every service
-   * they have for others, because a record can't say "no service". Two or more new services beside services that all have their own line are
-   * asked for without the wanted word (they join at the word on the record): never more than was asked for.
+   * Nothing to do: save null and ask []. Three cases are one request for the whole choice, with no slot ({ slot: '', frequency, times, at }):
+   * a record with the old word "break" or an unknown one, which nobody may ease themselves (firestore.rules); a swap of every service
+   * they have for others, because a record can't say "no service"; and two or more services that are to share one "how often" when no
+   * service shares it yet – asked for one by one each would get its own, which together is more than was asked for.
+   * A service that loses its own "how often" and is still wanted joins the others now only when their word, as saved now, is no more often
+   * than its own was. Otherwise its line stays for now, and is part of what is asked for: no service becomes more often without a yes.
    */
   function split(record, pos, settings, wanted, today, open) {
     var out = { save: null, ask: [], touched: [] }, w = wanted || {}; if (!record) return out;
@@ -665,21 +670,22 @@ var Serving = (function () {
     }
     // Everything in the new choice that is less goes into `less`; the rest is asked for, service by service
     var less = Object.assign({}, was, { at: Object.assign({}, was.at), times: rt.filter(function (id) { return wt.indexOf(id) >= 0; }), pause: want.pause }), extra = [];
+    var more = shared && !rarer(want.frequency, was.frequency), others = shared && !more ? want.frequency : was.frequency;   // the word the others are saved with now
     wt.forEach(function (id) {
       var f = line(want, id), here = rt.indexOf(id) >= 0;
       if (f && f === line(was, id)) return;
       if (f && here && line(was, id) && rarer(f, line(was, id))) less.at[id] = f;
       else if (f) out.ask.push({ slot: id, frequency: f });
-      else if (!here) extra.push(id);
+      else if (!here || !rarer(others, line(was, id) || others)) extra.push(id);   // a new service, or one whose own line was less often than the others: with a yes
       else delete less.at[id];   // it joins the others
     });
     if (!was.times.length && less.times.length === rt.length && !Object.keys(less.at).length) less.times = [];
-    var more = shared && !rarer(want.frequency, was.frequency);
-    if (shared && !more) less.frequency = want.frequency;
+    less.frequency = others;
     less = tidy(less, pos, settings, today);
-    var group = full(less.times).some(function (id) { return !line(less, id); });
+    var group = full(less.times).some(function (id) { return !line(less, id) && !line(want, id); });   // someone to share with, also after a yes to the rest
     if (more && group) out.ask.push({ slot: 'any', frequency: want.frequency });
-    extra.forEach(function (id) { out.ask.push({ slot: id, frequency: more && !group && extra.length === 1 ? want.frequency : '' }); });
+    if (!group && extra.length > 1) { out.ask = [{ slot: '', frequency: want.frequency, times: want.times.slice() }]; if (want.at) out.ask[0].at = want.at; }
+    else extra.forEach(function (id) { out.ask.push({ slot: id, frequency: group ? '' : want.frequency }); });
     if (eases(less, record) && !same(less, was)) out.save = less;
     return out;
   }

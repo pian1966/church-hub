@@ -89,7 +89,8 @@ Change one person's access on their page in People (Edit details).
 For: Administrators
 
 **Settings → Access and roles → What Pastors can do**. Pastors always see and edit everyone's details, households, children and pastoral notes;
-tick what else they may do (settings, giving access, ID numbers, leave, rosters, privacy, import, translations). You can choose
+tick what else they may do (settings, giving access, ID numbers, leave, rosters, privacy, import, translations). In a new church **Manage rosters, teams and services** is ticked from the start; untick it if you don't want Pastors to make rosters.
+In a church that already had Pastors, nothing is ticked until you tick it. You can choose
 one **Senior Pastor**, who gets their own ticks; the others show as Assistant Pastors. Pastors get the change the next time
 they open Church & Trellis. Medical notes always stay with Children's ministry.
 

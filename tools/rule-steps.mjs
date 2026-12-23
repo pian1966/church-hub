@@ -24,7 +24,8 @@
  * pettyRef and writes the "no words" check (bare) and today's date (dayOf) once: a pastoral care "help" note and a message to the librarians
  * from someone under 18, each from the fourth person on one sign-in, and the robot's "can you take this place" note.
  * SA to SC (a person serving less at once, stopping, and asking to serve more at one service; the fourth on one sign-in) were added by
- * per-service-frequency-data (docs/architecture/handover/per-service-frequency-design.md 6.3).
+ * per-service-frequency-data (docs/architecture/handover/per-service-frequency-design.md 6.3). SD (the same record, but every line of its own
+ * taken away while the services stay: the longest way through the check stays()) was added by roster-opens-itself.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -233,6 +234,9 @@ const PATHS = [
   { id: 'SA', what: 'the fourth person on one sign-in serves less in a position where someone looks first: six services with their own how often, seven breaks', anchor: "      allow update: if (anyone() && resource.data.personId in myIds() && ownChange(",
     seed: () => Object.assign(base(), { 'teams/sdept': { name: 'Readings' }, 'positions/spos': { teamId: 'sdept', name: 'Reading' }, 'skills/q4_spos': serveRec('weekly') }),
     run: db => db('four@example.com').doc('skills/q4_spos').update({ frequency: 'monthly', times: SLOTS7, at: serveRec('monthly').at, pause: Object.fromEntries(SLOTS7.map(k => [k, '2027-03-31'])), updatedAt: today, _at: at() }) },
+  { id: 'SD', what: 'the same person gives up all six services\' own how often and keeps the services (each line taken away is compared with the shared word)', anchor: "      allow update: if (anyone() && resource.data.personId in myIds() && ownChange(",
+    seed: () => Object.assign(base(), { 'teams/sdept': { name: 'Readings' }, 'positions/spos': { teamId: 'sdept', name: 'Reading' }, 'skills/q4_spos': serveRec('weekly') }),
+    run: db => db('four@example.com').doc('skills/q4_spos').set(Object.assign(serveRec('monthly'), { at: {}, pause: Object.fromEntries(SLOTS7.map(k => [k, '2027-03-31'])), _at: at() })) },
   { id: 'SB', what: 'the same person stops serving there (their record, and the note other phones read)', anchor: ['match /skills/{id}', '      allow delete: if rosterer()'],
     seed: () => Object.assign(base(), { 'teams/sdept': { name: 'Readings' }, 'positions/spos': { teamId: 'sdept', name: 'Reading' }, 'skills/q4_spos': serveRec('weekly') }),
     run: db => batch(db('four@example.com'), [['delete', 'skills/q4_spos'], ['set', 'goneStaff/skills~q4_spos', { c: 'skills', id: 'q4_spos', _at: at() }]]) },

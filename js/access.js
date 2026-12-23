@@ -71,6 +71,19 @@ var Access = (function () {
     var st = settings || {}, senior = !!pid && !!st.seniorPastorId && st.seniorPastorId === pid;
     return ((senior ? st.seniorCan : st.pastorCan) || []).filter(function (x) { return senior || SENIOR_ONLY.indexOf(x) < 0; }).sort();
   }
+  /** What a new church's Pastors start with (D5, 21 Dec 2026): making rosters, no more than the roster team has. An Administrator can untick it. */
+  var START_TICKS = ['rosters'];
+  /**
+   * The ticks to save for a church whose Pastors have none chosen yet, or null when there is nothing to save. They are saved in the settings
+   * like any other tick, never only assumed here: the database rules read them from each Pastor's own access entry, which Church & Trellis
+   * writes from the saved ticks, so the screen and the rules always say the same. Never for a church that has saved its ticks (an empty list
+   * is saved too), nor for one that already has a Pastor: nobody gains a right without an Administrator choosing it.
+   */
+  function startTicks(settings, people) {
+    var st = settings || {};
+    if (st.pastorCan !== undefined || st.seniorCan !== undefined || st.seniorPastorId) return null;
+    return (people || []).some(function (p) { return !!p && p.appRole === 'pastor'; }) ? null : START_TICKS.slice();
+  }
   /** The screen permissions those ticks give. */
   function abilityPerms(ticks) {
     var out = [];
@@ -211,6 +224,7 @@ var Access = (function () {
     'rosters.approve': 'May say yes or not now to someone who asks to join this team',
     'rosters.seeDrafts': 'Sees draft rosters (every team’s)',
     'rosters.appoint': 'May choose a team’s leaders, and who rosters it',
+    'rosters.openEarly': 'May open a month of the next roster early, as a draft, for this team (the office still publishes)',
     'rosters.publish': 'May open a month as a draft, publish it, and change the roster’s own switches',
     'rosters.dates': 'May add, change and cancel service dates (the same for every team)',
     'rosters.onDecline': 'May choose what happens when someone on this team can’t make it (tell the leader, ask the next free person, or ask the whole team)',
@@ -242,6 +256,8 @@ var Access = (function () {
     if (perm === 'rosters.seeDrafts') return STAFF_ROLES.indexOf(w.kind) >= 0 || mine.length > 0;
     if (perm === 'rosters.approve') return office || mine.length > 0;
     if (perm === 'rosters.leaderReady') return office || open.length > 0;
+    // Decided 21 Dec 2026: a department's leaders while they roster it, before the office has opened the month (firestore.rules rosterPeriods opensOwn)
+    if (perm === 'rosters.openEarly') return office || open.length > 0;
     // Decided 9 Dec 2026: the office, every Pastor, and the team's own leaders while they roster it (firestore.rules teams onDecline)
     if (perm === 'rosters.onDecline') return office || w.kind === 'pastor' || open.length > 0;
     // Catch-up plan step 3 (decided 9 Dec 2026): the team's own leaders while they roster it; the office for any team (firestore.rules awayAsks)
@@ -501,7 +517,7 @@ var Access = (function () {
 
   return {
     ROLES: ROLES, ROLE_IDS: ROLE_IDS, STAFF_ROLES: STAFF_ROLES, RESTRICTED: RESTRICTED, KINDS: KINDS, NOT_ATTENDEES: NOT_ATTENDEES, EVERYONE: EVERYONE, kindOf: kindOf,
-    ABILITIES: ABILITIES, abilityIds: abilityIds, SENIOR_ONLY: SENIOR_ONLY, pastorTicks: pastorTicks, abilityPerms: abilityPerms,
+    ABILITIES: ABILITIES, abilityIds: abilityIds, SENIOR_ONLY: SENIOR_ONLY, pastorTicks: pastorTicks, startTicks: startTicks, abilityPerms: abilityPerms,
     ATTENDEE_ROWS: ATTENDEE_ROWS, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, ATTENDEE_CAN: ATTENDEE_CAN, attendeeCan: attendeeCan,
     TIERS: TIERS, seesCare: seesCare, seesVolunteers: seesVolunteers,
     JOBS: JOBS, jobHolders: jobHolders, POSITIONS: POSITIONS, holders: holders, CHILD_EXTRA: CHILD_EXTRA, childExtra: childExtra, under18: under18, answersAsks: answersAsks, seesAsks: seesAsks, mayAskToJoin: mayAskToJoin, TEAM_PERMS: TEAM_PERMS, isTeamPerm: isTeamPerm, leadsTeam: leadsTeam, teamAllows: teamAllows,

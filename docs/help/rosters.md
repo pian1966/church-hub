@@ -110,7 +110,9 @@ Only the church office and the person who can't come can stop a chain. While som
 For: Roster coordinators, Administrators
 Also asked: Draft roster. Nobody should be told yet. Publish the roster. Ready and published. Check before I publish.
 
-An Administrator first opens **Rosters → ☰ → Roster settings…** and taps **Prepare existing rosters** (once). A window says how many scheduled positions will be
+**The next roster opens by itself**, as a draft, on the reminder date (see *How often are rosters made, and when are they due?*): the first time someone in the church office opens Church & Trellis on or after that day. Nobody is told. A month that already has scheduled positions is left alone. You can also start one yourself, at any time, with **Start a draft for {month}**.
+
+A new church has draft rosters from the start. In a church that already has scheduled positions, an Administrator first opens **Rosters → ☰ → Roster settings…** and taps **Prepare existing rosters** (once; it shows only while there are scheduled positions). A window says how many scheduled positions will be
 updated and what to know first: wait until nearly everyone has the new version (**Usage** shows it), because phones on an old version show an empty
 Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. It is safe to do again later (**Run it again**): it only fills in what older scheduled positions are missing, such as their month, so reminders find them. After that, above the roster you see the month with three steps: **Draft**, **Ready** and **Published**. Tap **Start a draft for
 {month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
@@ -120,9 +122,9 @@ happy. **Publish** then sends each person one message about their schedule. Unde
 
 ## How often are rosters made, and when are they due?
 For: Roster coordinators, Administrators
-Also asked: Every quarter. Every month. Quarterly roster. Due day. Remind leaders.
+Also asked: Every quarter. Every month. Quarterly roster. Six months. A roster for the whole year. Due day. Remind leaders. The roster opened by itself.
 
-Under **Rosters → ☰ → Roster settings…**, **Rosters are made** is **Every month** or **Every quarter**. A quarter is three months in a row, starting in January, April, July or October, and its months are opened and published together. Set **Due on day {n} of the month before** (a number from 1 to 28) and **Remind leaders {n} days before**. The **Ask your department for dates they are away** card on Home appears in those days, and the window shows the next due date. Only the church office can change these settings.
+Under **Rosters → ☰ → Roster settings…**, **Rosters are made** is **Every month**, **Every quarter**, **Every six months** or **Every year**. A quarter is three months in a row, starting in January, April, July or October; six months start in January or July, and a year in January. All its months are opened and published together, so publishing a long roster tells everyone about all of its dates at once. Set **Due on day {n} of the month before** (a number from 1 to 28) and **Remind leaders {n} days before**. The **Ask your department for dates they are away** card on Home appears in those days, and the window shows the next due date. The reminder date is also the day the next roster opens by itself as a draft: with the 20th and 10 days, January's roster opens on 10 December. Only the church office can change these settings.
 
 ## Someone changed the roster after it was published. Who is told?
 For: Roster coordinators, Administrators
@@ -152,8 +154,25 @@ place – **Free** (green), **Possible** (amber, because someone else is rosteri
 who, with a **Message** button) or **Can't** (red, with the reason). Leaders see no phone numbers. They see other departments' drafts as names and dates
 only, marked as drafts (Children's ministry only after tapping **Show other departments' drafts**). When their
 part is done they tap **Mark my department ready**; the office publishes the month once every department is ready. A month you haven't started yet says
-**Not open yet**, and leaders can't change it; a month that is this month or earlier says that it is already out and to ask the church office if something needs to change. Under **Roster settings…**, **Allow leaders to edit after publishing** lets them go on changing
+**Not open yet**, and leaders can't change it (but they may start the next roster early: see *Can a department leader start before the office?*); a month that is this month or earlier says that it is already out and to ask the church office if something needs to change. Under **Roster settings…**, **Allow leaders to edit after publishing** lets them go on changing
 their department's roster in a month that was started as a draft and then published; they choose when the people they change are told, with **Send updates**.
+
+## Can a department leader start before the office?
+For: Department leaders, Roster coordinators, Administrators
+Also asked: Open a month early. Not open yet. Start my roster early. I want to plan ahead for my department.
+
+Yes, for the next roster. Open **Rosters**, which shows your department, and go to the month with the arrows. Where it says **Not open yet**, tap **Start {month} early for {department}**. The month
+is then a draft and you can fill your own department's places. Nobody sees it until the church office publishes, and only the church office can publish.
+The button is there only while your department is set to **Department leaders**, only for the months of the next roster, and never for a month that already has
+scheduled positions: that month is already out. When the church office opens the roster, what you have done stays as it is.
+
+## Can Pastors make rosters?
+For: Pastors, Administrators, Roster coordinators
+Also asked: Minister makes the roster. Let the Pastor publish the roster. Manage rosters, teams and services.
+
+Yes, when **Manage rosters, teams and services** is ticked for them under **Settings → Access and roles → What Pastors can do**. A Pastor can then do everything a Roster coordinator can: make,
+change and publish rosters, and look after departments and positions. A new church starts with it ticked; an Administrator can untick it. In a church that already
+had Pastors, it stays as it was until an Administrator ticks it. A Pastor sees that someone can't make it, but never the reason.
 
 ## Why can't I see other departments' drafts on my department's roster?
 For: Children's ministry

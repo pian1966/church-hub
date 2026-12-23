@@ -338,20 +338,20 @@ var Store = (function () {
   /* ---------- when a roster is due, and asking for days away first (catch-up plan step 3; RosterCore dueFor, awayPrompts; firestore.rules
    * rosterConfig okRosterMain, awayAsks okTeamAsk; POPIA "Asking a team for days away"). Nothing here reads the database: the rhythm is in
    * rosterConfig/main and the asks are already on the device (the roster team: all; a team's leaders: their teams'; everyone: their own). */
-  /** The church's rhythm (the roster team): { every: 'month' or 'quarter', day: due on this day of the month before (1–28), before: the prompt, days earlier (1–28) }. */
+  /** The church's rhythm (the roster team): { every: 'month', 'quarter', 'half' (six months) or 'year', day: due on this day of the month before (1–28), before: the prompt, days earlier (1–28) }. */
   function setRosterDue(o) {
     if (blocked()) return refuse('view only');
     if (!rosterOffice()) return refuse('Only the roster team can change this.');
-    var n = function (x) { return typeof x === 'number' && x % 1 === 0 && x >= 1 && x <= 28; }, f = { rosterEvery: o && o.every === 'quarter' ? 'quarter' : 'month', dueDay: o && o.day, promptDays: o && o.before };
+    var n = function (x) { return typeof x === 'number' && x % 1 === 0 && x >= 1 && x <= 28; }, every = o && o.every, f = { rosterEvery: RosterCore.rosterLength(every) ? every : 'month', dueDay: o && o.day, promptDays: o && o.before };
     if (!n(f.dueDay) || !n(f.promptDays)) return refuse('Choose a number from 1 to 28.');
     db.rosterConfig = Object.assign({}, db.rosterConfig, f);
-    audit('Rosters are made ' + (f.rosterEvery === 'quarter' ? 'every quarter' : 'every month') + ', due on day ' + f.dueDay + ' of the month before; leaders are reminded ' + f.promptDays + ' days earlier', 'rosterConfig/main');
+    audit('Rosters are made ' + { month: 'every month', quarter: 'every quarter', half: 'every six months', year: 'every year' }[f.rosterEvery] + ', due on day ' + f.dueDay + ' of the month before; leaders are reminded ' + f.promptDays + ' days earlier', 'rosterConfig/main');
     save(); changed();
     return LIVE ? Live.rosterSwitch(f, true) : Promise.resolve();
   }
-  /** The months one roster covers, from any of its months (a quarterly roster: all three), for opening and publishing them together. */
+  /** The months one roster covers, from any of its months (a quarterly roster: all three; six months or a year: all of them), for opening and publishing them together. */
   function rosterBlock(ym) { return RosterCore.rosterMonths(rosterConfig(), ym); }
-  /** Draft or Ready for every month of the roster ym is part of (one month, or a quarter's three). */
+  /** Draft or Ready for every month of the roster ym is part of (one month, a quarter's three, six months or a year). */
   function setRosterBlock(ym, state) {
     var months = rosterBlock(ym); if (!months.length) return refuse('Not a month.');
     return months.reduce(function (p, m) { return p.then(function () { return setRosterMonth(m, state); }); }, Promise.resolve()).then(function () { return { months: months }; });
@@ -361,6 +361,75 @@ var Store = (function () {
     var months = rosterBlock(ym), ids = []; if (!months.length) return refuse('Not a month.');
     return months.reduce(function (p, m) { return p.then(function () { return publishRosterMonth(m).then(function (r) { ids = ids.concat(r.ids); }); }); }, Promise.resolve())
       .then(function () { return { months: months, ids: ids }; });
+  }
+  /* ---------- the roster opens itself; a department's leader opens early; a new church starts with drafts (step B1c, 23 Dec 2026) ----------
+   * docs/architecture/handover/per-service-frequency-design.md 10.5. No scheduled job: the church office's own app does it, the first time one
+   * of them opens it on or after the reminder date. All three only ever create: a month that has a record is left exactly as it is. */
+  function monthData() { return { periods: all('rosterPeriods'), assignments: all('assignments'), services: all('services') }; }
+  /** Create the draft record of each of these months that the database has none for (teamId: opened early by that department's leader).
+   *  Live: each in a transaction that looks first (one read and one write a month). Resolves the months made: [yyyy-mm]. */
+  function makeMonths(months, teamId) {
+    var list = months.map(function (ym) {
+      var p = { id: ym, state: 'draft', teams: {}, createdAt: now(), updatedAt: now() }; if (teamId) { p.teams[teamId] = 'draft'; p.lastTeam = teamId; }
+      return p;
+    });
+    return (LIVE ? Live.openMonths(list) : Promise.resolve(months.filter(function (ym) { return !get('rosterPeriods', ym); }))).then(function (made) {
+      list.forEach(function (p) { if (made.indexOf(p.id) >= 0 && !get('rosterPeriods', p.id)) localUpsert('rosterPeriods', p); });
+      return made;
+    });
+  }
+  var opening = false, openTried = {};
+  /**
+   * The roster opens itself (called by js/mod-rosters.js a moment after anything changes; nothing is read or written unless there is a month to
+   * open). When the next roster's reminder date has come (RosterCore.askTime), each of its months that has no record becomes a draft – never one
+   * that already holds scheduled positions (it reads as published: the church office decides; RosterCore.openable). Only the church office's own
+   * app, online, with drafts on, and only once the database itself has answered every list this is judged by. Nobody is told.
+   * Resolves the months it opened.
+   */
+  function openDue() {
+    if (opening || !user || !rosterOffice() || !rosterConfig().draftsOn || offline() || (LIVE && !Live.monthsSure())) return Promise.resolve([]);
+    var due = RosterCore.askTime(rosterConfig(), RosterCore.churchDay(Date.now()));
+    var months = due ? RosterCore.openable(due.months, monthData()).filter(function (ym) { return !openTried[ym]; }) : []; if (!months.length) return Promise.resolve([]);
+    opening = true; months.forEach(function (ym) { openTried[ym] = 1; });   // once a visit
+    return makeMonths(months, '').then(function (made) {
+      opening = false;
+      if (made.length) audit('The roster opened by itself as a draft: ' + made.join(', '), 'rosterPeriods/' + made[0]);
+      return made;
+    }, function (e) { opening = false; console.warn('The next roster was not opened', e && (e.code || e.message)); return []; });
+  }
+  /** May this person open that month early for this department? Its leaders while they roster it (or the church office); only a month of the next
+   *  roster, and only one with no record and no scheduled position in it that this phone can see. */
+  function mayOpenEarly(ym, teamId) {
+    var t = get('teams', teamId); if (!user || previewRole || !t || !rosterConfig().draftsOn || (LIVE && !Live.monthsHeld())) return false;
+    if (!rosterOffice() && !(t.rosteredBy === 'leaders' && Access.leadsTeam(t, myIds()))) return false;
+    var due = RosterCore.nextRoster(rosterConfig(), RosterCore.churchDay(Date.now()));
+    return !!due && due.months.indexOf(ym) >= 0 && RosterCore.openable([ym], monthData()).length === 1;
+  }
+  /** A department's leader opens a month of the next roster early, as a draft (firestore.rules opensOwn). Volunteers see nothing; only the church
+   *  office publishes. Live: the database is asked first whether anything is scheduled in that month (one read), because a month with no
+   *  record reads as published and must never be turned back into a draft. Resolves the month's record. */
+  function openEarly(ym, teamId) {
+    if (blocked()) return refuse('view only');
+    if (!mayOpenEarly(ym, teamId)) return refuse('This month can’t be opened early. Ask the church office.');
+    return (LIVE ? Live.monthEmpty(ym) : Promise.resolve(true)).then(function (empty) {
+      if (!empty) return refuse('This month can’t be opened early. Ask the church office.');
+      return makeMonths([ym], teamId).then(function (made) {
+        if (made.length) audit('Opened ' + ym + ' early as a draft for ' + ((get('teams', teamId) || {}).name || teamId), 'rosterPeriods/' + ym);
+        return get('rosterPeriods', ym) || { id: ym, state: 'draft', teams: {} };   // the church office was first: it is open
+      });
+    });
+  }
+  var draftsStarted = false;
+  /** A new church starts with draft rosters on: the first time an Administrator opens Rosters in a church with no scheduled position at all.
+   *  Through "Prepare existing rosters" itself, which stops at once if the database does hold one (that church prepares its rosters when it
+   *  chooses to). Resolves true when it switched them on. */
+  function startDrafts() {
+    if (draftsStarted || !isAdmin() || rosterConfig().draftsOn || all('assignments').length || offline() || (LIVE && !Live.monthsSure())) return Promise.resolve(false);
+    draftsStarted = true;
+    return (LIVE ? Live.backfillTurns(prepareFill(), true) : Promise.resolve()).then(function () {
+      db.rosterConfig = Object.assign({}, db.rosterConfig, { draftsOn: true });
+      audit('Draft rosters are on (a church with no scheduled positions yet)', 'rosterConfig/main'); save(); changed(); return true;
+    }, function (e) { console.warn('Drafts not switched on', e && (e.code || e.message)); return false; });
   }
   /** "Ask your team for dates they are away" – what this person is prompted about today (church clock): RosterCore.awayPrompts. */
   function awayPrompts() {
@@ -670,7 +739,7 @@ var Store = (function () {
     });
     var again = {}; asks.forEach(function (o) { again[o.slot || ''] = 1; });
     var gone = mine.filter(function (o) {   // no longer what they want, and nothing takes its place (that goes first)
-      if (o.status !== 'waiting') return whole;   // an answer they have seen ("Not now")
+      if (o.status !== 'waiting' || again['']) return whole;   // an answer they have seen ("Not now"); or the whole choice is asked for now, in the place of every other
       if (!o.slot) return o.frequency === 'break' ? !!cut.save : whole;
       return cut.touched.indexOf(o.slot) >= 0 && !again[o.slot];
     });
@@ -679,7 +748,7 @@ var Store = (function () {
     return first.then(function (k) {
       if (k) out.record = k;
       return asks.reduce(function (before, o) { return before.then(function () { return serveAsk(o, 'Asked to change how they serve: ' + p.pos.name); }); }, Promise.resolve());
-    }).then(function () { return cut.save ? null : serveSave(p.k, null, gone); }).then(function () { return out; }, function (e) {
+    }).then(function () { return cut.save ? null : serveSave(p.k, null, gone.filter(function (o) { return get('serveOffers', o.id); })); }).then(function () { return out; }, function (e) {
       if (out.record === p.k) return serveFail(e);
       var x = new Error('What serves less was saved. The rest couldn’t be sent – please try again.'); x.saved = true; x.plain = true; throw x;
     });
@@ -2116,10 +2185,13 @@ var Store = (function () {
      *  cheaper is sure to find one: Firestore can't ask for records that lack a box; asking for what changed since the first read
      *  needs _at, which older apps don't write (firestore.rules okAt allows that); updatedAt is the phone's own clock; and this
      *  version of the Firebase library can't ask the database to count. */
-    function backfillTurns(fill) {
-      var n = 0, pass = function () {
+    /** newOnly: only for a church with no turns at all (Store.startDrafts) – the first look finds one, and nothing is changed. */
+    function backfillTurns(fill, newOnly) {
+      var n = 0, looked = false, pass = function () {
         return fs.collection('assignments').get({ source: 'server' }).then(function (snap) {
           took('assignments', size(snap));
+          if (newOnly && !looked && snap.docs.length) throw new Error('This church has scheduled positions');
+          looked = true;
           var want = {};
           snap.docs.forEach(function (d) { var f = fill ? fill(Object.assign({ id: d.id }, d.data() || {})) : (!(d.data() || {}).state ? { state: 'published' } : {}); if (Object.keys(f).length) want[d.id] = f; });
           var ids = Object.keys(want);
@@ -2155,6 +2227,26 @@ var Store = (function () {
       var ref = doc('remindTo/' + pid);
       return (fields ? ref.set(fields, { merge: true }) : ref.delete()).catch(function (e) { console.warn('reminder copy', e && (e.code || e.message)); throw e; });
     }
+    /** Create each of these months unless the database has a record for it already (Store.makeMonths): this version of the Firebase library
+     *  can't say "only if it isn't there" in a plain write, so a transaction looks first – one read a month. Resolves the ids made. */
+    function openMonths(list) {
+      var made = [];
+      return list.reduce(function (before, p) {
+        return before.then(function () {
+          var path = 'rosterPeriods/' + p.id, isNew = false; lastWrite = Date.now();
+          return fs.runTransaction(function (tx) {
+            isNew = false;   // a transaction may be tried more than once
+            return tx.get(doc(path)).then(function (s) { if (s.exists) return; isNew = true; tx.set(doc(path), clean(p)); });
+          }).then(function () { took('rosterPeriods', 1); if (!isNew) return; stats.writes++; local[path] = clean(p); made.push(p.id); });
+        });
+      }, Promise.resolve()).then(function () { return made; }, function (e) { if (made.length) { console.warn('Not every month was opened', e && e.code); return made; } throw e; });
+    }
+    /** Is nothing scheduled in this month, as the database has it now? (one read) */
+    function monthEmpty(ym) {
+      return fs.collection('assignments').where('periodId', '==', ym).limit(1).get({ source: 'server' }).then(function (snap) { took('assignments', 1); return !snap.docs.length; });
+    }
+    /** Does this phone hold the turns and the months (a leader's come a moment after the rest: extras())? */
+    function monthsHeld() { return ready && !quotaLoad && !!(raw['assignments:all'] || raw.assignments) && !!(raw['rosterPeriods:lead'] || raw.rosterPeriods); }
     /** Only this team's mark changes (two leaders at once don't undo each other). */
     function markTeam(ym, teamId, state) {
       var t = {}; t[teamId] = state; lastWrite = Date.now(); stats.writes++;
@@ -2292,6 +2384,8 @@ var Store = (function () {
     }
     /** Have the lists that clearing judges by been answered by the database itself, every one, and does that still stand? (follow) */
     function rosterSure() { return rosterer() && ready && !quotaLoad && !offlineNow() && Object.keys(SURE).every(function (k) { return fromServer[k] === true; }); }
+    /** …and each month's state and the roster's settings too: what opening a month is judged by (Store.openDue, startDrafts). */
+    function monthsSure() { return rosterSure() && Object.keys(MONTHS).every(function (k) { return fromServer[k] === true; }); }
     /** Delete these turns, each with its note for other devices; rejects if any is refused or fails (removeServices). */
     function dropTurns(ids) {
       lastWrite = Date.now();
@@ -3230,15 +3324,16 @@ var Store = (function () {
     /** Which of the lists the church office's app judges by (SURE: Store.staleSure) stand as the database has them – false while an answer comes
      *  only from this device's copy. Firestore says so with "metadata" answers, which it sends only when asked; those that change no record
      *  stop here, so everything else sees exactly the answers it always did. Nothing more is downloaded or charged. */
-    var fromServer = {}, SURE = { skills: 1, services: 1, assignments: 1 };
+    var fromServer = {}, SURE = { skills: 1, services: 1, assignments: 1 }, MONTHS = { rosterPeriods: 1, rosterConfig: 1 };   // MONTHS: these too before a month is opened (Store.openDue)
     function follow(s, q, next, fail) {
-      if (!SURE[s.key] || !rosterer()) return q.onSnapshot(next, fail);
-      var told = false;
+      if (!(SURE[s.key] || MONTHS[s.key]) || !rosterer()) return q.onSnapshot(next, fail);
+      var told = false, last = '';
       return q.onSnapshot({ includeMetadataChanges: true }, function (snap) {
-        var sure = rosterSure(); fromServer[s.key] = !(snap.metadata && snap.metadata.fromCache);
-        if (!sure && rosterSure()) setTimeout(changed, 0);   // the last of them has just been confirmed: what waited for that may go on (clearDrafts, the office's lines)
-        if (told && typeof snap.docChanges === 'function' && !snap.docChanges().length) return;
-        told = true; next(snap);
+        var sure = rosterSure(), months = monthsSure(); fromServer[s.key] = !(snap.metadata && snap.metadata.fromCache);
+        if ((!sure && rosterSure()) || (!months && monthsSure())) setTimeout(changed, 0);   // the last of them has just been confirmed: what waited for that may go on (clearDrafts, the office's lines, openDue)
+        var one = typeof snap.docChanges !== 'function', is1 = one ? JSON.stringify((snap.exists && snap.data()) || null) : '';   // one record (rosterConfig/main) has no list of changes
+        if (told && (one ? is1 === last : !snap.docChanges().length)) return;
+        told = true; last = is1; next(snap);
       }, function (e) { fromServer[s.key] = false; fail(e); });
     }
     /** The whole list, listened to (as before 032): the first time, every 3 days, and whenever the copy can't be trusted. */
@@ -3773,7 +3868,7 @@ var Store = (function () {
       // kept in step automatically (that could take people out of the directory), and changes wait until it starts again (blocked())
       if (quotaLoad) return onState({ stage: 'ready', person: meP, email: session.email, role: role() });
       syncSave();
-      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld(); goneTidy(); declineTidy(); } }, 8000);
+      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld(); goneTidy(); declineTidy(); startPastors(); } }, 8000);
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
       // The church office's app: draft places of someone who stopped, dropped that service or is on a break (Store.clearDrafts asks again itself)
       if (rosterer()) setTimeout(function () { if (ready && session) clearDrafts(); }, 1200);
@@ -4224,6 +4319,20 @@ var Store = (function () {
         write('roles/' + email, accessEntry(email, signers(email)));
       });
     }
+    /** A church that has saved no ticks and has no Pastor yet starts with Access.startTicks, saved like any other tick – so the first Pastor's
+     *  access entry gets it when an Administrator makes them one. Asked of the database first (one read for a Pastor, one for the settings),
+     *  once: a church with a Pastor, or with ticks saved, is left exactly as it is. Administrators only. */
+    function startPastors() {
+      if (previewRole || offlineNow() || !is('admin') || !Access.startTicks(db.settings, list('people'))) return Promise.resolve(false);
+      return fs.collection('people').where('appRole', '==', 'pastor').limit(1).get({ source: 'server' }).then(function (snap) {
+        took('people', 1); if (snap.docs.length) return false;
+        var ref = doc('settings/church'), ticks = null;
+        return fs.runTransaction(function (tx) {
+          ticks = null;
+          return tx.get(ref).then(function (s) { ticks = s.exists ? Access.startTicks(s.data(), []) : null; if (ticks) tx.update(ref, { pastorCan: ticks }); });
+        }).then(function () { took('settings', 1); if (!ticks) return false; stats.writes++; lastWrite = Date.now(); db.settings.pastorCan = ticks; syncPastors(); changed(); return true; });
+      }).catch(function (e) { console.warn('Pastors’ first ticks not saved', e && (e.code || e.message)); return false; });
+    }
     function putNotes(pid, c) {   // pastoral notes or church office notes: one document per person holding all their notes
       c = c || 'notes';
       var entries = find(c, function (n) { return n.personId === pid; }).map(function (n) { var e = copy(n); delete e.personId; return e; });
@@ -4579,6 +4688,7 @@ var Store = (function () {
       var set = function (path, data) { batch.set(doc(path), stamped(path, clean(data))); };
       if (info.churchName) {
         var st = copy(t.settings); st.demo = false; st.churchName = info.churchName;
+        st.pastorCan = Access.startTicks(st, []) || [];   // a new church's Pastors may make rosters until an Administrator unticks it
         st.informationOfficer = { name: '', email: '', phone: '', deputy: '', registered: false };   // no demo placeholders
         st.privacyNotice = st.privacyNotice.replace(/Christ Church Howick/g, info.churchName) +
           ' Sign-in accounts (your email address) are managed by Google, which may store them outside South Africa.';
@@ -5048,7 +5158,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
-      rosterer: rosterer, rosterSure: rosterSure, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
@@ -6067,7 +6177,7 @@ var Store = (function () {
     careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders
-    reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
+    reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, openDue: openDue, mayOpenEarly: mayOpenEarly, openEarly: openEarly, startDrafts: startDrafts, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
     acceptJoin: acceptJoin, removeServices: removeServices,
     // How someone serves (docs/architecture/handover/per-service-frequency-screens-sonnet.md): a screen never writes skills itself
     servePlan: servePlan, serveChange: serveChange, takeBreak: takeBreak, endBreak: endBreak, stopServing: stopServing, joinServing: joinServing, answerServing: answerServing, addServing: addServing, setServing: setServing, setLearning: setLearning,

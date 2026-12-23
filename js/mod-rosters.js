@@ -388,7 +388,16 @@
     });
     S.list('teamPools').slice().forEach(function (x) { if (!want[x.id]) S.remove('teamPools', x.id); });
   }
-  if (S.onChange) S.onChange(function () { if (!manager()) return; clearTimeout(crewTimer); crewTimer = setTimeout(function () { try { syncCrews(); syncPools(); S.clearDrafts(); } catch (e) { console.error(e); } }, 1200); });   // clearDrafts: draft places of someone who stopped, dropped that service or is on a break
+  /** What the church office's app does by itself (Store.openDue, startDrafts): the next roster opens as a draft once its reminder date has come;
+   *  and in a church with no scheduled positions at all, drafts are on from the first time an Administrator opens Rosters. */
+  function byItself() {
+    if (!H.isOn('rosters') || !manager()) return;
+    var again = function (did) { if (did && onPage() && !(document.getElementById('modal') || {}).firstChild) H.render(); };
+    S.openDue().then(function (made) { again(made.length > 0); });
+    if (onPage() && H.can('*')) S.startDrafts().then(again);
+  }
+  function onPage() { return /^#\/rosters(\/|\?|$)/.test(location.hash); }
+  if (S.onChange) S.onChange(function () { if (!manager()) return; clearTimeout(crewTimer); crewTimer = setTimeout(function () { try { syncCrews(); syncPools(); S.clearDrafts(); byItself(); } catch (e) { console.error(e); } }, 1200); });   // clearDrafts: draft places of someone who stopped, dropped that service or is on a break
   /** Under a turn on Me → Serving: who else is serving at that service – your own team first, then the others by team. */
   function crewCard(a) {
     var u = H.user(), c = S.get('crews', a.serviceId); if (!u || !c || !crewOn() || a.status === 'declined') return '';
@@ -444,8 +453,12 @@
   /* ---------- "Ask your department for dates they are away" before a roster is due (catch-up plan step 4; the logic is RosterCore.awayPrompts / askCount
    * and Store.awayPrompts, awayAskWho, askAway – a screen only shows it, and never works out dates, who is prompted or who may ask).
    * Counts and names of who hasn't answered – never anyone's dates or reasons. ---------- */
-  /** "February 2027", or for a quarter "January 2027 to March 2027". */
-  function blockName(months) { return months.length > 1 ? T('{first} to {last}', { first: monthName(months[0]), last: monthName(months[months.length - 1]) }) : monthName(months[0]); }
+  /** "February 2027"; for a longer roster "January to March 2027", "January to June 2027" (the year once, where the language writes it last). */
+  function blockName(months) {
+    var a = months[0], b = months[months.length - 1], first = monthName(a), year = ' ' + a.slice(0, 4); if (months.length < 2) return first;
+    if (a.slice(0, 4) === b.slice(0, 4) && first.slice(-5) === year && monthName(b).slice(-5) === year) first = first.slice(0, -5);
+    return T('{first} to {last}', { first: first, last: monthName(b) });
+  }
   /** What this person is asked to do now: [{ teamId, due, ask }], only for the teams they may ask. */
   function prompts() { return (S.awayPrompts ? S.awayPrompts() : []).filter(function (p) { return H.can('rosters.askAway', p.teamId); }); }
   function promptFor(teamId) { return prompts().filter(function (p) { return p.teamId === teamId; })[0] || null; }
@@ -888,11 +901,23 @@
     if (!yms.length) return R.monthOf(H.today());
     return yms.filter(function (x) { return R.periodState(periods(), x) !== 'published'; })[0] || yms[yms.length - 1];
   }
-  /** The months of the roster ym belongs to: just ym when rosters are monthly, a calendar quarter's three when they are quarterly (RosterCore.rosterMonths). */
+  /** The months of the roster ym belongs to: just ym when rosters are monthly, a calendar quarter's three, six months or the year (RosterCore.rosterMonths). */
   function blockOf(ym) { var m = S.rosterBlock ? S.rosterBlock(ym) : []; return m.length ? m : [ym]; }
-  /** The months to open together: the quarter's three, unless one of them is already published (a church that has just moved from monthly to
+  /** The months to open together: the whole roster's, unless one of them is already out (a church that has just moved from monthly to
    *  quarterly) – opening a published month again would turn it back into a draft, so only ym is opened then. */
-  function openTogether(ym) { var b = blockOf(ym); return b.some(function (m) { var x = periodOf(m); return x && x.state === 'published'; }) ? [ym] : b; }
+  function openTogether(ym) { var b = blockOf(ym); return b.some(isOut) ? [ym] : b; }
+  /** Is this month already out? Its record says so; or it has none, and published scheduled positions are in it (it reads as published, and the
+   *  roster that opens itself leaves it alone: Store.openDue). */
+  function isOut(ym) {
+    var x = periodOf(ym); if (x) return x.state === 'published';
+    if (!heldMonths) {   // the months with published places, worked out once each time the page is drawn (the month bar asks about many)
+      var date = {}, held = heldMonths = {}; S.list('services').forEach(function (s) { date[s.id] = s.date; });
+      S.list('assignments').forEach(function (a) { if (!R.isDraft(a) && date[a.serviceId]) held[R.monthOf(date[a.serviceId])] = true; });
+      setTimeout(function () { heldMonths = null; }, 0);
+    }
+    return heldMonths[ym] === true;
+  }
+  var heldMonths = null;
   /** Draft or Ready for the months that go together; resolves { months }. */
   function setBlock(ym, state) { return openTogether(ym).length > 1 ? S.setRosterBlock(ym, state) : Promise.resolve(S.setRosterMonth(ym, state)).then(function () { return { months: [ym] }; }); }
   /** The steps above the roster, for those who may open and publish a month. Teams their leaders roster are listed with Draft / Ready. */
@@ -952,14 +977,15 @@
     var nx = rhythm ? R.nextDue(c, H.today()) : null;
     H.modal(H.dialogHead(T('Roster settings'), T('Drafts and department leaders')) + '<div class="dlg-body">' +
       (rhythm ? '<div class="rs-due"><b>' + T('Rosters are made') + '</b><div class="pchips" id="rs-every" role="group" aria-label="' + esc(T('Rosters are made')) + '">' +
-        ['month', 'quarter'].map(function (v) { return '<button type="button" class="pchip' + (d.every === v ? ' on' : '') + '" aria-pressed="' + (d.every === v) + '" data-act="rosters:dueevery" data-v="' + v + '">' + (v === 'month' ? T('Every month') : T('Every quarter')) + '</button>'; }).join('') + '</div>' +
+        [['month', T('Every month')], ['quarter', T('Every quarter')], ['half', T('Every six months')], ['year', T('Every year')]].map(function (x) { var v = x[0]; return '<button type="button" class="pchip' + (d.every === v ? ' on' : '') + '" aria-pressed="' + (d.every === v) + '" data-act="rosters:dueevery" data-v="' + v + '">' + x[1] + '</button>'; }).join('') + '</div>' +
         '<input type="hidden" id="rs-everyv" value="' + d.every + '"><p class="hint">' + esc(T('A quarter is three months in a row, starting in January, April, July or October. They are opened and published together.')) + '</p>' +
+        '<p class="hint">' + esc(T('Six months start in January or July, a year in January. Publishing a long roster tells everyone about all of its dates at once.')) + '</p>' +
         '<p class="rs-num">' + num('rs-day', d.day, T('Due on day {n} of the month before', { n: '\u0001' })) + '</p>' +
         '<p class="rs-num">' + num('rs-before', d.before, T('Remind leaders {n} days before', { n: '\u0001' })) + '</p>' +
         (nx ? '<p class="hint" id="rs-next">' + esc(T('The roster for {months} is due on {date}.', { months: blockName(nx.months), date: H.fmt(nx.due, true) })) + '</p>' : '') +
         '<p id="rs-err" class="note bad" hidden></p></div>' : '') +
       '<label class="check"><input type="checkbox" id="rs-late"' + (c.allowLeaderPostPublishEdits ? ' checked' : '') + '><span><b>' + T('Allow leaders to edit after publishing') + '</b><small>' + T('Leaders can still change their own department’s roster once a month is published. You choose when people are told, with Send updates.') + '</small></span></label>' +
-      (admin ? '<div class="rs-prep"><b>' + T('Prepare existing rosters') + '</b><p class="hint">' + (c.draftsOn ? T('Done – drafts are on. You can run this again safely.') : T('Run this once to turn on drafts. Every scheduled position already on the roster stays as it is, and nobody is told anything.')) +
+      (admin && S.list('assignments').length ? '<div class="rs-prep"><b>' + T('Prepare existing rosters') + '</b><p class="hint">' + (c.draftsOn ? T('Done – drafts are on. You can run this again safely.') : T('Run this once to turn on drafts. Every scheduled position already on the roster stays as it is, and nobody is told anything.')) +
         '</p><button class="btn small" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button></div>' : '') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:settingssave">' + T('Save') + '</button></div>', T('Roster settings'));
   }
@@ -1679,7 +1705,7 @@
     var all = S.list('services').filter(function (x) { return !R.isCancelled(x); }).sort(Serving.byWhen), ym = leaderMonth(all);
     var svcs = all.filter(function (x) { return R.monthOf(x.date) === ym && x.date >= H.today(); });
     var st = R.periodState(periods(), ym), can = H.can('rosters.leaderEdit', t.id, ym), ready = H.can('rosters.leaderReady', t.id, ym);
-    var period = periodOf(ym), closed = !period && !manager(), mineReady = ((period || {}).teams || {})[t.id] === 'ready';
+    var period = periodOf(ym), closed = !period && !manager(), early = closed && H.can('rosters.openEarly', t.id, ym) && S.mayOpenEarly(ym, t.id), mineReady = ((period || {}).teams || {})[t.id] === 'ready';
     var offers = manager() ? '' : renderOffers(t.id);
     var d = leaderData(t), mine = S.list('assignments').filter(function (a) { return seeable(a) && a.teamId === t.id || seeable(a) && (pos(a.positionId) || {}).teamId === t.id; });
     var preview = state.lpreview || [], plist = d.own.positions.filter(function (p) { return p.teamId === t.id; });
@@ -1692,13 +1718,15 @@
     html += offers;
     html += TeamsUI.strip(t, d.full);   // the department's teams, with New team where they may
     html += otherDraftsChip(svcs, t);
-    html += '<div class="ro-month"><div class="ro-month-top"><button type="button" class="ro-arrow" data-act="rosters:lmonth" data-d="-1" aria-label="' + esc(T('Earlier month')) + '">' + H.icon(H.ICON.back, 18) + '</button><b>' + esc(monthName(ym)) + '</b>' +
+    html += '<div class="ro-month" data-m="' + ym + '"><div class="ro-month-top"><button type="button" class="ro-arrow" data-act="rosters:lmonth" data-d="-1" aria-label="' + esc(T('Earlier month')) + '">' + H.icon(H.ICON.back, 18) + '</button><b>' + esc(monthName(ym)) + '</b>' +
       '<button type="button" class="ro-arrow next" data-act="rosters:lmonth" data-d="1" aria-label="' + esc(T('Later month')) + '">' + H.icon(H.ICON.back, 18) + '</button>' +
       '<span class="tag ' + (closed ? 'grey' : st === 'published' ? 'ok' : 'warn') + '">' + esc(closed ? T('Not open yet') : st === 'published' ? T('Published') : st === 'ready' ? T('Ready') : T('Draft')) + '</span>' +
       (ready && st === 'draft' && !mineReady ? '<button class="btn primary small" data-act="rosters:lready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Mark my department ready') + '</button>' : '') +
       (ready && mineReady && st !== 'published' ? '<button class="btn small" data-act="rosters:lunready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Not ready after all') + '</button>' : '') + '</div>' +
       (st !== 'published' ? '<p class="muted small">' + (mineReady ? T('Your department is marked ready. The office will publish the month when every department is ready.') : T('Nobody sees this yet, and nobody is asked until the office publishes the month.')) + '</p>'
-        : closed ? '<p class="muted small" id="lm-closed">' + (ym <= H.today().slice(0, 7) ? T('This month’s roster is already out. Ask the church office if something needs to change.')
+        : early ? '<div class="btns" style="margin-top:10px"><button class="btn primary small" style="white-space:normal;text-align:left;max-width:100%" data-act="rosters:openearly" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + esc(T('Start {month} early for {department}', { month: monthName(ym), department: t.name })) + '</button></div>' +
+          '<p class="muted small" id="lm-early">' + T('Nobody sees it until the church office publishes.') + '</p>'
+        : closed ? '<p class="muted small" id="lm-closed">' + (ym <= H.today().slice(0, 7) || isOut(ym) ? T('This month’s roster is already out. Ask the church office if something needs to change.')
           : T('The roster coordinator hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.', { month: monthName(ym) })) + '</p>'
         : can ? '' : '<p class="muted small">' + T('This month is published. Ask the office if something needs to change.') + '</p>') + '</div>';
     if (state.lpreview) {
@@ -1925,7 +1953,7 @@
   var MOD; H.register(MOD = {
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
     signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(remindTick, 15 * 60000); },
-    beforeRender: function () { if (!/^#\/rosters(\/|\?|$)/.test(location.hash)) state.others = false; },   // Children's ministry: other teams' drafts are hidden again each time the page opens
+    beforeRender: function () { if (!onPage()) state.others = false; else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me
     stat: function (u) {
       if (manager()) { var g = nextGaps(); return g ? (g.n ? TN('{n} gap on {date}', '{n} gaps on {date}', g.n, { date: H.fmt(g.s.date) }) : T('All filled for {date}', { date: H.fmt(g.s.date) })) : T('No services planned'); }
@@ -2006,7 +2034,7 @@
           var day = Number((document.getElementById('rs-day') || {}).value), before = Number((document.getElementById('rs-before') || {}).value), ok = function (x) { return x % 1 === 0 && x >= 1 && x <= 28; };
           if (!ok(day) || !ok(before)) { err.textContent = T('Choose a number from 1 to 28.'); err.hidden = false; return; }
           var now = R.dueSettings(config());
-          if (ev.value !== now.every || day !== now.day || before !== now.before) due = { every: ev.value === 'quarter' ? 'quarter' : 'month', day: day, before: before };
+          if (ev.value !== now.every || day !== now.day || before !== now.before) due = { every: ev.value, day: day, before: before };
         }
         Promise.resolve(S.setLeaderLateEdits(on)).then(function () { return due ? S.setRosterDue(due) : null; }).then(function () { H.closeModal(); H.render(); H.toast(T('Saved')); }, refusedToast);
       },
@@ -2019,6 +2047,11 @@
       lmonth: function (el) {
         var all = S.list('services').filter(function (x) { return !R.isCancelled(x); }), cur = leaderMonth(all), n = +el.dataset.d;
         state.lm = R.monthOf(addMonths(cur + '-01', n)); state.lpreview = null; H.render();
+      },
+      openearly: function (el) {
+        var ym = el.dataset.m, t = team(el.dataset.id); if (!t) return; el.disabled = true;
+        S.openEarly(ym, t.id).then(function () { state.lm = ym; H.render(); H.toast(T('{month} is open for {department}. Nobody sees it until the church office publishes.', { month: monthName(ym), department: t.name })); },
+          function (e) { el.disabled = false; refusedToast(e); });
       },
       otherdrafts: function () { state.others = !state.others; H.render(); },
       lfill: function () {

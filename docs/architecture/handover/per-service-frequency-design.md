@@ -324,7 +324,17 @@ Rules cannot loop, so "less" is four checks that are each simple and that togeth
 
 `pause` is free: taking a break is less, and ending your own break only restores what was agreed before.
 
-Removing a line from `at` is always allowed: that service joins the shared group, which adds nothing.
+~~Removing a line from `at` is always allowed: that service joins the shared group, which adds nothing.~~
+
+**Changed 23 December 2026** (Step B1c, from the Architect's read of pull request 638). In total that is true, but at that one service
+it can be more: every week at 10am with "once a quarter" at 5pm, changed to "every week, 5pm only", made 5pm go from once a quarter to
+every week with no yes. So there is a fifth check, `stays` (again six fixed ones, one per possible line):
+
+5. a service that loses its line and is still served joins the others at once only when their word is no more often than its line was;
+   otherwise it is a request. A line that goes together with its service is always fine.
+
+`Serving.split` then leaves the line as it is for now and asks for that service. The same step also refuses an empty word as a line in
+`at` (it read as "no line", a second way to do the same) and limits a break's last days to 7 dates and 6 commas.
 
 **What this refuses although it is not really more:** splitting a shared group into separate lines that add up to the same
 ("every 2 weeks at either" into "monthly at 8am and monthly at 10am"). That goes as a request and the screen says so. Rare.

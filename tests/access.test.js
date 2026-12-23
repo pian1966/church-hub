@@ -28,6 +28,11 @@ ok(A.pastorTicks({ seniorCan: ['leave'], seniorPastorId: 'p1' }, 'p1').join() ==
 ok(A.pastorTicks({ pastorCan: ['leave'], seniorCan: ['settings', 'words'], seniorPastorId: 'p1' }, 'p1').join() === 'settings,words', 'the Senior Pastor gets their own ticks');
 ok(A.pastorTicks({ pastorCan: ['words'], seniorCan: ['settings'], seniorPastorId: 'p1' }, 'p2').join() === 'words', '…and the other Pastors theirs');
 ok(A.pastorTicks({}, 'p1').length === 0 && A.pastorTicks(null, '').length === 0, 'nothing ticked: nothing extra');
+// Making rosters is on for a new church's Pastors (D5, 21 Dec 2026): saved like any other tick, so the rules read the same as the screen
+ok(A.startTicks({}, []).join() === 'rosters' && A.startTicks({ churchName: 'New' }, [{ appRole: 'admin' }, { appRole: 'member' }, null]).join() === 'rosters', 'a church with no ticks saved and no Pastor yet starts with Manage rosters ticked');
+ok(A.pastorTicks({ pastorCan: A.startTicks({}, []) }, 'p1').join() === 'rosters' && A.pastorTicks({ pastorCan: A.startTicks({}, []) }, '').join() === 'rosters' && A.abilityPerms(A.startTicks({}, [])).join() === 'rosters.manage', '…exactly what the roster team has, no more');
+ok([{ pastorCan: [] }, { pastorCan: ['settings'] }, { seniorCan: [] }, { seniorPastorId: 'p1' }].every(st => A.startTicks(st, []) === null), 'a church that saved its ticks (an empty list too), or chose its Senior Pastor, keeps exactly what it saved');
+ok(A.startTicks({}, [{ appRole: 'pastor' }]) === null && A.startTicks({}, [{ appRole: 'pastor', active: false }]) === null && A.pastorTicks({}, 'p1').length === 0, 'a church that already has a Pastor and never saved its ticks gains nothing by itself: the tick stays off until an Administrator saves it');
 ok(A.abilityPerms(['people', 'leave']).join() === 'people.delete,people.changes,leave.manage', 'each tick gives its screen permissions');
 
 console.log('Attendees');
@@ -236,6 +241,9 @@ console.log('Team leaders');
   ok(A.teamAllows('rosters.lineups', kavi, [sound]) && !A.teamAllows('rosters.lineups', kavi, [wel]) && !A.teamAllows('rosters.lineups', anja, [wel]) && A.teamAllows('rosters.lineups', { kind: 'rosters', ids: ['sipho'] }, [wel])
     && A.teamAllows('rosters.lineups', { kind: 'pastor', ids: ['t'], ticks: ['rosters'] }, [wel]) && !A.teamAllows('rosters.lineups', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.lineups', { kind: 'partner', ids: ['tim'] }, all),
     'teams: the office in every department; a department’s leaders while they roster it; not a Pastor without the tick, nor a volunteer (teams-design.md 6.1)');
+  ok(A.teamAllows('rosters.openEarly', kavi, [sound]) && !A.teamAllows('rosters.openEarly', kavi, [wel]) && !A.teamAllows('rosters.openEarly', anja, [wel]) && A.teamAllows('rosters.openEarly', { kind: 'rosters', ids: ['sipho'] }, [wel])
+    && !A.teamAllows('rosters.openEarly', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.openEarly', { kind: 'partner', ids: ['tim'] }, all),
+    'opening a month early: a department’s leaders while they roster it, and the office – not a leader of one the office rosters, a Pastor without the tick, or a volunteer');
   // Conflicts (roster-conflicts-design.md 5): positions by the church office; happy to cover by an Administrator; the Okay by the office and a
   // department's own leaders while they roster it
   ok(A.teamAllows('rosters.conflicts', { kind: 'rosters', ids: ['sipho'] }, all) && A.teamAllows('rosters.conflicts', { kind: 'admin', ids: ['l'] }, all) && A.teamAllows('rosters.conflicts', { kind: 'pastor', ids: ['t'], ticks: ['rosters'] }, all)

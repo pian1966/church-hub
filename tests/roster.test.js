@@ -443,6 +443,21 @@ console.log('When a roster is due, and asking for days away first (catch-up plan
   ok(R.askTime(month, '2026-12-21').late === true && R.askTime(month, '2026-12-31').months[0] === '2027-01', 'after the due date it is still shown (late) until the roster starts');
   ok(R.askTime(month, '2027-01-01') === null && R.askTime(month, '2027-01-10').months[0] === '2027-02', 'once it starts, the next one’s prompt takes over');
   ok(R.askTime(quarter, '2027-01-15') === null && R.askTime(quarter, '2027-03-10').months.length === 3, 'quarterly: nothing in between, then the whole next quarter');
+  // Six months and a year (step B1c): whole blocks counted from January
+  const half = { rosterEvery: 'half' }, year = { rosterEvery: 'year' };
+  ok(R.dueSettings(half).every === 'half' && R.dueSettings(year).every === 'year' && ['two', 'toString', 'constructor', '', 6].every(w => R.dueSettings({ rosterEvery: w }).every === 'month'), 'the four lengths; any other word is monthly');
+  ok(R.rosterMonths(half, '2027-01').join() === '2027-01,2027-02,2027-03,2027-04,2027-05,2027-06' && R.rosterMonths(half, '2027-06')[0] === '2027-01' && R.rosterMonths(half, '2027-07')[0] === '2027-07' && R.rosterMonths(half, '2027-12').slice(-1)[0] === '2027-12', 'six months: January to June, July to December');
+  ok(['2027-01', '2027-07', '2027-12'].every(m => R.rosterMonths(year, m).length === 12 && R.rosterMonths(year, m)[0] === '2027-01' && R.rosterMonths(year, m)[11] === '2027-12'), 'a year: January to December, from any of its months');
+  const h2 = R.dueFor(half, '2027-09'), y2 = R.dueFor(year, '2028-03');
+  ok(h2.from === '2027-07-01' && h2.to === '2027-12-31' && h2.due === '2027-06-20' && h2.prompt === '2027-06-10' && y2.from === '2028-01-01' && y2.to === '2028-12-31' && y2.due === '2027-12-20', '…due on the 20th of the month before it starts');
+  ok(R.askTime(year, '2027-12-09') === null && R.askTime(year, '2027-12-10').months.length === 12 && R.askTime(half, '2027-02-01') === null && R.askTime(half, '2027-06-10').months[0] === '2027-07' && R.askTime(year, '2027-01-01') === null, '…and its reminder date comes once: 10 December for the year, 10 June for July to December');
+  ok(R.nextDue(year, '2027-01-05').due === '2027-12-20' && R.nextDue(half, '2026-12-21').due === '2027-06-20', '…the next due date is found, however far away');
+  // The next roster, for a leader who opens early – before or after the reminder date
+  ok(R.nextRoster({}, '2026-12-01').months.join() === '2027-01' && R.nextRoster(quarter, '2026-12-31').months[0] === '2027-01' && R.nextRoster(quarter, '2027-01-01').months[0] === '2027-04' && R.nextRoster(year, '2027-01-01').months[0] === '2028-01' && R.nextRoster(half, '2027-02-10').months.length === 6, 'the next roster is the first one that begins after this month');
+  // Which months may be opened: no record, and nothing scheduled
+  const held = { periods: [{ id: '2027-01', state: 'published' }, { id: '2027-02', state: 'draft' }], services: [{ id: 's3', date: '2027-03-07' }, { id: 's4', date: '2027-04-04' }], assignments: [{ serviceId: 's3', state: 'published' }, { serviceId: 'gone', periodId: '2027-05', state: 'published' }] };
+  ok(R.openable(['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'], held).join() === '2027-04,2027-06', 'opened: only a month with no record and no scheduled position (one with places and no record is already out)');
+  ok(R.openable(['2027-04'], null).join() === '2027-04' && R.openable(null, held).length === 0, '…with nothing known, or nothing asked');
   ok(R.churchDay(Date.UTC(2026, 11, 9, 22, 30)) === '2026-12-10' && R.churchDay(Date.UTC(2026, 11, 9, 22, 30), 0) === '2026-12-09', 'today is the church’s day (South Africa by default): 22:30 UTC is already tomorrow');
 
   // Who is prompted

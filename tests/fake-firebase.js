@@ -62,6 +62,11 @@
     return onlyChanges(b, a, ['teams', 'lastTeam', 'updatedAt']) && ['draft', 'ready'].indexOf(b.state) >= 0 && typeof a.lastTeam === 'string' && !!a.lastTeam
       && onlyChanges(b.teams || {}, a.teams, [a.lastTeam]) && ['draft', 'ready'].indexOf(a.teams[a.lastTeam]) >= 0 && rostersTeam(c, a.lastTeam);
   }
+  /** A team's leaders open a later month early, as a draft that names only their own team (firestore.rules rosterPeriods opensOwn). */
+  function opensOwn(c, ym, d) {
+    return d.state === 'draft' && typeof d.lastTeam === 'string' && !!d.lastTeam && isMap(d.teams) && onlyKeys(d.teams, [d.lastTeam]) && d.teams[d.lastTeam] === 'draft'
+      && !!docs['teams/' + d.lastTeam] && rostersTeam(c, d.lastTeam) && ym > new Date().toISOString().slice(0, 7);
+  }
   var DECLINE = ['leader', 'next', 'team'];   // teams/{id}.onDecline (firestore.rules okTeam)
   /* A team's leaders ask their own team about days away (firestore.rules awayAsks: leadsAsk, okTeamAsk; messages awayNote) */
   function leadsAsk(c, d) { return !!d && typeof d.teamId === 'string' && !!d.teamId && !!docs['teams/' + d.teamId] && rostersTeam(c, d.teamId); }
@@ -232,13 +237,14 @@
     var t = d.times === undefined ? [] : d.times, a = d.at === undefined ? {} : d.at, r = d.pause === undefined ? {} : d.pause;
     if (!Array.isArray(t) || !isMap(a) || !isMap(r)) return false;
     var ends = Object.keys(r).map(function (k) { return r[k]; });
-    return word(d.frequency === undefined ? '' : d.frequency) && t.length <= 12 && Object.keys(a).length <= 6 && Object.keys(a).every(function (k) { return word(a[k]); })
-      && ends.length <= 7 && ends.every(function (x) { return typeof x === 'string'; }) && /^([0-9]{4}-[0-9]{2}-[0-9]{2}|,)*$/.test(ends.join(',')) && t.concat(Object.keys(a), Object.keys(r)).join('').length <= 800;
+    return word(d.frequency === undefined ? '' : d.frequency) && t.length <= 12 && Object.keys(a).length <= 6 && Object.keys(a).every(function (k) { return word(a[k]) && a[k] !== ''; })
+      && ends.length <= 7 && ends.every(function (x) { return typeof x === 'string'; }) && /^([0-9]{4}-[0-9]{2}-[0-9]{2}|,){0,13}$/.test(ends.join(',')) && t.concat(Object.keys(a), Object.keys(r)).join('').length <= 800;
   }
   function eases(now, was) {
     var a = now.at || {}, b = was.at || {}, t = was.times || [], n = now.times || [], f = function (d) { return RANKS[d.frequency === undefined ? '' : d.frequency]; };
     return f(now) >= f(was) && (!t.length || (n.length > 0 && n.every(function (x) { return t.indexOf(x) >= 0; })))
-      && Object.keys(a).every(function (k) { return k in b && RANKS[a[k]] >= RANKS[b[k]]; });   // an unknown word: undefined, so never
+      && Object.keys(a).every(function (k) { return k in b && RANKS[a[k]] >= RANKS[b[k]]; })   // an unknown word: undefined, so never
+      && Object.keys(b).every(function (k) { return k in a || (n.length > 0 && n.indexOf(k) < 0) || f(now) >= RANKS[b[k]]; });   // a line gone, the service still served: the others' word is no more often
   }
   /** A person's own record: how often, which services and breaks, and only less where someone looks first. */
   function ownChange(b, a) {
@@ -1042,14 +1048,14 @@
         return id === 'main' && rosterer(c) && onlyKeys(a, ['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
             'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'nudgeOn', 'nudgeBefore', 'nudgeAt', 'firstOn', 'firstBefore', 'lastOn', 'lastBefore',
             'dayBeforeOn', 'dayBeforeAt', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
-          && ['month', 'quarter'].indexOf(a.rosterEvery === undefined ? 'month' : a.rosterEvery) >= 0 && day(a.dueDay, 20) && day(a.promptDays, 10) && okReminders(a)
+          && ['month', 'quarter', 'half', 'year'].indexOf(a.rosterEvery === undefined ? 'month' : a.rosterEvery) >= 0 && day(a.dueDay, 20) && day(a.promptDays, 10) && okReminders(a)
           && typeof now === 'boolean' && (now === was || (is(c, ['admin']) && now === true))
           && (sms(a) === sms(b || {}) || is(c, ['admin']));   // SMS cost money: Administrators only (firestore.rules okRosterMain)
       } },
     rosterPeriods: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a) {
         if (op === 'delete') return false;
-        return (rosterer(c) && okPeriod(id, a)) || (op === 'update' && is(c, ANY) && marksOwnTeam(c, b, a));
+        return (rosterer(c) && okPeriod(id, a)) || (op === 'create' && is(c, ANY) && okPeriod(id, a) && opensOwn(c, id, a)) || (op === 'update' && is(c, ANY) && marksOwnTeam(c, b, a));
       } },
     teamPools: { read: function (c, id, d) { return rosterer(c) || rector(c) || (!!d && rostersTeam(c, id)); }, write: function (c) { return rosterer(c); } },
     teams: { read: function (c) { return is(c, ANY) || c.robot; },
@@ -1598,7 +1604,7 @@
 
   /* ---------- documents and queries ---------- */
   function serverTs(o) { Object.keys(o).forEach(function (k) { if (o[k] && o[k].__serverTs) o[k] = { seconds: (Date.now() + (F.clock || 0)) / 1000 }; }); return o; }
-  function DocSnap(path) { var d = docs[path]; this.id = lastId(path); this.exists = d !== undefined; this.metadata = { hasPendingWrites: false }; this.data = function () { return d === undefined ? undefined : JSON.parse(JSON.stringify(d)); }; }
+  function DocSnap(path) { var d = docs[path]; this.id = lastId(path); this.exists = d !== undefined; this.metadata = { hasPendingWrites: false, fromCache: !!(F.fromCache && F.fromCache.test(path)) }; this.data = function () { return d === undefined ? undefined : JSON.parse(JSON.stringify(d)); }; }
   function DocRef(path) { this.path = path; this.id = lastId(path); }
   DocRef.prototype.get = function (opts) {
     var p = this.path; F.sources.push((opts && opts.source) || 'default');
@@ -1630,7 +1636,7 @@
     if (docs[this.path] === undefined) { var e = new Error('No document to update'); e.code = 'not-found'; return Promise.reject(e); }
     return apply([{ path: this.path, data: pairsOn(JSON.parse(JSON.stringify(docs[this.path])), updatePairs(arguments)) }]);   // FieldValue operations used by Store
   };
-  DocRef.prototype.onSnapshot = function (cb, errCb) { if (typeof cb !== 'function') { cb = errCb; errCb = arguments[2]; } return listen({ doc: this.path, cb: cb, err: errCb }); };
+  DocRef.prototype.onSnapshot = function (cb, errCb) { if (typeof cb !== 'function') return listen({ doc: this.path, cb: errCb, err: arguments[2], meta: true }); return listen({ doc: this.path, cb: cb, err: errCb }); };   // { includeMetadataChanges: true } first: as for a list
   function Query(coll, filters, order, lim, after) { this.coll = coll; this.filters = filters || []; this.order = order; this.lim = lim; this.after = after; }
   Query.prototype.where = function (f, op, v) { return new Query(this.coll, this.filters.concat([[f, op, v]]), this.order, this.lim, this.after); };
   Query.prototype.orderBy = function (f, dir) { return new Query(this.coll, this.filters, [f, dir], this.lim, this.after); };

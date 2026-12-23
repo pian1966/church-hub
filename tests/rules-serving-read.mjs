@@ -40,7 +40,7 @@ export default async function (x) {
     await cannot(at(ann, 'va1').update({ frequency: 'weekly' })); await can(at(ann, 'va1').update({ frequency: 'monthly' }));
     // …and the same for a service's own line
     await put('va1', 'vask', { frequency: 'monthly', at: { '17:00': 'fortnightly' } });
-    await can(at(ann, 'va1').update({ at: { '17:00': '' } })); await cannot(at(ann, 'va1').update({ at: { '17:00': 'weekly' } })); await can(at(ann, 'va1').update({ at: { '17:00': 'fortnightly' } }));
+    await cannot(at(ann, 'va1').update({ at: { '17:00': '' } })); await cannot(at(ann, 'va1').update({ at: { '17:00': 'weekly' } })); await can(at(ann, 'va1').update({ at: { '17:00': 'fortnightly' } }));
     await put('va1', 'vask', { frequency: 'quarterly', at: { '17:00': 'monthly' } }); await cannot(at(ann, 'va1').update({ at: { '17:00': '' } }));
     // The old word "break" is the rarest: anyone may write it, nobody comes back from it alone – as a word for the record or for one service
     await put('va1', 'vask', { frequency: 'monthly', at: { '17:00': 'weekly' } });

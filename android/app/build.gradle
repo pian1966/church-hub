@@ -8,19 +8,16 @@ def ks = System.getenv('KEYSTORE_FILE')
 
 android {
     namespace 'org.christchurchhowick.churchhub'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'org.christchurchhowick.churchhub'
         minSdk 26
-        targetSdk 34
+        targetSdk 36
         versionCode buildNo
         versionName "1.0." + buildNo
-        // The web address the app opens. Change it here if the site ever moves.
-        buildConfigField 'String', 'APP_URL', '"https://app.churchandtrellis.com/"'
+        // The web address the app opens is in src/main/AndroidManifest.xml and res/values/strings.xml.
     }
-
-    buildFeatures { buildConfig true }
 
     signingConfigs {
         release {
@@ -48,10 +45,6 @@ android {
 }
 
 dependencies {
-    // Android's built-in "Sign in with Google" (Credential Manager)
-    implementation 'androidx.credentials:credentials:1.3.0'
-    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
-    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
-    // FileProvider: hands the camera app a place for the photo being added
-    implementation 'androidx.core:core:1.13.1'
+    // Google's library for showing a website full screen as an app (a Trusted Web Activity) and its notifications
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.4'
 }

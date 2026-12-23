@@ -98,5 +98,4 @@ log (Privacy → Audit log): who, which record and when.
 ## Can I download a record on my phone?
 For: Everyone
 
-In a browser, yes. In the Android app you need the newest version of the app; older versions ask you to update or use a
-browser.
+Yes, in a browser or the newest Android app. An old Android app may ask you to update or use a browser.

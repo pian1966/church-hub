@@ -4,6 +4,10 @@
     <color name="brand">#14302B</color>
     <color name="brand_on">#F08A3C</color>
     <color name="page">#F6F4F1</color>
+    <!-- The phone's top and bottom bars around the website, by day and by night -->
+    <color name="status_bar">#14302B</color>
+    <color name="status_bar_dark">#14110F</color>
+    <color name="page_dark">#1D1B19</color>
     <!-- App icon: a cream mug with a cross cut out of it, orange steam and saucer, on deep green -->
     <color name="icon_bg">#21504A</color>
     <color name="icon_on">#FBF3E4</color>

@@ -10,7 +10,7 @@ It is built in phases; each phase is usable on its own. **Read this file first i
 2. **Apps as cards.** Each area (People, Rosters, Leave, Privacy…) is a *module* that registers itself and appears as a card on Home. Modules can be switched on or off in Settings. New features = new modules, without touching the others.
 3. **POPIA by design.** Privacy rules are part of the data model, not an add-on (see `POPIA.md`).
 4. **Explainable rostering.** No random rostering. Families and friends who want to serve together are kept together; people who must not serve at the same time are kept apart; every suggestion says why.
-5. **Phone first, works on a computer.** One web app, installable on phones; the Android app is the same wrapper as Leave Manager (`android/`, `docs/ANDROID.md`).
+5. **Phone first, works on a computer.** One web app, installable on phones; the Android app is the installed website (`android/`, `docs/ANDROID.md`).
 
 ## Layers
 ```
@@ -46,7 +46,7 @@ js/app.js                 shell: sign-in, roles, router, Home, module registry, 
                           "Choose the face", the turning cross for long jobs, downloads)
 js/mod-*.js               one file per module: me, people, rosters, leave, care, messages, privacy, import, settings, words (Translations)
 js/people/*.js            the People module in parts: core, directory, profile, edit, households, search (mod-people.js puts them together)
-android/                  the Android app: shows the website full screen + native Google sign-in (docs/ANDROID.md)
+android/                  the Android app: the installed website, a Trusted Web Activity (docs/ANDROID.md)
 manifest.webmanifest      home-screen icon and name (iPhone "Add to Home Screen", Android browsers)
 sw.js                     service worker: keeps Church & Trellis's files on the device so it opens without the internet (see Offline)
 firestore.rules           database security rules: who may read/write what (POPIA)
@@ -192,16 +192,14 @@ change sets `declined` + `reply`, shown on Me until the person taps OK. One requ
 **Leave** is hidden from Church Partners (Member access) unless they are staff who take leave; staff with Member access
 keep My leave and Who's away. (Approved leave still reaches every signed-in person as dates only, for rosters – see
 `away` in firestore.rules.)
-**Android app** (`android/`, built by `.github/workflows/build-android.yml`, setup in `docs/ANDROID.md`): a WebView
-showing the website, built like Leave Manager's app (its own signing key). It offers the camera next to the gallery when a
-page asks for a picture (photo saved in the app's cache, shared with the camera app only through a FileProvider), and
-`ChurchHubApp.saveFileBase64(name, type, base64)` does the same for Archive files (PDFs, pictures).
-`ChurchHubApp.saveFile(name, type, text)` saves downloads in the phone's Downloads (`Hub.download()` uses it; older app
-versions are asked to update). `ChurchHubApp.unlockAvailable()` / `unlock(token, title, subtitle)` is the fingerprint, face and screen lock (below, "Fingerprint and face unlock"). It adds `window.ChurchHubApp`; when present,
-`Store.live.google()` asks Android's account picker for a Google ID token and signs in with
-`signInWithCredential` (needs `googleWebClientId` in `firebase-config.js`), and after "Email me a link" the person pastes
-the link from the email (Google's sign-in pop-up and email links can't open inside an app). Members open on `#/me`;
-`window.churchHubBack()` lets the back button close a dialog first.
+**Android app** (`android/`, built by `.github/workflows/build-android.yml`, setup in `docs/ANDROID.md`): a Trusted Web
+Activity – the phone's browser shows `https://app.churchandtrellis.com` full screen, so it is the website in every way (one
+sign-in and one set of storage with that browser; no bridge, no code of its own), and it can be given the website's
+notifications (`DelegationService`). The website vouches for it in `.well-known/assetlinks.json`.
+**The older app** (a WebView, up to Dec 2026) is still on phones that have not updated. It adds `window.ChurchHubApp`, so the
+website keeps that side: `version()`; `saveFile` / `saveFileBase64` for downloads; `listen` for the microphone;
+`googleSignIn` (Android's account picker gives an ID token for `signInWithCredential`, needs `googleWebClientId` in
+`firebase-config.js`); `unlockAvailable` / `unlock` (below); `window.churchHubBack()` lets its back button close a dialog first.
 
 ## Who can see what – one place (`js/access.js`; tested by `tests/access.test.js`)
 Every list that says who may see or do what is kept in `js/access.js` (`Access`), and the rest of the app reads it:
@@ -248,17 +246,17 @@ consent; Settings → Save rewrites everyone (`Store.resyncDirectory()`). Screen
 The same table has a **Care groups** tick for Roster coordinators and Children's ministry (`settings.seeCare`, see Care groups).
 
 ## About (`js/mod-about.js`, `js/version.js`)
-For everyone, and can't be switched off. Shows the version and its date from `js/version.js`, the Android app's version
+For everyone, and can't be switched off. Shows the version and its date from `js/version.js`, the older Android app's version
 (`ChurchHubApp.version()`), the church, the developer, and links to the privacy notice, the changelog and the code.
 Check for updates (also run once when the page opens) fetches `js/version.js?t=…` from the website without the browser's
-copy and compares the numbers; a newer one offers Update now (reload). In the Android app it also reads the newest app
+copy and compares the numbers; a newer one offers Update now (reload). In the older Android app it also reads the newest app
 from GitHub's `android` release ("Church & Trellis for Android 1.0.16") and offers the download. The version line also shows
 the build id (the commit the site was made from) on a published site.
 
 ## Publishing the website (`.github/workflows/publish.yml`, `tools/publish-site.js`; tested by `tests/versions.test.js`)
 The owner's guide is `docs/PUBLISHING.md`. The repository holds no fingerprints and only the release number, so pull requests don't
 clash over them; opened from the repository (developers, tests) the app runs as it is, with no build step. After every merge to main,
-**Publish the app** copies the repository (without `.git`, `.github` and `node_modules`) and makes in the copy:
+**Publish the app** copies the repository (without `.git`, `.github`, `node_modules` and any other name that starts with a dot, except `.well-known` for the Android app's link file) and makes in the copy:
 - **the version**: the repository's first two numbers when they are higher than the live site's (a new release, third number 0),
   otherwise the live version with its third number plus one – so it is always higher than what phones have, also when an older commit
   is published again. No live site yet (three times "not found"): the repository's version. The live site can't be read: it stops.
@@ -360,7 +358,7 @@ shows **Understood as …** and any words it didn't understand rather than guess
 out. The church's own words (Church Words, e.g. Parishioners) and its service names (10am, Memorial) are understood. "or" between
 two of the same kind becomes your own logic ("(1 OR 2) AND 3"). Dates without a year are this year, or next year when long gone
 or when the range runs past December. Each question is audit-logged. **Microphone**: the browser's speech-to-text (Chrome, Edge,
-Safari) or, in the Android app, Android's own speech window (`ChurchHubApp.listen(lang)` → `window.churchHubHeard(text)`);
+Safari) or, in the older Android app, Android's own speech window (`ChurchHubApp.listen(lang)` → `window.churchHubHeard(text)`);
 hidden where neither exists (e.g. Firefox). The words heard are only put in the box; nothing is recorded or kept.
 - **Change selected…** takes several changes at once (Add another change), each with its own value; one save per person,
   one Undo for all. **App access** is one of them: people without an email address, children, people who have died and
@@ -476,15 +474,15 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 - Tests: `tests/app/offline.js` (the other parts block the service worker).
 
 
-## Fingerprint and face unlock (0.154.0; in the Android app 0.154.4; `js/biolock.js`, `js/app.js` "bio…", `css/biolock.css`, `android/…/AppLock.java`)
+## Fingerprint and face unlock (0.154.0; in the older Android app 0.154.4; `js/biolock.js`, `js/app.js` "bio…", `css/biolock.css`)
 - **What:** an optional lock on one phone or computer for someone already signed in. No server, no change to `firestore.rules`, `robot/` or Firebase. It is not a sign-in: a passkey sign-in on a new device needs a server check (Cloud Functions, the paid plan) and is on `docs/ROADMAP.md`.
 - **How:** the browser's WebAuthn. `BioLock.device.available()` (`isUserVerifyingPlatformAuthenticatorAvailable`) decides whether to offer it at all; `create()` makes a platform credential (`userVerification: 'required'`, `residentKey: 'discouraged'`, no attestation, the page's own host as relying party – an IP address leaves it out – a random challenge made in the browser and a random user handle that is not the person's id; its name is `BioLock.LOCK_NAME`, "Church & Trellis lock", nothing about the person); `verify()` calls `get()` with that credential id in `allowCredentials` (`transports: ['internal']`, so no "use another phone" QR code) and accepts only an answer whose authenticator data has the user-verified flag. **Where the phone keeps its key:** Android Chrome keeps a `discouraged` credential on that phone; on iPhone, iPad and Mac the built-in authenticator is Apple's Passwords (iCloud Keychain), which Apple syncs across the person's own Apple devices – so "stays on this phone" is not said, the words say what is true (`docs/POPIA.md`). When the record is removed, `BioLock.device.signalGone(id)` tells the browser the key is no longer used (`signalUnknownCredential`, Chrome 132+, Safari 26+; never throws, never waits). There is no server to check the signature, so it is a gate on the app, not a proof: the honest limit (a lock, not a vault) is on the help page.
-- **In the Android app** (a WebView has no WebAuthn, so the same lock asks Android instead): `window.ChurchHubApp.unlockAvailable()` (true on Android 10 and newer with a fingerprint, face or screen lock set up) and `ChurchHubApp.unlock(token, title, subtitle)` (`MainActivity.Bridge`) open Android's own `BiometricPrompt` (`AppLock.java`: Android 11 and newer `setAllowedAuthenticators(BIOMETRIC_WEAK | DEVICE_CREDENTIAL)`, Android 10 `setDeviceCredentialAllowed(true)`, so a fingerprint or face with the screen lock as the way in; one class of its own so older phones never load it). It answers later through `window.churchHubUnlocked(token, result)` – `ok`, `cancel`, `none` or `error` (`BioLock.appFailure` turns each into an error `BioLock.failure` already understands, so the words are the browser's). `BioLock.device` chooses (`viaApp()` = both functions exist): `create()` / `verify()` ask the app and `create()` resolves `BioLock.APP_ID` (`'android-app'`) where a browser resolves a credential id; there is **no key** in the app, and the app keeps nothing. An app from before this has neither function, so `env().webview` stays true and Me shows its one line; an Android 9 or older phone (or none set up) answers `unlockAvailable() === false` and Me shows nothing. The page's words (`T('Church & Trellis is locked')`, `T('Keep it private on this phone')`) are passed as the window's title, so Android's window speaks the church's language. `MainActivity` also calls `window.churchHubAway()` before `onPause` and `window.churchHubReturn()` in `onResume` (`bioAway` / `bioBack`, both safe to call twice) so the cover does not depend on the page being told it was hidden. Needs the ordinary `USE_BIOMETRIC` permission. A question the app never answers times out after two minutes (`device.askApp`). The Java can't be built here; GitHub's "Build Android app" check on the pull request is what compiles it, and `tests/biolock.test.js` keeps the names on both sides in step.
+- **In the older Android app** (the new one is the browser, so it uses WebAuthn as above; the older one is a WebView, which has no WebAuthn, so the same lock asks Android instead): `window.ChurchHubApp.unlockAvailable()` (true on Android 10 and newer with a fingerprint, face or screen lock set up) and `ChurchHubApp.unlock(token, title, subtitle)` (`MainActivity.Bridge`) open Android's own `BiometricPrompt` (`AppLock.java`: Android 11 and newer `setAllowedAuthenticators(BIOMETRIC_WEAK | DEVICE_CREDENTIAL)`, Android 10 `setDeviceCredentialAllowed(true)`, so a fingerprint or face with the screen lock as the way in; one class of its own so older phones never load it). It answers later through `window.churchHubUnlocked(token, result)` – `ok`, `cancel`, `none` or `error` (`BioLock.appFailure` turns each into an error `BioLock.failure` already understands, so the words are the browser's). `BioLock.device` chooses (`viaApp()` = both functions exist): `create()` / `verify()` ask the app and `create()` resolves `BioLock.APP_ID` (`'android-app'`) where a browser resolves a credential id; there is **no key** in the app, and the app keeps nothing. An app from before this has neither function, so `env().webview` stays true and Me shows its one line; an Android 9 or older phone (or none set up) answers `unlockAvailable() === false` and Me shows nothing. The page's words (`T('Church & Trellis is locked')`, `T('Keep it private on this phone')`) are passed as the window's title, so Android's window speaks the church's language. `MainActivity` also calls `window.churchHubAway()` before `onPause` and `window.churchHubReturn()` in `onResume` (`bioAway` / `bioBack`, both safe to call twice) so the cover does not depend on the page being told it was hidden. Needs the ordinary `USE_BIOMETRIC` permission. A question the app never answers times out after two minutes (`device.askApp`). Its Java is no longer in the repository; `tests/biolock.test.js` checks that the page's side is still there.
 - **On the device (`localStorage`, `church_hub_biolock`):** `{ v, id, on, last, away }`, and `church_hub_biolock_asked` = `no` after "No thanks". `BioLock.forget(localStorage, why)` removes it: `Store.wipe()` (every sign-out and a changed owner), `Store.setShared(true)` (the shared-or-public-computer tick; it also clears the "no"), `Store.purge()` of the signed-in person or someone on their sign-in, `signoutyes`, and "off" on Me. Never written on a shared or public computer (`BioLock.turnOn`, `say`). `Store.pref` is not used, because prefs survive sign-out.
 - **When it locks (`BioLock.shouldLock`, `shouldLockIdle`):** a cold start (`bioStart`, the first time the person is `ready` in a page's life); **the moment the page goes to the background** (`visibilitychange` to hidden, `pagehide`: `bioAway` puts the layer up without asking the phone, so nothing of the church's page shows in the "recent apps" picture), and when it comes back (`bioBack`) either the cover goes silently (inside the time away: now, 1, 5, 15 minutes) or the phone is asked; and **a computer left in view**: no touch, key, mouse move or scroll for the chosen time, never less than 5 minutes (`BioLock.idleMs`; one `setTimeout` re-armed to the time left, `bioIdleArm`; the first touch after a sleep also checks, `bioTouched`; nothing is written anywhere). Not while the phone's own prompt has the page hidden (`bioBusy`), not signed out, in the demo or on a shared computer. **"View as" is locked like anything else** (an Administrator viewing as a member is looking at the church's real records).
 - **The lock is a layer (`#biolock`, z-index 3000, above everything else in `css/` and `js/` – the highest is 2001; `tests/biolock.test.js` checks it), not a page, and it closes nothing:** `#app` and `#modal` are made `inert`, and `body.bio-locked > :not(#biolock)` (with its descendants) is `visibility: hidden !important` – and `display: none` in print – so a window or a note that opens by itself while locked (the "Someone else changed this too" question when the phone is back online) cannot be seen or pressed. Escape, the browser's Back (`guardBack`'s `popstate`) and `churchHubBack` change nothing underneath while locked. A window that was open (and what was typed in it) is still there after unlocking, and so is a box on the page itself: unlocking does not redraw the page (`bioStale`: only when the device's answer came while it was locked). "Use another way to sign in" draws the usual sign-out question **on the lock itself** (`bioAskOut`; Cancel keeps it locked) and signing out removes the lock and the record.
-- **Where it shows:** Me → My details, `Hub.bioCard()` (nothing where the device can't do it, one line only in an Android app from before the lock – `window.ChurchHubApp` without `unlock` – and hidden on a shared computer, in the demo and in "View as" – the card and the offer, not the lock); Home, one card until "Switch it on" or "No thanks" (`bioOffer`).
-- **Tests:** `tests/biolock.test.js` (the rules, and that the page and `MainActivity` / `AppLock` use the same bridge names); `tests/app/biolock.js` (Chrome's virtual authenticator over the DevTools protocol, and a stand-in for the Android app's bridge: `session(… { app: { lock: true } })` in `tests/app.test.js`).
+- **Where it shows:** Me → My details, `Hub.bioCard()` (nothing where the device can't do it, one line only in an older Android app from before the lock – `window.ChurchHubApp` without `unlock` – and hidden on a shared computer, in the demo and in "View as" – the card and the offer, not the lock); Home, one card until "Switch it on" or "No thanks" (`bioOffer`).
+- **Tests:** `tests/biolock.test.js` (the rules, and that the page still has its side of the older app's bridge); `tests/app/biolock.js` (Chrome's virtual authenticator over the DevTools protocol, and a stand-in for the Android app's bridge: `session(… { app: { lock: true } })` in `tests/app.test.js`).
 
 ## Download only what changed (roadmap 032 – 0.128.2)
 - **Why:** the free Spark plan allows 50,000 records read a day. Firestore resumes a live list cheaply only within about 30 minutes;

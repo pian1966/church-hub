@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.christchurchhowick.churchhub",
+      "sha256_cert_fingerprints": [
+        "D9:83:4D:B7:9E:B3:0E:32:6E:04:EB:DB:CF:6A:A4:AF:3D:18:A7:6A:96:18:76:F7:C6:5F:A6:2E:A1:DA:BC:EB"
+      ]
+    }
+  }
+]

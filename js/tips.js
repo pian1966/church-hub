@@ -20,6 +20,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.162';
   var NEWS = [
+    { date: '2026-12-23', who: ['admin'], app: 'leave', text: TX('The Leave Manager check now emails Administrators and the Senior Pastor when it is waiting because none of them has opened Church & Trellis for more than 3 days. Open Church & Trellis, and the check starts again by itself the next morning.') },
     { date: '2026-12-23', who: ['admin', 'rosters'], app: 'rosters', text: TX('Keep apart groups are now shown only to the church office.') },
     { date: '2026-12-23', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('The next roster now opens by itself, as a draft, on the reminder date in Roster settings. Rosters can also be made every six months or every year. Nobody is told until you publish.') },
     { date: '2026-12-23', who: ['deptlead'], app: 'rosters', btn: ['Rosters', 'My department'], text: TX('Department leaders: you can now open a month of the next roster early for your own department. Go to that month on My department and tap Start early. Volunteers see nothing until the church office publishes.') },

@@ -211,7 +211,8 @@
     var h = '<p class="muted">' + T('Bookings that are in one system but not the other. Nothing is changed in either – put each right by hand, in Leave Manager or here.') + ' ' + esc(T('Last checked {date}.', { date: H.fmt(r.day, true) })) +
       (r.ctDay ? ' ' + esc(T('Church & Trellis’s bookings as they were on {date}.', { date: H.fmt(r.ctDay, true) })) : '') + '</p>';
     if (LeaveCheck.stale(r, H.today())) h = '<p class="note warn">' + esc(T('The Leave Manager check hasn’t run since {date}', { date: H.fmt(r.day, true) })) + '. ' +
-      esc(T('To see why, look in GitHub → Actions → Leave Manager check; docs/LEAVE-CHECK.md says how it is set up.')) + '</p>' + h;
+      esc(T('To see why, look in GitHub → Actions → Leave Manager check; docs/LEAVE-CHECK.md says how it is set up.')) + ' ' +
+      esc(T('It also waits when no Administrator or the Senior Pastor has opened Church & Trellis for more than 3 days – it then starts again by itself the next morning.')) + '</p>' + h;
     var here = r.ctOnly.map(function (id) { return byId[id]; }).filter(Boolean);
     if (!r.lmOnly.length && !here.length && !r.lmStaffOut.length && !r.ctStaffOut.length) return h + '<p class="empty">' + T('Everything matches.') + '</p>';
     if (r.lmOnly.length) h += '<section class="block"><h2>' + T('In Leave Manager only') + '</h2>' + table(r.lmOnly) + '</section>';

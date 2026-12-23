@@ -2881,16 +2881,18 @@ var Store = (function () {
     /* ---------- the copy kept on this device, for when there is no internet ---------- */
     /** Firestore keeps what this person may see on the device (IndexedDB), so Church & Trellis opens and shows it offline.
      *  It is wiped when they sign out, and before someone else signs in on the same device (docs/POPIA.md, Data on devices). */
+    var noCopy = false;   // this page has no copy on the device to add to: what it learns of the lists is not remembered either (syncSave)
     function openDb() {
-      fs = fb.firestore();
-      if (sharedComputer()) return;   // a shared or public computer: nothing kept on it
-      if (fs.enablePersistence) fs.enablePersistence({ synchronizeTabs: true }).then(function () { stats.marks.copyOpen = Math.round(performance.now()); }, function (e) { console.warn('No offline copy on this device', e && e.code); });
+      fs = fb.firestore(); noCopy = sharedComputer();
+      if (noCopy) return;   // a shared or public computer: nothing kept on it
+      if (fs.enablePersistence) fs.enablePersistence({ synchronizeTabs: true }).then(function () { stats.marks.copyOpen = Math.round(performance.now()); }, function (e) { noCopy = true; console.warn('No offline copy on this device', e && e.code); });
     }
     function wipe() {
       officeOut();
       try { if (typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'wipe'); } catch (x) {}   // the fingerprint and face lock belongs to this sign-in (js/biolock.js)
       try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf(here('church_hub_covers:')) === 0 || k.indexOf(here('church_hub_remind:')) === 0) localStorage.removeItem(k); }); } catch (x) {}
       coverSeen = null; noteWipe();   // read or hidden worked-out notes (noteSeen) go with the rest
+      syncForget();   // what this device remembers of each list ("download only what changed") is only true beside the copy
       if (!session) outClear();
       if (!fs || !fs.clearPersistence) return Promise.resolve();
       var old = fs;
@@ -3000,6 +3002,7 @@ var Store = (function () {
       try { if (on) localStorage.setItem(SHARED_KEY, '1'); else localStorage.removeItem(SHARED_KEY); } catch (x) {}
       try { if (on && typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'shared'); } catch (x) {}
       if (on) officeOut();   // the office's sign-in too: on a shared computer it is only ever for one browser tab (Store.officeSignIn)
+      if (on) syncForget();   // …and what it remembers of each list ("download only what changed")
       if (on) noteWipe();   // a shared or public computer keeps nothing about worked-out notes (noteSeen keeps them in memory there)   // never a fingerprint and face lock on a shared or public computer
       if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
       return on && !session ? wipe() : Promise.resolve();   // signed in already: nothing more is kept, and sign-out wipes the copy
@@ -3027,7 +3030,7 @@ var Store = (function () {
         auth.onAuthStateChanged(function (u) {
           authGen++;
           stop();
-          if (!u && session) officeOut();   // the sign-in ended by itself (switched off, or signed out in another tab)
+          if (!u && session) { officeOut(); syncForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
           if (u) startSession(u);
           else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
           else if (codeQuiet) codeQuiet = false;   // a sign-in code that didn't go ahead: its message stays on the screen
@@ -3478,12 +3481,16 @@ var Store = (function () {
      * this device has loaded before (same sign-in, person and access) is opened from the device's own copy, and the database is
      * asked only for records with _at after the newest one this device has seen (minus a minute), plus the gone/ records of what
      * was deleted meanwhile. Firebase charges only for those, however long the device was away. A full load as before: the first
-     * time, every 3 days, after any change of access, while viewing as another role, on a shared or public computer, offline, and
-     * whenever the copy looks wrong (fewer or more records than last time, or records without _at, which the Administrator's app
-     * then stamps – a few thousand a day). Everything here is only about when a list is downloaded, never about who may see it. */
+     * time, every 14 days (the owner, 23 Dec 2026; it was 3), after any change of access, while viewing as another role, on a shared or
+     * public computer, offline, and whenever the copy looks wrong (fewer or more records than last time, or records without _at, which the
+     * Administrator's app then stamps – a few thousand a day). Everything here is only about when a list is downloaded, never about who may see it.
+     * What the device remembers of a list (syncRecs) changes only on an answer from the database itself, never on one from the device's copy
+     * (fromCopy): a full load that is refused (the day's free allowance) or cut off leaves the old one as it was, and that is still true, because
+     * the copy can only have become newer. One record per list: { at: the newest change seen, gone: deletions are known up to here, n: how many
+     * records, full: when the whole list last came from the database, dead: { id: time } of records deleted since then, v: REC_V }. */
     var GONE_LISTS = { people: 1, details: 1, directory: 1, names: 1, pickNames: 1, contacts: 1, families: 1, consents: 1, skills: 1,
       assignments: 1, guardians: 1, officeNotes: 1, teams: 1, positions: 1, services: 1, groups: 1, messages: 1, blockouts: 1, away: 1 };
-    var SYNC_KEY = here('church_hub_sync:'), STAMP_KEY = here('church_hub_stamps'), FULL_EVERY = 3 * 864e5, EARLIER = 60000;
+    var SYNC_KEY = here('church_hub_sync:'), STAMP_KEY = here('church_hub_stamps'), FULL_EVERY = 14 * 864e5, EARLIER = 60000, REC_V = 2, FULL_EVERY_V1 = 3 * 864e5;   // V1: a record made by an older version is trusted only as long as that version trusted it
     var syncReal = false, stampOn = false, syncRecs = {}, atMax = {}, atOf = {}, noAt = {}, noAtIds = {}, deltaIds = {}, wholeRefs = [], subGen = 0, mode = {};
     try { stampOn = localStorage.getItem(STAMP_KEY) === '1'; } catch (x) {}
     function serverTime() { return fb.firestore.FieldValue.serverTimestamp(); }
@@ -3540,29 +3547,57 @@ var Store = (function () {
       try { syncRecs = JSON.parse(localStorage.getItem(syncKey()) || '{}') || {}; } catch (x) { syncRecs = {}; }
     }
     function syncSave() {
-      if (!session || !syncReal || sharedComputer() || !stampOn) return;   // never what was loaded while viewing as another role
+      // Never what was loaded while viewing as another role, with no copy on the device beside it, or on a day the allowance is used up (quotaLoad)
+      if (!session || !syncReal || sharedComputer() || noCopy || !stampOn || quotaLoad) return;
       try {
-        Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SYNC_KEY + session.email + ':') === 0 && k !== syncKey()) localStorage.removeItem(k); });   // another person or access: not reused
+        // The same person with another role or other Pastor's ticks: not reused. The other people on a shared sign-in keep theirs
+        Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SYNC_KEY + session.email + ':' + session.personId + ':') === 0 && k !== syncKey()) localStorage.removeItem(k); });
         localStorage.setItem(syncKey(), JSON.stringify(syncRecs));
-      } catch (x) { /* full: the next opening is a full load */ }
+      } catch (x) { /* full: what was saved before stays, and is still true of the copy */ }
     }
-    /** What a full answer tells us: the newest change, how many records – unless some have no _at yet. */
-    function noteFull(key, snap) {
+    /** Forget what this device remembers of the lists, for everyone (sign-out, a wiped copy): the next opening is a full load. */
+    function syncForget() {
+      syncRecs = {};
+      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SYNC_KEY) === 0) localStorage.removeItem(k); }); } catch (x) {}
+    }
+    /** Did this answer come only from this device's copy (not, or not yet, from the database)? */
+    function fromCopy(snap) { return !!(snap && snap.metadata && snap.metadata.fromCache); }
+    /** What a full answer from the database tells us: the newest change, how many records – unless some have no _at yet. full: when this load
+     *  was first answered by the database. Never called for an answer from the device's copy (startFull): that tells nothing new. */
+    function noteFull(key, full) {
       if (previewRole || !stampOn || noAt[key] || !GONE_LISTS[listName(key)]) { delete syncRecs[key]; return; }
-      syncRecs[key] = { at: atMax[key] || 0, n: Object.keys(raw[key] || {}).length, full: (syncRecs[key] && syncRecs[key].full) || Date.now(), dead: {} };
+      var at = atMax[key] || 0;
+      syncRecs[key] = { at: at, gone: at, n: Object.keys(raw[key] || {}).length, full: full, dead: {}, v: REC_V };
     }
     /** Can this list be opened from the copy on this device and what changed? */
     function deltaOk(s) {
       var r = syncRecs[s.key];
-      return !!s.whole && stampOn && tierReadable(GONE_TIER[s.coll]) && !previewRole && !sharedComputer() && !offlineNow() && !!r && r.at > 0 && Date.now() - r.full < FULL_EVERY;
+      return !!s.whole && stampOn && tierReadable(GONE_TIER[s.coll]) && !previewRole && !sharedComputer() && !offlineNow() && !!r && r.at > 0
+        && Math.abs(Date.now() - r.full) < (r.v === REC_V ? FULL_EVERY : FULL_EVERY_V1);   // abs: a device whose clock was once wrong
     }
-    /** Is the database's newer rules in place (gone/ readable)? Then saves carry _at, and gone/ says what was deleted since `since`. */
+    /** Up to when are this list's deletions known? Not r.at: that moves on while a page is open, and what others delete meanwhile is only
+     *  asked for at an opening (goneSince) – so it is asked again from the opening before. */
+    function goneFrom(r) { return (r.gone === undefined ? r.at : r.gone) - EARLIER; }
+    /** Records of the device's copy without those known to be deleted: by a note in gone/ (notes), or remembered from an earlier look –
+     *  unless saved again since. Firestore keeps them in its copy until the whole list is downloaded again. */
+    function withoutDead(s, m, notes) {
+      var r = syncRecs[s.key], ats = atOf[s.key] || {}; if (!r) return m;
+      r.dead = r.dead || {};
+      Object.keys(m).forEach(function (id) {
+        var g = Math.max((notes && notes[s.coll + '~' + id]) || 0, r.dead[id] || 0);
+        if (g && g >= (ats[id] || 0)) { delete m[id]; r.dead[id] = g; }
+      });
+      return m;
+    }
+    /** Is the database's newer rules in place (gone/ readable)? Then saves carry _at, and gone/ says what was deleted since `since`:
+     *  resolves { notes: { 'list~id': time }, sure } – sure: the database itself said so – or null (refused, or not reached). */
     function goneSince(since, tiers) {
       if (offlineNow()) return Promise.resolve(null);
+      var sure = true;   // Firestore answers from the device's copy when it can't reach the database
       var ask = function (t) {
         var q = fs.collection(t);
         q = since ? q.where('_at', '>', fb.firestore.Timestamp.fromMillis(since)) : q.limit(1);
-        return q.get().then(function (snap) { took(t, size(snap)); return snap.docs.map(function (d) { return d.data() || {}; }); });
+        return q.get().then(function (snap) { if (fromCopy(snap)) sure = false; took(t, size(snap)); return snap.docs.map(function (d) { return d.data() || {}; }); });
       };
       // The public place always (it tells us the newer rules are in place); the others only when a list of theirs is opened this way
       var list = ['gone'].concat((tiers || []).filter(function (t) { return t !== 'gone'; }));
@@ -3571,10 +3606,10 @@ var Store = (function () {
         return Promise.all(list.slice(1).map(function (t) { return ask(t).catch(function () { return null; }); })).then(function (rest) {
           if (rest.some(function (r) { return r === null; })) return null;   // couldn't read one: load those lists in full
           var m = {}; [first].concat(rest).forEach(function (notes) { notes.forEach(function (g) { m[g.c + '~' + g.id] = atMs(g._at); }); });
-          return m;
+          return { notes: m, sure: sure };
         });
       }, function (e) {
-        if (e && e.code === 'permission-denied') { stampOn = false; try { localStorage.removeItem(STAMP_KEY); } catch (x) {} }   // older rules: as before
+        if (e && e.code === 'permission-denied') { stampOn = false; syncForget(); try { localStorage.removeItem(STAMP_KEY); } catch (x) {} }   // older rules: as before (and what is saved under them has no _at, so nothing remembered may be used later)
         if (overQuota(e)) quotaTell();
         return null;
       });
@@ -3636,7 +3671,7 @@ var Store = (function () {
       onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: 0, total: total });
       syncLoad(); syncReal = !previewRole;
       var since = 0, tiers = {};
-      sources.forEach(function (s) { if (deltaOk(s)) { var t = syncRecs[s.key].at - EARLIER; since = since ? Math.min(since, t) : t; tiers[GONE_TIER[s.coll]] = 1; } });
+      sources.forEach(function (s) { if (deltaOk(s)) { var t = goneFrom(syncRecs[s.key]); since = since ? Math.min(since, t) : t; tiers[GONE_TIER[s.coll]] = 1; } });
       goneSince(since, Object.keys(tiers)).then(function (gone) {
         if (gen !== subGen) return;   // stopped meanwhile (signed out, "View as")
         sources.forEach(function (s) {
@@ -3665,30 +3700,38 @@ var Store = (function () {
      *  only from this device's copy. Firestore says so with "metadata" answers, which it sends only when asked; those that change no record
      *  stop here, so everything else sees exactly the answers it always did. Nothing more is downloaded or charged. Everyone's leave
      *  (Administrators' leaveRequests, the Rector's leaveRequests:all) is followed the same way: the Leave Manager check's list of open
-     *  bookings is made only from what the database has confirmed (syncLeaveOpen), also when it confirms that nothing changed. */
+     *  bookings is made only from what the database has confirmed (syncLeaveOpen), also when it confirms that nothing changed.
+     *  sure (the whole lists): told of an answer from the database that changed no record – so what this device remembers of the list may be
+     *  brought up to date. Without it a full load that found nothing new would never count as one, and every opening after it would be full. */
     var fromServer = {}, SURE = { skills: 1, services: 1, assignments: 1 }, MONTHS = { rosterPeriods: 1, rosterConfig: 1 };   // MONTHS: these too before a month is opened (Store.openDue)
-    function follow(s, q, next, fail) {
+    function follow(s, q, next, fail, sure) {
       var leave = s.key === 'leaveRequests:all' || (s.key === 'leaveRequests' && is('admin'));
-      if (!leave && (!(SURE[s.key] || MONTHS[s.key]) || !rosterer())) return q.onSnapshot(next, fail);
+      var judged = leave || (!!(SURE[s.key] || MONTHS[s.key]) && rosterer());
+      if (!judged && !sure) return q.onSnapshot(next, fail);
       var told = false, last = '';
       return q.onSnapshot({ includeMetadataChanges: true }, function (snap) {
-        var sure = rosterSure(), months = monthsSure(), had = fromServer[s.key]; fromServer[s.key] = !(snap.metadata && snap.metadata.fromCache);
-        if (leave && !had && fromServer[s.key]) leaveOpenSoon();
-        if ((!sure && rosterSure()) || (!months && monthsSure())) setTimeout(changed, 0);   // the last of them has just been confirmed: what waited for that may go on (clearDrafts, the office's lines, openDue)
+        if (judged) {
+          var was = rosterSure(), months = monthsSure(), had = fromServer[s.key]; fromServer[s.key] = !fromCopy(snap);
+          if (leave && !had && fromServer[s.key]) leaveOpenSoon();
+          if ((!was && rosterSure()) || (!months && monthsSure())) setTimeout(changed, 0);   // the last of them has just been confirmed: what waited for that may go on (clearDrafts, the office's lines, openDue)
+        }
         var one = typeof snap.docChanges !== 'function', is1 = one ? JSON.stringify((snap.exists && snap.data()) || null) : '';   // one record (rosterConfig/main) has no list of changes
-        if (told && (one ? is1 === last : !snap.docChanges().length)) return;
+        if (told && (one ? is1 === last : !snap.docChanges().length)) { if (sure && !fromCopy(snap)) sure(snap); return; }
         told = true; last = is1; next(snap);
-      }, function (e) { fromServer[s.key] = false; fail(e); });
+      }, function (e) { if (judged) fromServer[s.key] = false; fail(e); });
     }
-    /** The whole list, listened to (as before 032): the first time, every 3 days, and whenever the copy can't be trusted. */
+    /** The whole list, listened to (as before 032): the first time, every 14 days, and whenever the copy can't be trusted. What the device
+     *  remembers of the list stays until the database itself has answered (note): on a used-up day, or with the connection lost half-way, it is
+     *  all still there at the next opening. Where the copy looked wrong, startDelta has already thrown it away. */
     function startFull(s, gen, total, counted1) {
-      var first = !counted1; mode[s.key] = 'full';
-      if (s.whole) delete syncRecs[s.key];   // a fresh full load: its own record (time of this load) from its first answer
+      var first = !counted1, full = 0; mode[s.key] = 'full';
+      var note = !s.whole ? null : function (snap) { if (gen !== subGen || fromCopy(snap)) return; full = full || Date.now(); noteFull(s.key, full); };
       unsubs.push(follow(s, s.ref, function (snap) {
         if (gen !== subGen) return;
         var m = fromSnap(s.key, snap);
+        if (note && fromCopy(snap)) withoutDead(s, m);   // from the copy: never a record this device knows is deleted
         raw[s.key] = m; counted(s.key, snap, first); seen(s.key, snap);
-        if (s.whole) noteFull(s.key, snap);
+        if (note) note(snap);
         var was = first; first = false;
         arrived(s, m, snap, was, total);
       }, function (e) {
@@ -3704,33 +3747,42 @@ var Store = (function () {
         // The day's free allowance is used up: what this device already has is shown (it may still save – writes have their own allowance)
         quotaLoad = true; quotaTell();
         if (!first || raw[s.key]) return gotIt();
-        s.ref.get({ source: 'cache' }).then(function (snap) { raw[s.key] = fromSnap(s.key, snap); }, function () {}).then(gotIt);
-      }));
+        s.ref.get({ source: 'cache' }).then(function (snap) { var m = fromSnap(s.key, snap); raw[s.key] = note ? withoutDead(s, m) : m; }, function () {}).then(gotIt);
+      }, note));
     }
     /** The copy on this device, then only the records changed since this device last looked (and what was deleted meanwhile). */
     function startDelta(s, gone, gen, total) {
-      var rec = syncRecs[s.key], first = true; rec.dead = rec.dead || {};
+      var rec = syncRecs[s.key], first = true, look = rec.at; rec.dead = rec.dead || {}; if (rec.gone === undefined) rec.gone = rec.at;
+      // An answer from the database itself: everything up to now is known, and (gone.sure) every deletion up to this opening
+      var note = function () {
+        if (gen !== subGen) return;
+        rec.at = Math.max(rec.at, atMax[s.key] || 0); rec.n = Object.keys(raw[s.key] || {}).length;
+        if (gone.sure) rec.gone = Math.max(rec.gone, look);
+      };
       s.ref.get({ source: 'cache' }).then(function (snap) {
         if (gen !== subGen) return;
-        var m = fromSnap(s.key, snap), dead = rec.dead || {}, ats = atOf[s.key] || {};
-        Object.keys(m).forEach(function (id) {   // deleted meanwhile (gone/), or earlier on this device: unless saved again since
-          var g = Math.max(gone[s.coll + '~' + id] || 0, dead[id] || 0);
-          if (g && g >= (ats[id] || 0)) { delete m[id]; rec.dead[id] = g; }
-        });
-        var n = Object.keys(m).length;
-        // The copy looks wrong (records missing or too many, or saved before _at): load the whole list instead
-        if (noAt[s.key] || n < rec.n * 0.9 - 2 || n > rec.n * 1.1 + 5) { delete syncRecs[s.key]; return startFull(s, gen, total); }
+        var m = fromSnap(s.key, snap), known = Object.assign({}, rec.dead), pre = s.coll + '~', from = goneFrom(rec);
+        withoutDead(s, m, gone.notes);
+        var n = Object.keys(m).length, lost = Object.keys(gone.notes).filter(function (k) { return k.indexOf(pre) === 0 && gone.notes[k] > from && !known[k.slice(pre.length)] && !m[k.slice(pre.length)]; }).length;
+        // The copy looks wrong (records missing or too many, or saved before _at): load the whole list instead. A short list must have every
+        // record it had, less those deleted since (lost) – "a tenth fewer" would let a list of two be opened from a copy that was emptied
+        var few = rec.n <= 50 ? n + lost < rec.n : !n || n < rec.n * 0.9 - 2;
+        if (noAt[s.key] || few || n > rec.n * 1.1 + 5) { delete syncRecs[s.key]; return startFull(s, gen, total); }
         raw[s.key] = m; mode[s.key] = 'delta';
         unsubs.push(follow(s, s.ref.where('_at', '>', fb.firestore.Timestamp.fromMillis(rec.at - EARLIER)), function (dsnap) {
           if (gen !== subGen) return;
-          var all = Object.assign({}, raw[s.key] || {}), seen = {}, before = deltaIds[s.key] || {};
-          dsnap.docs.forEach(function (d) { seen[d.id] = 1; all[d.id] = plain(s.key, d.id, d.data()); });
+          var all = Object.assign({}, raw[s.key] || {}), seen = {}, before = deltaIds[s.key] || {}, copyOnly = fromCopy(dsnap);
+          dsnap.docs.forEach(function (d) {
+            var x = plain(s.key, d.id, d.data()), dead = rec.dead[d.id];
+            if (copyOnly && dead && dead >= ((atOf[s.key] || {})[d.id] || 0)) return;   // still in the copy, but known to be deleted
+            seen[d.id] = 1; all[d.id] = x; if (!copyOnly) delete rec.dead[d.id];
+          });
           // A record that drops out of "changed since" was deleted while we watched
           Object.keys(before).forEach(function (id) { if (!seen[id]) { delete all[id]; rec.dead[id] = atMax[s.key] || rec.at; } });
           deltaIds[s.key] = seen; raw[s.key] = all;
-          rec.at = Math.max(rec.at, atMax[s.key] || 0); rec.n = Object.keys(all).length;
-          counted(s.key, dsnap, first, true); sizes[s.key] = rec.n;   // only what changed since: charged once, however it reaches the screen
-          var dk = Object.keys(rec.dead); if (dk.length > 2000) dk.sort(function (a, b) { return rec.dead[a] - rec.dead[b]; }).slice(0, dk.length - 2000).forEach(function (id) { delete rec.dead[id]; });
+          if (!copyOnly) note();
+          counted(s.key, dsnap, first, true); sizes[s.key] = Object.keys(all).length;   // only what changed since: charged once, however it reaches the screen
+          if (Object.keys(rec.dead).length > 2000) rec.full = 0;   // too many deleted records to keep in mind: the next opening is a full load
           var was = first; first = false;
           arrived(s, all, dsnap, was, total);
         }, function (e) {
@@ -3739,7 +3791,7 @@ var Store = (function () {
           if (overQuota(e)) { quotaLoad = true; quotaTell(); if (first) { first = false; firstDone(total); } return; }
           delete syncRecs[s.key];
           startFull(s, gen, total, !first); first = false;   // already counted towards "loading…" if it had answered
-        }));
+        }, note));
       }, function () { if (gen === subGen) { delete syncRecs[s.key]; startFull(s, gen, total); } });
     }
     /** The cards of the people in my care group(s): careGroups/{id}/share, followed as my groups change. */

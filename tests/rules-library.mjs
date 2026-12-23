@@ -434,6 +434,44 @@ export default async function (x) {
     await seed({ 'settings/church': church });
   });
 
+  // What the note's two lists may hold, line by line: up to ten lines, each text of at most 400 characters (step library-checks-note-steps).
+  // Saved by the fourth of four on one sign-in, a librarian: the most look-ups.
+  const checkLines = (n, what) => Array.from({ length: n }, (_, i) => (what || 'Pair') + ' ' + (i + 1) + ': A Made-up Title / A Made up Title');
+  const saveChecks = more => four.doc('libraryChecks/summary').set(Object.assign({ checkedAt: '2026-12-23 08:00', duplicateCount: 12, authorCount: 11,
+    duplicates: checkLines(1), authors: checkLines(1), updatedAt: '2026-12-23 08:00' }, more));
+  // The line as the last of a list that ends there, and in the same place of a full list of ten
+  const inPlace = (place, line) => [place, 10].map(n => { const l = checkLines(n); l[place - 1] = line; return l; });
+  const PLACES = [[1, 'first'], [5, 'fifth'], [10, 'tenth']], BOTH = ['duplicates', 'authors'];
+  await seed({ 'settings/church': Object.assign({}, church, { librarianIds: ['p83'] }) });
+  for (const [n, what] of [[0, 'no lines at all'], [1, 'one line of each'], [9, 'nine lines of each'], [10, 'ten lines of each']]) {
+    await t('library checks: a note with ' + what + ' is saved', async () => { await can(saveChecks({ duplicates: checkLines(n, 'Duplicate'), authors: checkLines(n, 'Author') })); });
+  }
+  await t('library checks: a note with ten lines in one list and none in the other is saved', async () => {
+    await can(saveChecks({ duplicates: checkLines(10), authors: [] })); await can(saveChecks({ duplicates: [], authors: checkLines(10) }));
+  });
+  for (const box of BOTH) for (const [place, word] of PLACES) await t('library checks: ' + box + ', the ' + word + ' line: 400 characters are saved, 401 are refused', async () => {
+    for (const l of inPlace(place, 'x'.repeat(400))) await can(saveChecks({ [box]: l }));
+    for (const l of inPlace(place, 'x'.repeat(401))) await cannot(saveChecks({ [box]: l }));
+  });
+  for (const box of BOTH) for (const [what, line] of [['a number', 5], ['true', true], ['null', null], ['a map', { titles: 'A - B' }]]) {
+    await t('library checks: ' + box + ' with ' + what + ' for a line (the first, the fifth, the tenth) is refused', async () => {
+      for (const [place] of PLACES) for (const l of inPlace(place, line)) await cannot(saveChecks({ [box]: l }));
+    });
+  }
+  // A list inside a list never reaches the real rules: Firestore's own library refuses it first (invalid-argument). The copy refuses it itself.
+  for (const box of BOTH) await t('library checks: ' + box + ' with a list for a line (the first, the fifth, the tenth) is refused', async () => {
+    for (const [place] of PLACES) for (const l of inPlace(place, ['A - B'])) {
+      let said = 'saved';
+      try { await saveChecks({ [box]: l }); } catch (e) { said = e.code; }
+      if (said !== 'invalid-argument' && said !== 'permission-denied') throw new Error('a list as line ' + place + ' of ' + l.length + ': ' + said);
+    }
+  });
+  for (const box of BOTH) await t('library checks: ' + box + ' that is not a list (a text, a number, null, a map), or has eleven lines, is refused', async () => {
+    for (const v of ['A - B', 5, null, { 0: 'A - B' }]) await cannot(saveChecks({ [box]: v }));
+    await cannot(saveChecks({ [box]: checkLines(11) }));
+  });
+  await seed({ 'settings/church': church, 'libraryChecks/summary': null });
+
   /* ---------- the catalogue on a few pages and what is on loan (docs/architecture/handover/library-reads-design.md, sections 5 and 12) ---------- */
   await seed({
     'settings/church': church,

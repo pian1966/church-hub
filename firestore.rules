@@ -1836,11 +1836,14 @@ service cloud.firestore {
     // librarians' apps work it out from the books they already have open in the Library and save it here, so Home reads one
     // record instead of every book. Only librarians (and Administrators) read or write it.
     match /libraryChecks/{id} {
-      function okCheckLine(l, i) { return l.size() <= i || (okLen(l[i], 400)); }
-      function okCheckLines(l) {
-        return listUpTo(l, 10) && okCheckLine(l, 0) && okCheckLine(l, 1) && okCheckLine(l, 2) && okCheckLine(l, 3) && okCheckLine(l, 4)
-          && okCheckLine(l, 5) && okCheckLine(l, 6) && okCheckLine(l, 7) && okCheckLine(l, 8) && okCheckLine(l, 9);
+      // Ten lines, each text of at most 400 characters
+      function okTen(p) {
+        return okLen(p[0], 400) && okLen(p[1], 400) && okLen(p[2], 400) && okLen(p[3], 400) && okLen(p[4], 400)
+          && okLen(p[5], 400) && okLen(p[6], 400) && okLen(p[7], 400) && okLen(p[8], 400) && okLen(p[9], 400);
       }
+      // A list of at most 10 such lines: it is filled up to ten with empty lines first, so that no line needs its own "is it there?"
+      // (the fourth person on a shared sign-in saved the note in 910 of Firestore's 1,000 steps, 23 Dec 2026)
+      function okCheckLines(l) { return listUpTo(l, 10) && okTen(l.concat(['', '', '', '', '', '', '', '', '', ''])); }
       function okLibraryChecks(d) {
         return keysOnly(d, ['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors', 'createdAt', 'updatedAt'])
           && d.keys().hasAll(['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors'])

@@ -289,6 +289,9 @@ module.exports = async function (ctx) {
   const openJan = async (s) => { await s.go('rosters'); await s.page.waitForSelector('#ro-date'); await s.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-01-05'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await s.settle(); };
   const quarter = more => drafts(d => {
     d['rosterConfig/main'] = { draftsOn: true, rosterEvery: 'quarter' };
+    // From a quarter's reminder date until it begins, the church office's app opens it by itself (Store.openDue, 0.162.0) a moment after things go
+    // quiet – and its months are in view here, beside 2031's. These checks are about 2031, on any day of the year: that roster is already out.
+    ((RC.askTime(d['rosterConfig/main'], RC.churchDay(Date.now())) || {}).months || []).forEach(m => { d['rosterPeriods/' + m] = { state: 'published', teams: {} }; });
     d['services/svFeb'] = { date: '2031-02-02', time: '09:30', name: 'Morning service' };
     d['assignments/dTim2'] = { serviceId: 'svFeb', positionId: 'door', personId: 'p14', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-02' };
     d['rosterPeriods/2031-02'] = { state: 'draft', teams: {} }; d['rosterPeriods/2031-03'] = { state: 'draft', teams: {} };

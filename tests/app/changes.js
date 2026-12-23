@@ -54,4 +54,195 @@ module.exports = async function (ctx) {
   const g = docs['goneStaff/' + sk2.replace('/', '~')];
   check(Object.keys(g).sort().join() === '_at,c,id', '… and the note holds nothing about the record');
   await finish(s);
+
+  /* ---------- what a device remembers of the lists (step reads-keep-memory): kept on a used-up day, 14 days, and for each person ----------
+   * The device here keeps its database and its own copy from one page load to the next (sessionStorage). mode says how the database answers
+   * the next opening: '' as usual; 'refused' every read refused for the day's allowance; 'copy, then refused' the same, but each list first
+   * answers from the device's copy, as Firestore does; 'copy only' it can't be reached at all. only: which lists that is about (a RegExp). */
+  const LISTS = ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills', 'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away'];
+  const HOUR = 3600, DAY = 86400e3, BIG = ['people', 'details', 'families', 'skills', 'consents', 'directory'], KEY = 'church_hub_sync:demo-church-hub:';
+  // Every record with a change time, two minutes apart (older the further down), so that "changed since" is really only the newest
+  const timed = docs => { const n = {}; Object.keys(docs).forEach(k => { const b = k.split('/'); if (b.length === 2 && LISTS.includes(b[0])) docs[k]._at = { seconds: Math.round(Date.now() / 1000) - HOUR - 120 * (n[b[0]] = (n[b[0]] || 0) + 1) }; }); return docs; };
+  async function device(email, docs) {
+    const d = await session(email, docs);
+    await d.page.addInitScript(() => {
+      const F = window.__fake, kept = sessionStorage.getItem('__db'); if (!F || !kept) return;
+      Object.keys(F.docs).forEach(k => delete F.docs[k]); F.seed(JSON.parse(kept)); F.cache = JSON.parse(sessionStorage.getItem('__copy'));
+      if (sessionStorage.getItem('__old')) {   // the device's memory as the version before this one wrote it
+        sessionStorage.removeItem('__old');
+        Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).forEach(k => { const o = JSON.parse(localStorage.getItem(k)); Object.keys(o).forEach(l => { delete o[l].v; delete o[l].gone; }); localStorage.setItem(k, JSON.stringify(o)); });
+      }
+      const skew = +sessionStorage.getItem('__skew') || 0, now = Date.now; if (skew) Date.now = () => now.call(Date) + skew;
+      const mode = sessionStorage.getItem('__mode') || '', only = new RegExp(sessionStorage.getItem('__only') || '.');
+      const Q = firebase.firestore().collection('x').constructor.prototype, D = firebase.firestore().doc('x/y').constructor.prototype;
+      const no = () => Object.assign(new Error('Quota exceeded'), { code: 'resource-exhausted' }), hit = name => !!mode && only.test(name);
+      const asked = window.__asked = [], qGet = Q.get, qOn = Q.onSnapshot, dGet = D.get, dOn = D.onSnapshot;
+      const copyOf = q => qGet.call(q, { source: 'cache' }).then(r => { r.metadata = { fromCache: true, hasPendingWrites: false }; r.docChanges = () => r.docs.map(doc => ({ type: 'added', doc })); return r; });
+      Q.get = function (o) { if ((o && o.source === 'cache') || !hit(this.coll)) return qGet.call(this, o); return mode === 'copy only' ? copyOf(this) : Promise.reject(no()); };
+      D.get = function (o) { return (o && o.source === 'cache') || !hit(this.path) || mode === 'copy only' ? dGet.call(this, o) : Promise.reject(no()); };
+      Q.onSnapshot = function (a, b, c) {
+        asked.push({ list: this.coll, since: (this.filters || []).some(f => f[0] === '_at'), part: (this.filters || []).some(f => f[0] !== '_at') });
+        if (!hit(this.coll)) return qOn.call(this, a, b, c);
+        const next = typeof a === 'function' ? a : b, fail = typeof a === 'function' ? b : c;
+        const refuse = () => { if (mode !== 'copy only') setTimeout(() => fail(no()), 0); };
+        if (mode === 'refused') refuse(); else copyOf(this).then(r => { next(r); refuse(); });
+        return () => {};
+      };
+      D.onSnapshot = function (a, b, c) {
+        if (!hit(this.path) || mode === 'copy only') return dOn.call(this, a, b, c);
+        const fail = typeof a === 'function' ? b : c; setTimeout(() => fail(no()), 0); return () => {};
+      };
+    });
+    const me = {
+      s: d, page: d.page,
+      /** Put the app away: what the database holds now, and what this device has a copy of (still: records it holds that others deleted). */
+      leave: async still => { await d.page.evaluate(x => {
+        window.dispatchEvent(new Event('pagehide'));
+        sessionStorage.setItem('__db', JSON.stringify(window.__fake.docs)); sessionStorage.setItem('__copy', JSON.stringify(Object.assign({}, window.__fake.docs, x)));
+      }, still || {}); },
+      /** Meanwhile, elsewhere: f changes the database (and, if it likes, the device's copy). */
+      elsewhere: (f, arg) => d.page.evaluate(([src, x]) => {
+        const db = JSON.parse(sessionStorage.getItem('__db')), copy = JSON.parse(sessionStorage.getItem('__copy'));
+        (0, eval)('(' + src + ')')(db, copy, x, (sec) => ({ seconds: Date.now() / 1000 - (sec || 0) }));
+        sessionStorage.setItem('__db', JSON.stringify(db)); sessionStorage.setItem('__copy', JSON.stringify(copy));
+      }, [f.toString(), arg]),
+      open: async o => {
+        o = o || {};
+        await d.page.evaluate(x => { sessionStorage.setItem('__mode', x.mode || ''); sessionStorage.setItem('__only', x.only || ''); sessionStorage.setItem('__skew', String(x.skew || 0)); }, o);
+        await d.page.reload(); await d.page.waitForSelector('.app', { timeout: 15000 }); await d.settle(); await d.page.waitForTimeout(150);
+      },
+      asked: () => d.page.evaluate(() => window.__asked),
+      remembered: who => d.page.evaluate(k => { const at = Object.keys(localStorage).find(x => x.indexOf(k) === 0); return at ? JSON.parse(localStorage.getItem(at)) : null; }, KEY + who),
+      quiet: () => { for (let i = d.errs.length - 1; i >= 0; i--) if (/Quota exceeded/.test(d.errs[i])) d.errs.splice(i, 1); }
+    };
+    /** How a list was asked for since the page opened: 'whole', 'since' or 'both'. */
+    me.how = async (list, from) => { const a = (await me.asked()).slice(from || 0).filter(x => x.list === list && !x.part), w = a.some(x => !x.since), c = a.some(x => x.since); return w && c ? 'both' : w ? 'whole' : c ? 'since' : ''; };
+    me.all = async (want, lists, from) => { for (const l of lists || BIG) if (await me.how(l, from) !== want) return false; return true; };
+    return me;
+  }
+  const LINDA = 'linda.pillay@example.com', lindaId = seedDocs()['roles/' + LINDA].personId;
+  const has = (d, list, id) => d.page.evaluate(([l, i]) => { const x = Store.get(l, i); return x ? JSON.parse(JSON.stringify(x)) : null; }, [list, id]);
+
+  console.log('Download only what changed – a day the free allowance is used up:');
+  let d = await device(LINDA, timed(seedDocs()));
+  await d.leave(); await d.open();
+  check(await d.all('since'), 'opened again: the big lists come from the device’s copy and what changed since');
+  for (const mode of ['refused', 'copy, then refused']) {
+    await d.leave(); const before = JSON.stringify(await d.remembered(LINDA));
+    await d.elsewhere((db, copy, m, at) => {   // meanwhile someone changes a person, and deletes a serving record
+      db['people/p15'].lastName = 'While-' + m.length; db['people/p15']._at = at(0);
+      const k = Object.keys(db).find(x => x.startsWith('skills/')); delete db[k]; db['goneStaff/skills~' + k.slice(7)] = { c: 'skills', id: k.slice(7), _at: at(0) };
+    }, mode);
+    await d.open({ mode });
+    check(await d.page.evaluate(() => Store.quotaView() && Store.list('people').length > 5 && Store.list('skills').length > 5), 'the allowance used up (' + mode + '): the lists are shown from the device’s copy, view-only');
+    // the heartbeat (coming back to the page) and leaving it are what save the device's memory
+    await d.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('online')); });
+    await d.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    check(before.length > 100 && JSON.stringify(await d.remembered(LINDA)) === before, '… and what the device remembers of the lists is left as it was');
+    d.quiet(); await d.open();
+    check(await d.all('since'), '… so the next opening, once the allowance has started again, asks only for what changed');
+    const docs = await d.s.docsNow(), had = l => Object.keys(docs).filter(k => k.startsWith(l + '/')).length;
+    check((await has(d, 'people', 'p15')).lastName === 'While-' + mode.length && (await d.page.evaluate(() => Store.list('skills').length)) === had('skills') && (await d.page.evaluate(() => Store.list('people').length)) === had('people'),
+      '… and shows what was changed and deleted on that day, with nothing missing');
+  }
+
+  // Half-way: the allowance runs out while the lists are being asked for
+  await d.leave();
+  await d.elsewhere((db, copy, x, at) => { ['people/p16', 'details/p16', 'families/' + db['people/p16'].familyId].forEach(k => { db[k].note16 = 'half-way'; db[k]._at = at(0); }); });
+  await d.open({ mode: 'refused', only: '^(goneStaff|details|consents|assignments)' });
+  check(await d.page.evaluate(() => Store.quotaView() && (Store.get('people', 'p16') || {}).note16 === 'half-way'), 'refused half-way: some lists answered by the database, others shown from the copy');
+  await d.leave(); d.quiet();
+  // …the copy now holds what the database did answer, but not the details it refused
+  await d.elsewhere((db, copy) => { delete copy['details/p16'].note16; copy['details/p16']._at = { seconds: copy['details/p16']._at.seconds - 7200 }; });
+  await d.open();
+  check(await d.all('since') && await d.page.evaluate(() => (Store.get('people', 'p16') || {}).note16 === 'half-way'), '… the next opening asks only for what changed, and the change in a refused list is there too');
+
+  // The connection goes in the middle of a full load (here the one that is due after 14 days): the copy's answer is not the database's
+  await d.leave(); await d.open({ mode: 'copy only', skew: 15 * DAY }); await d.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  check(await d.all('whole') && (await d.remembered(LINDA)).people.full < Date.now() + DAY, 'a full load that only ever got the device’s copy does not count as one');
+  await d.leave(); await d.open({ skew: 15 * DAY });
+  check(await d.all('whole'), '… so the next opening asks for the whole lists again');
+  await d.leave(); await d.open({ skew: 15 * DAY });
+  check(await d.all('since'), '… and once the database has answered, the opening after that asks only for what changed');
+  // Firestore first answers from the copy, and says only "confirmed" when the database holds the same: that is a full load too
+  await d.leave(); await d.open({ skew: 30 * DAY });   // (whole again)
+  await d.page.evaluate(() => { window.__fake.fromCache = /./; sessionStorage.setItem('__db', JSON.stringify(window.__fake.docs)); });
+  await d.page.evaluate(() => { Store.preview('member'); }); await d.s.settle();
+  await d.page.evaluate(() => { const r = Object.keys(localStorage).find(k => k.indexOf('church_hub_sync:') === 0), o = JSON.parse(localStorage.getItem(r)); Object.keys(o).forEach(k => { o[k].full = 1; }); localStorage.setItem(r, JSON.stringify(o)); Store.preview('admin'); }); await d.s.settle();
+  await d.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  check((await d.remembered(LINDA)).people.full === 1, 'a list answered only from the copy so far is not yet a full load');
+  await d.page.evaluate(() => window.__fake.confirm()); await d.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  check((await d.remembered(LINDA)).people.full > 1 && (await d.remembered(LINDA)).families.full > 1, '… and it is, as soon as the database says that nothing changed');
+  await finish(d.s);
+
+  console.log('Download only what changed – 14 days, and a copy that can’t be trusted:');
+  d = await device(LINDA, timed(seedDocs()));
+  await d.leave(); await d.open({ skew: 13 * DAY });
+  check(await d.all('since'), 'after 13 days: still only what changed');
+  await d.leave(); await d.open({ skew: 15 * DAY });
+  check(await d.all('whole'), 'after 15 days: every list is downloaded in full');
+  await d.leave(); await d.open({ skew: 15 * DAY + 3600e3 });
+  check(await d.all('since'), '… which starts the 14 days again');
+  // A memory left by an older version of the app is trusted for the 3 days that version trusted it, no longer
+  await d.leave(); await d.page.evaluate(() => sessionStorage.setItem('__old', '1')); await d.open({ skew: 17 * DAY });
+  check(await d.all('since'), 'a memory left by the version before is still used');
+  await d.leave(); await d.page.evaluate(() => sessionStorage.setItem('__old', '1')); await d.open({ skew: 19 * DAY });
+  check(await d.all('whole'), '… but only for the 3 days that version trusted it');
+  // One list's copy on the device was emptied (the browser needed the room), a short list and a long one
+  const short = await d.page.evaluate(() => { const n = {}; Object.keys(window.__fake.docs).forEach(k => { const b = k.split('/'); if (b.length === 2) n[b[0]] = (n[b[0]] || 0) + 1; }); return ['groups', 'teams', 'positions'].sort((a, b) => n[a] - n[b])[0]; });
+  await d.leave(); await d.elsewhere((db, copy, l) => { Object.keys(copy).forEach(k => { if (k.startsWith(l + '/') || k.startsWith('families/')) delete copy[k]; }); }, short);
+  await d.open({ skew: 19 * DAY });
+  const dbNow = await d.s.docsNow(), inDb = l => Object.keys(dbNow).filter(k => k.startsWith(l + '/')).length;
+  check(await d.how(short) === 'whole' && await d.how('families') === 'whole' && await d.how('people') === 'since', 'a list whose copy was emptied is downloaded in full (' + short + ', ' + inDb(short) + ' records; families), the others not');
+  check((await d.page.evaluate(() => Store.list('families').length)) === inDb('families'), '… and nothing of it is missing');
+  await d.leave(); await d.elsewhere((db, copy) => { Object.keys(db).filter(k => k.startsWith('positions/')).slice(0, 2).forEach(k => { delete copy[k]; }); });
+  await d.open({ skew: 19 * DAY });
+  check(await d.how('positions') === 'whole', 'a short list with records missing from the copy is downloaded in full');
+  await finish(d.s);
+
+  // Deleted by someone else while the page was open, and then other records changed: the newest change says nothing about the deletion
+  console.log('Download only what changed – deleted elsewhere while the page was open:');
+  d = await device(LINDA, timed(seedDocs()));
+  await d.leave(); await d.open();
+  const goneSkill = await d.page.evaluate(lists => {
+    const F = window.__fake, sec = Date.now() / 1000, k = Object.keys(F.docs).filter(x => x.startsWith('skills/')).pop(), was = F.docs[k];   // not one this page was told of (it only hears of recent ones)
+    delete F.docs[k]; F.docs['goneStaff/skills~' + k.slice(7)] = { c: 'skills', id: k.slice(7), _at: { seconds: sec - 1200 } };
+    lists.forEach(l => { const one = Object.keys(F.docs).find(x => x.startsWith(l + '/') && x.split('/').length === 2); if (one) F.docs[one]._at = { seconds: sec }; });   // every list has a newer change
+    F.redeliver(); return { k: k, was: was };
+  }, LISTS);
+  await d.s.settle(); await d.leave({ [goneSkill.k]: goneSkill.was }); await d.open();
+  check(await d.how('skills') === 'since' && !(await has(d, 'skills', goneSkill.k.slice(7))), 'it is gone at the next opening');
+  await d.leave({ [goneSkill.k]: goneSkill.was }); await d.open({ mode: 'copy, then refused' });
+  check(!(await has(d, 'skills', goneSkill.k.slice(7))), '… and does not come back from the device’s copy on a used-up day');
+  d.quiet(); await finish(d.s);
+
+  console.log('Download only what changed – a shared sign-in:');
+  const two = timed(seedDocs()), A = lindaId, B = 'p14';
+  two['roles/' + LINDA] = Object.assign({}, two['roles/' + LINDA], { roles: ['admin', 'member'], also: [B], people: { [A]: { name: 'Linda', role: 'admin' }, [B]: { name: 'Tim', role: 'member' } } });
+  d = await device(LINDA, two);
+  {
+    const as = async id => { await d.page.evaluate(x => Store.live.choose(x), id); await d.page.waitForSelector('.app'); await d.s.settle(); await d.page.waitForTimeout(200); };
+    const keys = () => d.page.evaluate(k => Object.keys(localStorage).filter(x => x.indexOf(k) === 0).map(x => x.slice(k.length)).sort(), KEY + LINDA + ':');
+    await as(A); await d.leave(); await d.open(); await d.leave();
+    let from = (await d.asked()).length; await as(B);
+    check(await d.how('people', from) !== 'since', 'the second person’s lists are their own: nothing is taken from what the device remembers of the first');
+    check((await d.page.evaluate(() => Store.list('officeNotes').length + Store.list('consents').filter(c => c.personId !== 'p14').length)) === 0, '… and nothing of the first person’s lists is shown to them');
+    await d.leave();
+    check((await keys()).join() === [A + ':admin:', B + ':member:'].sort().join(), 'the device remembers the lists of both, apart');
+    from = (await d.asked()).length; await as(A);
+    check(await d.all('since', null, from), 'back to the first person: their lists are asked for with only what changed');
+    from = (await d.asked()).length; await as(B);
+    check(await d.all('since', ['teams', 'positions', 'services'], from), '… and so are the second person’s');
+    // The first person's access changes: that memory is not reused, and goes; the other person's stays
+    await d.leave(); await d.elsewhere((db, copy, x) => { db[x[0]].people[x[1]].role = 'rosters'; db[x[0]].roles = ['rosters', 'member']; db[x[0]].role = 'rosters'; db['people/' + x[1]].appRole = 'rosters'; }, ['roles/' + LINDA, A]);
+    await d.open(); from = (await d.asked()).length; await as(A);
+    check(await d.how('people', from) === 'whole', 'a changed role: the lists are downloaded in full');
+    await d.leave();
+    check((await keys()).join() === [A + ':rosters:', B + ':member:'].sort().join(), '… the memory for the old role is gone, the other person’s stays');
+    await d.page.waitForTimeout(800);   // the last drawing of the page after the switch (up to 300 ms later) comes before the sign-out
+    await d.page.evaluate(() => Store.live.signOut()); await d.page.waitForSelector('.signin-card h1');
+    await d.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    check((await d.page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).length)) === 0, 'signing out removes what the device remembers, for everyone on the sign-in');
+    await finish(d.s);
+  }
 };

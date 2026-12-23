@@ -43,9 +43,9 @@ Shared sign-ins: a request is always from the person using the app (`Store.askAp
 
 ## 4. The three notes, and the switch
 
-All are worked out on the reader's phone and never stored. **They are off**: `TOGETHER_LIVE: false` at the end of `js/notes.js`. Set it to
-`true` in the same pull request as the screens, when **Leave this group** and the **Private requests** card exist. `T('Leave this group')` is
-the button's name and is put into the note: use exactly those words on the button.
+All are worked out on the reader's phone and never stored. **They are on** since step S4 (`TOGETHER_LIVE: true` at the end of
+`js/notes.js`; the screens are `js/together-ui.js`). `T('Leave this group')` is the button's name and is put into the note: the button
+uses exactly those words.
 
 | `about` | For | `aboutId` | Open |
 |---|---|---|---|

@@ -1939,15 +1939,16 @@
     var html = head(T('Serving together'), manager() ? T('Families and friends who want to serve at the same service – and people who mustn’t serve at the same time.') : T('Families and friends who would like to serve at the same service.'),
       '<button class="btn primary" data-act="rosters:group" data-kind="together">' + H.icon(H.ICON.link, 18) + (manager() ? T('Serve together') : T('Ask to serve with someone')) + '</button>' +
       (manager() ? '<button class="btn" data-act="rosters:group" data-kind="apart">' + H.icon(H.ICON.split, 18) + T('Keep apart') + '</button>' : '')) + tabs('setup');
+    if (manager()) html += TogetherUI.officeCard();   // private requests waiting (js/together-ui.js)
     html += '<div' + (manager() ? ' class="grid2"' : '') + ' style="margin-bottom:16px"><div class="note info" style="margin:0"><b>' + H.icon(H.ICON.link, 16) + ' ' + T('Serve together') + '</b><br>' + T('“Always” = rostered together or not at all (e.g. a family sharing a car). “When possible” = together when it works, otherwise separately.') + '</div>' +
       (manager() ? '<div class="note warn" style="margin:0"><b>' + H.icon(H.ICON.split, 16) + ' ' + T('Keep apart') + '</b><br>' + T('Never rostered at the same service – e.g. parents taking turns with a baby.') + '</div>' : '') + '</div>';
     html += mine.length ? '<div class="list">' + mine.map(function (g) {
       return '<div class="item wrap-phone"><span class="ic" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:' + (g.kind === 'together' ? '#E6EEF7;color:#1E4E8C' : '#FFF1CC;color:#7A5300') + '">' + H.icon(g.kind === 'together' ? H.ICON.link : H.ICON.split) + '</span>' +
-        '<span class="grow"><b>' + esc(g.name) + '</b><span class="chip-row">' + g.memberIds.map(person).filter(Boolean).sort(byName).map(nameLink).join('') + '</span>' + (g.note ? '<small>' + esc(g.note) + '</small>' : '') + '</span>' +
+        '<span class="grow"><b>' + esc(g.name) + '</b><span class="chip-row">' + g.memberIds.map(person).filter(Boolean).sort(byName).map(nameLink).join('') + '</span>' + (g.note ? '<small>' + esc(g.note) + '</small>' : '') + (g.kind === 'together' ? TogetherUI.askedLine(g, manager()) : '') + '</span>' +
         '<span class="tag ' + (g.kind === 'together' ? '' : 'warn') + '" style="--c:#2F6FB3">' + T(g.kind === 'apart' ? 'Keep apart' : g.strength === 'must' ? 'Always together' : 'Together when possible') + '</span>' +
-        (manager() || g.memberIds.indexOf(me.id) >= 0 ? '<button class="btn small" data-act="rosters:group" data-id="' + g.id + '">' + T('Edit') + '</button>' : '') + '</div>';
+        (manager() ? '<button class="btn small" data-act="rosters:group" data-id="' + g.id + '">' + T('Edit') + '</button>' : TogetherUI.groupButton(g)) + '</div>';
     }).join('') + '</div>' : '<p class="empty">' + T('You’re not in a serving group yet. Ask to serve with family or a friend, and the roster will keep you together.') + '</p>';
-    return html;
+    return html + (manager() ? '' : TogetherUI.askLink());
   }
 
   /** Keep apart is opened, saved and deleted only by the church office. */
@@ -1957,19 +1958,21 @@
     if (officeOnly(g, kind)) return;
     var isNew = !g; g = g || { name: '', kind: kind || 'together', strength: 'prefer', memberIds: manager() ? [] : [H.user().id], note: '' };
     var people = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' || (p.familyRole === 'child' && S.find('skills', function (k) { return k.personId === p.id; }).length); })
+      .filter(function (p) { return manager() || p.familyRole !== 'child' || g.memberIds.indexOf(p.id) >= 0; })   // a volunteer asks for adults
       .sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
     var fams = S.list('families');
-    H.modal(H.dialogHead(isNew ? (g.kind === 'apart' ? T('Keep people apart') : T('Serve together')) : T('Edit {name}', { name: g.name }), g.kind === 'apart' ? T('They will never be rostered at the same service.') : T('The roster will put them at the same service – not always in the same job.')) +
+    H.modal(H.dialogHead(isNew ? (g.kind === 'apart' ? T('Keep people apart') : manager() ? T('Serve together') : T('Ask to serve with someone')) : T('Edit {name}', { name: g.name }), g.kind === 'apart' ? T('They will never be rostered at the same service.') : T('The roster will put them at the same service – not always in the same job.')) +
       '<div class="dlg-body"><input type="hidden" id="gr-id" value="' + esc(g.id || '') + '"><input type="hidden" id="gr-kind" value="' + g.kind + '">' +
       '<label class="field">' + T('Name') + '<input id="gr-name" value="' + esc(g.name) + '" placeholder="' + (g.kind === 'apart' ? T('e.g. Megan & David (baby at home)') : T('e.g. Naidoo family, or Sam & Kavi')) + '"></label>' +
-      (g.kind === 'together' ? '<fieldset class="field" style="border:0;padding:0;margin:0 0 14px"><legend style="margin-bottom:6px">' + T('How important is it?') + '</legend>' +
-        '<label class="check"><input type="radio" name="gr-str" value="must"' + (g.strength === 'must' ? ' checked' : '') + '><span><b>' + T('Always together') + '</b><br><span class="muted small">' + T('If one can’t serve, none of them are rostered that week.') + '</span></span></label>' +
-        '<label class="check"><input type="radio" name="gr-str" value="prefer"' + (g.strength !== 'must' ? ' checked' : '') + '><span><b>' + T('Together when possible') + '</b><br><span class="muted small">' + T('Otherwise they can be rostered separately.') + '</span></span></label></fieldset>' : '') +
+      (g.kind === 'together' ? TogetherUI.strengthChoice(g) : '') +
       (manager() && fams.length ? '<label class="field">' + T('Quick add a household') + '<select class="findable" id="gr-fam"><option value="">' + T('Choose a household…') + '</option>' + fams.slice().sort(function (a, b) { return H.familyName(a).localeCompare(H.familyName(b)); }).map(function (f) { return '<option value="' + f.id + '">' + esc(H.familyName(f)) + '</option>'; }).join('') + '</select></label>' : '') +
       '<fieldset class="field" style="border:0;padding:0;margin:0"><legend style="margin-bottom:6px">' + T('Who') + '</legend><div style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 12px">' +
-      people.map(function (p) { return '<label class="check"><input type="checkbox" class="gr-m" value="' + p.id + '"' + (g.memberIds.indexOf(p.id) >= 0 ? ' checked' : '') + '>' + esc(H.name(p)) + (p.familyRole === 'child' ? ' <span class="muted small">' + T('(teen)') + '</span>' : '') + '</label>'; }).join('') + '</div></fieldset>' +
-      '<label class="field" style="margin-top:14px">' + T('Note') + '<input id="gr-note" value="' + esc(g.note || '') + '" placeholder="' + T('Why – helps whoever does the roster') + '"></label><p id="gr-err" class="note bad" hidden></p></div>' +
+      people.map(function (p) { return '<label class="check"><input type="checkbox" class="gr-m" value="' + p.id + '"' + (g.memberIds.indexOf(p.id) >= 0 ? ' checked' : '') + '>' + esc(H.name(p)) + (p.familyRole === 'child' ? ' <span class="muted small">' + T('(teen)') + '</span>' : '') + '</label>'; }).join('') + '</div>' +
+      (manager() ? '' : '<p class="hint">' + T('To serve with a child, ask the church office.') + '</p>') + '</fieldset>' +
+      '<label class="field" style="margin-top:14px">' + T('Note') + '<input id="gr-note" value="' + esc(g.note || '') + '" placeholder="' + T('Why – helps whoever does the roster') + '"></label>' +
+      (manager() ? '' : '<p class="hint tg-will" id="gr-will" role="status" hidden></p>') + '<p id="gr-err" class="note bad" hidden></p></div>' +
       '<div class="dlg-foot">' + (!isNew ? '<button class="btn" style="margin-right:auto" data-act="rosters:delgroup" data-id="' + g.id + '">' + T('Delete') + '</button>' : '') + '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="rosters:savegroup">' + T('Save') + '</button></div>', T('Serving together'));
+    TogetherUI.wireWindow(isNew ? null : g);
     var famSel = document.getElementById('gr-fam');
     if (famSel) famSel.addEventListener('change', function () {
       var ids = S.find('people', function (p) { return p.familyId === famSel.value; }).map(function (p) { return p.id; });
@@ -2047,6 +2050,7 @@
       if (w) out.push({ text: TN('{n} person has offered to serve – answer them', '{n} people have offered to serve – answer them', w), href: manager() ? '#/rosters/teams' : '#/rosters/team' });
       if (manager()) { var g = nextGaps(); if (g && g.n) out.push({ text: TN('Fill {n} gap on the roster for {date}', 'Fill {n} gaps on the roster for {date}', g.n, { date: H.fmt(g.s.date) }), href: '#/rosters' }); }
       var oc = ConflictsUI.todo(); if (oc) out.push(oc);   // people who may be overcommitted (office and department leaders; counts only)
+      var tg = TogetherUI.todo(); if (tg) out.push(tg);   // a private request about serving waits (the church office only; names nobody)
       // Someone stopped, dropped a service or took a break: what was cleared and what stays (js/notes.js unmatched; the office only)
       if (manager()) S.unmatchedNotes().slice(0, 5).forEach(function (m) { out.push({ text: m.body, href: '#/rosters' }); });
       return out;
@@ -2436,13 +2440,16 @@
         var id = document.getElementById('gr-id').value, kind = document.getElementById('gr-kind').value;
         if (officeOnly(id && S.get('groups', id), kind)) { H.closeModal(); return; }
         var ids = Array.prototype.map.call(document.querySelectorAll('.gr-m:checked'), function (b) { return b.value; });
+        var before = id ? (S.get('groups', id).memberIds || []).slice() : [];
+        if (!manager()) before.forEach(function (i) { if (!document.querySelector('.gr-m[value="' + i + '"]')) ids.push(i); });   // someone this phone can't list stays in the group
         var nm = document.getElementById('gr-name').value.trim(), err = document.getElementById('gr-err');
         if (ids.length < 2) { err.textContent = T('Choose at least two people.'); err.hidden = false; return; }
         if (!manager() && ids.indexOf(H.user().id) < 0) ids.push(H.user().id);
-        var str = document.querySelector('input[name=gr-str]:checked');
+        var str = document.getElementById('gr-str');
         var g = id ? S.get('groups', id) : {};
-        Object.assign(g, { name: nm || ids.map(function (i) { return person(i).firstName; }).join(' & '), kind: kind, strength: kind === 'apart' ? 'must' : (str ? str.value : 'prefer'), memberIds: ids, note: document.getElementById('gr-note').value.trim() });
-        S.put('groups', g, (id ? 'Updated' : 'Created') + ' serving group ' + g.name); H.closeModal(); H.render(); H.toast(T('Saved – the roster will follow this from now on'));
+        Object.assign(g, { name: nm || ids.map(function (i) { return (person(i) || {}).firstName; }).filter(Boolean).join(' & '), kind: kind, strength: kind === 'apart' ? 'must' : (str ? str.value : 'prefer'), memberIds: ids, note: document.getElementById('gr-note').value.trim() });
+        S.put('groups', g, (id ? 'Updated' : 'Created') + ' serving group ' + g.name); H.closeModal(); H.render();
+        if (manager()) H.toast(T('Saved – the roster will follow this from now on')); else TogetherUI.afterSave(before, g);
       },
       delgroup: function (el) { if (officeOnly(S.get('groups', el.dataset.id))) return; if (!H.confirmBtn(el, T('Click again to delete'))) return; S.remove('groups', el.dataset.id, 'Deleted serving group'); H.closeModal(); H.render(); },
       addaway: function (el) {
@@ -2652,10 +2659,11 @@
         S.remove('skills', k.id, 'Removed from a team');
         H.closeModal(); H.render(); if (said) H.toast(T('Taken off the roster') + untoldText(said, person(k.personId)));
       }
-    }, serviceActions, TeamsUI.actions, ConflictsUI.actions)
+    }, serviceActions, TeamsUI.actions, ConflictsUI.actions, TogetherUI.actions)
   });
   TeamsUI.setHelpers({ tell: tell, untell: untell, toldText: toldText, held: held, lateMode: lateMode });   // putting a team on a date tells people exactly as one person does
   ConflictsUI.setHelpers({ monthName: monthName });
+  TogetherUI.setHelpers({ openGroup: function (id) { var g = S.get('groups', id); if (g) groupDialog(g, g.kind); } });   // from the church office's note in Messages
   ConflictsUI.setData(function (deptId) { var t = deptId && team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });
   TeamsUI.setData(function (deptId) { var t = team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });   // what a team's card and window need from the roster engine (js/teams-ui.js)
   window.RosterHelpers = { crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, chainView: chainView, chainStop: chainStop, moveDue: moveDue, scheduleDue: scheduleDue, swapOf: swapOf, swapFor: swapFor, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote, lateCount: function () { return lateShown().length; } };

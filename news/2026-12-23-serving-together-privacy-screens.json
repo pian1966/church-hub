@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-23",
+  "who": ["everyone"],
+  "app": "me",
+  "text": {
+    "en": "When someone asks to serve with you, you now see a note and can leave the group. You can also ask the church office privately not to serve with someone.",
+    "af": "Wanneer iemand vra om saam met jou te dien, sien jy nou ’n nota en kan jy die groep verlaat. Jy kan ook die kerkkantoor privaat vra om nie saam met iemand te dien nie.",
+    "zu": "Uma umuntu ecela ukukhonza nawe, manje uzobona inothi futhi ungaphuma eqenjini. Ungacela nehhovisi lesonto ngasese ukuthi ungakhonzi nomuthile.",
+    "xh": "Xa umntu ecela ukukhonza nawe, ngoku ubona inqaku kwaye unokuliphuma iqela. Unokucela nakwi-ofisi yecawe ngasese ukuba ungakhonzi nomntu othile.",
+    "st": "Ha motho a kopa ho sebeletsa le wena, jwale o bona molaetsa mme o ka tswa sehlopheng. O ka boela wa kopa ofisi ya kereke ka lekunutu hore o se ke wa sebeletsa le motho ya itseng."
+  }
+}

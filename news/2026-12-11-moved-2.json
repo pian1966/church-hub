@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-11",
+  "who": ["everyone"],
+  "app": "me",
+  "btn": ["Me"],
+  "text": {
+    "en": "Me → Serving now asks “How should we remind you?”: reminders in Messages are always on, and you can switch email off – or, if you have no email address, agree to SMS reminders.",
+    "af": "Ek → Dien vra nou “Hoe moet ons jou herinner?”: herinnerings in Boodskappe is altyd aan, en jy kan e-pos afskakel – of, as jy geen e-posadres het nie, tot SMS-herinnerings instem.",
+    "zu": "Mina → Ukukhonza manje kubuza “Sikukhumbuze kanjani?”: izikhumbuzo kuMilayezo zihlala zivuliwe, futhi ungavala i-imeyili – noma, uma ungenalo ikheli le-imeyili, uvume izikhumbuzo ze-SMS.",
+    "xh": "Mna → Ukukhonza ngoku kuyabuza “Sikukhumbuze njani?”: izikhumbuzo kuMiyalezo zihlala zivuliwe, kwaye unokuyivala i-imeyile – okanye, ukuba akunalo ikheli le-imeyile, uvume izikhumbuzo ze-SMS.",
+    "st": "Nna → Tshebeletso jwale e botsa “Re lokela ho o hopotsa joang?”: dikgopotso ho Melaetsa di kamehla di butsitswe, mme o ka tima imeile – kapa, haeba o se na aterese ya imeile, wa dumela dikgopotso tsa SMS."
+  }
+}

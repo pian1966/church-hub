@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin"],
+  "app": "support",
+  "btn": ["Subscription"],
+  "text": {
+    "en": "On Subscription → Prayer card, what you are typing is no longer wiped when something else changes before you save.",
+    "af": "By Intekening → Gebedskaart word wat jy tik nie meer uitgevee as iets anders verander voordat jy stoor nie.",
+    "zu": "Ku-Ukubhalisa → Ikhadi lomthandazo, lokho okuthayiphayo akusasuswa uma kukhona okunye okushintsha ngaphambi kokuthi ulondoloze.",
+    "xh": "Ku-Umrhumo → Ikhadi lomthandazo, oko ukuchwethezayo akusacinywa xa kukho enye into etshintshayo phambi kokuba ugcine.",
+    "st": "Ho Peeletso → Karete ya thapelo, seo o se thaepang ha se sa hlakolwa ha ho na le ho hong ho fetohang pele o boloka."
+  }
+}

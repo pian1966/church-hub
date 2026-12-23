@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-16",
+  "who": ["admin", "senior"],
+  "app": "settings",
+  "btn": ["Settings"],
+  "text": {
+    "en": "Settings → Access and roles has a new tick for attendees, “See the Community board”: they can then read its notices (never pin, report or change one). An Archives record can also be shared with “The whole church”, which only an Administrator can choose.",
+    "af": "Instellings → Toegang en rolle het ’n nuwe merkie vir bywoners, “Sien die Gemeenskapsbord”: hulle kan dan die kennisgewings lees (nooit een opsit, aanmeld of verander nie). ’n Argief-rekord kan ook met “Die hele kerk” gedeel word, wat net ’n Administrateur kan kies.",
+    "zu": "Izilungiselelo → Ukufinyelela nezindima sinomaka omusha wabahambela isonto, “Bona ibhodi lomphakathi”: bangafunda izaziso zalo (abangaze babeke, babike noma bashintshe esisodwa). Irekhodi lasezingobeni zomlando lingabiwa nalo “Ibandla lonke”, okungakhethwa umlawuli kuphela.",
+    "xh": "Iisetingi → Ufikelelo neendima zinophawu olutsha lwabahamba icawe, “Jonga ibhodi yoluntu”: banokufunda izaziso zayo (abanakuze bazibeke, bazixele okanye bazitshintshe). Irekhodi kwiovimba beerekhodi linokwabelwana nalo “Icawe yonke”, enokukhethwa ngumlawuli kuphela.",
+    "st": "Diphetoho → Phihlello le mesebetsi e na le letshwao le lecha la ba tlang kerekeng, “Ho bona boto ya setjhaba”: ba ka bala ditsebiso tsa yona (ha ba kenye, ha ba tlalehe, ha ba fetole tse ding). Rekoto ya Polokelo ya ditokomane e ka boela ya abelanwa le “Kereke yohle”, e ka kgethwang ke Motsamaisi feela."
+  }
+}

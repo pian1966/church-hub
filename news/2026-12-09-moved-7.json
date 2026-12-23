@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-09",
+  "who": ["everyone"],
+  "app": "me",
+  "text": {
+    "en": "If you can’t make it, your team may ask the next free person to take your place.",
+    "af": "As jy nie kan kom nie, mag jou span die volgende vrye persoon vra om jou plek in te neem.",
+    "zu": "Uma ungakwazi ukuza, ithimba lakho lingacela umuntu okhululekile olandelayo ukuthi athathe indawo yakho.",
+    "xh": "Ukuba awukwazi ukuza, iqela lakho lingacela umntu okhululekileyo olandelayo ukuba athathe indawo yakho.",
+    "st": "Ha o sa kgone ho tla, sehlopha sa hao se ka kopa motho ya lokolohileng ya latellang ho nka sebaka sa hao."
+  }
+}

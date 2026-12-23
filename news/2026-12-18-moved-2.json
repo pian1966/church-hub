@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-18",
+  "who": ["everyone"],
+  "app": "me",
+  "btn": ["Me", "Serving"],
+  "text": {
+    "en": "I can’t make it no longer lists the people who are free: your department leader and the church office are told and find someone, or, where the team asks everyone, you choose between asking the whole team and just telling your leader.",
+    "af": "Ek kan nie kom nie wys nie meer die mense wat vry is nie: jou departementsleier en die kerkkantoor word ingelig en vind iemand, of, waar die span almal vra, kies jy tussen om die hele span te vra en net jou leier in te lig.",
+    "zu": "Angikwazi ukuza akusabaleki abantu abatholakalayo: umholi womnyango wakho nehhovisi lebandla bayaziswa bese bethola umuntu, noma, lapho ithimba libuza wonke umuntu, ukhetha phakathi kokubuza ithimba lonke nokwazisa umholi wakho kuphela.",
+    "xh": "Andikwazi ukuza akusabalaleli abantu abakhululekileyo: umkhokheli wesebe lakho neofisi yecawa bayaziswa baze bafumane umntu, okanye, apho iqela libuza wonke umntu, ukhetha phakathi kokubuza iqela lonke nokwazisa umkhokheli wakho kuphela.",
+    "st": "Ha nka kgone ho tla ha e sa thathamise batho ba lokolohileng: moetapele wa lefapha la hao le ofisi ya kereke ba a tsebiswa mme ba fumana motho, kapa, moo sehlopha se kopang bohle, o kgetha pakeng tsa ho kopa sehlopha sohle le ho tsebisa moetapele wa hao feela."
+  }
+}

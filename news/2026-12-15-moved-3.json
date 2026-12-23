@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-15",
+  "who": ["admin", "pastor", "rosters", "kids"],
+  "app": "petty",
+  "btn": ["Petty cash"],
+  "text": {
+    "en": "Change this wallet now has an “i” beside each box explaining what it is for, and a note that only ticked people may spend from a wallet.",
+    "af": "Verander hierdie beursie het nou ’n “i” langs elke blokkie wat verduidelik waarvoor dit is, en ’n nota dat slegs gemerkte mense uit ’n beursie mag spandeer.",
+    "zu": "Shintsha leli thini manje linombani “i” eceleni kwebhokisi ngalinye echaza ukuthi liyini, futhi kunenothi ethi abantu abaphawuliwe kuphela abangasebenzisa imali kuthini.",
+    "xh": "Tshintsha eli thini ngoku linophawu “i” ecaleni kwebhokisi nganye licacisa ukuba yintoni, kwaye kukho inqaku lokuba ngabantu abakhweliswanga kuphela abanokusebenzisa imali kwithini.",
+    "st": "Tshintsha tini ena jwale e na le “i” pela lebokose le leng le le leng e hlalosang hore na ke sa eng, le ntlha ya hore ke batho ba tjhekwang feela ba ka sebedisang tjhelete ho tswa thining."
+  }
+}

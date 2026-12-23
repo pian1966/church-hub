@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-12",
+  "who": ["admin", "pastor"],
+  "app": "usage",
+  "btn": ["Usage"],
+  "text": {
+    "en": "On Usage, tap a version to see who is on it, or use “Show everyone not on the latest version” to follow up with the people on an older one – and send them a message in one tap.",
+    "af": "Op Gebruik, tik op ’n weergawe om te sien wie daarop is, of gebruik “Wys almal wat nie op die nuutste weergawe is nie” om mense op ’n ouer een op te volg – en stuur hulle met een tik ’n boodskap.",
+    "zu": "Ku-Ukusetshenziswa, thinta inguqulo ukuze ubone ukuthi ubani oyisebenzisayo, noma usebenzise “Bonisa wonke umuntu ongasebenzisi inguqulo entsha kakhulu” ukulandelela labo abasebenzisa endala – bese ubathumelela umlayezo ngokuthinta kanye.",
+    "xh": "Kuthi Ukusetyenziswa, cofa uguqulelo ukuze ubone ukuba ngubani olusebenzisayo, okanye usebenzise “Bonisa wonke umntu ongasebenzisi uguqulelo olutsha kakhulu” ukulandelela abo basebenzisa olukudala – uze ubathumelele umyalezo ngokucofa kanye.",
+    "st": "Ho Usage, tobetsa phetolelo ho bona hore na ke bo mang ba e sebelisang, kapa sebelisa “Bonts'a bohle ba sa sebelisang phetolelo e secha ka ho fetisisa” ho latela ba sebelisang e tsofetseng – ebe u ba romella molaetsa ka ho tobetsa hang."
+  }
+}

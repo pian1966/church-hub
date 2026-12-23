@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["deptlead"],
+  "app": "rosters",
+  "btn": ["Rosters", "My department"],
+  "text": {
+    "en": "Department leaders: you can now open a month of the next roster early for your own department. Go to that month on My department and tap Start early. Volunteers see nothing until the church office publishes.",
+    "af": "Departementsleiers: jy kan nou ’n maand van die volgende rooster vroeg vir jou eie departement oopmaak. Gaan na daardie maand op My departement en tik op Begin vroeg. Vrywilligers sien niks voordat die kerkkantoor publiseer nie.",
+    "zu": "Baholi beminyango: manje ungavula inyanga yerosta elandelayo kusenesikhathi ngomnyango wakho. Iya kuleyo nyanga ku-Umnyango wami bese uthepha inkinobho yokuqala kusenesikhathi. Amavolontiya awaboni lutho kuze kushicilele ihhovisi lebandla.",
+    "xh": "Iinkokeli zamasebe: ngoku ungavula inyanga yerosta elandelayo kwangethuba kwisebe lakho. Yiya kuloo nyanga kwi-Isebe lam uze ucofe iqhosha lokuqala kwangethuba. Amavolontiya akaboni nto de ipapashe i-ofisi yecawa.",
+    "st": "Baetapele ba mafapha: jwale o ka bula khoeli ya lenane le latelang pele ho nako bakeng sa lefapha la hao. Eya khoeling eo ho Lefapha la ka mme o tobetse konopo ya ho qala pele ho nako. Baithaopi ha ba bone letho ho fihlela ofisi ya kereke e phatlalatsa."
+  }
+}

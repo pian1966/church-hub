@@ -76,12 +76,22 @@ var I18n = (function () {
     var sc = document.createElement('script'); sc.src = 'js/lang/' + f + '.js?v=' + packV(f); sc.onerror = function () { delete loading[f]; delete loading[code]; }; document.head.appendChild(sc);
   }
   function add(code, pack) {
+    if (EXTRA[code]) pack.words = Object.assign({}, pack.words, EXTRA[code]);
     PACKS[code] = pack;
     D[code] = pack.words || {}; DATES[code] = { mon: pack.mon || DATES.en.mon, dow: pack.dow || DATES.en.dow };
     if (loading[code] === 'wanted') { lang = code; if (typeof document !== 'undefined') document.documentElement.lang = code; onLoad.forEach(function (fn) { try { fn(code); } catch (e) { console.error(e); } }); }
     loading[code] = 'done';
     (waiters[code] || []).splice(0).forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
     MORE.forEach(function (m) { if (m[4] === code && loading[m[0]] && loading[m[0]] !== 'done') derive(m[0]); });
+  }
+  /** Words for a language that come apart from its file: What's new's Sesotho (js/news.js). Kept for when the file
+   *  arrives; added at once if it is already here. A language made from it (Sesotho (Lesotho)) gets them too, converted. */
+  var EXTRA = {};
+  function addWords(code, words) {
+    EXTRA[code] = Object.assign(EXTRA[code] || {}, words);
+    if (!PACKS[code]) return;
+    add(code, PACKS[code]);
+    MORE.forEach(function (m) { if (m[4] === code && PACKS[m[0]]) derive(m[0]); });
   }
   /** Fetch a language's file without switching to it (e.g. to suggest wording in it); cb when it is here. */
   function load(code, cb) {
@@ -136,7 +146,7 @@ var I18n = (function () {
   }
 
 
-  return { LANGS: LANGS, MORE: MORE, ROWS: ROWS, rows: rows, AREAS: AREAS, t: t, tn: tn, set: set, add: add, get: function () { return lang; }, picker: picker,
+  return { LANGS: LANGS, MORE: MORE, ROWS: ROWS, rows: rows, AREAS: AREAS, t: t, tn: tn, set: set, add: add, addWords: addWords, get: function () { return lang; }, picker: picker,
     /** A language chosen from MORE has arrived (to redraw the screen). */ onLoad: function (fn) { onLoad.push(fn); },
     /** Drafted by Claude (AI) and not yet checked by fluent speakers (all of MORE). */ isDraft: function (code) { return !!more(code || lang); },
     mon: function () { return DATES[lang].mon; }, dow: function () { return DATES[lang].dow; },

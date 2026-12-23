@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "text": {
+    "en": "Keep apart groups are now shown only to the church office.",
+    "af": "Hou apart-groepe word nou net aan die kerkkantoor gewys.",
+    "zu": "Amaqembu e-Keep apart manje aboniswa ihhovisi lebandla kuphela.",
+    "xh": "Amaqela e-Keep apart ngoku aboniswa i-ofisi yecawa kuphela.",
+    "st": "Dihlopha tsa Keep apart di se di bontshwa ofisi ya kereke feela."
+  }
+}

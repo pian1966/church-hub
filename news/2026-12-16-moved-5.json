@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-16",
+  "who": ["admin", "pastor"],
+  "app": "visits",
+  "btn": ["Pastoral care"],
+  "text": {
+    "en": "Pastoral care: Add from the paper list now has an “i” that explains what the paper list is.",
+    "af": "Pastorale sorg: Voeg by vanaf die papierlys het nou ’n “i” wat verduidelik wat die papierlys is.",
+    "zu": "Ukwelusa: Engeza kuhlu lwephepha manje kunalo u-“i” ochaza ukuthi uhlu lwephepha yini.",
+    "xh": "Ukwalusa: Yongeza kuluhlu lwephepha ngoku inalo i-“i” echaza ukuba luluphi uluhlu lwephepha.",
+    "st": "Tlhokomelo ya boruti: Eketsa lenaneng la pampiri jwale e na le “i” e hlalosang hore lenane la pampiri ke eng."
+  }
+}

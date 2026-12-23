@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-09",
+  "who": ["everyone"],
+  "app": "library",
+  "btn": ["Library"],
+  "text": {
+    "en": "Library: books now show their ratings and how often they have been borrowed, you can sort by Most borrowed or Highest rated, and adults can write a review.",
+    "af": "Biblioteek: boeke wys nou hul graderings en hoe dikwels dit geleen is, jy kan sorteer volgens Meeste geleen of Hoogste gradering, en volwassenes kan ’n resensie skryf.",
+    "zu": "Umtapo: izincwadi manje ziyakhombisa ukulinganisa kwazo nokuthi zibolekwe kangaki, ungahlunga ngokuthi Ebolekwe kakhulu noma Enezinga eliphezulu, futhi abantu abadala bangabhala ukubuyekeza.",
+    "xh": "Ithala leencwadi: iincwadi ngoku ziyabonisa ukulinganisa kwazo nokuba ziboleke kangaphi, ungabeka ngokuthi Ebolekwe kakhulu okanye Enenqanaba eliphezulu, kwaye abantu abadala banokubhala uphononongo.",
+    "st": "Laeborari: libuka jwale li bontsha ditekanyo tsa tsona le hore di adimilwe makhetlo a makae, o ka hlopha ka E adimilwe haholo kapa E hlahlobilwe hantle ka ho fetisisa, ’me batho ba baholo ba ka ngola tlhahlobo."
+  }
+}

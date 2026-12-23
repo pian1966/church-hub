@@ -2,6 +2,8 @@
 # (against Google's Firestore emulator) and the app in a browser as every role. Made-up people only.
 # When a change only touches the public website (site/index.html) or the documentation (docs/, *.md), the tests are
 # skipped: the check still runs and turns green in seconds, so "Protect main" lets the pull request merge.
+# (A file in docs/changes/ is checked even then: the quick "checks" job runs.) A pull request that changes the app but adds no
+# file in docs/changes/ fails the "test" job.
 # A branch is tested once its pull request is open (not on every push as well, which ran the same tests twice at once);
 # main is tested again after each merge, in case two pull requests that passed on their own don't work together.
 # One slow check, "Rule steps" (tools/rule-steps.mjs), runs only when something it checks, or this file, has changed
@@ -27,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       skip: ${{ steps.changes.outputs.skip }}
+      notes: ${{ steps.changes.outputs.notes }}
+      nolines: ${{ steps.changes.outputs.nolines }}
       rulesteps: ${{ steps.changes.outputs.rulesteps }}
     steps:
       - name: Only the website or the documentation changed?
@@ -35,7 +39,18 @@ jobs:
         run: |
           files=''
           if [ '${{ github.event_name }}' = pull_request ]; then
-            files=$(gh api --paginate 'repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files' --jq '.[].filename') || files=''
+            # Each line: what happened to the file (added, modified, …), then its name
+            changed=$(gh api --paginate 'repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files' --jq '.[] | .status + " " + .filename') || changed=''
+            files=$(printf '%s' "$changed" | cut -d' ' -f2-)
+            # A pull request that changes the app writes its changelog line in a new file in docs/changes/ (CLAUDE.md), and the
+            # "test" job fails without one. Not when the list can't be worked out, nor for the weekly release, which changes
+            # docs/CHANGELOG.md and empties docs/changes/.
+            if printf '%s\n' "$files" | grep -vE '^(docs/|tests/|tools/|\.github/)|\.md$|^$' > /dev/null &&
+              ! printf '%s\n' "$files" | grep -xF 'docs/CHANGELOG.md' > /dev/null &&
+              ! printf '%s\n' "$changed" | grep -E '^(added|renamed|copied) docs/changes/' > /dev/null; then
+              echo 'nolines=true' >> "$GITHUB_OUTPUT"
+              echo 'The app has changed, but there is no new file in docs/changes/.'
+            fi
           else
             # On a branch, compare it with main: only the branch's own changes count. Otherwise bringing main into the branch
             # ("Update branch") would count everything main gained since, and run every test for a website-only change.
@@ -50,6 +65,8 @@ jobs:
             echo 'skip=true' >> "$GITHUB_OUTPUT"
             echo 'Only the website or the documentation changed - the tests are skipped.'
           fi
+          # Those small files are checked also in a change to documents only: the quick tests run for them.
+          if printf '%s\n' "$files" | grep '^docs/changes/' > /dev/null; then echo 'notes=true' >> "$GITHUB_OUTPUT"; fi
           # The slow "Rule steps" check is skipped only when the list is known (not empty, under 300 files) and holds none of
           # the files it reads (firestore.rules, js/visits.js), the tool itself, firebase.json or this file.
           if [ -n "$files" ] && [ "$(printf '%s\n' "$files" | wc -l)" -lt 300 ] && ! printf '%s\n' "$files" | grep -xE 'firestore\.rules|firebase\.json|tools/rule-steps\.mjs|js/visits\.js|\.github/workflows/tests\.yml' > /dev/null; then
@@ -58,7 +75,7 @@ jobs:
           fi
   checks:
     needs: changes
-    if: needs.changes.outputs.skip != 'true'
+    if: needs.changes.outputs.skip != 'true' || needs.changes.outputs.notes == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -92,6 +109,8 @@ jobs:
         run: node tests/thread-gate.test.js
       - name: Every file is loaded, and publishing the site (version, fingerprints)
         run: node tests/versions.test.js
+      - name: Each pull request's own changelog and What's new files
+        run: node tests/new-lines.test.js
       - name: The manual (pictures, button names, version lines, links)
         run: node tests/manual.test.js
       - name: Why Firebase refused the rules (what the publish workflow may print)
@@ -213,3 +232,7 @@ jobs:
           case "${{ needs.changes.result }}${{ needs.checks.result }}${{ needs.rules.result }}${{ needs.browser.result }}" in
             *failure*|*cancelled*) echo "::error title=Tests::A test part failed or was cancelled."; exit 1;;
           esac
+          if [ '${{ needs.changes.outputs.nolines }}' = true ]; then
+            echo '::error title=No changelog file::This pull request changes the app but adds no file in docs/changes/. Add docs/changes/<date>-<thread>.md with its changelog line (CLAUDE.md, Changelog, roadmap and What is new).'
+            exit 1
+          fi

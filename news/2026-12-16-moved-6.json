@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-16",
+  "who": ["admin", "pastor", "carer"],
+  "app": "visits",
+  "btn": ["Pastoral care"],
+  "text": {
+    "en": "The Seriously ill list now shows the church secretary and Care Group leaders the name, how serious it is, where the person is, since when and the date of the last visit, and the care entry itself is closed to them.",
+    "af": "Die Ernstig siek-lys wys nou vir die kerksekretaresse en Sorggroepleiers die naam, hoe ernstig dit is, waar die persoon is, sedert wanneer en die datum van die laaste besoek, en die sorginskrywing self is vir hulle toe.",
+    "zu": "Uhlu lwabagula kakhulu manje lubonisa unobhala webandla nabaholi beMiqulu Yokunakekela igama, ukuthi kuyingozi kangakanani, lapho umuntu esendaweni, kusukela nini nosuku lokuvakasha kokugcina, futhi okungeniswe kokunakekela ngokwakho kuvaliwe kubo.",
+    "xh": "Uluhlu lwabagula kakhulu ngoku lubonisa unobhala webandla nabakhokheli beQela Lokhathalelo igama, ukuba kunzima kangakanani, apho umntu ekhona, ukususela nini nomhla wokutyelela kokugqibela, kwaye ingeniso yokhathalelo ngokwayo ivaliwe kubo.",
+    "st": "Lethathamo la ba kulang haholo jwale le bontsha mongodi wa kereke le baetapele ba Lihlopha tsa Tlhokomelo lebitso, hore boemo bo tebile hakae, moo motho a leng teng, ho tloha neng le letsatsi la ketelo ya ho qetela, mme tlhahiso ya tlhokomelo ka boyona e koetswe ho bona."
+  }
+}

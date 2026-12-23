@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-17",
+  "who": ["admin", "pastor"],
+  "app": "visits",
+  "btn": ["Settings"],
+  "text": {
+    "en": "Pastoral care reminders can now go by email too: once the robot is set up, switch them on in Settings → Reminders → Pastoral care. Each person gets only their own reminders, with initials only.",
+    "af": "Pastorale sorg-herinnerings kan nou ook per e-pos gaan: sodra die robot opgestel is, skakel dit aan in Instellings → Herinnerings → Pastorale sorg. Elke persoon kry net sy eie herinnerings, net met voorletters.",
+    "zu": "Izikhumbuzo zokwelusa manje zingathunyelwa nangeimeyili: uma irobhothi selilungisiwe, zivule ku-Izilungiselelo → Izikhumbuzo → Ukwelusa. Umuntu ngamunye uthola izikhumbuzo zakhe kuphela, ngezinhlamvu zokuqala kuphela.",
+    "xh": "Izikhumbuzo zokwalusa ngoku zinokuthunyelwa nange-imeyile: xa irobhothi seyilungisiwe, zivule kwiiSetingi → Izikhumbuzo → Ukwalusa. Umntu ngamnye ufumana izikhumbuzo zakhe kuphela, ngoonobumba bokuqala kuphela.",
+    "st": "Dikgopotso tsa tlhokomelo ya boruti jwale di ka ya le ka imeile: ha roboto e se e hlophisitswe, di bule ho Disetting → Dikgopotso → Tlhokomelo ya boruti. Motho e mong le e mong o fumana dikgopotso tsa hae feela, ka ditlhaku tsa pele feela."
+  }
+}

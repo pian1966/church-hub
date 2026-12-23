@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-22",
+  "who": ["admin", "pastor", "rosters"],
+  "app": "rosters",
+  "text": {
+    "en": "When someone stops serving, drops a service or takes a break, their draft places are cleared by themselves. Home’s To do says what was cleared, and which published places stay until they say they can’t make it.",
+    "af": "Wanneer iemand ophou dien, ’n diens laat vaar of ’n blaaskans neem, word hul konsepplekke vanself uitgevee. Tuisblad se Te doen sê wat uitgevee is, en watter gepubliseerde plekke bly totdat hulle sê hulle kan nie.",
+    "zu": "Uma umuntu eyeka ukukhonza, eshiya inkonzo noma ephumula, izindawo zakhe ezisewuhlaka zisulwa ngokwazo. Okufanele kwenziwe ekhasini lasekhaya kusho okusuliwe, nezindawo ezishicilelwe ezihlala kuze kube uthi akakwazi.",
+    "xh": "Xa umntu eyeka ukukhonza, eyeka inkonzo okanye ephumla, iindawo zakhe ezisayilwayo zicinywa ngokwazo. Uluhlu lwezinto zokwenza kwiKhaya luthi yintoni ecinyiweyo, naziphi iindawo ezipapashiweyo ezihlalayo de athi akakwazi.",
+    "st": "Ha motho a emisa ho sebeletsa, a tlohela tirelo kapa a phomola, dibaka tsa hae tsa moralo di hlakolwa ka botsona. Tse lokelang ho etswa lehae di bolela se hlakotsweng, le dibaka tse phatlaladitsweng tse dulang ho fihlela a re a ke ke a kgona."
+  }
+}

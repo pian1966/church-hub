@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-17",
+  "who": ["everyone"],
+  "app": "me",
+  "btn": ["Me"],
+  "text": {
+    "en": "Change photo now lets you move and zoom the photo you already have, or choose a new one, before you save. Pinch on a phone, or use the slider, the mouse wheel or the + and − keys.",
+    "af": "Verander foto laat jou nou die foto wat jy reeds het skuif en zoem, of ’n nuwe een kies, voordat jy stoor. Knyp op ’n foon, of gebruik die gleier, die muiswiel of die + en − sleutels.",
+    "zu": "Shintsha isithombe manje kukuvumela ukuthi uhambise futhi usondeze isithombe osinaso, noma ukhethe esisha, ngaphambi kokulondoloza. Cindezela ngeminwe emibili efonini, noma sebenzisa isilayidi, ivili lemawusi noma okhiye abangu-+ no-−.",
+    "xh": "Tshintsha ifoto ngoku ikuvumela ukuba usise kwaye usondeze ifoto onayo, okanye ukhethe entsha, ngaphambi kokuba ugcine. Cinezela ngeminwe emibini efonini, okanye usebenzise isilayidi, ivili lemawusi okanye iqhosha elingu-+ no-−.",
+    "st": "Fetola setshwantsho jwale se u lumella ho sisinya le ho hodisa setshwantsho seo u nang le sona, kapa ho kgetha se secha, pele u boloka. Hatella ka menwana e mmedi mohoreng, kapa u sebelise slider, lebili la mouse kapa dikgetsi tsa + le −."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-12",
+  "who": ["admin", "pastor"],
+  "app": "visits",
+  "btn": ["Pastoral care"],
+  "text": {
+    "en": "Pastoral care now has an Overview with graphs, a map of who has been visited and who has not, a monthly summary, reports for Council, and a weekly checklist on Home for the coordinator.",
+    "af": "Pastorale sorg het nou ’n Oorsig met grafieke, ’n kaart van wie besoek is en wie nie, ’n maandelikse opsomming, verslae vir die Raad en ’n weeklikse kontrolelys op Tuis vir die koördineerder.",
+    "zu": "Ukwelusa manje kunesifinyezo esinamagrafu, imephu yokuthi ngobani abavakashelwe nokuthi ngobani abangavakashelwanga, isifinyezo senyanga, imibiko yoMkhandlu, kanye nohlu lokuhlola lwamasonto onke ku-Ikhaya lomxhumanisi.",
+    "xh": "Ukwalusa ngoku kunoshwankathelo olunamagrafu, imephu yokuba ngoobani abatyelelweyo nokuba ngoobani abangatyelelwanga, ushwankathelo lwenyanga, iingxelo zeBhunga, kunye noluhlu lokujonga lweveki nganye kwi-Ikhaya lomququzeleli.",
+    "st": "Tlhokomelo ya boruti jwale e na le Kakaretso e nang le digrafo, mmapa wa ba etetsweng le ba sa etswang, kakaretso ya kgwedi, ditlaleho tsa Lekgotla le lenane la beke le beke Hae bakeng sa mohlophisi."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-16",
+  "who": ["admin", "pastor"],
+  "app": "life",
+  "btn": ["Midweek Groups"],
+  "text": {
+    "en": "People asking to join a Midweek Group now come to the church office: Administrators and Pastors see every request under Midweek Groups → Asking to join, and can add the person or answer Not now. The church secretary sees the list too, but cannot answer.",
+    "af": "Mense wat vra om by ’n lewensgroep aan te sluit, kom nou by die kerkkantoor uit: Administrateurs en Pastore sien elke versoek onder Lewensgroepe → Versoeke om aan te sluit, en kan die persoon byvoeg of Nie nou nie antwoord. Die kerksekretaris sien ook die lys, maar kan nie antwoord nie.",
+    "zu": "Abantu abacela ukujoyina iqembu lempilo manje beza ehhovisi lebandla: Abaphathi nabaFundisi babona sonke isicelo ngaphansi kwe-Amaqembu empilo → Abacela ukujoyina, futhi bangengeza umuntu noma baphendule ngoHhayi manje. Unobhala webandla naye ubona uhlu, kodwa akakwazi ukuphendula.",
+    "xh": "Abantu abacela ukujoyina iqela lobomi ngoku beza kwi-ofisi yecawa: abaLawuli nabaFundisi babona sonke isicelo phantsi kwe-Amaqela obomi → Abacela ukujoyina, kwaye banokongeza umntu okanye baphendule ngokuthi Hayi ngoku. Unobhala wecawa naye ubona uluhlu, kodwa akakwazi ukuphendula.",
+    "st": "Batho ba kopang ho kena sehlopheng sa bophelo jwale ba tla ofising ya kereke: Batsamaisi le Baruti ba bona kopo ka nngwe tlasa Dihlopha tsa bophelo → Ba kopang ho kena, mme ba ka kenya motho kapa ba araba ka Eseng jwale. Mongodi wa kereke le yena o bona lenane, empa a ka se arabe."
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-15",
+  "who": ["everyone"],
+  "text": {
+    "en": "Search the menu: type part of a name, such as “leave” or “messages”, in the box at the top of the menu to jump straight to it.",
+    "af": "Soek in die kieslys: tik ’n deel van ’n naam, soos “verlof” of “boodskappe”, in die blokkie bo-aan die kieslys om reguit soontoe te gaan.",
+    "zu": "Sesha kumenyu: thayipha ingxenye yegama, njengo-“ikhefu” noma “imilayezo”, ebhokisini phezulu kumenyu ukuze uye khona ngokushesha.",
+    "xh": "Khangela kwimenyu: chwetheza inxalenye yegama, njengo-“ikhefu” okanye “imiyalezo”, kwibhokisi ephezulu kwimenyu ukuze uye apho ngokukhawuleza.",
+    "st": "Batla lenaneng: ngola karolo ya lebitso, joalo ka “phomolo” kapa “melaetsa”, lebokosong le ka hodimo ho lenane ho ya moo kapele."
+  }
+}

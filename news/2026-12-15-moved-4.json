@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-15",
+  "who": ["rosters", "admin"],
+  "app": "rosters",
+  "text": {
+    "en": "You can now rename a department or a position: on Rosters → Departments, use Rename… beside it. Everything that uses it shows the new name; messages already sent keep the old one.",
+    "af": "Jy kan nou ’n departement of ’n posisie hernoem: op Roosters → Departemente, gebruik Hernoem… langs dit. Alles wat dit gebruik, wys die nuwe naam; boodskappe wat reeds gestuur is, behou die ou een.",
+    "zu": "Manje ungakwazi ukuqamba kabusha umnyango noma isikhundla: ku-Uhlelo lokusebenza → Iminyango, sebenzisa Qamba kabusha… eceleni kwalo. Konke okulisebenzisayo kubonisa igama elisha; imiyalezo esivele ithunyelwe igcina elidala.",
+    "xh": "Ngoku unokuthiya ngokutsha isebe okanye isikhundla: kwi-Uludwe lomsebenzi → Amasebe, sebenzisa Thiya ngokutsha… ecaleni kwalo. Yonke into eliyisebenzisayo iya kubonisa igama elitsha; imiyalezo esele ithunyelwe igcina elidala.",
+    "st": "Jwale o ka fetola lebitso la lefapha kapa la boemo: ho Manane a tshebeletso → Mafapha, sebedisa Fetola lebitso… haufi le lona. Tsohle tse le sebedisang di tla bontsha lebitso le lecha; melaetsa e seng e rometswe e boloka la khale."
+  }
+}

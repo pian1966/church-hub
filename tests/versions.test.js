@@ -41,10 +41,9 @@ ok(rv === (v || '').split('.').slice(0, 2).join('.'), 'brochure.html was checked
 const su = fs.readFileSync(path.join(root, 'site/setup.html'), 'utf8'), sv = (/name="reviewed-for" content="(\d+\.\d+)"/.exec(su) || [])[1];
 ok(sv === (v || '').split('.').slice(0, 2).join('.'), 'the setup tool was checked for version ' + (v || '').split('.').slice(0, 2).join('.') +
   (sv === (v || '').split('.').slice(0, 2).join('.') ? '' : ' – it says ' + sv + '. Add what this version brings to site/setup-kit.js (a Grow item with its `since`, a changed step, or a Coming item moved up), then change reviewed-for in site/setup.html'));
-// What's new on Home (js/tips.js) is kept up to date the same way: each new feature adds its news, then NEWS_FOR follows.
-const mm = (v || '').split('.').slice(0, 2).join('.'), nf = (/var NEWS_FOR = '(\d+\.\d+)'/.exec(fs.readFileSync(path.join(root, 'js/tips.js'), 'utf8')) || [])[1];
-ok(nf === mm, 'What’s new (js/tips.js) was brought up to date for version ' + mm +
-  (nf === mm ? '' : ' – it says ' + nf + '. Add a line to NEWS for what this version brings (for the people it concerns, translated like the others), then change NEWS_FOR'));
+// What's new: the repository's list is empty; each line is a file in news/ (tests/new-lines.test.js checks those)
+const nj = fs.readFileSync(path.join(root, 'js/news.js'), 'utf8').replace(/\/\*[^]*?\*\//g, '').trim();
+ok(nj === 'var ChurchHubNews = [];', 'js/news.js is the empty list' + (nj === 'var ChurchHubNews = [];' ? '' : ' – take main’s: a What’s new line is a file in news/'));
 
 /* ---------- publishing (tools/publish-site.js), into a temporary folder, with a made-up live site ---------- */
 async function publishing() {
@@ -71,6 +70,7 @@ async function publishing() {
     ok(P.bareHtml(at(one.out, 'index.html')) === html, 'index.html is otherwise exactly the repository’s, line for line');
     const langs = fs.readdirSync(path.join(root, 'js/lang')).filter(f => /\.js$/.test(f)).map(f => 'js/lang/' + f), codes = table(at(one.out, 'js/file-versions.js'));
     ok(langs.length > 20 && Object.keys(codes).length === langs.length && langs.every(f => codes[f] === P.code(one.out, f)), 'js/file-versions.js has every language file with its fingerprint');
+    ok(at(one.out, 'js/news.js') === P.newsJs(P.newsList(root, '2027-01-01')), 'js/news.js is made from the files in news/');
     ok(['CNAME', 'sw.js', 'manifest.webmanifest', 'brochure.html', 'docs/help/me.md', 'docs/manual/manual.json', 'manual/index.html', 'site/setup.html', 'office.html', 'firestore.rules'].every(f => at(one.out, f) === fs.readFileSync(path.join(root, f), 'utf8')) &&
       !['.git', '.github', 'node_modules'].some(f => fs.existsSync(path.join(one.out, f))), 'the rest of the repository is there as it is, without .git, .github and node_modules');
     // A fingerprint must not change by itself: phones would download everything again
@@ -78,6 +78,10 @@ async function publishing() {
     ok(P.code(dir('fp'), 'a.js') === 'c3f9c8c283' && P.code(dir('fp'), 'b.js') === 'c3f9c8c283', 'a fingerprint is the first 10 characters of the SHA-256, with Windows line endings made plain');
     ok(P.stampedHtml('<script src="a.js?v=old"></script><script src="https://x.org/a.js"></script><link rel="manifest" href="m.json"><img src="p.png">', dir('fp')) ===
       '<script src="a.js?v=c3f9c8c283"></script><script src="https://x.org/a.js"></script><link rel="manifest" href="m.json"><img src="p.png">', 'files of other sites, the manifest and pictures are left as they are');
+
+    // Publishing a file that was already stamped leaves one build line, not two
+    const again = P.stampedVersion(made, '9.9.9', 'fff0000aaaa', NOW);
+    ok((again.match(/^ *build:/gm) || []).length === 1 && (again.match(/^ *built:/gm) || []).length === 1 && again.includes("build: 'fff0000'"), 'a js/version.js stamped before gets one build line and one built line');
 
     // Nothing to update: only something the app doesn't load has changed (here: nothing at all)
     const same = run(root, 'same', siteOf(one.out));
@@ -99,6 +103,28 @@ async function publishing() {
     put('js/lang/st.js', 'st'); const back = run(small, 's4', { version: at(v3.out, 'js/version.js').replace(mm + '.7', '9.1.2'), html: at(v3.out, 'index.html') });
     ok(back.changed && back.version === '9.1.3' && !back.wrong.length, 'going back to an earlier commit after a new release: a higher version than the live one (9.1.2, so 9.1.3)');
 
+    // What's new: the published list holds exactly the files of the last 15 days (made at 2027-01-01, so from 18 December)
+    fs.mkdirSync(path.join(small, 'news'), { recursive: true });
+    const line = (date, en) => JSON.stringify({ date: date, who: ['everyone'], app: 'me', btn: ['Me'], text: { en: en, af: en + ' af', zu: en + ' zu', xh: en + ' xh', st: en + ' st' } });
+    put('news/2026-12-17-old.json', line('2026-12-17', 'Too old')); put('news/2026-12-18-first.json', line('2026-12-18', 'Fifteenth day'));
+    put('news/2026-12-31-x.json', line('2026-12-31', 'X one')); put('news/2026-12-31-x-10.json', line('2026-12-31', 'X ten')); put('news/2026-12-31-x-2.json', line('2026-12-31', 'X two'));
+    const n1 = run(small, 'n1', siteOf(v3.out)), words = o => {
+      const got = { rows: [], words: {} };
+      const list = new Function('I18n', at(o, 'js/news.js') + '; return ChurchHubNews;')({ rows: r => got.rows.push(...r), addWords: (c, w) => { got.words[c] = w; } });
+      return Object.assign(got, { list: list });
+    }, g = words(n1.out), en = ['X one', 'X two', 'X ten', 'Fifteenth day'];
+    ok(n1.changed && !n1.wrong.length && g.list.map(x => x.text).join() === en.join() && g.list[0].date === '2026-12-31' && g.list[0].who.join() === 'everyone' && g.list[0].app === 'me' && g.list[0].btn.join() === 'Me',
+      'the published js/news.js holds exactly the files of the last 15 days, newest first' + (n1.wrong.length ? ' – ' + n1.wrong.join('; ') : ''));
+    ok(g.rows.map(r => r.join('|')).join() === en.map(e => [e, e + ' af', e + ' zu', e + ' xh'].join('|')).join() && Object.keys(g.words.st).join() === en.join() && en.every(e => g.words.st[e] === e + ' st'),
+      'their words reach all five languages');
+    // Days later, only a document has changed: lines that have grown old are no reason to offer an update
+    const later = Object.assign(P.makeSite({ root: small, out: dir('n2'), live: siteOf(n1.out), commit: SHA, now: NOW + 30 * 86400000 }));
+    ok(!later.changed && at(dir('n2'), 'js/news.js') === at(n1.out, 'js/news.js') && !P.checkSite({ root: small, out: dir('n2'), live: siteOf(n1.out) }).length,
+      'a month later with nothing new: the same What’s new, the same version');
+    put('js/a.js', 'a3'); const n3 = P.makeSite({ root: small, out: dir('n3'), live: siteOf(n1.out), commit: SHA, now: NOW + 30 * 86400000 });
+    ok(n3.changed && words(dir('n3')).list.length === 0, 'a month later with a change to the app: the old lines are left out');
+    put('js/a.js', 'a2');
+
     // The check finds what is wrong
     const bad = (name, change, live) => { const r = run(small, name, live || { version: null, html: null }); change(r.out); return P.checkSite({ root: small, out: r.out, live: live || {} }).join('; '); };
     const edit = (f, a, b) => o => fs.writeFileSync(path.join(o, f), at(o, f).replace(a, b));
@@ -109,6 +135,7 @@ async function publishing() {
     const L = { version: vs.replace(v, mm + '.4'), html: 'an older page' };
     ok(/is lower than/.test(bad('b6', edit('js/version.js', mm + '.5', mm + '.3'), L)) && /already on the live site, with other files/.test(bad('b7', edit('js/version.js', mm + '.5', mm + '.4'), L)) &&
       /no version of three numbers/.test(bad('b8', edit('js/version.js', mm + '.5', 'x'), L)), 'the check: a version that is lower, used twice or missing');
+    ok(/js\/news\.js does not hold/.test(bad('b10', edit('js/news.js', 'X one', 'X 1'))), 'the check: a What’s new list that isn’t the files’');
     let said = ''; put('index.html', at(small, 'index.html') + '<script src="js/gone.js"></script>'); try { run(small, 'b9', {}); } catch (e) { said = e.message; }
     ok(/js\/gone\.js, but there is no such file/.test(said), 'a line for a file that isn’t there stops the publish');
     said = ''; try { P.makeSite({ root: small, out: dir('one'), live: {}, commit: SHA }); } catch (e) { said = e.message; }

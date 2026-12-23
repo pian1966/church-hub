@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-16",
+  "who": ["admin", "pastor"],
+  "app": "visits",
+  "btn": ["Pastoral care"],
+  "text": {
+    "en": "Pastoral care: Add someone is now a button on the page, next of kin’s name can be found by typing part of it, “What they need” is easier to fill in on a phone, and Keep for safeguarding now explains what it does.",
+    "af": "Pastorale sorg: Voeg iemand by is nou ’n knoppie op die bladsy, die naaste familielid se naam kan gevind word deur ’n deel daarvan te tik, “Wat hulle nodig het” is makliker om op ’n foon in te vul, en Bewaar vir beskerming verduidelik nou wat dit doen.",
+    "zu": "Ukwelusa: Engeza umuntu manje yinkinobho ekhasini, igama lesihlobo esiseduze lingatholakala ngokuthayipha ingxenye yalo, “Lokho abakudingayo” kulula ukukugcwalisa efonini, futhi Gcina ukuze kuvikelwe manje kuchaza lokho okwenzayo.",
+    "xh": "Ukwalusa: Yongeza umntu ngoku sisiqhulo kwiphepha, igama lesalamane esikufutshane lingafunyanwa ngokuchwetheza inxalenye yalo, “Oko bakufunayo” kulula ukukuzalisa efonini, kwaye Gcina ukuze kukhuselwe ngoku kuchaza oko kukwenzayo.",
+    "st": "Tlhokomelo ya boruti: Eketsa motho ke konopo leqepheng hona jwale, lebitso la ya haufi ka lalelana le ka fumanwa ka ho thaepa karolo ya lona, “Seoba se hlokang” ho bonolo ho se tlatsa mohahong wa founo, mme Boloka bakeng sa tshireletso jwale e hlalosa seo e se etsang."
+  }
+}

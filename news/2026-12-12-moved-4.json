@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-12",
+  "who": ["admin", "pastor"],
+  "app": "visits",
+  "btn": ["Pastoral care"],
+  "text": {
+    "en": "Pastoral care now has a team page, My people with one-tap “I visited”, a monthly return, My group for Care Group leaders, the communion round, a Seriously ill list for the secretary and Settings → Pastoral care.",
+    "af": "Pastoraal sorg het nou ’n spanbladsy, My mense met ’n eenklik-“Ek het besoek”, ’n maandelikse verslag, My groep vir Sorgroepleiers, die nagmaalrondte, ’n lys van ernstig siekes vir die sekretaris en Instellings → Pastorale sorg.",
+    "zu": "Ukwelusa manje kunekhasi leqembu, Abantu bami onokuthi “Ngivakashile” ngokuchofoza kanye, umbiko wenyanga, Iqembu lami labaholi beQembu Lokunakekela, uhambo lweSidlo, uhlu lwabagula kakhulu lombhali kanye Nezilungiselelo → Ukwelusa.",
+    "xh": "Ukwalusa ngoku kunelitshathi lesithsha, Abantu bam onokuthi “Ndityelelile” ngokucofa kube kanye, ingxelo yenyanga, Iqela lam leenkokeli zeQela Lokhathalelo, ijikelo leSidlo, uluhlu lwabagula kakhulu lomabhalane kunye Nezicwangciso → Ukwalusa.",
+    "st": "Tlhokomelo ya boruti e na le leqephe la sehlopha, Batho ba ka le “Ke etetse” ka ho tobetsa hang, tlaleho ya kgwedi, Sehlopha sa ka sa baetapele ba Dihlopha tsa Tlhokomelo, potoloho ya Selallo, lethathamo la ba kulang haholo la mongodi le Disetting → Tlhokomelo ya boruti."
+  }
+}

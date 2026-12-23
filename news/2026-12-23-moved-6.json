@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin", "pastor"],
+  "app": "rosters",
+  "text": {
+    "en": "Pastors can make rosters too, with everything the church office can do there. In a new church this is on from the start; in yours an Administrator ticks Manage rosters, teams and services under Settings → Access and roles.",
+    "af": "Pastore kan ook roosters maak, met alles wat die kerkkantoor daar kan doen. In ’n nuwe kerk is dit van die begin af aan; in joune merk ’n Administrateur Bestuur roosters, spanne en dienste onder Instellings → Toegang en rolle.",
+    "zu": "Abefundisi nabo bangenza amarosta, nakho konke ihhovisi lebandla elingakwenza lapho. Ebandleni elisha lokhu kuvuliwe kusukela ekuqaleni; kwelakho uMlawuli umaka u-Phatha uhlu lomsebenzi, amaqembu nezinkonzo ngaphansi kokuthi Izilungiselelo → Ukufinyelela nezindima.",
+    "xh": "Abefundisi nabo bangenza iirosta, nayo yonke into enokwenziwa yi-ofisi yecawa apho. Kwicawe entsha oku kuvuliwe kwasekuqaleni; kweyakho uMlawuli uphawula u-Lawula uluhlu lomsebenzi, amaqela neenkonzo phantsi kwe-Iisetingi → Ufikelelo neendima.",
+    "st": "Baruti le bona ba ka etsa mananeo, ka tsohle tseo ofisi ya kereke e ka di etsang moo. Kerekeng e ntjha sena se buletswe ho tloha qalong; ho ya hao Motsamaisi o tshwaya Laola manane, dihlopha le ditshebeletso tlasa Disetting → Phihlello le mesebetsi."
+  }
+}

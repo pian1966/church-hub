@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-18",
+  "who": ["admin", "pastor", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "Roster fixes: People → Edit volunteering no longer gives every position the same services, the main button above the roster no longer offers to turn a published month back into a draft, and a draft no longer shows up as a request to answer.",
+    "af": "Rooster-regstellings: Mense → Wysig vrywilligheid gee nie meer elke posisie dieselfde dienste nie, die hoofknoppie bokant die rooster bied nie meer aan om ’n gepubliseerde maand terug na ’n konsep te verander nie, en ’n konsep verskyn nie meer as ’n versoek om te antwoord nie.",
+    "zu": "Ukulungiswa kohlelo: Abantu → Hlela ukuvolontiya akusabaniki zonke izikhundla izinkonzo ezifanayo, inkinobho enkulu ngenhla kohlelo ayisalethi ukuphendula inyanga eshicilelwe ibe yidrafti futhi, futhi idrafti ayisabonakali njengesicelo okufanele siphenduleke.",
+    "xh": "Izilungiso zerosta: Abantu → Hlela ukuvolontiya akusabanika zonke izikhundla iinkonzo ezifanayo, iqhosha elikhulu ngaphezulu kwerosta alisayiniki ukubuyisela inyanga epapashiweyo ibe yidrafti, kwaye idrafti ayisabonakali njengesicelo ekufuneka siphendulwe.",
+    "st": "Ditokiso tsa lenane: Batho → Fetola boithaopo ha ba sa fe boemo bohle ditshebeletso tse tshwanang, konopo e kgolo hodima lenane ha e sa fana ka ho kgutlisetsa kgwedi e phatlaladitsweng ho ba moralo, mme moralo ha o sa bonahale e le kopo e lokelang ho arajwa."
+  }
+}

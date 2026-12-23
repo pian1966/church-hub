@@ -39,7 +39,8 @@ function ours(url) { return new URL(url).origin === self.location.origin; }
 function wanted(url) { return ours(url) || OUTSIDE.some(function (r) { return r.test(url); }); }
 /** One of our own script or style files asked for without a fingerprint (?v=): a copy that tools/publish-site.js didn't make (a
  *  developer's computer, or a site still published from a branch) or a page outside the app. The browser must then ask the
- *  server each time, so that an old file is never mixed with a new page. (Not when the file itself is opened as a page.) */
+ *  server each time, so that an old file isn't mixed with a new page. Until this worker is in charge (a first visit), an old
+ *  file can still linger for up to 10 minutes. (Not when the file itself is opened as a page.) */
 function unstamped(req) { var u = new URL(req.url); return req.mode !== 'navigate' && ours(req.url) && /\.(js|css)$/.test(u.pathname) && !u.searchParams.has('v'); }
 /** Keep a downloaded file. Our own files are read to the end first and only then swapped in: putting a file that is still
  *  downloading takes the old copy away at once, and if the connection drops halfway the file would be lost for offline use. */

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-18",
+  "who": ["everyone"],
+  "app": "serve",
+  "btn": ["Serve", "Ask to join a team"],
+  "text": {
+    "en": "If you serve in a department, Me → Serving now shows your team and who you serve with, and Serve has Ask to join a team. The church office or the team’s leader answers.",
+    "af": "As jy in ’n departement dien, wys Ek → Diens nou jou span en met wie jy dien, en Dien het Vra om by ’n span aan te sluit. Die kerkkantoor of die span se leier antwoord.",
+    "zu": "Uma ukhonza emnyangweni, Mina → Ukukhonza manje kubonisa iqembu lakho nabo okhonza nabo, futhi Khonza inokuthi Cela ukujoyina iqembu. Ihhovisi lesonto noma inkokheli yeqembu iyaphendula.",
+    "xh": "Ukuba ukhonza kwisebe, Mna → Ukukhonza ngoku kubonisa iqela lakho nabo ukhonza nabo, yaye Khonza inokuthi Cela ukujoyina iqela. Iofisi yecawa okanye inkokheli yeqela iyaphendula.",
+    "st": "Haeba o sebeletsa lefapheng, Nna → Tshebeletso jwale e bontsha sehlopha sa hao le batho bao o sebeletsang le bona, mme Sebeletsa e na le Kopa ho kena sehlopheng. Ofisi ya kereke kapa moetapele wa sehlopha o a araba."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-18",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Departments", "Conflicts"],
+  "text": {
+    "en": "Rosters → Departments now has Conflicts: tap ☰ beside a position, then Conflicts with…, for two positions one person can’t do at the same service. When you add someone by hand to both, you are asked for an Okay, and Fill the gaps for me never does it for a volunteer. Administrators can also list volunteers as Happy to cover.",
+    "af": "Roosters → Departemente het nou Botsings: tik op ☰ langs ’n posisie, dan Bots met…, vir twee posisies wat een persoon nie by dieselfde diens kan doen nie. As jy iemand met die hand by albei voeg, word jy om ’n Goed so gevra, en Vul die gapings vir my doen dit nooit vir ’n vrywilliger nie. Administrateurs kan ook vrywilligers as Bly om te dek lys.",
+    "zu": "Izinhlelo → Izigaba manje inokungqubuzana: thinta ☰ eceleni kwesikhundla, bese uthinta Ayangqubuzana na-…, ngezikhundla ezimbili umuntu oyedwa angazenzi enkonzweni efanayo. Uma ungeza umuntu ngesandla kuzo zombili, uyacelwa Kulungile, futhi Ngigcwalisele izikhala akwenzi lokho ngomuntu ozinikelayo. Abaphathi bangabeka abazinikelayo ohlwini lwabajabulela ukumboza.",
+    "xh": "Uludwe → Amacandelo ngoku linoNgquzulwano: cofa ☰ ecaleni kwesikhundla, emva koko Ayangquzulana ne-…, kwizikhundla ezimbini umntu omnye angazenzi kwinkonzo enye. Xa wongeza umntu ngesandla kuzo zozibini, uyacelwa Kulungile, kwaye Ndizalisele izikhewu ayilokothi ikwenze oko komntu ozinikeleyo. Abalawuli banokubhala abazinikeleyo njengabonwabele ukugubungela.",
+    "st": "Mananeo → Mafapha jwale a na le Likhanyetso: tobetsa ☰ haufi le boemo, ebe o tobetsa E hanyetsana le…, bakeng sa mebaka e mmedi eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe. Ha o kenya motho ka letsoho ho tsona ka bobedi, o kopuwa Ho lokile, ’me Tlatsa mekoti bakeng sa ka mohla ha e etse jwalo ho moithaopi. Batsamaisi ba ka ngola baithaopi e le ba thabelang ho koahela."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-09",
+  "who": ["librarian"],
+  "app": "library",
+  "btn": ["Library"],
+  "text": {
+    "en": "A giver’s name in the From box is now shown to everyone who opens the item. Please look through the names already there, and empty the box if the giver would rather not be named.",
+    "af": "’n Gewer se naam in die Van-blokkie word nou aan almal gewys wat die item oopmaak. Kyk asseblief deur die name wat reeds daar is, en maak die blokkie leeg as die gewer verkies om nie genoem te word nie.",
+    "zu": "Igama lomnikeli lasebhokisini elithi Ivela ku manje liboniswa wonke umuntu ovula le nto. Sicela ubheke amagama asevele ekhona, bese ushiya ibhokisi lingenalutho uma umnikeli ethanda ukungatshulwa igama.",
+    "xh": "Igama lomnikeli kwibhokisi ethi Ivela ku ngoku liboniswa wonke umntu ovula le nto. Nceda ujonge amagama asele ekhona, uze ushiye ibhokisi ingenanto ukuba umnikeli ukhetha ukungachazwa ngegama.",
+    "st": "Lebitso la mofani lebokosing le reng E tswa ho jwale le bontshwa bohle ba bulang ntho eo. Ka kopo sheba mabitso a seng a le teng, mme o tlohele lebokose le se na letho haeba mofani a rata ho se hlahiswe ka lebitso."
+  }
+}

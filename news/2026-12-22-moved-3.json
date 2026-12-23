@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-22",
+  "who": ["admin", "pastor", "rosters"],
+  "app": "rosters",
+  "text": {
+    "en": "People who serve in more than one position are now asked for each one on its own rhythm, so their total may rise to what they chose. The may-be-overcommitted mark still warns you.",
+    "af": "Mense wat in meer as een posisie dien, word nou vir elkeen volgens sy eie ritme gevra, so hul totaal kan styg tot wat hulle self gekies het. Die merk “Kan oorlaai wees” waarsku jou steeds.",
+    "zu": "Abantu abakhonza ezikhundleni ezingaphezu kwesisodwa manje bacelwa kuleso naleso ngesigqi saso, ngakho isamba sabo singakhuphuka sifike kulokho abakukhethile. Uphawu oluthi umuntu kungenzeka ukuthi unemisebenzi eminingi kakhulu lusakuxwayisa.",
+    "xh": "Abantu abakhonza kwizikhundla ezingaphezu kwesinye ngoku bacelwa kwisikhundla ngasinye ngokwesingqi saso, ngoko itotali yabo inganyuka ifikelele kwinto abayikhethileyo. Uphawu oluthi umntu usenokuba unemisebenzi emininzi kakhulu lusakulumkisa.",
+    "st": "Batho ba sebeletsang maemong a fetang bo le bong jwale ba kopuwa bakeng sa bo bong le bo bong ka morethetho wa bona, kahoo palo ya bona yohle e ka nyoloha ho fihla ho seo ba se kgethileng. Letshwao la hore motho a ka ba le mesebetsi e mengata haholo le ntse le o lemosa."
+  }
+}

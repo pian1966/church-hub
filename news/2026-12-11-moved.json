@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-11",
+  "who": ["admin", "pastor"],
+  "app": "visits",
+  "btn": ["Pastoral care"],
+  "text": {
+    "en": "Pastoral care is new (switch it on in Settings → Apps): record a visit in about thirty seconds, keep a quiet care list, and see who is unwell – with every note saying who may read it.",
+    "af": "Pastorale sorg is nuut (skakel dit aan in Instellings → Dele): teken 'n besoek in omtrent dertig sekondes aan, hou 'n stil sorglys en sien wie siek is – met elke nota wat sê wie dit mag lees.",
+    "zu": "Ukwelusa kusha (kuvule ku-Izilungiselelo → Izingxenye): qopha ukuvakasha cishe ngemizuzwana engamashumi amathathu, gcina uhlu lokunakekelwa oluthulile, ubone ogulayo – inothi ngalinye lisho ukuthi ngubani ongalifunda.",
+    "xh": "Ukwalusa kutsha (lukhuphe kwiiSetingi → Amacandelo): rekhoda utyelelo malunga nemizuzwana engamashumi amathathu, gcina uluhlu lokhathalelo oluthe cwaka, ubone ogulayo – inqaku ngalinye lithi ngubani onokulifunda.",
+    "st": "Tlhokomelo ya boruti e ncha (e bule ho Disetting → Dikarolo): kenya ketelo ka metsotswana e ka bang mashome a mararo, boloka lethathamo la tlhokomelo le khutsitseng, mme o bone ya kulang – tlhokomediso ka nngwe e re ke mang ya ka e balang."
+  }
+}

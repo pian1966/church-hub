@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-09",
+  "who": ["everyone"],
+  "app": "library",
+  "btn": ["Library"],
+  "text": {
+    "en": "The Library now opens faster, and new or corrected books show the next time you open it.",
+    "af": "Die Biblioteek maak nou vinniger oop, en nuwe of verbeterde boeke verskyn die volgende keer as jy dit oopmaak.",
+    "zu": "UMtapo wezincwadi manje uvuleka ngokushesha, futhi amabhuku amasha noma alungisiwe avela ngesikhathi esilandelayo uwuvula.",
+    "xh": "IThala leencwadi ngoku livuleka ngokukhawuleza, kwaye iincwadi ezintsha okanye ezilungisiweyo zibonakala ngexesha elilandelayo ulivula.",
+    "st": "Laeborari jwale e bula kapele, mme dibuka tse ntjha kapa tse lokisitsweng di bontshwa nako e latelang ha o e bula."
+  }
+}

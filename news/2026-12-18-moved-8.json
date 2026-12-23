@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-18",
+  "who": ["rosters", "admin"],
+  "app": "rosters",
+  "btn": ["Departments", "New team"],
+  "text": {
+    "en": "Rosters → Departments now has Teams: people who always serve together, such as a band. The church office and a department’s leaders can set one up with New team, and answer anyone who asks to join one with Add to the team.",
+    "af": "Rosters → Departments het nou Spanne: mense wat altyd saam dien, soos ’n orkes. Die kerkkantoor en ’n departement se leiers kan een met Nuwe span opstel en enigeen wat vra om aan te sluit met Voeg by die span antwoord.",
+    "zu": "Rosters → Departments manje inamaQembu: abantu abahlala bekhonza ndawonye, njengebhendi. Ihhovisi lesonto nabaholi bomnyango bangamisa elilodwa nge-Iqembu elisha, baphendule noma ubani ocela ukujoyina nge-Engeza eqenjini.",
+    "xh": "Rosters → Departments ngoku inamaQela: abantu abasoloko bekhonza kunye, njengebhendi. Iofisi yecawa nabakhokeli besebe banokuseta elinye nge-Iqela elitsha, baphendule nabani na ocela ukujoyina nge-Yongeza kwiqela.",
+    "st": "Manane a tshebeletso → Mafapha jwale a na le Dihlopha: batho ba sebeletsang hammoho kamehla, joaloka sehlopha sa mmino. Ofisi ya kereke le baetapele ba lefapha ba ka theha se seng ka Sehlopha seseng, mme ba arabe mang kapa mang ya kopang ho kena ka Eketsa sehlopheng."
+  }
+}

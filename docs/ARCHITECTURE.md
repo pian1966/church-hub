@@ -1058,14 +1058,20 @@ The wedding anniversary sits right under marital status.
 - The page isn't redrawn while open (`data-keep` stops remote-change redraws), so typing isn't lost.
 
 ## Home: What's new and Did you know? (`js/tips.js`, `js/app.js` `tipsCard`)
-- `Tips.NEWS` (date, audience, text) and `Tips.TIPS` (id, audience, `not`, `app`, link, text). Texts are English marked `TX`, translated
-  where shown (`js/i18n/tips.js`, `js/lang/st.js`). News shows for `NEWS_DAYS` (14) days, newest first, at most two.
+- `Tips.TIPS` (id, audience, `not`, `app`, link, text): English marked `TX`, translated where shown (`js/i18n/tips.js`, `js/lang/st.js`).
+- What's new: one file per line, `news/<date>-<thread>.json` (date, audience, `not`, `app`, `btn`, text in five languages), so pull
+  requests don't add to a list they share. `tools/publish-site.js` (`newsList`, `newsJs`) writes `js/news.js` (`var ChurchHubNews`) into
+  the published site from the last 15 days: the list, the Afrikaans, isiZulu and isiXhosa through `I18n.rows`, the Sesotho through
+  `I18n.addWords` (kept until `js/lang/st.js` arrives; Sesotho (Lesotho) is converted from both). The repository's `js/news.js` is
+  empty; the browser test's server makes the list in memory. `Tips.news` reads it when asked (it loads after `js/tips.js`). News shows
+  for `NEWS_DAYS` (14) days, newest first, at most two; within one day, in the order of the file names.
+- When nothing but documents has changed, publishing keeps the live version's list, so a line growing old offers nobody an update.
 - Audience tags (`homeTags()`): `everyone`, the role (`myRole()`, so "View as" shows that role's tips), `staffwork` (sees People),
   `librarian` (`Library.isLibrarian`, not while viewing as someone else), `carer` (leads a Care Group, or "View as" a carer), `senior`.
   A tip with `app` is only offered when that part is switched on and opens for the person (`opens()`).
 - One tip per sign-in (`runUpgrades` resets it): the next one not yet seen on this device (`Store.pref('tipsSeen')`), starting again after
   the last. "Got it" hides the card until the next sign-in. No personal information; nothing is saved in the database.
-- Adding a feature: add a news line (its date and who it is for) and, where it helps, a tip – with all five languages.
+- Adding a feature: add a news file and, where it helps, a tip – with all five languages (`CLAUDE.md`, "Rules").
 
 
 ## Subscription and the prayer circle (`js/coffee.js`, `js/mod-support.js`)

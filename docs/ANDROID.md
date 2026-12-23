@@ -1,120 +1,111 @@
-# Church & Trellis for Android – setting it up
+# Church & Trellis for Android
 
-The Android app lets members look after **their own details, their days away and where they'd like to serve**,
-from their phone. Staff and leaders can use the same app: everyone signs in and sees what their access allows.
+The Android app is **the website, installed** (Google calls this a *Trusted Web Activity*). The phone's own browser (usually
+Chrome) shows **https://app.churchandtrellis.com** full screen, under the Church & Trellis icon. It has no screens or code of its
+own, so new features appear in it straight away. It can receive the website's notifications, which the older app never could
+(notifications themselves are a later step).
 
-**How it works.** The app shows the Church & Trellis website full screen, the same way the Leave Manager app does. New
-features therefore appear in the app straight away, without anyone updating it. Members open on **Me**, which has three tabs:
+Download link for members: **https://github.com/pian1966/church-hub/releases/download/android/ChurchHub.apk**
 
-| Tab | What they can do |
-| --- | --- |
-| **My details** | See and correct their name, "known as", email and mobile. See what the church office keeps (birthday, marital status, household) and ask the office to correct it. Change their consent choices; read the privacy notice; choose the language; sign out. |
-| **Days away** | Add days they can't serve (tick service days, or add a holiday), remove them, and see approved leave. If they are already on the roster on a day away, it says so, with a **Can't make it** button. |
-| **Serving** | Accept or decline turns; see where they serve; **offer to help** in another place, ask to serve more or less often or at other services, or ask to stop. The roster coordinator answers under **Rosters → Teams** (Yes / Not now with a short reply). |
+## What you do (once, to give people the new app)
 
-The app keeps no church information on the phone; it only remembers who is signed in and the language.
+Do these in order. **Merging does not give anyone the new app** – only step 3 does.
 
-The download link for members (after step 2):
-**https://github.com/pian1966/church-hub/releases/download/android/ChurchHub.apk**
+1. **Wait a few minutes after the merge.** The website publishes its link file. To check it, open
+   **https://app.churchandtrellis.com/.well-known/assetlinks.json** – you should see a short block with
+   `org.christchurchhowick.churchhub` in it.
+2. **Try it on your own Android phone.**
+   - On the phone, sign in to GitHub in the browser and open
+     **https://github.com/pian1966/church-hub/actions/workflows/build-android.yml**.
+   - Tap the newest green run on **main**, then under **Artifacts** tap **ChurchHub-test-build**. It downloads a zip file: open it,
+     then tap **ChurchHub.apk** and **Install**.
+   - Open Church & Trellis. **There must be no address bar** at the top. Then try the list under "Try these on a real phone".
+3. **Publish it.** On a computer, open the same Actions page → **Run workflow** → **Run workflow** (the green button). When the run
+   has a green tick, the download link above gives the new app, and the older app offers it under **About → Check for updates**.
+4. **Tell people** what will happen (below).
 
----
+### What to tell people
 
-## Step 1 – Give GitHub the signing key (once)
+- **Before you update, open the old app once with internet.** Anything you changed without internet is sent then. A change still
+  waiting in the old app does not move to the new one.
+- Install the new app over the old one (tap **ChurchHub.apk**, then **Install**). If Android asks, allow your browser to install
+  apps; if Play Protect warns you, tap **More details → Install anyway**.
+- **You sign in once more.** The app now shares its sign-in with Chrome: if you are already signed in to Church & Trellis in
+  Chrome, the app opens signed in. **Signing out in one signs you out of both.**
+- **If you used the fingerprint or face lock, switch it on again** (**Me → Keep it private on this phone**). Until you do, the app is
+  not locked.
 
-Android only installs updates signed with the same key. Church & Trellis has **its own key**, in the file
-**ChurchHub-ANDROID_KEYSTORE.txt** you were given (27 Oct 2026). It is separate from Leave Manager's key.
+### If an address bar shows at the top of the app
 
-1. **First, keep a safe copy** of ChurchHub-ANDROID_KEYSTORE.txt in the church's own private storage (e.g. a private
-   Google Drive folder of the church account). GitHub never shows a saved secret again, so that file is the only copy.
-   If it is ever lost, a new key can be made, but everyone then has to uninstall the app and install it again once.
-2. Open the file in Notepad (or TextEdit on a Mac) and copy everything in it (Ctrl+A, then Ctrl+C).
-3. Open **https://github.com/pian1966/church-hub/settings/secrets/actions** and sign in to GitHub.
-4. Click **New repository secret**.
-5. Name: `ANDROID_KEYSTORE`. Secret: paste what you copied. Click **Add secret**.
+The phone could not match the app with the website. Check, in this order:
 
-Never paste the key into a chat or into a file in the repository – the repository is public.
+1. The address in step 1 above opens and shows the block. If it says "not found", tell Claude.
+2. The phone had internet the first time the app was opened. Close the app completely and open it again.
+3. If the app came from the **Play Store**, Google signed it with its own key: that key's fingerprint must be in the file too
+   ([PLAY-STORE.md](PLAY-STORE.md), "The second fingerprint"). Ask Claude to add it.
 
-## Step 2 – Build the app
+The app still works with the address bar showing; it only looks like a web page.
 
-1. Open **https://github.com/pian1966/church-hub/actions/workflows/build-android.yml**.
-2. Click **Run workflow** (on the right) → **Run workflow** (the green button).
-3. Wait about 3 minutes until the run has a green tick.
-4. Open **https://github.com/pian1966/church-hub/releases** – there is now **Church & Trellis for Android 1.0.N** with
-   **ChurchHub.apk** underneath.
+The first time it opens, Chrome may also show a short note saying the app is running in Chrome. That is normal.
 
-From now on GitHub rebuilds it by itself whenever something in the `android` folder changes. The download link above
-always gives the newest version.
+### A phone with no suitable browser
 
-## Step 3 – Sign in with Google in the app (optional)
+If no browser on the phone can show a website as an app, Church & Trellis opens in an ordinary browser tab. It works, but the
+phone shows no notifications from the app. Installing or updating Chrome fixes it.
 
-Without this step the app offers only the **email link** (step 4 explains how that works in the app). With it,
-people can tap **Sign in with Google** and pick their account, as they do in Leave Manager. All of it is in the
-Firebase console, signed in with the church's Google account.
+## The older app and this one
 
-**3a. Tell Firebase about the app**
-1. Go to **https://console.firebase.google.com** → open the **Church & Trellis** project.
-2. Click the **gear icon** next to **Project Overview** → **Project settings**.
-3. Scroll down to **Your apps** → click **Add app** → choose the **Android** icon.
-4. Android package name: `org.christchurchhowick.churchhub`
-5. App nickname: `Church & Trellis Android`
-6. Debug signing certificate SHA-1: `34:6D:29:12:B8:5E:4B:C6:97:51:11:F6:7A:3A:53:8E:DE:BF:EB:9E`
-   (this is the fingerprint of the signing key from step 1 – it is not a secret).
-7. Click **Register app**. Skip the next screens (**Next**, **Next**, **Continue to console**) – nothing needs downloading.
+Everything the older app did for the website, and how it happens now:
 
-**3b. Copy the Web client ID into Church & Trellis**
-1. In the Firebase console, open **Security → Authentication** (older screens: **Build → Authentication**) →
-   **Sign-in method** tab → click **Google**.
-2. Open **Web SDK configuration**. Copy the **Web client ID** (it ends in `.apps.googleusercontent.com`).
-3. Open **https://github.com/pian1966/church-hub/blob/main/js/firebase-config.js** → click the **pencil icon**.
-4. Paste it between the quotes on the line `googleWebClientId: ''`, so it looks like
-   `googleWebClientId: '123-abc.apps.googleusercontent.com'`.
-5. Click **Commit changes…** → **Commit changes**. After a minute or two the app shows **Sign in with Google**.
+| The older app did | Now |
+|---|---|
+| Showed the website full screen | The same, drawn by the phone's browser |
+| Kept people signed in, and their language | The browser keeps them. Everyone signs in once more, and the sign-in is shared with Chrome |
+| **Sign in with Google** through Android's own account picker | The website's ordinary Google sign-in |
+| Choosing a file or photo, and offering the camera | The browser's own chooser, which offers the camera for a picture |
+| Downloads (CSV, a data export, Archive files, roster PDF), saved in Downloads with an **Open** button | The browser saves them in Downloads and shows its own "open" message |
+| Links to other sites, email, phone numbers | Email, phone and WhatsApp links open their own app. Other sites open over the app, with a bar to close them |
+| Reloaded after 10 minutes in the background | **Lost.** Church records still arrive live, and the website offers **Update now** when there is a newer version |
+| Its own "You're offline" screen with **Try again** | The website's own offline copy, which opens without internet |
+| Back button: closed an open window first, then went back a page | **Partly lost.** Back goes back a page (which also closes the window) |
+| Back button on the first screen asked "Leave Church & Trellis?" | The website asks it, as it does in any browser |
+| Fingerprint, face and screen lock through Android's window | The browser's own lock. **Switch it on once more.** It needs no particular app version |
+| The microphone, through Android's speech window | The browser's speech recognition. It asks to use the microphone once |
+| Showed the app's version under **About**, and offered a newer app there | **Lost** in the new app. The Play Store updates it by itself; a downloaded app is updated from the download link |
+| Counted as "Android app" under Usage | Counted as "Added to the home screen" |
+| Could not print | The browser can print |
 
-The Web client ID isn't a password: every visitor's browser receives it anyway.
+### Try these on a real phone
 
-## Step 4 – Publish the new security rules
+These cannot be tried by GitHub: no address bar; sign in with Google, and with the email link; add a photo with the camera and
+from the gallery; download a roster PDF and open it; a phone number, email and WhatsApp link; the back button; switch on the
+fingerprint lock, leave the app and come back; the microphone in a name box; open it with no internet.
 
-The serving offers need the newest rules, so repeat **[FIREBASE-SETUP.md](FIREBASE-SETUP.md), step 7**
-(copy `firestore.rules`, paste it into Firestore → Rules, **Publish**).
+## The signing key (done once, October 2026)
 
-## Step 5 – Try it, then tell the church
+Android only installs updates signed with the same key. Church & Trellis's key is the file **ChurchHub-ANDROID_KEYSTORE.txt**,
+saved on GitHub as the secret `ANDROID_KEYSTORE`
+(**https://github.com/pian1966/church-hub/settings/secrets/actions**). **Keep a safe copy** in the church's own private storage:
+GitHub never shows a saved secret again. If it is lost, a new key can be made, but everyone then has to uninstall the app and
+install it again, and the fingerprint in the website's link file must change. Never paste the key into a chat or into the
+repository.
 
-1. On an Android phone, open the download link above, tap **ChurchHub.apk**, then **Install**.
-   - The first time, Android asks to allow your browser (e.g. Chrome) to install apps: allow it.
-   - If Google Play Protect says it doesn't recognise the app (it isn't from the Play Store), tap
-     **More details → Install anyway**.
-2. Open **Church & Trellis** and sign in:
-   - **Sign in with Google** (after step 3): pick your account.
-   - **Email me a link**: type your email and tap the button. Open the email on the same phone, **press and hold** the
-     sign-in link, choose **Copy link**, go back to Church & Trellis, paste it in the box and tap **Sign in**.
-     (Tapping the link instead signs you in to the website in Chrome – that works too, just not in the app.)
-3. Check **Me → My details**, **Days away** and **Serving**.
-4. Send members the download link (WhatsApp or email works well). They need access first: People → their profile →
-   **Edit details → App access: Member**, with their email address filled in.
+The key's **fingerprint** is public. Every build prints it (on the run's summary) and checks that
+`.well-known/assetlinks.json` names it.
 
-**iPhones:** the iPhone version is the home-screen app (no App Store needed). Open **https://app.churchandtrellis.com/**
-in **Safari** → **Share** (the square with an arrow) → **Add to Home Screen** → **Add**. It opens full screen like an app, with
-its own icon, starts on **Me**, and works the same as the Android app: to sign in with the email link, press and hold the link
-in the email, **Copy**, then paste it into Church & Trellis (iPhones keep the home-screen app's sign-in apart from Safari's).
-Church & Trellis reminds iPhone users in Safari how to do this. **Add photo** offers **Take Photo** and **Photo Library**.
+**iPhones:** there is no App Store app. Open **https://app.churchandtrellis.com/** in **Safari** → **Share** → **Add to Home
+Screen** → **Add**.
 
-## Questions
+## For developers
 
-- **Do people need to update the app?** Almost never – new features come through the website. If the `android`
-  folder changes, GitHub builds a new version; installing it over the old one keeps people signed in.
-  Version history worth an update: **28 Oct 2026** – the back button asks "Leave Church & Trellis?" before closing the app.
-  **29 Oct 2026** – downloads work (Advanced search CSV, a person's data export: saved in the phone's **Downloads**, with
-  an **Open** button; phones older than Android 10 get the share menu), and **Add photo** offers the **camera** as well as
-  the gallery. Older versions say "Please update the Church & Trellis app to download files" instead of doing nothing.
-  **15 Dec 2026** – **Keep it private on this phone** (the fingerprint, face and screen lock) works in the app, on Android 10 and newer
-  with a fingerprint, face or screen lock set up. Older versions show one line, "Fingerprint and face unlock isn’t in this version of the
-  Android app yet.", until the newest app is installed (installing it over the old one keeps people signed in).
-- **Is the key restricted to the website (FIREBASE-SETUP step 8) a problem?** No – the app opens the church's
-  website address, so the restriction still matches.
-- **Can we put it in the Google Play Store later?** Yes: the same app can be uploaded with a Google Play developer
-  account (once-off USD 25). Then Play Protect warnings go away and updates install automatically.
-- **For developers:** `android/` is a small WebView app (`MainActivity.java`) with a bridge `window.ChurchHubApp`
-  (`version()`, `googleSignIn(webClientId)`, `retry()`, `saveFile(name, type, text)`, and `saveFileBase64(name, type, base64)` for Archive files such as PDFs; `unlockAvailable()` and `unlock(token, title, subtitle)` for the fingerprint, face and screen lock – Android's own window, in `AppLock.java`, answering through `window.churchHubUnlocked(token, result)`; the app also calls `window.churchHubAway()` and `churchHubReturn()` when it is left and come back to). Picking a picture offers the camera
-  too (FileProvider `${applicationId}.files`, the app's cache only). The page answers through `window.churchHubGoogle(idToken)`,
-  `churchHubGoogleError(message)` and `churchHubGoogleCancel()` (`js/store.js`), and `window.churchHubBack()` closes an
-  open window before the back button goes back a page (`js/app.js`). Built by `.github/workflows/build-android.yml`.
+`android/` holds no code: `AndroidManifest.xml` sets up Google's `androidbrowserhelper` (`LauncherActivity`, with a Custom Tabs
+fallback), `DelegationService` (the TrustedWebActivityService that shows the website's notifications), the permission activity
+for Android 13's question, and the status-bar icon `ic_notification.xml`. compileSdk and targetSdk 36. The web address is in the
+manifest and in `strings.xml` (`asset_statements`); the website's side is `.well-known/assetlinks.json`, which
+`tools/publish-site.js` publishes (every other name starting with a dot is left out).
+
+`.github/workflows/build-android.yml` builds `ChurchHub.apk` and `ChurchHub.aab` on a pull request and on main, and publishes the
+`.apk` on the Releases page only when run by hand.
+
+The website still holds the older app's bridge (`window.ChurchHubApp`: `js/biolock.js`, `js/app.js`, `js/store.js`, `js/voice.js`
+and the download paths) for phones that have not updated. It can be removed once none are left.

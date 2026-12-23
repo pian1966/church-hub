@@ -1,7 +1,7 @@
 # Church & Trellis in the Google Play Store – what it costs and how to do it
 
-Today members download the Android app from GitHub (docs/ANDROID.md). That works, but the phone warns them and asks them to
-"allow installing unknown apps", which puts many people off. In the Play Store they just tap **Install**, and updates arrive
+Today members download the Android app from GitHub ([ANDROID.md](ANDROID.md)). That works, but the phone warns them and asks them
+to "allow installing unknown apps", which puts many people off. In the Play Store they just tap **Install**, and updates arrive
 by themselves.
 
 **Why it matters soon:** Google now requires every Android app to be registered by a **verified developer**, even apps
@@ -43,14 +43,14 @@ Use the **Church & Trellis Google account** (not a personal Gmail), so the app n
 4. Verify your identity when asked (ID document, or the organisation's documents) and a phone number. Google checks this
    within a few days. The fee is not refunded if verification fails, so the names must match exactly.
 
-### 2. Get the app ready (Claude does this, in a pull request)
-- The Play Store needs an **app bundle** (`.aab`); the GitHub build (`.github/workflows/build-android.yml`) will be changed to make one
-  alongside the `.apk`.
-- The app's ID stays `org.christchurchhowick.churchhub` for Christ Church Howick's own app. The app for every church
-  (docs/architecture/tasks/041-android-any-church.md) gets its own ID, e.g. `com.churchandtrellis.app` – best decided before the
-  first upload, because an app's ID can never change in the store.
-- **Play App Signing:** Google keeps the final signing key; the key in ChurchHub-ANDROID_KEYSTORE.txt becomes the "upload key".
-  Keep that file safe as before.
+### 2. Get the app file (GitHub has already made it)
+1. Open **https://github.com/pian1966/church-hub/actions/workflows/build-android.yml** and tap the newest green run on **main**.
+2. Under **Artifacts**, click **ChurchHub-play-store**. It downloads a zip; inside is **ChurchHub.aab**, the file the Play Store
+   wants. If the list is empty (it is kept for 90 days), click **Run workflow** to make a new one – this also publishes the
+   download link's app again.
+
+The app's ID is `org.christchurchhowick.churchhub` and it can never change in the store. The app for every church
+([task 041](architecture/tasks/041-android-any-church.md)) will have its own.
 
 ### 3. The store listing (about an hour)
 In Play Console → **Create app**: name "Church & Trellis", free, app. Then fill in:
@@ -65,9 +65,19 @@ In Play Console → **Create app**: name "Church & Trellis", free, app. Then fil
   staff, children don't sign in), and **ads: none**.
 
 ### 4. Internal test (a day)
-Upload the `.aab` to **Testing → Internal testing**, add yourself and a few staff by email, install from the link they
-get and check that signing in works (Google sign-in needs the Play signing certificate's SHA-1 added in Firebase – Play
-Console shows it under **App integrity**).
+1. **Testing → Internal testing** → upload **ChurchHub.aab**. When asked about **Play App Signing**, accept Google's choice:
+   Google keeps the final signing key, and ours becomes the "upload key" (keep ChurchHub-ANDROID_KEYSTORE.txt safe as before).
+2. **Add the second fingerprint now** (below).
+3. Add yourself and a few staff by email, install from the link they get, and check: **no address bar**, and signing in works.
+
+#### The second fingerprint
+An app installed from the Play Store is signed with Google's key, which the website does not know yet, so it would show the
+address bar. In Play Console open **Test and release → Setup → App signing** (or search for "App signing"), and copy the
+**SHA-256 certificate fingerprint** under **App signing key certificate**. Send it to Claude: "Add this fingerprint to
+assetlinks.json". The website keeps both: ours for the downloaded app, Google's for the store's.
+
+Because the two are signed differently, the Play Store cannot update a **downloaded** app. Anyone who has one uninstalls it
+first, then installs from the store (they stay signed in if they are signed in to Chrome).
 
 ### 5. Closed test (personal accounts only: 14 days)
 **Testing → Closed testing** → create a track, add the 12+ testers' Gmail addresses (or a Google Group), send them the
@@ -77,12 +87,14 @@ the test.
 ### 6. Publish
 **Production → Create new release** → upload the `.aab` → **Review release** → **Start rollout**. Google's review usually
 takes from a few hours to a few days (longer for a brand-new account). After that, members find it by searching
-"Church & Trellis" in the Play Store, and the invitation's **Get the app** button can point to the store instead of GitHub.
+"Church & Trellis" in the Play Store, and the app's **Get the app** buttons can point to the store instead of GitHub (ask
+Claude).
 
 ## After it's live
-- Each new version: GitHub builds it; upload the new `.aab` in Play Console (this can be automated later).
+- New features need nothing: they arrive through the website. Only a change to the app itself needs a new `.aab` uploaded here
+  (once a year or so, when Google raises the Android level it requires).
 - Answer Google's yearly policy updates and keep the Data safety form true when Church & Trellis starts collecting
   something new.
 
-*Costs and rules checked 20 Nov 2026 (Google Play Console Help; Android developer verification announcements). Google changes
-these from time to time – check play.google.com/console before paying.*
+*Costs and account rules checked 20 Nov 2026 (Google Play Console Help; Android developer verification announcements); the app
+steps updated 23 Dec 2026. Google changes these from time to time – check play.google.com/console before paying.*

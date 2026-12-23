@@ -10,7 +10,7 @@ It is built in phases; each phase is usable on its own. **Read this file first i
 2. **Apps as cards.** Each area (People, Rosters, Leave, Privacy…) is a *module* that registers itself and appears as a card on Home. Modules can be switched on or off in Settings. New features = new modules, without touching the others.
 3. **POPIA by design.** Privacy rules are part of the data model, not an add-on (see `POPIA.md`).
 4. **Explainable rostering.** No random rostering. Families and friends who want to serve together are kept together; people who must not serve at the same time are kept apart; every suggestion says why.
-5. **Phone first, works on a computer.** One web app, installable on phones; the Android app is the same wrapper as Leave Manager (`android/`, `docs/ANDROID.md`).
+5. **Phone first, works on a computer.** One web app, installable on phones; the Android app is the installed website (`android/`, `docs/ANDROID.md`).
 
 ## Layers
 ```
@@ -46,7 +46,7 @@ js/app.js                 shell: sign-in, roles, router, Home, module registry, 
                           "Choose the face", the turning cross for long jobs, downloads)
 js/mod-*.js               one file per module: me, people, rosters, leave, care, messages, privacy, import, settings, words (Translations)
 js/people/*.js            the People module in parts: core, directory, profile, edit, households, search (mod-people.js puts them together)
-android/                  the Android app: shows the website full screen + native Google sign-in (docs/ANDROID.md)
+android/                  the Android app: the installed website, a Trusted Web Activity (docs/ANDROID.md)
 manifest.webmanifest      home-screen icon and name (iPhone "Add to Home Screen", Android browsers)
 sw.js                     service worker: keeps Church & Trellis's files on the device so it opens without the internet (see Offline)
 firestore.rules           database security rules: who may read/write what (POPIA)
@@ -192,299 +192,24 @@ change sets `declined` + `reply`, shown on Me until the person taps OK. One requ
 **Leave** is hidden from Church Partners (Member access) unless they are staff who take leave; staff with Member access
 keep My leave and Who's away. (Approved leave still reaches every signed-in person as dates only, for rosters – see
 `away` in firestore.rules.)
-**Android app** (`android/`, built by `.github/workflows/build-android.yml`, setup in `docs/ANDROID.md`): a WebView
-showing the website, built like Leave Manager's app (its own signing key). It offers the camera next to the gallery when a
-page asks for a picture (photo saved in the app's cache, shared with the camera app only through a FileProvider), and
-`ChurchHubApp.saveFileBase64(name, type, base64)` does the same for Archive files (PDFs, pictures).
-`ChurchHubApp.saveFile(name, type, text)` saves downloads in the phone's Downloads (`Hub.download()` uses it; older app
-versions are asked to update). `ChurchHubApp.unlockAvailable()` / `unlock(token, title, subtitle)` is the fingerprint, face and screen lock (below, "Fingerprint and face unlock"). It adds `window.ChurchHubApp`; when present,
-`Store.live.google()` asks Android's account picker for a Google ID token and signs in with
-`signInWithCredential` (needs `googleWebClientId` in `firebase-config.js`), and after "Email me a link" the person pastes
-the link from the email (Google's sign-in pop-up and email links can't open inside an app). Members open on `#/me`;
-`window.churchHubBack()` lets the back button close a dialog first.
+**Android app** (`android/`, built by `.github/workflows/build-android.yml`, setup in `docs/ANDROID.md`): a Trusted Web
+Activity – the phone's browser shows `https://app.churchandtrellis.com` full screen, so it is the website in every way (one
+sign-in and one set of storage with that browser; no bridge, no code of its own), and it can be given the website's
+notifications (`DelegationService`). The website vouches for it in `.well-known/assetlinks.json`.
+**The older app** (a WebView, up to Dec 2026) is still on phones that have not updated. It adds `window.ChurchHubApp`, so the
+website keeps that side: `version()`; `saveFile` / `saveFileBase64` for downloads; `listen` for the microphone;
+`googleSignIn` (Android's account picker gives an ID token for `signInWithCredential`, needs `googleWebClientId` in
+`firebase-config.js`); `unlockAvailable` / `unlock` (below); `window.churchHubBack()` lets its back button close a dialog first.
 
-## Who can see what – one place (`js/access.js`; tested by `tests/access.test.js`)
-Every list that says who may see or do what is kept in `js/access.js` (`Access`), and the rest of the app reads it:
-the kinds of access (`ROLES`, `RESTRICTED`; `Hub.ROLES` is the same object), What Pastors can do (`ABILITIES`, shown as
-`Hub.PASTOR_CAN`; `pastorTicks` picks the Senior Pastor's or the other Pastors' ticks for `Hub.can` and for `Store`'s
-`roles/{email}.can`), what attendees may do (`ATTENDEE_ROWS`, `attendeeCan`; `Msg.attendeeCan` is the same function), the
-kinds of access Settings → Who can see what chooses for (`TIERS`, `seesCare`) and Settings → Apps (`APPS`, `apps()`).
-`firestore.rules` and `tests/fake-firebase.js` can't load it: `tests/access.test.js` checks that their lists of roles,
-abilities and attendee choices still match.
-
-**New parts plug in here** (`PARTS`): each names its permissions `<part>.<what>` and who has each – kinds of person
-(`admin`, `pastor`, `rosters`, `kids`, `partner` = Church Partner access, `attendee`), a Pastor's tick (`ability`), or a
-**job** in that part (`JOBS`, e.g. `keepers`: chosen people, kept in `settings.keepers.<part>`; until chosen, the
-Administrators, the Pastors and `settings.rosterExtra` – decided 19 Nov 2026). `Hub.can('board.keep')` then answers by
-itself; no part keeps its own access settings. A part marked `soon` is a placeholder: its module, permissions, closed
-`firestore.rules` section and words are ready, but `Hub` never opens it and Settings → Apps doesn't offer it. Take `soon`
-off when it is built (and write its rules to match `PARTS`), as the Community board and the Marketplace were in 0.97.0.
-
-## Community board and Marketplace (0.97.0)
-Two parts (`board`, `market`), one way of being looked after: `js/community.js` (pure, tested: making, editing, keepers'
-decisions, what each person sees, renewing, reports, tidying, messages) and `js/community-ui.js` (the screens both share:
-Waiting for approval, decision dialogs, Keepers…, writing to the poster, report, renew, take down, photo shrinking).
-`js/mod-board.js` is the corkboard; `js/mod-market.js` the photo grid; `css/community.css` their look.
-Data: `board/{id}`, `market/{id}` (status waiting → live / change / declined; done = sorted or sold; `endsAt` in ms) and
-`marketPhotos/{id}` = `{ data: [up to 3 small JPEGs] }`, fetched only when a listing opens (`Store.listingPhotos`); the grid
-uses the listing's own tiny `thumb`. Store asks for them in `extras()` once switched on: keepers everything, everyone else
-`status == live`, `status == done` and their own. Messages to a poster are `kind: 'direct'` with `about` / `aboutId`
-(`firestore.rules` aboutItem). The latest 3 notices: Home (`homeCard`) and Me (`BoardUI.card`). POPIA: `docs/POPIA.md`.
-**Settings → Access and roles** (0.100.0) is drawn from this file: `Access.overviewKinds` and `Access.summary(kind, settings, share)` give one card per kind of person with what they see and can do in plain words, worked out from the same settings the rules read; then the jobs in one part (carers, Midweek Group leaders, keepers, librarians, `rosterExtra`, the Council), the contact-details and Care Groups grids, What Pastors can do and Attendees – each once. The old addresses `#/settings/attendees` and `#/settings/pastors` open it at that panel; the Senior Pastor without the Settings tick sees the cards and Attendees. The settings keys did not change (`seeOthers`, `seeCare`, `seeCareOwn`, `careOnPeople`, `pastorCan`, `seniorCan`, `seniorPastorId`, `attendeeCan`), so nobody gained or lost access and nothing needed moving across.
-
-## Contact details by role (Settings → Access and roles)
-The page had three panels (0.44; since 0.100 part of *Access and roles*, where the cards replace the first): *What each kind of access can do* (with who has it), *Other people's contact details* (a grid:
-rows = mobile, email, address, spouse; columns = Basic access, Roster coordinator, Children's ministry) and *Care groups* (a grid of
-what each may see). The last two save together by themselves (`data-autoscope`). Each choice has an "i" tip (`Hub.tip`).
-**Care group on a person's page** (`settings.careOnPeople`, Basic access): the "Care group member · …" tag on people's pages and in
-the directory, decided separately from the Care groups page (`seeCare` has 'member'); not set yet = follows `seeCare` as before.
-Either one makes `syncDirectory` put the groups (names only) on `directory/{id}.care` (`careForMembers` in `js/store.js`).
-
-`settings.seeOthers` = { member: [...], rosters: [...], kids: [...] } with any of mobile, email, address, spouse (name only when
-empty, the default). `Store` syncDirectory writes `directory/{id}` (name, photo + the member list) and `contacts/{id}`
-(address, spouse – if Roster coordinators or Children's ministry may see them) for adults with the "Church directory"
-consent; Settings → Save rewrites everyone (`Store.resyncDirectory()`). Screens use `PeopleParts.mayShare(p, field)` and
-`contactHtml(p, field)`: links for staff and leaders, `textPicture()` (a canvas image) for Church Partners.
-The same table has a **Care groups** tick for Roster coordinators and Children's ministry (`settings.seeCare`, see Care groups).
-
-## About (`js/mod-about.js`, `js/version.js`)
-For everyone, and can't be switched off. Shows the version and its date from `js/version.js`, the Android app's version
-(`ChurchHubApp.version()`), the church, the developer, and links to the privacy notice, the changelog and the code.
-Check for updates (also run once when the page opens) fetches `js/version.js?t=…` from the website without the browser's
-copy and compares the numbers; a newer one offers Update now (reload). In the Android app it also reads the newest app
-from GitHub's `android` release ("Church & Trellis for Android 1.0.16") and offers the download. The version line also shows
-the build id (the commit the site was made from) on a published site.
-
-## Publishing the website (`.github/workflows/publish.yml`, `tools/publish-site.js`; tested by `tests/versions.test.js`)
-The owner's guide is `docs/PUBLISHING.md`. The repository holds no fingerprints and only the release number, so pull requests don't
-clash over them; opened from the repository (developers, tests) the app runs as it is, with no build step. After every merge to main,
-**Publish the app** copies the repository (without `.git`, `.github` and `node_modules`) and makes in the copy:
-- **the version**: the repository's first two numbers when they are higher than the live site's (a new release, third number 0),
-  otherwise the live version with its third number plus one – so it is always higher than what phones have, also when an older commit
-  is published again. No live site yet (three times "not found"): the repository's version. The live site can't be read: it stops.
-  If the page is the same as the live one apart from `js/version.js` (a documents-only merge), the live version, date and time stay;
-- **the fingerprints**: `?v=` after every script, style and the icon in `index.html` (the first 10 characters of the file's SHA-256),
-  and the language files' in `js/file-versions.js`.
-It then checks its own work (`--check`) and hands the folder to GitHub Pages; if anything is wrong nothing is published. A site still
-published from a branch works too: `sw.js` asks the server each time for a script or style without a fingerprint.
-
-## Households and responsible adults
-Modelled on Planning Center (a child can live in several households) and ChurchSuite (responsible adults are separate from
-households). Pure rules in `js/households.js`, tested in `tests/households.test.js`.
-- **Household** = where someone lives (`families`). A child can be in more than one (`householdIds`); People → profile →
-  "Also lives in another household". Search on People finds people by household name too ("search by family").
-- **Parents, guardians and collection** (on a child's profile; Administrators, Pastors and Children's ministry): each link has
-  a relationship (Mother, Father, Parent, Step-parent, Legal guardian, Foster carer, Grandparent, Other relative, Trusted
-  collector) and three ticks: *can give consent* (POPIA s35: a parent or legal guardian), *primary contact*, *may collect*.
-  A collector who isn't in Church & Trellis is a name + phone. Consent for a child can only be recorded from an adult who can consent.
-  Adults see a "Responsible for" list; members can read only their own links.
-- **Not allowed to collect**: listed on the child's profile with a red bar; viewing it is audit-logged. Adding someone clears
-  their "may collect".
-- Links made automatically (on upgrade, from households, or from Elvanto's Primary/Spouse) start **unconfirmed**; Home shows a
-  to-do until a person checks them, and for children with nobody who can give consent.
-- **Upgrades**: modules may have `upgrade()`, run for Administrators after sign-in, once per `settings.dataVersion`:
-  2 renamed the categories Member → Partner and Visitor → Visiting Minister and linked existing children to their household
-  adults (unconfirmed); 3 renamed Partner → **Church Partner** (not to be confused with a partner in a couple) and moved
-  dates of death typed in front of names ("2024-08-22-Mike") into the date died; 4 moved ID numbers typed into names into
-  `idNumbers`. The *Member* access level (role) keeps its name.
-
-## Languages
-English, Afrikaans, isiZulu and isiXhosa for the screens members use (sign-in, Home, menus, the directory and my details,
-consent, My serving, serving together, away dates, my leave). Code wraps English text in `T('…')` / `TN(one, many, n)`;
-`js/i18n/<area>.js` holds one line per text with all four languages (one file per part of the app; `js/i18n.js` is the engine), plus month and day names for dates. `tests/i18n.test.js`
-finds every `T('…')` in the code and fails if a language is missing or a {part} is lost. The choice is kept per device
-(`Store.pref('lang')`), so it also works on the sign-in screen. Administrator-only screens stay English for now, as do the
-church's own words (categories, teams, services, kinds of leave, privacy notice) and the shared leave rules' messages.
-The isiZulu and isiXhosa were drafted by AI and need checking by fluent speakers.
-
-## Couples (spouses and partners)
-Who is married to whom is usually not typed in (Administrators and Pastors can choose it by hand – Edit details → Spouse or
-partner, `spouseId` on both people, taken first and certain wherever each lives): `Households.couples()` (`js/households.js`, tested) works it out from each household's
-living adults – a shared marital status (Married = spouses, Partner = partners; one may still be unrecorded), the same anniversary,
-surname, and age (a big age gap means parent and grown-up child). Households → "Couples to confirm" (Administrators and Pastors,
-as marital status is private) confirms a couple with one tap, which also records a missing marital status and copies a spouse's
-wedding anniversary (never for partners); each change is audited. Confirmed couples are kept on the household
-(`families.couples`: ["id1|id2"]), and "Not a couple" likewise (`families.notCouples`).
-
-## Duplicates
-`js/duplicates.js` (pure, `tests/duplicates.test.js`) scores two records: first name (exact, "known as", short forms such as
-Doug/Douglas, typing slips, initials), surname (exact, slips, part of a double-barrelled name), swapped names, email (Gmail dots
-and +labels ignored), mobile (+27 = 0), birthday and Elvanto ID. Contact details only count with a matching first name, because
-households share them; different birthdays, different Elvanto IDs, or an adult and a child mean different people.
-70+ = probably the same person, 45+ = possibly. People → Find duplicates is for Administrators and Pastors (both may change
-people). The Add / Edit window warns as each letter is typed (`Duplicates.live`): from two letters of each name it lists
-similar names (an unfinished name matches the start of a longer one, or a long form of a short name: "Timoth" → Tim), names
-that sound alike (Stephen/Steven, Pillay/Pillai) and "vd Merwe" = "van der Merwe"; an email or mobile already on someone
-else's record is shown right under that box whatever the names (only when typed or changed there, and only for those who may
-see everyone) – and so is one that *starts* like what has been typed so far: a mobile from 7 digits ("+27 82…" read as "082…"
-in the church's own country), an email from 6 characters (or 2 and an "@"), and a street address from a house number and 3
-letters (Rd/Road, St/Street… the same; people in the household chosen for this person left out). **Sensitivity** (`settings.dupSensitivity` 1–5, default 3; slider on Find duplicates, Administrators change it)
-moves the "possibly" and "similar" lines and, at 4–5, starts after one letter of the surname; 70+ and the rule that a different
-first name never counts stay the same at every level. A match of 70+ can't be saved unless they tick "I've checked: this is a
-different person". That, and "Not the same person", is kept on both people (`notSame: [ids]`, in their private details).
-**Same person: fix…** keeps one record (`Duplicates.mergeFields`: gaps filled, nothing overwritten, differences listed), moves
-consents, parent/guardian links, not-allowed-to-collect entries and (for Pastors) pastoral notes, and for Administrators also
-serving positions, roster turns, away dates, serving offers, together/apart groups and leave. The other record is retired
-(`active: false`, `mergedInto`), kept for the records and left out of lists and searches. A Pastor is asked to get an
-Administrator when the other record has rosters, leave or sign-in access, which only Administrators may change.
-
-## Wording: household (not "family")
-The screens say **household** for a `families` record (who lives together – Elvanto's "family"); "family" is used only in
-its everyday sense (serve with family, care for the family of someone who died). The collection and code keep the name `families`.
-
-## Advanced search (People → Advanced search)
-Like Elvanto's: filters (field, how to compare, value; + and −), Match *all* / *any* / *your own logic* ("(1 AND 2) OR NOT 3",
-AND before OR), columns to show (Name first, reorder, add), results sortable by column, Download (CSV). Pure rules in
-`js/people-search.js` (`tests/people-search.test.js`): text, choice, list, number, date (in the last/next N days–years,
-between…), birthday-style dates (next N days, in a month) and yes/no. The People module offers only fields the role may see:
-names, contact, household, category and date added for everyone with people access; serving (positions, teams, last/next
-serving) with rosters access; birthdays and age for Administrators, Pastors and Children's ministry; marital status, consent,
-status, staff for Administrators and Pastors; parents/guardians for Children's ministry; app access for Administrators.
-Medical and pastoral notes and collection restrictions are never searchable. People who left or died are only included when
-searching on Status, Date of death or Year of death. Downloads are audit-logged. Searches aren't saved yet (Phase 2: smart lists).
-Members have no advanced search. "Church at a glance" (Administrators) is closed until opened.
-Each filter has *Type to find a field…*, which narrows the field list as you type and picks the first match; text fields start
-on "contains". Church office notes are searchable (Administrators and Pastors).
-**Searching** (People, Households, and "Contains"): every word typed must appear, in any order – "andr pi" finds Andrew Pike
-(`Hub.matches`). Lists sort by first name, known as or surname (remembered per device).
-**Change selected…** (Administrators): tick people in the results, then one change for all of them – marital status, category,
-gender, Church Partner dates, or filling gaps (email or mobile → Unknown, household → a new one each). Children are left out of
-marital status, people who died out of category; each person changed is audit-logged, and **Undo** puts everyone back
-(and removes households it made). Long jobs show the turning cross (`Hub.busy`) until everything is saved.
-
-**Ask in your own words** (top of Advanced search; `js/ask.js`, `tests/ask.test.js`, `tests/app/ask.js`): a question in plain
-English, typed or spoken, is turned into the filters below (people – the same search, so the same role limits, ID-number look-up
-and audit) or into a list of services from the roster (date range, which services or time of day, gaps, a position nobody fills,
-a person serving – also at a morning and an evening service, or twice, on the same day). No outside service: a set of rules, so it
-shows **Understood as …** and any words it didn't understand rather than guessing; fields the role may not use are named and left
-out. The church's own words (Church Words, e.g. Parishioners) and its service names (10am, Memorial) are understood. "or" between
-two of the same kind becomes your own logic ("(1 OR 2) AND 3"). Dates without a year are this year, or next year when long gone
-or when the range runs past December. Each question is audit-logged. **Microphone**: the browser's speech-to-text (Chrome, Edge,
-Safari) or, in the Android app, Android's own speech window (`ChurchHubApp.listen(lang)` → `window.churchHubHeard(text)`);
-hidden where neither exists (e.g. Firefox). The words heard are only put in the box; nothing is recorded or kept.
-- **Change selected…** takes several changes at once (Add another change), each with its own value; one save per person,
-  one Undo for all. **App access** is one of them: people without an email address, children, people who have died and
-  your own access are left out (Store writes the access list, as for one person).
-
-## Partnership applications and name badges (`js/people/apply.js`; tests: `tests/app/partners.js`, `tests/rules.test.mjs`)
-- **What it takes to become a Church Partner** (`partnerInfo/requirements` = `{ text, link, name, type, data }`, fetched only
-  when shown, like the library policy): written with simple formatting (`js/richtext.js`), a link (e.g. a Google Doc) and/or
-  an attached file (at most 600 KB). Edited under Settings → Membership application by Administrators, Pastors with the
-  "settings" tick and the Senior Pastor (Rector); shown on Me to everyone who may apply, under "Do you think of … as your
-  home church?", above the Apply button.
-- **Apply** (Me → Become a Church Partner, `#/people/apply`): adults who aren't Church Partners (nor have died). The church's
-  form: about you (details from their record; ID number → `idNumbers`, given once by themselves), spouse, anniversary, children,
-  since when; faith (yes/no and how they came to faith); other church; membership class, Bible study, questions, serving; the
-  declaration and Contact details (directory). Saved in `partnerApps` as `waiting`; they can withdraw it.
-- **Review** (People → Partnership applications, `#/people/applications/<id>`, and a Home to-do): Administrators and Pastors.
-  **Accept** (date approved, approved by, note) → category Church Partner, `partnerSince`, Contact details consent
-  (`PeopleParts.partnerAgrees`). **Not now** sends a short reply. **Print** gives a clean copy (`#print-only`, the rest hidden).
-- **The declaration** is the church's (Administrators, at the foot of the list): general wording or REACH South Africa's, or
-  their own; `{church}` becomes the church's name. Settings: `partnerApp.declaration`.
-- **Documents to read**: an Administrator can mark an Archive document for the membership application. Store copies only
-  its title, date, link and optional file into `applicationDocuments`; signed-in applicants can read this limited copy and
-  its current file version, but cannot read the Archive record or its private notes. Replacing or unpublishing a file
-  makes its old version inaccessible. `firestore.rules` and `tests/fake-firebase.js` enforce the same boundary.
-- **Name badges** (People → Name badges, a Home to-do): "Make a name badge" when adding someone, or the button on their page
-  (`badgeWanted`, `badgePrinted` on their details). Printing uses the church's **Badge layout** (`js/badges.js`, pure and tested
-  by `tests/badges.test.js`; Administrators set it at People → Name badges → Badge layout, kept in `settings.badgeLayout`).
-  The default is the church's Google Doc – A4, 2 × 5 badges of 73.3 × 41 mm, 32 mm from the top and 20 mm from the left, 3 pt
-  lines; or Avery label sheets (L7160, L7163, L7165, L7173) or their own measurements: labels across and down, width,
-  height, top and left margins, gaps between columns and rows (0 = no gap: neighbours share one line), A4 or US Letter,
-  thick / thin / no lines. Each badge is placed in millimetres (`.lab`, `@page badges` / `badgesLetter`); names are sized to
-  fit (35 pt / 25 pt on a 41 mm badge, smaller for long names or small labels) in Open Sans. With no thick lines (label
-  paper) printing first asks which label to start at, for a partly used sheet. Print a test page numbers every label.
-  Mark as printed takes them off the list. From **Advanced search**, Administrators and Pastors print badges for the people
-  ticked (or everyone found), sorted by first name, on the same sheets (long names get a smaller size so they fit).
-- **Inviting people to apply**: from a person's page (Invite to become a Church Partner) or Advanced search (Invite … to apply).
-  The dialog leaves out Church Partners, children and people no longer at the church, names those without an email address,
-  and can give Basic access to those who can't sign in yet (Administrators, and Pastors who may give access). The email goes
-  through the church's email choice (Gmail or the computer's mail app, `Emails.makeSendUrl`); several people go in Bcc, with the
-  office address as To. Each invited person gets `partnerInvited` (the date) on their details, shown on their page.
-  The link is the site address + `#/people/apply`; `app.js` remembers it through signing in (pref `afterSignIn`, for a day).
-  The Partnership applications page has the QR code (`js/qr.js`, our own encoder – byte mode, level M, versions 1–10, checked
-  against segno in `tests/qr.test.js`), Copy the link, an A4 poster and a paper form with the same questions.
-- **Ticking people on the People list** (Administrators and the Senior Pastor; `canPick()` in `js/people/directory.js`):
-  every row has a tick box (the rest of the row still opens the person), with one to tick everyone shown. Ticks
-  (`state.pick`) stay through searches and filters; once someone is ticked a bar offers Add to name badges, Invite to
-  apply and (Administrators, as in Advanced search) Change selected…, which uses `bulkDialog(ids)` – the audit log says
-  whether a change came from the People list or Advanced search.
-- **Adding to name badges** from the People list or Advanced search (`addBadges`) puts people on the Name badges list
-  (`badgeWanted`), like "Make a name badge" on their page; the badges are printed together from People → Name badges.
-- **On the form, from the church** (Administrators, on Partnership applications): links to documents to read first
-  (`partnerApp.links` – the church's and the denomination's constitutions, statements of faith; https only) and an
-  optional declaration of loyalty (`partnerApp.loyalty`), which applicants must tick; both are on the paper form too.
-- **Birthday and "coming since"**: if the person has no birthday on record the form asks for it; a South African ID
-  number fills it in (`Countries.birthFromId`: YYMMDD and the check digit). Under 18 can't send. The application keeps
-  `birthDate` and `since`; on Accept they are copied to the person's details (`birthDate` if empty, `attendingSince`),
-  which can also be edited (Edit details → Coming to the church since) and searched.
-
-## When someone dies
-Administrators and Pastors use **Record a death** on the person's profile (date, optional funeral date, optional pastoral note,
-and "change spouse to Widowed" for a married spouse in the same family). The person stays on the records as category *Deceased*
-(`deceasedAt`, key dates "Died" / "Funeral"), leaves the directory, and is skipped by the roster engine (not active).
-Administrators then finish it (automatically if they recorded it, otherwise from their to-do list): off future rosters, teams,
-serving groups and away dates; future leave cancelled; sign-in removed; their parent/guardian links and collection restrictions removed. Past serving and leave stay. Pastors get
-"Care for the family of …" on their to-do list for 8 weeks. "Recorded by mistake?" undoes it (teams and rosters must be re-added).
-The date of death and funeral can be corrected later in Edit details. Home only asks to finish a death when something is
-left to undo, so people who died before they came into Church & Trellis (e.g. from Elvanto) aren't a to-do; People → **Deceased**
-lists everyone who has died. **Late spouse**: recording a death remembers it on the widowed spouse (`lateSpouseId`), whose
-page then says "Was married to …" (and the reverse). Administrators can set it in Edit details (someone who died, a name, or
-nobody) and get suggestions under People → **Late spouses** (`Households.lateSpouseSuggestions`: same household, wedding
-date, email, phone, surname and age; "Not a couple" is remembered as `notLateSpouse`).
-Later phases must leave deceased people out of messages, birthday reminders and anniversaries.
-
-## Elvanto's unavailable dates → Church & Trellis (until switch-over)
-`MODE=read` of the robot (nightly 03:07, `.github/workflows/elvanto-robot.yml`; only if `settings.elvanto.read`) reads the whole
-Unavailable Volunteers list (all pages) – each row's name and dates, never the reason – with `readRows`/`datesIn` in
-`robot/robot.js` (tested), and writes `elvantoFound/unavailable` = { readAt, entries: [{ name, from, to, fromLeave }], rows,
-unread, pages } (robot writes only those fields; Administrators read/delete). Import → *Unavailable dates from Elvanto*
-matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname, First", several/no match → choose) and adds
-`blockouts` with `source: 'elvanto'`; entries made for leave (note "Church & Trellis …"/"Leave Manager …") count as already there.
-
-## Offline (view only, except everyday changes that wait – 0.127.0)
-- **Files** (`sw.js`): every file Church & Trellis uses (its own, the Firebase library, the font) is fetched fresh when online and a
-  copy kept; offline – or after 7 seconds on a weak signal – the copy is used. One copy per file (without `?v=`). On the published site each file's `?v=` is a fingerprint of its contents (see "Publishing the website"), so a release downloads only the files that changed; a script or style without one is asked of the server each time. `keepFiles()`
-  in `js/app.js` tells it what the page loaded, and every help page (`docs/help/*.md`, about 55 KB once), so the first visit is already kept and Help answers offline (matching pages as they are; the AI needs the internet). Not intercepted: the database, sign-in, and
-  anything fetched with `cache: 'no-store'` (About → Check for updates).
-- **Data** (live mode, `js/store.js`): Firestore's offline copy (`enablePersistence`, shared between tabs). Offline, the
-  sign-in comes from Firebase Auth's own storage and the access list from the copy, so Church & Trellis loads as usual. Wiped
-  (`wipe()`: terminate, `clearPersistence`, open again) at sign-out, when the access list says they have no access, and when
-  another email address's copy is still there (`church_hub_offline_owner:<projectId>`).
-- **One church's names** (0.160.15; Gemini review 2026-12-19, item 1): everything `js/store.js` keeps on the device for one church
-  carries its project id – `here(base)`, which asks `Church.key` (`js/church.js`, the list is `Church.PER_CHURCH`) – so two churches
-  signed in on one browser with the same email never share waiting changes, sync cursors or the rest, and sign-out and the wipes clear
-  only this church's names. The demo keeps the old names. Kept for the whole device on purpose: `church_hub_signin_email`,
-  `church_hub_shared_computer`, `Store.pref` (display choices) and the once-a-day update check. Names from before (no church in them)
-  belong to the church the device was on when this version first opened (`church_hub_keys_owner`, or `@built-in`), and are moved
-  only on that church's page, before anything reads them (`Church.moveOldKeys`; waiting changes are joined by record: one entry for each record, and when the same record is in both
-  lists the new list's entry is kept – `Church.joinWaiting`).
-- **Hidden offline** (`js/app.js`): `ONLINE_ONLY` (Usage, Import, Subscription) leaves the menu, Home and All apps while offline (`opens()`), and the router sends a typed address home; "View as" (`viewAsOffered`), About → Updates, Archive previews and the Library's View / Info button are not drawn offline; the microphone and the AI already were.
-- **Changes that wait** (0.127.0, `docs/OFFLINE-SAVING-PLAN.md`): `blocked(c, obj)` lets a change through offline when
-  `Offline.mayWait(c, obj, me)` (stage 1: away dates, roster replies, messages, leave requests, event sign-ups, one's own details).
-  `write()` / `del()` then put it on the device's list (`queue`, kept in `localStorage` per church and sign-in, `church_hub_waiting:<projectId>:<email>`)
-  with the record as last seen (`known`) instead of handing it to Firestore; `rebuild()` lays the list over `raw` (`overlaid`) so the
-  screens show it. Back online (`online` event, or loading with a list), `sendWaiting()` fetches each record fresh and merges box by
-  box (`Offline.merge`); a box both changed differently is a clash, settled in the app's "Someone else changed this too" window
-  (`Store.onClash`; closing it keeps theirs); a refusal stays on the list ("couldn't be sent", `Store.dropWaiting`). Signing out
-  clears the list (the app warns). **Shared or public computer** (`Store.setSharedComputer`, the tick box at sign-in, remembered on
-  the device): no `enablePersistence`, sign-in kept for the browser session only, no list – view-only offline, as before.
-- **View-only** otherwise: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every other save as it does
-  for "View as", with one message every few seconds. Audit entries and "read" marks are still queued and sent later.
-  `js/app.js` shows the notice (`.offline-bar`) and redraws when the connection changes.
-- The demo works offline as it always did (saved in the browser).
-- Tests: `tests/app/offline.js` (the other parts block the service worker).
-
-
-## Fingerprint and face unlock (0.154.0; in the Android app 0.154.4; `js/biolock.js`, `js/app.js` "bio…", `css/biolock.css`, `android/…/AppLock.java`)
+## Fingerprint and face unlock (0.154.0; in the older Android app 0.154.4; `js/biolock.js`, `js/app.js` "bio…", `css/biolock.css`)
 - **What:** an optional lock on one phone or computer for someone already signed in. No server, no change to `firestore.rules`, `robot/` or Firebase. It is not a sign-in: a passkey sign-in on a new device needs a server check (Cloud Functions, the paid plan) and is on `docs/ROADMAP.md`.
 - **How:** the browser's WebAuthn. `BioLock.device.available()` (`isUserVerifyingPlatformAuthenticatorAvailable`) decides whether to offer it at all; `create()` makes a platform credential (`userVerification: 'required'`, `residentKey: 'discouraged'`, no attestation, the page's own host as relying party – an IP address leaves it out – a random challenge made in the browser and a random user handle that is not the person's id; its name is `BioLock.LOCK_NAME`, "Church & Trellis lock", nothing about the person); `verify()` calls `get()` with that credential id in `allowCredentials` (`transports: ['internal']`, so no "use another phone" QR code) and accepts only an answer whose authenticator data has the user-verified flag. **Where the phone keeps its key:** Android Chrome keeps a `discouraged` credential on that phone; on iPhone, iPad and Mac the built-in authenticator is Apple's Passwords (iCloud Keychain), which Apple syncs across the person's own Apple devices – so "stays on this phone" is not said, the words say what is true (`docs/POPIA.md`). When the record is removed, `BioLock.device.signalGone(id)` tells the browser the key is no longer used (`signalUnknownCredential`, Chrome 132+, Safari 26+; never throws, never waits). There is no server to check the signature, so it is a gate on the app, not a proof: the honest limit (a lock, not a vault) is on the help page.
-- **In the Android app** (a WebView has no WebAuthn, so the same lock asks Android instead): `window.ChurchHubApp.unlockAvailable()` (true on Android 10 and newer with a fingerprint, face or screen lock set up) and `ChurchHubApp.unlock(token, title, subtitle)` (`MainActivity.Bridge`) open Android's own `BiometricPrompt` (`AppLock.java`: Android 11 and newer `setAllowedAuthenticators(BIOMETRIC_WEAK | DEVICE_CREDENTIAL)`, Android 10 `setDeviceCredentialAllowed(true)`, so a fingerprint or face with the screen lock as the way in; one class of its own so older phones never load it). It answers later through `window.churchHubUnlocked(token, result)` – `ok`, `cancel`, `none` or `error` (`BioLock.appFailure` turns each into an error `BioLock.failure` already understands, so the words are the browser's). `BioLock.device` chooses (`viaApp()` = both functions exist): `create()` / `verify()` ask the app and `create()` resolves `BioLock.APP_ID` (`'android-app'`) where a browser resolves a credential id; there is **no key** in the app, and the app keeps nothing. An app from before this has neither function, so `env().webview` stays true and Me shows its one line; an Android 9 or older phone (or none set up) answers `unlockAvailable() === false` and Me shows nothing. The page's words (`T('Church & Trellis is locked')`, `T('Keep it private on this phone')`) are passed as the window's title, so Android's window speaks the church's language. `MainActivity` also calls `window.churchHubAway()` before `onPause` and `window.churchHubReturn()` in `onResume` (`bioAway` / `bioBack`, both safe to call twice) so the cover does not depend on the page being told it was hidden. Needs the ordinary `USE_BIOMETRIC` permission. A question the app never answers times out after two minutes (`device.askApp`). The Java can't be built here; GitHub's "Build Android app" check on the pull request is what compiles it, and `tests/biolock.test.js` keeps the names on both sides in step.
+- **In the older Android app** (the new one is the browser, so it uses WebAuthn as above; the older one is a WebView, which has no WebAuthn, so the same lock asks Android instead): `window.ChurchHubApp.unlockAvailable()` (true on Android 10 and newer with a fingerprint, face or screen lock set up) and `ChurchHubApp.unlock(token, title, subtitle)` (`MainActivity.Bridge`) open Android's own `BiometricPrompt` (`AppLock.java`: Android 11 and newer `setAllowedAuthenticators(BIOMETRIC_WEAK | DEVICE_CREDENTIAL)`, Android 10 `setDeviceCredentialAllowed(true)`, so a fingerprint or face with the screen lock as the way in; one class of its own so older phones never load it). It answers later through `window.churchHubUnlocked(token, result)` – `ok`, `cancel`, `none` or `error` (`BioLock.appFailure` turns each into an error `BioLock.failure` already understands, so the words are the browser's). `BioLock.device` chooses (`viaApp()` = both functions exist): `create()` / `verify()` ask the app and `create()` resolves `BioLock.APP_ID` (`'android-app'`) where a browser resolves a credential id; there is **no key** in the app, and the app keeps nothing. An app from before this has neither function, so `env().webview` stays true and Me shows its one line; an Android 9 or older phone (or none set up) answers `unlockAvailable() === false` and Me shows nothing. The page's words (`T('Church & Trellis is locked')`, `T('Keep it private on this phone')`) are passed as the window's title, so Android's window speaks the church's language. `MainActivity` also calls `window.churchHubAway()` before `onPause` and `window.churchHubReturn()` in `onResume` (`bioAway` / `bioBack`, both safe to call twice) so the cover does not depend on the page being told it was hidden. Needs the ordinary `USE_BIOMETRIC` permission. A question the app never answers times out after two minutes (`device.askApp`). Its Java is no longer in the repository; `tests/biolock.test.js` checks that the page's side is still there.
 - **On the device (`localStorage`, `church_hub_biolock`):** `{ v, id, on, last, away }`, and `church_hub_biolock_asked` = `no` after "No thanks". `BioLock.forget(localStorage, why)` removes it: `Store.wipe()` (every sign-out and a changed owner), `Store.setShared(true)` (the shared-or-public-computer tick; it also clears the "no"), `Store.purge()` of the signed-in person or someone on their sign-in, `signoutyes`, and "off" on Me. Never written on a shared or public computer (`BioLock.turnOn`, `say`). `Store.pref` is not used, because prefs survive sign-out.
 - **When it locks (`BioLock.shouldLock`, `shouldLockIdle`):** a cold start (`bioStart`, the first time the person is `ready` in a page's life); **the moment the page goes to the background** (`visibilitychange` to hidden, `pagehide`: `bioAway` puts the layer up without asking the phone, so nothing of the church's page shows in the "recent apps" picture), and when it comes back (`bioBack`) either the cover goes silently (inside the time away: now, 1, 5, 15 minutes) or the phone is asked; and **a computer left in view**: no touch, key, mouse move or scroll for the chosen time, never less than 5 minutes (`BioLock.idleMs`; one `setTimeout` re-armed to the time left, `bioIdleArm`; the first touch after a sleep also checks, `bioTouched`; nothing is written anywhere). Not while the phone's own prompt has the page hidden (`bioBusy`), not signed out, in the demo or on a shared computer. **"View as" is locked like anything else** (an Administrator viewing as a member is looking at the church's real records).
 - **The lock is a layer (`#biolock`, z-index 3000, above everything else in `css/` and `js/` – the highest is 2001; `tests/biolock.test.js` checks it), not a page, and it closes nothing:** `#app` and `#modal` are made `inert`, and `body.bio-locked > :not(#biolock)` (with its descendants) is `visibility: hidden !important` – and `display: none` in print – so a window or a note that opens by itself while locked (the "Someone else changed this too" question when the phone is back online) cannot be seen or pressed. Escape, the browser's Back (`guardBack`'s `popstate`) and `churchHubBack` change nothing underneath while locked. A window that was open (and what was typed in it) is still there after unlocking, and so is a box on the page itself: unlocking does not redraw the page (`bioStale`: only when the device's answer came while it was locked). "Use another way to sign in" draws the usual sign-out question **on the lock itself** (`bioAskOut`; Cancel keeps it locked) and signing out removes the lock and the record.
-- **Where it shows:** Me → My details, `Hub.bioCard()` (nothing where the device can't do it, one line only in an Android app from before the lock – `window.ChurchHubApp` without `unlock` – and hidden on a shared computer, in the demo and in "View as" – the card and the offer, not the lock); Home, one card until "Switch it on" or "No thanks" (`bioOffer`).
-- **Tests:** `tests/biolock.test.js` (the rules, and that the page and `MainActivity` / `AppLock` use the same bridge names); `tests/app/biolock.js` (Chrome's virtual authenticator over the DevTools protocol, and a stand-in for the Android app's bridge: `session(… { app: { lock: true } })` in `tests/app.test.js`).
+- **Where it shows:** Me → My details, `Hub.bioCard()` (nothing where the device can't do it, one line only in an older Android app from before the lock – `window.ChurchHubApp` without `unlock` – and hidden on a shared computer, in the demo and in "View as" – the card and the offer, not the lock); Home, one card until "Switch it on" or "No thanks" (`bioOffer`).
+- **Tests:** `tests/biolock.test.js` (the rules, and that the page still has its side of the older app's bridge); `tests/app/biolock.js` (Chrome's virtual authenticator over the DevTools protocol, and a stand-in for the Android app's bridge: `session(… { app: { lock: true } })` in `tests/app.test.js`).
 
 ## Download only what changed (roadmap 032 – 0.128.2)
 - **Why:** the free Spark plan allows 50,000 records read a day. Firestore resumes a live list cheaply only within about 30 minutes;

@@ -232,5 +232,66 @@ console.log('How often at each service (per-service-frequency-design.md section 
   ok(same(cAll, { all: 4, weekly: 2, monthly: 1, backup: 0, resting: 1 }) && S.fillCount(fc, reader, s8).resting === 2, '26: …for any service, by the most often they serve; without a day a dated break counts');
 }
 
+console.log('Serving less, at once (step B1b)');
+{
+  const LESS = require('./fixtures/serving-less.js'), bad = LESS.filter(c => S.eases(c[2], c[1]) !== c[3]);
+  ok(!bad.length && LESS.length > 30, 'eases: ' + LESS.length + ' changes, the same list the security rules answer (tests/rules-rostering.mjs)' + (bad.length ? ' – wrong: ' + bad.map(c => c[0]).join('; ') : ''));
+  ok(!S.eases(null, {}) && !S.eases({ frequency: 'monthly' }, null), 'eases: never without a record');
+  const T8 = '08:00', T10 = '10:00', T17 = '17:00', day = '2027-02-01', pos = { id: 'read', teamId: 'word', name: 'Reading' }, two = { id: 'keys', times: [T8, T10] };
+  const k = (frequency, times, at, pause) => Object.assign({ id: 'p1_read', personId: 'p1', positionId: 'read', frequency, times: times || [] }, at ? { at } : {}, pause ? { pause } : {});
+  const j = x => JSON.stringify(x), cut = (rec, want, open) => S.split(rec, pos, {}, want, day, open);
+  // the fix: dropping a service never raises the word on the record
+  const was = k('monthly', [T8, T17], { [T17]: 'weekly' }), dropped = S.tidy(Object.assign({}, was, { times: [T17] }), pos, {}, day);
+  ok(dropped.frequency === 'monthly' && S.eases(dropped, was), 'tidy: monthly at 8am with weekly at 5pm on its own line, 8am dropped: the word on the record stays monthly, so it serves less');
+  ok(S.tidy(k('weekly', [T8, T17], { [T8]: 'monthly', [T17]: 'weekly' }), pos, {}, day).frequency === 'monthly', 'tidy: …and it still goes down to the least often of the lines');
+  // split
+  let x = cut(k('weekly', [T8, T10]), { frequency: 'monthly', times: [T10] });
+  ok(x.save && x.save.frequency === 'monthly' && j(x.save.times) === j([T10]) && !x.ask.length, 'split: less often at fewer services is all saved at once');
+  x = cut(k('monthly', [T10]), { frequency: 'weekly', times: [T10] });
+  ok(!x.save && j(x.ask) === j([{ slot: 'any', frequency: 'weekly' }]), 'split: more often is one request, for the shared group');
+  x = cut(k('monthly', [T8, T10]), { frequency: 'monthly', times: [T10, T17] });
+  ok(j(x.save.times) === j([T10]) && j(x.ask) === j([{ slot: T17, frequency: '' }]), 'split: one service dropped (now) and one added (a request)');
+  x = cut(k('weekly', []), { frequency: 'monthly', times: [], at: { [T17]: 'weekly' } });
+  ok(x.save.frequency === 'monthly' && j(x.save.times) === '[]' && j(x.ask) === j([{ slot: T17, frequency: 'weekly' }]), 'split: the others less often (now), 5pm with its own how often (a request)');
+  x = cut(k('monthly', [T8, T17], { [T17]: 'monthly' }), { frequency: 'quarterly', times: [T8, T17], at: { [T17]: 'weekly' } });
+  ok(x.save.frequency === 'quarterly' && x.save.at[T17] === 'monthly' && j(x.ask) === j([{ slot: T17, frequency: 'weekly' }]), 'split: each service on its own – one less (now), one more (a request)');
+  x = cut(k('monthly', [T8], { [T8]: 'monthly' }), { frequency: 'weekly', times: [T8, T10], at: { [T8]: 'monthly' } });
+  ok(!x.save && j(x.ask) === j([{ slot: T10, frequency: 'weekly' }]), 'split: never a request for the shared group when every service has its own line');
+  x = cut(k('monthly', [T8]), { frequency: 'weekly', times: [T17] });
+  ok(!x.save && j(x.ask) === j([{ slot: '', frequency: 'weekly', times: [T17] }]), 'split: every service swapped for another is one request for the whole choice; nothing changes before the yes');
+  x = cut(k('break', [T10]), { frequency: 'monthly', times: [T10] });
+  ok(!x.save && j(x.ask) === j([{ slot: '', frequency: 'monthly', times: [T10] }]) && S.tidy(S.applyChange(k('break', [T10]), pos, x.ask[0]), pos, {}, day).pause === undefined, 'split: a record with the old word “break” can only ask, and a yes ends that break');
+  x = cut(k('sometimes'), { frequency: 'quarterly', times: [] });
+  ok(x.ask.length === 1 && !x.save, 'split: …and so can one with a word nobody knows');
+  x = cut(k('', [T10]), { frequency: 'monthly', times: [T10] });
+  ok(x.save && x.save.frequency === 'monthly' && !x.ask.length, 'split: a record with an empty word is every 2 weeks, so monthly is saved at once');
+  x = cut(k('monthly', [T10]), { frequency: 'weekly', times: [], at: { [T17]: 'weekly' } }, true);
+  ok(x.save && x.save.at[T17] === 'weekly' && !x.ask.length, 'split: where anyone may join, everything is saved');
+  x = S.split(k('monthly', [T8, T10]), two, {}, { frequency: 'monthly', times: [] }, day);
+  ok(!x.save && !x.ask.length && !x.touched.length, 'split: every service of the position, by name or as [], is the same choice');
+  x = S.split(k('weekly', [T8, T10]), two, {}, { frequency: 'monthly', times: [] }, day);
+  ok(j(x.save.times) === j([T8, T10]) && S.eases(x.save, k('weekly', [T8, T10])), 'split: a list of services never becomes “every service” by itself');
+  x = cut(k('monthly', [T10]), { frequency: 'monthly', times: [T10], pause: { [T10]: '2027-03-31' } });
+  ok(x.save && x.save.pause[T10] === '2027-03-31' && !x.ask.length, 'split: a break is saved at once');
+  x = cut(k('monthly', [T10], null, { '*': '' }), { frequency: 'weekly', times: [T10], pause: {} });
+  ok(x.save && !x.save.pause && x.save.frequency === 'monthly' && x.ask[0].slot === 'any', 'split: back from a break and more often – back now, the rest is a request');
+  // Whatever is wanted: what is saved at once is always less, and after a yes to everything nobody serves anywhere they didn't ask for, or more often
+  const words = ['weekly', 'fortnightly', 'monthly', 'quarterly', 'emergency'], sets = [[], [T8], [T10], [T17], [T8, T10], [T10, T17], [T8, T17], [T8, T10, T17]];
+  const all = r => r.times.length ? r.times : [T8, T10, T17], often = (r, id) => words.indexOf((r.at || {})[id] || r.frequency);
+  let seed = 7, wrong = ''; const pick = a => a[(seed = (seed * 48271) % 2147483647) % a.length];
+  const one = () => { const t = pick(sets), at = {}; (t.length ? t : [T8, T10, T17]).forEach(id => { if (pick([0, 0, 1])) at[id] = pick(words); }); return S.tidy(k(pick(words), t, at), pos, {}, day); };
+  for (let i = 0; i < 4000 && !wrong; i++) {
+    const rec = one(), want = one(), y = S.split(rec, pos, {}, want, day), now = y.save || rec;
+    if (y.save && !S.eases(y.save, rec)) wrong = 'saved more ' + j([rec, want, y.save]);
+    if (y.ask.some(q => q.slot === 'any') && all(now).every(id => (now.at || {})[id])) wrong = 'asked for a shared group that isn’t there ' + j([rec, want, y]);
+    const end = y.ask.reduce((r, q) => S.tidy(S.applyChange(r, pos, q), pos, {}, day), now);
+    if (all(end).slice().sort().join() !== all(want).slice().sort().join()) wrong = 'other services than asked for ' + j([rec, want, y, end]);
+    all(end).forEach(id => { if (often(end, id) < often(want, id) && often(end, id) < often(rec, id)) wrong = 'more often than asked at ' + id + ' ' + j([rec, want, y, end]); });
+  }
+  ok(!wrong, 'split: 4,000 made-up changes – what is saved always serves less, and a yes to every request gives the services asked for, never more often' + (wrong ? ' – ' + wrong : ''));
+  ok(S.shortly(k('monthly', [T8, T10]), pos, {}, day) === 'Monthly' && S.shortly(k('monthly', [T10], null, { '*': '' }), pos, {}, day) === 'Taking a break' && S.shortly(was, pos, {}, day) === 'Monthly, at 8am · Weekly, at 5pm', 'shortly: one word for a simple record, every line for the rest');
+  ok(S.wholeBreak(k('break'), day).until === '' && S.wholeBreak(k('monthly', [], null, { '*': day }), day).until === day && S.wholeBreak(k('monthly', [], null, { '*': '2027-01-31' }), day) === null && S.wholeBreak(k('monthly', [], null, { [T8]: '' }), day) === null, 'wholeBreak: the position’s break, until its last day');
+}
+
 if (fails) { console.log('\n' + fails + ' serving test(s) FAILED'); process.exit(1); }
 console.log('\nAll serving tests passed');

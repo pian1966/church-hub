@@ -55,7 +55,7 @@ module.exports = async function (ctx) {
   await finish(s);
 
   /* ---------- an Administrator: Settings keeps only the regular times ---------- */
-  s = await session('linda.pillay@example.com', seed(d => { d['rosterConfig/main'] = { draftsOn: true }; d['assignments/aSam'].state = 'published'; d['assignments/aDraft'] = { serviceId: 'dBusy', positionId: 'door', personId: 'p14', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' }; }));
+  s = await session('linda.pillay@example.com', seed(d => { d['rosterConfig/main'] = { draftsOn: true }; d['assignments/aSam'].state = 'published'; d['skills/p14_door'] = { personId: 'p14', positionId: 'door', frequency: 'monthly', times: [] }; d['assignments/aDraft'] = { serviceId: 'dBusy', positionId: 'door', personId: 'p14', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' }; }));
   await s.go('settings/services'); await s.page.waitForSelector('#st-dates');
   check(!!(await s.page.$('#sl-time')) && !(await s.page.$('#sv-slot')) && !(await s.page.$('#sp-name')), 'Settings → Church Services keeps the regular times; the dates have moved');
   await s.page.click('#st-dates a'); await s.page.waitForSelector('.date-row');

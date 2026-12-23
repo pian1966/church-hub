@@ -386,6 +386,10 @@ nobody connects a Google account, and what is in the meeting or the document sta
   sign-out, when the device's copy is wiped, on a deletion request and when "shared or public computer" is ticked. From step 2b
   (0.159.4) none of these notes is written to the database any more, and the database refuses them; notes stored before stay until
   they are deleted, like any message.
+- Places that no longer match (0.161.0; `Store.clearDrafts`, `Notes.unmatched`): when someone stops serving, drops a service or takes a break, the roster
+  team's own phones say so ("… stopped serving as Reader · 2 draft places cleared"), worked out from records they already read. Never why, and nothing is
+  written for it. How many drafts a device cleared is kept on that device for 14 days: record numbers and counts, no names; wiped at sign-out like
+  the rest. The clearing itself is one line in the audit log. A break's last day is seen by the roster team and the department's leaders: it is not a reason.
 - To do: how long messages are kept (ROADMAP) – until then Administrators, Pastors and senders can delete them.
 
 ## Leadership groups (the Council, elders, leaders)

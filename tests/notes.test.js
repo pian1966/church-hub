@@ -148,6 +148,19 @@ console.log('May be overcommitted');
   ok(N.work({}, Date.now()).notes.length === 1 && N.work({ over: null }, Date.now()).notes.length === 0, 'the screens can supply it (Notes.provide); an explicit answer of none wins');
 }
 
+console.log('Places that no longer match (the church office; step B1b)');
+{
+  const at = Date.parse('2027-03-08T07:00:00Z'), base = { personId: 'p02', positionId: 'read', why: 'stopped', slots: ['10:00'], cleared: 2, stay: 1, look: 0, at, last: '2027-04-04' };
+  const d = { me: 'p05', nameOf: id => ({ p02: 'Thandi Mokoena' })[id], posName: () => 'Reader', slotNames: ids => ids.map(x => ({ '10:00': '10am', '17:00': '5pm' })[x]) }, one = o => N.unmatched(Object.assign({}, d, { items: [Object.assign({}, base, o)] }), Date.now())[0];
+  const n = one();
+  ok(n.body === 'Thandi Mokoena stopped serving as Reader · 2 draft places cleared · 1 published place stays until they say they can’t make it', 'the line: who stopped, what was cleared, what stays – without guessing he or she');
+  ok(n.id === N.unmatchedId(base, 'p05') && n.id === 'um_p02_read_stopped_20270404_p05' && n.local === true && n.about === 'unmatched' && n.to.join() === 'p05' && n.fromId === 'robot' && n.createdAt === '2027-03-08 07:00', '…one note for the reader, from Church & Trellis, dated when it happened');
+  ok(one({ why: 'service', slots: ['10:00', '17:00'], cleared: 1, stay: 0, look: 2 }).body === 'Thandi Mokoena no longer serves as Reader at 10am, 5pm · 1 draft place cleared · 2 draft places to look at' && one({ why: 'break', cleared: 0, stay: 3 }).body === 'Thandi Mokoena is taking a break from Reader · 3 published places stay until they say they can’t make it', '…a service dropped, and a break; only the parts that have something to say');
+  ok(one({ last: '', stay: 0 }).id !== n.id && one({ why: 'break' }).id !== n.id && one({ cleared: 5 }).id === n.id, 'deleted once, it stays away – until something else happens');
+  ok(!N.unmatched(Object.assign({}, d, { items: [] }), 0).length && !N.unmatched(Object.assign({}, d, { me: '', items: [base] }), 0).length && N.unmatched(Object.assign({}, d, { items: Array.from({ length: 50 }, (_, i) => Object.assign({}, base, { personId: 'p' + i })) }), 0).length === 30, 'nothing to say, or nobody reading: no note; never more than 30');
+  N.provide('over', () => null); ok(N.work({ unmatched: Object.assign({}, d, { items: [base] }) }, Date.now()).notes.some(m => m.about === 'unmatched') && !N.work({}, Date.now()).notes.length, 'Store hands it over only on the church office’s phones (noteData)');
+}
+
 console.log('The Leave Manager check (Administrators and the Rector)');
 {
   const d = { me: 'p01', n: 3, day: '2027-03-08', at: '2027-03-08T04:41:00.000Z' };

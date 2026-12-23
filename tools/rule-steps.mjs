@@ -23,6 +23,8 @@
  * O, P and Q were added by one-shape-notes-1 (docs/architecture/handover/one-shape-notes-design.md), which sends their addresses through
  * pettyRef and writes the "no words" check (bare) and today's date (dayOf) once: a pastoral care "help" note and a message to the librarians
  * from someone under 18, each from the fourth person on one sign-in, and the robot's "can you take this place" note.
+ * SA to SC (a person serving less at once, stopping, and asking to serve more at one service; the fourth on one sign-in) were added by
+ * per-service-frequency-data (docs/architecture/handover/per-service-frequency-design.md 6.3).
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -103,6 +105,9 @@ const lineupDoc = more => Object.assign({ kind: 'lineup', name: 'Band A', teamId
   seats: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'].map(id => ({ id, p: 'tp1', n: id.toUpperCase() + '.' })), times: ['10:00'], every: 'fortnightly', weeks: '', ifAway: 'standin', leaderId: 'm1', order: 1, note: '' }, more);
 const batch = (d, ops) => { const b = d.batch(); ops.forEach(([k, p, x]) => k === 'set' ? b.set(d.doc(p), x) : k === 'update' ? b.update(d.doc(p), x) : b.delete(d.doc(p))); return b.commit(); };
 
+// A person's serving record (SA to SC): seven services, six of them with their own "how often"
+const SLOTS7 = ['08:00', '10:00', '12:00', '15:00', '17:00', '19:00', '20:00'];
+const serveRec = f => ({ personId: 'q4', positionId: 'spos', frequency: f, times: SLOTS7, at: Object.fromEntries(SLOTS7.slice(1).map(k => [k, f])), createdAt: today, updatedAt: today });
 // The Library (Z): the review and its item's score go in one write, the score as a merge (which batch() above doesn't do)
 const inc = n => firebase.firestore.FieldValue.increment(n);
 const reviewOf = (pid, name, stars, more) => Object.assign({ bookId: 'bk2', personId: pid, name, stars, text: 'A good read', agreed: true, notice: 1, at: at(), hidden: false }, more);
@@ -223,6 +228,17 @@ const PATHS = [
   { id: 'W', what: 'the fourth person on one sign-in ticks "more than one service a day" on their own record (and takes themselves off happy to cover)', anchor: ['match /people/{id}', '      allow update: if (manager()'],
     seed: () => Object.assign(base(), { 'people/q4': P('Di', 'Four', { serveDouble: true, noCelebrate: true }) }),
     run: db => db('four@example.com').doc('people/q4').update({ serveMany: true, serveDouble: false, updatedAt: '2026-12-18 09:00' }) },
+  // Serving less at once (per-service-frequency-data): the dearest record there may be – six services with their own "how often" and seven
+  // breaks, the last line looked at the one that decides – and one request about a service, with the shape check
+  { id: 'SA', what: 'the fourth person on one sign-in serves less in a position where someone looks first: six services with their own how often, seven breaks', anchor: "      allow update: if (anyone() && resource.data.personId in myIds() && ownChange(",
+    seed: () => Object.assign(base(), { 'teams/sdept': { name: 'Readings' }, 'positions/spos': { teamId: 'sdept', name: 'Reading' }, 'skills/q4_spos': serveRec('weekly') }),
+    run: db => db('four@example.com').doc('skills/q4_spos').update({ frequency: 'monthly', times: SLOTS7, at: serveRec('monthly').at, pause: Object.fromEntries(SLOTS7.map(k => [k, '2027-03-31'])), updatedAt: today, _at: at() }) },
+  { id: 'SB', what: 'the same person stops serving there (their record, and the note other phones read)', anchor: ['match /skills/{id}', '      allow delete: if rosterer()'],
+    seed: () => Object.assign(base(), { 'teams/sdept': { name: 'Readings' }, 'positions/spos': { teamId: 'sdept', name: 'Reading' }, 'skills/q4_spos': serveRec('weekly') }),
+    run: db => batch(db('four@example.com'), [['delete', 'skills/q4_spos'], ['set', 'goneStaff/skills~q4_spos', { c: 'skills', id: 'q4_spos', _at: at() }]]) },
+  { id: 'SC', what: 'the same person asks to serve more often at one service', anchor: "      allow create: if rosterer() || (mine(request.resource.data.personId) && okAsk(",
+    seed: () => Object.assign(base(), { 'teams/sdept': { name: 'Readings' }, 'positions/spos': { teamId: 'sdept', name: 'Reading' } }),
+    run: db => db('four@example.com').doc('serveOffers/sq1').set({ personId: 'q4', positionId: 'spos', kind: 'change', slot: '17:00', frequency: 'weekly', note: 'We moved closer', status: 'waiting', createdAt: today, updatedAt: today }) },
   // X to Z (rule-steps-open-paths). X: "I took cash", then later the slip: the spend is sent for approval with R2.50 change going back into
   // the tin, so the entry, its slip and the tin's total go in one write (as Store.pettySave saves it)
   { id: 'X', what: 'the person who took petty cash sends the spend with its slip, on a sign-in shared by four: entry, slip and tin in one write', anchor: '      allow update: if anyone() && pettyUpdate(id,',

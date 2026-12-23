@@ -17,6 +17,9 @@
  *   - Petty cash: for each entry and wallet on the phone, the notes Petty.notices sends to this person, decided from how the entry
  *     stands now. A "waiting", "transfer" or "second approval" note shows until it is dealt with; "approved", "sent back" and "paid back"
  *     for 14 days after the decision; "wallet low" while the wallet is low, once (id petty_<wallet>_low_<person>, no step number).
+ *   - scheduled positions that no longer match (step B1b): for the church office, one note for each person and position when someone stopped,
+ *     dropped a service or took a break – how many draft places this device cleared (Store.clearDrafts keeps that count for 14 days) and how
+ *     many published ones stay. Id um_<person>_<position>_<why>_<the last date>_<reader>; never stored;
  *   - the Leave Manager check (robot/leave-check.js; js/leave-check.js): for Administrators and the Rector, one note while the robot's
  *     last result (from the last 3 days) has bookings that don't match – a count only, never a name, a date or a kind of leave.
  *     Id lc_<the day it ran>_<reader>; never stored (the robot writes no message).
@@ -155,6 +158,30 @@ var Notes = (function () {
       body: TN('{n} leave booking doesn’t match between Leave Manager and Church & Trellis', '{n} leave bookings don’t match between Leave Manager and Church & Trellis', d.n, { n: d.n }),
       fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, Date.parse(d.at || '') || now)];
   }
+  /* ---------- scheduled positions that no longer match (step B1b) ---------- */
+  function unmatchedId(x, me) { return 'um_' + x.personId + '_' + x.positionId + '_' + x.why + '_' + (x.last ? digits(x.last) : 'c' + Math.floor((x.at || 0) / DAY)) + '_' + me; }
+  /** "Thandi Mokoena stopped serving as Reader · 2 draft places cleared · 1 published place stays until they say they can't make it". */
+  function unmatchedText(x, d) {
+    var T = d.T || fill, TN = d.TN || function (one, many, n, v) { return fill(n === 1 ? one : many, v); };
+    var v = { name: (d.nameOf && d.nameOf(x.personId)) || T('Someone'), position: (d.posName && d.posName(x.positionId)) || '', services: d.slotNames ? d.slotNames(x.slots || []).join(', ') : (x.slots || []).join(', ') };
+    var parts = [x.why === 'stopped' ? T('{name} stopped serving as {position}', v) : x.why === 'break' ? T('{name} is taking a break from {position}', v) : T('{name} no longer serves as {position} at {services}', v)];
+    if (x.cleared) parts.push(TN('{n} draft place cleared', '{n} draft places cleared', x.cleared, { n: x.cleared }));
+    if (x.stay) parts.push(TN('{n} published place stays until they say they can’t make it', '{n} published places stay until they say they can’t make it', x.stay, { n: x.stay }));
+    if (x.look) parts.push(TN('{n} draft place to look at', '{n} draft places to look at', x.look, { n: x.look }));
+    return parts.join(' · ');
+  }
+  /**
+   * For the church office: one note for each person and position whose coming scheduled positions no longer match, because they stopped,
+   * dropped a service or took a break. d = { me, items (Store.unmatched: { personId, positionId, why, slots, cleared, stay, look, at, last }),
+   * nameOf, posName, slotNames: fn(ids) → words, T, TN }. Worked out on the phone, never stored; at most 30. A note goes when its places do.
+   */
+  function unmatched(d, now) {
+    var T = d.T || fill; if (!d.me) return [];
+    return (d.items || []).slice(0, 30).map(function (x) {
+      return local({ id: unmatchedId(x, d.me), kind: 'direct', groupId: '', audience: '', about: 'unmatched', aboutId: x.personId + '_' + x.positionId, title: T('Places that no longer match'),
+        body: unmatchedText(x, d), fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, x.at || now);
+    });
+  }
   /** Parts of the notes that only the screens can work out (what the Rosters part holds) are given here by name and called with noteData's answer. */
   var providers = {};
   function provide(name, fn) { providers[name] = fn; }
@@ -218,7 +245,7 @@ var Notes = (function () {
   function work(d, now) {
     d = d || {}; var t = now === undefined ? Date.now() : now, out = [], low = {};
     var take = function (fn, part) { if (!part) return; try { var r = fn(part, t); out = out.concat(r.notes || r); if (r.lowSince) low = r.lowSince; } catch (e) { if (typeof console !== 'undefined') console.error('notes', e); } };
-    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(petty, d.petty);
+    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(unmatched, d.unmatched); take(petty, d.petty);
     var ov = d.over !== undefined ? d.over : providers.over ? providers.over(d, t) : null; take(over, ov);
     var lc = d.leaveCheck !== undefined ? d.leaveCheck : providers.leaveCheck ? providers.leaveCheck(d, t) : null; take(leaveCheck, lc);
     var seen = {}; out = out.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; });
@@ -250,6 +277,6 @@ var Notes = (function () {
     return extra.length ? s.concat(extra) : s;
   }
 
-  return { SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
+  return { SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

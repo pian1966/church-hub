@@ -295,9 +295,9 @@ module.exports = async function (ctx) {
     (await s.page.locator('#modal').textContent()).includes('Emergency only'), 'changing how often offers the same list, a break, or stopping');
   check((await s.page.locator('#modal').textContent()).includes('You won’t be asked or scheduled to serve then.'),
     'the frequency form explains that away days are not scheduled');
-  await s.page.check('input[name=mo-f][value=stop]'); await s.page.click('[data-act="me:send"]'); await s.settle();
+  await s.page.check('input[name=mo-f][value=weekly]'); await s.page.click('[data-act="me:send"]'); await s.settle();
   docs = await s.docsNow(); offs = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14');
-  check(offs.some(k => docs[k].kind === 'stop' && docs[k].positionId === 'sound') && docs['skills/kp14sound'], 'asking to stop is a request – the team is unchanged until the coordinator says yes');
+  check(offs.some(k => docs[k].kind === 'change' && docs[k].slot === 'any' && docs[k].frequency === 'weekly' && docs[k].positionId === 'sound') && docs['skills/kp14sound'].frequency === 'fortnightly', 'asking to serve more often is a request – how they serve is unchanged until the church office says yes (serving less: tests/app/serving.js)');
   await s.page.click('.my-pos [data-act="me:withdraw"]'); await s.settle(); docs = await s.docsNow();
   check(Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14').length === 1, 'they can withdraw an offer');
   check(await s.page.evaluate(() => Store.list('serveOffers').every(o => o.personId === 'p14')), 'they see only their own offers');

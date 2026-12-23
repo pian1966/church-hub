@@ -4026,6 +4026,31 @@ I18n.add('st', {
     "{how}, at {services}": "{how}, ka {services}",   // needs a fluent speaker
     "{list} or {last}": "{list} kapa {last}",   // needs a fluent speaker
     "Taking a break until {date}": "O phomotse ho fihlela {date}",   // needs a fluent speaker
+    "You asked to serve at one more service.": "O kopile ho sebeletsa tirelong e nngwe hape.",   // needs a fluent speaker
+    "You can join again whenever you like.": "O ka kena hape neng kapa neng ha o rata.",   // needs a fluent speaker
+    "To serve here again you would need to ask to join.": "Hore o sebeletse mona hape o tla lokela ho kopa ho kena.",   // needs a fluent speaker
+    "Your change starts as soon as you tap Save.": "Phetoho ya hao e qala hang ha o tobetsa Boloka.",   // needs a fluent speaker
+    "Serving less often, a break or stopping starts as soon as you tap Save. Anything more is sent to the church office first.": "Ho sebeletsa hanyane, phomolo kapa ho emisa ho qala hang ha o tobetsa Boloka. Ho hong le ho hong ho fetang moo ho romelwa ofising ya kereke pele.",   // needs a fluent speaker
+    "Places already on the published roster stay yours until you tap “I can’t make it”.": "Dibaka tse seng di le lenaneng le phatlaladitsweng di dula e le tsa hao ho fihlela o tobetsa “Nke ke ka kgona”.",   // needs a fluent speaker
+    "It goes with a request, and only the church office sees it. A change that starts at once has no note.": "E tsamaya le kopo, mme ke ofisi ya kereke feela e e bonang. Phetoho e qalang hanghang ha e na lengolwana.",   // needs a fluent speaker
+    "Saved. This starts now.": "E bolokilwe. Sena se qala jwale.",   // needs a fluent speaker
+    "What serves less is saved and starts now. The rest was sent to the church office.": "Se fokotsang tshebeletso se bolokilwe mme se qala jwale. Tse ding di rometswe ofising ya kereke.",   // needs a fluent speaker
+    "What serves less was saved. The rest couldn’t be sent – please try again.": "Se fokotsang tshebeletso se bolokilwe. Tse ding ha di a kgona ho romelwa – ka kopo leka hape.",   // needs a fluent speaker
+    "Please choose a day from today on.": "Ka kopo kgetha letsatsi ho tloha kajeno.",   // needs a fluent speaker
+    "You are already taking a break here. Choose Change to say when and how often you can serve again.": "O se o phomotse mona. Kgetha Fetola ho bolela hore na o ka sebeletsa neng le hakae hape.",   // needs a fluent speaker
+    "as well": "hape",   // needs a fluent speaker
+    "Changed for {name}": "Ho fetotswe bakeng sa {name}",   // needs a fluent speaker
+    "{name} stopped serving as {position}": "{name} o emisitse ho sebeletsa e le {position}",   // needs a fluent speaker
+    "{name} no longer serves as {position} at {services}": "{name} ha a sa sebeletsa e le {position} ho {services}",   // needs a fluent speaker
+    "{n} draft place cleared": "Sebaka se {n} sa moralo se hlakotswe",   // needs a fluent speaker
+    "{n} draft places cleared": "Dibaka tse {n} tsa moralo di hlakotswe",   // needs a fluent speaker
+    "{n} published place stays until they say they can’t make it": "Sebaka se {n} se phatlaladitsweng se dula ho fihlela ba re ba ke ke ba kgona",   // needs a fluent speaker
+    "{n} published places stay until they say they can’t make it": "Dibaka tse {n} tse phatlaladitsweng di dula ho fihlela ba re ba ke ke ba kgona",   // needs a fluent speaker
+    "{n} draft place to look at": "Sebaka se {n} sa moralo se lokelang ho shejwa",   // needs a fluent speaker
+    "{n} draft places to look at": "Dibaka tse {n} tsa moralo tse lokelang ho shejwa",   // needs a fluent speaker
+    "Places that no longer match": "Dibaka tse sa hlolang di dumellana",   // needs a fluent speaker
+    "Serving less, taking a break or stopping now happens straight away.": "Ho sebeletsa hanyane, ho phomola kapa ho emisa jwale ho etsahala hanghang.",   // needs a fluent speaker
+    "When someone stops serving, drops a service or takes a break, their draft places are cleared by themselves. Home’s To do says what was cleared, and which published places stay until they say they can’t make it.": "Ha motho a emisa ho sebeletsa, a tlohela tirelo kapa a phomola, dibaka tsa hae tsa moralo di hlakolwa ka botsona. Tse lokelang ho etswa lehae di bolela se hlakotsweng, le dibaka tse phatlaladitsweng tse dulang ho fihlela a re a ke ke a kgona.",   // needs a fluent speaker
     "Taking a break from {service}": "O phomotse ho {service}",   // needs a fluent speaker
     "Taking a break from {service} until {date}": "O phomotse ho {service} ho fihlela {date}",   // needs a fluent speaker
     "{name} is taking a break from {position}": "{name} o nka phomolo ho {position}",

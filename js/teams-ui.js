@@ -63,7 +63,7 @@
     }
     return '';
   }
-  function issuesOf(g, d) { try { return d ? R.lineupIssues(d, g, { fmt: function (x) { return H.fmt(x, true); } }) : []; } catch (e) { return []; } }
+  function issuesOf(g, d) { try { return d ? R.lineupIssues(d, g, { today: H.today(), fmt: function (x) { return H.fmt(x, true); } }) : []; } catch (e) { return []; } }
   function errText(e) { return (e && e.message) || T('Couldn’t save it. Please try again.'); }
 
   /* ---------- Rosters → Departments and My department: the Teams strip ---------- */
@@ -160,7 +160,7 @@
     var rows = ps.map(function (p) {
       var ids = Object.keys(h.by[p.id] || {}).sort(function (a, b) { var x = shortOf(h.people[a]), y = shortOf(h.people[b]); return x < y ? -1 : x > y ? 1 : 0; });
       return '<div class="tm-pos"><p class="tm-posn"><b>' + esc(p.name) + '</b></p>' + (ids.length ? '<div class="pchips">' + ids.map(function (id) {
-        var k = h.by[p.id][id], note = k.frequency === 'break' ? T('Taking a break') : k.frequency === 'emergency' ? T('Emergency only') : k.trainee ? T('learning') : '';
+        var k = h.by[p.id][id], note = R.onBreak(k, p, H.today()) ? T('Taking a break') : k.frequency === 'emergency' ? T('Emergency only') : k.trainee ? T('learning') : '';
         return chip(seatOn(id, p.id), 'tmseat', ' data-id="' + esc(id) + '" data-p="' + esc(p.id) + '"', esc(shortOf(h.people[id])), note);
       }).join('') + '</div>' : '<p class="hint">' + T('No one yet.') + '</p>') + '</div>';
     }).join('');

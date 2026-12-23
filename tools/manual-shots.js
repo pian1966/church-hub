@@ -116,7 +116,8 @@ async function run(opts) {
       if (shot.ring) {
         ringed = await find(page, shot.ring);
         if (!ringed) fail('cannot find "' + (shot.ring.text || shot.ring.css) + '" to ring');
-        else { await ringed.scrollIntoViewIfNeeded(); await ringed.evaluate((e, css) => { e.setAttribute('data-manual-ring', '1'); e.style.cssText += ';' + css; }, RING); await page.waitForTimeout(100); }
+        else { await ringed.scrollIntoViewIfNeeded(); await ringed.evaluate(e => { if (!e.closest('#modal') && e.getBoundingClientRect().bottom > innerHeight - 90) e.scrollIntoView({ block: 'center' }); });   // not half under the bar at the foot
+          await ringed.evaluate((e, css) => { e.setAttribute('data-manual-ring', '1'); e.style.cssText += ';' + css; }, RING); await page.waitForTimeout(100); }
       }
       await page.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });   // no blue typing ring in the picture
       if (problems.length) fail('the app reported an error: ' + problems[0]);

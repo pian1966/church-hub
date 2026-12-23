@@ -365,6 +365,17 @@ I18n.rows([
     ['{how}, at {services}', '{how}, by {services}', '{how}, ku-{services}', '{how}, kwi-{services}'],   // zu, xh: needs a fluent speaker
     ['{list} or {last}', '{list} of {last}', '{list} noma {last}', '{list} okanye {last}'],   // zu, xh: needs a fluent speaker
     ['Taking a break until {date}', 'Neem ’n blaaskans tot {date}', 'Uphumule kuze kube {date}', 'Uphumle de kube {date}'],   // zu, xh: needs a fluent speaker
+    ['as well', 'ook', 'futhi', 'kwakhona'],   // zu, xh: needs a fluent speaker
+    ['Changed for {name}', 'Verander vir {name}', 'Kushintshiwe ku-{name}', 'Kutshintshiwe ku-{name}'],   // zu, xh: needs a fluent speaker
+    ['{name} stopped serving as {position}', '{name} het opgehou dien as {position}', 'U-{name} uyekile ukukhonza njengo-{position}', 'U-{name} uyekile ukukhonza njengo-{position}'],   // zu, xh: needs a fluent speaker
+    ['{name} no longer serves as {position} at {services}', '{name} dien nie meer as {position} by {services} nie', 'U-{name} akasakhonzi njengo-{position} ku-{services}', 'U-{name} akasakhonzi njengo-{position} kwi-{services}'],   // zu, xh: needs a fluent speaker
+    ['{n} draft place cleared', '{n} konsepplek uitgevee', 'Indawo eyi-{n} yohlaka isuliwe', 'Indawo eyi-{n} yoyilo icinyiwe'],   // zu, xh: needs a fluent speaker
+    ['{n} draft places cleared', '{n} konsepplekke uitgevee', 'Izindawo ezingu-{n} zohlaka zisuliwe', 'Iindawo ezi-{n} zoyilo zicinyiwe'],   // zu, xh: needs a fluent speaker
+    ['{n} published place stays until they say they can’t make it', '{n} gepubliseerde plek bly totdat hulle sê hulle kan nie', 'Indawo eyi-{n} eshicilelwe ihlala kuze kube bathi abakwazi', 'Indawo eyi-{n} epapashiweyo ihlala de bathi abakwazi'],   // zu, xh: needs a fluent speaker
+    ['{n} published places stay until they say they can’t make it', '{n} gepubliseerde plekke bly totdat hulle sê hulle kan nie', 'Izindawo ezingu-{n} ezishicilelwe zihlala kuze kube bathi abakwazi', 'Iindawo ezi-{n} ezipapashiweyo zihlala de bathi abakwazi'],   // zu, xh: needs a fluent speaker
+    ['{n} draft place to look at', '{n} konsepplek om na te kyk', 'Indawo eyi-{n} yohlaka okufanele ibhekwe', 'Indawo eyi-{n} yoyilo ekufuneka ijongwe'],   // zu, xh: needs a fluent speaker
+    ['{n} draft places to look at', '{n} konsepplekke om na te kyk', 'Izindawo ezingu-{n} zohlaka okufanele zibhekwe', 'Iindawo ezi-{n} zoyilo ekufuneka zijongwe'],   // zu, xh: needs a fluent speaker
+    ['Places that no longer match', 'Plekke wat nie meer pas nie', 'Izindawo ezingasahambisani', 'Iindawo ezingasahambelaniyo'],   // zu, xh: needs a fluent speaker
     ['Taking a break from {service}', 'Neem ’n blaaskans van {service}', 'Uphumule ku-{service}', 'Uphumle kwi-{service}'],   // zu, xh: needs a fluent speaker
     ['Taking a break from {service} until {date}', 'Neem ’n blaaskans van {service} tot {date}', 'Uphumule ku-{service} kuze kube {date}', 'Uphumle kwi-{service} de kube {date}'],   // zu, xh: needs a fluent speaker
     ['{name} is taking a break from {position}', '{name} neem ’n blaaskans van {position}', 'u-{name} uthatha ikhefu ku-{position}', 'u-{name} uthatha ikhefu kwi-{position}'],

@@ -291,7 +291,7 @@ module.exports = async function (ctx) {
   noteSeed['messages/on_partnerApp_paW'] = { kind: 'office', groupId: '', audience: '', about: 'partnerApp', title: 'Partnership application', body: 'Stored words', fromId: 'p10', fromName: 'Jason Naidoo', to: [], deliveredBy: ['p10'], readBy: ['p10'], createdAt: '2026-12-15 10:00' };
   const keptNotes = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('church_hub_notes:') === 0).map(k => localStorage.getItem(k)).join(' '));
   s = await session('linda.pillay@example.com', noteSeed);
-  const unreadLocal = () => s.page.evaluate(() => Msg.unread(Store.list('messages'), Hub.user().id, true).filter(m => m.local).map(m => m.id).join());
+  const unreadLocal = () => s.page.evaluate(() => Msg.unread(Store.list('messages'), Hub.user().id, true).filter(m => m.local && m.about !== 'unmatched').map(m => m.id).join());   // unmatched: Tim's place on Door, where he doesn't serve (tests/app/serving.js)
   check(await unreadLocal() === 'on_partnerApp_paX', 'an Administrator: the application that has no stored notice is worked out on the phone, and new');
   await s.go('messages'); await s.page.waitForSelector('.msg');
   const shownIds = await s.page.$$eval('.msg.in', a => a.map(x => x.dataset.id));

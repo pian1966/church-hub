@@ -72,6 +72,18 @@ service cloud.firestore {
     function mineNew() { return mine(request.resource.data.personId); }
     // Someone on this sign-in is in the record's list k
     function listedIn(k) { return anyone() && meIn(resource.data.get(k, [])); }
+    // How rare each "how often" is (js/serving.js RANK): '' (no word) is every 2 weeks; break is an older word for a break of the position
+    function ranks() { return {'': 2, 'weekly': 1, 'fortnightly': 2, 'monthly': 3, 'occasional': 4, 'quarterly': 5, 'emergency': 6, 'break': 7}; }
+    // How someone serves in a position (skills) or asks to (serveOffers): known words only, at most 12 services, 6 with their own
+    // "how often" (at) and 7 breaks (pause: a last day, or '' for no end), and nothing long
+    function okHow(d) {
+      let t = d.get('times', []);
+      let a = d.get('at', {});
+      let r = d.get('pause', {});
+      let k = ranks();
+      return d.get('frequency', '') in k && listUpTo(t, 12) && a is map && a.size() <= 6 && a.values().hasOnly(k.keys())
+        && r is map && r.size() <= 7 && r.values().join(',').matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}|,)*$') && t.concat(a.keys()).concat(r.keys()).join('').size() <= 800;
+    }
     // ---------- who is asking ----------
     // A member signed in with their number and PIN (no email address of their own): see the top of this file. Their access
     // entry is roles/{that made-up address}, so everyone is looked up the same way, in as few steps as possible.
@@ -577,9 +589,9 @@ service cloud.firestore {
       // ever one per person and role: a second would be a change, which is the roster team's.
       function joinsTeam(id, d) {
         let pos = positionData(d.positionId);
-        return keysOnly(d, ['personId', 'positionId', 'frequency', 'times', 'trainee', 'offerId', 'createdAt', 'updatedAt', '_at'])
+        return keysOnly(d, ['personId', 'positionId', 'frequency', 'times', 'at', 'pause', 'trainee', 'offerId', 'createdAt', 'updatedAt', '_at'])
           && d.personId is string && d.personId != '' && id == d.personId + '_' + d.positionId
-          && d.get('frequency', '') is string && d.get('times', []) is list && d.get('trainee', false) is bool
+          && okHow(d) && d.get('trainee', false) is bool
           && ((pos.get('signup', 'approval') == 'open' && d.personId in myIds()) || (leadsTeam(pos.teamId) && offered(d, pos.teamId)));
       }
       // Their own offer to join this very role, still waiting (the offer goes in the same write: get() sees it as it was before)
@@ -587,10 +599,32 @@ service cloud.firestore {
         let o = rec('serveOffers', d.offerId);
         return o.status == 'waiting' && o.kind == 'join' && o.personId == d.personId && o.positionId == d.positionId && o.get('teamId', '') == tid;
       }
+      // Serving less, at once (21 Dec 2026): a person changes how often, which services and breaks on their own record, and nothing else
+      // about it (never trainee, personId or positionId) - anything where anyone may join, else only what serves no more than before:
+      // the shared "how often" no more often; no service added, and a list never becomes every service; no new line in at; no line in at
+      // more often than it was (one fixed check for each of the 6 there may be: rules cannot loop). Breaks are free: ending one
+      // restores only what was agreed. js/serving.js eases gives the same answers; tests/fixtures/serving-less.js runs against both.
+      function noMore(r, a, b, k, i) { return k.size() <= i || r[a[k[i]]] >= r[b[k[i]]]; }
+      function eases(now, was) {
+        let r = ranks();
+        let a = now.get('at', {});
+        let b = was.get('at', {});
+        let t = was.get('times', []);
+        let k = a.keys();
+        return r[now.get('frequency', '')] >= r[was.get('frequency', '')]
+          && (t.size() == 0 || (now.get('times', []).size() > 0 && t.hasAll(now.times))) && b.keys().hasAll(k)
+          && noMore(r, a, b, k, 0) && noMore(r, a, b, k, 1) && noMore(r, a, b, k, 2) && noMore(r, a, b, k, 3) && noMore(r, a, b, k, 4) && noMore(r, a, b, k, 5);
+      }
+      function ownChange(now, was) {
+        return onlyChanges(['frequency', 'times', 'at', 'pause', 'updatedAt']) && okHow(now)
+          && (positionData(was.positionId).get('signup', 'approval') == 'open' || eases(now, was));
+      }
       allow read: if staff() || mineOld();
       allow create: if okAt() && (rosterer() || (anyone() && joinsTeam(id, request.resource.data)));
-      allow update: if rosterer() && okAt();
-      allow delete: if rosterer();
+      // (in myIds(), not mineOld(), and before rosterer(): the dearest of these on a shared sign-in, tools/rule-steps.mjs SA)
+      allow update: if (anyone() && resource.data.personId in myIds() && ownChange(request.resource.data, resource.data)) || (rosterer() && okAt());
+      // Stopping: their own record, at once. Where someone looks first they can't make it again themselves
+      allow delete: if rosterer() || mineOld();
     }
     // Members can accept or decline their own turns, nothing else (declinedAt: when they said no, for counting late ones; the
     // reason is never kept on a turn) - and someone asked to take another's place (serveSwaps, same id) may take that turn
@@ -1364,9 +1398,11 @@ service cloud.firestore {
       // teamId (offers to join only): that team's leaders see the offer too, say "not now" (with a reply), or say yes - they
       // add the person to the team (skills) and the offer goes. Kind team (teams-design.md 13.1): asking to join a team (lineupId) or
       // to form one (lineupId '', the people tapped in withIds); leadId is that team's own leader, who reads it and can't change it.
+      // slot (kind change): the one service it is about, or 'any' for the others together; none is an older app's whole answer.
       function okAsk(d) {
         return d.status == 'waiting' && d.kind in ['join', 'change', 'stop', 'team']
-          && onlyKeys(['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'lineupId', 'leadId', 'withIds', 'createdAt', 'updatedAt'])
+          && onlyKeys(['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'at', 'slot', 'note', 'status', 'lineupId', 'leadId', 'withIds', 'createdAt', 'updatedAt'])
+          && okHow(d) && okStr(d, 'slot', 40) && okStr(d, 'note', 300)
           && (d.get('teamId', '') == '' ? d.kind != 'team' : d.kind in ['join', 'team'] && d.teamId == positionData(d.positionId).teamId)
           && d.get('leadId', '') == (d.kind == 'team' && d.get('lineupId', '') != '' ? get(/databases/$(database)/documents/groups/$(d.lineupId)).data.get('leaderId', '') : '')
           && d.get('withIds', []) is list && d.get('withIds', []).size() <= 11;

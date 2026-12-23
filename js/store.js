@@ -81,7 +81,7 @@ var Store = (function () {
     save(); rememberAll();
     return outdated && !fresh;
   }
-  function reset(sampleFactory) { if (LIVE) return; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); lateWipe('demo'); noteWipe('demo'); save(); changed(); }
+  function reset(sampleFactory) { if (LIVE) return; clearTried = {}; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); lateWipe('demo'); noteWipe('demo'); save(); changed(); }
   function snapLeave() { leaveSnap = {}; ((db && db.leave && db.leave.requests) || []).forEach(function (r) { if (!r.synthetic) leaveSnap[r.id] = JSON.stringify(r); }); }
 
   function all(c) { return (db && db[c]) || []; }
@@ -166,10 +166,11 @@ var Store = (function () {
     if (blocked(real(c), obj)) return obj;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
     if (c === 'archive' && !isAdmin() && (obj.access === 'church' || (obj.id && (get('archive', obj.id) || {}).access === 'church'))) { tell('Only Administrators can share a record with the whole church or change one that is.'); return obj; }
-    var brandNew = !obj.id; if (brandNew) obj.id = uid(c.slice(0, 2));
+    var brandNew = !obj.id; if (brandNew) obj.id = (c === 'skills' && skillId(obj)) || uid(c.slice(0, 2));
     if (c === 'lifeGroups') obj.type = 'life';
     c = real(c);
     if (c === 'assignments') turnFields(obj, brandNew);
+    if (c === 'skills') tidyHere(obj);   // every write of how someone serves goes through Serving.tidy, whichever screen it came from
     if (c === 'people' && !LIVE) employedMark(obj);   // the employed mark follows the staff details in the same save (live: Live.putPerson)
     var arr = all(c), i = arr.findIndex(function (x) { return x.id === obj.id; }), prev = i >= 0 ? copy(arr[i]) : null;
     var was = keepsHistory(c) ? lastSaved(c, obj.id, prev) : null;   // before Live.put, which changes what "the database holds"
@@ -366,9 +367,10 @@ var Store = (function () {
     if (!user || previewRole) return [];
     return RosterCore.awayPrompts({ teams: all('teams'), awayAsks: all('awayAsks') }, { ids: myIds(), office: rosterOffice() }, rosterConfig(), RosterCore.churchDay(Date.now()));
   }
-  /** Who would be asked: a team's leader – their team's list (teamPools); the office ('') – everyone on the teams it rosters. */
-  function awayAskWho(teamId) {
-    return teamId ? RosterCore.askFromPool(get('teamPools', teamId), myIds()) : RosterCore.askForOffice({ teams: all('teams'), people: all('people'), positions: all('positions'), skills: all('skills') }, myIds());
+  /** Who would be asked: a team's leader – their team's list (teamPools); the office ('') – everyone on the teams it rosters. day: the last
+   *  day asked about (due.to), so someone whose break ends before it is asked; without it, any break counts as one. */
+  function awayAskWho(teamId, day) {
+    return teamId ? RosterCore.askFromPool(get('teamPools', teamId), myIds(), day, all('positions')) : RosterCore.askForOffice({ teams: all('teams'), people: all('people'), positions: all('positions'), skills: all('skills') }, myIds(), day);
   }
   /**
    * Ask a team about days away for one roster (due: from RosterCore.dueFor or awayPrompts): its own leaders for a team they roster, the
@@ -381,8 +383,8 @@ var Store = (function () {
     var t = teamId ? get('teams', teamId) : null, office = rosterOffice();
     if (teamId && !office && !(t && RosterCore.asksAway(t) === 'leaders' && Access.leadsTeam(t, myIds()))) { tell('Only this team’s leaders or the roster team can do this.'); return null; }
     if (!teamId && !office) { tell('Only the roster team can change this.'); return null; }
-    var pool = teamId && !office ? RosterCore.askFromPool(get('teamPools', teamId), []) : null;
-    var ids = (people || awayAskWho(teamId)).filter(function (id, i, l) { return id && l.indexOf(id) === i && (!pool || pool.indexOf(id) >= 0); }).slice(0, 300);
+    var pool = teamId && !office ? RosterCore.askFromPool(get('teamPools', teamId), [], due.to, all('positions')) : null;
+    var ids = (people || awayAskWho(teamId, due.to)).filter(function (id, i, l) { return id && l.indexOf(id) === i && (!pool || pool.indexOf(id) >= 0); }).slice(0, 300);
     if (!ids.length) return null;   // the screen says so first (awayAskWho)
     var q = { from: due.from, to: due.to, people: ids, free: [], away: [], fromId: user.id, fromName: String(fromName || '').slice(0, 120) };
     if (teamId) q.teamId = teamId;
@@ -593,17 +595,336 @@ var Store = (function () {
     });
   }
   /** Yes to someone who offered to join a team (the roster team, or that team's leader): the skill and the end of the offer in one
-   *  write, so the offer can't go without the person being on the team. The rules look the offer up (offerId). Resolves the skill. */
+   *  write, so the offer can't go without the person being on the team. The rules look the offer up (offerId). It carries the whole choice
+   *  they made (how often, services, a service's own "how often", breaks). Resolves the skill. */
   function acceptJoin(offerId, frequency, auditText) {
     if (blocked()) return refuse('view only');
     var o = get('serveOffers', offerId); if (!o) return refuse('That didn’t work – please try again');
-    var k = { id: o.personId + '_' + o.positionId, personId: o.personId, positionId: o.positionId, frequency: o.frequency || frequency || '', times: (o.times || []).slice(), offerId: o.id, createdAt: now(), updatedAt: now() };
+    var one = o.slot && o.slot !== 'any' ? [o.slot] : null;   // asked about one service, and no longer in the position: there
+    var k = tidyHere({ id: o.personId + '_' + o.positionId, personId: o.personId, positionId: o.positionId, frequency: o.frequency || frequency || '', times: one || (o.times || []).slice(),
+      at: copy(o.at), pause: copy(o.pause), offerId: o.id, createdAt: now(), updatedAt: now() });
     return (LIVE ? Live.joinTeam(k, o.id) : Promise.resolve()).then(function () {
       db.skills = all('skills').filter(function (x) { return x.id !== k.id; }).concat([k]);
-      db.serveOffers = all('serveOffers').filter(function (x) { return x.id !== o.id; });
+      dropOffers([o.id]);
       if (auditText) audit(auditText, 'serveOffers/' + o.id);
       save(); changed(); return k;
     });
+  }
+  /* ---------- how someone serves: one record for each person and position (skills; docs/architecture/handover/per-service-frequency-design.md) ----------
+   * What the screens may call, and what each answers: docs/architecture/handover/per-service-frequency-screens-sonnet.md. A screen never
+   * writes skills itself, and never works out whether something is saved at once or asked for: `how` says it –
+   *   'saved'  saved now (it serves no more than before, or anyone may join this position)
+   *   'sent'   nothing changed yet: the church office has been asked
+   *   'both'   what serves less is saved now, the rest has been asked for
+   *   'same'   there was nothing to change.
+   * Reading: Serving.choice, RosterCore.freqAt. Never offline: Offline.WAIT has no skills or serveOffers, so blocked() refuses. */
+  function serveDay() { return RosterCore.churchDay(Date.now()); }
+  /** A new record's id is the person and the position, so there is only ever one (the rules insist on it for everyone but the church office);
+   *  '' when that one is there already. */
+  function skillId(k) { var id = k.personId && k.positionId ? k.personId + '_' + k.positionId : ''; return id && !get('skills', id) ? id : ''; }
+  /** Serving.tidy, laid on the record itself: what is saved is always the tidy form (how often is a known word, no ended breaks, no line for
+   *  a service they don't serve at). Nothing is ever rewritten just to bring it up to date. */
+  function tidyHere(k) {
+    if (typeof Serving === 'undefined') return k;
+    var t = Serving.tidy(k, get('positions', k.positionId), settings() || {}, serveDay());
+    k.frequency = t.frequency; k.times = t.times;
+    ['at', 'pause'].forEach(function (b) { if (t[b]) k[b] = t[b]; else delete k[b]; });
+    return k;
+  }
+  /** Every record someone has for a position: one, but older ones may have more (the first counts: RosterCore.oneEach). */
+  function servingOf(personId, positionId) { return all('skills').filter(function (k) { return k.personId === personId && k.positionId === positionId; }); }
+  /** Their own requests about a position (never to join a team: teams-design.md 13.1). */
+  function askedOf(personId, positionId) { return all('serveOffers').filter(function (o) { return o.personId === personId && o.positionId === positionId && o.kind !== 'team'; }); }
+  function dropOffers(ids) { db.serveOffers = all('serveOffers').filter(function (x) { return ids.indexOf(x.id) < 0; }); }
+  function idsOf(list) { return list.map(function (x) { return x.id; }); }
+  /** Refused by the database (someone else changed it meanwhile, or older rules) or no connection: said plainly, never in the database's words. */
+  function serveFail(e) { console.warn('serving', e && (e.code || e.message)); return refuse(e && e.plain ? e.message : 'That didn’t work – please try again'); }
+  /** The position, my record there and whether anyone may join it. */
+  function myPlace(positionId) {
+    var pos = get('positions', positionId), list = user ? servingOf(user.id, positionId) : [];
+    return { pos: pos, list: list, k: list[0] || null, open: !!pos && Serving.joinMode(pos) === 'open' };
+  }
+  /** What serveChange would do with this choice, without doing it (so a screen can say it before the tap): { how, save, ask }. */
+  function servePlan(positionId, wanted) {
+    var p = myPlace(positionId); if (!p.k) return { how: 'same', save: null, ask: [] };
+    var cut = Serving.split(p.k, p.pos, settings(), wanted, serveDay(), p.open);
+    return { how: cut.save ? (cut.ask.length ? 'both' : 'saved') : cut.ask.length ? 'sent' : 'same', save: cut.save, ask: cut.ask };
+  }
+  /**
+   * A person's own new choice for a position they serve in. wanted: the whole of it – { frequency, times, at }, and pause only when a break
+   * changes with it ({} ends them all). What serves less is saved now; the rest becomes one waiting request for each service (note: the
+   * person's own words for the church office, on each). A new request takes the place of the one waiting about the same service; one about a
+   * service this choice changes, or an older app's whole answer, goes. Resolves { how, record, requests }. If the first part was saved and a
+   * request then couldn't be sent it rejects with a plain message and saved: true.
+   */
+  function serveChange(positionId, wanted, note) {
+    if (blocked()) return refuse('view only');
+    var p = myPlace(positionId); if (!p.k || !p.pos) return refuse('That didn’t work – please try again');
+    var cut = Serving.split(p.k, p.pos, settings(), wanted, serveDay(), p.open), mine = askedOf(user.id, positionId), whole = cut.touched.length > 0 || cut.ask.length > 0;
+    if (!cut.save && !cut.ask.length) return Promise.resolve({ how: 'same', record: p.k, requests: [] });
+    var asks = cut.ask.map(function (q) {
+      var o = { id: uid('so'), personId: user.id, positionId: positionId, kind: 'change', frequency: q.frequency };
+      if (q.slot) o.slot = q.slot; else { o.times = q.times || []; if (q.at) o.at = q.at; }
+      o.note = String(note || '').trim().slice(0, 300); o.status = 'waiting'; o.createdAt = now(); o.updatedAt = o.createdAt;
+      return o;
+    });
+    var again = {}; asks.forEach(function (o) { again[o.slot || ''] = 1; });
+    var gone = mine.filter(function (o) {   // no longer what they want, and nothing takes its place (that goes first)
+      if (o.status !== 'waiting') return whole;   // an answer they have seen ("Not now")
+      if (!o.slot) return o.frequency === 'break' ? !!cut.save : whole;
+      return cut.touched.indexOf(o.slot) >= 0 && !again[o.slot];
+    });
+    var out = { how: cut.save ? (asks.length ? 'both' : 'saved') : 'sent', record: p.k, requests: asks };
+    var first = cut.save ? serveSave(p.k, cut.save, gone, 'Changed how they serve: ' + p.pos.name) : Promise.resolve(null);
+    return first.then(function (k) {
+      if (k) out.record = k;
+      return asks.reduce(function (before, o) { return before.then(function () { return serveAsk(o, 'Asked to change how they serve: ' + p.pos.name); }); }, Promise.resolve());
+    }).then(function () { return cut.save ? null : serveSave(p.k, null, gone); }).then(function () { return out; }, function (e) {
+      if (out.record === p.k) return serveFail(e);
+      var x = new Error('What serves less was saved. The rest couldn’t be sent – please try again.'); x.saved = true; x.plain = true; throw x;
+    });
+  }
+  /** The record as it now is (next: null – unchanged) and the requests that go, in one write. Resolves the saved record, or null. */
+  function serveSave(k, next, gone, auditText) {
+    var ids = idsOf(gone); if (!next && !ids.length) return Promise.resolve(null);
+    if (next) next.updatedAt = now();
+    return (LIVE ? Live.serveOwn(next, ids) : Promise.resolve()).then(function () {
+      if (next) db.skills = all('skills').map(function (x) { return x.id === k.id ? next : x; });
+      dropOffers(ids);
+      if (next && auditText) audit(auditText, 'skills/' + k.id);
+      save(); changed(); return next || null;
+    });
+  }
+  /** One waiting request, in the place of any about the same service, in one write. */
+  function serveAsk(o, auditText) {
+    var was = idsOf(askedOf(o.personId, o.positionId).filter(function (x) { return x.status !== 'waiting' || (x.slot || '') === (o.slot || ''); }));
+    return (LIVE ? Live.serveAsk(o, was) : Promise.resolve()).then(function () {
+      dropOffers(was); db.serveOffers = all('serveOffers').concat([o]);
+      if (auditText) audit(auditText, 'serveOffers/' + o.id);
+      save(); changed(); return o;
+    });
+  }
+  /**
+   * Take a break, at once: slot – one service, or '' ('*') for the whole position; until – its last day (yyyy-mm-dd, today or later), or ''
+   * for "until I say". Published scheduled positions stay. Resolves { how, record, requests }: 'saved'; 'same' when the whole position is on a
+   * break with no end already; 'sent' only for a record with a word this version doesn't know, on a position where someone looks first.
+   */
+  function takeBreak(positionId, slot, until, note) {
+    if (blocked()) return refuse('view only');
+    var p = myPlace(positionId), key = slot && slot !== '*' ? slot : '*', end = until || '', day = serveDay(), k = p.k; if (!k || !p.pos) return refuse('That didn’t work – please try again');
+    if (end && (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(end) || end < day)) return refuse('Please choose a day from today on.');
+    if (key !== '*' && !Serving.skillSlots(k, p.pos, settings()).some(function (x) { return x.id === key; })) return refuse('That didn’t work – please try again');
+    if (k.frequency === 'break' && !p.open) return end ? refuse('You are already taking a break here. Choose Change to say when and how often you can serve again.') : Promise.resolve({ how: 'same', record: k, requests: [] });
+    var pause = Object.assign({}, k.pause); pause[key] = end;
+    if (!p.open && !Serving.eases(Object.assign({}, k), k)) {   // a word on the record nobody knows: only the church office can change it
+      var o = { id: uid('so'), personId: user.id, positionId: positionId, kind: 'change', frequency: 'break', note: [String(note || '').trim(), end].filter(Boolean).join(' · ').slice(0, 300), status: 'waiting', createdAt: now(), updatedAt: now() };
+      if (key !== '*') o.slot = key;
+      return serveAsk(o, 'Asked for a break: ' + p.pos.name).then(function () { return { how: 'sent', record: k, requests: [o] }; }, serveFail);
+    }
+    return serveChange(positionId, { frequency: k.frequency, times: k.times, at: k.at, pause: pause });
+  }
+  /**
+   * "I'm back", at once: slot – one service's break, or '' ('*') for the whole position's (breaks of single services stay). A record with the
+   * old word "break" has lost how often they served: frequency says it (every 2 weeks if left out), and where someone looks first that is a
+   * request ('sent'). Resolves { how, record, requests }.
+   */
+  function endBreak(positionId, slot, frequency) {
+    if (blocked()) return refuse('view only');
+    var p = myPlace(positionId), k = p.k, key = slot && slot !== '*' ? slot : '*'; if (!k || !p.pos) return refuse('That didn’t work – please try again');
+    var old = k.frequency === 'break', pause = Object.assign({}, k.pause);
+    if (!old && !(key in pause)) return Promise.resolve({ how: 'same', record: k, requests: [] });
+    delete pause[key];
+    return serveChange(positionId, { frequency: old ? frequency || Serving.USUAL_FREQ : k.frequency, times: k.times, at: k.at, pause: pause });
+  }
+  /** Stop serving in a position, at once: the record goes, and every request about it. Published scheduled positions stay until the person
+   *  says they can't make it; the church office's app clears drafts (clearDrafts). Where someone looks first they can't put themselves back.
+   *  Resolves { how: 'saved', record: null, requests: [] }. */
+  function stopServing(positionId) {
+    if (blocked()) return refuse('view only');
+    var p = myPlace(positionId); if (!p.k) return refuse('That didn’t work – please try again');
+    var ids = idsOf(p.list), asks = idsOf(askedOf(user.id, positionId));
+    return (LIVE ? Live.serveStop(ids, asks) : Promise.resolve()).then(function () {
+      db.skills = all('skills').filter(function (x) { return ids.indexOf(x.id) < 0; }); dropOffers(asks);
+      audit('Stopped serving: ' + ((p.pos || {}).name || positionId), 'skills/' + ids[0]);
+      save(); changed(); return { how: 'saved', record: null, requests: [] };
+    }, serveFail);
+  }
+  /**
+   * Join a position with a whole choice: { frequency (left out: Serving.JOIN_FREQ), times, at, pause }. Where anyone may join, the person is on
+   * it at once ('saved', record); otherwise the church office and the department's leaders are asked ('sent', requests: [the request]). An
+   * earlier request about this position goes. The screen tells the leaders and shows the welcome, as before.
+   */
+  function joinServing(positionId, wanted, note) {
+    if (blocked()) return refuse('view only');
+    var p = myPlace(positionId), w = wanted || {}; if (!user || !p.pos || p.k) return refuse('That didn’t work – please try again');
+    var k = tidyHere({ id: user.id + '_' + positionId, personId: user.id, positionId: positionId, frequency: w.frequency || Serving.JOIN_FREQ, times: (w.times || []).slice(), at: copy(w.at), pause: copy(w.pause), createdAt: now(), updatedAt: now() });
+    var was = askedOf(user.id, positionId), gone = idsOf(was);
+    if (p.open) return (LIVE ? Live.serveJoin(k, gone) : Promise.resolve()).then(function () {
+      db.skills = all('skills').concat([k]); dropOffers(gone);
+      audit('Joined a team: ' + p.pos.name, 'skills/' + k.id);
+      save(); changed(); return { how: 'saved', record: k, requests: [] };
+    }, serveFail);
+    var o = { id: uid('so'), personId: user.id, positionId: positionId, teamId: p.pos.teamId || '', kind: 'join', frequency: k.frequency, times: k.times, note: String(note || '').trim().slice(0, 300), status: 'waiting', createdAt: now(), updatedAt: now() };
+    if (k.at) o.at = k.at;
+    was.forEach(function (x) { x.slot = o.slot; });   // every earlier one is replaced, whatever it was about
+    return serveAsk(o, 'Offered to serve: ' + p.pos.name).then(function () { return { how: 'sent', record: null, requests: [o] }; }, serveFail);
+  }
+  /**
+   * The church office says yes to a request to change or stop (or to join, for someone already in the position): only what was asked changes –
+   * one service, the shared "how often", or an older app's whole answer – on the record as it is now (Serving.applyChange, then tidy), and the
+   * request goes, in one write. No longer in the position: they are added with what was asked (acceptJoin). Resolves the record; null for a stop.
+   */
+  function answerServing(offerId, auditText) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var o = get('serveOffers', offerId); if (!o || o.kind === 'team') return refuse('That didn’t work – please try again');
+    var list = servingOf(o.personId, o.positionId), k = list[0], stop = o.kind === 'stop';
+    if (!k && !stop) return acceptJoin(offerId, Serving.USUAL_FREQ, auditText);
+    var next = stop ? null : tidyHere(Serving.applyChange(copy(k), get('positions', o.positionId), o)), ids = stop ? idsOf(list) : [];
+    if (next) next.updatedAt = now();
+    var write = !LIVE ? Promise.resolve() : next ? Live.joinTeam(next, o.id) : Live.lineupWrite(null, [], ids.map(function (id) { return 'skills/' + id; }).concat(['serveOffers/' + o.id]));
+    return write.then(function () {
+      db.skills = all('skills').filter(function (x) { return ids.indexOf(x.id) < 0; }).map(function (x) { return next && x.id === next.id ? next : x; });
+      dropOffers([o.id]);
+      if (auditText) audit(auditText, 'serveOffers/' + o.id);
+      save(); changed(); return next;
+    }, serveFail);
+  }
+  /** The church office adds people to a position, all with one choice ({ frequency (left out: Serving.JOIN_FREQ), times, at }), in one write.
+   *  Someone already there is left as they are. Resolves { added: [person ids], already: [person ids] }. */
+  function addServing(positionId, personIds, choice) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var pos = get('positions', positionId), w = choice || {}; if (!pos) return refuse('That didn’t work – please try again');
+    var out = { added: [], already: [] }, list = [];
+    (personIds || []).filter(function (id, i, a) { return id && a.indexOf(id) === i; }).slice(0, 400).forEach(function (pid) {
+      if (servingOf(pid, positionId).length) { out.already.push(pid); return; }
+      out.added.push(pid);
+      list.push(tidyHere({ id: pid + '_' + positionId, personId: pid, positionId: positionId, frequency: w.frequency || Serving.JOIN_FREQ, times: (w.times || []).slice(), at: copy(w.at), createdAt: now(), updatedAt: now() }));
+    });
+    if (!list.length) return Promise.resolve(out);
+    return (LIVE ? Live.pairWrite('skills', list) : Promise.resolve()).then(function () {
+      db.skills = all('skills').concat(list);
+      audit('Added to a team: ' + list.length + ' in ' + pos.name, 'positions/' + positionId);
+      save(); changed(); return out;
+    }, serveFail);
+  }
+  /** The church office changes how someone serves in a position they are in: the whole choice, { frequency, times, at }, saved at once whatever it
+   *  is; pause only when the breaks change too. "Still learning" stays. Resolves the record. */
+  function setServing(personId, positionId, choice) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var k = copy(servingOf(personId, positionId)[0]), w = choice || {}; if (!k) return refuse('That didn’t work – please try again');
+    if (k.frequency === 'break' && !w.pause) k.pause = { '*': '' };   // the old word is a break of the position: it stays one until the office says otherwise
+    k.frequency = w.frequency || (k.frequency === 'break' ? Serving.USUAL_FREQ : k.frequency); k.times = (w.times || []).slice(); k.at = copy(w.at); if (w.pause) k.pause = copy(w.pause);
+    tidyHere(k); k.updatedAt = now();
+    return (LIVE ? Live.pairWrite('skills', [k]) : Promise.resolve()).then(function () {
+      db.skills = all('skills').map(function (x) { return x.id === k.id ? k : x; });
+      audit('Changed how someone serves: ' + ((get('positions', positionId) || {}).name || positionId), 'skills/' + k.id);
+      save(); changed(); return k;
+    }, serveFail);
+  }
+  /** The church office marks someone as still learning in a position, or signed off (on: true or false). Resolves the record. */
+  function setLearning(personId, positionId, on) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var list = servingOf(personId, positionId).map(copy); if (!list.length) return refuse('That didn’t work – please try again');
+    list.forEach(function (k) { if (on) k.trainee = true; else delete k.trainee; tidyHere(k); k.updatedAt = now(); });
+    return (LIVE ? Live.pairWrite('skills', list) : Promise.resolve()).then(function () {
+      db.skills = all('skills').map(function (x) { return list.filter(function (k) { return k.id === x.id; })[0] || x; });
+      audit((on ? 'Still learning: ' : 'Signed off: ') + ((get('positions', positionId) || {}).name || positionId), 'skills/' + list[0].id);
+      save(); changed(); return list[0];
+    }, serveFail);
+  }
+
+  /* ---------- scheduled positions that no longer match (per-service-frequency-design.md 4.6) ----------
+   * Someone stopped, dropped a service or took a break. The church office's app clears their draft places (RosterCore.staleParts says which:
+   * never a published one, never one put there by hand while they still serve in that position), and says what it cleared and what stays, on
+   * the office's own phones only (js/notes.js unmatched): nothing is written for the line. Once a draft is cleared only this device knows
+   * there was one, so how many is kept here for 14 days (ids and counts, never names; wiped with the worked-out notes: noteWipe). */
+  var CLEARED_KEY = here('church_hub_cleared:'), CLEARED_DAYS = 14, clearing = false, clearTried = {};
+  function clearedKey() { return noteKey() ? CLEARED_KEY + noteKey().slice(NOTE_KEY.length) : ''; }
+  /** What this device cleared in the last 14 days: [{ p: person, q: position, why, s: [services], n, at (ms) }]; add: one more to keep. */
+  function clearedKept(add) {
+    var k = clearedKey(), list = []; if (!k) return [];
+    if (noteHere[k]) list = copy(noteHere[k]);
+    else if (lateOnDevice()) try { list = JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { list = []; }
+    list = (Array.isArray(list) ? list : []).filter(function (x) { return x && x.n > 0 && Date.now() - x.at < CLEARED_DAYS * 864e5; });
+    if (add) {
+      var same = list.filter(function (x) { return x.p === add.p && x.q === add.q && x.why === add.why; })[0];
+      if (same) { same.n += add.n; same.at = add.at; same.s = (same.s || []).concat(add.s).filter(function (x, i, a) { return a.indexOf(x) === i; }); } else list.push(add);
+      list = list.slice(-200); noteHere[k] = list; workMemo = null;
+      if (lateOnDevice()) try { localStorage.setItem(k, JSON.stringify(list)); delete noteHere[k]; } catch (e) { /* no room: this page keeps it */ }
+    }
+    return list;
+  }
+  /** May this app judge what no longer matches? The church office's own app, online, not in View as, and only when skills, services and
+   *  scheduled positions have all been answered by the database itself: a half-loaded list, or an old copy from the device, would make
+   *  every place look wrong. */
+  function staleSure() { return rosterOffice() && !offline() && (!LIVE || Live.rosterSure()); }
+  function staleNow() { return RosterCore.staleParts({ skills: all('skills'), services: all('services'), assignments: all('assignments') }, serveDay()); }
+  /**
+   * Clear the draft places that no longer match (called by js/mod-rosters.js a moment after anything changes). Each person's record, and each
+   * place, is checked with the database first, in the transaction that clears them (live: one read for the person's record and one for each
+   * place; nothing is read when there is nothing to clear) – so a place published a moment ago, or someone added back, is left alone.
+   * Resolves how many were cleared.
+   */
+  function clearDrafts() {
+    if (clearing || previewRole || !user || !staleSure()) return Promise.resolve(0);
+    var by = {}, day = serveDay(), services = all('services');
+    staleNow().clear.forEach(function (x) {
+      var k = servingOf(x.personId, x.positionId)[0], tried = x.id + '|' + (k ? k.updatedAt || '' : ''); if (clearTried[tried]) return;
+      clearTried[tried] = 1;   // once a visit: if the database says otherwise, its own copy is on its way here
+      var g = by[x.personId + '|' + x.positionId] = by[x.personId + '|' + x.positionId] || { p: x.personId, q: x.positionId, rec: k ? k.id : x.personId + '_' + x.positionId, why: x.why, items: [] };
+      g.items.push(x);
+    });
+    var groups = Object.keys(by).map(function (key) { return by[key]; }), total = 0; if (!groups.length) return Promise.resolve(0);
+    clearing = true;
+    var still = function (rec, a) { return RosterCore.staleParts({ skills: rec ? [rec] : [], services: services, assignments: [a] }, day).clear.length === 1; };
+    return groups.reduce(function (before, g) {
+      return before.then(function () { return LIVE ? Live.clearDrafts(g.rec, idsOf(g.items), still) : idsOf(g.items); }).then(function (ids) {
+        if (!ids.length) return;
+        var gone = g.items.filter(function (x) { return ids.indexOf(x.id) >= 0; }), slots = {};
+        gone.forEach(function (x) { var sv = get('services', x.serviceId); if (sv) slots[sv.slot || sv.time] = 1; });
+        db.assignments = all('assignments').filter(function (a) { return ids.indexOf(a.id) < 0; });
+        clearedKept({ p: g.p, q: g.q, why: g.why, s: Object.keys(slots), n: gone.length, at: Date.now() }); total += gone.length;
+        audit('Cleared ' + gone.length + ' draft place(s) of someone who ' + (g.why === 'stopped' ? 'stopped serving' : g.why === 'break' ? 'is taking a break' : 'no longer serves at that service') + ': ' + ((get('positions', g.q) || {}).name || g.q), 'people/' + g.p);
+      });
+    }, Promise.resolve()).then(function () { clearing = false; if (total) { save(); changed(); } return total; }, function (e) { clearing = false; console.warn('Draft places not cleared', e && (e.code || e.message)); if (total) { save(); changed(); } return total; });
+  }
+  /** What the office should know, one for each person and position: [{ personId, positionId, why, slots, cleared, stay, look, at, last }] –
+   *  cleared: draft places this device cleared; stay: published ones that stay until the person says they can't make it; look: drafts put
+   *  there by hand before the person's record changed. Empty whenever this app can't be sure (staleSure). */
+  function unmatched() {
+    if (!user || previewRole || !staleSure()) return [];
+    var by = {}, order = ['break', 'service', 'stopped'], at = function (p, q, why) {
+      var g = by[p + '|' + q] = by[p + '|' + q] || { personId: p, positionId: q, why: why, slots: [], cleared: 0, stay: 0, look: 0, at: 0, last: '' };
+      if (order.indexOf(why) > order.indexOf(g.why)) g.why = why; return g;
+    }, slot = function (g, id) { if (id && g.slots.indexOf(id) < 0) g.slots.push(id); };
+    var now2 = staleNow();
+    [['stay', now2.stay], ['look', now2.look]].forEach(function (part) {
+      part[1].forEach(function (x) {
+        var g = at(x.personId, x.positionId, x.why), sv = get('services', x.serviceId) || {}, k = servingOf(x.personId, x.positionId)[0];
+        g[part[0]]++; slot(g, sv.slot || sv.time); if (x.date > g.last) g.last = x.date;
+        g.at = Math.max(g.at, k ? Remind.msOf(k.updatedAt) || 0 : 0);
+      });
+    });
+    clearedKept().forEach(function (x) {
+      if (!get('people', x.p) || !get('positions', x.q)) return;
+      var g = at(x.p, x.q, x.why); g.cleared += x.n; (x.s || []).forEach(function (id) { slot(g, id); }); g.at = Math.max(g.at, x.at);
+    });
+    return Object.keys(by).map(function (key) { return by[key]; }).sort(function (a, b) { return b.at - a.at || (a.personId + a.positionId < b.personId + b.positionId ? -1 : 1); });
+  }
+  /** The same, as the lines Home's To do and Messages show (js/notes.js unmatched), without those the person deleted in Messages: [notes]. */
+  function unmatchedNotes() {
+    var d = unmatchedData(), hid = noteSeen().hidden; if (!d) return [];
+    return Notes.unmatched(d, Date.now()).filter(function (m) { return hid.indexOf(m.id) < 0; });
+  }
+  function unmatchedData() {
+    var items = unmatched(); if (!items.length || typeof Notes === 'undefined') return null;
+    var I = typeof I18n !== 'undefined' ? I18n : null, st = settings() || {}, order = Serving.allSlots(st).map(function (x) { return x.id; });
+    return { me: user.id, items: items, T: I ? I.t : null, TN: I ? I.tn : null, nameOf: function (id) { var p = get('people', id); return p ? Msg.nameOf(p) : ''; },
+      posName: function (id) { return (get('positions', id) || {}).name || ''; }, slotNames: function (ids) { return ids.slice().sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }).map(function (id) { return Serving.slotLabel(id, st); }); } };
   }
   /* ---------- conflicts between positions, employed staff, happy to cover, several services a day ----------
    * docs/architecture/handover/roster-conflicts-design.md. Conflicts are kept on the two positions (clash: [ids]); employed staff are worked
@@ -956,7 +1277,7 @@ var Store = (function () {
   }
   /** Forget them: for one sign-in (email), one person (pid), or all of them. */
   function noteWipe(email, pid) {
-    var start = NOTE_KEY + (email ? email + ':' : ''), hit = function (k) { return k.indexOf(start) === 0 && (!pid || k.slice(-pid.length - 1) === ':' + pid); };
+    var starts = [NOTE_KEY, CLEARED_KEY].map(function (x) { return x + (email ? email + ':' : ''); }), hit = function (k) { return starts.some(function (s) { return k.indexOf(s) === 0; }) && (!pid || k.slice(-pid.length - 1) === ':' + pid); };
     Object.keys(noteHere).forEach(function (k) { if (hit(k)) delete noteHere[k]; });
     try { Object.keys(localStorage).forEach(function (k) { if (hit(k)) localStorage.removeItem(k); }); } catch (e) { /* private window */ }
     workMemo = null;
@@ -979,6 +1300,7 @@ var Store = (function () {
     if (partOn('events')) d.events = { me: me, events: all('events'), signups: all('eventSignups'), T: T, fmtDate: fmt };
     if (isAdmin() || isPastor()) d.office = { me: me, manager: true, partnerApps: all('partnerApps'), lifeAsks: partOn('life') ? all('lifeAsks') : [], groups: list('lifeGroups'), nameOf: nameOf, T: T };
     if (all('serveOffers').some(function (o) { return o.kind === 'team'; })) d.teams = { me: me, ids: myIds(), office: rosterOffice(), teams: all('teams'), offers: all('serveOffers'), nameOf: nameOf, T: T };   // asking to join a team
+    if (partOn('rosters')) d.unmatched = unmatchedData();   // the church office: scheduled positions that no longer match
     if (partOn('petty') && typeof Petty !== 'undefined') {
       var st = settings() || {}, ap = pettyApprovers(), alive = function (p) { return p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; };
       var add = function (out, ids) { (ids || []).forEach(function (x) { if (x && out.indexOf(x) < 0) out.push(x); }); return out; };
@@ -1910,6 +2232,66 @@ var Store = (function () {
       lastWrite = Date.now(); stats.writes += 2;
       return b.commit().then(function () { local[p] = clean(k); local[q] = null; });
     }
+    /* ---------- a person's own serving record (serveChange, takeBreak, stopServing, joinServing) ----------
+     * Only the boxes a person may change are sent (firestore.rules ownChange), so a copy on this phone that is a little old never undoes what
+     * the church office changed meanwhile. Requests are sent one write each: each is checked alone, well inside Firestore's limits. */
+    function serveOwn(k, dropIds) {
+      var b = fs.batch(), p = k && 'skills/' + k.id;
+      if (k) {
+        var f = { frequency: k.frequency, times: k.times, updatedAt: k.updatedAt };
+        ['at', 'pause'].forEach(function (x) { f[x] = k[x] || fvDel(); });
+        b.update(doc(p), stamped(p, f));
+      }
+      dropIds.forEach(function (id) { b.delete(doc('serveOffers/' + id)); });
+      lastWrite = Date.now(); stats.writes += (k ? 1 : 0) + dropIds.length;
+      return b.commit().then(function () { if (k) local[p] = clean(k); dropIds.forEach(function (id) { local['serveOffers/' + id] = null; }); });
+    }
+    function serveAsk(o, dropIds) {
+      var b = fs.batch(), p = 'serveOffers/' + o.id;
+      dropIds.forEach(function (id) { b.delete(doc('serveOffers/' + id)); }); b.set(doc(p), clean(o));
+      lastWrite = Date.now(); stats.writes += 1 + dropIds.length;
+      return b.commit().then(function () { local[p] = clean(o); dropIds.forEach(function (id) { local['serveOffers/' + id] = null; }); });
+    }
+    function serveJoin(k, dropIds) {
+      var b = fs.batch(), p = 'skills/' + k.id;
+      b.set(doc(p), stamped(p, clean(k))); dropIds.forEach(function (id) { b.delete(doc('serveOffers/' + id)); });
+      lastWrite = Date.now(); stats.writes += 1 + dropIds.length;
+      return b.commit().then(function () { local[p] = clean(k); dropIds.forEach(function (id) { local['serveOffers/' + id] = null; }); });
+    }
+    /** Stopping: each record with its note for other devices (delDoc), then the requests about it (not needed for the stop to stand). */
+    function serveStop(ids, dropIds) {
+      lastWrite = Date.now(); stats.writes += ids.length + dropIds.length;
+      return Promise.all(ids.map(function (id) { var p = 'skills/' + id; return delDoc(p, true).then(function () { local[p] = null; }); })).then(function () {
+        if (!dropIds.length) return;
+        var b = fs.batch(); dropIds.forEach(function (id) { b.delete(doc('serveOffers/' + id)); });
+        return b.commit().then(function () { dropIds.forEach(function (id) { local['serveOffers/' + id] = null; }); }, function (e) { console.warn('Requests not removed', e && e.code); });
+      });
+    }
+    /** Draft places that no longer match (Store.clearDrafts), as employedCheck does it: the person's record and each place are read from the
+     *  database in the transaction that takes them off, and still(record or null, place) decides from those. Five places at a time (Firestore
+     *  allows a transaction 20 look-ups by the rules, and each place's note for other devices takes two). Resolves the ids that went. */
+    function clearDraftTurns(recId, ids, still) {
+      var left = ids.slice(), done = [], step = function () {
+        var part = left.splice(0, 5), gone = []; if (!part.length) return Promise.resolve(done);
+        lastWrite = Date.now();
+        return fs.runTransaction(function (tx) {
+          gone = [];   // a transaction may be tried more than once
+          return Promise.all([tx.get(doc('skills/' + recId))].concat(part.map(function (id) { return tx.get(doc('assignments/' + id)); }))).then(function (snaps) {
+            took('skills', 1); took('assignments', part.length);
+            var rec = snaps[0].exists ? Object.assign({}, snaps[0].data(), { id: recId }) : null;
+            part.forEach(function (id, i) {
+              var a = snaps[i + 1].exists ? Object.assign({}, snaps[i + 1].data(), { id: id }) : null, p = 'assignments/' + id;
+              if (!a || !still(rec, a)) return;
+              tx.delete(doc(p)); if (stamps(p)) tx.set(doc(GONE_TIER.assignments + '/assignments~' + id), { c: 'assignments', id: id, _at: serverTime() });
+              gone.push(id);
+            });
+          });
+        }).then(function () { stats.writes += gone.length; gone.forEach(function (id) { local['assignments/' + id] = null; done.push(id); }); return step(); });
+      };
+      return step();
+    }
+    /** Have the lists that clearing judges by been answered by the database itself, every one, and does that still stand? (follow) */
+    function rosterSure() { return rosterer() && ready && !quotaLoad && !offlineNow() && Object.keys(SURE).every(function (k) { return fromServer[k] === true; }); }
     /** Delete these turns, each with its note for other devices; rejects if any is refused or fails (removeServices). */
     function dropTurns(ids) {
       lastWrite = Date.now();
@@ -2811,7 +3193,7 @@ var Store = (function () {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
       db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; local = {}; quotaLoad = false; sizes = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
-      atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {};
+      atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {};
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
@@ -2845,11 +3227,25 @@ var Store = (function () {
       if (first) firstDone(total);
       else if (ready) rebuildSoon(!(snap.metadata && snap.metadata.hasPendingWrites));
     }
+    /** Which of the lists the church office's app judges by (SURE: Store.staleSure) stand as the database has them – false while an answer comes
+     *  only from this device's copy. Firestore says so with "metadata" answers, which it sends only when asked; those that change no record
+     *  stop here, so everything else sees exactly the answers it always did. Nothing more is downloaded or charged. */
+    var fromServer = {}, SURE = { skills: 1, services: 1, assignments: 1 };
+    function follow(s, q, next, fail) {
+      if (!SURE[s.key] || !rosterer()) return q.onSnapshot(next, fail);
+      var told = false;
+      return q.onSnapshot({ includeMetadataChanges: true }, function (snap) {
+        var sure = rosterSure(); fromServer[s.key] = !(snap.metadata && snap.metadata.fromCache);
+        if (!sure && rosterSure()) setTimeout(changed, 0);   // the last of them has just been confirmed: what waited for that may go on (clearDrafts, the office's lines)
+        if (told && typeof snap.docChanges === 'function' && !snap.docChanges().length) return;
+        told = true; next(snap);
+      }, function (e) { fromServer[s.key] = false; fail(e); });
+    }
     /** The whole list, listened to (as before 032): the first time, every 3 days, and whenever the copy can't be trusted. */
     function startFull(s, gen, total, counted1) {
       var first = !counted1; mode[s.key] = 'full';
       if (s.whole) delete syncRecs[s.key];   // a fresh full load: its own record (time of this load) from its first answer
-      unsubs.push(s.ref.onSnapshot(function (snap) {
+      unsubs.push(follow(s, s.ref, function (snap) {
         if (gen !== subGen) return;
         var m = fromSnap(s.key, snap);
         raw[s.key] = m; counted(s.key, snap, first); seen(s.key, snap);
@@ -2886,7 +3282,7 @@ var Store = (function () {
         // The copy looks wrong (records missing or too many, or saved before _at): load the whole list instead
         if (noAt[s.key] || n < rec.n * 0.9 - 2 || n > rec.n * 1.1 + 5) { delete syncRecs[s.key]; return startFull(s, gen, total); }
         raw[s.key] = m; mode[s.key] = 'delta';
-        unsubs.push(s.ref.where('_at', '>', fb.firestore.Timestamp.fromMillis(rec.at - EARLIER)).onSnapshot(function (dsnap) {
+        unsubs.push(follow(s, s.ref.where('_at', '>', fb.firestore.Timestamp.fromMillis(rec.at - EARLIER)), function (dsnap) {
           if (gen !== subGen) return;
           var all = Object.assign({}, raw[s.key] || {}), seen = {}, before = deltaIds[s.key] || {};
           dsnap.docs.forEach(function (d) { seen[d.id] = 1; all[d.id] = plain(s.key, d.id, d.data()); });
@@ -3379,6 +3775,8 @@ var Store = (function () {
       syncSave();
       if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld(); goneTidy(); declineTidy(); } }, 8000);
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
+      // The church office's app: draft places of someone who stopped, dropped that service or is on a break (Store.clearDrafts asks again itself)
+      if (rosterer()) setTimeout(function () { if (ready && session) clearDrafts(); }, 1200);
       // Employed staff, yes or no, on each person's card for the phones that don't hold the staff details (Store.staffIds): put right once a session
       if (!previewRole && !offlineNow() && is('admin', 'pastor')) employedSweep();
       // The prayer circle: this week's card from the office, at most once a day per church (circleFetch decides; members never ask)
@@ -4650,7 +5048,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
-      rosterer: rosterer, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      rosterer: rosterer, rosterSure: rosterSure, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
@@ -5671,6 +6069,9 @@ var Store = (function () {
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders
     reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
     acceptJoin: acceptJoin, removeServices: removeServices,
+    // How someone serves (docs/architecture/handover/per-service-frequency-screens-sonnet.md): a screen never writes skills itself
+    servePlan: servePlan, serveChange: serveChange, takeBreak: takeBreak, endBreak: endBreak, stopServing: stopServing, joinServing: joinServing, answerServing: answerServing, addServing: addServing, setServing: setServing, setLearning: setLearning,
+    clearDrafts: clearDrafts, unmatched: unmatched, unmatchedNotes: unmatchedNotes,
     // Teams (groups with kind 'lineup'; docs/architecture/handover/teams-design.md, teams-screens-sonnet.md)
     staffIds: staffIds, rosterExtras: rosterExtras, setConflict: setConflict, setServeMany: setServeMany, setServeDouble: setServeDouble, mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,

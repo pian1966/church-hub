@@ -69,6 +69,12 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', seedDocs(), { older: true });
   check(await has(s, 'kTim', true), '…also while the database still has the older rules');
   await s.close();
+  // Everyone on a draft here serves in that position: the church office's app clears the drafts of someone who doesn't (Store.clearDrafts, tests/app/serving.js)
+  const servesThere = (d) => {
+    const has = {}; Object.keys(d).filter(k => k.startsWith('skills/')).forEach(k => { has[d[k].personId + '|' + d[k].positionId] = 1; });
+    Object.keys(d).filter(k => k.startsWith('assignments/') && d[k].state === 'draft' && !has[d[k].personId + '|' + d[k].positionId]).forEach(k => { d['skills/' + d[k].personId + '_' + d[k].positionId] = { personId: d[k].personId, positionId: d[k].positionId, frequency: 'monthly', times: [] }; });
+    return d;
+  };
   const drafts = (more) => {
     const d = seedDocs(); Object.keys(d).filter(k => k.startsWith('assignments/')).forEach(k => { d[k].state = 'published'; });
     Object.assign(d, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2031-01': { state: 'draft', teams: {} }, 'services/svJan': { date: '2031-01-05', time: '09:30', name: 'Morning service' },
@@ -76,7 +82,7 @@ module.exports = async function (ctx) {
     d['teams/tech'] = Object.assign({}, d['teams/tech'], { leaderIds: ['p14'], rosteredBy: 'leaders' }); d['rosterConfig/leaders'] = { by: { tech: 'p14' } };
     d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }], skills: [], away: [], groups: [] };
     d['serveOffers/oTech'] = { personId: 'p20', positionId: 'sound', teamId: 'tech', kind: 'join', status: 'waiting', frequency: 'monthly', createdAt: 'x' };
-    if (more) more(d); return d;
+    if (more) more(d); return servesThere(d);
   };
   const nobodyLeads = d => { delete d['teams/tech'].leaderIds; d['rosterConfig/leaders'] = { by: {} }; };
   s = await session('tim.jacobs@example.com', drafts(nobodyLeads));

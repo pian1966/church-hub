@@ -224,11 +224,31 @@
       && typeof (d.weeks || '') === 'string' && /^[1-5]{0,5}$/.test(d.weeks || '') && ['standin', 'short', 'standdown'].indexOf(d.ifAway || 'standin') >= 0
       && (!d.leaderId || d.memberIds.indexOf(d.leaderId) >= 0) && typeof (d.rest || false) === 'boolean' && typeof (d.note || '') === 'string' && (d.note || '').length <= 300;
   }
+  /* How someone serves in a position (firestore.rules ranks, okHow, eases): written again here on purpose, not shared with js/serving.js */
+  var RANKS = { '': 2, weekly: 1, fortnightly: 2, monthly: 3, occasional: 4, quarterly: 5, emergency: 6, 'break': 7 };
+  function word(f) { return typeof f === 'string' && RANKS.hasOwnProperty(f); }
+  function isMap(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function okHow(d) {
+    var t = d.times === undefined ? [] : d.times, a = d.at === undefined ? {} : d.at, r = d.pause === undefined ? {} : d.pause;
+    if (!Array.isArray(t) || !isMap(a) || !isMap(r)) return false;
+    var ends = Object.keys(r).map(function (k) { return r[k]; });
+    return word(d.frequency === undefined ? '' : d.frequency) && t.length <= 12 && Object.keys(a).length <= 6 && Object.keys(a).every(function (k) { return word(a[k]); })
+      && ends.length <= 7 && ends.every(function (x) { return typeof x === 'string'; }) && /^([0-9]{4}-[0-9]{2}-[0-9]{2}|,)*$/.test(ends.join(',')) && t.concat(Object.keys(a), Object.keys(r)).join('').length <= 800;
+  }
+  function eases(now, was) {
+    var a = now.at || {}, b = was.at || {}, t = was.times || [], n = now.times || [], f = function (d) { return RANKS[d.frequency === undefined ? '' : d.frequency]; };
+    return f(now) >= f(was) && (!t.length || (n.length > 0 && n.every(function (x) { return t.indexOf(x) >= 0; })))
+      && Object.keys(a).every(function (k) { return k in b && RANKS[a[k]] >= RANKS[b[k]]; });   // an unknown word: undefined, so never
+  }
+  /** A person's own record: how often, which services and breaks, and only less where someone looks first. */
+  function ownChange(b, a) {
+    return onlyChanges(b, a, ['frequency', 'times', 'at', 'pause', 'updatedAt']) && okHow(a) && ((docs['positions/' + b.positionId] || {}).signup === 'open' || eases(a, b));
+  }
   function joinsTeam(c, id, d) {
     var pos = docs['positions/' + d.positionId];
-    return onlyKeys(d, ['personId', 'positionId', 'frequency', 'times', 'trainee', 'offerId', 'createdAt', 'updatedAt']) && typeof d.personId === 'string' && !!d.personId
+    return onlyKeys(d, ['personId', 'positionId', 'frequency', 'times', 'at', 'pause', 'trainee', 'offerId', 'createdAt', 'updatedAt']) && typeof d.personId === 'string' && !!d.personId
       && id === d.personId + '_' + d.positionId
-      && typeof (d.frequency || '') === 'string' && Array.isArray(d.times || []) && typeof (d.trainee || false) === 'boolean'
+      && okHow(d) && typeof (d.trainee || false) === 'boolean'
       && ((isMe(c, d.personId) && pos.signup === 'open') || (leadsTeam(c, pos.teamId) && offered(d, pos.teamId)));
   }
   /** Their own offer to join this role, still waiting, as it was before the write (firestore.rules offered). */
@@ -1045,7 +1065,11 @@
         return op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['tooltip', 'updatedAt']);   // any Pastor: the tooltip only
       } },
     skills: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },
-      write: function (c, op, id, b, a) { return rosterer(c) || (op === 'create' && is(c, ANY) && joinsTeam(c, id, a)); } },
+      write: function (c, op, id, b, a) {
+        if (rosterer(c)) return true;
+        if (op === 'create') return is(c, ANY) && joinsTeam(c, id, a);
+        return mine(c, b.personId) && (op === 'delete' || ownChange(b, a));
+      } },
     assignments: { read: function (c, id, d) {
         if (c.robot) return !!d && shownTurn(d);   // the reminder robot: published turns (firestore.rules)
         return is(c, STAFF) || anyTeamLeader(c) || (!!d && (!draftsOn() || shownTurn(d)) && (mine(c, d.personId)
@@ -1144,7 +1168,8 @@
         if (op === 'delete') return mine(c, b.personId) || (!!b.teamId && leadsTeam(c, b.teamId));
         if (op === 'update') return !!b.teamId && leadsTeam(c, b.teamId) && onlyChanges(b, a, ['status', 'reply', 'updatedAt']) && a.status === 'declined' && typeof (a.reply || '') === 'string' && (a.reply || '').length <= 500;
         return mine(c, a.personId) && a.status === 'waiting' && ['join', 'change', 'stop', 'team'].indexOf(a.kind) >= 0
-          && onlyKeys(a, ['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'lineupId', 'leadId', 'withIds', 'createdAt', 'updatedAt'])
+          && onlyKeys(a, ['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'at', 'slot', 'note', 'status', 'lineupId', 'leadId', 'withIds', 'createdAt', 'updatedAt'])
+          && okHow(a) && typeof (a.slot || '') === 'string' && (a.slot || '').length <= 40 && typeof (a.note || '') === 'string' && (a.note || '').length <= 300
           && (!a.teamId ? a.kind !== 'team' : ['join', 'team'].indexOf(a.kind) >= 0 && docs['positions/' + a.positionId].teamId === a.teamId)
           && (a.leadId || '') === (a.kind === 'team' && a.lineupId ? docs['groups/' + a.lineupId].leaderId || '' : '')   // a missing team fails
           && Array.isArray(a.withIds || []) && (a.withIds || []).length <= 11;
@@ -1605,7 +1630,7 @@
     if (docs[this.path] === undefined) { var e = new Error('No document to update'); e.code = 'not-found'; return Promise.reject(e); }
     return apply([{ path: this.path, data: pairsOn(JSON.parse(JSON.stringify(docs[this.path])), updatePairs(arguments)) }]);   // FieldValue operations used by Store
   };
-  DocRef.prototype.onSnapshot = function (cb, errCb) { return listen({ doc: this.path, cb: cb, err: errCb }); };
+  DocRef.prototype.onSnapshot = function (cb, errCb) { if (typeof cb !== 'function') { cb = errCb; errCb = arguments[2]; } return listen({ doc: this.path, cb: cb, err: errCb }); };
   function Query(coll, filters, order, lim, after) { this.coll = coll; this.filters = filters || []; this.order = order; this.lim = lim; this.after = after; }
   Query.prototype.where = function (f, op, v) { return new Query(this.coll, this.filters.concat([[f, op, v]]), this.order, this.lim, this.after); };
   Query.prototype.orderBy = function (f, dir) { return new Query(this.coll, this.filters, [f, dir], this.lim, this.after); };
@@ -1618,7 +1643,10 @@
     if (!(opts && opts.source === 'cache') && F.failList && F.failList.test(this.coll)) { var gone = new Error('Failed to get documents because the client is offline.'); gone.code = 'unavailable'; return Promise.reject(gone); }   // a test: a list can't be had
     try { return Promise.resolve(run(this, opts && opts.source === 'cache' && F.cache ? F.cache : null)); } catch (e) { return Promise.reject(e); }
   };
-  Query.prototype.onSnapshot = function (cb, errCb) { return listen({ query: this, cb: cb, err: errCb }); };
+  // With { includeMetadataChanges: true } first, as js/store.js follow asks: then an answer says fromCache while F.fromCache (a RegExp of lists)
+  // matches – the device's own copy, not yet the database's – and F.confirm() lets the database confirm it, with nothing changed.
+  Query.prototype.onSnapshot = function (cb, errCb) { if (typeof cb !== 'function') return listen({ query: this, cb: errCb, err: arguments[2], meta: true }); return listen({ query: this, cb: cb, err: errCb }); };
+  F.confirm = function () { F.fromCache = null; listeners.forEach(function (l) { if (l.meta && !l.off && !l.dead) deliver(l, true); }); };
   function matches(q, d, k) {
     var num = function (x) { return x && typeof x === 'object' && 'seconds' in x ? x.seconds : x; };   // a timestamp compares by its time
     return q.filters.every(function (f) { var v = f[0] === '__name__' ? lastId(k) : d[f[0]]; return f[1] === '==' ? v === f[2] : f[1] === '<' ? v !== undefined && num(v) < num(f[2]) : f[1] === '<=' ? v !== undefined && num(v) <= num(f[2]) : f[1] === '>' ? v !== undefined && num(v) > num(f[2]) : f[1] === '>=' ? v !== undefined && num(v) >= num(f[2]) : f[1] === 'array-contains' ? Array.isArray(v) && v.indexOf(f[2]) >= 0 : f[1] === 'in' ? f[2].indexOf(v) >= 0 : f[1] === 'array-contains-any' ? Array.isArray(v) && v.some(function (x) { return f[2].indexOf(x) >= 0; }) : false; });
@@ -1633,7 +1661,7 @@
     if (q.order) out.sort(function (a, b) { var x = (docs[a][q.order[0]] || {}).seconds || 0, y = (docs[b][q.order[0]] || {}).seconds || 0; return q.order[1] === 'desc' ? y - x : x - y; });
     if (q.after) { var at = out.map(lastId).indexOf(q.after); out = at >= 0 ? out.slice(at + 1) : out; }
     if (q.lim) out = out.slice(0, q.lim);
-    return { docs: out.map(function (k) { return { id: lastId(k), data: (function (d) { return function () { return JSON.parse(JSON.stringify(d)); }; })(docs[k]) }; }), metadata: { hasPendingWrites: false } };
+    return { docs: out.map(function (k) { return { id: lastId(k), data: (function (d) { return function () { return JSON.parse(JSON.stringify(d)); }; })(docs[k]) }; }), metadata: { hasPendingWrites: false, fromCache: !from && !!(F.fromCache && F.fromCache.test(q.coll)) } };
   }
   function deliver(l) {
     // A test can hold some answers back (F.hold, a RegExp of collection or document names; F.release() sends them): a phone whose list

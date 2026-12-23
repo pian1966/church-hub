@@ -1647,7 +1647,7 @@
   /** Firestore's update: merges the fields into a document that must exist (a missing one fails, as in Firestore). */
   DocRef.prototype.update = function () {
     if (docs[this.path] === undefined) { var e = new Error('No document to update'); e.code = 'not-found'; return Promise.reject(e); }
-    return apply([{ path: this.path, data: pairsOn(JSON.parse(JSON.stringify(docs[this.path])), updatePairs(arguments)) }]);   // FieldValue operations used by Store
+    return apply([{ path: this.path, pairs: updatePairs(arguments) }]);   // laid on the record as it is when it is saved, as in Firestore – not over a save still on its way (FieldValue operations used by Store)
   };
   DocRef.prototype.onSnapshot = function (cb, errCb) { if (typeof cb !== 'function') return listen({ doc: this.path, cb: errCb, err: arguments[2], meta: true }); return listen({ doc: this.path, cb: cb, err: errCb }); };   // { includeMetadataChanges: true } first: as for a list
   function Query(coll, filters, order, lim, after) { this.coll = coll; this.filters = filters || []; this.order = order; this.lim = lim; this.after = after; }

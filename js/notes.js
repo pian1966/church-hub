@@ -209,16 +209,15 @@ var Notes = (function () {
    */
   function together(d, now) {
     var T = d.T || fill, out = [], me = d.me; if (!Notes.TOGETHER_LIVE || !me) return out;
-    var name = function (id) { return (d.nameOf && d.nameOf(id)) || T('Someone'); };
     (d.groups || []).forEach(function (g) {
       var at = askedMs(g, now), ids = (g && g.memberIds) || []; if (!at || ids.indexOf(me) < 0 || g.byId === me) return;
       var office = setByOffice(g, d); if (!office && ids.indexOf(g.byId) < 0) return;   // the person who asked has left the group
-      var asker = g.byName || name(g.byId), how = T(g.strength === 'must' ? 'Always together' : 'Together when possible');
-      var others = ids.filter(function (x) { return x !== me && (office || x !== g.byId); }).map(name).join(', ');
+      var asker = g.byName || (d.nameOf && d.nameOf(g.byId)) || T('Someone'), how = T(g.strength === 'must' ? 'Always together' : 'Together when possible');
+      var others = ids.filter(function (x) { return x !== me && (office || x !== g.byId); }).map(function (x) { return d.nameOf ? d.nameOf(x) : ''; }).filter(Boolean).join(', ');   // someone this phone has no name for is left out
       var end = T('If you would rather not, open Me → Serving and tap {button}.', { button: T('Leave this group') });
       out.push(local({ id: togetherId(g, me), kind: 'direct', groupId: '', audience: '', about: 'together', aboutId: g.id,
         title: office ? T('Serving together') : T('{asker} would like to serve with you', { asker: asker }),
-        body: (office ? T('The church office has put you in a serving group with {names}.', { names: others })
+        body: (office ? T('The church office has put you in a serving group with {names}.', { names: others || T('Someone') })
           : (others ? T('{asker} asked to serve at the same service as you and {others}: {how}.', { asker: asker, others: others, how: how }) : T('{asker} asked to serve at the same service as you: {how}.', { asker: asker, how: how }))
             + ' ' + T('The roster will keep you together from now on.')) + ' ' + end,
         fromId: office ? 'robot' : g.byId, fromName: office ? '' : asker, to: [me], deliveredBy: [office ? 'robot' : g.byId], readBy: [office ? 'robot' : g.byId] }, at));

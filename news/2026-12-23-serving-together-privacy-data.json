@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-23",
+  "who": [
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [],
+  "text": {
+    "en": "Keep apart groups are now private to the church office. Department leaders are no longer shown them: the check before publishing tells you when two people who are kept apart are at the same service.",
+    "af": "Hou apart-groepe is nou privaat vir die kerkkantoor. Departementsleiers sien hulle nie meer nie: die kontrole voor publikasie sê vir jou wanneer twee mense wat apart gehou word by dieselfde diens is.",
+    "zu": "Amaqembu abantu okufanele bahlukaniswe manje ayimfihlo ehhovisi lebandla. Abaholi beminyango abasawaboni: ukuhlola ngaphambi kokushicilela kuyakutshela uma abantu ababili okufanele bahlukaniswe besenkonzweni efanayo.",
+    "xh": "Amaqela abantu ekufuneka bahlulwe ngoku ayimfihlo kwi-ofisi yecawa. Iinkokeli zamasebe azisawaboni: ukuhlola phambi kokupapasha kuyakuxelela xa abantu ababini ekufuneka bahlulwe bekwinkonzo enye.",
+    "st": "Dihlopha tsa batho ba lokelang ho arohanngwa jwale ke tsa lekunutu tsa ofisi ya kereke. Baetapele ba mafapha ha ba sa di bona: tlhahlobo pele ho phatlalatso e o bolella ha batho ba babedi ba lokelang ho arohanngwa ba le tshebeletsong e le nngwe."
+  }
+}

@@ -643,7 +643,7 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => I18n.set('en'));
   await s.go('home'); await s.go('rosters/together'); await s.page.waitForTimeout(250); check((await s.text()).includes('Families and friends who would like to serve at the same service.'), 'the volunteer’s lead says nothing about keeping people apart');
   await s.page.evaluate(id => { const b = document.createElement('button'); b.setAttribute('data-act', 'rosters:group'); b.setAttribute('data-id', id); document.querySelector('main').appendChild(b); b.click(); }, apartId);
-  check(!(await s.page.$('#gr-id')), 'the Keep apart window does not open for a volunteer');
+  check(!(await s.page.$('#gr-id')) || (!(await s.page.inputValue('#gr-id')) && !/Keep|apart/.test(await s.page.textContent('#modal')) && !(await s.page.inputValue('#gr-name'))), 'a volunteer’s phone does not have the Keep apart group, so nothing opens it');
   await s.go('me/serve'); t = await s.text();
   check(t.includes('Serve with family or friends') && !/Kept apart|Keep apart|Tim and (Clare|David) apart/.test(t), 'nothing about it on Me → Serving');
   await s.go('people/p/p14'); t = await s.text();

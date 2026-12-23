@@ -267,14 +267,7 @@ const PATHS = [
     run: db => { const d = db('four@example.com'); return scored(d, b => b.set(d.doc('bookReviews/q4~bk2'), reviewOf('q4', 'Di Four', 5)), 5, 1, 'q4~bk2'); } },
   { id: 'LA', what: 'a librarian, the fourth person on one sign-in, hides a review: the review and its score in one write', anchor: ['match /bookReviews/{rid}', '      allow update: if librarian()'],
     seed: () => libSeed({ 'settings/church': Object.assign({}, church, { librarianIds: ['q4'] }), 'people/w1': P('Wes', 'Writer'), 'bookReviews/w1~bk2': reviewOf('w1', 'Wes Writer', 4) }),
-    run: db => { const d = db('four@example.com'); return scored(d, b => b.update(d.doc('bookReviews/w1~bk2'), { hidden: true, hiddenBy: 'q4', hiddenAt: at() }), -4, -1, 'w1~bk2'); } },
-  { id: 'LB', what: '(measured once) the Library checks note with ten lines of each, saved by the fourth person on one sign-in', anchor: ['match /libraryChecks/{id}', "      allow create, update: if librarian() && id == 'summary'"],
-    seed: () => libSeed({ 'settings/church': Object.assign({}, church, { librarianIds: ['q4'] }), 'people/w1': P('Wes', 'Writer') }),
-    run: db => { const ten = w => Array.from({ length: 10 }, (_, i) => w + ' ' + (i + 1) + ': Mere Christianity / Mere Christianity (2)');
-      return db('four@example.com').doc('libraryChecks/summary').set({ checkedAt: today + ' 08:00', duplicateCount: 12, authorCount: 11, duplicates: ten('Duplicate'), authors: ten('Author'), updatedAt: today + ' 08:00' }); } },
-  { id: 'LC', what: '(measured once) a Pastor with the people tick, on a sign-in of four, deletes the review of someone who has left', anchor: ['match /bookReviews/{rid}', '      allow delete: if ((mineOld()'],
-    seed: () => libSeed({ 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'], can: ['people'] }, 'people/w1': P('Wes', 'Writer', { active: false }), 'bookReviews/w1~bk2': reviewOf('w1', 'Wes Writer', 4) }),
-    run: db => { const d = db('four@example.com'); return scored(d, b => b.delete(d.doc('bookReviews/w1~bk2')), -4, -1, 'w1~bk2'); } }
+    run: db => { const d = db('four@example.com'); return scored(d, b => b.update(d.doc('bookReviews/w1~bk2'), { hidden: true, hiddenBy: 'q4', hiddenAt: at() }), -4, -1, 'w1~bk2'); } }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),

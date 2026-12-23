@@ -307,7 +307,7 @@
       TeamsUI.personTeams(p) +
       (sk.length && !me ? smsRecord(p) : '') +
       '<div class="btns" style="margin-top:10px">' + (canVolunteer() ? '<button class="btn small" data-act="people:volunteer" data-id="' + p.id + '">' + T('Edit volunteering') + '</button>' : '') +
-      (me ? '<a class="btn small" href="#/rosters/mine">' + T('My serving') + '</a>' : canVolunteerView() ? '<a class="btn small" href="#/rosters/teams">' + T('Departments') + '</a>' : '') + '</div></section>';
+      (me ? '<a class="btn small" href="#/rosters/mine">' + T('My serving') + '</a>' : canVolunteerView() ? '<a class="btn small" href="#/rosters/teams">' + T('People and positions') + '</a>' : '') + '</div></section>';
   }
   /** Roster reminders by SMS (catch-up plan step 7): for someone with no email address, the office records that they agreed – or no longer
    *  want it. Administrators, Pastors and Roster coordinators only (the store checks too); the number is never shown here. */
@@ -324,7 +324,7 @@
   function volunteerDialog(p) {
     var sk = S.find('skills', function (k) { return k.personId === p.id; }), mine = {}; sk.forEach(function (k) { mine[k.positionId] = k; });
     var teams = S.list('teams'), times = serveTimes(sk);
-    var body = !teams.length ? '<p class="note warn">' + T('There are no departments yet. Set them up under {link} first.', { link: '<a href="#/rosters/teams" data-act="hub:close">' + T('Rosters → Departments') + '</a>' }) + '</p>' :
+    var body = !teams.length ? '<p class="note warn">' + T('There are no departments yet. Set them up under {link} first.', { link: '<a href="#/rosters/teams" data-act="hub:close">' + T('Rosters → People and positions') + '</a>' }) + '</p>' :
       '<fieldset class="vol-yes"><legend class="field-l">' + T('Volunteer') + '</legend><label class="check" style="display:inline-flex;margin-right:16px"><input type="radio" name="vol" value="yes"' + (sk.length ? ' checked' : '') + '><span>' + T('Yes') + '</span></label>' +
         '<label class="check" style="display:inline-flex"><input type="radio" name="vol" value="no"' + (sk.length ? '' : ' checked') + '><span>' + T('No') + '</span></label></fieldset>' +
       '<div id="vol-f" data-t0="' + esc(sk.length ? times.slice().sort().join(',') : '') + '"' + (sk.length ? '' : ' hidden') + '><fieldset><legend class="field-l">' + T('Services') + '</legend>' +

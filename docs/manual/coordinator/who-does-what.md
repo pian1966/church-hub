@@ -27,9 +27,9 @@ A volunteer uses **Serve** to see where they could help and to join in. They use
 
 ## What a roster coordinator sees
 
-**Rosters** has a tab for each job: **Roster**, **Service dates**, **Departments**, **Services**, **Serving together** and **Away dates**. You set up departments and positions under **Departments**.
+**Rosters** has a tab for each job: **Roster**, **People and positions**, **Set up** and **Service dates**. You set up departments and positions under **People and positions**. Under **Set up** you choose what changes seldom: the services, how often rosters are made and who rosters each department. To see who is away, tap **Days away** above the roster.
 
-![Rosters, as a roster coordinator sees it. Departments is ringed.](img/who-coordinator.png)
+![Rosters, as a roster coordinator sees it. People and positions is ringed.](img/who-coordinator.png)
 
 ## What a department leader sees
 

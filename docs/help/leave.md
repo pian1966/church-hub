@@ -34,7 +34,7 @@ Also asked: Can other staff see my leave? Is my sick leave private? Who sees eve
 
 You always see your own leave. Everyone's leave is seen only by Administrators and the Senior Pastor (the Rector) – and by a
 stand-in approver, only between their dates. Other Pastors and staff see only their own. The people who make rosters (Roster
-coordinators, Children's ministry and Pastors who manage rosters) see on **Rosters → Away dates** only that you are **Away**
+coordinators, Children's ministry and Pastors who manage rosters) see on the **Away dates** page (**Rosters → Days away**) only that you are **Away**
 on those days, so you aren't rostered – not that it is leave, nor the kind of leave or the reason.
 
 ## Who is away this week?

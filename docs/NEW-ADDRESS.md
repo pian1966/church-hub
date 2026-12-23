@@ -51,7 +51,7 @@ From now on, `pian1966.github.io/church-hub` forwards to the new address.
 
 ## 7. Tell Claude: "The new address works"
 Claude then changes, in one small pull request: the email robot's default address (`robot/robot.js`, `robot/event-mail.js`), the
-Android app's address (`android/app/build.gradle`, shown to people after the next Android build), and the addresses in the
+Android app's address (`android/app/src/main/AndroidManifest.xml`, `strings.xml` and the website's `.well-known/assetlinks.json`; people get it with the next Android app), and the addresses in the
 brochures, the setup tool, the README and the guides.
 
 ## 8. Tell the church

@@ -5,12 +5,19 @@ asks for your fingerprint or face (or your phone's own screen lock) when you ope
 someone who picks up your phone can't just open the church's records. It is off until you switch it on, and only you can switch it on.
 You find it on **Me**, on the **My details** tab.
 
+## I updated the Android app. Why is the fingerprint lock off?
+For: Everyone
+Also asked: New app. Lock gone after update. Signed out after update.
+
+The newer Android app works together with your phone's browser, so you sign in once more and the lock has to be switched on once
+more: **Me** → **Keep it private on this phone**. Until you do, the app is not locked.
+
 ## How do I switch on the fingerprint or face lock?
 For: Everyone
 Also asked: Lock Church & Trellis. Unlock with fingerprint. Face ID. Touch ID. Windows Hello. Screen lock. Keep it private. Biometric.
 
 Open **Me** and find **Keep it private on this phone**. Turn on **Unlock with fingerprint or face**. Your phone opens its own
-set-up prompt straight away: follow it. In the Android app it is Android's own window: it asks for your fingerprint or face, or your
+set-up prompt straight away: follow it. In an older Android app it is Android's own window: it asks for your fingerprint or face, or your
 screen lock (PIN, pattern or password), once. If it doesn't work, the switch stays off and a kind sentence says so; you can try again.
 Until you answer, **Home** shows a card called **Lock Church & Trellis with your fingerprint or face**: tap
 **Switch it on** to do the same thing, or **No thanks** and it won't be offered again on that phone.
@@ -22,10 +29,9 @@ Also asked: Missing option. Not available. No fingerprint option. Android app. S
 
 It only shows where it can work. It is hidden when your phone or computer has no fingerprint, face or screen lock set up, or its
 browser can't do it. It is never offered on a shared or public computer – the one you chose with
-**This is a shared or public computer – don’t keep a copy on it** when you signed in – because nothing is kept on those. In the Android
-app it needs Android 10 or newer with a fingerprint, face or screen lock set up; without that it is hidden. An Android app from before this
-lock shows one line instead, **Fingerprint and face unlock isn’t in this version of the Android app yet.** – install the newest app
-(**About** → **Check for updates** offers the download in the app) and it appears. It is not in the demo.
+**This is a shared or public computer – don’t keep a copy on it** when you signed in – because nothing is kept on those. An old
+Android app may show one line instead, **Fingerprint and face unlock isn’t in this version of the Android app yet.** – install the
+newest app (**About** → **Check for updates** offers the download in that app) and it appears. It is not in the demo.
 
 ## When does Church & Trellis ask for my fingerprint or face?
 For: Everyone
@@ -39,7 +45,7 @@ locks when nobody has touched the screen, a key or the mouse for that time – n
 anywhere to do this.
 
 The lock covers the whole screen with your church's name and one big **Unlock** button, and your phone's own prompt opens by itself
-(in the Android app, Android's own window). If it doesn't, tap **Unlock**. It never covers the sign-in screen. It closes nothing: a page or a window you had open, with what you had
+(in an older Android app, Android's own window). If it doesn't, tap **Unlock**. It never covers the sign-in screen. It closes nothing: a page or a window you had open, with what you had
 typed in it, is still there after you unlock. While it is up, nothing else on the screen can be seen or used, and printing prints the
 lock, not the church's page. If an Administrator or the Rector is viewing as someone else, the lock comes in the same way.
 
@@ -60,7 +66,7 @@ No. Your phone does the checking, and only tells Church & Trellis "yes, it is th
 stores your fingerprint or face. The only thing Church & Trellis keeps is a small random record on that phone that says the lock is
 on, when you last unlocked and how long you chose to be away. It is never sent to the church or the database.
 
-In the Android app there is no key at all: Android's own window checks your fingerprint, face or screen lock and tells Church & Trellis
+In an older Android app there is no key at all: Android's own window checks your fingerprint, face or screen lock and tells Church & Trellis
 only "yes" or "no". Church & Trellis keeps the same small record and nothing else.
 
 In a browser (Chrome, Safari, Edge…), your phone or computer also keeps its own key for this lock, in its own password store, with the
@@ -72,7 +78,7 @@ across your own Apple devices. The church receives nothing.
 For: Everyone
 Also asked: Passkey. Saved in Passwords. iCloud Keychain. Apple Passwords. Google Password Manager. Old entries. Delete the key. Church & Trellis lock.
 
-In the Android app this does not happen – the app makes no passkey. In a browser, when you switch on **Unlock with fingerprint or face**, your phone makes a small key for the lock and keeps it in its own password
+In an older Android app this does not happen – it makes no passkey. In a browser or the new Android app, when you switch on **Unlock with fingerprint or face**, your phone makes a small key for the lock and keeps it in its own password
 store, so you may see an entry called **Church & Trellis lock** (a passkey) in your phone's passwords – on an iPhone, iPad or Mac in
 **Passwords**. It is only the key your phone uses to check that it is you who opens the lock. It holds no fingerprint or face, and
 the church never receives it. Switching the lock off, or signing out, tells your phone it is no longer needed where the phone can

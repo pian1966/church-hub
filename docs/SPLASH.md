@@ -18,7 +18,7 @@ loads the church's records. It should:
 2. Show that something is happening: a progress bar.
 3. Say what it is doing in plain words ("Loading…", "Signing you in…", "Getting the latest church records…").
 4. Never leave someone stuck. After about 7 seconds it offers a "Try again" button.
-5. Look right on Android. The app window shows the brand colour before the web page paints, so there is no white or black flash.
+5. Look right on Android (the app there is the website itself).
 
 ## Two splashes that must match
 
@@ -39,10 +39,8 @@ by `updateSplash(st)`. It contains:
 - `#splash-loader`: a progress bar (`#splash-fill`), a message (`#splash-msg`), and a slow-connection notice (`#splash-slow`, hidden at first)
 - `#splash-v`: the version, from `ChurchHubVersion.version`
 
-**Android window.** `android/app/src/main/java/org/christchurchhowick/churchhub/MainActivity.java`
-sets the web view background to `0xFF231E1A` (the dark menu colour).
-`android/app/src/main/res/values/styles.xml` and `values-night/styles.xml` set
-`android:windowBackground` to the brand colour.
+**Android window.** The Android app is the website shown by the phone's browser (`docs/ANDROID.md`); its window is
+translucent until the browser draws the page, so the two splashes above are what people see.
 
 ## States the splash shows
 
@@ -104,5 +102,4 @@ if (switching && st.stage === 'loading') { updateSplash(st); return; }   // stil
 - `css/hub.css`: `.splash`, `.splash-bar`, `.splash-fill`, `.busy-cross`, and the dark-mode rules
 - `js/app.js`: `splashHtml`, `updateSplash`, `onLiveState`, `hubActions.viewas`, `draw`
 - `js/store.js`: where `loading`, `step`, `done` and `total` are sent during `boot`, `startSession`, and the data sync
-- `android/app/src/main/java/org/christchurchhowick/churchhub/MainActivity.java` and the two `styles.xml` files
 - `tests/app/care.js` and `tests/app.test.js`: the browser test that waits for the page after a role switch

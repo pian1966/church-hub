@@ -88,9 +88,11 @@ Also asked: The email link didn't arrive. The link doesn't work.
 For: Everyone
 Also asked: The link opens in my browser instead of the app.
 
-Email links can't open inside the app. In the app tap **Email me a link** (or **I already have a sign-in link** if you
+An email link may open in your browser instead of the app. In the app tap **Email me a link** (or **I already have a sign-in link** if you
 already have one). Then open the email, **press and hold the sign-in link and choose Copy link**, come back to Church & Trellis,
 paste it in the box and tap **Sign in**. If the church has set it up, **Sign in with Google** works in the Android app too.
+The newer Android app shares its sign-in with your phone's browser (usually Chrome): signing in or out in one does the same in the
+other.
 
 ## My spouse and I share one email address. How does that work?
 For: Everyone
@@ -116,8 +118,9 @@ For: Everyone
 Also asked: Am I on the latest version? Something looks old.
 Go: about
 
-Open **About** and tap **Check for updates**. If there's a newer version, tap **Update now**. In the Android app it also
-tells you when a newer app is available – tap **Download the new app**. Church & Trellis also checks once each time About opens.
+Open **About** and tap **Check for updates**. If there's a newer version, tap **Update now**. An older Android app also
+tells you when a newer app is available – tap **Download the new app** (open it with internet first, so that anything waiting is
+sent; after updating you sign in once more). Church & Trellis also checks once each time About opens.
 
 ## Can I use Church & Trellis without the internet?
 For: Everyone

@@ -73,6 +73,9 @@ async function publishing() {
     ok(at(one.out, 'js/news.js') === P.newsJs(P.newsList(root, '2027-01-01')), 'js/news.js is made from the files in news/');
     ok(['CNAME', 'sw.js', 'manifest.webmanifest', 'brochure.html', 'docs/help/me.md', 'docs/manual/manual.json', 'manual/index.html', 'site/setup.html', 'office.html', 'firestore.rules'].every(f => at(one.out, f) === fs.readFileSync(path.join(root, f), 'utf8')) &&
       !['.git', '.github', 'node_modules'].some(f => fs.existsSync(path.join(one.out, f))), 'the rest of the repository is there as it is, without .git, .github and node_modules');
+    ok(at(one.out, '.well-known/assetlinks.json') === fs.readFileSync(path.join(root, '.well-known/assetlinks.json'), 'utf8') &&
+      fs.readdirSync(one.out).filter(f => f[0] === '.').join() === '.well-known', 'the Android app’s link file is published, and no other name starting with a dot');
+    ok(/upload-pages-artifact@[\s\S]*?include-hidden-files: true/.test(fs.readFileSync(path.join(root, '.github/workflows/publish.yml'), 'utf8')), 'and GitHub’s upload step is told to take it');
     // A fingerprint must not change by itself: phones would download everything again
     fs.mkdirSync(dir('fp')); fs.writeFileSync(path.join(dir('fp'), 'a.js'), 'one\ntwo\n'); fs.writeFileSync(path.join(dir('fp'), 'b.js'), 'one\r\ntwo\r\n');
     ok(P.code(dir('fp'), 'a.js') === 'c3f9c8c283' && P.code(dir('fp'), 'b.js') === 'c3f9c8c283', 'a fingerprint is the first 10 characters of the SHA-256, with Windows line endings made plain');

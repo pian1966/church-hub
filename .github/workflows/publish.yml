@@ -72,6 +72,9 @@ jobs:
         with:
           name: github-pages-${{ github.run_attempt }}
           path: _site
+          # For .well-known/assetlinks.json (the Android app's link): the upload leaves out names starting with a dot unless told.
+          # tools/publish-site.js has already left every other one out of _site.
+          include-hidden-files: true
       - name: Publish
         id: deploy
         uses: actions/deploy-pages@v5

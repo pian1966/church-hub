@@ -9,12 +9,13 @@ The rules people most often miss:
   release (`docs/RELEASE.md`) – don't add lines to them. `node tests/i18n.test.js` must pass.
 - Never change `js/version.js` or `js/file-versions.js`, never write `?v=` and never run a stamp tool: the version number and the
   fingerprints are made when the site is published (`docs/PUBLISHING.md`). `index.html` changes only to add or remove a file's line.
-  The brochures, slides and `reviewed-for` marks wait for the weekly release – but a sentence your change makes untrue is
+  Brochures, slides, the setup tool's lists, Did you know? tips, the manual's version lines and the `reviewed-for` marks wait for the
+  weekly release (`CLAUDE.md`, "The weekly release") – but a sentence your change makes untrue is
   corrected in your pull request (`CLAUDE.md`, "Version and fingerprints"). `node tests/versions.test.js` must pass.
 - Changing who may see what means changing `firestore.rules`, `plan()` in `js/store.js`, `tests/fake-firebase.js` and
   the tests together – GitHub then publishes the rules after the merge (docs/RULES-AUTOPUBLISH.md, once set up; otherwise tell the church to re-publish them).
-- Keep the setup tool (`site/setup-kit.js`) in step: a new part of the app or a feature an Administrator sets up gets an item
-  there (`CLAUDE.md`, "Setup tool"); `node tests/setup-kit.test.js` must pass.
+- Keep the setup tool (`site/setup-kit.js`) in step: a new part of the app gets an item there, and a changed setup step is changed
+  there (`CLAUDE.md`, "Setup tool"); `node tests/setup-kit.test.js` must pass. Other new things to switch on are added at the weekly release.
 - The repository is public: never add real church data, names, emails, keys or passwords.
 - The church is not technical: explain changes in plain English, without code words.
 

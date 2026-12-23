@@ -246,4 +246,4 @@ if (require.main === module) main(process.argv.slice(2)).catch(e => {
   console.log((process.env.GITHUB_ACTIONS ? '::error title=Publish the app::' : '✗ ') + e.message);
   process.exitCode = 1;
 });
-module.exports = { code, files, bareHtml, stampedHtml, fileVersions, newsList, newsJs, versionOf, compare, nextVersion, sastNow, stampedVersion, makeSite, checkSite, readLive, readSite, waitFor };
+module.exports = { NEWS_KEPT, code, files, bareHtml, stampedHtml, fileVersions, newsList, newsJs, versionOf, compare, nextVersion, sastNow, stampedVersion, makeSite, checkSite, readLive, readSite, waitFor };

@@ -1,7 +1,23 @@
 # Church & Trellis – changelog
 
 Finished work, moved here from `docs/ROADMAP.md` so the roadmap stays short. Nobody needs to read this to work on
-Church Hub; it is the history. Newest entries at the bottom of each section; add a line here when you tick something off.
+Church Hub; it is the history. Each weekly release adds a "Release …" section at the top, newest line first (`tools/release.js`;
+never add to this file in an ordinary pull request). In the older sections below, the newest entries are at the bottom.
+
+## Release 0.164 – 23 Dec 2026
+- ✅ **A weekly release does the shared chores once** (23 Dec 2026, branch and thread `weekly-release`, Sonnet 5.6, effort medium;
+  step 2c of `claude/no-version-clashes-design.md`): `node tools/release.js` raises the middle number, moves the lines in
+  `docs/changes/` here, deletes `news/` files older than 15 days and prints the roadmap notes and a reading list. Brochures, slides, the
+  setup tool's lists, Did you know? tips and the manual's version lines are now updated only in that weekly pull request (`CLAUDE.md`,
+  "The weekly release"; the owner's prompt is in `docs/RELEASING.md`). First release, 0.164: the setup tool has a new item for churches
+  set up earlier, **Let GitHub publish the church’s website**, and the slides were rebuilt. No rules or access change.
+- ✅ **Each pull request writes its changelog line and its What's new line in small files of its own** (23 Dec 2026, branch and thread
+  `new-lines`, Sonnet 5.6, effort high; step 2b of `claude/no-version-clashes-design.md`): `docs/changes/` and `news/` take the place of
+  adding to `docs/CHANGELOG.md`, `docs/ROADMAP.md` and the `NEWS` list in `js/tips.js`, where open pull requests kept clashing.
+  `tools/publish-site.js` makes `js/news.js` from the last 15 days of `news/` when the site is published. The older What's new lines and
+  their words are gone, so phones download much less after a release. GitHub's `test` check fails a change to the app that has no file in
+  `docs/changes/`. Also: a `js/version.js` stamped before gets one build line, and `docs/PUBLISHING.md` says more about the old way.
+  No rules or access change.
 
 ## Phase 1 – Foundation
 - ✅ **The version number and the fingerprints are made when the site is published, never in a pull request** (0.163.0; 23 Dec 2026, branch and thread `publish-at-release`, Opus 5.6, effort high; step 2a of `claude/no-version-clashes-design.md`; waiting for the Architect's read, and for the owner to set Settings → Pages → Source → GitHub Actions before merging). Of the 60 merges before this, 43 changed `js/version.js` and `index.html` almost only to raise the number, so every open pull request clashed with every merge. Now `index.html` has no `?v=`, `js/file-versions.js` is empty and `js/version.js` holds only the weekly release number. A new workflow, **Publish the app** (`.github/workflows/publish.yml`), copies the repository after every merge, sets the version (one higher than the live site's; unchanged when nothing the app loads has changed), date, time and build id, stamps every file with the same fingerprints as before (`tools/publish-site.js`; stamping main as it was gave exactly its own `index.html`), checks its work and hands it to GitHub Pages. `sw.js` asks the server each time for a script or style without a fingerprint, so a copy still published from a branch never mixes old and new files. About shows the build id. `tools/stamp-files.js` only says it is no longer needed. The setup tool, `CLAUDE.md`, `AGENTS.md` and the Copilot instructions say the new way; the owner's guide, with how to go back to an earlier version, is `docs/PUBLISHING.md`.

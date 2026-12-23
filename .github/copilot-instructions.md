@@ -67,10 +67,10 @@ neighbouring English line with grep and add yours next to it.
     }
     ```
 - On a branch started before these small files: when you bring main in, take main's `docs/CHANGELOG.md` and `docs/ROADMAP.md`, and write your lines as those files instead.
-- The brochures, slides and `reviewed-for` marks wait for the weekly release, but a sentence your change makes untrue is corrected in your pull request.
+- The weekly release, and only it, updates the brochures, the slides, the setup tool's list of things to switch on (`GROW`, `COMING`), Did you know? tips, the manual's `Checked against version` lines, the roadmap and the `reviewed-for` marks (`CLAUDE.md`, "The weekly release"). A sentence your change makes untrue is still corrected in your pull request.
 - Help answers people's questions only from `docs/help/*.md`: when a screen, button or menu changes, change its answer in the same pull request (`CLAUDE.md`, "Help answers").
-- The manual (`docs/manual/`, shown at `/manual/`) describes screens with pictures: when a screen, button or menu a manual page describes changes, update the page and take its pictures again (`node tools/manual-shots.js`), or write `no manual change` on the pull request's `Manual:` line (`CLAUDE.md`, "The manual").
-- A new part of the app, or a feature an Administrator sets up, gets an item in the setup tool (`site/setup-kit.js`; `CLAUDE.md`, "Setup tool").
+- The manual (`docs/manual/`, shown at `/manual/`) describes screens with pictures: when a screen, button or menu a manual page describes changes, update the page and take its pictures again (`node tools/manual-shots.js`; its `Checked against version` line names the version in `js/version.js`), or write `no manual change` on the pull request's `Manual:` line (`CLAUDE.md`, "The manual").
+- A new part of the app gets an item in the setup tool, and a changed setup step is changed there (`site/setup-kit.js`; `CLAUDE.md`, "Setup tool").
 - Run the tests (`AGENTS.md`, "Running the tests") and make sure GitHub's checks are green.
 - Keep code readable: short lines, one helper for one job (don't write the same logic twice), comments in plain English.
 - The repository is public: never add real church data, names, emails, keys or passwords.

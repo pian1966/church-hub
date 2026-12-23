@@ -372,6 +372,18 @@ export default async function (x) {
     await seed({ 'settings/church': church, 'roles/nameless7@example.com': null });
   });
 
+  // The same "is one of us in this list?" answers whole questions too (where … array-contains): the database must be able to tell from the
+  // question alone that every answer is ours, whichever of the four it is asked for
+  await t('a shared sign-in: each of the four asks for the messages, care groups and message groups they are in; for someone else’s, or everything, refused', async () => {
+    const lists = [['messages', 'to'], ['careGroups', 'memberIds'], ['msgGroups', 'memberIds']];
+    for (const [coll, box] of lists) {
+      await seed({ [coll + '/usA']: { [box]: ['p70', 'p82'], name: 'A', kind: 'direct', fromId: 'p71' }, [coll + '/usB']: { [box]: ['p70', 'p71'], name: 'B', kind: 'direct', fromId: 'p71' } });
+      for (const pid of OURS) await can(four.collection(coll).where(box, 'array-contains', pid).get());
+      await cannot(four.collection(coll).where(box, 'array-contains', 'p70').get()); await cannot(four.collection(coll).get());
+      await seed({ [coll + '/usA']: null, [coll + '/usB']: null });
+    }
+  });
+
   // A deletion request, or tidying after someone leaves: a Pastor with the "people" tick, sharing one sign-in with three others
   Object.assign(NAMES, { pf1: 'Paul Shared', pf2: 'Mia Shared', pf3: 'Ned Shared', pf4: 'Ola Shared', pw1: 'Una Gone' });
   const pastorFour = user('pastorfour7@example.com');

@@ -48,6 +48,10 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 - 🟡 **Saving changes offline, sent when back online** (`docs/OFFLINE-SAVING-PLAN.md`; decided 1 Dec 2026): box-by-box merge, asking only
   when two people changed the same box; a "shared or public computer" tick box at sign-in. Stage 1 (everyday things) in 0.127.0;
   ⬜ stage 2 (staff editing people, households, rosters, services, groups); ⬜ stage 3 (the rest that can wait)
+- 🟡 **No more version clashes** (`claude/no-version-clashes-design.md`): 2a, the version and the fingerprints made at publishing, built 23 Dec 2026 (`docs/PUBLISHING.md`).
+  ⬜ 2b: each pull request writes its changelog line and its What's new line in small files of its own; ⬜ 2c: the weekly release (raises the middle number, gathers the lines,
+  does the brochures, slides and setup tool once). ⬜ Once open branches have been brought up to date: take "For the next few days" out of `CLAUDE.md`, `AGENTS.md` and
+  `.github/copilot-instructions.md`. ⬜ Limit the workflows that also start on a merge in a church's own copy (the notebook sync, the thread gate, the tests) to the main repository – never `publish.yml`.
 **Later (if wanted)**
 - ⬜ Leave: other countries' public holidays (Leave still uses South Africa's); Elvanto calendar events for staff leave (Leave Manager's optional extra, needs an Elvanto API key)
 - ⬜ Leave Manager features still not in Church & Trellis (rechecked 5 Nov 2026; the wallchart, calendar, year planner, reports,

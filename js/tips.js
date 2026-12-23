@@ -9,17 +9,18 @@
  * coordinators, Children's ministry).
  * Texts are English, marked with TX and translated where they are shown (js/i18n/tips.js, js/lang/st.js).
  * To add news: put the newest line first in NEWS with the day it reached the website. Shown on Home for NEWS_DAYS days.
- * Every release with something people would notice adds a line (one sentence, for those it concerns), then sets NEWS_FOR.
+ * Every change people would notice adds a line (one sentence, for those it concerns); the weekly release sets NEWS_FOR.
  * Rules only, no screens: tested by tests/tips.test.js. */
 (function (global) {
   'use strict';
   var TX = function (x) { return x; };
   var NEWS_DAYS = 14;
 
-  // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
+  // Every change people would notice adds its news here, and the weekly release sets NEWS_FOR to the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.162';
+  var NEWS_FOR = '0.163';
   var NEWS = [
+    { date: '2026-12-23', who: ['admin'], app: 'about', btn: ['About'], text: TX('Each new version of Church & Trellis now gets its number, date and time by itself when it goes live. About shows them, with a short code to give whoever looks after Church & Trellis if something looks wrong.') },
     { date: '2026-12-23', who: ['admin'], app: 'leave', text: TX('The Leave Manager check now emails Administrators and the Senior Pastor when it is waiting because none of them has opened Church & Trellis for more than 3 days. Open Church & Trellis, and the check starts again by itself the next morning.') },
     { date: '2026-12-23', who: ['admin', 'rosters'], app: 'rosters', text: TX('Keep apart groups are now shown only to the church office.') },
     { date: '2026-12-23', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('The next roster now opens by itself, as a draft, on the reminder date in Roster settings. Rosters can also be made every six months or every year. Nobody is told until you publish.') },

@@ -90,7 +90,7 @@ jobs:
         run: node tests/banners.test.js
       - name: Thread gate (do-not-merge warnings on pull requests)
         run: node tests/thread-gate.test.js
-      - name: Version numbers (every file fetched again after an update)
+      - name: Every file is loaded, and publishing the site (version, fingerprints)
         run: node tests/versions.test.js
       - name: The manual (pictures, button names, version lines, links)
         run: node tests/manual.test.js

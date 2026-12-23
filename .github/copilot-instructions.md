@@ -38,7 +38,9 @@ neighbouring English line with grep and add yours next to it.
 
 ## 4. Every change
 - Work on your own branch from the latest `main`; finish with a pull request. Never push to `main`.
-- Raise the version in `js/version.js`, then run `node tools/stamp-files.js` (fingerprints after every `?v=` in `index.html`, and it writes the date and time – South African time – itself; don't type them); update `docs/CHANGELOG.md` and `docs/ROADMAP.md`. On a merge conflict in `index.html`, keep the lines from both sides (never drop a `<script>` or `<link>` line), then run `node tools/stamp-files.js`.
+- Never change `js/version.js` or `js/file-versions.js`, never write `?v=` and never run a stamp tool: the version number and the fingerprints are made when the site is published (`docs/PUBLISHING.md`; `CLAUDE.md`, "Version and fingerprints"). `index.html` changes only to add or remove a file's line; on a merge conflict there, keep the lines from both sides (never drop a `<script>` or `<link>` line).
+- For the next few days, on a branch started before 23 Dec 2026: when you bring main in, take main's `js/version.js` and `js/file-versions.js`, take main's `index.html`, and add back only your own new lines.
+- Update `docs/CHANGELOG.md` and `docs/ROADMAP.md`. The brochures, slides, `reviewed-for` marks and `NEWS_FOR` wait for the weekly release, but a sentence your change makes untrue is corrected in your pull request.
 - Help answers people's questions only from `docs/help/*.md`: when a screen, button or menu changes, change its answer in the same pull request (`CLAUDE.md`, "Help answers").
 - The manual (`docs/manual/`, shown at `/manual/`) describes screens with pictures: when a screen, button or menu a manual page describes changes, update the page and take its pictures again (`node tools/manual-shots.js`), or write `no manual change` on the pull request's `Manual:` line (`CLAUDE.md`, "The manual").
 - A new part of the app, or a feature an Administrator sets up, gets an item in the setup tool (`site/setup-kit.js`; `CLAUDE.md`, "Setup tool").

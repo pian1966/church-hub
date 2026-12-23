@@ -251,8 +251,21 @@ For everyone, and can't be switched off. Shows the version and its date from `js
 (`ChurchHubApp.version()`), the church, the developer, and links to the privacy notice, the changelog and the code.
 Check for updates (also run once when the page opens) fetches `js/version.js?t=…` from the website without the browser's
 copy and compares the numbers; a newer one offers Update now (reload). In the Android app it also reads the newest app
-from GitHub's `android` release ("Church & Trellis for Android 1.0.16") and offers the download. Raise the version with every
-change that goes live.
+from GitHub's `android` release ("Church & Trellis for Android 1.0.16") and offers the download. The version line also shows
+the build id (the commit the site was made from) on a published site.
+
+## Publishing the website (`.github/workflows/publish.yml`, `tools/publish-site.js`; tested by `tests/versions.test.js`)
+The owner's guide is `docs/PUBLISHING.md`. The repository holds no fingerprints and only the release number, so pull requests don't
+clash over them; opened from the repository (developers, tests) the app runs as it is, with no build step. After every merge to main,
+**Publish the app** copies the repository (without `.git`, `.github` and `node_modules`) and makes in the copy:
+- **the version**: the repository's first two numbers when they are higher than the live site's (a new release, third number 0),
+  otherwise the live version with its third number plus one – so it is always higher than what phones have, also when an older commit
+  is published again. No live site yet (three times "not found"): the repository's version. The live site can't be read: it stops.
+  If the page is the same as the live one apart from `js/version.js` (a documents-only merge), the live version, date and time stay;
+- **the fingerprints**: `?v=` after every script, style and the icon in `index.html` (the first 10 characters of the file's SHA-256),
+  and the language files' in `js/file-versions.js`.
+It then checks its own work (`--check`) and hands the folder to GitHub Pages; if anything is wrong nothing is published. A site still
+published from a branch works too: `sw.js` asks the server each time for a script or style without a fingerprint.
 
 ## Households and responsible adults
 Modelled on Planning Center (a child can live in several households) and ChurchSuite (responsible adults are separate from
@@ -430,7 +443,7 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 
 ## Offline (view only, except everyday changes that wait – 0.127.0)
 - **Files** (`sw.js`): every file Church & Trellis uses (its own, the Firebase library, the font) is fetched fresh when online and a
-  copy kept; offline – or after 7 seconds on a weak signal – the copy is used. One copy per file (without `?v=`). Each file's `?v=` is a fingerprint of its contents (`tools/stamp-files.js`; language files' in `js/file-versions.js`), so a release downloads only the files that changed. `keepFiles()`
+  copy kept; offline – or after 7 seconds on a weak signal – the copy is used. One copy per file (without `?v=`). On the published site each file's `?v=` is a fingerprint of its contents (see "Publishing the website"), so a release downloads only the files that changed; a script or style without one is asked of the server each time. `keepFiles()`
   in `js/app.js` tells it what the page loaded, and every help page (`docs/help/*.md`, about 55 KB once), so the first visit is already kept and Help answers offline (matching pages as they are; the AI needs the internet). Not intercepted: the database, sign-in, and
   anything fetched with `cache: 'no-store'` (About → Check for updates).
 - **Data** (live mode, `js/store.js`): Firestore's offline copy (`enablePersistence`, shared between tabs). Offline, the
@@ -1110,7 +1123,7 @@ their card in their own settings and see an explanation instead of another churc
   number of churches; **More → Save progress to a file** / **Open a progress file** move it. Nothing is sent anywhere; it never
   asks for passwords. A church's `seen` (major.minor) decides which Grow items are marked **New**.
 - Kept up to date by: `tests/setup-kit.test.js` (every `Hub.register` id covered; the settings file matches `js/firebase-config.js`),
-  `tests/versions.test.js` (`reviewed-for` in `setup.html` follows the middle version number) and the rule in `CLAUDE.md`.
+  `tests/versions.test.js` (`reviewed-for` in `setup.html` follows the middle version number, raised by the weekly release) and the rule in `CLAUDE.md`.
 
 ## Sign-in codes and PINs (members with no email; `js/store.js` Live: `claimCode`, `confirmCode`, `signInPin`, `codeGive`; `firestore.rules` invites, roles (`pinClaim`), pinLogins)
 - Built from `docs/architecture/TARGET.md` section 9 for the one-church setup (tasks 015–016, without the rules-version gate

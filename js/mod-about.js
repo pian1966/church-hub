@@ -71,7 +71,7 @@
 
   function render() {
     var st = Store.settings() || {}, app = appVersion(), when = released();
-    var dl = '<dt>' + T('Version') + '</dt><dd>' + esc(V.version) + '</dd>' +
+    var dl = '<dt>' + T('Version') + '</dt><dd>' + esc(V.version) + (V.build ? ' <span class="muted">(' + esc(V.build) + ')</span>' : '') + '</dd>' +   // build: the commit the site was made from
       (when ? '<dt>' + T('Released') + '</dt><dd>' + esc(when) + '</dd>' : '') +
       (app ? '<dt>' + T('Android app') + '</dt><dd>' + esc(app) + '</dd>' : '') +
       (st.churchName ? '<dt>' + T('Made for') + '</dt><dd>' + esc(st.churchName) + '</dd>' : '') +

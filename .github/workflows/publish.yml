@@ -1,0 +1,88 @@
+# Publishes the website: after every merge to main, and by hand (Actions → Publish the app → Run workflow).
+# For the owner, in plain English: docs/PUBLISHING.md (the one-time setting, going back to an earlier version, the old way).
+#
+# The repository holds no fingerprints and only the release number, so pull requests don't clash over them. This run copies the
+# repository, sets the version (always one higher than the live site's), the date and the time, gives every file in index.html its
+# fingerprint (tools/publish-site.js), checks its own work and hands the result to GitHub Pages. If anything is wrong nothing is
+# published, and the site stays as it was.
+#
+# It runs in a church's own copy too (no condition on the repository's name), and needs no secrets. Never on pull requests.
+# Needs once: Settings → Pages → Source → GitHub Actions.
+name: Publish the app
+# The commit's title (for a merge: the pull request's number and name), so that the last good run is easy to find in the list
+run-name: ${{ github.event.head_commit.message || format('Run by hand (commit {0})', github.sha) }}
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One at a time, and never stopped halfway: each run reads the version the one before it published
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+
+      - name: Is the website set to publish from GitHub Actions?
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for n in 1 2 3; do
+            answer=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>&1) && break
+            case "$answer" in *"HTTP 404"*) break;; esac
+            sleep 5
+          done
+          case "$answer" in
+            workflow) echo "Yes.";;
+            legacy|null|''|*"HTTP 404"*)
+              echo "::error title=Publish the app::Open Settings → Pages → Source, choose GitHub Actions, then press Re-run all jobs."; exit 1;;
+            *) echo "$answer"; echo "::error title=Publish the app::GitHub did not say how the website is published. Press Re-run all jobs in a few minutes."; exit 1;;
+          esac
+      - name: The website's address
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Make the site (version, date, time, fingerprints)
+        id: make
+        env: { SITE: '${{ steps.pages.outputs.base_url }}' }
+        run: node tools/publish-site.js _site --live "$SITE" --commit "$GITHUB_SHA"
+      - name: Check it
+        env: { SITE: '${{ steps.pages.outputs.base_url }}' }
+        run: node tools/publish-site.js --check _site --live "$SITE"
+
+      # The name has the attempt's number in it: "Re-run all jobs" (how to go back to an earlier version) uploads a second time in the
+      # same run, and deploy-pages refuses to choose between two uploads with one name
+      - name: Hand it to GitHub Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: _site
+      - name: Publish
+        id: deploy
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Wait until the website shows it
+        env:
+          SITE: ${{ steps.pages.outputs.base_url }}
+          VERSION: ${{ steps.make.outputs.version }}
+          LINE: ${{ steps.make.outputs.line }}
+        run: |
+          node tools/publish-site.js --wait "$VERSION" --live "$SITE"
+          echo "$LINE" >> "$GITHUB_STEP_SUMMARY"

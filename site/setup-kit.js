@@ -13,7 +13,7 @@
  *   brings it (major.minor): returning Administrators see it marked "New".
  * - When docs/FIREBASE-SETUP.md changes, change the matching STEP here.
  * - When something in COMING is built, move it to GROW.
- * - When the middle version number goes up, read this file and set reviewed-for in site/setup.html (tests/versions.test.js).
+ * - When the middle version number goes up (the weekly release), read this file and set reviewed-for in site/setup.html (tests/versions.test.js).
  *
  * Pure: no DOM. Step and item bodies are functions of `c` (Kit.ctx(church)) returning HTML made with the helpers in H.
  */
@@ -211,13 +211,14 @@ var SetupKit = (function () {
       },
       ready: function (ch) { return validGithub(ch.gh); } },
 
-    { id: 'copy', chapter: 'website', title: 'Make the church’s copy of Church & Trellis', mins: 2,
+    { id: 'copy', chapter: 'website', title: 'Make the church’s copy of Church & Trellis', mins: 3,
       why: 'The church gets its own copy, so its address and settings are its own.',
       body: function (c) {
         return ol([
           'Sign in to GitHub as ' + (c.gh ? ui(c.gh) : 'the church') + '.',
           open('https://github.com/' + UPSTREAM + '/fork', 'Make our copy') + ' – GitHub calls this a “fork”.',
-          'Leave the name as ' + ui('church-hub') + ' and click ' + ui('Create fork') + '.'
+          'Leave the name as ' + ui('church-hub') + ' and click ' + ui('Create fork') + '.',
+          (c.repo ? open(c.repo + '/actions', 'Open the copy’s Actions tab') : 'In the church’s copy, click ' + ui('Actions')) + ' and click ' + ui('I understand my workflows, go ahead and enable them') + '. GitHub switches this off in a new copy, and the church’s copy needs it to publish its website.'
         ]);
       } },
 
@@ -226,7 +227,8 @@ var SetupKit = (function () {
       body: function (c) {
         return ol([
           (c.repo ? open(c.repo + '/settings/pages', 'Open the website settings') : 'In the church’s copy, click ' + ui('Settings') + ' → ' + ui('Pages')) + '.',
-          'Under ' + ui('Build and deployment') + ', Source: ' + ui('Deploy from a branch') + '. Branch: ' + ui('main') + ', folder ' + ui('/ (root)') + '. Click ' + ui('Save') + '.',
+          'Under ' + ui('Build and deployment') + ', Source: choose ' + ui('GitHub Actions') + '. It is saved at once; you don’t need any of the suggestions GitHub shows below it.',
+          (c.repo ? open(c.repo + '/actions/workflows/publish.yml', 'Open Publish the app') : 'Click ' + ui('Actions') + ' → ' + ui('Publish the app')) + ', then click ' + ui('Run workflow') + ' and the green ' + ui('Run workflow') + ' button. From now on this happens by itself after every change.',
           'After a minute or two the church’s address works: ' + (c.site ? copy(c.site) : 'https://<username>.github.io/church-hub/') + '.'
         ]) + note('It shows a sign-in page that doesn’t work yet. That’s expected – it has no database until the next chapter.');
       } },

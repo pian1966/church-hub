@@ -95,7 +95,7 @@ if (switching && st.stage === 'loading') { updateSplash(st); return; }   // stil
 - Every progress message keeps `stage: 'loading'`, and `ready` is still sent when loading finishes. View as depends on this.
 - `updateSplash` must not remove the splash before `ready`, and must not replace `#splash-slow` or its Try again button.
 - The splash has one cross only, in the logo. The logo is the same picture in `index.html` and `splashHtml()`, so change both together.
-- Any change to `index.html`, `js/app.js` or `js/version.js` needs `node tools/stamp-files.js` first, or `tests/versions.test.js` fails.
+- Never change `js/version.js` or write `?v=` in `index.html` by hand: both are made when the site is published (`docs/PUBLISHING.md`).
 - Any new visible English text (for example a new splash message) must be added to `js/i18n/` and `js/lang/`. `tests/i18n.test.js` fails otherwise. This is why PR #281 fails its Languages check.
 
 ## Files to read

@@ -24,8 +24,8 @@ Design: Church & Trellis's own colours (Trellis green `24584D`, dark green `1430
 kept to the three clips, on the screens that matter most; there are no slide transitions or build animations.
 
 ## Keeping it up to date
-The `.pptx` here is the master copy. It is rebuilt in the same pull request as any change that alters what the slides say,
-and at least whenever the middle version number goes up; the last slide says which version it describes
+The `.pptx` here is the master copy. It is rebuilt in the same pull request as any change that makes something on the slides untrue,
+and at each weekly release (the middle version number goes up); the last slide says which version it describes
 ("Slides for Church & Trellis 0.92.0 · 18 Nov 2026"), so any copy can be checked against **About** in the app. After each merge,
 GitHub puts the new slides into the Google Slides copy by itself (`docs/SLIDES-AUTOPUBLISH.md`) – don't edit that copy by
 hand, it is replaced; make your own copy (File → Make a copy) to tweak for a particular talk.

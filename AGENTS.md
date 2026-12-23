@@ -7,9 +7,10 @@ The rules people most often miss:
 - Every new piece of screen text goes through `T('…')`, with a line in `js/i18n/<area>.js` (English, Afrikaans, isiZulu,
   isiXhosa) **and** in `js/lang/st.js` (Sesotho). The other 21 `js/lang/<code>.js` files are translated in one go before a
   release (`docs/RELEASE.md`) – don't add lines to them. `node tests/i18n.test.js` must pass.
-- Every change that reaches the website raises the version in `js/version.js` (`node tools/stamp-files.js` then writes its date and time – South African time – itself; don't type them), then runs
-  `node tools/stamp-files.js` (each file's `?v=` in `index.html` becomes a fingerprint of its contents, so phones download only
-  what changed). `node tests/versions.test.js` must pass.
+- Never change `js/version.js` or `js/file-versions.js`, never write `?v=` and never run a stamp tool: the version number and the
+  fingerprints are made when the site is published (`docs/PUBLISHING.md`). `index.html` changes only to add or remove a file's line.
+  The brochures, slides, `reviewed-for` marks and `NEWS_FOR` wait for the weekly release – but a sentence your change makes untrue is
+  corrected in your pull request (`CLAUDE.md`, "Version and fingerprints"). `node tests/versions.test.js` must pass.
 - Changing who may see what means changing `firestore.rules`, `plan()` in `js/store.js`, `tests/fake-firebase.js` and
   the tests together – GitHub then publishes the rules after the merge (docs/RULES-AUTOPUBLISH.md, once set up; otherwise tell the church to re-publish them).
 - Keep the setup tool (`site/setup-kit.js`) in step: a new part of the app or a feature an Administrator sets up gets an item
@@ -22,9 +23,10 @@ Claude also works on this repository, often at the same time.
 - Start every task from the latest `main`, on your own branch, and finish with a pull request. Never push to `main`.
 - If you run on someone's computer (Antigravity), before changing any file run `git switch main`, `git pull`, then
   `git switch -c <short-name-for-the-task>`. When done, push that branch and open a pull request (or tell the person how).
-- Keep a pull request to one job. If GitHub says it has conflicts (often in `js/version.js` and `index.html`), update the
-  branch from `main` and take the higher version number. In `index.html`, keep the lines from **both** sides (never drop a
-  `<script>` or `<link>` line), then run `node tools/stamp-files.js`.
+- Keep a pull request to one job. If GitHub says it has conflicts, update the branch from `main`. In `index.html`, keep the
+  lines from **both** sides (never drop a `<script>` or `<link>` line).
+- For the next few days, on a branch started before 23 Dec 2026: when you bring main in, take main's `js/version.js` and
+  `js/file-versions.js`, take main's `index.html`, and add back only your own new lines.
 - At the end, move finished work from `docs/ROADMAP.md` to `docs/CHANGELOG.md`, as `CLAUDE.md` says.
 
 ## Running the tests

@@ -37,6 +37,10 @@ function key(url) {
 }
 function ours(url) { return new URL(url).origin === self.location.origin; }
 function wanted(url) { return ours(url) || OUTSIDE.some(function (r) { return r.test(url); }); }
+/** One of our own script or style files asked for without a fingerprint (?v=): a copy that tools/publish-site.js didn't make (a
+ *  developer's computer, or a site still published from a branch) or a page outside the app. The browser must then ask the
+ *  server each time, so that an old file is never mixed with a new page. (Not when the file itself is opened as a page.) */
+function unstamped(req) { var u = new URL(req.url); return req.mode !== 'navigate' && ours(req.url) && /\.(js|css)$/.test(u.pathname) && !u.searchParams.has('v'); }
 /** Keep a downloaded file. Our own files are read to the end first and only then swapped in: putting a file that is still
  *  downloading takes the old copy away at once, and if the connection drops halfway the file would be lost for offline use. */
 function trimTiles(c) {
@@ -80,7 +84,7 @@ self.addEventListener('fetch', function (e) {
     return c.match(k).then(function (have) {
       // Outside files (the Firebase library, the font) don't change at the same address: the kept copy is used straight away
       if (have && !ours(req.url)) return have;
-      var net = fetch(req).then(function (r) { if (!keeping[k]) e.waitUntil(store(c, k, r.clone())); return r; });
+      var net = (unstamped(req) ? fetch(req, { cache: 'no-cache' }) : fetch(req)).then(function (r) { if (!keeping[k]) e.waitUntil(store(c, k, r.clone())); return r; });
       // No copy found: while the download is on its way (offline it may fail, or simply hang), keep looking in the copy –
       // one being swapped in is briefly missing – and use whichever comes first
       if (!have) return new Promise(function (resolve, reject) {

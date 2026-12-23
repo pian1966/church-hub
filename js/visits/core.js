@@ -94,7 +94,7 @@ var VisitsParts = (function () {
   function failText(e) {
     var m = e && e.message || '', code = e && e.code || '';
     if (m === 'offline') return T('This computer is shared or public, so nothing is kept on it while you are offline. Please try again when you are back online.');
-    if (code === 'closed') return T('Their care was closed: {why}.', { why: closedWord(e.closedWhy || 'other') });
+    if (code === 'closed') return T('They were taken off the care list: {why}.', { why: closedWord(e.closedWhy || 'other') });
     if (code === 'look-failed') return e.cause && e.cause.code === 'permission-denied' ? T('Church & Trellis could not save that. Ask the coordinator or a pastor.') :
       T('Church & Trellis could not check the care list just now. Nothing was saved. Please try again when you are back online.');
     if (code === 'permission-denied') return T('Church & Trellis could not save that. Ask the coordinator or a pastor.');

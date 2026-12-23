@@ -85,6 +85,16 @@ var Visits = (function () {
   }
   function mayTouch(w, e) { return !!e && e.open === true && (named(w, e) || leads(w, e.forGroup)); }
   function mayManage(w) { return team(w); }
+  /** Settings → Pastoral care → Who does what: may this person choose who holds a job? job: 'coord' (the coordinator and deputy),
+   *  'visitors', 'secretary'. The same answers as firestore.rules gives for settings/church (pcBy; an Administrator; a Pastor with the
+   *  "settings" tick). me: { admin, pastor, rector, coord (or the deputy), settingsTick } – all false while viewing as someone else. */
+  function mayChoose(job, me) {
+    var m = me || {};
+    if (job === 'coord') return !!(m.admin || m.rector);
+    if (job === 'visitors') return !!(m.admin || m.pastor || m.coord);
+    if (job === 'secretary') return !!(m.admin || (m.pastor && m.settingsTick));
+    return false;
+  }
   /** The caring group of a visit to someone: an open entry's forGroup (and ill from forList); a closed entry counts as none. try: the gids
    *  to try in turn when this phone holds no open entry – each Care Group the person is in, then '' (Store.visitSave stops at the first
    *  the rules accept). */
@@ -491,7 +501,7 @@ var Visits = (function () {
     add: add, addMonths: addMonths, mondayOf: mondayOf, nextMonday: nextMonday, tsMs: tsMs,
     coord: coord, team: team, named: named, leads: leads, leader: leader, secretary: secretary, concernContact: concernContact, communion: communion,
     share: share, canSeeEntry: canSeeEntry, canSeeIll: canSeeIll, illRecord: illRecord, canSeeVisit: canSeeVisit, canReadNote: canReadNote, canSeeNeed: canSeeNeed, mayRecord: mayRecord,
-    mayTouch: mayTouch, mayManage: mayManage, visitGroup: visitGroup, secondAdult: secondAdult, under18: under18, declineWarning: declineWarning, reopen: reopen, reopenWarning: reopenWarning,
+    mayTouch: mayTouch, mayManage: mayManage, mayChoose: mayChoose, visitGroup: visitGroup, secondAdult: secondAdult, under18: under18, declineWarning: declineWarning, reopen: reopen, reopenWarning: reopenWarning,
     times: times, nextDue: nextDue, minDue: minDue, onTime: onTime, overdue: overdue, afterVisit: afterVisit, followUps: followUps, load: load,
     logLine: logLine, logAdd: logAdd, initials: initials, initialsFor: initialsFor,
     item: item, parseItem: parseItem, schedule: schedule, churchSchedule: churchSchedule, ownSchedule: ownSchedule, remindersFor: remindersFor,

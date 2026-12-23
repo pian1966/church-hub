@@ -185,6 +185,22 @@ html[data-mode=dark] .note.warn { background: #3A2E13; color: #F0D9A0; border-co
 .v-place { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .v-place input { flex: 1 1 auto; min-width: 0; }
 .v-place-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .v-place-add input { flex: 1 1 180px; min-width: 0; }
 .v-job { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; } .v-job b { min-width: 190px; } .v-job i { color: #9A6A1C; font-style: normal; }
+/* Who does what: each job, who holds it and, at the end of its line, its button; and the window it opens */
+.v-who { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.v-who-text { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.v-who i, .v-none i { font-style: normal; color: color-mix(in srgb, #B7791F 82%, var(--tag-ink)); }
+.v-who .btn { flex: none; min-width: 96px; }
+.v-pick { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.v-pick-name { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.v-pick-name small { color: var(--muted); }
+.v-pick .icon-btn { flex: none; min-width: 44px; min-height: 44px; }
+.v-choose .cg-find { margin-top: 12px; }
+.v-choose .cg-q, .v-choose .cg-pick { min-height: 44px; }
+.v-choose .has-mic .mic-btn { width: 44px; height: 44px; top: 0; right: 2px; }
+.dialog:has(.v-choose) .dlg-h .x { flex: none; min-width: 44px; min-height: 44px; }
+.overlay:has(.v-choose) { padding-bottom: 84px; }   /* room for the Undo bar under Done */
+.overlay:has(.v-choose) .dialog { max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); }
+.v-undo .btn.small, .v-undo .icon-btn { min-width: 44px; min-height: 44px; }
 .v-concern-card { border-color: var(--v-line); background: var(--v-soft); } .v-concern-card h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; margin: 0 0 6px; }
 @media (max-width: 640px) {
   .v-ill-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }

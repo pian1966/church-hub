@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin", "senior"],
+  "app": "visits",
+  "btn": ["Choose"],
+  "text": {
+    "en": "Nobody chosen for pastoral care? Settings → Pastoral care now has a Choose button beside the coordinator and deputy, and beside the pastoral visitors.",
+    "af": "Niemand gekies vir pastorale sorg nie? Instellings → Pastorale sorg het nou ’n Kies-knoppie langs die koördineerder en adjunk, en langs die pastorale besoekers.",
+    "zu": "Akekho okhethelwe ukwelusa? Izilungiselelo → Ukwelusa manje kunenkinobho ethi Khetha eduze komxhumanisi nesekela lakhe, naseduze kwabavakashi bokwelusa.",
+    "xh": "Akukho mntu ukhethelwe ukwalusa? Iisetingi → Ukwalusa ngoku kukho iqhosha elithi Khetha ecaleni komlungelelanisi nosekela wakhe, nasecaleni kwabatyeleli bokwalusa.",
+    "st": "Ha ho motho ya kgethetsweng tlhokomelo ya boruti? Disetting → Tlhokomelo ya boruti jwale ho na le konopo ya Kgetha pela mohokahanyi le motlatsi wa hae, le pela baeti ba tlhokomelo ya boruti."
+  }
+}

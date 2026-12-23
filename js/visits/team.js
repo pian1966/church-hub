@@ -138,12 +138,12 @@
     var sum = V.paperDone; if (!sum) return;
     var body = (sum.pids.length ? '<p>' + esc(TN('{n} person is on the care list.', '{n} people are on the care list.', sum.pids.length)) + '</p>' : '') +
       (sum.already.length ? '<p>' + esc(alreadyWords(sum.already)) + '</p>' : '') +
-      '<p class="hint">' + esc(T('Each one opens with what you need to know first. Nothing changes until you press Reopen their care.')) + '</p>' +
+      '<p class="hint">' + esc(T('Each one opens with what you need to know first. Nothing changes until you press Put back on the care list.')) + '</p>' +
       '<ul class="v-paper-closed">' + sum.closed.map(function (c) {
-        return '<li class="v-paper-row"><div class="v-person">' + H.avatar(P.person(c.pid) || {}, 32) + '<span class="grow"><b>' + esc(P.nameOf(c.pid)) + '</b><small>' + esc(T('Their care was closed: {why}.', { why: P.closedWord(c.why) })) + '</small></span>' +
-          '<button type="button" class="btn small" data-act="visits:paperreopen" data-id="' + esc(c.pid) + '">' + P.ico('heart', 16) + T('Reopen their care') + '</button></div></li>';
+        return '<li class="v-paper-row"><div class="v-person">' + H.avatar(P.person(c.pid) || {}, 32) + '<span class="grow"><b>' + esc(P.nameOf(c.pid)) + '</b><small>' + esc(T('They were taken off the care list: {why}.', { why: P.closedWord(c.why) })) + '</small></span>' +
+          '<button type="button" class="btn small" data-act="visits:paperreopen" data-id="' + esc(c.pid) + '">' + P.ico('heart', 16) + T('Put back on the care list') + '</button></div></li>';
       }).join('') + '</ul>';
-    H.modal(H.dialogHead(T('Add from the paper list'), T('Their care was closed before, so they were not added.')) + '<div class="dlg-body">' + body + '</div><div class="dlg-foot"><button type="button" class="btn primary" data-act="hub:close">' + T('Done') + '</button></div>', T('Add from the paper list'));
+    H.modal(H.dialogHead(T('Add from the paper list'), T('They were taken off the care list before, so they were not added.')) + '<div class="dlg-body">' + body + '</div><div class="dlg-foot"><button type="button" class="btn primary" data-act="hub:close">' + T('Done') + '</button></div>', T('Add from the paper list'));
   }
   /** One of the paper list's closed people has been reopened: true when there are others still waiting (the summary comes back). */
   function paperReopened(pid) {

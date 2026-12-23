@@ -55,11 +55,11 @@ Visitor load: at most 5 people for each visitor, only 1 of them at care level 2;
 | Who | How the app knows | Where it is set |
 |---|---|---|
 | Pastors (the Rector and other ministers) | the Pastor role | access list |
-| **Pastoral care coordinator** and **deputy** | a new designated job: `settings.careCoordIds` (the coordinator first, the deputy second) | Settings → Access and roles → Designated jobs (`Access.POSITIONS.careCoord`) |
-| **Pastoral visitors** (the 27 Nov "pastoral care workers") | the job `carers`: `settings.carers.visits` (ids only, so each person's app knows to load their people), with their private dates in `careTeam/{person}` | the coordinator, on the care list's Team tab |
+| **Pastoral care coordinator** and **deputy** | a new designated job: `settings.careCoordIds` (the coordinator first, the deputy second) | Settings → Pastoral care → Who does what (`Access.POSITIONS.careCoord`; Administrators and the Rector) |
+| **Pastoral visitors** (the 27 Nov "pastoral care workers") | the job `carers`: `settings.carers.visits` (ids only, so each person's app knows to load their people), with their private dates in `careTeam/{person}` | the coordinator and the pastors, on the care list's Team tab; also Settings → Pastoral care → Who does what (they and Administrators) |
 | **Communion assistants** | `settings.communionIds` (`Access.POSITIONS.communion`) | Settings → Pastoral care |
 | Care Group leaders | `careGroups/{id}.leaderIds`, as today (never Midweek Group leaders) | Care Groups |
-| Church secretary | the designated job `settings.secretaryIds` (10 Dec 2026), no longer `rosterExtra` | Designated jobs |
+| Church secretary | the designated job `settings.secretaryIds` (10 Dec 2026), no longer `rosterExtra` | Designated jobs; also Settings → Pastoral care → Who does what |
 | "The coordinator and the Rector" | where the church's plan says "the minister on duty", the app uses the coordinator (`careCoordIds`) and the Rector (`seniorPastorId`) – decided 11 Dec 2026; there is no weekly duty to set | – |
 | **Concern contacts** (who hears a concern about a minister): both churchwardens, the Council chair (unless the chair is a minister) and the safeguarding officer | a new designated job: `settings.careConcernIds` (up to 5) | Settings → Access and roles → Designated jobs, **by Administrators only** (decided 11 Dec 2026). Every change is audit-logged and tells everyone on the old and the new list (see "Keeping the concern contacts right" in section 9) |
 | Every Care Group leader (for the Seriously ill list) | `settings/careLeads` (`ids`): the leaders of every Care Group (never Midweek Groups), kept by `Store` whenever a Care Group's leaders change | Care Groups (Administrators and Pastors, as today) |

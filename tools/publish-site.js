@@ -23,6 +23,9 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..');
 const SKIP = ['.git', '.github', 'node_modules'];   // the rest of the repository is served as it is, as it always was
+// Names that start with a dot are not published, except this folder: .well-known/assetlinks.json is how the website vouches for the
+// Android app (docs/ANDROID.md). publish.yml tells GitHub's upload step to take hidden files, so they are left out here instead.
+const DOT_KEPT = '.well-known', LINK = '.well-known/assetlinks.json';
 const VERSION = 'js/version.js', LANGS = 'js/file-versions.js', NEWS = 'js/news.js';
 const NEWS_KEPT = 15;   // days of What's new that are published (Home shows 14; a phone may be a day behind South Africa)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -132,7 +135,7 @@ function copySite(root, out) {
     fs.mkdirSync(to, { recursive: true });
     fs.readdirSync(from, { withFileTypes: true }).forEach(e => {
       const a = path.join(from, e.name), b = path.join(to, e.name);
-      if (SKIP.includes(e.name) || path.resolve(a) === skip) return;
+      if (SKIP.includes(e.name) || (e.name[0] === '.' && e.name !== DOT_KEPT) || path.resolve(a) === skip) return;
       if (e.isDirectory()) copy(a, b); else fs.copyFileSync(a, b);
     });
   })(root, out);
@@ -173,6 +176,8 @@ function checkSite(o) {
   const count = h => (h.match(/<(script|link)\b/g) || []).length;
   if (count(html) !== count(repo)) wrong.push('index.html has ' + count(html) + ' <script> and <link> lines, but the repository’s has ' + count(repo));
   else if (bareHtml(html) !== bareHtml(repo)) wrong.push('index.html differs from the repository’s in more than its fingerprints');
+  if (fs.existsSync(path.join(o.root, LINK)) && (!fs.existsSync(path.join(o.out, LINK)) || read(o.out, LINK) !== read(o.root, LINK)))
+    wrong.push(LINK + ' (the Android app’s link with the website) is missing or changed');
   const table = read(o.out, LANGS);
   fs.readdirSync(path.join(o.root, 'js/lang')).filter(f => /\.js$/.test(f)).forEach(f => {
     if (!fs.existsSync(path.join(o.out, 'js/lang', f))) wrong.push('js/lang/' + f + ' is missing');

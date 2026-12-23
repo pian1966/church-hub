@@ -140,19 +140,15 @@ global.PublicKeyCredential = { signalUnknownCredential: o => { signalledApp.push
 { const s6 = memory(); BioLock.turnOn(s6, BioLock.APP_ID, false, 1); BioLock.forget(s6, 'off'); ok(signalledApp.length === 0 && BioLock.read(s6) === null, 'switching it off in the app tells no browser anything (there is no key), and removes the record'); }
 delete global.PublicKeyCredential;
 
-console.log('Both sides of the Android bridge use the same names (the Java can’t be run here, so this keeps them in step)');
+console.log('The old app’s side of the bridge (phones keep that app until they update), and the new app');
 const fsA = require('fs'), pathA = require('path');
 const read = f => fsA.readFileSync(pathA.join(__dirname, '..', f), 'utf8');
-const java = read('android/app/src/main/java/org/christchurchhowick/churchhub/MainActivity.java'), lockJava = read('android/app/src/main/java/org/christchurchhowick/churchhub/AppLock.java');
 const web = read('js/biolock.js'), shell = read('js/app.js'), manifest = read('android/app/src/main/AndroidManifest.xml');
-ok(/public boolean unlockAvailable\(\)/.test(java) && /public void unlock\(String token, String title, String subtitle\)/.test(java), 'the app has the two bridge functions the page asks for (unlockAvailable, unlock(token, title, subtitle))');
-ok(/app\(\)\.unlockAvailable\(\)/.test(web) && /app\(\)\.unlock\(token, /.test(web), 'the page calls them with that shape');
-ok(/window\.churchHubUnlocked\(" \+ JSONObject\.quote\(token\) \+ "," \+ JSONObject\.quote\(result\)/.test(java) && /window\.churchHubUnlocked = function \(token, result\)/.test(web), 'the app answers by token and the page listens for it (window.churchHubUnlocked)');
-ok(/churchHubAway\(\)/.test(java) && /churchHubReturn\(\)/.test(java) && /window\.churchHubAway = /.test(shell) && /window\.churchHubReturn = /.test(shell), 'the app tells the page when it is left and come back to, and the page has both');
-const answers = (lockJava.match(/return "(\w+)";|answer\.done\("(\w+)"\)/g) || []).map(x => x.replace(/.*"(\w+)".*/, '$1'));
-ok(['ok', 'cancel', 'none', 'error'].every(a => answers.indexOf(a) >= 0) && answers.every(a => ['ok', 'cancel', 'none', 'error'].indexOf(a) >= 0), 'the app only ever answers ok, cancel, none or error (and the page knows each)');
-ok(/android\.permission\.USE_BIOMETRIC/.test(manifest), 'the app asks for Android’s ordinary USE_BIOMETRIC permission (nobody is asked)');
-ok(!/FLAG_SECURE|getSharedPreferences|SharedPreferences|openFileOutput|KeyStore|KeyGenParameterSpec|Cipher/.test(java + lockJava), 'the app keeps nothing and makes no key for this lock');
+ok(/app\(\)\.unlockAvailable\(\)/.test(web) && /app\(\)\.unlock\(token, /.test(web), 'the page still calls the old app’s two functions with their shape');
+ok(/window\.churchHubUnlocked = function \(token, result\)/.test(web), 'and still listens for its answer (window.churchHubUnlocked)');
+ok(/window\.churchHubAway = /.test(shell) && /window\.churchHubReturn = /.test(shell), 'and still has what it calls when it is left and come back to');
+ok(!fsA.existsSync(pathA.join(__dirname, '..', 'android/app/src/main/java')) && !/USE_BIOMETRIC|WebView/i.test(manifest.replace(/<!--[\s\S]*?-->/g, '')) &&
+  /com\.google\.androidbrowserhelper\.trusted\.LauncherActivity/.test(manifest), 'the new app is the website in the phone’s browser, with no bridge of its own, so the browser’s lock is used');
 
 console.log('Telling the browser a key is gone (where it can)');
 global.location = { hostname: 'church.example.org' };

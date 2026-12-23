@@ -5750,6 +5750,33 @@ I18n.add('st', {
     "How often rosters are made": "Manane a etsoa hangata hakae",   // needs a fluent speaker
     "How long each roster is, when it is due, and when leaders are reminded.": "Bolelele ba lenane ka leng, nako eo le lokelang ho ba le loketse ka eona, le nako eo baetapele ba hopotsoang ka eona.",   // needs a fluent speaker
     "It opens by itself on {date}.": "Le ipulehela ka bo lona ka la {date}.",   // needs a fluent speaker
+    "Draft – nobody else can see it yet.": "Moralo – ha ho motho e mong ya ka o bonang hajoale.",   // needs a fluent speaker
+    "Ready – nobody is told until you publish.": "E loketse – ha ho motho ya bolellwang ho fihlela u phatlalatsa.",   // needs a fluent speaker
+    "Published – volunteers see names as soon as you add them.": "E hatisitswe – baithaupi ba bona mabitso hang ha u a kenya.",   // needs a fluent speaker
+    "The dates below are already published.": "Matsatsi a ka tlase a se a phatlaladitswe.",   // needs a fluent speaker
+    "Show {month}": "Bontsha {month}",   // needs a fluent speaker
+    "The roster for {months} opens by itself on {date}.": "Lenane la {months} le ipulehela ka bo lona ka la {date}.",   // needs a fluent speaker
+    "{n} position has nobody yet": "Boemo bo {n} ha bo na motho hajoale",   // needs a fluent speaker
+    "{n} positions have nobody yet": "Maemo a {n} ha a na motho hajoale",   // needs a fluent speaker
+    "{n} person hasn’t given days away": "Motho a le {n} ha a so fane ka matsatsi a ho ba siyo",   // needs a fluent speaker
+    "{n} people haven’t given days away": "Batho ba {n} ha ba so fane ka matsatsi a ho ba siyo",   // needs a fluent speaker
+    "{n} department still in draft": "Lefapha le {n} le sa le moralong",   // needs a fluent speaker
+    "{n} departments still in draft": "Mafapha a {n} a sa le moralong",   // needs a fluent speaker
+    "Every department is ready": "Lefapha ka leng le loketse",   // needs a fluent speaker
+    "{n} person hasn’t answered": "Motho a le {n} ha a so arabe",   // needs a fluent speaker
+    "{n} people haven’t answered": "Batho ba {n} ha ba so arabe",   // needs a fluent speaker
+    "{n} person may be overcommitted": "Motho a le {n} a ka ba le boikarabelo bo bongata",   // needs a fluent speaker
+    "{n} people may be overcommitted": "Batho ba {n} ba ka ba le boikarabelo bo bongata",   // needs a fluent speaker
+    "{department} is ready to check": "{department} e loketse ho hlahlojwa",   // needs a fluent speaker
+    "These changes are waiting on this device.": "Diphetoho tsena di emetse sesebedisweng sena.",   // needs a fluent speaker
+    "The people who can do that position and are free that day are asked one at a time.": "Batho ba ka etsang boemo boo mme ba lokolohile ka letsatsi leo ba kopuwa ka bonngwe ka bonngwe.",   // needs a fluent speaker
+    "This works only when Messages is switched on.": "Sena se sebetsa feela ha Melaetsa e bulehile.",   // needs a fluent speaker
+    "Everyone who can do that position is asked at once, and the first to say yes takes the place.": "Bohle ba ka etsang boemo boo ba kopuwa hang, mme wa pele ya dumelang o nka sebaka seo.",   // needs a fluent speaker
+    "The person who can’t come tells their leader, and nobody else is asked.": "Motho ya sa khoneng ho tla o bolella moetapele wa hae, mme ha ho motho e mong ya kopuwang.",   // needs a fluent speaker
+    "Marked ready": "E tšoailoe e loketse",   // needs a fluent speaker
+    "Not marked ready yet": "Ha e so tšoauoe e loketse",   // needs a fluent speaker
+    "You mark your department ready. The church office publishes.": "Wena o tšoaea lefapha la hao le loketse. Ofisi ea kereke ea phatlalatsa.",   // needs a fluent speaker
+    "No longer matches": "Ha e sa nyalana",   // needs a fluent speaker
     "It is already open.": "Le se le butsoe.",   // needs a fluent speaker
     "How rosters work at your church. Set these once and change them when you need to.": "Kamoo manane a sebetsang kateng kerekeng ea lona. Li hlophise hang, u li fetole ha ho hlokahala.",   // needs a fluent speaker
     "How each service looks, and which positions it needs.": "Kamoo tšebeletso ka ’ngoe e shebahalang kateng, le maemo ao e a hlokang.",   // needs a fluent speaker
@@ -5779,7 +5806,6 @@ I18n.add('st', {
     "Not ready after all": "Ha se se loketse hantle",
     "Your department is marked ready. The office will publish the month when every department is ready.": "Lefapha la hao le tšoailoe le loketse. Ofisi e tla phatlalatsa khoeli ha mafapha ohle a loketse.",
     "Nobody sees this yet, and nobody is asked until the office publishes the month.": "Ha ho motho ya bonang sena hajoale, mme ha ho motho ya kopuoang ho fihlela ofisi e phatlalatsa khoeli.",
-    "This month is published. Ask the office if something needs to change.": "Khoeli ena e phatlalalitsoe. Botsa ofisi haeba ho na le seo se lokelang ho fetoloa.",
     "shown with a dashed border. Check them, then keep or discard.": "li bontšoa ka moeli o nang le matheba. Li hlahlobe, ebe u li boloka kapa u li lahla.",
     "Keep these": "Boloka tsena",
     "No services in this month yet.": "Ha ho litšebeletso khoeling ena hajoale.",

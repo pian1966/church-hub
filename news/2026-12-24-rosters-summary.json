@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "The top of <b>Rosters</b> now shows the roster’s stage, the next step and only what still needs doing.",
+    "af": "Bo-aan <b>Roosters</b> sien jy nou die rooster se stadium, die volgende stap en net wat nog gedoen moet word.",
+    "zu": "Phezulu ku-<b>Uhlelo lokusebenza</b> manje ubona isigaba serosta, isinyathelo esilandelayo kanye nalokho okusadinga ukwenziwa kuphela.",
+    "xh": "Phezulu kwi-<b>Uludwe lomsebenzi</b> ngoku ubona inqanaba lerosta, inyathelo elilandelayo nezinto ezisafuna ukwenziwa kuphela.",
+    "st": "Bokahodimo ba <b>Manane a tshebeletso</b> jwale ho bontsha boemo ba lenane, mohato o latelang le feela se sa ntsaneng se hloka ho etswa."
+  }
+}

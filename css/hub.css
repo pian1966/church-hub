@@ -2037,17 +2037,38 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 .ro-month-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .ro-month-top > b { font-size: 15px; }
 .ro-month-top .btn { margin-left: auto; }
-.ro-steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
-.ro-steps li { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 600; }
-.ro-steps li .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--line-2); color: var(--ink, #1F1B16); font-size: 12px; }
-.ro-steps li.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }   /* the look of a selected tab (.seg .on) */
-.ro-steps li.on .n { background: var(--ink); color: #fff; }
-.ro-steps li.done { color: var(--ok, #1E7A46); }
-.ro-steps li.done .n { background: var(--ok-soft); color: var(--ok, #1E7A46); }
 .ro-month-teams { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ro-tm { font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #EEEBE7; color: #6B635B; }
 .ro-tm.ready { background: var(--ok-soft); color: var(--ok, #1E7A46); }
 .ro-late ul { margin: 6px 0 10px 18px; padding: 0; }
+/* The summary above the roster (step 8a): the stage, one next step, and one line for each thing that needs doing */
+.ro-sum { max-width: 860px; }
+.ro-sum-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.ro-sum-title { flex: 1 1 220px; min-width: 0; }
+.ro-sum-head .btn { white-space: normal; max-width: 100%; }
+.ro-sum h2 { font-size: 17px; line-height: 1.35; margin: 0; }
+.ro-stage { color: var(--muted); }
+.ro-stage.ready, .ro-stage.published { color: var(--ok, #1E7A46); }
+.ro-sum .ro-note, .ro-sum .ro-below, .ro-sum .ro-next, .ro-mine, .ro-job { margin: 4px 0 0; }
+.ro-lines { list-style: none; margin: 10px 0 0; padding: 0; }
+.ro-lines .ro-lines { margin: 8px 0 0; }
+.ro-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border-top: 1px solid var(--line-2); padding: 9px 0; font-size: 14px; }
+.ro-line:last-child { padding-bottom: 0; }
+.ro-line .grow { flex: 1 1 180px; min-width: 0; }
+.ro-line .grow small { display: block; color: var(--muted); font-size: 13px; }
+.ro-line details { flex-basis: 100%; }
+.ro-go { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin: -9px 0; background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.ro-line:last-child > .ro-go { margin-bottom: 0; }
+.ro-go span:last-child { flex: none; color: var(--muted); font-size: 20px; line-height: 1; }
+.ro-line .ro-month-teams { flex-basis: 100%; margin-top: 0; }
+button.ro-tm { border: 0; font-family: inherit; min-height: 32px; text-align: left; cursor: pointer; }
+.ro-sum .ro-line > .ro-late, .ro-sum .ro-line > .ro-check { display: block; flex: 1 1 100%; min-width: 0; margin: 0; }
+.ro-at { vertical-align: top; background: none; border: 0; padding: 3px 0; font: inherit; color: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
+.ro-found { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.chip.stale, html[data-mode=dark] .chip.stale { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); }
+.ro-when { margin: 0 0 14px; }
+.ro-when .team-who { border: 0; padding: 0; margin: 0; }
+.ro-when .hint { margin: 8px 0 0; }
 .gl-sec { margin: 10px 0; }
 .gl-sec ul { margin: 4px 0 0 18px; padding: 0; }
 .team-who { border: 1px dashed var(--line-2); border-radius: 10px; padding: 8px 10px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
@@ -2095,8 +2116,7 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 .ro-away { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-right: auto; text-decoration: none; }
 @media (max-width: 520px) { .lpos { flex-basis: 34%; font-size: 13px; } .ro-month-top .btn { margin-left: 0; } }
 html[data-mode=dark] .chip.draft, html[data-mode=dark] .ro-tm { background: #2B2723; color: #B9B0A6; border-color: #3A352F; }
-html[data-mode=dark] .ro-tm.ready, html[data-mode=dark] .ro-steps li.done .n { background: #17382A; color: #7BD9A4; }
-html[data-mode=dark] .ro-steps li.on .n { color: var(--surface); }
+html[data-mode=dark] .ro-tm.ready { background: #17382A; color: #7BD9A4; }
 
 /* ---------- Actions instead of "More" (js/polish.js) ---------- */
 .acts { display: contents; }

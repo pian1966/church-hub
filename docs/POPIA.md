@@ -751,6 +751,12 @@ for things rather than people by name. Churches in countries where Christians fa
 country or photo). Kept in `settings.prayerCard` (readable by everyone signed in to the church, as all settings are);
 changes are written to the audit log. Shared with other churches only through Church & Trellis's office, and only when an
 Administrator taps Send (next section).
+**Earlier cards (from 23 Dec 2026, for every church, whether or not the prayer circle is switched on):** each card the church makes is
+kept in the church's own database (`settings/prayerCards`): its words (town or area, prayer points), whether it was hidden, whether the church asked for help with
+paying, whether there was a photo – never the old photo itself – the day, and who saved it (left empty when that isn't known). Purpose:
+so the church can look back, and give thanks, on what it asked others to pray for. Kept **for ever, by the owner's decision of 21 Dec
+2026**; an Administrator can delete it. Only Administrators, and Pastors with the "settings" tick, add to it or are given it by the app;
+like all settings, the record itself could be read by anyone signed in to the church. It goes to nobody outside the church.
 
 ### The prayer circle through Church & Trellis's office (0.160.10, built but switched off until the owner says go – `Coffee.CIRCLE_LIVE`; `js/office.js`, `office/firestore.rules`, `office/circle-rules.js`, `robot/office.js`, `docs/architecture/handover/prayer-cards-office-design.md`)
 - **What is shared:** the church's prayer card as other churches see it – a photo, the town or area, two prayer points, the wide

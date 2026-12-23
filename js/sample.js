@@ -250,6 +250,17 @@ function makeSampleData() {
     msgGroups: [{ id: 'mg1', name: 'Welcome team', leaderIds: ['p17'], memberIds: ['p17', 'p14', 'p20'] }],
     messages: [{ id: 'ms1', kind: 'staff', groupId: '', audience: 'Staff', title: 'Staff meeting moved', body: 'This week’s staff meeting is on Thursday at 9:00 instead of Tuesday. Tea and rusks in the hall.',
       fromId: 'p03', fromName: 'Pieter van Wyk', to: ['p01', 'p02', 'p03', 'p04', 'p05', 'p06', 'p07', 'p08'], readBy: ['p03', 'p05'], createdAt: off(-1) + ' 08:30', updatedAt: off(-1) + ' 08:30' }],
+    // The church's earlier prayer cards (js/store.js cardHistory): the words, whether there was a photo, who saved it – never the photo itself
+    prayerCards: { cards: [
+      [-270, ['Rain for the farmers in our valley', 'Our winter soup kitchen'], 'p01'],
+      [-236, ['The soup kitchen, now open twice a week', 'A new roof for the hall'], 'p01', { hadPhoto: true }],
+      [-201, ['The youth camp in the holidays', 'Money for the hall roof'], 'p02'],
+      [-167, ['Peace in our town before the elections', 'Wisdom for our leaders'], 'p02', { discreet: true }],
+      [-132, ['Thanks for a finished hall roof', 'More helpers for the children’s ministry'], 'p01', { hadPhoto: true }],
+      [-98, ['Jobs for young people in our town', 'Our Alpha course, which starts soon'], 'p02'],
+      [-61, ['The people who came to the Alpha course', 'Good rain for the planting season'], 'p01', { needsHelp: true }],
+      [-27, ['Our Christmas services', 'The holiday club for children'], 'p02']
+    ].reduce(function (all, c) { all[off(c[0])] = Object.assign({ place: 'Howick, KwaZulu-Natal', points: c[1], discreet: false, needsHelp: false, hadPhoto: false, by: c[2] }, c[3]); return all; }, {}), updatedAt: off(-27) + ' 09:00' },
     // Community board and Marketplace (js/community.js): a few made-up notices and listings, and one of each waiting for a keeper
     board: communitySample('board'), market: communitySample('market'),
     // Events (js/events.js): a breakfast in 5 days that Tim and Clare signed up for (reminders start 3 days before), one for Church

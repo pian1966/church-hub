@@ -1296,7 +1296,7 @@ var Store = (function () {
   }
   var GROUP_OFFICE = 'Only the church office can do this.', GROUP_NOT_IN = 'You can only ask for a serving group you are in yourself.', GROUP_12 = 'A serving group holds at most 12 people.',
     GROUP_STAY = 'You asked for this group, so you stay in it. You can delete it instead.', GROUP_ASKER = 'Only the person who asked for this group, or the church office, can change it.';
-  function say(msg) { return typeof I18n !== 'undefined' && I18n.t ? I18n.t(msg) : msg; }
+  function say(msg, p) { return typeof I18n !== 'undefined' && I18n.t ? I18n.t(msg, p) : msg.replace(/\{(\w+)\}/g, function (all, k) { return p && p[k] !== undefined ? p[k] : all; }); }
   /** Refused: the person is told why, and the caller is stopped (its window stays open), so no screen says "Saved" when nothing was. */
   function groupNo(msg) { tell(say(msg)); var e = new Error(say(msg)); e.told = true; throw e; }
   /**
@@ -1417,20 +1417,50 @@ var Store = (function () {
       return p.active !== false && !p.binnedAt && !p.mergedInto && (p.appRole === 'admin' || p.appRole === 'rosters' || (p.appRole === 'pastor' && Access.pastorTicks(st, p.id).indexOf('rosters') >= 0));
     }).map(function (p) { return p.id; }).sort();
   }
-  /** Until an Administrator's app has kept it once: rosterTeam, which holds the same people and a few more (it only refuses a little more). */
+  /** Who only shares a sign-in with someone in the church office (a couple with one email address): that sign-in has the access of everyone on
+   *  it, so they could read a private request too. Who shares one is Live.signers' to say: the access list, and so the rules, are made from it.
+   *  A list of its own (settings.rosterOfficeShares, ids only), kept with rosterOffice and never part of it: these people are not the church
+   *  office (officeAsked, Notes.together). */
+  function rosterSharesNow(st) {
+    var office = rosterOfficeNow(st), out = [];
+    office.forEach(function (id) {
+      var ids = Live.signers(get('people', id)).map(function (p) { return p.id; });
+      if (ids.indexOf(id) >= 0) ids.forEach(function (x) { if (office.indexOf(x) < 0 && out.indexOf(x) < 0) out.push(x); });
+    });
+    return out.sort();
+  }
+  /** Who the church office is, for the words about serving groups (officeAsked, Notes); who would see a private request is seesApartAsk.
+   *  Until an Administrator's app has kept it once: rosterTeam, which holds the same people and a few more. */
   function rosterOfficeIds() { var st = (db && db.settings) || {}; return LIVE ? (st.rosterOffice || st.rosterTeam || []).slice() : rosterOfficeNow(st); }
+  /**
+   * Would this person see a private request that names them? { sees, shares, code, why }: sees true (code 'office': they are the church
+   * office, or – shares true – only share a sign-in with someone who is), false, or null when this phone can't tell yet (code 'unsure': an
+   * Administrator's app has not kept the two lists, or they have not arrived). Only false may be sent; otherwise why is the sentence to
+   * show, translated. name: as the screen shows it, for someone this phone has no record of ("This person …" without it).
+   */
+  function seesApartAsk(otherId, name) {
+    var st = (db && db.settings) || {}, office = LIVE ? st.rosterOffice : rosterOfficeNow(st), shares = LIVE ? st.rosterOfficeShares : rosterSharesNow(st);
+    var x = { name: name || (get('people', otherId) ? personName(otherId) : '') };
+    if (office && office.indexOf(otherId) >= 0) return { sees: true, shares: false, code: 'office', why: x.name ? say('{name} is part of the church office and would see this request. Please speak to a pastor instead.', x) : say('This person is part of the church office and would see this request. Please speak to a pastor instead.') };
+    if (shares && shares.indexOf(otherId) >= 0) return { sees: true, shares: true, code: 'office', why: x.name ? say('{name} shares a sign-in with someone in the church office and could see this request. Please speak to a pastor instead.', x) : say('This person shares a sign-in with someone in the church office and could see this request. Please speak to a pastor instead.') };
+    if (!office || !shares) return { sees: null, shares: false, code: 'unsure', why: say('This phone can’t check yet who would see this request, so nothing was sent. Please try again later.') };
+    return { sees: false, shares: false, code: '', why: '' };
+  }
   function askNo(code, msg) { var e = new Error(say(msg)); e.code = code; return Promise.reject(e); }
   /**
    * A private request not to serve with someone (otherId), with a reason if they want to give one (note, at most 300 characters). It goes to
    * the church office and can't be read back by anyone else, the sender included. Only while online: nothing about it is ever kept on this
    * device – not on the list of things that wait, not in this phone's lists, not in the database's own copy here (Live.apartAsk), not in the
-   * log. Resolves true; rejects with a message to show and a code: 'nobody', 'self', 'office' (they would read it), 'offline', 'view', 'failed'.
+   * log. Resolves true; rejects with a message to show and a code: 'nobody', 'self', 'office' (they would read it),
+   * 'unsure' (this phone can't tell yet whether they would), 'offline', 'view', 'failed'.
    */
   function askApart(otherId, note) {
     if (previewing() || !user) return askNo('view', PREVIEW_MSG);
     if (!otherId || typeof otherId !== 'string') return askNo('nobody', 'Choose the person first.');
     if (otherId === user.id) return askNo('self', 'Choose someone other than yourself.');
-    if (rosterOfficeIds().indexOf(otherId) >= 0) return askNo('office', 'This person is part of the church office and would see this request. Please speak to a pastor instead.');
+    var would = seesApartAsk(otherId);
+    if (would.sees && !would.shares) return askNo('office', 'This person is part of the church office and would see this request. Please speak to a pastor instead.');
+    if (would.sees !== false) return askNo(would.code, would.why);
     if (offline()) return askNo('offline', 'This can only be sent while you’re online. Nothing was kept on this device.');
     if (blocked()) return askNo('failed', 'Your request wasn’t sent. Please try again.');
     var x = { personId: user.id, otherId: otherId, note: String(note || '').trim().slice(0, 300), createdAt: now() }, id = randomId();
@@ -4281,10 +4311,11 @@ var Store = (function () {
       db.settings.pettyApprovers = now; patch('settings/church', { pettyApprovers: now });
     }
     /** Administrators: who hears about roster replies (settings.rosterTeam), so volunteers may tell them – and who is the church office
-     *  (settings.rosterOffice), so a volunteer's phone knows who would read a private request (askApart). One write, only when either changed. */
+     *  (settings.rosterOffice) and who shares a sign-in with them (settings.rosterOfficeShares), so a volunteer's phone knows who would read a
+     *  private request (seesApartAsk). One write, only when one of them changed; an empty list is kept too, as "nobody" is an answer. */
     function syncRosterTeam() {
       if (!db.settings || ((raw.settings || {}).church || {}).brochures) return;
-      var st = db.settings, want = { rosterTeam: rosterTeamNow(st), rosterOffice: rosterOfficeNow(st) }, set = {};
+      var st = db.settings, want = { rosterTeam: rosterTeamNow(st), rosterOffice: rosterOfficeNow(st), rosterOfficeShares: rosterSharesNow(st) }, set = {};
       Object.keys(want).forEach(function (k) { if (JSON.stringify(want[k]) !== JSON.stringify(st[k] || (k === 'rosterTeam' ? [] : null))) set[k] = want[k]; });
       if (!Object.keys(set).length) return;
       Object.assign(st, set); patch('settings/church', set);
@@ -5488,7 +5519,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
-      rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
@@ -6516,7 +6547,7 @@ var Store = (function () {
     // Teams (groups with kind 'lineup'; docs/architecture/handover/teams-design.md, teams-screens-sonnet.md)
     staffIds: staffIds, rosterExtras: rosterExtras, setConflict: setConflict, setServeMany: setServeMany, setServeDouble: setServeDouble, mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout,
     // Serving together, Keep apart and private requests (docs/architecture/handover/serving-together-privacy-screens-sonnet.md)
-    groupMay: groupMay, leaveGroup: leaveGroup, askApart: askApart, apartAsks: apartAsks, answerApart: answerApart, rosterOfficeIds: rosterOfficeIds, moveApart: moveApart,
+    groupMay: groupMay, leaveGroup: leaveGroup, askApart: askApart, apartAsks: apartAsks, answerApart: answerApart, rosterOfficeIds: rosterOfficeIds, seesApartAsk: seesApartAsk, moveApart: moveApart,
     noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)

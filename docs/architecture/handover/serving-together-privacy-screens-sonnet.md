@@ -1,6 +1,7 @@
 # Serving together, Keep apart and private requests: what the screens may call (step S4)
 
-Written with step S2 (`serving-together-privacy-data`, Claude Opus 5.6, 23 December 2026). The design is
+Written with step S2 (`serving-together-privacy-data`, Claude Opus 5.6, 23 December 2026); `seesApartAsk` added by step S2b
+(`private-request-shared-sign-in`). The design is
 `serving-together-privacy-design.md`: section 7 has every screen in words. This page is the whole list of what a screen may use. If a screen
 needs something that is not here, stop and say so: `js/store.js`, `js/notes.js` (except the switch) and `firestore.rules` are not Sonnet's.
 
@@ -32,8 +33,9 @@ has no name: `list` and `get` give it the first names ("Tim & Sam").
 
 | Call | What it does and answers |
 |---|---|
-| `Store.askApart(otherId, note)` | A promise, `true` when sent. Rejects with `e.message` (translated, to show) and `e.code`: `self`, `nobody`, `office`, `offline`, `view` ("View as"), `failed` |
-| `Store.rosterOfficeIds()` | Record numbers of the church office (`settings.rosterOffice`). When the person chosen is in it, show "{name} is part of the church office and would see this request. Please speak to a pastor instead." and no Send button. `askApart` refuses too |
+| `Store.askApart(otherId, note)` | A promise, `true` when sent. Rejects with `e.message` (translated, to show) and `e.code`: `self`, `nobody`, `office` (they would see it: the church office, or someone who shares a sign-in with them), `unsure` (this phone can't tell yet), `offline`, `view` ("View as"), `failed` |
+| `Store.seesApartAsk(otherId, name)` | **Would this person see the request?** `{ sees, shares, code, why }`, at once (not a promise). Ask it as soon as someone is chosen, and again when Send is tapped. `name`: the name as your screen shows it (left out, the phone's own, or "This person"). `sees` false: go on. Otherwise show `why` as it is (a whole sentence, translated, with the name in it) and no Send button: `sees` true, `shares` false – "{name} is part of the church office and would see this request. Please speak to a pastor instead."; `sees` true, `shares` true – "{name} shares a sign-in with someone in the church office and could see this request. Please speak to a pastor instead."; `sees` null – this phone can't tell yet, try again later. Never treat null as "no". `askApart` refuses all three too |
+| `Store.rosterOfficeIds()` | Not for this: it is only the church office itself (`settings.rosterOffice`), for "The church office has put you in a serving group". It leaves out who shares a sign-in with them (`settings.rosterOfficeShares`) |
 | `Store.apartAsks()` | The church office: `[{ id, personId, otherId, note, createdAt }]`, oldest first. Everyone else: `[]` |
 | `Store.answerApart(id, keep)` | The church office, a promise. `true`: makes the Keep apart group and deletes the request, in one write. `false`: only deletes it. `{ kept }`; `{ gone: true }` when someone else had answered it. Nothing is sent to anyone |
 

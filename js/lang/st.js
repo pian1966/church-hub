@@ -2132,6 +2132,10 @@ I18n.add('st', {
     "Choose the person first.": "Kgetha motho pele.",  // needs a fluent speaker
     "Choose someone other than yourself.": "Kgetha motho e mong, eseng wena.",  // needs a fluent speaker
     "This person is part of the church office and would see this request. Please speak to a pastor instead.": "Motho enwa ke karolo ya ofisi ya kereke mme o tla bona kopo ena. Ka kopo bua le moruti ho ena le hoo.",  // needs a fluent speaker
+    "{name} is part of the church office and would see this request. Please speak to a pastor instead.": "{name} ke karolo ya ofisi ya kereke mme o tla bona kopo ena. Ka kopo bua le moruti ho ena le hoo.",  // needs a fluent speaker
+    "{name} shares a sign-in with someone in the church office and could see this request. Please speak to a pastor instead.": "{name} o arolelana ho kena le motho ya ofising ya kereke mme a ka bona kopo ena. Ka kopo bua le moruti ho ena le hoo.",  // needs a fluent speaker
+    "This person shares a sign-in with someone in the church office and could see this request. Please speak to a pastor instead.": "Motho enwa o arolelana ho kena le motho ya ofising ya kereke mme a ka bona kopo ena. Ka kopo bua le moruti ho ena le hoo.",  // needs a fluent speaker
+    "This phone can’t check yet who would see this request, so nothing was sent. Please try again later.": "Founo ena ha e so kgone ho hlahloba hore na ke mang ya tla bona kopo ena, kahoo ha ho letho le rometsweng. Ka kopo leka hape hamorao.",  // needs a fluent speaker
     "This can only be sent while you’re online. Nothing was kept on this device.": "Sena se ka romelwa feela ha o le inthaneteng. Ha ho letho le bolokilweng sesebedisweng sena.",  // needs a fluent speaker
     "Your request wasn’t sent. Please try again.": "Kopo ya hao ha e a romelwa. Ka kopo leka hape.",  // needs a fluent speaker
     "This request has already been answered.": "Kopo ena e se e arabilwe.",  // needs a fluent speaker

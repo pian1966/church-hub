@@ -1,17 +1,21 @@
 /*
  * Church & Trellis – the roster reminder robot (catch-up plan step 6; docs/ROSTERING-PLAN.md "Reminders"; set up: docs/ROSTER-REMINDERS.md).
  * Runs every hour in GitHub Actions (.github/workflows/roster-reminders.yml). Each run, in order:
- *   1. signs in with the robot's own account and reads the church's settings, rosterConfig/main and this month's SMS count;
+ *   1. signs in with the robot's own account and reads the church's settings, rosterConfig/main and its own robotStatus/reminders (what the
+ *      last full reading knew; when that can't be read, every run reads fully);
  *   2. moves on every "Ask the next free person" chain whose time to answer ran out (RosterCore.chainNext), and puts the robot's note in
  *      Messages – "can you take their place?" to the person now asked, or "a place is needed" to the team's leaders and the roster team.
  *      This happens whether reminders are on or not;
  *   3. stops there while reminders are off, or in quiet hours;
- *   4. reads the published turns from this month on and everything js/remind.js needs, and works out what is due (Remind.robotWork) and
- *      who a chain is asking now (Remind.askWork) – one email or SMS per person per run, however many turns it covers (two scheduled
- *      positions the same day: one email listing both). Every reminder counts back from the service's own day (nudge 7, first 4, final 2
- *      days before; js/remind.js); the day-before message is in Messages only, never sent here;
+ *   4. asks which months were published since the last full reading, and reads the roster only when a reminder can have become due since then
+ *      (Remind.fullDue), or a service starts before the next such reading (Remind.nearDay: only the services up to it). Then: the services
+ *      of the coming days, the published turns of those a reminder can be due for, and the notes and choices of those turns and people only.
+ *      It works out what is due (Remind.robotWork), and at every run who a chain is asking now (Remind.askWork) – one email or SMS per person
+ *      per run, however many turns it covers (two scheduled positions the same day: one email listing both). Every reminder counts back
+ *      from the service's own day (nudge 7, first 4, final 2 days before; js/remind.js); the day-before message is in Messages only, never
+ *      sent here. A full reading counts as done only when nothing it found was left waiting: otherwise the next run reads fully again;
  *   5. for each person: writes which turn it is about on their copy of an address (remindTo/{person}), opens the copy, and picks the way
- *      (Remind.pickWay: email; SMS only for someone with no email address who agreed, while the church has SMS on and is under its limit);
+ *      (Remind.pickWay: email; SMS only for someone with no email address who agreed, while the church has SMS on and is under its limit – the month's count is read then);
  *   6. claims before sending: notes the reminder on each turn (turnReminders/{turn}, v one more than before), and with SMS raises this
  *      month's count in the same write – one write per person, so the rules can count every SMS. A refusal means another run claimed it
  *      or the limit is reached: nothing is sent. Before the first claim by email it checks the Gmail sign-in (nodemailer verify), and
@@ -20,7 +24,8 @@
  *      end (with an API token), and notes a failure on the turn. Any other database trouble while opening a copy or claiming (the day's
  *      allowance used up, a server error, a dropped connection) stops the claiming: what was claimed is still sent, the counts are
  *      written, and the run ends as failed so GitHub tells the owner; the rest goes at the next run;
- *   8. deletes the notes of services more than 30 days ago, and writes counts only to robotStatus/reminders.
+ *   8. after a full reading, deletes the notes of services more than 30 days ago; and writes counts only to robotStatus/reminders, with the times and
+ *      settings the next run needs.
  * A run started by hand (workflow_dispatch: the trial run of docs/ROSTER-REMINDERS.md step 6) checks the Gmail sign-in and the BulkSMS
  * token whenever their secrets are there, even while reminders are off or in quiet hours, and says in the log whether each works.
  * The database rules ("Roster reminders" in firestore.rules) allow exactly this and no more: the robot never reads People, blockouts or
@@ -38,16 +43,18 @@
  *      (milliseconds). GITHUB_EVENT_NAME (set by GitHub): workflow_dispatch is a run started by hand.
  */
 'use strict';
-const fs = require('fs');
+const fs = require('fs'), crypto = require('crypto');
 const { toValue } = require('./robot.js');
 const Kit = require('./remind-kit.js');
-const { SITE, call, signIn, getDoc, all, fieldFilter, query, commit, docName, setFields, refused, language, words, shortDay, sendMail, mailCheck, mailSignIn, safe } = Kit;
+const { SITE, call, signIn, getDoc, fieldFilter, query, queryIn, byIds, commit, docName, setFields, refused, language, words, shortDay, sendMail, mailCheck, mailSignIn, safe } = Kit;
 const Remind = require('../js/remind.js');
 const RosterCore = require('../js/roster.js');
 const log = (...a) => console.log(...a);
 
 const SMS_URL = process.env.SMS_URL || 'https://api.bulksms.com/v1';
 const KEEP_NOTES_DAYS = 30, SMS_MAX = 160;
+// A month's publishedAt is the publisher's own clock, in whole minutes: ask a little further back than the last full reading
+const PUBLISHED_OVERLAP = 3 * 36e5;
 
 /* ---------- Firestore over REST, the words in each person's language, Gmail: robot/remind-kit.js (shared with the care robot) ---------- */
 /** "10am", "9:30am" in English; "10:00" in the other languages. */
@@ -133,14 +140,82 @@ async function sendSms(list) {
   return list.map((m, i) => Array.isArray(j) && j.length === list.length ? !bad(j[i]) : true);
 }
 
+/* ---------- reading only what is needed ---------- */
+/** A service from today on, read once a run; null when it has passed or isn't there. */
+async function service(ctx, id) {
+  if (!id) return null;
+  if (ctx.svcById[id] === undefined) { const s = await getDoc('services/' + id); ctx.svcById[id] = s && s.date >= ctx.today ? s : null; }
+  return ctx.svcById[id];
+}
+/** Read these records into map (by id), those not there yet. */
+async function load(map, coll, ids) { (await byIds(coll, ids.filter(id => id && !map[id]))).forEach(d => { map[d.id] = d; }); }
+/** How many SMS went this month: read once, only when an SMS may go. */
+async function smsUsed(ctx) {
+  if (ctx.smsUsed === null) {
+    const use = await getDoc('smsUse/' + ctx.smsMonth).catch(e => { if (e.status === 403) return null; throw e; });
+    ctx.smsUsed = use && typeof use.sent === 'number' ? use.sent : 0;
+  }
+  return ctx.smsUsed;
+}
+/** The published turns of these services. Asked by service (30 at a time); if the database ever refuses that question, by month as before
+ *  (which needs an index), and without that index every published turn – so the robot never stops without a word (ctx.plainTurns, the log). */
+async function publishedTurns(ctx, svcIds, thisMonth) {
+  const published = fieldFilter('state', 'EQUAL', { stringValue: 'published' }), on = {}; svcIds.forEach(id => { on[id] = 1; });
+  const noIndex = (e) => { if (!(e.status === 400 && (e.index || e.code === 'FAILED_PRECONDITION'))) throw e; };
+  // A turn from before drafts that was never prepared has no month: it was never reminded about, and still isn't
+  try { return (await queryIn('assignments', 'serviceId', svcIds, [published])).filter(t => t.periodId >= thisMonth); } catch (e) { noIndex(e); }
+  ctx.byMonth = true;
+  let turns;
+  try { turns = await query('assignments', [published, fieldFilter('periodId', 'GREATER_THAN_OR_EQUAL', { stringValue: thisMonth })]); }
+  catch (e) { noIndex(e); ctx.indexMissing = true; turns = (await query('assignments', [published])).filter(t => !t.periodId || t.periodId >= thisMonth); }
+  return turns.filter(t => on[t.serviceId]);
+}
+/** What is due on the services from today to upTo (Remind.robotWork), reading less at each step: services, the turns of those a reminder
+ *  can be due for, the notes of the turns that could be due, and then days away and choices only for turns not already done with. */
+async function dueWork(ctx, upTo) {
+  const { now, rc, today } = ctx, thisMonth = today.slice(0, 7);
+  const services = await query('services', [fieldFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: today }), fieldFilter('date', 'LESS_THAN_OR_EQUAL', { stringValue: upTo })]);
+  services.forEach(s => { ctx.svcById[s.id] = s; });
+  ctx.starts = services.map(s => Remind.startOf(s)).filter(t => t > now && t < now + 3 * 864e5).sort((a, b) => a - b).slice(0, 60);
+  const any = { personId: 'x', status: 'pending' }, open = services.filter(s => Remind.mayBeDue(any, s, rc, now).length);
+  if (!open.length) return [];
+  const kinds = {}; let turns = await publishedTurns(ctx, open.map(s => s.id), thisMonth);
+  turns = turns.filter(t => (kinds[t.id] = Remind.mayBeDue(t, ctx.svcById[t.serviceId], rc, now)).length);
+  if (!turns.length) return [];
+  turns.forEach(t => { ctx.turnById[t.id] = t; });
+  await load(ctx.notes, 'turnReminders', turns.map(t => t.id));
+  turns = turns.filter(t => !Remind.settled(kinds[t.id], Remind.sentBy(ctx.notes[t.id], t.personId)));
+  if (!turns.length) return [];
+  await load(ctx.prefs, 'remindPrefs', turns.map(t => t.personId));
+  const periods = await byIds('rosterPeriods', turns.filter(t => !Remind.msOf(t.askedAt)).map(t => t.periodId));   // only when the turn itself doesn't say when they were asked
+  const away = await query('away', [fieldFilter('to', 'GREATER_THAN_OR_EQUAL', { stringValue: today })]), awayBy = {};
+  away.forEach(a => { if (a.personId) (awayBy[a.personId] = awayBy[a.personId] || []).push({ from: a.from, to: a.to || a.from }); });
+  return Remind.robotWork({ turns, services, periods, prefs: ctx.prefs, away: awayBy, notes: ctx.notes, cfg: rc }, now);
+}
+/** Who a chain is asking now and hasn't been told by email or SMS (Remind.askWork), with the turn and service each is about. */
+async function askedWork(ctx) {
+  const data = { swaps: ctx.swaps, prefs: {}, notes: ctx.notes, cfg: ctx.rc };
+  let work = Remind.askWork(data, ctx.now); if (!work.length) return [];
+  await load(ctx.notes, 'turnReminders', work.map(w => w.turnId));
+  work = Remind.askWork(data, ctx.now); if (!work.length) return [];
+  await load(ctx.prefs, 'remindPrefs', work.map(w => w.personId));
+  work = Remind.askWork(Object.assign(data, { prefs: ctx.prefs }), ctx.now);
+  for (const w of work) {
+    if (!(await service(ctx, (ctx.swaps.find(s => s.id === w.turnId) || {}).serviceId)) || ctx.turnById[w.turnId]) continue;
+    const t = await getDoc('assignments/' + w.turnId).catch(e => { if (e.status === 403) return null; throw e; });   // a get is allowed for a published turn
+    if (t && await service(ctx, t.serviceId)) ctx.turnById[t.id] = t;
+  }
+  return work;
+}
+
 /* ---------- step 2: chains whose time ran out ---------- */
 async function moveChains(ctx, c) {
-  const { now, swaps, svcById, teams, rosterTeam } = ctx;
+  const { now, swaps, rosterTeam } = ctx;
   const stamp = new Date(now).toISOString().slice(0, 16);   // the app's own form, with a T (the rules allow only digits and - : . T Z +)
   for (const sw of swaps) {
     if (!RosterCore.chainDue(sw, now)) continue;
-    const svc = svcById[sw.serviceId];
-    if (!svc) { c.chainSkipped++; continue; }   // its service has passed (only services from today on are read)
+    const svc = await service(ctx, sw.serviceId);
+    if (!svc) { c.chainSkipped++; continue; }   // its service has passed
     const ch = RosterCore.chainNext(sw, now, RosterCore.serviceMs(svc));
     if (!ch) continue;
     const change = Object.assign({}, ch, { updatedAt: new Date(now).toISOString().replace('T', ' ').slice(0, 16) });
@@ -150,7 +225,9 @@ async function moveChains(ctx, c) {
     Object.assign(sw, change);
     const needed = ch.status === 'needed';
     const id = needed ? 'needed_' + sw.id : 'chain_' + sw.id + '_' + sw.asked.length;
-    const to = needed ? RosterCore.hearsDecline({ teamId: sw.teamId || (sw.turn || {}).teamId || '' }, teams, rosterTeam) : [sw.toId];
+    const teamId = sw.teamId || (sw.turn || {}).teamId || '';
+    if (needed) await load(ctx.teamById, 'teams', [teamId]);
+    const to = needed ? RosterCore.hearsDecline({ teamId }, Object.values(ctx.teamById), rosterTeam) : [sw.toId];
     if (!to.length) { c.noteSkipped++; continue; }
     try { if (await getDoc('messages/' + id)) { c.noteSkipped++; continue; } }
     catch (e) { if (e.status !== 403) throw e; c.noteGetRefused++; }   // a message saved before 0.145.3 under this id: count it and carry on
@@ -214,7 +291,10 @@ async function remind(ctx, c) {
     try { copy = await openCopy(p.pid, p.items.filter(it => it.kind !== 'ask').concat(p.items.filter(it => it.kind === 'ask')).map(it => it.turnId), c); }
     catch (e) { stopOn(e, c); break; }   // not a plain refusal: claim no more, but send what was claimed
     if (!copy) continue;
-    const left = Remind.smsLeft(cfg, ctx.smsUsed);
+    let left = Infinity;   // the month's count is read only when an SMS may go
+    if (!copy.email && copy.mobile && cfg.smsOn && (prefs[p.pid] || {}).sms === true) {
+      try { left = Remind.smsLeft(cfg, await smsUsed(ctx)); } catch (e) { stopOn(e, c); break; }
+    }
     const way = Remind.pickWay(copy, prefs[p.pid], cfg, left);
     if (!way) { if (!copy.email && copy.mobile && left <= 0) c.smsLimit++; else c.noWay++; continue; }
     if (!(await wayReady(ctx, way))) { if (way === 'mail') c.mailWaiting++; else c.smsWaiting++; continue; }   // not set up, or its sign-in failed: not claimed
@@ -274,9 +354,10 @@ async function remind(ctx, c) {
 }
 
 /** Notes of services more than 30 days ago (the rules let the robot delete only those). */
-async function tidy(notes, now, c) {
+async function tidy(now, c) {
   const cut = new Date(now - KEEP_NOTES_DAYS * 864e5).toISOString().slice(0, 10);
-  for (const n of Object.values(notes)) {
+  let notes; try { notes = await query('turnReminders', [fieldFilter('date', 'LESS_THAN', { stringValue: cut })]); } catch (e) { stopOn(e, c); return; }
+  for (const n of notes) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(n.date || '') || n.date >= cut) continue;
     try { await commit([{ delete: docName('turnReminders/' + n.id) }]); c.tidied++; }
     catch (e) { if (!refused(e)) { stopOn(e, c); return; } }   // database trouble: the counts are still written, the rest waits
@@ -292,30 +373,42 @@ async function main() {
     failNoteRefused: 0, maybeClaimed: 0, noCopy: 0, staleCopy: 0, noWay: 0, smsLimit: 0, badNumber: 0, mailWaiting: 0, smsWaiting: 0, claimRefused: 0, tidied: 0, smsError: 0,
     stopped: 0, stoppedQuota: false };
   await signIn();
-  // 1. The church's settings and this month's SMS count
+  // 1. The church's settings, and what the robot noted itself. Without that note (the rule isn't published yet, it isn't there, any trouble) every run reads fully
   const st = (await getDoc('settings/church')) || {};
   const rc = (await getDoc('rosterConfig/main')) || {};
-  const cfg = Remind.settings(rc), smsMonth = Remind.smsMonth(now);
-  const use = await getDoc('smsUse/' + smsMonth).catch(e => { if (e.status === 403) return null; throw e; });
-  const today = Remind.local(now).date, thisMonth = today.slice(0, 7);
-  const ctx = { now, cfg, st, smsMonth, smsUsed: use && typeof use.sent === 'number' ? use.sent : 0, mailOk, smsOk, check: {},
+  const cfg = Remind.settings(rc), smsMonth = Remind.smsMonth(now), monthNo = +smsMonth.replace('-', '');
+  const today = Remind.local(now).date;
+  const ctx = { now, today, rc, cfg, st, smsMonth, smsUsed: null, mailOk, smsOk, check: {}, svcById: {}, turnById: {}, posById: {}, teamById: {}, prefs: {}, notes: {}, starts: null, work: [],
     smsCode: String(process.env.SMS_COUNTRY_CODE || '27').replace(/\D/g, '') || '27' };
+  const was = await getDoc('robotStatus/reminders').catch(() => { ctx.noStatus = true; return null; }) || {};
   // A run started by hand (the trial run): check the Gmail sign-in and the BulkSMS token now, whatever else happens, when they are set up
   const byHand = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
   if (byHand) { await wayReady(ctx, 'mail'); await wayReady(ctx, 'sms'); }
   // 2. Chains whose time ran out (whether reminders are on or not)
-  const services = await query('services', [fieldFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: today })]);
-  ctx.svcById = {}; services.forEach(s => { ctx.svcById[s.id] = s; });
-  const teams = await all('teams'); ctx.teams = teams; ctx.teamById = {}; teams.forEach(t => { ctx.teamById[t.id] = t; });
   ctx.rosterTeam = Array.isArray(st.rosterTeam) ? st.rosterTeam : [];
   ctx.swaps = await query('serveSwaps', [fieldFilter('mode', 'EQUAL', { stringValue: 'next' }), fieldFilter('status', 'EQUAL', { stringValue: 'asked' })]);
   if ((st.modules || {}).messages !== false) await moveChains(ctx, c);
+  // What the next run compares with: the settings, which ways are set up, and the month SMS are counted in (as a short code)
+  const key = crypto.createHash('sha256').update(JSON.stringify([cfg, mailOk, smsOk, monthNo])).digest('hex').slice(0, 16);
+  let full = '';
   const finish = async (why) => {
-    const status = { lastRun: new Date(now).toISOString(), sentMail: c.sentMail, sentSms: c.sentSms, failed: c.failed, noCopy: c.noCopy + c.staleCopy,
-      smsLeft: Remind.smsLeft(cfg, ctx.smsUsed), smsOn: cfg.smsOn, chainsMoved: c.chainsMoved, mailWaiting: c.mailWaiting, smsWaiting: c.smsWaiting, reads: Kit.reads(), state: why };
+    // This month's count as this run read it, or as the robot last noted it (nobody else raises it); not known: left as it was
+    const used = ctx.smsUsed !== null ? ctx.smsUsed : was.smsMonth === monthNo && typeof was.smsUsed === 'number' ? was.smsUsed : was.smsMonth ? 0 : null;
+    const status = { lastRun: new Date(now).toISOString(), sentMail: c.sentMail, sentSms: c.sentSms, failed: c.failed, smsOn: cfg.smsOn, chainsMoved: c.chainsMoved, state: why };
+    if (used !== null) Object.assign(status, { smsLeft: Remind.smsLeft(cfg, used), smsUsed: used, smsMonth: monthNo });
+    // Church health shows these: a run that didn't look at everyone leaves them as the last full reading found them
+    if (full || !cfg.remindOn) Object.assign(status, { noCopy: c.noCopy + c.staleCopy, mailWaiting: c.mailWaiting, smsWaiting: c.smsWaiting });
+    if (!cfg.remindOn) status.fullAt = 0;   // switched on again: read fully at once
+    if (full) {
+      // Done only when nothing was left for the next run to try again (a way that isn't set up yet is in the key instead)
+      const waiting = c.stopped || c.claimRefused || (c.mailWaiting && mailOk) || (c.smsWaiting && smsOk);
+      const missing = c.noCopy + c.staleCopy, tries = /^(first|settings|month)$/.test(full) ? 2 : Math.max(0, (was.again || 0) - 1);
+      Object.assign(status, { fullAt: waiting ? 0 : now, fullKey: key, seen: ctx.months.map(Remind.publishedId), again: missing ? tries : 0, starts: ctx.starts || [] });
+    }
+    status.reads = Kit.reads();
     await commit([setFields('robotStatus/reminders', status)]).catch(e => log('Couldn’t record the run: ' + e.message));
     log('Roster reminders (' + why + '): ' + c.sentMail + ' by email, ' + c.sentSms + ' by SMS, ' + c.failed + ' failed; ' +
-      (c.noCopy + c.staleCopy) + ' copies of an address missing or out of date (' + c.staleCopy + ' out of date); ' + status.smsLeft + ' SMS left this month' + (cfg.smsOn ? '' : ' (SMS is off)') + '.');
+      (c.noCopy + c.staleCopy) + ' copies of an address missing or out of date (' + c.staleCopy + ' out of date)' + (used === null ? '' : '; ' + status.smsLeft + ' SMS left this month') + (cfg.smsOn ? '' : ' (SMS is off)') + '.');
     log('Chains: ' + c.chainsMoved + ' moved on, ' + c.notes + ' notes in Messages' + (c.chainRefused ? ', ' + c.chainRefused + ' already moved by someone else' : '') +
       (c.noteSkipped ? ', ' + c.noteSkipped + ' notes there already or with nobody to tell' : '') + (c.noteRefused ? ', ' + c.noteRefused + ' notes refused' : '') +
       (c.noteGetRefused ? ', ' + c.noteGetRefused + ' message ids taken by an older message' : '') + (c.chainSkipped ? ', ' + c.chainSkipped + ' for services already past' : '') + '.');
@@ -343,6 +436,8 @@ async function main() {
     if (c.failNoteRefused) extra.push(c.failNoteRefused + ' failures that couldn’t be noted');
     if (c.maybeClaimed) extra.push(c.maybeClaimed + (c.maybeClaimed === 1 ? ' reminder' : ' reminders') + ' may have been claimed but not sent');
     if (c.tidied) extra.push(c.tidied + ' old notes deleted');
+    if (ctx.noStatus) extra.push('the robot can’t read its own note of the last run yet (are the latest rules published?), so until it can, every daytime run reads fully');
+    if (ctx.byMonth && !ctx.indexMissing) extra.push('the database refused the question for published turns by service, so they were read by month');
     if (ctx.indexMissing) extra.push('the index for published turns isn’t made yet, so every published turn was read (docs/ROSTER-REMINDERS.md, step 5)');
     if (extra.length) log('Also: ' + extra.join('; ') + '.');
     log('Database reads this run: about ' + Kit.reads() + '.');
@@ -353,37 +448,22 @@ async function main() {
   // 3. Nothing more while reminders are off, or in quiet hours
   if (!cfg.remindOn) return finish('reminders are off');
   if (Remind.quiet(now, cfg)) return finish('quiet hours');
-  // 4. What is due: published turns from this month on, and what js/remind.js needs to decide
-  let turns;
-  try { turns = await query('assignments', [fieldFilter('state', 'EQUAL', { stringValue: 'published' }), fieldFilter('periodId', 'GREATER_THAN_OR_EQUAL', { stringValue: thisMonth })]); }
-  catch (e) {
-    if (!(e.status === 400 && (e.index || e.code === 'FAILED_PRECONDITION'))) throw e;
-    ctx.indexMissing = true;   // until the owner makes the index: every published turn, the ones from this month on kept
-    turns = (await query('assignments', [fieldFilter('state', 'EQUAL', { stringValue: 'published' })])).filter(t => !t.periodId || t.periodId >= thisMonth);
-  }
-  turns = turns.filter(t => ctx.svcById[t.serviceId]);
-  ctx.turnById = {}; turns.forEach(t => { ctx.turnById[t.id] = t; });
-  const positions = await all('positions'); ctx.posById = {}; positions.forEach(p => { ctx.posById[p.id] = p; });
-  const periods = await query('rosterPeriods', [fieldFilter('__name__', 'GREATER_THAN_OR_EQUAL', { referenceValue: docName('rosterPeriods/' + thisMonth) })]);
-  const away = await query('away', [fieldFilter('to', 'GREATER_THAN_OR_EQUAL', { stringValue: today })]);
-  const prefsList = await all('remindPrefs'), noteList = await all('turnReminders');
-  ctx.prefs = {}; prefsList.forEach(p => { ctx.prefs[p.id] = p; });
-  ctx.notes = {}; noteList.forEach(n => { ctx.notes[n.id] = n; });
-  const awayBy = {}; away.forEach(a => { if (a.personId) (awayBy[a.personId] = awayBy[a.personId] || []).push({ from: a.from, to: a.to || a.from }); });
-  // A turn a chain is asking someone to take: read it if it isn't among the published turns already (a get is allowed for a published turn)
-  for (const sw of ctx.swaps) {
-    if (sw.status !== 'asked' || ctx.turnById[sw.id] || !ctx.svcById[sw.serviceId]) continue;
-    const t = await getDoc('assignments/' + sw.id).catch(e => { if (e.status === 403) return null; throw e; });
-    if (t && ctx.svcById[t.serviceId]) ctx.turnById[t.id] = t;
-  }
-  const data = { turns, services, periods, prefs: ctx.prefs, away: awayBy, notes: ctx.notes, cfg: rc, swaps: ctx.swaps };
-  ctx.work = Remind.robotWork(data, now).concat(Remind.askWork(data, now));
+  // 4. What is due – read only when something can have become due since the last full reading, or for a service about to start
+  const last = typeof was.fullAt === 'number' ? was.fullAt : 0, since = new Date((last > 0 && last < now ? last : now) - PUBLISHED_OVERLAP).toISOString().slice(0, 16).replace('T', ' ');
+  ctx.months = await query('rosterPeriods', [fieldFilter('publishedAt', 'GREATER_THAN', { stringValue: since })]);
+  full = Remind.fullDue({ cfg: rc, last, key, lastKey: was.fullKey, months: ctx.months, seen: was.seen, again: was.again, byHand }, now);
+  const near = full ? '' : Remind.nearDay({ cfg: rc, starts: was.starts }, now);
+  if (full || near) ctx.work = await dueWork(ctx, full ? Remind.lastDay(rc, now) : near);
+  ctx.work = ctx.work.concat(await askedWork(ctx));
+  const turnsNow = ctx.work.map(w => ctx.turnById[w.turnId]).filter(Boolean);
+  await load(ctx.posById, 'positions', turnsNow.map(t => t.positionId));
+  await load(ctx.teamById, 'teams', turnsNow.map(t => t.teamId || (ctx.posById[t.positionId] || {}).teamId));
   c.people = new Set(ctx.work.map(w => w.personId)).size;
   // 5–7. Open each person's copy, claim, send
   await remind(ctx, c);
   // 8. Old notes (not after database trouble: they wait for the next run), then the counts
-  if (!c.stopped) await tidy(ctx.notes, now, c);
-  return finish(c.stopped ? 'stopped early' : 'reminders are on');
+  if (full && !c.stopped) await tidy(now, c);
+  return finish(c.stopped ? 'stopped early' : full ? 'reminders are on' : near ? 'reminders are on, a service is near' : 'reminders are on, nothing new due');
 }
 
 if (require.main === module) main().catch(e => { console.log('Robot error: ' + safe(e)); process.exit(1); });

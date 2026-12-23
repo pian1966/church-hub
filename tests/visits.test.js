@@ -157,6 +157,23 @@ console.log('Counts and reports');
   const h = V.healthLines({ entries: [entry({ due: '2026-12-01' })], settings: { careConcernIds: [] }, careLeads: ['ld', 'gone'], leaderIds: ['ld'], visitors: ['vis'], returns: {}, team: [{ renew: '2026-11-01' }] }, '2026-12-11');
   ok(['careLate', 'careCheck', 'careReturn', 'careLeads', 'careConcernEmpty'].every(id => h.some(x => x.id === id)) && h.every(x => typeof x.n === 'number'), 'Church health: counts only');
 }
+console.log('Count again: a month\'s counts and each household\'s last visit, worked out from its visits');
+{
+  const people = [{ id: 'a1', familyId: 'fa' }, { id: 'a2', familyId: 'fa' }, { id: 'b1' }, { id: 'c1', familyId: 'fc' }, { id: 'd1', familyId: 'fd' }];
+  ok(V.household(people[0]) === 'fa' && V.household(people[2]) === 'b1' && V.household({ id: 'x', householdId: 'hx' }) === 'hx' && V.household(null) === '', 'a household is its family record; a person with none is their own');
+  const v = (id, pid, day, more) => Object.assign({ id, pid, hh: pid, day, kind: 'visit', createdBy: 'w1', createdAt: { seconds: Date.parse(day) / 1000 } }, more);
+  const vs = [v('1', 'a1', '2026-12-02'), v('2', 'a2', '2026-12-09', { hh: 'fa', kind: 'call', createdBy: 'w2' }), v('3', 'b1', '2026-12-05'), v('4', 'b1', '2026-12-20', { void: { why: 'wrong day' } }),
+    v('5', 'c1', '2026-12-11', { void: { why: 'nobody home' } }), v('6', 'd1', '2026-12-03', { hh: 'fd' }), v('7', 'b1', '2026-11-30')];
+  const h = { a1: '2026-12-02', a2: '2026-12-15', b1: '2026-12-20', c1: '2026-12-11', fd: '2027-01-04', zz: '2026-12-01' }, r = V.recount(vs, '2026-12', { h }, people);
+  ok(r.visits === 4 && r.n.visit === 3 && r.n.call === 1 && r.by.w1 === 3 && r.by.w2 === 1, 'mistakes and other months are left out: by kind, and by who recorded it');
+  ok(r.v === '4', '… it names the newest visit, a mistake too: the rules want a visit that exists');
+  ok(r.set.fa === '2026-12-09' && r.drop.join() === 'a2' && r.set.b1 === '2026-12-05', 'a last visit under an older key (the person) that is too late goes, and the household\'s own is put right');
+  ok(!('fd' in r.set) && !('zz' in r.set) && r.drop.indexOf('zz') < 0, 'a visit in a later month stays the last one; a household with no visit in this month is left alone');
+  ok(r.look.length === 1 && r.look[0].key === 'fc' && r.look[0].keys.slice().sort().join() === 'c1,fc', 'a household whose only visit was a mistake: its earlier visits must be looked up');
+  const none = V.lastFix({ set: {}, drop: [] }, h, 'fc', ['c1', 'fc'], ''), old = V.lastFix({ set: {}, drop: [] }, h, 'fc', ['c1', 'fc'], '2026-08-01');
+  ok(none.drop.join() === 'c1' && !Object.keys(none.set).length && old.set.fc === '2026-08-01' && old.drop.join() === 'c1', '… none left: the date goes; an earlier one: that is the date');
+  const e = V.recount([], '2026-12', null, people); ok(e.v === '' && e.visits === 0 && !e.look.length && !Object.keys(e.set).length, 'no visits: nothing to count');
+}
 console.log('Closing as declined: a confirmation for a current member, staff, a child or anyone the phone can\'t tell about; never a refusal');
 {
   const p = more => Object.assign({ id: 'x1', category: 'Church Partner', familyRole: 'adult', active: true }, more), e = entry(), W = (x, en) => V.declineWarning(x, en || e);

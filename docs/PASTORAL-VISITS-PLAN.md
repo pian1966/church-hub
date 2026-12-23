@@ -231,7 +231,7 @@ Three small writes instead of one large one, because Firestore counts the rule s
 3. **The counts**: one up in the month's `careTally`, and the household's date in `careTally/last`.
 
 Writes 2 and 3 are worked out from write 1 and can be done again safely. If the phone loses signal between them, `Store` finishes the job
-when it is back. The coordinator has **Count again** for the month, which reads that month's facts once and puts the counts right.
+when it is back. The coordinator has **Count again** for the month, which reads that month's facts once and puts the counts right (Reports; it shows the difference first and offers Undo).
 
 Nothing is deleted from a phone. A mistake is **voided** with a reason. The visitor may change their own visit for 24 hours.
 The Undo bar works as everywhere. **Version history does not keep care records**: it is read by Administrators and Pastors, and it would
@@ -310,7 +310,8 @@ as pull request 518 was, as the fourth person on one shared sign-in. **Aim: 600 
 | Graph: visits for each month, by kind; load by visitor | `careTally/{month}`: counts that go up by one with each visit | 1 a month shown |
 | Care timeline of one person | that person's visits for the latest 3 months, when opened; earlier ones when asked | about 15 |
 | **Monthly summary** (seven measures) | open entries and those closed this month (on time, overdue, people by level, load over 5, bereavement contacts), the month's needs, the month's communion list, the month's tally. Saved as `careMonth/{month}` (with names) and `careStats/{month}` (numbers only) | about 100, once a month, by the coordinator |
-| **Council report** (every 6 months) | twelve `careStats` months: this period and the last. The fuel fund figure is typed in | 12 |
+| **Council report** (every 6 months) | twelve `careStats` months: this period and the last. The fuel fund figure and the three boxes are typed in and kept in one record of their own (`careStats/council-…`) | 13 |
+| **Count again** for one month | that month's visits, once, and the two counts (`careTally`); for a household whose last visit was a mistake, that household's visits | about 100, when the coordinator asks |
 | **Yearly report** | twelve `careStats` months | 12 |
 
 The seven measures never need a visit to be read: each entry carries `first` and `onTime`, `due`, `done` and its dates; each need carries

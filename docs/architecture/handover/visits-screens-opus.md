@@ -49,10 +49,21 @@ Written by the Sonnet-tier session that built Part 1 (0.149.0). Nothing in `fire
    estimate was 247,749 of 250,000 after 5c).
 
 ## From 6 (0.151.0)
-13. **Count again (the coordinator's recount) is not built.** No `Store` function reads one month's visits for the whole church (only `careOpen`, one person at a time) or writes `careTally`. A function that
-    recounts a month from the visits and writes `careTally/<ym>` is needed; then the Reports tab can offer **Count again** (show the difference first, then an Undo bar).
-14. **The Council report's three boxes and the fuel figure are not stored.** `Store.careMonthSave` writes `careMonth` and `careStats` for the same month only. They live on the page and go into the print or PDF, and the screen says "Nothing here is stored". A `Store` function (and a rule) for a small report document would let them be kept.
-15. **`careTally/last` is keyed by person, not household.** `Store.visitSave` uses `people.householdId || pid`, but real people carry `familyId`. The screens fold by `familyId` (`VisitsOverview.lastDays`); the data layer should write `familyId` first.
+13. ✅ **Count again** (done 23 Dec 2026, `visits-screens-data-leftovers`). `Store.careRecount(ym)` reads the month's visits once and the two counts, and works
+    out the month and each household's last visit (`Visits.recount`, mistakes left out); it writes nothing. The Reports tab shows the difference, then
+    `Store.careRecountSave` writes it and `careRecountUndo` puts it back (both refuse with code `moved` when a visit was counted in between). For a
+    household whose last visit was a mistake, that household's own visits are read too (`hh`, one question each). The team only; the rules already allowed it.
+14. ✅ **The Council report's three boxes and the fuel figure** (done 23 Dec 2026): `Store.careCouncilSave(half, boxes)` keeps them in `careStats/council-<yyyy-1 or 2>`
+    (`from`, `to`, `well`, `hard`, `ask`, `fuel`), box by box, as they are typed. The rules for `careStats` already allowed it: every pastor and the
+    coordinator write, Council may read. A record of its own, so preparing a month's summary again never clears it.
+15. ✅ **`careTally/last` is keyed by household** (done 23 Dec 2026): `Visits.household` (`familyId`, then `householdId`, then the person) is the one place. Dates kept under a
+    person before that stay and are still read (`VisitsOverview.lastDays`); Count again tidies the ones it meets. As several people now share one date, the
+    team's phones look before they write it, so a visit recorded late never puts it back (one read for each visit a pastor or the coordinator records).
+15a. ✅ **Who leads a Care Group, on a phone** (done 23 Dec 2026): `Store.careWho().careLeads` is the church's list (`settings/careLeads`) on a pastor's phone, which now loads
+    it (one read a start) so that Church health can compare it with the Care Groups; every other phone works it out from the Care Groups it
+    holds. Before, Church health counted every leader as wrong and `Visits.leader()` always said no. Nobody reads more than the rules allowed already.
+15b. ⬜ **Record a visit offers "the others in the household" by `householdId`** (`VisitsParts.household`), which real records don't carry, so it offers nobody. It should
+    use `Visits.household`, as the overview does.
 16. **Church health lines** (`careLate`, `careLoad`, `careCheck`, `careReturn`, `careLeads`) are worked out only on an Administrator's phone that holds care entries. An Administrator who is not on the care team sees none of them. Counts come from `Visits.healthLines`.
 17. **Council members cannot open the reports.** `show()` in `js/mod-visits.js` offers Reports to `visits.totals` only through the Pastoral care page; a Council member who is neither pastor nor coordinator has no way in. The Council report is a printout today.
 18. **The PDF** is a small writer of our own (Latin-1, plain text blocks, no fonts to embed). Names in other scripts would be lost; it is meant for totals only.

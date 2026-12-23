@@ -1037,7 +1037,8 @@ The screens come in later steps; this section says what the data layer keeps and
   phone cannot tell whether the person is a member (0.148.2); never asked for someone known to have left or died; a person's own "no" is
   always honoured (consent can be withdrawn at any time). Returns: 12 months. The monthly summary with names (`careMonth`) and the
   communion round (`careRounds`): `visitsKeep` months. A concern about a minister goes with its visit; its flag, once dealt with, is
-  deleted by a concern contact's app after `visitsKeep` months. Totals (numbers only, `careStats`) and the running counts (`careTally`:
+  deleted by a concern contact's app after `visitsKeep` months. Totals (`careStats`: numbers, and the three short boxes and the fuel fund
+  figure of each Council report, kept with it since 23 Dec 2026; the screen asks for no names and nothing about one person's health) and the running counts (`careTally`:
   visits by kind and by visitor, and each household's last visit date) are kept. **The church's reason:** so that the history of a person's
   care, and any safeguarding question, can be looked back on. Anything a pastor marks **Keep for safeguarding** stays until a pastor
   releases it. The rules allow deletion only after the date (nobody can change a closed entry's date or relabel it as refused) and never

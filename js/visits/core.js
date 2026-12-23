@@ -97,6 +97,7 @@ var VisitsParts = (function () {
     if (code === 'closed') return T('They were taken off the care list: {why}.', { why: closedWord(e.closedWhy || 'other') });
     if (code === 'look-failed') return e.cause && e.cause.code === 'permission-denied' ? T('Church & Trellis could not save that. Ask the coordinator or a pastor.') :
       T('Church & Trellis could not check the care list just now. Nothing was saved. Please try again when you are back online.');
+    if (code === 'moved') return T('Someone recorded a visit while you were counting. Please count again.');
     if (code === 'permission-denied') return T('Church & Trellis could not save that. Ask the coordinator or a pastor.');
     return m && !/^[a-z-]+$/.test(m) && m.length < 120 ? m : T('That did not work. Please try again.');
   }

@@ -352,8 +352,8 @@
     }
     return '<section class="panel sp-office"><h2>' + T('Share our prayer card with other churches') + '</h2>' + body + '</section>';
   }
-  /** After every save of the prayer card: add it to the church's history (nothing while the circle is off), then look again. */
-  function cardSaved() { S.cardHistoryAdd().then(officeLook, function (e) { console.warn('Prayer card history', e && e.code); }); }
+  /** Every save of the prayer card goes through here: the Store saves it at once and keeps the church's history of cards; then look again. */
+  function saveCard(c, what) { S.cardSave(c, what).then(officeLook); }
   function officeDone() { sending = false; officeLook(); }
   var SEND_FAILS = {
     'office/taken': 'This church was registered with Church & Trellis’s office by another Google account. Write to Church & Trellis to change it.',
@@ -585,16 +585,17 @@
           if (!admin()) { d.checked = !d.checked; return; }
           var co = country();
           if (!d.checked && C.takeCare(co.code) && !window.confirm(T('Christians in your country can face danger. Show your church’s name, town and photo to other churches anyway?'))) { d.checked = true; return; }
-          var c = readForm(); S.setSettings({ prayerCard: Object.assign(c, { points: C.points(c.points), updated: H.today() }) }, d.checked ? 'Prayer card: kept hidden' : 'Prayer card: shown with the church’s name'); cardSaved(); H.render();
+          var c = readForm(); saveCard(Object.assign(c, { points: C.points(c.points), updated: H.today() }), d.checked ? 'Prayer card: kept hidden' : 'Prayer card: shown with the church’s name'); H.render();
         });
         document.querySelectorAll('.sp-photo-in').forEach(function (f) { f.addEventListener('change', function () {
           var file = f.files && f.files[0]; if (!file) return; f.value = '';
           H.cropPhoto(file).then(function (data) {
             if (!data) return;
-            var c = readForm(); S.setSettings({ prayerCard: Object.assign(c, { photo: data, photoOk: false, points: C.points(c.points), updated: H.today() }) }, 'Prayer card: photo added'); cardSaved(); H.render(); H.toast(T('Photo saved'));
+            var c = readForm(); saveCard(Object.assign(c, { photo: data, photoOk: false, points: C.points(c.points), updated: H.today() }), 'Prayer card: photo added'); H.render(); H.toast(T('Photo saved'));
           }).catch(function () { H.toast(T('That file isn’t a picture Church & Trellis can read. Try a JPG or PNG photo.')); });
         }); });
         liveCheck();
+        if (admin()) S.cardCatchUp();   // a card that was never recorded joins the church's history (once a session)
         paintOffice(); officeLook();
       }
     },
@@ -676,14 +677,14 @@
         S.setSettings({ prayerCard: Object.assign({}, card(), { updated: H.today() }) }, 'Checked the church’s prayer card: kept as it is');
         H.render(); H.toast(T('Thank you – your prayer card is up to date.'));
       },
-      nophoto: function () { if (!admin()) return; var c = readForm(); S.setSettings({ prayerCard: Object.assign(c, { photo: '', photoOk: false, points: C.points(c.points) }) }, 'Prayer card: photo removed'); cardSaved(); H.render(); },
+      nophoto: function () { if (!admin()) return; var c = readForm(); saveCard(Object.assign(c, { photo: '', photoOk: false, points: C.points(c.points) }), 'Prayer card: photo removed'); H.render(); },
       savecard: function () {
         if (!admin()) return;
         var c = readForm();
         if (c.photo && !c.photoOk) H.toast(T('Saved. The photo isn’t shown until you tick that everyone in it agreed.'));
         else H.toast(T('Saved'));
-        S.setSettings({ prayerCard: Object.assign(c, { points: C.points(c.points), updated: H.today() }) }, 'Changed the church’s prayer card');
-        cardSaved(); H.render();
+        saveCard(Object.assign(c, { points: C.points(c.points), updated: H.today() }), 'Changed the church’s prayer card');
+        H.render();
       },
       officein: function () {
         S.officeSignIn().then(function () { officeLook(); }, function (e) { H.toast(T(SEND_FAILS[e && e.code] || 'That didn’t go through. Please try again.'), true); officeLook(); });

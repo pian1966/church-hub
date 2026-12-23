@@ -373,16 +373,42 @@ export default async function (x) {
   });
 
   // The same "is one of us in this list?" answers whole questions too (where … array-contains): the database must be able to tell from the
-  // question alone that every answer is ours, whichever of the four it is asked for
-  await t('a shared sign-in: each of the four asks for the messages, care groups and message groups they are in; for someone else’s, or everything, refused', async () => {
-    const lists = [['messages', 'to'], ['careGroups', 'memberIds'], ['msgGroups', 'memberIds']];
-    for (const [coll, box] of lists) {
-      await seed({ [coll + '/usA']: { [box]: ['p70', 'p82'], name: 'A', kind: 'direct', fromId: 'p71' }, [coll + '/usB']: { [box]: ['p70', 'p71'], name: 'B', kind: 'direct', fromId: 'p71' } });
-      for (const pid of OURS) await can(four.collection(coll).where(box, 'array-contains', pid).get());
-      await cannot(four.collection(coll).where(box, 'array-contains', 'p70').get()); await cannot(four.collection(coll).get());
-      await seed({ [coll + '/usA']: null, [coll + '/usB']: null });
+  // question alone that every answer is ours, whichever of the four it is asked for. These are the twelve lists the app asks for that way
+  // (js/store.js, plan() and the wants after it), then three of a person's own records (where … ==). None of the four is a librarian here.
+  const asks = async (coll, box, op, rec) => {
+    const docs = Object.fromEntries(OURS.map((pid, i) => [coll + '/us' + i, rec(op === '==' ? pid : [pid, 'p70'])]));
+    docs[coll + '/usX'] = rec(op === '==' ? 'p70' : ['p70', 'p71']);   // someone else's: none of the four is in it
+    await seed(Object.assign({ 'settings/church': church }, docs));
+    for (const [i, pid] of OURS.entries()) {
+      let got = null;
+      await can(four.collection(coll).where(box, op, pid).get().then(s => { got = s.docs.map(d => d.id); }));
+      if (got && !got.includes('us' + i)) throw new Error(coll + ': the ' + ORD[i] + ' of four did not get their own record');
     }
-  });
+    await cannot(four.collection(coll).where(box, op, 'p70').get()); await cannot(four.collection(coll).get());
+    await seed(Object.fromEntries(Object.keys(docs).map(p => [p, null])));
+  };
+  const LISTS = [
+    ['customGroups', 'memberIds', l => ({ name: 'A', description: '', memberIds: l, visibility: 'members', createdAt: 'x', updatedAt: 'x' })],
+    ['groups', 'memberIds', l => ({ memberIds: l, kind: 'together' })],
+    ['careGroups', 'memberIds', l => ({ name: 'A', memberIds: l, leaderIds: ['p71'] })],
+    ['msgGroups', 'memberIds', l => ({ name: 'A', memberIds: l, leaderIds: ['p71'] })],
+    ['leaderBodies', 'memberIds', l => ({ name: 'A', open: false, memberIds: l, names: {}, seats: {}, past: [] })],
+    ['messages', 'to', l => ({ kind: 'direct', to: l, fromId: 'p71', fromName: 'Ben Other', body: 'Hello', readBy: [] })],
+    ['declineNotes', 'to', l => ({ fromId: 'p71', to: l, text: 'Away that week', createdAt: 'x' })],
+    ['studies', 'to', l => ({ groupId: 'lgX', groupName: 'A', date: '2026-12-23', open: false, to: l, fromId: 'p71', fromName: 'Ben Other' })],
+    ['serveSwaps', 'toIds', l => ({ fromId: 'p71', fromName: 'Ben Other', toId: '', toName: '', toIds: l, serviceId: 'svX', positionId: 'poX', status: 'asked', createdAt: 'x', updatedAt: 'x' })],
+    ['awayAsks', 'people', l => ({ from: '2027-01-01', to: '2027-03-31', people: l, free: [], away: [], fromId: 'p71' })],
+    ['crews', 'people', l => ({ people: l, list: [] })],
+    ['eventSignups', 'people', l => ({ eventId: 'evX', by: 'p71', people: l, createdAt: 'x' })]
+  ];
+  for (const [coll, box, rec] of LISTS) await t('a shared sign-in: each of the four asks for the ' + coll + ' they are in (' + box + '); for someone else’s, or everything, refused', () => asks(coll, box, 'array-contains', rec));
+  const OWN = [
+    ['loans', 'personId', id => ({ bookId: 'bk5', personId: id, borrower: 'A', out: '2026-12-01', due: '2026-12-29', back: '' })],
+    ['messages', 'fromId', id => ({ kind: 'direct', to: ['p71'], fromId: id, fromName: NAMES[id], body: 'Hello', readBy: [] })],
+    // hidden: a review that is shown is read by everyone who may see names, one at a time
+    ['bookReviews', 'personId', id => ({ bookId: 'bk5', personId: id, name: NAMES[id], stars: 4, text: 'A good read', agreed: true, notice: 1, at: '2026-12-20', hidden: true, hiddenBy: 'p77', hiddenAt: '2026-12-21', hiddenWhy: '' })]
+  ];
+  for (const [coll, box, rec] of OWN) await t('a shared sign-in: each of the four asks for their own ' + coll + ' (' + box + '); for someone else’s, or everything, refused', () => asks(coll, box, '==', rec));
 
   // A deletion request, or tidying after someone leaves: a Pastor with the "people" tick, sharing one sign-in with three others
   Object.assign(NAMES, { pf1: 'Paul Shared', pf2: 'Mia Shared', pf3: 'Ned Shared', pf4: 'Ola Shared', pw1: 'Una Gone' });

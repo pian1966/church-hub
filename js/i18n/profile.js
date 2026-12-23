@@ -76,7 +76,7 @@ I18n.rows([
     ['Only pastors can see this', 'Slegs pastore kan dit sien', 'AbaFundisi kuphela abangakubona lokhu', 'NgabaFundisi kuphela abanokukubona oku'],
     ['Edit volunteering', 'Wysig vrywillige diens', 'Hlela ukuzinikela', 'Hlela ukuzinikela'],
     ['There are no departments yet. Set them up under {link} first.', 'Daar is nog geen departemente nie. Stel hulle eers op onder {link}.', 'Ayikho iminyango okwamanje. Qala uyisungule ngaphansi kuka-{link}.', 'Akukabikho masebe. Qala uwaseke phantsi kuka-{link}.'],
-    ['Rosters → Departments', 'Roosters → Departemente', 'Uhlelo → Iminyango', 'Uludwe → Amasebe'],
+    ['Rosters → People and positions', 'Roosters → Mense en posisies', 'Uhlelo → Abantu nezikhundla', 'Uludwe → Abantu nezikhundla'],
     ['Departments and positions', 'Departemente en posisies', 'Iminyango nezikhundla', 'Amasebe nezikhundla'],
     ['How often (for new positions)', 'Hoe gereeld (vir nuwe posisies)', 'Kangaki (kwezikhundla ezintsha)', 'Kangaphi (kwizikhundla ezitsha)'],
     ['Volunteering: {name}', 'Vrywillige diens: {name}', 'Ukuzinikela: {name}', 'Ukuzinikela: {name}'],

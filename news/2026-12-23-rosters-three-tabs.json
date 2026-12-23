@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["People and positions", "Set up", "Days away"],
+  "text": {
+    "en": "Rosters has new tabs. Departments is now <b>People and positions</b>. What you choose once, such as how often rosters are made, is under <b>Set up</b>. To see who is away, tap <b>Days away</b> on the roster.",
+    "af": "Roosters het nuwe oortjies. Departemente heet nou <b>Mense en posisies</b>. Wat jy een keer kies, soos hoe gereeld roosters gemaak word, is onder <b>Stel op</b>. Om te sien wie weg is, tik <b>Dae weg</b> op die rooster.",
+    "zu": "Uhlelo lokusebenza lunamathebhu amasha. Iminyango manje ithiwa <b>Abantu nezikhundla</b>. Lokho okukhetha kanye, njengokuthi amarosta enziwa kangaki, kungaphansi kuka-<b>Setha</b>. Ukuze ubone ukuthi ubani ongekho, thepha u-<b>Izinsuku ongekho</b> kurosta.",
+    "xh": "Uludwe lomsebenzi luneethebhu ezintsha. Amasebe ngoku abizwa ngokuba <b>Abantu nezikhundla</b>. Oko ukukhetha kube kanye, njengokuba iirosta zenziwa kangaphi, kuphantsi kuka-<b>Seka</b>. Ukubona ukuba ngubani ongekhoyo, cofa u-<b>Iintsuku ongekho</b> kwirosta.",
+    "st": "Manane a tshebeletso a na le dithebo tse ntjha. Mafapha jwale a bitswa <b>Batho le maemo</b>. Seo o se kgethang hang, jwalo ka hore manane a etswa hakae, se tlas’a <b>Hlophisa</b>. Ho bona hore ke mang ya siyo, tobetsa <b>Matsatsi a ho ba siyo</b> lenaneng."
+  }
+}

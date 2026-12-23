@@ -1,7 +1,8 @@
 /*
  * Church & Trellis – connection to the OFFICE project (the small central record of churches; docs/OFFICE-SETUP.md).
  * This is not a church's own project: it holds only each church's name, country, the Google account that set it up and
- * counts for the church as a whole – never anything about a church's people (docs/architecture/TARGET.md 10.1).
+ * counts for the church as a whole – never anything about a church's people, except a photo on a prayer card, when the church
+ * has ticked that everyone in it agreed (docs/architecture/TARGET.md 10.1, docs/POPIA.md).
  *
  * While projectId is empty, nothing talks to the office. After the owner creates the office project, paste the values from
  * Firebase console → Project settings → Your apps → "SDK setup and configuration" → Config (OFFICE-SETUP.md, step 5).

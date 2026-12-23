@@ -1275,6 +1275,7 @@ I18n.add('st', {
     "Church & Trellis’s office keeps this card so other churches can pray for you. Andy at Church & Trellis looks at it before it goes out.": "Ofisi ya Church & Trellis e boloka karete ena e le hore dikereke tse ding di ka le rapella. Andy wa Church & Trellis o a e hlahloba pele e etswa.",
     "This is exactly what other churches will see.": "Sena ke sona hantle seo dikereke tse ding di tla se bona.",
     "The first time, your church is also registered with Church & Trellis’s office: its name, country, the Google address that sends the card and a contact address.": "Lekgetlo la pele, kereke ya lona e boela e ngodiswa ofising ya Church & Trellis: lebitso la yona, naha, aterese ya Google e romelang karete le aterese ya boikopanyo.",
+    "Use a Google account that belongs to the church, not to one person. The first account to send becomes your church’s only account with Church & Trellis’s office.": "Sebedisa akhaonte ya Google eo e leng ya kereke, e seng ya motho a le mong. Akhaonte ya pele e romelang e fetoha yona feela akhaonte ya kereke ya lona ofising ya Church & Trellis.",
     "Send it to the prayer circle": "E romele sedikadikweng sa thapelo",
     "Sign in to send": "Kena ho romela",
     "Signed in to Church & Trellis’s office as {email}": "O kene ofising ya Church & Trellis jwalo ka {email}",
@@ -4049,6 +4050,7 @@ I18n.add('st', {
     "{n} draft place to look at": "Sebaka se {n} sa moralo se lokelang ho shejwa",   // needs a fluent speaker
     "{n} draft places to look at": "Dibaka tse {n} tsa moralo tse lokelang ho shejwa",   // needs a fluent speaker
     "Places that no longer match": "Dibaka tse sa hlolang di dumellana",   // needs a fluent speaker
+    "On Subscription → Prayer card, what you are typing is no longer wiped when something else changes before you save.": "Ho Peeletso → Karete ya thapelo, seo o se thaepang ha se sa hlakolwa ha ho na le ho hong ho fetohang pele o boloka.",
     "Serving less, taking a break or stopping now happens straight away.": "Ho sebeletsa hanyane, ho phomola kapa ho emisa jwale ho etsahala hanghang.",   // needs a fluent speaker
     "When someone stops serving, drops a service or takes a break, their draft places are cleared by themselves. Home’s To do says what was cleared, and which published places stay until they say they can’t make it.": "Ha motho a emisa ho sebeletsa, a tlohela tirelo kapa a phomola, dibaka tsa hae tsa moralo di hlakolwa ka botsona. Tse lokelang ho etswa lehae di bolela se hlakotsweng, le dibaka tse phatlaladitsweng tse dulang ho fihlela a re a ke ke a kgona.",   // needs a fluent speaker
     "Taking a break from {service}": "O phomotse ho {service}",   // needs a fluent speaker

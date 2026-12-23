@@ -20,6 +20,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.161';
   var NEWS = [
+    { date: '2026-12-23', who: ['admin'], app: 'support', btn: ['Subscription'], text: TX('On Subscription → Prayer card, what you are typing is no longer wiped when something else changes before you save.') },
     { date: '2026-12-22', who: ['everyone'], app: 'me', btn: ['Me', 'Serving'], text: TX('Serving less, taking a break or stopping now happens straight away.') },
     { date: '2026-12-22', who: ['admin', 'pastor', 'rosters'], app: 'rosters', text: TX('When someone stops serving, drops a service or takes a break, their draft places are cleared by themselves. Home’s To do says what was cleared, and which published places stay until they say they can’t make it.') },
     { date: '2026-12-22', who: ['admin', 'pastor', 'rosters'], app: 'rosters', text: TX('People who serve in more than one position are now asked for each one on its own rhythm, so their total may rise to what they chose. The may-be-overcommitted mark still warns you.') },

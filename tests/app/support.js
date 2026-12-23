@@ -408,6 +408,45 @@ module.exports = async function (ctx) {
   await s.go('support'); check(!/Choose your coffee/.test(await s.text()), 'members can’t open the Subscription page');
   await finish(s);
 
+  /* ---------- typing on the prayer card page is never wiped by a change from another device (prayer-cards-office-ready) ---------- */
+  console.log('Typing on the prayer card:');
+  for (const on of [false, true]) {
+    const said = on ? 'switch on: ' : 'switch off: ';
+    s = await session(LINDA, seedDocs());
+    if (on) await live();
+    await s.go('support/card'); await s.settle();
+    if (on) { await s.page.waitForTimeout(4500); await s.settle(); }   // past Store's first fetch from the office
+    // Another device saves something in settings/church: the same way it arrives in real life, a new snapshot of the record.
+    // Each time, wait until the Store has told the app "something changed" (its own listener comes first, so the page has been
+    // redrawn, or left alone, by then) – a fixed pause would pass without proving anything when the computer is busy.
+    await s.page.evaluate(() => { window.__told = 0; Store.onRemoteChange(() => window.__told++); });
+    let n = 0;
+    const elsewhere = async (change) => {
+      const before = await s.page.evaluate(() => window.__told);
+      await s.page.evaluate(([c, at]) => {
+        const F = window.__fake, d = JSON.parse(JSON.stringify(F.docs['settings/church']));
+        Object.assign(d, { circleAt: at }, c ? { prayerCard: Object.assign({}, d.prayerCard, c) } : {});
+        F.docs['settings/church'] = d; F.redeliver();
+      }, [change, '2026-12-23.' + (++n)]);
+      await s.page.waitForFunction(([at, b]) => Store.settings().circleAt === at && window.__told > b, ['2026-12-23.' + n, before], { timeout: 15000 });
+    };
+    const blur = () => s.page.evaluate(() => document.activeElement && document.activeElement.blur());
+    const value = sel => s.page.inputValue(sel);
+    await elsewhere({ place: 'Saved elsewhere' });
+    check(await value('#sp-place') === 'Saved elsewhere', said + 'an untouched form still shows a change from another device');
+    await s.page.fill('#sp-pt0', 'Typed, not saved'); await blur(); await elsewhere();
+    check(await value('#sp-pt0') === 'Typed, not saved', said + 'typing survives a change that arrives while the cursor is outside the box');
+    await s.page.click('#sp-help'); await s.page.fill('#sp-pt0', ''); await blur(); await elsewhere();
+    check(await s.page.isChecked('#sp-help'), said + '… and so does a switch that is not saved yet');
+    await s.page.click('#sp-help'); await blur();
+    check(!(await s.page.$('.sp-cardform[data-keep]')), said + 'put back as it was, nothing is held back');
+    await s.page.fill('#sp-pt0', 'Typed, then saved');
+    await s.page.click('[data-act="support:savecard"]'); await s.settle(); await blur();
+    await elsewhere({ place: 'Changed after saving' });
+    check(await value('#sp-place') === 'Changed after saving' && await value('#sp-pt0') === 'Typed, then saved', said + 'after saving, a change from another device shows again');
+    await finish(s);
+  }
+
   /* ---------- the screens (step prayer-cards-office-screens) ---------- */
   console.log('The prayer circle screens:');
   const panel = () => s.page.evaluate(() => (document.querySelector('#sp-office') || {}).textContent || '');
@@ -423,6 +462,7 @@ module.exports = async function (ctx) {
   await s.page.waitForTimeout(4500); await s.settle();   // past Store's first fetch from the office, which redraws the page
   check(await waitPanel(/Sign in to send/), 'first time: the panel asks to sign in to the office');
   check(/This is exactly what other churches will see/.test(await panel()) && /Christ Church Howick/.test(await panel()) && !(await panel()).includes(PID), '… shows the card as it will go and what registering sends, never the project id');
+  check(/belongs to the church, not to one person\. The first account to send becomes your church’s only account/.test(await panel()), '… and says to use a Google account that belongs to the church');
   await s.page.fill('#sp-place', 'typed, not yet saved');
   await s.page.evaluate(m => { window.__fake.office.nextUser = { email: m, provider: 'google.com' }; }, LINDA);
   await s.page.click('[data-act="support:officein"]');

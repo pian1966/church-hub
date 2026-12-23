@@ -97,10 +97,10 @@ export default async function (x) {
     await cannot(m2.doc('groups/qb1').set(L({ memberIds: ['qm2'], seats: [seat('qm2')] })));
   });
   await t('teams (the read): a family or friends group works as today, and never becomes a team, nor a team a group', async () => {
-    await can(m1.doc('groups/qfam').get()); await can(m1.doc('groups/qfam').update({ name: 'Q family (10am)', updatedAt: 'x' }));
-    await can(m1.doc('groups/qf2').set({ name: 'Friends', kind: 'together', strength: 'must', memberIds: ['qm1', 'qas'] }));
+    await can(m1.doc('groups/qfam').get()); await cannot(m1.doc('groups/qfam').update({ name: 'Q family (10am)', updatedAt: 'x' }));                 // since step S2 only the asker (byId) changes a group
+    await can(m1.doc('groups/qf2').set({ name: 'Friends', kind: 'together', strength: 'must', memberIds: ['qm1', 'qas'], byId: 'qm1', byName: 'M' }));
     await can(m1.doc('groups/qf2').update({ memberIds: ['qm1', 'qas', 'qm2'], updatedAt: 'x' })); await can(m1.doc('groups/qf2').delete());
-    await can(m4.doc('groups/qf3').set({ name: 'Apart', kind: 'apart', strength: 'must', memberIds: ['qm4', 'qm1'] })); await can(m4.doc('groups/qf3').delete());
+    await cannot(m4.doc('groups/qf3').set({ name: 'Apart', kind: 'apart', strength: 'must', memberIds: ['qm4', 'qm1'] }));                    // since step S2 nobody makes a Keep apart group here
     await cannot(m4.doc('groups/qf4').set({ name: 'Not mine', kind: 'together', strength: 'prefer', memberIds: ['qm1', 'qm2'] }));          // as today: only a group you are in
     await cannot(m1.doc('groups/qfam').update({ kind: 'lineup', updatedAt: 'x' })); await cannot(m1.doc('groups/qfam').set(L({ memberIds: ['qm1', 'qm4'], seats: [], leaderId: '' })));
     await cannot(lead.doc('groups/qfam').set(L({ memberIds: ['qm1'], seats: [seat('qm1')], leaderId: '' })));

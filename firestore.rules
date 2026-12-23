@@ -983,7 +983,9 @@ service cloud.firestore {
         && request.resource.data.sent <= smsLimit();
       allow delete: if admin();
     }
-    // Serve together / keep apart. Members may set up groups they are part of.
+    // Serve together. The church office sets these up; a member asks for one they are in (byId), and only the asker changes it. Anyone in
+    // it may take themselves out. Keep apart groups are not kept here any more (match /apart). Reading must stay exactly as it is: phones
+    // ask for "every group I am in", staff for every group, and Firestore refuses a whole question that could return a refused record.
     // A team (kind lineup; js/roster.js, teams-design.md section 7): only the roster team, or a leader of its department while the
     // department is set to Department leaders, with people on the department's list (teamPools ids). Never a member, not even their
     // own team; a serving group never becomes a team, nor a team a serving group; only the roster team moves one to another department.
@@ -1002,12 +1004,30 @@ service cloud.firestore {
           && d.memberIds.hasOnly(get(/databases/$(database)/documents/teamPools/$(d.teamId)).data.get('ids', []))));
       }
       allow read: if staff() || (anyone() && meIn(resource.data.memberIds)) || (lineup(resource.data) && anyone() && rostersTeam(resource.data.teamId));
+      // A member asks to serve with people: byId is the asker, who is in it; at most 12 people
+      function asks(d) { return mine(d.get('byId', '')) && d.byId in d.memberIds && listUpTo(d.memberIds, 12) && okStr(d, 'byName', 80); }
+      // Leave this group: exactly one of us is taken out, and nothing else changes. gone has one id: without that, a list that names
+      // someone twice could take a second person out
+      function leaves() {
+        let was = resource.data.memberIds;
+        let now = request.resource.data.memberIds;
+        let gone = was.removeAll(now);
+        return anyone() && changed().hasOnly(['memberIds', 'updatedAt', '_at']) && was.hasAll(now) && now.size() == was.size() - 1 && gone.size() == 1 && meIn(gone);
+      }
       allow create: if okAt() && (lineup(request.resource.data) ? setsLineup(request.resource.data)
-        : rosterer() || (anyone() && meIn(request.resource.data.memberIds)));
+        : request.resource.data.kind == 'together' && (rosterer() || asks(request.resource.data)));
       allow update: if okAt() && (lineup(resource.data)
         ? lineup(request.resource.data) && (rosterer() || request.resource.data.teamId == resource.data.teamId) && setsLineup(request.resource.data)
-        : !lineup(request.resource.data) && (rosterer() || (anyone() && meIn(resource.data.memberIds) && meIn(request.resource.data.memberIds))));
-      allow delete: if rosterer() || (anyone() && (lineup(resource.data) ? rostersTeam(resource.data.teamId) : meIn(resource.data.memberIds)));
+        : request.resource.data.kind == 'together' && (rosterer() || (kept('byId', '') && asks(request.resource.data)) || leaves()));
+      allow delete: if rosterer() || (anyone() && (lineup(resource.data) ? rostersTeam(resource.data.teamId)
+        : resource.data.kind == 'together' && (isMe(resource.data.get('byId', '')) || (resource.data.memberIds.size() < 3 && meIn(resource.data.memberIds)))));
+    }
+    // Keep apart: the church office only; nobody else reads one, not even the people in it. A member's private request not to
+    // serve with someone (otherId) is made here too: they can send it, and never read, change or remove it.
+    match /apart/{id} {
+      allow read, update, delete: if rosterer();
+      allow create: if rosterer() || (mineNew() && onlyKeys(['personId', 'otherId', 'note', 'createdAt'])
+        && okReqStr(request.resource.data.otherId, 40) && okNewStr('note', 300) && okNewStr('createdAt', 40));
     }
     // Administrator-managed groups contain membership IDs only, never contact details.
     match /customGroups/{id} {

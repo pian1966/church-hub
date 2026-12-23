@@ -18,6 +18,7 @@ import employed from './rules-employed.mjs';
 import employedRead from './rules-employed-read.mjs';
 import servingRead from './rules-serving-read.mjs';
 import opensRead from './rules-opens-read.mjs';
+import togetherRead from './rules-together-read.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
@@ -104,7 +105,8 @@ await env.withSecurityRulesDisabled(async ctx => {
   await set('assignments/a15', { personId: 'p15', serviceId: 's1', positionId: 'door', status: 'pending' });
   await set('skills/k15', { personId: 'p15', positionId: 'door' });
   await set('groups/g1', { memberIds: ['p14', 'p15'], kind: 'together' });
-  await set('groups/g2', { memberIds: ['p15', 'p01'], kind: 'apart' });
+  await set('groups/g2', { memberIds: ['p15', 'p01'], kind: 'together' });
+  await set('apart/g5', { memberIds: ['p14', 'p01'], kind: 'apart', name: '', note: '' });
   await set('blockouts/b15', { personId: 'p15', from: '2026-01-01', to: '2026-01-01' });
   await set('detailChanges/d15', { personId: 'p15', maritalStatus: 'Married', anniversary: '', spouse: '', children: '', note: '', status: 'waiting' });
   await set('serveOffers/o15', { personId: 'p15', positionId: 'door', kind: 'join', frequency: 'monthly', note: '', status: 'waiting' });
@@ -469,8 +471,10 @@ await t('when a roster is due: the roster team sets it (monthly or quarterly, a 
 await t('serving groups: members see and change only groups they are in', async () => {
   await can(list(db.member.collection('groups').where('memberIds', 'array-contains', 'p14')));
   await cannot(read(db.member, 'groups/g2'));
-  await can(db.member.doc('groups/g3').set({ memberIds: ['p14', 'p15'], kind: 'together' }));
-  await cannot(db.member.doc('groups/g4').set({ memberIds: ['p15', 'p01'], kind: 'apart' }));
+  await can(db.member.doc('groups/g3').set({ memberIds: ['p14', 'p15'], kind: 'together', byId: 'p14', byName: 'Tim' }));
+  await cannot(db.member.doc('groups/g4').set({ memberIds: ['p15', 'p01'], kind: 'together', byId: 'p14', byName: 'Tim' }));
+  await cannot(db.member.doc('groups/g4').set({ memberIds: ['p14', 'p01'], kind: 'apart', byId: 'p14', byName: 'Tim' }));
+  await cannot(read(db.member, 'apart/g5')); await cannot(read(db.pastor, 'apart/g5')); await cannot(read(db.kids, 'apart/g5')); await can(read(db.rosters, 'apart/g5'));   // Keep apart: the church office only
   await cannot(db.member.doc('groups/g1').update({ memberIds: ['p15', 'p01'] }));
 });
 await t('away dates: members add their own only', async () => {
@@ -2164,6 +2168,7 @@ await employed(Object.assign({ del: () => firebase.firestore.FieldValue.delete()
 await employedRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // the employed mark: the Architect's own requests (the second read, T8b-2), with its own made-up people
 await servingRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // serving less at once: the Architect's own requests (the read of step B1b), with its own made-up people
 await opensRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // a month opened early, the roster opening itself: the Architect's own requests (the read of step B1c), with its own made-up people
+await togetherRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // Keep apart, a private request, leaving a serving group: the Architect's own requests (the read of step S2), with its own made-up people; it runs last
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 

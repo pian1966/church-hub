@@ -205,7 +205,7 @@ jobs:
           - { name: D, parts: 'biolock,life,manual,offline,languages,profile-card-headers' }
           - { name: E, parts: 'roles,care,conflicts-screens,usage,dates,menu-search,wallet-tooltips' }
           - { name: F, parts: 'library-pages,people,visits,pastors,events,leave-settings-look,reading' }
-          - { name: G, parts: 'support,people-details,petty,household,names,welcome,prayer' }
+          - { name: G, parts: 'support,people-details,petty,household,names,welcome,prayer,together' }
           - { name: H, parts: 'teams,admin,messages,elvanto-leave,help,photo-adjust' }
     steps:
       - uses: actions/checkout@v5

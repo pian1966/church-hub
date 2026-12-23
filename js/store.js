@@ -19,7 +19,7 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs', 'lifeAsks',
+    'groups', 'apart', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs', 'lifeAsks',
     'care', 'careIll', 'careDue', 'visits', 'visitNotes', 'careNeeds', 'careRefs', 'careFlags', 'careReturns', 'careTeam', 'careRounds', 'careMonth', 'careStats', 'visitPlaces', 'careTally', 'leaveCheck'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
@@ -109,6 +109,8 @@ var Store = (function () {
   function list(c) {
     if (c === 'archive') return all(c).filter(archiveSees);
     if (c === 'messages') return messagesNow();   // with the notes this phone works out (workedOut)
+    if (c === 'groups') return groupsNow();       // with the Keep apart groups, for the church office only
+    if (c === 'apart') return rosterOffice() ? all(c) : [];
     var k = KIND[c]; if (!k) return all(c);
     if (k[0] === 'careGroups') return all('careGroups').filter(function (g) { return isLife(g) === k[1]; });
     var life = lifeIds(); return all('careShare').filter(function (x) { return !!life[x.groupId] === k[1]; });
@@ -121,6 +123,12 @@ var Store = (function () {
   function getRaw(c, id) {
     if (c === 'archive') return all(c).filter(function (r) { return r.id === id && archiveSees(r); })[0] || null;
     if (KIND[c]) return list(c).filter(function (x) { return x.id === id; })[0] || null;   // care / life groups: small lists, split by kind
+    if (c === 'groups') return groupNow(id);
+    if (c === 'apart' && !rosterOffice()) return null;
+    return held(c, id);
+  }
+  /** One record this device holds, whoever is asking. */
+  function held(c, id) {
     var arr = all(c), ix = byIdCache[c];
     if (!ix || ix.arr !== arr || ix.len !== arr.length) {
       ix = byIdCache[c] = { arr: arr, len: arr.length, at: Object.create(null) };
@@ -129,7 +137,7 @@ var Store = (function () {
     var k = ix.at[id], x = k === undefined ? null : arr[k];
     if (x && x.id === id) return x;
     if (k === undefined && ix.len === arr.length) return null;
-    delete byIdCache[c]; return (c === 'messages' ? all(c) : list(c)).filter(function (y) { return y.id === id; })[0] || null;   // the list changed in place: look the slow way, table made afresh next time
+    delete byIdCache[c]; return (c === 'archive' ? list(c) : all(c)).filter(function (y) { return y.id === id; })[0] || null;   // the list changed in place: look the slow way, table made afresh next time
   }
   function find(c, fn) { return list(c).filter(fn); }
   /* Roster changes made after publishing that nobody has been told about yet (js/mod-rosters.js: Send updates / Keep quiet). Kept
@@ -164,6 +172,8 @@ var Store = (function () {
   function quietNo() { return previewing() || offline() || (LIVE && Live.quotaView()); }
   function put(c, obj, auditText) {
     if (blocked(real(c), obj)) return obj;
+    if (c === 'apart') { tell('That didn’t work – please try again'); return obj; }   // a Keep apart group is saved as groups, a request with askApart
+    if (c === 'groups' && obj && obj.kind !== 'lineup') { if (obj.kind === 'apart' || (obj.id && held('apart', obj.id))) return putApart(obj); togetherReady(obj); }
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
     if (c === 'archive' && !isAdmin() && (obj.access === 'church' || (obj.id && (get('archive', obj.id) || {}).access === 'church'))) { tell('Only Administrators can share a record with the whole church or change one that is.'); return obj; }
     var brandNew = !obj.id; if (brandNew) obj.id = (c === 'skills' && skillId(obj)) || uid(c.slice(0, 2));
@@ -188,6 +198,8 @@ var Store = (function () {
   function remove(c, id, auditText) {
     if (c === 'messages' && workedGet(id)) { if (!blocked()) noteHide(id); return; }   // a worked-out note isn't stored: hidden on this device
     if (blocked(real(c), get(c, id))) return;
+    if (c === 'apart') { tell('That didn’t work – please try again'); return; }
+    if (c === 'groups') { var gr = held('groups', id); if (held('apart', id) || (gr && gr.kind === 'apart')) return removeApart(id); if (gr && gr.kind !== 'lineup' && !groupMay(id).remove) return groupNo(groupMay(id).why); }
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return; }
     var prev = get(c, id); c = real(c);
     if (c === 'services' && all('assignments').some(function (a) { return a.serviceId === id; })) {   // never leaves turns behind (Undo of a service just added, too)
@@ -1178,7 +1190,7 @@ var Store = (function () {
     var g = get('groups', lineupId), sv = get('services', serviceId); if (!g || g.kind !== 'lineup' || !sv) return refuse('That didn’t work – please try again');
     if (!rosterOffice() && !(mayLineups(g.teamId) && RosterCore.canLeaderEdit(get('teams', g.teamId), rosterConfig(), get('rosterPeriods', RosterCore.monthOf(sv.date)))))
       return refuse('Only the church office or this department’s leaders can change its roster.');
-    var d = data || { people: all('people'), positions: all('positions'), skills: all('skills'), services: all('services'), assignments: all('assignments'), groups: all('groups'), away: all('blockouts').map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from, reason: 'Away' }; }), specialSlots: [], noCommunion: [],
+    var d = data || { people: all('people'), positions: all('positions'), skills: all('skills'), services: all('services'), assignments: all('assignments'), groups: list('groups'), away: all('blockouts').map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from, reason: 'Away' }; }), specialSlots: [], noCommunion: [],
       staffIds: rosterExtras().staffIds, rosterDouble: rosterExtras().rosterDouble };
     var plan = RosterCore.placeLineup(d, g, sv, { byHand: true });
     if (!plan.placed || !plan.add.length) return Promise.resolve({ added: [], plan: plan });
@@ -1256,24 +1268,234 @@ var Store = (function () {
       save(); changed(); return g;
     });
   }
+  /* ---------- serving together, Keep apart and private requests (docs/architecture/handover/serving-together-privacy-design.md; what a
+   * screen may call: serving-together-privacy-screens-sonnet.md; firestore.rules groups and apart; POPIA "Serving together, Keep apart and
+   * private requests") ----------
+   * A together group is a `groups` record that says who asked for it (byId, byName, askedAt). A Keep apart group is an `apart` record, and
+   * so is a member's private request not to serve with someone (the one with otherId). Only the church office (rosterOffice) ever holds
+   * `apart`. One seam: for the office, list / get / find / put / remove of 'groups' cover together groups, teams and Keep apart groups as one
+   * list, each Keep apart group in the shape it always had, so the engine and the office's screens need to know nothing. For everyone else no
+   * Keep apart group is ever in it, also not one still lying in `groups` from before (moveApart brings those over). */
+  function apartShape(x) {
+    var first = function (id) { var p = get('people', id); return p ? p.preferredName || p.firstName || '' : ''; };
+    return Object.assign({}, x, { kind: 'apart', strength: 'must', memberIds: (x.memberIds || []).slice(), note: x.note || '',
+      name: x.name || (x.memberIds || []).map(first).filter(Boolean).join(' & ') });   // one made from a private request is saved without a name
+  }
+  function groupsNow() {
+    var l = all('groups'), left = l.some(function (g) { return g.kind === 'apart'; });
+    if (!rosterOffice()) return left ? l.filter(function (g) { return g.kind !== 'apart'; }) : l;
+    var a = all('apart').filter(function (x) { return !x.otherId; }), moved = {}; if (!a.length) return l;
+    a.forEach(function (x) { moved[x.id] = 1; });
+    return (left ? l.filter(function (g) { return !(g.kind === 'apart' && moved[g.id]); }) : l).concat(a.map(apartShape));
+  }
+  function groupNow(id) {
+    var g = held('groups', id); if (g && g.kind !== 'apart') return g;
+    if (!rosterOffice()) return null;
+    var a = held('apart', id);
+    return a && !a.otherId ? apartShape(a) : g;
+  }
+  var GROUP_OFFICE = 'Only the church office can do this.', GROUP_NOT_IN = 'You can only ask for a serving group you are in yourself.', GROUP_12 = 'A serving group holds at most 12 people.',
+    GROUP_STAY = 'You asked for this group, so you stay in it. You can delete it instead.', GROUP_ASKER = 'Only the person who asked for this group, or the church office, can change it.';
+  function say(msg) { return typeof I18n !== 'undefined' && I18n.t ? I18n.t(msg) : msg; }
+  /** Refused: the person is told why, and the caller is stopped (its window stays open), so no screen says "Saved" when nothing was. */
+  function groupNo(msg) { tell(say(msg)); var e = new Error(say(msg)); e.told = true; throw e; }
+  /**
+   * A together group, for a screen: { asker: { id, name, me } or null (a group from before who asked was kept), askedAt ('yyyy-mm-dd' or ''),
+   * office (the church office set it up for others), change (may this person change it), leave (may they take themselves out), remove (may they
+   * delete it), why (why not change: a sentence to show, or '') }.
+   */
+  function groupMay(id) {
+    var g = held('groups', id), ids = myIds(), no = { asker: null, askedAt: '', office: false, change: false, leave: false, remove: false, why: '' };
+    if (!g || g.kind === 'lineup' || g.kind === 'apart' || !user) return no;
+    var office = rosterOffice(), mem = g.memberIds || [], mine = !!g.byId && ids.indexOf(g.byId) >= 0, inIt = mem.some(function (m) { return ids.indexOf(m) >= 0; }), look = !!previewRole;
+    return { asker: g.byId ? { id: g.byId, name: g.byName || personName(g.byId), me: mine } : null, askedAt: g.askedAt || '', office: !!g.byId && mem.indexOf(g.byId) < 0 && officeAsked(g),
+      change: !look && (office || mine), leave: !look && mem.indexOf(user.id) >= 0, remove: !look && (office || mine || (mem.length < 3 && inIt)), why: office || mine ? '' : say(GROUP_ASKER) };
+  }
+  /** Was this group set up by the church office for others? Its asker isn't in it – and is known to be the office (someone who asked and then left isn't). */
+  function officeAsked(g) { var o = rosterOfficeIds(); return !o.length || o.indexOf(g.byId) >= 0; }
+  /** A together group about to be saved: who asked for it is the Store's to say, never a screen's, and a change the rules would refuse is
+   *  refused here first (groupNo). keepingAsker: for groupsWithout, which changes who asked itself. */
+  var keepAsker = false;
+  function keepingAsker(fn) { keepAsker = true; try { return fn(); } finally { keepAsker = false; } }
+  function togetherReady(g) {
+    if (keepAsker) return;
+    var arr = all('groups'), at = g.id ? held('groups', g.id) : null, was = at ? lastSaved('groups', g.id, copy(at)) : null, office = rosterOffice(), ids = myIds();
+    if (was && was.kind === 'lineup') return groupNo('That didn’t work – please try again');
+    // A screen may have changed this phone's own copy before saving it: put back when it is refused
+    var no = function (msg) { if (at) { was.id = g.id; arr[arr.indexOf(at)] = was; } return groupNo(msg); };
+    g.kind = 'together';
+    if (was) ['byId', 'byName', 'askedAt'].forEach(function (k) { if (was[k] === undefined) delete g[k]; else g[k] = was[k]; });
+    else if (!(restoring && g.byId && (office || ids.indexOf(g.byId) >= 0))) { g.byId = user ? user.id : ''; g.byName = (user ? personName(user.id) : '').slice(0, 80); g.askedAt = RosterCore.churchDay(Date.now()); }
+    if (office) return;
+    if (was && ids.indexOf(was.byId) < 0) return no(GROUP_ASKER);
+    if ((g.memberIds || []).indexOf(g.byId) < 0) return no(was ? GROUP_STAY : GROUP_NOT_IN);
+    if (g.memberIds.length > 12) return no(GROUP_12);
+  }
+  /** Leave a together group: the person using the app, and nobody else. A group of two (or fewer) goes. Never waits offline. Nobody is
+   *  sent a message. Resolves { gone: true when the group itself is gone }. */
+  function leaveGroup(id) {
+    if (blocked()) return refuse('view only');
+    var g = held('groups', id), me = user && user.id;
+    if (!g || g.kind !== 'together' || !me || (g.memberIds || []).indexOf(me) < 0) return refuse(say('You are not in this group.'));
+    var left = g.memberIds.filter(function (m) { return m !== me; });
+    var here = { gone: left.length < 2, data: Object.assign({}, g, { memberIds: left, updatedAt: now() }) };
+    return (LIVE ? Live.groupLeave(id, me) : Promise.resolve(here)).then(function (r) {
+      db.groups = all('groups').filter(function (x) { return x.id !== id; }).concat(r.gone ? [] : [Object.assign({}, r.data, { id: id })]);
+      if (r.gone) delete shadow['groups/' + id]; else remember('groups', get('groups', id));
+      audit('Left a serving group', 'groups/' + id);
+      save(); changed(); return { gone: r.gone };
+    });
+  }
+
+  /** A Keep apart group, saved to apart/{id} (the church office only; no version, and the log names nobody). */
+  function putApart(g) {
+    if (!rosterOffice()) return groupNo(GROUP_OFFICE);
+    var was = g.id ? held('apart', g.id) : null, old = g.id ? held('groups', g.id) : null;
+    if (g.kind !== 'apart' || (was && was.otherId) || (old && old.kind !== 'apart')) return groupNo('That didn’t work – please try again');   // a together group never becomes one, nor the other way round
+    if (!g.id) g.id = uid('gr');
+    var x = { id: g.id, kind: 'apart', name: String(g.name || ''), memberIds: (g.memberIds || []).filter(function (m, i, a) { return m && a.indexOf(m) === i; }), note: String(g.note || ''),
+      createdAt: (was || old || {}).createdAt || now(), updatedAt: now() };
+    db.apart = all('apart').filter(function (y) { return y.id !== x.id; }).concat([x]);
+    if (old) db.groups = all('groups').filter(function (y) { return y.id !== x.id; });
+    if (LIVE) Live.apartWrite([x], old ? ['groups/' + x.id] : []).catch(function () {});   // told already
+    audit(was || old ? 'Changed a keep-apart group' : 'Set up a keep-apart group', 'apart');
+    save(); changed(); return g;
+  }
+  function removeApart(id) {
+    if (!rosterOffice()) return groupNo(GROUP_OFFICE);
+    var there = !!held('apart', id), old = held('groups', id);
+    db.apart = all('apart').filter(function (y) { return y.id !== id; });
+    if (old) db.groups = all('groups').filter(function (y) { return y.id !== id; });
+    if (LIVE) Live.apartWrite([], (there ? ['apart/' + id] : []).concat(old ? ['groups/' + id] : [])).catch(function () {});
+    audit('Removed a keep-apart group', 'apart'); save(); changed();
+  }
+  /** groupsWithout's part for Keep apart groups and private requests (the church office's app only: no other holds them). */
+  function apartWithout(personId, keepId) {
+    if (!rosterOffice()) return;
+    all('apart').filter(function (x) { return x.otherId ? x.personId === personId || x.otherId === personId : (x.memberIds || []).indexOf(personId) >= 0; }).forEach(function (x) {
+      var m = x.otherId ? [] : x.memberIds.map(function (y) { return y === personId ? keepId || null : y; }).filter(function (y, i, a) { return y && a.indexOf(y) === i; });
+      if (m.length > 1) return putApart(Object.assign({}, x, { memberIds: m }));
+      if (!x.otherId) return removeApart(x.id);
+      dropAsk(x.id); if (LIVE) Live.apartWrite([], ['apart/' + x.id]).catch(function () {});
+    });
+    all('groups').filter(function (g) { return g.kind === 'apart' && (g.memberIds || []).indexOf(personId) >= 0; }).forEach(function (g) {   // one not moved yet
+      var m = g.memberIds.map(function (y) { return y === personId ? keepId || null : y; }).filter(function (y, i, a) { return y && a.indexOf(y) === i; });
+      if (m.length > 1) putApart(Object.assign({}, g, { memberIds: m })); else removeApart(g.id);
+    });
+  }
+  /**
+   * The move, at each start of the church office's app (whenLoaded; running it again changes nothing): every Keep apart group still in
+   * `groups` is copied to apart/{the same id} and deleted there, in one write for each, from the record as the database has it then (one
+   * read each). Then, by an Administrator's app: the Version history of Keep apart groups goes – after a move, and once on each
+   * Administrator's device, as a Roster coordinator's app may have done the moving but can't delete versions. Resolves how many moved.
+   */
+  function moveApart() {
+    var left = all('groups').filter(function (g) { return g.kind === 'apart'; });
+    if (!LIVE || !rosterOffice() || quietNo()) return Promise.resolve(0);   // the demo's records are made in the new shape
+    return Live.apartMove(left.map(function (g) { return g.id; })).then(function (n) {
+      if (!isAdmin() || all('groups').some(function (g) { return g.kind === 'apart'; })) return n;   // some couldn't be moved (the database still has its older rules): tried again at the next start
+      var k = here('church_hub_pref_apartHistory'), done = false; try { done = localStorage.getItem(k) === '1'; } catch (e) { /* private window */ }
+      if (done && !n) return n;
+      return Live.apartHistory().then(function () { try { localStorage.setItem(k, '1'); } catch (e) { /* private window */ } return n; }, function () { return n; });
+    });
+  }
+  /** At each start of the church office's app: someone who has died or been deleted, still in a serving group, a Keep apart group or a
+   *  private request because the app that recorded it may not change those (groupsWithout). Costs nothing when there is nobody. */
+  function serveTidy() {
+    if (!rosterOffice() || quietNo()) return;
+    var ids = {}, add = function (x) { (x || []).forEach(function (id) { if (id) ids[id] = 1; }); };
+    all('groups').forEach(function (g) { if (g.kind === 'together') add((g.memberIds || []).concat([g.byId])); });
+    all('apart').forEach(function (x) { add((x.memberIds || []).concat([x.personId, x.otherId])); });
+    Object.keys(ids).forEach(function (id) { var p = get('people', id); if (p && (p.category === 'Deleted' || p.category === 'Deceased')) groupsWithout(id); });
+  }
+
+  /** The church office: Administrators, Roster coordinators, and Pastors with the tick "Manage rosters, teams and services" – who reads a
+   *  private request. Kept in Settings by Administrators' apps (settings.rosterOffice, ids only) where rosterTeam is, as a volunteer's phone
+   *  can't know who has which access. Not who hears when someone can't make it: that stays rosterTeam. */
+  function rosterOfficeNow(st) {
+    return all('people').filter(function (p) {
+      return p.active !== false && !p.binnedAt && !p.mergedInto && (p.appRole === 'admin' || p.appRole === 'rosters' || (p.appRole === 'pastor' && Access.pastorTicks(st, p.id).indexOf('rosters') >= 0));
+    }).map(function (p) { return p.id; }).sort();
+  }
+  /** Until an Administrator's app has kept it once: rosterTeam, which holds the same people and a few more (it only refuses a little more). */
+  function rosterOfficeIds() { var st = (db && db.settings) || {}; return LIVE ? (st.rosterOffice || st.rosterTeam || []).slice() : rosterOfficeNow(st); }
+  function askNo(code, msg) { var e = new Error(say(msg)); e.code = code; return Promise.reject(e); }
+  /**
+   * A private request not to serve with someone (otherId), with a reason if they want to give one (note, at most 300 characters). It goes to
+   * the church office and can't be read back by anyone else, the sender included. Only while online: nothing about it is ever kept on this
+   * device – not on the list of things that wait, not in this phone's lists, not in the database's own copy here (Live.apartAsk), not in the
+   * log. Resolves true; rejects with a message to show and a code: 'nobody', 'self', 'office' (they would read it), 'offline', 'view', 'failed'.
+   */
+  function askApart(otherId, note) {
+    if (previewing() || !user) return askNo('view', PREVIEW_MSG);
+    if (!otherId || typeof otherId !== 'string') return askNo('nobody', 'Choose the person first.');
+    if (otherId === user.id) return askNo('self', 'Choose someone other than yourself.');
+    if (rosterOfficeIds().indexOf(otherId) >= 0) return askNo('office', 'This person is part of the church office and would see this request. Please speak to a pastor instead.');
+    if (offline()) return askNo('offline', 'This can only be sent while you’re online. Nothing was kept on this device.');
+    if (blocked()) return askNo('failed', 'Your request wasn’t sent. Please try again.');
+    var x = { personId: user.id, otherId: otherId, note: String(note || '').trim().slice(0, 300), createdAt: now() }, id = randomId();
+    if (!LIVE) { db.apart.push(Object.assign({ id: id }, x)); save(); changed(); return Promise.resolve(true); }   // the demo is one browser: its church office reads it there
+    return Live.apartAsk(id, x).then(function () { return true; }, function () { return askNo('failed', 'Your request wasn’t sent. Please try again.'); });
+  }
+  /** A random id that says nothing: not who, not when. Never one made from the two people's ids – a refused second request would then tell
+   *  someone on a shared sign-in that there is one. */
+  function randomId() {
+    var a = new Uint8Array(20), abc = 'abcdefghijkmnpqrstuvwxyz23456789'; (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.prototype.map.call(a, function (n) { return abc.charAt(n % 32); }).join('');
+  }
+  /** The waiting private requests, oldest first (the church office; nobody else holds any): [{ id, personId, otherId, note, createdAt }]. */
+  function apartAsks() {
+    if (!rosterOffice()) return [];
+    return all('apart').filter(function (x) { return !!x.otherId; }).map(copy).sort(function (a, b) { return (a.createdAt || '') < (b.createdAt || '') ? -1 : 1; });
+  }
+  function dropAsk(id) { db.apart = all('apart').filter(function (y) { return y.id !== id; }); if (!apartAsks().length) askSeenOff(); }
+  /** The note "A private request is waiting" has one id for ever (Notes.apartAskId), so once nothing waits, "read" or "hidden" is
+   *  forgotten: the next request shows as new. */
+  function askSeenOff() {
+    if (!user || typeof Notes === 'undefined') return;
+    var id = Notes.apartAskId(user.id), s = noteSeen(), not = function (x) { return x !== id; };
+    if (s.read.indexOf(id) >= 0 || s.hidden.indexOf(id) >= 0) noteSeen({ read: s.read.filter(not), hidden: s.hidden.filter(not) });
+  }
+  /** Answer one: keep – the Keep apart group for the two is made (no name, no note: the reason is never copied) and the request deleted, in
+   *  one write; otherwise it is only deleted. Nobody is told anything. Resolves { kept }; { gone: true } when someone else had answered it. */
+  function answerApart(id, keep) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse(say(GROUP_OFFICE));
+    var q = held('apart', id); if (!q || !q.otherId) return refuse(say('This request has already been answered.'));
+    var pair = [q.personId, q.otherId], both = all('apart').some(function (x) { return !x.otherId && pair.every(function (p) { return (x.memberIds || []).indexOf(p) >= 0; }); });
+    var g = keep && !both ? { id: uid('gr'), kind: 'apart', name: '', memberIds: pair, note: '', createdAt: now(), updatedAt: now() } : null;   // kept apart already: nothing to make
+    return (LIVE ? Live.apartAnswer(id, g) : Promise.resolve(true)).then(function (there) {
+      dropAsk(id);
+      if (there && g) db.apart = all('apart').filter(function (y) { return y.id !== g.id; }).concat([g]);
+      if (there) audit('Answered a private request about serving', 'apart');
+      save(); changed(); return there ? { kept: !!keep } : { kept: false, gone: true };
+    });
+  }
   /**
    * Someone left, died, was deleted or merged into another record (keepId): out of every serving group and team. A serving group with
    * fewer than two left goes, as always. A team: RosterCore.lineupWithout (no longer its leader); a team with nobody left is deleted, one
    * with one person left is kept (its card says so). With keepId the other record takes their place instead. What is left is worked out
    * when the save's turn comes (lineupLeaving), so several people may be removed at the same moment. Resolves once every team's
    * save has finished (they run one after the other within a department: lineupTurn); a refused one is only logged, as before.
+   * The church office's app also takes them out of every Keep apart group, deletes every private request they sent or are named in, and
+   * takes their name off the groups they asked for. A serving group is changed only by the church office's app: another app that does this
+   * (a Pastor without the roster tick recording a death) leaves it, and the office's app does it when it next starts (serveTidy).
    */
   function groupsWithout(personId, keepId) {
     var saves = [];
+    apartWithout(personId, keepId);
     all('groups').slice().forEach(function (g) {
-      var inIt = (g.memberIds || []).indexOf(personId) >= 0 || (g.seats || []).some(function (st) { return st.id === personId; });
+      var asked = g.kind === 'together' && g.byId === personId;
+      var inIt = asked || (g.memberIds || []).indexOf(personId) >= 0 || (g.seats || []).some(function (st) { return st.id === personId; });
       if (!inIt) return;
       if (g.kind === 'lineup') {   // what is left is worked out when the save's turn comes, from the team as the earlier saves left it (G1)
         saves.push(lineupTurn([g.teamId], function () { return lineupLeaving(g.id, personId, keepId); }).catch(function (e) { console.warn('team', e && e.message); }));
         return;
       }
+      if (g.kind === 'apart' || !rosterOffice()) return;
       g = copy(g); g.memberIds = g.memberIds.map(function (m) { return m === personId ? keepId || null : m; }).filter(function (m, i, a) { return m && a.indexOf(m) === i; });
-      if (g.memberIds.length < 2) remove('groups', g.id); else put('groups', g);
+      if (asked) { if (keepId) { g.byId = keepId; g.byName = personName(keepId).slice(0, 80); } else ['byId', 'byName', 'askedAt'].forEach(function (k) { delete g[k]; }); }
+      if (g.memberIds.length < 2) remove('groups', g.id); else keepingAsker(function () { put('groups', g); });
     });
     return Promise.all(saves).then(function () {});
   }
@@ -1370,6 +1592,8 @@ var Store = (function () {
     if (isAdmin() || isPastor()) d.office = { me: me, manager: true, partnerApps: all('partnerApps'), lifeAsks: partOn('life') ? all('lifeAsks') : [], groups: list('lifeGroups'), nameOf: nameOf, T: T };
     if (all('serveOffers').some(function (o) { return o.kind === 'team'; })) d.teams = { me: me, ids: myIds(), office: rosterOffice(), teams: all('teams'), offers: all('serveOffers'), nameOf: nameOf, T: T };   // asking to join a team
     if (partOn('rosters')) d.unmatched = unmatchedData();   // the church office: scheduled positions that no longer match
+    if (partOn('rosters') && Notes.TOGETHER_LIVE) d.together = { me: me, office: rosterOffice(), officeIds: rosterOfficeIds(), groups: all('groups').filter(function (g) { return g.kind === 'together'; }),
+      waiting: apartAsks().map(function (x) { return { createdAt: x.createdAt }; }), personOf: function (id) { return get('people', id); }, nameOf: nameOf, T: T };   // serving together, and private requests (js/notes.js)
     if (partOn('petty') && typeof Petty !== 'undefined') {
       var st = settings() || {}, ap = pettyApprovers(), alive = function (p) { return p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; };
       var add = function (out, ids) { (ids || []).forEach(function (x) { if (x && out.indexOf(x) < 0) out.push(x); }); return out; };
@@ -2011,6 +2235,7 @@ var Store = (function () {
   function exportAll() {
     var out = copy(db);
     out.archive = (out.archive || []).filter(archiveSees);
+    out.groups = copy(list('groups')); out.apart = copy(apartAsks());   // Keep apart groups and private requests: the church office only
     return out;
   }
   /** Role given to people added from now on: in the demo everyone can sign in; live, an Administrator gives access. */
@@ -2281,6 +2506,88 @@ var Store = (function () {
         Object.keys(sets).forEach(function (p) { local[p] = sets[p]; });
         (drop || []).forEach(function (p) { local[p] = null; });
         (depts || []).forEach(function (x) { var p = 'teams/' + x.id; if (local[p]) local[p] = Object.assign({}, local[p], clean(x.data)); });
+      }, function (e) { err(e, 'save this'); throw e; });
+    }
+    /* ---------- Keep apart groups, private requests and leaving a serving group (see the shared part above) ---------- */
+    /** Save these apart records and delete these paths (one in groups leaves its note for other devices), in one write. */
+    function apartWrite(list, drop) {
+      var b = fs.batch();
+      list.forEach(function (x) { b.set(doc('apart/' + x.id), clean(x)); });
+      drop.forEach(function (p) { b.delete(doc(p)); if (stamps(p) && known(p) !== null) b.set(doc('gone/groups~' + p.split('/')[1]), goneOf(p)); });
+      lastWrite = Date.now(); stats.writes += list.length + drop.length;
+      return b.commit().then(function () { drop.forEach(offGroups); }, function (e) { err(e, 'save this'); rebuildSoon(true); throw e; });
+    }
+    function goneOf(p) { return { c: 'groups', id: p.split('/')[1], _at: serverTime() }; }
+    /** A group this device has just deleted leaves its copy at once: a list opened from "only what changed" isn't told of one that was old. */
+    function offGroups(p) { var id = p.split('/'); if (id[0] === 'groups') { local[p] = null; if (raw.groups) delete raw.groups[id[1]]; } }
+    /** The move of each of these groups (Store.moveApart): read as the database has it, copied and deleted in one write – or left alone
+     *  when it is gone already, or refused. Resolves how many moved. */
+    function apartMove(ids) {
+      var n = 0;
+      return ids.reduce(function (before, id) {
+        return before.then(function () {
+          var p = 'groups/' + id, got = null, there = true; lastWrite = Date.now();
+          return fs.runTransaction(function (tx) {
+            got = null; there = true;   // a transaction may be tried more than once
+            return tx.get(doc(p)).then(function (s) {
+              var d = s.exists ? s.data() || {} : null; there = !!d; if (!d || d.kind !== 'apart') return;
+              got = { kind: 'apart', name: d.name || '', memberIds: d.memberIds || [], note: d.note || '', createdAt: d.createdAt || now(), updatedAt: now() };
+              tx.set(doc('apart/' + id), got); tx.delete(doc(p)); if (stampOn) tx.set(doc('gone/groups~' + id), goneOf(p));
+            });
+          }).then(function () {
+            took('groups', 1); if (there && !got) return;
+            if (got) { n++; stats.writes += 2; (raw.apart = raw.apart || {})[id] = got; }
+            offGroups(p);
+          }, function (e) { console.warn('Keep apart group not moved yet', e && e.code); });
+        });
+      }, Promise.resolve()).then(function () { if (ids.length && ready) { rebuild(); remoteChanged(); changed(); } return n; });
+    }
+    /** Administrators: the Version history entries of Keep apart groups, wherever they now are – one question about groups' versions (90 days
+     *  of them at most), and a delete for each found. An entry about one change may not say what kind of group it was: another of the same group does. */
+    function apartHistory() {
+      return fs.collection('history').where('c', '==', 'groups').get().then(function (snap) {
+        took('history', size(snap));
+        var isOne = {}, rows = snap.docs.map(function (d) { var o = d.data() || {}; return { id: d.id, rid: o.rid, apart: (o.before || {}).kind === 'apart' || (o.after || {}).kind === 'apart' }; });
+        Object.keys(raw.apart || {}).forEach(function (id) { isOne[id] = 1; }); rows.forEach(function (r) { if (r.apart) isOne[r.rid] = 1; });
+        var gone = rows.filter(function (r) { return isOne[r.rid]; }); stats.writes += gone.length;
+        return Promise.all(gone.map(function (r) { return doc('history/' + r.id).delete(); })).then(function () { return gone.length; });
+      });
+    }
+    /** A private request, sent in a transaction with nothing to read: a transaction goes straight to the database, while an ordinary write is
+     *  first noted in the database's own copy on this device (IndexedDB) – and nothing about a request may stay here. A second try that is
+     *  refused means the first one arrived though its answer was lost. */
+    function apartAsk(id, data) {
+      var tries = 0; lastWrite = Date.now(); stats.writes++;
+      return fs.runTransaction(function (tx) { tries++; tx.set(doc('apart/' + id), data); return Promise.resolve(); })
+        .catch(function (e) { if (tries > 1 && e && e.code === 'permission-denied') return; console.warn('Private request not sent', e && e.code); throw e; });
+    }
+    /** Answer a request (Store.answerApart): the group, if any, made and the request deleted in one write. False when it was answered already. */
+    function apartAnswer(id, g) {
+      var there = false; lastWrite = Date.now();
+      return fs.runTransaction(function (tx) {
+        there = false;
+        return tx.get(doc('apart/' + id)).then(function (s) { there = s.exists; if (!there) return; if (g) tx.set(doc('apart/' + g.id), clean(g)); tx.delete(doc('apart/' + id)); });
+      }).then(function () { took('apart', 1); stats.writes += there ? (g ? 2 : 1) : 0; if (raw.apart) { delete raw.apart[id]; if (there && g) raw.apart[g.id] = clean(g); } return there; }, function (e) { err(e, 'save this'); throw e; });
+    }
+    /** Leave a together group (Store.leaveGroup): from its people as the database has them now, one person out, or the group deleted when
+     *  fewer than two would be left. Resolves { gone, data }. */
+    function groupLeave(id, pid) {
+      var p = 'groups/' + id, out = null, go = function (note) {
+        return fs.runTransaction(function (tx) {
+          return tx.get(doc(p)).then(function (s) {
+            var d = s.exists ? s.data() || {} : null, was = (d && d.memberIds) || [], left = was.filter(function (m) { return m !== pid; });
+            out = { gone: !d || left.length < 2, data: d && Object.assign({}, d, { memberIds: left }) };
+            if (!d || left.length === was.length) return;
+            if (!out.gone) return void tx.update(doc(p), stamped(p, { memberIds: left, updatedAt: now() }));
+            tx.delete(doc(p)); if (note) tx.set(doc('gone/groups~' + id), goneOf(p));
+          });
+        });
+      };
+      lastWrite = Date.now();
+      return go(stampOn).catch(function (e) { if (stampOn && out && out.gone && e && e.code === 'permission-denied') return go(false); throw e; }).then(function () {
+        took('groups', 1); stats.writes++; if (out.data) delete out.data._at;
+        if (out.gone) offGroups(p); else { local[p] = clean(out.data); if (raw.groups && raw.groups[id]) raw.groups[id] = clean(out.data); }
+        return out;
       }, function (e) { err(e, 'save this'); throw e; });
     }
     /** Two (or a few) whole records of one collection saved together in one write (Store.setConflict: both positions of a conflict). */
@@ -3019,6 +3326,7 @@ var Store = (function () {
     function household() { return session ? session.household.slice() : []; }
 
     /** What to load for each role – mirrors firestore.rules, so no request is refused. */
+    var apartSeen = {};   // the ids seen in apart since this load: their copy in groups is an old one
     function plan() {
       var me = session.personId, r = role(), staff = is('admin', 'pastor', 'rosters', 'kids'), p = [];
       var COLL = { leaveConfig: 'leave', detailsMe: 'details', consentsMe: 'consents', consentsMed: 'consents', consentsPhotos: 'consents', messagesTo: 'messages', messagesFrom: 'messages', serveSwapsFrom: 'serveSwaps', serveSwapsTo: 'serveSwaps', serveSwapsTeam: 'serveSwaps', awayAsksMe: 'awayAsks', remindPrefsMe: 'remindPrefs', crewsMe: 'crews', leaderBodiesOpen: 'leaderBodies', leaderBodiesMine: 'leaderBodies', loansMe: 'loans' };
@@ -3066,6 +3374,8 @@ var Store = (function () {
         add('assignments', own('assignments').where('state', '==', 'published'));
         add('groups', coll('groups').where('memberIds', 'array-contains', me));
       }
+      // Keep apart groups and private requests: the church office only (firestore.rules apart), never in "View as"
+      if (rosterer()) add('apart', fs.collection('apart'));
       // Care groups: Administrators and Pastors see all; everyone else their own group (and its members' cards, loaded
       // once the group is known – see shares())
       add('careGroups', previewCare ? doc('careGroups/' + previewCare) : is('admin', 'pastor') ? coll('careGroups') : coll('careGroups').where('memberIds', 'array-contains', me));   // "View as" a carer: that group
@@ -3287,7 +3597,7 @@ var Store = (function () {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
       db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; local = {}; quotaLoad = false; sizes = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
-      atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {};
+      atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {}; apartSeen = {};
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
@@ -3876,6 +4186,11 @@ var Store = (function () {
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
       // The church office's app: draft places of someone who stopped, dropped that service or is on a break (Store.clearDrafts asks again itself)
       if (rosterer()) setTimeout(function () { if (ready && session) clearDrafts(); }, 1200);
+      // …and Keep apart groups still in the old place, people who are gone, and a note about private requests when none is waiting any more
+      if (rosterer()) setTimeout(function () {
+        if (!ready || !session || !rosterer() || offlineNow()) return;
+        moveApart().then(function () { if (ready && session && rosterer()) { serveTidy(); if (raw.apart && !apartAsks().length) askSeenOff(); } }).catch(function (e) { console.warn('Keep apart', e && (e.code || e.message)); });
+      }, 900);
       // Employed staff, yes or no, on each person's card for the phones that don't hold the staff details (Store.staffIds): put right once a session
       if (!previewRole && !offlineNow() && is('admin', 'pastor')) employedSweep();
       // The prayer circle: this week's card from the office, at most once a day per church (circleFetch decides; members never ask)
@@ -3965,12 +4280,14 @@ var Store = (function () {
       if (JSON.stringify(now) === JSON.stringify({ admins: was.admins || [], council: was.council || [] })) return;
       db.settings.pettyApprovers = now; patch('settings/church', { pettyApprovers: now });
     }
-    /** Administrators: who hears about roster replies (settings.rosterTeam), so volunteers may tell them. */
+    /** Administrators: who hears about roster replies (settings.rosterTeam), so volunteers may tell them – and who is the church office
+     *  (settings.rosterOffice), so a volunteer's phone knows who would read a private request (askApart). One write, only when either changed. */
     function syncRosterTeam() {
       if (!db.settings || ((raw.settings || {}).church || {}).brochures) return;
-      var now = rosterTeamNow(db.settings), was = (db.settings || {}).rosterTeam || [];
-      if (JSON.stringify(now) === JSON.stringify(was)) return;
-      db.settings.rosterTeam = now; patch('settings/church', { rosterTeam: now });
+      var st = db.settings, want = { rosterTeam: rosterTeamNow(st), rosterOffice: rosterOfficeNow(st) }, set = {};
+      Object.keys(want).forEach(function (k) { if (JSON.stringify(want[k]) !== JSON.stringify(st[k] || (k === 'rosterTeam' ? [] : null))) set[k] = want[k]; });
+      if (!Object.keys(set).length) return;
+      Object.assign(st, set); patch('settings/church', set);
     }
 
     /* ---------- putting the pieces back together ---------- */
@@ -4041,6 +4358,11 @@ var Store = (function () {
         var m = merged.apply(null, Object.keys(raw).filter(function (k) { return k === c || k.indexOf(c + ':') === 0; }));
         db[c] = Object.keys(m).map(function (id) { var o = copy(m[id]); o.id = id; return o; });
       });
+      db.apart = rosterer() ? arr('apart') : [];
+      // A Keep apart group still in groups from before (moveApart): never kept for anyone but the church office, and not a stale copy of one already moved
+      db.apart.forEach(function (x) { if (!x.otherId) apartSeen[x.id] = 1; });   // a group only: a private request sent to the id of a group not moved yet must not hide the group (it is written over by the move)
+      db.groups = db.groups.filter(function (g) { return g.kind !== 'apart' || (rosterer() && !apartSeen[g.id]); });
+      if (!rosterer()) db.teamPools.forEach(function (x) { if (x.groups) x.groups = x.groups.filter(function (g) { return g.kind !== 'apart'; }); });   // …nor from a department's list the office's app hasn't written again yet
       db.rosterConfig = copy((raw.rosterConfig || {}).main) || {};
       db.lifeList = copy((raw.lifeList || {}).lifeList) || null;   // Find a Midweek Group, once the page has asked for it (need('lifeList'))
       var rps = merged('remindPrefs', 'remindPrefsMe');   // how people want to be reminded: everyone's (the office) or their own
@@ -4325,6 +4647,7 @@ var Store = (function () {
         var email = mailOf(p); if (done[email]) return; done[email] = 1;
         write('roles/' + email, accessEntry(email, signers(email)));
       });
+      if (!previewRole && ready) syncRosterTeam();   // the roster tick may have changed: who the church office is
     }
     /** A church that has saved no ticks and has no Pastor yet starts with Access.startTicks, saved like any other tick – so the first Pastor's
      *  access entry gets it when an Administrator makes them one. Asked of the database first (one read for a Pastor, one for the settings),
@@ -5170,6 +5493,7 @@ var Store = (function () {
       careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
+      apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost,
       libraryLoanPurge: libraryLoanPurge, booksWrite: booksWrite, outSet: outSet, pagesBuild: pagesBuild, pagesOff: pagesOff, pagesState: pagesState, catalogueCheck: catalogueCheck,
@@ -6190,7 +6514,10 @@ var Store = (function () {
     servePlan: servePlan, serveChange: serveChange, takeBreak: takeBreak, endBreak: endBreak, stopServing: stopServing, joinServing: joinServing, answerServing: answerServing, addServing: addServing, setServing: setServing, setLearning: setLearning,
     clearDrafts: clearDrafts, unmatched: unmatched, unmatchedNotes: unmatchedNotes,
     // Teams (groups with kind 'lineup'; docs/architecture/handover/teams-design.md, teams-screens-sonnet.md)
-    staffIds: staffIds, rosterExtras: rosterExtras, setConflict: setConflict, setServeMany: setServeMany, setServeDouble: setServeDouble, mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
+    staffIds: staffIds, rosterExtras: rosterExtras, setConflict: setConflict, setServeMany: setServeMany, setServeDouble: setServeDouble, mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout,
+    // Serving together, Keep apart and private requests (docs/architecture/handover/serving-together-privacy-screens-sonnet.md)
+    groupMay: groupMay, leaveGroup: leaveGroup, askApart: askApart, apartAsks: apartAsks, answerApart: answerApart, rosterOfficeIds: rosterOfficeIds, moveApart: moveApart,
+    noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
     libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost, libraryLoanPurge: libraryLoanPurge, booksPatch: booksPatch, setCovers: setCovers, libraryOutSync: libraryOutSync,

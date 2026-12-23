@@ -148,8 +148,10 @@ For: Everyone
 Also asked: Put me on the same Sunday as my wife. Keep us together.
 
 Yes. On **Me → Serving**, tap **More options**, then use **Serve with family or friends** and say who you'd like to serve with. The roster will try
-to keep you together. The **Serving together** page lists the groups you are in that serve together. *Keep apart* groups
-are shown only to the church office. If you need to be at a different service from someone, ask the church office.
+to keep you together. The **Serving together** page lists the groups you are in that serve together. A group you asked for
+yourself you can change or delete there (**Edit**). A group someone else asked for is changed by that person or by the church
+office: if you would rather not be in it, ask the church office. *Keep apart* groups are private to the church office. If you
+need to be at a different service from someone, ask the church office.
 
 ## Can I download the Android app from here?
 For: Everyone

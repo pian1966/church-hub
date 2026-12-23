@@ -410,13 +410,20 @@ console.log('Drafts and team leaders');
     groups: [{ id: 'g1', kind: 'apart', name: 'Not together, please', note: 'private', memberIds: ['tim', 'sam'] }, { id: 'g2', kind: 'together', name: 'Tim & Ann', memberIds: ['tim', 'ann'] }] };
   const pool = R.teamPool(church, 'sound', '2026-12-07');
   ok(pool.ids.join() === 'sam,tim', '…and the same people as a plain list of ids (what the rules let a leader ask about days away)');
-  ok(pool.people.map(p => p.id).join() === 'sam,tim' && pool.skills.length === 2 && pool.away.length === 2 && pool.groups.length === 1, 'a leader’s list: only their own team’s people, days away from today on, and groups within the team');
+  ok(pool.people.map(p => p.id).join() === 'sam,tim' && pool.skills.length === 2 && pool.away.length === 2 && pool.groups.length === 0, 'a leader’s list: only their own team’s people, and days away from today on – never a Keep apart group (step S2)');
+  const friends = R.teamPool(Object.assign({}, church, { groups: church.groups.concat([{ id: 'g3', kind: 'together', strength: 'must', name: 'Tim & Sam', note: 'private', byId: 'tim', byName: 'Tim J', memberIds: ['tim', 'sam'] }]) }), 'sound', '2026-12-07');
+  ok(JSON.stringify(friends.groups) === '[{"id":"g3","kind":"together","strength":"must","name":"Tim & Sam","memberIds":["sam","tim"]}]' || JSON.stringify(friends.groups) === '[{"id":"g3","kind":"together","strength":"must","name":"Tim & Sam","memberIds":["tim","sam"]}]', '…groups who serve together within the team are in it, without the note or who asked');
+  ok(R.poolSig(Object.assign({}, pool, { groups: [{ id: 'g1', kind: 'apart', strength: 'must', name: '', memberIds: ['tim', 'sam'] }] })) !== R.poolSig(pool), '…and a list from before, with a Keep apart group in it, is seen as different, so the office’s app writes it again');
   ok(JSON.stringify(pool.away) === '[{"personId":"sam","from":"2027-02-07","to":"2027-02-09"},{"personId":"tim","from":"2027-01-10","to":"2027-01-10"}]', '…staff on the team who are on leave are simply away: dates only, and the same day twice is there once');
-  ok(!/leave|flu|operation|private|Not together|Ann/.test(JSON.stringify(pool)), '…never why someone is away, a note, the name of a “keep apart” group, or anyone from another team');
+  ok(!/leave|flu|operation|private|Not together|Ann/.test(JSON.stringify(pool)), '…never why someone is away, a note, a “keep apart” group’s name, or anyone from another team');
+  const officeData = { people: church.people, positions: [{ id: 'desk', teamId: 'sound', needed: 1 }], skills: church.skills, services: [{ id: 's2', date: '2027-01-17', time: '10:00' }], assignments: [{ id: 'a1', serviceId: 's2', positionId: 'desk', personId: 'tim', status: 'accepted' }, { id: 'a2', serviceId: 's2', positionId: 'desk', personId: 'sam', status: 'accepted' }], groups: church.groups, away: [] };
+  ok(R.check(officeData, ['s2']).some(x => /should be kept apart/.test(x.text)) && !R.check(Object.assign({}, officeData, { groups: pool.groups }), ['s2']).some(x => /kept apart/.test(x.text)), 'the church office’s check still finds two people who are kept apart at one service; a leader’s has nothing to find');
   const fill = R.autoFill(R.fromPool(pool, { positions: [{ id: 'desk', teamId: 'sound', needed: 1 }], services: [{ id: 's1', date: '2027-01-10', time: '10:00' }], assignments: [] }), ['s1']);
   ok(fill.assignments.length === 0 && fill.gaps.length === 1, 'auto-fill works from that list: Tim is away, and Sam is still learning so is never suggested alone');
   const fill2 = R.autoFill(R.fromPool(pool, { positions: [{ id: 'desk', teamId: 'sound', needed: 1 }], services: [{ id: 's2', date: '2027-01-17', time: '10:00' }], assignments: [] }), ['s2']);
-  ok(fill2.assignments.length === 1 && fill2.assignments[0].personId === 'tim' && !fill2.assignments[0].trainee, '…and on a day nobody is away, Tim fills the place; Sam is kept apart from Tim so is not added as a learner');
+  ok(fill2.assignments[0].personId === 'tim' && !fill2.assignments[0].trainee, '…and on a day nobody is away, Tim fills the place');
+  const learner = R.autoFill({ people: church.people, positions: officeData.positions, skills: church.skills, services: officeData.services, assignments: [], groups: church.groups, away: [] }, ['s2']);
+  ok(learner.assignments.length === 1, '…on the church office’s phone Sam, kept apart from Tim, is not added as a learner');
 }
 
 

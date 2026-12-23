@@ -53,7 +53,7 @@ read, change and delete a Keep apart group they are in, and can make one.**
 
 A small step that can go in ahead of everything else. **Screens only: no rule changes, no Store change, no Architect read.**
 Claude Sonnet 5.6, effort medium. It edits `js/mod-rosters.js` and `js/people/profile.js`, so it needs `js/mod-rosters.js` to
-itself: before Step B1c starts, or straight after B1c is merged.
+itself: straight after Step B1c's pull request (639, open on 23 Dec 2026) is merged, and before Step T starts.
 
 1. **Serving together page** (`renderTogether`): the amber **Keep apart** box, and the words "and people who mustn't serve at
    the same time" in the page's lead, are shown only to the church office (`manager()`). Keep apart groups are listed only for
@@ -296,6 +296,12 @@ the Library's final lock, tasks 012 and 011, push notifications and the service 
 shows less room than this, the order is: part 1 first (it closes what is open today), then part 3, then part 2; whatever does
 not fit waits, and the status document says so.
 
+**The test's own guard is tighter than the true room.** `tests/access.test.js` holds the stop sign by the estimate, which reads
+about 2,000 high. Step B1c's branch (pull request 639, open on 23 Dec 2026) measures 244,471 by the estimate. With this thread
+on top that is about 245,800: about 1,200 under the test's 247,000, while the true room is about 3,300. So this thread fits
+both, but the next rules step after it will meet the test's guard first. That is for the owner and the Architect to settle
+then (the Ground rules say: never raise the number yourself).
+
 Functions on the database level: no change (97 of 100): `asks` and `leaves` stand inside the `groups` block. One new `match`
 block.
 
@@ -449,7 +455,7 @@ card and its two buttons). The coordinator manual's new pages (rostering Step 12
 
 | Step | What | Model, effort | Needs first | Holds | Can run beside |
 |---|---|---|---|---|---|
-| S1 keep-apart-hide | The first fix of section 2 | Sonnet 5.6, medium | `js/mod-rosters.js` free: before B1c starts, or after B1c is merged | `js/mod-rosters.js`, `js/people/profile.js` | anything that edits neither |
+| S1 keep-apart-hide | The first fix of section 2 | Sonnet 5.6, medium | `js/mod-rosters.js` free: Step B1c's pull request 639 merged (it is open on 23 Dec 2026 and edits that file) | `js/mod-rosters.js`, `js/people/profile.js` | anything that edits neither |
 | S2 serving-together-privacy-data | Rules, Store, engine, notes, demo data, POPIA for all three parts. No screen changes | Opus 5.6, high | B1c merged and its rules published (Step B3 said safe) | `firestore.rules`, `js/store.js`, `js/roster.js`, `js/notes.js`, `js/sample.js` | T, Step 6, P, Step 7 and later rostering steps: none of them edits these files |
 | S3 serving-together-privacy-read | The Architect's read of S2 | Fable 5.2, high | S2's pull request open | – | – |
 | S4 serving-together-privacy-screens | The screens of section 7, help, the manual | Sonnet 5.6, high | S2 merged; Step T and Step 6 merged | `js/mod-rosters.js`, `js/mod-me.js`, `js/people/profile.js` | Step 7. It takes one turn in the `js/mod-rosters.js` queue: best between Step 6 and Step P |

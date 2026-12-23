@@ -3,7 +3,8 @@
 The **office** is a small, separate Firebase project that belongs to Church & Trellis itself – not to any church. It keeps a short
 list of the churches that use Church & Trellis (each church's name, country, the Google account that set it up and a contact
 address) and **counts for each church as a whole** for your dashboard (`office.html`). It never holds anything about a church's
-people. It costs nothing (Firebase's free plan).
+people, except a photo on a prayer card, when the church has ticked that everyone in it agreed. It costs nothing (Firebase's free
+plan).
 
 You do the clicks below once. It takes about 30 minutes. **Nobody – not Claude, not anyone else – needs your password at any
 point**, and the one file marked *secret* (step 8) goes only into GitHub.
@@ -50,6 +51,7 @@ What the pieces are, so the steps make sense:
 1. On GitHub, open **office/firestore.rules** → the **Copy raw file** button (two overlapping squares, top right of the file).
 2. In Firebase: **Firestore Database → Rules** → select everything in the box → paste → **Publish**.
 3. Do this again whenever a pull request changes `office/firestore.rules` (Claude will say so).
+   **The rules gained the prayer circle on 21 and 22 December 2026, so they must be published again.**
 
 ### 7. Make yourself the owner
 1. **Firestore Database → Data → Start collection**. Collection ID: **owners** → **Next**.
@@ -76,7 +78,8 @@ What the pieces are, so the steps make sense:
 ### 10. Run the robot once to check
 1. On GitHub: **Actions → Office robot → Run workflow → Run workflow**.
 2. After a minute it should be green, and its log says something like *Churches in the office: 0*. That is right: no church
-   sends its counts yet (that comes with "Register your church", task 062).
+   sends its counts yet (that comes with "Register your church", task 062). The log also has a line that starts
+   *Prayer circle:* – counts only, never a church's name or a prayer point.
 
 ---
 
@@ -84,4 +87,4 @@ What the pieces are, so the steps make sense:
 sign-in and the real figures on `office.html` in place of the sample data; licences and payments follow (061, 063, 067).
 
 **If you stop using it:** deleting the office project in Firebase removes everything in it. Churches keep working – nothing about
-their people was ever there.
+their people was ever there, except a photo on a prayer card, when the church had ticked that everyone in it agreed.

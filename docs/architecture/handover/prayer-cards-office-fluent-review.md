@@ -1,0 +1,52 @@
+# Prayer circle – fluent speaker review (the office screens)
+
+Written in step `prayer-cards-office-ready` (23 Dec 2026). **Every line below needs a fluent speaker** in isiZulu, isiXhosa and Sesotho. Nothing in this file has been checked by one. The lines are copied from `js/i18n/support.js` and `js/lang/st.js`: correct them there too.
+
+Nobody sees these lines until the prayer circle is switched on. Words in curly brackets, such as `{name}`, are filled in by the app and must stay as they are. "Church & Trellis’s office" means Church & Trellis’s own central record, not a room in the church.
+
+## 1. The new line before the first send
+
+| English | isiZulu | isiXhosa | Sesotho |
+|---|---|---|---|
+| Use a Google account that belongs to the church, not to one person. The first account to send becomes your church’s only account with Church & Trellis’s office. | Sebenzisa i-akhawunti ye-Google eyeyesonto, hhayi eyomuntu oyedwa. I-akhawunti yokuqala ethumelayo iba ukuphela kwe-akhawunti yesonto lakho ehhovisi le-Church & Trellis. | Sebenzisa iakhawunti ye-Google eyeyecawe, hayi eyomntu omnye. Iakhawunti yokuqala ethumelayo iba kuphela kweakhawunti yecawe yakho kwi-ofisi ye-Church & Trellis. | Sebedisa akhaonte ya Google eo e leng ya kereke, e seng ya motho a le mong. Akhaonte ya pele e romelang e fetoha yona feela akhaonte ya kereke ya lona ofising ya Church & Trellis. |
+
+## 2. The office panel (Subscription → Prayer card), and its messages
+
+Came with pull requests 629 and 630. "Change your prayer card" is an older line that the panel uses as a button.
+
+| English | isiZulu | isiXhosa | Sesotho |
+|---|---|---|---|
+| Share our prayer card with other churches | Yabelana namanye amasonto ngekhadi lethu lomthandazo | Yabelana nezinye iicawe ngekhadi lethu lomthandazo | Arolelana karete ya rona ya thapelo le dikereke tse ding |
+| Church & Trellis’s office keeps this card so other churches can pray for you. Andy at Church & Trellis looks at it before it goes out. | Ihhovisi le-Church & Trellis ligcina leli khadi ukuze amanye amasonto akwazi ukunithandazela. U-Andy e-Church & Trellis uyalibheka ngaphambi kokuba liphume. | I-ofisi ye-Church & Trellis igcina eli khadi ukuze ezinye iicawe zikwazi ukunithandazela. U-Andy we-Church & Trellis uyalijonga phambi kokuba liphume. | Ofisi ya Church & Trellis e boloka karete ena e le hore dikereke tse ding di ka le rapella. Andy wa Church & Trellis o a e hlahloba pele e etswa. |
+| This is exactly what other churches will see. | Yilokhu kanye amanye amasonto azokubona. | Yile nto kanye ezinye iicawe ziza kuyibona. | Sena ke sona hantle seo dikereke tse ding di tla se bona. |
+| The first time, your church is also registered with Church & Trellis’s office: its name, country, the Google address that sends the card and a contact address. | Okokuqala, isonto lakho liphinde libhaliswe ehhovisi le-Church & Trellis: igama lalo, izwe, ikheli le-Google elithumela ikhadi nekheli lokuxhumana. | Okokuqala, icawe yakho ikwabhaliswa kwi-ofisi ye-Church & Trellis: igama layo, ilizwe, idilesi ye-Google ethumela ikhadi nedilesi yoqhagamshelwano. | Lekgetlo la pele, kereke ya lona e boela e ngodiswa ofising ya Church & Trellis: lebitso la yona, naha, aterese ya Google e romelang karete le aterese ya boikopanyo. |
+| Send it to the prayer circle | Lithumele esiyingini somthandazo | Lithumele kwisangqa somthandazo | E romele sedikadikweng sa thapelo |
+| Sign in to send | Ngena ukuze uthumele | Ngena ukuze uthumele | Kena ho romela |
+| Signed in to Church & Trellis’s office as {email} | Ungene ehhovisi le-Church & Trellis njengo-{email} | Ungene kwi-ofisi ye-Church & Trellis njengo-{email} | O kene ofising ya Church & Trellis jwalo ka {email} |
+| Send it from a browser – the Android app can’t send it yet. | Lithumele usebenzisa isiphequluli – uhlelo lwe-Android alukakwazi ukulithumela. | Lithumele usebenzisa ibhrawuza – i-app ye-Android ayikakwazi ukulithumela. | E romele ka sebadi sa webo – app ya Android ha e so kgone ho e romela. |
+| Ask {name} to send it | Cela u-{name} alithumele | Cela u-{name} alithumele | Kopa {name} ho e romela |
+| Waiting to be checked – other churches still see your last card | Lilinde ukuhlolwa – amanye amasonto asabona ikhadi lenu lokugcina | Lilinde ukujongwa – ezinye iicawe zisabona ikhadi lenu lokugqibela | E emetse ho hlahlojwa – dikereke tse ding di ntse di bona karete ya lona ya ho qetela |
+| Checked – other churches see this card | Lihloliwe – amanye amasonto ayalibona leli khadi | Lijongiwe – ezinye iicawe ziyalibona eli khadi | E hlahlobilwe – dikereke tse ding di bona karete ena |
+| Sent back: {why} | Libuyisiwe: {why} | Libuyisiwe: {why} | E kgutlisitswe: {why} |
+| Couldn’t reach the office – please try again later | Asikwazanga ukufinyelela ehhovisi – sicela uzame futhi kamuva | Asikwazanga ukufikelela kwi-ofisi – nceda uzame kwakhona kamva | Ha rea kgona ho fihla ofising – ka kopo lekang hape hamorao |
+| Save your changes first. | Londolozani izinguquko zenu kuqala. | Gcinani utshintsho lwenu kuqala. | Bolokang liphetoho tsa lona pele. |
+| Your card has changed since you last sent it. | Ikhadi lenu selishintshile selokhu nagcina ukulithumela. | Ikhadi lenu litshintshile oko nagqibela ukulithumela. | Karete ya lona e fetohile ho tloha ha le qetela ho e romela. |
+| Sent – thank you. Andy will look at it soon. | Lithunyelwe – siyabonga. U-Andy uzolibheka maduze. | Lithunyelwe – enkosi. U-Andy uza kulijonga kungekudala. | E rometswe – re a leboha. Andy o tla e sheba haufinyane. |
+| Sent without the photo – it was too big. | Lithunyelwe ngaphandle kwesithombe – besikhulu kakhulu. | Lithunyelwe ngaphandle kwefoto – ibinkulu kakhulu. | E rometswe ntle le senepe – se ne se le seholo haholo. |
+| This church was registered with Church & Trellis’s office by another Google account. Write to Church & Trellis to change it. | Leli sonto labhaliswa ehhovisi le-Church & Trellis ngenye i-akhawunti ye-Google. Bhalela i-Church & Trellis ukuze kushintshwe. | Le cawe yabhaliswa kwi-ofisi ye-Church & Trellis ngenye iakhawunti ye-Google. Bhalela i-Church & Trellis ukuze itshintshwe. | Kereke ena e ngodisitswe ofising ya Church & Trellis ka akhaonte e nngwe ya Google. Ngolla Church & Trellis hore e fetolwe. |
+| Something is out of step with the office. Write to Church & Trellis. | Kukhona okungahambisani nehhovisi. Bhalela i-Church & Trellis. | Kukho into engahambelaniyo ne-ofisi. Bhalela i-Church & Trellis. | Ho na le ho sa tsamaisaneng le ofisi. Ngolla Church & Trellis. |
+| Take our card out of the circle | Khipha ikhadi lethu esiyingini | Khupha ikhadi lethu kwisangqa | Ntsha karete ya rona sedikadikweng |
+| Your card is out of the circle. Other churches stop seeing it within a day. | Ikhadi lenu liphumile esiyingini. Amanye amasonto ayeka ukulibona kungakapheli usuku. | Ikhadi lenu liphumile kwisangqa. Ezinye iicawe ziyayeka ukulibona kungaphelanga mini. | Karete ya lona e tswile sedikadikweng. Dikereke tse ding di tla kgaotsa ho e bona nakong ya letsatsi. |
+| Put our card back in the circle | Buyisela ikhadi lethu esiyingini | Buyisela ikhadi lethu kwisangqa | Kgutlisetsa karete ya rona sedikadikweng |
+| That didn’t go through. Please try again. | Akudlulanga. Sicela uzame futhi. | Ayiphumelelanga. Nceda uzame kwakhona. | Ha e a feta. Ka kopo leka hape. |
+| Send your card to the prayer circle once more, then take it out. | Thumela ikhadi lenu esiyingini somthandazo futhi, bese ulikhipha. | Thumela ikhadi lenu kwisangqa somthandazo kwakhona, uze ulikhuphe. | Romela karete ya lona sedikadikweng sa thapelo hape, ebe o e ntsha. |
+| Contact address for Church & Trellis | Ikheli lokuxhumana le-Church & Trellis | Idilesi yoqhagamshelwano ye-Church & Trellis | Aterese ya boikopanyo ya Church & Trellis |
+| Add prayer points first. | Faka izinto zokuthandazela kuqala. | Faka izinto zokuthandazela kuqala. | Kenya dintlha tsa thapelo pele. |
+| Change your prayer card | Shintshani ikhadi lenu lomthandazo | Tshintshani ikhadi lenu lomthandazo | Fetolang karete ya lona ya thapelo |
+
+## 3. Home and Churches to pray for
+
+| English | isiZulu | isiXhosa | Sesotho |
+|---|---|---|---|
+| {n} churches pray for each other | Amasonto angu-{n} ayathandazelana | Iicawe ezingu-{n} ziyathandazelana | Dikereke tse {n} di a rapellana |
+| A church to pray for appears here after your church has sent its own prayer card. | Isonto ongalithandazela livela lapha ngemva kokuba isonto lakho selithumele ikhadi lalo lomthandazo. | Icawe onokuyithandazela ivela apha emva kokuba icawe yakho ithumele ikhadi layo lomthandazo. | Kereke eo le ka e rapellang e hlaha mona ka mora hore kereke ya lona e romele karete ya yona ya thapelo. |

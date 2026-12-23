@@ -6135,7 +6135,7 @@ I18n.add('st', {
     "What went well": "Se ileng sa tsamaya hantle",
     "What is hard": "Se thata",
     "What we ask of Council": "Seo re se kopang Lekgotleng",
-    "Nothing here is stored. Print or download before you leave this page.": "Ha ho letho le bolokwang mona. Hatisa kapa o jarolle pele o tloha leqepheng lena.",
+    "What you type here saves by itself, with this report.": "Seo o se ngolang mona se ipholoka, hammoho le tlaleho ena.",   // needs a fluent speaker
     "Download as a PDF": "Jarolla jwaloka PDF",
     "Yearly report": "Tlaleho ya selemo",
     "The year’s totals only: no names, and no people by care level.": "Dipalo tsa selemo feela: ha ho mabitso, mme ha ho batho ka boemo ba tlhokomelo.",
@@ -6460,6 +6460,17 @@ I18n.add('st', {
     "It saves by itself. Please leave out names and medical details.": "E ipolokela. Ka kopo se ke oa kenya mabitso kapa dintlha tsa bongaka.",
     "Visits this month": "Ketelo khoeding ena",
     "Counting your visits…": "Ho balwa ketelo tsa hao…",
+    "Before": "Pele",   // needs a fluent speaker
+    "Counted now": "Tse badilweng jwale",   // needs a fluent speaker
+    "Counting the visits…": "Ho balwa diketelo…",   // needs a fluent speaker
+    "No visits are recorded for {month}, so there is nothing to count.": "Ha ho diketelo tse ngotsweng bakeng sa {month}, kahoo ha ho letho le ka balwang.",   // needs a fluent speaker
+    "The counts for {month} are right. Nothing needs changing.": "Dipalo tsa {month} di nepahetse. Ha ho letho le hlokang ho fetolwa.",   // needs a fluent speaker
+    "The date of the last visit is put right for some households too.": "Letsatsi la ketelo ya ho qetela le a lokiswa le bakeng sa malapa a mang.",   // needs a fluent speaker
+    "Visits marked as a mistake are left out, and so are visits that have been deleted since.": "Diketelo tse tshwailweng e le phoso ha di balwe, le tse seng di hlakotswe ha di balwe.",   // needs a fluent speaker
+    "Prepare this month’s summary again afterwards, so that it uses the new counts.": "Hlophisa kakaretso ya kgwedi ena hape kamora moo, hore e sebedise dipalo tse ntjha.",   // needs a fluent speaker
+    "Use the new counts": "Sebedisa dipalo tse ntjha",   // needs a fluent speaker
+    "The counts for {month} were put right.": "Dipalo tsa {month} di lokisitswe.",   // needs a fluent speaker
+    "Someone recorded a visit while you were counting. Please count again.": "Ho na le ya ngotseng ketelo ha o ntse o bala. Ka kopo bala hape.",   // needs a fluent speaker
     "Counted from the visits you recorded this month. Change them if they are not right.": "Di badilwe ho tswa ketelong tseo o di ngotseng khoeding ena. Di fetole haeba di sa nepahala.",
     "Your visits could not be counted just now. Please type them in.": "Ketelo tsa hao di ne di sa kgone ho balwa hona jwale. Ka kopo di thaepe.",
     "As you sent them. Count again if you have recorded more visits since.": "Jwalo ka ha o di romile. Bala hape haeba o ngotse ketelo tse ding ho tloha ka nako eo.",

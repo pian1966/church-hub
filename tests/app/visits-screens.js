@@ -543,7 +543,28 @@ module.exports = async function (ctx) {
   check(/^%PDF-1\.4/.test(pdf) && /report to Council/.test(pdf) && /more visits to hospital/.test(pdf) && !/Sam Peters|Elsa/.test(pdf), 'the Council report downloads as a PDF: totals and the three boxes, no names');
   const dl2 = s.page.waitForEvent('download', { timeout: 8000 }); await s.page.click('[data-act="visits:yearly"][data-v="pdf"]'); const f2 = await dl2.catch(() => null);
   check(!!f2 && /\.pdf$/.test(f2.suggestedFilename()), 'the Yearly report downloads as a PDF');
+  // the boxes are kept with the half-year (step visits-screens-data-leftovers)
+  await s.page.fill('[data-vrep="ask"]', 'Made-up: two more drivers.'); await s.page.waitForTimeout(1500); d = await s.docsNow();
+  const half = await s.page.inputValue('[data-vrep="half"]'), kept = d['careStats/council-' + half] || {};
+  check(/more visits to hospital/.test(kept.well || '') && kept.fuel === 1500 && /two more drivers/.test(kept.ask || '') && kept.hard === undefined, 'what is typed in the Council report saves by itself, box by box' + JSON.stringify(await s.denied()));
+  check(/Saved\./.test(await s.page.textContent('#v-council-saved')) && await s.page.inputValue('[data-vrep="ask"]') === 'Made-up: two more drivers.', '… says so, and leaves the words where they are');
+  const other = (await s.page.locator('[data-vrep="half"] option').evaluateAll(o => o.map(x => x.value))).find(x => x !== half);
+  await s.page.selectOption('[data-vrep="half"]', other); await s.page.waitForTimeout(900);
+  check(await s.page.inputValue('[data-vrep="well"]') === '', 'another half-year has its own boxes');
+  // Count again: the difference first, then the save, then Undo
+  const tally0 = JSON.stringify(d['careTally/' + ym].n);
+  await s.page.click('[data-act="visits:recount"]'); await s.page.waitForSelector('[data-act="visits:recountgo"]', { timeout: 8000 }).catch(() => {}); t = await s.page.textContent('#modal'); await shot(s, 'recount');
+  check(/Count again/.test(t) && /Before/.test(t) && /Counted now/.test(t) && /Use the new counts/.test(t) && await wide(s), 'Count again shows the counts before and now, and fits at 390 px');
+  check(JSON.stringify((await s.docsNow())['careTally/' + ym].n) === tally0, '… and nothing is changed yet');
+  await s.page.click('[data-act="visits:recountgo"]'); await s.page.waitForSelector('#v-undo [data-v-undo]', { timeout: 8000 }).catch(() => {}); let d6 = await s.docsNow();
+  const n6 = Object.keys(d6).filter(k => /^visits\//.test(k) && d6[k].ym === ym && !d6[k].void).length, sum6 = Object.values(d6['careTally/' + ym].n).reduce((a, b) => a + b, 0);
+  check(sum6 === n6 && JSON.stringify(d6['careTally/' + ym].n) !== tally0, 'Use the new counts puts the month right (' + sum6 + ' of ' + n6 + ' visits)' + JSON.stringify(await s.denied()));
+  await s.page.click('#v-undo [data-v-undo]'); await s.page.waitForTimeout(900); d6 = await s.docsNow();
+  check(Object.keys(d6['careTally/' + ym].n).every(k => d6['careTally/' + ym].n[k] === JSON.parse(tally0)[k]), '… and Undo puts it back');
   check(!s.errs.length, 'no errors on the reports' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+  s = await session('thandi.mokoena@example.com', d, phone); await s.go('visits/reports'); await s.page.waitForTimeout(1200);
+  check(/more visits to hospital/.test(await s.page.inputValue('[data-vrep="well"]')) && await s.page.inputValue('[data-vrep="fuel"]') === '1500', 'the Council report’s boxes are there for the pastor, on another phone');
   await s.close();
 
   // a visitor and a Care Group leader get none of it

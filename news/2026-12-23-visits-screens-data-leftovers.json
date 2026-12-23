@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-23",
+  "who": ["pastor"],
+  "app": "visits",
+  "text": {
+    "en": "Pastoral care → Reports: what you type in the Council report is now kept, and Count again puts a month’s visit counts right.",
+    "af": "Pastorale sorg → Verslae: wat jy in die Raadsverslag tik, word nou bewaar, en Tel weer stel ’n maand se besoektellings reg.",
+    "zu": "Ukwelusa → Imibiko: okubhala embikweni woMkhandlu manje kuyagcinwa, futhi u-Bala futhi ulungisa izibalo zokuvakasha zenyanga.",
+    "xh": "Ukwalusa → Iingxelo: oko ukubhala kwingxelo yeBhunga ngoku kuyagcinwa, yaye u-Bala kwakhona ulungisa amanani otyelelo enyanga.",
+    "st": "Tlhokomelo ya boruti → Ditlaleho: seo o se ngolang tlalehong ya Lekgotla jwale se a bolokwa, mme Bala hape e lokisa dipalo tsa diketelo tsa kgwedi."
+  }
+}

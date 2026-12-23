@@ -104,6 +104,57 @@ module.exports = async function (ctx) {
   check((tal.n || {}).visit === 3 && (tal.n || {}).call === 1 && Object.keys(last).length >= 2, 'the counts only ever go up by one, and keep every household’s last visit');
   await s.close();
 
+  // Step visits-screens-data-leftovers: a visit counts under the household; the date never goes back; Count again; the Council report's boxes;
+  // who leads a Care Group, on each phone. On a copy of the records, so the checks further down start from the same ones as before
+  const D2 = JSON.parse(JSON.stringify(d)), ym0 = today.slice(0, 7), dayN = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  D2['people/p11'] = Object.assign({}, D2['people/p11'], { familyId: 'famTest' });   // nobody has visited p11 yet
+  s = await session('thandi.mokoena@example.com', D2); await s.go('home');
+  r = await run(s, async a => {
+    const wait = () => new Promise(x => setTimeout(x, 700)), id = await Store.visitSave({ pid: 'p11', day: a[0], kind: 'visit', where: 'home' }, null, null); await wait();
+    await Store.visitSave({ pid: 'p11', day: a[1], kind: 'call', where: 'phone' }, null, null); await wait(); return id;
+  }, [today, dayN(-3)]);
+  let D3 = await s.docsNow();
+  check(D3['visits/' + r].hh === 'famTest' && D3['careTally/last'].h.famTest === today, 'a visit counts under the person’s household (familyId), and a visit recorded late doesn’t put the last date back');
+  // the counts have drifted; a mistake was counted
+  const drift = await run(s, async a => {
+    const db = window.firebase.firestore(), wait = ms => new Promise(x => setTimeout(x, ms)), h = async () => (await db.doc('careTally/last').get()).data().h, t = async () => (await db.doc('careTally/' + a[0]).get()).data();
+    await Store.visitVoid(a[1], 'the wrong person'); await wait(300);
+    await db.doc('careTally/' + a[0]).update({ 'n.visit': 40 });
+    const c = await Store.careRecount(a[0]), was = await t(), wasH = await h();
+    await Store.careRecountSave(c); const now = await t(), nowH = await h();
+    const again = await Store.careRecount(a[0]);
+    await Store.careRecountUndo(c); const back = await t(), backH = await h();
+    // someone records a visit between the count and the save
+    const c2 = await Store.careRecount(a[0]); await Store.visitSave({ pid: 'p24', day: a[2], kind: 'prayer', where: 'home' }, null, null); await wait(700);
+    const moved = await Store.careRecountSave(c2).then(() => 'saved', e => e.code);
+    return { c, was, now, nowH, same: again.same, back, wasH, backH, moved, prayer: (await t()).n.prayer };
+  }, [ym0, r, today]);
+  const real = Object.keys(D3).filter(k => /^visits\//.test(k) && D3[k].day.slice(0, 7) === ym0 && !D3[k].void && k !== 'visits/' + r).map(k => D3[k]), kinds = {}; real.forEach(v => { kinds[v.kind] = (kinds[v.kind] || 0) + 1; });
+  const sorted = o => JSON.stringify(Object.keys(o || {}).sort().map(k => [k, o[k]]));
+  check(drift.c && drift.c.same === false && drift.was.n.visit === 40 && sorted(drift.now.n) === sorted(kinds), 'Count again works the month’s counts out from its visits, without the mistake' + (drift.c ? '' : ': ' + drift));
+  check(drift.nowH && drift.nowH.famTest === dayN(-3) && drift.wasH.famTest === today, '… and the household’s last visit is the one before the mistake: ' + JSON.stringify((drift.nowH || {}).famTest));
+  check(drift.same === true, '… counted once more, nothing needs changing');
+  check(drift.back && drift.back.n.visit === 40 && sorted(drift.backH) === sorted(drift.wasH), '… and Undo puts the counts and the dates back');
+  check(drift.moved === 'moved' && drift.prayer >= 1, 'a visit recorded while counting is never lost: the save is refused, to be counted again');
+  // Church health on a pastor’s phone: the list as the rules read it, compared with the Care Groups
+  r = await run(s, async () => {
+    const wait = ms => new Promise(x => setTimeout(x, ms)), n = () => (VisitsOverview.healthLines().find(l => l.id === 'careLeads') || {}).n || 0;
+    await Store.careLeadsSync(); await wait(500); const right = n(), list = Store.careWho().careLeads.join();
+    await window.firebase.firestore().doc('settings/careLeads').set({ ids: ['p20'].concat(list.split(',')), updatedAt: 'x' }); for (let i = 0; i < 40 && !n(); i++) await wait(100);
+    return JSON.stringify([right, n()]);
+  });
+  check(r === '[0,1]', 'Church health counts a Care Group leaders’ list that is wrong, and nothing when it is right: ' + r);
+  check(!s.errs.length, 'no errors' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+  for (const [who, want] of [['johan.vandermerwe@example.com', true], ['megan.smith@example.com', false], ['tim.jacobs@example.com', null]]) {
+    s = await session(who, D2); await s.go('home');
+    r = await run(s, async a => JSON.stringify([Visits.leader(Store.careWho()), await Store.careRecount(a).then(() => 'yes', e => e.code), (VisitsOverview.healthLines().find(l => l.id === 'careLeads') || {}).n || 0]), ym0);
+    const got = JSON.parse(/^\[/.test(r) ? r : '[]');
+    if (want === null) check(got[1] === 'yes' && got[2] === 0, 'the coordinator may count again, and isn’t told of leaders their phone can’t compare: ' + r);
+    else check(got[0] === want && got[1] === 'permission-denied', (want ? 'a Care Group leader’s own phone knows they lead one' : 'a visitor’s phone doesn’t take them for a Care Group leader') + ', and it can’t count again: ' + r);
+    await s.close();
+  }
+
   // Closing as declined (Pieter, a pastor): the consent becomes "no" in the same write; for a current member (Anja) only after the pastor
   // confirms; for someone who has left (David, marked as left here) at once. Their records go 30 days on.
   d['people/p18'] = Object.assign({}, d['people/p18'], { active: false, category: 'Former member' });

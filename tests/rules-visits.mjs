@@ -222,6 +222,20 @@ export default async function (x) {
     await cannot(vis.doc('careTally/' + ym).update({ v: 'v2', 'n.visit': inc(1), 'by.p90': inc(1) }));                    // someone else's visit
     await cannot(vis.doc('careTally/' + ym).update({ v: 'v3', 'n.visit': inc(2), 'by.p92': inc(2) }));                    // one at a time
     await can(vis.doc('careTally/last').update({ v: 't1', 'h.hp102': today }));
+    // Count again (Store.careRecount): the team reads a month's visits, or a household's, and may write any count; nobody else
+    await can(list(coord, 'visits', ['ym', '==', ym])); await can(list(pastor, 'visits', ['hh', 'in', ['hp102', 'p102']]));
+    for (const db of [vis, lead, sec, council]) await cannot(list(db, 'visits', ['hh', 'in', ['hp102', 'p102']]));
+    await can(coord.doc('careTally/' + ym).set({ v: 't1', n: { visit: 2 }, by: { p92: 2 } })); await can(coord.doc('careTally/last').update({ v: 't1', 'h.hp102': '2026-01-02' }));
+    await can(pastor.doc('careTally/last').update({ v: 't1', 'h.hp102': del() }));
+    for (const db of [vis, lead, council]) await cannot(db.doc('careTally/' + ym).set({ v: 'v3', n: {}, by: {} }));
+    // The Council report's three boxes and the fuel fund figure (Store.careCouncilSave), kept as a record of their own
+    await can(coord.doc('careStats/council-2026-2').set({ from: '2026-07', to: '2026-12', well: 'Made-up' }, { merge: true }));
+    await can(pastor.doc('careStats/council-2026-2').set({ fuel: 1500 }, { merge: true })); await can(pastor.doc('careStats/council-2026-2').set({ fuel: del() }, { merge: true }));
+    await cannot(coord.doc('careStats/council-2026-2').set({ fuel: 'Ida Ill' }, { merge: true })); await cannot(coord.doc('careStats/council-2026-2').set({ ask: 'x'.repeat(601) }, { merge: true }));
+    for (const db of [vis, lead, sec, council]) await cannot(db.doc('careStats/council-2026-2').set({ well: 'Changed' }, { merge: true }));
+    await can(get(council, 'careStats/council-2026-2')); await cannot(get(vis, 'careStats/council-2026-2'));
+    // Every Care Group leader's list: read by anyone signed in, as before (a pastor's phone compares it for Church health)
+    await can(get(pastor, 'settings/careLeads'));
   });
 
   await t('pastoral care: the robot reads the timetables, the flags and its own notes – nothing else; one address at a time', async () => {

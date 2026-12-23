@@ -2,12 +2,13 @@
  * the names at care levels 1 and 2, the team's load and any problems; saved by Store.careMonthSave as careMonth with names and careStats with numbers only),
  * the Council report (every six months, beside the six before) and the Yearly report: totals only, no names, printed or downloaded as a PDF.
  * The sums are Visits.measures / statsOf / council / yearly (js/visits.js); the page reads the 12 careStats months it needs and nothing else.
- * Who may open it: Hub.can('visits.totals'). The three boxes of the Council report and the fuel fund figure are typed in and are not stored
- * (Store has no way to save them: see docs/architecture/handover/visits-screens-opus.md). */
+ * Who may open it: Hub.can('visits.totals'). The three boxes of the Council report and the fuel fund figure are typed in and save by themselves
+ * with that half-year (Store.careCouncilSave); only the team (pastors, the coordinator) may type in them. Count again (the team) works a month's
+ * counts out from its visits, shows the difference first, then saves it with an Undo (Store.careRecount). */
 var VisitsReports = (function () {
   'use strict';
   var H = Hub, S = Store, T = I18n.t, TN = I18n.tn, esc = H.esc, P = VisitsParts, O = VisitsOverview, G = VisitsGraphs;
-  var R = { month: '', half: '', year: '', well: '', hard: '', ask: '', fuel: '', busy: false };
+  var R = { month: '', half: '', year: '', typed: {}, count: null, busy: false };   // typed: { half: { box: what was typed and is not saved yet } }
 
   function st() { return S.settings() || {}; }
   function ymNow() { return P.day().slice(0, 7); }
@@ -81,7 +82,7 @@ var VisitsReports = (function () {
   function summarySection() {
     var ym = month(), sum = O.doc('careMonth/' + ym), opts = [0, 1, 2, 3, 4, 5].map(function (i) { var m = addM(ymNow(), -i); return '<option value="' + m + '"' + (m === ym ? ' selected' : '') + '>' + esc(monthName(m)) + '</option>'; }).join('');
     var head = '<div class="v-rep-head"><div><h2>' + esc(T('Monthly summary')) + '</h2><p class="hint">' + esc(T('The coordinator prepares it by the 10th. It works out the seven measures from the care list, then keeps it.')) + '</p></div>' +
-      '<div class="btns"><select data-vrep="month" data-plain aria-label="' + esc(T('Month')) + '">' + opts + '</select><button type="button" class="btn primary" data-act="visits:prep"' + (R.busy ? ' disabled' : '') + '>' + P.ico('check', 16) + esc(T('Prepare this month’s summary')) + '</button></div></div>';
+      '<div class="btns"><select data-vrep="month" data-plain aria-label="' + esc(T('Month')) + '">' + opts + '</select>' + (team() ? '<button type="button" class="btn" data-act="visits:recount">' + esc(T('Count again')) + '</button>' : '') + '<button type="button" class="btn primary" data-act="visits:prep"' + (R.busy ? ' disabled' : '') + '>' + P.ico('check', 16) + esc(T('Prepare this month’s summary')) + '</button></div></div>';
     if (sum === undefined) return '<section class="panel v-rep">' + head + '<p class="hint">' + esc(T('Loading…')) + '</p></section>';
     if (!sum) return '<section class="panel v-rep">' + head + '<p class="hint">' + esc(T('No summary for {month} yet.', { month: monthName(ym) })) + '</p></section>';
     var names = mayNames(), by = { 1: [], 2: [] }; (sum.names || []).forEach(function (n) { if (by[n.level]) by[n.level].push(n.name); });
@@ -91,6 +92,39 @@ var VisitsReports = (function () {
       ((sum.load || []).length ? '<h3 class="v-h3">' + esc(T('The team’s load')) + '</h3>' + G.bars((sum.load || []).map(function (x) { return { name: x.name, value: x.count, warn: (x.warn || []).length > 0 }; }).sort(function (a, b) { return b.value - a.value; })) : '') +
       '<h3 class="v-h3">' + esc(T('Problems')) + '</h3>' + ((sum.problems || []).length ? '<ul class="v-ov-list">' + sum.problems.map(function (l) { return '<li>' + P.ico('alert', 16) + '<span>' + esc(O.healthWords(l)) + '</span></li>'; }).join('') + '</ul>' : '<p class="hint">' + esc(T('None this month.')) + '</p>') +
       '<div class="btns"><button type="button" class="btn" data-act="visits:printsum">' + P.ico('check', 16) + esc(T('Print')) + '</button></div></section>';
+  }
+
+  /* ---------- Count again: the difference first, then the save, with an Undo ---------- */
+  function team() { return Visits.team(S.careWho()); }
+  function countTable(c) {
+    var add = function (o) { return Object.keys(o).reduce(function (a, k) { return a + (o[k] || 0); }, 0); };
+    var rows = Visits.KINDS.filter(function (k) { return c.was.n[k] || c.n[k]; }).map(function (k) { return [P.kindWord(k), c.was.n[k] || 0, c.n[k] || 0]; });
+    return table(rows.concat([[T('Visits, calls and prayers recorded'), add(c.was.n), add(c.n)]]), T('Before'), T('Counted now'));
+  }
+  function countDialog() {
+    var c = R.count, m = monthName(month()), body, go = false;
+    if (!c) body = '<p class="hint">' + esc(T('Counting the visits…')) + '</p>';
+    else if (c.none) body = '<p>' + esc(T('No visits are recorded for {month}, so there is nothing to count.', { month: m })) + '</p>';
+    else if (c.same) body = '<p class="note info">' + P.ico('ok', 16) + ' ' + esc(T('The counts for {month} are right. Nothing needs changing.', { month: m })) + '</p>';
+    else {
+      go = true; var days = Object.keys(c.back).length;
+      body = countTable(c) + (days ? '<p>' + esc(T('The date of the last visit is put right for some households too.')) + '</p>' : '') +
+        '<p class="hint">' + esc(T('Visits marked as a mistake are left out, and so are visits that have been deleted since.')) + '</p>' +
+        (O.doc('careMonth/' + c.ym) ? '<p class="hint">' + esc(T('Prepare this month’s summary again afterwards, so that it uses the new counts.')) + '</p>' : '');
+    }
+    H.modal(H.dialogHead(T('Count again'), m) + '<div class="dlg-body v-recount">' + body + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + esc(go ? T('Cancel') : T('Close')) + '</button>' +
+      (go ? '<button type="button" class="btn primary" data-act="visits:recountgo">' + esc(T('Use the new counts')) + '</button>' : '') + '</div>', T('Count again'));
+  }
+  function recount() {
+    var ym = month(); if (R.busy) return; R.busy = true; R.count = null; countDialog();
+    S.careRecount(ym).then(function (c) { R.busy = false; R.count = c; if (document.querySelector('.v-recount')) countDialog(); }, function (e) { R.busy = false; H.closeModal(); P.fail(e); });
+  }
+  function recountGo(el) {
+    var c = R.count; if (!c || R.busy) return; R.busy = true; el.disabled = true;
+    S.careRecountSave(c).then(function () {
+      R.busy = false; R.count = null; H.closeModal(); O.forget(); H.render();
+      P.say(T('The counts for {month} were put right.', { month: monthName(c.ym) }), function () { return S.careRecountUndo(c).then(function () { O.forget(); }); });
+    }, function (e) { R.busy = false; H.closeModal(); P.fail(e); });
   }
 
   /* ---------- Council and Yearly: totals only ---------- */
@@ -112,20 +146,40 @@ var VisitsReports = (function () {
   function counted(months) { return statsOf(months).filter(Boolean).length; }
   function councilModel() {
     var h = half(), now = halfMonths(h), before = halfMonths(halfBefore(h));
-    if (loading(now.concat(before))) return null;
+    if (loading(now.concat(before)) || O.doc(boxPath(h)) === undefined) return null;
     var c = Visits.council(statsOf(now).filter(Boolean), statsOf(before).filter(Boolean));
     return { h: h, c: c, rows: rowsFor(c.now, c.before), n: counted(now), nb: counted(before) };
   }
-  function box(k, label, hint) { return P.field(label, '<textarea rows="3" maxlength="600" data-vrep="' + k + '">' + esc(R[k]) + '</textarea>', '', hint); }
+  /* The boxes typed in: what is typed and not saved yet, otherwise what is kept with the half-year. Offline they can only be read: what is
+   * kept may not have reached this phone, and typing would replace words nobody can see. */
+  function boxPath(h) { return 'careStats/council-' + h; }
+  function boxOf(h, k) { var t = (R.typed[h] || {})[k], d = O.doc(boxPath(h)) || {}; return t !== undefined ? t : d[k] === undefined ? '' : String(d[k]); }
+  function mayType() { return team() && !S.offline(); }
+  function box(k, label) { return P.field(label, '<textarea rows="3" maxlength="600" data-vrep="' + k + '"' + (mayType() ? '' : ' readonly') + '>' + esc(boxOf(half(), k)) + '</textarea>'); }
+  var boxTimer = 0;
+  function typed(k, v) { var h = half(); (R.typed[h] = R.typed[h] || {})[k] = v; boxSaid(''); clearTimeout(boxTimer); boxTimer = setTimeout(boxSave, 800); }
+  function boxSaid(words) { var el = document.getElementById('v-council-saved'); if (el) el.textContent = words; }
+  function boxSave() {
+    clearTimeout(boxTimer);
+    Object.keys(R.typed).forEach(function (h) {
+      var sent = Object.assign({}, R.typed[h]); if (!Object.keys(sent).length) return;
+      S.careCouncilSave(h, sent).then(function () {
+        O.put(boxPath(h), Object.assign({}, O.doc(boxPath(h)) || {}, sent));
+        Object.keys(sent).forEach(function (k) { if (R.typed[h][k] === sent[k]) delete R.typed[h][k]; });   // typed on since: kept until its own save
+        if (!Object.keys(R.typed[h]).length) boxSaid(T('Saved.'));
+      }, P.fail);
+    });
+  }
   function councilSection() {
     var h = half(), m = councilModel(), opts = halves().map(function (x) { return '<option value="' + x + '"' + (x === h ? ' selected' : '') + '>' + esc(halfName(x)) + '</option>'; }).join('');
     var head = '<div class="v-rep-head"><div><h2>' + esc(T('Council report')) + '</h2><p class="hint">' + esc(T('Every six months. Totals only, with no names, beside the six months before.')) + '</p></div><div class="btns"><select data-vrep="half" data-plain aria-label="' + esc(T('Period')) + '">' + opts + '</select></div></div>';
     if (!m) return '<section class="panel v-rep">' + head + '<p class="hint">' + esc(T('Loading…')) + '</p></section>';
     return '<section class="panel v-rep">' + head + (m.n ? '' : '<p class="note info">' + P.ico('quiet', 16) + ' ' + esc(T('No monthly summaries have been prepared for this period yet. Prepare them above and the totals appear here.')) + '</p>') +
       (m.n && m.n < 6 ? '<p class="hint">' + esc(T('Only {n} of the 6 months have a summary; the others count as nothing.', { n: m.n })) + '</p>' : '') + table(m.rows, halfName(m.h), halfName(halfBefore(m.h))) +
-      '<div class="two">' + P.field(T('Fuel fund (rand)'), '<input type="number" min="0" step="1" data-vrep="fuel" value="' + esc(R.fuel) + '">', '', T('The figure from the treasurer. It is typed in, not worked out.')) + '</div>' +
+      '<div class="two">' + P.field(T('Fuel fund (rand)'), '<input type="number" min="0" step="1" data-vrep="fuel" value="' + esc(boxOf(h, 'fuel')) + '"' + (mayType() ? '' : ' readonly') + '>', '', T('The figure from the treasurer. It is typed in, not worked out.')) + '</div>' +
       '<p class="note warn v-nonames">' + P.ico('lock', 16) + ' ' + esc(T('Please leave out names and anything about one person’s health in these three boxes. Council and the congregation may read this report.')) + '</p>' +
-      box('well', T('What went well')) + box('hard', T('What is hard')) + box('ask', T('What we ask of Council'), T('Nothing here is stored. Print or download before you leave this page.')) +
+      box('well', T('What went well')) + box('hard', T('What is hard')) + box('ask', T('What we ask of Council')) +
+      (mayType() ? '<p class="hint">' + esc(T('What you type here saves by itself, with this report.')) + ' <span id="v-council-saved" aria-live="polite"></span></p>' : '') +
       '<div class="btns"><button type="button" class="btn primary" data-act="visits:council" data-v="print">' + esc(T('Print')) + '</button><button type="button" class="btn" data-act="visits:council" data-v="pdf">' + esc(T('Download as a PDF')) + '</button></div></section>';
   }
   function yearModel() {
@@ -146,8 +200,8 @@ var VisitsReports = (function () {
   function church() { return st().churchName || ''; }
   function councilBlocks(m) {
     var b = [{ h: T('Pastoral care: report to Council') }, { p: church() + ' · ' + halfName(m.h) }, { rows: m.rows, c1: halfName(m.h), c2: halfName(halfBefore(m.h)) }];
-    if (R.fuel !== '') b.push({ p: T('Fuel fund (rand)') + ': ' + R.fuel });
-    [['well', T('What went well')], ['hard', T('What is hard')], ['ask', T('What we ask of Council')]].forEach(function (x) { if (R[x[0]].trim()) b.push({ h2: x[1] }, { p: R[x[0]].trim() }); });
+    var fuel = boxOf(m.h, 'fuel'); if (fuel !== '') b.push({ p: T('Fuel fund (rand)') + ': ' + fuel });
+    [['well', T('What went well')], ['hard', T('What is hard')], ['ask', T('What we ask of Council')]].forEach(function (x) { var w = boxOf(m.h, x[0]).trim(); if (w) b.push({ h2: x[1] }, { p: w }); });
     b.push({ small: T('Totals only. No names.') + ' · Church & Trellis' });
     return b;
   }
@@ -213,6 +267,7 @@ var VisitsReports = (function () {
 
   var actions = {
     prep: function () { prepare(); },
+    recount: function () { recount(); }, recountgo: function (el) { recountGo(el); },
     printsum: function () { var s = O.doc('careMonth/' + month()); if (s) printBlocks(T('Pastoral care: summary for {month}', { month: monthName(s.ym) }), summaryBlocks(s)); },
     council: function (el) { var m = councilModel(); if (m) deliver(el.dataset.v, T('Pastoral care report to Council') + ' ' + m.h, councilBlocks(m)); },
     yearly: function (el) { var m = yearModel(); if (m) deliver(el.dataset.v, T('Pastoral care report') + ' ' + m.y, yearBlocks(m)); }
@@ -220,9 +275,9 @@ var VisitsReports = (function () {
   if (typeof document !== 'undefined') {
     document.addEventListener('change', function (ev) {
       var t = ev.target, k = t && t.getAttribute && t.getAttribute('data-vrep'); if (!k) return;
-      if (k === 'month') { R.month = t.value; H.render(); } else if (k === 'half') { R.half = t.value; H.render(); } else if (k === 'year') { R.year = t.value; H.render(); }
+      if (k === 'month') { R.month = t.value; H.render(); } else if (k === 'half') { R.half = t.value; H.render(); } else if (k === 'year') { R.year = t.value; H.render(); } else boxSave();   // leaving a box saves it at once
     });
-    document.addEventListener('input', function (ev) { var t = ev.target, k = t && t.getAttribute && t.getAttribute('data-vrep'); if (k && (k === 'well' || k === 'hard' || k === 'ask' || k === 'fuel')) R[k] = t.value; });
+    document.addEventListener('input', function (ev) { var t = ev.target, k = t && t.getAttribute && t.getAttribute('data-vrep'); if (k && (k === 'well' || k === 'hard' || k === 'ask' || k === 'fuel')) typed(k, t.value); });
   }
   return { page: page, actions: actions, pdf: pdf, councilBlocks: councilBlocks, summaryBlocks: summaryBlocks, measureRows: measureRows, defaultMonth: defaultMonth, halves: halves };
 })();

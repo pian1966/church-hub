@@ -554,7 +554,7 @@ I18n.rows([
   ["What went well", "Wat goed gegaan het", "Okuhambe kahle", "Okuhambe kakuhle"],
   ["What is hard", "Wat moeilik is", "Okunzima", "Okunzima"],
   ["What we ask of Council", "Wat ons van die Raad vra", "Esikucela kuMkhandlu", "Esikucela kwiBhunga"],
-  ["Nothing here is stored. Print or download before you leave this page.", "Niks hier word gestoor nie. Druk of laai af voordat jy hierdie bladsy verlaat.", "Akukho okugcinwayo lapha. Phrinta noma ulande ngaphambi kokuba uphume kuleli khasi.", "Akukho nto igcinwayo apha. Printa okanye ukhuphele phambi kokuba uphume kweli phepha."],
+  ["What you type here saves by itself, with this report.", "Wat jy hier tik, stoor vanself saam met hierdie verslag.", "Okubhala lapha kuyazigcina, kanye nalo mbiko.", "Okubhala apha kuzigcina ngokwako, kunye nale ngxelo."],   // needs a fluent speaker
   ["Download as a PDF", "Laai af as PDF", "Landa njenge-PDF", "Khuphela njenge-PDF"],
   ["Yearly report", "Jaarverslag", "Umbiko wonyaka", "Ingxelo yonyaka"],
   ["The year’s totals only: no names, and no people by care level.", "Net die jaar se totale: geen name nie, en geen mense volgens sorgvlak nie.", "Izibalo zonyaka kuphela: awekho amagama, futhi akukho bantu ngezinga lokunakekelwa.", "Amanani onyaka kuphela: akukho magama, kwaye akukho bantu ngenqanaba lokhathalelo."],
@@ -568,6 +568,17 @@ I18n.rows([
   ["Pastoral care report to Council", "Pastorale sorg verslag aan die Raad", "Umbiko wokwelusa oya kuMkhandlu", "Ingxelo yokwalusa eya kwiBhunga"],
   ["Pastoral care report", "Pastorale sorg verslag", "Umbiko wokwelusa", "Ingxelo yokwalusa"],
   ["Counting your visits…","Besig om jou besoeke te tel…","Kubalwa ukuvakasha kwakho…","Kubalwa utyelelo lwakho…"],
+  ["Before", "Voorheen", "Ngaphambili", "Ngaphambili"],   // needs a fluent speaker
+  ["Counted now", "Nou getel", "Okubalwe manje", "Okubalwe ngoku"],   // needs a fluent speaker
+  ["Counting the visits…", "Besig om die besoeke te tel…", "Kubalwa ukuvakasha…", "Kubalwa utyelelo…"],   // needs a fluent speaker
+  ["No visits are recorded for {month}, so there is nothing to count.", "Geen besoeke is vir {month} aangeteken nie, so daar is niks om te tel nie.", "Akukho ukuvakasha okubhalwe phansi ngo-{month}, ngakho akukho okuzobalwa.", "Akukho lutyelelo lubhaliweyo ngo-{month}, ngoko akukho nto yokubalwa."],   // needs a fluent speaker
+  ["The counts for {month} are right. Nothing needs changing.", "Die tellings vir {month} is reg. Niks hoef te verander nie.", "Izibalo zika-{month} zilungile. Akukho okudinga ukushintshwa.", "Amanani ka-{month} alungile. Akukho nto ifuna ukutshintshwa."],   // needs a fluent speaker
+  ["The date of the last visit is put right for some households too.", "Die datum van die laaste besoek word ook vir sommige huishoudings reggestel.", "Usuku lokuvakasha kokugcina luyalungiswa nakweminye imizi.", "Umhla wotyelelo lokugqibela uyalungiswa nakwamanye amakhaya."],   // needs a fluent speaker
+  ["Visits marked as a mistake are left out, and so are visits that have been deleted since.", "Besoeke wat as ’n fout gemerk is, word uitgelaat, en so ook besoeke wat intussen uitgevee is.", "Ukuvakasha okumakwe njengephutha akubalwa, kanjalo nokuvakasha osekususiwe.", "Utyelelo olumakishwe njengempazamo alubalwa, kwanotyelelo oselucinyiwe."],   // needs a fluent speaker
+  ["Prepare this month’s summary again afterwards, so that it uses the new counts.", "Berei hierdie maand se opsomming daarna weer voor, sodat dit die nuwe tellings gebruik.", "Phinda ulungiselele isifinyezo salenyanga ngemva kwalokho, ukuze sisebenzise izibalo ezintsha.", "Phinda ulungiselele ushwankathelo lwale nyanga emva koko, ukuze lusebenzise amanani amatsha."],   // needs a fluent speaker
+  ["Use the new counts", "Gebruik die nuwe tellings", "Sebenzisa izibalo ezintsha", "Sebenzisa amanani amatsha"],   // needs a fluent speaker
+  ["The counts for {month} were put right.", "Die tellings vir {month} is reggestel.", "Izibalo zika-{month} zilungisiwe.", "Amanani ka-{month} alungisiwe."],   // needs a fluent speaker
+  ["Someone recorded a visit while you were counting. Please count again.", "Iemand het ’n besoek aangeteken terwyl jy getel het. Tel asseblief weer.", "Kukhona obhale ukuvakasha ngenkathi ubala. Sicela ubale futhi.", "Kukho umntu obhale utyelelo ngelixa ubala. Nceda ubale kwakhona."],   // needs a fluent speaker
   ["Counted from the visits you recorded this month. Change them if they are not right.","Getel uit die besoeke wat jy hierdie maand aangeteken het. Verander dit as dit nie reg is nie.","Kubalwe ekuvakasheni okubhalile kule nyanga. Kuguqule uma kungalungile.","Kubalwe kutyelelo olubhalileyo kule nyanga. Lutshintshe ukuba alulunganga."],
   ["Your visits could not be counted just now. Please type them in.","Jou besoeke kon nie nou getel word nie. Tik dit asseblief in.","Ukuvakasha kwakho akukwazanga ukubalwa manje. Sicela ukuthayiphe.","Utyelelo lwakho alukwazanga ukubalwa ngoku. Nceda uluchwetheze."],
   ["As you sent them. Count again if you have recorded more visits since.","Soos jy dit gestuur het. Tel weer as jy sedertdien meer besoeke aangeteken het.","Njengoba ukuthumele. Bala futhi uma usubhale okunye ukuvakasha kusukela lapho.","Njengoko uzithumeleyo. Bala kwakhona ukuba ubhale olunye utyelelo ukusukela ngoko."],

@@ -27,7 +27,7 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 - ⬜ Check the parents/guardians of each child (Home to-do)
 - ⬜ Fill in Leave → Settings (terms, allowances) and mark staff; try Leave alongside the old Leave Manager
 - ⬜ Trial the Leave Manager import, compare balances, then re-import at switch-over and retire Leave Manager (archive the sheet)
-- ⬜ Leave Manager check (0.160.9, PR waiting for the Architect's read): the owner shares the Sheet with the service account as a Viewer, confirms the
+- ⬜ Leave Manager check (0.160.9, merged; says so when it is waiting since 0.162.3): the owner shares the Sheet with the service account as a Viewer, confirms the
   secrets `LEAVE_SHEET_ROBOT_KEY` and `LEAVE_SHEET_ID`, an Administrator opens Church & Trellis once (so the robot's card is written), then **Run workflow**
   on **Leave Manager check**; once the noise level is known, consider flagging different dates, status or balances for matched bookings. Retire it at
   switch-over (`docs/ELVANTO-ROBOT.md` step 6)

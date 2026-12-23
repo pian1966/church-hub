@@ -526,8 +526,11 @@ once a day while both are in use. From the Sheet it reads the Requests and Staff
 `leaveRequests`** (Architect's read, 21 Dec 2026): it reads `leaveCheck/open`, Church & Trellis's open bookings as
 `id|personId|kind|start|end|status|asked` (`LeaveCheck.openList`; Approved or Pending, ending today or later, at most 300, soonest-ending
 first), kept by Administrators' and the Rector's apps (`Store` `syncLeaveOpen`: after everyone's leave loads or changes, when the list
-differs, and once a church day; its `_at` is the database's time). A Leave Manager booking asked on the list's day or later isn't judged
-that run, and a list more than 3 days old isn't compared at all. It flags only bookings in one system and not the other – open
+differs, and once a church day; its `_at` is the database's time; since 0.162.3 only while everyone's leave stands as the database itself
+has confirmed it – `follow`, `fromServer` – never from the device's kept copy, and not again after a `permission-denied` until the app is
+next opened). A Leave Manager booking asked on the list's day or later isn't judged
+that run, and a list more than 3 days old isn't compared at all: the robot then waits, and emails the same people so, with only the number
+of days, on the first such day and every 7th after (`LeaveCheck.waitMail`). It flags only bookings in one system and not the other – open
 (Approved, or Pending more than 3 days), not finished, same person, same kind of leave, overlapping dates or the same id, compared in
 their coded form (`LeaveCheck.code`). People are matched by email using `leaveCheck/card` (staff and who to tell – Administrators and the
 Rector – kept by Administrators' apps, `Store` `syncLeaveCard`); staff who can't be matched are counted apart. The result

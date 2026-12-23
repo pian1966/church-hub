@@ -112,6 +112,35 @@ module.exports = async function (ctx) {
   for (let i = 0; i < 24 && !((docs = await s.docsNow())['leaveCheck/open']); i++) await s.page.waitForTimeout(500);   // everyone's leave arrives a moment after the page
   check(Array.isArray((docs['leaveCheck/open'] || {}).list) && docs['leaveCheck/open'].list.map(x => x.split('|')[0]).sort().join() === lcWant.join(), 'the Rector’s app keeps the same list of open bookings');
   await finish(s);
+  // Only from what the database itself has confirmed: a phone that starts from its own kept copy (days old, perhaps) writes nothing until then –
+  // and does write once the database has confirmed it, also when nothing has changed. For an Administrator, and for the Rector.
+  const reopen = async (s, prep, arg) => { await s.page.addInitScript(prep, arg); await s.page.reload(); await s.page.waitForSelector('main h1', { timeout: 8000 }); };
+  for (const [who, seed, what] of [['linda.pillay@example.com', lcSeed, 'an Administrator'], ['thandi.mokoena@example.com', lcRector, 'the Rector']]) {
+    s = await session(who, seed);
+    await reopen(s, () => { window.__fake.fromCache = /^leaveRequests$/; }); await s.page.waitForTimeout(5000); await s.settle();
+    const early = (await s.docsNow())['leaveCheck/open'];
+    await s.page.evaluate(() => window.__fake.confirm()); await s.page.waitForTimeout(2200); await s.settle();
+    const late = (await s.docsNow())['leaveCheck/open'];
+    check(!early && !!late && late.list.map(x => x.split('|')[0]).sort().join() === lcWant.join(),
+      'while everyone’s leave is only this device’s own copy, ' + what + '’s app writes no list; once the database confirms it, with nothing changed, it does');
+    await finish(s);
+  }
+  // Refused by the database: not tried again until the app is next opened. Any other failure (the network) may be tried again
+  for (const code of ['permission-denied', 'unavailable']) {
+    s = await session('linda.pillay@example.com', lcSeed);
+    await reopen(s, code => {
+      const fs = firebase.firestore(), doc = fs.doc; window.__openTries = 0;
+      fs.doc = p => { const d = doc(p); if (p === 'leaveCheck/open') d.set = () => { window.__openTries++; return Promise.reject(Object.assign(new Error('refused'), { code })); }; return d; };
+    }, code);
+    const tries = () => s.page.evaluate(() => window.__openTries), nudge = () => s.page.evaluate(id => { window.__fake.docs['leaveRequests/' + id].end = '2031-12-0' + (1 + window.__openTries); window.__fake.redeliver(); }, lcReq);
+    for (let i = 0; i < 24 && !(await tries()); i++) await s.page.waitForTimeout(500);
+    const first = await tries();
+    await nudge(); await s.page.waitForTimeout(2200); await nudge(); await s.page.waitForTimeout(2200);
+    const after = await tries();
+    check(code === 'permission-denied' ? first === 1 && after === 1 : first >= 1 && after > first,
+      code === 'permission-denied' ? 'the database refuses the list: it is tried once, not again at every refresh' : '…but after any other failure it is tried again' + ' (' + first + ', ' + after + ')');
+    await finish(s);
+  }
   // When everything matches there is still a way in; when the robot has stopped, Administrators are told
   const lcQuiet = JSON.parse(JSON.stringify(lcSeed)); lcQuiet['leaveCheck/result'] = Object.assign({}, lcSeed['leaveCheck/result'], { n: 0, lmOnly: [], ctOnly: [], lmStaffOut: [] });
   s = await session('linda.pillay@example.com', lcQuiet); await s.go('leave/away');
@@ -126,6 +155,7 @@ module.exports = async function (ctx) {
     'the robot hasn’t run for 5 days: Home’s To do says since when (not the old count)');
   await s.go('leave/check');
   check((await s.text()).includes('GitHub → Actions → Leave Manager check'), '…and the screen says where to look');
+  check((await s.text()).includes('It also waits when no Administrator or the Senior Pastor has opened Church & Trellis for more than 3 days – it then starts again by itself the next morning.'), '…and the likeliest reason: nobody who keeps the list has opened the app');
   await finish(s);
   const lcNone = seedDocs(); delete lcNone['leaveCheck/result'];
   s = await session('linda.pillay@example.com', lcNone); await s.go('leave/away');

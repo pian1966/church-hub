@@ -67,6 +67,13 @@ ok(C.count(rec, TODAY) === 6 && C.count(rec, '2027-03-11') === 6 && C.count(rec,
   'told about only while the result is from the last 3 days (a robot that stopped doesn’t nag with an old count)');
 ok(!C.stale(rec, '2027-03-10') && C.stale(rec, '2027-03-11') && !C.stale(null, TODAY), 'a result 3 or more days old means the robot has stopped (Administrators get a To do line)');
 ok(!C.openStale('2027-03-05', TODAY) && C.openStale('2027-03-04', TODAY) && C.openStale('', TODAY), 'Church & Trellis’s list is too old to compare when it is more than 3 days old, or has no day');
+{
+  const ago = n => C.addDays(TODAY, -n);
+  ok(C.waitMail(ago(4), TODAY) && C.waitMail(ago(11), TODAY) && C.waitMail(ago(18), TODAY), 'the email that the check is waiting is due on the first day it waits (the list 4 days old), then every 7th (11, 18)');
+  ok(!C.waitMail(ago(3), TODAY) && !C.waitMail(ago(5), TODAY) && !C.waitMail(ago(10), TODAY) && !C.waitMail(ago(0), TODAY), '… not while the list is fresh enough (3 days), nor on the days between (5, 10)');
+  ok(!C.waitMail('', TODAY) && !C.waitMail(undefined, TODAY) && !C.waitMail('soon', TODAY) && !C.waitMail(C.addDays(TODAY, 2), TODAY), '… and never for a list with no day');
+  ok(C.openAge(ago(4), TODAY) === 4 && C.openAge(TODAY, TODAY) === 0 && C.openAge('', TODAY) === -1 && C.openAge('2027-02-26', '2027-03-08') === 10, 'how many days old the list is (-1 when it has no day)');
+}
 ok(C.churchDay(Date.UTC(2027, 2, 7, 22, 30)) === '2027-03-08' && C.churchDay(Date.UTC(2027, 2, 7, 21, 30)) === '2027-03-07', 'the church’s day is South Africa’s (UTC+2)');
 
 console.log('Church & Trellis’s open bookings for the robot (leaveCheck/open)');
@@ -130,6 +137,9 @@ ok(!/auth\/drive|auth\/spreadsheets['"]/.test(src), '… and never for Drive or 
 const mt = M.mailText(3, 'St Example’s');
 ok(/^3 leave bookings don’t match between Leave Manager and Church & Trellis\./.test(mt.text) && /#\/leave\/check/.test(mt.text) && /St Example’s/.test(mt.subject), 'the email: a count and where to look');
 ok(/^1 leave booking doesn’t/.test(M.mailText(1, '').text), '… one booking reads as one');
+const wt = M.waitText(11, 'St Example’s');
+ok(wt.subject === mt.subject && /^The Leave Manager check is waiting\. /.test(wt.text) && /None of them has opened it for 11 days/.test(wt.text) && /starts again by itself the next morning/.test(wt.text) &&
+  (wt.text.match(/\d+/g) || []).join() === '11' && wt.text.split('\n').pop() === mt.text.split('\n').pop(), 'the email while it waits: the same subject and closing line; its only number is how many days');
 const fs1 = M.fromSheet({
   Requests: [['ID', 'Submitted', 'Staff ID', 'Type', 'Start', 'End', 'Status'], ['LR1', 46450.4, 'S1', 'SL', 46454, 46455, 'Approved']],
   Staff: [['ID', 'Email'], ['S1', 'Thandi@Example.org'], ['', 'nobody@example.org']]
@@ -233,7 +243,7 @@ function reset(o) {
   put('settings/church', Object.assign({ churchName: 'St Example’s', modules: {} }, o.st));
   if (!o.noCard) put('leaveCheck/card', { staff: [{ id: 'p02', email: 'bongani@example.org' }, { id: 'p01', email: 'thandi@example.org' }],
     tell: [{ id: 'p01', email: 'thandi@example.org' }, { id: 'p03', email: 'rector@example.org' }, { id: 'p09', email: 'Rector@example.org' }], updatedAt: 'x' });
-  if (!o.noOpen) put('leaveCheck/open', { list: C.openList(o.ct || CT_LEAVE, TODAY), updatedAt: 'x', _at: o.openAt || '2027-03-08T04:30:00.000Z' });
+  if (!o.noOpen) put('leaveCheck/open', Object.assign({ list: C.openList(o.ct || CT_LEAVE, TODAY), updatedAt: 'x' }, o.noAt ? {} : { _at: o.openAt || '2027-03-08T04:30:00.000Z' }));
   // The records themselves are there too – the robot just can't read them
   CT_LEAVE.forEach(r => put('leaveRequests/' + r.id, r));
   put('people/p02', { firstName: 'Bongani', lastName: 'Dlamini', email: 'bongani@example.org' });
@@ -301,8 +311,24 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(/1 Leave Manager booking was asked for since Church & Trellis’s list was last brought up to date/.test(r.stdout) && !LOG_PRIVATE.test(r.stdout), '… the log counts it, nothing more');
 
     reset({ openAt: '2027-03-04T05:00:00.000Z' }); r = await run();
-    ok(!r.err && /not compared today/.test(r.stdout) && /4 days old/.test(r.stdout) && !DB['leaveCheck/result'] && r.mails.length === 0 && asked.scope === '' && !LOG_PRIVATE.test(r.stdout),
-      'a list more than 3 days old: not compared, no result, no email, one counts-only line, and it passes');
+    // Too old to compare: nothing compared, written or asked of Google. An email that it is waiting, the first day (4) and every 7th after (11 …)
+    const waits = () => !DB['leaveCheck/result'] && asked.scope === '' && !asked.ranges.length && !LOG_PRIVATE.test(r.stdout);
+    ok(!r.err && /not compared today/.test(r.stdout) && /4 days old/.test(r.stdout) && waits(), 'a list 4 days old: not compared, no result, Google not contacted, counts only in the log, and it passes');
+    ok(r.mails.length === 2 && r.mails.map(m => m.to).sort().join() === 'rector@example.org,thandi@example.org' && /Emails: 2 sent, 0 failed/.test(r.stdout), '… one email to each address on the tell list (the same address once)');
+    ok(r.mails.every(m => /The Leave Manager check is waiting/.test(m.text) && /for 4 days/.test(m.text) && (m.text.match(/\d+/g) || []).join() === '4' && !MAIL_PRIVATE.test(m.text + m.subject) && !/booking/i.test(m.text)),
+      '… that says only that it is waiting and for how many days – never a name, a date, a kind of leave or a number of bookings');
+    reset({ openAt: '2027-03-03T05:00:00.000Z' }); r = await run();
+    ok(!r.err && /5 days old/.test(r.stdout) && r.mails.length === 0 && /No email that the check is waiting is due today/.test(r.stdout) && waits(), 'a list 5 days old: no email, and the log says none is due');
+    reset({ openAt: '2027-02-25T05:00:00.000Z' }); r = await run();
+    ok(!r.err && /11 days old/.test(r.stdout) && r.mails.length === 2 && r.mails.every(m => /for 11 days/.test(m.text)) && waits(), 'a list 11 days old: the email goes again');
+    reset({ noAt: true }); r = await run();
+    ok(!r.err && /of unknown age/.test(r.stdout) && r.mails.length === 0 && waits(), 'a list with no date: no email, the log says its age isn’t known');
+    reset({ openAt: '2027-03-04T05:00:00.000Z' }); r = await run({ FAKE_MAIL_SIGNIN: 'fail' });
+    ok(r.err && /Gmail refused/.test(r.stdout) && r.mails.length === 0 && waits(), 'waiting, and Gmail refuses the sign-in: nothing sent, the run fails so the owner hears');
+    reset({ openAt: '2027-03-04T05:00:00.000Z' }); r = await run({ FAKE_MAIL_SIGNIN: 'down' });
+    ok(!r.err && /Gmail didn’t answer/.test(r.stdout) && /due in 7 days/.test(r.stdout) && !/tried again tomorrow/.test(r.stdout) && r.mails.length === 0, '… Gmail doesn’t answer: the log says when the next one is due');
+    reset({ openAt: '2027-03-04T05:00:00.000Z' }); r = await run({ FAKE_MAIL: '', GMAIL_USER: '', GMAIL_APP_PASSWORD: '' });
+    ok(!r.err && /Email isn’t set up/.test(r.stdout) && !/note in Messages/.test(r.stdout) && waits(), '… and with email not set up, one line says so and the run passes');
     reset({ openAt: '2027-03-05T05:00:00.000Z' }); r = await run();
     ok(!r.err && !!DB['leaveCheck/result'], '… a list 3 days old is still compared');
 

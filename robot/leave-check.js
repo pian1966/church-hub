@@ -9,8 +9,9 @@
  *      Rector), kept by Administrators' apps – and leaveCheck/open – Church & Trellis's open bookings (ids, kind of leave, dates, status,
  *      the day asked; never a reason, a note or a name), kept by Administrators' and the Rector's apps. The robot can't read leave
  *      requests themselves (firestore.rules). Without the card or the list it stops: an Administrator needs to open Church & Trellis
- *      once. A list more than LeaveCheck.FRESH_DAYS days old (nobody who keeps it has opened the app since) isn't compared: nothing is
- *      written or emailed, and the log says so;
+ *      once. A list more than LeaveCheck.FRESH_DAYS days old (nobody who keeps it has opened the app since) isn't compared: Google isn't
+ *      contacted and nothing is written, and the log says so. On the first such day and every 7th day after (LeaveCheck.waitMail) the
+ *      people on the card's tell list get an email that the check is waiting, and for how many days – nothing about any booking;
  *   2. signs in to Google as a service account with read-only access to spreadsheets (scope spreadsheets.readonly – it could not change
  *      the Sheet even if it were shared as an Editor), reads the heading rows of the Leave Manager Sheet's Requests and Staff tabs, and
  *      then asks only for the nine columns the check needs: Requests – ID, Submitted, Staff ID, Type, Start, End, Status; Staff – ID,
@@ -114,6 +115,7 @@ function fromSheet(tabs) {
   };
 }
 
+const CLOSING = 'You are getting this email because you look after staff leave at church. These emails stop when Leave Manager is switched off.';
 /** The email: a count and where to look. Never a name, a date or the kind of leave. */
 function mailText(n, church) {
   const T = words('en');
@@ -121,8 +123,36 @@ function mailText(n, church) {
     : T('{n} leave bookings don’t match between Leave Manager and Church & Trellis', { n });
   const subject = T('Leave Manager check') + (church ? ' – ' + church : '');
   const text = line + '.\n\n' + T('Please open Church & Trellis to see which: Leave → Leave Manager check.') + '\n' + SITE + '#/leave/check' +
-    '\n\n' + (church || '') + '\n\n' + T('You are getting this email because you look after staff leave at church. These emails stop when Leave Manager is switched off.');
+    '\n\n' + (church || '') + '\n\n' + T(CLOSING);
   return { subject, text };
+}
+/** The email on the days it says the check is waiting (LeaveCheck.waitMail): only for how many days – never a name, a date, a kind of leave or a count. */
+function waitText(days, church) {
+  const T = words('en');
+  const subject = T('Leave Manager check') + (church ? ' – ' + church : '');
+  const text = T('The Leave Manager check is waiting.') + ' ' +
+    T('It compares Leave Manager with a list that Church & Trellis brings up to date whenever an Administrator or the Senior Pastor has the app open. None of them has opened it for {n} days, so nothing has been compared since.', { n: days }) +
+    '\n\n' + T('Please open Church & Trellis – the check starts again by itself the next morning.') + '\n' + SITE +
+    '\n\n' + (church || '') + '\n\n' + T(CLOSING);
+  return { subject, text };
+}
+
+/** Emails everyone on the card's tell list (each address once). Returns { sent, failed, tell, noMail: email isn't set up, check: mailSignIn's answer }. */
+async function emailAll(card, msg, church) {
+  const tell = (Array.isArray(card.tell) ? card.tell : []).map(x => String((x && x.email) || '').trim().toLowerCase()).filter((e, i, a) => e && a.indexOf(e) === i);
+  const out = { sent: 0, failed: 0, tell, noMail: false, check: '' };
+  if (!(process.env.FAKE_MAIL || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD))) { out.noMail = true; return out; }
+  out.check = await mailSignIn();
+  if (out.check === 'ok') for (const to of tell) { try { await sendMail(to, msg.subject, msg.text, process.env.MAIL_FROM_NAME || church || 'Church & Trellis'); out.sent++; } catch (e) { out.failed++; } }
+  return out;
+}
+/** What emailAll did, in counts, for the public log; the run fails when Gmail refused the sign-in or a send failed, so the owner hears. */
+function mailLog(m, also, again) {
+  log('Emails: ' + m.sent + ' sent, ' + m.failed + ' failed' + (m.tell.length ? '' : ' – nobody to tell: no Administrator or Rector has an email address in People') + '.');
+  if (m.noMail) log('Email isn’t set up (GMAIL_USER, GMAIL_APP_PASSWORD), so nobody was emailed' + (also || '') + '.');
+  if (m.check === 'refused') log('Gmail refused the robot’s sign-in, so no email was sent. Check the secrets GMAIL_USER and GMAIL_APP_PASSWORD (an app password, not the Gmail password itself).');
+  if (m.check === 'down') log('Gmail didn’t answer the sign-in check, so no email was sent. ' + (again || 'It is tried again tomorrow.'));
+  if (m.failed || m.check === 'refused') process.exitCode = 1;
 }
 
 async function main() {
@@ -146,9 +176,11 @@ async function main() {
   // Church & Trellis's side is as fresh as the last time an Administrator or the Rector had the app open (its _at is the database's time)
   const atMs = Date.parse(open._at || ''), ctDay = isNaN(atMs) ? '' : LeaveCheck.churchDay(atMs);
   if (LeaveCheck.openStale(ctDay, today)) {
-    const age = ctDay ? Math.round((Date.parse(today) - Date.parse(ctDay)) / 864e5) : -1;
+    const age = LeaveCheck.openAge(ctDay, today), due = LeaveCheck.waitMail(ctDay, today);   // due: the first day it waits, then every 7th
     log('::warning::Leave Manager check: not compared today – Church & Trellis’s list of open bookings is ' + (age >= 0 ? age + ' days old' : 'of unknown age') +
-      ' (more than ' + LeaveCheck.FRESH_DAYS + '), so nothing was written or emailed. It is brought up to date whenever an Administrator or the Rector opens Church & Trellis.');
+      ' (more than ' + LeaveCheck.FRESH_DAYS + '), so nothing was written' + (due ? '' : ' or emailed') + '. It is brought up to date whenever an Administrator or the Rector opens Church & Trellis.');
+    if (due) mailLog(await emailAll(card, waitText(age, church), church), '', 'If the check is still waiting, the next email is due in 7 days.');
+    else if (age >= 0) log('No email that the check is waiting is due today (it goes on the first day, then every 7th).');
     return;
   }
 
@@ -173,28 +205,13 @@ async function main() {
   await commit([setFields('leaveCheck/result', LeaveCheck.record(cmp, today, new Date(now).toISOString(), ctDay))]);
 
   // 4. Tell them
-  let sent = 0, failed = 0, noMail = false, check = '';
-  const tell = (Array.isArray(card.tell) ? card.tell : []).map(x => String((x && x.email) || '').trim().toLowerCase()).filter((e, i, a) => e && a.indexOf(e) === i);
-  if (cmp.n) {
-    if (!(process.env.FAKE_MAIL || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD))) noMail = true;
-    else {
-      check = await mailSignIn();
-      if (check === 'ok') {
-        const msg = mailText(cmp.n, church);
-        for (const to of tell) { try { await sendMail(to, msg.subject, msg.text, process.env.MAIL_FROM_NAME || church || 'Church & Trellis'); sent++; } catch (e) { failed++; } }
-      }
-    }
-  }
+  const mail = cmp.n ? await emailAll(card, mailText(cmp.n, church), church) : null;
 
   log('Leave Manager check: ' + cmp.n + (cmp.n === 1 ? ' booking doesn’t' : ' bookings don’t') + ' match (' + cmp.lmOnly.length + ' in Leave Manager only, ' + cmp.ctOnly.length +
     ' in Church & Trellis only, ' + cmp.unmatched + ' from staff who couldn’t be matched by email); compared ' + sheet.lm.length + ' Leave Manager and ' + ct.length + ' Church & Trellis bookings.');
   if (cmp.tooNew) log(cmp.tooNew + (cmp.tooNew === 1 ? ' Leave Manager booking was' : ' Leave Manager bookings were') + ' asked for since Church & Trellis’s list was last brought up to date, so ' + (cmp.tooNew === 1 ? 'it isn’t' : 'they aren’t') + ' judged until then.');
-  if (cmp.n) log('Emails: ' + sent + ' sent, ' + failed + ' failed' + (tell.length ? '' : ' – nobody to tell: no Administrator or Rector has an email address in People') + '.');
-  if (noMail) log('Email isn’t set up (GMAIL_USER, GMAIL_APP_PASSWORD), so nobody was emailed; the note in Messages still shows.');
-  if (check === 'refused') log('Gmail refused the robot’s sign-in, so no email was sent. Check the secrets GMAIL_USER and GMAIL_APP_PASSWORD (an app password, not the Gmail password itself).');
-  if (check === 'down') log('Gmail didn’t answer the sign-in check, so no email was sent. It is tried again tomorrow.');
-  if (failed || check === 'refused') process.exitCode = 1;
+  if (mail) mailLog(mail, '; the note in Messages still shows');
 }
 
 if (require.main === module) main().catch(e => { console.log('::error::Leave Manager check: ' + safe(e)); process.exit(1); });
-module.exports = { SCOPE, COLUMNS, colName, placeColumns, fromSheet, mailText };
+module.exports = { SCOPE, COLUMNS, colName, placeColumns, fromSheet, mailText, waitText };

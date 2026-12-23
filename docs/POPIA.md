@@ -862,7 +862,7 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   - *The team's leaders* (only while the team is set to "Team leaders"): their own team's asks – who was asked, how many have answered ("9 of 14 have answered") and
     which of the team have not, so they can remind them. **Never the dates or reasons anyone gave.** They can ask only people on their team's list, and can't
     answer, change or add to an ask; they may delete their own team's. A leader of a team the office rosters is not prompted and can't read its asks.
-  - *The roster team* (Administrators, Roster coordinators, Pastors with the rosters tick): every ask, as before; they ask for the teams the office rosters.
+  - *The roster team* (Administrators, Roster coordinators, Pastors with the rosters tick): every ask, as before; they ask for the teams the office rosters. (In a new church that tick is on from the start, since 0.162.0; an Administrator can untick it. A church that already had Pastors gains nothing by itself. A Pastor with it sees staff on approved leave as dates only, never why, and never the reason someone can't make it.)
   - *Everyone else*: nothing.
 - **The prompt** ("Ask your team for dates they are away", 10 days before the due date by default) is worked out on the person's own device from the rhythm and the
   asks it already holds: nothing extra is read or stored for it.

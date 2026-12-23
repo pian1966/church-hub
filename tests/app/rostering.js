@@ -295,11 +295,11 @@ module.exports = async function (ctx) {
     if (more) more(d);
   });
   s = await session('linda.pillay@example.com', quarter()); await openJan(s);
-  check(/January 2031 to March 2031/.test(await s.page.textContent('.ro-month')), 'a quarterly roster shows its three months as one');
+  check(/January to March 2031/.test(await s.page.textContent('.ro-month')), 'a quarterly roster shows its three months as one');
   await s.page.click('[data-act="rosters:monthready"]'); await s.settle(); docs = await s.docsNow();
   check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m].state === 'ready'), 'Mark ready: all three months are ready');
   await s.page.click('[data-act="rosters:greenlight"]'); await s.page.waitForSelector('#modal [data-act="rosters:publishgo"]');
-  check(/January 2031 to March 2031/.test(await s.page.textContent('#modal')), 'Check and publish is for the whole quarter');
+  check(/January to March 2031/.test(await s.page.textContent('#modal')), 'Check and publish is for the whole quarter');
   await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
   const qm = Object.values(docs).filter(m => m.roster === 'ask' && m.turns && (m.turns.includes('dTim') || m.turns.includes('dTim2')));
   check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m].state === 'published') && docs['assignments/dTim'].state === 'published' && docs['assignments/dTim2'].state === 'published', 'Publish: every month of the quarter and every turn in it');
@@ -308,7 +308,7 @@ module.exports = async function (ctx) {
   await finish(s);
   // Starting a quarter from nothing opens its three months; a quarter whose first month is already published opens only the month asked
   s = await session('linda.pillay@example.com', quarter(d => { ['2031-01', '2031-02', '2031-03'].forEach(m => delete d['rosterPeriods/' + m]); })); await openJan(s);
-  check(/Start a draft for January 2031 to March 2031/.test(await s.page.textContent('[data-act="rosters:startdraft"]')), 'with no month opened yet the main button starts the whole quarter');
+  check(/Start a draft for January to March 2031/.test(await s.page.textContent('[data-act="rosters:startdraft"]')), 'with no month opened yet the main button starts the whole quarter');
   await s.page.click('[data-act="rosters:startdraft"]'); await s.settle(); docs = await s.docsNow();
   check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m] && docs['rosterPeriods/2031-' + m].state === 'draft'), 'Start a draft: all three months become drafts');
   await finish(s);
@@ -505,6 +505,110 @@ module.exports = async function (ctx) {
   check((await s.page.getAttribute('#ro-pdr .pchip', 'aria-pressed')) === 'false', '…and it is off again the next time');
   await finish(s);
 
+  /* ---------- the roster opens itself, a leader opens early, longer rosters, a new church (step B1c) ---------- */
+  {
+    const thisYm = RC.churchDay(Date.now()).slice(0, 7), plusM = n => { const k = +thisYm.slice(0, 4) * 12 + +thisYm.slice(5, 7) - 1 + n; return Math.floor(k / 12) + '-' + ('0' + (k % 12 + 1)).slice(-2); }, nextYm = plusM(1);
+    // due(): the next month's reminder date has always come (due on the 28th, reminder 28 days before). Nothing scheduled from next month on, unless a test says so
+    const bare = (more) => due(d => { Object.keys(d).filter(k => k.startsWith('assignments/') && ((d['services/' + d[k].serviceId] || {}).date || '9') >= nextYm && d[k].serviceId !== 'svJan').forEach(k => delete d[k]);
+      d['services/svNext'] = { date: nextYm + '-14', time: '09:30', name: 'Morning service' }; if (more) more(d); });
+    const place = (id, o) => ({ ['assignments/' + id]: Object.assign({ serviceId: 'svNext', positionId: 'door', personId: 'p19', status: 'accepted', state: 'published', teamId: 'welcome', periodId: nextYm }, o) });
+    const months = d => Object.keys(d).filter(k => k.startsWith('rosterPeriods/')).map(k => k.slice(14)).sort(), later = s => s.page.waitForTimeout(1700);
+    const wrote = s => s.page.evaluate(() => window.__fake.writes.filter(w => w.some(p => p.startsWith('rosterPeriods/'))).length);
+    for (const [who, mail] of [['an Administrator', 'linda.pillay@example.com'], ['a Roster coordinator', 'sipho.dlamini@example.com']]) {
+      s = await session(mail, bare()); await s.go('home'); await later(s); await s.settle(); docs = await s.docsNow();
+      const rec = docs['rosterPeriods/' + nextYm] || {};
+      check(rec.state === 'draft' && JSON.stringify(rec.teams) === '{}' && months(docs).join() === nextYm + ',2031-01' && await wrote(s) === 1, 'the roster opens itself: on the reminder date, when ' + who + ' opens the app, the next month becomes a draft – one record, nothing else');
+      check(Object.keys(docs).some(k => k.startsWith('audit/') && /^The roster opened by itself as a draft/.test(docs[k].action)) && !Object.values(docs).some(m => m.roster === 'ask'), '…the history log says so, and nobody is told');
+      await finish(s);
+    }
+    s = await session('linda.pillay@example.com', docs); await s.go('home'); await later(s);
+    check(await wrote(s) === 0, '…the next time the app opens it does nothing more'); await finish(s);
+    for (const [what, more] of [['a month already published', d => { d['rosterPeriods/' + nextYm] = { state: 'published', teams: {} }; }], ['a month marked ready', d => { d['rosterPeriods/' + nextYm] = { state: 'ready', teams: {} }; }],
+      ['a month with no record that holds scheduled positions (it reads as published)', d => Object.assign(d, place('pNext'))], ['drafts are off', d => { d['rosterConfig/main'].draftsOn = false; }]]) {
+      const seed = bare(more); s = await session('linda.pillay@example.com', JSON.parse(JSON.stringify(seed))); await s.go('home'); await later(s); docs = await s.docsNow();
+      check(await wrote(s) === 0 && JSON.stringify(docs['rosterPeriods/' + nextYm]) === JSON.stringify(seed['rosterPeriods/' + nextYm]), 'the roster opens itself – never: ' + what); await finish(s);
+    }
+    for (const mail of ['tim.jacobs@example.com', 'thandi.mokoena@example.com', 'clare.jacobs@example.com']) { s = await session(mail, bare()); await s.go('home'); await later(s); check(await wrote(s) === 0, '…nor from ' + mail.split('.')[0] + '’s phone (a department leader, a Pastor without the tick, a volunteer)'); await finish(s); }
+    // Someone else was first: the phone looks in the database before it writes
+    s = await session('linda.pillay@example.com', bare());
+    const race = await s.page.evaluate(ym => { const had = !!Store.get('rosterPeriods', ym); window.__fake.docs['rosterPeriods/' + ym] = { state: 'ready', teams: { tech: 'ready' } }; return Store.openDue().then(r => ({ had, r, asked: window.__fake.serverGets['rosterPeriods/' + ym] || 0 })); }, nextYm); docs = await s.docsNow();
+    check(!race.had && race.r.length === 0 && race.asked === 1 && docs['rosterPeriods/' + nextYm].state === 'ready' && docs['rosterPeriods/' + nextYm].teams.tech === 'ready', 'a month another phone has opened meanwhile is left exactly as it is'); await finish(s);
+    // Six months and a year: every month of the roster together
+    s = await session('linda.pillay@example.com', bare(d => { d['rosterConfig/main'].rosterEvery = 'half'; }));
+    await s.go('home'); await later(s); await s.settle(); docs = await s.docsNow();
+    const half = RC.askTime({ rosterEvery: 'half', dueDay: 28, promptDays: 28 }, RC.churchDay(Date.now())), want = (half ? half.months : []).concat(['2031-01']).sort().join();
+    check(months(docs).join() === want, 'a roster of six months: ' + (half ? 'its six months open together' : 'not its reminder date yet, so nothing opens')); await finish(s);
+
+    // A department's leader starts early
+    const quiet = more => bare(d => { d['rosterConfig/main'] = { draftsOn: true }; delete d['rosterPeriods/2031-01']; if (more) more(d); });
+    const shownYm = s => s.page.getAttribute('.ro-month', 'data-m');
+    const toNext = async s => { await s.go('rosters/team'); await s.page.waitForSelector('.ro-month'); for (let i = 0; i < 90 && await shownYm(s) !== nextYm; i++) { await s.page.click('[data-act="rosters:lmonth"][data-d="' + (await shownYm(s) < nextYm ? 1 : -1) + '"]'); await s.settle(); } };
+    s = await session('tim.jacobs@example.com', quiet()); await toNext(s);
+    const btn = await s.page.textContent('[data-act="rosters:openearly"]');
+    check(/^Start \w+ \d{4} early for .+$/.test(btn.trim()) && /Not open yet/.test(await s.page.textContent('.ro-month')) && /Nobody sees it until the church office publishes\./.test(await s.page.textContent('#lm-early')), 'a department’s leader, next month not open yet: “' + btn.trim() + '”, and who sees it');
+    if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/leader-early.png' });
+    check(await s.page.evaluate(ms => Promise.all(ms.map(m => Store.openEarly(m, 'tech').then(() => 'opened', e => e.message))), [thisYm, plusM(-1), plusM(2)]).then(r => r.every(x => x === 'This month can’t be opened early. Ask the church office.')), '…never this month, an earlier one, or one after the next roster');
+    check(await s.page.evaluate(ym => Store.openEarly(ym, 'welcome').then(() => false, () => true), nextYm) && !(await s.docsNow())['rosterPeriods/' + nextYm], '…nor for a department they don’t lead');
+    await s.page.click('[data-act="rosters:openearly"]'); await s.settle(); await s.page.waitForTimeout(200); docs = await s.docsNow();
+    const er = docs['rosterPeriods/' + nextYm] || {};
+    check(er.state === 'draft' && JSON.stringify(er.teams) === '{"tech":"draft"}' && er.lastTeam === 'tech' && !!(await s.page.$('.lsvc .chip.gap')) && /Draft/.test(await s.page.textContent('.ro-month')), 'one tap: the month is a draft that names only their department, and they can start');
+    await finish(s);
+    const opened = docs;
+    s = await session('linda.pillay@example.com', JSON.parse(JSON.stringify(opened))); await s.go('home'); await later(s);
+    check(await wrote(s) === 0 && JSON.stringify((await s.docsNow())['rosterPeriods/' + nextYm]) === JSON.stringify(er), '…and the church office’s app leaves it as the leader made it'); await finish(s);
+    s = await session('tim.jacobs@example.com', quiet(d => Object.assign(d, place('pNext')))); await toNext(s);
+    check(!(await s.page.$('[data-act="rosters:openearly"]')) && /already out/.test(await s.page.textContent('#lm-closed')) && await s.page.evaluate(ym => Store.openEarly(ym, 'tech').then(() => false, () => true), nextYm), 'a month that already has published places is never offered, and is refused: it reads as published'); await finish(s);
+    s = await session('tim.jacobs@example.com', quiet()); await toNext(s);
+    await s.page.evaluate(a => { Object.assign(window.__fake.docs, a); }, place('pHidden'));   // published a moment ago; this phone hasn't heard yet
+    await s.page.click('[data-act="rosters:openearly"]'); await s.settle(); await s.page.waitForTimeout(200);
+    check(!(await s.docsNow())['rosterPeriods/' + nextYm] && /can’t be opened early/.test(await s.page.textContent('#toast')), '…also when this phone hasn’t heard of them yet: the database is asked first'); await finish(s);
+    s = await session('tim.jacobs@example.com', quiet(d => { d['teams/tech'].rosteredBy = 'office'; })); await toNext(s);
+    check(!(await s.page.$('[data-act="rosters:openearly"]')), 'while the office rosters the department its leader has no button'); await finish(s);
+    for (const lang of ['en', 'xh', 'st']) {
+      s = await session('tim.jacobs@example.com', quiet()); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang); await toNext(s);
+      const fit = await s.page.evaluate(() => { const r = document.querySelector('[data-act="rosters:openearly"]').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && r.left >= 0 && r.right <= innerWidth; });
+      check(fit, 'Start early fits a 390px phone (' + lang + ')'); if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/leader-early-' + lang + '.png' }); await finish(s);
+    }
+
+    // Roster settings: six months and a year; the month bar names the whole roster
+    for (const [v, n, name] of [['half', 6, 'January to June 2031'], ['year', 12, 'January to December 2031']]) {
+      s = await session('linda.pillay@example.com', quarter(d => { ['2031-01', '2031-02', '2031-03'].forEach(m => delete d['rosterPeriods/' + m]); Object.keys(d).filter(k => k.startsWith('services/') && d[k].date.slice(0, 7) > thisYm && d[k].date < '2031').forEach(k => delete d[k]); }), { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' });
+      await openJan(s); await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-every');
+      check((await s.page.$$eval('#rs-every .pchip', b => b.map(x => x.textContent).join('|'))) === 'Every month|Every quarter|Every six months|Every year' && await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#rs-every .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth)), 'Roster settings: four lengths, and they fit a phone');
+      if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/lengths-' + v + '.png' });
+      await s.page.click('#rs-every [data-v="' + v + '"]'); await s.page.click('#modal [data-act="rosters:settingssave"]'); await s.settle(); docs = await s.docsNow();
+      check(docs['rosterConfig/main'].rosterEvery === v && (await s.page.evaluate(() => Store.rosterBlock('2031-03').length)) === n, 'Save: ' + v + ' – a roster is ' + n + ' months, counted from January');
+      await openJan(s); await s.page.click('[data-act="rosters:startdraft"]'); await s.settle(); await s.page.waitForTimeout(150); docs = await s.docsNow();
+      check(Object.keys(docs).filter(k => k.startsWith('rosterPeriods/2031-') && docs[k].state === 'draft').length === n && (await s.page.textContent('.ro-month b')) === name, 'Start a draft opens all ' + n + ' months, and the month bar says “' + name + '”');
+      check(await s.page.evaluate(() => { const b = document.querySelector('.ro-month').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && b.right <= innerWidth; }), '…and fits a phone');
+      if (process.env.SHOTS) { await s.page.locator('.ro-month').scrollIntoViewIfNeeded(); await s.page.screenshot({ path: process.env.SHOTS + '/bar-' + v + '.png' }); }
+      await finish(s);
+    }
+
+    // One of its months is already out with no record (made before drafts): the bar never opens or readies it together with the others
+    s = await session('linda.pillay@example.com', quarter(d => { delete d['rosterPeriods/2031-01']; d['assignments/dTim'].state = 'published'; })); await openJan(s);
+    await s.page.click('[data-act="rosters:monthready"]'); await s.settle(); docs = await s.docsNow();
+    check(!docs['rosterPeriods/2031-01'] && docs['rosterPeriods/2031-02'].state === 'ready' && docs['rosterPeriods/2031-03'].state === 'draft', 'a month that is out with no record is never turned back into a draft by the others: only the month shown is marked ready'); await finish(s);
+
+    // A new church: drafts are on from the first time an Administrator opens Rosters; a church with scheduled positions keeps Prepare existing rosters
+    const empty = () => { const d = seedDocs(); Object.keys(d).filter(k => k.startsWith('assignments/') || k.startsWith('rosterPeriods/') || k.startsWith('rosterConfig/')).forEach(k => delete d[k]); return d; };
+    const cfgWrites = s => s.page.evaluate(() => window.__fake.writes.filter(w => w.some(p => p === 'rosterConfig/main')).length);
+    s = await session('linda.pillay@example.com', empty()); await s.go('home'); await later(s);
+    check(!(await s.docsNow())['rosterConfig/main'], 'a new church: nothing before Rosters is opened');
+    await s.go('rosters'); await later(s); await s.settle(); docs = await s.docsNow();
+    check((docs['rosterConfig/main'] || {}).draftsOn === true && await cfgWrites(s) === 1 && !(await s.page.$('#modal > *')), '…then draft rosters are on, quietly, in one write');
+    await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-every');
+    check(!(await s.page.$('.rs-prep')), '…and Roster settings has no Prepare existing rosters'); await finish(s);
+    s = await session('sipho.dlamini@example.com', empty()); await s.go('rosters'); await later(s); check(!(await s.docsNow())['rosterConfig/main'], '…never from a Roster coordinator’s phone (an Administrator’s switch)'); await finish(s);
+    s = await session('linda.pillay@example.com', seedDocs()); await s.go('rosters'); await later(s);
+    check(!((await s.docsNow())['rosterConfig/main'] || {}).draftsOn, 'a church with scheduled positions: drafts stay off');
+    await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); check(!!(await s.page.waitForSelector('.rs-prep [data-act="rosters:prepareask"]')), '…until its Administrator chooses Prepare existing rosters'); await finish(s);
+    // One was scheduled a moment ago on another phone: the database is asked, and nothing changes
+    s = await session('linda.pillay@example.com', empty()); await s.go('home'); await later(s);
+    await s.page.evaluate(() => { window.__fake.docs['assignments/other'] = { serviceId: 'sv2', positionId: 'door', personId: 'p19', status: 'pending' }; }); await s.go('rosters'); await later(s); docs = await s.docsNow();
+    check(!docs['rosterConfig/main'] && !docs['assignments/other'].state, '…nor when the database holds a scheduled position this phone hasn’t heard of'); await finish(s);
+  }
+
   // A leader with someone in mind who hasn't offered: the roster team is asked; a month nobody has opened says so
   // A leader whose team has a draft month lands on it, without moving
   s = await session('tim.jacobs@example.com', drafts());
@@ -515,7 +619,9 @@ module.exports = async function (ctx) {
   await s.go('rosters/team'); await s.page.waitForSelector('#lm-closed');
   check(/This month’s roster is already out\. Ask the church office if something needs to change\./.test(await s.page.textContent('#lm-closed')) && !/roster coordinator|hasn’t opened/.test(await s.page.textContent('#lm-closed')) && !(await s.page.$('.lsvc .chip.gap')) && !(await s.page.$('[data-act="rosters:lfill"]')), 'a month with no record that is this month or earlier: the leader reads that it is already out and to ask the church office, and can’t change it');
   await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle();
-  check(/The roster coordinator hasn’t opened \w+ \d{4} yet/.test(await s.page.textContent('#lm-closed')), 'a later month with no record keeps “hasn’t opened yet”');
+  check(!!(await s.page.$('[data-act="rosters:openearly"]')) && !(await s.page.$('#lm-closed')) && !(await s.page.$('.lsvc .chip.gap')), 'the next roster’s month, not open yet: the leader may start it early (and can’t change it before that)');
+  await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle();
+  check(/The roster coordinator hasn’t opened \w+ \d{4} yet/.test(await s.page.textContent('#lm-closed')) && !(await s.page.$('[data-act="rosters:openearly"]')), 'a month after the next roster, with no record, keeps “hasn’t opened yet”');
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/leader-closed.png' });
   await s.page.click('[data-act="rosters:askjoin"]'); await s.page.fill('#aj-who', 'Jason Naidoo'); await s.page.fill('#aj-note', 'He did sound at his last church'); if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/ask-join.png' });
   await s.page.click('[data-act="rosters:askjoingo"]'); await s.settle(); docs = await s.docsNow();

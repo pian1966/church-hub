@@ -108,6 +108,7 @@ module.exports = async function (ctx) {
   await s.page.waitForSelector('.app', { timeout: 5000 }).catch(() => {});
   docs = await s.docsNow();
   check(!!(await s.page.$('.app')) && docs['settings/church'] && docs['leave/config'] && docs['roles/first.admin@example.com'].personId, 'setup creates settings, leave rules and their own record, then opens the app');
+  check(JSON.stringify(docs['settings/church'].pastorCan) === '["rosters"]', 'a new church’s Pastors may make rosters from the start: the tick is saved with its settings');
   await tour(s, 'admin');
   await finish(s);
 

@@ -4,7 +4,7 @@
  * something they can't use: a member hears that there is a library and that their Me page shows what they borrowed; a
  * librarian hears how to lend, repair or take out an item.
  * Tags (worked out in js/app.js, homeTags): everyone; the role (admin, pastor, rosters, kids, member); librarian; carer
- * (leads a Care Group); lifelead (leads a Midweek Group); senior (the Senior Pastor); oldapp (in an Android app from before a feature the page now has,
+ * (leads a Care Group); lifelead (leads a Midweek Group); deptlead (leads a department whose leaders make its roster); senior (the Senior Pastor); oldapp (in an Android app from before a feature the page now has,
  * so it needs updating: today the lock, 0.154.4); staffwork (sees the People list: Administrators, Pastors, Roster
  * coordinators, Children's ministry).
  * Texts are English, marked with TX and translated where they are shown (js/i18n/tips.js, js/lang/st.js).
@@ -18,8 +18,11 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.161';
+  var NEWS_FOR = '0.162';
   var NEWS = [
+    { date: '2026-12-23', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('The next roster now opens by itself, as a draft, on the reminder date in Roster settings. Rosters can also be made every six months or every year. Nobody is told until you publish.') },
+    { date: '2026-12-23', who: ['deptlead'], app: 'rosters', btn: ['Rosters', 'My department'], text: TX('Department leaders: you can now open a month of the next roster early for your own department. Go to that month on My department and tap Start early. Volunteers see nothing until the church office publishes.') },
+    { date: '2026-12-23', who: ['admin', 'pastor'], app: 'rosters', text: TX('Pastors can make rosters too, with everything the church office can do there. In a new church this is on from the start; in yours an Administrator ticks Manage rosters, teams and services under Settings → Access and roles.') },
     { date: '2026-12-22', who: ['everyone'], app: 'me', btn: ['Me', 'Serving'], text: TX('Serving less, taking a break or stopping now happens straight away.') },
     { date: '2026-12-22', who: ['admin', 'pastor', 'rosters'], app: 'rosters', text: TX('When someone stops serving, drops a service or takes a break, their draft places are cleared by themselves. Home’s To do says what was cleared, and which published places stay until they say they can’t make it.') },
     { date: '2026-12-22', who: ['admin', 'pastor', 'rosters'], app: 'rosters', text: TX('People who serve in more than one position are now asked for each one on its own rhythm, so their total may rise to what they chose. The may-be-overcommitted mark still warns you.') },

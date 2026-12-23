@@ -275,20 +275,40 @@ console.log('Serving less, at once (step B1b)');
   ok(x.save && x.save.pause[T10] === '2027-03-31' && !x.ask.length, 'split: a break is saved at once');
   x = cut(k('monthly', [T10], null, { '*': '' }), { frequency: 'weekly', times: [T10], pause: {} });
   ok(x.save && !x.save.pause && x.save.frequency === 'monthly' && x.ask[0].slot === 'any', 'split: back from a break and more often – back now, the rest is a request');
+  // A service that loses its own "how often" joins the others now only when that is no more often there (step B1c)
+  const yes = (rec, y) => y.ask.reduce((r, q) => S.tidy(S.applyChange(r, pos, q), pos, {}, day), y.save || rec);
+  const ruth = k('weekly', [T10, T17], { [T17]: 'quarterly' });
+  x = cut(ruth, { frequency: 'weekly', times: [T17] });
+  ok(j(x.save.times) === j([T17]) && x.save.at[T17] === 'quarterly' && j(x.ask) === j([{ slot: T17, frequency: 'weekly' }]) && yes(ruth, x).at[T17] === 'weekly', 'split: every week at 10am and once a quarter at 5pm, changed to every week at 5pm only – saved now: 5pm only, still once a quarter; asked for: 5pm every week');
+  x = cut(ruth, { frequency: 'weekly', times: [T10, T17] });
+  ok(!x.save && j(x.ask) === j([{ slot: T17, frequency: '' }]) && !yes(ruth, x).at && yes(ruth, x).frequency === 'weekly', 'split: …to every week at either: 5pm keeps its line and is asked for “there too, at whichever suits”; the yes takes the line away');
+  x = cut(ruth, { frequency: 'quarterly', times: [T10, T17] });
+  ok(x.save && x.save.frequency === 'quarterly' && !x.save.at && !x.ask.length, 'split: …to once a quarter at either: saved at once, nothing to ask');
+  x = cut(ruth, { frequency: 'monthly', times: [T10, T17] });
+  ok(x.save.frequency === 'monthly' && x.save.at[T17] === 'quarterly' && j(x.ask) === j([{ slot: T17, frequency: '' }]), 'split: …to monthly at either: 10am monthly now, 5pm waits for a yes');
+  x = cut(k('monthly', [T8, T17], { [T8]: 'weekly' }), { frequency: 'weekly', times: [T8, T17] });
+  ok(x.save.frequency === 'monthly' && !x.save.at && j(x.ask) === j([{ slot: 'any', frequency: 'weekly' }]), 'split: a line more often than the others is taken away at once; the others’ word is never changed to make it fit');
+  const both = k('weekly', [T8, T10, T17], { [T8]: 'quarterly', [T17]: 'quarterly' });
+  x = cut(both, { frequency: 'weekly', times: [T8, T17] });
+  ok(j(x.save.times) === j([T8, T17]) && x.save.at[T8] === 'quarterly' && j(x.ask) === j([{ slot: '', frequency: 'weekly', times: [T8, T17] }]) && !yes(both, x).at && yes(both, x).frequency === 'weekly', 'split: two services that are to share one “how often” nobody shares yet are one request for the whole choice – every week at either, not every week at each');
   // Whatever is wanted: what is saved at once is always less, and after a yes to everything nobody serves anywhere they didn't ask for, or more often
   const words = ['weekly', 'fortnightly', 'monthly', 'quarterly', 'emergency'], sets = [[], [T8], [T10], [T17], [T8, T10], [T10, T17], [T8, T17], [T8, T10, T17]];
   const all = r => r.times.length ? r.times : [T8, T10, T17], often = (r, id) => words.indexOf((r.at || {})[id] || r.frequency);
+  const shares = r => all(r).filter(id => (r.at || {})[id]).length + (all(r).some(id => !(r.at || {})[id]) ? 1 : 0);   // how many commitments: more of them is more in all
   let seed = 7, wrong = ''; const pick = a => a[(seed = (seed * 48271) % 2147483647) % a.length];
   const one = () => { const t = pick(sets), at = {}; (t.length ? t : [T8, T10, T17]).forEach(id => { if (pick([0, 0, 1])) at[id] = pick(words); }); return S.tidy(k(pick(words), t, at), pos, {}, day); };
   for (let i = 0; i < 4000 && !wrong; i++) {
     const rec = one(), want = one(), y = S.split(rec, pos, {}, want, day), now = y.save || rec;
     if (y.save && !S.eases(y.save, rec)) wrong = 'saved more ' + j([rec, want, y.save]);
     if (y.ask.some(q => q.slot === 'any') && all(now).every(id => (now.at || {})[id])) wrong = 'asked for a shared group that isn’t there ' + j([rec, want, y]);
-    const end = y.ask.reduce((r, q) => S.tidy(S.applyChange(r, pos, q), pos, {}, day), now);
+    all(now).forEach(id => { if (often(now, id) < often(rec, id)) wrong = 'more often at ' + id + ' without a yes ' + j([rec, want, y]); });
+    const end = yes(rec, y), back = y.ask.slice().reverse().reduce((r, q) => S.tidy(S.applyChange(r, pos, q), pos, {}, day), now);
+    if (shares(end) > shares(want)) wrong = 'more in all than asked for ' + j([rec, want, y, end]);
+    all(want).forEach(id => { if (often(back, id) !== often(want, id)) wrong = 'answered the other way round, not as asked at ' + id + ' ' + j([rec, want, y, back]); });
     if (all(end).slice().sort().join() !== all(want).slice().sort().join()) wrong = 'other services than asked for ' + j([rec, want, y, end]);
-    all(end).forEach(id => { if (often(end, id) < often(want, id) && often(end, id) < often(rec, id)) wrong = 'more often than asked at ' + id + ' ' + j([rec, want, y, end]); });
+    all(end).forEach(id => { if (often(end, id) !== often(want, id)) wrong = 'not as often as asked at ' + id + ' ' + j([rec, want, y, end]); });
   }
-  ok(!wrong, 'split: 4,000 made-up changes – what is saved always serves less, and a yes to every request gives the services asked for, never more often' + (wrong ? ' – ' + wrong : ''));
+  ok(!wrong, 'split: 4,000 made-up changes – what is saved serves less in all and nowhere more often; a yes to every request, in either order, gives the services asked for, each exactly as often as asked' + (wrong ? ' – ' + wrong : ''));
   ok(S.shortly(k('monthly', [T8, T10]), pos, {}, day) === 'Monthly' && S.shortly(k('monthly', [T10], null, { '*': '' }), pos, {}, day) === 'Taking a break' && S.shortly(was, pos, {}, day) === 'Monthly, at 8am · Weekly, at 5pm', 'shortly: one word for a simple record, every line for the rest');
   ok(S.wholeBreak(k('break'), day).until === '' && S.wholeBreak(k('monthly', [], null, { '*': day }), day).until === day && S.wholeBreak(k('monthly', [], null, { '*': '2027-01-31' }), day) === null && S.wholeBreak(k('monthly', [], null, { [T8]: '' }), day) === null, 'wholeBreak: the position’s break, until its last day');
 }

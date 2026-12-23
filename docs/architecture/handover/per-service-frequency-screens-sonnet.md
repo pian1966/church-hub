@@ -51,6 +51,13 @@ the position runs at. `at`: `{ '17:00': 'weekly' }` for a service with its own; 
   `frequency: ''` with a slot = "there too, at whichever suits".
 - **The old word "break"** (`frequency: 'break'`, saved before 0.161.0): where someone looks first the person can't end it themselves.
   `serveChange` and `endBreak` answer `'sent'`. Give them the "how often" chips: how often they served before was lost long ago.
+- **Taking a service's own "how often" away can be a request** (0.162.0). It joins the others at once only when they are no more often than
+  its own was. Otherwise its own stays for now (the saved record still has the line), `how` is `'sent'` or `'both'`, and the request is
+  `{ slot: that service, frequency: '' }` when it is to join services that stay together, or `{ slot, frequency: the word asked for }` when it
+  would be alone. Example: weekly at 10am and quarterly at 5pm, changed to weekly at 5pm only: saved now, 5pm only and still quarterly;
+  asked for, 5pm weekly.
+- When two or more services are to share one "how often" that none of them has yet, the request is one for the whole choice (no `slot`),
+  as below: one by one each would get its own, which together is more than the person asked for.
 - Changing every service for others at once (8am → 5pm only) is one request; they keep the old one until the yes.
 
 ## Reading

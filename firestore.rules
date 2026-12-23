@@ -75,14 +75,14 @@ service cloud.firestore {
     // How rare each "how often" is (js/serving.js RANK): '' (no word) is every 2 weeks; break is an older word for a break of the position
     function ranks() { return {'': 2, 'weekly': 1, 'fortnightly': 2, 'monthly': 3, 'occasional': 4, 'quarterly': 5, 'emergency': 6, 'break': 7}; }
     // How someone serves in a position (skills) or asks to (serveOffers): known words only, at most 12 services, 6 with their own
-    // "how often" (at) and 7 breaks (pause: a last day, or '' for no end), and nothing long
+    // "how often" (at, never the empty word) and 7 breaks (pause: a last day, or '' for no end: 7 dates and 6 commas), and nothing long
     function okHow(d) {
       let t = d.get('times', []);
       let a = d.get('at', {});
       let r = d.get('pause', {});
       let k = ranks();
-      return d.get('frequency', '') in k && listUpTo(t, 12) && a is map && a.size() <= 6 && a.values().hasOnly(k.keys())
-        && r is map && r.size() <= 7 && r.values().join(',').matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}|,)*$') && t.concat(a.keys()).concat(r.keys()).join('').size() <= 800;
+      return d.get('frequency', '') in k && listUpTo(t, 12) && a is map && a.size() <= 6 && a.values().hasOnly(k.keys()) && !a.values().hasAny([''])
+        && r is map && r.size() <= 7 && r.values().join(',').matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}|,){0,13}$') && t.concat(a.keys()).concat(r.keys()).join('').size() <= 800;
     }
     // ---------- who is asking ----------
     // A member signed in with their number and PIN (no email address of their own): see the top of this file. Their access
@@ -470,7 +470,7 @@ service cloud.firestore {
     }
     match /rosterConfig/{doc} {
       function appoints() { return isRole(['admin', 'pastor', 'rosters']); }
-      // When a roster is due (js/roster.js dueSettings): rosterEvery month or quarter, dueDay and promptDays whole numbers 1 to 28
+      // When a roster is due (js/roster.js dueSettings): rosterEvery month, quarter, half or year, dueDay and promptDays whole numbers 1 to 28
       function okDay(x) { return between(x, 1, 28); }
       // Roster reminders (js/remind.js settings; catch-up plan step 5; counted from the service's own day since 10 Dec 2026): remindOn; for
       // each kind a switch (nudgeOn, firstOn, lastOn, dayBeforeOn), days before (nudgeBefore 1-28, firstBefore and lastBefore 1-7) and a time
@@ -496,7 +496,7 @@ service cloud.firestore {
             'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'nudgeOn', 'nudgeBefore', 'nudgeAt', 'firstOn', 'firstBefore', 'lastOn', 'lastBefore',
             'dayBeforeOn', 'dayBeforeAt', 'createdAt', 'updatedAt'])
           && d.get('allowLeaderPostPublishEdits', false) is bool && d.get('draftsOn', false) is bool
-          && d.get('rosterEvery', 'month') in ['month', 'quarter'] && okDay(d.get('dueDay', 20)) && okDay(d.get('promptDays', 10)) && okReminders(d)
+          && d.get('rosterEvery', 'month') in ['month', 'quarter', 'half', 'year'] && okDay(d.get('dueDay', 20)) && okDay(d.get('promptDays', 10)) && okReminders(d)
           && (d.get('draftsOn', false) == was.get('draftsOn', false) || (admin() && d.draftsOn == true))
           && ((d.get('smsOn', false) == was.get('smsOn', false) && d.get('smsLimit', 100) == was.get('smsLimit', 100)) || admin());
       }
@@ -514,7 +514,8 @@ service cloud.firestore {
         || (doc == 'leaders' && appoints() && okLeaders(request.resource.data, resource == null ? {} : resource.data.get('by', {})));
     }
     // A month of the roster (id 2027-01): Draft, Ready, Published. No record = published. Only the roster team changes its state;
-    // a leader may only mark their own team ready (or draft again) - lastTeam says which team the change is about. Never deleted.
+    // a leader may only mark their own team ready (or draft again) - lastTeam says which team the change is about - or open a later
+    // month early (opensOwn). Never deleted.
     match /rosterPeriods/{ym} {
       function okPeriod(ym, d) {
         return ym.matches('^20[0-9][0-9]-(0[1-9]|1[0-2])$')
@@ -528,8 +529,15 @@ service cloud.firestore {
           && now.teams.diff(was.get('teams', {})).affectedKeys().hasOnly([now.lastTeam])
           && now.teams.get(now.lastTeam, '') in ['draft', 'ready'] && rostersTeam(now.lastTeam);
       }
+      // A team's leaders may open a month early: only as a draft, only naming their own team, and only a month after this one - a month
+      // with no record reads as published, so one that has begun can never be turned back into a draft (js/store.js openEarly also looks
+      // for published turns). A create only: a month that has a record is an update, which marksOwnTeam decides.
+      function opensOwn(ym, d) {
+        return d.state == 'draft' && d.lastTeam != '' && d.teams.keys().hasOnly([d.lastTeam]) && d.teams[d.lastTeam] == 'draft' && rostersTeam(d.lastTeam)
+          && ym > string(request.time.year()) + (request.time.month() < 10 ? '-0' : '-') + string(request.time.month());
+      }
       allow read: if anyone() || robot();
-      allow create: if rosterer() && okPeriod(ym, request.resource.data);
+      allow create: if okPeriod(ym, request.resource.data) && (rosterer() || (anyone() && opensOwn(ym, request.resource.data)));
       allow update: if (rosterer() && okPeriod(ym, request.resource.data)) || (anyone() && marksOwnTeam(resource.data, request.resource.data));
     }
     // What a leader needs to make their own team's roster (id = the team): who is on it (id, short name, roles, how often), their
@@ -602,18 +610,23 @@ service cloud.firestore {
       // Serving less, at once (21 Dec 2026): a person changes how often, which services and breaks on their own record, and nothing else
       // about it (never trainee, personId or positionId) - anything where anyone may join, else only what serves no more than before:
       // the shared "how often" no more often; no service added, and a list never becomes every service; no new line in at; no line in at
-      // more often than it was (one fixed check for each of the 6 there may be: rules cannot loop). Breaks are free: ending one
-      // restores only what was agreed. js/serving.js eases gives the same answers; tests/fixtures/serving-less.js runs against both.
+      // more often than it was (one fixed check for each of the 6 there may be: rules cannot loop); and a line taken away from a service
+      // still served only when the word for the others is no more often than it was (stays). Breaks are free: ending one restores only what was agreed. js/serving.js eases gives the same answers; tests/fixtures/serving-less.js runs against both.
       function noMore(r, a, b, k, i) { return k.size() <= i || r[a[k[i]]] >= r[b[k[i]]]; }
+      function stays(r, f, a, b, n, k, i) { return k.size() <= i || k[i] in a || (n.size() > 0 && !(k[i] in n)) || r[f] >= r[b[k[i]]]; }
       function eases(now, was) {
         let r = ranks();
         let a = now.get('at', {});
         let b = was.get('at', {});
         let t = was.get('times', []);
         let k = a.keys();
-        return r[now.get('frequency', '')] >= r[was.get('frequency', '')]
-          && (t.size() == 0 || (now.get('times', []).size() > 0 && t.hasAll(now.times))) && b.keys().hasAll(k)
-          && noMore(r, a, b, k, 0) && noMore(r, a, b, k, 1) && noMore(r, a, b, k, 2) && noMore(r, a, b, k, 3) && noMore(r, a, b, k, 4) && noMore(r, a, b, k, 5);
+        let j = b.keys();
+        let n = now.get('times', []);
+        let f = now.get('frequency', '');
+        return r[f] >= r[was.get('frequency', '')]
+          && (t.size() == 0 || (n.size() > 0 && t.hasAll(n))) && j.hasAll(k)
+          && noMore(r, a, b, k, 0) && noMore(r, a, b, k, 1) && noMore(r, a, b, k, 2) && noMore(r, a, b, k, 3) && noMore(r, a, b, k, 4) && noMore(r, a, b, k, 5)
+          && stays(r, f, a, b, n, j, 0) && stays(r, f, a, b, n, j, 1) && stays(r, f, a, b, n, j, 2) && stays(r, f, a, b, n, j, 3) && stays(r, f, a, b, n, j, 4) && stays(r, f, a, b, n, j, 5);
       }
       function ownChange(now, was) {
         return onlyChanges(['frequency', 'times', 'at', 'pause', 'updatedAt']) && okHow(now)

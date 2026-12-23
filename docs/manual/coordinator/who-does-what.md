@@ -7,7 +7,7 @@ Several people look after rosters at church. Knowing who does what saves a lot o
 - *Administrator*: looks after the church's set-up in Church & Trellis and decides who has access. An Administrator can do everything a roster coordinator can.
 - *Roster coordinator*: makes the rosters and publishes them for the church. This manual is mainly for you.
 - *Department leader*: looks after the roster of one department, such as Technical or Welcome, when the church has chosen to let leaders do that. See the last section.
-- *Pastor*: can see the rosters, but does not make or publish them.
+- *Pastor*: can make and publish rosters, just as you can, when an Administrator has ticked **Manage rosters, teams and services** for Pastors. In a new church it is ticked from the start. Without the tick, a Pastor can see the rosters and set service dates, but does not make or publish them. A Pastor never sees the reason someone can't make it.
 - *Volunteer*: answers when they are asked to serve, adds days when they are away, and offers to join in.
 
 ## The words used in the app
@@ -35,6 +35,8 @@ A volunteer uses **Serve** to see where they could help and to join in. They use
 
 If the church has made you the leader of a department and chosen that leaders make their own rosters, **Rosters** opens on your own department's page. You can only change your own department.
 
+If the next roster's month still says **Not open yet**, you may start it early for your own department. Nobody sees it until the church office publishes.
+
 ![Rosters, as the leader of the Technical department sees it. Ask for someone to join is ringed.](img/who-leader.png)
 
-Checked against version 0.160.7.
+Checked against version 0.162.0.

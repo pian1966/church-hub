@@ -226,7 +226,7 @@ calendar quarters) – but only the roster team could send one, to everyone on a
   for one message each). A church can switch between monthly and quarterly at any time without anything to convert. A quarter is a calendar quarter
   (Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec), the same as the terms already offered when asking about days away and printing.
 - **The rhythm is one church-wide setting** in `rosterConfig/main` (already read by everyone, so no extra reads): `rosterEvery` (`month`, the default, or
-  `quarter`), `dueDay` (20) and `promptDays` (10), whole numbers 1–28 so every month has the day. Set by the roster team (`Store.setRosterDue`; `Hub.can('rosters.publish')`).
+  `quarter`; since 0.162.0 also `half`, six months, and `year` – whole blocks counted from January, `RosterCore.ROSTER_MONTHS`), `dueDay` (20) and `promptDays` (10), whole numbers 1–28 so every month has the day. Set by the roster team (`Store.setRosterDue`; `Hub.can('rosters.publish')`).
 - **The date rules are pure** (`js/roster.js`, tested in `tests/roster.test.js`): `dueSettings`, `rosterMonths` (the months a roster covers), `dueFor`
   (its first and last day, due date and prompt date), `nextDue`, `askTime` (the roster whose prompt has come and which hasn't started; `late` after the due
   date), on the church's clock (`churchDay`, South Africa by default, as `serviceMs`).
@@ -244,6 +244,19 @@ calendar quarters) – but only the roster team could send one, to everyone on a
 - **Reads**: none for the prompt; a leader's app asks for its teams' asks once per team (`plan()`, `awayAsks:<teamId>`). The office already had every ask.
 - **Not in this step**: the screens (step 4: the Home card, the confirm window, "9 of 14 have answered" with Remind); a message to the leader on the prompt date
   needs a sender; the hourly robot (step 6, 0.145.8) doesn't send it yet (it would need a rule like `robotNote`), so the prompt is the Home card.
+
+## The roster opens itself, and a leader opens early (step B1c, 0.162.0; the owner's answer of 21 Dec 2026)
+- **The church office's app opens the next roster** (`Store.openDue`, called by `js/mod-rosters.js` a moment after anything changes): once the reminder date has come
+  (`RosterCore.askTime`), every month of that roster that has no record becomes a draft. No scheduled job and no paid plan. It only creates: each month is looked up in the
+  same transaction (one read and one write a month, once a roster), so a record another phone made a moment ago stays. A month with no record that holds scheduled positions
+  is left to the office (`RosterCore.openable`): it reads as published. Nothing while drafts are off, offline, in View as, or before the database itself has answered
+  the lists it is judged by (`monthsSure`). The month bar treats such a month as out too (`isOut`), so the others never drag it back to a draft.
+- **A department's leader may open a month of the next roster early** (`Store.openEarly`, `Hub.can('rosters.openEarly', departmentId)`, the rule `opensOwn`): only a draft, only
+  naming their own department while its leaders roster it, only a month after this one. **A month with no record reads as published**, so the Store refuses one with any
+  scheduled position the phone can see and asks the database first (one read). The rule itself cannot look for scheduled positions. Only the church office publishes.
+- **A new church starts with drafts on** (`Store.startDrafts`): the first time an Administrator opens Rosters in a church with no scheduled position, through the preparation
+  itself, which stops if the database holds one. **Prepare existing rosters** shows only where there are scheduled positions.
+- **Pastors** (D5): `rosters` is ticked from the start for a church that has no Pastor and has saved no ticks (`Access.startTicks`), saved in the settings like any other tick.
 
 ## Reminders (catch-up plan step 5, rules and data built 0.145.2; the owner's answers of 9 Dec 2026; timing from the service day 0.147.0, decided 10 Dec 2026)
 Nothing is sent until the roster team switches reminders on (`rosterConfig/main.remindOn`, Settings → Reminders, step 7); the robot is step 6.

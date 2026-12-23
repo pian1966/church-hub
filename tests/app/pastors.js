@@ -4,6 +4,28 @@
 module.exports = async function (ctx) {
   const { check, finish, seedDocs, session } = ctx;
   let docs, s;
+  // Manage rosters is ticked from the start for a church with no Pastor yet; one with Pastors and no ticks saved gains nothing by itself (step B1c)
+  console.log('Pastors and rosters, from the start:');
+  {
+    const wait = s => s.page.waitForTimeout(9000), PIETER = 'roles/pieter.vanwyk@example.com';
+    const noPastors = seedDocs(); ['p02', 'p03'].forEach(id => { noPastors['people/' + id].appRole = 'member'; }); Object.keys(noPastors).filter(k => k.startsWith('roles/') && noPastors[k].role === 'pastor').forEach(k => { noPastors[k].role = 'member'; });
+    s = await session('linda.pillay@example.com', noPastors); await s.go('home'); await wait(s); await s.settle(); docs = await s.docsNow();
+    check(JSON.stringify(docs['settings/church'].pastorCan) === '["rosters"]' && docs['settings/church'].churchName === noPastors['settings/church'].churchName, 'no Pastor yet and no ticks saved: Manage rosters is saved as ticked, and nothing else in the settings changes');
+    await s.go('settings/pastors'); check(await s.page.$$eval('.st-pc:checked', b => b.map(x => x.value).join()) === 'rosters', '…the box shows it');
+    await s.page.evaluate(() => { const p = JSON.parse(JSON.stringify(Store.get('people', 'p03'))); p.appRole = 'pastor'; Store.put('people', p); }); await s.settle(); await s.page.waitForTimeout(300); docs = await s.docsNow();
+    check(docs[PIETER].role === 'pastor' && JSON.stringify(docs[PIETER].can) === '["rosters"]', '…and the first Pastor’s own access entry carries it, which is what the database rules read');
+    await s.go('settings/access'); check(/Manage rosters/.test(await s.page.textContent('.acc-card[data-k="pastor"]')) && !/Nothing more/.test(await s.page.textContent('.acc-card[data-k="pastor"]')), '…the Pastor card says so too');
+    await finish(s);
+    s = await session('pieter.vanwyk@example.com', docs); await s.go('rosters'); check(await s.page.evaluate(() => Hub.can('rosters.manage') && Hub.can('rosters.publish') && !Hub.can('settings.manage')) && (await s.denied()).length === 0, '…and he may make and publish rosters, with nothing refused'); await finish(s);
+    s = await session('linda.pillay@example.com', seedDocs()); await s.go('home'); await wait(s); docs = await s.docsNow();
+    check(!('pastorCan' in docs['settings/church']) && !docs[PIETER].can, 'a church that already has Pastors and never saved its ticks: nothing is ticked, and no Pastor gains anything'); await s.go('settings/pastors');
+    check(!(await s.page.$('.st-pc:checked')), '…and the boxes say the same'); await finish(s);
+    const saved = JSON.parse(JSON.stringify(noPastors)); saved['settings/church'].pastorCan = []; s = await session('linda.pillay@example.com', saved); await s.go('home'); await wait(s);
+    check(JSON.stringify((await s.docsNow())['settings/church'].pastorCan) === '[]', 'a church that saved its ticks with nothing ticked keeps it that way'); await finish(s);
+    // A Pastor the phone hasn't heard of yet: the database is asked first
+    s = await session('linda.pillay@example.com', noPastors); await s.go('home'); await s.page.evaluate(() => { window.__fake.docs['people/p03'].appRole = 'pastor'; }); await wait(s);
+    check(!('pastorCan' in (await s.docsNow())['settings/church']), '…nor is it ticked when the database already has a Pastor this phone hasn’t heard of'); await finish(s);
+  }
   console.log('What Pastors can do:');
   s = await session('thandi.mokoena@example.com', seedDocs()); await s.go('home');
   check(!(await s.page.$('nav a[href="#/settings"]')) && await s.page.evaluate(() => !Hub.can('leave.manage')), 'a Pastor without ticks has no Settings and can’t approve leave');

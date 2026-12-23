@@ -175,5 +175,37 @@ console.log('The Leave Manager check (Administrators and the Rector)');
   ok(N.work({}, Date.now()).notes.map(m => m.about).join() === 'leaveCheck' && N.work({ leaveCheck: null }, Date.now()).notes.length === 0, 'the Leave screen supplies it (Notes.provide)');
 }
 
+console.log('Serving together: told who asked, and that they can leave (step S2)');
+N.provide('over', () => null); N.provide('leaveCheck', () => null);
+{
+  const NOW = Date.parse('2027-03-10T10:00:00Z'), names = { p1: 'Sam Peters', p2: 'Kavi Govender', p3: 'Priya Naidoo', p4: 'Liam Jacobs', p9: 'Linda Pillay' };
+  const g = (o) => Object.assign({ id: 'g1', kind: 'together', name: 'Friends', strength: 'must', memberIds: ['p1', 'p2', 'p3'], byId: 'p1', byName: 'Sam Peters', askedAt: '2027-03-08', createdAt: '2027-03-08 09:30' }, o);
+  const people = { p1: { id: 'p1', appRole: 'member', familyRole: 'adult' }, p2: { id: 'p2', appRole: 'member', familyRole: 'adult' }, p3: { id: 'p3', appRole: 'none', familyRole: 'adult' }, p4: { id: 'p4', appRole: 'member', familyRole: 'child' }, p9: { id: 'p9', appRole: 'admin', familyRole: 'adult' } };
+  const d = (o) => Object.assign({ me: 'p2', office: false, officeIds: ['p9'], groups: [g()], waiting: [], personOf: id => people[id] || null, nameOf: id => names[id] || '' }, o);
+  ok(N.TOGETHER_LIVE === false && !N.together(d(), NOW).length && !N.cantTell(d({ office: true, me: 'p9' }), NOW).length && !N.apartAsks(d({ office: true, me: 'p9', waiting: [{ createdAt: '2027-03-09 08:00' }] }), NOW).length && !N.work({ together: d() }, NOW).notes.length,
+    'switched off until the screens exist: none of the three is made');
+  N.TOGETHER_LIVE = true;
+  let n = N.together(d(), NOW);
+  ok(n.length === 1 && n[0].id === 'sw_g1_p2' && n[0].local === true && n[0].about === 'together' && n[0].aboutId === 'g1' && n[0].to.join() === 'p2' && n[0].fromId === 'p1' && n[0].createdAt === '2027-03-08 09:30', 'a person named: one note for the reader, dated when it was asked');
+  ok(n[0].title === 'Sam Peters would like to serve with you' && n[0].body === 'Sam Peters asked to serve at the same service as you and Priya Naidoo: Always together. The roster will keep you together from now on. If you would rather not, open Me → Serving and tap Leave this group.', '…its words: ' + n[0].body);
+  ok(/as you: Together when possible\. The roster/.test(N.together(d({ groups: [g({ memberIds: ['p1', 'p2'], strength: 'prefer' })] }), NOW)[0].body), '…only the two of them, together when possible');
+  ok(!N.together(d({ me: 'p1' }), NOW).length && !N.together(d({ me: 'p4' }), NOW).length, 'not for the person who asked, nor someone who isn’t in the group');
+  n = N.together(d({ groups: [g({ byId: 'p9', byName: 'Linda Pillay', memberIds: ['p2', 'p3'] })] }), NOW);
+  ok(n.length === 1 && n[0].body === 'The church office has put you in a serving group with Priya Naidoo. If you would rather not, open Me → Serving and tap Leave this group.' && n[0].fromId === 'robot' && !/Linda/.test(JSON.stringify(n[0])), 'set up by the church office: the office, never who in it');
+  ok(!N.together(d({ groups: [g({ memberIds: ['p2', 'p3'] })] }), NOW).length && N.together(d({ officeIds: [], groups: [g({ memberIds: ['p2', 'p3'] })] }), NOW).length === 1, 'the person who asked has left the group: no note says the church office did it (when this phone knows who the office is)');
+  const old = g(); delete old.byId; delete old.byName; delete old.askedAt;
+  ok(!N.together(d({ groups: [old, g({ askedAt: '' }), g({ kind: 'lineup' }), g({ kind: 'apart' })] }), NOW).length, 'nobody is flooded: no note for a group from before who asked was kept, nor for a team or a Keep apart group');
+  ok(N.together(d({ groups: [g({ askedAt: '2027-02-09' })] }), NOW).length === 1 && !N.together(d({ groups: [g({ askedAt: '2027-02-06' })] }), NOW).length, 'for 30 days');
+  n = N.cantTell(d({ me: 'p9', office: true, groups: [g({ memberIds: ['p1', 'p2', 'p3', 'p4', 'p7'] })] }), NOW);
+  ok(n.map(x => x.id).join() === 'swo_g1_p3_p9,swo_g1_p4_p9,swo_g1_p7_p9' && n[0].aboutId === 'g1' && n[0].about === 'togetherTell', 'the church office: someone with no sign-in, a child, and someone not on this phone can’t be told – not someone who signs in');
+  ok(n[0].body === 'Sam Peters asked to serve with Priya Naidoo. Priya Naidoo can’t be told in the app. Please check with them or their family.', '…its words');
+  ok(!N.cantTell(d({ me: 'p2' }), NOW).length && !N.cantTell(d({ me: 'p9', office: true, groups: [g({ byId: 'p9', memberIds: ['p9', 'p3'] }), g({ askedAt: '2027-01-01' })] }), NOW).length, '…only the office, only for a group a volunteer asked for, only for 30 days');
+  n = N.apartAsks(d({ me: 'p9', office: true, waiting: [{ createdAt: '2027-03-09 08:00' }, { createdAt: '2027-03-10 08:00' }], nameOf: () => { throw new Error('nobody is named'); } }), NOW);
+  ok(n.length === 1 && n[0].id === 'ap_p9' && n[0].id === N.apartAskId('p9') && n[0].body === 'A private request about serving is waiting.' && n[0].aboutId === '' && n[0].fromName === '' && n[0].createdAt === '2027-03-10 08:00', 'private requests: one note however many wait, and it names nobody');
+  ok(!N.apartAsks(d({ me: 'p9', office: true }), NOW).length && !N.apartAsks(d({ me: 'p2', waiting: [{ createdAt: 'x' }] }), NOW).length, '…none when nothing waits, nor for anyone but the office');
+  ok(N.work({ together: d({ me: 'p9', office: true, waiting: [{ createdAt: '2027-03-09 08:00' }] }) }, NOW).notes.map(m => m.about).join() === 'togetherTell,apartAsk', 'Notes.work takes them in');
+  N.TOGETHER_LIVE = false;
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll notes tests passed');
 process.exit(fails ? 1 : 0);

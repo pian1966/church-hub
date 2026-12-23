@@ -814,8 +814,8 @@ card, sharing with other churches starts only once Church & Trellis's office exi
 - **Who put someone on a turn** (`assignments.updatedBy`, a record number): the team leader or roster-team member who last set who serves on it. Purpose: a change
   can be traced to the person who made it. Read by whoever may read the turn; a person's own answer doesn't change it.
 - **A leader's list** (`teamPools/{team}`, only for a team its leaders roster): the team's people (first name and initial), their roles and how often, the
-  days they are away from today on (dates only, no reason), and who serves together or apart within the team (no notes, and no name for a
-  "keep apart" group). **Staff leave:** the days away include approved leave of staff on that team, so nobody is rostered while on
+  days they are away from today on (dates only, no reason), and who serves together within the team (no notes; never a Keep apart
+  group: "Serving together, Keep apart and private requests"). **Staff leave:** the days away include approved leave of staff on that team, so nobody is rostered while on
   leave (decided by the Rector, 7 Dec 2026). The leader sees only "Away", mixed with the days people block out themselves – never the kind of leave, the reason,
   balances or the leave record, and never staff on other teams.
 - **Taken off a published turn by a team leader** (0.139.2; `goneStaff/assignments~{turn}`): the note that a turn was deleted also holds the person's, the team's and the leader's (`by`) record
@@ -849,6 +849,34 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   - *A department's leader* sees only three marks beside a name on their own department's list (`teamPools`): staff, happy to cover, more than one service a
     day. Never anything about leave – not the kind, the dates beyond "Away", the category or the balance – and no other volunteer sees the marks.
 - Lawful basis: the church's legitimate interest in organising volunteers who offered to serve.
+
+## Serving together, Keep apart and private requests (Dec 2026; `apart`, `groups`, `js/store.js`, `js/notes.js`, `docs/architecture/handover/serving-together-privacy-design.md`)
+"The church office" here is Administrators, Roster coordinators and a Pastor with the tick **Manage rosters, teams and services**.
+- **Serving together** (`groups`, kind `together`): people who want to serve at the same service. Purpose: rostering family and friends
+  together. Who asked for a group and on which day (`byId`, `byName`, `askedAt`) is kept so the people named can be told. Read by the people
+  in the group and by the staff. Changed only by the person who asked and the church office; anyone in it can take themselves out at any
+  time (nobody is sent a message). Groups from before December 2026 don't say who asked.
+- **Keep apart** (`apart`): people who should not be rostered at the same service. Purpose: arranging that. Lawful basis: the church's
+  legitimate interest in arranging services safely and considerately. Read and written **only by the church office**: never sent to the
+  phones of the people in it, to department leaders, or into the department lists (`teamPools`); not in Version history; the audit log says
+  that one was set up, changed or removed and names nobody. The church office finds a clash in **Please check** before publishing. The
+  office keeps the name and the note free of anything sensitive. Until Dec 2026 these groups were kept with the others and reached the phones
+  of the people in them: they move by themselves the first time someone in the church office opens the updated app, and an
+  Administrator's app deletes their earlier versions. Older lines in the audit log ("Created serving group …") keep the group's name.
+- **A private request** (`apart`, the record with `otherId`): a volunteer asks the church office not to be rostered with someone. Purpose:
+  letting them ask without the other person knowing. Basis: the person's own request. It holds who asks, who is named, the time and, only if the
+  person chooses to write one, a reason of at most 300 characters, which may be sensitive. Read only by the church office; never copied into
+  a Keep apart group, a message, Version history or the audit log; deleted when the office answers. The sender can't read it back, so it does not
+  show on a shared sign-in; it is sent only while online and never kept on the device. Someone who is part of the church office can't be named
+  in one, as they would read it: the app says to speak to a pastor instead (`settings.rosterOffice`, record numbers only, kept by
+  Administrators' apps, is how a volunteer's phone knows). The person named is not told by the app; they may ask the church what it holds about
+  them in the ordinary way, and the Information Officer answers.
+- **The church office's phones** hold this list for as long as they are signed in, like the other lists they read; it is cleared with everything
+  else (sign-out, a wipe, a shared or public computer).
+- **Deleting a person** (also a merge or a death) takes them out of every serving group and Keep apart group, takes their name off the groups they
+  asked for, and deletes every private request they sent or are named in. The church office's app does this; when another app records it (a
+  Pastor without that tick), the office's app does it the next time it opens.
+- *Not on screens yet:* leaving a group, sending a private request and answering one (the next step builds them).
 
 ## Asking a team for days away before its roster is due (catch-up plan step 3, 9 Dec 2026; `awayAsks`, `rosterConfig/main`, `js/roster.js` dueFor, awayPrompts)
 - **What is kept.** The church's rhythm (`rosterConfig/main`: monthly or quarterly, the due day, how many days before it the prompt comes) – about the church, not a

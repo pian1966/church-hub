@@ -352,9 +352,11 @@ Open **Rosters → Set up → Serving together** (members open it from **Me → 
   at all, e.g. a family sharing a car) or **Together when possible**. "Together" means the same service, not always the same job.
 - **Keep apart**: they will never be rostered at the same service – e.g. parents taking turns with a baby. Only the church
   office (Administrators, Roster coordinators and a Pastor who may manage rosters) is shown the **Keep apart** button, its box
-  and the Keep apart groups; volunteers are not, also not their own.
+  and the Keep apart groups; volunteers are not, also not their own. **Department leaders** are not shown them either, so a
+  leader may put the two people at the same service: **Please check** on the roster tells the church office before publishing.
 
-Members can tap **Ask to serve with someone** there, or use **Serve with family or friends** on the Me page.
+Members can tap **Ask to serve with someone** there, or use **Serve with family or friends** on the Me page. The person who
+asked can change or delete that group, and so can the church office; the others in it can't change it.
 
 This is not a team. **Serving together** keeps people at the same service (or at different ones) and puts nobody in a position. A **team** is a few people in one department who each hold a named position and serve as one, on a rhythm of their own (see **What is a team?**).
 

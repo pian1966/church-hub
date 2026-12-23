@@ -2111,6 +2111,29 @@ I18n.add('st', {
     "“Always” = rostered together or not at all (e.g. a family sharing a car). “When possible” = together when it works, otherwise separately.": "“Kamehla” = lenaneng mmoho kapa ho hang (mohl. lelapa le arolelanang koloi). “Ha ho kgoneha” = mmoho ha ho kgoneha, ho seng jwalo ka thoko.",
     "Keep apart": "Ba arohanye",
     "Never rostered at the same service – e.g. parents taking turns with a baby.": "Ha ba kenngwe tshebeletsong e le nngwe – mohl. batswadi ba fapanyetsanang le lesea.",
+    "{asker} would like to serve with you": "{asker} o lakatsa ho sebeletsa le wena",  // needs a fluent speaker
+    "The church office has put you in a serving group with {names}.": "Ofisi ya kereke e o kentse sehlopheng sa tshebeletso le {names}.",  // needs a fluent speaker
+    "{asker} asked to serve at the same service as you: {how}.": "{asker} o kopile ho sebeletsa tshebeletsong e le nngwe le wena: {how}.",  // needs a fluent speaker
+    "{asker} asked to serve at the same service as you and {others}: {how}.": "{asker} o kopile ho sebeletsa tshebeletsong e le nngwe le wena le {others}: {how}.",  // needs a fluent speaker
+    "The roster will keep you together from now on.": "Lenane le tla le boloka mmoho ho tloha jwale.",  // needs a fluent speaker
+    "If you would rather not, open Me → Serving and tap {button}.": "Haeba o sa rate, bula Nna → Tshebeletso mme o tobetse {button}.",  // needs a fluent speaker
+    "Leave this group": "Tswa sehlopheng sena",  // needs a fluent speaker
+    "{asker} asked to serve with {name}. {name} can’t be told in the app. Please check with them or their family.": "{asker} o kopile ho sebeletsa le {name}. {name} a ke ke a tsebiswa ka hara app. Ka kopo botsa yena kapa ba lelapa la hae.",  // needs a fluent speaker
+    "Private request": "Kopo ya lekunutu",  // needs a fluent speaker
+    "A private request about serving is waiting.": "Kopo ya lekunutu mabapi le ho sebeletsa e emetse.",  // needs a fluent speaker
+    "Only the church office can do this.": "Ke ofisi ya kereke feela e ka etsang sena.",  // needs a fluent speaker
+    "You can only ask for a serving group you are in yourself.": "O ka kopa feela sehlopha sa tshebeletso seo o leng ho sona.",  // needs a fluent speaker
+    "A serving group holds at most 12 people.": "Sehlopha sa tshebeletso se nka batho ba 12 feela.",  // needs a fluent speaker
+    "You asked for this group, so you stay in it. You can delete it instead.": "Ke wena ya kopileng sehlopha sena, kahoo o dula ho sona. O ka se hlakola ho ena le hoo.",  // needs a fluent speaker
+    "Only the person who asked for this group, or the church office, can change it.": "Ke motho ya kopileng sehlopha sena feela, kapa ofisi ya kereke, ya ka se fetolang.",  // needs a fluent speaker
+    "You are not in this group.": "Ha o sehlopheng sena.",  // needs a fluent speaker
+    "Choose the person first.": "Kgetha motho pele.",  // needs a fluent speaker
+    "Choose someone other than yourself.": "Kgetha motho e mong, eseng wena.",  // needs a fluent speaker
+    "This person is part of the church office and would see this request. Please speak to a pastor instead.": "Motho enwa ke karolo ya ofisi ya kereke mme o tla bona kopo ena. Ka kopo bua le moruti ho ena le hoo.",  // needs a fluent speaker
+    "This can only be sent while you’re online. Nothing was kept on this device.": "Sena se ka romelwa feela ha o le inthaneteng. Ha ho letho le bolokilweng sesebedisweng sena.",  // needs a fluent speaker
+    "Your request wasn’t sent. Please try again.": "Kopo ya hao ha e a romelwa. Ka kopo leka hape.",  // needs a fluent speaker
+    "This request has already been answered.": "Kopo ena e se e arabilwe.",  // needs a fluent speaker
+    "You’re only viewing Church & Trellis as another role – nothing is saved. Switch back to Administrator to make changes.": "O sheba Church & Trellis feela jwalo ka karolo e nngwe – ha ho letho le bolokwang. Kgutlela ho Motsamaisi ho etsa diphetoho.",  // needs a fluent speaker
     "Always together": "Kamehla mmoho",
     "Together when possible": "Mmoho ha ho kgoneha",
     "You’re not in a serving group yet. Ask to serve with family or a friend, and the roster will keep you together.": "Ha o eso be sehlopheng sa tshebeletso. Kopa ho sebeletsa le ba lelapa kapa motswalle, mme lenane le tla le boloka mmoho.",

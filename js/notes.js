@@ -23,6 +23,10 @@
  *   - the Leave Manager check (robot/leave-check.js; js/leave-check.js): for Administrators and the Rector, one note while the robot's
  *     last result (from the last 3 days) has bookings that don't match – a count only, never a name, a date or a kind of leave.
  *     Id lc_<the day it ran>_<reader>; never stored (the robot writes no message).
+ *   - serving together (serving-together-privacy-design.md 5): for a person named in a together group, who asked and that they can leave
+ *     (id sw_<group>_<reader>); for the church office, someone named who can't be told in the app (swo_<group>_<person>_<reader>), and that
+ *     a private request waits, naming nobody (ap_<reader>). None is made while TOGETHER_LIVE is false: step S4 switches it on with the
+ *     screens, so no note points to a button that isn't there. Never stored;
  * Nothing is worked out for a record the phone does not hold, so nobody sees a note about a record they may not see.
  * Read or not, and hidden, are kept on the device by Store (js/store.js workedOut); a worked-out note cannot be deleted.
  * POPIA: nothing new is kept anywhere – these notes are made from records the reader may already see.
@@ -182,6 +186,67 @@ var Notes = (function () {
         body: unmatchedText(x, d), fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, x.at || now);
     });
   }
+  /* ---------- serving together, and private requests (serving-together-privacy-design.md 4.3, 5.1, 5.3) ---------- */
+  /* The switch is Notes.TOGETHER_LIVE, at the end of this file: off until the screens with "Leave this group" and the private requests exist
+   * (step S4 sets it to true). Read each time, so a test can switch it. */
+  var ASK_DAYS = 30;
+  function togetherId(g, me) { return 'sw_' + g.id + '_' + me; }
+  function cantTellId(g, pid, me) { return 'swo_' + g.id + '_' + pid + '_' + me; }
+  function apartAskId(me) { return 'ap_' + me; }
+  /** When this group was asked for, in ms – 0 when it was more than 30 days ago, or it doesn't say who asked (a group from before that was kept). */
+  function askedMs(g, now) {
+    if (!g || g.kind !== 'together' || !g.byId || !/^\d{4}-\d\d-\d\d$/.test(g.askedAt || '')) return 0;
+    var day = Date.parse(g.askedAt + 'T00:00:00Z'), made = R().msOf(g.createdAt);
+    if (now - day > ASK_DAYS * DAY || day - now > DAY) return 0;
+    return Math.min(made && String(g.createdAt).slice(0, 10) === g.askedAt ? made : day, now);
+  }
+  /** Did the church office set this group up for others? The asker isn't in it, and is the office (someone who asked and has left since is neither). */
+  function setByOffice(g, d) { var o = d.officeIds || []; return (g.memberIds || []).indexOf(g.byId) < 0 && (!o.length || o.indexOf(g.byId) >= 0); }
+  /**
+   * For a person named in a together group asked for in the last 30 days, unless they asked: who asked, and that they can leave.
+   * d = { me, office, officeIds (settings.rosterOffice), groups (together groups on this phone), waiting ([{ createdAt }]: private requests,
+   * the church office only), personOf: fn(id) → their record on this phone, nameOf: fn(id), T }.
+   */
+  function together(d, now) {
+    var T = d.T || fill, out = [], me = d.me; if (!Notes.TOGETHER_LIVE || !me) return out;
+    (d.groups || []).forEach(function (g) {
+      var at = askedMs(g, now), ids = (g && g.memberIds) || []; if (!at || ids.indexOf(me) < 0 || g.byId === me) return;
+      var office = setByOffice(g, d); if (!office && ids.indexOf(g.byId) < 0) return;   // the person who asked has left the group
+      var asker = g.byName || (d.nameOf && d.nameOf(g.byId)) || T('Someone'), how = T(g.strength === 'must' ? 'Always together' : 'Together when possible');
+      var others = ids.filter(function (x) { return x !== me && (office || x !== g.byId); }).map(function (x) { return d.nameOf ? d.nameOf(x) : ''; }).filter(Boolean).join(', ');   // someone this phone has no name for is left out
+      var end = T('If you would rather not, open Me → Serving and tap {button}.', { button: T('Leave this group') });
+      out.push(local({ id: togetherId(g, me), kind: 'direct', groupId: '', audience: '', about: 'together', aboutId: g.id,
+        title: office ? T('Serving together') : T('{asker} would like to serve with you', { asker: asker }),
+        body: (office ? T('The church office has put you in a serving group with {names}.', { names: others || T('Someone') })
+          : (others ? T('{asker} asked to serve at the same service as you and {others}: {how}.', { asker: asker, others: others, how: how }) : T('{asker} asked to serve at the same service as you: {how}.', { asker: asker, how: how }))
+            + ' ' + T('The roster will keep you together from now on.')) + ' ' + end,
+        fromId: office ? 'robot' : g.byId, fromName: office ? '' : asker, to: [me], deliveredBy: [office ? 'robot' : g.byId], readBy: [office ? 'robot' : g.byId] }, at));
+    });
+    return out;
+  }
+  /** Can this person be told in the app? Not a child, nor someone who has no sign-in yet (their record says so to the church office's phones). */
+  function canTell(p) { return !!p && p.familyRole !== 'child' && p.active !== false && !!p.appRole && p.appRole !== 'none'; }
+  /** For the church office: someone a volunteer asked to serve with, in the last 30 days, who can't be told in the app. */
+  function cantTell(d, now) {
+    var T = d.T || fill, out = []; if (!Notes.TOGETHER_LIVE || !d.me || !d.office) return out;
+    (d.groups || []).forEach(function (g) {
+      var at = askedMs(g, now), ids = (g && g.memberIds) || []; if (!at || ids.indexOf(g.byId) < 0 || (d.officeIds || []).indexOf(g.byId) >= 0) return;   // the office itself asked: it knows
+      ids.forEach(function (pid) {
+        if (pid === g.byId || canTell(d.personOf && d.personOf(pid))) return;
+        out.push(local({ id: cantTellId(g, pid, d.me), kind: 'direct', groupId: '', audience: '', about: 'togetherTell', aboutId: g.id, title: T('Serving together'),
+          body: T('{asker} asked to serve with {name}. {name} can’t be told in the app. Please check with them or their family.', { asker: g.byName || T('Someone'), name: (d.nameOf && d.nameOf(pid)) || T('Someone') }),
+          fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, at));
+      });
+    });
+    return out;
+  }
+  /** For the church office: a private request waits. One note however many wait; it names nobody. */
+  function apartAsks(d, now) {
+    var T = d.T || fill, w = d.waiting || []; if (!Notes.TOGETHER_LIVE || !d.me || !d.office || !w.length) return [];
+    var at = w.reduce(function (a, x) { var ms = R().msOf(x.createdAt) || now; return ms > a ? ms : a; }, 0);
+    return [local({ id: apartAskId(d.me), kind: 'direct', groupId: '', audience: '', about: 'apartAsk', aboutId: '', title: T('Private request'), body: T('A private request about serving is waiting.'),
+      fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, Math.min(at, now))];
+  }
   /** Parts of the notes that only the screens can work out (what the Rosters part holds) are given here by name and called with noteData's answer. */
   var providers = {};
   function provide(name, fn) { providers[name] = fn; }
@@ -240,12 +305,13 @@ var Notes = (function () {
   }
 
   /* ---------- everything, and the one list ---------- */
-  /** All the notes this phone works out for its person: { notes, lowSince }. d = { roster, events, office, teams, petty } – each part's data
+  /** All the notes this phone works out for its person: { notes, lowSince }. d = { roster, events, office, teams, unmatched, petty, together (serving together and
+   *  private requests) } – each part's data
    *  as above, or missing when that part is off (or Messages is). */
   function work(d, now) {
     d = d || {}; var t = now === undefined ? Date.now() : now, out = [], low = {};
     var take = function (fn, part) { if (!part) return; try { var r = fn(part, t); out = out.concat(r.notes || r); if (r.lowSince) low = r.lowSince; } catch (e) { if (typeof console !== 'undefined') console.error('notes', e); } };
-    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(unmatched, d.unmatched); take(petty, d.petty);
+    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(unmatched, d.unmatched); take(petty, d.petty); take(together, d.together); take(cantTell, d.together); take(apartAsks, d.together);
     var ov = d.over !== undefined ? d.over : providers.over ? providers.over(d, t) : null; take(over, ov);
     var lc = d.leaveCheck !== undefined ? d.leaveCheck : providers.leaveCheck ? providers.leaveCheck(d, t) : null; take(leaveCheck, lc);
     var seen = {}; out = out.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; });
@@ -277,6 +343,7 @@ var Notes = (function () {
     return extra.length ? s.concat(extra) : s;
   }
 
-  return { SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
+  return { TOGETHER_LIVE: false, together: together, togetherId: togetherId, cantTell: cantTell, cantTellId: cantTellId, apartAsks: apartAsks, apartAskId: apartAskId,
+    SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

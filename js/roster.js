@@ -1350,8 +1350,8 @@ var RosterCore = (function () {
    *   people [{ id, n: short name }], ids [the same people's ids], skills [{ personId, positionId, frequency, times, trainee, at, pause }] for this team's roles
    *   (at and pause only when there are any: a break is only ever its last day, never a reason),
    *   away [{ personId, from, to }] from today on, as dates only: the days people blocked out themselves and (data.leave) approved
-   *   staff leave, put together so the two can't be told apart – never a reason or the kind of leave – and groups [{ id, kind, strength, how, name, memberIds }], only when two or more of the team are in one (the name
-   *   of a "keep apart" group is left out).
+   *   staff leave, put together so the two can't be told apart – never a reason or the kind of leave – and groups [{ id, kind, strength, how, name, memberIds }], only when two or more of the team are in one: together groups
+   *   only, never a Keep apart group (the church office only).
    * Each person may carry three marks (roster-conflicts-design.md 3), only when true: s employed staff (data.staffIds – "staff: yes", nothing
    * about leave), d happy to cover (serveDouble), m several services a day (serveMany). A person with none is { id, n } as before, so a list
    * nobody's marks touch is never rewritten (poolSig).
@@ -1382,8 +1382,8 @@ var RosterCore = (function () {
       away: (data.blockouts || []).concat(data.leave || []).filter(function (b) { return on[b.personId] && (b.to || b.from) >= today; }).map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from }; })
         .sort(function (a, b) { var x = a.personId + a.from + a.to, y = b.personId + b.from + b.to; return x < y ? -1 : x > y ? 1 : 0; })
         .filter(function (a, i, l) { var p = l[i - 1]; return !p || p.personId !== a.personId || p.from !== a.from || p.to !== a.to; }),
-      groups: (data.groups || []).filter(function (g) { return g.kind !== 'lineup'; }).map(function (g) {   // a leader reads their department's teams directly
-        var o = { id: g.id, kind: g.kind, strength: g.strength || 'prefer', name: g.kind === 'apart' ? '' : g.name || '', memberIds: (g.memberIds || []).filter(function (m) { return on[m]; }) };
+      groups: (data.groups || []).filter(function (g) { return g.kind === 'together'; }).map(function (g) {   // never a Keep apart group: the church office only (its check before publishing finds a clash); a leader reads their department's teams directly
+        var o = { id: g.id, kind: g.kind, strength: g.strength || 'prefer', name: g.name || '', memberIds: (g.memberIds || []).filter(function (m) { return on[m]; }) };
         if (g.how) o.how = g.how;
         return o;
       }).filter(function (g) { return g.memberIds.length > 1; }).sort(function (a, b) { return a.id < b.id ? -1 : 1; })

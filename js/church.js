@@ -122,7 +122,7 @@
   var PER_CHURCH = ['church_hub_who:', 'church_hub_last_live:', 'church_hub_waiting:', 'church_hub_sync:', 'church_hub_late:',
     'church_hub_notes:', 'church_hub_cleared:', 'church_hub_remind:', 'church_hub_covers:',
     'church_hub_offline_owner', 'church_hub_reads_day', 'church_hub_stamps', 'church_hub_stamped_day', 'church_hub_gone_tidy',
-    'church_hub_pref_historyTidy', 'church_hub_pref_declineTidy', 'church_hub_pref_libraryMove'];
+    'church_hub_pref_historyTidy', 'church_hub_pref_declineTidy', 'church_hub_pref_apartHistory', 'church_hub_pref_libraryMove'];
   var OWNER = 'church_hub_keys_owner', BUILT_IN = '@built-in';
 
   /** One church's name for something kept on the device: 'church_hub_waiting:' → 'church_hub_waiting:<projectId>:',

@@ -45,9 +45,11 @@ function seedDocs(opts) {
   out['settings/church'].ministers = d.people.filter(p => p.appRole === 'pastor' && p.active !== false).map(p => ({ id: p.id, name: ((p.preferredName || p.firstName) + ' ' + p.lastName).trim() })).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   // who hears about roster replies (kept in Settings by Administrators): Administrators and Roster coordinators
   out['settings/church'].rosterTeam = d.people.filter(p => (p.appRole === 'admin' || p.appRole === 'rosters') && p.active !== false).map(p => p.id).sort();
+  // who is the church office, and so reads a private request (kept in Settings by Administrators; no Pastor has the roster tick here)
+  out['settings/church'].rosterOffice = out['settings/church'].rosterTeam.slice();
   const notes = {}; d.notes.forEach(n => { (notes[n.personId] = notes[n.personId] || []).push(strip(n)); });
   Object.keys(notes).forEach(pid => put('notes/' + pid, { entries: notes[pid].map(n => { delete n.personId; return n; }) }));
-  ['families', 'consents', 'teams', 'positions', 'skills', 'services', 'assignments', 'groups', 'blockouts', 'dsr', 'breaches', 'guardians', 'noCollect', 'serveOffers', 'board', 'market', 'events', 'eventSignups', 'pettyTins', 'pettyEntries'].forEach(c => d[c].forEach(x => put(c + '/' + x.id, strip(x))));
+  ['families', 'consents', 'teams', 'positions', 'skills', 'services', 'assignments', 'groups', 'apart', 'blockouts', 'dsr', 'breaches', 'guardians', 'noCollect', 'serveOffers', 'board', 'market', 'events', 'eventSignups', 'pettyTins', 'pettyEntries'].forEach(c => d[c].forEach(x => put(c + '/' + x.id, strip(x))));
   // a turn for Tim (member) to accept
   const future = d.services.filter(s => s.date > new Date().toISOString().slice(0, 10)).sort((a, b) => a.date < b.date ? -1 : 1)[1];
   put('assignments/kTim', { serviceId: future.id, positionId: 'door', personId: 'p14', status: 'pending', source: 'manual' });
@@ -183,7 +185,7 @@ function serve() {
   const ctx = { Serving, fs, path, vm, http, chromium, ROOT, sampleData, PNG, PNG2, CARD, seedDocs, serve, srv, BASE, browser, check, fake, demo, session, ROUTES, fillHome, tour, finish, TESTS };
   // The parts, in order (tests/app/*.js); each signs in afresh with the made-up church.
   const times = [];   // how long each part took
-  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'photo-adjust', 'household', 'languages', 'imports', 'roles', 'serving', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'place', 'petty', 'currency-symbol', 'changes', 'rostering', 'teams', 'dates', 'library-pages', 'conflicts', 'conflicts-screens', 'visits', 'visits-screens', 'leave-settings-look', 'profile-card-headers', 'menu-search', 'biolock', 'wallet-tooltips', 'manual'])) {
+  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'photo-adjust', 'household', 'languages', 'imports', 'roles', 'serving', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'place', 'petty', 'currency-symbol', 'changes', 'rostering', 'teams', 'dates', 'library-pages', 'conflicts', 'conflicts-screens', 'visits', 'visits-screens', 'leave-settings-look', 'profile-card-headers', 'menu-search', 'biolock', 'wallet-tooltips', 'manual', 'together'])) {
     const started = Date.now();
     await require('./app/' + part + '.js')(ctx);
     const secs = Math.round((Date.now() - started) / 1000); times.push({ part, secs });

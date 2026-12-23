@@ -28,7 +28,9 @@ The roster tries to put people who serve together at the same service. A family 
 
 *Together* means the same service. It does not always mean the same job.
 
-To change a group you are in, tap **Edit** beside it on the **Serving together** page. You can change who is in it and how important it is. You can also delete it there.
+To change a group you asked for yourself, tap **Edit** beside it on the **Serving together** page. You can change who is in it and how important it is. You can also delete it there.
+
+A group that someone else asked for is changed by that person or by the church office. If you would rather not be in it, ask the church office.
 
 ## What happens next, and who is told
 

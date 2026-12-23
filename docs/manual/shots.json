@@ -104,7 +104,7 @@
       "who": "coordinator",
       "route": "rosters",
       "ring": {
-        "text": "Departments",
+        "text": "People and positions",
         "exact": true
       }
     },

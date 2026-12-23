@@ -20,7 +20,7 @@ they can find someone if nobody takes your place. You only see your schedule onc
 For: Roster coordinators, Administrators
 Also asked: Who is on duty this Sunday? Show the roster.
 
-Open **Rosters**. The table shows each position down the side, in the order of a service (Welcome, Service Leading,
+Open **Rosters**. People who plan the rosters see the tabs **Roster**, **People and positions**, **Set up** and **Service dates** at the top, and open on **Roster**. The table shows each position down the side, in the order of a service (Welcome, Service Leading,
 Hospitality, Music and so on), and the services across the top in time order, each in its own colour. Just under the tabs, tap
 the arrows **‹** and **›** either side of the date to move to earlier or later services, or tap the date (or its calendar)
 to jump straight to a day. Colours show **Accepted**, **Waiting
@@ -74,7 +74,7 @@ phone you see one service at a time. To leave a service out for now, tap the
 For: Roster coordinators, Administrators, department leaders
 Also asked: Ask who's away. Ask everyone for their days away. Ask my department. Ask your department for dates they are away. Ask volunteers when they'll be away. Term planning. Who's free?
 
-When a roster is due, a card on **Home** called **Ask volunteers when they'll be away** appears for department leaders and the church office. It lists the departments, says **Everyone who serves in them is asked for their dates away.**, and adds **The roster for {months} is due on {date}. The church office needs replies by then.** Tap **Ask my department** and everyone in the department is asked, as described below. The card then shows **{n} of {all} have replied**, and **Remind those who haven't replied** nudges them. Open **{n} people haven't replied yet** to see who: the names are grouped by service, then department, then position, and anyone not placed yet is under **Not yet placed**. Someone who serves in more than one place appears under each. It never shows anyone's dates. The card appears in the days before the due date that **Roster settings** sets.
+When a roster is due, a card on **Home** called **Ask volunteers when they'll be away** appears for department leaders and the church office. It lists the departments, says **Everyone who serves in them is asked for their dates away.**, and adds **The roster for {months} is due on {date}. The church office needs replies by then.** Tap **Ask my department** and everyone in the department is asked, as described below. The card then shows **{n} of {all} have replied**, and **Remind those who haven't replied** nudges them. Open **{n} people haven't replied yet** to see who: the names are grouped by service, then department, then position, and anyone not placed yet is under **Not yet placed**. Someone who serves in more than one place appears under each. It never shows anyone's dates. The card appears in the days before the due date set under **Rosters → Set up → How often rosters are made**.
 
 On **Rosters**, open **☰ → Ask who's away…**. Choose the term (or type the **From** and **To** days) and tap **Ask them**. Everyone serving in a
 department who uses Church & Trellis (and isn't taking a break) gets a message, **Are you away soon?**, and a card on **Me → Serving**. Each
@@ -86,12 +86,12 @@ you can reach them by email, WhatsApp or SMS yourself. Their days away then coun
 For: Roster coordinators, Administrators, Pastors, department leaders
 Also asked: Ask the next free person. Tell my leader. Ask everyone in this position. What happens when someone can't come.
 
-On **Rosters → Departments**, open a department and find **When someone can't make it**. Choose one:
+On **Rosters → Set up**, under **Who rosters each department**, find the department and **When someone can't make it**. Choose one:
 - **Tell my leader**: the person who can't come tells their leader, as before, and nobody else is asked.
 - **Ask the next free person**: the people who can do that position and are free that day are asked one at a time. Each has 24 hours to answer, or 6 hours when the service is within 3 days. A **Sorry, I can't**, or no answer in time, asks the next person. After three people, or when nobody is left to ask, it stops: your department's leaders and the church office get a message titled **A place is needed**. This works only when **Messages** is switched on for your church.
 - **Ask everyone in this position**: everyone who can do that position is asked at once, and the first to say yes takes the place, as before. The person who can't come may also choose to tell only their leader.
 
-Roster coordinators, Administrators, every Pastor, and a department's own leaders while they roster that department can change this setting.
+Roster coordinators, Administrators, the Senior Pastor and Pastors who may manage rosters change it there. A department's own leaders ask one of them to change it.
 
 ## Someone can't make their scheduled position. What happens?
 For: Roster coordinators, Administrators
@@ -112,7 +112,7 @@ Also asked: Draft roster. Nobody should be told yet. Publish the roster. Ready a
 
 **The next roster opens by itself**, as a draft, on the reminder date (see *How often are rosters made, and when are they due?*): the first time someone in the church office opens Church & Trellis on or after that day. Nobody is told. A month that already has scheduled positions is left alone. You can also start one yourself, at any time, with **Start a draft for {month}**.
 
-A new church has draft rosters from the start. In a church that already has scheduled positions, an Administrator first opens **Rosters → ☰ → Roster settings…** and taps **Prepare existing rosters** (once; it shows only while there are scheduled positions). A window says how many scheduled positions will be
+A new church has draft rosters from the start. In a church that already has scheduled positions, an Administrator first opens **Rosters → Set up** and taps **Prepare existing rosters** (once; it shows only while there are scheduled positions). A window says how many scheduled positions will be
 updated and what to know first: wait until nearly everyone has the new version (**Usage** shows it), because phones on an old version show an empty
 Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. It is safe to do again later (**Run it again**): it only fills in what older scheduled positions are missing, such as their month, so reminders find them. After that, above the roster you see the month with three steps: **Draft**, **Ready** and **Published**. Tap **Start a draft for
 {month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
@@ -122,9 +122,9 @@ happy. **Publish** then sends each person one message about their schedule. Unde
 
 ## How often are rosters made, and when are they due?
 For: Roster coordinators, Administrators
-Also asked: Every quarter. Every month. Quarterly roster. Six months. A roster for the whole year. Due day. Remind leaders. The roster opened by itself.
+Also asked: Roster settings. Where did Roster settings go? Every quarter. Every month. Quarterly roster. Six months. A roster for the whole year. Due day. Remind leaders. The roster opened by itself.
 
-Under **Rosters → ☰ → Roster settings…**, **Rosters are made** is **Every month**, **Every quarter**, **Every six months** or **Every year**. A quarter is three months in a row, starting in January, April, July or October; six months start in January or July, and a year in January. All its months are opened and published together, so publishing a long roster tells everyone about all of its dates at once. Set **Due on day {n} of the month before** (a number from 1 to 28) and **Remind leaders {n} days before**. The **Ask your department for dates they are away** card on Home appears in those days, and the window shows the next due date. The reminder date is also the day the next roster opens by itself as a draft: with the 20th and 10 days, January's roster opens on 10 December. Only the church office can change these settings.
+Under **Rosters → Set up → How often rosters are made**, **Rosters are made** is **Every month**, **Every quarter**, **Every six months** or **Every year**. A quarter is three months in a row, starting in January, April, July or October; six months start in January or July, and a year in January. All its months are opened and published together, so publishing a long roster tells everyone about all of its dates at once. Set **Due on day {n} of the month before** (a number from 1 to 28) and **Remind leaders {n} days before**. The **Ask your department for dates they are away** card on Home appears in those days, and the window shows when the next roster is due and, where draft rosters are on, the day it opens. The reminder date is also the day the next roster opens by itself as a draft: with the 20th and 10 days, January's roster opens on 10 December. Only the church office can change these settings.
 
 ## Someone changed the roster after it was published. Who is told?
 For: Roster coordinators, Administrators
@@ -140,21 +140,21 @@ computer** they are lost if you close the page. A change for a day that has pass
 For: Roster coordinators, Administrators
 Also asked: Remove someone from a position. Someone has stopped serving. Take a person off Tea.
 
-On **Rosters → Departments**, open the names under the role and tap the **×** beside the person. You are asked first, and told how many of their coming scheduled positions
+On **Rosters → People and positions**, open the names under the role and tap the **×** beside the person. You are asked first, and told how many of their coming scheduled positions
 for that role will be removed. Tap **Yes, take them off**. In a published month, nobody is told until you choose **Send updates**.
 
 ## Can a department's leaders make their own roster?
 For: Roster coordinators, Administrators, Pastors
 Also asked: Department leaders. Let the music leader roster the Music department. Who rosters this department. Appoint a leader.
 
-Yes. On **Rosters → Departments**, each department has **Who rosters this department?** – **Office** (the default) or **Department leaders**. Tap **Add a leader** and pick a
+Yes. On **Rosters → Set up**, under **Who rosters each department**, each department has **Office** (the default) or **Department leaders**. Tap **Add a leader** and pick a
 person who can sign in to Church & Trellis. If the department is still on **Office**, you are offered **Yes, department leaders**. A department leader then finds
 **Rosters** in their menu: their own department's roles by date, **Fill the gaps for me** for that department only, and a list of who could serve each
 place – **Free** (green), **Possible** (amber, because someone else is rostering them, or another department has them on a draft that day – it says
 who, with a **Message** button) or **Can't** (red, with the reason). Leaders see no phone numbers. They see other departments' drafts as names and dates
 only, marked as drafts (Children's ministry only after tapping **Show other departments' drafts**). When their
 part is done they tap **Mark my department ready**; the office publishes the month once every department is ready. A month you haven't started yet says
-**Not open yet**, and leaders can't change it (but they may start the next roster early: see *Can a department leader start before the office?*); a month that is this month or earlier says that it is already out and to ask the church office if something needs to change. Under **Roster settings…**, **Allow leaders to edit after publishing** lets them go on changing
+**Not open yet**, and leaders can't change it (but they may start the next roster early: see *Can a department leader start before the office?*); a month that is this month or earlier says that it is already out and to ask the church office if something needs to change. On the same card, **Allow leaders to edit after publishing** lets them go on changing
 their department's roster in a month that was started as a draft and then published; they choose when the people they change are told, with **Send updates**.
 
 ## Can a department leader start before the office?
@@ -245,7 +245,7 @@ On **Rosters**, open **☰ → Remind those who haven't replied**. Church & Trel
 For: Roster coordinators, Administrators
 Also asked: Communion servers every week. Only roster communion helpers when there's communion. Christmas communion.
 
-Open **Rosters → Services**, choose the service and set which weeks of the month it has communion (every week, the 1st to
+Open **Rosters → Set up → Services**, choose the service and set which weeks of the month it has communion (every week, the 1st to
 5th Sunday, the last Sunday, or never). Then tap the **Communion positions** – the ones only needed when there is
 communion. Communion servers and providers are only asked for on those days. For a one-off change, such as Christmas or a
 fifth Sunday, tap **Communion** under that date in the roster and choose **Communion this time** or **No communion this
@@ -255,15 +255,15 @@ time**.
 For: Everyone
 Also asked: What does department mean? Difference between a department and a position. Difference between a department and a team. What is Welcome or Music? What is a position?
 
-A **department** holds the positions people serve in at a service, such as Welcome or Music. A **position** is one job in a department, such as Greeter or Piano. A person can serve in more than one position, in different departments and at different services. Roster coordinators and Administrators set departments and positions up under **Rosters → Departments**.
+A **department** holds the positions people serve in at a service, such as Welcome or Music. A **position** is one job in a department, such as Greeter or Piano. A person can serve in more than one position, in different departments and at different services. Roster coordinators and Administrators set departments and positions up under **Rosters → People and positions**.
 
 A department is not a team. A department holds positions; a **team** is a few of the people serving in one department who serve together as a band does (see **What is a team?**). **Serving together** is a third thing: it only keeps people at the same service, or apart, and does not put anyone in a position.
 
 ## How do I set up departments and positions?
 For: Roster coordinators, Administrators
-Also asked: Add a department. Add a position. Create a new department.
+Also asked: Add a department. Add a position. Create a new department. Where is the Departments page?
 
-Open **Rosters → Departments**.
+Open **Rosters → People and positions**. Each department says who rosters it; **Change in Set up** takes you to where that is chosen.
 - First time: **Set up the church's departments** adds the church's departments and positions in one click.
 - **New department** adds a department (e.g. *Music*); **Add a position** adds a position to it (e.g. *Camera*) in one box. Use
   **−** and **+** to set how many people it needs per service (e.g. 2 on the sound desk). To need a different number at one service
@@ -285,7 +285,7 @@ Open **Rosters → Departments**.
 For: Roster coordinators, Administrators
 Also asked: Change the name of a department. Change the name of a position. Piano is now Piano/Keyboard. Can I call Music something else?
 
-Open **Rosters → Departments** and tap **Rename…** beside the department (the pencil), or under the **☰** menu beside the position. Type the new name and tap **Rename**
+Open **Rosters → People and positions** and tap **Rename…** beside the department (the pencil), or under the **☰** menu beside the position. Type the new name and tap **Rename**
 (or **Cancel** to leave it as it was). Only Administrators, Roster coordinators and Pastors who may manage rosters see **Rename…**.
 
 - Everything that uses the old name shows the new one: the roster, the printed roster, **Me → Serving**, **Serve**, a department leader's page,
@@ -301,14 +301,14 @@ Open **Rosters → Departments** and tap **Rename…** beside the department (th
 For: Roster coordinators, Administrators
 Also asked: Add a volunteer. Who can serve in each position?
 
-Open **Rosters → Departments**, find the position and tap **Add someone to this position**. Choose the person, how often they'd like to serve
+Open **Rosters → People and positions**, find the position and tap **Add someone to this position**. Choose the person, how often they'd like to serve
 and at which services. Staff can also do this from the person's page with **Edit volunteering**.
 
 ## Someone offered to serve. Where do I answer?
 For: Roster coordinators, Administrators
 Also asked: Volunteer requests. Someone wants to join a position. Offers to serve.
 
-At the top of **Rosters → Departments** under **Offers to serve** (also on your Home **To do** list); a department leader sees their own department's
+At the top of **Rosters → People and positions** under **Offers to serve** (also on your Home **To do** list); a department leader sees their own department's
 on that department's roster. Someone who wants to serve more often, or at one more service, is listed there too, with how they serve now: a
 **Yes** changes only what they asked for. (Serving less, a break or stopping needs no answer: it happens at once.) Tap **Yes** to put them on the position (or change how they serve) – someone new gets a welcome message – or
 **Not now** with a short reply they get as a message (e.g. *This position is full for now – we'll ask you in the new year*).
@@ -347,7 +347,7 @@ If you are asked too often, you can serve less often on **Me → Serving** (see 
 For: Roster coordinators, Administrators (members can ask to serve with someone)
 Also asked: Married couple on the same Sunday. Parents shouldn't serve at the same time. Difference between serving together and a team.
 
-Open **Rosters → Serving together**.
+Open **Rosters → Set up → Serving together** (members open it from **Me → Serving**).
 - **Serve together**: choose at least two people and how important it is – **Always together** (rostered together or not
   at all, e.g. a family sharing a car) or **Together when possible**. "Together" means the same service, not always the same job.
 - **Keep apart**: they will never be rostered at the same service – e.g. parents taking turns with a baby. Only the church
@@ -370,7 +370,7 @@ service, with their short names and jobs (no contact details), only to people se
 For: Roster coordinators, Administrators
 Also asked: Unavailable volunteers. Blockout dates.
 
-Open **Rosters → Away dates**. It lists the dates people can't serve. Approved staff leave is included automatically:
+Open **Rosters** and tap **Days away** above the roster; the number beside it says how many people are away on the dates shown. The **Away dates** page lists the dates people can't serve. Approved staff leave is included automatically:
 Administrators and the Senior Pastor see it marked **From Leave**; everyone else who makes rosters sees only **Away**, never
 that it is leave or why. You can **Add away dates** for someone who told you in person.
 
@@ -378,7 +378,7 @@ that it is leave or why. You can **Add away dates** for someone who told you in 
 For: Roster coordinators, Administrators
 Also asked: No creche at the 10am. Change a service's positions.
 
-Open **Rosters → Services**, choose the service, and tap a position to switch it on or off at that service (**Switch all
+Open **Rosters → Set up → Services**, choose the service, and tap a position to switch it on or off at that service (**Switch all
 on** / **Switch all off**). Its volunteers stay as they are. Administrators can also choose the service's **Look**
 (colour and picture) and **Mood** (words volunteers see).
 
@@ -389,7 +389,7 @@ Also asked: Christmas service. Add an extra service. Memorial service. Add next 
 Open **Rosters → Service dates** and tap **Add services**. **Every week** adds a regular service for the next 4, 8 or 13
 weeks. **A special service** takes a name, date and time: choose from the suggestions (the dates of Easter-based services
 are worked out for you) or type your own. **Departments like** says which positions it needs. For a special service
-with positions of its own, first add it under **Rosters → Services** (**Add a special service**) and choose them there.
+with positions of its own, first add it under **Rosters → Set up → Services** (**Add a special service**) and choose them there.
 
 ## How do I change the time or venue of one service?
 For: Roster coordinators, Pastors, Administrators, the church secretary
@@ -419,13 +419,13 @@ Also asked: Can the Rector see who volunteers? Let the Rector see volunteer info
 
 Yes, reading only. The Senior Pastor chosen under **Settings → What Pastors can do** sees everyone's volunteering without
 being a Roster coordinator: on a person's page the **Volunteering** panel (what they offer to do, their departments, how
-often and who they serve with or apart from), and **Rosters → Departments**, where every department, position and the
+often and who they serve with or apart from), and **Rosters → People and positions**, where every department, position and the
 people in it are listed, together with **Offers to serve**. They also see who has been asked to take someone's place and
 the days-away asks.
 
 The Senior Pastor cannot change any of it: there is no **Add**, **Remove**, **New department** or **Add a position**
 button for them, and **Yes** and **Not now** on an offer stay with the Roster coordinators, Administrators and the
-department's own leaders. Everyone else's view is unchanged - other Pastors and Children's ministry do not see this.
+department's own leaders. Like every Pastor, they may choose who rosters a department and what happens when someone can't make it: tap **Change in Set up** under the department. Everyone else's view is unchanged - other Pastors and Children's ministry do not see this.
 Leave and days away are separate and were already the Senior Pastor's to see (see [leave.md](leave.md)).
 
 ## What is a team?
@@ -446,7 +446,7 @@ Who is told: nobody, when a team is made or changed. Someone put in a team sees 
 For: Roster coordinators, Administrators, department leaders
 Also asked: New team. Create a team. Make a band. Add someone to a team. Take someone out of a team. Change a team. Take a break. Delete a team. Band leader. Rhythm of a team.
 
-Open **Rosters → Departments** (the church office), or **My department** (a department's leaders, where they roster the department). Under **Teams** tap **New team**. In the window, from top to bottom:
+Open **Rosters → People and positions** (the church office), or **My department** (a department's leaders, where they roster the department). Under **Teams** tap **New team**. In the window, from top to bottom:
 - **Name**: a name is suggested (for example *Worship team A*), so you don't have to type one.
 - **Who is in it?**: under each position, tap the names of the people who serve in it. Tap a name again to take the person out. Only people who already serve in that department are shown; someone new joins the department first, in the usual way.
 - **Which services?**: tap **8am**, **10am** or **5pm**. A department that runs at one service has it already chosen.
@@ -527,7 +527,7 @@ Who sees it: the amber line is on the team's card, which the church office, the 
 For: Roster coordinators, Administrators, department leaders, Everyone who serves
 Also asked: Two jobs one person can't do at once. Tea duty and Drums. Why does the roster say conflict? Can someone do two positions at one service? Happy to cover. More than one service on a day.
 
-A conflict is a pair of positions that one person can't do at the same service, such as Tea duty and Drums. The church office sets them: on **Rosters → Departments**, tap ☰ beside a position, choose **Conflicts with…** and tap each position that conflicts. Tap again to clear it. The **Conflicts** panel at the bottom of that page lists every pair once. Doing two positions at one service that do not conflict is allowed.
+A conflict is a pair of positions that one person can't do at the same service, such as Tea duty and Drums. The church office sets them: on **Rosters → People and positions**, tap ☰ beside a position, choose **Conflicts with…** and tap each position that conflicts. Tap again to clear it. The **Conflicts** panel on **Rosters → Set up** lists every pair once. Doing two positions at one service that do not conflict is allowed.
 
 What happens next: **Fill the gaps for me** never puts a volunteer on two positions that conflict. When someone adds a person by hand who would hold both, the window says "Tea duty and Drums conflict. Put Gary on both at 10am?" and asks for **Okay**; the church office and a department's leaders can give it. The roster and the check before publishing then mark that person in amber. Nothing stops publishing. The same Okay is asked when a volunteer would serve at a second service on the same day without having said yes to that on **Me → Serving** (the switch "I'm happy to serve at more than one service on the same day"). Employed staff are never asked.
 
@@ -540,7 +540,7 @@ Who sees it: the church office sets conflicts. Department leaders see and use th
 For: Roster coordinators, Administrators, department leaders
 Also asked: Add a conflict. Tea duty and Drums. Positions one person can't do together. Remove a conflict.
 
-Open **Rosters → Departments**, tap ☰ beside a position and choose **Conflicts with…**. Tap each position that one person can't do at the same service as this one; tap again to clear it. It is saved as you go, so there is nothing to confirm: tap **Done**. That is three taps for one conflict. You can also tap **Add a conflict** on the **Conflicts** panel at the bottom of the page and choose the two positions, or tap **Remove this conflict** beside a pair there.
+Open **Rosters → People and positions**, tap ☰ beside a position and choose **Conflicts with…**. Tap each position that one person can't do at the same service as this one; tap again to clear it. It is saved as you go, so there is nothing to confirm: tap **Done**. That is three taps for one conflict. You can also tap **Add a conflict** on the **Conflicts** panel under **Rosters → Set up** and choose the two positions, or tap **Remove this conflict** beside a pair there.
 
 What happens next: nobody is told. The roster simply follows the conflict from now on. Conflicts you set from either of the two positions are the same conflict, and the **Conflicts** panel lists it once.
 
@@ -550,7 +550,7 @@ Who sees it: the church office can set conflicts for every department. A departm
 For: Roster coordinators, Administrators, department leaders
 Also asked: Fill the gaps for me skips a person. Why is one person only on one position? Suggest never doubles people up.
 
-**Fill the gaps for me** (Suggest) never puts a volunteer on two positions that conflict, and it keeps volunteers to one service a day unless they said yes to more on **Me → Serving**. Until an Administrator switches on **Let Suggest give one person more than one position at a service** (Rosters → Departments, on the **Conflicts** panel), Suggest gives each person one position at a service, exactly as it always did.
+**Fill the gaps for me** (Suggest) never puts a volunteer on two positions that conflict, and it keeps volunteers to one service a day unless they said yes to more on **Me → Serving**. Until an Administrator switches on **Let Suggest give one person more than one position at a service** (Rosters → Set up, on the **Conflicts** panel), Suggest gives each person one position at a service, exactly as it always did.
 
 What happens next: with the switch on, Suggest may give one person two positions that do not conflict at a service. It still never breaks a conflict for a volunteer. If nobody else is free, it asks the people listed as **Happy to cover** last, and says so in its summary. To change it, tap the switch again; Suggest gives each person one position at a service again.
 

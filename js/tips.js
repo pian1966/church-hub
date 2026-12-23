@@ -18,9 +18,9 @@
   var NEWS_DAYS = 14;
 
   var TIPS = [
-    { id: 'conflicts', btn: ['Rosters', 'Departments', 'Conflicts'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters/teams', text: TX('Two positions that one person can’t do at the same service, such as Tea duty and Drums? Tap ☰ beside either under Rosters → Departments, then Conflicts with…. The roster then asks you for an Okay before it puts one person on both.') },
+    { id: 'conflicts', btn: ['Rosters', 'People and positions', 'Conflicts'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters/teams', text: TX('Two positions that one person can’t do at the same service, such as Tea duty and Drums? Tap ☰ beside either under Rosters → People and positions, then Conflicts with…. The roster then asks you for an Okay before it puts one person on both.') },
     { id: 'team-ask', btn: ['Serve'], who: ['everyone'], app: 'serve', href: '#/serve', text: TX('Serve in a band or a crew? On Serve, Ask to join a team puts you in the team you choose, or asks for a new one with people you would like to serve with. Nothing changes until the church office or the team’s leader answers.') },
-    { id: 'team-turns', btn: ['Rosters', 'Departments', 'New team'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters/teams', text: TX('Two bands in one department? Make each one a team (Rosters → Departments → New team). They take turns by themselves, and one tap under a date puts a team on a Sunday.') },
+    { id: 'team-turns', btn: ['Rosters', 'People and positions', 'New team'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters/teams', text: TX('Two bands in one department? Make each one a team (Rosters → People and positions → New team). They take turns by themselves, and one tap under a date puts a team on a Sunday.') },
     { id: 'bio-lock', btn: ['Me'], who: ['everyone'], app: 'me', href: '#/me', text: TX('Worried about someone picking up your phone? Under Me, Keep it private on this phone asks for your fingerprint or face when you open Church & Trellis.') },
     { id: 'pastoral-overview', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits/map', text: TX("Wondering who has not been visited in a while? Under Pastoral care \u2192 Map, the Gaps button shines a light on those households, and Reports prepares the monthly summary and the Council report.") },
     { id: 'pastoral-mine', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits', text: TX("Looking after people? Under Pastoral care → My people you can tap I visited and plan your next visit; the coordinator sees who has no visitor yet under Team.") },
@@ -64,8 +64,8 @@
     // Roster coordinators
     { id: 'ros-cancel', btn: ['Rosters', 'Cancel this service…'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX("Service cancelled? Don’t delete it: tap ⊘ under its date on Rosters and choose Cancel this service… – the roster keeps a narrow column for it, and you can tell everyone on it kindly.") },
     { id: 'ros-fill', btn: ['Fill the gaps for me'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('Fill the gaps for me (on Rosters) suggests fair scheduling, keeping everyone’s days away and leave in mind.') },
-    { id: 'ros-rename', btn: ['Rosters', 'Departments'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters/teams', text: TX('To rename a department or a position, use Rename… beside it on Rosters → Departments. It keeps its people and settings.') },
-    { id: 'ros-offers', btn: ['Rosters', 'Departments'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('Offers to serve from members wait for you at the top of Rosters → Departments.') },
+    { id: 'ros-rename', btn: ['Rosters', 'People and positions'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters/teams', text: TX('To rename a department or a position, use Rename… beside it on Rosters → People and positions. It keeps its people and settings.') },
+    { id: 'ros-offers', btn: ['Rosters', 'People and positions'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('Offers to serve from members wait for you at the top of Rosters → People and positions.') },
     // Children's ministry
     { id: 'kids-medical', who: ['kids'], app: 'people', text: TX('Children’s medical notes are seen only by Children’s ministry – not even Administrators see them.') },
     // Pastors

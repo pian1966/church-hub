@@ -50,7 +50,7 @@ Joining a team never changes how often you chose to serve; see **How do I serve 
 For: Roster coordinators, Administrators
 Also asked: Open roles. Approval. Child-protection check setting. How people join.
 
-Open **Rosters → Departments**, and tap **How people join…** beside the position. **They ask first** is the usual choice.
+Open **Rosters → People and positions**, and tap **How people join…** beside the position. **They ask first** is the usual choice.
 **Anyone can join** puts people in the position as soon as they offer. Tick **Needs a child-protection check first** for roles with
 children: people then always have to ask.
 

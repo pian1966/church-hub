@@ -1,6 +1,6 @@
 /* Church & Trellis – Conflicts: the screens (step T8c; docs/architecture/handover/roster-conflicts-design.md sections 7 and 8, what they may
  * call: roster-conflicts-screens-sonnet.md). On screens the word is always conflict.
- *   Rosters → Departments: a position's Conflicts with window, the Conflicts panel (each pair once, Add a conflict) and, for Administrators,
+ *   Rosters → Departments: a position's Conflicts with window, the Conflicts panel (each pair once, Add a conflict; on Rosters → Set up) and, for Administrators,
  *     the switch of section 8 and the Happy to cover list;
  *   Me → Serving: By service, the "more than one service a day" switch (or the staff line), and Take me off happy to cover;
  *   Making the roster: the Okay window (a conflict, or a second service that day), the lines after Suggest, the mark on the grid;
@@ -59,7 +59,7 @@
     return out;
   }
 
-  /* ---------- 7.1 the Conflicts panel (Rosters → Departments), and 8 the switch ---------- */
+  /* ---------- 7.1 the Conflicts panel (Rosters → Set up), and 8 the switch ---------- */
   function panel() {
     if (!H.can('rosters.conflicts')) return '';
     var list = pairs(), html = '<section class="panel cf-panel" id="cf-panel"><h2>' + T('Conflicts') + '</h2>' +

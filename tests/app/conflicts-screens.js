@@ -30,8 +30,9 @@ module.exports = async function (ctx) {
 
   /* ---------- 25 and 26: the position window, the Conflicts panel, the switch, Happy to cover ---------- */
   let s = await session('linda.pillay@example.com', base());
+  await s.go('rosters/setup'); await s.settle();
+  check(!!(await s.page.$('#cf-panel')) && /No conflicts yet/.test(await s.page.textContent('#cf-panel')) && !!(await s.page.$('#cf-panel [data-act="rosters:cfadd"]')), '25 the Conflicts panel on Set up: one friendly line and the main button, Add a conflict');
   await s.go('rosters/teams'); await s.settle();
-  check(!!(await s.page.$('#cf-panel')) && /No conflicts yet/.test(await s.page.textContent('#cf-panel')) && !!(await s.page.$('#cf-panel [data-act="rosters:cfadd"]')), '25 the Conflicts panel on Departments: one friendly line and the main button, Add a conflict');
   await s.page.click('details.row-menu:has([data-act="rosters:cfpos"][data-p="tea"]) > summary');                                  // tap 1: the position’s ⋯
   await s.page.click('[data-act="rosters:cfpos"][data-p="tea"]');                                                                    // tap 2: Conflicts with…
   await s.page.waitForSelector('#modal .cf-win');
@@ -41,14 +42,17 @@ module.exports = async function (ctx) {
   await s.settle(); let docs = await s.docsNow();
   check(clashOf(docs, 'tea').includes('door') && clashOf(docs, 'door').includes('tea'), '25 three taps set a conflict, saved on both positions');
   await s.page.click('#modal [data-act="hub:close"]'); await s.settle();
+  await s.go('rosters/setup'); await s.settle();
   const pairs = await s.page.$$eval('#cf-panel .cf-pair', els => els.map(e => e.querySelector('b').textContent));
   check(pairs.length === 1 && /Door/.test(pairs[0]) && /Tea & coffee/.test(pairs[0]), '25 the Conflicts panel lists the pair once (' + pairs.join(' | ') + ')');
   // Position window on the other side: it shows the same pair set, and tapping again clears it
+  await s.go('rosters/teams'); await s.settle();
   await s.page.click('details.row-menu:has([data-act="rosters:cfpos"][data-p="door"]) > summary'); await s.page.click('[data-act="rosters:cfpos"][data-p="door"]'); await s.page.waitForSelector('#modal .cf-win');
   check(await s.page.getAttribute('#modal [data-a="door"][data-b="tea"]', 'aria-pressed') === 'true', '25 the other position shows it too');
   await s.page.click('#modal [data-a="door"][data-b="tea"]'); await s.page.waitForFunction(() => document.querySelector('#modal [data-b="tea"][aria-pressed="false"]')); await s.settle(); docs = await s.docsNow();
   check(!clashOf(docs, 'tea').includes('door') && !clashOf(docs, 'door').includes('tea'), '25 tapping again clears it, on both positions');
   await s.page.click('#modal [data-act="hub:close"]');
+  await s.go('rosters/setup'); await s.settle();
   await s.page.click('#cf-panel [data-act="rosters:cfadd"]'); await s.page.waitForSelector('#cf-a');
   await s.page.selectOption('#cf-a', 'sound'); await s.page.selectOption('#cf-b', 'proj'); await s.page.click('[data-act="rosters:cfaddgo"]'); await s.settle(); docs = await s.docsNow();
   check(clashOf(docs, 'sound').includes('proj') && clashOf(docs, 'proj').includes('sound') && (await s.page.$$('#cf-panel .cf-pair')).length === 1, '25 Add a conflict (two position boxes) saves a pair and lists it');
@@ -74,7 +78,7 @@ module.exports = async function (ctx) {
   check(!!adminUndo && docs['people/p22'].serveDouble === true, '27 an Administrator’s Undo works as before: it puts Ayanda back');
   await finishQuiet(s);
   // Roster coordinators see Conflicts but not the switch or the list; department leaders and volunteers see no panel
-  s = await session('sipho.dlamini@example.com', base()); await s.go('rosters/teams'); await s.settle();
+  s = await session('sipho.dlamini@example.com', base()); await s.go('rosters/setup'); await s.settle();
   check(!!(await s.page.$('#cf-panel')) && !(await s.page.$('#cf-switch')) && !(await s.page.$('.cf-cover')), '26 a Roster coordinator sees the Conflicts panel without the switch or the Happy to cover list');
   await finishQuiet(s);
   s = await session('tim.jacobs@example.com', base()); await s.go('rosters/teams'); await s.settle();
@@ -207,9 +211,10 @@ module.exports = async function (ctx) {
   await s.page.setViewportSize({ width: 390, height: 844 });
   for (const lang of ['en', 'xh', 'st']) {
     await s.page.evaluate(l => { I18n.set(l); }, lang); await sleep(s, 600);
-    await s.go('rosters/teams'); await s.settle();
+    await s.go('rosters/setup'); await s.settle();
     const w1 = await s.page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, panel: !!document.querySelector('#cf-panel') }));
     check(w1.panel && w1.sw <= w1.cw + 1, '32 ' + lang + ' at 390px: the Conflicts panel fits the screen (' + w1.sw + ' of ' + w1.cw + ')');
+    await s.go('rosters/teams'); await s.settle();
     await s.page.click('details.row-menu:has([data-act="rosters:cfpos"][data-p="tea"]) > summary'); await s.page.click('[data-act="rosters:cfpos"][data-p="tea"]'); await s.page.waitForSelector('#modal .cf-win');
     const w2 = await s.page.evaluate(() => { const m = document.querySelector('#modal'); const r = m.getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, over: m.scrollWidth > m.clientWidth + 1, r: r.width }; });
     check(w2.sw <= w2.cw + 1 && !w2.over, '32 ' + lang + ' at 390px: the Conflicts with window fits');

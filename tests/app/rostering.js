@@ -13,7 +13,7 @@ module.exports = async function (ctx) {
   Object.assign(seed, { 'skills/kLv': { personId: 'p03', positionId: 'sound', frequency: 'monthly' }, 'leaveRequests/Lv9': { staffId: 'p03', type: 'SL', status: 'Approved', start: '2031-01-04', end: '2031-01-06', half: 'None', reason: 'An operation' }, 'away/Lv9': { personId: 'p03', from: '2031-01-04', to: '2031-01-06' } });
   let s = await session('linda.pillay@example.com', seed);
   // The window before it: how many turns, what to know first; nothing happens until Yes
-  await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.click('[data-act="rosters:prepareask"]'); await s.page.waitForSelector('#pp-n');
+  await s.go('rosters/setup'); await s.page.click('.setup [data-act="rosters:prepareask"]'); await s.page.waitForSelector('#pp-n');
   const none = Object.values(await s.docsNow()).filter(d => d.serviceId && d.positionId && d.status && !d.state && !d.fromId).length, ask = await s.page.textContent('#modal');
   check((await s.page.textContent('#pp-n')).includes('About ' + none + ' scheduled positions') && /can’t be undone/.test(ask) && /empty Serving list/.test(ask) && /quiet time/.test(ask) && !!(await s.page.$('#modal a[href="#/usage"]')) && !(await s.page.$('#pp-old')), 'Prepare existing rosters asks first: how many turns (' + none + '), and what to know; no Usage figures are fetched for it');
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/prepare.png' });
@@ -264,25 +264,30 @@ module.exports = async function (ctx) {
   if (process.env.SHOTS) { await s.page.waitForTimeout(400); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-phone.png' }); }
   await finish(s);
 
-  // Roster settings: only the roster team; every month or every quarter, the due day and the reminder days (1 to 28)
-  s = await session('linda.pillay@example.com', homeAsk()); await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
-  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-every');
+  // How often rosters are made (Set up): only the roster team; every month or every quarter, the due day and the reminder days (1 to 28)
+  const rhythm = async s => { await s.go('rosters/setup'); await s.page.click('.setup [data-act="rosters:rhythm"]'); await s.page.waitForSelector('#rs-every'); };
+  const saveRhythm = s => s.page.click('#modal [data-act="rosters:rhythmsave"]');
+  s = await session('linda.pillay@example.com', homeAsk()); await rhythm(s);
   let rs = await s.page.textContent('#modal');
-  check(/Rosters are made/.test(rs) && /Every month/.test(rs) && /Every quarter/.test(rs) && /Due on day/.test(rs) && /of the month before/.test(rs) && /Remind leaders/.test(rs) && /days before/.test(rs) && (await s.page.inputValue('#rs-day')) === '28' && (await s.page.inputValue('#rs-before')) === '28' && /is due on/.test(await s.page.textContent('#rs-next')),
-    'Roster settings has the rhythm: every month or quarter, the due day, the reminder days, and the next due date');
-  await s.page.fill('#rs-day', '29'); await s.page.click('#modal [data-act="rosters:settingssave"]');
+  check(/How often rosters are made/.test(rs) && /Every month/.test(rs) && /Every quarter/.test(rs) && /Due on day/.test(rs) && /of the month before/.test(rs) && /Remind leaders/.test(rs) && /days before/.test(rs) && (await s.page.inputValue('#rs-day')) === '28' && (await s.page.inputValue('#rs-before')) === '28' && /is due on/.test(await s.page.textContent('#rs-next')),
+    'How often rosters are made: every month or quarter, the due day, the reminder days, and the next due date');
+  await s.page.fill('#rs-day', '29'); await saveRhythm(s);
   check(!(await s.page.$('#rs-err[hidden]')) && /1 to 28/.test(await s.page.textContent('#rs-err')) && (await s.docsNow())['rosterConfig/main'].dueDay === 28, 'a day past the 28th is refused with a plain message, and nothing is saved');
-  await s.page.click('#rs-every [data-v="quarter"]'); await s.page.fill('#rs-day', '15'); await s.page.fill('#rs-before', '5'); await s.page.click('#modal [data-act="rosters:settingssave"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('#rs-every [data-v="quarter"]'); await s.page.fill('#rs-day', '15'); await s.page.fill('#rs-before', '5');
+  // The line under the boxes follows what is chosen, before anything is saved: the opening day is only promised while it is still to come
+  const dueSaid = await s.page.evaluate(() => { const nx = RosterCore.nextDue({ rosterEvery: 'quarter', dueDay: 15, promptDays: 5 }, Hub.today()); return { line: document.getElementById('rs-next').textContent, due: Hub.fmt(nx.due, true), opens: nx.prompt > Hub.today() ? Hub.fmt(nx.prompt, true) : '' }; });
+  check(dueSaid.line.includes('is due on ' + dueSaid.due) && (dueSaid.opens ? dueSaid.line.includes('It opens by itself on ' + dueSaid.opens) : !/It opens by itself/.test(dueSaid.line)), 'the line follows the choices before Save: ' + dueSaid.line);
+  await saveRhythm(s); await s.settle(); docs = await s.docsNow();
   check(docs['rosterConfig/main'].rosterEvery === 'quarter' && docs['rosterConfig/main'].dueDay === 15 && docs['rosterConfig/main'].promptDays === 5 && docs['rosterConfig/main'].draftsOn === true, 'Save: quarterly, due on the 15th, leaders reminded 5 days before');
+  check(/Every quarter/.test(await s.page.textContent('.setup [data-act="rosters:rhythm"]')), '…and the card on Set up says so');
   await finish(s);
-  s = await session('tim.jacobs@example.com', homeAsk()); await s.go('rosters');
-  check(await s.page.evaluate(() => !Hub.can('rosters.publish')) && !(await s.page.$('[data-act="rosters:rostersettings"]')), 'a team leader doesn’t get the roster team’s settings');
+  s = await session('tim.jacobs@example.com', homeAsk()); await s.go('rosters/setup'); await s.page.waitForTimeout(150);
+  check(await s.page.evaluate(() => !Hub.can('rosters.publish')) && !(await s.page.$('[data-act="rosters:rhythm"]')) && !(await s.page.$('.setup')), 'a team leader doesn’t get the roster team’s settings');
   await finish(s);
-  s = await session('linda.pillay@example.com', homeAsk(), { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' }); await s.go('rosters'); await s.page.waitForSelector('.ro-bar, .page-head');
-  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-every');
+  s = await session('linda.pillay@example.com', homeAsk(), { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' }); await rhythm(s);
   const fitS = await s.page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth, chips: [...document.querySelectorAll('#rs-every .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth) }));
-  check(!fitS.over && fitS.chips, 'phone width (390px): the settings fit');
-  if (process.env.SHOTS) { await s.page.waitForTimeout(400); await s.page.screenshot({ path: process.env.SHOTS + '/roster-settings-phone.png' }); }
+  check(!fitS.over && fitS.chips, 'phone width (390px): the window fits');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(400); await s.page.screenshot({ path: process.env.SHOTS + '/rhythm-phone.png' }); }
   await finish(s);
 
   // A quarterly roster: its three months are opened, marked ready and published together, with one message for each person
@@ -462,16 +467,15 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('#cx-tell')), 'cancelling a service nobody has been told about offers no message');
   await finish(s);
 
-  // Per-team switch and roster settings
+  // Who rosters each department, and the church's one switch (Set up)
   s = await session('linda.pillay@example.com', drafts());
-  await s.go('rosters/teams'); await s.page.waitForSelector('.team-who');
-  check((await s.page.textContent('.team-who')).includes('Who rosters this department?'), 'Departments: “Who rosters this department?” on each department');
+  await s.go('rosters/setup'); await s.page.waitForSelector('#setup-who .team-who');
+  const rows = await s.page.$$eval('#setup-who .setup-dept', els => els.map(e => ({ who: [...e.querySelectorAll('[data-act="rosters:teamby"]')].map(b => b.textContent).join('|'), leader: !!e.querySelector('[data-act="rosters:leaderadd"]'), when: e.querySelectorAll('[data-act="rosters:teamwhen"]').length })));
+  check(rows.length === (await s.page.evaluate(() => Store.list('teams').length)) && rows.every(r => r.who === 'Office|Department leaders' && r.leader && r.when === 3), 'Set up: a row per department – Office or Department leaders, Add a leader, and When someone can’t make it');
   await s.page.click('.team-who [data-act="rosters:teamby"][data-id="welcome"][data-v="leaders"]'); await s.settle(); docs = await s.docsNow();
   check(docs['teams/welcome'].rosteredBy === 'leaders', 'a team can be switched to Team leaders');
-  await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
-  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-late');
-  await s.page.check('#rs-late'); await s.page.click('[data-act="rosters:settingssave"]'); await s.settle(); docs = await s.docsNow();
-  check(docs['rosterConfig/main'].allowLeaderPostPublishEdits === true, 'Roster settings: allow leaders to edit after publishing');
+  await s.page.check('#rs-late'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterConfig/main'].allowLeaderPostPublishEdits === true && await s.page.isChecked('#rs-late'), 'Set up: allow leaders to edit after publishing, saved at once');
   await finish(s);
 
   // The volunteer's "I can't make it" sheet
@@ -573,13 +577,13 @@ module.exports = async function (ctx) {
       check(fit, 'Start early fits a 390px phone (' + lang + ')'); if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/leader-early-' + lang + '.png' }); await finish(s);
     }
 
-    // Roster settings: six months and a year; the month bar names the whole roster
+    // How often: six months and a year; the month bar names the whole roster
     for (const [v, n, name] of [['half', 6, 'January to June 2031'], ['year', 12, 'January to December 2031']]) {
       s = await session('linda.pillay@example.com', quarter(d => { ['2031-01', '2031-02', '2031-03'].forEach(m => delete d['rosterPeriods/' + m]); Object.keys(d).filter(k => k.startsWith('services/') && d[k].date.slice(0, 7) > thisYm && d[k].date < '2031').forEach(k => delete d[k]); }), { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' });
-      await openJan(s); await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-every');
-      check((await s.page.$$eval('#rs-every .pchip', b => b.map(x => x.textContent).join('|'))) === 'Every month|Every quarter|Every six months|Every year' && await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#rs-every .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth)), 'Roster settings: four lengths, and they fit a phone');
+      await rhythm(s);
+      check((await s.page.$$eval('#rs-every .pchip', b => b.map(x => x.textContent).join('|'))) === 'Every month|Every quarter|Every six months|Every year' && await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#rs-every .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth)), 'How often: four lengths, and they fit a phone');
       if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/lengths-' + v + '.png' });
-      await s.page.click('#rs-every [data-v="' + v + '"]'); await s.page.click('#modal [data-act="rosters:settingssave"]'); await s.settle(); docs = await s.docsNow();
+      await s.page.click('#rs-every [data-v="' + v + '"]'); await saveRhythm(s); await s.settle(); docs = await s.docsNow();
       check(docs['rosterConfig/main'].rosterEvery === v && (await s.page.evaluate(() => Store.rosterBlock('2031-03').length)) === n, 'Save: ' + v + ' – a roster is ' + n + ' months, counted from January');
       await openJan(s); await s.page.click('[data-act="rosters:startdraft"]'); await s.settle(); await s.page.waitForTimeout(150); docs = await s.docsNow();
       check(Object.keys(docs).filter(k => k.startsWith('rosterPeriods/2031-') && docs[k].state === 'draft').length === n && (await s.page.textContent('.ro-month b')) === name, 'Start a draft opens all ' + n + ' months, and the month bar says “' + name + '”');
@@ -600,12 +604,12 @@ module.exports = async function (ctx) {
     check(!(await s.docsNow())['rosterConfig/main'], 'a new church: nothing before Rosters is opened');
     await s.go('rosters'); await later(s); await s.settle(); docs = await s.docsNow();
     check((docs['rosterConfig/main'] || {}).draftsOn === true && await cfgWrites(s) === 1 && !(await s.page.$('#modal > *')), '…then draft rosters are on, quietly, in one write');
-    await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-every');
-    check(!(await s.page.$('.rs-prep')), '…and Roster settings has no Prepare existing rosters'); await finish(s);
+    await s.go('rosters/setup'); await s.page.waitForSelector('.setup');
+    check(!(await s.page.$('.rs-prep')) && !(await s.page.$('[data-act="rosters:prepareask"]')), '…and Set up has no Prepare existing rosters card'); await finish(s);
     s = await session('sipho.dlamini@example.com', empty()); await s.go('rosters'); await later(s); check(!(await s.docsNow())['rosterConfig/main'], '…never from a Roster coordinator’s phone (an Administrator’s switch)'); await finish(s);
     s = await session('linda.pillay@example.com', seedDocs()); await s.go('rosters'); await later(s);
     check(!((await s.docsNow())['rosterConfig/main'] || {}).draftsOn, 'a church with scheduled positions: drafts stay off');
-    await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); check(!!(await s.page.waitForSelector('.rs-prep [data-act="rosters:prepareask"]')), '…until its Administrator chooses Prepare existing rosters'); await finish(s);
+    await s.go('rosters/setup'); check(!!(await s.page.waitForSelector('.rs-prep [data-act="rosters:prepareask"]')), '…until its Administrator chooses Prepare existing rosters'); await finish(s);
     // One was scheduled a moment ago on another phone: the database is asked, and nothing changes
     s = await session('linda.pillay@example.com', empty()); await s.go('home'); await later(s);
     await s.page.evaluate(() => { window.__fake.docs['assignments/other'] = { serviceId: 'sv2', positionId: 'door', personId: 'p19', status: 'pending' }; }); await s.go('rosters'); await later(s); docs = await s.docsNow();
@@ -754,15 +758,15 @@ module.exports = async function (ctx) {
     if (more) more(d); return d;
   };
   // The team setting: the office and the Pastors see it; a volunteer doesn't; choosing writes it on the team
-  s = await session('linda.pillay@example.com', chainSeed()); await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
-  let chips = await s.page.$$eval('.team-panel[data-sort="welcome"] .team-when .pchip', els => els.map(e => e.textContent + (e.classList.contains('on') ? '*' : '')));
+  s = await session('linda.pillay@example.com', chainSeed()); await s.go('rosters/setup'); await s.page.waitForSelector('#setup-who .team-when');
+  let chips = await s.page.$$eval('.setup-dept[data-dept="welcome"] .team-when .pchip', els => els.map(e => e.textContent + (e.classList.contains('on') ? '*' : '')));
   check(chips.join('|') === 'Tell my leader*|Ask the next free person|Ask everyone in this position', 'a team’s roster settings: “When someone can’t make it” – Tell my leader (the default), Ask the next free person, Ask the whole team');
-  await s.page.click('.team-panel[data-sort="welcome"] [data-act="rosters:teamwhen"][data-v="next"]'); await s.settle();
+  await s.page.click('.setup-dept[data-dept="welcome"] [data-act="rosters:teamwhen"][data-v="next"]'); await s.settle();
   let docs2 = await s.docsNow();
-  check(docs2['teams/welcome'].onDecline === 'next' && await s.page.$eval('.team-panel[data-sort="welcome"] [data-v="next"]', e => e.classList.contains('on')), '…choosing “Ask the next free person” is saved on the team');
+  check(docs2['teams/welcome'].onDecline === 'next' && await s.page.$eval('.setup-dept[data-dept="welcome"] [data-v="next"]', e => e.classList.contains('on')), '…choosing “Ask the next free person” is saved on the team');
   if (process.env.SHOTS) { await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/team-when.png' }); }
   await finish(s);
-  s = await session('tim.jacobs@example.com', chainSeed()); await s.go('rosters/teams'); await s.page.waitForTimeout(150);
+  s = await session('tim.jacobs@example.com', chainSeed()); await s.go('rosters/setup'); await s.page.waitForTimeout(150);
   check(!(await s.page.$('.team-when')) && !(await s.page.evaluate(() => Hub.can('rosters.onDecline', 'welcome'))), 'a volunteer doesn’t see the setting, and Hub.can says no');
   await finish(s);
   const nextSeed = more => chainSeed(d => { d['teams/welcome'].onDecline = 'next'; if (more) more(d); });
@@ -844,10 +848,10 @@ module.exports = async function (ctx) {
   check(fit.w === 390 && !fit.over && fit.in && fit.small, 'phone width (390px): Can’t make it? fits and Send is in view');
   if (process.env.SHOTS) { await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/cant-make-it-phone.png' }); }
   await finish(s);
-  s = await session('linda.pillay@example.com', nextSeed(), { ua: PHONE }); await s.go('rosters/teams'); await s.page.waitForSelector('.team-when');
-  const fit2 = await s.page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth, chips: [...document.querySelectorAll('.team-panel[data-sort="welcome"] .team-when .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth) }));
+  s = await session('linda.pillay@example.com', nextSeed(), { ua: PHONE }); await s.go('rosters/setup'); await s.page.waitForSelector('.team-when');
+  const fit2 = await s.page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth, chips: [...document.querySelectorAll('.setup-dept[data-dept="welcome"] .team-when .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth) }));
   check(!fit2.over && fit2.chips, '…and the team setting fits too');
-  if (process.env.SHOTS) { await s.page.locator('.team-panel[data-sort="welcome"] .team-when').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/team-when-phone.png' }); }
+  if (process.env.SHOTS) { await s.page.locator('.setup-dept[data-dept="welcome"] .team-when').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/team-when-phone.png' }); }
   await finish(s);
   /* ---------- roster reminders (catch-up plan step 5; js/remind.js): each person's own app, into their own Messages ---------- */
   console.log('Roster reminders:');
@@ -1140,6 +1144,65 @@ module.exports = async function (ctx) {
   for (const [who, mail, where] of [['a volunteer', 'tim.jacobs@example.com', 'rosters/team'], ['a Pastor without the Manage rosters tick', 'thandi.mokoena@example.com', 'rosters/teams'], ['a department’s leader', 'tim.jacobs@example.com', 'rosters/team/tech']]) {
     s = await session(mail, starterSeed()); await s.go(where); await s.page.waitForTimeout(400);
     check(!(await s.page.$('[data-act="rosters:rename"]')) && !(await s.page.$('[data-act="rosters:renamego"]')), 'Rename… is not offered to ' + who);
+    await finish(s);
+  }
+
+  /* ---------- Rosters in three tabs, and Set up (step T) ---------- */
+  console.log('Rosters in three tabs:');
+  const tabs = s => s.page.$$eval('main nav.seg a', els => els.map(e => e.textContent.trim() + ' ' + e.getAttribute('href') + (e.classList.contains('on') ? ' *' : '')).join('|'));
+  const onTab = async s => (await s.page.$$eval('main nav.seg a.on', els => els.map(e => e.getAttribute('href')).join()));
+  const h1 = s => s.page.textContent('main h1');
+  s = await session('sipho.dlamini@example.com', seedDocs()); await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
+  check(await tabs(s) === 'Roster #/rosters *|People and positions #/rosters/teams|Set up #/rosters/setup|Service dates #/rosters/dates', 'a Roster coordinator, who also sets dates: Roster, People and positions, Set up, Service dates');
+  // (every coordinator sets dates today: the three tabs are what is left for someone who plans rosters but doesn't)
+  await s.page.evaluate(() => { const can = Hub.can; Hub.can = (p, a, b, c) => p === 'rosters.dates' ? false : can(p, a, b, c); Hub.render(); });
+  check(await tabs(s) === 'Roster #/rosters *|People and positions #/rosters/teams|Set up #/rosters/setup', 'without setting dates: three tabs');
+  await finish(s);
+  s = await session('linda.pillay@example.com', seedDocs()); await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
+  const away = await s.page.evaluate(() => { const d = Store.list('services').filter(x => x.date >= Hub.today()).sort((a, b) => a.date < b.date ? -1 : 1)[0].date; Store.put('blockouts', { id: 'bTabs', personId: 'p15', from: d, to: d }); Hub.render(); return document.querySelector('.ro-away').textContent; });
+  check(/Days away· [1-9]\d* (person|people)/.test(away), 'Roster: Days away says how many are away in the dates shown (' + away + ')');
+  await s.page.click('.ro-away'); await s.page.waitForSelector('[data-act="rosters:addaway"]');
+  check(await h1(s) === 'Away dates' && await onTab(s) === '#/rosters', 'it opens Away dates, under the Roster tab');
+  for (const [where, title, tab] of [['rosters/teams', 'People and positions', '#/rosters/teams'], ['rosters/services', 'Services', '#/rosters/setup'], ['rosters/together', 'Serving together', '#/rosters/setup'], ['rosters/away', 'Away dates', '#/rosters'], ['rosters/dates', 'Service dates', '#/rosters/dates'], ['rosters/setup', 'Set up', '#/rosters/setup']]) {
+    await s.go(where); check(await h1(s) === title && await onTab(s) === tab, '#/' + where + ' opens “' + title + '” under the right tab');
+  }
+  check(!!(await s.page.$('.setup a[href="#/rosters/services"]')) && !!(await s.page.$('.setup [data-act="rosters:rhythm"]')) && !!(await s.page.$('#setup-who')) && !!(await s.page.$('.setup a[href="#/rosters/together"]')) && !!(await s.page.$('.setup #cf-panel #cf-switch')) && !!(await s.page.$('.setup .rs-prep')),
+    'Set up, an Administrator: Services, How often, Who rosters, Serving together, Conflicts, Prepare existing rosters');
+  await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
+  check(!(await s.page.$('.team-who')) && !(await s.page.$('#cf-panel')) && (await s.page.$$('.who-line')).length === (await s.page.$$('.team-panel')).length && /Who rosters it: Office/.test(await s.page.textContent('.who-line')), 'People and positions: a small line says who rosters each department; the settings and Conflicts are gone');
+  await s.page.click('.who-line a[href="#/rosters/setup/welcome"]'); await s.page.waitForSelector('.setup-dept[data-dept="welcome"]');
+  check(await h1(s) === 'Set up', '…with a link to Set up');
+  await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.click('.page-head details.menu > summary');
+  check((await s.page.$$('.page-head .menu-list button')).length === 3 && !/Roster settings/.test(await s.text()), 'the ☰ menu on Roster: three jobs, no Roster settings');
+  await s.page.click('.page-head details.menu > summary');
+  await finish(s);
+  s = await session('sipho.dlamini@example.com', seedDocs()); await s.go('rosters/setup'); await s.page.waitForSelector('.setup');
+  check(!(await s.page.$('.rs-prep')) && !(await s.page.$('#cf-switch')) && !!(await s.page.$('#cf-panel')), 'a Roster coordinator: no Prepare card and no switch for Suggest'); await finish(s);
+  // the Senior Pastor without the rosters tick: People and positions as before, and Set up with only what they may change
+  const rector = seedDocs(); Object.assign(rector['settings/church'], { pastorCan: [], seniorPastorId: 'p02' }); rector['rosterConfig/main'] = { draftsOn: true };
+  s = await session('thandi.mokoena@example.com', rector); await s.go('rosters/teams'); await s.page.waitForSelector('.who-line');
+  check(!(await s.page.$('main nav.seg')), 'the Senior Pastor without the tick sees no planners’ tabs');
+  await s.page.click('.who-line a'); await s.page.waitForSelector('#setup-who .team-who');
+  check(!(await s.page.$('.setup-link')) && !(await s.page.$('#rs-late')) && !(await s.page.$('#cf-panel')) && !(await s.page.$('.rs-prep')) && !!(await s.page.$('#setup-who .team-when')) && !!(await s.page.$('main a[href="#/rosters/teams"]')), '…and on Set up only who rosters each department, with the way back');
+  await finish(s);
+  // a leader and a volunteer see what they saw before
+  const led = seedDocs(); led['teams/welcome'] = Object.assign({}, led['teams/welcome'], { leaderIds: ['p14'], rosteredBy: 'leaders' }); led['rosterConfig/main'] = { draftsOn: true }; led['rosterConfig/leaders'] = { by: { welcome: 'p14' } }; led['teamPools/welcome'] = { people: [], skills: [], away: [], groups: [] };
+  for (const [who, docs3] of [['a department’s leader', led], ['a volunteer', seedDocs()]]) {
+    s = await session('tim.jacobs@example.com', docs3); await s.go('rosters/setup'); await s.page.waitForTimeout(300);
+    check(!(await s.page.$('.setup')) && !(await s.page.$('[data-act="rosters:teamby"]')) && !(await s.page.$('main nav.seg a[href="#/rosters/setup"]')), who + ': no Set up page and no tabs for it'); await finish(s);
+  }
+  // 390px: the tabs and both pages, in English, isiXhosa and Sesotho
+  for (const lang of ['en', 'xh', 'st']) {
+    const big = seedDocs(); big['rosterConfig/main'] = { draftsOn: true }; big['teams/welcome'] = Object.assign({}, big['teams/welcome'], { leaderIds: ['p15'], rosteredBy: 'leaders' });
+    s = await session('linda.pillay@example.com', big); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang);
+    const wide = [];
+    for (const where of ['rosters', 'rosters/teams', 'rosters/setup']) {
+      await s.go(where); await s.page.waitForTimeout(500);
+      const over = await s.page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('main nav.seg a, .ro-away, .setup .panel, .setup .pchip, .who-line')].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
+      if (over > 1) wide.push(where + ' +' + over);
+      if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/' + where.replace('/', '-') + '-' + lang + '.png', fullPage: true });
+    }
+    check(!wide.length, lang + ' at 390px: the tabs, Roster, People and positions and Set up fit' + (wide.length ? ' (' + wide.join(', ') + ')' : ''));
     await finish(s);
   }
 };

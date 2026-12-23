@@ -476,6 +476,9 @@ module.exports = async function (ctx) {
   await s.go('leave'); check((await s.page.evaluate(() => location.hash)) === '#/home' && !(await s.text()).includes('Who’s away'), '…not even by typing its address');
   await s.go('about'); await s.page.waitForSelector('.note.ok, .note.warn, .note.bad'); t = await s.text();
   check(t.includes('About Church & Trellis') && t.includes('0.') && t.includes('Developed by') && t.includes('You have the latest version.'), 'About shows the version, date and developer, and checks for updates by itself');
+  check(!/\([0-9a-f]{7}\)/.test(t), 'About shows no build id for a copy that was not published (developers, tests)');
+  await s.page.evaluate(() => { ChurchHubVersion.build = 'abc1234'; Hub.render(); });
+  check((await s.page.textContent('dl.kv dd')).trim() === (await s.page.evaluate(() => ChurchHubVersion.version)) + ' (abc1234)', 'on the published site the version line also shows the build id');
   check(!!(await s.page.$('nav a[href="#/about"]')), 'About is in everyone’s menu');
   check(!!(await s.page.$('a[href="https://pian1966.github.io/church-hub/site/"]')), 'About links to Church & Trellis’s public website for everyone');
   check(!(await s.page.$('#about-brochures')), 'a member doesn’t see the brochures (they’re for admins)');

@@ -2,6 +2,7 @@
  * wipes the copy at sign-out; changes that may wait are kept and sent when back online (docs/OFFLINE-SAVING-PLAN.md); sw.js keeps Church & Trellis's files so it opens offline.
  * One part of tests/app.test.js, which starts the browser and runs every part in turn: node tests/app.test.js */
 'use strict';
+const fs = require('fs'), path = require('path');
 module.exports = async function (ctx) {
   const { BASE, check, finish, seedDocs, session } = ctx;
   let s, docs, t;
@@ -160,6 +161,31 @@ module.exports = async function (ctx) {
   let helpKept = false;
   for (const end = Date.now() + 15000; !helpKept && Date.now() < end;) { helpKept = await page.evaluate(async () => (await (await caches.open('church-hub-files')).keys()).some(r => /\/docs\/help\/getting-started\.md$/.test(r.url))); if (!helpKept) await page.waitForTimeout(200); }
   check(helpKept, 'keeps the help pages from the first visit, so Help answers offline');
+  // A script or style without a fingerprint is asked of the server each time; one with ?v= comes from the browser's own copy.
+  // This little server says "keep for 10 minutes", as GitHub Pages does, and counts what reaches it.
+  {
+    const asked = {}, pages = require('http').createServer((q, a) => {
+      const f = q.url.split('?')[0].slice(1) || 'index.html', at = path.join(__dirname, '../..', f); asked[q.url] = (asked[q.url] || 0) + 1;
+      if (!['index.html', 'sw.js', 'manifest.webmanifest', 'js/qr.js', 'css/help.css', 'js/version.js'].includes(f) || !fs.existsSync(at)) { a.writeHead(404); return a.end(); }
+      const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(f)] || 'text/plain';
+      a.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'max-age=600' }); a.end(f === 'index.html' ? '<!doctype html><title>x</title>' : fs.readFileSync(at));
+    });
+    await new Promise(r => pages.listen(0, '127.0.0.1', r));
+    const plain = await ctx.browser.newContext(), p2 = await plain.newPage();   // a context of its own: page.route switches the browser's own copies off
+    await p2.goto('http://127.0.0.1:' + pages.address().port + '/');
+    const twice = await p2.evaluate(async () => {
+      await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+      while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50));
+      let ok = true;
+      for (const u of ['js/qr.js', 'css/help.css', 'js/qr.js?v=abc', 'css/help.css?v=abc']) for (let n = 0; n < 2; n++) { const r = await fetch(u); await r.text(); ok = ok && r.ok; }
+      return ok;
+    });
+    check(twice && asked['/js/qr.js'] === 2 && asked['/css/help.css'] === 2, 'a script or style without a fingerprint is asked of the server each time');
+    check(twice && asked['/js/qr.js?v=abc'] === 1 && asked['/css/help.css?v=abc'] === 1, 'one with a fingerprint is downloaded once');
+    const opened = await p2.goto('http://127.0.0.1:' + pages.address().port + '/js/qr.js').then(r => r.ok(), () => false);
+    check(opened, 'a script opened as a page of its own still opens');
+    await plain.close(); await new Promise(r => { pages.close(r); pages.closeAllConnections(); });
+  }
   await new Promise(r => { own.close(r); own.closeAllConnections(); });   // the internet is gone: every download now fails at once
   await page.goto(DEMO).catch(() => {});
   const ok = await page.waitForSelector('#si-any', { timeout: 15000 }).then(() => true, () => false);

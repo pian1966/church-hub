@@ -46,6 +46,7 @@ section of `docs/POPIA.md`. `docs/ROADMAP.md` lists only work still to do; finis
 | The manual (`/manual/`; two manuals with pictures, for volunteers and for roster coordinators – with a part for department leaders; read by `manual/index.html` straight from `docs/manual/`, nothing is built): the pages are plain Markdown in `docs/manual/volunteer/` and `docs/manual/coordinator/`, listed in `docs/manual/manual.json`; the pictures in `docs/manual/img/` are taken by a robot from the demo church at 390px (`node tools/manual-shots.js`, steps in `docs/manual/shots.json`) – never by hand. A button, tab or menu name is written in `**bold**` and checked: it must be in the app's own words (`tests/manual.test.js`, no browser) and on a real screen the robot visits (`tests/app/manual.js`); every page ends with `Checked against version x.y.z.`; `docs/manual/README.md` says how to add a page or a picture | `manual/index.html`, `manual/manual.js`, `manual/manual-core.js` (rules), `manual/manual.css`, `tools/manual-shots.js`, `docs/manual/` | – (English) | `tests/manual.test.js`, `tests/app/manual.js` |
 | Help: ask a question (typed or said), answered by AI only from `docs/help/`, or the matching pages without AI; browse by topic; the pages are read from the website | `js/mod-help.js`, `js/help.js` (rules), `css/help.css`; the answers are `docs/help/*.md` | `js/i18n/help.js` | `tests/help.test.js`, `tests/app/help.js` |
 | About (version, check for updates, developer) | `js/mod-about.js`, `js/version.js` | `js/i18n/common.js` | `tests/app/roles.js` |
+| Publishing the website (`docs/PUBLISHING.md`): after every merge to main, **Publish the app** copies the repository, sets the version (one higher than the live site's), date, time and build id, gives every file in `index.html` and every language file its fingerprint, checks its work and hands it to GitHub Pages. The repository itself holds no fingerprints and opens as it is. Runs in a church's own copy too | `.github/workflows/publish.yml`, `tools/publish-site.js`, `js/version.js`, `js/file-versions.js` (empty here) | – | `tests/versions.test.js` |
 | Brochures (printable, three: for members, for other churches and for administrators; admins open them from About) | `brochure.html` | – (English) | `tests/versions.test.js`, `tests/app/roles.js` |
 | Settings (incl. Attendees), countries, terminology, Translations | `js/mod-settings.js`, `js/countries.js`, `js/wording.js`, `js/mod-words.js` | `js/i18n/settings.js` | `tests/countries.test.js`, `wording.test.js`, `tests/app/languages.js` |
 | Language engine, 22 more languages (Sesotho kept up to date; the other 21 before a release); Sesotho as written in Lesotho, made from `st.js` | `js/i18n.js`, `js/lang/<code>.js`, `js/sesotho.js` | – | `tests/i18n.test.js`, `sesotho.test.js` |
@@ -82,7 +83,7 @@ GitHub runs it on the pull request, and main can't be merged until it passes (th
 - Always run the quick node tests
   (`for t in tests/*.test.js; do [ $t = tests/app.test.js ] || node $t > /dev/null || echo FAIL $t; done`, a few seconds).
 - **Small changes – quick checks only:** wording, translations, labels, help pages and docs, colours or spacing in
-  `css/hub.css`, and version numbers (no change to how anything works) need no browser run.
+  `css/hub.css` (no change to how anything works) need no browser run.
 - Anything else: also run the browser parts for the area you changed, found in the Tests column of the map above
   (`PARTS=people,people-details node tests/app.test.js` runs `tests/app/people.js` and `people-details.js`).
 - For a change to `js/store.js`, `js/app.js` or `js/access.js`, also run `roles`, `signin` and `changes`.
@@ -134,34 +135,38 @@ A session should say which tier it is running at, and stop and ask if the task's
 - Privacy (POPIA): every new piece of personal information needs a purpose, a consent or lawful basis, an access rule by role,
   and audit logging for sensitive views (read the matching section of `docs/POPIA.md`). Never commit real church data, names, keys
   or passwords – the repository is public.
-- Every change that reaches the website raises the version in `js/version.js` (`node tools/stamp-files.js` then writes its date and time – South African time – itself; don't type them): the middle number for new
-  features, the last for fixes. Then run `node tools/stamp-files.js`: it gives each file in `index.html` (and each language
-  file) a fingerprint of its contents after `?v=`, so phones download only the files that changed; `node tests/versions.test.js`
-  checks it. Don't type `?v=` numbers by hand. On a merge conflict in `js/file-versions.js`, take either side and run it again. On a conflict in `index.html`, **keep the lines
-  from both sides** – never drop a `<script>` or `<link>` line, or that side's feature quietly vanishes from the app – then run it again
-  (it fixes every `?v=`); `node tests/versions.test.js` fails if a file in `js/` or `css/` isn't loaded.
-- Brochures: when a release adds a feature (middle number up), read `brochure.html` (three brochures: members, other churches, administrators) and add or change what members, other churches or administrators
+- **Version and fingerprints: never in a pull request.** They are made when the site is published (`.github/workflows/publish.yml`,
+  `tools/publish-site.js`, `docs/PUBLISHING.md`). A pull request never changes `js/version.js` or `js/file-versions.js`, never writes `?v=` and never
+  runs a stamp tool (`tools/stamp-files.js` only says so). `index.html` changes only to add or remove a file's line; on a merge conflict
+  there, **keep the lines from both sides** – never drop a `<script>` or `<link>` line, or that side's feature quietly vanishes from the app
+  (`node tests/versions.test.js` fails if a file in `js/` or `css/` isn't loaded). The middle number is raised only by the weekly release.
+  Don't write a version number in a changelog line (nobody knows it yet): the date and the branch are enough.
+  *For the next few days – a branch started before this change (23 Dec 2026):* when you bring main in, take main's `js/version.js` and
+  `js/file-versions.js`, take main's `index.html`, and add back only your own new lines.
+- **Due only at the weekly release** (when the middle number changes), so no longer a pull request's job: reading the brochures, rebuilding the
+  slides, the `reviewed-for` marks and `NEWS_FOR`. But a pull request that makes a sentence untrue – in a brochure, a slide's source, the setup tool, a help
+  page or the manual – still corrects that sentence itself: adding new things waits for the release, correcting wrong things never does.
+- Brochures: at the weekly release (middle number up), read `brochure.html` (three brochures: members, other churches, administrators) and add or change what members, other churches or administrators
   would notice – keep each panel within its A4 third – then set its `reviewed-for` to the new version (`node tests/versions.test.js` checks it).
   Never claim anything the app doesn't do, and no prices.
   **Panel fit is checked by the browser test** (`tests/app/admin.js`, Browser H on GitHub: "the brochure for other churches opens, fits"),
   which fails when any panel's text is taller than its A4 third. Before pushing a brochure change, run that part locally
   (`CHROME=/path/to/chrome PARTS=admin node tests/app.test.js`) or keep each added sentence short
   (the "Sundays that run smoothly" panel of the other-churches brochure is already full: 0.124.0's roster sentence broke it).
-- Presentation: keep it up to date. When a change alters anything the slides or their speaker notes say (or adds a feature
-  worth showing), change `docs/presentation/build.js` and rebuild the .pptx in the same pull request (README there; new
-  screenshots with `capture.py` when screens changed); when the middle number goes up, rebuild it anyway so its last slide
-  names the new version. Never edit the Google Slides copy: it is replaced from the .pptx after each merge.
+- Presentation: when a change makes anything the slides or their speaker notes say untrue, change `docs/presentation/build.js` and rebuild
+  the .pptx in the same pull request (README there; new screenshots with `capture.py` when screens changed). Features worth showing are
+  added at the weekly release, which rebuilds it anyway so its last slide names the new version. Never edit the Google Slides copy: it is replaced from the .pptx after each merge.
 - **Setup tool** (`site/setup.html`, `site/setup-kit.js`): keep it in step with the app, in the same pull request.
   A new part of the app (a new `Hub.register` id) needs a `GROW` item (or a `STEPS` entry) with it in `mods`, or a `NOT_SETUP` line
   saying why – `node tests/setup-kit.test.js` fails until it has one. A feature an Administrator would switch on, fill in or set up
-  gets a `GROW` item with `since` = its version (returning Administrators see it marked "New"); something on `COMING` that is now
+  gets a `GROW` item with `since` = the next weekly release's first two numbers (returning Administrators see it marked "New"); something on `COMING` that is now
   built moves to `GROW`; a change to `docs/FIREBASE-SETUP.md` (or to the shape of `js/firebase-config.js`) changes the matching
-  step (or `configFile()`). When the middle number goes up, read `site/setup-kit.js` and set `reviewed-for` in `site/setup.html`
+  step (or `configFile()`). At the weekly release, read `site/setup-kit.js` and set `reviewed-for` in `site/setup.html`
   (`node tests/versions.test.js` checks it). Plain, warm English for people who are not technical; never ask for passwords.
-- What's new on Home: every release that changes what people see or can do – features and noticeable fixes – adds one plain
+- What's new on Home: every change to what people see or can do – features and noticeable fixes – adds one plain
   sentence to the top of `NEWS` in `js/tips.js` (today's date; `who`/`not`/`app` so only the people it concerns see it), with its
-  words in `js/i18n/tips.js` and `js/lang/st.js`. Add a Did you know? tip too when there's a new thing worth discovering. When the
-  middle number goes up, set `NEWS_FOR` to it (`node tests/versions.test.js` checks it). When merging main into a branch, keep
+  words in `js/i18n/tips.js` and `js/lang/st.js`. Add a Did you know? tip too when there's a new thing worth discovering. The weekly
+  release sets `NEWS_FOR` to the new middle number (`node tests/versions.test.js` checks it). When merging main into a branch, keep
   both sides' news lines.
   The church can reword the brochures (About → Brochures → Edit): their edits are tied to the original wording, so a line you
   change stops carrying their edit of it (Church & Trellis lists it for them) – change wording only where the feature changed.
@@ -173,7 +178,7 @@ A session should say which tier it is running at, and stop and ask if the task's
   into Help is kept or logged (`docs/POPIA.md`, "Help").
 - Other AI agents (Jules and Antigravity / Gemini) work here too, guided by `AGENTS.md`, which points to this file: keep the rules here.
   GitHub Copilot reads `.github/copilot-instructions.md` (also pointing here, with the rules it has missed): keep it in step.
-  Work on your own branch from the latest `main`; on a conflict in `js/version.js`, take the higher version; in `index.html`, keep both sides' lines (see the version rule).
+  Work on your own branch from the latest `main`; on a conflict in `js/version.js`, take main's; in `index.html`, keep both sides' lines (see the version rule).
 - **Pull request lines (Thread Keeper).** End every pull request's description with these lines, from the prompt's card when it has one:
   `Thread: <the prompt's thread name>`, `Depends on: #<PR>, #<PR>` (only pull requests it needs that are still open; leave the line out if none) and
   `Architect read: needed` – for anything touching `firestore.rules`, who sees what, sign-in, or a file on `docs/architecture/RISKS.md`'s list, or when the prompt says so –

@@ -3,9 +3,9 @@
 One file = one pull request. Read `../DECISION.md` and `../TARGET.md` first, then the task, then `CLAUDE.md`.
 Each task names the cheapest kind of AI that should do it – see `../MODELS.md`. Before starting, check the session's
 model against the task's **Model** line; if the session is lighter than the task needs, stop and say so.
-Every task: own branch from the latest `main`; raise the version (`js/version.js`, then `node tools/stamp-files.js`) if the
-website changes; member-facing words through `T('…')` in every language file; run the checks `CLAUDE.md` asks for.
-On a conflict in `js/version.js`, take the higher version; in `index.html` / `js/file-versions.js`, take either and run `node tools/stamp-files.js`.
+Every task: own branch from the latest `main`; never change the version or the
+fingerprints (made when the site is published, `docs/PUBLISHING.md`); member-facing words through `T('…')` in every language file; run the checks `CLAUDE.md` asks for.
+On a conflict in `js/version.js` or `js/file-versions.js`, take main's; in `index.html`, keep the lines from both sides.
 
 | Task | What | Needs first | Touches (shared files in bold) | Can run beside |
 | --- | --- | --- | --- | --- |

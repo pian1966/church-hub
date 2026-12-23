@@ -7,7 +7,7 @@ Read `docs/SPLASH.md` first, then this file. Treat the code as the source of tru
 ## Standing rules (apply to every phase)
 
 - Before editing, read the current code for the area you're changing. Don't work from memory or from this roadmap alone.
-- Run `node tools/stamp-files.js` after changing `index.html`, `js/app.js` or `js/version.js`, or `tests/versions.test.js` fails.
+- Never change `js/version.js` or write `?v=` in `index.html` by hand: both are made when the site is published (`docs/PUBLISHING.md`).
 - Every new visible English string goes into `js/i18n/` and `js/lang/`, or `tests/i18n.test.js` fails.
 - Every progress message keeps `stage: 'loading'`, and `ready` is still sent when loading finishes. The View-as flow depends on both.
 - Never remove the splash before `ready`. Never replace `#splash-slow` or its Try again button while loading.

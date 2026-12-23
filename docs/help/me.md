@@ -145,13 +145,23 @@ Who is told: nobody is told that you are in a team. If you can't make a Sunday, 
 
 ## Can I serve with my family or friends?
 For: Everyone
-Also asked: Put me on the same Sunday as my wife. Keep us together.
+Also asked: Put me on the same Sunday as my wife. Keep us together. Someone asked to serve with me. How do I leave a serving group? I'd rather not serve with someone.
 
-Yes. On **Me → Serving**, tap **More options**, then use **Serve with family or friends** and say who you'd like to serve with. The roster will try
-to keep you together. The **Serving together** page lists the groups you are in that serve together. A group you asked for
-yourself you can change or delete there (**Edit**). A group someone else asked for is changed by that person or by the church
-office: if you would rather not be in it, ask the church office. *Keep apart* groups are private to the church office. If you
-need to be at a different service from someone, ask the church office.
+Yes. On **Me → Serving**, tap **More options**, find **Serve with family or friends** and tap **Serving together**. Then tap
+**Ask to serve with someone**, choose who and how important it is, and tap **Save**. It is saved at once, and the roster will try
+to keep you together. Each person you named sees a note in the app and can leave the group. Tell them yourself too, above all
+someone who does not use the app. To serve with a child, ask the church office.
+
+Your groups are listed there, with who asked. A group you asked for you can change or delete with **Edit**. In a group someone
+else asked for, tap **Leave this group**. Nobody is sent a message when you leave.
+
+**If someone asked to serve with you:** a note in **Messages** says who asked. Tap **See the group** to open it. If you would
+rather not, tap **Leave this group**.
+
+**If you would rather not serve with someone:** tap **Rather not serve with someone?**, find the person, say why if you like, and
+tap **Send privately** (you need to be online). It goes only to the church office. They decide, and the other person is never
+told. Nothing more about it shows in the app, so if you would like to know what was decided, ask the church office. If you feel
+unsafe, please speak to a pastor.
 
 ## Can I download the Android app from here?
 For: Everyone

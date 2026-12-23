@@ -2139,6 +2139,35 @@ I18n.add('st', {
     "This can only be sent while you’re online. Nothing was kept on this device.": "Sena se ka romelwa feela ha o le inthaneteng. Ha ho letho le bolokilweng sesebedisweng sena.",  // needs a fluent speaker
     "Your request wasn’t sent. Please try again.": "Kopo ya hao ha e a romelwa. Ka kopo leka hape.",  // needs a fluent speaker
     "This request has already been answered.": "Kopo ena e se e arabilwe.",  // needs a fluent speaker
+    "{asker} asked on {date}": "{asker} o kopile ka la {date}",  // needs a fluent speaker
+    "Set up by the church office": "E hlophisitswe ke ofisi ya kereke",  // needs a fluent speaker
+    "Rather not serve with someone?": "O ka rata ho se sebeletse le motho e mong?",  // needs a fluent speaker
+    "To serve with a child, ask the church office.": "Ho sebeletsa le ngwana, kopa ofisi ya kereke.",  // needs a fluent speaker
+    "{names} will see a note in the app and can leave the group.": "{names} ba tla bona molaetsa ka hara app mme ba ka tswa sehlopheng.",  // needs a fluent speaker
+    "Saved. {names} will see a note the next time they open Church & Trellis, and can leave the group if they would rather not.": "E bolokilwe. {names} ba tla bona molaetsa nakong e tlang ha ba bula Church & Trellis, mme ba ka tswa sehlopheng haeba ba sa rate.",  // needs a fluent speaker
+    "Saved. {names} won’t get a note. Please tell them yourself.": "E bolokilwe. {names} ha ba no fumana molaetsa. Ka kopo ba bolelle ka bowena.",  // needs a fluent speaker
+    "Leave {group}? The roster will no longer keep you with {names}.": "O tswa ho {group}? Lenane ha le sa tla o boloka le {names}.",  // needs a fluent speaker
+    "Places already on a roster stay.": "Dibaka tse seng di le lenaneng di a sala.",  // needs a fluent speaker
+    "{asker} is not sent a message. They will see on their own Me page that you are no longer in the group.": "{asker} ha a romellwe molaetsa. O tla bona leqepheng la hae la Nna hore ha o sa le sehlopheng.",  // needs a fluent speaker
+    "This removes the group.": "Sena se tlosa sehlopha.",  // needs a fluent speaker
+    "You have left {group}.": "O tswile ho {group}.",  // needs a fluent speaker
+    "Ask not to serve with someone": "Kopa ho se sebeletse le motho",  // needs a fluent speaker
+    "This goes only to the church office. They decide. The other person is never told.": "Sena se ya ofising ya kereke feela. Ke yona e etsang qeto. Motho e mong ha a bolellwe le ka mohla.",  // needs a fluent speaker
+    "You don’t have to say why. Only the church office reads this. If you feel unsafe, please speak to a pastor.": "Ha ho hlokahale hore o bolele lebaka. Ke ofisi ya kereke feela e balang sena. Haeba o ikutlwa o sa bolokeha, ka kopo bua le moruti.",  // needs a fluent speaker
+    "Send privately": "Romela ka lekunutu",  // needs a fluent speaker
+    "You need to be online to send this. Nothing is kept on this phone.": "O hloka ho ba inthaneteng ho romela sena. Ha ho letho le bolokwang mohaleng ona.",  // needs a fluent speaker
+    "Sent privately": "E rometswe ka lekunutu",  // needs a fluent speaker
+    "Sent privately to the church office. They will decide, and will speak to you if they need to. {name} is not told. To keep this private, nothing more about it shows in the app. If you would like to know what was decided, ask the church office.": "E rometswe ofising ya kereke ka lekunutu. Ba tla etsa qeto, mme ba tla bua le wena haeba ho hlokahala. {name} ha a bolellwe. Ho boloka sena e le lekunutu, ha ho letho le leng ka sona le bonahalang ka hara app. Haeba o rata ho tseba se entsweng qeto, botsa ofisi ya kereke.",  // needs a fluent speaker
+    "Private requests": "Dikopo tsa lekunutu",  // needs a fluent speaker
+    "{asker} would rather not serve with {other}": "{asker} o ka rata ho se sebeletse le {other}",  // needs a fluent speaker
+    "Keep them apart": "Ba arohanye",  // needs a fluent speaker
+    "Tell {asker} yourself, in person or by phone. Nothing is sent.": "Bolella {asker} ka bowena, ka sebele kapa ka mohala. Ha ho letho le romelwang.",  // needs a fluent speaker
+    "{asker} and {other} will not be rostered at the same service. Nobody has been told.": "{asker} le {other} ha ba no kenngwa tshebeletsong e le nngwe. Ha ho ya boleletsweng.",  // needs a fluent speaker
+    "Remove this request? Nothing is sent to {asker}.": "O tlosa kopo ena? Ha ho letho le romellwang {asker}.",  // needs a fluent speaker
+    "A private request about serving is waiting": "Kopo ya lekunutu mabapi le ho sebeletsa e emetse",  // needs a fluent speaker
+    "See the group": "Bona sehlopha",  // needs a fluent speaker
+    "Open the group": "Bula sehlopha",  // needs a fluent speaker
+    "Open Serving together": "Bula Ho sebeletsa mmoho",  // needs a fluent speaker
     "You’re only viewing Church & Trellis as another role – nothing is saved. Switch back to Administrator to make changes.": "O sheba Church & Trellis feela jwalo ka karolo e nngwe – ha ho letho le bolokwang. Kgutlela ho Motsamaisi ho etsa diphetoho.",  // needs a fluent speaker
     "Always together": "Kamehla mmoho",
     "Together when possible": "Mmoho ha ho kgoneha",

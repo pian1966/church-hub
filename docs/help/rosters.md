@@ -345,7 +345,7 @@ If you are asked too often, you can serve less often on **Me → Serving** (see 
 
 ## How do I keep people together, or apart?
 For: Roster coordinators, Administrators (members can ask to serve with someone)
-Also asked: Married couple on the same Sunday. Parents shouldn't serve at the same time. Difference between serving together and a team.
+Also asked: Married couple on the same Sunday. Parents shouldn't serve at the same time. Difference between serving together and a team. Someone asked privately not to serve with another person.
 
 Open **Rosters → Set up → Serving together** (members open it from **Me → Serving → More options**).
 - **Serve together**: choose at least two people and how important it is – **Always together** (rostered together or not
@@ -356,7 +356,14 @@ Open **Rosters → Set up → Serving together** (members open it from **Me → 
   leader may put the two people at the same service: **Please check** on the roster tells the church office before publishing.
 
 Members can tap **Ask to serve with someone** there, or use **Serve with family or friends** under **More options** on **Me → Serving**. The person who
-asked can change or delete that group, and so can the church office; the others in it can't change it.
+asked can change or delete that group, and so can the church office. Everyone else in it is shown a note and can tap
+**Leave this group**; nobody is sent a message when they do. The list shows who asked for a group, and on which day.
+
+**Private requests:** a member can ask privately not to serve with someone (**Rather not serve with someone?**). The church office
+sees it in a card called **Private requests** at the top of **Serving together**, with the reason if one was given, and a line on
+Home's to-do list that names nobody. **Keep them apart** makes a **Keep apart** group for the two; **Not now** removes the request
+after asking once. Neither sends anything to anyone, so tell the person who asked yourself, in person or by phone. The other
+person is never told.
 
 This is not a team. **Serving together** keeps people at the same service (or at different ones) and puts nobody in a position. A **team** is a few people in one department who each hold a named position and serve as one, on a rhythm of their own (see **What is a team?**).
 

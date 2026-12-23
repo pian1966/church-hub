@@ -182,8 +182,10 @@ N.provide('over', () => null); N.provide('leaveCheck', () => null);
   const g = (o) => Object.assign({ id: 'g1', kind: 'together', name: 'Friends', strength: 'must', memberIds: ['p1', 'p2', 'p3'], byId: 'p1', byName: 'Sam Peters', askedAt: '2027-03-08', createdAt: '2027-03-08 09:30' }, o);
   const people = { p1: { id: 'p1', appRole: 'member', familyRole: 'adult' }, p2: { id: 'p2', appRole: 'member', familyRole: 'adult' }, p3: { id: 'p3', appRole: 'none', familyRole: 'adult' }, p4: { id: 'p4', appRole: 'member', familyRole: 'child' }, p9: { id: 'p9', appRole: 'admin', familyRole: 'adult' } };
   const d = (o) => Object.assign({ me: 'p2', office: false, officeIds: ['p9'], groups: [g()], waiting: [], personOf: id => people[id] || null, nameOf: id => names[id] || '' }, o);
-  ok(N.TOGETHER_LIVE === false && !N.together(d(), NOW).length && !N.cantTell(d({ office: true, me: 'p9' }), NOW).length && !N.apartAsks(d({ office: true, me: 'p9', waiting: [{ createdAt: '2027-03-09 08:00' }] }), NOW).length && !N.work({ together: d() }, NOW).notes.length,
-    'switched off until the screens exist: none of the three is made');
+  ok(N.TOGETHER_LIVE === true, 'switched on with the screens (step S4)');
+  N.TOGETHER_LIVE = false;
+  ok(!N.together(d(), NOW).length && !N.cantTell(d({ office: true, me: 'p9' }), NOW).length && !N.apartAsks(d({ office: true, me: 'p9', waiting: [{ createdAt: '2027-03-09 08:00' }] }), NOW).length && !N.work({ together: d() }, NOW).notes.length,
+    'switched off: none of the three is made');
   N.TOGETHER_LIVE = true;
   let n = N.together(d(), NOW);
   ok(n.length === 1 && n[0].id === 'sw_g1_p2' && n[0].local === true && n[0].about === 'together' && n[0].aboutId === 'g1' && n[0].to.join() === 'p2' && n[0].fromId === 'p1' && n[0].createdAt === '2027-03-08 09:30', 'a person named: one note for the reader, dated when it was asked');
@@ -204,7 +206,6 @@ N.provide('over', () => null); N.provide('leaveCheck', () => null);
   ok(n.length === 1 && n[0].id === 'ap_p9' && n[0].id === N.apartAskId('p9') && n[0].body === 'A private request about serving is waiting.' && n[0].aboutId === '' && n[0].fromName === '' && n[0].createdAt === '2027-03-10 08:00', 'private requests: one note however many wait, and it names nobody');
   ok(!N.apartAsks(d({ me: 'p9', office: true }), NOW).length && !N.apartAsks(d({ me: 'p2', waiting: [{ createdAt: 'x' }] }), NOW).length, '…none when nothing waits, nor for anyone but the office');
   ok(N.work({ together: d({ me: 'p9', office: true, waiting: [{ createdAt: '2027-03-09 08:00' }] }) }, NOW).notes.map(m => m.about).join() === 'togetherTell,apartAsk', 'Notes.work takes them in');
-  N.TOGETHER_LIVE = false;
 }
 
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll notes tests passed');

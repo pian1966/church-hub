@@ -2,6 +2,8 @@
  * Church & Trellis – how many of Firestore's 1,000 rule steps a request takes (the kept measuring tool the roadmap asked for).
  * Firestore stops a request that evaluates more than 1,000 expressions, and says nothing about how many it used. So: put a padding of
  * known cost in front of the rule line a request passes through, and find the largest padding with which the request still succeeds.
+ * Firestore counts the 1,000 for each record of a write, not for the write as a whole: a path's figure is that of the one record whose rule
+ * line is padded (its anchor), never the sum of the records written with it.
  * The padding's cost is calibrated first on a collection of its own (stepPad). steps = 1000 - padding that fits (about +/- 3).
  *
  * Run (Java 21, Node 22; on GitHub in .github/workflows/tests.yml after the rules tests, only when firestore.rules, firebase.json,
@@ -23,6 +25,8 @@
  * O, P and Q were added by one-shape-notes-1 (docs/architecture/handover/one-shape-notes-design.md), which sends their addresses through
  * pettyRef and writes the "no words" check (bare) and today's date (dayOf) once: a pastoral care "help" note and a message to the librarians
  * from someone under 18, each from the fourth person on one sign-in, and the robot's "can you take this place" note.
+ * LA (a librarian, the fourth person on one sign-in, hides a Library review) was added by shared-sign-in-steps, which made "is this one of
+ * us?" (isMe, meIn) open the access entry at most twice instead of up to eight times.
  * SA to SC (a person serving less at once, stopping, and asking to serve more at one service; the fourth on one sign-in) were added by
  * per-service-frequency-data (docs/architecture/handover/per-service-frequency-design.md 6.3). SD (the same record, but every line of its own
  * taken away while the services stay: the longest way through the check stays()) was added by roster-opens-itself.
@@ -260,7 +264,10 @@ const PATHS = [
       ['set', 'pettyEntries/x1', Object.assign({}, waitingMove, { keeperOk: 'q1', status: 'approved', step: 2, toStep: 2 })]]) },
   { id: 'Z', what: 'the fourth person on one sign-in posts a Library review: the review and its score in one write', anchor: ['match /bookReviews/{rid}', '      allow create: if mineNew() && okReview('],
     seed: () => libSeed(),
-    run: db => { const d = db('four@example.com'); return scored(d, b => b.set(d.doc('bookReviews/q4~bk2'), reviewOf('q4', 'Di Four', 5)), 5, 1, 'q4~bk2'); } }
+    run: db => { const d = db('four@example.com'); return scored(d, b => b.set(d.doc('bookReviews/q4~bk2'), reviewOf('q4', 'Di Four', 5)), 5, 1, 'q4~bk2'); } },
+  { id: 'LA', what: 'a librarian, the fourth person on one sign-in, hides a review: the review and its score in one write', anchor: ['match /bookReviews/{rid}', '      allow update: if librarian()'],
+    seed: () => libSeed({ 'settings/church': Object.assign({}, church, { librarianIds: ['q4'] }), 'people/w1': P('Wes', 'Writer'), 'bookReviews/w1~bk2': reviewOf('w1', 'Wes Writer', 4) }),
+    run: db => { const d = db('four@example.com'); return scored(d, b => b.update(d.doc('bookReviews/w1~bk2'), { hidden: true, hiddenBy: 'q4', hiddenAt: at() }), -4, -1, 'w1~bk2'); } }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),

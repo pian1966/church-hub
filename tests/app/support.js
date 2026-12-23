@@ -252,6 +252,101 @@ module.exports = async function (ctx) {
 
   }
 
+  /* ---------- Answers to prayer, in June and December (step prayer-cards-review-data): who is reminded, the reads, the answers ---------- */
+  console.log('Answers to prayer:');
+  {
+  const C = require('../../js/coffee.js'), round = C.reviewRound(back(0)), plus = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const roles0 = seedDocs(), lindaId = roles0['roles/' + LINDA].personId, thandiId = roles0['roles/' + THANDI].personId;
+  const inRound = plus(round.from, 20), older = plus(round.from, 5);   // two cards of the round's six months
+  const entry = (points, by) => ({ place: 'Howick', points, discreet: false, needsHelp: false, hadPhoto: false, by });
+  // o: { by: the newest card's writer, senior, can: the Pastors' ticks, change: fn(docs) }
+  const church = o => {
+    const d = seedDocs(), can = o.can || [];
+    d['settings/church'] = Object.assign({}, d['settings/church'], { prayerCard: cardOf(['Rain', 'A new hall'], inRound), pastorCan: can, seniorCan: can, seniorPastorId: o.senior || '' });
+    d['roles/' + THANDI].can = can;
+    d['settings/prayerCards'] = { cards: { [inRound]: entry(['Rain', 'A new hall'], o.by), [older]: entry(['rain ', 'The camp'], '') }, updatedAt: 'x' };
+    if (o.change) o.change(d); return d;
+  };
+  const reads = () => s.page.evaluate(() => window.__fake.serverGets['settings/prayerCards'] || 0);
+  const look = async () => { await s.page.evaluate(() => { Coffee.REVIEW_LIVE = true; }); await s.page.waitForTimeout(5200); await s.settle(); };   // past the moment Store looks, after loading
+  const notes = () => s.page.evaluate(() => Store.list('messages').filter(m => m.about === 'cardReview').map(m => m.id));
+  const noteId = id => 'pc_review_' + round.round.replace('-', '') + '_' + id;
+  const kept = () => s.page.evaluate(() => Object.keys(localStorage).filter(k => /cardreview/.test(k)).map(k => localStorage.getItem(k)).join());
+
+  // Held back, as merged: nobody is reminded and nothing is read
+  s = await session(LINDA, church({ by: lindaId })); await s.page.waitForTimeout(5200);
+  check(!(await notes()).length && await reads() === 0 && !(await kept()), 'held back (REVIEW_LIVE false): no reminder, nothing read, nothing kept');
+  await s.go('support/answers');
+  check(/Answers to prayer/.test(await s.text()) && /This page is coming soon/.test(await s.text()), '#/support/answers says the page is coming');
+  await s.go('support/thanks'); check(/PayFast emails you a receipt/.test(await s.text()), '… and #/support/thanks is still PayFast’s');
+  await finish(s);
+
+  // The writer is asked
+  s = await session(LINDA, church({ by: lindaId, senior: thandiId, can: ['settings'] })); await look();
+  check((await notes()).join() === noteId(lindaId) && await reads() === 1, 'the one who wrote the card is asked, with one read');
+  check(!/Rain|hall|camp/i.test(await kept()) && /"state":"open"/.test(await kept()), 'the device keeps that it looked – never a prayer point');
+  await s.go('messages');
+  check(/Look back at your church’s prayer points from the last six months/.test(await s.text()) && await s.page.getAttribute('.msg a.btn[href="#/support/answers"]', 'href') === '#/support/answers' && !/A new hall|The camp/.test(await s.text()), 'Messages shows it, with the way to the page and no prayer point');
+  await s.page.reload(); await s.page.waitForSelector('.app'); await look();
+  check((await notes()).join() === noteId(lindaId) && await reads() === 0, 'opened again the same day: still asked, and nothing is read');
+  // The answers
+  let got = (await call('cardReview')).ok;
+  check(got.round === round.round && got.done === false && JSON.stringify(got.items) === JSON.stringify([{ day: inRound, i: 0, point: 'Rain', answer: null }, { day: inRound, i: 1, point: 'A new hall', answer: null }, { day: older, i: 1, point: 'The camp', answer: null }]), 'Store.cardReview: each point once, on the newest card that has it');
+  check((await call('cardReviewSave', [{ day: older, i: 0, state: 'yes' }])).code === 'review/changed', 'an answer to a point that isn’t asked is refused, and nothing is written');
+  await s.page.evaluate(() => { window.__fake.failWrite = /settings\/prayerCards/; });
+  check((await call('cardReviewSave', [])).code === 'review/unreachable' && (await notes()).length === 1, 'a save that doesn’t go through says so, and the reminder stays');
+  await s.page.evaluate(() => { window.__fake.failWrite = null; });
+  const writes0 = await s.page.evaluate(() => window.__fake.writes.length);
+  got = (await call('cardReviewSave', [{ day: inRound, i: 1, state: 'yes', thanks: ' The roof is on! ', share: true }])).ok; await s.settle();
+  let hist = (await s.docsNow())['settings/prayerCards'].cards;
+  check(got.done === true && got.items[1].answer.state === 'yes' && got.items[2].answer.state === '', 'saving marks the whole round as looked at; what was left blank is kept as blank');
+  check(JSON.stringify(hist[inRound].review) === JSON.stringify({ at: back(0), by: lindaId, points: [{ state: '', thanks: '', share: false }, { state: 'yes', thanks: 'The roof is on!', share: false }] }) && hist[older].review.points.length === 2 && JSON.stringify([hist[inRound].points, hist[older].points]) === '[["Rain","A new hall"],["rain ","The camp"]]', 'the answers are in the entries they belong to, never shared, and the cards’ words are unchanged');
+  const paths = await s.page.evaluate(n => window.__fake.writes.slice(n).map(w => typeof w === 'string' ? w : w.path || JSON.stringify(w)), writes0);
+  check(paths.filter(p => /prayerCards/.test(p)).length === 1 && !JSON.stringify((await s.docsNow())['settings/church']).includes('roof is on') && !JSON.stringify(Object.entries(await s.docsNow()).filter(([k]) => k !== 'settings/prayerCards')).includes('roof is on'), '… in one write, and nowhere else (not in the log either)');
+  check(!(await notes()).length && /"state":"done"/.test(await kept()), 'the reminder is gone at once');
+  await finish(s);
+
+  // Done: no phone reads any more. A card saved again on a day that was reviewed keeps its review
+  const doneDocs = o => church(Object.assign({ change: d => { const c = d['settings/prayerCards'].cards, r = { at: back(0), by: lindaId, points: [{ state: 'part', thanks: '', share: false }, { state: '', thanks: '', share: false }] }; c[inRound].review = r; c[older].review = r; } }, o));
+  s = await session(LINDA, doneDocs({ by: lindaId })); await look();
+  check(!(await notes()).length && await reads() === 1, 'the round was done on another phone: one read finds out');
+  // as if that was yesterday: the round is done, so this day's look isn't needed
+  await s.page.evaluate(() => { const k = Object.keys(localStorage).filter(k => /cardreview/.test(k))[0], x = JSON.parse(localStorage.getItem(k)); x.day = '2020-01-01'; localStorage.setItem(k, JSON.stringify(x)); });
+  await s.page.reload(); await s.page.waitForSelector('.app'); await look();
+  check(await reads() === 0, '… and after that none, on later days too');
+  await s.page.evaluate(d => { window.__fake.docs['settings/prayerCards'].cards[d] = { place: '', points: ['Today'], discreet: false, needsHelp: false, hadPhoto: false, by: '', review: { at: d, by: 'x', points: [{ state: 'yes', thanks: 'Thank you', share: false }] } }; }, back(0));
+  await s.page.evaluate(c => Store.cardSave(c, 'test'), cardOf(['Today, in other words'], back(0))); await s.settle();
+  hist = (await s.docsNow())['settings/prayerCards'].cards;
+  check(hist[back(0)].points[0] === 'Today, in other words' && hist[back(0)].review.points[0].thanks === 'Thank you' && hist[inRound].review.points[0].state === 'part', 'saving the card on a day that was reviewed keeps the review');
+  await finish(s);
+
+  // The writer has left (or isn't known): the Senior Pastor; without the tick, or none chosen: the Administrators
+  const left = d => { d['people/' + lindaId] = Object.assign({}, d['people/' + lindaId], { appRole: 'member' }); };   // Linda wrote it and is no longer an Administrator
+  const gone = 'somebody-gone';
+  for (const [name, who, o, asked] of [
+    ['the writer is an Administrator: the Senior Pastor isn’t asked', THANDI, { by: lindaId, senior: thandiId, can: ['settings'] }, false],
+    ['the writer has left: the Senior Pastor is asked', THANDI, { by: gone, senior: thandiId, can: ['settings'] }, true],
+    ['the writer may no longer change the card: the Senior Pastor is asked', THANDI, { by: lindaId, senior: thandiId, can: ['settings'], change: left }, true],
+    ['… and an Administrator isn’t', LINDA, { by: gone, senior: thandiId, can: ['settings'] }, false],
+    ['the writer isn’t known, no Senior Pastor: the Administrators are asked', LINDA, { by: '', can: ['settings'] }, true],
+    ['… and another Pastor with the tick isn’t', THANDI, { by: '', can: ['settings'] }, false],
+    ['a Senior Pastor without the tick: the Administrators are asked', LINDA, { by: gone, senior: thandiId, can: [] }, true]
+  ]) {
+    s = await session(who, church(o)); await look();
+    check((await notes()).length === (asked ? 1 : 0) && await reads() === 1, name); await finish(s);
+  }
+  // Phones that may not change the card read nothing
+  for (const [who, name] of [[THANDI, 'the Senior Pastor without the tick'], ['grace.ndlovu@example.com', 'a member']]) {
+    s = await session(who, church({ by: gone, senior: thandiId, can: [] })); await look();
+    check(!(await notes()).length && (await call('cardReview')).ok === null && (await call('cardReviewSave', [])).code === 'review/not-allowed' && await reads() === 0 && !(await kept()), name + ': no reminder, no answers, and nothing is read'); await finish(s);
+  }
+  // Nothing recorded yet: the card in use joins the history first, so the church is asked about it
+  s = await session(LINDA, church({ by: '', change: d => { delete d['settings/prayerCards']; } })); await look();
+  check((await notes()).length === 1 && await reads() === 1 && ((await s.docsNow())['settings/prayerCards'].cards[inRound] || {}).by === '', 'a card that was never recorded is caught up in the same read, and asked about');
+  await s.page.evaluate(() => Store.preview('pastor')); await s.settle();
+  check(!(await notes()).length && (await call('cardReview')).ok === null && (await call('cardReviewSave', [])).code === 'review/not-allowed', 'never in View as'); await finish(s);
+  }
+
   // Turned on: the office. The church's cards so far
   s = await session(LINDA, seedDocs()); await live();
   await s.page.evaluate(c => Store.cardSave(c), cardOf(['Rain for our farmers', 'Our youth camp'], '2026-12-20', { photo: pic, photoOk: true })); await s.settle();

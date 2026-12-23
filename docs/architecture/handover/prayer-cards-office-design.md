@@ -445,6 +445,17 @@ record instead of inside `turns`; second, have the robot read only cards approve
 
 All of it lives in the church's own database until an answer is shared.
 
+> **Corrected 23 Dec 2026 (step `prayer-cards-review-data`), as built:**
+> - **No email.** The rules let the email robot open an address only for a roster turn or a pastoral care timetable (`remindTo`), so an
+>   email would need a rules change. The reminder is in Messages and, once its page is built, on Home.
+> - The months are fixed: June and December (Q1). A round stays open until the next one begins. It also asks about the card in use when its
+>   six months began, unless that one was reviewed before; a point on several cards is asked once, on the newest (`Coffee.reviewDue`).
+> - A point left blank is kept with `state: ''`, so the round is done.
+> - The writer is asked; if not known (`by: ''`), gone or no longer allowed to change the card, the Senior Pastor if allowed to; otherwise
+>   every Administrator (Q2) (`Coffee.reviewWho`, `Store.cardReviewAsked`).
+> - The note's id is `pc_review_<yyyymm>_<person>`. It is held back by `Coffee.REVIEW_LIVE` until the page `#/support/answers` exists.
+> - The reminder reads the history: once a day at most, on phones of people who may change the card, and not once the round is done.
+
 - **When:** two fixed months for every church, `Coffee.REVIEW_MONTHS` (suggested `[6, 12]` – question Q1). The review covers every
   card in `settings/prayerCards.cards` dated in the six months before.
 - **The answers** are added to the history entry they belong to:
@@ -545,7 +556,7 @@ leaves a key that the next try reuses, never two keys.
 | --- | --- | --- |
 | `prayer-cards-history-data` | Claude Opus 5.5, medium | Nothing new in rules; `Store` reading of the history; make sure every save path adds its dated entry (incl. after an old copy's change). |
 | `prayer-cards-history-screens` | Claude Sonnet 5.5, medium | "Our past prayer cards" for Administrators and Pastors. |
-| `prayer-cards-review-data` | Claude Opus 5.5, medium | `Coffee.reviewDue`, the worked-out note in `js/notes.js`, the email through the email robot, the fallback person. |
+| `prayer-cards-review-data` | Claude Opus 5.5, medium | `Coffee.reviewDue`, the worked-out note in `js/notes.js`, the fallback person (built 23 Dec 2026; no email, see section 11). |
 | `prayer-cards-review-screens` | Claude Sonnet 5.5, medium | The thanksgiving page: answered / partly / still praying, the thank-you line, the share tick. |
 | `prayer-cards-thanks-design` | Claude Fable 5.2, medium | A short design for sharing answers through the office (section 11 is the outline), then Opus for its rules and robot. |
 | `prayer-cards-circle-list` | Claude Sonnet 5.5, medium (after an Architect note) | Optional: "All the churches in the circle", in pages. Left out of step 1 (decision D5). |

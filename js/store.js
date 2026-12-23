@@ -6257,12 +6257,14 @@ var Store = (function () {
   }
   /* ---------- The prayer circle through Church & Trellis's office (docs/architecture/handover/prayer-cards-office-design.md; built in step
    * prayer-cards-office-data, no screens yet – what the screens may call: docs/architecture/handover/prayer-cards-office-screens-sonnet.md).
-   * Nothing here does anything while Coffee.CIRCLE_LIVE is false (decision D12): the app behaves exactly as before.
+   * Nothing here talks to the office while Coffee.CIRCLE_LIVE is false (decision D12) – its Firebase app is never made. The history of the
+   * church's own cards does not wait for that switch (step prayer-cards-history-data, 23 Dec 2026): every card is kept from now on – cardSave, cardCatchUp.
    * In the church's own database – two records of their own, written under the settings rule (prayerCards by who may send the
    * card – cardMay; circle by an Administrator's app), and read only by the up-to-date app (older copies listen to settings/church alone):
    *   settings/prayerCards  { key: the fetch key (32 random characters, made once, never changed), ownerId: who first sent the card,
    *                           cards: { 'yyyy-mm-dd': { place, points, discreet, needsHelp, hadPhoto, by } } – the history, kept for ever:
-   *                           an earlier entry is never changed (two saves on one day: the later one is that day's), no old photos (D2),
+   *                           an earlier entry is never changed (two saves on one day: the later one is that day's), no old photos (D2);
+   *                           by is '' when nobody knows who wrote the card (it was caught up); review (a later step) stays when its day is saved again,
    *                           sent: { v, sig, at, by, out } – the card last sent (sig: Coffee.cardSig), updatedAt }
    *   settings/circle       { weeks, need, count, madeAt, sig, triedOn } – the church's copy of its record in the office (Coffee.circleCopy)
    *   settings/church.circleAt = the copy's stamp (Coffee.circleStamp: its date and its fingerprint) – everyone already has settings/church, so a phone reads settings/circle only when it moved.
@@ -6287,9 +6289,9 @@ var Store = (function () {
    * sign-in, and the deletion of one's own information. While CIRCLE_LIVE is false it does nothing – the second app is never made.
    */
   function officeOut() { if (circleOn() && typeof OfficeLink !== 'undefined') OfficeLink.signOut(); }
-  var pcHistory = null, pcStatus = null, circleCopyNow = null, circleAsked = '', circleTried = '';
+  var pcHistory = null, pcGen = 0, pcSaves = 0, pcCaught = false, pcLine = Promise.resolve(), pcStatus = null, circleCopyNow = null, circleAsked = '', circleTried = '';
   /** A new sign-in or person: nothing of the last one's is kept. */
-  function circleForget() { pcHistory = null; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; }
+  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; }
   function pcCountry() { var st = db.settings || {}; return typeof Countries !== 'undefined' ? Countries.church(st) : { code: st.country || '', name: '', continent: '' }; }
   /** The church's prayer card exactly as it would go to other churches (Coffee.publicCard) – what the page shows before Send. */
   function cardPublic() {
@@ -6305,34 +6307,109 @@ var Store = (function () {
   function cardHistoryGet(fresh) {
     if (!LIVE) return Promise.resolve(copy(db.prayerCards || {}));
     if (pcHistory && !fresh) return Promise.resolve(copy(pcHistory));
-    return Live.careGet('settings/prayerCards', true).then(function (r) { if (r) delete r.id; pcHistory = r || {}; return copy(pcHistory); });
+    var gen = pcGen;
+    return Live.careGet('settings/prayerCards', true).then(function (r) { if (r) delete r.id; if (gen === pcGen) pcHistory = r || {}; return copy(r || {}); });
+  }
+  /** Maps are merged box by box and everything else is replaced, as the database does with a merge – so the copy here never differs from it. */
+  function pcMerge(was, add) {
+    var map = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); }, out = Object.assign({}, map(was) ? was : {});
+    Object.keys(add).forEach(function (k) { out[k] = map(add[k]) ? pcMerge(out[k], add[k]) : add[k]; });
+    return out;
   }
   function pcWrite(patch) {
+    var gen = pcGen;
     return careOps([{ how: 'set', merge: true, path: 'settings/prayerCards', data: Object.assign({}, patch, { updatedAt: now() }) }]).then(function () {
-      if (LIVE) { var h = pcHistory || {}; Object.keys(patch).forEach(function (k) { h[k] = patch[k] && typeof patch[k] === 'object' && !Array.isArray(patch[k]) && h[k] && typeof h[k] === 'object' ? Object.assign({}, h[k], patch[k]) : patch[k]; }); pcHistory = h; }
+      if (LIVE && gen === pcGen) pcHistory = pcMerge(pcHistory, copy(patch));
     });
   }
-  /** The history entry for the card as it is now, and its day ('yyyy-mm-dd': the day it was saved, never before the newest entry). */
-  function pcEntry(h) {
-    var card = (db.settings || {}).prayerCard || {}, cards = (h && h.cards) || {}, days = Object.keys(cards).sort(), newest = days[days.length - 1] || '';
-    var e = { place: String(card.place || '').trim().slice(0, 120), points: Coffee.points(card.points), discreet: Coffee.isDiscreet(card, pcCountry().code), needsHelp: !!card.needsHelp, hadPhoto: !!card.photo, by: careMe() };
-    var day = /^\d{4}-\d{2}-\d{2}$/.test(card.updated || '') ? card.updated : pcDay();
-    if (newest && day < newest) day = pcDay() < newest ? newest : pcDay();
-    var last = newest ? cards[newest] : null, strip = function (x) { var o = Object.assign({}, x); delete o.by; delete o.review; return o; };
-    return { day: day, entry: e, same: !!last && same(strip(last), strip(e)) };
+  /** One job on the history at a time, in the order asked for; a job that fails never stops the next. */
+  function pcNext(job) { var p = pcLine.then(job); pcLine = p.catch(function () {}); return p; }
+  /** A card as the history keeps it: { entry: its words, whether there was a photo, who wrote it ('' = not known), on: the day it says it was saved or '' }. */
+  function pcEntry(card, by) {
+    card = card || {};
+    return { on: /^\d{4}-\d{2}-\d{2}$/.test(card.updated || '') ? card.updated : '',
+      entry: { place: String(card.place || '').trim().slice(0, 120), points: Coffee.points(card.points), discreet: Coffee.isDiscreet(card, pcCountry().code), needsHelp: !!card.needsHelp, hadPhoto: !!card.photo, by: by || '' } };
+  }
+  function pcNewest(cards) { return Object.keys(cards).sort().pop() || ''; }
+  /** Do two entries say the same? (Who wrote it and the review don't count.) */
+  function pcSame(a, b) {
+    var strip = function (x) { var o = Object.assign({}, x); delete o.by; delete o.review; return o; };
+    return !!a && same(strip(a), strip(b));
   }
   /**
-   * Adds the card as it is now to the church's history (settings/prayerCards), once. Call it after the card is saved; "Keep it as it is"
-   * adds nothing (nothing that matters changed). An earlier day's entry is never changed. Only who may send the card (cardMay). → Promise: the day added, or ''.
+   * The day under which a card that was never recorded is added ('' = it needs no adding: it is the newest entry, or it is dated before the
+   * newest and its words are there already). Its own date – but an entry of an earlier day is never written over, so when that date is taken
+   * or passed, the first free day after the newest entry (today at the latest: then it is today's entry, as with two saves on one day).
    */
-  function cardHistoryAdd() {
-    if (!circleOn() || !cardMay() || blocked()) return Promise.resolve('');
-    if (!Coffee.points(((db.settings || {}).prayerCard || {}).points).length) return Promise.resolve('');
-    return cardHistoryGet().then(function (h) {
-      var x = pcEntry(h);
-      if (x.same) return '';
-      var cards = {}; cards[x.day] = x.entry;
-      return pcWrite({ cards: cards }).then(function () { return x.day; });
+  function pcLostDay(cards, x) {
+    var newest = pcNewest(cards), today = pcDay(), on = x.on > today ? today : x.on;
+    if (pcSame(cards[newest], x.entry)) return '';
+    if (on > newest) return on;
+    if (!newest) return LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(today), -1));   // no date at all: before today
+    if (on < newest && Object.keys(cards).some(function (d) { return pcSame(cards[d], x.entry); })) return '';
+    return newest >= today ? newest : LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(newest), 1));
+  }
+  /**
+   * Saves the church's prayer card – the one way to save it (Save, Keep us hidden, a photo added or removed; "Keep it as it is" only moves
+   * its date and is not a save). card: the whole of settings.prayerCard as it should be. The card is saved at once, as any setting. Then, in
+   * one write to the history: the card it replaced, if that has prayer points and was never recorded (under its own date; by '', since
+   * somebody else may have written it), and the new card, under today. → Promise of the day the new card was added under, or '' (nothing
+   * new to keep, not allowed, or the history could not be written). It never rejects: a history that fails never stops or undoes the save.
+   */
+  function cardSave(card, auditText) {
+    if (blocked()) return Promise.resolve('');
+    var was = pcEntry((db.settings || {}).prayerCard), next = pcEntry(card, careMe()), gen = pcGen;
+    setSettings({ prayerCard: card }, auditText);
+    if (!cardMay()) return Promise.resolve('');
+    pcSaves++;
+    return pcNext(function () {
+      return cardHistoryGet(true).then(function (h) {   // as it is now: another device may have added its card
+        if (gen !== pcGen) return '';
+        var cards = h.cards || {}, add = {}, day = '';
+        if (was.entry.points.length) { var d = pcLostDay(cards, was); if (d) add[d] = was.entry; }
+        var all = Object.assign({}, cards, add), newest = pcNewest(all);
+        if (next.entry.points.length && !pcSame(all[newest], next.entry)) { day = newest > pcDay() ? newest : pcDay(); add[day] = next.entry; }
+        return Object.keys(add).length ? pcWrite({ cards: add }).then(function () { return day; }) : '';
+      });
+    }).catch(function (e) { console.warn('Prayer card history', e && (e.code || e.message)); return ''; });
+  }
+  /**
+   * Catching up: someone who may change the card opened its page, and the card in use was never recorded (made before the history was kept,
+   * changed on an older copy of the app, or its own history write failed): it is added, by ''. One read at most, once a session; nothing
+   * offline. → Promise: the day added, or ''. Never rejects.
+   */
+  function cardCatchUp() {
+    if (pcCaught || !db || !db.settings || !cardMay() || offline() || (LIVE && !Live.loaded())) return Promise.resolve('');
+    var x = pcEntry(db.settings.prayerCard), gen = pcGen, saves = pcSaves;
+    if (!x.entry.points.length) return Promise.resolve('');
+    pcCaught = true;
+    return pcNext(function () {
+      return cardHistoryGet(true).then(function (h) {
+        if (gen !== pcGen) return '';
+        if (saves === pcSaves) x = pcEntry(db.settings.prayerCard);   // a newer card may have arrived from another device meanwhile; one saved here adds itself
+        var day = x.entry.points.length ? pcLostDay(h.cards || {}, x) : '', add = {};
+        if (!day) return '';
+        add[day] = x.entry;
+        return pcWrite({ cards: add }).then(function () { return day; });
+      });
+    }).catch(function (e) { console.warn('Prayer card history', e && (e.code || e.message)); return ''; });
+  }
+  /**
+   * Every prayer card the church has made, newest first: [{ day, place, points, discreet, needsHelp, hadPhoto, by: a person's id or ''
+   * (not known), review: null until a later step fills it in }]. Only for who may change the card (cardMay); everyone else gets an empty
+   * list, and nothing is read. Never the key. One read each time it is asked; without a connection, the copy this session already has –
+   * and it rejects when there is none.
+   */
+  function cardHistory() {
+    if (!cardMay()) return Promise.resolve([]);
+    var gen = pcGen;
+    return pcNext(function () { return cardHistoryGet(true).catch(function (e) { if (gen === pcGen && pcHistory) return copy(pcHistory); throw e; }); }).then(function (h) {
+      if (gen !== pcGen) return [];
+      var cards = h.cards || {};
+      return Object.keys(cards).sort().reverse().map(function (d) {
+        var c = cards[d] || {};
+        return { day: d, place: c.place || '', points: (c.points || []).slice(), discreet: !!c.discreet, needsHelp: !!c.needsHelp, hadPhoto: !!c.hadPhoto, by: c.by || '', review: c.review || null };
+      });
     });
   }
   /**
@@ -6362,18 +6439,18 @@ var Store = (function () {
       return OfficeLink.register(Object.assign(cardRegistration(o.contactEmail || email), { projectId: pid }));
     }).then(function (r) {
       made = !!(r && r.made);
-      return cardHistoryGet(true);   // as it is now: another device may have taken the card out, or made the key
+      return pcNext(function () { return cardHistoryGet(true); });   // after a card just saved is added; as it is now: another device may have taken the card out, or made the key
     }).then(function (h) {
       return h.key ? { h: h, held: null } : OfficeLink.cardKey(pid).then(function (held) { return { h: h, held: held }; });
     }).then(function (got) {
-      var h = got.h, held = got.held || {}, x = pcEntry(h), patch = {};
-      key = h.key || held.key || ''; v = x.day;
+      var h = got.h, held = got.held || {}, cards = h.cards || {}, newest = pcNewest(cards), x = pcEntry((db.settings || {}).prayerCard), lost = pcLostDay(cards, x), patch = {};
+      key = h.key || held.key || '';
+      v = lost || newest;   // the card's date: its entry's (added now, by '', if it was never recorded)
       out = h.sent ? !!h.sent.out : !!held.out;
       if (!key) { key = OfficeLink.newKey(32); newKey = true; }
       if (!h.key) patch.key = key;
       if (!h.ownerId) patch.ownerId = careMe();
-      if (!x.same) { patch.cards = {}; patch.cards[x.day] = x.entry; }
-      if (x.same) v = Object.keys(h.cards || {}).sort().pop() || x.day;   // nothing changed since the newest entry: that is the card's date
+      if (lost) { patch.cards = {}; patch.cards[lost] = x.entry; }
       return Object.keys(patch).length ? pcWrite(patch) : null;
     }).then(function () {
       return pub.photo ? OfficeLink.smallPhoto(pub.photo) : '';
@@ -6445,7 +6522,7 @@ var Store = (function () {
   function cardStatus() {
     var base = { state: 'off', v: '', why: '', out: false, changed: false, byId: '', ownerId: '', email: '' };
     if (!circleOn() || !LIVE || !cardMay()) return Promise.resolve(base);
-    return cardHistoryGet().then(function (h) {
+    return pcNext(function () { return cardHistoryGet(); }).then(function (h) {
       var sent = h.sent || null, r = Object.assign({}, base, { v: sent ? sent.v : '', out: !!(sent && sent.out), byId: sent ? sent.by || '' : '', ownerId: h.ownerId || '',
         changed: !sent || sent.sig !== Coffee.cardSig(cardPublic()) });
       if (!sent) return Object.assign(r, { state: 'never' });
@@ -6527,7 +6604,7 @@ var Store = (function () {
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai,
     // The prayer circle through Church & Trellis's office (docs/architecture/handover/prayer-cards-office-screens-sonnet.md)
-    cardPublic: cardPublic, cardRegistration: cardRegistration, cardHistoryAdd: cardHistoryAdd, cardSend: cardSend, cardOut: cardOut, cardStatus: cardStatus,
+    cardPublic: cardPublic, cardRegistration: cardRegistration, cardSave: cardSave, cardCatchUp: cardCatchUp, cardHistory: cardHistory, cardSend: cardSend, cardOut: cardOut, cardStatus: cardStatus,
     circleFetch: circleFetch, circleNow: circleNow,
     officeSignIn: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.signIn(Live.sharedComputer()) : pcFail('office/off'); },
     officeEmail: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.me() : Promise.resolve(''); },

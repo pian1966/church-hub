@@ -1710,6 +1710,7 @@
       setTimeout(function () {
         setTimeout(function () { F.pending--; }, 0);
         var now = currentUser, refused = null;
+        if (F.failWrite && ops.some(function (o) { return F.failWrite.test(o.path); })) return rej(Object.assign(new Error('failed'), { code: 'aborted' }));   // a test: a write that fails
         currentUser = who;
         try { refused = applyNow(ops); } finally { currentUser = now; }
         if (refused) return rej(refused);

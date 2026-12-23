@@ -116,22 +116,104 @@ module.exports = async function (ctx) {
   s = await session(LINDA, seedDocs());
   await s.page.waitForTimeout(4500);   // past the moment Store would ask the office after loading
   check((await officeCalls()).length === 0 && await s.page.evaluate(() => window.__fake.office.made === 0 && Store.circleNow() === null), 'CIRCLE_LIVE off: the office is never even opened, and there is no circle copy');
-  check((await call('cardSend')).code === 'office/off' && (await s.page.evaluate(() => Store.cardHistoryAdd())) === '', '… sending and the history do nothing');
+  check((await call('cardSend')).code === 'office/off', '… sending does nothing');
   docs = await s.docsNow();
-  check(!docs['settings/prayerCards'] && !docs['settings/circle'], '… and no new records appear in the church’s database');
-  // Turned on: the history
-  await live();
-  await s.page.evaluate(png => Store.setSettings({ prayerCard: { points: ['Rain for our farmers', 'Our youth camp'], place: 'Howick', discreet: false, photo: png, photoOk: true, needsHelp: false, updated: '2026-12-20' } }), 'data:image/png;base64,' + ctx.PNG.buffer.toString('base64'));
-  await s.settle();
-  check(await s.page.evaluate(() => Store.cardHistoryAdd()) === '2026-12-20', 'saving a card adds a dated entry to the church’s own history');
-  check(await s.page.evaluate(() => Store.cardHistoryAdd()) === '', '“Keep it as it is” (nothing changed) adds none');
+  check(!docs['settings/prayerCards'] && !docs['settings/circle'], '… and with no card yet, no new records appear in the church’s database');
+  // The history of the church's own cards does not wait for the switch (step prayer-cards-history-data)
+  const back = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const cardOf = (points, updated, x) => Object.assign({ points, place: 'Howick', discreet: false, photo: '', photoOk: false, needsHelp: false, updated }, x);
+  const pic = 'data:image/png;base64,' + ctx.PNG.buffer.toString('base64');
+  {
+  const kept = async () => (((await s.docsNow())['settings/prayerCards'] || {}).cards) || {};
+  const saveIt = c => s.page.evaluate(c => Store.cardSave(c, 'test'), c);
+  const lindaId = docs['roles/' + LINDA].personId;
+  // the card a church has today was never recorded: it is kept when it is replaced
+  await s.page.evaluate(c => Store.setSettings({ prayerCard: c }), cardOf(['Rain for our farmers', 'Our youth camp'], back(40), { photo: pic, photoOk: true })); await s.settle();
+  check(await saveIt(cardOf(['Rain for our farmers', 'A new hall'], back(0))) === back(0), 'switch off: saving a card adds a dated entry to the church’s own history');
+  await s.settle(); docs = await s.docsNow(); let hist = await kept();
+  check(Object.keys(hist).sort().join() === [back(40), back(0)].join() && hist[back(40)].points[1] === 'Our youth camp' && hist[back(40)].hadPhoto === true && !('photo' in hist[back(40)]), 'the first card ever is kept when it is replaced, under its own date (old photos are not kept – only that there was one)');
+  check(hist[back(40)].by === '' && hist[back(0)].by === lindaId && docs['settings/church'].prayerCard.points[1] === 'A new hall', '… by nobody known; the new card is by who saved it, and is the card in use');
+  const first = JSON.stringify(hist[back(40)]);
+  // an entry's review (a later step) stays when its day is saved again, in the database and in the copy in memory
+  await s.page.evaluate(d => { window.__fake.docs['settings/prayerCards'].cards[d].review = { at: d, by: 'p01', points: [] }; }, back(0));
+  await saveIt(cardOf(['Rain for our farmers', 'A bigger hall'], back(0))); await s.settle(); hist = await kept();
+  await s.page.evaluate(() => { window.__fake.failGet = /settings\/prayerCards/; });
+  let own = await s.page.evaluate(() => Store.cardHistory());
+  await s.page.evaluate(() => { window.__fake.failGet = null; });
+  check(Object.keys(hist).length === 2 && hist[back(0)].points[1] === 'A bigger hall' && !!hist[back(0)].review && !!own[0].review && own[0].points[1] === 'A bigger hall', 'two saves on one day: the later one is that day’s entry, and its review stays – in the database and in the copy in memory');
+  await saveIt(cardOf(['Our winter soup kitchen'], back(0), { discreet: true })); await saveIt(cardOf(['Our Christmas services'], back(0))); await s.settle(); hist = await kept();
+  check(JSON.stringify(hist[back(40)]) === first && Object.keys(hist).length === 2, 'an earlier entry is unchanged after three more saves');
+  const before = JSON.stringify(await kept());
+  await s.go('home'); await s.page.evaluate(d => { const st = Store.settings(); Store.setSettings({ prayerCard: Object.assign({}, st.prayerCard, { updated: d }) }); }, '2020-01-01');
+  await s.go('support'); await s.go('home'); await s.page.click('main [data-act="support:keepcard"]'); await s.settle();
+  await s.go('support/card'); await s.settle();
+  check(JSON.stringify(await kept()) === before, '“Keep it as it is” adds nothing');
+  // what a later screen reads
+  await s.page.evaluate(() => { window.__fake.docs['settings/prayerCards'].key = 'k'.repeat(32); });
+  own = await s.page.evaluate(() => Store.cardHistory());
+  check(own.map(c => c.day).join() === [back(0), back(40)].join() && own[1].review === null && Object.keys(own[0]).sort().join() === 'by,day,discreet,hadPhoto,needsHelp,place,points,review' && !JSON.stringify(own).includes('kkkk'), 'Store.cardHistory: newest first, and never the key');
+  // a history that can't be read or written never stops the save, and is caught up by the next one
+  await s.page.evaluate(() => { window.__fake.failGet = /settings\/prayerCards/; });
+  let said = await saveIt(cardOf(['Saved while the history failed'], back(0))); await s.settle(); docs = await s.docsNow();
+  check(said === '' && docs['settings/church'].prayerCard.points[0] === 'Saved while the history failed' && JSON.stringify(await kept()) === before, 'a history that can’t be read: the card is saved all the same');
+  await s.page.evaluate(() => { const F = window.__fake; F.failGet = null; F.failWrite = /settings\/prayerCards/; });
+  said = await saveIt(cardOf(['Saved while the history was refused'], back(0))); await s.settle(); docs = await s.docsNow();
+  check(said === '' && docs['settings/church'].prayerCard.points[0] === 'Saved while the history was refused' && JSON.stringify(await kept()) === before, '… and one that can’t be written, too');
+  await s.page.evaluate(() => { window.__fake.failWrite = null; });
+  check((await officeCalls()).length === 0 && await s.page.evaluate(() => window.__fake.office.made === 0), '… and through all of it the office was never opened');
+  await finish(s);
+
+  // Catching up when the card page opens: one read at most, once a session
+  const readsOf = () => s.page.evaluate(() => window.__fake.serverGets['settings/prayerCards'] || 0);
+  const oldEntry = { place: 'Howick', points: ['Rain for our farmers'], discreet: false, needsHelp: false, hadPhoto: true, by: lindaId };
+  const withCards = (now, cards) => { const d = seedDocs(); d['settings/church'].prayerCard = now; if (cards) d['settings/prayerCards'] = { cards, updatedAt: 'x' }; return d; };
+  s = await session(LINDA, withCards(cardOf(['Changed on an older copy'], back(10)), { [back(30)]: oldEntry }));
+  await s.go('home'); check(await readsOf() === 0, 'the history isn’t read until the card page is opened');
+  await s.go('support/card'); await s.settle(); hist = await kept();
+  check((hist[back(10)] || {}).points[0] === 'Changed on an older copy' && hist[back(10)].by === '' && JSON.stringify(hist[back(30)]) === JSON.stringify(oldEntry), 'a card changed by an older copy is caught up when the card page opens, by nobody known');
+  await s.go('home'); await s.go('support/card'); await s.settle();
+  check(await readsOf() === 1, '… with one read, once a session');
+  await s.page.fill('#sp-pt0', 'Saved with the button'); await s.page.click('[data-act="support:savecard"]'); await s.settle(); hist = await kept();
+  check(Object.keys(hist).length === 3 && hist[back(0)].points[0] === 'Saved with the button' && hist[back(0)].by === lindaId, 'the Save button keeps the new card');
+  await s.page.check('#sp-discreet'); await s.settle();
+  check((await kept())[back(0)].discreet === true, '… and so does Keep us hidden');
+  await finish(s);
+  // A photo removed on an older copy leaves the card's date as it was: that day's entry is not written over
+  s = await session(LINDA, withCards(cardOf(['Rain for our farmers'], back(30)), { [back(30)]: oldEntry }));
+  await s.go('support/card'); await s.settle(); hist = await kept();
+  check(JSON.stringify(hist[back(30)]) === JSON.stringify(oldEntry) && (hist[back(29)] || {}).hadPhoto === false && Object.keys(hist).length === 2, 'a caught-up card whose date is taken goes on the next day; the earlier entry is unchanged');
+  await finish(s);
+  // A photo removed here
+  s = await session(LINDA, withCards(cardOf(['Rain for our farmers'], back(30), { photo: pic, photoOk: true }), { [back(30)]: oldEntry }));
+  await s.go('support/card'); await s.page.click('[data-act="support:nophoto"]'); await s.settle(); hist = await kept(); docs = await s.docsNow();
+  check(JSON.stringify(hist[back(30)]) === JSON.stringify(oldEntry) && (hist[back(0)] || {}).hadPhoto === false && docs['settings/church'].prayerCard.updated === back(30), 'removing the photo is a new entry of today; the card’s own date stays, as before');
+  await finish(s);
+  // A phone that still shows an older card doesn't add it again
+  s = await session(LINDA, withCards(cardOf(['Rain for our farmers'], back(30), { photo: pic }), { [back(30)]: oldEntry, [back(5)]: Object.assign({}, oldEntry, { points: ['Newer'] }) }));
+  await s.go('support/card'); await s.settle();
+  check(Object.keys(await kept()).length === 2, 'a card that is already there under its own date isn’t added again');
+  await finish(s);
+
+  // Who can: a Pastor with the "settings" tick; not one without it, not a member – and their phones read nothing
+  const withTicks = can => { const d = withCards(cardOf(['Rain for our farmers'], back(10))); d['settings/church'].pastorCan = can; d['roles/' + THANDI].can = can; return d; };
+  s = await session(THANDI, withTicks(['settings'])); await s.go('support/card'); await s.settle();
+  check((await kept())[back(10)].by === '' && await saveIt(cardOf(['A Pastor’s point'], back(0))) === back(0) && (await call('cardHistory')).ok.length === 2, 'a Pastor with the “settings” tick can keep cards, also the church’s first, and read them');
+  await finish(s);
+  for (const [who, name] of [[THANDI, 'a Pastor without the tick'], ['grace.ndlovu@example.com', 'a member']]) {
+    const d = withTicks(['rosters']); d['settings/prayerCards'] = { key: 'k'.repeat(32), cards: { [back(30)]: oldEntry } };
+    s = await session(who, d); await s.go('home'); await s.go('support/card'); await s.settle();
+    const got = [await call('cardHistory'), await call('cardCatchUp')];
+    check(JSON.stringify(got) === '[{"ok":[]},{"ok":""}]' && await readsOf() === 0 && Object.keys(await kept()).length === 1, name + ' gets an empty list and adds nothing, and nothing is read');
+    await finish(s);
+  }
+
+  }
+
+  // Turned on: the office. The church's cards so far
+  s = await session(LINDA, seedDocs()); await live();
+  await s.page.evaluate(c => Store.cardSave(c), cardOf(['Rain for our farmers', 'Our youth camp'], '2026-12-20', { photo: pic, photoOk: true })); await s.settle();
+  await s.page.evaluate(() => { const st = Store.settings(); return Store.cardSave(Object.assign({}, st.prayerCard, { points: ['Rain for our farmers', 'A new hall'] })); });
   await s.settle(); docs = await s.docsNow();
-  const first = JSON.stringify(docs['settings/prayerCards'].cards['2026-12-20']);
-  await s.page.evaluate(() => { const st = Store.settings(); return Store.setSettings({ prayerCard: Object.assign({}, st.prayerCard, { points: ['Rain for our farmers', 'A new hall'], updated: '2026-12-21' }) }); });
-  await s.page.evaluate(() => Store.cardHistoryAdd()); await s.settle(); docs = await s.docsNow();
-  const hist = docs['settings/prayerCards'].cards;
-  check(Object.keys(hist).sort().join() === '2026-12-20,2026-12-21' && JSON.stringify(hist['2026-12-20']) === first && hist['2026-12-21'].points[1] === 'A new hall' && hist['2026-12-21'].hadPhoto === true && !('photo' in hist['2026-12-21']),
-    'a changed card adds a new entry and never changes an earlier one (old photos are not kept – only that there was one)');
   check(!('cards' in docs['settings/church']) && !('key' in docs['settings/church']), 'the history is a record of its own, never mixed into the church’s settings');
   // Sending: needs the account that registered the church, signed in to the office
   let st = await call('cardStatus');
@@ -150,10 +232,10 @@ module.exports = async function (ctx) {
   const sentCard = od['cards/' + PID] || {};
   check(r.ok && r.ok.made === false && od['churches/' + PID] && od['churches/' + PID].ownerEmail === LINDA && /^[A-Za-z0-9_-]{20}$/.test(od['churches/' + PID].reg) && od['churches/' + PID].name === 'Christ Church Howick',
     'the first try registered the church with the office (exactly the existing rule); the second finds it registered');
-  check(sentCard.key === key1 && sentCard.wait === true && sentCard.out === false && sentCard.v === '2026-12-21', '… then sends the card with the same key – one key, never two – and it waits for the owner');
+  check(sentCard.key === key1 && sentCard.wait === true && sentCard.out === false && sentCard.v === back(0), '… then sends the card with the same key – one key, never two – and it waits for the owner');
   check(sentCard.card.points[1] === 'A new hall' && sentCard.card.title === 'Christ Church Howick' && /^data:image\/jpeg/.test(sentCard.photo) && sentCard.photo.length <= 60000, 'what goes: the public card, and the photo made smaller (at most 60,000 characters)');
   check(!JSON.stringify({ card: sentCard.card, photo: sentCard.photo }).includes(PID), 'the church’s project id is not on the card');
-  check(docs['settings/prayerCards'].sent.v === '2026-12-21' && docs['settings/prayerCards'].sent.sig && docs['settings/prayerCards'].ownerId, 'the church records what it sent, and who first sent it');
+  check(docs['settings/prayerCards'].sent.v === back(0) && docs['settings/prayerCards'].sent.sig && docs['settings/prayerCards'].ownerId, 'the church records what it sent, and who first sent it');
   st = await call('cardStatus');
   check(st.ok.state === 'waiting' && st.ok.changed === false && st.ok.email === LINDA, 'then: waiting to be checked – other churches still see the last checked card');
   // Hidden: nothing that says who or where leaves the church
@@ -394,12 +476,12 @@ module.exports = async function (ctx) {
     await page.route(u => !u.href.startsWith('http://127.0.0.1'), x => x.abort());
     await page.goto(ctx.BASE + '?demo'); await page.selectOption('#si-any', 'p01'); await page.click('[data-act="hub:signinany"]'); await page.waitForSelector('.app');
     const demoOut = await page.evaluate(async () => {
-      Coffee.CIRCLE_LIVE = true;
-      Store.setSettings({ prayerCard: { points: ['Rain'], discreet: false, updated: '2026-12-21' } });
-      const day = await Store.cardHistoryAdd(), st = Store.settings(), kept = JSON.parse(localStorage.getItem('church_hub_demo_v1') || '{}');
-      return { day, mixed: 'cards' in st || 'updatedAt' in st, kept: !!(kept.prayerCards && kept.prayerCards.cards && kept.prayerCards.cards['2026-12-21']) };
+      const sample = await Store.cardHistory(), day = await Store.cardSave({ points: ['Rain'], discreet: false, updated: Hub.today() });
+      const st = Store.settings(), kept = JSON.parse(localStorage.getItem('church_hub_demo_v1') || '{}'), after = await Store.cardHistory();
+      return { sample, day, today: Hub.today(), after: after.length, mixed: 'cards' in st || 'updatedAt' in st, kept: !!(kept.prayerCards && kept.prayerCards.cards && kept.prayerCards.cards[day]) };
     });
-    check(demoOut.day === '2026-12-21' && !demoOut.mixed && demoOut.kept, 'in the demo the history is a record of its own too – never merged into the church’s settings');
+    check(demoOut.sample.length === 8 && demoOut.sample.filter(c => c.discreet).length === 1 && demoOut.sample.filter(c => c.hadPhoto).length === 2 && demoOut.sample[0].day < demoOut.today, 'the demo church has eight earlier prayer cards');
+    check(demoOut.day === demoOut.today && demoOut.after === 9 && !demoOut.mixed && demoOut.kept, 'in the demo the history is a record of its own too – never merged into the church’s settings');
     await context.close();
   }
 
@@ -538,10 +620,12 @@ module.exports = async function (ctx) {
   // A Pastor with the "settings" tick, sending before any Administrator has (the church has no settings/prayerCards yet)
   const pastorDocs = can => { const d = cardsDocs(); d['settings/church'].pastorCan = can; d['roles/' + THANDI].can = can; return d; };
   s = await session(THANDI, pastorDocs(['settings'])); await live(); await s.go('support/card');
-  check(await waitPanel(/Sign in to send/) && !(await s.docsNow())['settings/prayerCards'], 'a Pastor with the “settings” tick sees the panel');
+  check(await waitPanel(/Sign in to send/), 'a Pastor with the “settings” tick sees the panel');
+  await s.settle(); docs = await s.docsNow();
+  check(Object.keys(docs['settings/prayerCards']).sort().join() === 'cards,updatedAt' && docs['settings/prayerCards'].cards['2026-12-20'].by === '', '… and opening the page keeps the card the church has now (only that: no key, nothing sent)');
   await s.page.fill('#sp-pt1', 'A Pastor’s point'); await s.page.click('[data-act="support:savecard"]'); await s.settle();
   docs = await s.docsNow();
-  check(((docs['settings/prayerCards'] || {}).cards || {})[docs['settings/church'].prayerCard.updated].points[1] === 'A Pastor’s point', '… saving the card starts the church’s history');
+  check(((docs['settings/prayerCards'] || {}).cards || {})[docs['settings/church'].prayerCard.updated].points[1] === 'A Pastor’s point', '… saving the card adds it to the church’s history');
   await finish(s);
   s = await session(THANDI, pastorDocs(['settings'])); await live(); await s.go('support/card'); await waitPanel(/Sign in to send/);
   await s.page.evaluate(() => { window.__fake.office.nextUser = { email: 'office@example.com', provider: 'google.com' }; });
@@ -569,7 +653,7 @@ module.exports = async function (ctx) {
   s = await session(THANDI, pastorDocs(['rosters'])); await live(); await s.go('support/card');
   await s.page.evaluate(() => { window.__fake.office.user = { email: 'office@example.com', provider: 'google.com' }; });
   check(!(await s.page.$('#sp-office')) && !(await s.page.$('.sp-cardform')) && (await call('cardSend')).code === 'office/not-allowed' && (await call('cardOut', true)).code === 'office/not-allowed' && (await call('cardStatus')).ok.state === 'off'
-    && (await call('officeEmail')).ok === '' && (await call('officeSignIn')).code === 'office/off' && (await call('cardHistoryAdd')).ok === '', 'a Pastor without the tick sees no panel and can’t send, take out or sign in');
+    && (await call('officeEmail')).ok === '' && (await call('officeSignIn')).code === 'office/off' && (await call('cardCatchUp')).ok === '', 'a Pastor without the tick sees no panel and can’t send, take out or sign in');
   check((await officeCalls()).length === 0 && !(await s.docsNow())['settings/prayerCards'], '… and nothing reaches the office or the church’s record');
   await finish(s);
   // The Senior Pastor goes by their own ticks (seniorCan), the other Pastors by theirs (pastorCan) – the page and the Store agree (Architect's read)

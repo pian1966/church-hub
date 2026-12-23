@@ -101,13 +101,16 @@ service cloud.firestore {
     // The other people who share this sign-in (a shared email address), and "is this one of us?"
     function also() { return access().get('also', []); }
     function myIds() { return [me()].concat(also()); }
-    function isMe(pid) {
-      return pid != '' && (pid == me() || (also().size() > 0 && pid == also()[0])
-        || (also().size() > 1 && pid == also()[1]) || (also().size() > 2 && pid == also()[2]));
-    }
+    // isMe and meIn open the access entry at most twice (it was up to seven and eight times: the fourth person on a shared sign-in ran
+    // out of steps hiding a Library review, 23 Dec 2026). isMe looks at every other person on the sign-in, as myIds() always has: the same
+    // answer for every entry the rules let anyone save (also: at most 3, checked by okRoles since 0.28.0). meIn asks "in", one id at a
+    // time, the first three others as it always has: a list a person asks for (where ... array-contains) is proved that way on Firebase's
+    // live service; list.hasAny(also()) is shorter and passes the emulator, but nothing has shown that the live service can prove it.
+    function isMe(pid) { return pid != '' && (pid == me() || pid in also()); }
     function meIn(list) {
-      return (me() != '' && me() in list) || (also().size() > 0 && also()[0] in list)
-        || (also().size() > 1 && also()[1] in list) || (also().size() > 2 && also()[2] in list);
+      let m = me();
+      let a = also();
+      return (m != '' && m in list) || (a.size() > 0 && a[0] in list) || (a.size() > 1 && a[1] in list) || (a.size() > 2 && a[2] in list);
     }
     function mine(personId) { return anyone() && isMe(personId); }
     // Church Partner access or an attendee (see the top of this file): an attendee has only Basic access and none of the
@@ -1877,8 +1880,10 @@ service cloud.firestore {
       function one(r, real) { return real && r.hidden == false ? 1 : 0; }
       // Every change to a review moves its item's score by exactly the right amount, in the same write
       function moved(bid, before, hasBefore, after, hasAfter) {
-        return scoresAfter().get(bid, {}).get('s', 0) == scoresBefore().get(bid, {}).get('s', 0) + val(after, hasAfter) - val(before, hasBefore)
-          && scoresAfter().get(bid, {}).get('c', 0) == scoresBefore().get(bid, {}).get('c', 0) + one(after, hasAfter) - one(before, hasBefore);
+        let now = scoresAfter().get(bid, {});
+        let was = scoresBefore().get(bid, {});
+        return now.get('s', 0) == was.get('s', 0) + val(after, hasAfter) - val(before, hasBefore)
+          && now.get('c', 0) == was.get('c', 0) + one(after, hasAfter) - one(before, hasBefore);
       }
       // The item has been deleted for good (purged): its reviews go without touching the score
       function bookGone(bid) { return !existsAfter(pettyRef('books', bid)); }
@@ -1908,10 +1913,10 @@ service cloud.firestore {
         return !exists(ref) || get(ref).data.get('active', true) == false;
       }
 
-      allow read: if (anyone() && resource.data.hidden == false && seesNames())
-        || mineOld() || librarian() || may('people');
       // "Have I reviewed this yet?": looking up one's own review before it exists (the transaction that posts it starts so)
       allow get: if resource == null && anyone() && isMe(rid.split('~')[0]);
+      allow read: if (anyone() && resource.data.hidden == false && seesNames())
+        || mineOld() || librarian() || may('people');
 
       allow create: if mineNew() && okReview(request.resource.data)
         && request.resource.data.hidden == false

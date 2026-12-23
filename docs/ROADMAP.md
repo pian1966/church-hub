@@ -144,8 +144,22 @@ Members see their own family (and give consent for their children), smart lists 
     7. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
     **Three more writes are watched since 22 Dec 2026** (`rule-steps-open-paths`, the fourth on one sign-in): X, a petty cash spend sent
     with its slip, 850 steps; Y, a Keeper approving a transfer between tins, 880; Z, posting a Library review, 713 (the tool stops above 900).
-    ⬜ **A librarian who is the fourth person on one sign-in cannot hide a review**: the database refuses it at 1,000 steps, on the rules
-    before and after round 3 (the main person on a shared sign-in, and one person alone, can). Needs the Architect.
+    **"Is this one of us?" asked more simply** (`shared-sign-in-steps`, 0.162.4, step S1 of `claude/library-hide-steps-design-fable.md` and S1b,
+    the fix after the Architect's first read; built 23 Dec 2026, waiting for the second read): `isMe` and `meIn` open the access entry at
+    most twice (it was up to seven and eight times), a review's score is read once instead of twice (`moved`), and "have I reviewed this
+    yet?" is asked first. `meIn` keeps `in`, one id at a time, because that is how Firebase's live service is known to prove a list a person
+    asks for (`array-contains`). The same answers; refused before at 1,000 steps, now allowed: the fourth person on one sign-in hiding a
+    review, any of four attendees on one sign-in looking for their own review before it exists (so none of them could post a first one), a
+    Pastor with the "people" tick on a sign-in of four deleting the review of someone who has left, and the fourth person saving the Library
+    checks note. 45,491 tokens to 45,414; true size (Rules lab) 242,279 bytes to 242,000, 5,000 left under 247,000. Rule steps before and
+    after: A 802, B 749, C 497, D 371, E 144, F 389, G 150, H 168, I, J and K 449, L 611, P 659, Q 353, R 611, S 725, SA 701, SD 754, X 850 and Y 880
+    the same; M 617 to 497, N 359 to 240, O 892 to 659, SB 473 to 353, SC 725 to 605, T 341 to 246, U 760 to 641, V 737 to 497, W 401 to 281,
+    Z 713 to 539; new LA (the fourth person hides a review) 671; measured once: the Pastor's delete 743, and the Library checks note
+    saved by the fourth person **910, over our own line of 900** (Firebase refuses at 1,000). The closest watched path is now Y (880), then X (850).
+    ⬜ **The Library checks note at 910 steps**: the Architect decides whether its rule is made cheaper.
+    ⬜ **`list.hasAny(also())` in `meIn`** would save 57 tokens (about 250 to 300 bytes); it passes the emulator, but it may be used only once
+    Firebase's live service has been shown to prove a list asked for with `array-contains` that way.
+    **The 1,000 steps are counted for each record of a write, not for the write as a whole**: a path's figure is that of its one padded record.
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt

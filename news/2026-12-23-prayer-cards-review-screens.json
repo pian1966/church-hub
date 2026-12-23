@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "who": ["admin"],
+  "app": "support",
+  "btn": ["Subscription"],
+  "text": {
+    "en": "In June and December your church can now write down which prayers were answered, under <b>Subscription</b>.",
+    "af": "In Junie en Desember kan julle kerk nou neerskryf watter gebede verhoor is, onder <b>Intekening</b>.",
+    "zu": "NgoJuni nangoDisemba isonto lenu selingabhala phansi ukuthi imiphi imithandazo ephenduliwe, ngaphansi ku-<b>Ukubhalisa</b>.",
+    "xh": "NgoJuni nangoDisemba icawe yenu ngoku ingabhala phantsi ukuba yeyiphi imithandazo ephendulweyo, phantsi kwi-<b>Umrhumo</b>.",
+    "st": "Ka Phupjane le Tshitwe kereke ya lona jwale e ka ngola hore ke dithapelo dife tse arabilweng, tlasa <b>Peeletso</b>."
+  }
+}

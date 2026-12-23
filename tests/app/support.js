@@ -142,6 +142,74 @@ module.exports = async function (ctx) {
   await finish(s);
   }
 
+  /* ---------- The page, the Home card and the past cards (step prayer-cards-review-screens), on 3 June 2027 ---------- */
+  console.log('Answers to prayer, the page:');
+  {
+  const June = { date: '2027-06-03T09:00:00' };
+  const entry = (points, by) => ({ place: 'Howick', points, discreet: false, needsHelp: false, hadPhoto: false, by });
+  const lindaId = seedDocs()['roles/linda.pillay@example.com'].personId;
+  const church = () => {
+    const d = seedDocs();
+    d['settings/church'] = Object.assign({}, d['settings/church'], { prayerCard: { points: ['Rain for the farmers', 'A new hall', ], place: 'Howick', discreet: false, photo: '', photoOk: false, needsHelp: false, updated: '2027-03-05' }, pastorCan: ['settings'], seniorCan: ['settings'] });
+    d['roles/thandi.mokoena@example.com'].can = ['settings'];
+    d['settings/prayerCards'] = { cards: { '2027-03-05': entry(['Rain for the farmers', 'A new hall'], lindaId), '2027-01-10': entry(['The youth camp', 'A new hall'], lindaId) }, updatedAt: 'x' };
+    return d;
+  };
+  const look = async () => { await s.page.waitForTimeout(5200); await s.settle(); };
+  const home = async () => { await s.go('home'); return s.page.textContent('main'); };
+  const notes = () => s.page.evaluate(() => Store.list('messages').filter(m => m.about === 'cardReview').length);
+
+  let s = await session('thandi.mokoena@example.com', church(), June); await look();
+  check(!/Answers to prayer/.test(await home()) && !(await notes()), 'someone else who may change the card sees no Home card and no note');
+  await finish(s);
+
+  s = await session('linda.pillay@example.com', church(), June); await look();
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await home(); await s.page.waitForSelector('.sp-review');
+  check(await s.page.locator('.sp-review').count() === 1 && await s.page.locator('.sp-nudge').count() === 1 && /Answers to prayer[\s\S]*Time to look at your prayer card/.test(await s.page.textContent('.sp-review')) && await s.page.locator('.sp-review .btn.primary').count() === 1 && await notes() === 1,
+    'the writer sees one Home card, with the monthly look at the card in it and one main button, and the note');
+  await s.page.click('.sp-review a[href="#/support/answers"]'); await s.page.waitForSelector('.sp-q');
+  check(await s.page.locator('.sp-q').count() === 3 && /5 Mar[\s\S]*Rain for the farmers/.test(await s.page.textContent('.sp-q >> nth=0')) && !(await s.page.locator('.sp-thank:visible').count()) && !(await s.page.$('.sp-ans input[type="checkbox"]')),
+    'each prayer point with the date of its card, no thank-you box yet and no tick to share');
+  const q = n => s.page.locator('.sp-q').nth(n), pick = (n, v) => q(n).locator('[data-v="' + v + '"]').click();
+  await pick(0, 'yes');
+  check(await q(0).locator('[data-v="yes"]').getAttribute('aria-pressed') === 'true' && await q(0).locator('textarea').isVisible(), 'Answered opens the thank-you box');
+  await q(0).locator('textarea').fill('It rained! Call 082 123 4567');
+  check(/phone number/.test(await q(0).locator('.sp-warn').textContent()) && /28 \/ 160/.test(await q(0).locator('.sp-len').textContent()) && await q(0).locator('textarea').getAttribute('maxlength') === '160', 'a phone number is flagged and the letters are counted');
+  await q(0).locator('textarea').fill('It rained all week');
+  await pick(1, 'still');
+  check(!(await q(1).locator('textarea').isVisible()), 'Still praying has no box');
+  await pick(2, 'part'); await pick(2, 'part');
+  check(await q(2).locator('[aria-pressed="true"]').count() === 0 && !(await q(2).locator('textarea').isVisible()), 'tapping it again leaves the point blank');
+  await q(1).locator('[data-v="part"]').focus(); await s.page.keyboard.press('Space');
+  check(await q(1).locator('[data-v="part"]').getAttribute('aria-pressed') === 'true', 'the choices work from the keyboard');
+  await pick(1, 'still');
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll('.sp-choice')].every(e => e.getBoundingClientRect().right <= window.innerWidth && e.scrollWidth <= e.clientWidth + 1)), 'it fits a phone at 390px');
+  await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen'); await s.settle();
+  const hist = (await s.docsNow())['settings/prayerCards'].cards;
+  check(JSON.stringify(hist['2027-03-05'].review.points.map(p => [p.state, p.thanks])) === '[["yes","It rained all week"],["still",""]]' && hist['2027-01-10'].review.points[0].state === '', 'Done saves what was chosen, and the blank one as blank');
+  check(/Thanks be to God/.test(await s.page.textContent('.sp-amen')), 'something answered: the thank-you gives thanks');
+  check(!(await s.page.locator('.sp-review').count()) && !/Answers to prayer/.test(await home()) && !(await notes()), 'the Home card and the note are gone');
+  await s.go('support/card'); await s.settle(); await s.page.click('#sp-past > summary'); await s.settle(); await s.page.waitForSelector('.sp-old');
+  const first = await s.page.textContent('.sp-old >> nth=0');
+  check(/The card you use now/.test(first) && /Rain for the farmers\s*Answered/.test(first) && /It rained all week/.test(first) && /Still praying/.test(first) && !/Answered|Still praying/.test(await s.page.textContent('.sp-old >> nth=1')), 'Our past prayer cards shows the answer and the thank-you beside each point that has one');
+  // Back again in the same round: the answers are there to change; with nothing answered the thank-you is just as kind
+  await s.go('support/answers'); await s.page.waitForSelector('.sp-q');
+  check(await q(0).locator('textarea').inputValue() === 'It rained all week', 'opened again, the answers are there');
+  await pick(0, 'still'); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen'); await s.settle();
+  check(/Thank you for praying/.test(await s.page.textContent('.sp-amen')) && (await s.docsNow())['settings/prayerCards'].cards['2027-03-05'].review.points[0].thanks === '', 'nothing answered: a kind thank-you, and the old thank-you line goes');
+  await s.page.click('[data-act="support:ansagain"]');
+  check(await q(0).locator('[data-v="still"]').getAttribute('aria-pressed') === 'true', 'Change an answer goes back to them');
+  await finish(s);
+
+  // Nothing to ask: no card, no history
+  s = await session('linda.pillay@example.com', seedDocs(), June); await look();
+  check(!/Answers to prayer/.test(await home()) && !(await notes()), 'nothing to ask: nothing shows');
+  await s.go('support/answers'); await s.page.waitForSelector('.sp-ans .empty');
+  check(/nothing to look back on/.test(await s.text()), '… and the page says so');
+  await finish(s);
+  }
+
   /* ---------- The prayer circle through Church & Trellis's office (js/office.js, Store.card…/circle…; the stand-in office counts every call) ---------- */
   console.log('The prayer circle through the office:');
   const LINDA = 'linda.pillay@example.com', THANDI = 'thandi.mokoena@example.com', PID = 'demo-church-hub';
@@ -272,14 +340,6 @@ module.exports = async function (ctx) {
   const notes = () => s.page.evaluate(() => Store.list('messages').filter(m => m.about === 'cardReview').map(m => m.id));
   const noteId = id => 'pc_review_' + round.round.replace('-', '') + '_' + id;
   const kept = () => s.page.evaluate(() => Object.keys(localStorage).filter(k => /cardreview/.test(k)).map(k => localStorage.getItem(k)).join());
-
-  // Held back, as merged: nobody is reminded and nothing is read
-  s = await session(LINDA, church({ by: lindaId })); await s.page.waitForTimeout(5200);
-  check(!(await notes()).length && await reads() === 0 && !(await kept()), 'held back (REVIEW_LIVE false): no reminder, nothing read, nothing kept');
-  await s.go('support/answers');
-  check(/Answers to prayer/.test(await s.text()) && /This page is coming soon/.test(await s.text()), '#/support/answers says the page is coming');
-  await s.go('support/thanks'); check(/PayFast emails you a receipt/.test(await s.text()), '… and #/support/thanks is still PayFast’s');
-  await finish(s);
 
   // The writer is asked
   s = await session(LINDA, church({ by: lindaId, senior: thandiId, can: ['settings'] })); await look();

@@ -4,7 +4,7 @@
  *   #/support/pray   the prayer circle: the church we pray for this week, our promise, and the weekly card on/off
  *   #/support/card   our church's prayer card: photo, two prayer points, "keep us hidden"
  *   #/support/thanks where PayFast sends a church back after paying (#/support/notpaid if it didn't)
- *   #/support/answers  answers to prayer, in June and December (a placeholder until step prayer-cards-review-screens builds the page; Store.cardReview)
+ *   #/support/answers  answers to prayer, in June and December (Store.cardReview, cardReviewSave)
  * Paying: Pay opens Church & Trellis's payment doorway (Coffee.PAY_URL → PayFast, docs/PAYFAST-SETUP.md). No bank or account
  * details are in the app. The payment on its way is kept on this device (Store.pref 'payPending') and recorded on return.
  * Every church is in the prayer circle (decided Nov 2026): everyone's Home shows a new church's prayer card every week
@@ -319,11 +319,18 @@
     return JSON.stringify([x.place, x.points, x.discreet, x.needsHelp, x.hadPhoto]) ===
       JSON.stringify([String(c.place || '').trim().slice(0, 120), C.points(c.points), C.isDiscreet(c, country().code), !!c.needsHelp, !!c.photo]);
   }
+  /** The answer and the thank-you line kept with a past prayer point, if it has one. */
+  function pastAnswer(x, i) {
+    var a = C.reviewAnswer(x, i); if (!a || !a.state) return '';
+    var is = ANSWERS.filter(function (y) { return y[0] === a.state; })[0];
+    return '<span class="sp-got sp-is-' + a.state + '">' + H.icon(is[2], 14) + T(is[1]) + '</span>' + (a.thanks && thankable(a.state) ? '<q class="sp-got-thanks">' + esc(a.thanks) + '</q>' : '');
+  }
   function pastBody() {
     var v = past;
     if (v.failed) return '<p class="note warn">' + T('Couldn’t fetch your past cards just now. Close this and open it again to try.') + '</p>';
     if (!v.list) return '<p class="hint">' + T('Loading…') + '</p>';
-    var list = v.list.filter(function (x, i) { return !(i === 0 && inUse(x)); });
+    var looked = function (x) { return x.points.some(function (p, i) { var a = C.reviewAnswer(x, i); return !!(a && a.state); }); };
+    var list = v.list.filter(function (x, i) { return !(i === 0 && inUse(x) && !looked(x)); });   // the card in use only once it has answers to show
     if (!list.length) return '<p class="empty">' + T('Each time you change your prayer card, the old one is kept here.') + '</p>';
     var shown = v.all ? list : list.slice(0, PAST_FIRST), year = '', html = '';
     shown.forEach(function (x) {
@@ -331,7 +338,8 @@
       if (y !== year) { html += (year ? '</ol>' : '') + '<h3 class="sp-year">' + esc(y) + '</h3><ol class="sp-line">'; year = y; }
       html += '<li class="sp-old"><p class="sp-old-day">' + esc(H.fmt(x.day, true)) + '</p>' +
         (x.discreet ? '<p class="pc-place">' + H.icon('M12 2l7 4v6c0 5-3 8-7 10-4-2-7-5-7-10V6z', 14) + T('This card was hidden') + '</p>' : x.place ? '<p class="pc-place">' + esc(x.place) + '</p>' : '') +
-        '<ul class="pc-points">' + x.points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' +
+        (inUse(x) && x === v.list[0] ? '<p class="sp-old-note">' + T('The card you use now') + '</p>' : '') +
+        '<ul class="pc-points">' + x.points.map(function (p, i) { return '<li>' + esc(p) + pastAnswer(x, i) + '</li>'; }).join('') + '</ul>' +
         (x.hadPhoto ? '<p class="sp-old-note">' + T('It had a photo. Old photos are not kept.') + '</p>' : '') +
         (who ? '<p class="sp-old-note">' + esc(T('Saved by {name}', { name: H.name(who) })) + '</p>' : '') + '</li>';
     });
@@ -543,9 +551,105 @@
       '<div class="btns"><a class="btn primary" href="#/home">' + T('Home') + '</a><a class="btn" href="#/support">' + T('Subscription') + '</a></div></div></section>';
   }
   /** One-tap gift coffees: [+1] [+2] [+5] … on the subscription card and Home. */
-  /** Answers to prayer: the page is the next step (Store.cardReview, cardReviewSave are ready). Until then nothing in the app leads here (Coffee.REVIEW_LIVE). */
+  /* ---------- answers to prayer, in June and December (Store.cardReview says what is asked; cardReviewSave keeps the answers) ---------- */
+  var ANSWERS = [
+    ['yes', 'Answered', 'M20 6 9 17l-5-5'],
+    ['part', 'Partly answered', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M16 5v14'],
+    ['still', 'Still praying', PRAY]
+  ];
+  var ans = null;   // this visit to the page: { who, asking, failed, saving, got: false until asked, review, picks, thanked }
+  function thankable(state) { return state === 'yes' || state === 'part'; }
+  function ansVisit() {
+    // A new visit (the page wasn't on the screen, or somebody else has signed in): asked for again
+    if (!ans || ans.who !== H.user().id || !document.getElementById('sp-ans')) ans = { who: H.user().id, asking: false, failed: false, saving: false, got: false, review: null, picks: {}, thanked: null };
+    return ans;
+  }
   function renderAnswers() {
-    return head('card') + '<section class="panel"><h2>' + T('Answers to prayer') + '</h2><p>' + T('This page is coming soon. Here your church will look back at its prayer points and give thanks for the answers.') + '</p></section>';
+    ansVisit();
+    return head('card') + '<div id="sp-ans" class="sp-ans" aria-live="polite">' + answersBody() + '</div>';
+  }
+  function paintAnswers() { var box = document.getElementById('sp-ans'); if (box) box.innerHTML = answersBody(); }
+  /** Ask the Store (once a visit). What was already typed or tapped stays. */
+  function askAnswers() {
+    var v = ans;
+    if (!v || v.got || v.asking) return;
+    v.asking = true; v.failed = false; paintAnswers();
+    S.cardReview().then(function (r) {
+      v.asking = false; v.got = true; v.review = r;
+      ((r && r.items) || []).forEach(function (x) {
+        var k = x.day + '|' + x.i;
+        if (!v.picks[k]) v.picks[k] = { state: x.answer ? x.answer.state : '', thanks: x.answer ? x.answer.thanks : '' };
+      });
+      if (v === ans) paintAnswers();
+    }, function (e) { console.warn('Answers to prayer', e && (e.code || e.message)); v.asking = false; v.failed = true; if (v === ans) paintAnswers(); });
+  }
+  function warnText(text) {
+    var found = C.screen(text, []);
+    return found.length ? T('Take care: this has {what}', { what: found.map(function (k) { return T(WARN[k]); }).join(', ') }) : '';
+  }
+  function answerCard(x, n) {
+    var k = x.day + '|' + x.i, p = ans.picks[k], id = 'sp-ans' + n, warn = warnText(p.thanks);
+    return '<li class="sp-q"><p class="sp-q-day">' + esc(H.fmt(x.day, true)) + '</p><p class="sp-q-point" id="' + id + 'p">' + esc(x.point) + '</p>' +
+      '<div class="sp-choices" role="group" aria-labelledby="' + id + 'p">' + ANSWERS.map(function (a) {
+        return '<button type="button" class="sp-choice sp-is-' + a[0] + '" aria-pressed="' + (p.state === a[0]) + '" data-act="support:answer" data-k="' + esc(k) + '" data-v="' + a[0] + '">' + H.icon(a[2], 22) + '<span>' + T(a[1]) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="sp-thank"' + (thankable(p.state) ? '' : ' hidden') + '><label class="field"><span>' + T('Give thanks in a line, if you like') + '</span>' +
+        '<textarea rows="2" maxlength="' + C.THANKS_MAX + '" data-k="' + esc(k) + '" aria-describedby="' + id + 'w sp-ans-hint"' + (warn ? ' class="sp-flag"' : '') + '>' + esc(p.thanks) + '</textarea>' +
+        '<small class="sp-count"><span class="sp-warn" id="' + id + 'w">' + esc(warn) + '</span><span class="sp-len">' + p.thanks.length + ' / ' + C.THANKS_MAX + '</span></small></label></div></li>';
+  }
+  function answersBody() {
+    var v = ans;
+    if (v.failed) return '<section class="panel"><p class="note warn">' + T('Couldn’t fetch your prayer points just now.') + '</p><div class="btns"><button class="btn" data-act="support:ansretry">' + T('Try again') + '</button></div></section>';
+    if (!v.got) return '<p class="hint">' + T('Loading…') + '</p>';
+    if (v.thanked !== null) return '<section class="sp-amen"><span class="sp-amen-art">' + H.icon(PRAY, 44) + '</span>' +
+      '<h2 tabindex="-1" id="sp-amen">' + T(v.thanked ? 'Thanks be to God!' : 'Thank you for praying') + '</h2>' +
+      '<p>' + T(v.thanked ? 'Thank you for looking back and giving thanks. May these answers encourage your church to keep praying.' : 'God hears every prayer, also those we are still waiting on. Thank you for looking back – keep on praying.') + '</p>' +
+      '<div class="btns"><a class="btn primary" href="#/home">' + T('Home') + '</a><button class="btn" data-act="support:ansagain">' + T('Change an answer') + '</button></div></section>';
+    if (!v.review) return '<section class="panel"><h2>' + T('Answers to prayer') + '</h2><p class="empty">' + T('There is nothing to look back on just now. We’ll ask again in June and December.') + '</p><div class="btns"><a class="btn" href="#/support/card">' + T('Prayer card for your church') + '</a></div></section>';
+    return '<h2 class="sp-ans-h">' + T('Answers to prayer') + '</h2><p class="sp-ans-lead">' + T('Take a quiet moment to look back: which of these prayers has God answered?') + '</p>' +
+      '<ol class="sp-qs">' + v.review.items.map(answerCard).join('') + '</ol>' +
+      '<p class="hint" id="sp-ans-hint">' + T('You may leave any of them blank.') + ' ' + T('Pray for things, not people by name. Don’t include phone numbers, email addresses or anything that could put someone at risk.') + '</p>' +
+      '<div class="btns"><button class="btn primary" data-act="support:ansdone"' + (v.saving ? ' disabled' : '') + '>' + T('Done') + '</button></div>';
+  }
+  function typeThanks(e) {
+    var t = e.target; if (!ans || !t.matches('textarea[data-k]')) return;
+    ans.picks[t.dataset.k].thanks = t.value;
+    var box = t.parentNode, warn = warnText(t.value);
+    box.querySelector('.sp-warn').textContent = warn;
+    box.querySelector('.sp-len').textContent = t.value.length + ' / ' + C.THANKS_MAX;
+    t.classList.toggle('sp-flag', !!warn);
+  }
+  /** Done: only what was filled in or changed is sent; a point left out keeps the answer it has, or is kept as blank. */
+  function saveAnswers() {
+    var v = ans; if (!v || !v.review || v.saving) return;
+    var list = [];
+    v.review.items.forEach(function (x) {
+      var p = v.picks[x.day + '|' + x.i], was = x.answer || { state: '', thanks: '' }, thanks = thankable(p.state) ? p.thanks.trim() : '';
+      if (p.state !== was.state || thanks !== was.thanks) list.push({ day: x.day, i: x.i, state: p.state, thanks: thanks });
+    });
+    v.saving = true; paintAnswers();
+    S.cardReviewSave(list).then(function (r) {
+      v.saving = false; v.review = r; v.picks = {};
+      ((r && r.items) || []).forEach(function (x) { v.picks[x.day + '|' + x.i] = { state: x.answer ? x.answer.state : '', thanks: x.answer ? x.answer.thanks : '' }; });
+      v.thanked = !!(r && r.items.some(function (x) { return x.answer && thankable(x.answer.state); }));
+      if (v !== ans) return;
+      paintAnswers();
+      var h = document.getElementById('sp-amen'); if (h) { window.scrollTo(0, 0); h.focus(); }
+    }, function (e) {
+      v.saving = false; if (v !== ans) return;
+      if (e && e.code === 'review/changed') { v.got = false; H.toast(T('The prayer points have changed. Please check your answers and tap Done again.'), true); askAnswers(); return; }
+      paintAnswers();
+      if (!e || e.code !== 'review/offline') H.toast(T('Couldn’t save just now. Please try again.'), true);   // offline: the app has said why
+    });
+  }
+  /** Home, for the one who is asked: the way to the page, and the monthly look at the card in the same card when that is due too. */
+  function reviewHome() {
+    var nudge = cardNudge(true);
+    if (!S.cardReviewAsked()) return nudge;
+    return '<section class="panel sp-nudge sp-home sp-review"><div class="sp-home-h">' + H.icon(PRAY, 18) + '<h2>' + T('Answers to prayer') + '</h2></div>' +
+      '<p>' + T('Look back at your church’s prayer points from the last six months. Were any of them answered?') + '</p>' +
+      '<div class="btns"><a class="btn primary" href="#/support/answers">' + T('Look back') + '</a></div>' +
+      (nudge ? nudge.replace(/^<section class="[^"]*">/, '<div class="sp-also">').replace(/<\/section>$/, '</div>').replace('btn primary', 'btn') : '') + '</section>';
   }
   function giftChips() {
     var c = myCup();
@@ -625,6 +729,8 @@
         if (p && admin()) { thanked = { amount: C.money(p.total, p.currency), until: recordPaid(p) }; H.render(); }
         return;
       }
+      var qa = document.getElementById('sp-ans');
+      if (qa) { qa.addEventListener('input', typeThanks); askAnswers(); }
       var cp = document.getElementById('sp-cup');
       if (cp) cp.addEventListener('input', H.pause(function () {
         var v = String(cp.value || '').replace(/[^\d.,]/g, ''); choice().price = v;
@@ -674,7 +780,7 @@
     homeCard: function () {
       var due = '', stt = C.status(sup(), H.today());
       if (admin() && !S.preview() && (stt.state === 'soon' || stt.state === 'due' || stt.state === 'late')) due = statusPanel(true);
-      due += cardNudge(true);
+      due += reviewHome();
       if (!inCircle()) return due;
       var p = partner(); if (!p) return due;
       return due + '<section class="panel sp-home"><div class="sp-home-h">' + H.icon(PRAY, 18) + '<h2>' + T('This week we pray for') + '</h2></div>' + prayerCard(p) + '<div class="btns">' + prayedBtn() + '</div></section>';
@@ -771,6 +877,16 @@
           officeDone();
         });
       },
+      answer: function (el) {
+        if (!ans || ans.saving) return;
+        var p = ans.picks[el.dataset.k]; if (!p) return;
+        p.state = p.state === el.dataset.v ? '' : el.dataset.v;   // tapping the chosen one again leaves it blank
+        el.parentNode.querySelectorAll('.sp-choice').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === p.state)); });
+        el.closest('.sp-q').querySelector('.sp-thank').hidden = !thankable(p.state);
+      },
+      ansdone: function () { saveAnswers(); },
+      ansagain: function () { if (ans) { ans.thanked = null; paintAnswers(); } },
+      ansretry: function () { if (ans) { ans.got = false; ans.failed = false; askAnswers(); } },
       pastall: function () { if (past) { past.all = true; paintPast(); } },
       cardout: function () { setCardOut(true); },
       cardin: function () { setCardOut(false); },

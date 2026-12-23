@@ -1314,7 +1314,7 @@ var Store = (function () {
   /** Was this group set up by the church office for others? Its asker isn't in it – and is known to be the office (someone who asked and then left isn't). */
   function officeAsked(g) { var o = rosterOfficeIds(); return !o.length || o.indexOf(g.byId) >= 0; }
   /** A together group about to be saved: who asked for it is the Store's to say, never a screen's, and a change the rules would refuse is
-   *  refused here first (groupNo). putting: groupsWithout, which changes who asked itself. */
+   *  refused here first (groupNo). keepingAsker: for groupsWithout, which changes who asked itself. */
   var keepAsker = false;
   function keepingAsker(fn) { keepAsker = true; try { return fn(); } finally { keepAsker = false; } }
   function togetherReady(g) {

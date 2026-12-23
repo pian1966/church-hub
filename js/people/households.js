@@ -193,7 +193,7 @@
         else { a = clone(a); a.personId = keepId; S.put('assignments', a); }
       });
       ['blockouts', 'serveOffers'].forEach(function (c) { r[c].forEach(function (x) { x = clone(x); x.personId = keepId; S.put(c, x); }); });
-      if (r.groups.length) S.groupsWithout(dropId, keepId);   // serving groups and teams: the record that stays takes their place
+      S.groupsWithout(dropId, keepId);   // serving groups and teams: the record that stays takes their place (also in none: a private request, or a group they asked for)
       if (r.leave.length) { r.leave.forEach(function (x) { x.staffId = keepId; }); S.saveLeave('Duplicate: leave of ' + dn + ' moved to ' + kn); }
     }
     H.closeModal(); H.go('people/p/' + keepId); H.toast(T('Fixed: one record for {name}', { name: H.name(kept) }));

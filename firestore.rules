@@ -1631,7 +1631,7 @@ service cloud.firestore {
       allow create, update: if robot() && onlyKeys(['readAt', 'entries', 'rows', 'unread', 'pages', 'applied']);
     }
     match /robotStatus/{id} {
-      allow read: if may('import');
+      allow read: if may('import') || (robot() && id == 'reminders');
       allow write: if robot();
     }
 

@@ -335,22 +335,29 @@ it still matches People and their choices. A stale copy simply doesn't open (the
 
 **What the robot reads and writes** (`firestore.rules`, checked in `tests/rules-rostering.mjs` "what the robot reads"): reads settings, `rosterConfig/main` (not `leaders`), published
 `assignments` (asked for with `state == published`), `services`, `teams`, `positions`, `rosterPeriods`, `away` (dates only), `remindPrefs`, `serveSwaps`
-(mode next, as step 1), `turnReminders`, `smsUse`, and its own messages; opens one `remindTo` at a time as above. Writes `turnReminders`, `smsUse`, the
+(mode next, as step 1), `turnReminders`, `smsUse`, `robotStatus/reminders` (its own record; never the other robots'), and its own messages; opens one `remindTo` at a time as above. Writes `turnReminders`, `smsUse`, the
 pointer on `remindTo`, the chain moves of step 1, and two messages with no words of their own: `cover` to the person a chain now asks (id
 `chain_<turn>_<n>`, n = how many have been asked) and `needed` to the team's leaders and the roster team (id `needed_<turn>`); it may `get` such an id before it
 exists. Never `people`, `directory`, `contacts`, `details`, `blockouts` (they hold reasons), `declineNotes`, `awayAsks`, `skills`, `teamPools` or anyone's messages.
 
 **The robot** (catch-up plan step 6, built 0.145.8: `robot/roster-reminders.js`, `.github/workflows/roster-reminders.yml`, hourly at 17 minutes past, one run at
 a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/roster-reminders.test.js` with stand-in servers and `FAKE_MAIL`/`FAKE_SMS`). Each run:
-1. reads `settings/church`, `rosterConfig/main`, `smsUse/<server's month>`, services from today on, teams, and the chains still asking (`serveSwaps` where
-   `mode == next` and `status == asked`);
+1. reads `settings/church`, `rosterConfig/main`, its own `robotStatus/reminders` and the chains still asking (`serveSwaps` where `mode == next` and
+   `status == asked`); a service or a department only when a chain needs it, `smsUse/<server's month>` only when an SMS may go;
 2. moves on each chain whose time is up (`RosterCore.chainNext`, with the update time it read, so an app that moved it first wins) and writes its note: `cover`
    to the person now asked (`chain_<turn>_<n>`) or `needed` to the roster team and the team's leaders (`needed_<turn>`, `RosterCore.hearsDecline`) – only for
    moves it made itself (the app sends its own); it `get`s the id first and counts a refused `get` – whether reminders are on or not (unless Messages is switched off);
 3. stops while `remindOn` is false or in quiet hours;
-4. reads published turns `where state == published and periodId >= this month` (composite index `assignments`: `state` ↑, `periodId` ↑ – the owner makes it,
-   `docs/ROSTER-REMINDERS.md` step 5; without it the robot reads every published turn and says so), positions, `rosterPeriods` from this month on, `away` with
-   `to >=` today, `remindPrefs` and `turnReminders`; `Remind.robotWork` plus `Remind.askWork` (with the chains just moved), one item per turn, grouped by person;
+4. asks for months published since the last full reading, and **reads the roster only when something can have become due** (23 Dec 2026, step
+   `robot-fewer-reads`; `Remind.fullDue`: a reminder time, the end of quiet hours or the morning after a day away passed, a month was published, the settings
+   changed, 24 hours went by, a run by hand, or the last full reading didn't finish), or for a service that starts before the next such reading
+   (`Remind.nearDay`: only the services up to it, every hour until it starts). Then: `services` from today to the furthest day a reminder can be due
+   (`Remind.lastDay`); published turns of the services with a reminder due (`state == published and serviceId in` 30 at a time; if that is ever refused, by month
+   with the index of `docs/ROSTER-REMINDERS.md` step 5, else every published turn, and the log says so; a turn with no month is still left out); then the
+   `turnReminders` of the turns that could be due (`Remind.mayBeDue`), and only for those not done with (`Remind.settled`) `remindPrefs`, `rosterPeriods` and `away`;
+   `Remind.robotWork`. At every run outside quiet hours `Remind.askWork` for the chains asking now. `robotStatus/reminders` keeps `fullAt`, `fullKey` (a code
+   of the settings), `seen`, `starts` and `again`; `fullAt` is kept only when nothing found was left waiting, and 0 while reminders are off. When that record
+   can't be read, every run reads fully;
 5. for each person: the pointer on `remindTo` (a commit with `updateMask forTurn` and `REQUEST_TIME` for `forAt`; a reminder's turn first, then an ask's), then `get`
    (missing or refused: counted, nothing sent), then `Remind.pickWay`; a way whose secrets are missing is counted as waiting and **not claimed**, so it goes once set up;
 6. claims every turn of the person in **one write**, each note `v + 1` with the item under `mail` or `sms`, and with SMS `smsUse.sent` + 1 (one SMS covers their
@@ -360,7 +367,7 @@ a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/ros
    (`GET /profile`, which sends nothing); a check that fails claims nothing that way (counted as waiting, the log names the secrets, the run fails). Database trouble that isn't a plain refusal
    (allowance used up, a server error) stops the claiming: what was claimed is still sent, the counts are written, the run fails, and the rest goes at the next run. A run started by hand
    (the trial run) makes both checks even while reminders are off or in quiet hours. "Prepare existing rosters" gives older turns on coming services their `periodId` and `teamId` (0.148.2), so step 4 finds them;
-8. deletes notes whose service was more than 30 days ago, and writes counts only to `robotStatus/reminders` (`sentMail`, `sentSms`, `failed`, `noCopy`,
+8. after a full reading, deletes notes whose service was more than 30 days ago; and writes counts only to `robotStatus/reminders` (`sentMail`, `sentSms`, `failed`, `noCopy`,
    `smsLeft`, `smsOn`, `chainsMoved`, `mailWaiting`, `smsWaiting`, `reads`, `state`, `lastRun`). The log is counts only: never names, numbers, addresses, dates or ids.
 
 The words of the emails and SMS are in `js/i18n/rosters.js` (English, Afrikaans, isiZulu, isiXhosa; Sesotho to add, `reminders-words.md`). Each says the church's

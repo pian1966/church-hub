@@ -74,6 +74,22 @@ async function query(coll, filters) {
   READS += Math.max(1, out.length);
   return out;
 }
+/** The records of coll whose field is one of these values, 30 at a time (Firestore's most for one question); more: filters every question has. */
+async function queryIn(coll, field, values, more) {
+  const list = Array.from(new Set(values)), out = [];
+  for (let i = 0; i < list.length; i += 30) {
+    out.push(...await query(coll, (more || []).concat([fieldFilter(field, 'IN', { arrayValue: { values: list.slice(i, i + 30).map(toValue) } })])));
+  }
+  return out;
+}
+/** Those of these records that are there, by id (as one question for 30: a record that isn't there costs nothing). */
+async function byIds(coll, ids) {
+  const list = Array.from(new Set(ids.filter(Boolean))), out = [];
+  for (let i = 0; i < list.length; i += 30) {
+    out.push(...await query(coll, [fieldFilter('__name__', 'IN', { arrayValue: { values: list.slice(i, i + 30).map(id => ({ referenceValue: docName(coll + '/' + id) })) } })]));
+  }
+  return out;
+}
 /** Several writes as one (all or nothing): returns the new update times. */
 async function commit(writes) {
   const j = await call(docsBase() + ':commit', { method: 'POST', body: JSON.stringify({ writes }) });
@@ -138,5 +154,5 @@ async function mailSignIn() {
 /** Nothing from an error that could name a person, a number or an address. */
 const safe = (e) => String((e && e.message) || e).replace(/[\w.+-]+@[\w.-]+/g, '<email>').replace(/\+?\d[\d\s-]{6,}\d/g, '<number>').slice(0, 200);
 
-module.exports = { SITE, reads, firebaseConfig, call, signIn, dbName, docsBase, fromDoc, fieldsOf, getDoc, all, fieldFilter, query, commit, docName, setFields, refused,
+module.exports = { SITE, reads, firebaseConfig, call, signIn, dbName, docsBase, fromDoc, fieldsOf, getDoc, all, fieldFilter, query, queryIn, byIds, commit, docName, setFields, refused,
   language, words, shortDay, sendMail, mailCheck, mailSignIn, safe, toValue, fromValue, i18n: () => { language('en'); return I18n; } };

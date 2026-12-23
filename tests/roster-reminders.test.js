@@ -37,6 +37,7 @@ const DB = {}, calls = [], commits = [], queries = [];
 let TIME = WED, stamp = 0, INDEX = true, REFUSE = {}, smsCalls = [], SMS_FAIL = false, SMS_AUTH = 200, smsChecks = [];
 // Database trouble on the n-th claim (a write of turnReminders) or the n-th pointer (remindTo): { claim | pointer: n, code, status };
 // after: true makes the write and then answers with the error (the answer lost); readBack: true also fails a get of one note
+let READS = 0, NO_STATUS = false, NO_SERVICE_IN = false;   // reads as Firestore charges them; the rule for robotStatus not published yet; the question by service refused
 let TROUBLE = null, claimsSeen = 0, pointersSeen = 0, troubleAt = [], readBacks = [];
 const put = (p, data) => { DB[p] = { data, updateTime: 't' + (++stamp) }; };
 const docJSON = (p) => ({ name: 'projects/demo/databases/(default)/documents/' + p, fields: R.toValue(DB[p].data).mapValue.fields, updateTime: DB[p].updateTime });
@@ -65,10 +66,12 @@ function checkWrite(p, before, after, all) {
   } else if (coll !== 'robotStatus') throw deny();
 }
 const match = (d, f) => {
-  const ff = f.fieldFilter, k = ff.field.fieldPath, want = R.fromValue(ff.value);
+  const ff = f.fieldFilter, k = ff.field.fieldPath, val = x => x.referenceValue || R.fromValue(x), want = ff.value.arrayValue ? ff.value.arrayValue.values.map(val) : val(ff.value);
   const v = k === '__name__' ? 'projects/demo/databases/(default)/documents/' + d : DB[d].data[k];
   if (v === undefined) return false;
-  return ff.op === 'EQUAL' ? v === want : ff.op === 'GREATER_THAN_OR_EQUAL' ? v >= want : false;
+  if (ff.op === 'IN') return want.length > 0 && want.length <= 30 && want.indexOf(v) >= 0;
+  if (typeof v !== typeof want) return false;
+  return ff.op === 'EQUAL' ? v === want : ff.op === 'GREATER_THAN_OR_EQUAL' ? v >= want : ff.op === 'GREATER_THAN' ? v > want : ff.op === 'LESS_THAN' ? v < want : ff.op === 'LESS_THAN_OR_EQUAL' ? v <= want : false;
 };
 const srv = http.createServer((req, res) => {
   let body = ''; req.on('data', c => body += c); req.on('end', () => {
@@ -94,7 +97,9 @@ const srv = http.createServer((req, res) => {
       if (coll === 'assignments' && !filters.some(f => f.fieldFilter.field.fieldPath === 'state')) return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]);
       if (coll === 'serveSwaps' && !filters.some(f => f.fieldFilter.field.fieldPath === 'mode')) return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]);
       if (coll === 'assignments' && filters.length > 1 && !INDEX) return send(400, [{ error: { status: 'FAILED_PRECONDITION', message: 'The query requires an index. You can create it here: https://console.firebase.google.com/...' } }]);
+      if (coll === 'assignments' && NO_SERVICE_IN && filters.some(f => f.fieldFilter.field.fieldPath === 'serviceId')) return send(400, [{ error: { status: 'FAILED_PRECONDITION', message: 'The query requires an index.' } }]);
       const hits = Object.keys(DB).filter(k => k.startsWith(coll + '/') && k.split('/').length === 2 && filters.every(f => match(k, f)));
+      READS += Math.max(1, hits.length);
       return send(200, hits.length ? hits.map(k => ({ document: docJSON(k) })) : [{ readTime: 'x' }]);
     }
     if (u.pathname.endsWith(':commit')) {
@@ -128,9 +133,12 @@ const srv = http.createServer((req, res) => {
     const m = u.pathname.match(/\/documents\/?(.*)$/), p = m ? decodeURIComponent(m[1]) : '';
     if (req.method === 'GET' && p.split('/').length === 1) {
       if (['people', 'blockouts', 'declineNotes', 'remindTo', 'serveSwaps', 'assignments', 'rosterConfig'].indexOf(p) >= 0) return send(403, { error: { status: 'PERMISSION_DENIED' } });   // never a list
-      return send(200, { documents: Object.keys(DB).filter(k => k.startsWith(p + '/')).map(docJSON) });
+      const list = Object.keys(DB).filter(k => k.startsWith(p + '/')); READS += Math.max(1, list.length);
+      return send(200, { documents: list.map(docJSON) });
     }
     if (req.method === 'GET') {
+      READS++;
+      if (p.startsWith('robotStatus/') && (NO_STATUS || p !== 'robotStatus/reminders')) return send(403, { error: { status: 'PERMISSION_DENIED' } });
       if (/^(people|blockouts|declineNotes|contacts|directory)\//.test(p) || p === 'rosterConfig/leaders') return send(403, { error: { status: 'PERMISSION_DENIED' } });
       if (p.startsWith('remindTo/')) {   // only after the pointer, within 10 minutes, and while it still matches People
         const d = DB[p]; if (!d) return send(404, { error: { status: 'NOT_FOUND' } });
@@ -148,7 +156,7 @@ const srv = http.createServer((req, res) => {
 // ---- made-up church ----
 const turn = (pid, o) => Object.assign({ serviceId: 's14', positionId: 'pSound', teamId: 'tSound', personId: pid, status: 'accepted', state: 'published', periodId: '2027-03', askedAt: '2027-02-20 08:00' }, o);
 function reset(o) {
-  Object.keys(DB).forEach(k => delete DB[k]); calls.length = 0; commits.length = 0; queries.length = 0; smsCalls = []; REFUSE = {}; SMS_FAIL = false; INDEX = true;
+  Object.keys(DB).forEach(k => delete DB[k]); calls.length = 0; commits.length = 0; queries.length = 0; smsCalls = []; REFUSE = {}; SMS_FAIL = false; INDEX = true; NO_STATUS = false; NO_SERVICE_IN = false;
   SMS_AUTH = 200; smsChecks = []; TROUBLE = null; claimsSeen = 0; pointersSeen = 0; troubleAt = []; readBacks = [];
   put('settings/church', { churchName: 'St Example’s', rosterTeam: ['p09'], modules: { messages: true } });
   put('rosterConfig/main', Object.assign({ remindOn: true, smsOn: true, smsLimit: 5 }, (o || {}).cfg));
@@ -188,18 +196,41 @@ function reset(o) {
   put('turnReminders/tnRecent', { personId: 'p1', teamId: 'tSound', date: '2027-03-07', mail: ['first:p1'], sms: [], fail: [], v: 1 });
 }
 
+/** A made-up church of 500: 250 people serving, 24 at each of three services a week (Sunday 08:00 and 10:00, Wednesday 18:00), January to March. */
+function big() {
+  reset(); Object.keys(DB).filter(k => /^(assignments|services|serveSwaps|remindPrefs|remindTo|turnReminders|positions|teams|rosterPeriods)\//.test(k)).forEach(k => delete DB[k]);
+  for (let i = 0; i < 12; i++) put('teams/gt' + i, { name: 'Team ' + i, leaderIds: ['q' + i], rosteredBy: 'office' });
+  for (let i = 0; i < 40; i++) put('positions/gp' + i, { teamId: 'gt' + i % 12, name: 'Position ' + i });
+  for (let i = 0; i < 250; i++) { put('remindPrefs/q' + i, { email: true }); if (i % 25) put('remindTo/q' + i, { email: 'q' + i + '@example.org', mobile: '', name: 'Q', lang: 'en' }); }
+  for (let i = 0; i < 25; i++) put('away/g' + i, { personId: 'q' + i * 9, from: '2027-03-' + (10 + i % 18), to: '2027-03-' + (12 + i % 18) });
+  [1, 2, 3].forEach(m => put('rosterPeriods/2027-0' + m, { state: 'published', publishedAt: '2026-12-15 08:00' }));
+  let n = 0;
+  for (let d = '2027-01-01'; d <= '2027-03-31'; d = Remind.addDays(d, 1)) {
+    const dow = new Date(d + 'T00:00:00Z').getUTCDay(), times = dow === 0 ? ['08:00', '10:00'] : dow === 3 ? ['18:00'] : [];
+    times.forEach(time => {
+      const s = 'g' + d.replace(/-/g, '') + time.slice(0, 2); put('services/' + s, { date: d, time, name: 'Service' });
+      for (let i = 0; i < 24; i++, n++) {
+        const pid = 'q' + n % 250, status = n % 5 ? 'accepted' : 'pending', id = 'ga' + n;
+        put('assignments/' + id, { serviceId: s, positionId: 'gp' + i, teamId: 'gt' + i % 12, personId: pid, status, state: 'published', periodId: d.slice(0, 7), askedAt: '2026-12-15 08:00' });
+        if (d >= '2027-02-08' && d <= '2027-03-13') put('turnReminders/' + id, { personId: pid, teamId: 'gt' + i % 12, date: d, mail: ['first:' + pid], sms: [], fail: [], v: 1 });
+      }
+    });
+  }
+}
+
 const mailFile = path.join(os.tmpdir(), 'roster-mail-' + Date.now() + '.jsonl'), smsFile = path.join(os.tmpdir(), 'roster-sms-' + Date.now() + '.jsonl');
 const cfgPath = path.join(os.tmpdir(), 'roster-reminders-config.js');
 const lines = f => { try { return fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch (e) { return []; } };
 function run(now, extraEnv) {
-  TIME = now;
+  TIME = now; READS = 0; queries.length = 0;
   [mailFile, smsFile].forEach(f => { try { fs.unlinkSync(f); } catch (e) {} });
+  const claimed = commits.length;
   const port = srv.address().port;
   return new Promise(resolve => execFile(process.execPath, [path.join(__dirname, '..', 'robot', 'roster-reminders.js')], {
     env: Object.assign({}, process.env, { ROBOT_EMAIL: 'robot@example.com', ROBOT_PASSWORD: 'secret', FAKE_MAIL: mailFile, FAKE_SMS: smsFile, NOW: String(now),
       GMAIL_USER: '', GMAIL_APP_PASSWORD: '', BULKSMS_TOKEN_ID: '', BULKSMS_TOKEN_SECRET: '', SMS_SENDER: '', GITHUB_EVENT_NAME: '', FAKE_MAIL_SIGNIN: '',
       AUTH_URL: 'http://127.0.0.1:' + port + '/v1', FS_URL: 'http://127.0.0.1:' + port + '/v1', SMS_URL: 'http://127.0.0.1:' + port + '/sms/v1', FIREBASE_CONFIG_FILE: cfgPath }, extraEnv || {})
-  }, (err, stdout) => resolve({ err, stdout, mails: lines(mailFile), sms: lines(smsFile) })));
+  }, (err, stdout) => resolve({ err, stdout, mails: lines(mailFile), sms: lines(smsFile), reads: READS, wrote: commits.slice(claimed) })));
 }
 const doc = p => (DB[p] || {}).data;
 // Nothing in the public log that names a person or a turn: names (also those inside turns and chains), addresses, numbers, dates, ids
@@ -247,9 +278,9 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(!PRIVATE.test(r.stdout) && /3 by email, 2 by SMS/.test(r.stdout), 'the public log: counts only – no names, numbers, addresses, dates or turn ids');
     ok(!PRIVATE.test(JSON.stringify(Object.assign({}, st, { lastRun: '' }))), 'and so is the status record (only the time of the run)');
     const aq = queries.find(q => q.coll === 'assignments');
-    ok(aq && aq.filters.join() === 'state EQUAL "published",periodId GREATER_THAN_OR_EQUAL "2027-03"', 'asks only for published turns from this month on');
-    ok(queries.find(q => q.coll === 'services').filters.join() === 'date GREATER_THAN_OR_EQUAL "2027-03-10"' && queries.find(q => q.coll === 'away').filters.join() === 'to GREATER_THAN_OR_EQUAL "2027-03-10"',
-      'and only services and days away from today on');
+    ok(aq && aq.filters.join() === 'state EQUAL "published",serviceId IN ["s14"]' && queries.filter(q => q.coll === 'assignments').length === 1, 'asks only for published turns, and only of the services a reminder can be due for');
+    ok(queries.find(q => q.coll === 'services').filters.join() === 'date GREATER_THAN_OR_EQUAL "2027-03-10",date LESS_THAN_OR_EQUAL "2027-03-18"' && queries.find(q => q.coll === 'away').filters.join() === 'to GREATER_THAN_OR_EQUAL "2027-03-10"',
+      'and only services from today to the furthest day a reminder can be due (7 days and one more), and days away from today on');
     ok(!calls.some(c => /\/documents\/(people|blockouts|declineNotes|contacts|directory)|rosterConfig\/leaders/.test(c.path)) && !calls.some(c => /\/documents\/remindTo$/.test(c.path)),
       'never reads People, blockouts or reasons, and never lists the copies');
     ok(calls.every(c => c.referer === 'https://app.churchandtrellis.com/'), 'says it comes from the church’s website');
@@ -450,6 +481,88 @@ srv.listen(0, '127.0.0.1', async () => {
     console.log('Before the index is made');
     reset(); INDEX = false; r = await run(WED);
     ok(!r.err && r.mails.length === 3 && /index for published turns isn’t made yet/.test(r.stdout), 'it reads every published turn instead, and says so');
+
+    console.log('Reading less: a full reading only when a reminder can have become due');
+    // The church as it is most hours: everyone told, no chain asking
+    const settle = async (o) => { reset(o); delete DB['serveSwaps/tnFay']; delete DB['serveSwaps/tnHal']; put('remindTo/p3', { email: 'cara@example.org', mobile: '', name: 'Cara', lang: 'en' }); put('remindTo/p7', { email: 'gus@example.org', mobile: '', name: 'Gus', lang: 'en' }); return run(WED); };
+    const sent = x => x.mails.length + x.sms.length, state = () => doc('robotStatus/reminders').state, fullAt = () => doc('robotStatus/reminders').fullAt;
+    const noted = () => Object.keys(DB).filter(k => k.startsWith('turnReminders/')).map(k => k + JSON.stringify([DB[k].data.mail, DB[k].data.sms])).sort().join();
+    r = await settle();
+    ok(!r.err && sent(r) === 6 && fullAt() === WED && state() === 'reminders are on', 'the first run reads fully and keeps when');
+    r = await run(WED + HOUR);
+    ok(!sent(r) && r.reads <= 6 && doc('robotStatus/reminders').reads === r.reads && fullAt() === WED && /nothing new due/.test(r.stdout), 'nothing can have become due: ' + r.reads + ' reads (6 or fewer), and nothing sent');
+    ok(!queries.some(q => ['services', 'assignments', 'teams', 'positions', 'remindPrefs', 'turnReminders', 'away'].indexOf(q.coll) >= 0) && !calls.slice(-8).some(c => /smsUse|services|teams/.test(c.path)), '…no service, team, scheduled position, choice, note or SMS count is read');
+    ok(!PRIVATE.test(r.stdout) && doc('robotStatus/reminders').noCopy === 0, '…and the log is counts only');
+    r = await run(sast(2027, 3, 11, 7, 17)); const morning = fullAt();
+    let day = 0; for (let h = 8; h <= 9; h++) { r = await run(sast(2027, 3, 11, h, 17)); day += fullAt() !== morning; }
+    r = await run(sast(2027, 3, 11, 10, 17)); const ten = fullAt();
+    for (let h = 11; h <= 19; h++) { r = await run(sast(2027, 3, 11, h, 17)); day += fullAt() !== ten; }
+    ok(morning === sast(2027, 3, 11, 7, 17) && ten === sast(2027, 3, 11, 10, 17) && day === 0, 'over a day: one full reading after quiet hours and one after the reminder times (10:00), none in between');
+    r = await run(sast(2027, 3, 11, 21, 17));
+    ok(r.reads <= 4 && /quiet hours/.test(r.stdout) && fullAt() === ten, 'quiet hours: ' + r.reads + ' reads, and nothing counts as read');
+    // A missed run
+    reset(); put('assignments/tnAnna', turn('p1', { status: 'pending' })); r = await run(sast(2027, 3, 12, 9, 17));
+    ok(JSON.stringify(doc('turnReminders/tnDan').mail) === '["first:p4"]', 'before a missed run: Dan has had Wednesday’s');
+    r = await run(sast(2027, 3, 12, 13, 17));   // 10:17, 11:17 and 12:17 never ran
+    ok(r.mails.map(m => m.to).sort().join() === 'anna@example.org,dan@example.org' && JSON.stringify(doc('turnReminders/tnDan').mail) === '["first:p4","last:p4"]' && fullAt() === sast(2027, 3, 12, 13, 17), 'the runs of 10:17 to 12:17 are missed: the run at 13:17 catches up');
+    // A month published at 11:00
+    await settle(); put('services/s2may', { date: '2027-04-01', time: '10:00', name: 'April' });
+    const may = (o) => put('assignments/tnAnnaApr', turn('p1', Object.assign({ serviceId: 's2may', periodId: '2027-04', state: 'draft', askedAt: undefined }, o)));
+    may(); put('rosterPeriods/2027-04', { state: 'draft', teams: {} });
+    r = await run(sast(2027, 3, 30, 10, 17));
+    ok(!r.mails.some(m => /1 Apr/.test(m.text)) && !doc('turnReminders/tnAnnaApr') && fullAt() === sast(2027, 3, 30, 10, 17), 'a draft month: nothing');
+    may({ state: 'published', askedAt: sast(2027, 3, 30, 11, 0) }); put('rosterPeriods/2027-04', { state: 'published', publishedAt: '2027-03-30 09:00' });
+    r = await run(sast(2027, 3, 30, 11, 17));
+    ok(r.mails.length === 1 && r.mails[0].to === 'anna@example.org' && JSON.stringify(doc('turnReminders/tnAnnaApr').mail) === '["first:p1"]' && fullAt() === sast(2027, 3, 30, 11, 17), 'a month published at 11:00 is picked up at the next run (11:17)');
+    r = await run(sast(2027, 3, 30, 12, 17));
+    ok(!sent(r) && r.reads <= 6 && fullAt() === sast(2027, 3, 30, 11, 17), '…once: the run after it reads nothing more (' + r.reads + ' reads)');
+    put('rosterPeriods/2027-04', { state: 'published', publishedAt: '2027-03-30 09:05' });   // written late by a phone whose clock is behind
+    r = await run(sast(2027, 3, 30, 13, 17));
+    ok(fullAt() === sast(2027, 3, 30, 13, 17), 'published again, by a clock an hour behind: read fully again');
+    // Someone added after the day's reminder time: at the next reading, never too late for the service
+    await settle(); await run(sast(2027, 3, 13, 10, 17));
+    put('assignments/tnYan', turn('p11'));
+    r = await run(sast(2027, 3, 13, 14, 17)); ok(!sent(r) && r.reads <= 6, 'put on Sunday 10:00’s roster on Saturday at 14:00: not within the hour (the known cost)');
+    r = await run(sast(2027, 3, 14, 7, 17)); ok(r.mails.map(m => m.to).join() === 'yan@example.org', '…but at the next reading, before the service (Sunday 07:17)');
+    for (const [time, when, what] of [['08:00', sast(2027, 3, 13, 14, 17), 'a service at 08:00 on Sunday: put on it on Saturday at 14:00'], ['18:00', sast(2027, 3, 14, 14, 17), 'a service at 18:00 today: put on it at 14:00']]) {
+      await settle(); put('services/s14', { date: '2027-03-14', time, name: 'Other' }); await run(sast(2027, 3, 13, 10, 17)); await run(sast(2027, 3, 14, 10, 17) > when ? when - 3 * HOUR : sast(2027, 3, 14, 10, 17));
+      put('assignments/tnYan', turn('p11')); const before = fullAt();
+      r = await run(when);
+      ok(r.mails.map(m => m.to).join() === 'yan@example.org' && fullAt() === before && /a service is near/.test(r.stdout) && !queries.some(q => q.coll === 'services' && !/LESS_THAN_OR_EQUAL "2027-03-14"/.test(q.filters.join())), what + ' – the next reading would be too late, so within the hour, reading only the services up to then');
+    }
+    // Settings, switching on, the ways, copies made a moment later
+    await settle({ cfg: { firstBefore: 3 } }); ok(!r.err && !doc('turnReminders/tnAnna'), 'the first reminder set to 3 days before: nothing on Wednesday');
+    put('rosterConfig/main', { remindOn: true, smsOn: true, smsLimit: 5, firstBefore: 4 }); r = await run(WED + HOUR);
+    ok(sent(r) === 6, '…set back to 4: a change of the settings is read at the next run');
+    await settle({ cfg: { remindOn: false } }); r = await run(WED + HOUR); ok(!sent(r) && r.reads <= 5, 'reminders off: ' + r.reads + ' reads');
+    put('rosterConfig/main', { remindOn: true, smsOn: true, smsLimit: 5 }); const copy1 = DB['remindTo/p1']; delete DB['remindTo/p1'];
+    r = await run(WED + 2 * HOUR); ok(sent(r) === 5 && !r.mails.some(m => m.to === 'anna@example.org'), 'switched on: everything already due goes at the next run, except to someone whose copy of an address isn’t made yet');
+    DB['remindTo/p1'] = copy1; r = await run(WED + 3 * HOUR); ok(r.mails.map(m => m.to).join() === 'anna@example.org', '…who gets it an hour later, once an app has made the copy');
+    r = await run(WED + 4 * HOUR); ok(r.reads <= 6, '…and then it reads little again (' + r.reads + ')');
+    r = await settle(); await run(WED + HOUR, { FAKE_MAIL: '' }); r = await run(WED + 2 * HOUR); ok(fullAt() === WED + 2 * HOUR, 'a way set up or taken away: read fully at the next run');
+    // A chain, with reminders off and on
+    reset({ cfg: { remindOn: false } }); r = await run(WED);
+    ok(doc('serveSwaps/tnFay').toId === 'p11' && doc('messages/chain_tnFay_2') && doc('serveSwaps/tnHal').status === 'needed' && JSON.stringify(doc('messages/needed_tnHal').to.slice().sort()) === '["p08","p09"]' && r.reads <= 12, 'reminders off: chains still move on, and the leaders are told (' + r.reads + ' reads)');
+    reset(); await run(WED - 20 * 6e4);   // 10:10: full; both chains moved on, Yan asked by email
+    ok(doc('turnReminders/tnFay'), 'Yan is asked');
+    put('serveSwaps/tnFay', Object.assign({}, doc('serveSwaps/tnFay'), { untilMs: WED + HOUR })); const f0 = (doc('robotStatus/reminders').again = 0, fullAt());
+    put('remindTo/p12', { email: 'xia@example.org', mobile: '', name: 'Xia', lang: 'en' });
+    r = await run(WED + 2 * HOUR);
+    ok(r.mails.length === 1 && r.mails[0].to === 'xia@example.org' && /Can you take a place/.test(r.mails[0].text) && fullAt() === f0, 'a chain that moves on between full readings: the next person is asked by email in the same run');
+    r = await run(WED + 3 * HOUR); ok(!sent(r) && r.reads <= 7, '…once; while they are asked, a run costs ' + r.reads + ' reads');
+    // Its own note can't be read
+    await settle(); NO_STATUS = true; put('assignments/tnYan', turn('p11'));
+    r = await run(WED + HOUR); ok(!r.err && r.mails.map(m => m.to).join() === 'yan@example.org' && state() === 'reminders are on' && /can’t read its own note/.test(r.stdout) && !PRIVATE.test(r.stdout), 'the rule not published yet: every run reads fully, sends what is due, and says why');
+    r = await run(WED + 2 * HOUR); ok(!r.err && !sent(r) && fullAt() === WED + 2 * HOUR, '…and nobody gets anything twice');
+    reset(); NO_SERVICE_IN = true; r = await run(WED); ok(!r.err && r.mails.length === 3 && r.sms.length === 2 && /read by month/.test(r.stdout), 'the question by service refused: it asks by month as before, and says so');
+    await settle(); r = await run(WED + HOUR, { GITHUB_EVENT_NAME: 'workflow_dispatch' }); ok(fullAt() === WED + HOUR, 'a run started by hand reads fully');
+
+    console.log('A church of 500: 250 serving, three services a week, a quarter published');
+    big(); for (let h = 15; h <= 19; h++) r = await run(sast(2027, 3, 9, h, 17));
+    let total = 0, most = 0, fulls = 0, told = 0; const start = sast(2027, 3, 10, 0, 17);
+    for (let h = 0; h < 24; h++) { const f = fullAt(); r = await run(start + h * HOUR); total += r.reads; told += sent(r); if (fullAt() !== f) { fulls++; most = Math.max(most, r.reads); } }
+    console.log('    Wednesday: ' + total + ' reads in 24 runs; ' + fulls + ' full readings, the dearest ' + most + '; ' + told + ' emails');
+    ok(told > 0 && fulls === 2 && total < 1300, 'a Wednesday, with a service at 18:00, costs ' + total + ' reads (the robot before this step: about 13,400)');
   } finally {
     [cfgPath, mailFile, smsFile].forEach(f => { try { fs.unlinkSync(f); } catch (e) {} });
     srv.close();

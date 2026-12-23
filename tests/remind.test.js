@@ -261,5 +261,59 @@ console.log('The robot’s copy of an address');
   ok(R.awayDates(Array.from({ length: 50 }, (_, i) => ({ from: R.addDays('2027-01-01', i * 3) })), '2027-01-01').length === 40, 'at most 40');
 }
 
+console.log('When the robot reads everything again (fullDue)');
+{
+  const full = (last, now, o) => R.fullDue(Object.assign({ cfg: on, last, key: 'k', lastKey: 'k' }, o), now);
+  const at = (t) => sa('2027-01-06', t);
+  ok(full(at('10:17'), at('11:17')) === '' && full(at('10:17'), at('19:17')) === '', 'nothing passed since the last full reading: no');
+  ok(full(at('09:17'), at('10:17')) === 'time' && full(at('09:17'), at('10:00')) === 'time' && full(at('10:00'), at('11:17')) === '', 'a reminder time (10:00) passed since: yes – to the minute, and once');
+  ok(full(at('09:17'), at('15:17')) === 'time', 'the runs in between were missed: still yes');
+  const own = { cfg: { remindOn: true, nudgeAt: '08:30', firstAt: '12:00', lastAt: '15:00' } };
+  ok(full(at('08:17'), at('09:17'), own) === 'time' && full(at('11:17'), at('12:17'), own) === 'time' && full(at('14:17'), at('15:17'), own) === 'time' && full(at('12:17'), at('14:17'), own) === '', 'each of the three times counts');
+  const off = { cfg: { remindOn: true, nudgeAt: '08:30', nudgeOn: false, firstAt: '12:00', firstOn: false, lastAt: '15:00', lastOn: false } };
+  ok(full(at('08:17'), at('09:17'), off) === '' && full(at('14:17'), at('15:17'), off) === '' && full(at('11:17'), at('12:17'), off) === 'time', 'a kind that is off doesn’t – but the morning after a day away is at the first reminder’s time');
+  ok(full(sa('2027-01-05', '19:17'), at('07:17')) === 'time' && full(at('07:17'), at('08:17')) === '', 'the end of quiet hours (07:00): yes, once');
+  ok(full(sa('2027-01-05', '19:17'), at('06:59')) === '' && full(at('19:17'), at('20:17')) === '' && full(0, at('21:00')) === '' && full(at('09:17'), at('21:00'), { byHand: true }) === '', 'never in quiet hours');
+  ok(full(at('19:17'), sa('2027-01-07', '07:17'), { cfg: { remindOn: true, lastAt: '21:00' } }) === 'time' && R.readings({ remindOn: true, lastAt: '21:00' }, at('19:17'), sa('2027-01-07', '07:17')).join() === String(sa('2027-01-07', '07:00')), 'a time inside quiet hours counts at their end');
+  ok(full(0, at('11:17')) === 'first' && full(undefined, at('11:17')) === 'first' && full(at('12:00'), at('11:17')) === 'first', 'never read fully, or later than now: yes');
+  const no = { cfg: { remindOn: true, quietFrom: '07:00', quietTo: '07:00' } };
+  ok(full(sa('2027-01-05', '11:17'), at('11:17')) === 'day' && full(sa('2027-01-05', '11:17'), at('09:17'), no) === '', '24 hours ago or more: yes');
+  ok(full(at('10:17'), at('11:17'), { byHand: true }) === 'hand', 'started by hand: yes');
+  ok(full(at('10:17'), at('11:17'), { lastKey: 'x' }) === 'settings', 'the settings changed: yes');
+  ok(full(at('09:17'), at('11:17'), { cfg: {}, byHand: true }) === '', 'reminders off: no');
+  const m = (id, publishedAt, state) => ({ id, publishedAt, state: state || 'published' }), months = (list, seen) => full(at('10:17'), at('11:17'), { months: list, seen });
+  ok(months([m('2027-02', '2027-01-06 09:00')]) === 'month' && months([m('2027-01', '2027-01-06 09:00')]) === 'month', 'a month from this one on published since: yes');
+  ok(months([m('2027-02', '2027-01-06 08:10')], [R.publishedId(m('2027-02', '2027-01-06 08:10'))]) === '' && months([m('2027-02', '2027-01-06 09:01')], ['2027-02 2027-01-06 08:10']) === 'month', '…not one the last reading knew, but published again is new');
+  ok(months([m('2026-12', '2027-01-06 09:00')]) === '' && months([m('2027-02', '2027-01-06 09:00', 'draft')]) === '', '…not a month gone by, nor a draft');
+  ok(full(at('10:17'), at('11:17'), { again: 1 }) === 'again' && full(at('10:17'), at('11:17'), { again: 0 }) === '', 'copies of addresses still being made: a try or two more');
+}
+
+console.log('A service about to start (nearDay), and what is asked for');
+{
+  const near = (now, start, o) => R.nearDay(Object.assign({ cfg: on, starts: [].concat(start) }, o), now);
+  ok(near(sa('2027-01-09', '14:17'), sa('2027-01-10', '08:00')) === '2027-01-10' && near(sa('2027-01-09', '14:17'), sa('2027-01-10', '10:00')) === '', 'Saturday afternoon: Sunday 08:00 is too close to the next reading (07:00), 10:00 is not');
+  ok(near(sa('2027-01-06', '14:17'), sa('2027-01-06', '18:00')) === '2027-01-06' && near(sa('2027-01-06', '18:17'), sa('2027-01-06', '18:00')) === '', 'tonight at 18:00: until it starts');
+  ok(near(sa('2027-01-06', '21:17'), sa('2027-01-07', '07:30')) === '' && near(sa('2027-01-06', '14:17'), sa('2027-01-06', '18:00'), { cfg: {} }) === '' && near(sa('2027-01-06', '14:17'), []) === '', 'not in quiet hours, not while reminders are off, nothing without a service');
+  ok(R.lastDay(on, sa('2027-01-06', '11:17')) === '2027-01-14' && R.lastDay({ nudgeBefore: 28 }, sa('2027-01-06', '11:17')) === '2027-02-04' && R.lastDay({ nudgeOn: false }, sa('2027-01-06', '11:17')) === '2027-01-11', 'services are asked for up to the most days before, plus one');
+  const may = (o, t, c) => R.mayBeDue(turn(o), sun, c || on, t).join();
+  ok(may({}, sa('2027-01-08', '10:00')) === 'nudge,first,last' && may({ status: 'accepted' }, sa('2027-01-08', '10:00')) === 'first' && may({ status: 'accepted' }, sa('2027-01-05', '10:00')) === '' && may({}, sa('2027-01-03', '09:59')) === '', 'a turn is looked at only once a reminder it can get is due');
+  ok(may({ status: 'declined' }, sa('2027-01-08', '10:00')) === '' && may({ state: 'draft' }, sa('2027-01-08', '10:00')) === '' && may({}, sa('2027-01-10', '10:00')) === '' && may({}, sa('2027-01-08', '10:00'), { firstOn: false, nudgeOn: false }) === 'last', '…never declined, a draft or started; only the kinds that are on');
+  ok(R.settled(['first'], ['first']) && R.settled(['nudge', 'first'], ['last']) && !R.settled(['nudge', 'first', 'last'], ['first']) && !R.settled(['first'], []), 'done with once the last kind it can get, or a later one, was sent');
+  // Whatever the settings, days away and answers: nothing robotWork finds is ever left out
+  let seed = 7, wrong = 0, found = 0; const r = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; }, hh = () => String(r(24)).padStart(2, '0') + ':' + (r(2) ? '30' : '00');
+  for (let i = 0; i < 20000; i++) {
+    const cfg = { remindOn: true, nudgeOn: r(4) > 0, firstOn: r(4) > 0, lastOn: r(4) > 0, nudgeBefore: 1 + r(12), firstBefore: 1 + r(7), lastBefore: 1 + r(7), nudgeAt: hh(), firstAt: hh(), lastAt: hh(), quietFrom: hh(), quietTo: hh() };
+    const now = sa('2027-01-01', '00:17') + r(24 * 11) * H, svc = Object.assign({}, sun, { time: hh() }), tn = turn({ status: ['pending', 'accepted'][r(2)], askedAt: sa('2026-12-20', '10:00') + r(20) * D });
+    const from = R.addDays('2027-01-01', r(10)), away = r(2) ? [{ from, to: R.addDays(from, r(4)) }] : [], mail = R.MAIL_KINDS.filter(() => !r(4)).map(k => k + ':p1');
+    const work = R.robotWork({ turns: [tn], services: [svc], away: { p1: away }, notes: { t1: { mail } }, cfg }, now); if (!work.length) continue;
+    found++; const kinds = R.mayBeDue(tn, svc, cfg, now);
+    if (!kinds.length || R.settled(kinds, R.sentBy({ mail }, 'p1')) || svc.date > R.lastDay(cfg, now)) wrong++;
+    // …and it was due the moment one of the day's readings passed, not in between
+    const was = R.readings(cfg, now - 2 * D, now).pop();
+    if (!R.robotWork({ turns: [tn], services: [svc], away: { p1: away }, notes: { t1: { mail } }, cfg }, was).length) wrong++;
+  }
+  ok(found > 1000 && wrong === 0, 'checked on 20,000 made-up cases (' + found + ' with something due): the readings never come too late, and nothing due is left out');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll reminder checks passed');
 process.exit(fails ? 1 : 0);

@@ -972,7 +972,7 @@
         if ((mine(c, b.personId) || c.standIn) && a.personId === b.personId && a.status === 'Waiting' && onlyChanges(b, a, ['name', 'start', 'end', 'want', 'status', 'note', 'updatedAt'])) return true;
         return c.robot && onlyChanges(b, a, ['status', 'note', 'have', 'haveNote', 'doneAt']);
       } },
-    robotStatus: { read: function (c) { return may(c, 'import'); }, write: function (c) { return c.robot; } },
+    robotStatus: { read: function (c, id) { return may(c, 'import') || (c.robot && id === 'reminders'); }, write: function (c) { return c.robot; } },
     // How Church & Trellis is used (firestore.rules okUse): your own record; Administrators and Pastors read everyone's
     appUse: { read: function (c, id) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && isMe(c, id)); },
       write: function (c, op, id, b, a) {

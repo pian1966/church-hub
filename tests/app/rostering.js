@@ -877,6 +877,8 @@ module.exports = async function (ctx) {
     if (svc.date !== pick.svc.date && Remind.due({ id: 'rmTim2', serviceId: 'svRm2', personId: 'p14', status: 'pending', state: 'published' }, { svc, cfg: { remindOn: true } }, Date.now(), [])) pick2 = svc;
   }
   const twoSeed = remindSeed(true);
+  // Only these two: Tim's Sunday turns in the demo church have reminders of their own, and on a Wednesday (4 days before) one is due as well
+  Object.keys(twoSeed).filter(k => k.startsWith('assignments/') && k !== 'assignments/rmTim' && twoSeed[k].personId === 'p14').forEach(k => { delete twoSeed[k]; });
   if (pick2) { twoSeed['services/svRm2'] = { date: pick2.date, time: '08:00', name: 'Early service' }; twoSeed['assignments/rmTim2'] = { serviceId: 'svRm2', positionId: 'door', personId: 'p14', status: 'pending', state: 'published', teamId: 'welcome', periodId: pick2.date.slice(0, 7) }; }
   s = await session('tim.jacobs@example.com', twoSeed);
   const wrote = await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();

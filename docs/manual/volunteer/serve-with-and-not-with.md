@@ -36,6 +36,8 @@ Each person you named sees a note in the app the next time they open it, and can
 
 To change a group you asked for, tap **Edit** beside it. You can change who is in it and how important it is. You can also delete it there.
 
+![A group you asked for, on the Serving together page. Edit is ringed.](img/together-mine.png)
+
 ## If someone asked to serve with you
 
 You see a note in **Messages** that says who asked. Tap **See the group**. It opens your groups on **Me**, under **Serving**.
@@ -56,7 +58,7 @@ If you would rather not serve at the same service as someone, you can ask the ch
 
 1. On the **Serving together** page, or under **Serve with family or friends** on **Me**, tap **Rather not serve with someone?**.
 2. Under **Who**, find the person. You name one person at a time.
-3. Under **Why**, say why if you like. You do not have to.
+3. Under *Why*, say why if you like. You do not have to.
 4. Tap **Send privately**. You need to be online.
 
 ![The window for asking not to serve with someone. Send privately is ringed.](img/together-private.png)

@@ -279,6 +279,44 @@
       ]
     },
     {
+      "id": "together-mine",
+      "file": "together-mine.png",
+      "who": "volunteer",
+      "route": "rosters/together",
+      "steps": [
+        {
+          "click": {
+            "text": "Ask to serve with someone"
+          }
+        },
+        {
+          "click": {
+            "css": ".gr-m[value=\"p19\"]"
+          }
+        },
+        {
+          "click": {
+            "text": "Save",
+            "exact": true
+          },
+          "wait": 600
+        },
+        {
+          "click": {
+            "css": "#modal .dlg-foot [data-act=\"hub:close\"]"
+          },
+          "wait": 600
+        }
+      ],
+      "ring": {
+        "text": "Edit",
+        "exact": true
+      },
+      "mustShow": [
+        "Serving together"
+      ]
+    },
+    {
       "id": "together-note",
       "file": "together-note.png",
       "who": "volunteer4",

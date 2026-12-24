@@ -2375,8 +2375,15 @@ I18n.add('st', {
     "To": "Ho fihlela",
     "Each stretch needs a first day, and the last day can’t be before it.": "Nako ka nngwe e hloka letsatsi la pele, mme letsatsi la ho qetela le ke ke la ba pele ho lona.",
     "Tick at least one day, or add a stretch.": "Tshwaya bonyane letsatsi le le leng, kapa o kenye nako.",
-    "{n} away date saved – no rostering on those days": "Letsatsi le le {n} la ho ba siyo le bolokilwe – ha ho lenane ka matsatsi ao",
-    "{n} away dates saved – no rostering on those days": "Matsatsi a {n} a ho ba siyo a bolokilwe – ha ho lenane ka matsatsi ao",
+    "{n} away date saved – you won’t be asked on those days": "Letsatsi le {n} la ho ba siyo le bolokilwe – o ke ke wa kopuwa matsatsing ao",   // needs a fluent speaker
+    "{n} away dates saved – you won’t be asked on those days": "Matsatsi a {n} a ho ba siyo a bolokilwe – o ke ke wa kopuwa matsatsing ao",   // needs a fluent speaker
+    "{n} away date saved – they won’t be asked on those days": "Letsatsi le {n} la ho ba siyo le bolokilwe – a ke ke a kopuwa matsatsing ao",   // needs a fluent speaker
+    "{n} away dates saved – they won’t be asked on those days": "Matsatsi a {n} a ho ba siyo a bolokilwe – a ke ke a kopuwa matsatsing ao",   // needs a fluent speaker
+    "You are already on the roster on one of these days": "O se o ntse o le lenaneng ka le leng la matsatsi ana",   // needs a fluent speaker
+    "You are already on the roster on {n} of these days": "O se o ntse o le lenaneng ka matsatsi a {n} ho ana",   // needs a fluent speaker
+    "Days away stop new requests. These ones stay until you answer.": "Matsatsi a ho ba siyo a thibela dikopo tse ntjha. Tsena di a sala ho fihlela o araba.",   // needs a fluent speaker
+    "I’ll still come": "Ke sa tla tla",   // needs a fluent speaker
+    "on the roster": "o lenaneng",   // needs a fluent speaker
     "Staff leave with the same rules as Leave Manager: only working days count, public holidays are free, and approved leave keeps people off the roster.": "Phomolo ya basebetsi ka melao e tshwanang le ya Leave Manager: ho balwa matsatsi a mosebetsi feela, matsatsi a phomolo a setjhaba a lokolohile, mme phomolo e dumelletsweng e ntsha batho lenaneng.",
     "Request leave": "Kopa phomolo",
     "My leave": "Phomolo ya ka",
@@ -2505,6 +2512,30 @@ I18n.add('st', {
     "The team that leads music in services": "Sehlopha se etellang mmino pele ditshebeletsong",
     "Who gets the church ready and helps the service run (a position under Service Leading)": "Ya lokisang kereke le ho thusa hore tshebeletso e tsamaye hantle (boemo ka tlasa Ho etella tshebeletso pele)",
     "Who leads the music in a service": "Ya etellang mmino pele tshebeletsong",
+    "My information": "Tlhahisoleseding ya ka",  // needs a fluent speaker
+    "Questions about what the church keeps about you? Ask:": "Na o na le dipotso ka seo kereke e se bolokang ka wena? Botsa:",  // needs a fluent speaker
+    "Questions about what the church keeps about you? Speak to the church office.": "Na o na le dipotso ka seo kereke e se bolokang ka wena? Bua le ofisi ya kereke.",  // needs a fluent speaker
+    "You need a connection for this. Try again when you are back online.": "O hloka kgokelo bakeng sa sena. Leka hape ha o se o kgutletse inthaneteng.",  // needs a fluent speaker
+    "You asked for your information to be deleted": "O kopile hore tlhahisoleseding ya hao e hlakolwe",  // needs a fluent speaker
+    "Asked on {date}": "Kopo e entswe ka {date}",  // needs a fluent speaker
+    "The church office must answer by {date}": "Ofisi ya kereke e tlameha ho araba ka {date}",  // needs a fluent speaker
+    "Nothing has been deleted yet. The church office will contact you.": "Ha ho letho le hlakotsweng hajwale. Ofisi ya kereke e tla ikopanya le wena.",  // needs a fluent speaker
+    "To have your information deleted, speak to the church office together with your parent or guardian.": "Hore tlhahisoleseding ya hao e hlakolwe, bua le ofisi ya kereke mmoho le motswadi kapa mohlokomedi wa hao.",  // needs a fluent speaker
+    "Ask for my information to be deleted": "Kopa hore tlhahisoleseding ya ka e hlakolwe",  // needs a fluent speaker
+    "Nothing is deleted now.": "Ha ho letho le hlakolwang hona jwale.",  // needs a fluent speaker
+    "The church office will contact you first. By law they must answer within {n} days.": "Ofisi ya kereke e tla ikopanya le wena pele. Ho ya ka molao e tlameha ho araba matsatsing a {n}.",  // needs a fluent speaker
+    "Once your information is deleted it can’t be brought back, and you can’t use Church & Trellis any more.": "Ha tlhahisoleseding ya hao e se e hlakotswe e ke ke ya kgutliswa, mme o ke ke wa hlola o sebedisa Church & Trellis.",  // needs a fluent speaker
+    "What the church must keep": "Seo kereke e tlamehang ho se boloka",  // needs a fluent speaker
+    "Past rosters, leave and library loans, without your name": "Manane a fetileng, matsatsi a phomolo le dikadimo tsa laeborari, ntle le lebitso la hao",  // needs a fluent speaker
+    "Petty cash records, with your name, because the law asks for them": "Direkoto tsa tjhelete e nyane, tse nang le lebitso la hao, hobane molao o a di batla",  // needs a fluent speaker
+    "Minutes and other church documents that name you, and the log of who did what": "Metsotso le ditokomane tse ding tsa kereke tse bolelang lebitso la hao, le rekoto ya hore na ke mang ya entseng eng",  // needs a fluent speaker
+    "What is needed to protect someone else, such as a child": "Se hlokehang ho sireletsa motho e mong, jwalo ka ngwana",  // needs a fluent speaker
+    "If you are or were on the staff: your kind of post and the date you started": "Haeba o mosebeletsi kapa o kile wa eba yena: mofuta wa mosebetsi wa hao le letsatsi leo o qadileng ka lona",  // needs a fluent speaker
+    "Messages you sent: for now they keep your name": "Melaetsa eo o e rometseng: hajwale e ntse e boloka lebitso la hao",  // needs a fluent speaker
+    "That you asked, and when it was done": "Hore o kopile, le hore na e entswe neng",  // needs a fluent speaker
+    "Anything you want to tell the church office?": "Na ho na le seo o batlang ho se bolella ofisi ya kereke?",  // needs a fluent speaker
+    "Sent – the church office will contact you": "E rometswe – ofisi ya kereke e tla ikopanya le wena",  // needs a fluent speaker
+    "Your request is withdrawn": "Kopo ya hao e hutswe",  // needs a fluent speaker
     "Kept by the church office": "Di bolokwa ke ofisi ya kereke",
     "Something wrong or missing here? Please tell the church office and they will change it.": "Ho na le se fosahetseng kapa se haellang mona? Ka kopo bolella ofisi ya kereke mme ba tla se fetola.",
     "This phone or computer": "Selefouno ena kapa khomphutha ena",
@@ -3456,6 +3487,37 @@ I18n.add('st', {
     "{old} becomes {new}; its people and their scheduled positions stay.": "{old} e fetoha {new}; batho ba yona le dibaka tsa bona tse lenaneng di sala.",
     "Nothing is removed.": "Ha ho letho le tloswang.",
     "{name} has applied to become a Church Partner.": "{name} o kentse kopo ya ho ba Molekane wa Kereke.",
+    "Told the church office": "Ho boleletswe ofisi ya kereke",   // needs a fluent speaker
+    "To renew, open Me in Church & Trellis: check your details, then tap My details are right – renew. If you don’t use Church & Trellis, tell the church office.": "Ho nchafatsa, bula Nna ho Church & Trellis: hlahloba dintlha tsa hao, ebe o tobetsa Dintlha tsa ka di nepahetse – nchafatsa. Haeba o sa sebedise Church & Trellis, bolella ofisi ya kereke.",   // needs a fluent speaker
+    "To renew, check that your details are right and tell the church office.": "Ho nchafatsa, netefatsa hore dintlha tsa hao di nepahetse ebe o bolella ofisi ya kereke.",   // needs a fluent speaker
+    "The Message could not be sent. Print letters instead.": "Molaetsa ha o a kgona ho romelwa. Hatisa mangolo bakeng sa oona.",   // needs a fluent speaker
+    "Send the reminder": "Romela kgopotso",   // needs a fluent speaker
+    "Remind those who have not": "Hopotsa ba so kang ba nchafatsa",   // needs a fluent speaker
+    "Print letters": "Hatisa mangolo",   // needs a fluent speaker
+    "Membership renewal": "Nchafatso ya botho",   // needs a fluent speaker
+    "Once a year, Church Partners renew their membership and check their details.": "Hang ka selemo, Balekane ba Kereke ba nchafatsa botho ba bona mme ba hlahloba dintlha tsa bona.",   // needs a fluent speaker
+    "No reminder for {year} has been sent yet.": "Ha ho kgopotso ya {year} e seng e rometswe.",   // needs a fluent speaker
+    "An Administrator sends the reminder.": "Kgopotso e romelwa ke Motsamaisi.",   // needs a fluent speaker
+    "Reminder for {year} sent on {date} by {name}.": "Kgopotso ya {year} e rometswe ka {date} ke {name}.",   // needs a fluent speaker
+    "Renewed {n}": "Ba nchafaditseng {n}",   // needs a fluent speaker
+    "Not yet {n}": "Ba so kang {n}",   // needs a fluent speaker
+    "Nobody has renewed yet.": "Ha ho motho ya seng a nchafaditse.",   // needs a fluent speaker
+    "Everyone has renewed.": "Bohle ba nchafaditse.",   // needs a fluent speaker
+    "Renewed {date}": "E nchafaditswe ka {date}",   // needs a fluent speaker
+    "Mark as renewed": "Tshwaya e le e nchafaditsweng",   // needs a fluent speaker
+    "Their Me page then asks them to renew for {year}.": "Leqephe la bona la Nna le be le ba kopa ho nchafatsa bakeng sa {year}.",   // needs a fluent speaker
+    "Messages is switched off, so no Message goes out. The card on Me still appears: print letters for the others.": "Melaetsa e timilwe, kahoo ha ho molaetsa o romelwang. Karete e ho Nna e ntse e hlaha: hatisetsa ba bang mangolo.",   // needs a fluent speaker
+    "Read the letter": "Bala lengolo",   // needs a fluent speaker
+    "and by email to {n} who agreed": "le ka imeile ho ba {n} ba dumetseng",   // needs a fluent speaker
+    "Renewed on {date}. Thank you.": "E nchafaditswe ka {date}. Re a leboha.",   // needs a fluent speaker
+    "Renew your membership for {year}": "Nchafatsa botho ba hao bakeng sa {year}",   // needs a fluent speaker
+    "First check that your details are right.": "Qala ka ho netefatsa hore dintlha tsa hao di nepahetse.",   // needs a fluent speaker
+    "My details are right – renew": "Dintlha tsa ka di nepahetse – nchafatsa",   // needs a fluent speaker
+    "Send the membership renewal reminder": "Romela kgopotso ya ho nchafatsa botho",   // needs a fluent speaker
+    "The renewal letter goes as a Message to {n} Church Partner.": "Lengolo la nchafatso le romelwa e le molaetsa ho Molekane wa Kereke ya {n}.",   // needs a fluent speaker
+    "The renewal letter goes as a Message to {n} Church Partners.": "Lengolo la nchafatso le romelwa e le molaetsa ho Balekane ba Kereke ba {n}.",   // needs a fluent speaker
+    "Send the letter again to {n} Church Partner who has not renewed.": "Romela lengolo hape ho Molekane wa Kereke ya {n} ya so kang a nchafatsa.",   // needs a fluent speaker
+    "Send the letter again to {n} Church Partners who have not renewed.": "Romela lengolo hape ho Balekane ba Kereke ba {n} ba so kang ba nchafatsa.",   // needs a fluent speaker
     "Open the applications": "Bula dikopo",
     "One fewer for {position}": "E le nngwe e fokotseng bakeng sa {position}",
     "One more for {position}": "E le nngwe e eketsehileng bakeng sa {position}",
@@ -4594,6 +4656,12 @@ I18n.add('st', {
     "Ask a keeper to delete their notices and listings (Community board, Marketplace).": "Kopa mohlokomedi hore a hlakole ditsebiso le dipapatso tsa bona (Boto ya setjhaba, Mmaraka).",  // needs a fluent speaker
     "Ask an event organiser to take them off the lists of events.": "Kopa mohlophisi wa ketsahalo hore a ba tlose mananeng a diketsahalo.",  // needs a fluent speaker
     "Run the deletion again": "Pheta ho hlakola",  // needs a fluent speaker
+    "Asked in the app": "E kopilwe ka hara app",  // needs a fluent speaker
+    "They asked for their information to be deleted. Nothing has been deleted. Log the request, then speak to them.": "Ba kopile hore tlhahisoleseding ya bona e hlakolwe. Ha ho letho le hlakotsweng. Ngola kopo, ebe o bua le bona.",  // needs a fluent speaker
+    "Log this request": "Ngola kopo ena",  // needs a fluent speaker
+    "They have withdrawn this request in the app, so don’t delete anything. Mark it as done.": "Ba hutse kopo ena ka hara app, kahoo o se ke wa hlakola letho. E tshwaye e le e phethilweng.",  // needs a fluent speaker
+    "{n} person asked for their information to be deleted": "Motho ya {n} o kopile hore tlhahisoleseding ya hae e hlakolwe",  // needs a fluent speaker
+    "{n} people asked for their information to be deleted": "Batho ba {n} ba kopile hore tlhahisoleseding ya bona e hlakolwe",  // needs a fluent speaker
     "Only an Administrator can delete their information: ask one to do it here.": "Ke Motsamaisi feela ya ka hlakolang tlhahisoleseding ya bona: kopa e mong a e etse mona.",  // needs a fluent speaker
     "Not everything could be deleted": "Ha se tsohle tse hlakotsweng",  // needs a fluent speaker
     "Not everything could be deleted. What is left comes first:": "Ha se tsohle tse hlakotsweng. Tse setseng di tla pele:",  // needs a fluent speaker
@@ -6064,15 +6132,18 @@ I18n.add('st', {
     "{name} (draft)": "{name} (moralo)",
     "Ask for someone to join": "Kopa hore motho a kene",
     "Not open yet": "Ha e eso bulwe",
-    "The roster coordinator hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.": "Mohokahanyi wa lenane ha a eso bule {month}, kahoo e ke ke ya fetolwa mona. Mo kope haeba ho na le se lokelang ho fetolwa.",
-    "The roster coordinator speaks to them first, and adds them if they say yes.": "Mohokahanyi wa lenane o bua le yena pele, mme o mo kenya haeba a dumela.",
+    "The church office hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.": "Ofisi ya kereke ha e eso bule {month}, kahoo e ke ke ya fetolwa mona. Ba kope haeba ho na le se lokelang ho fetolwa.",   // needs a fluent speaker
+    "The church office speaks to them first, and adds them if they say yes.": "Ofisi ya kereke e bua le yena pele, mme e mo kenya haeba a dumela.",   // needs a fluent speaker
     "Who do you have in mind?": "O nahana mang?",
     "Name and surname": "Lebitso le sefane",
     "For which role?": "Bakeng sa mosebetsi ofe?",
     "A short note for the coordinator": "Molaetsa o mokgutshwane bakeng sa mohokahanyi",
     "Ask the coordinator": "Kopa mohokahanyi",
     "{name} would like {who} to join {role}. Please speak to them first, and add them under Rosters → People and positions if they say yes.": "{name} o ka thabela hore {who} a kene ho {role}. Ka kopo bua le yena pele, mme o mo kenye tlasa Manane → Batho le maemo haeba a dumela.",
-    "The roster coordinator has been asked": "Mohokahanyi wa lenane o kopilwe",
+    "The church office has been asked": "Ofisi ya kereke e kopilwe",   // needs a fluent speaker
+    "The church office has marked this roster ready. Mark your department ready when you are finished.": "Ofisi ya kereke e tshwaile lenane lena e le le loketseng. Tshwaya lefapha la hao e le le loketseng ha o qetile.",   // needs a fluent speaker
+    "You make the {department} roster. You mark it ready; the church office publishes.": "Ke wena ya etsang lenane la {department}. O le tshwaya e le le loketseng; ofisi ya kereke e a le phatlalatsa.",   // needs a fluent speaker
+    "{name} is away on {date}": "{name} ha a yo ka {date}",   // needs a fluent speaker
     "Someone for a department": "Motho bakeng sa lefapha",
     "They have already been welcomed": "Ba se ba amohetswe",
     "{n} scheduled positions prepared": "Dibaka tse {n} di lokisitsoe",

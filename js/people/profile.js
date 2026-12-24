@@ -222,7 +222,7 @@
       ((full || (child && canChildren())) ? '<dt>' + F('Gender') + '</dt><dd>' + (p.gender ? esc(T(p.gender)) : '<span class="muted">' + T('Not recorded') + '</span>') + '</dd>' : '') +
       (full && (p.category === 'Church Partner' || p.partnerSince || p.partnerUpdated) ? '<dt>' + F('Church Partner') + '</dt><dd>' +
         (p.partnerSince ? esc(T('Accepted {date}', { date: H.fmt(p.partnerSince, true) })) : '<span class="muted">' + T('Date accepted not recorded') + '</span>') +
-        (p.partnerUpdated ? '<span class="kv-sub">' + esc(T('Partnership last updated {date}', { date: /^\d{4}$/.test(p.partnerUpdated) ? p.partnerUpdated : H.fmt(p.partnerUpdated, true) })) + '</span>' : '') + '</dd>' : '') +
+        (p.partnerUpdated ? '<span class="kv-sub">' + esc(T('Partnership last updated {date}', { date: /^\d{4}$/.test(p.partnerUpdated) ? p.partnerUpdated : H.fmt(p.partnerUpdated, true) })) + '</span>' : '') + (P.renewedLine ? P.renewedLine(p) : '') + '</dd>' : '') +
       (full && p.attendingSince ? '<dt>' + F('Coming to the church since') + '</dt><dd>' + esc(P.monthYear(p.attendingSince)) + '</dd>' : '') +
       (full && !child ? '<dt>' + F('Marital status') + '</dt><dd>' + (p.maritalStatus ? esc(T(p.maritalStatus)) : '<span class="muted">' + T('Not recorded') + '</span>') + '</dd>' : '') +
       (!child ? coupleLine(p) : '') +

@@ -362,4 +362,63 @@ module.exports = async function (ctx) {
   led['teamPools/tech'] = { people: [], skills: [], away: [], groups: [] }; delete led['skills/kp08sound']; led['serveOffers/stopped8'] = Object.assign({}, rec, { personId: 'p08' });
   s = await session('tim.jacobs@example.com', led); await sleep(s, 600); await s.settle();
   check(!(await s.page.evaluate(() => Store.unmatchedNotes().length + Store.list('messages').filter(m => m.about === 'stopped' || m.about === 'unmatched').length)) && await s.page.evaluate(() => Store.list('teamPools').some(x => x.id === 'tech') && !Store.list('serveStops').length), 'a leader of the department gets no line'); await finish(s);
+
+  /* ---------- 5. a day away on a day already on the published roster (13c, away-already-rostered) ---------- */
+  const sunday = from => { const d = new Date(Date.now() + from * 864e5); while (d.getDay() !== 0) d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+  const D = sunday(3), D2 = sunday(11), D3 = sunday(18);   // two requests; a draft only; nothing
+  const rostered = () => {
+    const d = tidy(seedDocs());
+    Object.keys(d).filter(k => k.startsWith('assignments/')).forEach(k => { d[k].state = 'published'; if (d[k].personId === 'p14') delete d[k]; });
+    Object.assign(d, { 'rosterConfig/main': { draftsOn: true },
+      'services/aw1': { date: D, time: '10:00', slot: '10:00', name: 'Morning service' }, 'services/aw2': { date: D, time: '17:00', slot: '17:00', name: 'Evening service' },
+      'services/aw3': { date: D2, time: '10:00', slot: '10:00', name: 'Morning service' }, 'services/aw4': { date: D3, time: '10:00', slot: '10:00', name: 'Morning service' } });
+    const on = (id, serviceId, state) => { d['assignments/' + id] = { personId: 'p14', positionId: 'door', serviceId, status: 'pending', source: 'manual', state, teamId: 'welcome', periodId: d['services/' + serviceId].date.slice(0, 7) }; };
+    on('aw10', 'aw1', 'published'); on('aw17', 'aw2', 'published'); on('awDraft', 'aw3', 'draft');
+    d['rosterPeriods/' + D2.slice(0, 7)] = { state: 'draft', teams: {} };
+    return d;
+  };
+  const addAway = async (s, day) => { await s.go('home'); await s.go('me/serve'); await s.page.click('#main [data-act="rosters:addaway"] >> nth=0'); await s.page.check('#modal .aw-d[value="' + day + '"]'); await s.page.click('#modal [data-act="rosters:saveaway"]'); await s.settle(); };
+  const tagged = s => s.page.$$eval('#modal .aw-day', els => els.filter(e => { const t = e.querySelector('.tag.warn'); return t && !t.hidden && t.textContent === 'on the roster'; }).map(e => e.querySelector('input').value));
+  const modal = s => s.page.evaluate(() => document.getElementById('modal').textContent);
+
+  s = await session('tim.jacobs@example.com', rostered());
+  await s.go('me/serve'); await s.page.click('#main [data-act="rosters:addaway"] >> nth=0');
+  check(j(await tagged(s)) === j([D]), 'Add days away marks the day they are already rostered on, and not a day with only a draft place');
+  await s.page.click('#modal [data-act="hub:close"] >> nth=0');
+  await addAway(s, D2);
+  check(!(await modal(s)) && (await toast(s)).includes('1 away date saved – you won’t be asked on those days'), 'a day with only a draft place: the plain toast, and nothing about the draft');
+  await addAway(s, D);
+  let win = await modal(s);
+  check(win.includes('You are already on the roster on one of these days') && win.includes('Days away stop new requests. These ones stay until you answer.') && win.includes('I’ll still come') && !win.includes('away date saved'), 'a day already on the published roster: a window says so');
+  const rows = await s.page.$$eval('#modal .aw-on .item', els => els.map(e => e.textContent));
+  check(rows.length === 2 && /Door/.test(rows[0]) && /10:00 · Morning service/.test(rows[0]) && /17:00 · Evening service/.test(rows[1]) && !!(await s.page.$('#modal [data-act="rosters:reply"][data-id="aw10"]')), '…one line for each position, with its date, time and service, and I can’t make it');
+  docs = await s.docsNow();
+  check(docs['assignments/aw10'].status === 'pending' && docs['assignments/aw17'].status === 'pending', '…and nothing is taken off by itself');
+  await s.page.click('#modal [data-act="rosters:reply"][data-id="aw10"]');
+  check((await modal(s)).includes('Can’t make it?'), '…I can’t make it opens the Can’t make it? window for that one');
+  await s.page.click('#modal [data-act="rosters:declinego"], #modal [data-act="rosters:asknext"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/aw10'].status === 'declined' && docs['assignments/aw17'].status === 'pending' && Object.values(docs).some(m => m.roster === 'declined' && (m.turns || []).includes('aw10')), '…Send declines it the usual way, and the leader and the office hear');
+  check(await s.page.locator('#modal .aw-on .item').count() === 1 && !!(await s.page.$('#modal [data-act="rosters:reply"][data-id="aw17"]')), '…then the window comes back with the one still to answer');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle(); docs = await s.docsNow();
+  check(!(await modal(s)) && docs['assignments/aw17'].status === 'pending', '“I’ll still come” closes it and the place stays');
+  await s.go('me/serve'); await s.page.click('#main [data-act="rosters:reply"][data-id="aw17"][data-s="declined"] >> nth=0');
+  await s.page.click('#modal [data-act="rosters:declinego"], #modal [data-act="rosters:asknext"]'); await s.settle();
+  check(!(await modal(s)), 'I can’t make it from the page itself does not bring that window back');
+  await finish(s);
+
+  // The church office: the Please check line names the date and the time; the tag follows the person chosen
+  const off = rostered(); delete off['assignments/awDraft']; delete off['rosterPeriods/' + D2.slice(0, 7)]; off['blockouts/awB'] = { personId: 'p14', from: D, to: D, reason: 'Away' };
+  s = await session('linda.pillay@example.com', off);
+  await s.go('rosters'); await s.page.waitForSelector('.ro-check');
+  const said5 = (await s.page.$$eval('.ro-check li', els => els.map(e => e.textContent))).filter(t => /Tim Jacobs is away/.test(t));
+  const when = await s.page.evaluate(d => Hub.fmt(d), D);
+  check(said5.length === 2 && said5[0].startsWith(when + ', 10:00: ') && said5[1].startsWith(when + ', 17:00: '), 'Please check names the date and the time, so two services on a day are two lines: ' + j(said5));
+  await s.go('rosters/away'); await s.page.click('#main [data-act="rosters:addaway"] >> nth=0');
+  await s.page.selectOption('#aw-p', 'p14');
+  const forTim = await tagged(s);
+  await s.page.selectOption('#aw-p', 'p19');
+  check(j(forTim) === j([D]) && !(await tagged(s)).includes(D), 'the office’s “on the roster” mark follows the person chosen');
+  await s.page.selectOption('#aw-p', 'p14'); await s.page.check('#modal .aw-d[value="' + D3 + '"]'); await s.page.click('#modal [data-act="rosters:saveaway"]'); await s.settle();
+  check(!(await modal(s)) && (await toast(s)).includes('1 away date saved – they won’t be asked on those days'), 'for someone else the toast says “they”');
+  await finish(s);
 };

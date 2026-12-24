@@ -352,6 +352,8 @@ module.exports = async function (ctx) {
   check((await s.text()).includes('You’re learning with Clare'), 'a trainee’s turn says who they are learning with');
   await s.go('me');
   await tap1('.soon-all [data-act="rosters:addaway"]'); await s.page.locator('.aw-d').first().check(); taps++; await tap1('[data-act="rosters:saveaway"]'); budget(3, 'add days away');
+  // away-already-rostered: where that day already has a published place, a window says so instead of the toast; "I'll still come" closes it
+  if (await s.page.$('#modal .aw-on')) await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   await s.go('me');
   await tap1('.soon-all a[href="#/serve"]');
   check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Join' && (await s.page.textContent('.serve-card[data-role="ss"]')).includes('Child-protection check first') && !(await s.text()).includes('You choose how often'), 'an open role says Join; a role with a check says so');

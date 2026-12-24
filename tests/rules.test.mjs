@@ -521,6 +521,27 @@ await t('family details: people ask for changes; only Administrators check and m
   await can(db.member.doc('detailChanges/d14').delete());                                                // withdraw
   await cannot(db.member.doc('detailChanges/d15').delete());
 });
+// js/my-privacy.js: the id says what it is ('del_' + the person's id); nothing in it deletes anything
+await t('asking to be deleted (del_…): a person makes, reads and withdraws their own; only who checks changes reads and answers it', async () => {
+  const ask = { personId: 'p14', note: 'I am moving away', status: 'waiting', createdAt: 'x', updatedAt: 'x' };
+  await can(db.member.doc('detailChanges/del_p14').set(ask));
+  await can(read(db.member, 'detailChanges/del_p14'));
+  await can(list(db.member.collection('detailChanges').where('personId', '==', 'p14')));
+  await cannot(db.member.doc('detailChanges/del_p15').set(Object.assign({}, ask, { personId: 'p15' })));   // not for somebody else
+  await cannot(db.member.doc('detailChanges/del_p14').update({ status: 'checked' }));                      // never "Received" by their own hand
+  for (const who of ['attendee', 'pastor', 'rosters', 'kids']) {
+    await cannot(read(db[who], 'detailChanges/del_p14')); await cannot(list(db[who].collection('detailChanges')));   // nobody else sees who asked
+    await cannot(db[who].doc('detailChanges/del_p14').delete());
+  }
+  await cannot(db.member.doc('people/p14').delete());                                                      // asking gives no right to delete
+  await can(read(db.admin, 'detailChanges/del_p14')); await can(list(db.admin.collection('detailChanges')));
+  await can(db.admin.doc('detailChanges/del_p14').update({ status: 'checked', updatedAt: 'y' }));          // logged: "Received"
+  await can(db.admin.doc('dsr/del_p14_1').set({ personId: 'p14', kind: 'Deletion', received: '2026-12-24', due: '2027-01-23', status: 'Open', notes: 'I am moving away', asked: 'x' }));
+  await cannot(read(db.member, 'dsr/del_p14_1'));
+  await can(db.member.doc('detailChanges/del_p14').delete());                                              // withdrawn, also once received
+  await can(db.member.doc('detailChanges/del_p14').set(ask));                                              // … and asked again
+  await can(db.admin.doc('detailChanges/del_p14').delete()); await can(db.admin.doc('dsr/del_p14_1').delete());
+});
 await t('contacts (address and spouse for staff and leaders): only staff read them', async () => {
   await can(db.member.doc('contacts/p14').set({ shareAddress: '1 Oak St', shareSpouse: 'Clare Jacobs' }));
   await cannot(db.member.doc('contacts/p14').set({ shareAddress: '1 Oak St', mobile: '082' }));
@@ -1295,6 +1316,12 @@ await t('shared sign-in: each person’s own record, serving and messages (the o
   await can(couple.doc('messages/ms31').update({ readBy: ['p01', 'p31'] }));
   await can(list(couple.collection('careGroups').where('memberIds', 'array-contains', 'p31')));
   await can(list(couple.collection('careGroups/cg31/share')));
+});
+await t('shared sign-in: asking to be deleted, for the people on it and nobody else', async () => {
+  const ask = pid => ({ personId: pid, note: '', status: 'waiting', createdAt: 'x', updatedAt: 'x' });
+  await can(couple.doc('detailChanges/del_p30').set(ask('p30'))); await can(couple.doc('detailChanges/del_p31').set(ask('p31')));
+  await can(read(couple, 'detailChanges/del_p31')); await cannot(couple.doc('detailChanges/del_p15').set(ask('p15')));
+  await can(couple.doc('detailChanges/del_p30').delete()); await can(couple.doc('detailChanges/del_p31').delete());
 });
 await t('shared sign-in: what either person’s role allows (Children’s ministry: medical notes), nothing more', async () => {
   await can(read(couple, 'medical/p12'));
@@ -2118,6 +2145,13 @@ await t('deleted-record notes: only with a real delete, only list and id, read o
   await can(del(db.rosters, 'skills/sk-at'));                                // deleted with its note in one write
   await can(del(db.pastor, 'officeNotes/p14'));
   await can(del(db.rosters, 'teams/tm-at'));
+  // A person's own "no" to the directory on a phone that isn't given these lists (js/store.js outUnseen): their own entry with its note –
+  // an attendee too, who may read neither the directory nor the staff's notes – and never someone else's
+  await env.withSecurityRulesDisabled(async c => {
+    for (const l of ['directory', 'names', 'contacts']) await RAW.set.call(c.firestore().doc(l + '/p16'), l === 'contacts' ? { shareAddress: '1 Oak St' } : { firstName: 'Hope', lastName: 'Visitor', preferredName: '' });
+  });
+  for (const l of ['directory', 'names', 'contacts']) { await cannot(del(db.member, l + '/p16')); await can(del(db.attendee, l + '/p16')); }
+  await cannot(read(db.attendee, 'goneStaff/contacts~p16')); await can(read(db.rosters, 'goneStaff/contacts~p16'));
   await cannot(RAW.set.call(db.rosters.doc('gone/officeNotes~p14'), { c: 'officeNotes', id: 'p14', _at: stampNow() }));   // not in the public place
   // Who reads which place
   await can(read(db.attendee, 'gone/teams~tm-at')); await can(list(db.member.collection('gone')));

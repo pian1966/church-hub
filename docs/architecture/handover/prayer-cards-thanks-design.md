@@ -1,7 +1,7 @@
 # Sharing answers to prayer with the churches that prayed – the design
 
 Step 6, `prayer-cards-thanks-design`. Written by the Architect (Claude Fable 5.2, effort high) on 24 Dec 2026.
-**Design only: nothing is built, and no rules, code or tests were changed.** Checked against `main` at `e7ed283c` (app 0.164.0).
+**Design only: nothing is built, and no rules, code or tests were changed.** Checked against `main` at `21435358` (app 0.164.0).
 It fills in the outline in section 11 of `prayer-cards-office-design.md` ("the office design" below) and replaces it.
 
 Where a choice had to be made, the safest answer was taken and is listed in section 12 as a yes-or-no question with a
@@ -718,7 +718,7 @@ first answer is shared. It costs nothing while the circle is off (the robot does
 - an Administrator on an older copy may be the one whose app fetches the week's card that day. So an up-to-date Administrator's
   app fetches once more that day when `settings/circle.tOn` is not today: one extra office read a day, only while a church still
   has an Administrator on an older copy;
-- **the builder must confirm** around `js/store.js` line 5605 that `settings/circleThanks` is handled as a record of its own (as
+- **the builder must confirm** in `js/store.js` (search for "records of their own") that `settings/circleThanks` is handled as a record of its own (as
   `prayerCards` and `circle` are) and is never merged into the church's settings.
 
 ---
@@ -751,7 +751,7 @@ You are the Senior builder for Church & Trellis (repository pian1966/church-hub)
 
 Repository: Call add_repo for owner pian1966, repo church-hub, with access "push". Work on the branch prayer-cards-thanks-data from the latest main (check it is up to date first).
 
-Read, in this order: CLAUDE.md (it wins over this prompt on versions, the changelog, What's new and the roadmap); docs/architecture/RISKS.md; docs/architecture/handover/prayer-cards-thanks-design.md from start to finish – it is the design you are building; its sections 4 to 8, 10, 11, 14 and 15 are your specification, and section 12 holds the owner's decisions (follow the document if it differs from this prompt). Then docs/architecture/handover/prayer-cards-office-design.md sections 4 to 9; office/firestore.rules; office/circle-rules.js; robot/office.js; js/office.js; js/coffee.js from "Answers to prayer" to the end; in js/store.js the block from "The prayer circle through Church & Trellis's office" to circleNow, and the place near line 5605 where settings records of their own are named; tests/office-rules.test.mjs, tests/circle-rules.test.js, tests/office-robot.test.js, the office stand-in in tests/fake-firebase.js and the prayer card checks in tests/app/support.js; "Prayer cards" and "The prayer circle" in docs/POPIA.md. In the Church Hub project read claude/prayer-cards-status.md.
+Read, in this order: CLAUDE.md (it wins over this prompt on versions, the changelog, What's new and the roadmap); docs/architecture/RISKS.md; docs/architecture/handover/prayer-cards-thanks-design.md from start to finish – it is the design you are building; its sections 4 to 8, 10, 11, 14 and 15 are your specification, and section 12 holds the owner's decisions (follow the document if it differs from this prompt). Then docs/architecture/handover/prayer-cards-office-design.md sections 4 to 9; office/firestore.rules; office/circle-rules.js; robot/office.js; js/office.js; js/coffee.js from "Answers to prayer" to the end; in js/store.js the block from "The prayer circle through Church & Trellis's office" to circleNow, and the place where settings records of their own are named (search for "records of their own"); tests/office-rules.test.mjs, tests/circle-rules.test.js, tests/office-robot.test.js, the office stand-in in tests/fake-firebase.js and the prayer card checks in tests/app/support.js; "Prayer cards" and "The prayer circle" in docs/POPIA.md. In the Church Hub project read claude/prayer-cards-status.md.
 
 What is there: twice a year a church records which of its prayer points were answered, in its own settings/prayerCards.cards[day].review.points[i] = { state, thanks, share: false }. Nothing leaves the church. The office robot keeps, in rounds/{projectId}.seen, only the last Monday each card was shown to each church.
 
@@ -771,13 +771,13 @@ Build, with the tests of the design's section 14 for each part:
 
 5. js/office.js: sendThanks(pid, d) (always the whole record, with wait: true and the server's time), thanksStatus(pid, v, i) (the record or null; a refusal for a record that is not there counts as gone), thanksBack(pid, v, i). Still only through firebase.app('office').
 
-6. js/store.js (pull request 662 also changed this file: start from the latest main):
+6. js/store.js:
    - cardSend also adds the card's day to settings/prayerCards.sent.vs (the newest 40).
    - cardReview gives, for each item, what the screen needs to offer the tick: whether it may be ticked and, if not, why (section 5.1), whether it is ticked, and where it stands. cardReviewSave takes share for each answer and refuses a fourth tick and a tick the rules of 5.1 and 5.2 don't allow.
    - thanksSend(): for the registered account signed in to the office – sends every ticked answer that was not sent or has changed, takes back every sent answer that is no longer ticked, then writes sent in the church's own record. thanksBack(day, i) for one answer. thanksStatus(): at most once a day and once a session, only where the registered account is signed in; copies went and n into the church's own record when it sees them.
    - the mending look (design section 15): when the registered person opens the answers (cardReview on their device, once a visit), ask the office about each request of the round that has no sent. One found there that is not ticked is taken back; one found there that is ticked, with the same words, only gets its sent written (never sent again: it would wait twice). This also mends a Send that failed half-way.
    - circleFetch also keeps settings/circleThanks, settings/church.thanksAt and settings/circle.tOn (design 4.2 and 15, "Older copies"), with the same single office read. thanksNow(): for every role, read only when thanksAt moved and never while it is empty; synchronous like circleNow.
-   - settings/circleThanks is a record of its own, never merged into the church's settings (near line 5605).
+   - settings/circleThanks is a record of its own, never merged into the church's settings (search for "records of their own").
    - Nothing here talks to the office while THANKS_LIVE or CIRCLE_LIVE is false. Members' phones never call the office. Audit lines say only that an answer was shared or taken back – never its words.
    - The stand-in office in tests/fake-firebase.js learns thanks/; tests/app/support.js proves the design's "The app" list as far as it needs no screen (switch both switches on in the page, as the existing tests do for CIRCLE_LIVE).
 

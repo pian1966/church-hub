@@ -43,8 +43,8 @@ Yes – ask the church's Information Officer (their name is in the privacy notic
 answer within the time the law allows. They can export everything about you, correct it, or delete it.
 
 If it is deleted, your details go from every list. Some things stay, most of them without your name: past rosters, leave and library
-loans. The church must keep some records as they are: petty cash, the audit log, minutes and contracts, and what a pastor holds to
-protect someone. Messages you sent stay too, for now with your name.
+loans. The church must keep some records as they are: petty cash, the audit log, minutes and contracts, and what protects someone:
+what a pastor holds, or an instruction about who must not collect a child. Messages you sent stay too, for now with your name.
 
 ## Who gives consent for a child?
 For: Everyone, Children's ministry
@@ -60,14 +60,14 @@ parent or guardian). If **Record that they agreed** appears in Settings, it reco
 Church Partners, who agreed when they became Church Partners.
 
 ## What is on the Privacy page?
-For: Administrators
+For: Administrators, Pastors
 Also asked: POPIA checklist. Information Officer. Audit log.
 
-**Privacy** (Administrators only):
+**Privacy** (Administrators, and Pastors the church gave the Privacy tick):
 - **Overview** – a checklist (Information Officer registered, everyone has recorded consent, children's medical notes have
   guardian consent…) and the **Privacy notice** to write and save.
 - **Requests** – **Log a request** (access, correction, deletion, objection), then **Export their data**, **Delete their
-  information** and **Mark done**. Overdue requests are flagged.
+  information** (only an Administrator) and **Mark done**. Overdue requests are flagged.
 - **Retention** – **How long we keep information**, and people who have left or died who are due for review.
 - **Breaches** – **Record an incident**: what happened, who was affected, and when the regulator and people affected were
   told.
@@ -75,19 +75,25 @@ Also asked: POPIA checklist. Information Officer. Audit log.
 
 ## How do I delete someone's information, and what stays?
 For: Administrators
-Also asked: Deletion request. Erase a person. Someone wants to be forgotten. Still to do by hand.
+Also asked: Deletion request. Erase a person. Someone wants to be forgotten. Still to do by hand. Run the deletion again. Who may delete someone's information?
+
+Only an Administrator can do this. A Pastor who may open Privacy can log the request and mark it as done.
 
 1. **Privacy → Requests → Log a request**, and choose **Deletion**.
 2. Read any line under their name. For someone on the staff: employment records must be kept for some years, so check with whoever does
    the church's books first. If library items are still out in their name, ask for them back first.
-3. Tap **Delete their information** twice. This can't be undone.
+3. Tap **Delete their information** twice. This can't be undone. It also clears your Undo list, so a change you made just before can't be undone either.
 4. Do what the **Still to do by hand** window lists, then tap **Mark done**. Usually: remove their sign-in account in Firebase
    (Authentication → Users), and destroy paper copies and downloads. If other people are the keepers or event organisers, ask them to
-   remove the person's notices and sign-ups.
+   remove the person's notices and sign-ups. If the person had a job in Settings (keeper, librarian, event organiser), choose someone else.
+
+If the window says **Not everything could be deleted**, it names what is left. Tap **Run the deletion again**, there or on the request
+before you mark it as done. It takes nothing of anyone else. Do the same if you switched on a part of the app that was off.
 
 Their details, consents, days away, coming places on the roster, notices and listings go, and they are taken out of every group and
 off the lists of coming events. Past rosters, leave and library loans stay as **Deleted person**. Petty cash, the audit log, Archive
-documents and what a pastor holds for safeguarding stay as recorded. Messages they sent stay with their name: delete one under
+documents and what a pastor holds for safeguarding stay as recorded. An instruction that they must
+not collect a child stays with their name; Children's ministry removes it on the child's page when it is no longer needed. Messages they sent stay with their name: delete one under
 **Messages** if needed.
 
 ## A printed list with phone numbers was lost. What do I do?

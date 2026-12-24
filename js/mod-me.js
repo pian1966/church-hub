@@ -177,16 +177,22 @@
     var name = p ? H.name(p) : c ? c.n : '';
     return '<small class="learning">' + esc(name ? T('You’re learning with {name}.', { name: name }) : T('You’re learning this role.')) + '</small>';
   }
+  /** The way to the plan of a service I serve at, once it was sent (Service plan, js/mod-order.js; not when I said no, or it is cancelled). */
+  function planLink(a) {
+    var s = service(a.serviceId);
+    if (!H.isOn('order') || !H.can('order.view') || a.status === 'declined' || RosterCore.isCancelled(s) || Order.state(s) !== 'ready') return '';
+    return '<span class="me-offer"><a class="btn small me-plan" href="#/order/' + encodeURIComponent(s.id) + '">' + T('Service plan') + '</a></span>';
+  }
   function turnWhen(a) { var s = service(a.serviceId); return H.fmt(s.date, true) + ', ' + s.time + ' · ' + s.name; }
   function answerBtn(a, to, cls, label) { return '<button class="' + cls + '" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="' + to + '">' + label + '</button>'; }
   function answerCard() {
     var list = cardTurns(); if (!list.length) return '';
     var a = list[0], s = service(a.serviceId), p = pos(a.positionId), tm = p && team(p.teamId), month = H.mon()[LeaveCore.parse(s.date).getMonth()];
     return '<section class="panel answer-card svc-tint" style="' + RosterServices.svcStyle(s) + '"><h2>' + T('Can you serve?') + '</h2>' +
-      '<p class="answer-what"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b>' + (tm ? ' <span class="muted">' + esc(tm.name) + '</span>' : '') + TeamsUI.withLine(a) + '<br>' + esc(turnWhen(a)) + '</p>' + learnLine(a) +
+      '<p class="answer-what"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b>' + (tm ? ' <span class="muted">' + esc(tm.name) + '</span>' : '') + TeamsUI.withLine(a) + '<br>' + esc(turnWhen(a)) + '</p>' + learnLine(a) + planLink(a) +
       '<div class="btns answer-btns">' + answerBtn(a, 'accepted', 'btn primary', T('Yes')) + answerBtn(a, 'declined', 'btn', T('I can’t make it')) + '</div>' + (window.RosterHelpers ? RosterHelpers.crewCard(a) : '') +
       (list.length > 1 ? '<div class="answer-more"><p class="muted">' + T('Also waiting in {month}', { month: esc(month) }) + '</p>' + list.slice(1).map(function (b) {
-        return '<div class="answer-row"><span><b>' + esc((pos(b.positionId) || {}).name || '') + '</b> <small>' + esc(turnWhen(b)) + '</small>' + learnLine(b) + '</span>' + answerBtn(b, 'declined', 'link', T('I can’t make it')) + '</div>';
+        return '<div class="answer-row"><span><b>' + esc((pos(b.positionId) || {}).name || '') + '</b> <small>' + esc(turnWhen(b)) + '</small>' + learnLine(b) + planLink(b) + '</span>' + answerBtn(b, 'declined', 'link', T('I can’t make it')) + '</div>';
       }).join('') + '<button class="btn" data-act="me:yesall">' + esc(T('Yes to all in {month}', { month: month })) + '</button><p class="hint">' + esc(T('Answers your requests in {month} only.', { month: month })) + '</p></div>' : '') + '</section>';
   }
   /** One calm note when an offer was answered "Not now", with what they wrote. */
@@ -240,7 +246,7 @@
       (rest.length || passed.length ? '<div class="list">' + rest.map(function (a) {
         var s = service(a.serviceId), x = slotOfTurn(s), p = pos(a.positionId), d = LeaveCore.parse(s.date);
         return '<div class="item svc-tint turn" style="' + RosterServices.svcStyle(s) + '"><span class="me-cal" aria-hidden="true"><b>' + d.getDate() + '</b>' + esc(H.mon()[d.getMonth()]) + '</span>' +
-          '<span class="grow"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + TeamsUI.withLine(a) + learnLine(a) + '</span>' +
+          '<span class="grow"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + TeamsUI.withLine(a) + learnLine(a) + planLink(a) + '</span>' +
           (RosterCore.isCancelled(s) ? '<span class="tag grey" title="' + esc(s.cancelReason || T('The service is not taking place this Sunday')) + '">' + T('Cancelled') + '</span>' :
             a.status === 'pending' ? '<span class="btns">' + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + answerBtn(a, 'accepted', 'btn small ok', T('Yes')) + '</span>' :
             '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + (a.status === 'accepted' ? T('Accepted') : T('You can’t make it')) + '</span>') +

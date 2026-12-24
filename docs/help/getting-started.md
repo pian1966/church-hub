@@ -150,7 +150,7 @@ For: Everyone
 Also asked: Can I use Church & Trellis in Afrikaans / isiZulu / isiXhosa / another language?
 
 Use the **globe** drop-down: on a computer at the bottom of the menu on the left, on a phone under **All apps**, and on the
-sign-in screen. UK English, Afrikaans, isiZulu and isiXhosa are built in, with 19 more languages to choose from (including
+sign-in screen. UK English, Afrikaans, isiZulu and isiXhosa are built in, with 22 more languages to choose from (including
 US English). The choice
 is kept on that device. Some screens for staff stay in English for now. See also [translations.md](translations.md).
 
@@ -197,8 +197,8 @@ Home is the first page you see, and it is different for each person, because it 
 - **What's new** – a short line for each change in Church & Trellis that you would notice. You only see the ones that concern
   you, so an Administrator and a member see different lists.
 - **Did you know?** – a tip about something useful you may not have found yet, chosen for what you can do. It changes each time you sign in.
-- Your **apps** as cards (for example **Rosters**, **Messages**, **Library**), and – if your church has it – the **prayer card** of
-  another church to pray for this week and the latest notices from the **Community board**.
+- Your **apps** as cards (for example **Rosters**, **Messages**, **Library**), and – if your church has it – the latest notices
+  from the **Community board**. A **prayer card** of another church to pray for does not show yet: the prayer circle is not open.
 
 If something you expect isn't on Home, the part of Church & Trellis may be switched off, or your access doesn't include it –
 see **Why can't I see a page or button that someone else can?** below.
@@ -278,7 +278,7 @@ Also asked: Glossary. What is a Church Partner? What is an attendee? What is a k
 - **Children's ministry** – sees children, their guardians and medical notes.
 - **Basic access** – everyone else who signs in: you see your own details, serving and leave.
 - **Church Partner** – an adult who has agreed to be in the church directory. Church Partners see the church directory and can use more of Church & Trellis.
-- **Attendee** – someone who comes to church but isn't a Church Partner yet. The church decides what attendees may do (**Settings → Attendees**).
+- **Attendee** – someone who comes to church but isn't a Church Partner yet. The church decides what attendees may do (**Settings → Access and roles → Attendees**).
 - **Keeper** – a person who checks every notice on the **Community board** and every listing on the **Marketplace** before it shows.
 - **Carer** – looks after a **Care Group**. **Midweek Group leader** – leads a Bible study or life group.
 - **Event organiser** – may put up events and see who signed up.

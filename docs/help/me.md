@@ -184,8 +184,10 @@ Also asked: Join the church. Become a member. Membership. Vote at church meeting
 
 On your **Me** page, under **Become a Church Partner**, read what the church asks of its Church Partners (the Rector or
 church office writes this, or links to a document), then tap **Apply to become a Church Partner**. Your details are filled
-in from **My details** – correct anything there first. The church office gets a message, and your Me page shows that your
-application is waiting for a reply. You need to be 18 or older. Becoming a Church Partner means agreeing to be in the
+in from **My details** – correct anything there first. The church office gets a message, and your Me page shows when you
+sent it. The Council and the church secretary are told your name and that you applied, never your answers. To change or stop
+your application, speak to the church office. When you are accepted you get a message, and your Me page says so until you have
+received your certificate and for 30 days after. You need to be 18 or older. Becoming a Church Partner means agreeing to be in the
 church directory.
 
 ## How do I choose how I am reminded about serving?

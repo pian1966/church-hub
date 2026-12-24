@@ -23,7 +23,7 @@ Also asked: Answer a message. Reply privately.
 
 Yes – tap **Reply** on the message. Your reply goes privately to the person who sent it, and only they see it (not the
 whole group). People who aren't Church Partners yet can always reply to a minister; whether they can reply to other
-messages is up to the church (**Settings → Attendees**). A librarian can always reply to a message sent to the librarians.
+messages is up to the church (**Settings → Access and roles → Attendees**). A librarian can always reply to a message sent to the librarians.
 
 ## Who can send messages?
 For: Everyone
@@ -39,7 +39,7 @@ Also asked: Why can't I write a message? Can I message the minister?
   the screen says who before you send it, and if there is nobody to send it with, the app asks you to speak to a parent or a
   leader instead.
 
-For people who aren't Church Partners yet (attendees), the church decides under **Settings → Attendees** whether they may
+For people who aren't Church Partners yet (attendees), the church decides under **Settings → Access and roles → Attendees** whether they may
 write to the Office, the ministers and their Midweek Group leaders, and whether they may reply to any message. Whatever is
 ticked there, attendees can always:
 - write to the **Librarians**;

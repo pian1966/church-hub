@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin"],
+  "app": "settings",
+  "btn": ["Settings", "Apps", "Service plan"],
+  "text": {
+    "en": "New: <b>Service plan</b>, to plan each service, send it to the people serving and print it. Switch it on in <b>Settings → Apps</b>.",
+    "af": "Nuut: <b>Diensplan</b>, om elke diens te beplan, dit aan die mense wat dien te stuur en dit te druk. Skakel dit aan by <b>Instellings → Dele</b>.",
+    "zu": "Okusha: <b>Uhlelo lwenkonzo</b>, ukuhlela inkonzo ngayinye, uyithumele kwabakhonzayo, uyiphrinte. Luvule ku-<b>Izilungiselelo → Izingxenye</b>.",
+    "xh": "Okutsha: <b>Isicwangciso senkonzo</b>, ukucwangcisa inkonzo nganye, uyithumele kwabakhonzayo, uyiprinte. Siqalise ku-<b>Iisetingi → Amacandelo</b>.",
+    "st": "E ntjha: <b>Moralo wa tshebeletso</b>, ho rera tshebeletso ka nngwe, o e romele ho ba sebeletsang, mme o e hatise. E bulele ho <b>Disetting → Dikarolo</b>."
+  }
+}

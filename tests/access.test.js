@@ -116,7 +116,9 @@ ok(A.jobHolders('pettyKeepers', 'petty', { rosterExtra: ['s'] }, people).join() 
 ok(A.allows('petty.keep', who('partner', 's')) && !A.allows('petty.keep', who('admin', 'a')) && A.allows('petty.use', who('rosters', 'x')) && !A.allows('petty.use', who('partner', 'm')),
   'petty cash: the Keeper keeps; staff use it; other Church Partners don’t');
 ok(A.apps().some(a => a[0] === 'petty') && A.PARTS.find(p => p.id === 'petty').optIn, 'Petty cash is offered in Settings → Apps (off until switched on)');
-ok(A.apps().some(a => a[0] === 'board') && A.apps().some(a => a[0] === 'market') && A.apps().some(a => a[0] === 'events') && A.apps().length === A.APPS.length + 7, 'Settings → Apps offers the Community board, the Marketplace, Events and Pastoral care (off until switched on)');
+ok(A.apps().some(a => a[0] === 'board') && A.apps().some(a => a[0] === 'market') && A.apps().some(a => a[0] === 'events') && A.apps().length === A.APPS.length + 8, 'Settings → Apps offers the Community board, the Marketplace, Events, Pastoral care and the Service plan (off until switched on)');
+ok(A.PARTS.find(p => p.id === 'order').optIn && ['admin', 'pastor', 'rosters', 'kids', 'partner', 'attendee'].every(k => A.allows('order.view', who(k))) && /rosters,order$/.test(String(A.MENU.find(m => m.id === 'family').apps)),
+  'Service plan: off until switched on, everyone may open it, and it sits straight after Rosters');
 ok(['admin', 'pastor', 'rosters', 'kids', 'partner', 'attendee'].every(k => A.allows('events.view', who(k))) && !A.allows('events.organise', who('partner', 'x')) && !A.allows('events.organise', who('attendee', 's')),
   'Events: everyone sees them (attendees only those for everyone); organising is a job');
 ok(A.jobHolders('organisers', 'events', { rosterExtra: ['s'] }, [{ id: 'a', appRole: 'admin' }, { id: 'p', appRole: 'pastor' }, { id: 's' }, { id: 'm', appRole: 'member' }]).join() === 'a,p,s'

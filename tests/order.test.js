@@ -41,9 +41,9 @@ ok(O.starter(true)[0].id !== O.starter(true)[0].id, 'with ids of its own each ti
 const funeral = svc('2026-12-05', { id: 'f', special: true, order: items, pattern: true });
 ok(from(svc('2026-12-06'), [funeral]) === null, 'a funeral held like the 10am is no pattern for Sunday');
 ok(from(svc('2026-12-24', { special: true }), list) === '2026-10-04' && from(svc('2026-12-24', { special: true }), [funeral]) === 'f', 'a special service like the 10am may start from the 10am’s, or from one like itself');
-const full = [{ id: 'q', k: 'song', t: 'Opening song', m: 4, song: 's1', key: 'G', ref: 'Ps 1', note: 'n', pos: 'pos-singers', team: true }, { id: 'q2', k: 'sermon', t: '', m: 20, who: 'p01' }, { id: 'q3', k: 'other', name: 'Bishop' }];
+const full = [{ id: 'q', k: 'song', t: 'Amazing Grace', m: 4, song: 's1', key: 'G', ref: 'Ps 1', note: 'n', pos: 'pos-singers', team: true }, { id: 'q2', k: 'sermon', t: 'The lost sheep', m: 20, who: 'p01' }, { id: 'q3', k: 'other', t: 'Team prayer', name: 'Bishop' }];
 const again = O.startFrom(svc('2026-12-13'), [svc('2026-11-15', { order: full })], {}).items;
-ok(same(again.map(x => Object.assign({}, x, { id: 0 })), [{ id: 0, k: 'song', t: 'Opening song', m: 4, pos: 'pos-singers', team: true }, { id: 0, k: 'sermon', t: '', m: 20 }, { id: 0, k: 'other', t: '', m: 0 }]), 'kind, title, minutes, position and team stay; song, key, passage, note, person and name are emptied');
+ok(same(again.map(x => Object.assign({}, x, { id: 0 })), [{ id: 0, k: 'song', t: '', m: 4, pos: 'pos-singers', team: true }, { id: 0, k: 'sermon', t: '', m: 20 }, { id: 0, k: 'other', t: 'Team prayer', m: 0 }]), 'kind, title, minutes, position and team stay; song, key, passage, note, person and name are emptied, and so are a song’s and the sermon’s titles');
 ok(again.every(x => !['q', 'q2', 'q3'].includes(x.id)), 'and the ids are new');
 
 console.log('Times');

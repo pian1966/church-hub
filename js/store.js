@@ -3626,7 +3626,7 @@ var Store = (function () {
       var sure = true;   // Firestore answers from the device's copy when it can't reach the database
       var ask = function (t) {
         var q = fs.collection(t);
-        q = since[t] ? q.where('_at', '>', fb.firestore.Timestamp.fromMillis(since[t])) : q.limit(1);
+        q = since[t] ? q.where('_at', '>', fb.firestore.Timestamp.fromMillis(since[t])) : q.orderBy('_at', 'desc').limit(1);   // no list needs it: only its newest note, one read (goneUpTo)
         return q.get().then(function (snap) { if (fromCopy(snap)) sure = false; took(t, size(snap)); return snap.docs.map(function (d) { return d.data() || {}; }); });
       };
       // The public place always (it tells us the newer rules are in place); the others only when a list of theirs is opened this way

@@ -1909,7 +1909,7 @@ service cloud.firestore {
       function bookGone(bid) { return !existsAfter(pettyRef('books', bid)); }
       // The writer: an adult on the active list, under their own full name as their record has it (a missing record fails)
       // Saved now, under the writer's own name
-      function writtenNow(pid) { return request.resource.data.at == request.time && okWriter(pid, request.resource.data.name); }
+      function writtenNow(pid) { return nd().at == request.time && okWriter(pid, nd().name); }
       function okWriter(pid, name) {
         let p = get(personRef(pid)).data;
         let first = p.get('preferredName', '') != '' ? p.preferredName : p.get('firstName', '');
@@ -1938,31 +1938,31 @@ service cloud.firestore {
       allow read: if (anyone() && resource.data.hidden == false && seesNames())
         || mineOld() || librarian() || may('people');
 
-      allow create: if mineNew() && okReview(request.resource.data)
-        && request.resource.data.hidden == false
-        && !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
-        && writtenNow(request.resource.data.personId)
-        && rec('books', request.resource.data.bookId).get('removed', '') == '';
+      allow create: if mineNew() && okReview(nd())
+        && nd().hidden == false
+        && !nd().keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
+        && writtenNow(nd().personId)
+        && rec('books', nd().bookId).get('removed', '') == '';
 
       // The writer: stars and words only (and their name back, if they had left and are back). A hidden review stays hidden.
-      allow update: if mineOld() && okReview(request.resource.data)
+      allow update: if mineOld() && okReview(nd())
         && changed().hasOnly(['stars', 'text', 'name', 'notice', 'at', 'former'])
-        && !('former' in request.resource.data)
+        && !('former' in nd())
         && writtenNow(resource.data.personId);
 
       // A librarian: hide, or show again - nothing else
       allow update: if librarian()
         && changed().hasOnly(['hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy'])
-        && request.resource.data.hidden is bool
-        && (request.resource.data.hidden
-          ? (isMe(request.resource.data.get('hiddenBy', '')) && request.resource.data.get('hiddenAt', null) == request.time
+        && nd().hidden is bool
+        && (nd().hidden
+          ? (isMe(nd().get('hiddenBy', '')) && nd().get('hiddenAt', null) == request.time
             && okNewStr('hiddenWhy', 200))
-          : !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy']));
+          : !nd().keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy']));
 
       // The writer has left or died: the name comes off, nothing else (stars and hidden can't change here, so the score stays)
       allow update: if may('people') && goneOrLeft(resource.data.personId)
         && changed().hasOnly(['name', 'former'])
-        && request.resource.data.name == '' && request.resource.data.get('former', false) == true;
+        && nd().name == '' && nd().get('former', false) == true;
 
       // Delete: the writer, but not while a librarian has hidden it (otherwise deleting and posting again would undo the hiding);
       // a librarian; or whoever may edit people once the writer has left or been deleted (a person's own request to have their
@@ -1986,15 +1986,15 @@ service cloud.firestore {
       // score, the item named by the review id in `last` (personId~bookId): its sum (s) and its count (c), two whole numbers and
       // nothing else. (No range: a spoilt score must never get in the way of an honest change; the screens keep to 1 to 5 stars.)
       function okStars() {
-        let bid = request.resource.data.last.split('~')[1];
-        let x = request.resource.data.b[bid];
-        return request.resource.data.b.diff(resource == null ? {} : resource.data.b).affectedKeys().hasOnly([bid])
+        let bid = nd().last.split('~')[1];
+        let x = nd().b[bid];
+        return nd().b.diff(resource == null ? {} : resource.data.b).affectedKeys().hasOnly([bid])
           && x.size() == 2 && x.s is int && x.c is int;
       }
       allow read: if anyone();
       allow delete: if false;
       allow create, update: if doc == 'ratings' && anyone()
-        && onlyKeys(['b', 'last', 'at']) && request.resource.data.at == request.time && okStars();
+        && onlyKeys(['b', 'last', 'at']) && nd().at == request.time && okStars();
 
       // borrows: librarians only
       allow create, update: if doc == 'borrows' && librarian()

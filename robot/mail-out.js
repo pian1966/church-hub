@@ -18,7 +18,9 @@
  *   6. claims each list before its first email (cur), sends, and in one commit deletes the list, adds up the send and the day. A list found
  *      already claimed was broken off: it is never sent again, and its people "may not have received it" ('?id' in fail);
  *   7. when no list is left: status 'done', the attachment deleted.
- * Gmail refuses one email: that person is in fail, never tried again. Gmail refuses everything: the rest of that list goes to fail and the run
+ * Gmail refuses one email: that person is in fail, never tried again. Five in a row, each for a reason of its own (an attachment that Gmail
+ * blocks, for example): the run stops, red. Only those five are in fail; the rest of that list rests (MailOut.restList: the list stays, and the
+ * send says who in it was tried) and goes with the next run. Gmail refuses everything: the rest of that list goes to fail and the run
  * ends; when it was the account's limit (not the sign-in, or a connection that broke twice in a row), the day counts as full, so later runs today leave the rest alone.
  *
  * The repository is public, and so is this log: counts only. Never a subject, a name, a record number, an address, a key or a link.
@@ -39,6 +41,7 @@ const log = (...a) => console.log(...a);
 const num = (v, d) => (v !== undefined && v !== '' && isFinite(+v) ? +v : d);
 const PACE = num(process.env.MAIL_PACE, 1000), MINUTES = num(process.env.RUN_MINUTES, 20);
 const PARTS_MAX = 40;        // more parts than a 3 MB file can have, however an app cuts it: never read or delete without end
+const AWAY = 5;              // so many emails turned away one after the other, none accepted between them: it isn't about one person any more
 const TRIES = 3;             // for a write that the database turned down because the record changed meanwhile, or that got no answer
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
@@ -82,9 +85,10 @@ async function deliver(mail, fromName, files) {
       files: files.map(f => ({ name: f.filename, type: f.contentType, data: f.content.toString('base64') })) }) + '\n');
     return;
   }
-  // One connection for the whole run, so that Gmail sees one sign-in, not 300. maxRequeues 0: an email whose connection broke is never sent again
+  // One connection for the whole run, so that Gmail sees one sign-in, not 300. maxRequeues 0: an email whose connection broke is never sent again.
+  // socketTimeout: no answer for two minutes (the program's own default is ten) counts as a broken connection, so that a run ends in time
   if (!transport) {
-    transport = require('nodemailer').createTransport({ service: 'gmail', pool: true, maxConnections: 1, maxRequeues: 0, disableFileAccess: true, disableUrlAccess: true,
+    transport = require('nodemailer').createTransport({ service: 'gmail', pool: true, maxConnections: 1, maxRequeues: 0, socketTimeout: 120000, disableFileAccess: true, disableUrlAccess: true,
       auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
   }
   await transport.sendMail({ from: { name: fromName, address: process.env.GMAIL_USER }, to: { name: '', address: mail.to }, replyTo, subject: mail.subject, text: mail.text,
@@ -104,13 +108,13 @@ async function countToday(ctx, n) {
   const days = MailOut.dayAfter(ctx.day, ctx.today, n, false).days;
   await commit([setFields('mailOut/day', { days })]); ctx.day = { days };
 }
-/** After a list: delete it, add up the send (fields: from the send as it is now) and the day, all in one commit. The send may have been
+/** After a list: delete it (unless the rest of it must wait: keep), add up the send (fields: from the send as it is now) and the day, all in one commit. The send may have been
  *  stopped meanwhile, or the answer lost: then it is read again. Throws when it can't be written: the next run finds the list still claimed. */
-async function settle(ctx, send, list, fields, n) {
+async function settle(ctx, send, list, fields, n, keep) {
   for (let i = 1; ; i++) {
     const days = MailOut.dayAfter(ctx.day, ctx.today, n, false).days;
     try {
-      await commit([setFields('mailOut/' + send.id, fields(send), send._updateTime), gone('mailOut/' + send.id + '/to/' + list), setFields('mailOut/day', { days })]);
+      await commit([setFields('mailOut/' + send.id, fields(send), send._updateTime)].concat(keep ? [] : [gone('mailOut/' + send.id + '/to/' + list)], [setFields('mailOut/day', { days })]));
       ctx.day = { days }; return;
     } catch (e) {
       if (i >= TRIES) throw e;
@@ -142,9 +146,10 @@ async function readFile(send) {
 function waitsForOffice(ctx, send) { return MailOut.hers(send) && send.status === 'waiting' && !ask('copy', send, ctx.church, words(send.lang)); }
 
 /** Everything this run may do with one send. ctx.end is set when the whole run must stop. */
-async function work(ctx, id, c) {
+async function work(ctx, first, c) {
+  const id = first.id;
   let files = null, copied = false, turnedDown = 0;
-  const lists = await all(at(id) + '/to'), have = lists.map(l => ({ id: l.id, n: lines(l).length }));
+  const lists = await all(at(id) + '/to'), have = lists.map(l => ({ id: l.id, n: ask('undone', first, l.id, lines(l)).length }));
   ctx.left[id] = have;
   while (!ctx.end) {
     if (Date.now() > ctx.until) { ctx.end = 'time'; return; }
@@ -163,7 +168,7 @@ async function work(ctx, id, c) {
     }
     const listAt = at(id) + '/to/' + encodeURIComponent(next.list);
     if (next.act === 'broken') {
-      const people = lines(lists.find(l => l.id === next.list)), begun = String(send.cur || '') === next.list;
+      const people = ask('undone', send, next.list, lines(lists.find(l => l.id === next.list))), begun = ask('begun', send, next.list);
       ask('broken', send, people);
       await settle(ctx, send, next.list, s => MailOut.broken(s, people), begun ? people.length : 0);   // begun: Gmail may have counted them
       c.failed += people.length; drop(); continue;
@@ -171,7 +176,8 @@ async function work(ctx, id, c) {
     // The list as it is now: someone may have been taken out of it, or the office may have deleted it
     const doc = await getDoc(listAt); if (!doc) { drop(); continue; }
     lists[lists.findIndex(l => l.id === next.list)] = doc;
-    if (lines(doc).length !== entry.n) { entry.n = lines(doc).length; if (ask('nextList', send, have, room).act !== 'send') continue; }
+    const todo = ask('undone', send, next.list, lines(doc));   // without those who were tried before the list had to rest
+    if (todo.length !== entry.n) { entry.n = todo.length; if (ask('nextList', send, have, room).act !== 'send') continue; }
     if (files === null) {
       files = await readFile(send);
       if (files === null) {
@@ -181,34 +187,46 @@ async function work(ctx, id, c) {
         c.badFile++; ctx.left[id] = []; return;
       }
     }
-    const people = ask('listPeople', doc), bad = people.bad.slice();
-    ask('sentList', send, lines(doc), bad, ctx.today);   // can it be added up afterwards? If not, better to know before anything goes
+    const people = ask('listPeople', { list: todo, e: doc.e });
+    ask('sentList', send, todo, people.bad, ctx.today);   // can it be added up afterwards? If not, better to know before anything goes
     // The church office's copy, before the send is marked as begun (see 5 at the top). Counted first, so that nothing goes that can't be counted
     if (copy) {
       await countToday(ctx, 1);
-      try { await deliver(copy, ctx.fromName, files); copied = true; c.copies++; }
+      try { await deliver(copy, ctx.fromName, files); copied = true; c.copies++; ctx.away = 0; }
       catch (e) { const g = gmailStop(e); ctx.end = g === 'line' ? 'now' : g; if (!g) c.noCopy++; else await full(ctx); return; }   // not without the copy: the send stays as it is
       await wait(PACE);
     }
-    try { send._updateTime = (await commit([setFields('mailOut/' + id, MailOut.started(next.list), send._updateTime)]))[0] || undefined; }
+    const claim = MailOut.started(next.list, send);
+    try { send._updateTime = (await commit([setFields('mailOut/' + id, claim, send._updateTime)]))[0] || undefined; }
     catch (e) {
       if (refused(e)) { if (++turnedDown >= TRIES) throw e; continue; }   // it changed since it was read (stopped?): look again
-      const now = await getDoc(at(id)); if (!now || now.status !== 'sending' || String(now.cur) !== next.list) throw e;   // the answer was lost, not the write
+      const now = await getDoc(at(id)); if (!now || now.status !== 'sending' || now.cur !== claim.cur) throw e;   // the answer was lost, not the write
       send._updateTime = now._updateTime;
     }
-    Object.assign(send, MailOut.started(next.list)); turnedDown = 0;
+    Object.assign(send, claim); turnedDown = 0;
+    const tried = [], no = [];
     let n = 0, broke = 0;
     for (const p of people.ok) {
+      if (ctx.end === 'away') break;   // not tried, so not failed: they wait
+      tried.push(p);
       let mail = null;
       if (!ctx.end) { try { mail = MailOut.address(p.e) ? MailOut.message(send, p, T, ctx.church) : null; } catch (e) { mail = null; } }
-      if (!mail) { bad.push(p.i); continue; }   // no stop key, no link, or Gmail has stopped answering
-      try { await deliver(mail, ctx.fromName, files); n++; broke = 0; }
-      catch (e) { const g = gmailStop(e); bad.push(p.i); broke = g === 'line' ? broke + 1 : 0; ctx.end = g !== 'line' ? g : broke > 1 ? 'now' : ''; }
+      if (!mail) { no.push(p.i); continue; }   // no stop key, no link, or Gmail has stopped answering
+      try { await deliver(mail, ctx.fromName, files); n++; broke = 0; ctx.away = 0; }
+      catch (e) {
+        const g = gmailStop(e); no.push(p.i); broke = g === 'line' ? broke + 1 : 0; ctx.end = g !== 'line' ? g : broke > 1 ? 'now' : '';
+        if (!g && ++ctx.away >= AWAY) ctx.end = 'away';
+      }
       if (!ctx.end) await wait(PACE);
     }
-    const all25 = lines(doc), add = ctx.end === 'day' ? Math.max(n, MailOut.leftToday(ctx.day, ctx.settings, ctx.today)) : n;
-    c.sent += n; c.failed += all25.length - n;
-    await settle(ctx, send, next.list, s => MailOut.sentList(s, all25, bad, ctx.today), add);
+    if (tried.length < people.ok.length) {   // five turned away, and there are others in this list: it stays, for them
+      c.sent += n; c.failed += tried.length - n;
+      await settle(ctx, send, next.list, s => MailOut.restList(s, next.list, tried, no, ctx.today), n, true);
+      entry.n = todo.length - tried.length; return;
+    }
+    const add = ctx.end === 'day' ? Math.max(n, MailOut.leftToday(ctx.day, ctx.settings, ctx.today)) : n;
+    c.sent += n; c.failed += todo.length - n;
+    await settle(ctx, send, next.list, s => MailOut.sentList(s, todo, people.bad.concat(no), ctx.today), add);
     drop();
   }
 }
@@ -222,7 +240,7 @@ async function main() {
   }
   if (!process.env.ROBOT_EMAIL || !process.env.ROBOT_PASSWORD) { log('The robot has no Church & Trellis sign-in yet (ROBOT_EMAIL, ROBOT_PASSWORD) – see docs/GROUP-EMAIL.md.'); return; }
   const now = new Date(process.env.NOW ? +process.env.NOW : Date.now()), two = (x) => String(x).padStart(2, '0');
-  const ctx = { until: Date.now() + MINUTES * 6e4, today: now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate()), end: '', left: {} };   // TZ: the church's day
+  const ctx = { until: Date.now() + MINUTES * 6e4, today: now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate()), end: '', away: 0, left: {} };   // TZ: the church's day
   await signIn();
   let sends;
   try { sends = await queryIn('mailOut', 'status', ['waiting', 'sending']); }
@@ -252,7 +270,7 @@ async function main() {
           try { await commit([setFields('mailOut/day', { days: {} }, '')]); ctx.day = {}; }
           catch (e) { if (!refused(e)) throw e; c.trouble = 'the database doesn’t let the robot keep the day’s count, so nothing was sent'; }
         }
-        if (ctx.day) for (const s of todo) { if (ctx.end) break; await each(s, () => work(ctx, s.id, c)); }
+        if (ctx.day) for (const s of todo) { if (ctx.end) break; await each(s, () => work(ctx, s, c)); }
       } catch (e) { c.trouble = 'it stopped early, the database didn’t answer as it should (' + safe(e) + '). A list it was sending is not sent again'; }
     }
     if (transport) transport.close();
@@ -262,18 +280,19 @@ async function main() {
   log('Group email: ' + many(todo.length, 'send', 'sends') + ', ' + c.sent + ' sent, ' + c.failed + ' failed, ' + waiting + ' waiting, ' + reads() + ' reads.');
   if (c.copies) log('Copies to the church office: ' + c.copies + '.');
   if (c.noOffice) log('Waiting for the church office’s own email address: ' + many(c.noOffice, 'send', 'sends') + ' by a Roster coordinator. Put it in Church & Trellis under Settings → Templates, Church email address.');
-  if (c.noCopy) log('Gmail refused the church office’s copy, so nothing went to the group: ' + many(c.noCopy, 'send', 'sends') + '. Check the Church email address in Settings → Templates.');
+  if (c.noCopy) log('Gmail refused the church office’s copy, so nothing went to the group: ' + many(c.noCopy, 'send', 'sends') + '. It waits. Check the Church email address in Settings → Templates; if that is right, Gmail may not take the attachment.');
   if (c.badFile) log('Stopped, because the attachment isn’t what the send says: ' + many(c.badFile, 'send', 'sends') + '.');
   if (c.bad) log('Left alone, because something in it isn’t in order: ' + many(c.bad, 'send', 'sends') + '.');
   if (unseen) log('Not looked at in this run: ' + many(unseen, 'send', 'sends') + '.');
   if (mail === 'refused') log('Gmail refused the robot’s sign-in, so nothing was sent. Check the secrets GMAIL_USER (the church’s Gmail address) and GMAIL_APP_PASSWORD (an app password, not the Gmail password itself).');
   if (mail === 'down') log('Gmail didn’t answer the sign-in check, so nothing was sent. It is tried again at the next run.');
+  if (ctx.end === 'away') log('Gmail turned away ' + AWAY + ' emails in a row, each for a reason of its own, so the run stopped. Only the people whose emails were turned away are marked as not sent; the rest still waits.');
   if (ctx.end === 'day') log('Gmail takes no more email from this account for now. The rest goes from tomorrow.');
   if (ctx.end === 'now') log('Gmail stopped answering, or refused the sign-in, so the run ended. The rest goes at the next run.');
   if (ctx.end === 'time') log('The run ended after ' + MINUTES + ' minutes. The rest goes at the next run.');
   if (c.trouble) log('Trouble: ' + c.trouble + '.');
   // A failing run tells the owner (GitHub emails them). Gmail not answering waits for the next run, unless a person started this one
-  if (c.trouble || c.bad || mail === 'refused' || ctx.end === 'now' || ctx.end === 'day' || (mail === 'down' && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch')) process.exitCode = 1;
+  if (c.trouble || c.bad || c.noCopy || mail === 'refused' || ctx.end === 'away' || ctx.end === 'now' || ctx.end === 'day' || (mail === 'down' && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch')) process.exitCode = 1;
 }
 
 if (require.main === module) main().catch(e => { log('Robot error: ' + safe(e)); process.exit(1); });

@@ -96,7 +96,7 @@
       var isNew = Msg.isUnread(m, u.id, manager()) || justRead[m.id];
       var reply = Msg.mayReply(m, who(), data()) ? '<button class="btn small" data-act="messages:reply" data-id="' + esc(m.id) + '">' + T('Reply') + '</button>' : '';
       var pc = m.about === 'petty' && window.PettyUI ? PettyUI.note(m) : m.kind === 'visits' && window.VisitsUI ? VisitsUI.note(m) : null;   // Petty cash (js/mod-petty.js): in the reader's language, with the way to it
-      var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'lifeAsk' ? lifeAskPart(m) : m.about === 'teamAsk' && window.TeamsUI ? TeamsUI.askNote(m) : m.about === 'overcommitted' && window.ConflictsUI ? ConflictsUI.overNote(m) : (m.about === 'together' || m.about === 'togetherTell' || m.about === 'apartAsk') && window.TogetherUI ? TogetherUI.note(m) : m.about === 'unmatched' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>' : m.about === 'newLeader' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small primary" href="#/rosters/team/' + encodeURIComponent(m.aboutId) + '">' + T('Open your department') + '</a></p>' : m.about === 'leaveCheck' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/leave/check">' + T('See which') + '</a></p>' : (m.about === 'boardEnded' || m.about === 'marketEnded') && window.CommunityUI ? CommunityUI.endedNote(m) : m.about === 'cardReview' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/support/answers">' + T('Look back') + '</a></p>' : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
+      var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'lifeAsk' ? lifeAskPart(m) : m.about === 'teamAsk' && window.TeamsUI ? TeamsUI.askNote(m) : m.about === 'overcommitted' && window.ConflictsUI ? ConflictsUI.overNote(m) : (m.about === 'together' || m.about === 'togetherTell' || m.about === 'apartAsk') && window.TogetherUI ? TogetherUI.note(m) : m.about === 'unmatched' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>' : m.about === 'newLeader' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small primary" href="#/rosters/team/' + encodeURIComponent(m.aboutId) + '">' + T('Open your department') + '</a></p>' : m.about === 'leaveCheck' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/leave/check">' + T('See which') + '</a></p>' : (m.about === 'boardEnded' || m.about === 'marketEnded') && window.CommunityUI ? CommunityUI.endedNote(m) : m.about === 'cardReview' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/support/answers">' + T('Look back') + '</a></p>' : m.about === 'order' ? orderPart(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
         : pc ? '<p class="msg-body">' + bodyHtml(pc.body) + '</p><p style="margin:8px 0 0">' + pc.open + '</p>' : '';
       return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : m.about === 'lifeAsk' ? T('Asking to join a group') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
         '<div class="msg-who">' + (m.kind === 'visits' ? T('From {name}', { name: 'Church & Trellis' }) : T('From {name}', { name: esc(m.fromId === 'robot' ? 'Church & Trellis' : m.fromName || T('Someone')) }) + ' · ' + T('To {who}', { who: audLong(m) })) + '</div>' +
@@ -112,6 +112,26 @@
     return '<p class="msg-body">' + esc(H.fmt(st.date) + ' · ' + st.time) + (st.topic ? '<br><b>' + esc(st.topic) + '</b>' : '') + (k === 'past' ? '<br><span class="muted small">' + T('This study is over – the notes are still here.') + '</span>' : '') + '</p>' +
       '<div class="btns" style="margin-top:8px">' + (st.meet && k !== 'past' ? btn(st.meet, T(soon ? 'Join now' : 'Join the meeting'), true) : '') + (st.notes ? btn(st.notes, T('Open the notes'), k === 'past' || !st.meet) : '') + '</div>';
   }
+  /** About the plan of a service this person serves at (worked out by js/notes.js): its words, and the way to the plan. */
+  function orderPart(m) {
+    return '<p class="msg-body">' + bodyHtml(m.body) + '</p>' + (H.isOn('order') ? '<p style="margin:8px 0 0"><a class="btn small" href="#/order/' + encodeURIComponent(m.aboutId) + '">' + T('See the plan') + '</a></p>' : '');
+  }
+  // js/notes.js asks here for what those notes are made from: only while Service plan is on, for someone who may open it, and never in View as
+  if (typeof Notes !== 'undefined' && Notes.provide) Notes.provide('order', function () {
+    var u = H.user(); if (!u || S.preview() || !H.isOn('order') || !H.can('order.view')) return null;
+    var turns = S.list('assignments'), person = function (id) { var p = S.get('people', id); return p ? H.name(p) : ''; };
+    return { me: u.id, turns: turns, services: S.list('services'), positions: S.list('positions'), teams: S.list('teams'), remind: S.reminders().remindOn, T: T, fmtDate: H.fmt,
+      publish: H.can('rosters.publish'), leads: function (id) { return H.can('rosters.lead', id); },
+      names: function (s) {   // who holds a position, as far as this phone may see; else what it is called
+        return function (kind, id) {
+          if (kind === 'who') return person(id);
+          if (kind !== 'pos') return '';
+          var held = turns.filter(function (a) { return a.serviceId === s.id && a.positionId === id && a.status !== 'declined' && !RosterCore.isDraft(a); }).map(function (a) { return person(a.personId); });
+          var crew = held.some(Boolean) ? [] : ((S.get('crews', s.id) || {}).list || []).filter(function (x) { return x.p === id; }).map(function (x) { return x.n; });
+          return held.concat(crew).filter(function (n, i, l) { return n && l.indexOf(n) === i; }).join(', ') || (S.get('positions', id) || {}).name || '';
+        };
+      } };
+  });
   /** About an event (js/mod-events.js): a reminder 3 days or 1 day before, or a message from its organisers – the words, and
    *  the way to the event (where people can add it to their calendar, or say they can't come after all). */
   function eventPart(m) {

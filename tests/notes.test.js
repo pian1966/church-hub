@@ -217,6 +217,60 @@ console.log('A notice or a listing that has ended (its poster only)');
   N.provide('ended', () => null);
 }
 
+console.log('The plan of a service (Service plan)');
+{
+  const H = 36e5, DAY = 24 * H, START = Date.parse('2027-03-14T08:00:00Z');   // Sunday 14 March, 10:00 in South Africa
+  const SENT = Date.parse('2027-03-11T14:00:00Z'), FRI = Date.parse('2027-03-12T10:00:00Z');
+  const items = [{ id: 'i1', k: 'song', t: 'Amazing Grace', m: 5, key: 'G' }, { id: 'i2', k: 'reading', t: '', m: 5, pos: 'read', ref: 'Luke 2:1-14' }, { id: 'i3', k: 'sermon', t: '', m: 20, who: 'p2', note: 'Private words' }];
+  const svc = o => Object.assign({ id: 's1', date: '2027-03-14', time: '10:00', name: 'Morning', order: items, orderOk: { at: SENT, by: 'p2' }, orderLog: [] }, o);
+  const turn = o => Object.assign({ id: 'a1', serviceId: 's1', positionId: 'door', personId: 'p1', status: 'pending', state: 'published' }, o), reader = o => turn(Object.assign({ positionId: 'read', status: 'accepted' }, o));
+  const d = o => Object.assign({ me: 'p1', turns: [turn()], services: [svc()], positions: [{ id: 'door', teamId: 'welcome' }, { id: 'read', teamId: 'word' }], teams: [{ id: 'word', rosteredBy: 'office' }, { id: 'welcome', rosteredBy: 'leaders' }],
+    publish: false, leads: () => false, remind: true, names: () => (k, id) => k === 'who' && id === 'p3' ? 'Sam Peters' : '' }, o);
+  const none = (o, now, what) => ok(!N.order(d(o), now === undefined ? FRI : now).length, what);
+  let n = N.order(d(), FRI);
+  ok(n.length === 1 && n[0].id === 'os_s1' && n[0].local === true && n[0].body === 'The plan for 2027-03-14 10:00 is ready' && n[0].about === 'order' && n[0].aboutId === 's1' && n[0].createdAt === '2027-03-11 14:00', 'ready: one note, dated when it was sent');
+  const shape = Object.keys(N.cardReview({ me: 'p1', round: '2027-03' }, FRI)[0]).sort().join();
+  ok(Object.keys(n[0]).sort().join() === shape && n[0].to.join() === 'p1' && n[0].fromId === 'robot' && n[0].readBy.join() === 'robot', '…in the shape every note has, unread, from Church & Trellis');
+  ok(N.order(d({ turns: [turn(), turn({ id: 'a2', positionId: 'tea' })] }), FRI).length === 1, 'two positions at one service: still one note');
+  n = N.order(d({ services: [svc({ orderOk: { at: SENT - 20 * DAY, by: 'p2' } })] }), FRI);
+  ok(n.length === 1 && n[0].createdAt === '2027-03-06 22:00', 'sent long before: dated the day it appears, a week before the service');
+  none({ services: [svc({ orderOk: { at: 1, by: 'p2' } })] }, Date.parse('2027-03-06T21:59:00Z'), 'more than 7 days before: nothing');
+  ok(N.order(d({ services: [svc({ orderOk: { at: 1, by: 'p2' } })] }), Date.parse('2027-03-06T22:00:00Z')).length === 1 && N.order(d(), START - 1).length === 1, '…from 7 days before until it starts');
+  none({}, START, 'once it has started: gone');
+  none({ services: [svc({ orderOk: undefined })] }, undefined, 'a draft plan: nothing');
+  none({ services: [svc({ order: [] })] }, undefined, 'an empty plan: nothing');
+  none({ services: [svc({ cancelled: true })] }, undefined, 'a cancelled service: nothing');
+  none({ turns: [turn({ status: 'declined' })] }, undefined, 'someone who said no: nothing');
+  none({ turns: [turn({ state: 'draft' })] }, undefined, 'a draft roster: nothing');
+  none({ turns: [turn({ personId: 'p9' })] }, undefined, 'someone else’s scheduled position: nothing');
+  none({ me: '' }, undefined, 'nobody reading: nothing');
+  const T1 = SENT + H, T2 = SENT + 5 * H, log = [{ at: T2, by: 'p2', id: 'i3', c: 'who', a: 'who:p2', b: 'who:p3' }, { at: T1, by: 'p2', id: 'i1', c: 'key', a: 'E', b: 'G' }, { at: T1, by: 'p2', id: 'i3', c: 'note', a: '', b: '' }];
+  n = N.order(d({ services: [svc({ orderLog: log })] }), FRI);
+  ok(ids(n) === ['os_s1', 'os_s1_' + T1, 'os_s1_' + T2].sort().join() && new Set(ids(n).split(',')).size === 3, 'changes: a note for each time they were told');
+  const at = t => n.find(m => m.id === N.planId('s1', t));
+  ok(at(T1).body === 'Amazing Grace is now in G\nThe note for Sermon has changed' && at(T1).title === 'The plan for 2027-03-14 10:00 has changed' && at(T1).createdAt === '2027-03-11 15:00', '…two changes told together are both in it, dated when they were told');
+  ok(at(T2).body === 'Sam Peters now leads Sermon' && !/Private words/.test(JSON.stringify(n)), '…with names; never what a note says');
+  ok(ids(N.order(d({ services: [svc({ orderLog: log.map(x => Object.assign({}, x, { by: 'p1' })) })] }), FRI)) === 'os_s1', 'nobody is told of their own change');
+  ok(ids(N.order(d({ services: [svc({ orderLog: [null, {}, { at: T1, c: 'odd' }, { c: 'key' }] })] }), FRI)) === 'os_s1' && ids(N.order(d({ services: [svc({ orderLog: 'x' })] }), FRI)) === 'os_s1', 'an odd list of changes does no harm');
+  none({ services: [svc({ orderLog: log, orderOk: null })] }, undefined, 'no change notes for a plan that is not sent');
+
+  const ask = (o, now) => N.order(d(Object.assign({ turns: [reader()] }, o)), now || FRI).filter(m => m.id === 'osr_a1');
+  n = ask();
+  ok(n.length === 1 && n[0].id === N.readingId('a1') && n[0].body === 'Have you practised Luke 2:1-14?' && n[0].title === 'Your reading on 2027-03-14' && n[0].aboutId === 's1' && n[0].createdAt === '2027-03-11 22:00' && n[0].local === true, 'a reader who hasn’t ticked, 2 days before: one question');
+  ok(!ask({}, Date.parse('2027-03-11T21:59:00Z')).length && ask({}, START - 1).length === 1 && !ask({}, START).length, '…not earlier, and until the service starts');
+  ok(!ask({ turns: [reader({ practised: 'Luke 2:1-14 ~p1' })] }).length && ask({ turns: [reader({ practised: 'Luke 2:1-20 ~p1' })] }).length === 1 && ask({ turns: [reader({ practised: 'Luke 2:1-14 ~p9' })] }).length === 1, 'ticked: gone; the passage changed, or someone else’s tick: asked');
+  const two = items.concat([{ id: 'i4', k: 'reading', t: '', m: 5, pos: 'read', ref: 'Psalm 96' }]);
+  ok(ask({ services: [svc({ order: two })] })[0].body === 'Have you practised Luke 2:1-14, Psalm 96?' && ask({ services: [svc({ order: two })], turns: [reader({ practised: 'Luke 2:1-14 ~p1' })] })[0].body === 'Have you practised Psalm 96?', 'two readings: one question, about what is not ticked');
+  ok(!ask({ turns: [reader({ status: 'pending' })] }).length && !ask({ turns: [reader({ positionId: 'door' })] }).length, 'not before they said yes (no button yet), nor for someone who doesn’t read');
+  ok(!ask({ teams: [{ id: 'word', rosteredBy: 'leaders' }] }).length && !ask({ leads: () => true }).length, 'nobody without the button is asked: a department whose leaders make its roster, and its own leader');
+  ok(!ask({ services: [svc({ cancelled: true })] }).length && !ask({ services: [svc({ orderOk: null })] }).length && !ask({ turns: [reader({ status: 'declined' })] }).length, 'a cancelled service, a draft, someone who said no: not asked');
+  ok(!ask({ remind: false }).length && N.order(d({ remind: false }), FRI).length === 1, 'reminders switched off: not asked, but still told that the plan is ready');
+  const off = { over: null, leaveCheck: null, ended: null };
+  N.provide('order', () => d());
+  ok(N.work(off, FRI).notes.map(m => m.id).join() === 'os_s1' && !N.work(Object.assign({ order: null }, off), FRI).notes.length, 'Messages supplies it (Notes.provide)');
+  N.provide('order', () => null);
+}
+
 console.log('Answers to prayer: June and December');
 {
   const NOW = Date.parse('2027-06-10T10:00:00Z'), d = { me: 'p01', round: '2027-06' }, n = N.cardReview(d, NOW);

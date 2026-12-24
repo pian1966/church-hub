@@ -6065,15 +6065,18 @@ I18n.add('st', {
     "{name} (draft)": "{name} (moralo)",
     "Ask for someone to join": "Kopa hore motho a kene",
     "Not open yet": "Ha e eso bulwe",
-    "The roster coordinator hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.": "Mohokahanyi wa lenane ha a eso bule {month}, kahoo e ke ke ya fetolwa mona. Mo kope haeba ho na le se lokelang ho fetolwa.",
-    "The roster coordinator speaks to them first, and adds them if they say yes.": "Mohokahanyi wa lenane o bua le yena pele, mme o mo kenya haeba a dumela.",
+    "The church office hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.": "Ofisi ya kereke ha e eso bule {month}, kahoo e ke ke ya fetolwa mona. Ba kope haeba ho na le se lokelang ho fetolwa.",   // needs a fluent speaker
+    "The church office speaks to them first, and adds them if they say yes.": "Ofisi ya kereke e bua le yena pele, mme e mo kenya haeba a dumela.",   // needs a fluent speaker
     "Who do you have in mind?": "O nahana mang?",
     "Name and surname": "Lebitso le sefane",
     "For which role?": "Bakeng sa mosebetsi ofe?",
     "A short note for the coordinator": "Molaetsa o mokgutshwane bakeng sa mohokahanyi",
     "Ask the coordinator": "Kopa mohokahanyi",
     "{name} would like {who} to join {role}. Please speak to them first, and add them under Rosters → People and positions if they say yes.": "{name} o ka thabela hore {who} a kene ho {role}. Ka kopo bua le yena pele, mme o mo kenye tlasa Manane → Batho le maemo haeba a dumela.",
-    "The roster coordinator has been asked": "Mohokahanyi wa lenane o kopilwe",
+    "The church office has been asked": "Ofisi ya kereke e kopilwe",   // needs a fluent speaker
+    "The church office has marked this roster ready. Mark your department ready when you are finished.": "Ofisi ya kereke e tshwaile lenane lena e le le loketseng. Tshwaya lefapha la hao e le le loketseng ha o qetile.",   // needs a fluent speaker
+    "You make the {department} roster. You mark it ready; the church office publishes.": "Ke wena ya etsang lenane la {department}. O le tshwaya e le le loketseng; ofisi ya kereke e a le phatlalatsa.",   // needs a fluent speaker
+    "{name} is away on {date}": "{name} ha a yo ka {date}",   // needs a fluent speaker
     "Someone for a department": "Motho bakeng sa lefapha",
     "They have already been welcomed": "Ba se ba amohetswe",
     "{n} scheduled positions prepared": "Dibaka tse {n} di lokisitsoe",

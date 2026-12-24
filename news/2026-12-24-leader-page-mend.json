@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["deptlead"],
+  "app": "rosters",
+  "btn": ["Keep these", "Mark my department ready"],
+  "text": {
+    "en": "Making your department’s roster is easier: <b>Keep these</b> is right under the month, <b>Mark my department ready</b> stays when the church office is ready first, and anyone away is marked.",
+    "af": "Dit is makliker om jou departement se rooster op te stel: <b>Behou hierdie</b> is net onder die maand, <b>Merk my departement as gereed</b> bly wanneer die kerkkantoor eerste gereed is, en wie weg is, word gemerk.",
+    "zu": "Ukwenza uhlelo lomnyango wakho sekulula: <b>Gcina lezi</b> ingaphansi nje kwenyanga, <b>Maka umnyango wami ulungile</b> ihlala lapho ihhovisi lebandla liqale lalunga, futhi ongekho uyamakwa.",
+    "xh": "Ukwenza uludwe lwesebe lakho kulula ngoku: <b>Gcina ezi</b> ingaphantsi nje kwenyanga, <b>Phawula isebe lam lilungile</b> ihlala xa iofisi yecawa iqale yalunga, nongekhoyo uyaphawulwa.",
+    "st": "Ho etsa lenane la lefapha la hao ho bonolo: <b>Boloka tsena</b> e ka tlasa kgwedi hantle, <b>Tšoaea lefapha la ka le loketse</b> e sala ha ofisi ya kereke e loketse pele, mme ya sieo o a tshwauwa."
+  }
+}

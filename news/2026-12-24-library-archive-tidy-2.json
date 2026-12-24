@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["archivist"],
+  "app": "library",
+  "btn": ["Archives"],
+  "text": {
+    "en": "In the <b>Archives</b> you can now move records to another folder without opening them: use <b>Move to…</b>, or tick several. Deleting one now names it first.",
+    "af": "In die <b>Argiewe</b> kan jy nou rekords na ’n ander vouer skuif sonder om dit oop te maak: gebruik <b>Skuif na…</b>, of merk verskeie. As jy een skrap, word dit nou eers genoem.",
+    "zu": "Ku-<b>Izingobo zomlando</b> manje ungayisa amarekhodi kwenye ifolda ngaphandle kokuwavula: sebenzisa <b>Yisa ku…</b>, noma uthikhe amaningana. Uma ususa elilodwa, liqale libizwe ngegama.",
+    "xh": "Kwi-<b>Oovimba beerekhodi</b> ngoku ungafudusela iirekhodi kwenye ifolda ungazivulanga: sebenzisa <b>Fudusela ku…</b>, okanye uphawule ezininzi. Xa ucima enye, iqala ibizwe ngegama.",
+    "st": "Ho <b>Polokelo ya ditokomane</b> o ka se o fetisetsa direkoto foldareng e nngwe ntle le ho di bula: sebedisa <b>Fetisetsa ho…</b>, kapa o tshwaye tse mmalwa. Ha o hlakola e le nngwe, e qala ka ho bolelwa ka lebitso."
+  }
+}

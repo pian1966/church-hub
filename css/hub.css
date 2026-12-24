@@ -1746,6 +1746,20 @@ html[data-mode=dark] .sp-st-holiday { background: linear-gradient(135deg, var(--
 .ar-crumbs button { background: none; border: 0; padding: 4px 2px; font: inherit; font-weight: 600; color: var(--accent, var(--ink)); cursor: pointer; border-radius: 6px; }
 .ar-crumbs button:hover { text-decoration: underline; } .ar-crumbs button[aria-current] { color: var(--ink); cursor: default; text-decoration: none; }
 .ar-tiles { margin-bottom: 14px; }
+/* Ticking records and moving them to another folder (js/mod-archive.js) */
+.ar-tick { flex: none; width: 22px; height: 22px; margin: 0; align-self: center; cursor: pointer; }
+.ar-selbar { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 6px 20px rgba(0,0,0,.14); }
+.ar-selbar[hidden] { display: none; }
+.ar-movelist { display: grid; gap: 8px; }
+.ar-moveto { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-left: calc(var(--d, 0) * 18px); padding: 8px 14px; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.ar-moveto:hover:not(:disabled) { border-color: var(--c); }
+.ar-moveto:disabled { opacity: .45; cursor: default; }
+.undo-bar.ar-bar { width: min(94vw, 520px); border-radius: 18px; }
+.ar-bar span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.ar-bar .btn { flex: 0 0 auto; }
+@media (max-width: 700px) { .undo-bar.ar-bar { bottom: calc(80px + env(safe-area-inset-bottom)); } }
+.lib-periods { display: flex; flex-wrap: wrap; gap: 8px; }
+.lib-periods .ro-chip { min-height: 40px; }
 button.appcard.ar-folder { font: inherit; text-align: left; cursor: pointer; align-items: flex-start; }
 .ar-folder .tag { margin-top: auto; display: inline-flex; align-items: center; gap: 4px; }
 .ar-docs { margin-top: 4px; }

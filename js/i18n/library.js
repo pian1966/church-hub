@@ -407,5 +407,7 @@ I18n.rows([
     ["This item has already been returned.", "Hierdie item is reeds teruggebring.", "Lokhu sekubuyisiwe.", "Le nto sele ibuyisiwe."],
     ["Only an Administrator can do this.", "Slegs ’n Administrateur kan dit doen.", "Ngumlawuli kuphela ongakwenza lokhu.", "Ngumlawuli kuphela onokukwenza oku."],
     ["Message the librarians", "Stuur ’n boodskap aan die bibliotekarisse", "Thumela umlayezo kubagcini bomtapo", "Thumela umyalezo kubagcini-thala"],
-    ["Sent to {who}. Their reply will come to your Messages.", "Aan {who} gestuur. Hulle antwoord sal na jou Boodskappe kom.", "Ithunyelwe ku-{who}. Impendulo yabo izofika eMilayezweni yakho.", "Ithunyelwe ku-{who}. Impendulo yabo iza kufika kwiMiyalezo yakho."]
+    ["Sent to {who}. Their reply will come to your Messages.", "Aan {who} gestuur. Hulle antwoord sal na jou Boodskappe kom.", "Ithunyelwe ku-{who}. Impendulo yabo izofika eMilayezweni yakho.", "Ithunyelwe ku-{who}. Impendulo yabo iza kufika kwiMiyalezo yakho."],
+    ["Loan period", "Uitleentydperk", "Isikhathi sokuboleka", "Ixesha lokuboleka"],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["How long a loan lasts. It applies to new loans only: items already out keep their dates.", "Hoe lank ’n lening duur. Dit geld net vir nuwe lenings: items wat reeds uit is, hou hul datums.", "Ukubolekwa kuhlala isikhathi esingakanani. Kusebenza ekubolekeni okusha kuphela: izinto esezibolekiwe zigcina izinsuku zazo.", "Ukubolekwa kuthatha ixesha elingakanani. Kusebenza kwiimboleko ezintsha kuphela: izinto esezibolekiwe zigcina imihla yazo."],   // isiZulu, isiXhosa: needs a fluent speaker
 ]);

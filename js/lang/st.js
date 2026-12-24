@@ -3270,6 +3270,20 @@ I18n.add('st', {
     "6 months": "Likhoeli tse 6",
     "A year": "Selemo",
     "{n} week": "Beke e {n}",
+    "{n} selected": "{n} tse kgethilweng",   // needs a fluent speaker
+    "Move to…": "Fetisetsa ho…",   // needs a fluent speaker
+    "Move “{title}” to…": "Fetisetsa “{title}” ho…",   // needs a fluent speaker
+    "Move {n} record to…": "Fetisetsa rekoto e {n} ho…",   // needs a fluent speaker
+    "Move {n} records to…": "Fetisetsa direkoto tse {n} ho…",   // needs a fluent speaker
+    "Choose a folder. Who can see each record stays the same.": "Kgetha foldara. Ba ka bonang rekoto ka nngwe ha ba fetohe.",   // needs a fluent speaker
+    "Moved “{title}” to {folder}.": "“{title}” e fetiseditswe ho {folder}.",   // needs a fluent speaker
+    "{n} records moved to {folder}.": "Direkoto tse {n} di fetiseditswe ho {folder}.",   // needs a fluent speaker
+    "Moved back.": "Ho kgutliseditswe morao.",   // needs a fluent speaker
+    "Delete this record?": "Hlakola rekoto ena?",   // needs a fluent speaker
+    "Its file is deleted too.": "Faele ya yona le yona ea hlakolwa.",   // needs a fluent speaker
+    "It is also taken off the membership form.": "E boetse e tloswa foromong ya botho.",   // needs a fluent speaker
+    "Loan period": "Nako ya kadimo",   // needs a fluent speaker
+    "How long a loan lasts. It applies to new loans only: items already out keep their dates.": "Kadimo e nka nako e kae. Ho sebetsa feela ho dikadimo tse ntjha: dintho tse seng di adimilwe di boloka matsatsi a tsona.",   // needs a fluent speaker
     "{n} weeks": "Libeke tse {n}",
     "Download PDF": "Khoasolla PDF",
     "No service": "Ha ho tšebeletso",

@@ -16,7 +16,7 @@ module.exports = async function (ctx) {
   check(await s.page.inputValue('#bd-kind') === 'offer' && await s.page.$eval('.bd-preview .note', n => n.className.includes('k-offer')), 'choosing the kind colours the preview note');
   await s.page.click('[data-act="board:save"]');
   check(/Give your notice a title/.test(await s.page.textContent('#bd-err')), 'a notice needs a title');
-  await s.page.fill('#bd-title', 'Spare seat to the 8am'); await s.page.fill('#bd-body', 'From Merrivale'); await s.page.click('[data-act="board:save"]'); await s.settle();
+  await s.page.fill('#bd-title', 'Spare seat to the 8am'); await s.page.fill('#bd-body', 'From Merrivale'); check(await s.page.$eval('#bd-until', e => !!e.min && !!e.max && !e.value), 'a notice may have its own last day, empty to begin with'); await s.page.click('[data-act="board:save"]'); await s.settle();
   let docs = await s.docsNow(), mine = Object.keys(docs).filter(k => k.startsWith('board/') && docs[k].title === 'Spare seat to the 8am').map(k => docs[k]);
   check(mine.length === 1 && mine[0].status === 'waiting' && mine[0].personId === 'p14' && mine[0].kind === 'offer' && mine[0].name === 'Tim', 'pinned: saved as waiting for a keeper, with his first name');
   check(/Waiting for a keeper/.test(await s.text()), 'his own note shows “Waiting for a keeper”');
@@ -55,7 +55,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="board:contact"]'); await s.page.fill('#cm-msg', 'My cousin is a plumber in Howick'); await s.page.click('[data-act="board:send"]'); await s.settle();
   docs = await s.docsNow(); const m = Object.keys(docs).map(k => docs[k]).find(x => x.about === 'board' && x.aboutId === 'bn1');
   check(!!m && m.kind === 'direct' && m.to.join() === 'p14' && m.fromId === 'p05' && /cousin/.test(m.body), '“I can help” is a private message to the person who pinned it');
-  await s.page.click('.note-in[data-id="bn4"]'); await s.page.click('[data-act="board:report"]'); await s.settle();
+  await s.page.click('.note-in[data-id="bn4"]'); check(/Report to the keepers/.test(await s.page.$eval('[data-act="board:report"]', e => e.innerText)), 'Report to the keepers says so in words'); await s.page.click('[data-act="board:report"]'); await s.settle();
   docs = await s.docsNow(); check((docs['board/bn4'].reports || []).join() === 'p05', 'a report reaches the keepers');
   await finish(s);
 
@@ -69,6 +69,74 @@ module.exports = async function (ctx) {
     window.__fake.denied.length = 0; return out.join();
   });
   check(back === 'permission-denied,saved', 'an edited notice goes back to a keeper without the earlier approval on it');
+  await finish(s);
+
+  // Ended notices and listings: the poster is told, finds them under My notices / My listings, and puts them up again in one tap
+  const DAY = 864e5, past = (id, o) => Object.assign({}, seed[id], { personId: 'p14', name: 'Tim', status: 'live', by: 'Linda', decidedAt: Date.now() - 32 * DAY, endsAt: Date.now() - 2 * DAY, renews: 0 }, o);
+  const over = Object.assign({}, seed, { 'board/bn1': past('board/bn1'), 'board/bn2': past('board/bn2', { title: 'Lifts, renewed twice', renews: 2 }), 'market/mk1': past('market/mk1', { renews: 1, photos: 1 }), 'marketPhotos/mk1': { data: ['data:image/gif;base64,R0lGODlhAQABAAAAACw='] },
+    'board/bnOld': past('board/bn1', { title: 'Long over', endsAt: Date.now() - 20 * DAY }) });
+  s = await session('tim.jacobs@example.com', over, { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' });
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('home'); t = await s.text();
+  check(/“I need a plumber” has ended – put it up again\?/.test(t) && /“Pine bookshelf” has ended – put it up again\?/.test(t) && !/Long over/.test(t), 'Home’s To do says a notice and a listing have ended – not one that ended 20 days ago');
+  await s.go('messages'); t = await s.text();
+  check(/Your notice has ended/.test(t) && /“I need a plumber” is no longer on the Community board/.test(t) && /Your listing has ended/.test(t) && !/Long over/.test(t) && !!(await s.page.$('.msg a[href="#/board/mine"]')), 'Messages has a note for each, with the way to My notices');
+  await s.go('board'); t = await s.text();
+  check(!/I need a plumber/.test(t) && /Lost: a blue umbrella/.test(t) && /My notices/.test(t), 'the Board tab no longer shows his ended notice; My notices is there');
+  await s.go('board/mine');
+  check(await s.page.$$eval('.note .cm-ribbon', n => n.map(x => x.textContent).join()) === 'Ended,Ended,Ended', '…it is under My notices, labelled “Ended”');
+  const fits = () => s.page.evaluate(() => ({ wide: document.documentElement.scrollWidth <= 390 && Array.from(document.querySelectorAll('#modal *')).every(e => e.getBoundingClientRect().right <= 391), small: Array.from(document.querySelectorAll('#modal .dlg-foot .btn')).filter(b => b.getBoundingClientRect().height < 44).length, main: (document.querySelector('#modal .dlg-foot .btn.primary') || {}).textContent, line: (document.querySelector('#modal .cm-ended') || {}).textContent || '' }));
+  await s.page.click('.note-in[data-id="bn1"]'); await s.page.waitForSelector('[data-act="board:again"]');
+  let f = await fits();
+  check(f.wide && !f.small && f.main === 'Put it up again' && /^It ended on .+\. It will be deleted on .+\.$/.test(f.line) && !!(await s.page.$('#modal .cm-ribbon')) && !!(await s.page.$('[data-act="board:edit"]')) && !!(await s.page.$('[data-act="board:remove"]')) && !(await s.page.$('[data-act="board:renew"]')), 'opened at 390 px: the label, when it ended and is deleted, Put it up again, Change and Take it down');
+  await s.page.click('[data-act="board:again"]'); await s.settle();
+  docs = await s.docsNow(); const upAgain = docs['board/bn1'];
+  check(upAgain.status === 'live' && upAgain.renews === 1 && upAgain.endsAt > Date.now() + 29 * DAY && upAgain.title === 'I need a plumber', 'one tap: it is up again for 30 days, and that counts as a renewal');
+  await s.go('board'); check(/I need a plumber/.test(await s.text()), '…back on the Board tab');
+  await s.go('messages'); check(!/“I need a plumber” is no longer/.test(await s.text()), '…and the note in Messages is gone');
+  await s.go('board/mine'); await s.page.click('.note-in[data-id="bn2"]'); await s.page.waitForSelector('[data-act="board:again"]'); f = await fits();
+  check(f.main === 'Ask a keeper to put it up again' && f.wide && !f.small, 'renewed twice already: Ask a keeper to put it up again');
+  await s.page.click('[data-act="board:again"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['board/bn2'].status === 'waiting' && docs['board/bn2'].title === 'Lifts, renewed twice' && docs['board/bn2'].by === '' && docs['board/bn2'].decidedAt === 0, '…it goes to the keepers, unchanged');
+  await s.go('market'); check(!/Pine bookshelf/.test(await s.text()), 'the Marketplace’s list leaves the ended listing out');
+  await s.go('market/mine'); check(/Ended/.test(await s.page.textContent('.mk-card .cm-ribbon')), '…it is under My listings, labelled “Ended”');
+  await s.page.click('.mk-card [data-id="mk1"]'); await s.page.waitForSelector('[data-act="market:again"]'); f = await fits();
+  check(f.main === 'Put it up again' && /^It ended on/.test(f.line) && f.wide && !f.small, 'opened at 390 px: the same line and button');
+  await s.page.click('[data-act="market:again"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['market/mk1'].status === 'live' && docs['market/mk1'].renews === 2 && docs['market/mk1'].endsAt > Date.now() + 29 * DAY && (docs['marketPhotos/mk1'] || {}).data.length === 1, 'one tap: the listing is up again, its photo still there');
+  await finish(s);
+  // A notice for an event: its own last day; the keeper sees it, approving keeps it, and the buttons on it say what they do
+  s = await session('tim.jacobs@example.com', seed);
+  const inDays = k => { const d = new Date(Date.now() + k * DAY); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('board'); await s.page.click('[data-act="board:pin"]'); await s.page.waitForSelector('#bd-until', { state: 'attached' });
+  const setDay = v => s.page.$eval('#bd-until', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+  await s.page.fill('#bd-title', 'Carol service'); await setDay(inDays(45)); await s.page.click('[data-act="board:save"]');
+  check(/Choose a day from today to/.test(await s.page.textContent('#bd-err')), 'a last day more than 30 days ahead is refused, in words');
+  await setDay(inDays(5)); await s.page.click('[data-act="board:save"]'); await s.settle();
+  docs = await s.docsNow(); const carolId = Object.keys(docs).find(k => k.startsWith('board/') && docs[k].title === 'Carol service'), carol = docs[carolId];
+  check(!!carol && carol.status === 'waiting' && (carol.endsAt + 1) % 9e5 === 0 && carol.endsAt > Date.now() + 4 * DAY && carol.endsAt < Date.now() + 6 * DAY, 'pinned with its last day');
+  await finish(s);
+  s = await session('thandi.mokoena@example.com', Object.assign({}, seed, { [carolId]: carol }));
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('board/waiting'); check(/Up until/.test(await s.text()), 'the keeper sees until when it stays up');
+  await s.page.click('[data-act="board:decide"][data-id="' + carolId.slice(6) + '"][data-a="approve"]'); await s.settle(); docs = await s.docsNow();
+  check(docs[carolId].status === 'live' && docs[carolId].endsAt === carol.endsAt && Object.keys(docs).some(k => k.startsWith('messages/') && docs[k].aboutId === carolId.slice(6) && /It stays up until/.test(docs[k].body)), 'approved: that day is kept, and the poster is told it');
+  await s.go('board'); await s.page.click('.note-in[data-id="bn4"]'); await s.page.waitForSelector('#modal [data-act="board:report"]');
+  const say = await s.page.$$eval('#modal .dlg-foot .btn', n => n.map(b => ({ t: b.innerText.trim(), h: b.getBoundingClientRect().height, r: b.getBoundingClientRect().right })));
+  check(say.map(b => b.t).join() === 'I can help,Report to the keepers,Take it down' && say.every(b => b.h >= 44 && b.r <= 390), 'a keeper’s buttons on someone else’s notice are in words, and fit a phone: ' + say.map(b => b.t).join());
+  await finish(s);
+  // Someone else sees them again, and is never told about someone else's ended ones
+  s = await session('sipho.dlamini@example.com', Object.assign({}, over, { 'board/bn1': upAgain, 'market/mk1': docs['market/mk1'] }));
+  await s.go('board'); t = await s.text(); check(/I need a plumber/.test(t) && !/Long over|renewed twice/.test(t), 'someone else sees the notice again, and no ended one');
+  await s.go('market'); check(/Pine bookshelf/.test(await s.text()), '…and the listing');
+  await s.go('home'); check(!/” has ended/.test(await s.text()), '…with nothing about ended ones on their Home');
+  await s.go('messages'); check(!/(notice|listing) has ended/.test(await s.text()), '…nor in their Messages');
+  await finish(s);
+  // Switched off: nothing about it anywhere
+  s = await session('tim.jacobs@example.com', Object.assign({}, over, { 'settings/church': Object.assign({}, seed['settings/church'], { modules: Object.assign({}, seed['settings/church'].modules, { board: false, market: false }) }) }));
+  await s.go('home'); t = await s.text(); await s.go('messages'); t += await s.text();
+  check(!/” has ended|Your (notice|listing) has ended/.test(t), 'while the parts are switched off, nothing says that something has ended');
   await finish(s);
 
   // Linda (Administrator) chooses the keepers; an attendee never sees either part

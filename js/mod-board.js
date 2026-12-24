@@ -2,7 +2,7 @@
  * thank-you), each checked by a keeper first. Church Partners and staff; attendees read it (never post) only when the church ticks
  * "See the Community board" in Settings → Attendees (js/access.js PARTS 'board').
  * The rules: js/community.js (shared with the Marketplace); the keepers' screens: js/community-ui.js; the look: css/community.css.
- * Routes: #/board (the board), #/board/mine, #/board/waiting (keepers), #/board/n/<id> (opens one notice).
+ * Routes: #/board (the board), #/board/mine (your own, ended ones too), #/board/waiting (keepers), #/board/n/<id> (opens one notice).
  * The latest 3 notices show on Home and on Me (BoardUI.card). Prayer requests and pastoral needs don't belong here: the
  * board says so gently and points to the Office. POPIA: docs/POPIA.md "Community board and Marketplace". */
 (function () {
@@ -15,6 +15,7 @@
 
   function items() { return S.list(PART); }
   function now() { return Date.now(); }
+  function iso(ms) { return LeaveCore.iso(new Date(ms)); }
   function myId() { var u = H.user(); return u ? u.id : ''; }
   function kindName(id) { return C.kind(PART, id)[1]; }
   function colour(id) { return C.kind(PART, id)[3]; }
@@ -23,7 +24,7 @@
   function note(x, opts) {
     opts = opts || {};
     var tilt = C.tilt(x.id), tape = Math.abs(tilt * 2) % 3 === 1, done = x.status === 'done', pinC = ['#D9480F', '#2F6FB0', '#2E7D4F', '#8E3FB5'][Math.abs(Math.round(tilt * 2)) % 4];
-    var cls = 'note k-' + x.kind + (x.status !== 'live' && !done ? ' pending' : '') + (done ? ' done' : '') + (state.fly === x.id ? ' fly' : '') + (opts.mini ? ' mini' : '');
+    var cls = 'note k-' + x.kind + ((x.status !== 'live' && !done) || C.ended(x, now()) ? ' pending' : '') + (done ? ' done' : '') + (state.fly === x.id ? ' fly' : '') + (opts.mini ? ' mini' : '');
     var inner = (tape ? '<span class="tape" aria-hidden="true"></span>' : '<span class="pin" style="--pin:' + pinC + '" aria-hidden="true"></span>') +
       '<span class="note-k">' + esc(T(kindName(x.kind))) + '</span><b class="note-t">' + esc(x.title) + '</b>' +
       (!opts.mini && x.body ? '<span class="note-b">' + esc(x.body) + '</span>' : '') +
@@ -49,7 +50,7 @@
     var tab = (parts && parts[0]) || '', keeper = U.keeper(PART), t = now(), me = U.who();
     if (!state.tidied) { state.tidied = true; setTimeout(function () { U.tidy(PART); }, 800); }
     if (tab === 'n' && parts[1]) { var nid = parts[1]; try { history.replaceState(null, '', '#/board'); } catch (e) {} tab = ''; setTimeout(function () { openNote(nid); }, 30); }
-    var mine = items().filter(function (x) { return C.mine(x, me); }), waitingN = keeper ? C.waiting(items()).length + C.reported(items(), t).length : 0;
+    var mine = C.own(items(), me, t), waitingN = keeper ? C.waiting(items()).length + C.reported(items(), t).length : 0;
     if (tab === 'waiting' && !keeper) tab = '';
     if (tab === 'mine' && !mine.length) tab = '';
     var more = U.manager() ? H.menu(T('More'), ['<button class="btn ghost" data-act="board:keepers">' + T('Keepers…') + '</button>', '<button class="btn ghost" data-act="board:notetext">' + T('The note on the board…') + '</button>']) : '';
@@ -59,7 +60,7 @@
       (mine.length ? '<a href="#/board/mine"' + (tab === 'mine' ? ' class="on"' : '') + '>' + T('My notices') + '</a>' : '') +
       (keeper ? '<a href="#/board/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (waitingN ? ' <span class="badge">' + waitingN + '</span>' : '') + '</a>' : '') + '</nav>';
     if (tab === 'waiting') return html + U.queue(PART, function (x) { return '<ul class="cm-mini">' + note(x, { mini: true }) + '</ul>'; });
-    if (tab === 'mine') return html + cork(mine.sort(function (a, b) { return (b.createdAt || '') < (a.createdAt || '') ? -1 : 1; }), '') + boardNote();
+    if (tab === 'mine') return html + cork(mine, '') + boardNote();
     var shown = C.shown(items(), me, t), filtered = state.kind ? shown.filter(function (x) { return x.kind === state.kind; }) : shown;
     if (shown.length > 3) html += '<details class="cm-filter"' + (state.kind ? ' open' : '') + '><summary>' + T('Show only…') + '</summary><div class="cm-chips">' +
       [['', TX('Everything')]].concat(C.BOARD_KINDS).map(function (k) {
@@ -83,7 +84,7 @@
       '<div class="dlg-body"><div class="note big k-' + x.kind + (x.status === 'done' ? ' done' : '') + '" style="--c:' + colour(x.kind) + '"><span class="pin" style="--pin:#D9480F" aria-hidden="true"></span>' +
       '<b class="note-t">' + esc(x.title) + '</b>' + (x.body ? '<span class="note-b">' + esc(x.body) + '</span>' : '') + phone +
       '<span class="note-f">' + esc(T('Pinned by {name}', { name: x.name || T('Someone') })) + ' · ' + esc(U.when(x)) + '</span>' + (mine ? U.ribbon(PART, x) : '') +
-      (x.status === 'done' ? '<span class="stamp" aria-hidden="true">' + esc(T(U.stampLabel(PART, x))) + ' ✓</span>' : '') + '</div>' + keeperNote + '</div>' +
+      (x.status === 'done' ? '<span class="stamp" aria-hidden="true">' + esc(T(U.stampLabel(PART, x))) + ' ✓</span>' : '') + '</div>' + keeperNote + (mine ? U.endedLine(x) : '') + '</div>' +
       '<div class="dlg-foot">' + (mine ? U.ownButtons(PART, x) : U.otherButtons(PART, x)) + '</div></div>', x.title);
   }
 
@@ -97,7 +98,8 @@
       '<div class="bd-form"><div class="bd-fields"><input type="hidden" id="bd-kind" value="' + k + '">' +
       '<label class="field req">' + T('Title') + '<input id="bd-title" maxlength="80" value="' + esc(x ? x.title : '') + '" placeholder="' + esc(T(C.kind(PART, k)[2])) + '"></label>' +
       '<label class="field">' + T('A few words more') + '<textarea id="bd-body" maxlength="600" rows="3">' + esc(x ? x.body : '') + '</textarea></label>' +
-      '<label class="field">' + T('Phone number to show') + '<input id="bd-phone" type="tel" maxlength="30" value="' + esc(x ? x.phone || '' : '') + '"><small>' + T('Only if you want people to phone you. Otherwise they write to you in Messages.') + '</small></label></div>' +
+      '<label class="field">' + T('Phone number to show') + '<input id="bd-phone" type="tel" maxlength="30" value="' + esc(x ? x.phone || '' : '') + '"><small>' + T('Only if you want people to phone you. Otherwise they write to you in Messages.') + '</small></label>' +
+      '<label class="field">' + T('Take it down after') + '<input id="bd-until" type="date" min="' + H.today() + '" max="' + iso(C.endOfDays(now())) + '" value="' + (C.chosen(x) && +x.endsAt > now() ? iso(+x.endsAt) : '') + '"><small>' + T('For an event, choose its day. Leave it empty and the notice stays up for 30 days.') + '</small></label></div>' +
       '<ul class="cork bd-preview" aria-hidden="true">' + note({ id: 'preview', kind: k, title: x ? x.title : T('Your notice'), body: x ? x.body : '', name: Community.firstName(U.me()), status: 'live', createdAt: S.now() }) + '</ul></div>' +
       '<p class="cm-err" id="bd-err" role="alert"></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="board:save"' + (x ? ' data-id="' + esc(x.id) + '"' : '') + '>' + (x ? T('Send to a keeper') : T('Pin it')) + '</button></div>', T('Pin a notice'), true);
@@ -119,9 +121,10 @@
   }
   function save(el) {
     var u = U.me(); if (!u) return;
-    var f = { kind: document.getElementById('bd-kind').value, title: document.getElementById('bd-title').value, body: document.getElementById('bd-body').value, phone: document.getElementById('bd-phone').value };
+    var f = { kind: document.getElementById('bd-kind').value, title: document.getElementById('bd-title').value, body: document.getElementById('bd-body').value, phone: document.getElementById('bd-phone').value, until: document.getElementById('bd-until').value };
     var old = el.dataset.id ? S.get(PART, el.dataset.id) : null;
     var x = old ? C.edit(PART, old, f, u, now()) : C.make(PART, f, u, now());
+    if (x.error === 'until') { document.getElementById('bd-err').textContent = T('Choose a day from today to {date}, or leave it empty.', { date: H.fmt(iso(C.endOfDays(now())), true) }); return; }
     if (x.error) { document.getElementById('bd-err').textContent = T('Give your notice a title.'); document.getElementById('bd-title').focus(); return; }
     x = S.put(PART, x, U.audit(PART, old ? 'changed a notice (back to the keepers)' : 'pinned a notice'));
     state.fly = x.id; state.kind = ''; setTimeout(function () { state.fly = ''; }, 1600);

@@ -15,14 +15,14 @@ Under your name there are five tabs.
 - **My details**: your name, email and cellphone number. Tap **Change my details** to correct them.
 - **Consent**: what you have agreed to, such as being in the church directory. Tap **Change my choices** to give or take back a choice.
 - **Days away**: the days you cannot serve. See [Days away](#/volunteer/days-away).
-- **Serving**: your schedule, how you serve, and your days away. See [How often you serve](#/volunteer/how-often).
+- **Serving**: your schedule, how you serve, and your days away. **Print or download the roster** is there too. See [How often you serve](#/volunteer/how-often).
 - **Appearance**: your own colour for the app. Only you see it, on this phone.
 
 ![The Consent tab. Change my choices is ringed.](img/me-consent.png)
 
 ## What you see first
 
-- **Can you serve?** is at the top when a request is waiting for your answer. Tap **Yes** or **I can't make it**. See [Answering a turn](#/volunteer/answering-a-turn).
+- **Can you serve?** is at the top when a request is waiting for your answer. Tap **Yes** or **I can't make it**. See [Answering a request](#/volunteer/answering-a-turn).
 - **Coming up** lists the next times you are serving. A small tag says whether you have accepted.
 - Under it are three links: **All my serving**, **Add days away** and **See where you could help**.
 
@@ -39,4 +39,4 @@ Some things are under *Kept by the church office*, such as your household. Only 
 - A change to **Consent** takes effect at once.
 - Nobody else is told when you look around **Me**.
 
-Checked against version 0.160.8.
+Checked against version 0.164.0.

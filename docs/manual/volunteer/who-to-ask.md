@@ -25,15 +25,14 @@ Please keep private or medical details out of messages. The reply comes back to 
 ## Who to ask
 
 - Your department leader, for what happens on a Sunday.
-- The roster coordinator, for the roster itself.
-- The church office, for access, your details, a new sign-in code or anything you are not sure about.
+- The church office, for the roster, access, your details, a new sign-in code or anything you are not sure about.
 
 ## Small problems
 
 - *I cannot sign in.* Check [Signing in](#/volunteer/signing-in). If a code has been used or has expired, ask the church office for a new one. The same goes if you forget your PIN.
 - *It says No access yet.* The email address you used has not been given access. Ask the church office.
-- *I am never asked to serve.* You may not be in a department yet. Open **Serve** and offer to join.
-- *I cannot see my turns.* You only see them once the month has been published.
+- *I am never asked to serve.* You may not be in a department yet. Open **Serve** and join, or ask to join.
+- *I cannot see when I am serving.* You only see it once the month has been published.
 - *My details are wrong.* Tap **Change my details** on **Me**.
 - *Too many requests.* Serve less often on **Me → Serving**. See [How often you serve](#/volunteer/how-often).
 
@@ -41,4 +40,4 @@ Please keep private or medical details out of messages. The reply comes back to 
 
 A message to the Office is read by office staff. Only they and you see it.
 
-Checked against version 0.160.8.
+Checked against version 0.164.0.

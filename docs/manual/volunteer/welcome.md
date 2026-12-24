@@ -36,4 +36,4 @@ Each page does one job and ends with the version of Church & Trellis it was chec
 
 If something here does not match what you see, your church may be on a newer version. Ask the church office.
 
-Checked against version 0.160.8.
+Checked against version 0.164.0.

@@ -60,4 +60,4 @@ A team is a few people in one department who serve together, such as a band. You
 
 The window says who will see your request. Nothing changes until one of them answers. You will see **Waiting for an answer** on **Me → Serving** until then. When you are added, you get a message, and the team shows under **My teams** on **Me → Serving**.
 
-Checked against version 0.160.8.
+Checked against version 0.164.0.

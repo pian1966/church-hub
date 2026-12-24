@@ -47,9 +47,13 @@ the board – please arrange things between yourselves, wisely and kindly.
 
 ## I'm a keeper. How do I check notices?
 For: Administrators, Pastors, Keepers
-Also asked: Approve a notice. Waiting for a keeper. Ask for a change. Take it down.
+Also asked: Approve a notice. Waiting for a keeper. Ask for a change. Take it down. What was changed? Is this notice new or changed?
 
-On **Community board**, notices **waiting for a keeper** are listed at the top. Look at each, then tap **Approve** to put it up,
+On **Community board**, notices **waiting for a keeper** are listed under **Waiting for approval**. Each says what it is: **New**,
+**Changed – it was already up**, **To go up again – its time was over**, **Changed after a keeper asked** (with what the keeper wrote) or
+**Sent again – it wasn’t put up before**. Under that is each thing that was changed – the title, the words, the phone number, the last day –
+with what it said before (**Was**) and what it says now (**Now**). When someone takes down their own notice it goes at once, and keepers
+aren't asked. Look at each, then tap **Approve** to put it up,
 **Ask for a change** (write **What should they change?** – it goes to the person in **Messages**), or **Decline** (write a kind word
 on why). On a notice already up, **Take it down** removes it, **Message {name}** writes to the person privately, and reported
 notices show **Reported by {n} people**.

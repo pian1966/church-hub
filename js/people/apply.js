@@ -3,7 +3,9 @@
  * Applications (collection partnerApps, one per person at a time), sent from the person's own page (Me → Apply):
  *   { personId, spouse, anniversary, children, since, faith: yes|no, story, otherChurch: yes|no, otherWhich, classOk: yes|no,
  *     study, questions, serve, declaration (the words they agreed to), directory: true, status: waiting|accepted|declined,
- *     reply, approvedOn, approvedBy, note, createdAt }
+ *     reply, approvedOn, approvedBy, note, createdAt,
+ *     toldAt (when the Council and the church secretary were told of it), certDue: true (accepted since certificates are followed),
+ *     certOn, certBy (the certificate was given: the date, and who recorded it) }
  *   The ID number goes to idNumbers (Administrators only), never into the application. Administrators and Pastors read
  *   applications (People → Partnership applications, and a to-do on Home); Accept makes them a Church Partner from the
  *   date approved, which also records their Contact details consent (PeopleParts.partnerAgrees). How they came to faith is
@@ -53,13 +55,21 @@
 
   /* ---------- the person's own page: apply, and where it stands ---------- */
   function mine() { var u = H.user(); return u ? S.find('partnerApps', function (a) { return a.personId === u.id; })[0] || null : null; }
+  /** Their accepted application, while their own page shows it: until the certificate is given, and for 30 days after. */
+  function mineAccepted() {
+    var u = H.user(), since = daysAgo(30);
+    return u ? S.find('partnerApps', function (a) { return a.personId === u.id && a.status === 'accepted' && a.certDue && (!a.certOn || a.certOn >= since); })[0] || null : null;
+  }
+  function daysAgo(n) { return LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(H.today()), -n)); }
+  function sentWords(a) { return T('Sent on {date}. To change or stop it, speak to the church office.', { date: esc(H.fmt(String(a.createdAt || H.today()).slice(0, 10))) }); }
   function mayApply(p) { return p && p.familyRole !== 'child' && p.active !== false && p.category !== 'Church Partner' && p.category !== 'Deceased' && !P.deceased(p); }
   function mePanel() {
-    var u = H.user(), p = u && S.get('people', u.id), a = mine();
+    var u = H.user(), p = u && S.get('people', u.id), a = mine(), yes = p && Msg.partnerLevel(p) ? mineAccepted() : null;
+    if (yes) return '<section class="panel" id="me-apply"><h2>' + T('Church Partner') + '</h2><p class="note ok">' + T('You were accepted as a Church Partner on {date}', { date: esc(H.fmt(yes.approvedOn, true)) }) + '</p>' +
+      '<p class="hint">' + (yes.certOn ? T('Certificate given on {date}', { date: esc(H.fmt(yes.certOn, true)) }) : T('Your certificate of membership is still to be given to you.')) + '</p></section>';
     if (!p || (!mayApply(p) && !(a && a.status === 'declined'))) return '';
     var body;
-    if (a && a.status === 'waiting') body = '<p><span class="tag warn">' + T('Sent on {date} – waiting for a Pastor to reply', { date: esc(H.fmt(String(a.createdAt || H.today()).slice(0, 10))) }) + '</span></p>' +
-      '<button class="btn small" data-act="people:appwithdraw">' + T('Withdraw') + '</button>';
+    if (a && a.status === 'waiting') body = '<p>' + sentWords(a) + '</p>';   // no Withdraw: the church office stops it (Not now)
     else if (a && a.status === 'declined') body = '<p><span class="tag grey">' + T('Not accepted for now') + '</span>' + (a.reply ? ' ' + esc(T('The church office says: “{text}”', { text: a.reply })) : '') + '</p>' +
       '<button class="btn small" data-act="people:appwithdraw">' + T('OK') + '</button>';
     else {
@@ -157,7 +167,7 @@
   function renderForm() {
     var u = H.user(), p = u && S.get('people', u.id), back = '<a class="crumb" href="#/me">' + H.icon(H.ICON.back, 16) + T('Me') + '</a>';
     if (!p || !mayApply(p)) return back + '<p class="empty">' + T('This is for adults who aren’t Church Partners yet.') + '</p>';
-    if (mine() && mine().status === 'waiting') return back + '<p class="empty">' + T('Sent on {date} – waiting for a Pastor to reply', { date: esc(H.fmt(String(mine().createdAt || H.today()).slice(0, 10))) }) + '</p>';
+    if (mine() && mine().status === 'waiting') return back + '<p class="empty">' + sentWords(mine()) + '</p>';
     var adr = P.addressLines(p).join(', '), wed = keyDate(p, WEDDING);
     var kv = '<dl class="kv"><dt>' + T('Name') + '</dt><dd>' + esc(H.name(p)) + '</dd><dt>' + T('Home address') + '</dt><dd>' + esc(adr || '–') + '</dd>' +
       '<dt>' + T('Mobile') + '</dt><dd>' + esc(p.mobile || '–') + '</dd><dt>' + T('Email') + '</dt><dd>' + esc(p.email || '–') + '</dd></dl>';
@@ -234,7 +244,11 @@
       (a.status === 'waiting' ? '<span class="tag warn">' + T('To review') + '</span>' : a.status === 'accepted' ? '<span class="tag ok">' + T('Accepted') + '</span>' : '<span class="tag grey">' + T('Not accepted for now') + '</span>') + '</div>';
     var contact = '<dl class="kv"><dt>' + T('Sent on') + '</dt><dd>' + esc(sent) + '</dd><dt>' + T('Home address') + '</dt><dd>' + esc(P.addressLines(p).join(', ') || '–') + '</dd><dt>' + T('Mobile') + '</dt><dd>' + esc(p.mobile || '–') + '</dd><dt>' + T('Email') + '</dt><dd>' + esc(p.email || '–') + '</dd></dl>';
     var decided = a.status === 'accepted' ? '<p class="note ok">' + T('Approved on {date} by {name}', { date: esc(H.fmt(a.approvedOn || '')), name: esc(a.approvedBy || '–') }) + (a.note ? ' · ' + esc(a.note) : '') + '</p>' : '';
+    if (a.status === 'accepted' && a.certOn) decided += '<p class="note ok">' + T('Certificate given on {date}', { date: esc(H.fmt(a.certOn, true)) }) + (a.certBy ? ' · ' + esc(T('Recorded by {name}', { name: a.certBy })) : '') + '</p>';
+    else if (certOwed(a)) decided += '<p class="note warn">' + T('Certificate still to be given') + '</p>';
     var btns = '<div class="btns no-print">' + (a.status === 'waiting' ? '<button class="btn small primary" data-act="people:appaccept" data-id="' + a.id + '">' + T('Accept') + '</button><button class="btn small" data-act="people:appdecline" data-id="' + a.id + '">' + T('Not now') + '</button>' : '') +
+      (certOwed(a) ? '<button class="btn small primary" data-act="people:certgiven" data-id="' + a.id + '">' + T('Certificate given') + '</button>' : '') +
+      (a.status === 'accepted' ? '<button class="btn small" data-act="people:certprint" data-id="' + a.id + '">' + T('Print certificate') + '</button>' : '') +
       (full ? '<button class="btn small" data-act="people:appprint">' + T('Print') + '</button>' : '<a class="btn small" href="#/people/applications/' + a.id + '">' + T('Open') + '</a>') + '</div>';
     return '<section class="panel app-card" style="margin-bottom:12px">' + head + contact + (full ? answers(a) : '') + decided + btns + '</section>';
   }
@@ -246,7 +260,8 @@
       if (!auditedApp[id]) { auditedApp[id] = 1; S.audit('Opened the partnership application of ' + H.name(S.get('people', a.personId)), 'people/' + a.personId); }   // faith: special personal information
       return back + '<div class="page-head"><div><h1>' + T('Partnership application') + '</h1></div></div><div id="app-print">' + appCard(a, true) + '</div>';
     }
-    var list = S.list('partnerApps').slice().sort(function (x, y) { return (x.status === 'waiting') !== (y.status === 'waiting') ? (x.status === 'waiting' ? -1 : 1) : (y.createdAt || '') < (x.createdAt || '') ? -1 : 1; });
+    var rank = function (a) { return a.status === 'waiting' ? 0 : certOwed(a) ? 1 : 2; };   // to review first, then certificates still to give
+    var list = S.list('partnerApps').slice().sort(function (x, y) { return rank(x) !== rank(y) ? rank(x) - rank(y) : (y.createdAt || '') < (x.createdAt || '') ? -1 : 1; });
     return back + '<div class="page-head"><div><h1>' + T('Partnership applications') + '</h1><p class="lead">' + T('Sent from people’s own page. Accepting makes them a Church Partner.') + '</p></div></div>' +
       invitePanel() +
       (list.length ? list.map(function (a) { return appCard(a, false); }).join('') : '<p class="empty">' + T('No applications yet.') + '</p>') +
@@ -310,6 +325,80 @@
     if (!person) return;
     printOnly(certificateHtml(((person.firstName || person.preferredName || '') + ' ' + (person.lastName || '')).trim(), date || H.today()), 'certificate');
   }
+
+  /* ---------- telling the Council, and the certificate until it is given (membership step 2; POPIA "Applying to become a Church Partner") ----------
+   * The first Administrator's or Pastor's app that sees a new application saves toldAt on it, waits a moment, and – when the toldAt that
+   * stands is its own (two phones may write at the same time: the last one stands) – sends one ordinary message with the person's name,
+   * never an answer from the form. The message's id is made from the application, so the database refuses a second one in any case.
+   * The Council's own record carries a short list, certs: [{ personId, name, on (accepted) }], as its members can't read applications. */
+  var TOLD_DAYS = 7, tried = {}, certSig = {}, soonTimer = null;
+  function isCouncil(b) { return /council/i.test((b || {}).name || ''); }   // as Petty cash and the Archives find it
+  function councils() { return S.list('leaderBodies').filter(isCouncil); }
+  function office(id) { var p = S.get('people', id); return !!p && (p.appRole === 'admin' || p.appRole === 'pastor'); }
+  /** The Council's members (and the church secretary when asked), without the office – it sees the to-do – and without the person it is about. */
+  function councilTo(about, secretaries) {
+    var ids = []; councils().forEach(function (b) { ids = ids.concat(b.memberIds || []); });
+    if (secretaries) ids = ids.concat((S.settings() || {}).secretaryIds || []);
+    return ids.filter(function (id, i) { return id && id !== about && ids.indexOf(id) === i && !office(id); });
+  }
+  /** One ordinary message to these people, from whoever is signed in. */
+  function tellPeople(ids, title, body, id) {
+    var u = H.user(); if (!u || !ids.length || !H.isOn('messages')) return;
+    var m = Msg.make({ kind: 'people', groupId: '', name: '' }, title, body, S.get('people', u.id) || u, { people: S.list('people') }, ids);
+    if (m.error) return;
+    if (id) m.id = id;
+    S.put('messages', m);
+  }
+  function quiet() { return !canReview() || !!S.preview() || S.offline() || S.quotaView(); }
+  function untold(a) { return a.status === 'waiting' && !a.toldAt && !tried[a.id] && String(a.createdAt || '').slice(0, 10) >= daysAgo(TOLD_DAYS); }
+  function tellCouncil(a) {
+    if (!councilTo(a.personId, true).length) return;
+    var stamp = new Date().toISOString() + ' ' + Math.random().toString(36).slice(2, 8);
+    tried[a.id] = 1; a = JSON.parse(JSON.stringify(a)); a.toldAt = stamp; S.put('partnerApps', a);
+    setTimeout(function () {
+      var now = S.get('partnerApps', a.id), p = S.get('people', a.personId);
+      if (quiet() || !p || !now || now.toldAt !== stamp) return;   // another phone's stands: it tells them
+      tellPeople(councilTo(a.personId, true), T('Partnership application'), T('{name} has applied to become a Church Partner. A Pastor will bring it to the Council.', { name: H.name(p) }), 'told_' + a.id);
+    }, 1500);
+  }
+  /** Is this person's certificate still to be given? Only applications accepted since step 2 (certDue), for someone still a Church Partner here. */
+  function stillPartner(p) { return !!p && p.active !== false && !P.deceased(p) && Msg.partnerLevel(p); }
+  function certOwed(a) { return a.status === 'accepted' && !!a.certDue && !a.certOn && stillPartner(S.get('people', a.personId)); }
+  function certsDue() { return canReview() ? S.find('partnerApps', certOwed) : []; }
+  /** Bring the Council's list up to date. newId: an application being accepted now (the person's own record is saved just after).
+   *  A name leaves the list only when something says so (given, no longer a Church Partner, deleted) – never because this phone
+   *  doesn't hold the application yet. */
+  function syncCerts(newId) {
+    councils().forEach(function (b) {
+      var out = {};
+      (b.certs || []).forEach(function (c) {
+        var p = S.get('people', c.personId), as = S.find('partnerApps', function (a) { return a.personId === c.personId; });
+        if ((p && !stillPartner(p)) || (as.length && !as.some(function (a) { return certOwed(a); }))) return;
+        out[c.personId] = c;
+      });
+      S.find('partnerApps', function (a) { return certOwed(a) || (newId && a.id === newId); }).forEach(function (a) { out[a.personId] = { personId: a.personId, name: H.name(S.get('people', a.personId)), on: a.approvedOn || '' }; });
+      var list = Object.keys(out).map(function (k) { return out[k]; }).sort(function (x, y) { return x.on < y.on ? -1 : x.on > y.on ? 1 : x.name < y.name ? -1 : 1; });
+      var flat = function (l) { return JSON.stringify((l || []).map(function (c) { return [c.personId, c.name, c.on]; })); }, sig = flat(list), step = flat(b.certs) + '>' + sig;
+      if (sig === flat(b.certs) || (!newId && certSig[b.id] === step)) return;   // the same change (from this list to that one) twice running is not made: two phones never argue
+      certSig[b.id] = step;
+      b = JSON.parse(JSON.stringify(b)); if (list.length) b.certs = list; else delete b.certs;
+      S.put('leaderBodies', b);
+    });
+  }
+  /** A moment after signing in and after anything changes, on Administrators' and Pastors' phones. A timer that fired late (the phone was
+   *  asleep) starts again, so the latest records are in before anything is written. */
+  function applySoon() {
+    if (soonTimer || quiet()) return;
+    var due = Date.now() + 3000;
+    soonTimer = setTimeout(function () {
+      soonTimer = null;
+      if (Date.now() - due > 3000) return applySoon();
+      if (quiet()) return;
+      if (H.isOn('messages')) S.find('partnerApps', untold).forEach(tellCouncil);
+      syncCerts();
+    }, 3000);
+  }
+  S.onChange(applySoon);
 
   /* ---------- name badges ---------- */
   function badgesWaiting() { return canReview() ? S.find('people', function (p) { return p.badgeWanted && !p.badgePrinted && p.active !== false; }).sort(P.SORTS.first.cmp) : []; }
@@ -539,7 +628,21 @@
         H.go('me'); H.toast(T('Sent – a Pastor will be in touch'));
       });
     },
-    appwithdraw: function () { var a = mine(); if (a) S.remove('partnerApps', a.id, a.status === 'waiting' ? 'Withdrew their partnership application' : ''); H.render(); },
+    appwithdraw: function () { var a = mine(); if (a && a.status === 'declined') S.remove('partnerApps', a.id, ''); H.render(); },   // OK on "Not accepted for now"
+    certprint: function (el) { var a = S.get('partnerApps', el.dataset.id); if (a && canReview() && a.status === 'accepted') printCertificate(S.get('people', a.personId), a.approvedOn); },
+    certgiven: function (el) {
+      var a = S.get('partnerApps', el.dataset.id); if (!a || !canReview() || !certOwed(a)) return;
+      H.modal(H.dialogHead(T('Certificate given'), H.name(S.get('people', a.personId))) + '<div class="dlg-body"><label class="field req">' + T('Given on') + '<input type="date" id="cg-date" max="' + H.today() + '" value="' + H.today() + '"></label></div>' +
+        '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="people:certsave" data-id="' + a.id + '">' + T('Save') + '</button></div>', T('Certificate given'));
+    },
+    certsave: function (el) {
+      var a = S.get('partnerApps', el.dataset.id), u = H.user(); if (!a || !u || !canReview() || a.status !== 'accepted') return;
+      var d = document.getElementById('cg-date').value; if (!d || d > H.today()) d = H.today();
+      a = JSON.parse(JSON.stringify(a)); a.certOn = d; a.certBy = H.name(S.get('people', u.id) || u);
+      S.put('partnerApps', a, 'Certificate of membership given: ' + H.name(S.get('people', a.personId)));
+      syncCerts();
+      H.closeModal(); H.render(); H.toast(T('Saved'));
+    },
     appdoc: function (el) { readApplicationDocument(el.dataset.id); },
     reqfile: function () { if (req && req.data) saveB64(req.name, req.type, req.data); },
     reqedit: function () { if (writesReq()) reqDialog(); },
@@ -567,15 +670,21 @@
     },
     appaccepted: function (el) {
       var a = S.get('partnerApps', el.dataset.id); if (!a || !canReview()) return;
+      if (S.offline() || S.preview() || S.quotaView()) { S.put('partnerApps', a); return; }   // nothing can be saved now, and the Store says why; a message could wait on the phone and go out later, so none may be written
       var d = document.getElementById('aa-date').value || H.today(), was = S.get('people', a.personId); if (!was) return;
       var p = JSON.parse(JSON.stringify(was)), wasCat = p.category;
       p.category = 'Church Partner'; p.partnerSince = d;
       if (a.since && !p.attendingSince) p.attendingSince = a.since;   // from the form
       if (a.birthDate && !p.birthDate) p.birthDate = a.birthDate;
-      S.put('people', p, 'Accepted as a Church Partner (application): ' + H.name(p));
-      P.partnerAgrees(p, wasCat);   // Contact details: agreed on the form
       a = JSON.parse(JSON.stringify(a)); a.status = 'accepted'; a.approvedOn = d; a.approvedBy = document.getElementById('aa-by').value.trim().slice(0, 80); a.note = document.getElementById('aa-note').value.trim().slice(0, 300);
+      a.certDue = true;   // their certificate is followed until it is given
       S.put('partnerApps', a);
+      syncCerts(a.id);
+      S.put('people', p, 'Accepted as a Church Partner (application): ' + H.name(p));   // after the Council's list, so that Undo offers this change
+      P.partnerAgrees(p, wasCat);   // Contact details: agreed on the form
+      var on = H.fmt(d, true), title = T('Church Partner');
+      if (p.id !== H.user().id) tellPeople([p.id], title, T('You were accepted as a Church Partner on {date}. Your certificate of membership is still to be given to you.', { date: on }), 'yes_' + a.id);
+      tellPeople(councilTo(p.id), title, T('{name} was accepted on {date}. Their certificate is still to be given.', { name: H.name(p), date: on }), 'cert_' + a.id);
       H.closeModal(); H.render(); H.toast(T('{name} is now a Church Partner', { name: H.name(p) }));
     },
     appdecline: function (el) {
@@ -628,5 +737,5 @@
     }
   });
 
-  Object.assign(P, { invite: invite, inviteLine: inviteLine, invitePanel: invitePanel, appFormHook: formHook, formSettings: function () { return (writesReq() ? reqPanel() : '') + (H.can('*') ? docsPanel() + wordingPanel() : ''); }, addBadges: addBadges, layoutChanged: layoutChanged, printBadges: printBadges, printOnly: printOnly, mayApply: mayApply, appsWaiting: waiting, applyMePanel: mePanel, renderApplyForm: renderForm, renderApps: renderApps, renderBadges: renderBadges, badgesWaiting: badgesWaiting, badgeLine: badgeLine, setBadge: setBadge, badgeSheets: badgeSheets, DECL: DECL, templateOf: templateOf, certificateHtml: certificateHtml, printCertificate: printCertificate });
+  Object.assign(P, { invite: invite, inviteLine: inviteLine, invitePanel: invitePanel, appFormHook: formHook, formSettings: function () { return (writesReq() ? reqPanel() : '') + (H.can('*') ? docsPanel() + wordingPanel() : ''); }, addBadges: addBadges, layoutChanged: layoutChanged, printBadges: printBadges, printOnly: printOnly, mayApply: mayApply, appsWaiting: waiting, certsDue: certsDue, applySoon: applySoon, isCouncil: isCouncil, applyMePanel: mePanel, renderApplyForm: renderForm, renderApps: renderApps, renderBadges: renderBadges, badgesWaiting: badgesWaiting, badgeLine: badgeLine, setBadge: setBadge, badgeSheets: badgeSheets, DECL: DECL, templateOf: templateOf, certificateHtml: certificateHtml, printCertificate: printCertificate });
 })(PeopleParts);

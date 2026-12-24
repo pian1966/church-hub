@@ -45,6 +45,8 @@
     // Attendees: only if Settings → Attendees lets them see names or the directory (the application form always opens)
     show: function () { return !H.attendee() || H.attendeeCan('names') || H.attendeeCan('directory') || (typeof location !== 'undefined' && /^#\/people\/apply/.test(location.hash)); },
     stat: function () { return canBasic() ? TN('{n} person', '{n} people', S.find('people', function (p) { return p.active !== false; }).length) + ' · ' + TN('{n} household', '{n} households', S.list('families').length) : T('Church directory'); },
+    /** Administrators' and Pastors' apps tell the Council of a new application (js/people/apply.js). */
+    signedIn: function () { P.applySoon(); },
     /** Administrators' Home: the Church health card (js/health-ui.js). */
     homeCard: function () { return window.HealthUI ? HealthUI.card() : ''; },
     todos: function (u) {
@@ -59,6 +61,8 @@
       }
       var apps = P.appsWaiting(), badges = P.badgesWaiting();
       if (apps.length) out.push({ text: TN('{n} partnership application to review', '{n} partnership applications to review', apps.length), href: apps.length === 1 ? '#/people/applications/' + apps[0].id : '#/people/applications' });
+      var certs = P.certsDue();
+      if (certs.length) out.push({ text: TN('{n} new Church Partner still to receive their certificate', '{n} new Church Partners still to receive their certificate', certs.length), href: certs.length === 1 ? '#/people/applications/' + certs[0].id : '#/people/applications' });
       if (badges.length) out.push({ text: TN('{n} name badge to print', '{n} name badges to print', badges.length), href: '#/people/badges' });
       if (P.welcomeTodo) out = out.concat(P.welcomeTodo());
       var asked = P.changesToCheck();

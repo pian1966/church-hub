@@ -166,9 +166,11 @@ var History = (function () {
    *  that names happy to cover (serveDouble) only for them: the person may take themselves off but never put themselves back on
    *  (firestore.rules people), so an Undo would only be refused (roster-conflicts-design.md 7.2). A Service plan (Save, Send, Tell the people serving):
    *  nobody – an Undo would throw the plan away, or take back what the people serving were told; it is changed on its own page. `current`
-   *  (optional) is the record as it is now: a service just added is not taken out again once it has a plan. Every other change: yes. */
+   *  (optional) is the record as it is now: a service just added is not taken out again once it has a plan. The Council's list of certificates
+   *  still to give: nobody – the app keeps it in step with the applications, and an Undo would put a name back. Every other change: yes. */
   function mayUndo(e, office, current) {
     if (!e || plans(e.c, e.fields)) return false;
+    if (e.c === 'leaderBodies' && (e.fields || []).join() === 'certs') return false;   // js/people/apply.js syncCerts
     if (e.c === 'services' && e.kind === 'add' && current && !empty(current.order)) return false;
     return !(e.c === 'people' && (e.fields || []).indexOf('serveDouble') >= 0 && !office);
   }

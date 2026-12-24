@@ -12,7 +12,7 @@ Also asked: Turn on midweek groups / Bible studies. Hide Leave. Switch off care 
 ## How do I change the church's name, country or colour?
 For: Administrators
 
-**Settings → Church**: church name and **Country** (sets provinces/states, postcodes, phone numbers and the privacy law).
+**Settings → General**: **Church name** and **Country** (sets provinces/states, postcodes, phone numbers and the privacy law).
 The church's colour and page pictures are under **Settings → Appearance** (**Save the church's colour**) – everyone sees them until they choose their own under **Me → Appearance**.
 
 ## How does Church & Trellis know which currency symbol to show?
@@ -25,10 +25,10 @@ Also asked: Wrong currency symbol. Change the Rand sign. Show dollars instead of
 For: Administrators
 Also asked: Latitude and longitude of the church. Rural church with no address. GPS coordinates. OpenStreetMap. Church location.
 
-Every church gives the spot where it meets, so that other churches praying for yours know your place and your area – even a small rural church with no street address.
+Every church gives the spot where it meets, so that, once the prayer circle opens, churches praying for yours know your place and your area – even a small rural church with no street address.
 Open **Settings → General**, find **Where your church is**, paste the latitude and longitude (the little “i” shows how to copy them from Google Maps or Apple Maps) and tap **Check and save**.
 Church & Trellis checks with OpenStreetMap that the spot is on land and in your church's country. If it passes, a map opens in the app with a pin on the spot: look at it, and tap **Yes, that's our church – save it**, or **No, change the numbers**. Nothing is saved until you confirm. If there is no signal it cannot check, so nothing is saved – try again when you are online.
-Other churches see only roughly where you are (to about 1 km), never the exact numbers, as a **See where on the map** link on your prayer card.
+Other churches will see only roughly where you are (to about 1 km), never the exact numbers, as a **See where on the map** link on your prayer card. The prayer circle is not open yet, so no other church sees your card today.
 
 ## Can our church keep its location from other churches?
 For: Administrators
@@ -206,6 +206,9 @@ person is emailed at any hour to the people who must act, saying only that somet
 pastor. Nothing goes to a group or to the prayer team. Reminders in **Messages** carry on whether this is on or not. Someone who no longer
 wants these emails tells the church office.
 
+The **Church health tests** on an Administrator's Home say how many of these reminders could not be sent at the last run, and how many people's reminder
+address is missing or out of date (numbers only).
+
 ## How do I allow reminders by SMS?
 For: Administrators
 Also asked: SMS limit. Text message reminders. Monthly SMS limit. BulkSMS.
@@ -254,8 +257,8 @@ the editor; its saved wording is kept separately from general church settings.
 For: Administrators
 Also asked: Install Church & Trellis for a new church. Start using Church & Trellis. A friend's church wants it. Setup guide.
 
-Open the setup tool: **https://app.churchandtrellis.com/site/setup.html** (also linked from the website as **Set up Church
-Hub for your church**). Use a computer. It goes one step at a time – the church's own Google account, its copy of the website,
+Open the setup tool: **https://app.churchandtrellis.com/site/setup.html** (also linked from the website as **Set up Church &
+Trellis for your church**). Use a computer. It goes one step at a time – the church's own Google account, its copy of the website,
 its database, the first sign-in, then privacy, wording, services and staff – filling in each instruction with that church's
 own names, with copy buttons and links to the right pages. It remembers where you stopped. Never type passwords into it.
 
@@ -273,4 +276,4 @@ For: Everyone
 Go: about
 
 **About** shows the version and date, **What's new**, and **Check for updates**. Administrators also find the printable
-**Brochures** there (for members and for other churches).
+**Brochures** there (for members, for other churches and for administrators).

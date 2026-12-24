@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "pastor"],
+  "app": "people",
+  "btn": ["Advanced search"],
+  "text": {
+    "en": "You can now save a search in <b>Advanced search</b> and run it again with one tap.",
+    "af": "Jy kan nou ’n soektog in <b>Gevorderde soektog</b> stoor en dit met een tik weer laat loop.",
+    "zu": "Manje usungalondoloza ukusesha ku-<b>Ukusesha okuthuthukile</b> ukuphinde usebenzise ngokuchofoza kanye.",
+    "xh": "Ngoku ungalugcina ukhangelo kwi-<b>Ukukhangela okuphambili</b> uze uluqhube kwakhona ngokucofa kanye.",
+    "st": "Jwale o ka boloka patlo ho <b>Patlo e tebileng</b> mme wa e etsa hape ka ho tobetsa hang."
+  }
+}

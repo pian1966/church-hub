@@ -10,7 +10,7 @@
  *             id, k, t and m are always there; the others only when they hold something.
  *   orderOk:  { at, by }: the green light, sent to the people serving. Absent = a draft.
  *   orderLog: what changed since then, newest first, at most 30: { at, by, id, c, a, b } (see diff)
- *   pattern:  true = "our usual order" for its regular service, with communion or without.
+ *   pattern:  true = "our usual plan" for its regular service, with communion or without.
  *
  * PLAIN TEXT: titles, names, references and notes are what people typed, and every label, sentence and link made here holds them
  * as they are. A screen must escape each one (esc) before it goes on a page, the links too.
@@ -228,18 +228,40 @@ var Order = (function () {
     return { code: text(b.code, 20), name: text(b.name, 80) || text(b.code, 20), link: text(b.link, 500) };
   }
   /** The web address of a passage: the church's own link with {passage} filled in, else Bible Gateway. '' without a reference.
-   *  Only a http(s) link with {passage} in it is used. A long dash is sent as a plain one, as every Bible site reads that. */
+   *  Only a https link with {passage} in it is used. A long dash is sent as a plain one, as every Bible site reads that. */
   function bibleLink(ref, bible) {
     var r = text(ref, 60).replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\uD800-\uDFFF]/g, ''), b = bible || NIV, link = text(b.link, 500);
     if (!r) return '';
     var enc = function (s) { return encodeURIComponent(s).replace(/'/g, '%27'); };
-    if (/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(link) && link.indexOf('{passage}') >= 0) return link.split('{passage}').join(enc(r));
+    if (/^https:\/\/[^\s/]+\.[^\s]+$/i.test(link) && link.indexOf('{passage}') >= 0) return link.split('{passage}').join(enc(r));
     return 'https://www.biblegateway.com/passage/?search=' + enc(r) + '&version=' + enc(text(b.code, 20) || NIV.code);
   }
-  /** Has the reader practised this passage? Their scheduled position keeps the reference they practised, so a new passage unticks it. */
-  function practised(turn, item) { var r = text(item && item.ref, 60); return !!r && text(turn && turn.practised, 60) === r; }
+
+  /* ---------- "I've practised it" ----------
+   * Kept on the reader's own scheduled position (assignments.practised, at most 60 characters: firestore.rules answersTurn): the passages they
+   * ticked, newest first with | between them (one reader may have two readings), then ~ and the end of their own person id. So a new passage
+   * is not ticked, nor is anything once someone else has the position: whoever takes a place over can't change this box, but it isn't theirs. */
+  function tickEnd(turn) { var p = String((turn && turn.personId) || '').slice(-6); return p ? ' ~' + p : ''; }
+  function tickRef(ref, turn) { return text(text(ref, 60).replace(/\|/g, '/'), 60 - tickEnd(turn).length); }
+  function ticks(turn) {
+    var v = text(turn && turn.practised, 60), end = tickEnd(turn);
+    if (end && v.slice(-end.length) !== end) return [];
+    return (end ? v.slice(0, -end.length) : v).split('|').filter(Boolean);
+  }
+  /** Has the person on this scheduled position practised this item's passage? */
+  function practised(turn, item) { var r = tickRef(item && item.ref, turn); return !!r && ticks(turn).indexOf(r) >= 0; }
+  /** What the scheduled position keeps once they tick this item (on = true) or take the tick back: '' = nothing. Passages no longer in the
+   *  order for that position are dropped; if there is no room for them all, the oldest tick goes. */
+  function ticked(turn, item, order, on) {
+    var r = tickRef(item && item.ref, turn), end = tickEnd(turn);
+    var there = clean(order).filter(function (x) { return x.ref && turn && x.pos === turn.positionId; }).map(function (x) { return tickRef(x.ref, turn); });
+    var list = ticks(turn).filter(function (x) { return x !== r && there.indexOf(x) >= 0; });
+    if (on && r) list.unshift(r);
+    while (list.length > 1 && (list.join('|') + end).length > 60) list.pop();
+    return list.length ? list.join('|') + end : '';
+  }
 
   return { KINDS: KINDS, MAX_ITEMS: MAX_ITEMS, MAX_LOG: MAX_LOG, clean: clean, state: state, label: label, starter: starter, reuse: reuse, startFrom: startFrom, times: times,
-    leader: leader, diff: diff, logAfter: logAfter, words: words, mine: mine, forAll: forAll, bibleFor: bibleFor, bibleLink: bibleLink, practised: practised };
+    leader: leader, diff: diff, logAfter: logAfter, words: words, mine: mine, forAll: forAll, bibleFor: bibleFor, bibleLink: bibleLink, practised: practised, ticked: ticked };
 })();
 if (typeof module !== 'undefined') module.exports = Order;

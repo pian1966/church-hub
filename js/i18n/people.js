@@ -239,7 +239,6 @@ I18n.rows([
     ["{n} partnership applications to review", "{n} vennootskapsaansoeke om na te gaan", "Izicelo zobulunga ezingu-{n} okufanele zibuyekezwe", "Izicelo zobulungu ezi-{n} ezifanele ziphononongwe"],
     ["{n} name badge to print", "{n} naamkaartjie om te druk", "Ibheji legama elingu-{n} okufanele liphrintwe", "Ibheji yegama e-{n} efanele iprintwe"],
     ["{n} name badges to print", "{n} naamkaartjies om te druk", "Amabheji egama angu-{n} okufanele aphrintwe", "Iibheji zamagama ezi-{n} ezifanele ziprintwe"],
-    ["Sent on {date} – waiting for a Pastor to reply", "Gestuur op {date} – wag vir ’n Pastoor se antwoord", "Kuthunyelwe ngo-{date} – kulindwe impendulo kaMfundisi", "Kuthunyelwe ngo-{date} – kulindwe impendulo kaMfundisi"],
     ["Not accepted for now", "Nog nie aanvaar nie", "Akwamukelwanga okwamanje", "Akwamkelwanga okwangoku"],
     ["You can vote at church meetings, and lead or teach in the church.", "Jy kan by kerkvergaderings stem, en in die kerk lei of onderrig.", "Ungavota emihlanganweni yebandla, futhi uhole noma ufundise ebandleni.", "Unokuvota kwiintlanganiso zebandla, kwaye ukhokele okanye ufundise ebandleni."],
     ["Apply to become a Church Partner", "Doen aansoek om ’n Kerkvennoot te word", "Faka isicelo sokuba iLungu Lebandla", "Faka isicelo sokuba liLungu leBandla"],
@@ -374,5 +373,19 @@ I18n.rows([
     ["Visitor cards or a welcome sheet", "Besoekerskaartjies of ’n welkomlys", "Amakhadi ezivakashi noma iphepha lokwamukela", "Amakhadi eendwendwe okanye iphepha lokwamkela"],
     ["{n} person added to People.", "{n} persoon by Mense gevoeg.", "Umuntu ongu-{n} wengezwe ku-Abantu.", "Umntu o-{n} wongezwe kwi-Abantu."],
     ["{n} people added to People.", "{n} mense by Mense gevoeg.", "Abantu abangu-{n} bengezwe ku-Abantu.", "Abantu aba-{n} bongezwe kwi-Abantu."],
-    ["Nobody new to add.", "Niemand nuuts om by te voeg nie.", "Akekho omusha ongengezwa.", "Akukho mntu mtsha wokongezwa."]
+    ["Nobody new to add.", "Niemand nuuts om by te voeg nie.", "Akekho omusha ongengezwa.", "Akukho mntu mtsha wokongezwa."],
+    ["Sent on {date}. To change or stop it, speak to the church office.", "Gestuur op {date}. Om dit te verander of te stop, praat met die kerkkantoor.", "Kuthunyelwe ngo-{date}. Ukuze usishintshe noma usimise, khuluma nehhovisi lebandla.", "Kuthunyelwe ngo-{date}. Ukuze usitshintshe okanye usimise, thetha neofisi yecawa."],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["You were accepted as a Church Partner on {date}", "Jy is op {date} as Kerkvennoot aanvaar", "Wamukelwe njengeLungu Lebandla ngo-{date}", "Wamkelwe njengeLungu leBandla ngo-{date}"],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["Your certificate of membership is still to be given to you.", "Jou sertifikaat van lidmaatskap moet nog aan jou gegee word.", "Isitifiketi sakho sobulungu usazosinikwa.", "Isatifikethi sakho sobulungu usaza kusinikwa."],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["You were accepted as a Church Partner on {date}. Your certificate of membership is still to be given to you.", "Jy is op {date} as Kerkvennoot aanvaar. Jou sertifikaat van lidmaatskap moet nog aan jou gegee word.", "Wamukelwe njengeLungu Lebandla ngo-{date}. Isitifiketi sakho sobulungu usazosinikwa.", "Wamkelwe njengeLungu leBandla ngo-{date}. Isatifikethi sakho sobulungu usaza kusinikwa."],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["{name} has applied to become a Church Partner. A Pastor will bring it to the Council.", "{name} het aansoek gedoen om ’n Kerkvennoot te word. ’n Pastoor sal dit na die Raad bring.", "U-{name} ufake isicelo sokuba iLungu Lebandla. UMfundisi uzosiletha eMkhandlwini.", "U-{name} ufake isicelo sokuba liLungu leBandla. UMfundisi uza kusizisa kwiBhunga."],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["{name} was accepted on {date}. Their certificate is still to be given.", "{name} is op {date} aanvaar. Hulle sertifikaat moet nog gegee word.", "U-{name} wamukelwe ngo-{date}. Isitifiketi sakhe sisazonikezwa.", "U-{name} wamkelwe ngo-{date}. Isatifikethi sakhe sisaza kunikezelwa."],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["Certificate given", "Sertifikaat gegee", "Isitifiketi sinikeziwe", "Isatifikethi sinikezelwe"],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["Certificate given on {date}", "Sertifikaat gegee op {date}", "Isitifiketi sinikezwe ngo-{date}", "Isatifikethi sinikezelwe ngo-{date}"],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["Certificate still to be given", "Sertifikaat moet nog gegee word", "Isitifiketi sisazonikezwa", "Isatifikethi sisaza kunikezelwa"],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["Print certificate", "Druk sertifikaat", "Phrinta isitifiketi", "Printa isatifikethi"],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["Given on", "Gegee op", "Sinikezwe ngo", "Sinikezelwe ngo"],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["Recorded by {name}", "Aangeteken deur {name}", "Kuqoshwe ngu-{name}", "Kurekhodwe ngu-{name}"],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["{n} new Church Partner still to receive their certificate", "{n} nuwe Kerkvennoot moet nog hulle sertifikaat kry", "Ilungu Lebandla elisha elingu-{n} lisazothola isitifiketi salo", "Ilungu leBandla elitsha eli-{n} lisaza kufumana isatifikethi salo"],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["{n} new Church Partners still to receive their certificate", "{n} nuwe Kerkvennote moet nog hulle sertifikate kry", "Amalungu Ebandla amasha angu-{n} asazothola izitifiketi zawo", "Amalungu eBandla amatsha a-{n} asaza kufumana izatifikethi zawo"]   // needs a fluent speaker (isiZulu, isiXhosa)
 ]);

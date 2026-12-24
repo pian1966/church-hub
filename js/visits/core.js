@@ -97,12 +97,13 @@ var VisitsParts = (function () {
     if (code === 'closed') return T('They were taken off the care list: {why}.', { why: closedWord(e.closedWhy || 'other') });
     if (code === 'look-failed') return e.cause && e.cause.code === 'permission-denied' ? T('Church & Trellis could not save that. Ask the coordinator or a pastor.') :
       T('Church & Trellis could not check the care list just now. Nothing was saved. Please try again when you are back online.');
+    if (code === 'counts-failed') return T('The month’s counts could not be read, so no summary was prepared. Please try again when you are online.');
     if (code === 'moved') return T('Someone recorded a visit while you were counting. Please count again.');
     if (code === 'permission-denied') return T('Church & Trellis could not save that. Ask the coordinator or a pastor.');
     return m && !/^[a-z-]+$/.test(m) && m.length < 120 ? m : T('That did not work. Please try again.');
   }
-  /** A friendly pop-up for anything that went wrong. */
-  function fail(e) { H.toast(failText(e), true); }
+  /** A friendly pop-up for anything that went wrong – unless the store has said so already (e.told: Store.setSettings). */
+  function fail(e) { if (!(e && e.told)) H.toast(failText(e), true); }
   /** Change an entry's boxes, then offer Undo: puts the same boxes back as they were. */
   function change(pid, changes, what, said) {
     var was = entry(pid), back = {};

@@ -30,7 +30,7 @@ that in, and – once someone has rated it – its rating and how many people ra
 For: Everyone
 
 Tap **Request to borrow** next to an available item. A copy is reserved while a librarian verifies your request. You will
-see it under **Library Items I've Borrowed** while it is waiting and after it is approved.
+see it on **Library**, under the **Items I have borrowed** tab, while it is waiting and after it is approved.
 
 ## How do I ask the librarians something?
 For: Everyone
@@ -50,7 +50,7 @@ parent or a leader at church instead.
 ## Which books do I have, and when are they due?
 For: Everyone
 
-Open **Library** and look under **Library Items I've Borrowed**. If a request is waiting for verification, it is marked.
+Open **Library** and tap the **Items I have borrowed** tab. If a request is waiting for verification, it is marked.
 If an approved loan is overdue, Home reminds you.
 
 ## Who can see what I have borrowed?

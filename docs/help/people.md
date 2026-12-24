@@ -175,8 +175,25 @@ For: Administrators, Pastors, Roster coordinators, Children's ministry
 Also asked: List of everyone with a birthday this month. Export to Excel. Filter people.
 
 **People → Advanced search**: add filters (field, how to compare, value), choose **all** / **any** or your own logic, pick
-the columns, then **Download (CSV)** (opens in Excel). You only see fields your role may see. Searches can't be
-saved yet.
+the columns, then **Download (CSV)** (opens in Excel). You only see fields your role may see. An Administrator, or a
+Pastor who may change the church's settings, can save a search and run it again (below).
+
+## How do I save a search and run it again?
+For: Administrators, Pastors, Roster coordinators, Children's ministry
+Also asked: Saved search. Smart list. Keep a search. Rename or delete a saved search. Why can't I save my search?
+
+**To save one** (Administrators, and Pastors who may change the church's settings): in **Advanced search**, set the filters and
+tap **Search**. In the results, at the end of the buttons, tap ☰ → **Save this search**, give it a name (60 letters at most) and tap **Save**.
+You can keep 30.
+
+**To run one**, tap its name under **Saved searches**, above the filters. It fills in the filters and searches again, so it
+always shows who matches now. You see only the saved searches whose every detail your role may see. To change the name or
+remove it, tap the ☰ beside it: **Rename** or **Delete**. Deleting a saved search changes nothing about anyone.
+
+**Everyone who signs in could read a saved search**, so don't put a person's name in its name. For the same reason a search
+can't be saved if something in it is typed (a name, email, phone number, address, town, note or ID number), picks a
+household or a parent by name, or asks for one exact date of birth, birthday, wedding or death. **Is empty**, choices from a
+list, numbers and ranges such as ages can be saved.
 
 ## Can I just type or say what I'm looking for?
 For: Administrators, Pastors, Roster coordinators, Children's ministry
@@ -215,6 +232,17 @@ Also asked: Bulk update. Change category for everyone.
 
 In **Advanced search**, tick people in the results and choose **Change selected…** (marital status, category, gender,
 Church Partner dates, or filling gaps). **Undo** puts everyone back.
+
+## How do I answer an application to become a Church Partner, and follow the certificate?
+For: Administrators, Pastors
+Also asked: Partnership application. Accept a new member. Print a membership certificate. Who still needs a certificate? Someone wants to stop their application.
+
+Open the application from your to-do list on Home, or under **People → Partnership applications**. Tap **Accept**, or **Not now** with a
+short reply (also when someone asks you to stop their application). The Council and the church secretary have already had a message with
+the person's name, never their answers. **Accept** tells the person and the Council.
+
+Then the certificate: tap **Print certificate** on the application, and **Certificate given** once the person has it. Until then your to-do
+list counts the new Church Partners still to receive theirs. People accepted before this was added are not counted.
 
 ## Someone has died. What do I do?
 For: Administrators, Pastors

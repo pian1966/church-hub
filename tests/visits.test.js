@@ -144,6 +144,8 @@ console.log('Counts and reports');
   ok(V.roundWeek('2026-12') === '2026-12-07' && V.roundWeek('2027-08') === '2027-08-02', 'the round: the week after the first Sunday');
   ok(Object.keys(V.roundFor([entry({ id: 'a', level: 4, card: { name: 'A' } }), entry({ id: 'b', level: 2, comm: true }), entry({ id: 'c', level: 4, consent: 'none' }), entry({ id: 'd', level: 2 })])).join() === 'a,b',
     'the month\'s list: care level 4 and anyone who asked, once they agreed');
+  ok(V.roundEmpty({ week: '2026-12-07', rows: {}, done: {} }) && V.roundEmpty({}) && !V.roundEmpty({ rows: { a: {} }, done: {} }) && !V.roundEmpty({ rows: {}, done: { a: {} } }) && !V.roundEmpty(null),
+    'only a round with nobody on it and no ticks is empty (it may be made again)');
   ok(JSON.stringify(V.fuzz(-29.48731, 30.23109)) === '{"lat":-29.49,"lng":30.23}', 'area-only pins');
   const sw = V.sweep([{ id: 'a', open: false, closedAt: '2021-01-01' }, { id: 'b', open: false, closedAt: '2021-01-01', hold: true }, { id: 'c', open: false, closedWhy: 'declined', closedAt: '2026-11-01' },
     { id: 'd', open: true }], [{ id: 'v1', pid: 'a' }, { id: 'v2', pid: 'b' }, { id: 'v3', pid: 'z', createdAt: '2020-01-01' }, { id: 'v4', pid: 'd', createdAt: '2020-01-01' }], '2026-12-11', 60);

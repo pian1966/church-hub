@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["One week at a time"],
+  "text": {
+    "en": "While a roster is a draft, one tap at the top of Rosters now fills the whole month, not only the dates on the screen. Or choose <b>One week at a time</b>.",
+    "af": "Terwyl ’n rooster ’n konsep is, vul een tik bo-aan Roosters nou die hele maand, nie net die datums op die skerm nie. Of kies <b>Een week op ’n slag</b>.",
+    "zu": "Ngenkathi irosta isalungiswa, ukuthepha kanye phezulu ku-Uhlelo lokusebenza manje kugcwalisa inyanga yonke, hhayi izinsuku ezisesikrinini kuphela. Noma khetha <b>Isonto ngalinye</b>.",
+    "xh": "Ngelixa irosta iseluyilo, ukucofa kanye phezulu kwi-Uludwe lomsebenzi ngoku kuzalisa inyanga yonke, hayi imihla esesikrinini kuphela. Okanye khetha <b>Iveki nganye</b>.",
+    "st": "Ha lenane e ntse e le moralo, ho tobetsa hang hodimo ho Manane a tshebeletso jwale ho tlatsa kgwedi yohle, eseng matsatsi a skrineng feela. Kapa kgetha <b>Beke ka nngwe</b>."
+  }
+}

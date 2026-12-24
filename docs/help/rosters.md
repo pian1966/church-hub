@@ -32,7 +32,7 @@ roles when there's no communion) are left out. Members see their own schedule un
 For: Everyone
 Also asked: Print the roster. Roster as a PDF. Roster for the notice board. Save the roster. Portrait or landscape.
 
-Roster coordinators: **Rosters → Print** (at the top, beside **Fill the gaps for me**). Everyone else: **Me → Serving →
+Roster coordinators: **Rosters → Print** (at the top, beside the button that fills the roster). Everyone else: **Me → Serving →
 Print or download the roster**. Choose **how long** (1 month, 6 weeks, 2 months, a quarter, 6 months or a year, starting on the date
 you pick – the next Sunday to begin with), the **page shape** (portrait or landscape) and **which services** (each regular
 service gets its own page, in its own colours). The positions run down the side and every Sunday across the top. Tap
@@ -192,8 +192,8 @@ Also asked: Draft roster. Nobody should be told yet. Publish the roster. Publish
 A new church has draft rosters from the start. In a church that already has scheduled positions, an Administrator first opens **Rosters → Set up** and taps **Prepare existing rosters** (once; it shows only while there are scheduled positions). A window says how many scheduled positions will be
 updated and what to know first: wait until nearly everyone has the new version (**Usage** shows it), because phones on an old version show an empty
 Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. It is safe to do again later (**Run it again**): it only fills in what older scheduled positions are missing, such as their month, so reminders find them. After that, the top of the roster names the month and its stage: **Draft**, **Ready** or **Published**. Tap **Start a draft for
-{month}**. The roster may still be showing earlier dates: tap **Show {month}** under the button, because **Fill the gaps for me** works on the dates you can see. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
-Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**.
+{month}**. The roster opens at the first service of the draft. If you go back to earlier dates, a line says they are already published: tap **Show {month}** to return. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
+Tap **Fill all of {month}** to fill the whole draft (see *How do I fill in the roster?*). When you are happy, tap **Mark {month} ready**, then **Check and publish**.
 
 The window first says what publishing will do: which roster it is, how many people will be told in **Messages** now, how many can't sign in yet and must be reached another way, whether email and SMS reminders follow (only when reminders are on), and that changes after publishing are sent separately. For a roster of six months or a year it also says up to which date people are being told.
 
@@ -213,7 +213,12 @@ Also asked: Send updates. Don’t tell them. Keep quiet. Late changes. Don't tel
 
 After a month is published, changes wait instead of going out at once. The top of the roster says **{n} changes since publishing** and lists exactly
 who will hear what, with the month's name. Tap **Send updates** to tell only those people, or **Don’t tell them** to tell nobody. Nothing is sent until you
-choose. The waiting changes are kept on the phone or computer you made them on, so you can close the page and come back later: they are at the top of
+choose.
+
+**Don’t tell them** first opens a window that says how many people will not be told, with the same lines, and how many were asked to serve or were taken off
+after saying yes. Tap **Send updates instead** to tell them after all, **Don’t tell them** to go ahead (your changes stay, and nobody gets a message), or
+**Cancel**. One or two small corrections, where nobody was newly asked and nobody who had said yes was taken off, need one tap only. Where one person is
+listed for two services on the same day, each line gives the time. The waiting changes are kept on the phone or computer you made them on, so you can close the page and come back later: they are at the top of
 **Rosters** until you choose. They are not on your other devices. Signing out forgets them (you are warned first), and on a **shared or public
 computer** they are lost if you close the page. A change for a day that has passed drops off the list.
 
@@ -280,7 +285,7 @@ Also asked: Already on a draft. Someone else is rostering them. Warning when I a
 Another department has put this person on a draft roster for the same day – at this service or another one. A draft has not been sent to anyone yet, so
 nobody has been asked and they have not said yes. In **Who could serve?** and **Add someone** the name is amber with a **Draft** tag and says
 which department (and the time, if it is a different service). It is a warning, not a block: you can still add them (in **Who could serve?** you can also tap
-**Message** to ask that department's leader first). Suggestions from **Fill the gaps for me** show the same note under a name. A scheduled position someone has already been asked about, at the
+**Message** to ask that department's leader first). Suggestions when you fill the roster show the same note under a name. A scheduled position someone has already been asked about, at the
 same service, still says they are already serving there.
 
 ## Can a department leader ask for someone to join?
@@ -293,14 +298,18 @@ adds them if they say yes.
 
 ## How do I fill in the roster?
 For: Roster coordinators, Administrators
-Also asked: Make the roster. Auto roster. Generate the roster.
+Also asked: Make the roster. Auto roster. Generate the roster. Fill the whole month. Fill one week at a time. Fill all of January. Where is Fill the gaps for me?
 
-1. Open **Rosters**, go to the dates you want to fill, and tap **Fill the gaps for me**. It works on the dates you can see.
-2. Church & Trellis suggests people for the empty slots (dashed border). At the top it says how many places were filled and how many are still empty. **See details** tells the rest: who may be overcommitted, people on two positions, and teams. Hover or tap a suggestion to see why it chose them.
-3. Tap **Keep these**, or **Discard** to throw them away. When keeping them would tell someone straight away, the button reads **Keep these and ask people**, and the message afterwards says how many were asked. In a draft month nobody is told until you publish. In a published month with draft rosters on, they wait until you tap **Send updates**.
+1. Open **Rosters**. While a roster is a draft or ready, the main button names what it fills: **Fill all of {month}** (or, for a longer roster, all of its months). It fills every service still to come in that roster, also those that are not on the screen, and never a date outside it.
+2. Church & Trellis suggests people for the empty slots (dashed border). At the top it says how many places were filled, in which month, and how many are still empty. Go on to **Later services** to look at all of them: the suggestions stay. **See details** tells the rest: who may be overcommitted, people on two positions, and teams. Hover or tap a suggestion to see why it chose them.
+3. Tap **Keep these** to save all of them, also the ones off the screen, or **Discard** to throw them all away. When keeping them would tell someone straight away, the button reads **Keep these and ask people**, and the message afterwards says how many were asked. In a draft month nobody is told until you publish. In a published month with draft rosters on, they wait until you tap **Send updates**.
+
+**One week at a time.** Beside the main button, **One week at a time** fills only the next week of the draft that still has empty places, and shows you that week. A week is Monday to Sunday. After **Keep these**, tap **Fill this week** to do the next one, or **Not now** to stop. If nobody is free for a week, **Go on to the next week** skips it.
+
+**A roster that is already published.** When no roster is being made, the button is **Fill the gaps for me**. It fills the services on the screen, and says first that the roster is already published and that volunteers will see the change at once.
 
 If some slots can't be filled, Church & Trellis lists them under **Why some slots are still empty** (for example, not enough
-people in the position, or everyone is away). Beside each one, tap **Add a person to this position** or **Ask someone directly**. At the foot of the list, **Also ask emergency-only volunteers** fills again with the people who help only in emergencies.
+people in the position, or everyone is away). Beside each one, tap **Add a person to this position** or **Ask someone directly**. At the foot of the list, **Also ask emergency-only volunteers** fills the same dates again with the people who help only in emergencies.
 
 ## How do I put a particular person on the roster, or take them off?
 For: Roster coordinators, Administrators
@@ -428,7 +437,7 @@ person's serving changed: decide whether to keep it.
 For: Everyone
 Also asked: Why was I picked? Why am I always on? Why am I never asked? Fair turns. Fair scheduling. Is the roster random? Why is this person suggested?
 
-Nothing is random. When **Fill the gaps for me** suggests people, it:
+Nothing is random. When the app fills the roster, with **Fill all of {month}**, **One week at a time** or **Fill the gaps for me**, it:
 - only looks at people who have that position;
 - skips anyone who is away or on leave that day (their **days away** on **Me**, and approved **Leave** for staff);
 - keeps together the people who asked to serve together (family, a friend, a couple sharing a car), and apart those who should not serve together – see **Serving together**;
@@ -542,7 +551,7 @@ Also asked: What is a band on the roster? Difference between a team and a depart
 
 A **team** is a few people who serve together in one department, each in their own position: for example a singer, a guitarist and a pianist who play as a band. It is not a department (**Worship** or **Hospitality** hold the positions that anyone may serve in; a team is made up of some of the people already serving in one) and it is not **Serving together** (which only keeps people at the same service, such as a family sharing a car, or two people kept apart; it does not give anyone a position). A team puts each person in a named position, has its own services and rhythm, and goes on the roster as one.
 
-What happens next: when you tap **Fill the gaps for me**, the team whose turn it is is offered first, and the places left are filled one person at a time. You can also put a team on a Sunday yourself (see **How do I put a team on a Sunday?**). Nobody is told anything until a roster is published.
+What happens next: when you fill the roster, the team whose turn it is is offered first, and the places left are filled one person at a time. You can also put a team on a Sunday yourself (see **How do I put a team on a Sunday?**). Nobody is told anything until a roster is published.
 
 Who sees it: the church office, the department's leaders while they roster it, and the team's own members can see the team, who is in it and where. Everyone who can see the roster sees the team's name (**with Band A**) and nothing more than the names, positions and dates they could already see. No phone numbers or reasons for being away are in a team.
 
@@ -595,7 +604,7 @@ Some things you may wonder about:
 - **You put a team on by hand:** this does not move the rota. Whose turn it is never depends on who actually served.
 - **A team with Certain Sundays** is due on exactly those Sundays, and is tried before the teams that take turns (see **What does "Certain Sundays" mean?**).
 
-What happens next: **Fill the gaps for me** puts the team whose turn it is on first, and the other places are filled one person at a time. The summary afterwards says what happened to each team. Nobody is told until the roster is published. Anyone who can change a roster can see the dots and the amber lines; only the church office and a department's leaders where they roster the department can put a team on or take it off.
+What happens next: filling the roster puts the team whose turn it is on first, and the other places are filled one person at a time. The summary afterwards says what happened to each team. Nobody is told until the roster is published. Anyone who can change a roster can see the dots and the amber lines; only the church office and a department's leaders where they roster the department can put a team on or take it off.
 
 ## What does "Certain Sundays" mean?
 For: Roster coordinators, Administrators, department leaders
@@ -616,7 +625,7 @@ It depends on when. While a roster is being made, each team chooses what happens
 - **Serve one short**: the place stays empty and the rest of the team serves. The place is still listed as a gap, so nobody is surprised.
 - **The team stands down**: the next team is asked instead. The members may still be asked on their own.
 
-If half or more of the team can't serve, the team is not put on whatever it chose, and the summary after **Fill the gaps for me** says so. Nobody is told while the roster is a draft.
+If half or more of the team can't serve, the team is not put on whatever it chose, and the summary after you fill the roster says so. Nobody is told while the roster is a draft.
 
 After a roster is published, nothing happens by itself to a team, because other people have already said yes. The person who can't make it taps **I can't make it**, and the department's setting **When someone can't make it** applies (see that answer): **Tell my leader**, **Ask the next free person** or **Ask everyone in this position**. Someone who says yes takes the place, as for any other place, and is not added to the team. The church office or a leader can put another team on for that Sunday by hand (see **How do I put a team on a Sunday?**).
 
@@ -638,7 +647,7 @@ Also asked: Two jobs one person can't do at once. Tea duty and Drums. Why does t
 
 A conflict is a pair of positions that one person can't do at the same service, such as Tea duty and Drums. The church office sets them: on **Rosters → People and positions**, tap a position's name, choose **Conflicts with…** and tap each position that conflicts. Tap again to clear it. The **Conflicts** panel on **Rosters → Set up** lists every pair once. Doing two positions at one service that do not conflict is allowed.
 
-What happens next: **Fill the gaps for me** never puts a volunteer on two positions that conflict. When someone adds a person by hand who would hold both, the window says "Tea duty and Drums conflict. Put Gary on both at 10am?" and asks for **Okay**; the church office and a department's leaders can give it. The roster and the check before publishing then mark that person in amber. Nothing stops publishing. The same Okay is asked when a volunteer would serve at a second service on the same day without having said yes to that on **Me → Serving** (the switch "I'm happy to serve at more than one service on the same day"). Employed staff are never asked.
+What happens next: filling the roster never puts a volunteer on two positions that conflict. When someone adds a person by hand who would hold both, the window says "Tea duty and Drums conflict. Put Gary on both at 10am?" and asks for **Okay**; the church office and a department's leaders can give it. The roster and the check before publishing then mark that person in amber. Nothing stops publishing. The same Okay is asked when a volunteer would serve at a second service on the same day without having said yes to that on **Me → Serving** (the switch "I'm happy to serve at more than one service on the same day"). Employed staff are never asked.
 
 **Happy to cover:** an Administrator can list volunteers they trust to cover two positions that conflict when nobody else can. Suggest asks them last, and says so in its summary. They are told on their Me page and can take themselves off; only the church office can put them back on. An Administrator can also switch on, on the same panel, that Suggest may give one person more than one position at a service. Until it is switched on, Suggest works as it always did.
 
@@ -659,7 +668,7 @@ Who sees it: the church office can set conflicts for every department. A departm
 For: Roster coordinators, Administrators, department leaders
 Also asked: Fill the gaps for me skips a person. Why is one person only on one position? Suggest never doubles people up.
 
-**Fill the gaps for me** (Suggest) never puts a volunteer on two positions that conflict, and it keeps volunteers to one service a day unless they said yes to more on **Me → Serving**. Until an Administrator switches on **Let Suggest give one person more than one position at a service** (Rosters → Set up, on the **Conflicts** panel), Suggest gives each person one position at a service, exactly as it always did.
+Filling the roster (Suggest) never puts a volunteer on two positions that conflict, and it keeps volunteers to one service a day unless they said yes to more on **Me → Serving**. Until an Administrator switches on **Let Suggest give one person more than one position at a service** (Rosters → Set up, on the **Conflicts** panel), Suggest gives each person one position at a service, exactly as it always did.
 
 What happens next: with the switch on, Suggest may give one person two positions that do not conflict at a service. It still never breaks a conflict for a volunteer. If nobody else is free, it asks the people listed as **Happy to cover** last, and says so in its summary. To change it, tap the switch again; Suggest gives each person one position at a service again.
 

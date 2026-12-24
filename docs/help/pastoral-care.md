@@ -171,7 +171,7 @@ Also asked: Take communion to the housebound. Tick off communion. Print the roun
 
 **Pastoral care → Communion round** is the month’s list, grouped by area: people at care level 4 and anyone who asked, once they have agreed
 to be on the care list. The coordinator or a minister chooses **Make this month’s list**. Tick each person when they have taken communion, or choose
-**Print** for a paper copy. A communion assistant, named in Settings → Pastoral care, sees only this page.
+**Print** for a paper copy. A communion assistant, named in Settings → Pastoral care, sees only this page. If the list was made too early and nobody is on it yet, choose **Make this month’s list** again.
 
 ## What is Copy for WhatsApp?
 For: Pastors, Coordinators
@@ -220,13 +220,14 @@ Also asked: Monthly summary. Print the pastoral care summary. Seven measures.
 
 Choose **Reports**, pick the month and tap **Prepare this month's summary**. It works out the seven measures, keeps the numbers for Council
 (never names) and shows the summary. Names of people at care levels 1 and 2 appear only for the Rector, the ministers and the coordinator. Choose **Print** to print it.
+If the month's counts cannot be read, for example while you are offline, nothing is prepared: try again when you are online.
 
 ## How do I get the report for Council?
 For: Pastors, Coordinators
 Also asked: Yearly report. Report every six months. Download as PDF.
 
 On **Reports**, the **Council report** (every six months) and the **Yearly report** show totals only, each beside the period before, and never a name. In the Council report you can type what went well,
-what was hard and what you ask of Council, and the fuel figure. Choose **Print** or **Download as PDF**. What you type saves by itself and is kept with that half-year; pastors and the
+what was hard and what you ask of Council, and the fuel figure. Choose **Print** or **Download as a PDF**. What you type saves by itself and is kept with that half-year; pastors and the
 coordinator can change it. Please leave out names.
 
 ## The numbers on the Overview or in a report look wrong

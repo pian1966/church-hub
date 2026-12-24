@@ -637,8 +637,10 @@ module.exports = async function (ctx) {
     }
     for (const mail of ['tim.jacobs@example.com', 'thandi.mokoena@example.com', 'clare.jacobs@example.com']) { s = await session(mail, bare()); await s.go('home'); await later(s); check(await wrote(s) === 0, '…nor from ' + mail.split('.')[0] + '’s phone (a department leader, a Pastor without the tick, a volunteer)'); await finish(s); }
     // Someone else was first: the phone looks in the database before it writes
-    s = await session('linda.pillay@example.com', bare());
-    const race = await s.page.evaluate(ym => { const had = !!Store.get('rosterPeriods', ym); window.__fake.docs['rosterPeriods/' + ym] = { state: 'ready', teams: { tech: 'ready' } }; return Store.openDue().then(r => ({ had, r, asked: window.__fake.serverGets['rosterPeriods/' + ym] || 0 })); }, nextYm); docs = await s.docsNow();
+    // (drafts come on in the same moment, so that the phone's own look, 1.2 seconds after a change, can't come first)
+    s = await session('linda.pillay@example.com', bare(d => { d['rosterConfig/main'].draftsOn = false; })); await later(s);
+    const race = await s.page.evaluate(async ym => { window.__fake.docs['rosterConfig/main'].draftsOn = true; window.__fake.redeliver(); while (!Store.rosterConfig().draftsOn) await new Promise(r => setTimeout(r, 10));
+      const had = !!Store.get('rosterPeriods', ym); window.__fake.docs['rosterPeriods/' + ym] = { state: 'ready', teams: { tech: 'ready' } }; return Store.openDue().then(r => ({ had, r, asked: window.__fake.serverGets['rosterPeriods/' + ym] || 0 })); }, nextYm); docs = await s.docsNow();
     check(!race.had && race.r.length === 0 && race.asked === 1 && docs['rosterPeriods/' + nextYm].state === 'ready' && docs['rosterPeriods/' + nextYm].teams.tech === 'ready', 'a month another phone has opened meanwhile is left exactly as it is'); await finish(s);
     // Six months and a year: every month of the roster together
     s = await session('linda.pillay@example.com', bare(d => { d['rosterConfig/main'].rosterEvery = 'half'; }));

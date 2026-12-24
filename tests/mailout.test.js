@@ -130,6 +130,44 @@ console.log('Taking someone out of a waiting list');
 }
 ok(['a@b.co', 'first.last+x@mail.example.co.za', 'o’neil@example.org'].every(X.address) && !['', null, 'a@b', '@b.co', 'a@@b.co', 'a b@c.co', 'a@b.co, c@d.co', 'a@b.co\nBcc: c@d.co', 'a@-b.co', '.a@b.co', 'a..b@c.co', '<a@b.co>'].some(X.address), 'what is shaped like one address, and what isn’t');
 
+console.log('A Roster coordinator: the list of who may be emailed');
+// here the 17-year-old agreed and has a key, so that only his age keeps him out; nobody marked him as a child
+const dr = Object.assign({}, d, { agreed: (id, p) => p === 'Email' && (id === 'teen' || !agreedNot[id]) }), rl = X.roll(dr);
+same(rl.k, { jack: rec.jack, ann: rec.ann, rest: rec.rest, stopped: rec.stopped, boss: rec.boss, fixed: rec.fixed }, 'only adults who agreed, have a working address and a stop key: not the 17-year-old, a withdrawn line, no or a bad address, one that came back, someone who died or left, or a line with no key');
+same(rl.e, ['boss@example.org', 'fixed@example.org', 'home@example.org', 'rest@example.org', 'stopped@example.org'], 'their addresses in small letters, sorted; a couple’s once');
+same(Object.keys(X.roll(Object.assign({}, dr, { key: (id, p) => id === 'jack' ? '' : key(id, p) })).k).includes('ann'), true, 'one of a couple has a key: that one is on it');
+ok(!X.roll(Object.assign({}, dr, { key: (id, p) => id === 'jack' ? '' : key(id, p) })).k.jack, 'and the other is not');
+same(X.roll({}), { k: {}, e: [] }, 'nothing passed: an empty list');
+ok(X.sameRoll(rl, { e: rl.e.slice().reverse(), k: Object.fromEntries(Object.entries(rl.k).reverse()) }) && X.sameRoll(null, { k: {}, e: [] }) && X.sameRoll(undefined, null) && X.sameRoll({}, X.roll({})), 'the same whatever the order; a missing one is an empty one');
+ok(!X.sameRoll(rl, null) && !X.sameRoll(rl, { k: rl.k, e: rl.e.slice(1) }) && !X.sameRoll(rl, { k: Object.assign({}, rl.k, { jack: rec.rest }), e: rl.e }) && !X.sameRoll({ k: {}, e: 'x' }, null), 'another key, a missing address or another shape is a difference');
+console.log('A Roster coordinator: who gets hers');
+{
+  // her phone: cards without birth dates, no consent register; what is passed for them is never used
+  const cards = people.map(p => { const c = Object.assign({}, p); delete c.birthDate; return c; });
+  const hd = Object.assign({}, d, { people: cards, agreed: () => { throw new Error('used'); }, key: () => { throw new Error('used'); } });
+  const got = X.byRoll(people.map(p => p.id), hd, rl), on = r => r.to.reduce((l, x) => l.concat(x.i, x.also || []), []).sort();
+  same(on(got), Object.keys(rl.k).sort(), 'without birth dates: exactly the people on the list');
+  same(got.to[0], all.to[0], 'an entry is the same as the office’s own'); ok(got.to.every(X.sendable) && Object.keys(got).join() === 'to,out,shared' && got.shared.jack.join() === 'ann', 'every one has its key, and the shape is that of audience');
+  ok(got.out.consent.includes('teen') && got.out.consent.includes('busy') && !got.out.minor.includes('teen'), 'someone who isn’t on the list is only "not on it": her phone can’t tell why');
+  same(on(X.byRoll(X.members({ kind: 'position', id: 'usher' }, hd), hd, rl)), ['rest'], 'of a position, those on the list');
+  const moved = Object.assign({}, hd, { people: cards.map(p => p.id === 'rest' ? Object.assign({}, p, { email: 'new@example.org' }) : p) }), m = X.byRoll(['rest', 'boss'], moved, rl);
+  ok(on(m).join() === 'boss' && m.out.address.join() === 'rest' && moved.people.find(p => p.id === 'rest').email === 'new@example.org', 'someone whose address changed since is left out, and their card is not touched');
+  ok([undefined, null, {}, [], 'x', { k: rl.k }, { e: rl.e }, { k: [], e: rl.e }, { k: rl.k, e: 'home@example.org' }].every(r => !X.byRoll(people.map(p => p.id), hd, r).to.length), 'no list, or one of another shape: nobody');
+  ok(!X.byRoll(['jack', 'constructor'], Object.assign({}, hd, { people: cards.concat(P('constructor', 'Con')) }), { k: { jack: 'jack' }, e: ['home@example.org', 'constructor@example.org'] }).to.length, 'something that is not a key counts as not on it');
+  same([X.byRoll(['teen', 'kid'], hd, rl).to.length, X.byRoll(['teen', 'kid'], hd, rl, { parents: true }).to.length], [0, 0], 'never the parents');
+
+  console.log('A Roster coordinator: the look just before sending');
+  const line = (id, more) => { const k = StopLink.key(rec[id]); return { [k.id]: Object.assign({ purpose: 'Email', given: true, withdrawnAt: '', k: k.k }, more || {}) }; };
+  const lines = Object.assign({}, ...Object.keys(rl.k).map(id => line(id))), before = JSON.stringify(got.to), look = (id, more) => X.stillOn(got.to, Object.assign({}, lines, line(id, more)), hd);
+  same(X.stillOn(got.to, lines, hd), { to: got.to, off: [] }, 'nobody stopped: everyone stays');
+  same(look('rest', { withdrawnAt: '2026-12-24' }), { to: got.to.filter(x => x.i !== 'rest'), off: ['rest'] }, 'a line that was withdrawn');
+  const gap = Object.assign({}, lines); delete gap[StopLink.key(rec.boss).id];
+  same(X.stillOn(got.to, gap, hd).off, ['boss'], 'a line that could not be read');
+  same([look('rest', { k: 'z'.repeat(22) }).off, look('rest', { purpose: 'Photos' }).off, look('rest', { given: false }).off, look('rest', { given: 'yes' }).off], [['rest'], ['rest'], ['rest'], ['rest']], 'another key, another purpose, or not given');
+  same(look('jack', { withdrawnAt: '2026-12-24' }).to[0], { i: 'ann', e: 'Home@example.org', n: 'Ann', k: rec.ann }, 'one of a couple stopped: the entry stays for the other');
+  same(X.stillOn(got.to, null, hd).to, [], 'nothing could be read: nobody'); same(X.stillOn(null, lines, hd), { to: [], off: [] }, 'and no list'); ok(JSON.stringify(got.to) === before, 'the list passed is left as it was');
+}
+
 console.log('The lists and the plan');
 const many = n => Array.from({ length: n }, (_, i) => ({ i: 'p' + i, e: 'p' + i + '@example.org', n: 'P' }));
 same(X.lists(many(26)).map(l => l.length), [25, 1], '26 people are two lists'); ok(X.lists([]).length === 0 && X.lists(many(25)).length === 1, 'none, and exactly one');
@@ -138,6 +176,23 @@ same(X.plan(650, 300, 0), { today: 300, tomorrow: 300, after: 50, days: 3 }, '65
 same(X.plan(347, 300, 0), { today: 300, tomorrow: 47, after: 0, days: 2 }, '347: 300 today, 47 tomorrow'); same(X.plan(47, 300, 300), { today: 0, tomorrow: 47, after: 0, days: 2 }, 'nothing left today');
 same(X.plan(100, 300, 240), { today: 50, tomorrow: 50, after: 0, days: 2 }, 'a list is never cut in two'); same(X.plan(100, 300, 0, 290), { today: 0, tomorrow: 100, after: 0, days: 2 }, 'earlier sends go first');
 same(X.plan(0, 300, 0), { today: 0, tomorrow: 0, after: 0, days: 0 }, 'nobody'); ok(X.plan(30, 50, 300).tomorrow === 30, 'a limit lowered during the day only stops today');
+
+console.log('A list as it is saved, and the robot’s checks');
+{
+  const doc = X.listDoc(all.to);
+  same(doc, { list: all.to, e: ['home@example.org', 'rest@example.org', 'busy@example.org', 'stopped@example.org', 'boss@example.org', 'fixed@example.org'] }, 'the entries and, beside them, their addresses in small letters');
+  same(X.listPeople(JSON.parse(JSON.stringify(doc))), { ok: all.to, bad: [] }, 'read back: every entry may be sent'); same(X.listDoc([{ e: 'A@b.co' }, { e: 'a@b.co ' }]).e, ['a@b.co'], 'each address once');
+  same(X.listPeople({ list: doc.list.concat({ i: 'x', e: 'stranger@example.com', n: 'X' }, { i: 'y' }), e: doc.e }), { ok: all.to, bad: ['x', 'y'] }, 'an entry whose address the list doesn’t name is not');
+  same([X.listPeople({ list: doc.list }), X.listPeople({ list: doc.list, e: doc.e.join() })].map(r => [r.ok.length, r.bad.length]), [[0, 6], [0, 6]], 'a list with no addresses beside it: none');
+  same([X.listPeople(null), X.listDoc(null)], [{ ok: [], bad: [] }, { list: [], e: [] }], 'nothing');
+  const w = { status: 'waiting' };
+  same(X.nextList(w, [{ id: '0', n: 25 }, { id: '1', n: 26 }], 300), { act: 'broken', list: '1' }, 'a list of 26 is never sent, and is dealt with first'); same(X.nextList(w, [{ id: '1', n: 26 }], 0).act, 'broken', 'also when the day is full');
+  same(X.nextList(Object.assign({}, w, X.started('0')), [{ id: '0', n: 25 }, { id: '1', n: 26 }], 300).list, '0', 'after the one that was broken off'); same(X.nextList({ status: 'stopped' }, [{ id: '1', n: 26 }], 300).act, 'nothing', 'and not of a send that was stopped');
+  const f = size => ({ file: { name: 'roster.pdf', size: size } });
+  ok(X.fileOk({}, 0) && !X.fileOk({}, 10) && !X.fileOk({}) && X.fileOk(null, 0), 'no attachment: only when nothing was read');
+  ok(X.fileOk(f(1000), 1000) && !X.fileOk(f(1000), 999) && !X.fileOk(f(1000), 0) && !X.fileOk({ file: {} }, undefined) && !X.fileOk(f('1000'), 1000), 'an attachment: only the size the send says');
+  ok(X.fileOk(f(X.FILE_MAX), X.FILE_MAX) && !X.fileOk(f(X.FILE_MAX + 1), X.FILE_MAX + 1), 'and never over 3 MB');
+}
 
 console.log('The robot');
 ok(X.waiting({ status: 'waiting' }) && !X.waiting({ status: '' }) && !X.waiting(null), 'is anything waiting');
@@ -216,6 +271,22 @@ ok(X.stopLink(all.to[0], S, Object.assign({ id: 'hill-church-1' }, church)).star
 const evil = X.message({ subject: 'Hi\r\nBcc: a@b.co {firstName}', text: '{firstName} $& <script>x</script>' }, { i: 'e', e: 'e@example.org', n: '<img src=x>\n$1 https://bad.example', k: rec.rest }, null, church);
 ok(!/[\r\n]/.test(evil.subject) && !evil.html.includes('<img') && !evil.html.includes('<script') && evil.html.split('href').length === 2 && evil.html.includes('href="' + X.stopLink(all.to[1], {}, church) + '"') && evil.text.startsWith('<img src=x> $1 https://bad.example $& <script>'), 'nothing in a name or a subject can add a header, a tag or a link');
 ok(X.message({ text: 'Dear {firstName}' }, { i: 'a', e: 'a@b.co', n: '', k: rec.rest }, T('af'), church).text.startsWith('Dear vriend'), 'no first name: "friend"');
+
+console.log('The church office’s copy');
+{
+  const hs = { rc: true, byName: 'Rose\nMade-up', n: 21, group: { kind: 'position', name: 'Usher' }, subject: 'Hi {firstName}\r\nBcc: a@b.co', text: 'Dear {firstName},\n\n**Bring** a hat' }, c = X.copy(hs, church, null);
+  same(c, { to: 'office@example.org', subject: 'Copy for the church office: Hi {firstName} Bcc: a@b.co', text: 'Rose Made-up is sending this email. People: 21. Group: Usher.\n\nDear {firstName},\n\nBring a hat\n\n' + X.WORDS.copyWhy + '\n' }, 'who sends it, to how many, which group, the text as it is, and why the office gets it');
+  ok(!/https?:|stop\.html/.test(JSON.stringify(c)), 'no link in it');
+  ok(X.hers(hs) && ![null, {}, { rc: 'true' }, { rc: 1 }].some(X.hers), 'hers only with the database’s own mark');
+  ok(X.copy(Object.assign({}, hs, { rc: undefined }), church, null) === null && X.copy(null, church, null) === null, 'none of an Administrator’s or Pastor’s');
+  ok([null, {}, { email: '' }, { email: 'office@example.org\nBcc: a@b.co' }].every(x => X.copy(hs, x, null) === null), 'none without a usable office address');
+  ok(X.copy(Object.assign({}, hs, { byName: ' ' }), church, null).text.startsWith('A Roster coordinator is sending') && X.copy(Object.assign({}, hs, { byName: 'x'.repeat(200) }), church, null).text.startsWith('x'.repeat(80) + ' is'), 'no name: "A Roster coordinator"; a long one is cut at 80 letters');
+  ok(X.copy({ rc: true }, church, null).text.includes('People: ?. Group: ?.'), 'what the send doesn’t say is shown as "?"');
+  ['en', 'af', 'zu', 'xh', 'st'].forEach(l => {
+    const t = l === 'en' ? null : T(l), say = (s, v) => (t || T('en'))(s, v), x = X.copy(Object.assign({}, hs, { byName: '', group: { kind: 'serving', name: 'Everyone who serves' } }), church, t);
+    ok(x.subject.startsWith(say(X.WORDS.copySubject, { subject: 'Hi' })) && x.text.startsWith(say(X.WORDS.copyFrom, { name: say(X.WORDS.copyWho), n: 21, group: say(X.WORDS.serving) }) + '\n\n') && x.text.endsWith('\n\n' + say(X.WORDS.copyWhy) + '\n'), I18n.name(l) + ': the copy');
+  });
+}
 
 console.log('Not opened');
 same(X.notOpened({ fromId: 'boss', to: ['boss', 'jack', 'ann', 'ann'], readBy: ['boss', 'jack'] }), ['ann'], 'those it went to who haven’t opened it, never the sender'); same(X.notOpened(null), [], 'no message');

@@ -21,6 +21,8 @@ ok(M.linksWork({ site: 'https://app.example.org/', id: '' }) && ['', undefined, 
   same([g('EAUTH', '535-5.7.8 Username and Password not accepted.'), g('EAUTH', '454 4.7.0 Too many login attempts'), g('EAUTH')], ['now', 'now', 'now'], 'the sign-in: stop this run');
   same([g('ETIMEDOUT'), g('ECONNECTION'), g('EDNS'), g('ESOCKET'), g('ECONNECTION', '421 4.4.5 Server busy')], Array(5).fill('line'), 'the connection: stop when the next one breaks too');
   same([g('EENVELOPE', '550-5.1.1 The email account that you tried to reach does not exist.'), g('EENVELOPE', '452-4.2.2 out of storage space'), g('EMESSAGE', '552-5.7.0 blocked because its content presents a potential security issue'), g('EENVELOPE'), M.gmailStop(null)], ['', '', '', '', ''], 'one person’s address, a full inbox, one email: only that email');
+  const p = (response, rc) => M.passing({ code: 'EMESSAGE', response, responseCode: rc });
+  same([p('451-4.3.0 Try later', 451), p('450 4.2.1 x', 450), p('452-4.2.2 x', 452), p('451 x'), p('552-5.7.0 x', 552), p('550 4 x', 550), p(''), M.passing(null)], [true, true, true, true, false, false, false, false], 'an answer that begins with 4 passes; one that begins with 5, or none, does not');
   const a = M.attachment({ name: '../Roster\r\nBcc: x.pdf', type: 'application/pdf\r\nX: y' }, 'c');
   ok(a.filename === '..-Roster Bcc: x.pdf' && a.contentType === 'application/octet-stream' && M.attachment({ name: '', type: 'application/pdf' }, 'c').filename === 'file' && M.attachment({ name: 'a', type: 'application/pdf' }, 'c').contentType === 'application/pdf', 'an attachment’s name is one line and holds no folder; its kind is a plain one');
 }
@@ -232,6 +234,26 @@ const to = () => mail.map(m => m.to), copies = () => mail.filter(m => m.to === O
   const second = async () => { reset(); add('s1', people(30)); add('s2', people(2, 101), { createdAt: '2027-03-09 09:00' }); await run(TUE, away(...nos(1, 5))); };
   await second(); stopAt('s1', asides); r = await run(TUE + 36e5, away(...nos(6, 10))); ok(S('s1').status === 'stopped' && S('s1').fail.join() === ids(1, 5).join() && mail.length === 2 && r.code === 0 && !aside.test(r.out), 'stopped by the office in that very moment: it is the office’s stop, not the robot’s');
   await second(); TROUBLE = { when: asides, after: true }; r = await run(TUE + 36e5, away(...nos(6, 10))); ok(S('s1').status === 'stopped' && S('s1').fail.join() === ids(1, 5).concat('!away').join() && mail.length === 2 && aside.test(r.out) && !/Trouble/.test(r.out), 'written, but the answer was lost: all the same');
+
+  console.log('Gmail says "try again later": the send rests, and is never set aside for it');
+  const refuse = (response, code, l) => ({ FAKE_MAIL_REFUSE: JSON.stringify(Object.fromEntries(l.map(i => ['Someone' + i + '@example.org', { code, responseCode: +response.slice(0, 3), response }]))) });
+  const later = (...l) => refuse('451-4.3.0 Mail server temporarily rejected message.', 'EMESSAGE', l);
+  for (const [response, code] of [['451-4.3.0 Mail server temporarily rejected message.', 'EMESSAGE'], ['450-4.2.1 The user is receiving mail too quickly.', 'EENVELOPE'], ['452-4.5.3 Too many recipients.', 'EENVELOPE'], ['451 Try later', 'EMESSAGE']]) {
+    reset(); add('s1', people(60)); const seen = []; for (let i = 0; i < 5; i++) { r = await run(TUE + i * 2 * 36e5, refuse(response, code, nos(1, 60))); seen.push([S('s1').status, S('s1').fail.length, r.code, aside.test(r.out), five.test(r.out)]); }
+    same(seen, [5, 10, 15, 20, 25].map(n => ['sending', n, 1, false, true]), response.slice(0, 9) + ', five runs long: it rests each time, as at the first, and is not stopped');
+    await run(TUE + DAY); ok(mail.length === 35 && new Set(to()).size === 35 && S('s1').status === 'done' && S('s1').sent === 35 && S('s1').fail.length === 25, '…and once it has passed, everyone not tried yet gets it, once');
+  }
+  reset(); add('s1', people(60)); await run(TUE, away(...nos(1, 5))); r = await run(TUE + 36e5, both(away(...nos(6, 9)), later(10)));
+  ok(S('s1').status === 'sending' && !aside.test(r.out) && five.test(r.out) && S('s1').fail.join() === ids(1, 10).join(), 'a mix in one run, one "later" among four that are final: it rests, whichever comes last…');
+  r = await run(TUE + 2 * 36e5, both(away(...nos(12, 15)), later(11))); ok(S('s1').status === 'sending' && !aside.test(r.out) && five.test(r.out), '…or first');
+  r = await run(TUE + 3 * 36e5, away(...nos(16, 60))); ok(S('s1').status === 'sending' && !aside.test(r.out), 'a run that rested for a "later" doesn’t count as the first time: five that are final, and it only rests…');
+  r = await run(TUE + 4 * 36e5, away(...nos(16, 60))); ok(S('s1').status === 'stopped' && aside.test(r.out) && left('s1').join() === ids(21, 60).join(), '…and is set aside when five more are turned away for good at the next run');
+  reset(); add('s1', people(60)); await run(TUE, both(later(1), away(...nos(3, 7)))); r = await run(TUE + 36e5, away(...nos(8, 60)));
+  ok(S('s1').sent === 1 && S('s1').status === 'stopped' && aside.test(r.out), 'a "later" from before an email that went out is not part of the five');
+  reset(); add('s2', people(3, 101), { createdAt: '2027-03-09 07:00' }); add('s1', people(60), { status: 'sending', cur: '["0",["pers1"],"rest"]' }); r = await run(TUE, both(later(101), away(102, 103, ...nos(2, 6))));
+  ok(S('s2').status === 'done' && S('s1').status === 'stopped', 'nor is a "later" of an earlier send');
+  reset(); add('s1', people(60)); await run(TUE, away(...nos(1, 5))); add('s2', people(30, 101), { createdAt: '2027-03-09 09:00' }); r = await run(TUE + 36e5, both(away(...nos(6, 10)), later(...nos(101, 130))));
+  ok(S('s1').status === 'stopped' && S('s2').status === 'sending' && S('s2').fail.length === 5, 'the send behind one that is set aside: a "later" only lets it rest');
 
   console.log('The connection to Gmail');
   {

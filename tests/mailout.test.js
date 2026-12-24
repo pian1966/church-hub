@@ -232,6 +232,15 @@ ok(Object.keys(X.dayAfter({ days: Object.fromEntries(Array.from({ length: 20 }, 
   const twice = X.restList(on, '2', [l[2]], [], TODAY); same(X.undone(twice, '2', l), [l[3]], 'it may rest more than once');
   ok(X.broken(r, [{ i: 'q' }]).cur === r.cur && X.broken(on, [l[2]]).cur === '' && X.started('3', r).cur === '3' && X.started('2').cur === '2', 'a list that is too long doesn’t wipe out what is known of the one that rests');
 }
+{
+  const l = [{ i: 'a' }, { i: 'b', also: ['c'] }, { i: 'd' }], rest = { status: 'sending', cur: '["2",["a"],"rest"]', sent: 1, days: { [TODAY]: 1 }, fail: ['a'] }, on = Object.assign({}, rest, X.started('2', rest));
+  ok(X.rests(rest) && [on, { status: 'sending', cur: '2' }, { status: 'sending', cur: '' }, Object.assign({}, rest, { status: 'stopped' }), {}, null].every(s => !X.rests(s)), 'does a send rest? Only while it is being sent, and between two runs');
+  const w = X.setAside(on, '2', [], TODAY), s = Object.assign({}, on, w);
+  same(w, { fail: ['a', '!away'], cur: rest.cur, status: 'stopped' }, 'set aside: stopped, with its reason, and only fields the robot may write');
+  same([X.undone(s, '2', l), X.open([s]), X.nextList(s, [{ id: '2', n: 2 }], 99).act], [l.slice(1), [], 'nothing'], 'who was tried before stays known; the robot leaves it alone');
+  same(X.undone(Object.assign({}, on, X.setAside(on, '2', [l[1]], TODAY)), '2', l), [l[2]], 'someone whose connection broke is not among the rest');
+  same(X.setAside(Object.assign({}, on, { status: 'stopped' }), '2', [], TODAY), { fail: ['a'], cur: rest.cur }, 'stopped by the office meanwhile: no reason of the robot’s is added');
+}
 // a whole run: 650 people over three days, the first run breaking off in the middle of a list
 {
   const lists = {}; X.lists(many(650)).forEach((l, i) => { lists[i] = l; });

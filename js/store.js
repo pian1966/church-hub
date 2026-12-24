@@ -2519,7 +2519,8 @@ var Store = (function () {
       if (!team && stamps(path)) b.set(doc(GONE_TIER.teams + '/teams~' + id), { c: 'teams', id: id, _at: serverTime() });
       b.set(rosterLeadersRef(), { by: by, lastTeam: id }, { merge: true });   // lastTeam: the one team this is about (firestore.rules okLeaders)
       lastWrite = Date.now(); local[path] = team ? clean(team) : null;
-      return b.commit().catch(function (e) { delete local[path]; err(e, 'save this'); });
+      var out = team ? null : takeOut(path);
+      return b.commit().then(function () { if (out) out.done(); }, function (e) { delete local[path]; if (out) out.back(); err(e, 'save this'); });
     }
     function rosterLeadersRef() { return doc('rosterConfig/leaders'); }
     /** A team and its department's names in one write (saveLineup, removeLineup, answerLineupAsk): g – the team to save (or null);
@@ -2536,7 +2537,7 @@ var Store = (function () {
       lastWrite = Date.now(); stats.writes += (g ? 1 : 0) + (depts || []).length + (drop || []).length;
       return b.commit().then(function () {
         Object.keys(sets).forEach(function (p) { local[p] = sets[p]; });
-        (drop || []).forEach(function (p) { local[p] = null; });
+        (drop || []).forEach(function (p) { local[p] = null; takeOut(p).done(); });
         (depts || []).forEach(function (x) { var p = 'teams/' + x.id; if (local[p]) local[p] = Object.assign({}, local[p], clean(x.data)); });
       }, function (e) { err(e, 'save this'); throw e; });
     }
@@ -2551,7 +2552,7 @@ var Store = (function () {
     }
     function goneOf(p) { return { c: 'groups', id: p.split('/')[1], _at: serverTime() }; }
     /** A group this device has just deleted leaves its copy at once: a list opened from "only what changed" isn't told of one that was old. */
-    function offGroups(p) { var id = p.split('/'); if (id[0] === 'groups') { local[p] = null; if (raw.groups) delete raw.groups[id[1]]; } }
+    function offGroups(p) { var id = p.split('/'); if (id[0] === 'groups') { local[p] = null; takeOut(p).done(); if (raw.groups) delete raw.groups[id[1]]; } }
     /** The move of each of these groups (Store.moveApart): read as the database has it, copied and deleted in one write – or left alone
      *  when it is gone already, or refused. Resolves how many moved. */
     function apartMove(ids) {
@@ -2717,7 +2718,7 @@ var Store = (function () {
               gone.push(id);
             });
           });
-        }).then(function () { stats.writes += gone.length; gone.forEach(function (id) { local['assignments/' + id] = null; done.push(id); }); return step(); });
+        }).then(function () { stats.writes += gone.length; gone.forEach(function (id) { local['assignments/' + id] = null; takeOut('assignments/' + id).done(); done.push(id); }); return step(); });
       };
       return step();
     }
@@ -3489,11 +3490,20 @@ var Store = (function () {
      * What the device remembers of a list (syncRecs) changes only on an answer from the database itself, never on one from the device's copy
      * (fromCopy): a full load that is refused (the day's free allowance) or cut off leaves the old one as it was, and that is still true, because
      * the copy can only have become newer. One record per list: { at: the newest change seen, gone: deletions are known up to here, n: how many
-     * records, full: when the whole list last came from the database, dead: { id: time } of records deleted since then, v: REC_V }. */
+     * records, full: when the whole list last came from the database, dead: { id: time } of records deleted since then, v: REC_V }.
+     * Deletion notes are read once (reads-gone-notes, 24 Dec 2026). Each of the three places (GONE_TIER) is asked only for the notes since the
+     * oldest "gone" of the lists it is asked for (goneFrom), and "gone" moves on to goneUpTo: the newest database time this device had seen, in
+     * any list or note, when the opening's question about deletions was answered – not only the newest change of that one list, which for a
+     * list nobody touches is weeks ago. It is kept for each list, not for each place, so that a list which didn't get its own answer from the
+     * database (refused, cut off, only from the copy, or not opened at all this time) holds its place back until it does. */
     var GONE_LISTS = { people: 1, details: 1, directory: 1, names: 1, pickNames: 1, contacts: 1, families: 1, consents: 1, skills: 1,
       assignments: 1, guardians: 1, officeNotes: 1, teams: 1, positions: 1, services: 1, groups: 1, messages: 1, blockouts: 1, away: 1 };
     var SYNC_KEY = here('church_hub_sync:'), STAMP_KEY = here('church_hub_stamps'), FULL_EVERY = 14 * 864e5, EARLIER = 60000, REC_V = 2, FULL_EVERY_V1 = 3 * 864e5;   // V1: a record made by an older version is trusted only as long as that version trusted it
     var syncReal = false, stampOn = false, syncRecs = {}, atMax = {}, atOf = {}, noAt = {}, noAtIds = {}, deltaIds = {}, wholeRefs = [], subGen = 0, mode = {};
+    /* A database time (never this device's clock) that had passed before this opening asked for its lists: whatever was deleted up to then is in the
+     * answer about deletions, and in a whole list the database sends now. Never raised by a change that arrives after that answer: a
+     * deletion may lie in between, which this device hasn't been told of. */
+    var goneUpTo = 0;
     try { stampOn = localStorage.getItem(STAMP_KEY) === '1'; } catch (x) {}
     function serverTime() { return fb.firestore.FieldValue.serverTimestamp(); }
     /** Does a save to this path carry _at (and leave a gone/ record when deleted)? Only once the database's rules know them. */
@@ -3520,7 +3530,23 @@ var Store = (function () {
       var orElse = function (next) { return function (e) { if (e && e.code === 'permission-denied') return next(); throw e; }; };
       var alone = function () { return doc(path).delete(); };
       var usual = function () { return there && stamps(path) ? withNote().catch(orElse(alone)) : alone(); };
-      return off ? withNote(off).catch(orElse(usual)) : usual();   // refused: the database still has the older rules
+      var out = takeOut(path);
+      return (off ? withNote(off).catch(orElse(usual)) : usual()).then(function (r) { out.done(); return r; }, function (e) { out.back(); throw e; });   // refused with off: the database still has the older rules
+    }
+    /** A record this device deletes leaves the lists it opened from "only what changed" at once: Firestore doesn't tell such a list of an old
+     *  record that goes, so it would be back on the screen when the lists are next drawn. A whole list needs nothing: Firestore takes it out
+     *  itself. done: the database has deleted it (remembered, like one deleted elsewhere); back: it was refused, so it is shown again. */
+    function takeOut(path) {
+      var b = path.split('/'), id = b[1], gen = subGen, was = {};
+      if (b.length === 2 && GONE_LISTS[b[0]]) Object.keys(raw).forEach(function (k) {
+        if (mode[k] !== 'delta' || listName(k) !== b[0] || !raw[k][id] || !syncRecs[k]) return;
+        was[k] = raw[k][id]; delete raw[k][id]; syncRecs[k].n--;
+      });
+      var each = function (f) { if (gen === subGen) Object.keys(was).forEach(function (k) { if (mode[k] === 'delta' && syncRecs[k] && raw[k] && !raw[k][id]) f(k, syncRecs[k]); }); };   // not when it was saved again meanwhile (Undo)
+      return {
+        done: function () { each(function (k, r) { (r.dead = r.dead || {})[id] = Math.max((atOf[k] || {})[id] || 0, atMax[k] || 0, r.at); }); },
+        back: function () { each(function (k, r) { raw[k][id] = was[k]; r.n++; if (ready) rebuildSoon(true); }); }
+      };
     }
     /** A team leader (not the roster team) takes someone off a published turn: who was on it, its team and which leader, so the rules can check the
      *  "no longer needed" message once the turn is gone (firestore.rules goneStaff takenOff). Never a draft, nor someone who said no. */
@@ -3565,11 +3591,12 @@ var Store = (function () {
     /** Did this answer come only from this device's copy (not, or not yet, from the database)? */
     function fromCopy(snap) { return !!(snap && snap.metadata && snap.metadata.fromCache); }
     /** What a full answer from the database tells us: the newest change, how many records – unless some have no _at yet. full: when this load
-     *  was first answered by the database. Never called for an answer from the device's copy (startFull): that tells nothing new. */
+     *  was first answered by the database. Never called for an answer from the device's copy (startFull): that tells nothing new.
+     *  gone: a whole list from the database holds nothing that was deleted before it was asked for, so it needs none of the older notes. */
     function noteFull(key, full) {
       if (previewRole || !stampOn || noAt[key] || !GONE_LISTS[listName(key)]) { delete syncRecs[key]; return; }
       var at = atMax[key] || 0;
-      syncRecs[key] = { at: at, gone: at, n: Object.keys(raw[key] || {}).length, full: full, dead: {}, v: REC_V };
+      syncRecs[key] = { at: at, gone: Math.max(at, goneUpTo), n: Object.keys(raw[key] || {}).length, full: full, dead: {}, v: REC_V };
     }
     /** Can this list be opened from the copy on this device and what changed? */
     function deltaOk(s) {
@@ -3577,8 +3604,8 @@ var Store = (function () {
       return !!s.whole && stampOn && tierReadable(GONE_TIER[s.coll]) && !previewRole && !sharedComputer() && !offlineNow() && !!r && r.at > 0
         && Math.abs(Date.now() - r.full) < (r.v === REC_V ? FULL_EVERY : FULL_EVERY_V1);   // abs: a device whose clock was once wrong
     }
-    /** Up to when are this list's deletions known? Not r.at: that moves on while a page is open, and what others delete meanwhile is only
-     *  asked for at an opening (goneSince) – so it is asked again from the opening before. */
+    /** From when must this list's deletions be asked for? Not from r.at: that moves on while a page is open, and what others delete meanwhile is
+     *  only asked for at an opening (goneSince) – so it is asked again from the opening before (r.gone, less the usual minute). */
     function goneFrom(r) { return (r.gone === undefined ? r.at : r.gone) - EARLIER; }
     /** Records of the device's copy without those known to be deleted: by a note in gone/ (notes), or remembered from an earlier look –
      *  unless saved again since. Firestore keeps them in its copy until the whole list is downloaded again. */
@@ -3591,24 +3618,25 @@ var Store = (function () {
       });
       return m;
     }
-    /** Is the database's newer rules in place (gone/ readable)? Then saves carry _at, and gone/ says what was deleted since `since`:
-     *  resolves { notes: { 'list~id': time }, sure } – sure: the database itself said so – or null (refused, or not reached). */
-    function goneSince(since, tiers) {
+    /** Is the database's newer rules in place (gone/ readable)? Then saves carry _at, and gone/ says what was deleted. since: { place: from when },
+     *  only the places a list is opened from "only what changed" for. Resolves { notes: { 'list~id': time }, newest: the newest of those times,
+     *  sure } – sure: the database itself said so – or null (refused, or not reached). */
+    function goneSince(since) {
       if (offlineNow()) return Promise.resolve(null);
       var sure = true;   // Firestore answers from the device's copy when it can't reach the database
       var ask = function (t) {
         var q = fs.collection(t);
-        q = since ? q.where('_at', '>', fb.firestore.Timestamp.fromMillis(since)) : q.limit(1);
+        q = since[t] ? q.where('_at', '>', fb.firestore.Timestamp.fromMillis(since[t])) : q.limit(1);
         return q.get().then(function (snap) { if (fromCopy(snap)) sure = false; took(t, size(snap)); return snap.docs.map(function (d) { return d.data() || {}; }); });
       };
       // The public place always (it tells us the newer rules are in place); the others only when a list of theirs is opened this way
-      var list = ['gone'].concat((tiers || []).filter(function (t) { return t !== 'gone'; }));
+      var list = ['gone'].concat(Object.keys(since).filter(function (t) { return t !== 'gone'; }));
       return ask('gone').then(function (first) {
         stampOn = true; try { localStorage.setItem(STAMP_KEY, '1'); } catch (x) {}
         return Promise.all(list.slice(1).map(function (t) { return ask(t).catch(function () { return null; }); })).then(function (rest) {
           if (rest.some(function (r) { return r === null; })) return null;   // couldn't read one: load those lists in full
-          var m = {}; [first].concat(rest).forEach(function (notes) { notes.forEach(function (g) { m[g.c + '~' + g.id] = atMs(g._at); }); });
-          return { notes: m, sure: sure };
+          var m = {}, newest = 0; [first].concat(rest).forEach(function (notes) { notes.forEach(function (g) { var t = atMs(g._at); m[g.c + '~' + g.id] = t; newest = Math.max(newest, t); }); });
+          return { notes: m, newest: newest, sure: sure };
         });
       }, function (e) {
         if (e && e.code === 'permission-denied') { stampOn = false; syncForget(); try { localStorage.removeItem(STAMP_KEY); } catch (x) {} }   // older rules: as before (and what is saved under them has no _at, so nothing remembered may be used later)
@@ -3672,13 +3700,15 @@ var Store = (function () {
       wasLive = sharedComputer() ? 0 : Math.max(lastLive(), beat); beatStart(); heartbeat();   // a shared computer keeps no copy: always a full download
       onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: 0, total: total });
       syncLoad(); syncReal = !previewRole;
-      var since = 0, tiers = {};
-      sources.forEach(function (s) { if (deltaOk(s)) { var t = goneFrom(syncRecs[s.key]); since = since ? Math.min(since, t) : t; tiers[GONE_TIER[s.coll]] = 1; } });
-      goneSince(since, Object.keys(tiers)).then(function (gone) {
+      goneUpTo = Object.keys(syncRecs).reduce(function (t, k) { var r = syncRecs[k] || {}; return Math.max(t, r.at || 0, r.gone || 0); }, 0);
+      var since = {}, small = {};   // each place from the oldest mark of its own lists: one list left behind asks further back, for its own place only
+      sources.forEach(function (s) { if (deltaOk(s)) { var t = goneFrom(syncRecs[s.key]), g = GONE_TIER[s.coll]; since[g] = since[g] ? Math.min(since[g], t) : t; small[s.key] = 1; } });
+      goneSince(since).then(function (gone) {
         if (gen !== subGen) return;   // stopped meanwhile (signed out, "View as")
+        if (gone) goneUpTo = Math.max(goneUpTo, gone.newest);
         sources.forEach(function (s) {
           keyColl[s.key] = s.coll;
-          if (gone && since && deltaOk(s)) startDelta(s, gone, gen, total); else startFull(s, gen, total);
+          if (gone && small[s.key] && deltaOk(s)) startDelta(s, gone, gen, total); else startFull(s, gen, total);
         });
       });
     }
@@ -3754,12 +3784,12 @@ var Store = (function () {
     }
     /** The copy on this device, then only the records changed since this device last looked (and what was deleted meanwhile). */
     function startDelta(s, gone, gen, total) {
-      var rec = syncRecs[s.key], first = true, look = rec.at; rec.dead = rec.dead || {}; if (rec.gone === undefined) rec.gone = rec.at;
+      var rec = syncRecs[s.key], first = true, upTo = goneUpTo; rec.dead = rec.dead || {}; if (rec.gone === undefined) rec.gone = rec.at;
       // An answer from the database itself: everything up to now is known, and (gone.sure) every deletion up to this opening
       var note = function () {
         if (gen !== subGen) return;
         rec.at = Math.max(rec.at, atMax[s.key] || 0); rec.n = Object.keys(raw[s.key] || {}).length;
-        if (gone.sure) rec.gone = Math.max(rec.gone, look);
+        if (gone.sure) rec.gone = Math.max(rec.gone, upTo);
       };
       s.ref.get({ source: 'cache' }).then(function (snap) {
         if (gen !== subGen) return;

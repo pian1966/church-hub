@@ -1,0 +1,42 @@
+# A test chart. The words are in the public domain (John Newton, 1779); the chords are made up for the test.
+{title: Amazing Grace}
+{artist: Traditional}
+{lyricist: John Newton}
+{key: F}
+{capo: 3}
+{tempo: 72}
+{time: 3/4}
+{copyright: Public domain}
+{ccli: 0000000}
+{x_church_note: piano starts}
+
+{comment: Intro}
+[F] [Bb] [F/C] [C7]
+
+{start_of_verse: Verse 1}
+A[F]mazing [F/A]grace, how [Bb]sweet the [F]sound
+That [F]saved a [Dm]wretch like [C]me
+I [F]once was [F/A]lost, but [Bb]now am [F]found
+Was [Dm]blind, but [C7]now I [F]see
+{end_of_verse}
+
+{soc}
+[Bb]Praise, praise, [F]praise [*softly]
+[Gm7]Sing it a[C7sus4]gain [C7]
+{eoc}
+
+{sov: Verse 2}
+'Twas [F]grace that [F/A]taught my [Bb]heart to [F]fear
+And [F]grace my [Dm]fears re[C]lieved [N.C.]
+{eov}
+
+{chorus}
+
+{start_of_bridge}
+[Dm]Through [A7]many [Dm]dangers [Edim]
+{end_of_bridge}
+
+{start_of_tab}
+e|---1---3---|
+B|---1---1---|
+{end_of_tab}

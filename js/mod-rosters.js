@@ -1067,7 +1067,7 @@
   }
   /** Draft places that no longer match, as the office's phone already words them (Store.unmatchedNotes; js/notes.js): three, then the rest folded. */
   function staleLines() {
-    var notes = S.unmatchedNotes(); if (!notes.length) return '';
+    var notes = S.unmatchedNotes().filter(function (m) { return m.about === 'unmatched'; }); if (!notes.length) return '';   // about places: someone who stopped and has none is in Home’s To do and Messages
     var left = staleTurns();
     var one = function (m) {
       var x = left.filter(function (y) { return y.personId + '_' + y.positionId === m.aboutId; })[0];
@@ -2810,7 +2810,7 @@
         });
       }
       // Someone stopped, dropped a service or took a break: what was cleared and what stays (js/notes.js unmatched; the office only)
-      if (manager()) S.unmatchedNotes().slice(0, 5).forEach(function (m) { out.push({ text: m.body, href: '#/rosters' }); });
+      if (manager()) S.unmatchedNotes().slice(0, 5).forEach(function (m) { out.push({ text: m.body, href: m.about === 'stopped' ? '#/rosters/teams' : '#/rosters' }); });
       return out;
     },
     homeCard: awayCard,

@@ -19,7 +19,7 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'apart', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs', 'lifeAsks',
+    'groups', 'apart', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveStops', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs', 'lifeAsks',
     'care', 'careIll', 'careDue', 'visits', 'visitNotes', 'careNeeds', 'careRefs', 'careFlags', 'careReturns', 'careTeam', 'careRounds', 'careMonth', 'careStats', 'visitPlaces', 'careTally', 'leaveCheck'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
@@ -189,6 +189,7 @@ var Store = (function () {
     if (LIVE) Live.put(c, obj, prev);
     if (auditText) audit(auditText, c + '/' + obj.id);
     if (keepsHistory(c)) { versioned(c, was, obj); remember(c, obj); }
+    if (c === 'skills') dropStops(stopsOf(obj.personId, obj.positionId));   // they serve there again
     save(); changed();
     remindAfter(c, obj, prev, was);
     if (c === 'careGroups' && careOn() && (isAdmin() || isPastor()) && JSON.stringify((prev || {}).leaderIds || []) !== JSON.stringify(obj.leaderIds || [])) setTimeout(careLeadsSync, 0);   // every Care Group leader (Pastoral care)
@@ -209,6 +210,7 @@ var Store = (function () {
     db[c] = all(c).filter(function (x) { return x.id !== id; });
     if (was) { versioned(c, was, null); delete shadow[c + '/' + id]; }
     if (LIVE && prev) Live.remove(c, prev);
+    if (c === 'skills' && prev) takenOffByOffice(prev);
     if (c === 'archive') delete demoFiles[id];
     if (c === 'messages' && prev && prev.roster === 'declined') {   // why they couldn't make it goes with the message
       db.declineNotes = all('declineNotes').filter(function (n) { return n.id !== id; });
@@ -686,7 +688,7 @@ var Store = (function () {
       at: copy(o.at), pause: copy(o.pause), offerId: o.id, createdAt: now(), updatedAt: now() });
     return (LIVE ? Live.joinTeam(k, o.id) : Promise.resolve()).then(function () {
       db.skills = all('skills').filter(function (x) { return x.id !== k.id; }).concat([k]);
-      dropOffers([o.id]);
+      dropOffers([o.id]); dropStops(stopsOf(k.personId, k.positionId));
       if (auditText) audit(auditText, 'serveOffers/' + o.id);
       save(); changed(); return k;
     });
@@ -718,6 +720,24 @@ var Store = (function () {
   function askedOf(personId, positionId) { return all('serveOffers').filter(function (o) { return o.personId === personId && o.positionId === positionId && o.kind !== 'team'; }); }
   function dropOffers(ids) { db.serveOffers = all('serveOffers').filter(function (x) { return ids.indexOf(x.id) < 0; }); }
   function idsOf(list) { return list.map(function (x) { return x.id; }); }
+  /* The record of a stop (step 11b, 24 Dec 2026): how the church office learns that someone stopped serving by their own choice, also when
+   * they had no coming places. The note a deleted record leaves (goneStaff) doesn't say who deleted it, so the person's own app leaves this in
+   * the very write that deletes their record: a serveOffers record { personId, positionId, kind: 'stop', status: 'waiting', createdAt,
+   * updatedAt } whose id starts with STOP_ID. The rules have always let a person write one, in their own name only; it is read by the person,
+   * the roster team and the Rector, never by a department's leaders (it has no teamId). An older app's request to stop has an id of the old
+   * kind ("so…") and is still a request. Kept apart from the requests as db.serveStops, so no screen takes one for a request. It goes when they
+   * serve there again, and after 14 days (tidyStops). */
+  var STOP_ID = 'stopped', STOP_DAYS = 14;
+  function isStop(o) { return o.kind === 'stop' && String(o.id).indexOf(STOP_ID) === 0; }
+  function stopsOf(personId, positionId) { return all('serveStops').filter(function (o) { return o.personId === personId && o.positionId === positionId; }); }
+  /** These stops are over (only those this phone holds: the church office's, and the person's own). Quiet: one that stays behind goes with tidyStops. */
+  function dropStops(list) {
+    var ids = idsOf(list); if (!ids.length) return;
+    db.serveStops = all('serveStops').filter(function (o) { return ids.indexOf(o.id) < 0; });
+    if (LIVE) Live.dropStops(ids);
+  }
+  /** The church office took someone off (k: their record): a stop from before they served there again says nothing about this. */
+  function takenOffByOffice(k) { dropStops(stopsOf(k.personId, k.positionId).filter(function (o) { return (k.createdAt || '') >= (o.createdAt || ''); })); }
   /** Refused by the database (someone else changed it meanwhile, or older rules) or no connection: said plainly, never in the database's words. */
   function serveFail(e) { console.warn('serving', e && (e.code || e.message)); return refuse(e && e.plain ? e.message : 'That didn’t work – please try again'); }
   /** The position, my record there and whether anyone may join it. */
@@ -817,15 +837,18 @@ var Store = (function () {
     delete pause[key];
     return serveChange(positionId, { frequency: old ? frequency || Serving.USUAL_FREQ : k.frequency, times: k.times, at: k.at, pause: pause });
   }
-  /** Stop serving in a position, at once: the record goes, and every request about it. Published scheduled positions stay until the person
+  /** Stop serving in a position, at once: the record goes, and every request about it; the record of the stop, which tells the church office
+   *  (STOP_ID), is part of the same write. Published scheduled positions stay until the person
    *  says they can't make it; the church office's app clears drafts (clearDrafts). Where someone looks first they can't put themselves back.
    *  Resolves { how: 'saved', record: null, requests: [] }. */
   function stopServing(positionId) {
     if (blocked()) return refuse('view only');
     var p = myPlace(positionId); if (!p.k) return refuse('That didn’t work – please try again');
-    var ids = idsOf(p.list), asks = idsOf(askedOf(user.id, positionId));
-    return (LIVE ? Live.serveStop(ids, asks) : Promise.resolve()).then(function () {
+    var ids = idsOf(p.list), asks = idsOf(askedOf(user.id, positionId)), old = idsOf(stopsOf(user.id, positionId)), t = now();
+    var stop = { id: uid(STOP_ID), personId: user.id, positionId: positionId, kind: 'stop', status: 'waiting', createdAt: t, updatedAt: t };
+    return (LIVE ? Live.serveStop(ids, asks.concat(old), stop) : Promise.resolve()).then(function () {
       db.skills = all('skills').filter(function (x) { return ids.indexOf(x.id) < 0; }); dropOffers(asks);
+      db.serveStops = all('serveStops').filter(function (x) { return old.indexOf(x.id) < 0; }).concat([stop]);
       audit('Stopped serving: ' + ((p.pos || {}).name || positionId), 'skills/' + ids[0]);
       save(); changed(); return { how: 'saved', record: null, requests: [] };
     }, serveFail);
@@ -841,7 +864,7 @@ var Store = (function () {
     var k = tidyHere({ id: user.id + '_' + positionId, personId: user.id, positionId: positionId, frequency: w.frequency || Serving.JOIN_FREQ, times: (w.times || []).slice(), at: copy(w.at), pause: copy(w.pause), createdAt: now(), updatedAt: now() });
     var was = askedOf(user.id, positionId), gone = idsOf(was);
     if (p.open) return (LIVE ? Live.serveJoin(k, gone) : Promise.resolve()).then(function () {
-      db.skills = all('skills').concat([k]); dropOffers(gone);
+      db.skills = all('skills').concat([k]); dropOffers(gone); dropStops(stopsOf(k.personId, k.positionId));
       audit('Joined a team: ' + p.pos.name, 'skills/' + k.id);
       save(); changed(); return { how: 'saved', record: k, requests: [] };
     }, serveFail);
@@ -866,7 +889,7 @@ var Store = (function () {
     var write = !LIVE ? Promise.resolve() : next ? Live.joinTeam(next, o.id) : Live.lineupWrite(null, [], ids.map(function (id) { return 'skills/' + id; }).concat(['serveOffers/' + o.id]));
     return write.then(function () {
       db.skills = all('skills').filter(function (x) { return ids.indexOf(x.id) < 0; }).map(function (x) { return next && x.id === next.id ? next : x; });
-      dropOffers([o.id]);
+      dropOffers([o.id]); if (next) dropStops(stopsOf(o.personId, o.positionId)); else list.forEach(takenOffByOffice);
       if (auditText) audit(auditText, 'serveOffers/' + o.id);
       save(); changed(); return next;
     }, serveFail);
@@ -885,7 +908,7 @@ var Store = (function () {
     });
     if (!list.length) return Promise.resolve(out);
     return (LIVE ? Live.pairWrite('skills', list) : Promise.resolve()).then(function () {
-      db.skills = all('skills').concat(list);
+      db.skills = all('skills').concat(list); list.forEach(function (k) { dropStops(stopsOf(k.personId, k.positionId)); });
       audit('Added to a team: ' + list.length + ' in ' + pos.name, 'positions/' + positionId);
       save(); changed(); return out;
     }, serveFail);
@@ -900,7 +923,7 @@ var Store = (function () {
     k.frequency = w.frequency || (k.frequency === 'break' ? Serving.USUAL_FREQ : k.frequency); k.times = (w.times || []).slice(); k.at = copy(w.at); if (w.pause) k.pause = copy(w.pause);
     tidyHere(k); k.updatedAt = now();
     return (LIVE ? Live.pairWrite('skills', [k]) : Promise.resolve()).then(function () {
-      db.skills = all('skills').map(function (x) { return x.id === k.id ? k : x; });
+      db.skills = all('skills').map(function (x) { return x.id === k.id ? k : x; }); dropStops(stopsOf(personId, positionId));
       audit('Changed how someone serves: ' + ((get('positions', positionId) || {}).name || positionId), 'skills/' + k.id);
       save(); changed(); return k;
     }, serveFail);
@@ -912,7 +935,7 @@ var Store = (function () {
     var list = servingOf(personId, positionId).map(copy); if (!list.length) return refuse('That didn’t work – please try again');
     list.forEach(function (k) { if (on) k.trainee = true; else delete k.trainee; tidyHere(k); k.updatedAt = now(); });
     return (LIVE ? Live.pairWrite('skills', list) : Promise.resolve()).then(function () {
-      db.skills = all('skills').map(function (x) { return list.filter(function (k) { return k.id === x.id; })[0] || x; });
+      db.skills = all('skills').map(function (x) { return list.filter(function (k) { return k.id === x.id; })[0] || x; }); dropStops(stopsOf(personId, positionId));
       audit((on ? 'Still learning: ' : 'Signed off: ') + ((get('positions', positionId) || {}).name || positionId), 'skills/' + list[0].id);
       save(); changed(); return list[0];
     }, serveFail);
@@ -952,6 +975,7 @@ var Store = (function () {
    */
   function clearDrafts() {
     if (clearing || previewRole || !user || !staleSure()) return Promise.resolve(0);
+    tidyStops();
     var by = {}, day = serveDay(), services = all('services');
     staleNow().clear.forEach(function (x) {
       var k = servingOf(x.personId, x.positionId)[0], tried = x.id + '|' + (k ? k.updatedAt || '' : ''); if (clearTried[tried]) return;
@@ -973,13 +997,22 @@ var Store = (function () {
       });
     }, Promise.resolve()).then(function () { clearing = false; if (total) { save(); changed(); } return total; }, function (e) { clearing = false; console.warn('Draft places not cleared', e && (e.code || e.message)); if (total) { save(); changed(); } return total; });
   }
-  /** What the office should know, one for each person and position: [{ personId, positionId, why, slots, cleared, stay, look, at, last }] –
+  /** Records of a stop from more than 14 days ago go (the church office's app; one delete each, nothing is read) – but not while places of theirs
+   *  still show in that same line, so a line someone deleted in Messages doesn't come back under another id. */
+  function tidyStops() {
+    var old = all('serveStops').filter(function (o) { return Date.now() - Remind.msOf(o.createdAt) >= STOP_DAYS * 864e5; }); if (!old.length) return;
+    var used = unmatched().map(function (x) { return x.stop; });
+    dropStops(old.filter(function (o) { return used.indexOf(o.id) < 0; }));
+  }
+  /** What the office should know, one for each person and position: [{ personId, positionId, why, slots, cleared, stay, look, at, last, stop }] –
+   *  stop: the record of their own stop (its id), if there is one; with no places it is the whole of it, for 14 days. Else '', as for someone the
+   *  office took off, who has a line only while there are places. Never while this app still holds their record there. –
    *  cleared: draft places this device cleared; stay: published ones that stay until the person says they can't make it; look: drafts put
    *  there by hand before the person's record changed. Empty whenever this app can't be sure (staleSure). */
   function unmatched() {
     if (!user || previewRole || !staleSure()) return [];
     var by = {}, order = ['break', 'service', 'stopped'], at = function (p, q, why) {
-      var g = by[p + '|' + q] = by[p + '|' + q] || { personId: p, positionId: q, why: why, slots: [], cleared: 0, stay: 0, look: 0, at: 0, last: '' };
+      var g = by[p + '|' + q] = by[p + '|' + q] || { personId: p, positionId: q, why: why, slots: [], cleared: 0, stay: 0, look: 0, at: 0, last: '', stop: '' };
       if (order.indexOf(why) > order.indexOf(g.why)) g.why = why; return g;
     }, slot = function (g, id) { if (id && g.slots.indexOf(id) < 0) g.slots.push(id); };
     var now2 = staleNow();
@@ -991,8 +1024,15 @@ var Store = (function () {
       });
     });
     clearedKept().forEach(function (x) {
-      if (!get('people', x.p) || !get('positions', x.q)) return;
+      if (!get('people', x.p) || !get('positions', x.q) || (x.why === 'stopped' && servingOf(x.p, x.q).length)) return;   // …or they serve there again
       var g = at(x.p, x.q, x.why); g.cleared += x.n; (x.s || []).forEach(function (id) { slot(g, id); }); g.at = Math.max(g.at, x.at);
+    });
+    var t = Date.now(), when = {};
+    all('serveStops').forEach(function (o) {
+      var key = o.personId + '|' + o.positionId, who = get('people', o.personId), ms = Math.min(Remind.msOf(o.createdAt), t);
+      if (servingOf(o.personId, o.positionId).length || ms < (when[key] || 0)) return;   // on it again, or this page hasn't heard yet that their record went (its next opening does)
+      if (!by[key] && (!who || Remind.gone(who) || !get('positions', o.positionId) || t - ms >= STOP_DAYS * 864e5)) return;
+      var g = at(o.personId, o.positionId, 'stopped'); g.stop = o.id; g.at = when[key] = ms;   // one line about one stop, dated when it happened
     });
     return Object.keys(by).map(function (key) { return by[key]; }).sort(function (a, b) { return b.at - a.at || (a.personId + a.positionId < b.personId + b.positionId ? -1 : 1); });
   }
@@ -1689,6 +1729,7 @@ var Store = (function () {
     if (db.history) db.history = db.history.filter(function (e) { return !(e.c === 'people' && e.rid === personId); });   // their earlier versions too
     if (LIVE) Live.purge(personId);
     lifeAsksDrop(function (a) { return a.personId !== personId; });   // their requests to join a Midweek Group
+    dropStops(all('serveStops').filter(function (o) { return o.personId === personId; }));
     noteWipe('', personId);   // what this device kept about their worked-out notes
     var own = !!user && (user.id === personId || (LIVE && !!Live.session() && Live.session().household.some(function (h) { return h.personId === personId; })));
     if (own) officeOut();
@@ -2690,14 +2731,25 @@ var Store = (function () {
       lastWrite = Date.now(); stats.writes += 1 + dropIds.length;
       return b.commit().then(function () { local[p] = clean(k); dropIds.forEach(function (id) { local['serveOffers/' + id] = null; }); });
     }
-    /** Stopping: each record with its note for other devices (delDoc), then the requests about it (not needed for the stop to stand). */
-    function serveStop(ids, dropIds) {
-      lastWrite = Date.now(); stats.writes += ids.length + dropIds.length;
-      return Promise.all(ids.map(function (id) { var p = 'skills/' + id; return delDoc(p, true).then(function () { local[p] = null; }); })).then(function () {
+    /** Stopping: each record with its note for other devices (delDoc) – the last of them in one write with the record of the stop, which tells the
+     *  church office, so neither is ever there without the other – then the requests about it (not needed for the stop to stand). */
+    function serveStop(ids, dropIds, stop) {
+      lastWrite = Date.now(); stats.writes += ids.length + dropIds.length + 1;
+      var off = function (id, also) { var p = 'skills/' + id; return delDoc(p, true, undefined, also).then(function () { local[p] = null; }); }, at = 'serveOffers/' + stop.id;
+      return Promise.all(ids.slice(1).map(function (id) { return off(id); })).then(function () {
+        return off(ids[0], function (w) { w.set(doc(at), clean(stop)); });
+      }).then(function () {
+        local[at] = clean(stop);
         if (!dropIds.length) return;
         var b = fs.batch(); dropIds.forEach(function (id) { b.delete(doc('serveOffers/' + id)); });
         return b.commit().then(function () { dropIds.forEach(function (id) { local['serveOffers/' + id] = null; }); }, function (e) { console.warn('Requests not removed', e && e.code); });
       });
+    }
+    /** Records of a stop that are over (Store.dropStops): one delete each, and never an error on the screen. */
+    function dropStops(ids) {
+      if (offlineNow()) return;
+      lastWrite = Date.now(); stats.writes += ids.length;
+      ids.forEach(function (id) { var p = 'serveOffers/' + id; local[p] = null; doc(p).delete().catch(function (e) { delete local[p]; console.warn('stop', e && e.code); }); });
     }
     /** Draft places that no longer match (Store.clearDrafts), as employedCheck does it: the person's record and each place are read from the
      *  database in the transaction that takes them off, and still(record or null, place) decides from those. Five places at a time (Firestore
@@ -3519,7 +3571,8 @@ var Store = (function () {
     function tierReadable(t) { return t === 'gone' ? true : t === 'goneStaff' ? is('admin', 'pastor', 'rosters', 'kids') : t === 'goneOffice' ? is('admin', 'pastor') : false; }
     function stamped(path, data) { return stamps(path) && data ? Object.assign({}, data, { _at: serverTime() }) : data; }
     /** Delete a record; one of the GONE_LISTS leaves gone/{list}~{id} in the same write, so other devices drop it too. */
-    function delDoc(path, had, was) {
+    function delDoc(path, had, was, also) {
+      // also(batch): more that must be in the same write, whichever way it goes (serveStop)
       // A note only with a record this device knows exists (the rules allow one only in the write that deletes a real record, G2);
       // if the note is refused anyway, the record is still deleted (other devices catch up at their next full load).
       // had: whether it existed, when the caller has already marked it deleted here (del)
@@ -3528,10 +3581,11 @@ var Store = (function () {
       var withNote = function (more) {
         var w = fs.batch();
         w.delete(doc(path)); w.set(doc(GONE_TIER[b[0]] + '/' + b[0] + '~' + b[1]), Object.assign({ c: b[0], id: b[1], _at: serverTime() }, more));
+        if (also) also(w);
         return w.commit();
       };
       var orElse = function (next) { return function (e) { if (e && e.code === 'permission-denied') return next(); throw e; }; };
-      var alone = function () { return doc(path).delete(); };
+      var alone = function () { if (!also) return doc(path).delete(); var w = fs.batch(); w.delete(doc(path)); also(w); return w.commit(); };
       var usual = function () { return there && stamps(path) ? withNote().catch(orElse(alone)) : alone(); };
       var out = takeOut(path);
       return (off ? withNote(off).catch(orElse(usual)) : usual()).then(function (r) { out.done(); return r; }, function (e) { out.back(); throw e; });   // refused with off: the database still has the older rules
@@ -4486,6 +4540,7 @@ var Store = (function () {
         var m = merged.apply(null, Object.keys(raw).filter(function (k) { return k === c || k.indexOf(c + ':') === 0; }));
         db[c] = Object.keys(m).map(function (id) { var o = copy(m[id]); o.id = id; return o; });
       });
+      db.serveStops = db.serveOffers.filter(isStop); db.serveOffers = db.serveOffers.filter(function (o) { return !isStop(o); });   // the record of a stop is no request
       db.apart = rosterer() ? arr('apart') : [];
       // A Keep apart group still in groups from before (moveApart): never kept for anyone but the church office, and not a stale copy of one already moved
       db.apart.forEach(function (x) { if (!x.otherId) apartSeen[x.id] = 1; });   // a group only: a private request sent to the id of a group not moved yet must not hide the group (it is written over by the move)
@@ -5617,7 +5672,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
-      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,

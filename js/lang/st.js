@@ -4030,7 +4030,6 @@ I18n.add('st', {
     "Yes, take a break": "E, phomola",   // needs a fluent speaker
     "Stop serving here?": "O kgaotse ho sebeletsa mona?",   // needs a fluent speaker
     "The church office is told.": "Ofisi ya kereke e a tsebiswa.",   // needs a fluent speaker
-    "The church office can see that you have stopped.": "Ofisi ya kereke e ka bona hore o kgaoditse.",   // needs a fluent speaker
     "The church office will be asked first. Until they answer, you stay on a break.": "Ho tla botswa ofisi ya kereke pele. Ho fihlela ba araba, o dula o phomotse.",   // needs a fluent speaker
     "What serves less is saved and starts now. The rest was sent to the church office.": "Se fokotsang tshebeletso se bolokilwe mme se qala jwale. Tse ding di rometswe ofising ya kereke.",   // needs a fluent speaker
     "What serves less was saved. The rest couldn’t be sent – please try again.": "Se fokotsang tshebeletso se bolokilwe. Tse ding ha di a kgona ho romelwa – ka kopo leka hape.",   // needs a fluent speaker
@@ -4046,6 +4045,7 @@ I18n.add('st', {
     "{n} published places stay until they say they can’t make it": "Dibaka tse {n} tse phatlaladitsweng di dula ho fihlela ba re ba ke ke ba kgona",   // needs a fluent speaker
     "{n} draft place to look at": "Sebaka se {n} sa moralo se lokelang ho shejwa",   // needs a fluent speaker
     "{n} draft places to look at": "Dibaka tse {n} tsa moralo tse lokelang ho shejwa",   // needs a fluent speaker
+    "Someone stopped serving": "Motho e mong o emisitse ho sebeletsa",   // needs a fluent speaker
     "Places that no longer match": "Dibaka tse sa hlolang di dumellana",   // needs a fluent speaker
     "Taking a break from {service}": "O phomotse ho {service}",   // needs a fluent speaker
     "Taking a break from {service} until {date}": "O phomotse ho {service} ho fihlela {date}",   // needs a fluent speaker

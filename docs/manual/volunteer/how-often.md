@@ -50,7 +50,7 @@ Tap **Change** beside the role, then **Stop serving here**. The app asks once. T
 
 Places already on the published roster stay yours until you tap **I can't make it**. This is so after a change, a break or stopping.
 
-Serving less, a break or stopping starts at once, and there is no Undo. If you stop while you have places coming up, the church office is told. If you have none, the church office can see that you have stopped. In a role where someone looks first, the app asks you once before you serve less, because going back to more often will need a yes from the church office.
+Serving less, a break or stopping starts at once, and there is no Undo. When you stop, the church office is told. In a role where someone looks first, the app asks you once before you serve less, because going back to more often will need a yes from the church office.
 
 Serving more often, or at one more service, also starts at once in a role anyone can join. In a role where someone looks first it goes to the church office as a request. The window says so before you tap. The role then says *Waiting for an answer* and when you sent it, and you serve as before until someone answers. Under *Anything you'd like to add?* you can leave a note with a request; only the church office sees it. If you change your mind, tap **Take back**.
 

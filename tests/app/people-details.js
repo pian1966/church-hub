@@ -2,7 +2,7 @@
  * One part of tests/app.test.js, which starts the browser and runs every part in turn: node tests/app.test.js */
 'use strict';
 module.exports = async function (ctx) {
-  const { check, fillHome, finish, seedDocs, session } = ctx;
+  const { check, fillHome, finish, seedDocs, session, PNG } = ctx;
   let docs, s, t;
   console.log('Edit details at the top, and latitude and longitude on the address:');
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('people/p/p15');
@@ -297,5 +297,78 @@ await s.page.waitForFunction(() => {
   await s.page.evaluate(() => { document.documentElement.setAttribute('data-mode', 'light'); }); await s.page.waitForTimeout(600);
   const lreq = await s.page.$$eval('#modal .field.req', els => els.map(e => { const cs = getComputedStyle(e, '::after'); return { mark: cs.color, page: getComputedStyle(document.querySelector('#modal .dialog')).backgroundColor, box: getComputedStyle(e.querySelector('input:not([type=hidden]), select, textarea')).backgroundColor }; }));
   check(lreq.length === reqs.length && lreq.every(r => ratio(r.mark, r.page) >= 4.5 && ratio(r.mark, r.box) >= 4.5), 'light mode: the * is still readable');
+  await finish(s);
+
+  console.log('A lock label sits under its heading:');
+  const below = () => s.page.$$eval('.person-cols .panel > .row:has(> .locked)', rows => rows.map(r => {
+    const h = r.querySelector('h2').getBoundingClientRect(), l = r.querySelector('.locked').getBoundingClientRect();
+    return l.top >= h.bottom - 1 && Math.abs(l.left - h.left) < 3;
+  }));
+  s = await session('thandi.mokoena@example.com', seedDocs()); await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('people/p/p15');
+  for (const lang of ['en', 'xh', 'st']) {
+    await s.page.evaluate(l => I18n.set(l), lang); await s.go('people'); await s.go('people/p/p15'); await s.page.waitForSelector('.person-cols .locked');
+    const r = await below();
+    check(r.length >= 2 && r.every(Boolean) && await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '390px, ' + lang + ': Church office notes and Pastoral notes: who may see them is under the heading, nothing runs off the screen');
+  }
+  await s.page.evaluate(() => I18n.set('en')); await s.page.setViewportSize({ width: 1400, height: 900 }); await s.go('people'); await s.go('people/p/p15');
+  check((await below()).every(Boolean), '… and on a wide screen too');
+  await finish(s);
+
+  console.log('A picture dragged onto the photo:');
+  const drag = (type, what) => s.page.$eval('.photo-drop', (el, a) => {
+    const dt = new DataTransfer();
+    if (a.what === 'text') dt.setData('text/plain', 'just words');
+    else dt.items.add(new File([Uint8Array.from(atob(a.png), c => c.charCodeAt(0))], 'face.png', { type: 'image/png' }));
+    const e = new DragEvent(a.type, { bubbles: true, cancelable: true, dataTransfer: dt });
+    el.querySelector('.av').dispatchEvent(e);
+    return e.defaultPrevented;
+  }, { type, what, png: PNG.buffer.toString('base64') });
+  s = await session('linda.pillay@example.com', seedDocs()); await s.go('people/p/p15');
+  check(!(await drag('dragover', 'text')) && !(await s.page.$('.photo-drop.drag')), 'dragged words are left alone');
+  check(await drag('dragover', 'file') && await s.page.$('.photo-drop.drag') !== null && await s.page.$eval('.photo-drop', e => getComputedStyle(e).outlineStyle === 'dashed'), 'a dragged picture: the photo is highlighted');
+  await drag('dragleave', 'file');
+  check(!(await s.page.$('.photo-drop.drag')), '… and not once it is dragged away');
+  await drag('dragover', 'file'); await drag('drop', 'file'); await s.page.waitForSelector('#crop-c');
+  check(!(await s.page.$('.photo-drop.drag')), 'dropping it opens the same “Choose the face” window as the button');
+  await s.page.click('#crop-ok'); await s.settle(); docs = await s.docsNow();
+  check(/^data:image\/jpeg;base64,/.test((docs['photos/p15'] || {}).data || '') && !!docs['people/p15'].photo | !!(docs['details/p15'] || {}).photo, '… and it is saved as a small JPEG');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', seedDocs()); await s.go('people/p/p14');
+  check(!!(await s.page.$('.photo-drop')), 'a member can drag a picture onto their own photo');
+  await s.go('people/p/p15');
+  check(!(await s.page.$('.photo-drop')), '… but not onto someone else’s');
+  await finish(s);
+
+  console.log('Add another person to this household:');
+  const addSeed = seedDocs();
+  addSeed['details/p15'].address = { street: '7 Made-up Road', city: 'Howick', postcode: '3290', province: 'KwaZulu-Natal', country: 'South Africa', lat: -29.4833, lng: 30.2333 };
+  s = await session('linda.pillay@example.com', addSeed); await s.page.setViewportSize({ width: 390, height: 844 });
+  const addOne = async first => {
+    await s.page.fill('#pf-first', first);
+    await s.page.click('.nk-btn[data-for="pf-email"]'); await s.page.click('.nk-btn[data-for="pf-mobile"]'); await s.page.selectOption('#pf-cat', 'Attender');
+    await s.page.selectOption('#pf-frole', 'adult'); await s.page.selectOption('#pf-marital', 'Single');
+    await s.page.check('#pf-dup-ok', { timeout: 1500 }).catch(() => {});
+    await s.page.click('[data-act="people:save"]'); await s.settle();
+    await s.page.waitForSelector('#cf-guardian, .cf-p'); await s.page.click('#modal [data-act="hub:close"]'); await s.page.waitForSelector('#pp-another');
+  };
+  await s.go('people'); await s.page.click('[data-act="people:add"]');
+  await s.page.fill('#pf-last', 'Newfamily'); await s.page.selectOption('#pf-fam', '__new'); await s.page.fill('#pf-street', '12 Invented Lane'); await s.page.fill('#pf-gps', '-29.4833, 30.2333');
+  await addOne('Nomsa');
+  for (const lang of ['en', 'xh', 'st']) {
+    await s.page.evaluate(l => I18n.set(l), lang); await s.page.waitForTimeout(400);
+    check(await s.page.isVisible('#pp-another') && await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '390px, ' + lang + ': after adding someone, their page offers to add another person to the household');
+  }
+  await s.page.evaluate(() => I18n.set('en')); await s.page.waitForTimeout(400);
+  await s.page.click('[data-act="people:anotheryes"]');
+  const got = await s.page.evaluate(() => { const v = i => document.getElementById(i).value; return [v('pf-last'), v('pf-fam') !== '__new' && v('pf-fam') !== '', v('pf-street'), v('pf-gps'), v('pf-first'), v('pf-email'), v('pf-mobile'), v('pf-birth')].join('|'); });
+  check(got === 'Newfamily|true|12 Invented Lane|-29.48330, 30.23330|||' || /^Newfamily\|true\|12 Invented Lane\|-29\.4833\d*, 30\.2333\d*\|\|\|\|$/.test(got), 'Yes opens Add with the surname, household, address and home location, and nothing else: ' + got);
+  await addOne('Thabo');
+  docs = await s.docsNow();
+  const two = Object.keys(docs).filter(k => k.startsWith('people/') && docs[k].lastName === 'Newfamily').map(k => docs[k.replace('people/', 'details/')] ? Object.assign({}, docs[k], docs[k.replace('people/', 'details/')]) : docs[k]);
+  check(two.length === 2 && two[0].familyId === two[1].familyId && two.every(p => p.address && p.address.street === '12 Invented Lane' && p.address.lat != null), 'both are in one household, at the same address');
+  await s.page.click('[data-act="people:anotherno"]');
+  check(!(await s.page.$('#pp-another')), 'Not now takes the question away');
+  await s.go('people/p/p15');
+  check(!(await s.page.$('#pp-another')), '… and it isn’t asked on anyone else’s page');
   await finish(s);
 };

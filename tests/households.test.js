@@ -246,5 +246,21 @@ console.log('Suggested spouse or partner');
   ok(ss('kid').length === 0, 'none for a child');
 }
 
+console.log('A household’s name from its adults, and the other way round');
+{
+  const P = [
+    { id: 'b', firstName: 'Ann', lastName: 'Smith', familyRole: 'adult', familyId: 'h', createdAt: '2026-02' },
+    { id: 'a', firstName: 'John', preferredName: 'Jack', lastName: 'Smith', familyRole: 'adult', familyId: 'h', createdAt: '2026-01' },
+    { id: 'kid', firstName: 'Kid', lastName: 'Smith', familyRole: 'child', familyId: 'h' },
+    { id: 'gone', firstName: 'Gone', lastName: 'Smith', familyRole: 'adult', familyId: 'h', active: false },
+    { id: 'x', firstName: 'Megan', lastName: 'Ndlovu', familyRole: 'adult', familyId: 'm', createdAt: '2026-01' },
+    { id: 'y', firstName: 'Sipho', lastName: 'Dlamini', familyRole: 'adult', familyId: 'm', createdAt: '2026-02' }
+  ];
+  ok(HS.adultsName('h', P) === 'Jack & Ann Smith', 'first added first, by the name they go by; not a child or someone who has left');
+  ok(HS.adultsName('h', P, true) === 'Ann & Jack Smith', 'swapped: the other way round');
+  ok(HS.adultsName('m', P, true) === 'Sipho Dlamini & Megan Ndlovu', 'two surnames swap too');
+  ok(HS.adultsName('none', P, true) === '', 'no adults: no name');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll household tests passed');
 process.exit(fails ? 1 : 0);

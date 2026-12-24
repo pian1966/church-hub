@@ -97,5 +97,7 @@ I18n.rows([
     ["Withdraw and save", "Trek terug en stoor", "Hoxisa futhi ulondoloze", "Rhoxisa uze ugcine"],
     ["You are withdrawing consent for: {list}", "Jy trek toestemming terug vir: {list}", "Uhoxisa imvume ye: {list}", "Urhoxisa imvume ye: {list}"],
     ["They are withdrawing consent for: {list}", "Hulle trek toestemming terug vir: {list}", "Bahoxisa imvume ye: {list}", "Barhoxisa imvume ye: {list}"],
-    ["Read what this means in orange above. Press “{button}” to go ahead, or tick them again to keep them.", "Lees in oranje hierbo wat dit beteken. Druk “{button}” om voort te gaan, of merk hulle weer om hulle te behou.", "Funda ukuthi lokhu kusho ukuthini ngewolintshi ngenhla. Cindezela u-“{button}” ukuze uqhubeke, noma uphinde umake ukuze uzigcine.", "Funda ukuba oku kuthetha ntoni ngeorenji ngasentla. Cofa u-“{button}” ukuze uqhubeke, okanye uphinde uphawule ukuze uzigcine."]
+    ["Read what this means in orange above. Press “{button}” to go ahead, or tick them again to keep them.", "Lees in oranje hierbo wat dit beteken. Druk “{button}” om voort te gaan, of merk hulle weer om hulle te behou.", "Funda ukuthi lokhu kusho ukuthini ngewolintshi ngenhla. Cindezela u-“{button}” ukuze uqhubeke, noma uphinde umake ukuze uzigcine.", "Funda ukuba oku kuthetha ntoni ngeorenji ngasentla. Cofa u-“{button}” ukuze uqhubeke, okanye uphinde uphawule ukuze uzigcine."],
+    // isiZulu and isiXhosa: needs a fluent speaker
+    ['Add another person to this household?', 'Voeg nog iemand by hierdie huishouding?', 'Engeza omunye umuntu kuleli khaya?', 'Yongeza omnye umntu kweli khaya?'], // needs a fluent speaker
 ]);

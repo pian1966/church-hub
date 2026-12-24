@@ -574,6 +574,42 @@
       ]
     },
     {
+      "id": "days-away-rostered",
+      "file": "days-away-rostered.png",
+      "who": "volunteer",
+      "route": "me",
+      "steps": [
+        {
+          "click": {
+            "text": "Days away",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "text": "Add days away"
+          }
+        },
+        {
+          "click": {
+            "css": "#modal .aw-day:has(.tag)"
+          }
+        },
+        {
+          "click": {
+            "text": "Save",
+            "exact": true
+          }
+        }
+      ],
+      "ring": {
+        "text": "I’ll still come"
+      },
+      "mustShow": [
+        "You are already on the roster"
+      ]
+    },
+    {
       "id": "cant-make-it",
       "file": "cant-make-it.png",
       "who": "volunteer2",

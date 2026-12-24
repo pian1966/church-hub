@@ -42,7 +42,7 @@ If nobody can take your place, a line says so: *Nobody could take your place.* Y
 
 ## If you already said yes
 
-Open **Me → Days away** and add the day, as on [Days away](#/volunteer/days-away). It is listed with **I can't make it**. Tap it.
+Open **Me → Days away** and add the day, as on [Days away](#/volunteer/days-away). After **Save**, a window lists it with **I can't make it**. Tap it.
 
 ## Someone asks you to take their place
 

@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "everyone"
+  ],
+  "app": "me",
+  "btn": [
+    "Days away",
+    "I can’t make it"
+  ],
+  "text": {
+    "en": "Add <b>Days away</b> on a day you are already on the roster and you are now told, with <b>I can’t make it</b> right there.",
+    "af": "Voeg jy <b>Dae weg</b> by op ’n dag waarop jy reeds op die rooster is, sê die app dit nou vir jou, met <b>Ek kan nie</b> reg daar.",
+    "zu": "Uma wengeza <b>Izinsuku ongekho</b> ngosuku osuvele usohlelweni ngalo, manje uyatshelwa, futhi <b>Angeke ngikwazi</b> ikhona lapho.",
+    "xh": "Xa wongeza <b>Iintsuku ongekhoyo</b> ngomhla osele ukuludwe ngawo, ngoku uyaxelelwa, kwaye <b>Andizukwazi</b> ikhona apho.",
+    "st": "Ha o eketsa <b>Matsatsi a ho ba siyo</b> ka letsatsi leo o seng o le lenaneng, jwale o a bolellwa, mme <b>Nke ke ka kgona</b> e teng hona moo."
+  }
+}

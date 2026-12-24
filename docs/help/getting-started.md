@@ -250,6 +250,16 @@ carers and Midweek Group leaders see the people in the groups they lead who agre
 Pastors also see **May be a hard day**: someone whose husband or wife has died, on the anniversary of the death or of their
 wedding – a call or a visit may mean a lot. Only Pastors see it, and each time it is shown it is written in the audit log.
 
+## How do I renew my membership?
+For: Church Partners
+Also asked: Renewal letter. Renew as a Church Partner. Yearly membership renewal.
+Go: me
+
+Once a year the church asks its Church Partners to renew. When the reminder has been sent, your **Me** page shows **Renew your
+membership**. First check that your details are right (tap **My details** on the card), then tap **My details are right –
+renew**. The card then shows the date you renewed. If you don't use Church & Trellis, or can't see the card, tell the church
+office and they record it for you.
+
 ## Why can't I see a page or button that someone else can?
 For: Everyone
 Also asked: A menu item is missing. I can't find Rosters. Why is it greyed out? Where did the Library go? No access. Not allowed.

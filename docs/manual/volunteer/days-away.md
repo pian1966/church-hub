@@ -20,7 +20,7 @@ Add your days away as soon as you know them. The church office then plans around
 
 ![The window for adding days away. Save is ringed.](img/days-away-window.png)
 
-You see a short message, for example that one away date is saved and there will be no rostering on those days. The day now shows on the **Days away** tab.
+You see a short message, for example that one away date is saved and you won't be asked on those days. A day you are already on the roster for has the tag *on the roster*; see [If you are already on the roster](#/volunteer/days-away) below. The day now shows on the **Days away** tab.
 
 ![A day away, saved. The button to take it off is ringed.](img/days-away-saved.png)
 
@@ -30,7 +30,14 @@ On the **Days away** tab, tap the bin beside the day. Its name is **Remove away 
 
 ## If you are already on the roster
 
-If you are scheduled on a day you add, the page says *You're on the roster* on a day you are away. It shows that position with **I can't make it**. Tap it to tell the church. See [Answering a request](#/volunteer/answering-a-turn).
+Days away stop new requests. A place you already have stays yours until you answer. So when you save a day you are on the roster for, a window says *You are already on the roster* and lists each position, with its date, time and service.
+
+![The window after saving a day you are on the roster for. I'll still come is ringed.](img/days-away-rostered.png)
+
+- Tap **I can't make it** beside a position to tell the church. The **Can't make it?** window opens, as on [Answering a request](#/volunteer/answering-a-turn).
+- Tap **I'll still come** to keep your places.
+
+Later, the **Days away** tab still says *You're on the roster* on a day you are away, with **I can't make it**.
 
 ## Before a new roster is made
 

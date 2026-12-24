@@ -2712,7 +2712,7 @@ var Store = (function () {
     var me = user.id, d = mailData(), need = MailOut.needKeys(MailOut.members({ kind: 'everyone' }, d), d).slice(0, Math.max(0, MAIL_KEYS - mailKeysGiven));
     mailKeysGiven += need.length;
     var run = mailRun = mailGiveKeys(d, need, MailOut.PURPOSES[0]).then(function () { return mailHad === undefined || !LIVE ? mailRollRead() : mailHad; }).then(function (had) {
-      if (!user || user.id !== me || mailRole() !== 'office' || (LIVE && !Live.mailSure())) return false;
+      if (!user || user.id !== me || mailRole() !== 'office' || (LIVE && !Live.mailSure()) || !all('people').some(mailCoordinator)) return false;
       var d2 = mailData(), now = MailOut.roll(d2); if (had && MailOut.sameRoll(had, now)) return false;
       var rec = { k: now.k, e: now.e, at: new Date().toISOString(), by: me };
       return mailDb().set('mailRoll/all', rec).then(function () {
@@ -4284,7 +4284,7 @@ var Store = (function () {
     function subscribe() {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
       db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; local = {}; quotaLoad = false; sizes = {};
-      mailForget();
+      mailForget(); mailGave = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {}; apartSeen = {};
       heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; ownDirDue = false;
@@ -4337,7 +4337,18 @@ var Store = (function () {
       if (!snap.metadata || !snap.metadata.hasPendingWrites) forget(s.coll);
       if (!first && ready && MAILS[s.key]) { if (s.key === 'consents') mailShut = {}; mailSoon(); }
       if (first) firstDone(total, s);
-      else if (ready) rebuildSoon(!(snap.metadata && snap.metadata.hasPendingWrites));
+      else if (ready) rebuildSoon(!(snap.metadata && snap.metadata.hasPendingWrites) && !mailOnly(s, snap));
+    }
+    /** Is this answer nothing but the stop keys this app has just given (mail.keys)? No screen shows them, so no page is drawn again for them:
+     *  the first time, a church gets hundreds. */
+    var mailGave = {};
+    function mailOnly(s, snap) {
+      if (s.key !== 'consents' || typeof snap.docChanges !== 'function') return false;
+      var l = snap.docChanges();
+      return l.length > 0 && l.every(function (c) {
+        var g = mailGave[c.doc.id], x = c.type === 'removed' || !g ? {} : c.doc.data() || {};
+        return !!g && x.k === g.k && !x.withdrawnAt && Date.now() - g.at < 5000;   // a moment only: a later change to the line is drawn as always
+      });
     }
     /** Which of the lists the church office's app judges by (SURE: Store.staleSure) stand as the database has them – false while an answer comes
      *  only from this device's copy. Firestore says so with "metadata" answers, which it sends only when asked; those that change no record
@@ -5915,7 +5926,7 @@ var Store = (function () {
                 snaps.forEach(function (s, i) {
                   var w = part[i], x = s.exists ? s.data() || {} : null, has = x && x.k && StopLink.key(w.id + '.' + x.k);
                   now[w.id] = !x || x.withdrawnAt || x.given !== true ? '' : has ? x.k : w.k;
-                  if (now[w.id] && !has) tx.update(doc('consents/' + w.id), stamped('consents/' + w.id, { k: w.k }));
+                  if (now[w.id] && !has) { mailGave[w.id] = { k: w.k, at: Date.now() }; tx.update(doc('consents/' + w.id), stamped('consents/' + w.id, { k: w.k })); }
                 });
                 return now;
               });

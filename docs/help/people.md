@@ -175,8 +175,25 @@ For: Administrators, Pastors, Roster coordinators, Children's ministry
 Also asked: List of everyone with a birthday this month. Export to Excel. Filter people.
 
 **People → Advanced search**: add filters (field, how to compare, value), choose **all** / **any** or your own logic, pick
-the columns, then **Download (CSV)** (opens in Excel). You only see fields your role may see. Searches can't be
-saved yet.
+the columns, then **Download (CSV)** (opens in Excel). You only see fields your role may see. An Administrator, or a
+Pastor who may change the church's settings, can save a search and run it again (below).
+
+## How do I save a search and run it again?
+For: Administrators, Pastors, Roster coordinators, Children's ministry
+Also asked: Saved search. Smart list. Keep a search. Rename or delete a saved search. Why can't I save my search?
+
+**To save one** (Administrators, and Pastors who may change the church's settings): in **Advanced search**, set the filters and
+tap **Search**. In the results, at the end of the buttons, tap ☰ → **Save this search**, give it a name (60 letters at most) and tap **Save**.
+You can keep 30.
+
+**To run one**, tap its name under **Saved searches**, above the filters. It fills in the filters and searches again, so it
+always shows who matches now. You see only the saved searches whose every detail your role may see. To change the name or
+remove it, tap the ☰ beside it: **Rename** or **Delete**. Deleting a saved search changes nothing about anyone.
+
+**Everyone who signs in could read a saved search**, so don't put a person's name in its name. For the same reason a search
+can't be saved if something in it is typed (a name, email, phone number, address, town, note or ID number), picks a
+household or a parent by name, or asks for one exact date of birth, birthday, wedding or death. **Is empty**, choices from a
+list, numbers and ranges such as ages can be saved.
 
 ## Can I just type or say what I'm looking for?
 For: Administrators, Pastors, Roster coordinators, Children's ministry

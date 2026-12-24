@@ -133,6 +133,8 @@ jobs:
         run: node tests/countries.test.js
       - name: Setup tool (covers every part of the app)
         run: node tests/setup-kit.test.js
+      - name: The trial page of the automatic setup (tools/trial), against a stand-in for Google
+        run: node tests/trial.test.js
       - name: Church wording
         run: node tests/wording.test.js
       - name: Privacy law by country

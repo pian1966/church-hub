@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The trial page: a tool for Church & Trellis's owner (docs/architecture/tasks/002-prove-automatic-setup.md, docs/HUB-IDENTITY.md).
+     Nothing in the app links to it or loads it. The next line is the browser's own lock: whatever a script here tried, the browser
+     lets this page talk only to this website and to the Google addresses listed. Keep it in step with HOSTS in trial.js. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self'; frame-src https://accounts.google.com/gsi/; form-action 'none'; base-uri 'none'; connect-src https://app.churchandtrellis.com/firestore.rules https://accounts.google.com/gsi/ https://oauth2.googleapis.com/revoke https://cloudresourcemanager.googleapis.com https://serviceusage.googleapis.com https://firebase.googleapis.com https://firestore.googleapis.com https://firebaserules.googleapis.com https://identitytoolkit.googleapis.com https://apikeys.googleapis.com https://recaptchaenterprise.googleapis.com https://firebaseappcheck.googleapis.com https://firebasevertexai.googleapis.com">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex, nofollow">
+<title>Church & Trellis – the setup trial</title>
+<link rel="icon" href="../../assets/icons/favicon-48.png" sizes="48x48">
+<style>
+:root { --ink: #16212E; --ink-2: #4A5563; --paper: #FFFFFF; --bg: #F7F6F2; --stone: #F0EFEA; --line: #E1E2DC; --brand: #24584D; --brand-ink: #1B463D; --brand-soft: #E1EEE9; --bad: #9B1C1C; --bad-soft: #FBE9E7; --sun: #7A5300; --sun-soft: #FFF3D1; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 1.05rem/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); background: var(--bg); }
+main { max-width: 820px; margin: 0 auto; padding: 28px 18px 80px; }
+h1 { font-size: clamp(1.7rem, 5vw, 2.3rem); line-height: 1.15; margin: 0 0 14px; }
+h2 { font-size: 1.2rem; margin: 0 0 12px; }
+p { margin: 0 0 10px; }
+a { color: var(--brand-ink); }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin: 18px 0; }
+.do { margin: 0; padding-left: 1.4em; }
+.muted { color: var(--ink-2); font-size: .95rem; }
+.boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.wide { grid-column: 1 / -1; }
+label { display: block; font-weight: 700; font-size: .95rem; }
+input, select, textarea { width: 100%; font: inherit; color: inherit; margin-top: 4px; padding: 11px 12px; border: 1px solid #A9AEA6; border-radius: 12px; background: #fff; }
+textarea { min-height: 220px; font: .85rem/1.5 ui-monospace, Consolas, monospace; }
+summary { cursor: pointer; font-weight: 700; }
+details > .boxes, details > pre { margin-top: 12px; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn { font: inherit; font-weight: 700; color: var(--ink); background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 11px 20px; min-height: 44px; cursor: pointer; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.small { padding: 6px 14px; font-size: .92rem; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.note { background: var(--sun-soft); color: var(--sun); border-radius: 12px; padding: 10px 14px; margin: 14px 0 0; font-weight: 700; }
+#rows { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.what { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.what b { display: block; }
+.said { display: block; color: var(--ink-2); font-size: .95rem; }
+.help { background: var(--sun-soft); border-radius: 12px; padding: 10px 14px; margin: 8px 0 0; }
+.chip { border-radius: 999px; padding: 4px 12px; font-size: .88rem; font-weight: 700; background: var(--stone); color: var(--ink-2); }
+.chip.good { background: var(--brand-soft); color: var(--brand-ink); }
+.chip.bad { background: var(--bad-soft); color: var(--bad); }
+.chip.now { background: var(--sun-soft); color: var(--sun); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: .82rem/1.5 ui-monospace, Consolas, monospace; max-height: 420px; overflow: auto; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Church & Trellis – the setup trial</h1>
+  <section class="card" aria-label="What you do">
+    <ol class="do">
+      <li>Fill in the boxes, press <b>Start</b>, choose your trial Google account and press <b>Allow</b>.</li>
+      <li>Press <b>Run all</b> and leave this page open, for up to 15 minutes. When Google’s own sign-in button appears, press it.</li>
+      <li>Press <b>Copy results</b> and paste them to Claude.</li>
+      <li>Press <b>Delete the trial project</b>.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <div class="boxes">
+      <label class="wide">Client id (from docs/HUB-IDENTITY.md; it is not a secret)<input id="client" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com"></label>
+      <label>Trial account’s email address<input id="email" type="email" autocomplete="off"></label>
+      <label>This Google account<select id="kind"><option value="">Choose…</option></select></label>
+      <label>A made-up church name<input id="church" autocomplete="off" value="Trial Church"></label>
+      <label>Country<select id="country"></select></label>
+    </div>
+    <details style="margin-top:16px">
+      <summary>Also try a church’s own mailbox for the emails (you can leave this)</summary>
+      <p class="muted">Only for question d. Use a throw-away mailbox, never the church’s real one. The password goes straight to Google and is not kept or shown.</p>
+      <div class="boxes">
+        <label>Mailbox address<input id="smtp-user" type="email" autocomplete="off"></label>
+        <label>Its password (an app password)<input id="smtp-pass" type="password" autocomplete="new-password"></label>
+        <label>Mail server<input id="smtp-host" autocomplete="off" placeholder="smtp.example.com"></label>
+        <label>Port<input id="smtp-port" inputmode="numeric" value="587"></label>
+        <label>Kind of lock<select id="smtp-secure"><option value="START_TLS">STARTTLS (port 587)</option><option value="SSL">SSL (port 465)</option></select></label>
+      </div>
+    </details>
+    <div class="acts" style="margin-top:18px">
+      <button class="btn primary" id="start" type="button">Start</button>
+      <button class="btn" id="all" type="button" disabled>Run all</button>
+      <button class="btn" id="copy" type="button" disabled>Copy results</button>
+      <button class="btn" id="del" type="button" disabled>Delete the trial project</button>
+    </div>
+    <p class="note" id="note" role="status" hidden></p>
+    <p class="muted" id="project" style="margin:12px 0 0"></p>
+    <textarea id="block" readonly hidden aria-label="The results to copy" style="margin-top:14px"></textarea>
+  </section>
+
+  <section class="card" id="click" hidden>
+    <h2>One click from you</h2>
+    <p>Press Google’s button and choose the same trial account. This answers question c.</p>
+    <div id="google" style="margin:12px 0"></div>
+    <button class="btn small" id="skip" type="button">Skip this one</button>
+  </section>
+
+  <section class="card">
+    <h2>The steps</h2>
+    <ol id="rows"></ol>
+  </section>
+
+  <section class="card">
+    <details><summary>Everything Google answered</summary><pre id="log"></pre></details>
+    <p class="muted" style="margin:12px 0 0">Google’s permission is kept only while this page is open, goes only to Google, and is handed back when you delete the trial project. This page can act only on the project it makes itself, never on a church’s. It never switches on billing.</p>
+  </section>
+</main>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="trial.js"></script>
+</body>
+</html>

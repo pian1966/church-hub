@@ -1802,16 +1802,43 @@ var Store = (function () {
     save();
   }
   function settings() { return db.settings; }
+  /** The settings on their way to the database: box -> { was: what the database had, n: how many saves of it are not answered yet }. */
+  var settingsSent = {};
+  /** A settings change that was not kept. The person has been told already (the store's own words), so `told`: a screen says nothing more. */
+  function settingsRefused(code, cause) { var e = new Error('not saved'); e.code = code; e.told = true; if (cause) e.cause = cause; return e; }
+  /** Change some of the church's settings: this device's copy at once, as always. Returns a promise, kept when the database has taken the
+   *  change (the demo: at once) and refused when it has not (view only, offline, or the database said no) – then the boxes are first put
+   *  back as they were. Nobody has to wait for it, and nobody who ignores it hears of it: a refusal is marked as heard here. If the
+   *  connection goes in the moment of saving it is answered only once it is back, so never hold a window open for it. */
   function setSettings(patch, auditText) {
-    if (blocked()) return;
+    var answer = function (p) { p.catch(function () {}); return p; };
+    if (blocked()) return answer(Promise.reject(settingsRefused('not-now')));
     if (Object.prototype.hasOwnProperty.call(patch || {}, 'brochures')) {
       tell('Brochure content must be saved through the Administrator-only brochure editor.');
-      return false;
+      return answer(Promise.reject(settingsRefused('not-here')));
     }
+    var boxes = LIVE ? Object.keys(patch || {}) : [], sent = {};
+    boxes.forEach(function (k) {
+      var s = settingsSent[k] || (settingsSent[k] = { was: copy(db.settings[k]), n: 0 });
+      s.n++; sent[k] = copy(patch[k]);
+    });
     Object.assign(db.settings, patch);
-    if (LIVE) Live.write('settings/church', db.settings);
+    var p = LIVE ? Live.write('settings/church', db.settings, true) : Promise.resolve();
     if (auditText) audit(auditText, 'settings');
     save(); changed();
+    return answer(p.then(function () {
+      boxes.forEach(function (k) { var s = settingsSent[k]; s.was = sent[k]; if (!--s.n) delete settingsSent[k]; });
+    }, function (e) {
+      // Back to what the database has – only a box that still holds what was refused: a newer change, or someone else's, stays
+      boxes.forEach(function (k) {
+        var s = settingsSent[k]; if (--s.n) return;
+        delete settingsSent[k];
+        if (!db.settings || canon(db.settings[k]) !== canon(sent[k])) return;
+        if (s.was === undefined) delete db.settings[k]; else db.settings[k] = s.was;
+      });
+      changed();
+      throw settingsRefused((e && e.code) || 'failed', e);
+    }));
   }
   function isAdmin() {
     if (previewRole) return false;
@@ -2423,7 +2450,8 @@ var Store = (function () {
     }
     function clean(o) { var c = copy(o); if (c) delete c.id; return c; }
     function doc(path) { return fs.doc(path); }
-    function write(path, data) { if (offlineNow() && outboxOn()) return queue(path, data); lastWrite = Date.now(); local[path] = clean(data); return doc(path).set(stamped(path, clean(data))).catch(function (e) { delete local[path]; err(e, 'save this'); }); }
+    /** answer: true – the promise is refused too when the database refuses (Store.setSettings); otherwise the person is told and it is kept. */
+    function write(path, data, answer) { if (offlineNow() && outboxOn()) return queue(path, data); lastWrite = Date.now(); local[path] = clean(data); return doc(path).set(stamped(path, clean(data))).catch(function (e) { delete local[path]; err(e, 'save this'); if (answer === true) throw e; }); }
     /** A write that may be refused without anyone being told (a Petty cash message already sent, a name already there): it is
      *  only kept on this device once the database has it. Never waits offline. */
     function quietWrite(path, data) {
@@ -5265,9 +5293,9 @@ var Store = (function () {
       return doc(path).get({ source: 'cache' }).then(function (s) { var d = s.exists ? s.data() : null; return d && isNew(d) ? d : server(); }, server);
     }
     function careGet(path, fresh) { return doc(path).get(fresh ? { source: 'server' } : undefined).then(function (s) { took('care', 1); if (!s.exists) return null; var o = s.data(); o.id = s.id; return o; }); }
-    function careQuery(c, wheres) {   // a value { __ms } is a time; '__name__' is the record's id
+    function careQuery(c, wheres, fresh) {   // a value { __ms } is a time; '__name__' is the record's id; fresh: the database itself, as careGet
       var q = fs.collection(c); (wheres || []).forEach(function (w) { q = q.where(w[0], w[1], w[2] && w[2].__ms !== undefined ? fb.firestore.Timestamp.fromMillis(w[2].__ms) : w[2]); });
-      return q.get().then(function (snap) { took(c, size(snap)); return snap.docs.map(function (d) { var o = d.data(); o.id = d.id; return o; }); });
+      return q.get(fresh ? { source: 'server' } : undefined).then(function (snap) { took(c, size(snap)); return snap.docs.map(function (d) { var o = d.data(); o.id = d.id; return o; }); });
     }
     /* A visit recorded offline waits on this device whole (the visit, its note, a Concern and its flag) and is sent box by box when
      * back online; the entry and the counts (writes 2 and 3) are worked out then, from the database as it is. { path, care: true, ops, at } */
@@ -6078,9 +6106,13 @@ var Store = (function () {
     return Live.careQuery('careNeeds', [['pid', '==', pid], ['done', '==', false]]).catch(function () { return null; });
   }
   /** Write 2 of the latest visit to each person, while it is on its way (careFollow): Record a visit waits for it before it saves a need
-   *  or a change to the entry, so the last timetable written is one that has seen every need. Resolves when it has landed or given up. */
+   *  or a change to the entry, so the last timetable written is one that has seen every need. Resolves when it has landed or given up, and
+   *  after ms (5 seconds) at the latest: if the connection goes just then the window must still close. The save itself goes on. */
   var careFollows = {};
-  function careFollowed(pid) { return careFollows[pid] || Promise.resolve(); }
+  function careFollowed(pid, ms) {
+    var on = careFollows[pid]; if (!on) return Promise.resolve();
+    return new Promise(function (ok) { var t = setTimeout(ok, ms === undefined ? 5000 : ms); on.then(function () { clearTimeout(t); ok(); }); });
+  }
   /** Writes 2 and 3 of a visit (safe to repeat): the entry and its timetable, then the counts. Quiet: a refusal is left for Count again. */
   function careFollow(v) {
     var e = get('care', v.pid), st = settings() || {}, me = careMe(), jobs = [];
@@ -6202,14 +6234,19 @@ var Store = (function () {
   /** The month's communion round: everyone at care level 4 and anyone who asked, from the care list (Visits.roundFor). */
   /** Never over a round that exists (one this phone has not loaded yet included): its ticks are kept. Live, with no copy on this phone,
    *  the record is looked up first (refused with code 'look-failed' if it can't be). Resolves true when a round was made, false when
-   *  there already is one (the phone's copy follows a moment later). */
+   *  there already is one (the phone's copy follows a moment later).
+   *  One exception: a round with nobody on it and no ticks (Visits.roundEmpty – made before the care list had arrived) is made again. That
+   *  too is looked up first, and it only ever adds: the people are merged in and the ticks (done) are never written, so a round someone
+   *  else filled or ticked in the same moment keeps every person and every tick. Still nobody to add: nothing is written, false. */
   function roundMake(ym) {
-    var path = 'careRounds/' + ym;
-    if (get('careRounds', ym)) return Promise.resolve(false);
-    var look = LIVE ? Live.careGet(path, true).catch(function (x) { throw careLookFailed(x); }) : Promise.resolve(null);
+    var path = 'careRounds/' + ym, held = get('careRounds', ym);
+    if (held && !Visits.roundEmpty(held)) return Promise.resolve(false);
+    var look = LIVE ? Live.careGet(path, true).catch(function (x) { throw careLookFailed(x); }) : Promise.resolve(held || null);
     return look.then(function (x) {
-      if (x) return false;
-      return careOps([{ how: 'set', path: path, data: { week: Visits.roundWeek(ym), rows: Visits.roundFor(all('care')), done: {} } }]).then(function () { return true; });
+      if (x && !Visits.roundEmpty(x)) return false;
+      var rows = Visits.roundFor(all('care')); if (x && !Object.keys(rows).length) return false;
+      var data = { week: Visits.roundWeek(ym), rows: rows }; if (!x) data.done = {};
+      return careOps([x ? { how: 'set', merge: true, path: path, data: data } : { how: 'set', path: path, data: data }]).then(function () { return true; });
     });
   }
   function roundTick(ym, pid) { var d = {}; d['done.' + pid] = { on: careToday(), by: careMe() }; return careOps([{ how: 'update', path: 'careRounds/' + ym, data: d }]); }
@@ -6217,6 +6254,21 @@ var Store = (function () {
   function careMonthSave(ym, summary, stats) {
     var st = {}; Object.keys(stats || {}).forEach(function (k) { if (Visits.STAT_KEYS.indexOf(k) >= 0) st[k] = stats[k]; });
     return careOps([{ how: 'set', path: 'careMonth/' + ym, data: copy(summary) }, { how: 'set', path: 'careStats/' + ym, data: st }]);
+  }
+  /** What the monthly summary is worked out from, besides the care list this phone holds (the team): the month's counts, the summary there
+   *  already is (for its Undo), and the people whose care ended in that month – a phone holds only open entries, so those are asked for by
+   *  the day they were closed. All from the database itself, or refused with code 'counts-failed': counts that could not be read are never
+   *  taken for "no visits". A month without counts resolves tally null (nothing was recorded). Someone reopened since is not in ended.
+   *  Reads: three records as before, and one for each person whose care ended in the month (at least one). Nothing is kept. */
+  function careMonthCounts(ym) {
+    var failed = function (x) { var e = new Error('counts-failed'); e.code = 'counts-failed'; e.cause = x; throw e; };
+    if (offline()) return Promise.resolve().then(failed);   // the screen says so in its own words
+    if (blocked()) return Promise.reject(settingsRefused('not-now'));
+    var a = Date.parse(ym + '-01T00:00:00Z'), b = Date.parse(Visits.addMonths(ym + '-01', 1) + 'T00:00:00Z'), day = function (v) { return typeof v === 'string' ? v : v ? new Date(Visits.tsMs(v)).toISOString() : ''; };
+    var ended = LIVE ? Live.careQuery('care', [['closedAt', '>=', { __ms: a }], ['closedAt', '<', { __ms: b }]], true) : Promise.resolve(copy(all('care')));
+    return Promise.all([careFresh('careTally/' + ym), careFresh('careMonth/' + ym), careFresh('careStats/' + ym), ended]).then(function (r) {
+      return { tally: r[0] || null, was: r[1] || null, wasStats: r[2] || null, ended: r[3].filter(function (e) { return e.open === false && day(e.closedAt).slice(0, 7) === ym; }) };
+    }, failed);
   }
   /** The Council report's own words and the fuel fund figure (careStats/council-<half>, half: 'yyyy-1' January to June, 'yyyy-2'): what is
    *  typed in, kept beside the months' totals – never a name. Only the boxes passed are written, so two people typing in two boxes keep
@@ -7062,7 +7114,7 @@ var Store = (function () {
     // Pastoral care and visits (js/visits.js decides; firestore.rules enforces)
     careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, careFollowed: careFollowed, visitVoid: visitVoid, visitUnvoid: visitUnvoid,
     needSave: needSave, needDone: needDone, referSend: referSend, referHandle: referHandle, flagDone: flagDone, careReturnSave: careReturnSave, careTeamSave: careTeamSave,
-    roundMake: roundMake, roundTick: roundTick, careMonthSave: careMonthSave, careCouncilSave: careCouncilSave, careRecount: careRecount, careRecountSave: careRecountSave, careRecountUndo: careRecountUndo, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, lifeList: lifeList, syncLifeList: syncLifeList, lifeAsk: lifeAsk, lifeAskWithdraw: lifeAskWithdraw, lifeAnswer: lifeAnswer, lifeAsks: lifeAsks, lifeTidy: lifeTidy, careConcernSave: careConcernSave,
+    roundMake: roundMake, roundTick: roundTick, careMonthCounts: careMonthCounts, careMonthSave: careMonthSave, careCouncilSave: careCouncilSave, careRecount: careRecount, careRecountSave: careRecountSave, careRecountUndo: careRecountUndo, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, lifeList: lifeList, syncLifeList: syncLifeList, lifeAsk: lifeAsk, lifeAskWithdraw: lifeAskWithdraw, lifeAnswer: lifeAnswer, lifeAsks: lifeAsks, lifeTidy: lifeTidy, careConcernSave: careConcernSave,
     careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders

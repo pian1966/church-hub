@@ -21,13 +21,12 @@
       (d ? '<span class="v-round-on">' + esc(H.fmt(d.on, true)) + '</span>' : '') + '</div>';
   }
   function roundPage() {
-    var r = roundOf();
+    var r = roundOf(), mk = H.can('visits.list') ? '<button type="button" class="btn primary" data-act="visits:roundmake">' + P.ico('plus', 18) + esc(T('Make this month’s list')) + '</button>' : '';
     if (!r) {
-      var mk = H.can('visits.list') ? '<button type="button" class="btn primary" data-act="visits:roundmake">' + P.ico('plus', 18) + esc(T('Make this month’s list')) + '</button>' : '';
       return P.empty(T('No communion round for this month yet'), H.can('visits.list') ? T('The list is made from everyone at care level 4 and anyone who asked for communion, once they have agreed to be on the care list.') : T('The coordinator or a minister will make this month’s list. It will appear here.'), mk);
     }
     var groups = byArea(r.rows), n = Object.keys(r.rows || {}).length, done = Object.keys(r.done || {}).length;
-    if (!n) return P.empty(T('Nobody is on this month’s round'), T('People at care level 4, and anyone who asked for communion, appear here once they have agreed to be on the care list.'), '');
+    if (!n) return P.empty(T('Nobody is on this month’s round'), T('People at care level 4, and anyone who asked for communion, appear here once they have agreed to be on the care list.'), Visits.roundEmpty(r) ? mk : '');   // nobody and no ticks: it may be made again
     return '<div class="v-round"><p class="v-round-top">' + P.ico('church', 18) + '<span>' + esc(r.week ? T('The round starts in the week of {d}.', { d: H.fmt(r.week, true) }) : T('This month’s round')) + ' · ' + esc(T('{a} of {b} done', { a: done, b: n })) + '</span>' +
       '<button type="button" class="btn small" data-act="visits:roundprint">' + esc(T('Print')) + '</button></p>' +
       groups.map(function (g) { return '<section class="v-group"><h2>' + esc(g[0] || T('Other')) + ' <span class="v-count">' + g[1].length + '</span></h2><div class="v-round-list">' + g[1].map(function (x) { return rowHtml(x, r.done); }).join('') + '</div></section>'; }).join('') + '</div>';
@@ -84,7 +83,12 @@
   }
 
   var actions = {
-    roundmake: function () { S.roundMake(ym()).then(function () { return P.whenHeld(function () { return !!roundOf(); }, 4000); }).then(function () { H.render(); }, P.fail); },
+    // Also from a round with nobody on it, made before the care list had arrived: the same button makes it again (Store.roundMake)
+    roundmake: function () {
+      var again = !!roundOf();
+      if (again && !Object.keys(Visits.roundFor(S.list('care') || [])).length) { H.toast(T('Nobody is on this month’s round')); return; }
+      S.roundMake(ym()).then(function () { return P.whenHeld(function () { var r = roundOf(); return !!r && !(again && Visits.roundEmpty(r)); }, 4000); }).then(function () { H.render(); }, P.fail);
+    },
     roundtick: function (el) {
       var id = el.dataset.id; el.disabled = true;
       S.roundTick(ym(), id).then(function () { return P.whenHeld(function () { return !!((roundOf() || {}).done || {})[id]; }, 3000); }).then(function () { H.render(); }, function (e) { el.disabled = false; P.fail(e); });

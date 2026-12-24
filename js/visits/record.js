@@ -130,8 +130,10 @@
       });
     });
     chain.then(function () {
-      // The visit's own change to the entry and its timetable (write 2) first; then wait for this phone's copy of the entry to move on
-      return e0 && e0.open ? S.careFollowed(p0).then(function () { return P.whenHeld(function () { var x = P.entry(p0); return x && (x.last || '') >= d.day; }, 5000); }) : null;
+      // The visit's own change to the entry and its timetable (write 2) first; then wait for this phone's copy of the entry to move on.
+      // 5 seconds for both together: the visit is saved already, and that change goes on by itself
+      var till = Date.now() + 5000;
+      return e0 && e0.open ? S.careFollowed(p0, 5000).then(function () { return P.whenHeld(function () { var x = P.entry(p0); return x && (x.last || '') >= d.day; }, Math.max(1, till - Date.now())); }) : null;
     }).then(function () {
       // Each of these writes the person's whole timetable, and the last to land wins. So one after another, each started only when the
       // one before has landed – the needs, then the change to the entry last – and each asks for the needs after the ones before are in:

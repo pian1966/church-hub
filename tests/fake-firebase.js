@@ -1724,6 +1724,8 @@
         setTimeout(function () { F.pending--; }, 0);
         var now = currentUser, refused = null;
         if (F.failWrite && ops.some(function (o) { return F.failWrite.test(o.path); })) return rej(Object.assign(new Error('failed'), { code: 'aborted' }));   // a test: a write that fails
+        // …or one that is not answered until the test says (F.slowWrite, a RegExp of records; F.letWrite()): the connection went just then
+        if (F.slowWrite && ops.some(function (o) { return F.slowWrite.test(o.path); })) { F.slowWrites = (F.slowWrites || []).concat(function () { apply(ops).then(res, rej); }); return; }
         currentUser = who;
         try { refused = applyNow(ops); } finally { currentUser = now; }
         if (refused) return rej(refused);
@@ -1734,6 +1736,7 @@
       }, 0);
     });
   }
+  F.letWrite = function () { var l = F.slowWrites || []; F.slowWrites = []; F.slowWrite = null; l.forEach(function (f) { f(); }); };
   /** Checks every write against the rules, then saves them all – or none (returns the refusal). */
   function applyNow(ops) {
     var keep = function (x) { return JSON.parse(JSON.stringify(x, function (k, v) { return v && v.__serverTs ? { __serverTs: true } : v; })); };

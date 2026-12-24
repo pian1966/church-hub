@@ -53,26 +53,32 @@
       return P.whenHeld(function () { var d = dataOf(id); return Object.keys(ch).every(function (k) { return (d[k] || '') === (ch[k] || ''); }); }, 2500);
     }).then(function () { H.render(); }, P.fail);
   }
-  /** Save who the visitors are. Store.setSettings gives nothing to wait for, so look whether the setting really changed: false when
-   *  nothing was saved (view only: the store has said why). Every other key in carers stays. */
+  /** Save who the visitors are, and show it at once. Resolves true when the database has taken it, false when it has not: then the page
+   *  shows who they really are again (the store has said why). Every other key in carers stays. */
   function setVisitors(list, log) {
-    S.setSettings({ carers: Object.assign({}, (S.settings() || {}).carers || {}, { visits: list }) }, log);
+    var saved = S.setSettings({ carers: Object.assign({}, (S.settings() || {}).carers || {}, { visits: list }) }, log), held = JSON.stringify(ids()) === JSON.stringify(list);
     H.render();
-    return JSON.stringify(ids()) === JSON.stringify(list);
+    return Promise.resolve(saved).then(function () { return held; }, function () { H.render(); return false; });
   }
+  /** The same for Undo, which says "Undone." only when it was. */
+  function putBack(list, log) { return setVisitors(list, log).then(function (ok) { if (!ok) { var e = new Error('not saved'); e.told = true; throw e; } }); }
   function others(id) { return ids().filter(function (x) { return x !== id; }); }
   /** The visitor goes into the settings first, and only then is their Team record written. Undo takes them off the team again (their
    *  record and dates are kept, as for anyone taken off). */
   function appoint(id) {
-    if (ids().indexOf(id) >= 0 || !setVisitors(ids().concat([id]), 'A pastoral visitor was appointed')) return;
-    S.careTeamSave(id, { since: P.day(), state: 'active' }).then(function () {
-      P.say(T('{name} is on the team.', { name: P.nameOf(id) }), function () { setVisitors(others(id), 'A pastoral visitor was appointed (undone)'); return Promise.resolve(); });
-      return P.whenHeld(function () { return !!S.get('careTeam', id); }, 2500);
-    }).then(function () { H.render(); }, P.fail);
+    if (ids().indexOf(id) >= 0) return;
+    setVisitors(ids().concat([id]), 'A pastoral visitor was appointed').then(function (ok) {
+      if (!ok) return;
+      return S.careTeamSave(id, { since: P.day(), state: 'active' }).then(function () {
+        P.say(T('{name} is on the team.', { name: P.nameOf(id) }), function () { return putBack(others(id), 'A pastoral visitor was appointed (undone)'); });
+        return P.whenHeld(function () { return !!S.get('careTeam', id); }, 2500);
+      }).then(function () { H.render(); });
+    }).catch(P.fail);
   }
   function remove(id) {
-    if (!setVisitors(others(id), 'A pastoral visitor was taken off the team')) return;
-    P.say(T('{name} is off the team.', { name: P.nameOf(id) }), function () { setVisitors(others(id).concat([id]), 'A pastoral visitor was put back'); return Promise.resolve(); });
+    setVisitors(others(id), 'A pastoral visitor was taken off the team').then(function (ok) {
+      if (ok) P.say(T('{name} is off the team.', { name: P.nameOf(id) }), function () { return putBack(others(id).concat([id]), 'A pastoral visitor was put back'); });
+    });
   }
 
   /* ---------- Add from the paper list ---------- */

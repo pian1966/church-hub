@@ -12,11 +12,18 @@
   /** An Administrator who is not also a pastor: the only person who may change the concern contacts. */
   function mayChangeContacts() { return H.can('*') && !S.careWho().pastor; }
   function names(ids) { return (ids || []).map(function (id) { return P.nameOf(id); }); }
-  /** Store.setSettings gives nothing to wait for: save, then look whether the setting really changed (view only: it did not). */
+  /** One change to the settings, shown at once (show). Resolves only when the database has taken it; when it has not, everything on the
+   *  screen goes back to what is true and it is refused with e.told (the store has said why). */
+  function write(change, log, holds, show) {
+    var saved = S.setSettings(change, log), held = holds(); show();
+    return Promise.resolve(saved).then(function () { if (!held) { var e = new Error('not saved'); e.told = true; throw e; } }).catch(function (e) { show(); throw e; });
+  }
+  /** One setting: "Saved." and its Undo come only once it is saved. */
   function put(key, value, back, said) {
-    var write = function (v, log) { var c = {}; c[key] = v; S.setSettings(c, log); H.render(); return JSON.stringify(st()[key]) === JSON.stringify(v); };
-    if (!write(value, 'Pastoral care: ' + key + ' changed')) return;   // not saved: the store has said why
-    P.say(said || T('Saved.'), function () { write(back, 'Pastoral care: ' + key + ' put back'); return Promise.resolve(); });
+    var one = function (v, log) { var c = {}; c[key] = v; return write(c, log, function () { return JSON.stringify(st()[key]) === JSON.stringify(v); }, H.render); };
+    one(value, 'Pastoral care: ' + key + ' changed').then(function () {
+      P.say(said || T('Saved.'), function () { return one(back, 'Pastoral care: ' + key + ' put back'); });
+    }, P.fail);
   }
   function section(title, hint, inner) { return '<section class="panel v-set"><h2>' + esc(title) + '</h2>' + (hint ? '<p class="hint">' + esc(hint) + '</p>' : '') + inner + '</section>'; }
 
@@ -127,17 +134,16 @@
    *  rules refuse an Administrator without a care job there, and the Team tab copes with a visitor who has no record yet). */
   function setJob(job, ids, said, what) {
     var was = jobIds(job).slice();
-    var write = function (list, log) {
+    var save = function (list, log) {
       var c = {};
       if (job === 'visitors') c.carers = Object.assign({}, st().carers || {}, { visits: list });   // every other key in carers stays
       else c[job === 'coord' ? 'careCoordIds' : 'secretaryIds'] = list;
-      S.setSettings(c, log);
-      H.render();
-      var open = document.querySelector('#modal [data-v-job]'); if (open) jobDialog(open.getAttribute('data-v-job'));
+      return write(c, log, function () { return JSON.stringify(jobIds(job)) === JSON.stringify(list); }, function () {
+        H.render();
+        var open = document.querySelector('#modal [data-v-job]'); if (open) jobDialog(open.getAttribute('data-v-job'));
+      });
     };
-    write(ids, what);
-    if (JSON.stringify(jobIds(job)) !== JSON.stringify(ids)) return;   // not saved (view only): the store has said why
-    P.say(said, function () { write(was, what + ' (undone)'); return Promise.resolve(); });
+    save(ids, what).then(function () { P.say(said, function () { return save(was, what + ' (undone)'); }); }, P.fail);
   }
   function jobWhat(job, id, added) {
     if (job === 'visitors') return added ? 'A pastoral visitor was appointed' : 'A pastoral visitor was taken off the team';

@@ -59,10 +59,10 @@ module.exports = async function (ctx) {
   s = await session('thandi.mokoena@example.com', docs); await s.go('settings/pastors');
   check(!!(await s.page.$('nav a[href="#/settings"]')) && await s.page.evaluate(() => Hub.can('rosters.manage') && Hub.can('settings.manage') && !Hub.can('privacy.manage') && !Hub.can('leave.manage')), 'the Pastor now has Settings and Rosters – and nothing that wasn’t ticked');
   check(await s.page.$$eval('.st-pc', b => b.every(x => x.disabled)), '…but sees “What Pastors can do” without being able to change it');
-  await s.page.evaluate(() => Store.setSettings({ churchName: 'Changed by the Pastor' }, 'x')); await s.settle(); await s.page.waitForTimeout(300);
+  await s.page.evaluate(() => { Store.setSettings({ churchName: 'Changed by the Pastor' }, 'x'); }); await s.settle(); await s.page.waitForTimeout(300);
   docs = await s.docsNow();
   check(docs['settings/church'].churchName === 'Changed by the Pastor', 'a Pastor with the Settings tick can change the church’s settings');
-  await s.page.evaluate(() => Store.setSettings({ pastorCan: ['settings', 'rosters', 'privacy'] }, 'x')); await s.settle(); await s.page.waitForTimeout(300);
+  await s.page.evaluate(() => { Store.setSettings({ pastorCan: ['settings', 'rosters', 'privacy'] }, 'x'); }); await s.settle(); await s.page.waitForTimeout(300);
   docs = await s.docsNow();
   check(JSON.stringify(docs['settings/church'].pastorCan) === '["settings","rosters"]', '…but not what Pastors can do (the rules refuse it)');
   check((await s.denied()).length === 1, 'that one refused change is the only thing refused'); await s.close();
@@ -83,7 +83,7 @@ module.exports = async function (ctx) {
     'the Senior Pastor and the Assistant Pastors each get their own ticks on their access entries');
   await s.go('people/p/p03');
   check((await s.text()).includes('Assistant Pastor'), 'Pieter’s page calls him an Assistant Pastor');
-  await s.page.evaluate(() => Store.setSettings({ wording: { set: 'anglican' } }, 'x')); await s.settle(); await s.go('people/p/p02'); await s.page.waitForTimeout(300);
+  await s.page.evaluate(() => { Store.setSettings({ wording: { set: 'anglican' } }, 'x'); }); await s.settle(); await s.go('people/p/p02'); await s.page.waitForTimeout(300);
   check((await s.text()).includes('Rector'), 'with Anglican words, Thandi is the Rector');
   await s.go('people/p/p03'); await s.page.waitForTimeout(300);
   check((await s.text()).includes('Assistant Minister'), '…and Pieter an Assistant Minister');
@@ -98,8 +98,8 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('[data-act="about:broprint"]')) && !(await s.page.$('[data-act="about:broedit"]')) && !(await s.page.$('#bro-colour')),
     '…and can open and print them, but not change their wording, colour or font');
   check(await s.page.evaluate(() => Store.isRector() && Store.brochures() !== null && Store.setBrochures({ members: { texts: {} } }) === false), 'the Rector reads the brochure wording but can’t save it');
-  await s.page.evaluate(() => Store.setSettings({ seniorPastorId: 'p03' }, 'x')); await s.settle(); await s.page.waitForTimeout(300);
-  await s.page.evaluate(() => Store.setSettings({ seniorCan: ['settings'] }, 'x')); await s.settle(); await s.page.waitForTimeout(300);
+  await s.page.evaluate(() => { Store.setSettings({ seniorPastorId: 'p03' }, 'x'); }); await s.settle(); await s.page.waitForTimeout(300);
+  await s.page.evaluate(() => { Store.setSettings({ seniorCan: ['settings'] }, 'x'); }); await s.settle(); await s.page.waitForTimeout(300);
   docs = await s.docsNow();
   check(docs['settings/church'].seniorPastorId === 'p02' && docs['settings/church'].seniorCan.length === 5, '…but can’t choose another Senior Pastor or change her own ticks (the rules refuse it)');
   check((await s.denied()).length === 2, 'those two refused changes are the only things refused'); await s.close();

@@ -23,6 +23,8 @@
  *                              helper at every service they do there, not a trainee) than twice the number they need
  *   trainees     (monthly)     people still being trained in a role (`skills.trainee`), waiting to be signed off
  *   retention    (monthly)     people who left longer ago than the retention period and are waiting under Privacy → Retention
+ *   careMail…    (weekly)      pastoral care reminders by email: could not be sent, and a reminder address missing or out of date (careMail,
+ *                              from the care robot's counts; not part of run)
  *   petty…       with d.petty: weekly – waiting over a week (transfers are already inside Petty's waitingLong), money owed over a week,
  *                              slips to add, a tin's total not matching its entries; every 2 weeks – possible split spends, lost slips,
  *                              own approvals, tins allowing own approval, count differences waiting; monthly – months to close or
@@ -138,7 +140,15 @@ var Health = (function () {
     return out;
   }
 
-  var Health = { run: run, rosterGone: rosterGone, marriage: marriage, unreachable: unreachable, noLeader: noLeader, lateDeclines: lateDeclines, thinTeams: thinTeams, trainees: trainees, retention: retention, isGone: isGone };
+  /** What the pastoral care reminder robot counted at its last run (robotStatus/care: counts only): emails that failed, and people whose
+   *  copy of an address is missing or out of date. Nothing until it has run once. */
+  function careMail(rs) {
+    if (!rs) return [];
+    var n = function (x) { return typeof x === 'number' && x > 0 ? x : 0; };
+    return [{ id: 'careMailFailed', cadence: 'weekly', count: n(rs.failed), first: '', href: '#/settings/reminders' }, { id: 'careMailAddress', cadence: 'weekly', count: n(rs.noCopy), first: '', href: '#/people' }];
+  }
+
+  var Health = { run: run, careMail: careMail, rosterGone: rosterGone, marriage: marriage, unreachable: unreachable, noLeader: noLeader, lateDeclines: lateDeclines, thinTeams: thinTeams, trainees: trainees, retention: retention, isGone: isGone };
   if (typeof module !== 'undefined' && module.exports) { module.exports = Health; }
   return Health;
 })();

@@ -731,6 +731,10 @@ The design is `docs/PASTORAL-VISITS-PLAN.md`; the handovers are `docs/architectu
   timetables (`schedule`, `churchSchedule`, `ownSchedule`), `remindersFor`, `robotWork`, `sentence`, the concern contacts' yearly check
   (`concernCheckDue`, `concernNotices`), the seven measures and the totals (`measures`, `statsOf`, `council`, `yearly`), the communion round
   (`roundWeek`, `roundFor`), `sweep` (what is past its date) and Church health lines. Screens never work any of this out again.
+- Saving a setting: `Store.setSettings` shows the change at once and returns a promise – kept when the database has it, refused (with
+  `told: true`: the store has said why) when it has not, after putting back what the database has. A screen that says "Saved" waits for it;
+  one that ignores it is safe. The monthly summary asks `Store.careMonthCounts(ym)` for the month's counts and the people whose care ended in
+  it, always from the database itself; code `counts-failed` means nothing is prepared.
 - **Saving** (`Store.*`): `careSave` / `careClose` / `careHold` (the team); `visitSave` – write 1 (visit, note, Concern or concern about a
   minister, flag), then `careFollow` – write 2 (the entry and its timetable `careDue`, together) and write 3 (`careTally`), each safe to
   repeat; offline, write 1 waits whole (`Live.careQueue`) and writes 2 and 3 are done when it is sent. `needSave` / `needDone`, `referSend` /

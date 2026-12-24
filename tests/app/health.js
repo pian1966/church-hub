@@ -39,4 +39,18 @@ module.exports = async function (ctx) {
   await s.page.click('#health-card a[href="#/petty/spends"]'); await s.settle();
   check(/All spends/.test(await s.text()), '… and the line opens the page');
   await finish(s);
+
+  // Pastoral care reminders by email: the care robot's two counts, only while the reminders are on
+  seed = seedDocs(); seed['settings/church'].modules.visits = true; seed['settings/church'].careRemindOn = true;
+  seed['robotStatus/care'] = { lastRun: '2026-12-24T05:00:00.000Z', sentMail: 5, failed: 2, noCopy: 1, flags: 3, mailWaiting: 0, state: 'reminders are on' };
+  s = await session('linda.pillay@example.com', seed, { ua: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' }); await s.go('home');
+  await s.page.waitForFunction(() => /pastoral care reminders/.test((document.getElementById('health-card') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  card = await s.page.textContent('#health-card');
+  check(/2 pastoral care reminders could not be sent at the last run/.test(card) && /1 person who helps with pastoral care has a reminder address/.test(card) && !/\b3 /.test(card), 'reminders that could not be sent and a missing address each have a line, with counts only');
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), '… and the card fits at 390 px');
+  const to = await s.page.$$eval('#health-card li a', a => a.filter(x => /pastoral care/.test(x.textContent) && /remind/.test(x.textContent)).map(x => x.getAttribute('href')).join());
+  check(to === '#/settings/reminders,#/people', '… each opening the page to put it right (' + to + ')');
+  await finish(s);
+  seed['settings/church'].careRemindOn = false; s = await session('linda.pillay@example.com', seed); await s.go('home'); await s.page.waitForSelector('#health-card'); await s.settle();
+  check(!/pastoral care reminder|helps with pastoral care/.test(await s.page.textContent('#health-card')), 'with those reminders off, neither line is there'); await finish(s);
 };

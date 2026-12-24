@@ -38,6 +38,17 @@ On your listing, tap **Mark as sold** (or **Mark as given away**, or **Mark as f
 shows a stamp for a day, then goes. A listing stays up for 30 days; in its last few days you can renew it from your listing (up to twice), or change it with **Change your
 listing** (a lower price stays up without being checked again).
 
+## My listing has gone. How do I put it up again?
+For: Everyone
+Also asked: My listing disappeared. Where has my listing gone? My listing has ended. Renew my listing. How long does a listing stay up?
+
+A listing stays up for 30 days. In its last few days you can tap **Renew for 30 days**. When the 30 days are over it has ended: nobody
+else sees it any more. You are told on Home and in **Messages**, and you still have it under **My listings**, with the label **Ended**.
+Open it and tap **Put it up again**: it goes straight back up for 30 days, photos and all, and that counts as one of its two renewals.
+If it has been renewed twice already, the button says **Ask a keeper to put it up again**, and a keeper looks at it first. You can also
+**Change** it (then a keeper checks it, even if you only lower the price) or tap **Take it down**. An ended listing is deleted 30 days
+after it ended; when you open it, it says on which day.
+
 ## I'm a keeper. How do I check listings?
 For: Administrators, Pastors, Keepers
 Also asked: Approve a listing. Waiting for a keeper.

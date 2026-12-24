@@ -11,7 +11,8 @@ Also asked: Post a notice. Ask for a plumber. Offer a lift. Lost umbrella. Pin a
 
 Open **Community board** and tap **Pin a notice**. Choose **What kind of notice?** – **I need help**, **I can offer**, **Notice** or
 **Thank you** – and give it a title (for example *I need a plumber, or a lift to church from Hilton*). Add **A few words more**
-if you like. Add a **Phone number to show** only if you want people to phone you; otherwise they write to you in **Messages**.
+if you like. For an event, choose its day under **Take it down after** (up to 30 days ahead): the notice comes down by itself after that
+day. Leave it empty and it stays up for 30 days. Add a **Phone number to show** only if you want people to phone you; otherwise they write to you in **Messages**.
 Tap **Send to a keeper**. It shows **Waiting for a keeper** until a keeper puts it up, and you get a message when it's up. Prayer
 requests and pastoral needs belong with the ministers – write to the Office instead.
 
@@ -24,11 +25,18 @@ a notice, or doesn't put it up, they tell you why in Messages.
 
 ## How long does a notice stay up? How do I renew or take it down?
 For: Everyone
-Also asked: My notices. Renew. Remove my notice. It's sorted now.
+Also asked: My notices. Renew. Remove my notice. It's sorted now. My notice disappeared. Where has my notice gone? My notice has ended. Put it up again. Choose when a notice comes down. The event is over.
 
-A notice stays up for 30 days. In its last few days you're asked to renew it – tap **Renew for 30 days** (up to twice). Your own notices are under
+A notice stays up for 30 days, or until the day you chose under **Take it down after**. You can add, move or clear that day with **Change**
+(a keeper then checks the notice again). You aren't asked to renew a notice whose last day you chose. Otherwise, in its last few days you're asked to renew it – tap **Renew for 30 days** (up to twice). Your own notices are under
 **My notices**. When you've been helped, tap **Sorted**: it stays on the board with a "Sorted" stamp for a day, then goes. If a
 keeper **asked you to change** a notice, you get a message with their note – open it, change the notice, and send it again.
+
+When the 30 days are over, the notice has ended: nobody else sees it any more. You are told on Home and in **Messages**, and you still
+have it under **My notices**, with the label **Ended**. Open it and tap **Put it up again**: it goes straight back on the board for
+30 days, and that counts as one of its two renewals. If it has been renewed twice already, the button says **Ask a keeper to put it up
+again**, and a keeper looks at it first. You can also **Change** it (then a keeper checks it) or tap **Take it down**. An ended notice is
+deleted 30 days after it ended; when you open it, it says on which day.
 
 ## Someone's notice worries me. What do I do?
 For: Everyone

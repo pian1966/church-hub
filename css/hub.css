@@ -2071,6 +2071,10 @@ button.ro-tm { border: 0; font-family: inherit; min-height: 32px; text-align: le
 .ro-when .hint { margin: 8px 0 0; }
 .gl-sec { margin: 10px 0; }
 .gl-sec ul { margin: 4px 0 0 18px; padding: 0; }
+.pub-facts { margin: 0 0 12px; }
+.pub-facts p { margin: 0 0 6px; }
+.pub-facts .pub-big { font-size: 17px; line-height: 1.35; font-weight: 600; }
+.pub-next .ro-go small { display: block; color: var(--muted); font-size: 13px; }
 .team-who { border: 1px dashed var(--line-2); border-radius: 10px; padding: 8px 10px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .team-who-h { margin: 0; }
 .name-chip.leader { display: inline-flex; align-items: center; gap: 2px; }

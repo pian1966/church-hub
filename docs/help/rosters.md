@@ -136,7 +136,7 @@ A month with no record of its own that already has names on it says **Published*
 
 ## How do I make next month's roster as a draft?
 For: Roster coordinators, Administrators
-Also asked: Draft roster. Nobody should be told yet. Publish the roster. Ready and published. Check before I publish.
+Also asked: Draft roster. Nobody should be told yet. Publish the roster. Publish anyway. Ready and published. Check before I publish. How many people will be told? What happens after I publish?
 
 **The next roster opens by itself**, as a draft, on the reminder date (see *How often are rosters made, and when are they due?*): the first time someone in the church office opens Church & Trellis on or after that day. Nobody is told. A month that already has scheduled positions is left alone. You can also start one yourself, at any time, with **Start a draft for {month}**.
 
@@ -144,9 +144,13 @@ A new church has draft rosters from the start. In a church that already has sche
 updated and what to know first: wait until nearly everyone has the new version (**Usage** shows it), because phones on an old version show an empty
 Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. It is safe to do again later (**Run it again**): it only fills in what older scheduled positions are missing, such as their month, so reminders find them. After that, the top of the roster names the month and its stage: **Draft**, **Ready** or **Published**. Tap **Start a draft for
 {month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
-Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**. The check
-looks across every department: departments still in draft, people in two departments at the same time and places still empty. You can still publish if you are
-happy. **Publish** then sends each person one message about their schedule. At the top, the line **Published – volunteers can see it and answer.** tells you it is out.
+Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**.
+
+The window first says what publishing will do: which roster it is, how many people will be told in **Messages** now, how many can't sign in yet and must be reached another way, whether email and SMS reminders follow (only when reminders are on), and that changes after publishing are sent separately. For a roster of six months or a year it also says up to which date people are being told.
+
+Under that is anything worth a look, across every department: departments not ready, people away but scheduled, two positions that conflict, more than one service a day, people kept apart who are serving together, people who may be overcommitted (employed staff are left out), teams with someone missing, empty places and volunteers who can't sign in yet. The first five of each are named, then **and {n} more**. These are warnings only. With nothing open the button is **Publish roster**; otherwise it is **Publish anyway**. **Not yet** closes the window and tells nobody.
+
+Publishing sends each person one message about their schedule. Then a window says how many were told in Messages (a message is waiting for them, which doesn't mean they have read it) and who couldn't be reached in the app, so you can email, WhatsApp or SMS them. From there you can tap **Remind them**, **See who can’t make it** or **Ask who’s away for {months}**, and it says when the next roster opens by itself, or offers **Start the next roster** or **Open the roster for {months}**. **Done** closes it. At the top of Rosters, the line **Published – volunteers can see it and answer.** tells you it is out.
 
 ## How often are rosters made, and when are they due?
 For: Roster coordinators, Administrators

@@ -38,7 +38,7 @@ yet – ask its leader or the church office. If you are already in a group it sh
 For: Members
 
 Your name, and – if you are in the church directory (you agreed to this when you became a Church Partner) – your photo,
-phone, email, address and birthday. Change your choices under **Me → My details → Consent**.
+phone, email, address and birthday. Change your choices under **Me → Consent**.
 
 ## How do I rename my group?
 For: Group leaders

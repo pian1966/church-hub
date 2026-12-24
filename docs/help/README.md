@@ -30,6 +30,7 @@ church (not for developers), in plain English, and are meant to be used two ways
 | [people.md](people.md) | For staff: adding and editing people, households, children, duplicates, searching, a death |
 | [bible-reading.md](bible-reading.md) | Bible reading: starting M'Cheyne's plan, ticking the day's readings, how it's going and catching up, changing the start date or stopping, who can see it |
 | [private-on-this-phone.md](private-on-this-phone.md) | Me → Keep it private on this phone: the optional fingerprint, face or screen-lock on one phone or computer; when it asks, what if it fails (Use another way to sign in), why it may be hidden, what is and is not kept, and its honest limit |
+| [my-information.md](my-information.md) | Me → My information: who to ask about your information, asking for it to be deleted, what the church must keep, what happens after sending, withdrawing |
 | [events.md](events.md) | Events: signing up, guests, reminders; for organisers: putting up an event, who's coming, the sign-up report, adding people, a photo of a sheet, cancelling |
 | [community-board.md](community-board.md) | The Community board: pinning, renewing and reporting notices; for keepers: checking notices, choosing keepers |
 | [marketplace.md](marketplace.md) | The Marketplace: listing, the rules, contacting a seller, marking sold; for keepers: checking listings |

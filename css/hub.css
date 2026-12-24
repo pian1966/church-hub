@@ -93,6 +93,7 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 .btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.big-btn, #si-form .btn { width: 100%; }
+.btn.pi-ask { white-space: normal; max-width: 100%; text-align: left; padding-top: 6px; padding-bottom: 6px; }   /* Me → My information: its long words wrap on a phone, in every language */
 .btns { display: flex; flex-wrap: wrap; gap: 10px; }
 /* Pressable buttons: a button sits a hair above the page (a soft shadow and a lighter top edge), and when it is pressed it sinks,
  * the shadow tightens, and it lets go again – so it feels like something you push. Flat inside menus; still when it is disabled

@@ -10,6 +10,8 @@ import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
+import { createRequire } from 'node:module';
+const Access = createRequire(import.meta.url)('../js/access.js');
 
 const rules = readFileSync(new URL('../office/firestore.rules', import.meta.url), 'utf8');
 const env = await initializeTestEnvironment({ projectId: 'demo-office', firestore: { rules, host: '127.0.0.1', port: 8081 } });
@@ -53,6 +55,14 @@ await env.withSecurityRulesDisabled(async ctx => {
   await db.doc('churches/hidden-church-mn78').set({ name: 'Hidden Church', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: old, reg: REG });
   await db.doc('cards/hidden-church-mn78').set({ card: { discreet: true, title: '', place: '', region: 'East Africa', points: ['Pray for safety'], needsHelp: false }, photo: '', v: '2026-12-01', key: 'H'.repeat(32), out: false, wait: false, sentAt: old });
   await db.doc('cardChecks/hidden-church-mn78').set({ v: '2026-12-01', state: 'ok', why: '', at: old });
+  // Step 24.3b: registered 10 days ago and confirmed (the owner takes the tick away, then removes it); not confirmed, with everything
+  // the office may hold for a church; an entry without an address; two that only the owner looks at
+  await db.doc('churches/leaving-church-st12').set({ name: 'Leaving Church', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: old, reg: REG, verified: true });
+  await db.doc('churches/waiting-church-uv34').set({ name: 'Waiting Church', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: old, reg: REG });
+  await db.doc('churches/typed-church-wx56').set({ name: 'Typed Church', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: old, reg: REG, verified: 'true' });
+  await db.doc('churches/odd-church-yz78').set({ name: 'Odd Church' });
+  await db.doc('reports/waiting-church-uv34').set({ setup_status: 'live', plan: 'none', sentAt: old });
+  await db.doc('grants/waiting-church-uv34').set({ until: '2027-12-31', why: 'Test', by: 'owner@example.org' });
   await db.doc('licences/other-church-cd34').set({ token: 'made.up' });
   await db.doc('payments/p1').set({ projectId: 'other-church-cd34', amount: 50 });
   await db.doc('grants/other-church-cd34').set({ until: '2027-12-31', why: 'Test', by: 'owner@example.org' });
@@ -86,7 +96,7 @@ await denied('… nor “verified”', amy.doc('churches/grace-church-ab12').upd
 await denied('… nor when it was registered', amy.doc('churches/grace-church-ab12').update({ createdAt: new Date('2020-01-01') }));
 await denied('… nor the proof string', amy.doc('churches/grace-church-ab12').update({ reg: 'zzzzzzzzzzzzzzzzzzzz' }));
 await denied('another church’s administrator cannot change it', ben.doc('churches/grace-church-ab12').update({ name: 'Mine now' }));
-await denied('nobody deletes a church’s entry', amy.doc('churches/grace-church-ab12').delete());
+await denied('a church cannot delete its own entry', amy.doc('churches/grace-church-ab12').delete());
 
 console.log('Reading churches');
 await allowed('a church reads its own entry', amy.doc('churches/grace-church-ab12').get());
@@ -96,12 +106,38 @@ await denied('signed out → cannot read a church', nobody.doc('churches/other-c
 await allowed('a registration never verified and older than 7 days may be taken over by the church registering afresh', ben.doc('churches/stale-church-ef56').set(entry('ben@example.com')));
 await denied('… but not a verified one', ben.doc('churches/kept-church-gh78').set(entry('ben@example.com')));
 await denied('… nor a fresh one (under 7 days)', amy.doc('churches/other-church-cd34').set(entry('amy@example.com')));
+await denied('an entry with no address belongs to nobody: a church cannot read it', ben.doc('churches/odd-church-yz78').get());
+await allowed('the owner reads any church by its id', owner.doc('churches/grace-church-ab12').get());
+await allowed('… also an entry with no address', owner.doc('churches/odd-church-yz78').get());
+await check('a signed-in account asking for an id nobody has registered is answered “not there” (registering depends on it)', (async () => {
+  const s = await assertSucceeds(ben.doc('churches/free-church-id99').get()); if (s.exists) throw new Error('it says there is one');
+})());
+await denied('… but not when signed out', nobody.doc('churches/free-church-id99').get());
+await allowed('a name of 119 letters and one emoji is accepted', amy.doc('churches/emoji-church-qr12').set(entry('amy@example.com', { name: 'a'.repeat(119) + '\u{1F54A}' })));
 await denied('nobody but the owner may list churches', amy.collection('churches').get());
 await denied('… not even signed out', nobody.collection('churches').get());
 await allowed('the owner reads every church', owner.collection('churches').get());
 
+console.log('The owner confirms a church');
+await denied('Church & Trellis’s own address cannot register a church', owner.doc('churches/new-church-op12').set(entry('owner@example.org')));
+await denied('… nor take over a registration', owner.doc('churches/waiting-church-uv34').set(entry('owner@example.org')));
+await denied('a church not confirmed yet: its counts are refused', amy.doc('reports/grace-church-ab12').set(report()));
+await denied('… also when “verified” is a word and not the tick', zed.doc('reports/typed-church-wx56').set(report()));
+await denied('a church cannot confirm itself', amy.doc('churches/grace-church-ab12').update({ verified: true }));
+await denied('… nor can another church', ben.doc('churches/grace-church-ab12').update({ verified: true }));
+await denied('the owner’s tick must be yes or no, not a word', owner.doc('churches/grace-church-ab12').update({ verified: 'true' }));
+await denied('… nor may it be taken off altogether', owner.doc('churches/kept-church-gh78').update({ verified: firebase.firestore.FieldValue.delete() }));
+await denied('the owner changes nothing else on a church’s entry', owner.doc('churches/grace-church-ab12').update({ verified: true, name: 'Another name' }));
+await denied('… not the name on its own', owner.doc('churches/grace-church-ab12').update({ name: 'Another name' }));
+await denied('… nor who registered it', owner.doc('churches/grace-church-ab12').update({ ownerEmail: 'ben@example.com' }));
+await allowed('the owner confirms the church', owner.doc('churches/grace-church-ab12').update({ verified: true }));
+await allowed('… and confirms one whose tick was typed as a word', owner.doc('churches/typed-church-wx56').update({ verified: true }));
+await allowed('the confirmed church still changes its name and contact address', amy.doc('churches/grace-church-ab12').update({ name: 'Grace Church', contactEmail: 'office@example.com' }));
+await denied('… but cannot take its own tick away', amy.doc('churches/grace-church-ab12').update({ verified: false }));
+
 console.log('A church’s counts (reports)');
 await allowed('the account that registered the church sends its counts', amy.doc('reports/grace-church-ab12').set(report()));
+await allowed('… and sends them again', amy.doc('reports/grace-church-ab12').set(report({ members_total: 121 })));
 await denied('another account cannot send counts for that church', ben.doc('reports/grace-church-ab12').set(report()));
 await denied('no counts for a church that is not registered', amy.doc('reports/not-registered-1').set(report()));
 await denied('a field about a person → denied', amy.doc('reports/grace-church-ab12').set(report({ topUser: 'someone@example.com' })));
@@ -109,6 +145,40 @@ await denied('a number that is not a whole count → denied', amy.doc('reports/g
 await denied('an unknown plan → denied', amy.doc('reports/grace-church-ab12').set(report({ plan: 'free' })));
 await denied('a church cannot read its counts back (only the owner reads)', amy.doc('reports/grace-church-ab12').get());
 await allowed('the owner reads the counts', owner.doc('reports/grace-church-ab12').get());
+// The two lists of the app's parts hold short part names and nothing else
+const PARTS = [...new Set([].concat(Access.APPS.map(a => a[0]), Access.PARTS.map(p => p.id)))];
+const parts = (list) => amy.doc('reports/grace-church-ab12').set(report({ modules_enabled: list }));
+await allowed('every part of the app together (' + PARTS.length + ' names, js/access.js), in both lists', amy.doc('reports/grace-church-ab12').set(report({ modules_enabled: PARTS, modules_used_7d: PARTS })));
+await allowed('empty lists', amy.doc('reports/grace-church-ab12').set(report({ modules_enabled: [], modules_used_7d: [] })));
+await allowed('one part', parts(['midweek-groups2']));
+await allowed('60 parts with names of 31 characters, the most there can be', parts(Array.from({ length: 60 }, (_, i) => 'p'.repeat(29) + String(i).padStart(2, '0'))));
+for (const [what, list] of [['61 parts', Array.from({ length: 61 }, (_, i) => 'part-' + i)], ['a number', [5]], ['a number beside a part', ['people', 5]], ['a true', [true]], ['nothing (null)', [null]],
+  ['a map', [{ name: 'people' }]], ['an empty text', ['']], ['an empty text beside a part', ['people', '']], ['a text with a space', ['people and more']], ['a capital', ['People']], ['an @', ['a@b']],
+  ['an accent', ['café']], ['two parts in one text', ['people,rosters']], ['a text of two lines', ['people\nrosters']], ['a name of 32 characters', ['p'.repeat(32)]],
+  ['2,001 characters', ['p'.repeat(2001)]], ['900,000 characters', ['p'.repeat(900000)]], ['a text in place of the list', 'people'], ['a map in place of the list', { 0: 'people' }]]) {
+  await denied('modules_enabled with ' + what + ' → refused', parts(list));
+}
+await denied('modules_used_7d is held to the same', amy.doc('reports/grace-church-ab12').set(report({ modules_used_7d: ['Some one'] })));
+await denied('a church cannot delete its counts', amy.doc('reports/grace-church-ab12').delete());
+await denied('… nor another church’s', ben.doc('reports/grace-church-ab12').delete());
+
+console.log('The owner takes the tick away, and removes a registration');
+await denied('a confirmed church cannot be taken over, however long ago it registered', ben.doc('churches/leaving-church-st12').set(entry('ben@example.com')));
+await allowed('a confirmed church sends its counts', zed.doc('reports/leaving-church-st12').set(report()));
+await denied('a confirmed church cannot be removed, not even by the owner', owner.doc('churches/leaving-church-st12').delete());
+await allowed('the owner takes the tick away', owner.doc('churches/leaving-church-st12').update({ verified: false }));
+await denied('… and its counts are refused from then on', zed.doc('reports/leaving-church-st12').set(report()));
+await denied('the account that registered it cannot remove it', zed.doc('churches/leaving-church-st12').delete());
+await denied('… nor can anyone else', ben.doc('churches/leaving-church-st12').delete());
+await allowed('… and then the owner removes it, with its counts', (() => {
+  const b = owner.batch(); b.delete(owner.doc('churches/leaving-church-st12')); b.delete(owner.doc('reports/leaving-church-st12')); return b.commit();
+})());
+await allowed('a registration never confirmed: the owner removes it with everything kept for it, in one go', (() => {
+  const b = owner.batch();
+  ['churches', 'reports', 'cards', 'approved', 'cardChecks', 'grants'].forEach(c => b.delete(owner.doc(c + '/waiting-church-uv34')));   // the last ones are not there: that is no error
+  return b.commit();
+})());
+await allowed('… and the church may register again at once', ben.doc('churches/waiting-church-uv34').set(entry('ben@example.com')));
 
 console.log('What the robot writes (dashboard rows, months, parts of the app)');
 for (const p of ['counts/other-church-cd34', 'monthly/2026-11', 'modules/people']) {
@@ -118,7 +188,9 @@ for (const p of ['counts/other-church-cd34', 'monthly/2026-11', 'modules/people'
 }
 
 console.log('Licences');
-await allowed('anyone, even signed out, may get one church’s licence by its id', nobody.doc('licences/other-church-cd34').get());
+await denied('nobody may get a licence by its id: nothing issues or reads one today (changed on purpose, 24 Dec 2026; task 061 brings the rule back with a read of its own)', nobody.doc('licences/other-church-cd34').get());
+await denied('… not a signed-in church', ben.doc('licences/other-church-cd34').get());
+await denied('… nor the owner', owner.doc('licences/other-church-cd34').get());
 await denied('nobody may list licences', nobody.collection('licences').get());
 await denied('… not a signed-in church either', amy.collection('licences').get());
 await denied('nobody writes a licence (only the robot)', owner.doc('licences/grace-church-ab12').set({ token: 'x' }));

@@ -1,7 +1,7 @@
 /*
  * Church & Trellis – what the Community board (js/mod-board.js) and the Marketplace (js/mod-market.js) share on screen:
  * the keepers' "Waiting for approval", their decisions (with a kind note back in Messages), choosing the keepers, writing
- * privately to the person who posted, reporting, renewing, taking down, tidying away and small photos.
+ * privately to the person who posted, reporting, renewing, putting an ended one up again, taking down, tidying away and small photos.
  * The rules behind it are js/community.js (pure, tested); who may do what is js/access.js (Hub.can('board.keep') …).
  * Each part's words are in WORDS below (the part's own sentences, so every language can say them its own way).
  */
@@ -11,17 +11,17 @@ var CommunityUI = (function () {
   var TX = function (s) { return s; };   // a text kept in a list, translated where it is shown (the language test checks it)
   var WORDS = {
     board: { name: TX('Community board'), sent: TX('Pinned! A keeper will check it soon.'), waitingTitle: TX('Notices waiting for a keeper'),
-      upTitle: TX('Your notice is up'), upBody: TX('{keeper} put “{title}” on the Community board. It stays up for 30 days.'),
+      upTitle: TX('Your notice is up'), upBody: TX('{keeper} put “{title}” on the Community board. It stays up for 30 days.'), upUntil: TX('{keeper} put “{title}” on the Community board. It stays up until {date}.'),
       changeTitle: TX('Please change your notice'), changeBody: TX('{keeper} asked you to change “{title}”: {note}'),
       noTitle: TX('Your notice wasn’t put up'), noBody: TX('{keeper} didn’t put “{title}” up: {note}'),
       about: TX('About your notice: {title}'), contact: TX('I can help'), done: TX('Sorted, thank you!'), stamp: TX('Sorted'),
-      ask: TX('A keeper asked you to change “{title}”'), ends: TX('“{title}” ends soon – renew it?'), queue: [TX('{n} notice waiting for a keeper'), TX('{n} notices waiting for a keeper')] },
+      ask: TX('A keeper asked you to change “{title}”'), ends: TX('“{title}” ends soon – renew it?'), ended: TX('“{title}” has ended – put it up again?'), queue: [TX('{n} notice waiting for a keeper'), TX('{n} notices waiting for a keeper')] },
     market: { name: TX('Marketplace'), sent: TX('Sent to the keepers. It shows once one of them approves it.'), waitingTitle: TX('Listings waiting for a keeper'),
       upTitle: TX('Your listing is up'), upBody: TX('{keeper} approved “{title}” for the Marketplace. It stays up for 30 days.'),
       changeTitle: TX('Please change your listing'), changeBody: TX('{keeper} asked you to change “{title}”: {note}'),
       noTitle: TX('Your listing wasn’t put up'), noBody: TX('{keeper} didn’t put “{title}” up: {note}'),
       about: TX('About your listing: {title}'), contact: TX('I’m interested'), done: TX('Mark as sold'), stamp: TX('Sold'),
-      ask: TX('A keeper asked you to change “{title}”'), ends: TX('“{title}” ends soon – renew it?'), queue: [TX('{n} listing waiting for a keeper'), TX('{n} listings waiting for a keeper')] }
+      ask: TX('A keeper asked you to change “{title}”'), ends: TX('“{title}” ends soon – renew it?'), ended: TX('“{title}” has ended – put it up again?'), queue: [TX('{n} listing waiting for a keeper'), TX('{n} listings waiting for a keeper')] }
   };
   function W(part, k) { return WORDS[part][k]; }
   function now() { return Date.now(); }
@@ -51,6 +51,7 @@ var CommunityUI = (function () {
       return '<article class="cm-q"' + (reported ? ' data-reported="1"' : '') + '>' + (thumb ? thumb(x) : '') + '<div class="grow"><b>' + esc(x.title) + '</b>' +
         (x.body ? '<p class="cm-q-body">' + esc(x.body) + '</p>' : '') +
         '<small class="muted">' + esc(part === 'market' ? T('Listed by {name}', { name: x.name || T('Someone') }) : T('Pinned by {name}', { name: x.name || T('Someone') })) + ' · ' + esc(when(x)) +
+        (C.chosen(x) ? ' · ' + esc(T('Up until {date}', { date: day(+x.endsAt) })) : '') +
         (reported ? ' · <span class="cm-flag">' + esc(TN('Reported by {n} person', 'Reported by {n} people', x.reports.length)) + '</span>' : '') + '</small>' +
         '<div class="btns cm-q-btns"><button class="btn primary small" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="approve">' + H.icon('M5 12l5 5L20 7', 16) + ' ' + T('Approve') + '</button>' +
         '<button class="btn small" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="change">' + T('Ask for a change') + '</button>' +
@@ -72,10 +73,11 @@ var CommunityUI = (function () {
   function decide(part, id, action, note) {
     var x = S.get(part, id), u = me(); if (!x || !u) return false;
     var y = C.decide(x, action, note, u, now());
+    if (y.error === 'over') { H.toast(T('The day it was to come down has passed. Ask for a change instead.'), true); return false; }
     if (y.error) { var e = document.getElementById('cm-note-err'); if (e) e.textContent = T('Write a short note first.'); return false; }
     S.put(part, y, audit(part, action === 'approve' ? 'approved “' + x.title + '”' : action === 'change' ? 'asked for a change to “' + x.title + '”' : 'declined “' + x.title + '”'));
-    var vars = { keeper: y.by, title: x.title, note: y.note };
-    if (action === 'approve') tell(part, y, T(W(part, 'upTitle')), T(W(part, 'upBody'), vars));
+    var vars = { keeper: y.by, title: x.title, note: y.note, date: C.chosen(y) ? day(y.endsAt) : '' };
+    if (action === 'approve') tell(part, y, T(W(part, 'upTitle')), T(W(part, vars.date ? 'upUntil' : 'upBody'), vars));
     else if (action === 'change') tell(part, y, T(W(part, 'changeTitle')), T(W(part, 'changeBody'), vars));
     else tell(part, y, T(W(part, 'noTitle')), T(W(part, 'noBody'), vars));
     H.closeModal(); H.render(); H.toast(action === 'approve' ? T('Approved') : action === 'change' ? T('Sent back for a change') : T('Declined'));
@@ -132,6 +134,13 @@ var CommunityUI = (function () {
     var x = S.get(part, id), y = x && C.renew(x, now()); if (!y) return;
     S.put(part, y, audit(part, 'renewed “' + x.title + '”')); H.closeModal(); H.render(); H.toast(T('Renewed – it stays up another 30 days.'));
   }
+  /** An ended one, up again: at once while a renewal is left, else to the keepers, unchanged. */
+  function again(part, id) {
+    var x = S.get(part, id), t = now(); if (!x || !C.ended(x, t)) return;
+    var up = C.renew(x, t), y = up || C.askAgain(x, t); if (!y) return;
+    S.put(part, y, audit(part, up ? 'put “' + x.title + '” up again' : 'asked a keeper to put “' + x.title + '” up again'));
+    H.closeModal(); H.render(); H.toast(up ? T('It’s up again, for another 30 days.') : T(WORDS.market.sent));
+  }
   function finish(part, id) {
     var x = S.get(part, id); if (!x) return;
     S.put(part, C.done(x, now()), audit(part, 'marked “' + x.title + '” done')); H.closeModal(); H.render();
@@ -158,13 +167,21 @@ var CommunityUI = (function () {
     if (x.status === 'waiting') return '<span class="cm-ribbon wait">' + T('Waiting for a keeper') + '</span>';
     if (x.status === 'change') return '<span class="cm-ribbon change">' + T('A keeper asked for a change') + '</span>';
     if (x.status === 'declined') return '<span class="cm-ribbon no">' + T('Not put up') + '</span>';
+    if (C.ended(x, t) && C.mine(x, who())) return '<span class="cm-ribbon over">' + T('Ended') + '</span>';
     if (C.ending(x, t) && C.mine(x, who())) return '<span class="cm-ribbon wait">' + TN('Ends in {n} day', 'Ends in {n} days', C.daysLeft(x, t)) + '</span>';
     return '';
+  }
+  function day(ms) { return H.fmt(LeaveCore.iso(new Date(ms)), true); }
+  /** Under their own one, in its poster's open view: the last day they chose; once ended, when that was and when it goes for good. */
+  function endedLine(x) {
+    if (C.chosen(x) && +x.endsAt > now() && x.status !== 'done') return '<p class="cm-ended">' + esc(T('Up until {date}', { date: day(+x.endsAt) })) + '</p>';
+    return C.ended(x, now()) ? '<p class="cm-ended">' + esc(T('It ended on {date}. It will be deleted on {gone}.', { date: day(+x.endsAt || 0), gone: day(C.goneAt(x)) })) + '</p>' : '';
   }
   /** The poster's own buttons in the open view. */
   function ownButtons(part, x) {
     var t = now(), b = [];
     if (C.isLive(x, t)) b.push('<button class="btn primary" data-act="' + part + ':done" data-id="' + esc(x.id) + '">' + H.icon('M5 12l5 5L20 7', 16) + ' ' + esc(T(doneLabel(part, x))) + '</button>');
+    if (C.ended(x, t) && H.can(part + '.post')) b.push('<button class="btn primary" data-act="' + part + ':again" data-id="' + esc(x.id) + '">' + ((+x.renews || 0) < C.RENEWS ? T('Put it up again') : T('Ask a keeper to put it up again')) + '</button>');
     if (x.status !== 'done') b.push('<button class="btn" data-act="' + part + ':edit" data-id="' + esc(x.id) + '">' + T('Change') + '</button>');
     if (C.isLive(x, t) && (+x.renews || 0) < C.RENEWS && C.daysLeft(x, t) <= C.REMIND) b.push('<button class="btn" data-act="' + part + ':renew" data-id="' + esc(x.id) + '">' + T('Renew for 30 days') + '</button>');
     b.push('<button class="btn cm-down" data-act="' + part + ':remove" data-id="' + esc(x.id) + '">' + T('Take it down') + '</button>');
@@ -181,8 +198,8 @@ var CommunityUI = (function () {
     if (x.status === 'waiting' && keeper(part)) ['approve', 'change', 'decline'].forEach(function (a, i) {
       b.push('<button class="btn' + (i || b.length ? '' : ' primary') + '" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="' + a + '">' + (a === 'approve' ? T('Approve') : a === 'change' ? T('Ask for a change') : T('Decline')) + '</button>');
     });
-    if (posts && C.isLive(x, now())) b.push(H.menu('⋯', ['<button class="btn ghost" data-act="' + part + ':report" data-id="' + esc(x.id) + '">' + T('Report to the keepers') + '</button>'].concat(keeper(part) ?
-      ['<button class="btn ghost" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="decline">' + T('Take it down') + '</button>'] : []), 'row-menu', T('More')));
+    if (posts && C.isLive(x, now())) b.push('<button class="btn" data-act="' + part + ':report" data-id="' + esc(x.id) + '">' + H.icon('M6 21V4M6 4h12l-3 4.500 3 4.500H6', 16) + ' ' + T('Report to the keepers') + '</button>' +   // in words: a picture alone didn't say what it does
+      (keeper(part) ? '<button class="btn cm-down" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="decline">' + H.icon('M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15', 16) + ' ' + T('Take it down') + '</button>' : ''));
     return b.join('');
   }
   /** The keepers' count (a badge on the menu) and the poster's own ones that need them. */
@@ -193,7 +210,21 @@ var CommunityUI = (function () {
     C.needsMe(list(part), who(), t).forEach(function (x) {
       out.push({ text: T(x.status === 'change' ? W(part, 'ask') : W(part, 'ends'), { title: x.title }), href: '#/' + part + '/mine' });
     });
+    if (tells(part)) C.endedLately(list(part), who(), t).forEach(function (x) { out.push({ text: T(W(part, 'ended'), { title: x.title }), href: '#/' + part + '/mine' }); });
     return out;
+  }
+  /** Is this person told that their own one has ended? Only someone who may post, while the part is on, and never in View as. */
+  function tells(part) { return !S.preview() && H.isOn(part) && H.can(part + '.post'); }
+  // js/notes.js asks here for the reader's own notices and listings, for the note that one has ended
+  if (typeof Notes !== 'undefined' && Notes.provide) Notes.provide('ended', function () {
+    var u = H.user(); if (!u) return null;
+    var own = function (part) { return tells(part) ? C.own(list(part), who(), now()) : []; };
+    return { me: u.id, board: own('board'), market: own('market'), T: T, fmtDate: day };
+  });
+  /** That note in Messages: its words are already in it; this is the way to My notices or My listings. */
+  function endedNote(m) {
+    var market = m.about === 'marketEnded';
+    return '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn" href="#/' + (market ? 'market' : 'board') + '/mine">' + (market ? T('My listings') : T('My notices')) + '</a></p>';
   }
 
   /* ---------- photos (Marketplace): made small on the phone before they are sent, to save data ---------- */
@@ -225,10 +256,11 @@ var CommunityUI = (function () {
       send: function (el) { send(part, el.dataset.id); },
       report: function (el) { report(part, el); },
       renew: function (el) { renew(part, el.dataset.id); },
+      again: function (el) { again(part, el.dataset.id); },
       remove: function (el) { remove(part, el); }
     };
   }
 
-  return { WORDS: WORDS, keeper: keeper, manager: manager, who: who, me: me, now: now, list: list, poster: poster, audit: audit, queue: queue, ribbon: ribbon, ownButtons: ownButtons, otherButtons: otherButtons,
+  return { WORDS: WORDS, keeper: keeper, manager: manager, who: who, me: me, now: now, list: list, poster: poster, audit: audit, queue: queue, ribbon: ribbon, endedLine: endedLine, endedNote: endedNote, ownButtons: ownButtons, otherButtons: otherButtons,
     doneLabel: doneLabel, stampLabel: stampLabel, finish: finish, tidy: tidy, badge: badge, todos: todos, shrink: shrink, actions: actions, when: when, messagesOn: messagesOn };
 })();

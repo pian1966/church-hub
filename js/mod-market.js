@@ -39,7 +39,7 @@
   /* ---------- one card in the grid ---------- */
   function card(x) {
     var done = x.status === 'done', mine = x.personId === myId();
-    return '<li class="mk-card k-' + x.kind + (done ? ' done' : '') + (x.status !== 'live' && !done ? ' pending' : '') + (state.fly === x.id ? ' fly' : '') + '">' +
+    return '<li class="mk-card k-' + x.kind + (done ? ' done' : '') + ((x.status !== 'live' && !done) || C.ended(x, now()) ? ' pending' : '') + (state.fly === x.id ? ' fly' : '') + '">' +
       '<button type="button" data-act="market:open" data-id="' + esc(x.id) + '" aria-label="' + esc(x.title + ', ' + priceText(x)) + '"><span class="mk-photo">' + photo(x) +
       (x.kind !== 'sale' ? '<span class="mk-pill">' + esc(T(name(C.MARKET_KINDS, x.kind))) + '</span>' : '') + (x.photos > 1 ? '<span class="mk-count" aria-hidden="true">' + H.icon('M4 7h3l2-2h6l2 2h3v12H4zM12 10a3 3 0 1 1 0 6 3 3 0 0 1 0-6z', 12) + ' ' + x.photos + '</span>' : '') +
       (done ? '<span class="stamp">' + esc(T(U.stampLabel(PART, x))) + '</span>' : '') + '</span>' +
@@ -58,7 +58,7 @@
     var tab = (parts && parts[0]) || '', keeper = U.keeper(PART), t = now(), me = U.who();
     if (!state.tidied) { state.tidied = true; setTimeout(function () { U.tidy(PART); }, 800); }
     if (tab === 'n' && parts[1]) { var nid = parts[1]; try { history.replaceState(null, '', '#/market'); } catch (e) {} tab = ''; setTimeout(function () { openListing(nid); }, 30); }
-    var mine = items().filter(function (x) { return C.mine(x, me); }), waitingN = keeper ? C.waiting(items()).length + C.reported(items(), t).length : 0;
+    var mine = C.own(items(), me, t), waitingN = keeper ? C.waiting(items()).length + C.reported(items(), t).length : 0;
     if (tab === 'waiting' && !keeper) tab = '';
     if (tab === 'mine' && !mine.length) tab = '';
     var more = U.manager() ? H.menu(T('More'), ['<button class="btn ghost" data-act="market:keepers">' + T('Keepers…') + '</button>', '<button class="btn ghost" data-act="market:rulestext">' + T('Marketplace rules…') + '</button>']) :
@@ -74,7 +74,7 @@
     }).join('') + (mine.length ? '<a href="#/market/mine"' + (tab === 'mine' ? ' class="on"' : '') + '>' + T('My listings') + '</a>' : '') +
       (keeper ? '<a href="#/market/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (waitingN ? ' <span class="badge">' + waitingN + '</span>' : '') + '</a>' : '') + '</nav>';
     if (tab === 'waiting') return html + U.queue(PART, function (x) { return '<span class="mk-qphoto">' + photo(x, 26) + '</span>'; });
-    if (tab === 'mine') return html + grid(mine.sort(function (a, b) { return (b.createdAt || '') < (a.createdAt || '') ? -1 : 1; }), '') + safeLine();
+    if (tab === 'mine') return html + grid(mine, '') + safeLine();
     var list = shown.filter(function (x) {
       return (!state.kind || x.kind === state.kind) && (!state.cat || x.category === state.cat) && (!state.q || H.matches(x.title + ' ' + (x.body || '') + ' ' + (x.area || ''), state.q));
     });
@@ -105,7 +105,7 @@
       '<p class="mk-bigprice">' + esc(priceText(x)) + (x.status === 'done' ? ' <span class="stamp inline">' + esc(T(U.stampLabel(PART, x))) + '</span>' : '') + '</p>' +
       '<p class="mk-facts">' + facts.map(function (f) { return '<span>' + esc(f) + '</span>'; }).join('') + '</p>' +
       (x.body ? '<p class="mk-body">' + esc(x.body) + '</p>' : '') +
-      '<p class="muted small">' + esc(T('Listed by {name}', { name: x.name || T('Someone') })) + ' · ' + esc(U.when(x)) + '</p>' + (mine ? U.ribbon(PART, x) : '') + keeperNote +
+      '<p class="muted small">' + esc(T('Listed by {name}', { name: x.name || T('Someone') })) + ' · ' + esc(U.when(x)) + '</p>' + (mine ? U.ribbon(PART, x) + U.endedLine(x) : '') + keeperNote +
       (!mine ? '<p class="mk-safe">' + H.icon('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 16) + ' ' + T(SAFE) + '</p>' : '') + '</div>' +
       '<div class="dlg-foot">' + (mine ? U.ownButtons(PART, x) : U.otherButtons(PART, x)) + '</div></div>', x.title, true);
     if (x.photos) S.listingPhotos(x.id).then(function (pics) {

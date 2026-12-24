@@ -229,6 +229,9 @@ Data: `board/{id}`, `market/{id}` (status waiting → live / change / declined; 
 uses the listing's own tiny `thumb`. Store asks for them in `extras()` once switched on: keepers everything, everyone else
 `status == live`, `status == done` and their own. Messages to a poster are `kind: 'direct'` with `about` / `aboutId`
 (`firestore.rules` aboutItem). The latest 3 notices: Home (`homeCard`) and Me (`BoardUI.card`). POPIA: `docs/POPIA.md`.
+An ended one (`Community.ended`: live, `endsAt` past) shows only to its poster, under My notices / My listings; `CommunityUI` tells them for
+14 days (To do, and the worked-out note `Notes.ended`, handed over with `Notes.provide`) and puts it up again: `Community.renew` while a
+renewal is left, else `Community.askAgain` (waiting, unchanged).
 **Settings → Access and roles** (0.100.0) is drawn from this file: `Access.overviewKinds` and `Access.summary(kind, settings, share)` give one card per kind of person with what they see and can do in plain words, worked out from the same settings the rules read; then the jobs in one part (carers, Midweek Group leaders, keepers, librarians, `rosterExtra`, the Council), the contact-details and Care Groups grids, What Pastors can do and Attendees – each once. The old addresses `#/settings/attendees` and `#/settings/pastors` open it at that panel; the Senior Pastor without the Settings tick sees the cards and Attendees. The settings keys did not change (`seeOthers`, `seeCare`, `seeCareOwn`, `careOnPeople`, `pastorCan`, `seniorCan`, `seniorPastorId`, `attendeeCan`), so nobody gained or lost access and nothing needed moving across.
 
 ## Contact details by role (Settings → Access and roles)

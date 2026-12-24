@@ -8,6 +8,8 @@ I18n.rows([
     ["Listings waiting for a keeper", "Advertensies wat op ’n toesighouer wag", "Izikhangiso ezilinde umqaphi", "Iintengiso ezilinde umjongi"],
     ["Your listing is up", "Jou advertensie is op", "Isikhangiso sakho sesifakiwe", "Intengiso yakho sele ibekiwe"],
     ["{keeper} approved “{title}” for the Marketplace. It stays up for 30 days.", "{keeper} het “{title}” vir die Markplein goedgekeur. Dit bly 30 dae lank op.", "U-{keeper} uvumele “{title}” eMakethe. Sizohlala izinsuku ezingama-30.", "U-{keeper} uvumele “{title}” kwiMarike. Iza kuhlala iintsuku ezingama-30."],
+    ["Your listing has ended", "Jou advertensie het verval", "Isikhangiso sakho siphelelwe yisikhathi", "Intengiso yakho iphelelwe lixesha"],
+    ["“{title}” is no longer in the Marketplace. You can put it up again under My listings. It will be deleted on {date}.", "“{title}” is nie meer op die Markplein nie. Jy kan dit weer opsit onder My advertensies. Dit word op {date} geskrap.", "“{title}” asisekho eMakethe. Ungasifaka futhi ngaphansi kokuthi Izikhangiso zami. Sizosulwa ngo-{date}.", "“{title}” ayisekho kwiMarike. Ungayibeka kwakhona phantsi kwe-Iintengiso zam. Iza kucinywa ngo-{date}."],
     ["Please change your listing", "Verander asseblief jou advertensie", "Sicela ushintshe isikhangiso sakho", "Nceda utshintshe intengiso yakho"],
     ["Your listing wasn’t put up", "Jou advertensie is nie opgesit nie", "Isikhangiso sakho asifakwanga", "Intengiso yakho ayibekwanga"],
     ["About your listing: {title}", "Oor jou advertensie: {title}", "Mayelana nesikhangiso sakho: {title}", "Malunga nentengiso yakho: {title}"],

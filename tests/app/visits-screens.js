@@ -157,6 +157,9 @@ module.exports = async function (ctx) {
   await s.page.waitForFunction(() => Store.list('care').filter(e => e.open !== false && (e.visitors || []).indexOf('p17') >= 0).length >= 6, null, { timeout: 15000 })
   await s.page.click('.page-head [data-act="visits:add"]'); await s.page.waitForSelector('.cg-q[data-for="vadd"]'); await pick(s, 'vadd', 'kavi');
   await s.page.click('[data-act="visits:addgo"]'); await s.page.waitForSelector('#v-entry');
+  // naming a visitor does nothing until the phone holds the entry just added (Kavi's), and the finder's answer must be there to press
+  await s.page.waitForFunction(() => !!Store.get('care', 'p20') && Store.list('care').filter(e => e.open !== false && (e.visitors || []).indexOf('p17') >= 0).length >= 6, null, { timeout: 15000 }); await s.settle();
+  await s.page.fill('.cg-q[data-for="vvis"]', 'megan'); await s.page.waitForSelector('.cg-hits[data-for="vvis"] .cg-pick', { timeout: 15000 });
   await pick(s, 'vvis', 'megan'); await s.settle();
   await s.page.waitForFunction(() => /would now visit 7 people/.test((document.getElementById('v-entry') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});   // wait for the warning itself; if it never comes the check below fails
   await shot(s, 'load');
@@ -769,5 +772,100 @@ module.exports = async function (ctx) {
   await undo();
   check(await comm() === 'p15', '… and Undo puts them back');
   check(!s.errs.length && (await s.denied()).length === 0, 'no page errors and nothing refused' + (s.errs.length ? ': ' + s.errs[0] : JSON.stringify(await s.denied())));
+
+  {
+  // ---- "Saved" only once the database has it; refused, the true state again and one message (step pastoral-small-faults) ----
+  const fk = f => s.page.evaluate(f), said = async () => (await bar()) && /Saved\.|added|is on the team/.test(await s.page.textContent('#v-undo'));
+  const clear = () => fk(() => { const b = document.getElementById('v-undo'); if (b) b.hidden = true; const t = document.getElementById('toast'); if (t) t.textContent = ''; });
+  const toast = async () => (await s.page.textContent('#toast').catch(() => '')) || '';
+  await fk(() => { window.__fake.failWrite = /^settings\/church$/; });
+  await clear(); await s.page.click('[data-act="visits:jobopen"][data-job="visitors"]'); await pick(s, 'vjob', 'david smi'); await wait();
+  check(!(await said()) && await s.page.locator('#modal [data-v-job] .v-pick').count() === 1 && await team() === 'p17', 'choosing a visitor that is refused: the window shows who they really are again');
+  await s.page.click('#modal .dlg-foot .btn'); await s.go('visits/team'); await s.page.waitForTimeout(500); await clear();
+  await pick(s, 'vteam', 'david smi'); await wait();
+  check(!(await said()) && !(await fk(() => window.__fake.writes.slice(-3).join())).includes('careTeam/p18') && await s.page.locator('.v-team-row[data-id="p18"]').count() === 0, '… and on the Team tab nobody is put on the team, and no Team record is written');
+  await s.go('settings/reminders'); await s.page.waitForSelector('[data-act="settings:careremind"]'); await clear();
+  const was = await s.page.textContent('#rm-care'); await s.page.click('[data-act="settings:careremind"]'); await wait();
+  check(!/Saved/.test(await toast()) && /save this/.test(await toast()) && await s.page.textContent('#rm-care') === was, 'the pastoral care reminders switch, refused: it never says Saved, and shows its true state');
   await s.close();
+  s = await session('linda.pillay@example.com', seed2, phone); await s.go('settings/visits'); await s.page.waitForSelector('[data-act="visits:setmap"]'); await s.page.waitForTimeout(500);   // an Administrator: the settings a pastor may not change
+  await clear(); await fk(() => { window.__fake.slowWrite = /^settings\/church$/; });
+  await s.page.click('[data-act="visits:setmap"][data-v="off"]'); await s.page.waitForTimeout(400);
+  check(!(await said()) && (await s.docsNow())['settings/church'].visitsMap !== 'off', 'while a setting is on its way nothing says "Saved." yet');
+  await fk(() => window.__fake.letWrite()); await wait();
+  check(await said() && (await s.docsNow())['settings/church'].visitsMap === 'off', '… and once the database has it, "Saved." with Undo');
+  await clear(); await fk(() => { window.__fake.failWrite = /^settings\/church$/; });
+  await s.page.click('[data-act="visits:setmap"][data-v="on"]'); await wait();
+  check(!(await said()) && /save this/.test(await toast()) && await s.page.getAttribute('[data-act="visits:setmap"][data-v="off"]', 'aria-checked') === 'true' && await fk(() => Store.settings().visitsMap) === 'off',
+    'a setting the database refuses goes back to what is true, and says it was not saved (' + await toast() + ')');
+  // one refusal does not undo another change, and a caller that ignores the answer raises no error
+  const mix = await s.page.evaluate(async () => {
+    const F = window.__fake, a = Store.settings().visitsMonths;
+    const p1 = Store.setSettings({ visitsMonths: 9 }), p2 = Store.setSettings({ visitsMonths: 10 });
+    const how = p => p.then(() => 'kept', e => 'refused ' + e.code + ' ' + e.told); const r = [await how(p1), await how(p2)];
+    const back = Store.settings().visitsMonths === a; F.failWrite = null;
+    return r.concat([back, await how(Store.setSettings({ visitsMonths: 11 })), Store.settings().visitsMonths, F.docs['settings/church'].visitsMonths]).join('|');
+  });
+  check(mix === 'refused aborted true|refused aborted true|true|kept|11|11', 'two refused saves of one setting end at what the database has, and the next save is kept (' + mix + ')');
+  await s.page.evaluate(() => Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false }));
+  const off = await s.page.evaluate(() => Promise.race([Store.setSettings({ visitsMonths: 12 }).then(() => 'kept', e => e.code + ' ' + Store.settings().visitsMonths), new Promise(x => setTimeout(() => x('waiting'), 1500))]));
+  check(off === 'not-now 11', 'offline it is refused at once, never left waiting (' + off + ')');
+  check(!s.errs.filter(e => !/save this/.test(e)).length, 'no error from anybody who does not listen for the answer' + (s.errs.length ? ' (' + s.errs.join(' / ').slice(0, 200) + ')' : ''));
+  await s.close();
+
+  // ---- Record a visit: at most 5 seconds for the visit's follow-on save, which goes on ----
+  const care = JSON.parse(JSON.stringify(seed2)), before = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
+  const entry = (name, more) => Object.assign({ open: true, level: 4, why: 'housebound', since: before, levelOn: before, where: 'home', gid: '', visitors: [], forGroup: '', forList: false, consent: 'person', card: { name }, log: [], done: [], createdAt: before }, more || {});
+  care['care/p19'] = entry('Sam Peters'); care['care/p24'] = entry('Elsa van der Merwe', { level: 3 });
+  s = await session('thandi.mokoena@example.com', care, phone); await s.go('visits'); await s.page.waitForFunction(() => !!Store.get('care', 'p19'), null, { timeout: 15000 });
+  await s.page.evaluate(day => { VisitsParts.V.draft = { pids: ['p19'], day, time: '', kind: 'visit', where: 'home', place: '', by: [], privacy: 1, note: '', concernOn: false, concern: '', minister: false, two: '', followDay: '', needs: [], consent: '', kin: '', pray: '', prayText: '', step: 0 };
+    window.__fake.slowWrite = /^care\/p19$/; }, today);
+  await s.page.click('[data-act="visits:record"]'); await s.page.waitForSelector('#v-rec'); const t0 = Date.now();
+  await s.page.click('[data-act="visits:send"]');
+  const shut = await s.page.waitForFunction(() => !document.getElementById('v-rec'), null, { timeout: 9000 }).then(() => Date.now() - t0, () => 0);
+  check(shut > 3000 && shut < 8000, 'Record a visit closes after about 5 seconds when the follow-on save gets no answer (' + shut + ' ms)');
+  await fk(() => window.__fake.letWrite()); await s.settle(); await s.page.waitForTimeout(400); d = await s.docsNow();
+  check(d['care/p19'].last === today && Object.keys(d).filter(k => /^visits\//.test(k)).length === 1, '… the visit is there once, and the follow-on save lands when the connection is back');
+
+  // ---- the communion round made too early: made again with the same button; never one with people or ticks ----
+  await s.close(); delete care['careRounds/' + ym]; care['careRounds/' + ym] = { week: today, rows: {}, done: {} };
+  s = await session('thandi.mokoena@example.com', care, phone); await s.go('visits/round'); await s.page.waitForSelector('[data-act="visits:roundmake"]'); await s.page.waitForFunction(() => !!Store.get('care', 'p19'), null, { timeout: 15000 });
+  await shot(s, 'round-empty'); check(/Nobody is on this month/.test(await s.text()) && await wide(s), 'a round with nobody on it offers Make this month\'s list again, and fits at 390 px');
+  await s.page.click('[data-act="visits:roundmake"]'); await s.page.waitForSelector('.v-round-row', { timeout: 8000 }).catch(() => {}); d = await s.docsNow();
+  check(Object.keys(d['careRounds/' + ym].rows).join() === 'p19' && await s.page.locator('.v-round-row').count() === 1 && await s.page.locator('[data-act="visits:roundmake"]').count() === 0, '… it is made again with the people on the care list, and the button goes');
+  await s.page.click('.v-round-row .v-tick'); await wait();
+  const again = await s.page.evaluate(m => Store.roundMake(m), ym); d = await s.docsNow();
+  check(again === false && !!d['careRounds/' + ym].done.p19, '… and a round with people and a tick is never made again');
+  // the phone still shows it empty, but someone else has just filled and ticked it
+  await s.close(); s = await session('thandi.mokoena@example.com', care, { ua: phone.ua }); await s.go('visits/round'); await s.page.waitForFunction(() => !!Store.get('care', 'p19') && !!Store.get('careRounds', new Date().toISOString().slice(0, 7)), null, { timeout: 15000 });
+  const race = await s.page.evaluate(async m => {
+    const F = window.__fake, full = { week: 'w', rows: { p24: { name: 'Elsa' } }, done: { p24: { on: 'x', by: 'p15' } } };
+    F.docs['careRounds/' + m] = JSON.parse(JSON.stringify(full)); const a = await Store.roundMake(m), one = JSON.stringify(F.docs['careRounds/' + m]) === JSON.stringify(full);
+    // … or in the very moment between the look and the save
+    F.docs['careRounds/' + m] = { week: 'w', rows: {}, done: {} }; F.slowWrite = /^careRounds\//; const p = Store.roundMake(m); for (let i = 0; i < 50 && !(F.slowWrites || []).length; i++) await new Promise(x => setTimeout(x, 50));
+    F.docs['careRounds/' + m] = JSON.parse(JSON.stringify(full)); F.letWrite(); await p; const r = F.docs['careRounds/' + m];
+    return [a, one, Object.keys(r.rows).sort().join('+'), Object.keys(r.done).join('+')].join('|');
+  }, ym);
+  check(race === 'false|true|p19+p24|p24', 'a round someone else has just filled and ticked keeps every person and every tick (' + race + ')');
+  await s.close();
+  delete care['care/p19']; s = await session('thandi.mokoena@example.com', care, phone); await s.go('visits/round'); await s.page.waitForSelector('[data-act="visits:roundmake"]'); await s.page.waitForFunction(() => !!Store.get('care', 'p24'), null, { timeout: 15000 });
+  await s.page.click('[data-act="visits:roundmake"]'); await s.page.waitForTimeout(300);
+  check(/Nobody is on this month/.test(await s.page.textContent('#toast')) && !(await fk(() => window.__fake.writes.some(w => w.some(x => /careRounds/.test(x))))), 'with nobody to add it says so, and nothing is written'); await s.close();
+
+  // ---- Reports: who left the care list, and counts that cannot be read ----
+  care['care/p19'] = entry('Sam Peters'); const ts = iso => ({ seconds: Date.parse(iso) / 1000 }), last = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 1, 0, 23, 59)).toISOString();
+  const gone = (name, at, more) => entry(name, Object.assign({ open: false, level: 0, levelEnd: 3, closedWhy: 'recovered', closedAt: ts(at), closedBy: 'p02', since: '2026-01-05' }, more || {}));
+  care['care/p10'] = gone('Made Up One', ym + '-01T00:00:00Z', { since: ym + '-01' }); care['care/p11'] = gone('Made Up Two', today + 'T00:30:00Z'); care['care/p12'] = gone('Made Up Three', last); care['careTally/' + ym] = { v: 'vx', n: { visit: 4 }, by: { p17: 4 } };
+  s = await session('tim.jacobs@example.com', care, phone); await s.go('visits/reports'); await s.page.waitForTimeout(900); await s.page.selectOption('[data-vrep="month"]', ym); await s.page.waitForTimeout(400);
+  check(await fk(() => Store.list('care').every(e => e.open)), 'the coordinator\'s phone holds only open entries');
+  for (const [what, set] of [['counts', () => { window.__fake.failGet = /^careTally\//; }], ['closed entries', () => { window.__fake.failGet = null; window.__fake.failList = /^care$/; }]]) {
+    await fk(set); await fk(() => { document.getElementById('toast').textContent = ''; }); await s.page.click('[data-act="visits:prep"]'); await s.page.waitForTimeout(700); d = await s.docsNow();
+    check(!d['careMonth/' + ym] && !d['careStats/' + ym] && /counts could not be read/.test(await s.page.textContent('#toast')) && !(await s.page.locator('[data-act="visits:prep"]').isDisabled()), 'the month\'s ' + what + ' cannot be read: it says so, and no summary of zero visits is prepared');
+  }
+  await fk(() => { window.__fake.failList = null; }); await s.page.click('[data-act="visits:prep"]'); await s.page.waitForSelector('.v-measures', { timeout: 8000 }).catch(() => {}); await s.settle(); d = await s.docsNow();
+  const sm = d['careStats/' + ym] || {};
+  check(sm.left === 2 && sm.visits === 4 && sm.joined === (before.slice(0, 7) === ym ? 3 : 1), '"Left the care list" counts the people whose care ended in that month and no other, and someone who came and left in it counts in both' + JSON.stringify([sm.left, sm.joined, sm.visits]) + JSON.stringify(await s.denied()));
+  check(!/Made Up (One|Two|Three)/.test(JSON.stringify(d['careMonth/' + ym]) + await s.text()) && await wide(s), '… nobody who left is named in the summary, and it fits at 390 px');
+  await s.close();
+  }
 };

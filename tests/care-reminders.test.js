@@ -198,6 +198,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(r.mails.every(m => m.fromName === 'St Example’s') && new Set(r.mails.map(m => m.to)).size === 8 && r.mails.every(m => !/,/.test(m.to)), 'from the church’s name, each to one person – never a group');
     ok(doc('careSent/2027-03').day === '2027-03-08', 'today’s reminders are noted as done');
     ok(!DB['careSent/2026-12'] && DB['careSent/2027-01'] && DB['careSent/2027-02'], 'its own notes more than 2 months old are deleted; the last two months stay');
+    ok(/Also: [^\n]*\b1 old note deleted\b/.test(r.stdout), 'the log says how many old notes were really deleted (there was one)');
     const rs = doc('robotStatus/care');
     ok(rs && rs.sentMail === 11 && rs.noCopy === 1 && rs.flags === 3 && typeof rs.reads === 'number' && !LOG_PRIVATE.test(JSON.stringify(Object.assign({}, rs, { lastRun: '' }))), 'robotStatus/care: counts only');
 
@@ -222,6 +223,12 @@ srv.listen(0, '127.0.0.1', async () => {
     reset();
     r = await run(sast(2027, 3, 8, 6, 30), {});
     ok(r.mails.length === 5 && !(doc('careSent/2027-03') || {}).day, 'before 07:00 (with no quiet hours): only the flags');
+    reset(); delete DB['careSent/2026-12'];
+    r = await run(MON9);
+    ok(!r.err && doc('careSent/2027-03').day === '2027-03-08' && !/old note/.test(r.stdout) && deletes.length === 0, 'with no old notes the log says nothing about them, and the day is done all the same');
+    reset(); put('careSent/2026-11', { sent: {} });
+    r = await run(MON9);
+    ok(/\b2 old notes deleted\b/.test(r.stdout) && !DB['careSent/2026-11'] && !DB['careSent/2026-12'], '… two old ones are two');
     reset({ st: { careRemindOn: false } });
     r = await run(MON9);
     ok(r.mails.length === 0 && reads(r) === 1 && pointers.length === 0, 'the switch off: nothing is read beyond the settings, nothing sent');

@@ -3522,7 +3522,7 @@ I18n.add('st', {
     "{n} people may be overcommitted – their names flash": "{n} batho ba ka ba le mesebetsi e mengata haholo – mabitso a bona a a benya",
     "Nothing more can be filled automatically": "Ha ho sa na letho le ka tlatswang ka bolona",
     "Click again to remove": "Tobetsa hape ho tlosa",
-    "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "O eketsitswe. {name} o sebeletsa kamehla le {names} – sebedisa “Tlatsa dikgeo” ho ba beha le bona.",
+    "Added. {name} always serves with {names} – use “{button}” to place them too.": "O eketsitswe. {name} o sebeletsa kamehla le {names} – sebedisa “{button}” ho ba beha le bona.",
     "Added – waiting for their reply": "O eketsitswe – ho emetswe karabo ya hae",
     "Name of the new department (e.g. Music)": "Lebitso la lefapha le lecha (mohl. Mmino)",
     "Name of the position (e.g. Camera)": "Lebitso la boemo (mohl. Khamera)",
@@ -5452,7 +5452,7 @@ I18n.add('st', {
     "Members can ask to borrow an item. Their requests wait at the top of the Library for you to say yes or no.": "Ditho di ka kopa ho adima ntho. Dikopo tsa tsona di emetse ka hodimo ho Laeborari hore o re e kapa tjhe.",
     "Library → ☰ → Reports shows what was lent, returned, lost and added in any period.": "Laeborari → ☰ → Ditlaleho di bontsha se adimilweng, se kgutlisitsweng, se lahlehileng le se ekeditsweng nakong efe kapa efe.",
     "As a carer, you can send a message to everyone in your Care Group from Messages.": "Jwalo ka mohlokomedi, o ka romela molaetsa ho bohle ba Sehlopha sa hao sa Tlhokomelo ho tswa ho Melaetsa.",
-    "Fill the gaps for me (on Rosters) suggests fair scheduling, keeping everyone’s days away and leave in mind.": "Ntlatsetse dikgeo (ho Manane a tshebeletso) e sisinya tlhophiso e lekanang, e hopola matsatsi ao bohle ba leng siyo le phomolo.",
+    "On Rosters, one tap fills the whole month while it is a draft, keeping everyone’s days away and leave in mind. You check the names first.": "Ho Manane a tshebeletso, ho tobetsa hang ho tlatsa kgwedi yohle ha e ntse e le moralo, ho hopolwa matsatsi ao bohle ba leng siyo le phomolo. O hlahloba mabitso pele.",   // needs a fluent speaker
     "Offers to serve from members wait for you at the top of Rosters → People and positions.": "Ditlhahiso tsa ditho tsa ho sebeletsa di o emetse ka hodimo ho Manane a tshebeletso → Batho le maemo.",
     "Children’s medical notes are seen only by Children’s ministry – not even Administrators see them.": "Dintlha tsa bophelo tsa bana di bonwa ke Tshebeletso ya bana feela – le Batsamaisi ha ba di bone.",
     "Pastoral notes on a person’s page are seen only by Pastors.": "Dintlha tsa boruti leqepheng la motho di bonwa ke Baruti feela.",
@@ -5874,6 +5874,21 @@ I18n.add('st', {
     "Ready – nobody is told until you publish.": "E loketse – ha ho motho ya bolellwang ho fihlela u phatlalatsa.",   // needs a fluent speaker
     "Published – volunteers see names as soon as you add them.": "E hatisitswe – baithaupi ba bona mabitso hang ha u a kenya.",   // needs a fluent speaker
     "The dates below are already published.": "Matsatsi a ka tlase a se a phatlaladitswe.",   // needs a fluent speaker
+    "Fill all of {month}": "Tlatsa kgwedi yohle: {month}",   // needs a fluent speaker
+    "Fill {months}": "Tlatsa {months}",   // needs a fluent speaker
+    "One week at a time": "Beke ka nngwe",   // needs a fluent speaker
+    "{n} place filled in {dates}": "{dates}: sebaka se {n} se tlatsitswe",   // needs a fluent speaker
+    "{n} places filled in {dates}": "{dates}: dibaka tse {n} di tlatsitswe",   // needs a fluent speaker
+    "{n} place filled, {dates}": "sebaka se {n} se tlatsitswe, {dates}",   // needs a fluent speaker
+    "{n} places filled, {dates}": "dibaka tse {n} di tlatsitswe, {dates}",   // needs a fluent speaker
+    "the week of {date}": "Beke ya {date}",   // needs a fluent speaker
+    "Next: {week}": "E latelang: {week}",   // needs a fluent speaker
+    "Fill this week": "Tlatsa beke ena",   // needs a fluent speaker
+    "Go on to the next week": "Fetela bekeng e latelang",   // needs a fluent speaker
+    "Every place in {months} is filled.": "{months}: dibaka tsohle di tlatsitswe.",   // needs a fluent speaker
+    "That was the last week to fill in {months}.": "Eo e ne e le beke ya ho qetela e lokelang ho tlatswa: {months}.",   // needs a fluent speaker
+    "This roster is already published. Volunteers will see the change at once.": "Lenane lena le se le phatlaladitswe. Baithaopi ba tla bona phetoho hanghang.",   // needs a fluent speaker
+    "Suggests people for the next week that still has empty places. You check them before they are saved.": "E sisinya batho bakeng sa beke e latelang e ntseng e e-na le dikgeo. O di hlahloba pele di bolokwa.",   // needs a fluent speaker
     "Show {month}": "Bontsha {month}",   // needs a fluent speaker
     "The roster for {months} opens by itself on {date}.": "Lenane la {months} le ipulehela ka bo lona ka la {date}.",   // needs a fluent speaker
     "{n} position has nobody yet": "Boemo bo {n} ha bo na motho hajoale",   // needs a fluent speaker

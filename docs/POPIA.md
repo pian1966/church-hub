@@ -1134,13 +1134,21 @@ downloading is written to the audit log (dates only, and whether drafts were inc
   "The prayer circle through Church & Trellis's office" above).
 - **Purpose:** the yearly reminder and receipt, licences, and the owner's view of how Church & Trellis is doing (`docs/CREATOR-DASHBOARD.md`).
   The church is told in one sentence when it registers (`docs/architecture/TARGET.md` 10.1).
+- **Confirmed by hand:** the owner confirms each church on his own page (`office.html`) after checking that the address belongs to it.
+  Before that the office accepts no counts from it, the robot counts it nowhere, and the photo on its prayer card is not shown. The
+  lists of the app's parts hold only short part names (small letters, digits and hyphens).
 - **Who is responsible:** Church & Trellis's owner, for the two email addresses per church (RISKS.md R13). The owner's Google account
   must use two-step sign-in (OFFICE-SETUP.md step 1).
 - **Access:** a church may add only its own entry, as the Google account that registers it, and later change only its name, country
-  and contact address; it may read only its own entry. Only the addresses in the office's `owners/` list (added by hand in the Firebase
-  console, never written in this public repository) can read every church, the counts and the grants. Payments: the robot only.
-  The robot's service-account key is a GitHub secret; its public log shows counts only (no church names, project ids, emails or dates).
-- **Deleting:** a church that leaves can ask for its entry to be removed; deleting the office project removes everything in it.
+  and contact address; it may read only its own entry. An owner's address cannot stand for a church. Only the addresses in the office's `owners/` list (added by hand in the Firebase
+  console, never written in this public repository) can read every church, the counts and the grants, and confirm a church or remove a registration.
+  Payments: the robot only.
+  The robot's service-account key is a GitHub secret; its public log says only how much work was done (how many confirmed churches,
+  records read and written, failures) – never a church's figures, name, project id, address or date, nor Google's error messages.
+- **Deleting:** a church that leaves can ask for its entry to be removed: the owner does it on his page (**Remove this registration**:
+  the entry, its counts, prayer card, approval, answer and grant in one go; a confirmed church is first set to not confirmed), and its
+  dashboard row goes at the robot's next run. The robot's own note of which cards it was shown (`rounds/`, circle ids and dates only)
+  stays until removed by hand. Deleting the office project removes everything in it.
 
 
 ## Fingerprint and face unlock (0.154.0, in the older Android app from 0.154.4; `js/biolock.js`, `docs/help/private-on-this-phone.md`)

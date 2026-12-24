@@ -816,7 +816,10 @@ This document describes POPIA; churches elsewhere should check the same points a
   any signed-in person may read it (turns, people and the like: the staff only); cleared after 90 days. One exception (0.139.2): a turn a team leader takes
   someone off, see "Rostering" below. Each device notes per list the newest change time it has seen, how many
   records it had, when it last loaded the whole list and which ids were deleted (no content), next to the offline copy and wiped with it at
-  sign-out; on a shared sign-in, one such note for each person who used it there. Who may see what is unchanged.
+  sign-out; on a shared sign-in, one such note for each person who used it there. It also notes whose photo it holds and which version
+  (ids and versions only), kept and wiped the same way, never on a shared or public computer. Who may see what is unchanged. Someone who
+  withdraws from the church directory is not shown from another device's copy once that device has reached the database, and their photo is
+  not taken from it either (`docs/ARCHITECTURE.md`, "Download only what changed").
 - **Data on devices (offline copy, from 0.30.0):** so that Church & Trellis opens without the internet, it keeps a copy on the phone or
   computer of what the signed-in person may see (Firebase's offline copy in the browser's storage, `js/store.js`) – nothing more
   than they could see by opening Church & Trellis there while signed in. Safeguards: the copy is **wiped when they sign out**, when an

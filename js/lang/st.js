@@ -7228,8 +7228,8 @@ I18n.add('st', {
     "Send to the people serving": "Romela ho ba sebeletsang",   // needs a fluent speaker
     "Print for the congregation": "Hatisetsa phutheho",   // needs a fluent speaker
     "Print the run sheet": "Hatisa leqephe la tsamaiso",   // needs a fluent speaker
-    "Stop using as our usual order": "Tlohela ho o sebedisa jwalo ka tatelano ya rona e tlwaelehileng",   // needs a fluent speaker
-    "Use as our usual order": "Sebedisa jwalo ka tatelano ya rona e tlwaelehileng",   // needs a fluent speaker
+    "Stop using as our usual plan": "Tlohela ho o sebedisa jwalo ka moralo wa rona o tlwaelehileng",   // needs a fluent speaker
+    "Use as our usual plan": "Sebedisa jwalo ka moralo wa rona o tlwaelehileng",   // needs a fluent speaker
     "Start from…": "Qala ho tswa…",   // needs a fluent speaker
     "Music stand": "Setematlana sa mmino",   // needs a fluent speaker
     "Discard changes": "Lahla diphetoho",   // needs a fluent speaker
@@ -7285,7 +7285,22 @@ I18n.add('st', {
     "They can then see it, and it shows on Home. No message is sent.": "Ba tla kgona ho o bona, mme o hlahe Lehae. Ha ho molaetsa o romelwang.",   // needs a fluent speaker
     "This replaces what is on the page. Nothing is saved until you tap Save.": "Sena se nkela sebaka se leqepheng. Ha ho letho le bolokwang ho fihlela o tobetsa Boloka.",   // needs a fluent speaker
     "The built-in plan": "Moralo o kentsweng kahare",   // needs a fluent speaker
-    "For Other, fill in all three boxes. The link must start with http and hold {passage}.": "Bakeng sa Tse ding, tlatsa mabokose ohle a mararo. Lehokela le tshwanetse ho qala ka http mme le be le {passage}.",   // needs a fluent speaker
+    "For Other, fill in all three boxes. The link must start with https and hold {passage}.": "Bakeng sa Tse ding, tlatsa mabokose ohle a mararo. Lehokela le tshwanetse ho qala ka https mme le be le {passage}.",   // needs a fluent speaker
+    "I’ve practised it": "Ke itlwaeditse yona",   // needs a fluent speaker
+    "Practised": "E itlwaeditswe",   // needs a fluent speaker
+    "Practised: {names}": "Ba itlwaeditseng: {names}",   // needs a fluent speaker
+    "Only a reader who comes from the roster (A position) can tick “I’ve practised it”.": "Ke mmadi ya tswang lenaneng la tshebeletso feela (Boemo) ya ka tshwayang “Ke itlwaeditse yona”.",   // needs a fluent speaker
+    "The pastors and the church office send it to the people serving.": "Baruti le ofisi ya kereke ke bona ba o romelang ho ba sebeletsang.",   // needs a fluent speaker
+    "This plan was sent": "Moralo ona o rometswe",   // needs a fluent speaker
+    "Only the pastors and the church office can empty a plan that was sent. Leave at least one item in it.": "Ke baruti le ofisi ya kereke feela ba ka ntshang tsohle moralong o rometsweng. Siya bonyane ntho e le nngwe ho ona.",   // needs a fluent speaker
+    "The plan is empty now. The people serving will no longer see it.": "Moralo ha o sa na letho jwale. Ba sebeletsang ba ke ke ba hlola ba o bona.",   // needs a fluent speaker
+    "Save the empty plan": "Boloka moralo o se nang letho",   // needs a fluent speaker
+    "Service planners": "Bareri ba tshebeletso",   // needs a fluent speaker
+    "Service planner": "Moreri wa tshebeletso",   // needs a fluent speaker
+    "They put a plan together just as the church office does: songs, readings, times and notes. They never send it, and can’t change a date, a time or a cancellation.": "Ba hlophisa moralo jwalo ka ofisi ya kereke: dipina, dipalo, dinako le dintlha. Ha ba o romele, mme ba ke ke ba fetola letsatsi, nako kapa ho hlakolwa ha tshebeletso.",   // needs a fluent speaker
+    "Nobody yet: only the pastors and the church office plan.": "Ha ho motho hajwale: ke baruti le ofisi ya kereke feela ba rerang.",   // needs a fluent speaker
+    "Choose service planners": "Kgetha bareri ba tshebeletso",   // needs a fluent speaker
+    "Add a planner: type part of their name": "Eketsa moreri: tlanya karolo ya lebitso la hae",   // needs a fluent speaker
     "order of service, programme, bulletin, sermon, readings, liturgy": "tatelano ya tshebeletso, lenaneo, thero, dipalo tsa Lengolo",   // needs a fluent speaker
 },
 

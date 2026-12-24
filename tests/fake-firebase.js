@@ -1044,7 +1044,10 @@
         return op === 'create' ? mine(c, a.personId) && a.method === 'Changed in the app' : mine(c, b.personId) && onlyChanges(b, a, ['withdrawnAt', 'updatedAt']);
       } },
     services: { read: function (c) { return is(c, ANY) || c.robot; },
-      write: function (c, op) { return op === 'delete' ? rosterer(c) : setsDates(c); } },
+      write: function (c, op, id, b, a) {
+        if (op === 'delete') return rosterer(c);
+        return setsDates(c) || (op === 'update' && is(c, ANY) && meIn(c, ((docs['settings/church'] || {}).keepers || {}).order) && onlyChanges(b, a, ['order', 'orderLog', 'updatedAt', '_at']));   // service planners
+      } },
     rosterConfig: { read: function (c, id) { return is(c, ANY) || (c.robot && id === 'main'); },   // the robot: the settings, never the leaders
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return false;
@@ -1095,8 +1098,9 @@
         if (!is(c, ANY)) return false;
         if (op === 'create') return okTurnState(a) && hasTeam(a) && a.status === 'pending' && okLeaderTurn(c, a) && leaderTurn(c, a);
         if (op === 'delete') return hasTeam(b) && leaderTurn(c, b);
-        if (mine(c, b.personId) && shownTurn(b) && onlyChanges(b, a, ['status', 'declinedAt', 'updatedAt']) && ['accepted', 'declined'].indexOf(a.status) >= 0
-          && (a.declinedAt === undefined || (typeof a.declinedAt === 'string' && a.declinedAt.length <= 40))) return true;
+        if (mine(c, b.personId) && shownTurn(b) && onlyChanges(b, a, ['status', 'declinedAt', 'practised', 'updatedAt']) && ['accepted', 'declined'].indexOf(a.status) >= 0
+          && (a.declinedAt === undefined || (typeof a.declinedAt === 'string' && a.declinedAt.length <= 40))
+          && (a.practised === undefined || (typeof a.practised === 'string' && a.practised.length <= 60))) return true;
         var sw = docs['serveSwaps/' + id];   // taking someone's place (firestore.rules takesOver)
         if (sw && ((sw.toIds || []).length ? meIn(c, sw.toIds) : isMe(c, sw.toId)) && isMe(c, a.personId) && (a.personId === sw.toId || (sw.toIds || []).indexOf(a.personId) >= 0)
           && ['asked', 'taken'].indexOf(sw.status) >= 0 && b.personId === sw.fromId && a.status === 'accepted' && shownTurn(b)

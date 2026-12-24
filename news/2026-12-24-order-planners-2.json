@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "everyone"
+  ],
+  "app": "order",
+  "btn": [
+    "I’ve practised it",
+    "Service plan"
+  ],
+  "text": {
+    "en": "Reading the Bible in a service? Tap <b>I’ve practised it</b> beside your reading under <b>Service plan</b>, and the people who plan the service see that you are ready.",
+    "af": "Lees jy die Bybel in ’n diens? Tik <b>Ek het dit geoefen</b> langs jou skriflesing by <b>Diensplan</b>, en die mense wat die diens beplan, sien dat jy gereed is.",
+    "zu": "Ufunda iBhayibheli enkonzweni? Thinta u-<b>Sengikuprakthizile</b> eceleni kokufunda kwakho ku-<b>Uhlelo lwenkonzo</b>, abahleli benkonzo babone ukuthi usulungele.",
+    "xh": "Ufunda iBhayibhile enkonzweni? Cofa u-<b>Sendiyiziqhelisile</b> ecaleni kofundo lwakho ku-<b>Isicwangciso senkonzo</b>, abacwangcisi benkonzo babone ukuba ulungile.",
+    "st": "O bala Bebele tshebeletsong? Tobetsa <b>Ke itlwaeditse yona</b> pela palo ya hao ho <b>Moralo wa tshebeletso</b>, mme bareri ba tshebeletso ba bone hore o se o lokile."
+  }
+}

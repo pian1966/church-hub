@@ -32,6 +32,8 @@
  * taken away while the services stay: the longest way through the check stays()) was added by roster-opens-itself.
  * GL and GA (leaving a together group, and asking for one; the fourth person on one sign-in) were added by serving-together-privacy-data
  * (docs/architecture/handover/serving-together-privacy-design.md 6.4).
+ * PL (a service planner's save) and VA (a volunteer's answer with a reading ticked), each the fourth person on one sign-in, were added by
+ * order-planners (step 20.3: Service plan).
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -136,6 +138,12 @@ const officeTin = more => Object.assign({ name: 'Office tin', kind: 'shared', us
 // (Y): R200 from the office tin to another, recorded by an Administrator, waiting
 const waitingMove = { tin: 'lt', toTin: 'lt2', type: 'transfer', amount: 20000, by: 'a1', status: 'waiting', keeperOk: '', secondOk: '', note: 'Cash for the youth camp',
   date: today, what: '', category: '', step: 0, toStep: 0 };
+
+// Service plan (PL, VA): a sent plan with as many items as it may have, and a reader's scheduled position
+const planned = n => ({ date: today, time: '10:00', slot: '10:00', name: 'Morning', orderOk: { at: 1, by: 'r1' }, updatedAt: today + ' 1' + n + ':00',
+  order: Array.from({ length: 40 }, (_, i) => ({ id: 'o' + i, k: 'song', t: 'Song ' + i, m: 5 + n, pos: 'tp1', key: 'G' })),
+  orderLog: Array.from({ length: 30 * n }, (_, i) => ({ at: i, by: 'q4', id: 'o' + i, c: 'minutes', a: 5, b: 6 })) });
+const readerTurn = more => Object.assign({ serviceId: 'tsv', positionId: 'tp1', personId: 'q4', status: 'accepted', source: 'manual', state: 'published', periodId: ym, teamId: 'tdept', createdAt: today, updatedAt: today }, more);
 
 const PATHS = [
   { id: 'A', what: 'an ordinary reply in Messages, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
@@ -279,7 +287,13 @@ const PATHS = [
     run: db => { const d = db('four@example.com'); return scored(d, b => b.set(d.doc('bookReviews/q4~bk2'), reviewOf('q4', 'Di Four', 5)), 5, 1, 'q4~bk2'); } },
   { id: 'LA', what: 'a librarian, the fourth person on one sign-in, hides a review: the review and its score in one write', anchor: ['match /bookReviews/{rid}', '      allow update: if librarian()'],
     seed: () => libSeed({ 'settings/church': Object.assign({}, church, { librarianIds: ['q4'] }), 'people/w1': P('Wes', 'Writer'), 'bookReviews/w1~bk2': reviewOf('w1', 'Wes Writer', 4) }),
-    run: db => { const d = db('four@example.com'); return scored(d, b => b.update(d.doc('bookReviews/w1~bk2'), { hidden: true, hiddenBy: 'q4', hiddenAt: at() }), -4, -1, 'w1~bk2'); } }
+    run: db => { const d = db('four@example.com'); return scored(d, b => b.update(d.doc('bookReviews/w1~bk2'), { hidden: true, hiddenBy: 'q4', hiddenAt: at() }), -4, -1, 'w1~bk2'); } },
+  { id: 'PL', what: 'a service planner, the fourth person on one sign-in, saves a plan of 40 items with its log of changes', anchor: ['match /services/{id}', '      allow update: if anyone() && meIn('],
+    seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { rosterExtra: ['s1'], keepers: { order: ['q4'] } }), 'services/tsv': planned(0) }),
+    run: db => db('four@example.com').doc('services/tsv').set(planned(1)) },
+  { id: 'VA', what: 'a volunteer, the fourth person on one sign-in, ticks the reading of their scheduled position (as an answer is saved)', anchor: ['match /assignments/{id}', '      allow update: if anyone() && okAt() && changesTurn('],
+    seed: () => Object.assign(base(), { 'rosterConfig/main': { draftsOn: true }, 'assignments/va1': readerTurn() }),
+    run: db => db('four@example.com').doc('assignments/va1').set(readerTurn({ practised: 'Luke 2:1-14 ~q4', updatedAt: today + ' 11:00' })) }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),

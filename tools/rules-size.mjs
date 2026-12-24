@@ -32,9 +32,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const BYTES_PER_TOKEN = 260373 / 48450;
-// The last true reading: "Publish database rules" on main, run 51429128014 (23 Dec 2026, pull request 661). Set both from the last run on
+// The last true reading: "Publish database rules" on main, run 51537025741 (24 Dec 2026, pull request 679). Set both from the last run on
 // main in every pull request that changes firestore.rules.
-export const TRUE_AT = { tokens: 45733, bytes: 243615 };
+export const TRUE_AT = { tokens: 45365, bytes: 237377 };
 /** The figure tests/access.test.js keeps at or under 247,000: the last true size, plus 6.0 bytes for each token since, or less 4.7 for each gone. */
 export const figure = (n, from = TRUE_AT) => Math.round(from.bytes + (n - from.tokens) * (n > from.tokens ? 6.0 : 4.7));
 // The shared helpers that save size (0.149.3: the first six are new; manager() and churchSettings() are older and now used where their bodies were

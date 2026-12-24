@@ -835,6 +835,9 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   secretary) and the leaders of that team – the person themselves, and Administrators. Pastors see only counts, unless they are one of those people.
   Deleted with the message, when the person is deleted, and after 90 days (an Administrator's app clears them). The message itself is kept like any other.
 - **When they said no** (`assignments.declinedAt`): the time only, so late ones can be counted. Shown as counts, never as a list about a person.
+- **"I've practised it"** (`assignments.practised`, Service plan, 24 Dec 2026): the Bible passage a reader says they have practised and the end of their own record number (so
+  the tick is never taken for someone else's once their place changes), put there by the reader, who can take it back. Purpose: the planners know the reading is ready. Shown only to
+  the reader and the planners; kept on the scheduled position, so whoever may read that could fetch it, and it goes with it.
 - **Team leaders** (`teams.leaderIds`, `rosterConfig/leaders`: record numbers) are chosen by Administrators, Pastors and Roster coordinators. A leader reads
   every team's turns, drafts too (person, role, date – so clashes show), and changes only their own team's, only while the church lets its leaders roster it.
   They never read people's records, contact details, pastoral notes, leave, or the reasons people are away. The list of leaders can only say what the teams

@@ -61,7 +61,7 @@ ok(mine.projectId === 'church-hub-stm' && mine.appCheckKey === '' && cfgOf(K.con
 // Progress
 const ch = { done: { church: 1, gmail: 1 }, grow: { sync: { at: '2026-10-01' }, ai: { skip: true }, people: { at: '2026-11-01' } } };
 const p = K.progress(ch);
-ok(p.done === 2 && p.total === K.STEPS.length && p.next.id === 'safety' && !p.live, 'progress and the next step');
+ok(p.done === 2 && p.total === K.STEPS.length && p.next.id === 'terms' && !p.live, 'progress and the next step');
 ok(K.growState(ch, K.GROW.find(g => g.id === 'sync'), '2026-11-17') === 'due' && K.growState(ch, K.GROW.find(g => g.id === 'sync'), '2026-10-15') === 'done', 'repeating jobs come round again');
 ok(K.growState(ch, K.GROW.find(g => g.id === 'ai'), '2026-11-17') === 'skip' && K.growState(ch, K.GROW.find(g => g.id === 'people'), '2026-11-17') === 'done' && K.growState(ch, K.GROW.find(g => g.id === 'care'), '2026-11-17') === 'todo', 'done, not for us, still to do');
 ok(K.isNew({ since: '0.84' }, '0.83') && !K.isNew({ since: '0.83' }, '0.83') && !K.isNew({ since: '0.90' }, '') && K.isNew({ since: '1.0' }, '0.99'), 'marked New only when it arrived after the church last looked');
@@ -73,7 +73,7 @@ ok(K.stepState(told, 'church') === 'done' && K.stepState(told, 'fb-web') === 'do
 ok(K.stepState(told, 'gmail') === 'confirm' && K.stepState(told, 'signin') === 'confirm' && K.stepState(told, 'fb-rules') === 'todo', 'a tick it can’t check says Confirm; no tick, to do');
 ok(K.stepState({ done: { church: 1, 'fb-web': 1 } }, 'church') === 'confirm' && K.stepState({ done: { 'fb-web': 1 }, cfgText: 'nope' }, 'fb-web') === 'confirm', '…also when what it would check is gone');
 ok(K.STEPS.every(s => K.stepState({ done: {} }, s.id) === 'todo') && K.STEPS.filter(s => s.checks).length === 2, 'only two steps can ever say done');
-ok(Object.keys(told.done).length === 4 && K.progress(told).done === 4 && K.progress(told).next.id === 'safety', 'the saved ticks and the progress count are unchanged by it');
+ok(Object.keys(told.done).length === 4 && K.progress(told).done === 4 && K.progress(told).next.id === 'terms', 'the saved ticks and the progress count are unchanged by it');
 const last = K.STEPS[K.STEPS.length - 1].body(full);
 ok(/carry on there/.test(last) && last.includes(full.site), 'the last step hands over to the app');
 const serving = K.GROW.filter(g => g.group === 'serving');
@@ -83,6 +83,36 @@ const hows = serving.map(g => g.what + g.how(full)).join(' ');
 ok(!/Roster settings|Print the roster|Keep quiet|beside a position, choose <b class="ui">How people join|Add a tooltip/.test(hows), 'no button names that are no longer on the screens');
 const page = fs.readFileSync(path.join(root, 'site/setup.html'), 'utf8');
 ok(/Progress is kept in this browser, or in the progress file you save\. It is not shared\./.test(page), 'the page says where progress is kept');
+
+// A church we help, on its own copy (step setup-tool-outside-church)
+const step = id => K.STEPS.find(x => x.id === id), body = (id, c) => step(id).body(c || full), at = id => ids.indexOf(id);
+const church = K.ctx({ name: 'St Mark’s', country: 'ZA', gh: 'st-marks', cfg: { projectId: 'church-hub-stm' } }, Countries);
+ok(['autorules', 'tell'].every(id => at(id) > at('connect') && at(id) < at('staff')) && at('pages') >= 0 && at('pages') < at('staff'), 'GitHub publishes the website and the rules, and the office is told, before anyone joins');
+ok(!K.GROW.some(g => g.id === 'autorules' || g.id === 'publishing'), '…and neither is left as something for later');
+ok(/publish the church’s website/.test(step('pages').title) && ['pages', 'autorules'].every(id => /website and its database rules must always change together/.test(step(id).why)), '…each saying why');
+const rulesStep = body('autorules', church), rulesFlow = fs.readFileSync(path.join(root, '.github/workflows/publish-rules.yml'), 'utf8');
+ok(rulesStep.includes('https://github.com/st-marks/church-hub/settings/secrets/actions') && rulesStep.includes('serviceaccounts?project=church-hub-stm') && rulesStep.includes('/actions/workflows/publish-rules.yml'), 'the rules step links to the church’s own copy and database');
+ok(/secrets\.FIREBASE_RULES_KEY/.test(rulesFlow) && rulesStep.includes('FIREBASE_RULES_KEY') && /^name: Publish database rules$/m.test(rulesFlow) && /title=Rules published/.test(rulesFlow) && /title=Rules not published/.test(rulesFlow), '…with the names the workflow really uses');
+ok(!K.STEPS.map(x => x.body(church)).concat(K.GROW.map(g => g.how(church))).some(h => /church-hub-7ec02|pian1966\/church-hub\/(settings|actions)/.test(h)), 'no step or item sends a church to Church & Trellis’s own project or settings');
+ok(body('tell', church).includes('https://st-marks.github.io/church-hub/') && /mailto:hello@churchandtrellis\.com/.test(body('tell', church)), '“you have started” shows the website’s address to send');
+const Coffee = require('../js/coffee.js');
+ok(!Coffee.CIRCLE_LIVE || !/not switched on yet/.test(body('tell')), 'it says prayer cards aren’t shared yet only while they aren’t (Coffee.CIRCLE_LIVE)');
+ok(/Email\/Password/.test(body('fb-signin')) && /Anonymous/.test(body('fb-signin')) && /all say Enabled/.test(body('fb-signin')), 'Email/Password and Anonymous sign-in are both switched on');
+const sync = K.GROW.find(g => g.id === 'sync');
+ok(sync.every === 30 && /together by themselves/.test(sync.what) && !/data-rules/.test(sync.how(church)) && /discard/.test(sync.how(church)), 'getting the latest stays monthly, with nothing to paste and a warning not to discard');
+
+// The terms: a link to the page, and a tick kept with the rest
+ok(fs.existsSync(path.join(root, 'site/terms.html')) && /href="terms\.html"/.test(body('terms')) && step('terms').fields[0].label === 'We have read the terms' && at('terms') < at('github'), 'the terms are linked, before the church’s accounts are made');
+ok(!step('terms').ready({}) && step('terms').ready({ terms: '2026-12-24' }) && K.stepState({ done: { terms: '2026-12-24' }, terms: '2026-12-24' }, 'terms') === 'confirm', 'it is ticked by them; the page can’t tell that they read it');
+
+// Countries that are not served: the first step explains why, and goes no further
+ok(Object.keys(K.NOT_SERVED).sort().join() === 'AF,CN,ER,IR,KP' && K.notServed('ZA') === '' && K.notServed('constructor') === '' && K.notServed('CN') === 'China', 'the owner’s list of countries that are not served');
+const offered = [].concat(...K.countryChoices(Countries).map(g => g.countries.map(c => c.code)));
+ok(Object.keys(K.NOT_SERVED).every(k => offered.includes(k)) && new Set(offered).size === offered.length && Countries.all().every(c => offered.includes(c.code)), 'each can be chosen here, once, beside every country of js/countries.js');
+ok(Object.keys(K.NOT_SERVED).every(k => {
+  const c = K.ctx({ name: 'A', country: k }, Countries), h = body('church', c);
+  return !step('church').ready({ name: 'A', country: k }) && c.countryName === K.NOT_SERVED[k].name && h.includes(K.NOT_SERVED[k].name) && /keep people there safe/.test(h) && /not a judgement/.test(h) && !/will be kept in/.test(h);
+}) && step('church').ready({ name: 'A', country: 'ZA' }), 'the first step explains kindly why, and can’t be finished');
 
 // The page loads what it needs, and has been read for this version (see tests/versions.test.js)
 const html = fs.readFileSync(path.join(root, 'site/setup.html'), 'utf8');

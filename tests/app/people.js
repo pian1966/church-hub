@@ -423,4 +423,24 @@ module.exports = async function (ctx) {
   await s.go('home'); await s.page.evaluate(() => window.scrollTo(0, 0)); await s.page.waitForTimeout(400);
   check(await s.page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight < 600) ? !(await s.page.isVisible('#to-bottom')) : true, 'a short page: no arrows');
   await finish(s);
+
+  console.log('A household’s names the other way round:');
+  s = await session('linda.pillay@example.com', seedDocs()); await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('people/families');
+  const rename = async () => { await s.page.click('[data-act="people:renamefam"][data-id="f2"]'); await s.page.waitForSelector('#rf-swap'); };
+  const save = async () => { await s.page.click('[data-act="people:saverename"]'); await s.settle(); docs = await s.docsNow(); };
+  for (const lang of ['xh', 'st', 'en']) {
+    await s.page.evaluate(l => I18n.set(l), lang); await s.go('people'); await s.go('people/families'); await rename();
+    check(/Clare & Tim Jacobs/.test(await s.page.textContent('#modal')) && await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '390px, ' + lang + ': Rename offers the names the other way round');
+    if (lang !== 'en') await s.page.click('#modal [data-act="hub:close"]');
+  }
+  await s.page.check('#rf-swap'); await save();
+  check(docs['families/f2'].swap === true && !docs['families/f2'].custom && (await s.text()).includes('Clare & Tim Jacobs'), 'ticked and saved: the household shows “Clare & Tim Jacobs”, still named after its adults');
+  await s.go('people/p/p15');
+  check((await s.text()).includes('Clare & Tim Jacobs'), '… on a person’s page too');
+  await s.go('people/families'); await rename(); await save();
+  check(docs['families/f2'].swap === true, 'saving again without the tick keeps the order');
+  await rename(); await s.page.check('#rf-swap'); await save();
+  check(!docs['families/f2'].swap && (await s.text()).includes('Tim & Clare Jacobs'), 'ticking it again puts them back');
+  await finish(s);
 };
+

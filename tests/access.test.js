@@ -119,6 +119,16 @@ ok(A.apps().some(a => a[0] === 'petty') && A.PARTS.find(p => p.id === 'petty').o
 ok(A.apps().some(a => a[0] === 'board') && A.apps().some(a => a[0] === 'market') && A.apps().some(a => a[0] === 'events') && A.apps().length === A.APPS.length + 8, 'Settings → Apps offers the Community board, the Marketplace, Events, Pastoral care and the Service plan (off until switched on)');
 ok(A.PARTS.find(p => p.id === 'order').optIn && ['admin', 'pastor', 'rosters', 'kids', 'partner', 'attendee'].every(k => A.allows('order.view', who(k))) && /rosters,order$/.test(String(A.MENU.find(m => m.id === 'family').apps)),
   'Service plan: off until switched on, everyone may open it, and it sits straight after Rosters');
+{
+  const w = (kind, id) => who(kind, id, { settings: { rosterExtra: ['s'], keepers: { order: ['m', 'gone'] } } });
+  ok(A.jobHolders('planners', 'order', {}, people).length === 0 && A.jobHolders('planners', 'order', { rosterExtra: ['s'], keepers: { board: ['m'] } }, people).length === 0 && !A.allows('order.plan', who('partner', 'm')) && !A.allows('order.plan', who('admin', 'a')),
+    'service planners: nobody until the church chooses');
+  ok(A.allows('order.plan', w('partner', 'm')) && !A.allows('order.plan', w('partner', 's')) && !A.allows('order.plan', w('attendee', 'm')) && !A.allows('order.plan', w('partner', '')), '…then the people it chose, never an attendee');
+  ok(A.teamAllows('rosters.dates', { kind: 'partner', ids: ['m'], extra: ['s'] }, []) === false && A.PARTS.find(p => p.id === 'order').settings.includes('keepers.order'), 'a service planner still can’t set service dates');
+  // The database and its copy: a planner changes these two boxes only (never orderOk, which sends the plan)
+  const rules = fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8'), fake = fs.readFileSync(path.join(__dirname, 'fake-firebase.js'), 'utf8');
+  ok(/get\('keepers', \{\}\)\.get\('order', \[\]\)\) && onlyChanges\(\['order', 'orderLog', 'updatedAt'\]\)/.test(rules) && /keepers \|\| \{\}\)\.order\) && onlyChanges\(b, a, \['order', 'orderLog', 'updatedAt', '_at'\]\)/.test(fake), 'firestore.rules and its copy: what a service planner may change');
+}
 ok(['admin', 'pastor', 'rosters', 'kids', 'partner', 'attendee'].every(k => A.allows('events.view', who(k))) && !A.allows('events.organise', who('partner', 'x')) && !A.allows('events.organise', who('attendee', 's')),
   'Events: everyone sees them (attendees only those for everyone); organising is a job');
 ok(A.jobHolders('organisers', 'events', { rosterExtra: ['s'] }, [{ id: 'a', appRole: 'admin' }, { id: 'p', appRole: 'pastor' }, { id: 's' }, { id: 'm', appRole: 'member' }]).join() === 'a,p,s'

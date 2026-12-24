@@ -1,0 +1,82 @@
+/* Church & Trellis – Service plan (js/mod-order.js): the coming services, one service's plan, the item window, Home's card,
+ * Set up, and the two printed sheets. */
+
+/* ---------- the coming services ---------- */
+.od-cards { display: grid; gap: 12px; margin-bottom: 12px; }
+.panel.od-card { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 14px 16px; text-decoration: none; color: inherit; }
+.od-when { display: flex; flex-direction: column; flex: 1 1 180px; min-width: 0; }
+.od-when span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.od-part { flex: 1 1 100%; font-size: 13px; color: var(--accent-ink); overflow-wrap: anywhere; }
+.tag.od-sent { --c: #1F8A4C; }
+.tag.od-off { --c: #C0392B; }
+
+/* ---------- one service ---------- */
+.od-back { margin: 0 0 8px; }
+.od-back a { text-decoration: none; font-weight: 600; display: inline-block; padding: 6px 0; }
+.od-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 16px; color: var(--muted); }
+.od-log { margin-bottom: 16px; }
+.od-log h2 { margin: 0 0 8px; font-size: 16px; }
+.od-log ul, .od-changes { margin: 0; padding-left: 20px; }
+.od-items { list-style: none; margin: 0 0 12px; padding: 0; }
+.od-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; padding: 10px 8px; border-bottom: 1px solid var(--line-2); border-radius: 10px; }
+.od-item:last-child { border-bottom: 0; }
+.od-item.mine { background: var(--accent-soft); }
+.od-item.dragging { opacity: .4; }
+.od-grip { flex: 0 0 28px; min-height: 36px; border: 0; background: transparent; padding: 0; color: var(--muted); cursor: grab; touch-action: none; display: grid; place-items: center; }
+.od-at { flex: 0 0 44px; padding-top: 1px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.od-at:empty { display: none; }
+.od-main { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.od-main .tag { margin-top: 4px; white-space: normal; }
+.od-who { font-size: 14px; }
+.od-note { margin: 4px 0 0; font-size: 13px; color: var(--muted); white-space: pre-line; }
+.od-ref { font-weight: 600; }
+.od-acts { display: flex; margin-left: auto; }
+.od-acts .icon-btn { width: 38px; height: 38px; }
+.od-acts .icon-btn:disabled { opacity: .3; cursor: default; }
+.od-end { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+
+/* ---------- the windows ---------- */
+.od-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.od-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.od-h { margin: 12px 0 4px; font-size: 14px; }
+.od-song[hidden], .od-reading[hidden] { display: none; }
+.od-froms { display: grid; gap: 8px; margin-top: 10px; }
+.od-froms .btn { white-space: normal; text-align: left; justify-content: flex-start; padding: 8px 14px; }
+
+/* ---------- Home ---------- */
+.od-home h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 17px; }
+.od-home h2 svg { flex: 0 0 auto; }
+.od-home-svc { overflow-wrap: anywhere; }
+.od-home-svc + .od-home-svc { border-top: 1px solid var(--line-2); margin-top: 12px; padding-top: 4px; }
+.od-home-svc p { margin: 6px 0; }
+
+/* ---------- Set up ---------- */
+.od-set h2 { margin: 0 0 6px; font-size: 16px; }
+.od-set h2 ~ h2 { margin-top: 22px; }
+.od-tr { border: 0; margin: 10px 0 0; padding: 0; min-width: 0; }
+.od-radio { position: relative; cursor: pointer; }
+.od-radio input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.od-radio span { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; font-size: 14px; }
+.od-radio input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.od-radio input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.od-slot { border-top: 1px solid var(--line-2); padding: 10px 0; }
+.od-slot summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.od-set > .btn.primary { margin-top: 16px; }
+
+/* ---------- the printed sheets ---------- */
+@media print {
+  #print-only.order { font-family: Inter, Arial, sans-serif; color: #000; padding: 4mm 2mm; }
+  #print-only.order header { text-align: center; margin-bottom: 6mm; }
+  #print-only.order h1 { font-size: 18pt; margin: 0 0 2mm; }
+  #print-only.order h2 { font-size: 14pt; margin: 0 0 1mm; }
+  #print-only.order header p { margin: 0; font-size: 11pt; }
+  #print-only.order ol { padding-left: 7mm; font-size: 12pt; }
+  #print-only.order li { margin: 0 0 3mm; break-inside: avoid; page-break-inside: avoid; overflow-wrap: anywhere; }
+  #print-only.order li span { margin-left: 2mm; }
+  #print-only.order li i { display: block; font-size: 10.5pt; }
+  #print-only.order table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  #print-only.order th { text-align: left; border-bottom: 1pt solid #000; padding: 1.5mm 2mm; }
+  #print-only.order td { border-bottom: .5pt solid #bbb; padding: 2mm; vertical-align: top; overflow-wrap: anywhere; white-space: pre-line; }
+  #print-only.order tr { break-inside: avoid; page-break-inside: avoid; }
+  #print-only.order thead { display: table-header-group; }
+}

@@ -906,10 +906,15 @@
   function addDatesDialog(kind) {
     var st = S.settings(), sl = Serving.slots(st), special = kind === 'special', specials = Serving.specials(+H.today().slice(0, 4)), groups = [];
     specials.forEach(function (x) { if (groups.indexOf(x.when) < 0) groups.push(x.when); });
+    // For the next: 4, 8 or 13 weeks, or to the end of the roster being made (chosen when that is further than 8 weeks)
+    var end = rosterEnd(), howFar = [['4', T('4 weeks')], ['8', T('8 weeks')], ['13', T('13 weeks')]], chosen = '8';
+    if (end) { howFar.push(['end', T('To the end of {months}', { months: monthName(end.slice(0, 7)) })]); if (end > LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(H.today()), 56))) chosen = 'end'; }
     var tab = function (k, label) { return '<button type="button" class="' + (k === kind ? 'on' : '') + '" aria-pressed="' + (k === kind) + '" data-act="rosters:adddates" data-k="' + k + '">' + label + '</button>'; };
     var body = !special
       ? '<label class="field req">' + T('Service') + '<select id="sv-slot">' + slotOptions(sl) + '</select><small>' + T('New times or venues are added under Settings → Church Services.') + '</small></label>' +
-        '<label class="field">' + T('For the next') + '<select id="sv-n"><option value="4">' + T('4 weeks') + '</option><option value="8" selected>' + T('8 weeks') + '</option><option value="13">' + T('13 weeks') + '</option></select></label>'
+        '<div class="field">' + T('For the next') + '<div class="pchips" id="sv-n" role="group" aria-label="' + esc(T('For the next')) + '">' + howFar.map(function (c) {
+          return '<button type="button" class="pchip' + (c[0] === chosen ? ' on' : '') + '" aria-pressed="' + (c[0] === chosen) + '" data-act="rosters:svn" data-n="' + c[0] + '">' + esc(c[1]) + '</button>';
+        }).join('') + '</div><small id="sv-will" aria-live="polite"></small></div>'
       : '<p class="hint" style="margin-top:0">' + T('E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.') + '</p>' +
         '<label class="field req">' + T('Name') + '<input id="sp-name" list="sp-list" autocomplete="off" placeholder="' + esc(T('e.g. Good Friday')) + '"><datalist id="sp-list">' + specials.map(function (x) { return '<option value="' + esc(x.name) + '">' + esc((x.date ? H.fmt(Serving.specialDate(x.name, H.today()), true) + ' · ' : '') + (x.used || x.when)) + '</option>'; }).join('') + '</datalist></label>' +
         '<div class="two"><label class="field req">' + T('Date') + '<input type="date" id="sp-date" min="' + H.today() + '"></label><label class="field req">' + T('Time') + '<input type="time" id="sp-time" value="' + esc((sl[0] || {}).time || '09:00') + '"></label></div>' +
@@ -920,6 +925,7 @@
         }).join('') + '</div></details>';
     H.modal(H.dialogHead(T('Add services')) + '<div class="dlg-body"><div class="seg" role="group" style="margin-bottom:14px">' + tab('weekly', T('Every week')) + tab('special', T('A special service')) + '</div>' + body + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:' + (special ? 'addspecial' : 'addsvc') + '">' + (special ? T('Add special service') : T('Add these services')) + '</button></div>', T('Add services'));
+    var slot = document.getElementById('sv-slot'); if (slot) { slot.addEventListener('change', willAdd); willAdd(); }
     var sn = document.getElementById('sp-name'), sd = document.getElementById('sp-date');
     if (sn && sd) sn.addEventListener('input', function () {
       var d = Serving.specialDate(sn.value.trim(), H.today()); if (d) sd.value = d;   // a suggestion fills in its date
@@ -947,15 +953,41 @@
     S.put('services', x, 'Changed the ' + s.name + ' service on ' + s.date + ': ' + time + (venue ? ', ' + venue : ''));
     state.preview = null; H.closeModal(); H.render(); H.toast(T('Saved'));
   }
+  /** The open roster's dates (GettingStarted.openRosters): what Rosters, Make a roster and Add services go by. */
+  function datesData() { return { today: H.today(), draftsOn: draftsOn(), services: S.list('services'), rosterPeriods: periods(), blockOf: S.rosterBlock }; }
+  /** The last day "To the end of …" reaches: of the open roster that still wants dates (else the last open one), or of the next roster
+   *  when that is longer than a month; '' when there is neither. */
+  function rosterEnd() {
+    var d = datesData(), open = GettingStarted.openRosters(d), t = GettingStarted.datesShort(d) || open[open.length - 1];
+    if (t) return t.to;
+    var next = R.nextRoster(config(), H.today());
+    return next && next.months.length > 1 ? next.to : '';
+  }
+  /** What "Add these services" would add, as the window stands: the service chosen and the dates on its day that don't have it yet. */
+  function weeklyPlan() {
+    var x = Serving.slots(S.settings()).filter(function (y) { return y.id === document.getElementById('sv-slot').value; })[0]; if (!x) return null;
+    var on = document.querySelector('#sv-n .pchip.on'), n = on ? on.dataset.n : '8', end = n === 'end' ? rosterEnd() : '';
+    var d = LeaveCore.parse(H.today()), dates = []; while (d.getDay() !== (x.day || 0)) d = LeaveCore.addDays(d, 1);
+    for (var i = 0; ; i++) {
+      var iso = LeaveCore.iso(LeaveCore.addDays(d, i * 7));
+      if (n === 'end' ? iso > end : i >= +n) break;
+      if (!S.find('services', function (s) { return s.date === iso && Serving.slotOf(s) === x.id; }).length) dates.push(iso);
+    }
+    return { slot: x, dates: dates };
+  }
+  /** The line under the chips. */
+  function willAdd() {
+    var p = weeklyPlan(), el = document.getElementById('sv-will'); if (!p || !el) return;
+    var n = p.dates.length;
+    el.textContent = !n ? T('Every date is already there.')
+      : TN('Adds {n} {service} service, on {first}.', 'Adds {n} {service} services, from {first} to {last}.', n,
+        { service: T(DAYS[p.slot.day || 0]) + ' ' + p.slot.label, first: H.fmt(p.dates[0], true), last: H.fmt(p.dates[n - 1], true) });
+  }
   function addWeekly() {
     if (!setsDates()) return;
-    var x = Serving.slots(S.settings()).filter(function (y) { return y.id === document.getElementById('sv-slot').value; })[0]; if (!x) return;
-    var day = x.day || 0, n = +document.getElementById('sv-n').value, d = LeaveCore.parse(H.today()); while (d.getDay() !== day) d = LeaveCore.addDays(d, 1);
-    var added = 0;
-    for (var i = 0; i < n; i++) {
-      var iso = LeaveCore.iso(LeaveCore.addDays(d, i * 7));
-      if (!S.find('services', function (s) { return s.date === iso && Serving.slotOf(s) === x.id; }).length) { S.put('services', { date: iso, time: x.time, name: weeklyName(x.label, x.venue), slot: x.id, venue: x.venue || '' }); added++; }
-    }
+    var p = weeklyPlan(); if (!p) return;
+    var x = p.slot, added = p.dates.length;
+    p.dates.forEach(function (iso) { S.put('services', { date: iso, time: x.time, name: weeklyName(x.label, x.venue), slot: x.id, venue: x.venue || '' }); });
     S.audit('Added ' + added + ' services', 'services'); H.closeModal(); H.render(); H.toast(TN('{n} service added', '{n} services added', added));
   }
   function addSpecial() {
@@ -1208,6 +1240,9 @@
     var stage = stageHead(ym, view.svcs), st = R.periodState(periods(), ym), lines = '';
     // The roster's own coming services, and whatever else is in view (as "Please check" always covered)
     var ids = view.ids.concat(S.list('services').filter(function (x) { return x.date >= t && !R.isCancelled(x) && here.indexOf(R.monthOf(x.date)) >= 0 && view.ids.indexOf(x.id) < 0; }).map(function (x) { return x.id; }));
+    // Weeks of the open roster with no service at all: they can't be filled until the dates are added
+    var short = setsDates() && GettingStarted.datesShort(datesData());
+    if (short) lines += '<li class="ro-line" data-line="nodates"><span class="grow"><b>' + esc(T('No services yet after {date}', { date: H.fmt(short.until) })) + '</b></span><button class="btn small" data-act="rosters:adddates">' + T('Add services') + '</button></li>';
     var gaps = emptyPlaces(ed, here);
     if (gaps.n) lines += goLine('empty', 'data-act="rosters:tochip" data-s="' + esc(gaps.first.serviceId) + '" data-p="' + esc(gaps.first.positionId) + '"', esc(TN('{n} position has nobody yet', '{n} positions have nobody yet', gaps.n)));
     var away = awayLines(ym); lines += away.html;
@@ -1630,11 +1665,13 @@
     prepare: function () {
       return mkGo('<button type="button" class="btn primary small" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button>');
     },
-    services: function () {
-      var soon = upcoming(), s = soon[0];
+    services: function (d) {
+      var soon = upcoming(), s = soon[0], short = s && GettingStarted.datesShort(d);
       if (!s) return mkP(T('No service dates yet.')) + mkP(T('Each service has a name, a day, a time and a venue.'), 'hint') +
         mkGo('<button type="button" class="btn primary small" data-act="rosters:adddates">' + T('Add services') + '</button>' + mkLink('rosters/dates', T('Service dates')));
-      return mkP(esc(TN('{n} service coming', '{n} services coming', soon.length))) +
+      return (short ? mkP(esc(T('Dates until {date} only', { date: H.fmt(short.until, true) }))) +
+        mkGo('<button type="button" class="btn primary small" data-act="rosters:adddates">' + T('Add services') + '</button>') : '') +
+        mkP(esc(TN('{n} service coming', '{n} services coming', soon.length))) +
         mkP(esc([H.fmt(s.date, true), s.time, s.name, s.venue && s.name.indexOf(s.venue) < 0 ? s.venue : ''].filter(Boolean).join(' · ')), 'muted small') + mkGo(mkLink('rosters/dates', T('Service dates')));
     },
     departments: function () {
@@ -3317,6 +3354,10 @@
       cancelsvc: function (el) { cancelDialog(el.dataset.s); },
       cancelsave: cancelSave,
       adddates: function (el) { if (setsDates()) addDatesDialog(el.dataset.k || 'weekly'); },
+      svn: function (el) {
+        [].forEach.call(el.parentNode.children, function (b) { b.classList.toggle('on', b === el); b.setAttribute('aria-pressed', b === el); });
+        willAdd();
+      },
       addsvc: addWeekly,
       addspecial: addSpecial,
       editdate: function (el) { editDateDialog(el.dataset.s); },

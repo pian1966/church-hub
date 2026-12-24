@@ -64,12 +64,13 @@ GitHub emails you. The run's last lines say why:
   was sent and nothing is lost.
 - **Gmail takes no more email from this account for now:** the account reached Gmail's own limit. The robot stops for that day and carries on the next. People in
   the batch it was busy with are on the email's card as not sent.
-- **Gmail turned away 5 emails in a row:** often Gmail does not want the attachment or the text. Those five people are on the email's card as not sent;
-  everyone else still waits, and the next run goes on with them. Look at the email under **Sent**. If something in it is wrong, tap **Stop sending** before the
-  next run and write it again.
-- **An email was set aside:** Gmail had turned away five emails in a row, and at the next run it turned away the next five as well. The robot stopped that
-  email, and emails written later go on as usual. There is one red cross for it, not one at every run. Look at the email under **Sent**: often it is the
-  attachment, or a link in the text. Write it again without what Gmail does not want.
+- **Gmail turned away 5 emails in a row:** often Gmail does not want the attachment or the text; sometimes it is a fault at Gmail that passes. Those five
+  people are on the email's card as not sent; everyone else still waits, and the next run goes on with them. Look at the email under **Sent**. If something in
+  it is wrong, tap **Stop sending** before the next run and write it again.
+- **An email was set aside:** Gmail had turned away five emails in a row, and at the next run it turned away the next five as well, for good each time. (When
+  Gmail only says "try again later", the email is not set aside: it waits for the next run.) The robot stopped that email, and emails written later go on as
+  usual. There is one red cross for it, not one at every run. Look at the email under **Sent**: often it is the attachment, or a link in the text. Write it
+  again without what Gmail does not want.
 - **Gmail refused the church office's copy:** that Roster coordinator's email waits. Check **Settings → Templates → Church email address**. If the address is
   right, Gmail may not take the attachment. Every run has a red cross until it is put right or the email is stopped.
 - **Trouble with the database:** usually the day's free allowance is used up. The next run carries on.

@@ -22,7 +22,8 @@
  * blocks, for example): the run stops, red. Only those five are in fail; the rest of that list rests (MailOut.restList: the list stays, and the
  * send says who in it was tried) and goes with the next run. When that next run has the send's first five turned away again, with none accepted, the
  * send is set aside (MailOut.setAside: 'stopped', '!away' in fail, its lists stay, those five are not marked), the run is red and goes on with
- * the next send. Gmail refuses everything: the rest of that list goes to fail and the run
+ * the next send. Only refusals that are final count for that: when one of the five was "try again later" (passing, below), the send rests again,
+ * however many runs it lasts, and that run doesn't count as the first of the two. Gmail refuses everything: the rest of that list goes to fail and the run
  * ends; when it was the account's limit (not the sign-in, or a connection that broke twice in a row), the day counts as full, so later runs today leave the rest alone.
  *
  * The repository is public, and so is this log: counts only. Never a subject, a name, a record number, an address, a key or a link.
@@ -69,6 +70,16 @@ function gmailStop(e) {
   if (code === 421) return 'line';   // busy, or a fault at Gmail: it closes the connection
   if (!code && /^(ECONNECTION|ETIMEDOUT|ESOCKET|EDNS|ETLS|EPROTOCOL|ECONNRESET|ECONNREFUSED)$/.test(String(x.code || ''))) return 'line';
   return '';
+}
+/** Did Gmail itself say "try again later" about this one email (its answer begins with 4)? Asked only when gmailStop says ''. */
+function passing(e) { const x = e || {}; return /^4/.test(String(x.responseCode || x.response || '')); }
+/** What a send that rests keeps in cur, among the ids of those tried: LATER when it rests because of such an answer. Nobody's id begins with '!'. */
+const LATER = '!later';
+function restsForLater(send) { return JSON.parse(send.cur)[1].indexOf(LATER) >= 0; }
+/** MailOut.restList's fields, with that mark or, when this time all five were final, without the one of an earlier run. */
+function markLater(fields, later) {
+  const cur = JSON.parse(fields.cur); cur[1] = cur[1].filter(i => i !== LATER).concat(later ? [LATER] : []);
+  return Object.assign(fields, { cur: JSON.stringify(cur) });
 }
 /** The attachment as nodemailer wants it. Its name and kind were typed or chosen by a person: one line, no folders, a plain kind. */
 function attachment(file, content) {
@@ -147,12 +158,16 @@ async function readFile(send) {
 /** A Roster coordinator's send whose copy hasn't gone ('waiting'), at a church with no usable office address: it waits. */
 function waitsForOffice(ctx, send) { return MailOut.hers(send) && send.status === 'waiting' && !ask('copy', send, ctx.church, words(send.lang)); }
 
+/** No email turned away in a row (away), and so none of them with "try again later" (later). */
+function afresh(ctx) { ctx.away = 0; ctx.later = false; }
+
 /** Everything this run may do with one send. ctx.end is set when the whole run must stop. */
 async function work(ctx, first, c) {
   const id = first.id;
   let files = null, copied = false, turnedDown = 0;
-  let again = ask('rests', first);   // it rested, and nothing of it has gone in this run yet
-  if (again) ctx.away = 0;           // its five are its own, not an earlier send's
+  const rested = ask('rests', first);
+  let again = rested && !restsForLater(first);   // it rested because of final refusals, and nothing of it has gone in this run yet
+  if (rested) afresh(ctx);                       // its five are its own, not an earlier send's
   const lists = await all(at(id) + '/to'), have = lists.map(l => ({ id: l.id, n: ask('undone', first, l.id, lines(l)).length }));
   ctx.left[id] = have;
   while (!ctx.end) {
@@ -196,7 +211,7 @@ async function work(ctx, first, c) {
     // The church office's copy, before the send is marked as begun (see 5 at the top). Counted first, so that nothing goes that can't be counted
     if (copy) {
       await countToday(ctx, 1);
-      try { await deliver(copy, ctx.fromName, files); copied = true; c.copies++; ctx.away = 0; }
+      try { await deliver(copy, ctx.fromName, files); copied = true; c.copies++; afresh(ctx); }
       catch (e) { const g = gmailStop(e); ctx.end = g === 'line' ? 'now' : g; if (!g) c.noCopy++; else await full(ctx); return; }   // not without the copy: the send stays as it is
       await wait(PACE);
     }
@@ -216,11 +231,12 @@ async function work(ctx, first, c) {
       let mail = null;
       if (!ctx.end) { try { mail = MailOut.address(p.e) ? MailOut.message(send, p, T, ctx.church) : null; } catch (e) { mail = null; } }
       if (!mail) { no.push(p.i); continue; }   // no stop key, no link, or Gmail has stopped answering
-      try { await deliver(mail, ctx.fromName, files); n++; broke = 0; ctx.away = 0; again = false; }
+      try { await deliver(mail, ctx.fromName, files); n++; broke = 0; afresh(ctx); again = false; }
       catch (e) {
         const g = gmailStop(e); no.push(p.i); broke = g === 'line' ? broke + 1 : 0; ctx.end = g !== 'line' ? g : broke > 1 ? 'now' : '';
         if (g === 'line') lost.push(p);
-        if (!g && ++ctx.away >= AWAY) ctx.end = again ? 'aside' : 'away';
+        if (!g && passing(e)) ctx.later = true;
+        if (!g && ++ctx.away >= AWAY) ctx.end = again && !ctx.later ? 'aside' : 'away';
       }
       if (!ctx.end) await wait(PACE);
     }
@@ -228,11 +244,11 @@ async function work(ctx, first, c) {
       let ours = false;
       await settle(ctx, send, next.list, s => { const w = MailOut.setAside(s, next.list, lost, ctx.today); ours = w.status === 'stopped'; return w; }, 0, true);
       if (ours) c.aside++;
-      c.failed += lost.length; ctx.left[id] = []; ctx.end = ''; ctx.away = 0; await wait(PACE); return;
+      c.failed += lost.length; ctx.left[id] = []; ctx.end = ''; afresh(ctx); await wait(PACE); return;
     }
     if (tried.length < people.ok.length) {   // five turned away, and there are others in this list: it stays, for them
       c.sent += n; c.failed += tried.length - n;
-      await settle(ctx, send, next.list, s => MailOut.restList(s, next.list, tried, no, ctx.today), n, true);
+      await settle(ctx, send, next.list, s => markLater(MailOut.restList(s, next.list, tried, no, ctx.today), ctx.later), n, true);
       entry.n = todo.length - tried.length; return;
     }
     const add = ctx.end === 'day' ? Math.max(n, MailOut.leftToday(ctx.day, ctx.settings, ctx.today)) : n;
@@ -251,7 +267,7 @@ async function main() {
   }
   if (!process.env.ROBOT_EMAIL || !process.env.ROBOT_PASSWORD) { log('The robot has no Church & Trellis sign-in yet (ROBOT_EMAIL, ROBOT_PASSWORD) – see docs/GROUP-EMAIL.md.'); return; }
   const now = new Date(process.env.NOW ? +process.env.NOW : Date.now()), two = (x) => String(x).padStart(2, '0');
-  const ctx = { until: Date.now() + MINUTES * 6e4, today: now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate()), end: '', away: 0, left: {} };   // TZ: the church's day
+  const ctx = { until: Date.now() + MINUTES * 6e4, today: now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate()), end: '', away: 0, later: false, left: {} };   // TZ: the church's day
   await signIn();
   let sends;
   try { sends = await queryIn('mailOut', 'status', ['waiting', 'sending']); }
@@ -308,4 +324,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { log('Robot error: ' + safe(e)); process.exit(1); });
-module.exports = { churchId, linksWork, gmailStop, attachment };
+module.exports = { churchId, linksWork, gmailStop, passing, attachment };

@@ -272,6 +272,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(cover && cover.roster === 'cover' && JSON.stringify(cover.to) === '["p11"]' && cover.body === '' && cover.title === '' && cover.fromId === 'robot' && /^[0-9T:.Z+-]+$/.test(cover.createdAt),
       'and the person now asked gets the robot’s note in Messages (no words of its own)');
     ok(doc('serveSwaps/tnHal').status === 'needed' && JSON.stringify(doc('messages/needed_tnHal').to.slice().sort()) === '["p08","p09"]', 'after three, it stops as needed: the team’s leaders and the roster team are told');
+    ok(cover._at === TIME && doc('messages/needed_tnHal')._at === TIME, 'both messages carry the database’s own time (_at), so Administrators’ and Pastors’ devices, which ask only for what changed, get them at once');
     ok(!doc('turnReminders/tnGone') && doc('turnReminders/tnRecent'), 'notes of services more than 30 days ago are deleted, newer ones kept');
     const st = doc('robotStatus/reminders');
     ok(st && st.sentMail === 3 && st.sentSms === 2 && st.failed === 0 && st.noCopy === 1 && st.smsLeft === 3 && st.chainsMoved === 2, 'records the counts (and only counts) for Church health');

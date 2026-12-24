@@ -6,8 +6,9 @@
  * comes out at about 218,000; every refused version above 259,000).
  * tests/access.test.js does not count from that old figure any more but from the last TRUE one (rules-room-4, 24 Dec 2026): TRUE_AT below, the
  * tokens and the bytes (form V1) that the last "Publish database rules" run on main printed as "true compiled size". figure() adds 6.0 bytes
- * for each token more than that, or takes 4.7 off for each token fewer (both the cautious end of what has been measured), and the test keeps
- * it at or under 247,000. EVERY pull request that changes firestore.rules sets TRUE_AT from the last such run on main (docs/RULES-AUTOPUBLISH.md).
+ * for each token more than that, or takes 4.7 off for each token fewer (the Architect's cautious rates), and the test keeps it at or under
+ * 247,000. They are rates for ordinary rule text: dots and brackets are tokens here but weigh almost nothing once compiled, so rules-room-4
+ * itself saved 17 bytes for each token (about 33 for each place where nd() or nowMs() took the longer words' place). EVERY pull request that changes firestore.rules sets TRUE_AT from the last such run on main (docs/RULES-AUTOPUBLISH.md).
  * The Rules lab, which reads the true size of the pull request's own rules, stays the judge.
  *
  *   node tools/rules-size.mjs [file]                 tokens, the estimate and the test's figure (default: firestore.rules)

@@ -7301,6 +7301,38 @@ I18n.add('st', {
     "The built-in plan": "Moralo o kentsweng kahare",   // needs a fluent speaker
     "For Other, fill in all three boxes. The link must start with http and hold {passage}.": "Bakeng sa Tse ding, tlatsa mabokose ohle a mararo. Lehokela le tshwanetse ho qala ka http mme le be le {passage}.",   // needs a fluent speaker
     "order of service, programme, bulletin, sermon, readings, liturgy": "tatelano ya tshebeletso, lenaneo, thero, dipalo tsa Lengolo",   // needs a fluent speaker
+    "Templates": "Dithempleiti",   // needs a fluent speaker
+    "What it takes and the documents to read": "Se hlokehang le ditokomane tse balwang",   // needs a fluent speaker
+    "Certificate, membership form, letters, notices and emails": "Setifikeiti, foromo ya botho, mangolo, ditsebiso le di-email",   // needs a fluent speaker
+    "Certificate of membership": "Setifikeiti sa botho",   // needs a fluent speaker
+    "Printed for a new member, with their name and the date they were accepted.": "Se hatisetswa setho se setjha, se na le lebitso la sona le letsatsi leo se amohetsweng ka lona.",   // needs a fluent speaker
+    "Change the wording": "Fetola mantswe",   // needs a fluent speaker
+    "Membership form": "Foromo ya botho",   // needs a fluent speaker
+    "The declaration and the declaration of loyalty that people agree to when they apply.": "Phatlalatso le phatlalatso ya botshepehi tseo batho ba dumellanang le tsona ha ba etsa kopo.",   // needs a fluent speaker
+    "With a declaration of loyalty": "Ho na le phatlalatso ya botshepehi",   // needs a fluent speaker
+    "No declaration of loyalty": "Ha ho phatlalatso ya botshepehi",   // needs a fluent speaker
+    "What it takes": "Se hlokehang",   // needs a fluent speaker
+    "Documents to read": "Ditokomane tse balwang",   // needs a fluent speaker
+    "Membership renewal letter": "Lengolo la ho ntjhafatsa botho",   // needs a fluent speaker
+    "The yearly letter asking members to renew.": "Lengolo la selemo le selemo le kopang ditho ho ntjhafatsa.",   // needs a fluent speaker
+    "Weekly notices": "Ditsebiso tsa beke",   // needs a fluent speaker
+    "The title, headings and words that stay the same each week.": "Sehlooho, dihlotshwana le mantswe a dulang a tshwana beke e nngwe le e nngwe.",   // needs a fluent speaker
+    "The size of each badge and how they sit on the page.": "Boholo ba beje ka nngwe le kamoo di dulang leqepheng.",   // needs a fluent speaker
+    "{church} becomes your church’s name.": "{church} e fetoha lebitso la kereke ya hao.",   // needs a fluent speaker
+    "Leave it empty if your church does not ask for one.": "E tlohele e se na letho haeba kereke ya hao e sa e kope.",   // needs a fluent speaker
+    "Signature line {n}": "Mola wa tshaeno {n}",   // needs a fluent speaker
+    "Wording": "Mantswe",   // needs a fluent speaker
+    "{name}, {date} and {church} are filled in for each person.": "{name}, {date} le {church} di tlatswa bakeng sa motho ka mong.",   // needs a fluent speaker
+    "Letter": "Lengolo",   // needs a fluent speaker
+    "{firstName}, {year} and {church} are filled in for each person.": "{firstName}, {year} le {church} di tlatswa bakeng sa motho ka mong.",   // needs a fluent speaker
+    "{date} becomes the date of the notices.": "{date} e fetoha letsatsi la ditsebiso.",   // needs a fluent speaker
+    "Words above": "Mantswe a kahodimo",   // needs a fluent speaker
+    "Headings, one on each line": "Dihlooho, se le seng molaong o mong le o mong",   // needs a fluent speaker
+    "Words below": "Mantswe a katlase",   // needs a fluent speaker
+    "Please give a heading and the wording.": "Ka kopo, fana ka sehlooho le mantswe.",   // needs a fluent speaker
+    "Please give a subject and the letter.": "Ka kopo, fana ka sehlooho le lengolo.",   // needs a fluent speaker
+    "Please give a title and at least one heading.": "Ka kopo, fana ka sehlooho le sehlotshwana se le seng bonyane.",   // needs a fluent speaker
+    "The words people agree to when they apply are kept with the church’s other templates.": "Mantswe ao batho ba dumellanang le ona ha ba etsa kopo a bolokwa mmoho le dithempleiti tse ding tsa kereke.",   // needs a fluent speaker
 },
 
 });

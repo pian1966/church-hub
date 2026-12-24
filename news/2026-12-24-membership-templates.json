@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin"],
+  "app": "settings",
+  "btn": ["Settings", "Templates"],
+  "text": {
+    "en": "<b>Settings → Templates</b> holds the certificate of membership, the words on the membership form, the renewal letter, the weekly notices and the emails in one place.",
+    "af": "<b>Instellings → Sjablone</b> hou die sertifikaat van lidmaatskap, die woorde op die lidmaatskapvorm, die hernuwingsbrief, die weeklikse kennisgewings en die e-posse op een plek.",
+    "zu": "<b>Izilungiselelo → Izifanekiso</b> igcina isitifiketi sobulungu, amagama asefomini lobulungu, incwadi yokuvuselela, izaziso zamasonto onke nama-imeyili endaweni eyodwa.",
+    "xh": "<b>Iisetingi → Iitemplate</b> igcina isatifikethi sobulungu, amazwi akwifomu yobulungu, ileta yokuhlaziya, izaziso zeveki nee-imeyile kwindawo enye.",
+    "st": "<b>Disetting → Dithempleiti</b> e boloka setifikeiti sa botho, mantswe a foromo ya botho, lengolo la ho ntjhafatsa, ditsebiso tsa beke le di-email sebakeng se le seng."
+  }
+}

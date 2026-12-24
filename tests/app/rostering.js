@@ -1598,11 +1598,21 @@ module.exports = async function (ctx) {
   await finish(f);
 
   // A big month: each place is a save of its own, so the app says it is saving until they are all there
-  f = await phone(fillChurch({ '2031-01': 'draft' }, d => { d['positions/door'].needed = 4; ['v1', 'v2'].forEach(id => { d['people/' + id] = { firstName: id, lastName: 'Tester', category: 'Church Partner', active: true }; d['skills/' + id] = { personId: id, positionId: 'door', frequency: 'weekly', times: [] }; }); })); await onRoster(f);
+  const bigMonth = d => { d['positions/door'].needed = 4; ['v1', 'v2'].forEach(id => { d['people/' + id] = { firstName: id, lastName: 'Tester', category: 'Church Partner', active: true }; d['skills/' + id] = { personId: id, positionId: 'door', frequency: 'weekly', times: [] }; }); };
+  f = await phone(fillChurch({ '2031-01': 'draft' }, bigMonth)); await onRoster(f);
   await f.page.click(FILL); await f.page.waitForSelector('.ro-filled'); await f.page.click(KEEP);
   check(await f.page.waitForSelector('#busy:not([hidden])', { timeout: 4000 }).then(h => h.textContent()).then(t => /Saving/.test(t) && /keep this page open/.test(t), () => false), 'a big month: Saving, and to keep the page open');
   await f.settle(); got = await on(f);
   check(Object.keys(got).sort().join() === both(JAN) && Object.values(got).every(n => n === 4) && /32 places filled\. Nobody is told until you publish\./.test(await f.page.textContent('.toast')), '…and then all 32 places are saved (' + Object.values(got).join() + ')');
+  await finish(f);
+  // Enter twice on Keep these: the grey page stops taps, not keys, and the button keeps the cursor
+  f = await phone(fillChurch({ '2031-01': 'draft' }, bigMonth)); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await f.page.evaluate(() => { const put = Store.put; Store.put = function () { Store.put = put; throw new Error('made up by the test: the first save fails'); }; });
+  await f.page.focus(KEEP); await f.page.keyboard.press('Enter'); await f.page.waitForFunction(() => /Something went wrong/.test((document.querySelector('.toast') || { textContent: '' }).textContent)); await f.settle();
+  check(!Object.keys(await on(f)).length && !!(await f.page.$(KEEP)), 'a big month whose saving fails: nothing is saved, and Keep these is still there');
+  for (let i = f.errs.length - 1; i >= 0; i--) if (/made up by the test/.test(f.errs[i])) f.errs.splice(i, 1);   // the app writes the failure in the browser's log, as it should
+  await f.page.focus(KEEP); await Promise.all([f.page.keyboard.press('Enter'), f.page.keyboard.press('Enter')]); await f.settle(); await f.page.waitForTimeout(300); await f.settle(); got = await on(f);
+  check(Object.keys(got).sort().join() === both(JAN) && Object.values(got).every(n => n === 4), '…it can be tried again, and Enter twice saves each place once (' + Object.values(got).join() + ')');
   await finish(f);
 
   // One week at a time
@@ -1659,6 +1669,40 @@ module.exports = async function (ctx) {
   f = await phone(fillChurch({ '2031-01': 'draft' })); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
   await f.page.evaluate(() => { window.__fake.docs['rosterPeriods/2031-01'].state = 'published'; window.__fake.redeliver(); });
   check(await f.page.waitForFunction(l => (document.querySelector('.ro-filled') || { textContent: '' }).textContent.startsWith(l), LIVE, { timeout: 4000 }).then(() => true, () => false), 'published elsewhere meanwhile: the bar warns before Keep these');
+  await finish(f);
+  // … also when the page is not redrawn, because a window is open or the cursor is in a box: the first tap on Keep these only shows the warning
+  const elsewhere = async (s, months) => {
+    await s.page.evaluate(ms => { ms.forEach(m => { window.__fake.docs['rosterPeriods/' + m].state = 'published'; }); window.__fake.redeliver(); }, months);
+    await s.page.waitForFunction(ms => ms.every(m => (Store.get('rosterPeriods', m) || {}).state === 'published'), months); await s.page.waitForTimeout(500);
+  };
+  const warnedFirst = async (s, places, live, what, again) => {   // again: the bar was already warning, about another month
+    if (!again) check((await words(s, '.ro-filled')).includes('Nobody is told until you publish.'), what + ': the page was not redrawn, so the bar is still the old one');
+    await s.page.click(KEEP); await s.settle();
+    const bar = (await s.page.$('.ro-filled')) ? await words(s, '.ro-filled') : '(no bar)', n = Object.keys(await on(s)).length;
+    check(n === 0 && bar.startsWith(LIVE) && !bar.includes('Nobody is told until you publish.'), what + ': one tap on Keep these writes nothing, and the bar now starts with the warning (' + n + ' dates written; ' + bar.slice(0, 90) + ')');
+    check((await words(s, '.toast')) === LIVE, '…and the pop-up says so too, so the tap is not lost');
+    if (await s.page.$(KEEP)) await s.page.click(KEEP); await s.settle();
+    const d = await s.docsNow(), as = Object.keys(d).filter(k => k.startsWith('assignments/')).map(k => d[k]);
+    check(as.length === places && as.filter(a => a.state === 'published').length === live && !(await s.page.$('.ro-filled')), what + ': the next tap saves (' + as.length + ' places, ' + as.filter(a => a.state === 'published').length + ' published)');
+  };
+  f = await phone(fillChurch({ '2031-01': 'draft' })); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await f.page.click('.matrix .chip.auto'); await f.page.waitForSelector('#modal .overlay'); await elsewhere(f, ['2031-01']);
+  await f.page.click('#modal [data-act="hub:close"]'); await f.page.waitForSelector('#modal .overlay', { state: 'detached' });
+  await warnedFirst(f, 8, 8, 'published while a suggestion’s window was open');
+  await finish(f);
+  f = await phone(fillChurch({ '2031-01': 'draft' })); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await f.page.focus('#ro-date'); await elsewhere(f, ['2031-01']);
+  await warnedFirst(f, 8, 8, 'published while the cursor was in Go to a date');
+  await finish(f);
+  f = await phone(fillChurch({ '2031-01': 'draft', '2031-02': 'draft', '2031-03': 'draft' }, quarterly)); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await f.page.focus('#ro-date'); await elsewhere(f, ['2031-02']);
+  await warnedFirst(f, 13, 4, 'only February of the quarter published meanwhile');
+  await finish(f);
+  // … and a further month published after the warning about the first one
+  f = await phone(fillChurch({ '2031-01': 'draft', '2031-02': 'draft', '2031-03': 'draft' }, quarterly)); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await elsewhere(f, ['2031-02']); check((await words(f, '.ro-filled')).startsWith(LIVE), 'February of the quarter published: the page is redrawn, with the warning');
+  await f.page.focus('#ro-date'); await elsewhere(f, ['2031-01']);
+  await warnedFirst(f, 13, 12, 'January published too, after the warning about February', true);
   await finish(f);
 
   // 390px in English, isiXhosa and Sesotho

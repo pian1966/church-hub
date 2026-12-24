@@ -248,6 +248,8 @@
   }
   /** Do any of these suggestions go on a published date? Asked each time the page is drawn, as someone else may publish meanwhile. */
   function goesLive(p) { return p.assignments.some(function (a) { return !held(a); }); }
+  /** The published months among them, so that Keep these knows whether each one was there when the warning was last drawn. */
+  function liveMonths(p) { return p.assignments.filter(function (a) { return !held(a); }).map(monthOfTurn).filter(function (m, i, all) { return all.indexOf(m) === i; }); }
   /** "23 places filled in January 2027", "… in the week of Sun 3 Jan", "… , Sun 27 Dec to Sun 3 Jan". */
   function filledIn(p) {
     var n = filled(p.assignments), about = p.about, days = p.ids.map(function (id) { return (S.get('services', id) || {}).date; }).filter(Boolean).sort();
@@ -1709,6 +1711,7 @@
       sug.forEach(function (a) { if (over[a.personId]) flagged[a.personId] = true; });
       var nFlag = Object.keys(flagged).length, cfLines = ConflictsUI.suggestLines(state.preview), tmLines = TeamsUI.suggestLines(state.preview);
       var dropped = Object.keys(state.preview.dropped).length, about = state.preview.about, live = goesLive(state.preview);
+      state.preview.warned = liveMonths(state.preview);   // the published months the person has been warned about: Keep these looks again
       var skip = about.scope === 'week' && !sug.length ? nextWeek(about.months, about.week) : '';   // nobody for this week: the way on to the next
       html += '<div class="note info ro-filled">' + (live ? '<p class="ro-live">' + T('This roster is already published. Volunteers will see the change at once.') + '</p>' : '') +
         headline(sug, missing(state.preview.gaps) + dropped, filledIn(state.preview)) + (sug.length && !live ? '<p class="ro-told">' + T('Nobody is told until you publish.') + '</p>' : '') +
@@ -3170,9 +3173,12 @@
         H.closeModal(); H.render(); H.toast(T('Nobody was told'));
       },
       /** Everything in the preview, also what is off the screen. A whole month is well over a hundred places: the app says it is saving and to
-       *  keep the page open, as each place is a save of its own. */
+       *  keep the page open, as each place is a save of its own. The page isn't redrawn while a window is open or the cursor is in a box, so
+       *  someone else may have published these dates unseen: then the first tap only shows the warning, also when only a further month
+       *  of them was published since the last one. */
       keep: function () {
-        var p = state.preview; if (!p) return;
+        var p = state.preview; if (!p || p.saving) return;   // saving: Enter pressed again while a whole month is being saved
+        if (liveMonths(p).some(function (m) { return (p.warned || []).indexOf(m) < 0; })) { H.render(); H.toast(T('This roster is already published. Volunteers will see the change at once.')); return; }
         var save = function () {
           var kept = p.assignments.map(function (a) { return S.put('assignments', keepTurn(a, a.source || 'auto')); }), about = p.about, more = '';
           S.audit('Kept ' + p.assignments.length + (p.emergency ? ' emergency' : '') + ' roster suggestions', 'assignments');
@@ -3183,7 +3189,7 @@
           }
           H.render(); return keptLine(filled(kept), asked, r) + more;
         }, said = '';
-        if (p.assignments.length > 30) H.busy(T('Saving…'), function () { said = save(); }).then(function () { H.toast(said); }, function () {}); else H.toast(save());
+        if (p.assignments.length > 30) { p.saving = true; H.busy(T('Saving…'), function () { said = save(); }).then(function () { H.toast(said); }, function () { p.saving = false; }); } else H.toast(save());
       },
       discard: function () { state.preview = null; H.render(); },
       print: function () { if (canPrint()) printDialog(); },

@@ -19,7 +19,7 @@ module.exports = async function (ctx) {
   check(t.includes('Viewing as') && (await s.page.textContent('.viewas')).includes('Church Partner access') && !(await s.page.$('nav a[href="#/settings"]')) && !(await s.page.$('nav a[href="#/import"]')), 'as a Church Partner: a banner says so, and Settings and Import are gone');
   check(await s.page.evaluate(() => !Hub.can('*') && !Hub.can('people.basic') && !Store.list('consents').some(c => c.personId !== 'p01') && !Store.list('serveOffers').some(o => o.personId !== 'p01')), 'only what a Member may load is loaded (not other people’s consents or offers to serve)');
   await s.go('people'); check(!(await s.page.$('a[href="#/people/search"]')), 'no Advanced search as a Member');
-  await s.page.evaluate(() => Store.setSettings({ churchName: 'Changed while viewing' }, 'x')); await s.settle();
+  await s.page.evaluate(() => { Store.setSettings({ churchName: 'Changed while viewing' }, 'x'); }); await s.settle();
   docs = await s.docsNow();
   check((await s.page.textContent('#toast')).includes('nothing is saved') && docs['settings/church'].churchName !== 'Changed while viewing', 'nothing can be saved while viewing as someone else');
   await s.page.click('.viewas [data-act="hub:viewas"][data-r="admin"]'); await s.page.waitForSelector('.viewas', { state: 'detached' }); await s.settle();

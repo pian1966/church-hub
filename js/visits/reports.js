@@ -62,9 +62,12 @@ var VisitsReports = (function () {
   function prepare() {
     if (R.busy) return; R.busy = true; var ym = month(), today = P.day(), es = S.list('care') || [], needs = S.list('careNeeds') || [], round = S.get('careRounds', ym);
     var ms = Visits.measures(es, needs, round, ym, today, st(), isMinister);
-    Promise.all([S.careGet('careTally/' + ym), S.careGet('careMonth/' + ym), S.careGet('careStats/' + ym)]).then(function (r) {
-      var tally = r[0] || { n: {}, by: {} }, was = r[1], wasStats = r[2], inMonth = function (d) { return String(d || '').slice(0, 7) === ym; };
-      var extra = { joined: es.filter(function (e) { return inMonth(e.since); }).length, left: es.filter(function (e) { return e.open === false && inMonth(e.closedAt); }).length,
+    // The month's counts, and the people whose care ended in it (this phone holds only open entries). Not to be read: refused, and nothing is prepared
+    S.careMonthCounts(ym).then(function (r) {
+      var tally = r.tally || { n: {}, by: {} }, was = r.was, wasStats = r.wasStats, inMonth = function (d) { return String(d || '').slice(0, 7) === ym; }, gone = {};
+      r.ended.forEach(function (e) { gone[e.id] = 1; });
+      var here = es.filter(function (e) { return !gone[e.id]; });   // everyone once: someone who came on the list and left it in the same month counts in both
+      var extra = { joined: here.concat(r.ended).filter(function (e) { return inMonth(e.since); }).length, left: r.ended.length,
         help: needs.filter(function (n) { return n.done && inMonth(n.doneOn || n.by); }).length, housebound: es.filter(function (e) { return e.open && e.level === 4; }).length, visitors: Object.keys(tally.by || {}).length };
       var stats = Visits.statsOf(ym, ms, tally, extra);
       var names = es.filter(function (e) { return e.open && (e.level === 1 || e.level === 2); }).map(function (e) { return { id: e.id, level: e.level, name: P.nameOf(e.id, e) }; });

@@ -1160,8 +1160,11 @@
       },
       // Switched on: everyone's copy of an address that this app may keep is made now (Store.careTick), not at the next 15-minute tick
       careremind: function (el) {
-        var on = el.dataset.v === 'on', p = Promise.resolve(S.setSettings({ careRemindOn: on }, 'Pastoral care: careRemindOn changed'));   // setSettings returns nothing
-        remindDone(p); if (on) p.then(function () { try { S.careTick(I18n.get()); } catch (e) { console.error('care reminders', e); } }, function () {});
+        var on = el.dataset.v === 'on';   // "Saved" only once it is; refused, the store has said so and the switch shows its true state again
+        S.setSettings({ careRemindOn: on }, 'Pastoral care: careRemindOn changed').then(function () {
+          H.render(); H.toast(T('Saved'));
+          if (on) try { S.careTick(I18n.get()); } catch (e) { console.error('care reminders', e); }
+        }, function () { H.render(); });
       },
       remindtoggle: function (el) { var on = el.dataset.v === 'on', p = S.setReminders({ remindOn: on }); remindDone(p); if (on) p.then(function () { try { S.remindTick(I18n.get()); } catch (e) { console.error('reminders', e); } }, function () {}); },   // switched on: the robot's copies are made now, not at the next 15-minute tick
       remindsave: function () { var f = remindRead(); if (remindTry(f, 'rm-err')) remindDone(S.setReminders(f)); },

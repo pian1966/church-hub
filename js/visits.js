@@ -486,6 +486,8 @@ var Visits = (function () {
     });
     return rows;
   }
+  /** A round nobody is on and nobody has ticked: the only kind that may be made again in its month (Store.roundMake). */
+  function roundEmpty(r) { return !!r && !Object.keys(r.rows || {}).length && !Object.keys(r.done || {}).length; }
   /** A map pin for "area only": about a kilometre out, the same each time. */
   function fuzz(lat, lng) { return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 }; }
   /** What is past its date (section 10). entries: every entry this phone knows (open ones too, so their visits are kept); visits: visits
@@ -544,7 +546,7 @@ var Visits = (function () {
     item: item, parseItem: parseItem, schedule: schedule, churchSchedule: churchSchedule, ownSchedule: ownSchedule, remindersFor: remindersFor,
     robotWork: robotWork, sentence: sentence, sentKey: sentKey, robotDue: robotDue, visitWeek: visitWeek, flagTo: flagTo, concernCheckDue: concernCheckDue, concernNotices: concernNotices,
     measures: measures, statsOf: statsOf, council: council, yearly: yearly, household: household, recount: recount, lastFix: lastFix, notVisited: notVisited, coverage: coverage,
-    roundWeek: roundWeek, roundFor: roundFor, fuzz: fuzz, sweep: sweep, cutoffs: cutoffs, healthLines: healthLines
+    roundWeek: roundWeek, roundFor: roundFor, roundEmpty: roundEmpty, fuzz: fuzz, sweep: sweep, cutoffs: cutoffs, healthLines: healthLines
   };
 })();
 if (typeof module !== 'undefined') module.exports = Visits;

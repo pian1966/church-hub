@@ -6144,6 +6144,10 @@ I18n.add('st', {
     "{n} reminder by email or SMS could not be sent at the last run": "Kgopotso e le {n} ka imeile kapa SMS e ne e sa kgonehe ho romelwa ha roboti e qetela ho sebetsa",
     "{n} reminders by email or SMS could not be sent at the last run": "Dikgopotso tse {n} ka imeile kapa SMS di ne di sa kgonehe ho romelwa ha roboti e qetela ho sebetsa",
     "{n} person’s reminder address is missing or out of date": "Aterese ya kgopotso ya motho e le {n} ha e yo kapa e sa le ya kgale",
+    "{n} pastoral care reminder could not be sent at the last run": "Kgopotso e {n} ya tlhokomelo ya boruti ha e a kgona ho romelwa mosebetsing wa ho qetela",   // needs a fluent speaker
+    "{n} pastoral care reminders could not be sent at the last run": "Dikgopotso tse {n} tsa tlhokomelo ya boruti ha di a kgona ho romelwa mosebetsing wa ho qetela",   // needs a fluent speaker
+    "{n} person who helps with pastoral care has a reminder address that is missing or out of date": "Motho e {n} ya thusang ka tlhokomelo ya boruti, aterese ya hae ya kgopotso ha e yo kapa e sa le ya kgale",   // needs a fluent speaker
+    "{n} people who help with pastoral care have a reminder address that is missing or out of date": "Batho ba {n} ba thusang ka tlhokomelo ya boruti, diaterese tsa bona tsa kgopotso ha di yo kapa e sa le tsa kgale",   // needs a fluent speaker
     "{n} people’s reminder addresses are missing or out of date": "Diaterese tsa dikgopotso tsa batho ba {n} ha di yo kapa di sa le tsa kgale",
     "Only {n} SMS reminder is left this month": "Ho setse kgopotso e le {n} feela ya SMS kgweding ena",
     "Only {n} SMS reminders are left this month": "Ho setse dikgopotso tse {n} feela tsa SMS kgweding ena",
@@ -6709,6 +6713,7 @@ I18n.add('st', {
     "Removed. {n} people on the care list were there: their entries now say Not listed.": "E tlositswe. Batho ba {n} ba lethathamong la tlhokomelo ba ne ba le teng moo: ho ngolwang ha bona jwale ho re Ha ho lethathamong.",
     "{name} is already on the care list.": "{name} o se a le lethathamong la tlhokomelo.",
     "The referral is linked to their entry.": "Tlhahiso e hokahane le ho ngolwa ha bona.",
+    "The month’s counts could not be read, so no summary was prepared. Please try again when you are online.": "Dipalo tsa kgwedi ha di a kgona ho balwa, kahoo ha ho kakaretso e lokisitsweng. Ka kopo leka hape ha o le inthaneteng.",   // needs a fluent speaker
     "Church & Trellis could not check the care list just now. Nothing was saved. Please try again when you are back online.": "Church & Trellis e ne e sa kgone ho hlahloba lethathamo la tlhokomelo hona jwale. Ha ho letho le bolokilweng. Ka kopo leka hape ha o khutlile inthaneteng.",
     "{name} is already on the care list, not changed.": "{name} o se a le lethathamong la tlhokomelo, ha ho a fetolwa letho.",
     "{names} are already on the care list, not changed.": "{names} ba se ba le lethathamong la tlhokomelo, ha ho a fetolwa letho.",

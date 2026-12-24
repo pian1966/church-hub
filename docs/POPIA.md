@@ -1060,6 +1060,9 @@ The screens come in later steps; this section says what the data layer keeps and
   Seriously ill list's small record (`careIll`, 0.156.3): so that the church office and the Care Group leaders know who is seriously ill,
   and where, and can see that they are being visited; kept only while the person is on the list, with no history of it, never in Version
   history; nothing new is logged.
+  When the monthly summary is prepared, the phone of a pastor or the coordinator asks for the entries whose care ended in that month (they
+  may read them already), only to count them: nothing of them is shown or kept with the summary. Church health (Administrators) shows two
+  counts from the reminder robot, never who.
 - **Basis for health information: consent** (section 27), recorded on the entry: who agreed (the person, or next of kin when they cannot),
   when, and who asked. Until consent is recorded the entry is seen only by the pastors, the pastoral care coordinator and deputy, and the
   named visitor who goes to ask; the caring group's leaders, the secretary and every Care Group leader see nothing of it (the rules check

@@ -65,6 +65,7 @@
       if (certs.length) out.push({ text: TN('{n} new Church Partner still to receive their certificate', '{n} new Church Partners still to receive their certificate', certs.length), href: certs.length === 1 ? '#/people/applications/' + certs[0].id : '#/people/applications' });
       if (badges.length) out.push({ text: TN('{n} name badge to print', '{n} name badges to print', badges.length), href: '#/people/badges' });
       if (P.welcomeTodo) out = out.concat(P.welcomeTodo());
+      out = out.concat(P.renewalTodo());   // January: send the membership renewal reminder (js/people/renewal.js)
       var asked = P.changesToCheck();
       if (asked.length) out.push({ text: TN('{n} change to family details to check', '{n} changes to family details to check', asked.length), href: '#/people/changes' });
       var noMarital = all ? S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.maritalStatus; }) : [];
@@ -126,9 +127,11 @@
       if (p[0] === 'applications') return P.renderApps(p[1]);
       if (p[0] === 'badges') return P.renderBadges(p[1]);
       if (p[0] === 'welcome') return P.renderWelcome();
-      return renderList();
+      if (p[0] === 'renewal') return P.renderRenewal();
+      return P.renewalLink(renderList());
     },
     after: function () {
+      P.renewalAfter();   // Membership renewal: the dates go across to "Partnership last updated"
       var fq = document.getElementById('fm-q');
       if (fq) fq.addEventListener('input', H.pause(function () { var f0 = document.getElementById('fm-q'); if (!f0) return; state.fq = f0.value; var pos = f0.selectionStart; H.render(); var n = document.getElementById('fm-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 350));
       var st = document.getElementById('pp-stats');

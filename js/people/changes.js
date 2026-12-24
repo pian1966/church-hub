@@ -4,6 +4,7 @@
  * waiting  – the person asked; nothing on their record has changed yet.
  * checked  – an Administrator made the changes to marital status and anniversary, and still has to add or link
  *            the spouse and children in the household (People → Households). "Done" removes the request.
+ * A record whose id starts with del_ is something else: the person asked for their information to be deleted (js/my-privacy.js).
  * declined – the Administrator didn't make the changes, with a short reply; the person presses OK to clear it. */
 (function (P) {
   'use strict';
@@ -11,9 +12,11 @@
   var MARITAL = P.MARITAL, WEDDING = P.WEDDING;
   function keyDate() { return P.keyDate.apply(this, arguments); }
 
+  /** A request to be deleted is kept in the same list (js/my-privacy.js), and is never one about family details. */
+  function toDelete(c) { return /^del_/.test(c.id || ''); }
   function canCheck() { return H.can('people.changes'); }
-  function mine() { var u = H.user(); return u ? S.find('detailChanges', function (c) { return c.personId === u.id; })[0] || null : null; }
-  function open() { return canCheck() ? S.find('detailChanges', function (c) { return c.status === 'waiting' || c.status === 'checked'; }) : []; }
+  function mine() { var u = H.user(); return u ? S.find('detailChanges', function (c) { return c.personId === u.id && !toDelete(c); })[0] || null : null; }
+  function open() { return canCheck() ? S.find('detailChanges', function (c) { return !toDelete(c) && (c.status === 'waiting' || c.status === 'checked'); }) : []; }
   function lines(s) { return String(s || '').split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean); }
 
   /** Me → My details: what they asked for and where it stands, under "Kept by the church office". */

@@ -64,7 +64,7 @@ module.exports = async function (ctx) {
   /* ---------- what a device remembers of the lists (step reads-keep-memory): kept on a used-up day, 14 days, and for each person ----------
    * The device here keeps its database and its own copy from one page load to the next (sessionStorage). mode says how the database answers
    * the next opening: '' as usual; 'refused' every read refused for the day's allowance; 'copy, then refused' the same, but each list first
-   * answers from the device's copy, as Firestore does; 'copy only' it can't be reached at all. only: which lists that is about (a RegExp). */
+   * answers from the device's copy, as Firestore does; 'denied' the same, but refused by the rules; 'copy only' it can't be reached at all. only: which lists that is about (a RegExp). */
   const LISTS = ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills', 'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away'];
   const HOUR = 3600, DAY = 86400e3, BIG = ['people', 'details', 'families', 'skills', 'consents', 'directory'], KEY = 'church_hub_sync:demo-church-hub:';
   // Every record with a change time, two minutes apart (older the further down), so that "changed since" is really only the newest
@@ -84,7 +84,7 @@ module.exports = async function (ctx) {
       const skew = +sessionStorage.getItem('__skew') || 0, now = Date.now; if (skew) Date.now = () => now.call(Date) + skew;
       const mode = sessionStorage.getItem('__mode') || '', only = new RegExp(sessionStorage.getItem('__only') || '.');
       const Q = firebase.firestore().collection('x').constructor.prototype, D = firebase.firestore().doc('x/y').constructor.prototype;
-      const no = () => Object.assign(new Error('Quota exceeded'), { code: 'resource-exhausted' }), hit = name => !!mode && only.test(name);
+      const no = () => mode === 'denied' ? Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }) : Object.assign(new Error('Quota exceeded'), { code: 'resource-exhausted' }), hit = name => !!mode && only.test(name);
       const notes = window.__notes = [];   // each question "what was deleted since…": the place, from when, how many notes came
       // __between: what happens in the database after the public place has answered and before the other places are asked (once):
       // { drop: a record deleted now, with its note in `place`; later: [a note, how many seconds newer] in another place }
@@ -466,9 +466,9 @@ module.exports = async function (ctx) {
     d = await device(email, timed(seedDocs())); await d.leave(); await d.open({ fresh: 1 });
     const l = await d.listening(), docs = await d.s.docsNow(), full = n => Object.keys(docs).some(k => k.startsWith(n + '/') && k.split('/').length === 2);
     const asked = await d.asked(), whole = [...new Set(asked.filter(x => LISTS.includes(x.list) && !x.since && !x.part).map(x => x.list))].filter(full)
-      .filter(n => places > 1 || !['directory', 'names', 'assignments'].includes(n));   // a member's directory, and a department leader's turns, are asked for in another way (extras in js/store.js): not part of this
+      .filter(n => places > 1 || n !== 'assignments');   // everyone's scheduled positions, for a member, are asked for in another way (extras in js/store.js): not part of this
     const still = whole.filter(n => l.some(x => x.list === n && !x.since && !x.part)), since = whole.filter(n => l.filter(x => x.list === n && x.since && !x.part).length === 1);
-    check(whole.length >= (places === 1 ? 3 : 8) && !still.length && since.length === whole.length, who + ': ' + whole.length + ' lists were downloaded whole; now each is listened to only for what changes' + (still.length ? ' – not: ' + still : ''));
+    check(whole.length >= (places === 1 ? 5 : 8) && (places > 1 || ['directory', 'names'].every(n => whole.includes(n))) && !still.length && since.length === whole.length, who + ': ' + whole.length + ' lists were downloaded whole; now each is listened to only for what changes' + (still.length ? ' – not: ' + still : ''));
     check(PLACES.map(p => l.filter(x => x.list === p && x.since).length).join() === [1, places > 1 ? 1 : 0, places > 2 ? 1 : 0].join(), '… and what is deleted is listened to, in each place this person may read (' + places + ') and no other');
     const wrong = await d.page.evaluate(([w, db]) => w.filter(n => n !== 'messages' && n !== 'groups' && Store.list(n).length < Object.keys(db).filter(k => k.startsWith(n + '/') && k.split('/').length === 2).length), [whole.filter(n => ['people', 'families', 'skills', 'services', 'teams', 'positions'].includes(n)), docs]);
     check(!wrong.length, '… with every record still there' + (wrong.length ? ' – not: ' + wrong : ''));
@@ -643,4 +643,139 @@ module.exports = async function (ctx) {
     check(Math.abs(full.said - full.wake) <= 12, '… and About → Speed check counts it so (' + full.said + ')');
     await finish(d.s);
   }
+
+  /* ---------- the church directory and the names on members' phones (step reads-members-directory) ----------
+   * People with Basic access are asked for these two lists once their own record and the settings are known (extras in js/store.js). They are
+   * opened and followed like every other list, and somebody who was taken out of the directory is never shown from the device's copy. */
+  const TIM = 'tim.jacobs@example.com', LISTED = 'p18';   // LISTED: someone in the directory (and the names) of the made-up church
+  const church = f => { const x = timed(seedDocs()); if (f) f(x); return x; };
+  const attendee = can => church(x => { x['people/p14'].category = 'Attender'; if (can) x['settings/church'].attendeeCan = can; });
+  /** Count from now on, on every page of this device, how often the screens could have shown this person. */
+  const watch = async (d, id) => { await d.page.evaluate(x => sessionStorage.setItem('__never', x), id);
+    await d.page.addInitScript(() => { const id = sessionStorage.getItem('__never'); window.__shown = 0; window.__looks = 0; if (id) setInterval(() => { try { window.__looks++; if (Store.list('people').some(p => p.id === id)) window.__shown++; } catch (e) { /* not started yet */ } }, 1); }); };
+  const shown = d => d.page.evaluate(() => [window.__shown, window.__looks]);
+  /** Someone withdraws their consent on another device, while this one is away: both entries go, with their notes; this device's copy keeps them. */
+  const withdraw = (d, id, only) => d.elsewhere((db, copy, x, at) => { x[1].forEach(l => { delete db[l + '/' + x[0]]; db['gone/' + l + '~' + x[0]] = { c: l, id: x[0], _at: at(0) }; }); }, [id, only || ['directory', 'names']]);
+  /** These refusals, and no others, are what this check is about: the rest is left for finish() to find. */
+  const expected = (d, re) => d.page.evaluate(x => { const F = window.__fake; F.denied = F.denied.filter(y => !new RegExp(x).test(y)); }, re.source);
+  const inCopy = (d, id) => d.page.evaluate(k => !!JSON.parse(sessionStorage.getItem('__copy'))[k], 'directory/' + id);
+
+  console.log('Download only what changed – the church directory on a Church Partner’s phone:');
+  d = await device(TIM, church()); await d.leave(); await d.open({ fresh: 1 });
+  check(await d.how('directory') === 'whole' && await d.how('names') === 'whole' && !!(await has(d, 'people', LISTED)), 'the first opening downloads the directory and the names in full');
+  const HELD = await d.page.evaluate(() => { const F = window.__fake.docs; return ['directory/', 'names/'].map(l => Object.keys(F).filter(k => k.startsWith(l)).length); });
+  await d.leave(); await withdraw(d, LISTED); await watch(d, LISTED);
+  await d.elsewhere((db, copy, x, at) => { db['directory/p10'] = Object.assign({}, db['directory/p10'], { mobile: '0820001111', _at: at(0) }); });
+  const kept0 = await inCopy(d, LISTED); await d.open();
+  check(await d.how('directory') === 'since' && await d.how('names') === 'since', 'the second opening asks both lists only for what changed since');
+  { const [n, looks] = await shown(d); check(kept0 && n === 0 && looks > 20 && !(await has(d, 'people', LISTED)), 'someone who withdrew their consent meanwhile is gone, and was not shown for a moment (' + looks + ' looks), though the device’s copy still holds them'); }
+  check((await has(d, 'people', 'p10')).mobile === '0820001111', 'an entry changed meanwhile arrives');
+  { const l = await d.page.evaluate(() => Store.stats().reads.lists); check(l.directory === HELD[0] - 1 && l.names === HELD[1] - 1, 'and nothing else is missing (' + l.directory + ' in the directory, ' + l.names + ' names)'); }
+  await d.leave({ ['directory/' + LISTED]: church()['directory/' + LISTED], ['names/' + LISTED]: church()['names/' + LISTED] }); await d.open();
+  check(await d.how('directory') === 'since' && (await shown(d))[0] === 0, 'at the opening after that they stay away');
+  check(await d.notes() <= 3, '… and the notes are not read again and again (' + await d.notes() + ')');
+  // …while the page is open
+  { const p = await d.page.evaluate(() => Object.keys(window.__fake.docs).filter(k => k.startsWith('directory/') && k !== 'directory/p14').pop().slice(10)); const was = !!(await has(d, 'people', p));
+    await d.now((db, id, at) => { ['directory', 'names'].forEach(l => { delete db[l + '/' + id]; db['gone/' + l + '~' + id] = { c: l, id, _at: at(0) }; }); }, p);
+    check(was && !(await has(d, 'people', p)), 'someone who withdraws while this page is open leaves it at once');
+    await d.now((db, id, at) => { db['directory/' + id] = { firstName: 'Back', lastName: 'Again', _at: at(-1) }; }, p);
+    check((await has(d, 'people', p) || {}).firstName === 'Back', '… and is there again when they agree again'); }
+  // The copy can't be trusted, or its answer comes first: nobody is shown from it
+  await d.leave(); { const x = await d.page.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem('__db'))).filter(k => k.startsWith('directory/')).length); await d.elsewhere((db, copy) => { Object.keys(copy).filter(k => k.startsWith('directory/')).slice(3).forEach(k => delete copy[k]); }); await d.open();
+    check(await d.how('directory') === 'whole' && (await d.page.evaluate(() => Store.stats().reads.lists.directory)) === x, 'a copy with entries missing: the directory is downloaded in full'); }
+  await d.leave(); const second = await d.page.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem('__db'))).filter(k => k.startsWith('directory/') && k !== 'directory/p14')[0].slice(10));
+  await withdraw(d, second); await watch(d, second);
+  await d.open({ skew: 15 * DAY, mode: 'copy only', only: '^(directory|names)$' });
+  check(await d.how('directory') === 'whole' && (await shown(d))[0] === 0 && (await d.page.evaluate(() => Store.list('people').length)) === 1, 'the full download after 14 days: the copy’s answer is not shown while the database’s is on its way (someone in it may have withdrawn)');
+  await d.page.evaluate(() => window.dispatchEvent(new Event('offline'))); await d.page.waitForTimeout(400);
+  check((await d.page.evaluate(() => Store.list('people').length)) > 5, '… until the connection goes: then what the device has is shown, as at an opening without one');
+  await d.leave(); await d.page.evaluate(() => sessionStorage.setItem('__slow', '^(directory|names)$')); await d.open({ skew: 15 * DAY }); await d.page.evaluate(() => sessionStorage.removeItem('__slow'));
+  { const n = await d.page.evaluate(() => Store.list('people').length); await d.page.evaluate(() => window.__fake.confirm()); await d.s.settle(); await d.page.waitForTimeout(350);
+    check(n === 1 && (await d.page.evaluate(() => Store.list('people').length)) > 5 && (await shown(d))[0] === 0, '… and is shown as soon as the database says that it holds the same'); }
+  await d.leave(); await d.open({ skew: 15 * DAY + 3600e3 }); check(await d.how('directory') === 'since' && await d.how('names') === 'since', '… which counts as the full download');
+  // The allowance used up: what this device has is shown, without those it knows are gone; and the memory stays
+  await d.leave(); { const before = JSON.stringify((await d.remembered(TIM)).directory); await d.open({ skew: 15 * DAY + 7200e3, mode: 'copy, then refused', only: '^(gone|goneStaff|goneOffice|directory|names)$' });
+    check((await d.page.evaluate(() => Store.list('people').length)) > 5 && (await shown(d))[0] === 0, 'a day the allowance is used up: the directory is shown from the copy, without the person who is gone');
+    await d.leave(); check(JSON.stringify((await d.remembered(TIM)).directory) === before, '… and what the device remembers of it stays'); }
+  d.quiet(); await finish(d.s);
+
+  // The mark: only the directory was behind (its answer came only from the copy); the other lists of its place moved on
+  d = await device(TIM, church()); await d.leave(); await d.open(); await d.leave(); await d.open({ mode: 'copy only', only: '^directory$' });
+  await d.leave(); await withdraw(d, LISTED); await d.open({ mode: 'copy only', only: '^directory$' });
+  check(!(await has(d, 'people', LISTED)), 'the directory answers only from the copy: someone the notes say is gone is not in it');
+  await d.leave({ ['directory/' + LISTED]: church()['directory/' + LISTED] }); { const m = await marks(d, TIM); check(m.directory < m.names, '… its mark stays behind the others’'); }
+  await watch(d, LISTED); await d.open(); check((await shown(d))[0] === 0 && !(await has(d, 'people', LISTED)) && !!(await has(d, 'people', 'p10')), '… and at the next opening they are not shown for a moment either'); await finish(d.s);
+
+  console.log('Download only what changed – attendees, “View as” and a shared computer:');
+  d = await device(TIM, attendee()); await d.leave(); await d.open({ fresh: 1 });
+  check(await d.how('directory') === '' && await d.how('names') === 'whole' && (await has(d, 'people', LISTED) || {}).nameOnly === true, 'an attendee without the directory tick never asks for the directory; they see the names, as before');
+  await d.leave(); await d.open(); check(await d.how('directory') === '' && await d.how('names') === 'since' && (await has(d, 'people', LISTED) || {}).nameOnly === true, '… the next opening is the same, with only the names that changed asked for'); await finish(d.s);
+  d = await device(TIM, attendee([])); await d.leave(); await d.open();
+  check(await d.how('directory') === '' && await d.how('names') === '' && (await d.page.evaluate(() => Store.list('people').length)) === 1, 'an attendee who may see neither asks for neither'); await finish(d.s);
+  // The tick is taken away, while the page is open and between two openings
+  d = await device(TIM, attendee(['directory', 'names'])); await d.leave(); await d.open();
+  check(await d.how('directory') === 'since' && !!(await has(d, 'people', LISTED)), 'an attendee with the tick: only what changed');
+  await d.now((db, x) => { db['settings/church'] = Object.assign({}, db['settings/church'], { attendeeCan: [] }); });
+  check((await d.page.evaluate(() => Store.list('people').length)) === 1, 'the tick is taken away while the page is open: nobody else is shown any more');
+  await d.leave(); check(!(await d.remembered(TIM)).directory && !(await d.remembered(TIM)).names, '… and the device forgets both lists');
+  await d.open(); check(await d.how('directory') === '' && (await d.page.evaluate(() => Store.list('people').length)) === 1, '… at the next opening too');
+  await d.now((db, x) => { db['settings/church'] = Object.assign({}, db['settings/church'], { attendeeCan: ['directory', 'names'] }); });
+  check(await d.how('directory') === 'whole' && !!(await has(d, 'people', LISTED)), 'given again: the whole list'); await d.leave();
+  await d.elsewhere(db => { db['settings/church'].attendeeCan = []; }); await watch(d, LISTED); await d.open();
+  check((await shown(d))[0] === 0 && await d.how('directory') === '', 'taken away between two openings: nothing of the copy is shown');
+  await finish(d.s);
+  // Settings on this phone say yes, the rules say no (the settings it has are a moment old): refused, quietly, and nothing of the copy stays
+  d = await device(TIM, attendee(['directory', 'names'])); await d.leave();
+  for (const [first, o] of [['with only what changed', {}], ['with the whole list', { fresh: 1 }]]) {
+    await d.open(); await d.leave(); await watch(d, LISTED); await d.open(Object.assign({ mode: 'denied', only: '^(directory|names)$' }, o));
+    const n = (await d.asked()).filter(x => x.list === 'directory').length;
+    check((await d.page.evaluate(() => Store.list('people').length)) === 1 && (!o.fresh || (await shown(d))[0] === 0) && !(await d.page.evaluate(() => Store.quotaView())), 'an attendee the rules refuse, asking ' + first + ': they see only themselves, and are told nothing (asked ' + n + ' times)');
+    await d.leave(); check(!(await d.remembered(TIM)).directory && !(await d.remembered(TIM)).names, '… and the device forgets both lists'); }
+  await finish(d.s);
+  // An attendee's own "no": their phone holds no directory, and their entry must leave everyone's copy
+  d = await device(TIM, attendee()); await d.leave(); await d.open();   // (at the very first opening their app has just saved the entry itself)
+  await d.page.evaluate(() => { const old = Store.list('consents').find(c => c.personId === 'p14' && c.purpose === 'Church directory' && c.given && !c.withdrawnAt), day = new Date().toISOString().slice(0, 10);
+    if (old) Store.put('consents', Object.assign(JSON.parse(JSON.stringify(old)), { withdrawnAt: day }));
+    Store.put('consents', { id: 'mine1', personId: 'p14', purpose: 'Church directory', given: false, date: day, method: 'Changed in the app', recordedBy: 'Tim Jacobs', guardianId: '' }); });
+  await d.s.settle(); { const db = await d.s.docsNow(); check(!!church()['directory/p14'] && !db['directory/p14'] && !!db['gone/directory~p14'], 'an attendee withdraws their consent on a phone that doesn’t hold the directory: their entry goes, with the note that takes it out of every other device’s copy'); }
+  await expected(d, /^(create goneStaff\/contacts~p14|delete contacts\/p14)( |$)/); await finish(d.s);   // (nothing of theirs was shared with the staff: there was nothing to take out)
+  // "View as" and a shared computer
+  d = await device(LINDA, church()); await d.leave(); await d.open();
+  { const from = (await d.asked()).length; await d.page.evaluate(() => Store.preview('member')); await d.s.settle(); await d.page.waitForTimeout(300);
+    check(await d.how('directory', from) === 'whole' && await d.how('names', from) === 'whole', '“View as” a member: both lists in full, as before'); } await finish(d.s);
+  d = await device(TIM, church()); await d.leave(); await d.page.evaluate(() => localStorage.setItem('church_hub_shared_computer', '1')); await d.open(); await d.leave(); await d.open();
+  check(await d.how('directory') === 'whole' && await d.how('names') === 'whole' && !(await d.listening()).some(x => x.since), 'a shared or public computer: both lists in full, every time'); await finish(d.s);
+
+  console.log('Download only what changed – the Rector’s days away, and a Midweek Group’s leader:');
+  { const P = roleOf('pastor'), pid = seedDocs()['roles/' + P].personId;
+    const off = () => d.page.evaluate(() => Store.leave().requests.map(r => r.id));
+    d = await device(P, church(x => { x['settings/church'].seniorPastorId = pid; for (let i = 0; i < 6; i++) x['away/made' + i] = { personId: 'p1' + i, from: '2030-01-01', to: '2030-01-02', _at: { seconds: Date.now() / 1000 - HOUR - i * 120 } }; }));
+    await d.leave(); await d.open(); check(await d.how('away') === 'since' && (await off()).includes('made3'), 'the Rector’s second opening asks everyone’s days away only for what changed');
+    await d.leave(); await d.elsewhere((db, copy, x, at) => { delete db['away/made3']; db['gone/away~made3'] = { c: 'away', id: 'made3', _at: at(0) }; }); await d.open();
+    check(await d.how('away') === 'since' && !(await off()).includes('made3') && (await off()).includes('made4'), '… and days away taken back meanwhile are gone'); await finish(d.s); }
+  for (const [who, email, want] of [['who isn’t on the staff', TIM, 'whole'], ['who is a Roster coordinator', roleOf('rosters'), 'since']]) {
+    const pid = seedDocs()['roles/' + email].personId;
+    d = await device(email, church(x => { x['careGroups/lifeT'] = { name: 'Tuesday', type: 'life', leaderIds: [pid], memberIds: [pid] }; x['lifeLeaders/all'] = { ids: [pid] }; x['pickNames/p15'] = { firstName: 'Clare', lastName: 'Jacobs', _at: { seconds: Date.now() / 1000 - HOUR } }; x['pickNames/p16'] = { firstName: 'Megan', lastName: 'Jacobs', _at: { seconds: Date.now() / 1000 - 2 * HOUR } }; }));
+    await d.leave(); await d.open(); check(await d.how('pickNames') === want && !(await d.listening()).some(x => x.list === 'goneStaff') === (want === 'whole'), 'a Midweek Group’s leader ' + who + ': every adult’s name ' + (want === 'whole' ? 'in full, as before (they may not read those deletion notes)' : 'only as it changed'));
+    await finish(d.s);
+  }
+
+  console.log('Photos – asked for once for each version:');
+  { const PIC = n => 'data:image/jpeg;base64,' + Buffer.from('photo ' + n).toString('base64'), withPhoto = () => church(x => { x['photos/' + LISTED] = { data: PIC(1), updatedAt: '2026-12-01 09:00' }; x['directory/' + LISTED].photo = 'v1'; x['people/' + LISTED].photo = 'v1'; });
+    const ask = (d, id) => d.page.evaluate(async x => { const a = await Store.photo(x); return [a, window.__fake.serverGets['photos/' + x] || 0]; }, id || LISTED);
+    d = await device(TIM, withPhoto()); await d.leave(); await d.open();
+    check((await ask(d)).join() === [PIC(1), 1].join(), 'the first time a photo is shown it is asked for from the database'); check((await ask(d))[1] === 1, '… not again in the same visit');
+    await d.leave(); await d.open(); check((await ask(d)).join() === [PIC(1), 0].join(), '… nor in the next visit: it comes from the device’s copy');
+    await d.leave(); await d.elsewhere((db, copy, x, at) => { db['photos/' + x[0]] = { data: x[1], updatedAt: '2026-12-24 09:00' }; db['directory/' + x[0]].photo = 'v2'; db['directory/' + x[0]]._at = at(0); }, [LISTED, PIC(2)]);
+    await d.open(); check((await ask(d)).join() === [PIC(2), 1].join(), 'a changed photo is asked for once more'); await d.leave(); await d.open(); check((await ask(d)).join() === [PIC(2), 0].join(), '… and then not again');
+    await d.page.evaluate(x => { window.__fake.noCache = new RegExp('^photos/' + x); }, LISTED); check((await ask(d)).join() === [PIC(2), 1].join(), 'the browser threw the copy away: the database is asked'); await d.page.evaluate(() => { window.__fake.noCache = null; });
+    const names = () => d.page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('church_hub_photos:') === 0).map(k => [k, localStorage.getItem(k)]));
+    check((await names()).length === 1 && (await names())[0][0].indexOf('church_hub_photos:demo-church-hub:' + TIM + ':p14:') === 0 && (await names())[0][1] === JSON.stringify({ [LISTED]: 'v2' }), 'the device keeps only whose photo and which version, for this church and this person');
+    // Out of the directory: this device still holds the photo, and never shows it from there
+    await d.now((db, id, at) => { delete db['directory/' + id]; db['gone/directory~' + id] = { c: 'directory', id, _at: at(0) }; }, LISTED);
+    const out = await ask(d); check(out[0] === '' && out[1] > 1, 'someone taken out of the directory: their photo is not taken from the device’s copy – the database is asked, and refuses');
+    await expected(d, new RegExp('^get photos/' + LISTED + '$'));
+    await d.page.evaluate(() => Store.live.signOut()); await d.page.waitForSelector('.signin-card h1'); check((await names()).length === 0, 'signing out removes it'); await finish(d.s);
+    d = await device(TIM, withPhoto()); await d.leave(); await d.page.evaluate(() => localStorage.setItem('church_hub_shared_computer', '1')); await d.open(); await ask(d); await d.leave(); await d.open();
+    check((await ask(d))[1] === 1 && (await names()).length === 0, 'a shared or public computer: asked for in every visit, and nothing kept'); await finish(d.s); }
 };

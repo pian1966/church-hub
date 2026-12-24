@@ -524,8 +524,24 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   change time (`startFull` → `goOver` → `listenSince`), once for each list. The whole list is let go only when the database has answered the
   new question, so no change can fall in between, the screens are not drawn again for it, and `fromServer` (`rosterSure`, `monthsSure`) never
   wavers. What stays whole: "View as", a shared computer, a list with nothing in it or with a record without `_at`, a list whose place of deletion notes this
-  page isn't told of, one whose new question fails, and the lists asked for later in `extras()` (a member's church directory, a
-  department leader's turns).
+  page isn't told of, one whose new question fails, and the scheduled positions asked for later in `extras()` (everyone's published ones for a member, a department leader's).
+- **The church directory and the names on members' phones** (24 Dec 2026, `reads-members-directory`). People with Basic access are asked for these
+  two only once their own record and the settings are known (`extras()`), and so are everyone's days away for the Rector and, for a Midweek
+  Group's leader, every adult's name (`LATER` in `js/store.js`). They are opened, followed and let go like the whole lists above (`startLater`),
+  each with its own remembered record (`directory`, `names`, `away:all`, `pickNames:lead`), and only when the person may read the place of their
+  deletion notes: a group's leader who isn't staff may not read `goneStaff`, so their `pickNames:lead` stays whole. Their notes are asked
+  for at the start, with everyone else's (`openGone`, `openSmall`). What is stricter for them, because an entry goes when somebody withdraws
+  consent:
+  - opened from the copy only when the database itself has said what was deleted, and the place is listened to; otherwise the whole list;
+  - when the whole list is asked for (every 14 days, or a copy that looks wrong), the copy's own answer is not shown while the database can be
+    reached (`holdCopy`): it waits for the database's answer, its refusal, or the connection going;
+  - refused, or not given any more (Settings → Attendees): the list leaves the page and the device's memory of it goes (`laterDrop`).
+- **A person's own "no" to the directory** is taken out also on a phone that doesn't hold these lists (`outUnseen`): an attendee isn't given the
+  directory, so their app used to find nothing to delete, and the entry stayed. It goes with its deletion note, or it would stay in other copies.
+- **Photos** are asked for once for each version, as book covers are: the device notes which version of whose photo it holds
+  (`church_hub_photos:<projectId>:<email>:<person>:<role>:<ticks>`; ids and versions only, wiped with the copy, never on a shared computer), and only for a
+  photo the database itself gave. The copy is used only when the record that gives this person the right to the photo carries that version
+  (`photoVersion`: for the staff the person's record, for others the directory entry or their own); otherwise the database is asked, and decides.
 - **Deletions while the page is open** (`listenGone`): each of the three places this person may read, when they have a whole list of its, is
   listened to from the look taken at the opening, less a minute; a note takes its record out of its list at once (`letGo`), unless it was saved
   again since or this device's own save of it is on its way. A list goes over only once its place's listener has answered. If that listener

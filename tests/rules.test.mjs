@@ -2146,6 +2146,13 @@ await t('deleted-record notes: only with a real delete, only list and id, read o
   await can(del(db.rosters, 'skills/sk-at'));                                // deleted with its note in one write
   await can(del(db.pastor, 'officeNotes/p14'));
   await can(del(db.rosters, 'teams/tm-at'));
+  // A person's own "no" to the directory on a phone that isn't given these lists (js/store.js outUnseen): their own entry with its note –
+  // an attendee too, who may read neither the directory nor the staff's notes – and never someone else's
+  await env.withSecurityRulesDisabled(async c => {
+    for (const l of ['directory', 'names', 'contacts']) await RAW.set.call(c.firestore().doc(l + '/p16'), l === 'contacts' ? { shareAddress: '1 Oak St' } : { firstName: 'Hope', lastName: 'Visitor', preferredName: '' });
+  });
+  for (const l of ['directory', 'names', 'contacts']) { await cannot(del(db.member, l + '/p16')); await can(del(db.attendee, l + '/p16')); }
+  await cannot(read(db.attendee, 'goneStaff/contacts~p16')); await can(read(db.rosters, 'goneStaff/contacts~p16'));
   await cannot(RAW.set.call(db.rosters.doc('gone/officeNotes~p14'), { c: 'officeNotes', id: 'p14', _at: stampNow() }));   // not in the public place
   // Who reads which place
   await can(read(db.attendee, 'gone/teams~tm-at')); await can(list(db.member.collection('gone')));

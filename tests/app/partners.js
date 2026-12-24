@@ -60,18 +60,59 @@ module.exports = async function (ctx) {
   check(/Approved on/.test(await s.text()) && await s.page.isVisible('[data-act="people:appprint"]'), 'the application shows who approved it, and can be printed');
   check(Object.values(docs).some(d => d && d.action && /Opened the partnership application of Jason Naidoo/.test(d.action)), 'opening an application (faith answers) is in the audit log');
   await s.go('people/applications');
-  await s.page.click('[data-act="people:appdecl"][data-k="reach"]');
-  check(/REACH South Africa/.test(await s.page.inputValue('#ap-decltext')), 'Administrators can choose the REACH South Africa declaration (or write their own)');
+  check(!(await s.page.$('#ap-decltext')) && await s.page.getAttribute('#ap-wording a', 'href') === '#/settings/emails', 'Partnership applications: the declaration is changed in Settings → Templates (a link, Change the wording)');
   await s.page.fill('.ap-dl[data-i="1"]', 'Statement of faith'); await s.page.fill('.ap-du[data-i="1"]', 'example.org/faith');
   await s.page.click('[data-act="people:appdocssave"]');
   check(/must start with https/.test(await s.page.textContent('#ap-docerr')), 'Documents to read: a link must be a web address');
-  await s.page.fill('.ap-du[data-i="1"]', 'https://example.org/faith'); await s.page.fill('#ap-loytext', '');
+  await s.page.fill('.ap-du[data-i="1"]', 'https://example.org/faith');
   await s.page.click('[data-act="people:appdocssave"]'); await s.settle();
-  for (let i = 0; i < 20; i++) { docs = await s.docsNow(); const x = docs['settings/church'].partnerApp || {}; if ((x.links || []).length === 2 && x.loyalty === '') break; await s.page.waitForTimeout(150); }   // wait for the save (it failed now and then)
+  for (let i = 0; i < 20; i++) { docs = await s.docsNow(); const x = docs['settings/church'].partnerApp || {}; if ((x.links || []).length === 2) break; await s.page.waitForTimeout(150); }   // wait for the save (it failed now and then)
   const pa = docs['settings/church'].partnerApp;
-  check(pa.links.length === 2 && pa.links[1].label === 'Statement of faith' && pa.loyalty === '', 'saved: the constitution and the statement of faith; no declaration of loyalty when left empty');
+  check(pa.links.length === 2 && pa.links[1].label === 'Statement of faith' && /Example Fellowship/.test(pa.loyalty), 'saved: the constitution and the statement of faith; the declaration of loyalty is left as it was');
   await s.go('settings/application');
-  check(await s.page.isVisible('#ap-docs') && await s.page.isVisible('#ap-decltext'), 'Settings → Membership application: the declaration, the documents to read and the declaration of loyalty');
+  check(await s.page.isVisible('#ap-docs') && await s.page.isVisible('#ap-wording a'), 'Settings → Membership application: the documents to read, and a link to the wording');
+
+  // Settings → Templates: each card saves and shows again
+  const saved = async (has) => { for (let i = 0; i < 20; i++) { docs = await s.docsNow(); if (has(docs['settings/church'])) return true; await s.page.waitForTimeout(150); } return false; };
+  const open = async k => { await s.page.click('[data-act="settings:tpl"][data-k="' + k + '"]'); await s.page.waitForSelector('#modal [data-act="settings:tplsave"]'); };
+  const save = async () => { await s.page.click('[data-act="settings:tplsave"]'); await s.settle(); };
+  await s.go('settings/emails');
+  check(await s.page.$$eval('#set-emails [id^="tpl-"]', c => c.map(x => x.id).join()) === 'tpl-certificate,tpl-form,tpl-renewal,tpl-notices,tpl-badges' && await s.page.isVisible('#em-sub-birthday') && await s.page.getAttribute('#tpl-badges a', 'href') === '#/people/badges/layout',
+    'Templates: certificate, membership form, renewal letter, weekly notices and the badge layout, with the emails below');
+  await open('form');
+  await s.page.click('[data-act="settings:tpldecl"][data-k="reach"]');
+  check(/REACH South Africa/.test(await s.page.inputValue('#tpl-decl')), 'Administrators can choose the REACH South Africa declaration (or write their own)');
+  await s.page.fill('#tpl-decl', 'I promise to take part in the life of {church}.'); await s.page.fill('#tpl-loyalty', ''); await save();
+  check(await saved(c => c.partnerApp.declaration === 'I promise to take part in the life of {church}.' && c.partnerApp.loyalty === '' && c.partnerApp.links.length === 2), 'Membership form: the declaration is saved, loyalty emptied, the links kept');
+  await open('form');
+  check(await s.page.inputValue('#tpl-decl') === 'I promise to take part in the life of {church}.', '… and shows again');
+  await s.page.click('#modal [data-act="hub:close"].btn');
+  await open('certificate');
+  check(/Sam Example/.test(await s.page.textContent('#tpl-prev .cert')) && /Certificate of membership/.test(await s.page.textContent('#tpl-prev h1')), 'the certificate preview shows the printed page with a made-up name');
+  await s.page.fill('#tpl-heading', 'Welcome to the family'); await s.page.fill('#tpl-text', '**{name}** joined {church} on {date}.'); await s.page.fill('#tpl-sig0', 'Rector'); await s.page.fill('#tpl-sig1', ''); await s.page.waitForTimeout(400);
+  check(await s.page.textContent('#tpl-prev b') === 'Sam Example' && await s.page.$$eval('#tpl-prev .cert-sigs p', p => p.map(x => x.textContent).join()) === 'Rector', '… and follows what is typed');
+  await save();
+  check(await saved(c => (c.templates || {}).certificate && c.templates.certificate.heading === 'Welcome to the family' && c.templates.certificate.signatures.length === 3), 'Certificate: saved in settings.templates');
+  await open('certificate');
+  check(await s.page.inputValue('#tpl-heading') === 'Welcome to the family', '… and shows again');
+  await s.page.click('#modal [data-act="hub:close"].btn');
+  await s.page.evaluate(() => { window.__printed = ''; window.print = () => { window.__printed = document.getElementById('print-only').className + '|' + document.getElementById('print-only').textContent; window.dispatchEvent(new Event('afterprint')); }; PeopleParts.printCertificate(Store.get('people', 'p10'), '2026-11-08'); });
+  await s.page.waitForFunction(() => window.__printed, null, { timeout: 4000 }).catch(() => {});
+  check(await s.page.evaluate(() => /^certificate\|.*Jason Naidoo joined .* on 8 Nov 2026\./.test(window.__printed)), 'PeopleParts.printCertificate prints it with the person’s name and the date accepted');
+  await open('renewal');
+  await s.page.fill('#tpl-subject', 'Renew for {year}'); await s.page.fill('#tpl-text', 'Dear {firstName}, please renew.'); await save();
+  check(await saved(c => (c.templates.renewal || {}).subject === 'Renew for {year}' && c.templates.certificate.heading === 'Welcome to the family') && /Renew for \{year\}/.test(await s.page.textContent('#tpl-renewal')), 'Renewal letter: saved and shown on its card, the certificate kept');
+  await open('notices');
+  await s.page.fill('#tpl-headings', 'Sunday\n\nPrayer'); await s.page.fill('#tpl-above', 'Dear all'); await save();
+  check(await saved(c => (c.templates.notices || {}).headings && c.templates.notices.headings.join() === 'Sunday,Prayer' && c.templates.notices.above === 'Dear all') && /Sunday/.test(await s.page.textContent('#tpl-notices')), 'Weekly notices: saved with its headings, and shown on its card');
+  await s.page.fill('#em-sub-birthday', 'Many happy returns from {churchName}'); await s.page.locator('#em-sub-birthday').blur(); await s.page.waitForTimeout(1500); await s.settle();
+  check(await saved(c => ((c.emailTemplates || {}).birthday || {}).subject === 'Many happy returns from {churchName}' && !!c.templates.renewal), 'the birthday email is still edited and saved as before');
+  await s.page.setViewportSize({ width: 390, height: 800 });
+  await open('certificate');
+  check(await s.page.evaluate(() => { const b = document.querySelector('#modal .dlg-body'); return b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth; }), 'the certificate window fits a phone (390px)');
+  await s.page.click('#modal [data-act="hub:close"].btn');
+  await s.page.setViewportSize({ width: 1280, height: 900 });
+  const seedForm = JSON.parse(JSON.stringify(docs));
   await s.go('settings/terminology'); await s.page.selectOption('#wd-service', 'Meeting');
   check(await s.page.inputValue('.wd-1[data-k="service"]') === 'Meeting' && await s.page.inputValue('.wd-2[data-k="service"]') === 'Meetings', 'Church Words: “Church Meetings” fills in Meeting / Meetings');
   await s.page.waitForTimeout(1200); await s.settle();
@@ -79,6 +120,12 @@ module.exports = async function (ctx) {
   await s.go('people/p/p10');
   check(/Coming to the church since/.test(await s.text()) && /2025/.test(await s.page.textContent('.kv')), 'his page shows when he started coming to the church');
   await finish(s);
+  // The form shows the changed declaration (Jason, as if not yet accepted)
+  for (const k of Object.keys(seedForm)) if (k.startsWith('partnerApps/')) delete seedForm[k];
+  seedForm['people/p10'].category = 'Attender';
+  s = await session('jason.naidoo@example.com', seedForm); await s.go('people/apply'); await s.page.waitForSelector('#app-form');
+  check(/I promise to take part in the life of /.test(await s.page.textContent('.decl')) && !(await s.page.$('#ap-loyal')), 'the form shows the changed declaration, and no declaration of loyalty when it is empty');
+  await s.close();
 
   console.log('Name badges:');
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('people');

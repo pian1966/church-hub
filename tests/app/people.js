@@ -346,6 +346,70 @@ module.exports = async function (ctx) {
   await finish(s);
 
 
+  console.log('Advanced search: saved searches:');
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('people/search');
+  const resultMenu = async () => { await s.page.click('#adv-result details.menu > summary'); await s.page.click('#adv-result [data-act="people:savesearch"]'); };
+  const hits = () => s.page.$$eval('.adv-table tbody a[href^="#/people/p/"]', as => as.map(a => a.getAttribute('href').split('/').pop()).sort().join());
+  const lists = async () => { await s.settle(); return (await s.docsNow())['settings/church'].smartLists || []; };
+  await s.page.fill('input.adv-v[data-i="0"]', 'Jacobs'); await s.page.click('[data-act="people:advrun"]');
+  await resultMenu();
+  check(!(await s.page.$('#ss-name')) && /can’t keep what is in “Name”/.test(await s.page.textContent('#ss-no')), 'a search with a typed name can’t be saved, and says why');
+  await s.page.click('.dlg-foot [data-act="hub:close"]');
+  await s.page.click('[data-act="people:advreset"]');
+  await s.page.selectOption('.adv-field[data-i="0"]', 'category'); await s.page.selectOption('.adv-v[data-i="0"]', 'Church Partner'); await s.page.click('[data-act="people:advrun"]');
+  const partners = await hits();
+  await resultMenu();
+  check(/Everyone who signs in could read this name\. Don’t put a person’s name in it\./.test(await s.page.textContent('#modal')) && await s.page.getAttribute('#ss-name', 'maxlength') === '60', 'the name box says who can read the name, and takes 60 letters');
+  await s.page.fill('#ss-name', 'Our Partners'); await s.page.click('[data-act="people:savedsave"]');
+  let saved = await lists(); docs = await s.docsNow();
+  check(saved.length === 1 && saved[0].name === 'Our Partners' && saved[0].by && saved[0].match === 'all' && JSON.stringify(saved[0].filters) === JSON.stringify([{ field: 'category', op: 'eq', value: 'Church Partner' }]), 'the search is saved in the settings');
+  check(Object.keys(docs).filter(k => k.startsWith('audit/') && /Saved a search: Our Partners/.test(JSON.stringify(docs[k]))).length === 1, 'with one line in the audit log');
+  await s.page.click('[data-act="people:advreset"]');
+  await s.page.click('#adv-saved [data-act="people:savedrun"]'); await s.page.waitForSelector('.adv-table');
+  check(await s.page.$eval('.adv-field[data-i="0"]', e => e.value) === 'category' && await s.page.$eval('.adv-v[data-i="0"]', e => e.value) === 'Church Partner' && await hits() === partners, 'a tap on its chip fills in the filters and runs it');
+  await s.page.click('#adv-saved details.menu > summary'); await s.page.click('#adv-saved [data-act="people:savedrename"]');
+  await s.page.fill('#ss-name', 'Partners'); await s.page.click('[data-act="people:savedsave"]');
+  check((await lists())[0].name === 'Partners' && (await s.page.textContent('#adv-saved')).includes('Partners'), 'it can be renamed');
+  const now = await s.page.evaluate(() => {
+    const id = PeopleParts.savedSearches()[0].ids;
+    const a = Store.get('people', id[0]); a.active = false; Store.put('people', a);
+    const b = Store.get('people', id[1]); b.deceasedAt = '2026-01-05'; Store.put('people', b);
+    Store.setSettings({ smartLists: Store.settings().smartLists.concat([
+      { id: 'sl_left', name: 'By status', match: 'any', logic: '', filters: [{ field: 'status', op: 'eq', value: 'Left' }, { field: 'status', op: 'eq', value: 'Active' }] },
+      { id: 'sl_age', name: 'Adults by age', match: 'all', logic: '', filters: [{ field: 'age', op: 'gt', value: '18' }] }]) });
+    const r = PeopleParts.savedSearches();
+    return { gone: [id[0], id[1]], before: id.length, r };
+  });
+  check(now.r.length === 3 && now.r[0].name === 'Partners' && now.r[0].ids.length === now.before - 2 && now.r[1].ids.length > 0 && now.r.every(x => now.gone.every(g => !x.ids.includes(g))),
+    'PeopleParts.savedSearches(): run now, and people who have left or died are never in it');
+  await s.go('people'); await s.go('people/search');
+  check(await s.page.$$eval('#adv-saved [data-act="people:savedrun"]', b => b.length) === 3 && await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '390px: the chips fit the screen');
+  const onScreen = async sel => {
+    await s.page.click(sel + ' >> summary');
+    const ok = await s.page.waitForFunction(() => { const l = document.querySelector('details.menu[open] .menu-list'); if (!l) return false; const r = l.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth; }, null, { timeout: 2000 }).then(() => true, () => false);
+    await s.page.click(sel + ' >> summary'); return ok;
+  };
+  check(await onScreen('#adv-saved details.menu >> nth=0') && await onScreen('#adv-saved details.menu >> nth=2'), '390px: a chip’s ☰ opens on the screen');
+  await s.page.click('#adv-saved [data-act="people:savedrun"] >> nth=0'); await s.page.waitForSelector('.adv-table');
+  check(await onScreen('#adv-result details.menu'), '390px: so does the ☰ with Save this search');
+  await s.page.click('#adv-saved details.menu >> nth=0 >> summary'); await s.page.click('#adv-saved [data-act="people:savedask"][data-id="' + saved[0].id + '"]');
+  await s.page.click('[data-act="people:saveddel"]');
+  check((await lists()).map(x => x.id).join() === 'sl_left,sl_age', 'and deleted, after being asked');
+  const kept = (await s.docsNow())['settings/church'].smartLists;
+  await finish(s);
+  const withSaved = () => { const d = seedDocs(); d['settings/church'] = Object.assign({}, d['settings/church'], { smartLists: kept.concat([{ id: 'sl_cat', name: 'Partners', match: 'all', logic: '', filters: [{ field: 'category', op: 'eq', value: 'Church Partner' }] }]) }); return d; };
+  s = await session('sipho.dlamini@example.com', withSaved());
+  await s.go('people/search');
+  check(JSON.stringify(await s.page.$$eval('#adv-saved [data-act="people:savedrun"]', b => b.map(x => x.textContent))) === '["Partners"]', 'a Roster coordinator gets only the saved searches whose every field they may see');
+  await s.page.click('#adv-saved [data-act="people:savedrun"]'); await s.page.waitForSelector('.adv-table');
+  check(!(await s.page.$('#adv-saved details.menu')) && !(await s.page.$('[data-act="people:savesearch"]')), '…can run it, but sees no Save, Rename or Delete');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', withSaved());
+  check(await s.page.evaluate(() => PeopleParts.savedSearches().length === 0), 'a member gets no saved searches');
+  await finish(s);
+
   console.log('Home stays quick for an Administrator (the duplicate check runs just after)');
   const dSeed = seedDocs();
   dSeed['people/pDup'] = Object.assign({}, dSeed['people/p14']); dSeed['details/pDup'] = Object.assign({}, dSeed['details/p14']);   // Tim entered twice

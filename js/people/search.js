@@ -14,6 +14,7 @@
   function deceased() { return P.deceased.apply(this, arguments); }
   function first() { return P.first.apply(this, arguments); }
   function hasConsent() { return P.hasConsent.apply(this, arguments); }
+  function isDead() { return P.isDead.apply(this, arguments); }
   function householdNames() { return P.householdNames.apply(this, arguments); }
   function keyDate() { return P.keyDate.apply(this, arguments); }
   function lateSpouse() { return P.lateSpouse.apply(this, arguments); }
@@ -157,6 +158,57 @@
   function usesUsage() { return state.adv.filters.some(function (f) { return USAGE_KEYS.indexOf(f.field) >= 0; }) || (state.adv.cols || []).some(function (k) { return USAGE_KEYS.indexOf(k) >= 0; }); }
   function idFilters() { return state.adv.filters.filter(function (f) { return f.field === 'idNumber'; }); }
   function idTooShort() { return idFilters().some(function (f) { return ['eq', 'ne', 'has', 'nhas', 'starts'].indexOf(f.op) >= 0 && String(f.value || '').replace(/\s+/g, '').length < 4; }); }
+  /** Everyone this person's searches look through, and each of them as a record of what they may see. */
+  function searchPeople() { return canSeeAll() ? S.find('people', function (p) { return !p.deletedAt && p.firstName !== 'Deleted' && !p.binnedAt; }) : visiblePeople(); }
+  function records(F, people) {
+    return people.map(function (p) { var v = {}, al = {}; F.forEach(function (f) { v[f.key] = f.get(p); if (f.alts) al[f.key] = f.alts(p); }); return { id: p.id, p: p, values: v, alts: al }; });
+  }
+
+  /* ---------- saved searches (settings.smartLists; rules in js/people-search.js) ---------- */
+  function maySaveSearch() { return H.can('*') || H.can('settings.manage'); }
+  function smartLists() { return S.settings().smartLists || []; }
+  function smartList(id) { return smartLists().filter(function (x) { return x.id === id; })[0]; }
+  function keysOf(F) { var o = {}; F.forEach(function (f) { o[f.key] = f; }); return o; }
+  /** The saved searches this person may run: they may see every field each one uses. */
+  function usableSearches(byKey) { return canBasic() ? smartLists().filter(function (l) { return !PS.cantRun(l, byKey); }) : []; }
+  /** [{ id, name, ids }] for the person signed in, run now; people who have died or left are never in it (for group email).
+   *  A search on ID numbers or on how much people use the app is left out until those have been looked up on the screen. */
+  function savedSearches() {
+    var F = searchFields(), byKey = keysOf(F), lists = usableSearches(byKey);
+    var uses = function (l, keys) { return l.filters.some(function (f) { return keys.indexOf(f.field) >= 0; }); };
+    lists = lists.filter(function (l) { return !(uses(l, ['idNumber']) && !idNums) && !(uses(l, USAGE_KEYS) && !usageInfo); });
+    if (!lists.length) return [];
+    var recs = records(F, searchPeople().filter(function (p) { return p.active !== false && !isDead(p) && p.category !== 'Former member'; }));
+    return lists.map(function (l) { return { id: l.id, name: l.name, ids: PS.run(recs, l, byKey, H.today()).ids || [] }; });
+  }
+  function savedPanel(byKey) {
+    var lists = usableSearches(byKey), edit = maySaveSearch();
+    if (!lists.length) return '';
+    // One to a line, the ☰ at the right-hand end: its list opens leftwards, so it stays on a phone's screen
+    return '<section class="panel" id="adv-saved"><h2>' + T('Saved searches') + '</h2><div style="max-width:420px;display:grid;gap:6px">' + lists.map(function (l) {
+      return '<div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px">' +
+        '<button type="button" class="pchip" data-act="people:savedrun" data-id="' + esc(l.id) + '" style="border-style:solid;text-align:left;min-width:0;overflow-wrap:anywhere">' + esc(l.name) + '</button>' +
+        (edit ? H.menu('⋯', ['<button data-act="people:savedrename" data-id="' + esc(l.id) + '">' + T('Rename') + '</button>',
+          '<button class="menu-danger" data-act="people:savedask" data-id="' + esc(l.id) + '">' + H.icon(H.ICON.trash, 16) + T('Delete') + '</button>'], 'row-menu keep', T('More') + ': ' + l.name) : '') + '</div>';
+    }).join('') + '</div></section>';
+  }
+  /** The name box, for a new saved search (no id) or a new name for one. */
+  function nameDialog(l) {
+    var title = l ? T('Rename the saved search') : T('Save this search');
+    H.modal(H.dialogHead(title) + '<form onsubmit="return false"><div class="dlg-body"><label class="field req">' + T('Name') +
+      '<input id="ss-name" maxlength="' + PS.NAME_MAX + '" autocomplete="off" value="' + esc(l ? l.name : '') + '"></label>' +
+      '<p class="hint">' + T('Everyone who signs in could read this name. Don’t put a person’s name in it.') + '</p><p id="ss-err" class="note bad" role="alert" hidden></p></div>' +
+      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
+      '<button type="submit" class="btn primary" data-act="people:savedsave" data-id="' + esc(l ? l.id : '') + '">' + T('Save') + '</button></div></form>', title);
+    H.markRequired();
+  }
+  /** Keep the new list, with its one line in the audit log. False when nothing could be saved (offline, View as). */
+  function keepLists(next, what, done) {
+    S.setSettings({ smartLists: next }, what);
+    if (S.settings().smartLists !== next) return false;
+    H.closeModal(); H.render(); H.toast(done);
+    return true;
+  }
   function advRun(F) {
     var A = state.adv, byKey = {}; F.forEach(function (f) { byKey[f.key] = f; });
     if (byKey.idNumber && idFilters().length) {
@@ -165,9 +217,9 @@
     }
     if (usesUsage() && !usageInfo) return { error: T('Press Search to look up how much people use the app.') };
     var usesStatus = A.filters.some(function (f) { return f.field === 'status' || f.field === 'died' || f.field === 'diedYear'; });
-    var people = canSeeAll() ? S.find('people', function (p) { return !p.deletedAt && p.firstName !== 'Deleted' && !p.binnedAt; }) : visiblePeople();
+    var people = searchPeople();
     if (!usesStatus) people = people.filter(function (p) { return p.active !== false; });
-    var recs = people.map(function (p) { var v = {}, al = {}; F.forEach(function (f) { v[f.key] = f.get(p); if (f.alts) al[f.key] = f.alts(p); }); return { id: p.id, p: p, values: v, alts: al }; });
+    var recs = records(F, people);
     var r = PS.run(recs, A, byKey, H.today());
     if (r.error) return r;
     var hit = {}; r.ids.forEach(function (id) { hit[id] = 1; });
@@ -345,7 +397,7 @@
     if (A.match === 'logic' && A.logic.trim()) { var pl = PS.parseLogic(A.logic, A.filters.length); if (!pl.error && pl.unused.length) logicNote = '<p class="hint">' + T('Not used in your logic: filter {list}.', { list: pl.unused.join(', ') }) + '</p>'; }
     var html = crumb + '<div class="page-head"><div><h1>' + T('Advanced search') + '</h1><p class="lead">' + T('Find people by any mix of details. You can only search on what your role may see.') + '</p></div></div>' +
       askPanel(F, byKey) +
-      '<div id="adv"><section class="panel"><h2>' + T('Filters') + '</h2>' +
+      '<div id="adv">' + savedPanel(byKey) + '<section class="panel"><h2>' + T('Filters') + '</h2>' +
       '<label class="field" style="max-width:420px">' + T('Match') + '<select id="adv-match">' + [['all', TX('All of the following filters')], ['any', TX('Any of the following filters')], ['logic', TX('Advanced: your own logic')]].map(function (m) {
         return '<option value="' + m[0] + '"' + (A.match === m[0] ? ' selected' : '') + '>' + esc(T(m[1])) + '</option>'; }).join('') + '</select></label>' +
       (A.match === 'logic' ? '<label class="field">' + T('Your own logic') + '<input id="adv-logic" value="' + esc(A.logic) + '" placeholder="' + esc(T('e.g. (1 AND 2) OR (3 AND 4)')) + '" autocomplete="off"><small>' + T('Use the filter numbers with AND, OR, NOT and brackets. AND is worked out before OR, so use brackets to be clear.') + '</small></label>' + logicNote : '') +
@@ -378,12 +430,13 @@
     Object.keys(sel).forEach(function (id) { if (ids.indexOf(id) < 0) delete sel[id]; });   // only people in these results can stay ticked
     var nSel = Object.keys(sel).length;
     return html + '<section class="panel" id="adv-result">' + bulkUndoNote() + '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0">' + TN('{n} person found', '{n} people found', r.rows.length) + '</h2>' +
-      '<div class="btns">' + (bulk && r.rows.length ? '<button class="btn small' + (nSel ? ' primary' : '') + '" data-act="people:bulk"' + (nSel ? '' : ' disabled') + ' id="adv-bulk">' + (nSel ? T('Change {n} selected…', { n: nSel }) : T('Change selected…')) + '</button>' : '') +
+      '<div class="btns"' + (maySaveSearch() ? ' style="flex-grow:1"' : '') + '>' + (bulk && r.rows.length ? '<button class="btn small' + (nSel ? ' primary' : '') + '" data-act="people:bulk"' + (nSel ? '' : ' disabled') + ' id="adv-bulk">' + (nSel ? T('Change {n} selected…', { n: nSel }) : T('Change selected…')) + '</button>' : '') +
       (r.rows.length ? '<button class="btn small" data-act="people:advcsv">' + H.icon(H.ICON.download, 16) + T('Download (CSV)') + '</button>' : '') +
       // For the ticked people, or everyone found: name badges to print, and an invitation to become a Church Partner
       (r.rows.length && (H.can('*') || H.can('people.edit')) ? '<button class="btn small" data-act="people:advbadges">' + (nSel ? T('Add {n} ticked to name badges', { n: nSel }) : T('Add everyone found to name badges')) + '</button>' +
         (P.inviteApp ? '<button class="btn small" data-act="people:advapp">' + (nSel ? T('Invite {n} ticked to Church & Trellis', { n: nSel }) : T('Invite everyone found to Church & Trellis')) + '</button>' : '') +
-        (P.invite && window.QR ? '<button class="btn small" data-act="people:advinvite">' + (nSel ? T('Invite {n} ticked to apply', { n: nSel }) : T('Invite everyone found to apply')) + '</button>' : '') : '') + '</div></div>' +
+        (P.invite && window.QR ? '<button class="btn small" data-act="people:advinvite">' + (nSel ? T('Invite {n} ticked to apply', { n: nSel }) : T('Invite everyone found to apply')) + '</button>' : '') : '') +
+      (maySaveSearch() ? '<span style="margin-left:auto">' + H.menu(T('More'), ['<button class="btn ghost" data-act="people:savesearch">' + T('Save this search') + '</button>'], 'keep') + '</span>' : '') + '</div></div>' +
       (r.rows.length > 1 ? '<div style="margin-top:8px">' + sortSwitch() + '</div>' : '') +
       '<p class="hint">' + (what.length ? esc(what.join(A.match === 'all' ? ' · ' + T('and') + ' ' : A.match === 'any' ? ' · ' + T('or') + ' ' : ' · ')) + (A.match === 'logic' ? ' · ' + esc(T('Logic: {logic}', { logic: A.logic })) : '') : T('Everyone')) +
       (A.filters.some(function (f) { return f.field === 'status' || f.field === 'died' || f.field === 'diedYear'; }) ? '' : ' · ' + T('people who have left or died are left out unless you search on Status')) + '</p>' +
@@ -597,6 +650,43 @@
         S.audit('Searched by ID number (advanced search): ' + (names.length ? names.length + ' found – ' + names.slice(0, 10).join(', ') + (names.length > 10 ? ', …' : '') : 'nobody found'), 'people');
       }, function () { H.toast(T('Couldn’t load the ID numbers'), true); });
     },
+    savesearch: function () {
+      if (!maySaveSearch()) return;
+      var byKey = keysOf(searchFields()), why = PS.cantSave(state.adv, byKey, smartLists());
+      if (!why) return nameDialog();
+      H.modal(H.dialogHead(T('Save this search')) + '<div class="dlg-body"><p class="note bad" id="ss-no" style="margin:0">' + esc(why) + '</p></div>' +
+        '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Save this search'));
+    },
+    savedrename: function (el) { var l = smartList(el.dataset.id); if (l && maySaveSearch()) nameDialog(l); },
+    savedsave: function (el) {
+      if (!maySaveSearch()) return;
+      var id = el.dataset.id, old = id && smartList(id), lists = smartLists(), others = lists.filter(function (x) { return x.id !== id; });
+      if (id && !old) { H.closeModal(); H.render(); return; }   // deleted on another device meanwhile
+      var name = PS.cleanName((document.getElementById('ss-name') || {}).value), byKey = keysOf(searchFields());
+      var why = PS.nameProblem(name, others) || (old ? '' : PS.cantSave(state.adv, byKey, lists));
+      if (why) { var err = document.getElementById('ss-err'); err.textContent = why; err.hidden = false; return; }
+      if (old) return keepLists(lists.map(function (x) { return x.id === id ? Object.assign({}, x, { name: name }) : x; }), 'Renamed the saved search ' + old.name + ' to ' + name, T('Search renamed'));
+      var add = Object.assign({ id: 'sl_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name }, PS.tidy(state.adv, byKey), { by: (H.user() || {}).id || '' });
+      keepLists(lists.concat([add]), 'Saved a search: ' + name, T('Search saved'));
+    },
+    savedask: function (el) {
+      var l = smartList(el.dataset.id); if (!l || !maySaveSearch()) return;
+      var title = T('Delete the saved search “{name}”?', { name: l.name });
+      H.modal(H.dialogHead(title) + '<div class="dlg-body"><p style="margin:0">' + T('Only the saved search is removed. No one’s details change.') + '</p></div>' +
+        '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn danger" data-act="people:saveddel" data-id="' + esc(l.id) + '">' + T('Delete') + '</button></div>', title);
+    },
+    saveddel: function (el) {
+      var l = smartList(el.dataset.id); if (!l || !maySaveSearch()) return;
+      keepLists(smartLists().filter(function (x) { return x.id !== l.id; }), 'Deleted the saved search ' + l.name, T('Search deleted'));
+    },
+    savedrun: function (el) {
+      var byKey = keysOf(searchFields()), l = smartList(el.dataset.id); if (!l || PS.cantRun(l, byKey)) return;
+      var A = state.adv = emptyAdv(); state.ask = null; idNums = null; usageInfo = null;
+      A.filters = l.filters.map(function (f) { return { field: f.field, op: f.op, value: f.value || '', value2: f.value2 || '', unit: f.unit || 'days' }; });
+      A.match = l.match; A.logic = l.logic || '';
+      A.filters.forEach(function (f) { if (f.field !== 'name' && !byKey[f.field].noCol && A.cols.indexOf(f.field) < 0) A.cols.push(f.field); });
+      P.actions.advrun();
+    },
     advreset: function () { state.adv = emptyAdv(); state.ask = null; idNums = null; usageInfo = null; H.render(); },
     advsort: function (el) { var A = state.adv; if (A.sort === el.dataset.k) A.dir = -A.dir; else { A.sort = el.dataset.k; A.dir = 1; } H.render(); },
     /** Advanced search → Name badges / Invite: the ticked people, or everyone found. */
@@ -732,5 +822,5 @@
     });
   })();
 
-  Object.assign(P, { advCsv: advCsv, advRun: advRun, advShow: advShow, advSync: advSync, awaySoon: awaySoon, bulkDialog: bulkDialog, bulkFields: bulkFields, bulkUndoNote: bulkUndoNote, canBulk: canBulk, emptyAdv: emptyAdv, fieldActive: fieldActive, fieldClose: fieldClose, fieldFilter: fieldFilter, fieldOpen: fieldOpen, fieldPick: fieldPick, renderSearch: renderSearch, searchFields: searchFields, serveInfoTimes: serveInfoTimes, servingInfo: servingInfo, valueBox: valueBox });
+  Object.assign(P, { advCsv: advCsv, advRun: advRun, advShow: advShow, advSync: advSync, awaySoon: awaySoon, bulkDialog: bulkDialog, bulkFields: bulkFields, bulkUndoNote: bulkUndoNote, canBulk: canBulk, emptyAdv: emptyAdv, fieldActive: fieldActive, fieldClose: fieldClose, fieldFilter: fieldFilter, fieldOpen: fieldOpen, fieldPick: fieldPick, renderSearch: renderSearch, savedSearches: savedSearches, searchFields: searchFields, serveInfoTimes: serveInfoTimes, servingInfo: servingInfo, valueBox: valueBox });
 })(PeopleParts);

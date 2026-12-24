@@ -35,7 +35,7 @@ ok(Church.key('church_hub_waiting:', '') === 'church_hub_waiting:' && Church.key
 const ab = Church.key('church_hub_waiting:', 'abc-def'), ab2 = Church.key('church_hub_waiting:', 'abc-def-2');
 ok((ab2 + EMAIL).indexOf(ab) !== 0, 'a wipe of "abc-def" doesn’t reach "abc-def-2"');
 ['church_hub_signin_email', 'church_hub_shared_computer', 'church_hub_pref_theme', 'church_hub_pref_mode', 'church_hub_pref_updateCheck', 'church_hub_demo_v1', 'church_hub_biolock']
-  .forEach(k => ok(Church.PER_CHURCH.indexOf(k) < 0, k + ' stays one name for the whole device'));
+  .forEach(k => ok(Church.PER_CHURCH.indexOf(k) < 0, k + (k === 'church_hub_biolock' ? ' is named per church by js/biolock.js itself, not moved here (tests/biolock.test.js)' : ' stays one name for the whole device')));
 
 console.log('Whose the old names are (decided once)');
 let s = mem();

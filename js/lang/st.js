@@ -3873,6 +3873,20 @@ I18n.add('st', {
     "How many": "Ba bakae",
     "Days, weeks, months or years": "Matsatsi, dibeke, dikgwedi kapa dilemo",
     "Advanced search isn’t available to you.": "Patlo e tebileng ha e fumanehe ho wena.",
+    "Saved searches": "Dipatlo tse bolokilweng",   // needs a fluent speaker
+    "Save this search": "Boloka patlo ena",   // needs a fluent speaker
+    "Everyone who signs in could read this name. Don’t put a person’s name in it.": "Mang kapa mang ya kenang a ka bala lebitso lena. O se ke wa kenya lebitso la motho ho lona.",   // needs a fluent speaker
+    "Rename the saved search": "Reha patlo e bolokilweng lebitso le letjha",   // needs a fluent speaker
+    "Delete the saved search “{name}”?": "Hlakola patlo e bolokilweng “{name}”?",   // needs a fluent speaker
+    "Only the saved search is removed. No one’s details change.": "Ho tloswa patlo e bolokilweng feela. Dintlha tsa motho le a mong ha di fetohe.",   // needs a fluent speaker
+    "Search saved": "Patlo e bolokilwe",   // needs a fluent speaker
+    "Search renamed": "Patlo e rehilwe lebitso le letjha",   // needs a fluent speaker
+    "Search deleted": "Patlo e hlakotswe",   // needs a fluent speaker
+    "Give the search a name.": "Efa patlo lebitso.",   // needs a fluent speaker
+    "There is already a saved search with that name.": "Ho se ho ntse ho na le patlo e bolokilweng e nang le lebitso leo.",   // needs a fluent speaker
+    "There are already {n} saved searches. Delete one first.": "Ho se ho na le dipatlo tse {n} tse bolokilweng. Hlakola e le nngwe pele.",   // needs a fluent speaker
+    "This search uses something you can’t search on.": "Patlo ena e sebedisa ntho eo o ke keng wa batla ka yona.",   // needs a fluent speaker
+    "Everyone who signs in can read a saved search, so it can’t keep what is in “{field}”.": "Mang kapa mang ya kenang a ka bala patlo e bolokilweng, kahoo e ke ke ya boloka se ho “{field}”.",   // needs a fluent speaker
     "Type to find a field…": "Ngola ho fumana sebaka…",
     "Type to find a field": "Ngola ho fumana sebaka",
     "No field matches": "Ha ho sebaka se tshwanang",

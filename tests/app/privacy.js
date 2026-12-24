@@ -68,7 +68,8 @@ function places(data) {
     careShare: [{ id: 'kz1:' + id, groupId: 'kz1', personId: id, firstName: WHO.first, lastName: WHO.last, ok: true, mobile: WHO.mobile }, { id: 'kz2:' + id, groupId: 'kz2', personId: id, firstName: WHO.first, lastName: WHO.last, ok: false }],
     words: 'the church’s own wording: no people',
     wordIdeas: [{ id: 'wz1', lang: 'zu', en: 'Done', text: 'Kwenziwe', note: '', personId: id, name: known, status: 'waiting', createdAt: at }],
-    detailChanges: [{ id: 'dcz1', personId: id, maritalStatus: 'Married', note: 'made up', status: 'waiting', createdAt: at }],
+    detailChanges: [{ id: 'dcz1', personId: id, maritalStatus: 'Married', note: 'made up', status: 'waiting', createdAt: at },
+      { id: 'del_' + id, personId: id, note: 'made up', status: 'checked', createdAt: at }],   // asked on Me to be deleted (js/my-privacy.js)
     emailPrompts: 'which of the day’s emails were sent: ids of dates, cleared each day',
     messages: [{ id: 'mz1', kind: 'people', groupId: '', audience: '', title: 'Made up', body: 'A made-up message.', fromId: id, fromName: known, to: ['p01', 'p14'], deliveredBy: [], readBy: [id], createdAt: at, updatedAt: at },
       { id: 'mz2', kind: 'roster', roster: 'declined', turns: ['az1'], title: known + ' can’t make it', body: 'Made up', fromId: id, fromName: known, to: ['p01'], deliveredBy: [], readBy: [], createdAt: at, updatedAt: at },
@@ -400,6 +401,83 @@ module.exports = async function (ctx) {
   check(!!docs['care/pz9'] && !!docs['visits/vz1'] && !!docs['visitNotes/vz1'], 'what a pastor holds for safeguarding stays');
   check(!!docs['board/bnz1'] && docs['eventSignups/evz1_pz9'].people.includes(WHO.id) && docs['people/pz9'].firstName === 'Deleted', '… and their notice and sign-ups wait for those people, the rest is deleted');
   await finishQuiet(s, 'live, with other keepers', /^delete care(Ill)?\/pz9/);
+
+  /* ---------- asking for it on Me (js/my-privacy.js) ---------- */
+  console.log('Me → My information: asking to be deleted:');
+  const KEYS = '["createdAt","note","personId","status","updatedAt"]', own = d => Object.keys(d).filter(k => /^detailChanges\//.test(k));
+  const fits3 = async (x, what, open) => {
+    await x.page.setViewportSize({ width: 390, height: 844 });
+    for (const lang of ['xh', 'st', 'en']) {
+      await x.page.evaluate(l => new Promise(r => { const f = () => { Hub.closeModal(); Hub.render(); setTimeout(r, 300); }; const y = I18n.set(l); if (y && y.then) y.then(f, f); else f(); }), lang);
+      if (open) await x.page.click(open);
+      const wide = await x.page.evaluate(() => document.documentElement.scrollWidth > 390 || Array.from(document.querySelectorAll('#modal *, #me-info *, #pv-asked *')).some(e => e.getBoundingClientRect().right > 391));
+      const en = await x.page.evaluate(() => { const e = document.querySelector('#modal .dlg-body') || document.getElementById('me-info') || document.getElementById('pv-asked') || document.querySelector('main'); return /Questions about|church office|Nothing has been deleted|They have withdrawn/.test(e.textContent); });
+      check(!wide && en === (lang === 'en'), what + ' fits a phone, in the reader’s language (' + lang + ')');
+      if (process.env.SHOTS) { await x.page.waitForTimeout(400); const el = await x.page.$('#me-info, #pv-asked'); if (el && !open) await el.scrollIntoViewIfNeeded(); await x.page.screenshot({ path: process.env.SHOTS + '/' + what.replace(/\W+/g, '-') + '-' + lang + '.png' }); }
+    }
+  };
+  const seedMe = () => { const d = ctx.seedDocs(); d['settings/church'].informationOfficer = { name: 'Linda Pillay', email: 'privacy@example.com', phone: '033 555 0101', deputy: '', registered: true }; return d; };
+  s = await session('tim.jacobs@example.com', seedMe()); await s.atRest(); await s.go('me');
+  const card = () => s.page.textContent('#me-info'), first = JSON.parse(JSON.stringify(await s.docsNow()));
+  check(/Linda Pillay/.test(await card()) && !!(await s.page.$('#me-info a[href="mailto:privacy@example.com"]')) && !!(await s.page.$('#me-info a[href="tel:0335550101"]')), 'the card says who the Information Officer is, with email and phone');
+  check(await s.page.$eval('[data-act="people:privask"]', b => b.textContent === 'Ask for my information to be deleted' && !b.classList.contains('primary')), 'one quiet button, never the main one');
+  await fits3(s, 'the card on Me'); await fits3(s, 'the window', '[data-act="people:privask"]');
+  const win = await s.page.textContent('#modal');
+  check(/Nothing is deleted now/.test(win) && /will contact you first\. By law they must answer within 30 days/.test(win) && /What the church must keep/.test(win) && /Messages you sent: for now they keep your name/.test(win), 'the window: nothing is deleted now, who contacts them, the days the law gives, what stays');
+  await s.page.fill('#dl-note', 'We are <b>moving</b> away'); await s.page.click('[data-act="people:privsend"]'); await s.atRest();
+  docs = await s.docsNow(); const req = docs['detailChanges/del_p14'] || {};
+  check(own(docs).join() === 'detailChanges/del_p14' && JSON.stringify(Object.keys(req).sort()) === KEYS && req.personId === 'p14' && req.status === 'waiting' && req.note === 'We are <b>moving</b> away', 'Send: one request, with only the five boxes the rules know');
+  const lost = Object.keys(first).filter(k => !docs[k]), mineNow = k => JSON.stringify(Object.assign({}, docs[k], { updatedAt: 0, _at: 0 })) === JSON.stringify(Object.assign({}, first[k], { updatedAt: 0, _at: 0 }));
+  check(!lost.length && ['people/p14', 'details/p14', 'roles/tim.jacobs@example.com', 'directory/p14'].filter(k => first[k]).every(mineNow), 'a request by itself deletes nothing and changes nothing on their record' + (lost.length ? ' – gone: ' + lost.join(', ') : ''));
+  const today = await s.page.evaluate(() => [Hub.fmt(Hub.today(), true), Hub.fmt(LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(Hub.today()), 30)), true)]);
+  let me = await card(); check(/Sent/.test(me) && !/Received/.test(me) && me.includes('Asked on ' + today[0]) && me.includes('must answer by ' + today[1]), 'the card: Sent, the day asked and the day to answer by');
+  check(!!(await s.page.$('[data-act="people:askchange"]')) && !/Waiting for the church office to check/.test(await s.text()), 'it is not taken for a request about family details');
+  await fits3(s, 'the card after sending');
+  await s.page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); Hub.render(); });
+  check(await s.page.isDisabled('[data-act="people:privwithdraw"]') && /need a connection/.test(await card()), 'offline: the button is off and the card says why');
+  await s.page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true }); Hub.render(); });
+  await s.page.click('[data-act="people:privwithdraw"]'); await s.atRest(); check(!own(await s.docsNow()).length && !!(await s.page.$('[data-act="people:privask"]')), 'Withdraw takes it away, and they can ask again');
+  await s.page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); Hub.render(); });
+  check(await s.page.isDisabled('[data-act="people:privask"]') && /need a connection/.test(await card()), 'offline: they can’t ask either');
+  await s.page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true }); Hub.render(); });
+  await s.page.click('[data-act="people:privask"]'); await s.page.fill('#dl-note', 'Second time'); await s.page.click('[data-act="people:privsend"]'); await s.atRest();
+  docs = await s.docsNow(); check(own(docs).join() === 'detailChanges/del_p14' && docs['detailChanges/del_p14'].note === 'Second time', 'asked again: one request'); const sent = docs['detailChanges/del_p14'];
+  await finishQuiet(s, 'a member');
+
+  // A child: no button. Someone else: nothing of it
+  const kid = seedMe(); kid['people/p14'].familyRole = kid['details/p14'].familyRole = 'child'; s = await session('tim.jacobs@example.com', kid); await s.go('me');
+  check(!(await s.page.$('[data-act="people:privask"]')) && /together with your parent or guardian/.test(await card()), 'a child’s record: no button, a line to speak to the church office'); await s.close();
+  const asks = seedMe(); asks['detailChanges/del_p14'] = Object.assign({}, sent, { createdAt: day(-3) + ' 09:00' });
+  for (const who of ['sipho.dlamini@example.com', 'thandi.mokoena@example.com']) if (asks['roles/' + who]) {
+    s = await session(who, JSON.parse(JSON.stringify(asks))); await s.atRest(); await s.go('me');
+    check(!(await s.page.evaluate(() => Store.list('detailChanges').length)) && !!(await s.page.$('[data-act="people:privask"]')), 'someone else (' + who.split('.')[0] + ') is not told who asked'); await s.close();
+  }
+
+  // An Administrator: View as sends nothing; the To do line; logged; deleted
+  s = await session('linda.pillay@example.com', JSON.parse(JSON.stringify(asks))); await s.atRest();
+  await s.page.evaluate(() => { Store.preview('member'); }); await s.page.waitForSelector('.viewas'); await s.settle(); await s.go('me'); await s.page.click('[data-act="people:privask"]'); await s.page.click('[data-act="people:privsend"]'); await s.settle();
+  check(own(await s.docsNow()).join() === 'detailChanges/del_p14' && !/Sent/.test(await s.page.textContent('#toast')), 'View as: nothing is sent, and it doesn’t say it was');
+  await s.page.evaluate(() => { Hub.closeModal(); Store.preview('admin'); }); await s.page.waitForSelector('.viewas', { state: 'detached' }); await s.atRest(); await s.go('home'); let page1 = await s.text();
+  check(/1 person asked for their information to be deleted/.test(page1) && !/to family details to check/.test(page1), 'To do: one person asked, and it isn’t counted as a change to family details');
+  await s.go('people/changes'); check(/Nothing to check/.test(await s.text()), '… nor shown under Changes people asked for');
+  await s.go('privacy/requests'); await fits3(s, 'Asked in the app'); page1 = await s.page.textContent('#pv-asked');
+  check(/Tim Jacobs/.test(page1) && /Second time/.test(page1) && /Nothing has been deleted/.test(page1) && !(await s.page.$('#pv-asked [data-act="privacy:erase"]')), 'Requests: who asked, their words, and only Log this request');
+  await s.page.click('[data-act="privacy:logasked"]'); await s.atRest(); docs = await s.docsNow(); let logged = Object.keys(docs).filter(k => /^dsr\//.test(k) && docs[k].asked);
+  const dsr = docs[logged[0]] || {};
+  check(logged.length === 1 && dsr.personId === 'p14' && dsr.kind === 'Deletion' && dsr.received === day(-3) && dsr.due === day(27) && dsr.status === 'Open' && dsr.notes === 'Second time' && docs['detailChanges/del_p14'].status === 'checked', 'Log this request: the usual record, received the day they asked, due by the law’s days; the request reads Received');
+  check(!(await s.page.$('#pv-asked')) && docs['people/p14'].firstName === 'Tim', '… it leaves the list, and still nothing is deleted'); const received = JSON.parse(JSON.stringify(docs));
+  await s.page.click('[data-act="privacy:erase"][data-id="p14"]'); await s.page.click('[data-act="privacy:erase"][data-id="p14"]'); await s.page.waitForSelector('#pv-hand'); await s.atRest(); docs = await s.docsNow();
+  check(docs['people/p14'].firstName === 'Deleted' && !own(docs).length && docs[logged[0]] && docs[logged[0]].notes === '' && docs[logged[0]].received === day(-3), 'Delete their information: the request on Me goes too; the log keeps the date and the kind, not their words');
+  check(!/withdrawn this request/.test(await s.text()) && !!(await s.page.$('main [data-act="privacy:erase"][data-id="p14"]')), '… and it can still be run again: a finished deletion is not taken for a withdrawn request');
+  await finishQuiet(s, 'an Administrator', /^delete careIll\/p14 \(deletion request\)$/);
+
+  // The person reads Received and withdraws; the Administrator is stopped from deleting
+  const mineSeed = JSON.parse(JSON.stringify(received)); s = await session('tim.jacobs@example.com', mineSeed); await s.go('me');
+  check(/Received/.test(await card()), 'the person reads Received'); await s.page.click('[data-act="people:privwithdraw"]'); await s.atRest(); check(!own(await s.docsNow()).length, '… and can still withdraw'); await finishQuiet(s, 'withdrawn');
+  const back = JSON.parse(JSON.stringify(received)); delete back['detailChanges/del_p14']; s = await session('linda.pillay@example.com', back); await s.go('privacy/requests');
+  check(/They have withdrawn this request in the app/.test(await s.text()) && !(await s.page.$('[data-act="privacy:erase"][data-id="p14"]')), 'withdrawn after it was logged: the Administrator reads so, and there is no button to delete'); await fits3(s, 'a withdrawn request'); await s.close();
+  s = await session('linda.pillay@example.com', JSON.parse(JSON.stringify(received))); await s.go('privacy/requests'); await s.page.click('[data-act="privacy:done"]'); await s.atRest(); docs = await s.docsNow();
+  check(!own(docs).length && docs[logged[0]].status === 'Done' && docs['people/p14'].firstName === 'Tim', 'Mark done without deleting: the card on Me is free again'); await finishQuiet(s, 'marked as done');
 
   async function finishQuiet(x, what, allow) {
     const d = (await x.denied()).filter(y => !(allow && allow.test(y))); check(!d.length, what + ': nothing refused by the security rules' + (d.length ? ': ' + d.slice(0, 4).join(' | ') : ''));

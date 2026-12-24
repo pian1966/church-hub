@@ -706,6 +706,22 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **Undo** works only on the device that made the change (the last 20 changes, for 30 minutes) and keeps nothing extra. A Service plan has no Undo. Putting a
   version back, and every Undo, is written in the audit log.
 
+## Asking to be deleted, from Me (`js/my-privacy.js`; `tests/app/privacy.js`)
+- **What:** Me → My details → **My information** names the Information Officer (name, email and phone from Settings, shown to everyone who signs in) and lets an adult
+  tap **Ask for my information to be deleted**. Purpose: to make the right in POPIA s24 easy to use; basis: the person asks.
+- **A request by itself deletes nothing.** The window says so, that the church office will contact them, within how many days the law wants an answer, and what the church
+  must keep (in short, the table below, and that messages they sent keep their name for now). An Administrator answers it and only an Administrator deletes.
+- **What is kept:** a `detailChanges` record with the id `del_` + the person's record number: whose it is, a few words if they wrote any, Sent or Received (`waiting`,
+  `checked`), and when. The id is the mark: it is never shown or counted among the changes to family details.
+- **Who sees it:** the person, anyone on their own sign-in, and those who check changes (Administrators, and Pastors with the tick for changes) – database rules. No other member can see who
+  asked. Someone on a shared sign-in can ask only for the people on it. On a child's own page there is no button: a line to speak to the church office with a parent or guardian.
+- **Privacy → Requests → Asked in the app:** **Log this request** makes the usual entry in the requests register, received on the day they asked, due by the law's days, with
+  their words as its note, and the person reads **Received**. A To do line counts those not yet logged.
+- **Withdraw** removes the request at any time before the deletion. If it was already logged, the register says so and the button to delete is not offered there.
+- **How long:** the request goes with the deletion, or when the logged request is marked as done; the register then keeps the date, the kind and that it was done. On a
+  deletion their words are taken off the register too. Asking, withdrawing and logging are in the audit log.
+- **Online only:** without a connection the button is off and says why. In "View as" nothing is sent.
+
 ## A request to be deleted: what goes and what stays (`js/mod-privacy.js` `erase`; `tests/app/privacy.js`)
 - **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin for someone who served or took
   leave. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them

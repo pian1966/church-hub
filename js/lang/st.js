@@ -2303,6 +2303,28 @@ I18n.add('st', {
     "{item} has no set length now": "{item}: ha ho sa na nako e behilweng",   // needs a fluent speaker
     "{before} is now called {item}": "Lebitso le letjha: {item} (pele: {before})",   // needs a fluent speaker
     "The note for {item} has changed": "{item}: lengolwana le fetohile",   // needs a fluent speaker
+    "Verse": "Temana",   // needs a fluent speaker
+    "Chorus": "Khorase",   // needs a fluent speaker
+    "Bridge": "Borokgo ba pina",   // needs a fluent speaker
+    "Tab": "Tab ya katara",   // needs a fluent speaker
+    "Verse {n}": "Temana {n}",   // needs a fluent speaker
+    "Chorus {n}": "Khorase {n}",   // needs a fluent speaker
+    "Bridge {n}": "Borokgo ba pina {n}",   // needs a fluent speaker
+    "Part {n}": "Karolo {n}",   // needs a fluent speaker
+    "CCLI number": "Nomoro ya CCLI",   // needs a fluent speaker
+    "Musical key": "Senotlolo sa mmino",   // needs a fluent speaker
+    "Tempo": "Lebelo",   // needs a fluent speaker
+    "Time signature": "Morethetho",   // needs a fluent speaker
+    "Sections": "Dikarolo",   // needs a fluent speaker
+    "{n} bpm": "{n} ka motsotso",   // needs a fluent speaker
+    "Public domain": "Ha e na tokelo ya mongodi",   // needs a fluent speaker
+    "The tab was not changed: tab cannot be moved to another key.": "Tab ha e a fetolwa: e ke ke ya iswa senotlolong se seng.",   // needs a fluent speaker
+    "This song is too long: the end of it is left out.": "Pina ena e telele haholo: qetello ya yona e siilwe.",   // needs a fluent speaker
+    "The first line is used as the title. It is still in the words too.": "Mola wa pele o sebedisitswe e le sehlooho. O ntse o le teng le mantsweng.",   // needs a fluent speaker
+    "The song has no title in it, so the file’s name is used.": "Pina ha e na sehlooho, kahoo ho sebedisitswe lebitso la faele.",   // needs a fluent speaker
+    "Some letters in this file could not be read. Check the words.": "Ditlhaku tse ding faeleng ena ha di a balwa. Hlahloba mantswe.",   // needs a fluent speaker
+    "The chords stand on lines of their own here, so they are read as words. Put each one inside the words, in square brackets, like [G].": "Di-chord di meleng ya tsona mona, kahoo di balwa jwalo ka mantswe. Kenya e nngwe le e nngwe hara mantswe, ka masakaneng a sekwere, jwalo ka [G].",   // needs a fluent speaker
+    "The file does not say which key the song is in. It looks like {key}.": "Faele ha e bolele hore pina e senotlolong sefe. E bonahala e le {key}.",   // needs a fluent speaker
     "As usual": "Jwalo ka tlwaelo",
     "Communion this time": "Selallo lekgetlong lena",
     "Ask for communion servers and providers for this day": "Kopa bathusi le bafani ba Selallo bakeng sa letsatsi lena",

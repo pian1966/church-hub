@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin"],
+  "app": "visits",
+  "btn": ["Church health tests"],
+  "text": {
+    "en": "Church health tests on your Home now also say when pastoral care reminders could not be sent, or when someone’s reminder address is missing.",
+    "af": "Kerkgesondheidstoetse op jou Tuisblad sê nou ook wanneer herinneringe oor pastorale sorg nie gestuur kon word nie, of wanneer iemand se herinneringadres ontbreek.",
+    "zu": "Ukuhlolwa kwempilo yebandla ekhasini lakho lasekhaya manje kusho futhi uma izikhumbuzo zokwelusa zingakwazanga ukuthunyelwa, noma uma ikheli lesikhumbuzo lomuntu lingekho.",
+    "xh": "Uvavanyo lwempilo yebandla kwiphepha lakho lasekhaya ngoku luyatsho naxa izikhumbuzo zokwalusa zingakwazanga ukuthunyelwa, okanye xa idilesi yesikhumbuzo yomntu ingekho.",
+    "st": "Diteko tsa bophelo ba kereke leqepheng la hao la Lapeng jwale di boela di bolela ha dikgopotso tsa tlhokomelo ya boruti di sa kgona ho romelwa, kapa ha aterese ya kgopotso ya motho e le siyo."
+  }
+}

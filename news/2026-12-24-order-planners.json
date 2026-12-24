@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "admin"
+  ],
+  "app": "order",
+  "btn": [
+    "Service plan",
+    "Set up"
+  ],
+  "text": {
+    "en": "You can now choose service planners, such as worship leaders, under <b>Service plan → Set up</b>. They put a service’s plan together; sending it stays with the pastors and the church office.",
+    "af": "Jy kan nou diensbeplanners kies, soos aanbiddingsleiers, by <b>Diensplan → Stel op</b>. Hulle stel ’n diens se plan saam; die stuur daarvan bly by die predikante en die kerkkantoor.",
+    "zu": "Manje ungakhetha abahleli benkonzo, njengabaholi bokukhonza, ku-<b>Uhlelo lwenkonzo → Setha</b>. Bahlanganisa uhlelo lwenkonzo; ukuluthumela kusala kubefundisi nehhovisi lebandla.",
+    "xh": "Ngoku ungakhetha abacwangcisi benkonzo, njengeenkokeli zonqulo, ku-<b>Isicwangciso senkonzo → Seka</b>. Badibanisa isicwangciso senkonzo; ukusithumela kuhlala kubefundisi neofisi yecawa.",
+    "st": "Jwale o ka kgetha bareri ba tshebeletso, jwalo ka baetapele ba thapelo, ho <b>Moralo wa tshebeletso → Hlophisa</b>. Ba hlophisa moralo wa tshebeletso; ho o romela ho sala ho baruti le ofisi ya kereke."
+  }
+}

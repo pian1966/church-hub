@@ -42,6 +42,10 @@ Also asked: My data. Delete my information. POPIA request. Right to be forgotten
 Yes – ask the church's Information Officer (their name is in the privacy notice). They log your request in Church & Trellis and
 answer within the time the law allows. They can export everything about you, correct it, or delete it.
 
+If it is deleted, your details go from every list. Some things stay, most of them without your name: past rosters, leave and library
+loans. The church must keep some records as they are: petty cash, the audit log, minutes and contracts, and what a pastor holds to
+protect someone. Messages you sent stay too, for now with your name.
+
 ## Who gives consent for a child?
 For: Everyone, Children's ministry
 
@@ -68,6 +72,23 @@ Also asked: POPIA checklist. Information Officer. Audit log.
 - **Breaches** – **Record an incident**: what happened, who was affected, and when the regulator and people affected were
   told.
 - **Audit log** – who viewed or changed sensitive information, and when.
+
+## How do I delete someone's information, and what stays?
+For: Administrators
+Also asked: Deletion request. Erase a person. Someone wants to be forgotten. Still to do by hand.
+
+1. **Privacy → Requests → Log a request**, and choose **Deletion**.
+2. Read any line under their name. For someone on the staff: employment records must be kept for some years, so check with whoever does
+   the church's books first. If library items are still out in their name, ask for them back first.
+3. Tap **Delete their information** twice. This can't be undone.
+4. Do what the **Still to do by hand** window lists, then tap **Mark done**. Usually: remove their sign-in account in Firebase
+   (Authentication → Users), and destroy paper copies and downloads. If other people are the keepers or event organisers, ask them to
+   remove the person's notices and sign-ups.
+
+Their details, consents, days away, coming places on the roster, notices and listings go, and they are taken out of every group and
+off the lists of coming events. Past rosters, leave and library loans stay as **Deleted person**. Petty cash, the audit log, Archive
+documents and what a pastor holds for safeguarding stay as recorded. Messages they sent stay with their name: delete one under
+**Messages** if needed.
 
 ## A printed list with phone numbers was lost. What do I do?
 For: Administrators

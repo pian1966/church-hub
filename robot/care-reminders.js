@@ -203,7 +203,7 @@ async function main() {
     if (c.lostAnswer) extra.push(c.lostAnswer + ' claimed although the database’s answer was lost (sent)');
     if (c.maybeClaimed) extra.push(c.maybeClaimed + (c.maybeClaimed === 1 ? ' reminder' : ' reminders') + ' may have been claimed but not sent');
     if (c.failNoteRefused) extra.push('the failures couldn’t be noted');
-    if (c.tidied) extra.push(c.tidied + ' old notes deleted');
+    if (c.tidied) extra.push(c.tidied + (c.tidied === 1 ? ' old note deleted' : ' old notes deleted'));
     if (extra.length) log('Also: ' + extra.join('; ') + '.');
     // About the settings, never about what is waiting: printed on every run with reminders on while the list is missing, whatever flags
     // are open (the log is public, and so is this code – a line that came only with one kind of flag would tell what is waiting)
@@ -256,8 +256,8 @@ async function main() {
   if (!c.stopped && ctx.check !== 'refused' && ctx.check !== 'down') {
     try { const t = await commit([setFields('careSent/' + ym, { day: today }, ctx.note.at)]); ctx.note = { data: Object.assign({}, ctx.note.data, { day: today }), at: t[0] || '' }; dayDone = true; }
     catch (e) { if (!refused(e)) stopOn(e, c); }
-    for (let n = KEEP_MONTHS + 1; n <= KEEP_MONTHS + 2 && !c.stopped; n++) {   // more than 2 months old: by its id, without reading
-      try { await commit([{ delete: docName('careSent/' + addMonths(ym, -n)) }]); c.tidied++; } catch (e) { if (!refused(e)) stopOn(e, c); }
+    for (let n = KEEP_MONTHS + 1; n <= KEEP_MONTHS + 2 && !c.stopped; n++) {   // more than 2 months old: by its id, without reading; only one that is there is deleted (and counted)
+      try { await commit([{ delete: docName('careSent/' + addMonths(ym, -n)), currentDocument: { exists: true } }]); c.tidied++; } catch (e) { if (!refused(e)) stopOn(e, c); }
     }
   }
   return finish(c.stopped ? 'stopped early' : 'reminders are on');

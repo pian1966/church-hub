@@ -339,6 +339,44 @@ export default async function (x) {
     await cannot(secretary.doc('assignments/d54').get()); await cannot(secretary.collection('assignments').get());   // nor a draft
   });
 
+  await t('service plan: a service planner the church chose changes a plan and its log of changes, and nothing else', async () => {
+    const day = (o) => Object.assign({ date: '2027-04-04', time: '10:00', name: 'Morning', order: [{ id: 'o1', k: 'song', t: '', m: 5 }], orderOk: { at: 1, by: 'p02' }, orderLog: [], updatedAt: 'w' }, o);
+    const chosen = (order) => seed({ 'settings/church': Object.assign({}, church, { keepers: { board: ['p51'], order } }) });
+    const plan = { order: [{ id: 'o1', k: 'song', t: 'Amazing Grace', m: 5 }], updatedAt: 'x' }, log = [{ at: 2, by: 'p54', id: 'o1', c: 'title', a: '{song}', b: 'Amazing Grace' }];
+    await seed({ 'services/rpl': day() });
+    for (const db of [mate, vol]) await cannot(db.doc('services/rpl').update(plan));                 // nobody chosen yet (keepers of the board don't count)
+    await chosen([]); for (const db of [mate, vol, lead]) await cannot(db.doc('services/rpl').update(plan));   // an empty list lets nobody in
+    await chosen(['p54', 'p57']);
+    await can(mate.doc('services/rpl').update(plan)); await can(mate.doc('services/rpl').update({ order: [], orderLog: log, updatedAt: 'y', _at: x.at() }));
+    await can(mate.doc('services/rpl').set(day({ order: plan.order, orderLog: log, updatedAt: 'z' })));  // the whole record, as the app sends it
+    await can(home.doc('services/rpl').update(plan));                                                // the third person on a shared sign-in
+    for (const more of [{ orderOk: { at: 3, by: 'p54' } }, { date: '2027-04-11' }, { time: '09:00' }, { cancelled: true }, { cancelReason: 'Rain' }, { name: 'Evening' }, { pattern: true }, { slot: '17:00' }])
+      await cannot(mate.doc('services/rpl').update(Object.assign({}, plan, more)));
+    const unsent = day({ order: plan.order }); delete unsent.orderOk; await cannot(mate.doc('services/rpl').set(unsent));   // nor takes the green light away
+    await cannot(mate.doc('services/rpl').update(Object.assign({}, plan, { _at: new Date(0) })));     // never a made-up time of the change
+    await cannot(mate.doc('services/rplnew').set(day())); await cannot(mate.doc('services/rpl').delete());
+    for (const db of [vol, lead, visitor, kids, user('stranger@example.com')]) await cannot(db.doc('services/rpl').update(plan));   // not on the list
+    await can(pastor.doc('services/rpl').update({ orderOk: { at: 4, by: 'p02' } }));                  // sending stays with who may set service dates
+    await seed({ 'settings/church': church }); await cannot(mate.doc('services/rpl').update(plan));   // taken off the list again
+  });
+
+  await t('service plan: “I’ve practised it” – a reader ticks their own scheduled position, nobody else’s', async () => {
+    const pr = (o) => turn(Object.assign({ state: 'published', status: 'accepted' }, o));
+    await seed({ 'assignments/rpr1': pr(), 'assignments/rpr2': pr({ status: 'pending' }), 'assignments/rpr3': pr({ state: 'draft' }) });
+    await can(vol.doc('assignments/rpr1').update({ practised: 'Luke 2:1-14 ~p51', updatedAt: 'x' })); await can(vol.doc('assignments/rpr1').update({ practised: 'x'.repeat(60) }));
+    await cannot(vol.doc('assignments/rpr1').update({ practised: 'x'.repeat(61) })); await cannot(vol.doc('assignments/rpr1').update({ practised: 7 })); await cannot(vol.doc('assignments/rpr1').update({ practised: ['Luke 2'] }));
+    for (const db of [mate, visitor, lead2, kids, pastor]) await cannot(db.doc('assignments/rpr1').update({ practised: 'Luke 2:1-14' }));
+    await cannot(vol.doc('assignments/rpr2').update({ practised: 'Luke 2:1-14' }));                    // not before they have said yes
+    await can(vol.doc('assignments/rpr2').update({ status: 'accepted', practised: 'Luke 2:1-14', updatedAt: 'x' }));
+    await cannot(vol.doc('assignments/rpr3').update({ practised: 'Luke 2:1-14' }));                    // a draft roster
+    await cannot(vol.doc('assignments/rpr1').update({ practised: 'Luke 2', status: 'pending' })); await cannot(vol.doc('assignments/rpr1').update({ practised: 'Luke 2', status: 'maybe' }));   // the old rule about answers still holds
+    await cannot(vol.doc('assignments/rpr1').update({ practised: 'Luke 2', status: 'declined', reason: 'Ill' })); await cannot(vol.doc('assignments/rpr1').update({ practised: 'Luke 2', personId: 'p54' }));
+    await cannot(vol.doc('assignments/rpr1').update({ practised: 'Luke 2', state: 'draft' }));
+    await can(vol.doc('assignments/rpr1').update({ status: 'declined', declinedAt: '2027-01-08 10:00', updatedAt: 'y' }));   // a ticked one is answered as before
+    const back = pr({ updatedAt: 'z' }); await can(vol.doc('assignments/rpr1').set(back));             // the tick taken back (the box gone), as the app sends it
+    await can(rosters.doc('assignments/rpr1').update({ practised: 'Luke 2:1-14' })); for (const id of ['rpr1', 'rpr2', 'rpr3']) await can(rosters.doc('assignments/' + id).delete());
+  });
+
   await t('rosters: “Let the people serving know” – a Pastor or the secretary tells only people on a published turn, and only what is true', async () => {
     const secretary = user('secretary@example.com'), helper = user('helper@example.com'), carer = user('carer@example.com'), desk = user('desk@example.com');
     const on = (o) => turn(Object.assign({ serviceId: 'roff', state: 'published', personId: 'p54', periodId: '2027-05' }, o));

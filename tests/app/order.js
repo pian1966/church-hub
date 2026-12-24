@@ -1,7 +1,8 @@
 /* Church & Trellis – browser test, part: Service plan (js/mod-order.js; the rules are tested in tests/order.test.js).
  * One part of tests/app.test.js, which starts the browser and runs every part in turn: node tests/app.test.js
  * The story: a Pastor plans next Sunday evening, saves and sends it; Tim (on the door that evening) sees his part; Anja (not
- * serving) sees This Sunday only; changes after sending; a cancellation made meanwhile; then a phone in three languages. */
+ * serving) sees This Sunday only; changes after sending; a cancellation made meanwhile; then a phone in three languages. Megan, a service
+ * planner the church chose, plans and never sends; Tim ticks the reading he practised. */
 'use strict';
 module.exports = async function (ctx) {
   const { check, finish, seedDocs, session } = ctx;
@@ -75,6 +76,18 @@ module.exports = async function (ctx) {
   check(/Only the team reads this note/.test(sheet) && /Team huddle/.test(sheet) && /17:05/.test(sheet), 'the run sheet: times, names and notes');
   await finish(s);
 
+  // A draft: someone serving that evening has no button for it, and a made-up one prints nothing of it either
+  const draftPlan = JSON.parse(JSON.stringify(sent)); delete draftPlan['services/' + ID].orderOk;
+  s = await session('tim.jacobs@example.com', draftPlan);
+  await s.go('order'); await s.page.waitForSelector('.od-cards, .empty');
+  t = await s.page.evaluate(id => {
+    let out = ''; window.print = () => { out += document.getElementById('print-only').textContent; };
+    ['runsheet', 'print'].forEach(a => { const b = document.createElement('button'); b.setAttribute('data-act', 'order:' + a); b.setAttribute('data-id', id); document.querySelector('main').appendChild(b); b.click(); });
+    return new Promise(r => setTimeout(() => { window.dispatchEvent(new Event('afterprint')); r(out); }, 300));
+  }, ID);
+  check(!/Amazing Grace|Only the team|Team huddle|Luke 15/.test(t), 'nothing of a draft can be printed by someone who may not plan');
+  await finish(s);
+
   /* ---------- Tim is on the door that evening ---------- */
   s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(sent)));
   await s.go('home'); await s.page.waitForSelector('.od-home');
@@ -144,6 +157,8 @@ module.exports = async function (ctx) {
   await s.page.click('.od-tr[data-key="church"] .od-radio:has(input[value="other"])');
   await s.page.fill('.od-tr[data-key="church"] [data-f="name"]', 'Our Bible'); await act(s, 'setsave');
   check(await s.page.isVisible('#od-err') && !(await s.docsNow())['settings/church'].bible, 'Other needs a code, a name and a link with {passage}');
+  await s.page.fill('.od-tr[data-key="church"] [data-f="code"]', 'OB'); await s.page.fill('.od-tr[data-key="church"] [data-f="link"]', 'http://bible.example.com/?q={passage}'); await act(s, 'setsave');
+  check(/must start with https/.test(await s.page.textContent('#od-err')) && !(await s.docsNow())['settings/church'].bible, '…and the link must be https');
   await s.page.click('.od-tr[data-key="church"] .od-radio:has(input[value="ESV"])');
   await s.page.click('.od-slot summary >> nth=0');
   const slot = await s.page.getAttribute('.od-slot .od-tr >> nth=0', 'data-key');
@@ -156,7 +171,20 @@ module.exports = async function (ctx) {
   await s.go('order/' + ID); await s.page.waitForSelector('.od-ref');
   check(/version=ESV/.test(await s.page.getAttribute('.od-ref', 'href')), 'the link follows the choice');
   await menu(s, 'usual'); await s.settle();
-  check((await svc(s)).pattern === true && (await svc(s, 'sv2')).pattern === true, 'Use as our usual order marks this one, for its own regular service');
+  check((await svc(s)).pattern === true && (await svc(s, 'sv2')).pattern === true, 'Use as our usual plan marks this one, for its own regular service');
+  await s.page.click('.page-head details.menu summary'); check(/Stop using as our usual plan/.test(await s.page.textContent('.page-head')), 'the button then says Stop using as our usual plan'); await s.page.keyboard.press('Escape');
+
+  // The service planners: nobody until the church chooses; the other keepers stay as they are
+  await s.go('order/setup'); await s.page.waitForSelector('.od-planners');
+  check(/Nobody yet/.test(await s.page.textContent('.od-planners')), 'Set up: no service planners until the church chooses');
+  await act(s, 'planners'); await s.page.fill('.cg-q[data-for="od-planners"]', 'Megan'); await s.page.click('[data-act="order:plannerin"]'); await s.settle();
+  set = (await s.docsNow())['settings/church'].keepers;
+  check(set.order.join() === 'p17' && set.petty.join() === 'p05' && /Megan Smith/.test(await s.page.textContent('#od-planner-list')), 'an Administrator chooses Megan; the Petty cash keepers stay');
+  await s.page.fill('.cg-q[data-for="od-planners"]', 'Tim'); await s.page.click('[data-act="order:plannerin"]'); await s.settle();
+  await s.page.click('[data-act="order:plannerout"][data-id="p14"]'); await s.settle();
+  check((await s.docsNow())['settings/church'].keepers.order.join() === 'p17', '…and can take someone out again');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  check(/Megan Smith/.test(await s.page.textContent('.od-planners')), 'Set up names them');
 
   await s.page.setViewportSize({ width: 390, height: 844 });
   const fits = async what => {
@@ -174,8 +202,92 @@ module.exports = async function (ctx) {
     await s.page.click('.od-item:nth-child(1) [data-act="order:edit"]'); await s.page.waitForSelector('#modal #od-t'); await fits(lang + ' item window');
     await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
     await s.go('order/setup'); await s.page.waitForSelector('.od-set'); await fits(lang + ' set up');
+    await act(s, 'planners'); await s.page.waitForSelector('#od-planner-list'); await fits(lang + ' planners window'); await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
     await s.go('home'); await s.page.waitForSelector('.od-home'); await fits(lang + ' Home');
   }
   await s.page.evaluate(() => I18n.set('en'));
+  const chosen = await carry(s);
+  await finish(s);
+
+  /* ---------- Megan, a service planner on Basic access ---------- */
+  s = await session('megan.smith@example.com', JSON.parse(JSON.stringify(chosen)));
+  await s.go('order'); await s.page.waitForSelector('.od-card');
+  check(/Draft/.test(await page(s)) && /Not planned yet/.test(await page(s)) && !(await s.page.$('a[href="#/order/setup"]')), 'a service planner sees drafts and the services not planned yet; no Set up');
+  await s.go('order/sv3'); await s.page.waitForSelector('.od-item');
+  check(!(await s.page.$('[data-act="order:send"]')) && /church office send it/.test(await page(s)), 'a draft: she never sees Send, and the page says who sends it');
+  await edit(s, 'O God, Our Help'); await s.page.fill('#od-key', 'C'); await done(s); await act(s, 'save'); await s.settle();
+  x = await svc(s, 'sv3');
+  check(x.order.some(i => i.key === 'C') && !x.orderOk && !(await s.page.$('[data-act="order:send"]')), 'she saves a draft like the office does');
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
+  await s.page.click('.page-head details.menu summary');
+  check(!(await s.page.$('[data-act="order:usual"]')) && !!(await s.page.$('[data-act="order:startfrom"]')), 'making it the usual plan stays with the church office');
+  await s.page.keyboard.press('Escape');
+  const before = await svc(s);
+  await edit(s, 'Amazing Grace'); await s.page.fill('#od-key', 'E'); await done(s);
+  await act(s, 'save'); await s.page.waitForSelector('[data-act="order:tell"]'); await act(s, 'tell'); await s.settle();
+  x = await svc(s);
+  check(x.order.some(i => i.key === 'E') && x.orderLog[0].by === 'p17' && x.orderOk.by === 'p02' && x.date === before.date && x.time === before.time && x.pattern === before.pattern, 'after sending, her change goes out as a change; the green light, date and time are as they were');
+  while (await s.page.$('[data-act="order:drop"]')) await s.page.click('[data-act="order:drop"]');
+  await act(s, 'save'); await s.page.waitForSelector('#modal .dlg-foot');
+  check(/Only the pastors and the church office can empty a plan/.test(await s.page.textContent('#modal')) && (await svc(s)).order.length === x.order.length, 'she can’t empty a plan that was sent, and is told so');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await act(s, 'discard'); if (await s.page.$('[data-act="order:save"]')) await act(s, 'discard');
+  await s.page.waitForSelector('.od-item'); check((await labels(s)).length === x.order.length, 'Discard changes brings it back');
+  await finish(s);
+
+  /* ---------- emptying a sent plan asks first (a Pastor) ---------- */
+  s = await session('thandi.mokoena@example.com', JSON.parse(JSON.stringify(sent)));
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
+  while (await s.page.$('[data-act="order:drop"]')) await s.page.click('[data-act="order:drop"]');
+  await act(s, 'save'); await s.page.waitForSelector('#modal .od-changes');
+  t = await s.page.textContent('#modal');
+  check(/The plan is empty now/.test(t) && /Amazing Grace was taken out/.test(t) && !(await s.page.$('[data-act="order:tell"]')) && !!(await svc(s)).orderOk, 'emptying a sent plan asks first and lists what goes');
+  await act(s, 'quiet'); await s.settle();
+  x = await svc(s); check(!x.order.length && !x.orderOk && !x.orderLog, 'Save the empty plan: it is not sent any more');
+  await finish(s);
+
+  /* ---------- "I've practised it": Tim reads that evening ---------- */
+  const reads = JSON.parse(JSON.stringify(sent)), TICK = '.od-tick';
+  reads['services/' + ID].order.find(i => i.k === 'reading').pos = 'read'; reads['services/' + ID].order.find(i => i.k === 'reading').ref = 'Luke 2:1-14';
+  reads['assignments/kRead'] = { serviceId: ID, positionId: 'read', personId: 'p14', status: 'pending', source: 'manual' };
+  s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(reads)));
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item.mine');
+  check(!(await s.page.$(TICK)), 'no tick before he has said yes to reading');
+  await finish(s);
+  reads['assignments/kRead'].status = 'accepted';
+  s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(reads)));
+  await s.go('order/' + ID); await s.page.waitForSelector(TICK);
+  check((await s.page.$$(TICK)).length === 1 && await s.page.getAttribute(TICK, 'aria-pressed') === 'false' && /I’ve practised it/.test(await s.page.textContent(TICK)), 'I’ve practised it, on his own reading only');
+  await s.page.click(TICK); await s.settle();
+  let turn = (await s.docsNow())['assignments/kRead'];
+  check(turn.practised === 'Luke 2:1-14 ~p14' && turn.status === 'accepted' && await s.page.getAttribute(TICK, 'aria-pressed') === 'true', 'his tick is kept on his own scheduled position');
+  await s.page.click(TICK); await s.settle();
+  check((await s.docsNow())['assignments/kRead'].practised === undefined && await s.page.getAttribute(TICK, 'aria-pressed') === 'false', 'tapped again, the tick is taken back');
+  await s.page.click(TICK); await s.settle();
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  for (const lang of ['en', 'xh', 'st']) {
+    await s.page.evaluate(v => I18n.set(v), lang); await s.go('home'); await s.go('order/' + ID); await s.page.waitForSelector(TICK);
+    check(await s.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 1 && (await s.page.locator(TICK).boundingBox()).width <= 360, 'at 390px, the tick fits (' + lang + ')');
+    if (process.env.SHOTS) await s.page.locator(TICK).scrollIntoViewIfNeeded(), await s.page.screenshot({ path: process.env.SHOTS + '/order-tick-' + lang + '.png', animations: 'disabled' });
+  }
+  await s.page.evaluate(() => I18n.set('en'));
+  const ticked = await carry(s);
+  await finish(s);
+  s = await session('thandi.mokoena@example.com', JSON.parse(JSON.stringify(ticked)));
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-done');
+  check(/✓ Practised/.test(await row(s, 'Reading').textContent()) && (await s.page.$$('.od-done')).length === 1 && !(await s.page.$(TICK)), 'the planners see ✓ beside the reading');
+  await edit(s, 'Reading');
+  check(!(await s.page.isVisible('.od-byhand')), 'a reader from the roster: nothing to explain');
+  await s.page.click('#od-lead [data-v="name"]'); check(await s.page.isVisible('.od-byhand'), 'a reader typed in by hand can’t tick, and the window says so');
+  await s.page.click('#od-lead [data-v="pos"]'); await s.page.fill('#od-ref', 'Luke 2:1-20'); await done(s);
+  check(!(await s.page.$('.od-done')), 'a changed passage is not ticked');
+  await finish(s);
+  // His place is taken over, or his department is rostered by its leaders: no tick that isn't true, and none the database would trip over
+  const over = JSON.parse(JSON.stringify(ticked)); over['assignments/kRead'].personId = 'p20';
+  s = await session('thandi.mokoena@example.com', over);
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item'); check(!(await s.page.$('.od-done')), 'someone who takes the reading over starts without a tick');
+  await finish(s);
+  const led = JSON.parse(JSON.stringify(reads)); Object.assign(led['teams/word'], { rosteredBy: 'leaders', leaderIds: ['p20'] });
+  s = await session('tim.jacobs@example.com', led);
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item.mine'); check(!(await s.page.$(TICK)), 'no tick yet in a department its leaders roster');
   await finish(s);
 };

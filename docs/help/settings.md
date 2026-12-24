@@ -206,6 +206,9 @@ person is emailed at any hour to the people who must act, saying only that somet
 pastor. Nothing goes to a group or to the prayer team. Reminders in **Messages** carry on whether this is on or not. Someone who no longer
 wants these emails tells the church office.
 
+The **Church health tests** on an Administrator's Home say how many of these reminders could not be sent at the last run, and how many people's reminder
+address is missing or out of date (numbers only).
+
 ## How do I allow reminders by SMS?
 For: Administrators
 Also asked: SMS limit. Text message reminders. Monthly SMS limit. BulkSMS.

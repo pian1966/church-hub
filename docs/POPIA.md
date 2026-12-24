@@ -26,7 +26,7 @@ read are `site/terms.html`. *Not legal advice.*
 | **Information quality** (s16) | People can see and update their own details; changes are logged. |
 | **Openness** (s17–18) | A **privacy notice** (editable in Settings) is shown when someone is added and in the member app. |
 | **Security safeguards** (s19–22) | Sign-in with Google or an email link (no passwords to leak); only email addresses on the church's **access list** get in. Role-based access (Administrator, Pastor, Roster coordinator, Children's ministry, Member) is enforced by the **database security rules** (`firestore.rules`), not just the screens, and tested automatically. **Children's medical notes: Children's ministry only. Pastoral notes: Pastors only** – not even Administrators can read them; they can only delete them when someone asks to be deleted. Every view of these notes, every change and every sign-in is in the **audit log**, which nobody can edit. An Administrator's **View as** (seeing the Hub as another role would) shows only what that role may see, never pastoral or medical notes, saves nothing, and is logged. The church directory holds only name and phone of adults who agreed. A **breach register** records security compromises and whether the Information Regulator and the people affected were notified (s22). Church data is stored in South Africa (Firestore, Johannesburg). |
-| **Data subject participation** (s23–25) | A **requests register** for access, correction, deletion and objection, with due dates. One click **exports everything held about a person**; **delete** removes their details and keeps only anonymous statistics. |
+| **Data subject participation** (s23–25) | A **requests register** for access, correction, deletion and objection, with due dates. One click **exports everything held about a person**; **delete** removes their details and keeps anonymous statistics and what the law requires (list by list: "A request to be deleted: what goes and what stays"). |
 
 ## Marital status and people who have died
 - **Marital status** (adults) is ordinary personal information, kept for pastoral care. It is stored with birthdays in the
@@ -691,6 +691,49 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **Undo** works only on the device that made the change (the last 20 changes, for 30 minutes) and keeps nothing extra. A Service plan has no Undo. Putting a
   version back, and every Undo, is written in the audit log.
 
+## A request to be deleted: what goes and what stays (`js/mod-privacy.js` `erase`; `tests/app/privacy.js`)
+- **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin for someone who served or took
+  leave. Only who may open Privacy or empty the Bin. It can't be undone: no Undo is offered and no earlier version of their own record is kept.
+- **Basis:** a person may ask for their information to be deleted (POPIA s24; other countries' laws alike). What stays, stays because another law needs it,
+  because it is about someone else, or without the name. **This table is made from a test** that puts one made-up person into every list the app
+  keeps, deletes them, and looks for their record number, name, email, number and address: a change to one changes the other. *Without the name* means that only
+  the record number is left, which reads "Deleted person" everywhere.
+- **Before:** for someone on the staff the screen says that employment records must be kept for some years (check with whoever does the church's books), and how many
+  library items are still out in their name. Warnings, never a block. **After:** it lists what is still to do by hand: their sign-in account, paper copies and downloads,
+  and what only a keeper or an event organiser may remove here.
+
+| List | What happens | Why |
+|---|---|---|
+| Name, contact details, birthday, address, photo, ID number, medical notes, office notes, pastoral notes | Deleted. Their record becomes "Deleted person"; of the staff details only the category and start date stay | Nothing else is needed for the church's figures |
+| Directory entry, names lists, app access (the access list, unused sign-in codes) | Deleted; an email address someone else also signs in with keeps working for them | |
+| Consents, guardians and who may collect, days away, how they serve, offers and requests, **the record that they stopped serving**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use | Deleted | |
+| Earlier versions of their record (Version history) | Deleted, the one made by the deletion itself too | |
+| Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders | They are taken out, with their name; the group goes on | The group belongs to the others |
+| A household nobody else is or was in | Deleted | It carries their surname |
+| Rosters: places from today on; what they were to lead in a coming service's plan | Deleted; the plan's item stays, with nobody named | |
+| Rosters: past places and service plans, who served together, who could have taken a place | Past places stay without the name; they come off every list of who could take someone's place, or be asked next | Other people's rosters and the church's figures |
+| Leave and leave adjustments; leave already sent to Elvanto | Stay without the name, with the dates, the kind and the reason as recorded | Employment records |
+| Library loans | Stay without the name and number | The item's history, and what is still out |
+| Library reviews | Deleted with their stars. From the Bin: they stay, without the name | They asked; from the Bin nobody asked |
+| Community board notices and Marketplace listings (with photos) | Their own are deleted. A notice of someone else that they approved as a keeper keeps their first name until it goes | It is someone else's notice, and goes with it ("Community board and Marketplace") |
+| Events: coming ones | Taken off every sign-up; others on the same sign-up stay on it | |
+| Events: past sign-ups; events they put up; links they posted for a Midweek Group | Stay without the name and email address. Sign-ups go 30 days after the event, events and links after a year | The church's event |
+| Petty cash entries, months and wallets, and the name kept with them | Stay as recorded | Financial records, five years by default ("Petty cash") |
+| Pastoral care about them | The entry, its timetable and small list record are deleted; a pastor's app removes the visits, notes and needs. **What a pastor holds for safeguarding stays** until a pastor releases it | Protecting others ("Pastoral care and visits") |
+| Visits they made to someone else | Stay without the name | The other person's care |
+| Archive documents that are about them or name them | Stay | The church's own records: decided by hand |
+| The audit log | Stays | The record of who did what; it can't be edited |
+| The request itself | Stays without the name: the date, the kind, done | Proof that the church answered |
+| Someone else's record that points to them (a child's consent they gave, a spouse) and jobs in Settings (librarian, keeper…) | Stays without the name | It is about someone else; an Administrator chooses who has the job next |
+
+- **Not removed yet, known and on the list:** (1) *messages* – those they sent keep their name, and a message only to them names them as the one it went to: the database
+  lets nobody change a message once sent (an Administrator or Pastor can delete one); (2) *earlier versions of groups, households and events* that had their name in
+  them – Administrators and Pastors only, gone after 90 days; (3) *the communion round's list* (name and address), *"Someone is unwell" reports* that
+  name them, and, for a pastoral visitor, their own monthly returns (without the name); (4) a part of the app that is switched off: its records aren't on the Administrator's device, so switch it on first; (5) *a Pastor with the Privacy tick* may not
+  change church groups, delete earlier versions or (unless a librarian or roster coordinator too) change loans and rosters: an Administrator should do the deletion.
+- **Outside Church & Trellis's reach:** the sign-in account in Firebase (Authentication → Users: an email address and a Google name) – an Administrator deletes it there;
+  paper copies and downloads; Elvanto, for a church that still uses it: the robot's nightly list of names comes from there, and an import would bring the person back.
+
 ## Help: ask a question (0.111.0; `js/help.js`, `js/mod-help.js`)
 - **Purpose:** so anyone can get a plain answer about using Church & Trellis without phoning the office. For everyone who is signed in.
 - **What is read:** the help pages in `docs/help/` – public text written for the church, no church data (the repository is public).
@@ -847,6 +890,9 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   secretary) and the leaders of that team – the person themselves, and Administrators. Pastors see only counts, unless they are one of those people.
   Deleted with the message, when the person is deleted, and after 90 days (an Administrator's app clears them). The message itself is kept like any other.
 - **When they said no** (`assignments.declinedAt`): the time only, so late ones can be counted. Shown as counts, never as a list about a person.
+- **"I've practised it"** (`assignments.practised`, Service plan, 24 Dec 2026): the Bible passage a reader says they have practised and the end of their own record number (so
+  the tick is never taken for someone else's once their place changes), put there by the reader, who can take it back. Purpose: the planners know the reading is ready. Shown only to
+  the reader and the planners; kept on the scheduled position, so whoever may read that could fetch it, and it goes with it.
 - **Team leaders** (`teams.leaderIds`, `rosterConfig/leaders`: record numbers) are chosen by Administrators, Pastors and Roster coordinators. A leader reads
   every team's turns, drafts too (person, role, date – so clashes show), and changes only their own team's, only while the church lets its leaders roster it.
   They never read people's records, contact details, pastoral notes, leave, or the reasons people are away. The list of leaders can only say what the teams
@@ -1012,6 +1058,9 @@ The screens come in later steps; this section says what the data layer keeps and
   Seriously ill list's small record (`careIll`, 0.156.3): so that the church office and the Care Group leaders know who is seriously ill,
   and where, and can see that they are being visited; kept only while the person is on the list, with no history of it, never in Version
   history; nothing new is logged.
+  When the monthly summary is prepared, the phone of a pastor or the coordinator asks for the entries whose care ended in that month (they
+  may read them already), only to count them: nothing of them is shown or kept with the summary. Church health (Administrators) shows two
+  counts from the reminder robot, never who.
 - **Basis for health information: consent** (section 27), recorded on the entry: who agreed (the person, or next of kin when they cannot),
   when, and who asked. Until consent is recorded the entry is seen only by the pastors, the pastoral care coordinator and deputy, and the
   named visitor who goes to ask; the caring group's leaders, the secretary and every Care Group leader see nothing of it (the rules check

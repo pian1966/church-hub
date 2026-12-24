@@ -50,6 +50,9 @@ The app still works with the address bar showing; it only looks like a web page.
 
 The first time it opens, Chrome may also show a short note saying the app is running in Chrome. That is normal.
 
+A long press on the app's icon may show **Site Settings**. That is normal: it opens the browser's settings for Church & Trellis
+(notifications and other permissions).
+
 ### A phone with no suitable browser
 
 If no browser on the phone can show a website as an app, Church & Trellis opens in an ordinary browser tab. It works, but the
@@ -112,7 +115,7 @@ Screen** → **Add**.
 
 `android/` holds no screens: `AndroidManifest.xml` sets up Google's `androidbrowserhelper` (`LauncherActivity`, with a Custom Tabs
 fallback), `DelegationService` (the TrustedWebActivityService that shows the website's notifications), the permission activity
-for Android 13's question, and the status-bar icon `ic_notification.xml`. compileSdk and targetSdk 36. The web address is in the
+for Android 13's question, `ManageDataLauncherActivity` (the app crashes without it), and the status-bar icon `ic_notification.xml`. compileSdk and targetSdk 36. The web address is in the
 manifest and in `strings.xml` (`asset_statements`); the website's side is `.well-known/assetlinks.json`, which
 `tools/publish-site.js` publishes (every other name starting with a dot is left out).
 
@@ -123,7 +126,10 @@ and phone-to-phone copies leave the old folders out (`res/xml/backup_rules.xml`,
 (`android/app/src/test`) run in the Android build.
 
 `.github/workflows/build-android.yml` builds `ChurchHub.apk` and `ChurchHub.aab` on a pull request and on main, and publishes the
-`.apk` on the Releases page only when run by hand.
+`.apk` on the Releases page only when run by hand. **GitHub opens the app before publishing it:** every run installs the `.apk` on
+an Android emulator and opens it twice (`tools/android-open-test.sh`). If it crashes, the run stops, so there is no test copy and
+nothing is published. This checks only that it opens without crashing, not how it looks: the list under "Try these on a real
+phone" still needs a phone.
 
 The website still holds the older app's bridge (`window.ChurchHubApp`: `js/biolock.js`, `js/app.js`, `js/store.js`, `js/voice.js`
 and the download paths) for phones that have not updated. It can be removed once none are left.

@@ -13,8 +13,11 @@ module.exports = async function (ctx) {
   let r = await stats(), docs = await s.docsNow();
   // (a list whose records all have a change time – here only one the app itself has just made – goes on with what changed: reads-open-pages, below)
   const inList = l => Object.keys(docs).filter(k => k.startsWith(l + '/') && k.split('/').length === 2);
-  check(r.stamps === true && ['people', 'details', 'families', 'skills', 'consents', 'directory'].every(l => !r.changedOnly.includes(l) && r.by[l] >= inList(l).length) && r.changedOnly.every(l => inList(l).every(k => docs[k]._at)),
-    'with the newer rules in place, the first opening loads every list in full, and goes on listening to it whole while any of its records has no change time');
+  // Every one of the lists (js/store.js GONE_LISTS) is downloaded in full, as before; and none goes over while a record of its has no change time
+  const EVERY = ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills', 'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away'];
+  const notFull = EVERY.filter(l => (r.by[l] || 0) < Math.max(1, inList(l).length)), early = r.changedOnly.filter(l => !inList(l).every(k => docs[k]._at));
+  check(r.stamps === true && !notFull.length && !early.length && ['people', 'details', 'families', 'skills', 'consents', 'directory'].every(l => !r.changedOnly.includes(l)),
+    'with the newer rules in place, the first opening loads every list in full, and goes on listening to it whole while any of its records has no change time' + (notFull.length ? ' – not in full: ' + notFull : '') + (early.length ? ' – gone over too early: ' + early : ''));
 
   // The Administrator's app gives records saved before _at existed their change time (here an hour ago, by the test's clock)
   await s.page.evaluate(() => Store.live.stampOld());
@@ -77,6 +80,7 @@ module.exports = async function (ctx) {
       }
       if (sessionStorage.getItem('__long')) Object.keys(localStorage).filter(k => k.indexOf('church_hub_last_live:') === 0).forEach(k => localStorage.removeItem(k));   // away for longer than Firebase remembers
       if (sessionStorage.getItem('__fresh')) Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).forEach(k => localStorage.removeItem(k));   // a device that remembers nothing: the first opening
+      if (sessionStorage.getItem('__slow')) F.fromCache = new RegExp(sessionStorage.getItem('__slow'));   // these lists answer from the device's copy until the test says (F.confirm()): a slow connection
       const skew = +sessionStorage.getItem('__skew') || 0, now = Date.now; if (skew) Date.now = () => now.call(Date) + skew;
       const mode = sessionStorage.getItem('__mode') || '', only = new RegExp(sessionStorage.getItem('__only') || '.');
       const Q = firebase.firestore().collection('x').constructor.prototype, D = firebase.firestore().doc('x/y').constructor.prototype;
@@ -189,7 +193,7 @@ module.exports = async function (ctx) {
 
   // The connection goes in the middle of a full load (here the one that is due after 14 days): the copy's answer is not the database's
   await d.leave(); await d.open({ mode: 'copy only', skew: 15 * DAY }); await d.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-  check(await d.all('whole') && (await d.remembered(LINDA)).people.full < Date.now() + DAY, 'a full load that only ever got the device’s copy does not count as one');
+  check(await d.all('whole') && !(await d.asked()).some(x => x.since && !/^gone/.test(x.list)) && (await d.remembered(LINDA)).people.full < Date.now() + DAY, 'a full load that only ever got the device’s copy does not count as one, and such a page never goes on with “only what changed”');
   await d.leave(); await d.open({ skew: 15 * DAY });
   check(await d.all('whole'), '… so the next opening asks for the whole lists again');
   await d.leave(); await d.open({ skew: 15 * DAY });
@@ -321,12 +325,18 @@ module.exports = async function (ctx) {
 
   console.log('Download only what changed – deletion notes are read once:');
   for (const [who, email, office] of [['an Administrator', LINDA, true], ['a Pastor', roleOf('pastor'), true], ['a Roster coordinator', roleOf('rosters'), false]]) {   // office: may they read the notes of the office's own lists?
-    d = await device(email, withNotes(timed(seedDocs()), 500));
-    // (each place: its newest note, and those of the minute before it, where listening begins – never the hundreds before that)
+    const seeded = withNotes(timed(seedDocs()), 500);
+    // Each place this person may read: its newest note (one read), and the notes of the minute before it, where listening begins – never the
+    // hundreds before that, and nothing at all of a place they may not read. Counted from the notes themselves, not a round number
+    const minute = ['gone', 'goneStaff', 'goneOffice'].map((p, i) => { if (i === 2 && !office) return 0; const t = Object.keys(seeded).filter(k => k.startsWith(p + '/')).map(k => seeded[k]._at.seconds), top = Math.max(...t); return t.filter(x => x > top - 60).length; });
+    d = await device(email, seeded);
     const first = await d.page.evaluate(() => { const by = Store.stats().reads.by; return [by.gone || 0, by.goneStaff || 0, by.goneOffice || 0]; });
-    check(first[0] > 0 && first[1] > 0 && first.every(n => n <= 12), who + ', the first opening: whole lists, which need no older deletion notes (' + first.join(', ') + ')');
-    await d.leave(); await d.open();
-    check(await d.how('skills') === 'since' && await d.notes() <= 20, '… and the next opening doesn’t ask for them either (' + await d.notes() + ' notes: the last minute’s of each place)');
+    check(first.every((n, i) => minute[i] ? n >= 1 && n <= 1 + minute[i] : n === 0) && minute[0] + minute[1] < 20, who + ', the first opening: whole lists, which need no older deletion notes (' + first.join(', ') + ' read; the last minute holds ' + minute.join(', ') + ')');
+    // Somebody deletes a record of each place before the next opening: the first opening can't have known, and the next must find them
+    await d.leave(); const soon = []; for (const [list, place] of [QUIET, PUBLIC].concat(office ? [OFFICE] : [])) soon.push([list, await dropOne(d, list, place)]);
+    await d.open(); const still = []; for (const [list, id] of soon) if (list !== 'details' && await has(d, list, id)) still.push(list);
+    check(await d.how('skills') === 'since' && await d.notes() <= minute[0] + minute[1] + minute[2] + soon.length, '… and the next opening doesn’t ask for them either (' + await d.notes() + ' notes: the last minute’s of each place, and ' + soon.length + ' new ones)');
+    check(!still.length && await d.notes() >= soon.length, '… but it does ask for what was deleted since the first opening, and those records are gone' + (still.length ? ' – not: ' + still : ''));
     await d.leave(); await d.open();
     check(await d.how('skills') === 'since' && await d.notes() <= 12, '… and the opening after that does not ask for them again (' + await d.notes() + ' notes: the last minute’s, to be sure)');
     const gone = []; await d.leave(); await busy(d);
@@ -521,6 +531,34 @@ module.exports = async function (ctx) {
   }
   await finish(d.s);
 
+  // The same moment, the other way round (the Architect's read): the place's listener tells of a deletion while the whole list is still the one
+  // listened to – which here never says so itself – and a record is deleted and put back. Then the database answers the new questions
+  d = await device(LINDA, timed(seedDocs())); await d.leave(); await d.open({ fresh: 1, late: 1 });
+  {
+    const gone = await dropNow(d, 'skills', 'goneStaff', true);
+    const back = await d.now((db, x, at) => { const k = Object.keys(db).filter(y => y.startsWith('assignments/')).sort((a, b) => db[a]._at.seconds - db[b]._at.seconds)[0], id = k.slice(12);
+      db['goneStaff/assignments~' + id] = { c: 'assignments', id, _at: at(2) }; db[k] = Object.assign({}, db[k], { _at: at(0) }); return id; }, null, true);
+    await d.page.evaluate(() => { const F = window.__fake; F.hold = /^(?!gone)/; F.redeliver(); F.hold = null; }); await d.page.waitForTimeout(100);   // only the places' listeners hear of it
+    check(!!(await has(d, 'skills', gone.id)) && (await d.listening()).some(x => x.list === 'skills' && !x.since), 'a deletion heard of while the whole list is still listened to is left to the whole list');
+    await d.page.evaluate(() => window.__answer()); await d.s.settle(); await d.page.waitForTimeout(300);
+    check(!(await d.listening()).some(x => x.list === 'skills' && !x.since) && !(await has(d, 'skills', gone.id)), '… and is taken out as the page goes over, though nothing tells of it again');
+    check(!!(await has(d, 'assignments', back)), '… and a record deleted and put back in that moment is there');
+  }
+  await finish(d.s);
+  // The office's three lists answer from the device's copy first (a slow connection): not sure, and no change-over, until the database itself answers
+  d = await device(LINDA, timed(stopped)); await d.leave(); await d.page.evaluate(() => sessionStorage.setItem('__slow', '^(skills|services|assignments)$')); await d.open({ fresh: 1 }); await d.page.waitForTimeout(500);
+  {
+    const whole = async () => (await d.listening()).filter(x => ['skills', 'services', 'assignments'].includes(x.list) && !x.since && !x.part).length, sure = () => d.page.evaluate(() => Store.unmatched().some(x => x.personId === 'p23'));
+    check(!(await sure()) && await whole() === 3 && !(await d.listening()).some(x => x.list === 'people' && !x.since), 'lists answered only from the device’s copy: the church office’s app is not sure, and they stay whole (the others go over)');
+    await d.page.evaluate(() => { sessionStorage.removeItem('__slow'); window.__fake.confirm(); }); await d.page.waitForTimeout(500);
+    check(await sure() && await whole() === 0, '… the database answers: sure, and now they go over');
+    await d.page.evaluate(() => { window.__fake.fromCache = /^skills$/; window.__fake.redeliver(); }); await d.page.waitForTimeout(200);
+    check(!(await sure()), '… and after the change-over an answer from the copy alone is still not taken as sure');
+    await d.page.evaluate(() => window.__fake.confirm()); await d.page.waitForTimeout(300);
+    check(await sure(), '… until the database confirms it');
+  }
+  await finish(d.s);
+
   // What may not go over: "View as", a shared or public computer, a list with records without a change time, a place that doesn't answer
   console.log('Download only what changed – pages that stay with the whole lists:');
   d = await device(LINDA, timed(seedDocs())); await d.leave(); await d.open();
@@ -535,6 +573,17 @@ module.exports = async function (ctx) {
   d = await device(LINDA, timed(seedDocs())); await d.leave(); await d.open({ fresh: 1, mode: 'refused', only: '^goneOffice$' });
   { const l = await d.listening(); check(l.some(x => x.list === 'details' && !x.since) && l.some(x => x.list === 'officeNotes' && !x.since) && !l.some(x => x.list === 'skills' && !x.since), 'a place that doesn’t answer: its lists stay whole, where Firebase itself says what is deleted; the others go over'); }
   d.quiet(); await finish(d.s);
+  // …and such a first opening knows nothing of that place's older deletions, so the next opening asks for all of its notes, once: what every first
+  // opening had to do for the staff's and the office's places before reads-open-pages. Nothing the device was never told of is skipped
+  d = await device(LINDA, withNotes(timed(seedDocs()), 500)); await d.leave(); await d.open({ fresh: 1, mode: 'refused', only: '^goneOffice$' }); d.quiet(); await d.leave(); await d.open();
+  { const by = await d.page.evaluate(() => Object.fromEntries(['goneStaff', 'goneOffice'].map(p => [p, window.__notes.filter(x => x.place === p).reduce((t, x) => t + x.n, 0)])));
+    check(await d.how('details') === 'since' && by.goneOffice > 100 && by.goneStaff <= 12, 'a first opening that could not read a place’s newest note: the next asks once for the notes of that place it could not know of (' + by.goneOffice + '), and not for the others’ (' + by.goneStaff + ')');
+    await d.leave(); await d.open();
+    check(await d.how('details') === 'since' && await d.notes() <= 20, '… and the opening after that does not ask for them again (' + await d.notes() + ' notes)'); }
+  d.quiet(); await finish(d.s);
+  d = await device(LINDA, timed(seedDocs())); await d.leave(); await d.page.evaluate(() => localStorage.setItem('church_hub_shared_computer', '1')); await d.open({ fresh: 1 });
+  { const l = await d.listening(); check(l.some(x => x.list === 'skills' && !x.since) && l.some(x => x.list === 'people' && !x.since) && !l.some(x => x.since), 'a shared or public computer: whole lists, and no deletion notes listened to'); }
+  await finish(d.s);
 
   // This device's own save of an older record is refused: Firestore takes the change back, and the record leaves the question
   console.log('Download only what changed – a save that is refused:');

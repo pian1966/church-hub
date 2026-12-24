@@ -2028,9 +2028,13 @@ I18n.add('st', {
     "Everyone who serves": "Bohle ba sebeletsang",   // needs a fluent speaker
     "You get this email because you agreed to get emails from {church}.": "O fumana imeile ena hobane o dumetse ho fumana diimeile tse tswang ho {church}.",   // needs a fluent speaker
     "You get this email because you chose to get the weekly notices of {church} by email.": "O fumana imeile ena hobane o kgethile ho fumana ditsebiso tsa beke tsa {church} ka imeile.",   // needs a fluent speaker
-    "To stop these emails, reply with the word {stop}.": "Ho emisa diimeile tsena, araba ka lentswe {stop}.",   // needs a fluent speaker
+    "Sent by {church}. Write to the church office: {email}": "E rometswe ke {church}. Ngolla ofisi ya kereke: {email}",   // needs a fluent speaker
+    "Sent by {church}.": "E rometswe ke {church}.",   // needs a fluent speaker
+    "To stop these emails, open this link and tap the button:": "Ho emisa diimeile tsena, bula lehokela lena mme o tobetse konopo:",   // needs a fluent speaker
+    "Stop these emails": "Emisa diimeile tsena",   // needs a fluent speaker
+    "It stops them for everyone who uses this email address.": "E di emisetsa bohle ba sebedisang aterese ena ya imeile.",   // needs a fluent speaker
     "If you use Church & Trellis, you can also open Me and tap Change my choices.": "Haeba o sebedisa Church & Trellis, o ka boela wa bula Nna mme wa tobetsa Fetola dikgetho tsa ka.",   // needs a fluent speaker
-    "It can take two days before the emails stop.": "Ho ka nka matsatsi a mabedi pele diimeile di ema.",   // needs a fluent speaker
+    "If an email was already on its way, one more may still reach you in the next two days.": "Haeba imeile e ne e se e le tseleng, e nngwe e ntse e ka o fihlela matsatsing a mabedi a tlang.",   // needs a fluent speaker
     "friend": "motswalle",   // needs a fluent speaker
     "Weekly Church Notices (via Email)": "Ditsebiso tsa beke tsa kereke (ka imeile)",
     "Special things or people to pray for (via WhatsApp)": "Dintho kapa batho ba ikgethang ba ho rapellwa (ka WhatsApp)",

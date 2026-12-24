@@ -103,6 +103,15 @@ console.log('Petty cash lines');
   ok(Petty.yearStart({}, '2026-12-02') === '2026-05-01' && Petty.yearStart({}, '2027-04-30') === '2026-05-01' && Petty.yearStart({ financeYearStart: 1 }, '2026-12-02') === '2026-01-01', 'the financial year starts in May unless set');
 }
 
+console.log('Pastoral care reminders by email');
+{
+  const l = Health.careMail({ failed: 2, noCopy: 1, sentMail: 5, flags: 3, mailWaiting: 0, state: 'reminders are on' });
+  ok(l.length === 2 && l[0].id === 'careMailFailed' && l[0].count === 2 && l[0].href === '#/settings/reminders' && l[1].id === 'careMailAddress' && l[1].count === 1 && l[1].href === '#/people' && l.every(x => x.cadence === 'weekly' && !x.first),
+    'the care robot’s two counts: could not be sent, address missing – each opens the page to put it right, and names nobody');
+  ok(!/flags|3/.test(JSON.stringify(l)), '… never how many concerns or referrals are open');
+  ok(Health.careMail(null).length === 0 && Health.careMail({ failed: 'x', noCopy: -1 }).every(x => x.count === 0), 'no lines before the robot has run, and only real counts');
+}
+
 {
   const l = Health.run({ today: '2026-12-12', people: [], careConcern: 'empty' }).filter(x => x.id === 'careConcern');
   ok(l.length === 1 && l[0].count === 1 && l[0].cadence === 'monthly' && l[0].href === '#/settings/visits', 'the concern contacts line is a monthly count that opens Settings → Pastoral care');

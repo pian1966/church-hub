@@ -12,15 +12,21 @@
  *
  * mailOut/{id} (sending step 3): status, cur (the list being sent), sent (how many), fail (person ids; '?id' = may not have received it),
  *   days { 'yyyy-mm-dd': how many }. mailOut/day: status 'waiting' or '', days (all sends together).
- *   status: 'asked' (a Roster coordinator's, not worked out yet) → 'working' (an office app is working it out) → 'waiting' or 'refused'
- *   (it can't be sent, with why); 'waiting' → 'sending' → 'done'; 'stopped'. The robot has work only in 'waiting' and 'sending' (open).
+ *   status: 'asked' (the sender's app is still putting the send together) → 'waiting' → 'sending' → 'done'; 'stopped'. The robot has work
+ *   only in 'waiting' and 'sending' (open). 'working' and 'refused' are no longer used. Nothing reads mailOut/day's status any more: the
+ *   robot asks for the sends themselves (waiting() and dayAfter() stay as they were).
+ * mailOut/{id}/to/{n}: one list as listDoc makes it. mailRoll/all: the list of who may be emailed (roll), kept by Administrators' and
+ *   Pastors' apps and read by a Roster coordinator's.
  *
- * THE OWNER'S THREE ANSWERS (24 Dec 2026), each in one place:
+ * THE OWNER'S ANSWERS (24 Dec 2026), each in one place:
  *   1. who may send: Administrators and Pastors to any group; Roster coordinators only to people who serve → maySend, mayChoose,
- *      VOLUNTEER_KINDS. A coordinator's app only names the group; an Administrator's or Pastor's app checks it (askOk) and works it out.
+ *      VOLUNTEER_KINDS.
  *   2. nobody under 18 is ever emailed → MINORS_GET_EMAIL (the office may send to their parents instead: opts.parents in audience).
  *   3. people stop the emails with one tap on a link, without signing in, never by replying → js/stoplink.js, stopLink, W.stop. An email
  *      without its link is never sent (sendable, message).
+ *   6. a Roster coordinator's email never waits for an Administrator's or a Pastor's app: her own app works out who gets it, from its own
+ *      roster and the list the office's apps keep → roll, byRoll, and the look just before sending, stillOn. Still only people who serve,
+ *      never anyone under 18 and never parents. The church office gets a copy of each (hers, copy).
  * POPIA: purpose = keeping in touch with people who asked for it; basis = consent, checked again for every send.
  */
 var MailOut = (function () {
@@ -52,7 +58,11 @@ var MailOut = (function () {
     shared: 'It stops them for everyone who uses this email address.',
     app: 'If you use Church & Trellis, you can also open Me and tap Change my choices.',
     days: 'If an email was already on its way, one more may still reach you in the next two days.',
-    friend: 'friend'
+    friend: 'friend',
+    copySubject: 'Copy for the church office: {subject}',
+    copyFrom: '{name} is sending this email. People: {n}. Group: {group}.',
+    copyWho: 'A Roster coordinator',
+    copyWhy: 'Church & Trellis sends the church office a copy of every email a Roster coordinator sends to people who serve.'
   };
 
   /** Answer 1: who may email a group at all. who = { manager: an Administrator or a Pastor, rosters: a Roster coordinator }. */
@@ -125,7 +135,8 @@ var MailOut = (function () {
   }
 
   /**
-   * For an Administrator's or Pastor's app: may a send that a Roster coordinator asked for go? { ok, why }, why the first that is true:
+   * For the Sent list of Administrators and Pastors: does a Roster coordinator's send add up, or should its card say "Check this one"? It is
+   * no longer a gate: nothing waits for it (answer 6). { ok, why }, why the first that is true:
    *   'group' not a group of people who serve (or the weekly notices, which are not hers to send), 'gone' the group is no longer there,
    *   'who' its sender (send.by) is not a Roster coordinator now (d.rosterIds), 'text' no subject, or a subject or a text that is too long,
    *   'file' an attachment over 3 MB, or one that doesn't say how big it is (send.file.size, in bytes).
@@ -216,9 +227,72 @@ var MailOut = (function () {
     return out;
   }
 
+  /* ---------- a Roster coordinator's email: the office's list, and her own app (answer 6) ---------- */
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function isMap(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  /**
+   * For an Administrator's or a Pastor's app, with its own fully loaded lists: the list of who may be emailed, { k: { personId: 'recordId.k' },
+   * e: [addresses] }. Exactly the adults audience() would email (Email, never parents), and of those only the ones whose agreement has its
+   * stop key. e: their addresses in small letters, each once, sorted. Someone who isn't on it is simply not there; nothing says why.
+   */
+  function roll(d) {
+    var r = { k: {}, e: [] }, mails = [];
+    audience(members({ kind: 'everyone' }, d), d, { purpose: PURPOSES[0] }).to.forEach(function (x) {
+      var ks = x.k.split('~');
+      [x.i].concat(x.also || []).forEach(function (id, n) { if (ks[n]) { r.k[id] = ks[n]; mails.push(low(x.e)); } });   // one address for all in an entry
+    });
+    r.e = uniq(mails).sort();
+    return r;
+  }
+  /** Do two of these lists say the same, whatever the order? A missing one is an empty one. */
+  function sameRoll(a, b) {
+    var plainly = function (x) {
+      var k = (x || {}).k || {}, e = (x || {}).e || [];
+      return JSON.stringify([isMap(k) ? Object.keys(k).sort().map(function (id) { return [id, k[id]]; }) : k, Array.isArray(e) ? uniq(e).sort() : e]);
+    };
+    return plainly(a) === plainly(b);
+  }
+  /**
+   * For a Roster coordinator's app: who of these people gets the email, in the same shape as audience(). Her d holds people's cards without
+   * birth dates and no consent register, so whether someone agreed, and their key, come only from the office's list (d.agreed and d.key are
+   * not used). Always Email, never parents. Someone on the list whose own address isn't on it (it changed since) is under out.address; anyone
+   * not on it under out.consent, which for her only means "not on the list". No list, or one of another shape: nobody gets it.
+   */
+  function byRoll(list, d, rl) {
+    var good = isMap(rl) && isMap(rl.k) && Array.isArray(rl.e), k = good ? rl.k : {}, e = good ? rl.e : [];
+    var on = function (id) { return has(k, id) && !!SL.key(k[id]); };
+    return audience(list, Object.assign({}, d || {}, {
+      people: ((d || {}).people || []).map(function (p) { return p && on(p.id) && e.indexOf(low(p.email)) < 0 ? Object.assign({}, p, { email: '' }) : p; }),
+      agreed: on, key: function (id) { return on(id) ? k[id] : ''; }
+    }), { purpose: PURPOSES[0] });
+  }
+  /**
+   * The look just before sending: { to, off }. to: entries as audience makes them; lines: { recordId: that line of the consent register as just
+   * read, or nothing when it couldn't be read }. A person stays only when their line is there, is about Email, was given, isn't withdrawn and
+   * has the key in their entry; everyone else is taken out (without) and is in off, by id.
+   */
+  function stillOn(to, lines, d) {
+    var ls = lines || {}, off = [];
+    (to || []).forEach(function (x) {
+      var ks = String(x.k || '').split('~');
+      [x.i].concat(x.also || []).forEach(function (id, n) {
+        var key = SL.key(ks[n]), l = key && has(ls, key.id) ? ls[key.id] : null;
+        if (!(l && l.purpose === PURPOSES[0] && l.given === true && !l.withdrawnAt && l.k === key.k)) off.push(id);
+      });
+    });
+    off = uniq(off);
+    return { to: off.reduce(function (list, id) { return without(list, id, d); }, (to || []).slice()), off: off };
+  }
+
   /* ---------- the lists and the daily plan ---------- */
   /** The people in lists of 25, as they are kept under a send (to/0, to/1, …). */
   function lists(to) { var out = []; for (var i = 0; i < (to || []).length; i += LIST) out.push(to.slice(i, i + LIST)); return out; }
+  /** One list as it is saved under a send (mailOut/{id}/to/{n}): { list: the entries, e: their addresses in small letters, each once }. The
+   *  database checks e of a Roster coordinator's list against the office's list, and the robot each entry against e (listPeople). */
+  function listDoc(entries) {
+    var l = (entries || []).slice();
+    return { list: l, e: uniq(l.map(function (x) { return low(x.e); })) };
+  }
   /** How many emails a day the church allows: settings.mailDaily, held between 50 and 450; 300 when it isn't set. */
   function cap(settings) {
     var v = (settings || {}).mailDaily, n = v === null || v === '' || typeof v === 'boolean' ? NaN : Math.floor(Number(v));
@@ -247,14 +321,15 @@ var MailOut = (function () {
   function waiting(day) { return !!day && day.status === 'waiting'; }
   /** How many may still go today. today: 'yyyy-mm-dd', the church's day. */
   function leftToday(day, settings, today) { return Math.max(0, cap(settings) - (((day || {}).days || {})[today] || 0)); }
-  /** The sends that still have work, oldest first: never one that is asked, working or refused (the office's app has those). */
+  /** The sends that still have work, oldest first: never one that is still asked for (its sender's app has that). */
   function open(sends) {
     return (sends || []).filter(function (s) { return s.status === 'waiting' || s.status === 'sending'; })
       .sort(function (a, b) { var x = String(a.createdAt || ''), y = String(b.createdAt || ''); return x < y ? -1 : x > y ? 1 : String(a.id) < String(b.id) ? -1 : 1; });
   }
   /**
    * What to do next with one send: { act, list }. have: its lists that still exist, [{ id, n (how many people) }]. left: leftToday.
-   *   'broken'   this list was being sent when an earlier run broke off: never send it; write broken() and delete it
+   *   'broken'   never send this list; write broken() and delete it: it was being sent when an earlier run broke off (send.cur), or it holds more
+   *              than 25 people, which no app makes. Such a list comes before any other of the send, also when the day is full
    *   'send'     write started(list), send it, then write sentList() and delete it
    *   'tomorrow' the next list doesn't fit in what is left today
    *   'done'     no lists left: write finished() and delete the attachment
@@ -266,7 +341,25 @@ var MailOut = (function () {
     if (!l.length) return { act: 'done', list: '' };
     var cur = send.cur === undefined || send.cur === null ? '' : String(send.cur);
     if (cur && l.some(function (x) { return x.id === cur; })) return { act: 'broken', list: cur };
+    var big = l.filter(function (x) { return x.n > LIST; })[0];
+    if (big) return { act: 'broken', list: big.id };
     return l[0].n > left ? { act: 'tomorrow', list: '' } : { act: 'send', list: l[0].id };
+  }
+  /** A list as it was read (listDoc's shape): { ok: the entries that may be sent, bad: the ids (i) of the others, for sentList's failed }. An
+   *  entry whose address the list doesn't name in e is never sent; with no e at all, none is. */
+  function listPeople(doc) {
+    var x = doc || {}, e = Array.isArray(x.e) ? x.e : [], r = { ok: [], bad: [] };
+    (Array.isArray(x.list) ? x.list : []).forEach(function (p) {
+      if (!p) return;
+      if (typeof p.e === 'string' && low(p.e) && e.indexOf(low(p.e)) >= 0) r.ok.push(p); else r.bad.push(p.i);
+    });
+    r.bad = uniq(r.bad);
+    return r;
+  }
+  /** Is the attachment what the send says? bytes: the size of the parts that were read, 0 for none. False: stop the send, nothing goes. */
+  function fileOk(send, bytes) {
+    var f = (send || {}).file;
+    return f ? typeof bytes === 'number' && bytes === f.size && bytes <= FILE_MAX : bytes === 0;
   }
   function plus(days, today, n) { var o = Object.assign({}, days || {}); if (n > 0) o[today] = (o[today] || 0) + n; return o; }
   /** To write before the first email of a list goes. */
@@ -352,11 +445,31 @@ var MailOut = (function () {
     };
   }
 
+  /** Is it a Roster coordinator's send? rc is the mark the database puts on every one of hers. */
+  function hers(send) { return !!send && send.rc === true; }
+  function oneLine(s, most) { return Array.from(String(s == null ? '' : s).replace(/[\s\u0000-\u001f]+/g, ' ').trim()).slice(0, most).join('').trim(); }
+  /**
+   * The church office's copy of a Roster coordinator's send, which goes before the first email: { to, subject, text }; null when the send isn't
+   * hers or the church has no usable office address (church.email). Who sent it and the group are what her app wrote. {firstName} stays as it is.
+   * No stop link and no headers: it goes to the church's own address. words: as in message().
+   */
+  function copy(send, church, words) {
+    var s = send || {}, T = words || fill, to = String((church || {}).email || '').trim(), g = oneLine((s.group || {}).name, 80);
+    if (!hers(s) || !address(to)) return null;
+    return {
+      to: to,
+      subject: T(W.copySubject, { subject: oneLine(s.subject) }),
+      text: [T(W.copyFrom, { name: oneLine(s.byName, 80) || T(W.copyWho), n: typeof s.n === 'number' ? s.n : '?', group: g === W.serving ? T(g) : g || '?' }),
+        plain(s.text), T(W.copyWhy)].join('\n\n') + '\n'
+    };
+  }
+
   /** The people a message in Messages went to who haven't opened it (ids; never its sender). */
   function notOpened(m) { return m ? M.readers(m).unread : []; }
 
   return { PURPOSES: PURPOSES, LIST: LIST, WORDS: W, VOLUNTEER_KINDS: VOLUNTEER_KINDS, FILE_MAX: FILE_MAX, maySend: maySend, mayChoose: mayChoose, askOk: askOk, address: address,
-    groups: groups, members: members, audience: audience, needKeys: needKeys, without: without, sendable: sendable, stopLink: stopLink, lastLines: lastLines,
+    groups: groups, members: members, audience: audience, needKeys: needKeys, without: without, roll: roll, sameRoll: sameRoll, byRoll: byRoll, stillOn: stillOn, listDoc: listDoc, listPeople: listPeople, fileOk: fileOk, hers: hers, copy: copy,
+    sendable: sendable, stopLink: stopLink, lastLines: lastLines,
     lists: lists, cap: cap, plan: plan, waiting: waiting, leftToday: leftToday, open: open, nextList: nextList, started: started, broken: broken, sentList: sentList,
     isDone: isDone, finished: finished, dayAfter: dayAfter, message: message, notOpened: notOpened };
 })();

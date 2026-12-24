@@ -57,6 +57,15 @@
             </intent-filter>
         </activity>
 
+        <!-- The app crashes at opening without this: the library's LauncherActivity always switches this screen on or off, and
+             Android refuses one that is not declared here (tests/versions.test.js). It is the "Site Settings" shortcut. -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="https://app.churchandtrellis.com/" />
+        </activity>
+
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
 
         <!-- Android's "Allow notifications?" question, when the website asks for it. -->

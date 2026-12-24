@@ -595,6 +595,9 @@ service cloud.firestore {
       function setsDates() { return isRole(['admin', 'rosters', 'pastor']) || secretary(); }
       allow read: if anyone() || robot();
       allow create, update: if setsDates() && okAt();
+      // Service planners (js/access.js JOBS.planners; settings keepers.order, nobody until the church chooses): a plan's items and the list of
+      // what changed since it was sent. Never sending it (orderOk), nor a date, a time or a cancellation.
+      allow update: if anyone() && meIn(churchSettings().get('keepers', {}).get('order', [])) && onlyChanges(['order', 'orderLog', 'updatedAt']);
       // Cancelling keeps the record (an update): Pastors and the church secretary cancel. Deleting one is only for the roster team, who
       // see every turn on it (drafts too) and take those away first. Nothing here can tell whether anyone is on a service: crews lists
       // published turns at coming services only, so it can't decide this.
@@ -693,8 +696,8 @@ service cloud.firestore {
             || (exists(swapPath(id)) && takesOver(id, was, now)));
       }
       function answersTurn(was, now) {
-        return shownTurn(was) && onlyChanges(['status', 'declinedAt', 'updatedAt']) && now.status in ['accepted', 'declined']
-          && okStr(now, 'declinedAt', 40);
+        return shownTurn(was) && onlyChanges(['status', 'declinedAt', 'practised', 'updatedAt']) && now.status in ['accepted', 'declined']
+          && okStr(now, 'declinedAt', 40) && okStr(now, 'practised', 60);   // practised: the reading they practised (js/order.js ticked)
       }
       // A leader changes who serves, never which role or service the turn is for - and never answers for them: someone new on a turn
       // is always asked (pending), and an answer already given stays as it is or is asked for again

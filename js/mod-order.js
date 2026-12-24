@@ -1,7 +1,8 @@
-/* Church & Trellis – Service plan: what happens in each service and who leads it. The church's planners (rosters.dates) put it
- * together, save it, and send it to the people serving; they see their own part, the congregation sees This Sunday on Home.
+/* Church & Trellis – Service plan: what happens in each service and who leads it. The church's planners put it together and save it: whoever
+ * may set service dates (rosters.dates), who also send it to the people serving, and the service planners the church chose (order.plan), who
+ * never send it. The people serving see their own part, the congregation sees This Sunday on Home.
  * Off until an Administrator switches it on (Settings → Apps; js/access.js PARTS 'order').
- * Routes: #/order (the coming services), #/order/<service> (one service), #/order/setup (the Bible translation).
+ * Routes: #/order (the coming services), #/order/<service> (one service), #/order/setup (the Bible translation, the service planners).
  * The rules: js/order.js (pure); the look and the two printed sheets: css/order.css.
  * The order is kept on the service's own record and saved with Store.put('services', …), one write for a whole editing session.
  * Notes, items for the team only and drafts are hidden by these screens, not by the database (everyone signed in reads services).
@@ -27,7 +28,10 @@
   var showAll = false;
 
   /* ---------- reading what is there ---------- */
-  function planner() { return H.can('rosters.dates'); }
+  /** May send a plan, empty one that was sent and make it the usual one: who may set service dates. */
+  function sender() { return H.can('rosters.dates'); }
+  /** May put a plan together: they, and the service planners (firestore.rules lets those change order and orderLog, nothing else). */
+  function planner() { return sender() || H.can('order.plan'); }
   function settings() { return S.settings() || {}; }
   function services() { return S.list('services'); }
   function service(id) { return id ? S.get('services', id) : null; }
@@ -54,7 +58,7 @@
   function myItems(s, items) { return O.mine(items, S.list('assignments'), myIds(), s.id); }
   function serving(s) { var ids = myIds(); return myPositions(s).length > 0 || O.clean(s.order).some(function (x) { return x.who && ids.indexOf(x.who) >= 0; }); }
   /** Planners, and the people serving once it is sent, see everything; everyone else what the congregation may see. */
-  function full(s) { return planner() || serving(s); }
+  function full(s) { return planner() || (O.state(s) === 'ready' && serving(s)); }
   /** Who leads, in words. named = only the name of a person, never the position's. */
   function leaderText(x, s, named) {
     if (x.pos) { var n = holders(x.pos, s); return n.length ? n.join(', ') : named ? '' : posName(x.pos); }
@@ -75,6 +79,32 @@
     if (R.isCancelled(s)) return '<span class="tag od-off">' + T('Cancelled') + '</span>';
     var st = O.state(s);
     return st === 'ready' ? '<span class="tag od-sent">' + T('Sent') + '</span>' : st === 'draft' ? '<span class="tag">' + T('Draft') + '</span>' : '<span class="tag grey">' + T('Not planned yet') + '</span>';
+  }
+
+  /* ---------- "I've practised it" (js/order.js ticked) ---------- */
+  function shown(a) { return a.status !== 'declined' && !R.isDraft(a); }
+  /** Can this scheduled position keep a tick? Not yet in a department its leaders roster, nor for a leader's own (unless they put themselves
+   *  on it): the database would refuse the leader's next change, or the tick. Both need one word in firestore.rules and js/store.js. */
+  function keepsTick(a) {
+    var id = a.teamId || (S.get('positions', a.positionId) || {}).teamId, t = id && S.get('teams', id);
+    return !t || (t.rosteredBy !== 'leaders' && (H.can('rosters.publish') || !H.can('rosters.lead', id) || a.updatedBy === H.user().id));
+  }
+  /** My own scheduled position for this reading, once I said yes to it: only then may I tick it. */
+  function myReading(x, s) {
+    if (x.k !== 'reading' || !x.pos || !x.ref || O.state(s) !== 'ready' || R.isCancelled(s) || s.date < H.today()) return null;
+    var ids = myIds();
+    return S.find('assignments', function (a) { return a.serviceId === s.id && a.positionId === x.pos && a.status === 'accepted' && ids.indexOf(a.personId) >= 0 && shown(a) && keepsTick(a); })[0] || null;
+  }
+  /** The reader's button; for the planners, who has practised it. */
+  function tickHtml(x, s, can) {
+    var a = myReading(x, s), on = a && O.practised(a, x);
+    var btn = a ? '<div><button type="button" class="btn small od-chip od-tick" data-act="order:tick" data-id="' + esc(x.id) + '" data-service="' + esc(s.id) + '" aria-pressed="' + !!on + '">' + (on ? '✓ ' : '') + T('I’ve practised it') + '</button></div>' : '';
+    if (!can || x.k !== 'reading' || !x.pos || !x.ref) return btn;
+    var turns = S.find('assignments', function (y) { return y.serviceId === s.id && y.positionId === x.pos && shown(y); });
+    var done = turns.filter(function (y) { return O.practised(y, x) && !(a && y.id === a.id); });
+    if (!done.length) return btn;
+    var who = uniq(done.map(function (y) { return personName(y.personId); })).join(', ');
+    return btn + '<span class="tag od-sent od-done">✓ ' + (turns.length > 1 && who ? esc(T('Practised: {names}', { names: who })) : T('Practised')) + '</span> ';
   }
 
   /* ---------- the pages' heads ---------- */
@@ -128,6 +158,7 @@
       (can ? '<button type="button" class="od-grip" aria-label="' + esc(T('Drag to move {item}', { item: label })) + '" title="' + esc(T('Drag to move')) + '">' + H.icon(GRIP, 18) + '</button>' : '') +
       '<span class="od-at">' + esc(at) + '</span><div class="od-main"><b>' + esc(label) + '</b>' + (kind ? ' <span class="muted small">' + esc(kind) + '</span>' : '') +
       (who ? '<div class="od-who">' + esc(who) + '</div>' : '') + (more ? '<div>' + more + '</div>' : '') +
+      tickHtml(x, s, can) +
       (x.note && full(s) ? '<p class="od-note">' + esc(x.note) + '</p>' : '') +
       (mine ? '<span class="tag od-mine">' + T('Your part') + '</span>' : '') + (x.team ? ' <span class="tag grey">' + T('Not for the congregation') + '</span>' : '') + '</div>' +
       (can ? '<div class="od-acts">' + btn('up', UP, T('Move up'), i === 0) + btn('down', DOWN, T('Move down'), i === items.length - 1) + btn('edit', PEN, T('Change')) + btn('drop', H.ICON.x, T('Remove')) + '</div>' : '') + '</li>';
@@ -148,11 +179,11 @@
     var off = R.isCancelled(s), upcoming = s.date >= H.today();
 
     var main = !can ? '' : d.dirty || d.fresh ? '<button class="btn primary" data-act="order:save">' + T('Save') + '</button>' :
-      st === 'draft' && !off && upcoming ? '<button class="btn primary" data-act="order:send">' + T('Send to the people serving') + '</button>' : '';
+      st === 'draft' && !off && upcoming && sender() ? '<button class="btn primary" data-act="order:send">' + T('Send to the people serving') + '</button>' : '';
     var more = [];
     if (items.length) more.push('<button class="btn ghost" data-act="order:print" data-id="' + esc(s.id) + '">' + T('Print for the congregation') + '</button>');
     if (items.length && all) more.push('<button class="btn ghost" data-act="order:runsheet" data-id="' + esc(s.id) + '">' + T('Print the run sheet') + '</button>');
-    if (can && V.slotOf(s) && !s.special && st !== 'none' && !d.dirty) more.push('<button class="btn ghost" data-act="order:usual" data-id="' + esc(s.id) + '">' + (s.pattern ? T('Stop using as our usual order') : T('Use as our usual order')) + '</button>');
+    if (sender() && V.slotOf(s) && !s.special && st !== 'none' && !d.dirty) more.push('<button class="btn ghost" data-act="order:usual" data-id="' + esc(s.id) + '">' + (s.pattern ? T('Stop using as our usual plan') : T('Use as our usual plan')) + '</button>');
     if (can) more.push('<button class="btn ghost" data-act="order:startfrom">' + T('Start from…') + '</button>');
     var stand = window.Stand && items.length && !(can && d.dirty) && (st === 'ready' || can) ? '<a class="btn" href="#/order/stand/' + esc(s.id) + '">' + T('Music stand') + '</a>' : '';
     var btns = main + (can && d.dirty ? '<button class="btn ghost" data-act="order:discard">' + T('Discard changes') + '</button>' : '') + stand + (more.length ? H.menu(T('More'), more, 'keep') : '');
@@ -162,7 +193,7 @@
       status = d.fresh ? (d.from ? T('Starts from the plan for {date}.', { date: H.fmt(d.from.date, true) }) : T('Starts from the built-in plan.')) + ' ' + T('Nothing is saved yet.') :
         d.dirty ? T('You have changes that are not saved.') :
         st === 'ready' ? T('Sent to the people serving on {date}.', { date: H.fmt(LeaveCore.iso(new Date(s.orderOk.at)), true) }) :
-        st === 'draft' ? T('A draft: only the planners see it.') : T('Nothing is saved yet.');
+        st === 'draft' ? T('A draft: only the planners see it.') + (sender() ? '' : ' ' + T('The pastors and the church office send it to the people serving.')) : T('Nothing is saved yet.');
     }
     return '<p class="od-back"><a href="#/order">‹ ' + T('Service plan') + '</a></p>' +
       '<div class="page-head"><div><h1>' + esc(longDate(s.date)) + '</h1><p class="lead">' + esc(s.time + ' · ' + s.name) + '</p></div>' +
@@ -183,10 +214,11 @@
 
   /** Onto the service as the Store holds it now, so a date or a cancellation changed meanwhile is never undone. */
   function write(tell) {
-    var cur = draft && service(draft.id); if (!cur) return;
+    var cur = draft && service(draft.id); if (!cur || !planner()) return;
     var items = O.clean(draft.items), x = copy(cur, { order: items });
+    if (!items.length && O.state(cur) === 'ready' && !sender()) return;   // save() said why
     if (O.state(cur) === 'ready' && tell) x.orderLog = O.logAfter(cur.orderLog, O.diff(cur.order, items), H.user().id, Date.now());
-    if (!items.length) { delete x.orderOk; delete x.orderLog; }   // emptied: not sent any more, so what is added later is a draft
+    if (!items.length && sender()) { delete x.orderOk; delete x.orderLog; }   // emptied: not sent any more, so what is added later is a draft
     S.put('services', x, 'Saved the service plan for ' + cur.name + ' on ' + cur.date);
     H.closeModal();
     if (JSON.stringify(O.clean(service(cur.id).order)) !== JSON.stringify(items)) return;   // not saved (no connection…): the work stays
@@ -199,10 +231,17 @@
         '<button class="btn" data-act="order:theirs">' + T('Show theirs') + '</button><button class="btn primary" data-act="order:minewins">' + T('Save mine') + '</button>');
       return;
     }
-    if (O.state(cur) === 'ready' && draft.items.length) {
+    var emptied = !draft.items.length;
+    if (O.state(cur) === 'ready' && emptied && !sender()) {
+      dialog(T('This plan was sent'), '<p>' + T('Only the pastors and the church office can empty a plan that was sent. Leave at least one item in it.') + '</p>', '<button class="btn primary" data-act="hub:close">' + T('Keep working') + '</button>', when(cur));
+      return;
+    }
+    if (O.state(cur) === 'ready') {
       var lines = O.diff(cur.order, draft.items).map(function (c) { return O.words(c, draft.items, names(cur)); }).filter(Boolean);
       if (lines.length) {
-        dialog(T('What changed'), '<ul class="od-changes">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>',
+        // Emptied: nobody can be told in the plan itself, as it goes from their screens; so one plain question
+        dialog(T('What changed'), (emptied ? '<p>' + T('The plan is empty now. The people serving will no longer see it.') + '</p>' : '') + '<ul class="od-changes">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>',
+          emptied ? '<button class="btn" data-act="hub:close">' + T('Keep working') + '</button><button class="btn primary" data-act="order:quiet">' + T('Save the empty plan') + '</button>' :
           '<button class="btn" data-act="order:quiet">' + T('Keep quiet') + '</button><button class="btn primary" data-act="order:tell">' + T('Tell the people serving') + '</button>', when(cur));
         return;
       }
@@ -241,6 +280,8 @@
     var list = S.find('people', function (p) { return p.id === on || (p.familyRole !== 'child' && p.active !== false && !p.mergedInto && !p.binnedAt && !p.deceasedAt && p.category !== 'Deceased'); }).sort(H.byName);
     return option('', T('Choose a person…'), on) + list.map(function (p) { return option(p.id, H.name(p), on); }).join('');
   }
+  /** A reader named by hand has no scheduled position to keep a tick on: say so. */
+  function byHand(k, lead) { return k === 'reading' && (lead === 'who' || lead === 'name'); }
   function placeholder(k) { return k === 'song' ? T('Type the song’s name') : T(O.KINDS[k]); }
   function itemDialog(x, isNew) {
     var s = service(draft.id), lead = x.pos ? 'pos' : x.who ? 'who' : x.name ? 'name' : 'none';
@@ -257,6 +298,7 @@
       '<div class="od-lead-pos"' + (lead === 'pos' ? '' : ' hidden') + '><label class="field">' + T('Position') + '<select id="od-pos">' + positionOptions(s, x.pos || '') + '</select></label></div>' +
       '<div class="od-lead-who"' + (lead === 'who' ? '' : ' hidden') + '><label class="field">' + T('Person') + '<select id="od-who" class="findable">' + personOptions(x.who || '') + '</select></label></div>' +
       '<div class="od-lead-name"' + (lead === 'name' ? '' : ' hidden') + '><label class="field">' + T('Name') + '<input id="od-name" maxlength="60" value="' + esc(x.name || '') + '"></label></div>' +
+      '<p class="hint od-byhand"' + (byHand(x.k, lead) ? '' : ' hidden') + '>' + T('Only a reader who comes from the roster (A position) can tick “I’ve practised it”.') + '</p>' +
       '<label class="field">' + T('Note') + '<textarea id="od-note" rows="3" maxlength="300">' + esc(x.note || '') + '</textarea></label>' +
       '<p class="hint">' + T('Everyone serving can read this. Nothing private here.') + '</p>' +
       '<label class="check"><input type="checkbox" id="od-team"' + (x.team ? ' checked' : '') + '><span>' + T('Not for the congregation') + '</span></label>',
@@ -348,7 +390,34 @@
       '<h2>' + T('A different one for a service') + '</h2>' + V.slots(st).map(function (slot) {
         var own = at[slot.id] || null;
         return '<details class="od-slot"><summary>' + esc(V.slotLabel(slot.id, st) + ' · ' + (own ? own.name || own.code : T('Same as the church'))) + '</summary>' + bibleChoice(slot.id, own, true) + '</details>';
-      }).join('') + '<p class="note bad" id="od-err" hidden></p><button class="btn primary" data-act="order:setsave">' + T('Save') + '</button></section>';
+      }).join('') + '<p class="note bad" id="od-err" hidden></p><button class="btn primary" data-act="order:setsave">' + T('Save') + '</button></section>' + plannersPanel();
+  }
+
+  /* ---------- Set up: the service planners (as the keepers of the Community board: js/community-ui.js) ---------- */
+  function alive(p) { return p && p.active !== false && !p.binnedAt && !p.mergedInto && !p.deceasedAt && p.familyRole !== 'child' && p.category !== 'Deceased'; }
+  function plannerIds() { return Access.jobHolders('planners', 'order', settings(), S.find('people', alive)); }
+  function plannersPanel() {
+    var list = plannerIds().map(personName).filter(Boolean).sort();
+    return '<section class="panel od-planners"><h2>' + T('Service planners') + '</h2><p class="hint">' + T('They put a plan together just as the church office does: songs, readings, times and notes. They never send it, and can’t change a date, a time or a cancellation.') + '</p>' +
+      '<p>' + (list.length ? list.map(function (n) { return '<span class="tag">' + esc(n) + '</span>'; }).join(' ') : '<span class="muted">' + T('Nobody yet: only the pastors and the church office plan.') + '</span>') + '</p>' +
+      '<button class="btn" data-act="order:planners">' + T('Choose service planners') + '</button></section>';
+  }
+  function plannersDialog() {
+    if (S.preview() || !H.can('settings.manage')) return;
+    var ids = plannerIds();
+    var rows = ids.map(function (id) { return S.get('people', id); }).filter(Boolean).sort(H.byName).map(function (p) {
+      return '<div class="item">' + H.avatar(p, 32) + '<span class="grow"><b>' + esc(H.name(p)) + '</b><small>' + esc(H.personRole(p)) + '</small></span>' +
+        '<button class="icon-btn ghost" data-act="order:plannerout" data-id="' + esc(p.id) + '" aria-label="' + esc(T('Take {name} out', { name: H.name(p) })) + '">' + H.icon(H.ICON.x, 16) + '</button></div>';
+    }).join('');
+    var pick = S.find('people', function (p) { return alive(p) && ids.indexOf(p.id) < 0 && (p.category === 'Church Partner' || p.category === 'Staff' || (p.appRole && p.appRole !== 'member' && p.appRole !== 'none')); });
+    dialog(T('Service planners'), '<div class="list" id="od-planner-list">' + (rows || '<p class="empty">' + T('Nobody yet: only the pastors and the church office plan.') + '</p>') + '</div><div class="od-find">' +
+      (window.CareUI && CareUI.finder ? CareUI.finder('od-planners', pick, 'order:plannerin', {}, null, T('Add a planner: type part of their name')) : '') + '</div>',
+      '<button class="btn primary" data-act="hub:close">' + T('Done') + '</button>', T('Service plan'));
+  }
+  function setPlanners(ids, what) {
+    if (S.preview() || !H.can('settings.manage')) return;
+    S.setSettings({ keepers: copy(settings().keepers, { order: ids }) }, 'Service planners: ' + what);
+    H.render(); plannersDialog();
   }
   /** What one choice says: null = the same as the church, false = not filled in properly. */
   function chosen(el) {
@@ -358,7 +427,7 @@
     if (preset) return { code: preset[0], name: preset[1], link: '' };
     var f = function (k) { return el.querySelector('[data-f="' + k + '"]').value.trim(); };
     var x = { code: f('code'), name: f('name'), link: f('link') };
-    return x.code && x.name && /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(x.link) && x.link.indexOf('{passage}') >= 0 ? x : false;
+    return x.code && x.name && /^https:\/\/[^\s/]+\.[^\s]+$/i.test(x.link) && x.link.indexOf('{passage}') >= 0 ? x : false;
   }
   if (typeof document !== 'undefined') document.addEventListener('change', function (ev) {
     var el = ev.target.closest && ev.target.closest('.od-tr'); if (!el) return;
@@ -413,6 +482,7 @@
           dlg.querySelector('.od-reading').hidden = !(v === 'reading' || v === 'sermon' || val('od-ref'));
           document.getElementById('od-t').placeholder = placeholder(v);
         } else ['pos', 'who', 'name'].forEach(function (k) { dlg.querySelector('.od-lead-' + k).hidden = v !== k; });
+        dlg.querySelector('.od-byhand').hidden = !byHand(pressed('od-kind'), pressed('od-lead'));
       },
       picksong: function () {
         var x = fromDialog(), isNew = !editing.id;
@@ -431,19 +501,19 @@
       discard: function (el) { if (H.confirmBtn(el)) { draft = null; H.render(); } },
       leave: function () { draft = null; H.closeModal(); location.hash = leaveTo; },
       send: function () {
-        var s = draft && service(draft.id); if (!s) return;
+        var s = draft && service(draft.id); if (!s || !sender()) return;
         dialog(T('Send to the people serving'), '<p>' + esc(T('Send the plan for {service} to the people serving?', { service: when(s) })) + '</p>' +
           '<p class="hint">' + T('They can then see it, and it shows on Home. No message is sent.') + '</p>', cancelBtn() + '<button class="btn primary" data-act="order:sendyes">' + T('Send') + '</button>');
       },
       sendyes: function () {
         var cur = draft && service(draft.id); H.closeModal();
-        if (!cur || O.state(cur) !== 'draft' || R.isCancelled(cur)) { H.render(); return; }
+        if (!cur || !sender() || O.state(cur) !== 'draft' || R.isCancelled(cur)) { H.render(); return; }
         S.put('services', copy(cur, { orderOk: { at: Date.now(), by: H.user().id }, orderLog: [] }), 'Sent the service plan for ' + cur.name + ' on ' + cur.date + ' to the people serving');
         var sent = O.state(service(cur.id)) === 'ready';
         H.render(); if (sent) H.toast(T('Sent'));
       },
       usual: function (el) {
-        var s = service(el.dataset.id); if (!s) return;
+        var s = service(el.dataset.id); if (!s || !sender()) return;
         var on = !s.pattern, slot = V.slotOf(s), communion = V.hasCommunion(s, settings());
         S.put('services', copy(s, { pattern: on }), (on ? 'Made' : 'Stopped using') + ' the plan of ' + s.date + (on ? ' the usual one for ' : ' as the usual one for ') + s.name);
         if (on) services().filter(function (x) { return x.id !== s.id && x.pattern && V.slotOf(x) === slot && V.hasCommunion(x, settings()) === communion; }).forEach(function (x) {
@@ -451,6 +521,17 @@
         });
         H.render(); if (!!service(s.id).pattern === on) H.toast(T('Saved'));
       },
+      tick: function (el) {
+        var s = service(el.dataset.service), x = s && O.clean(s.order).filter(function (y) { return y.id === el.dataset.id; })[0], a = x && myReading(x, s); if (!a) return;
+        var on = !O.practised(a, x), y = copy(a, { practised: O.ticked(a, x, s.order, on) });
+        if (!y.practised) delete y.practised;
+        S.put('assignments', y, on ? 'Practised a reading' : 'Took back that they practised a reading');
+        H.render(); if (O.practised(S.get('assignments', a.id), x) === on) H.toast(T('Saved'));
+        var again = document.querySelector('.od-tick[data-id="' + CSS.escape(x.id) + '"]'); if (again) again.focus();
+      },
+      planners: function () { plannersDialog(); },
+      plannerin: function (el) { var ids = plannerIds(); if (ids.indexOf(el.dataset.id) < 0) setPlanners(ids.concat([el.dataset.id]), 'added ' + personName(el.dataset.id)); },
+      plannerout: function (el) { setPlanners(plannerIds().filter(function (id) { return id !== el.dataset.id; }), 'took out ' + personName(el.dataset.id)); },
       startfrom: function () {
         var s = draft && service(draft.id); if (!s) return;
         var list = services().filter(function (x) { return x.id !== s.id && O.state(x) !== 'none'; }).sort(function (a, b) { return V.byWhen(b, a); }).slice(0, 12);
@@ -473,7 +554,7 @@
           if (key === 'church') bible = x; else if (x) bibleAt[key] = x; else delete bibleAt[key];
         });
         var err = document.getElementById('od-err');
-        if (bad || !bible) { if (err) { err.textContent = T('For Other, fill in all three boxes. The link must start with http and hold {passage}.'); err.hidden = false; } return; }
+        if (bad || !bible) { if (err) { err.textContent = T('For Other, fill in all three boxes. The link must start with https and hold {passage}.'); err.hidden = false; } return; }
         S.setSettings({ bible: bible, bibleAt: bibleAt }, 'Changed the Bible translation');
         var box = document.querySelector('.od-set'); if (box) box.removeAttribute('data-keep');
         if (document.activeElement) document.activeElement.blur();

@@ -2,6 +2,7 @@
 
 The **Service plan** says what happens in each service and who leads it: welcome, songs, readings, the sermon and the rest, with
 the time of each. Pastors, Roster coordinators, Administrators and the church secretary plan it and send it to the people serving.
+The church can also choose service planners, such as worship leaders, who plan but never send.
 The church switches **Service plan** on in **Settings → Apps** (it's off until then).
 
 ## Where do I see the plan for a service?
@@ -21,8 +22,18 @@ When a plan you have a part in is sent, your Home page says **You are serving on
 **Changed since it was sent** you see what has moved since. Under ☰, **Print the run sheet** prints it with times, names and
 notes. You are serving when the roster has you on that service, or the plan names you.
 
+## I'm reading on Sunday – how do I say I have practised?
+For: Everyone
+Also asked: I've practised it. Tick my reading. Bible reader. The tick is gone. Why can't I tick my reading?
+
+Open **Service plan** and tap the service. Beside your own reading, tap **I’ve practised it**; tap it again to take it back. The people
+who plan the service then see a ✓ beside the reading. If the passage changes, the tick goes, so you can look at the new one and tick again.
+
+The button is there once the plan was sent and you have said yes to your scheduled position. Only a reader who comes from the roster can
+tick; someone named in the plan by hand can't. In a department whose own leaders make its roster, the button isn't there yet.
+
 ## How do I plan a service?
-For: Pastors, Roster coordinators, Administrators
+For: Pastors, Roster coordinators, Administrators, service planners
 Also asked: Make an order of service. Add a song or a reading. Move an item. Who leads? Start from another Sunday.
 
 Open **Service plan** and tap the service. A new plan starts from your usual one, from the last service like it, or from a
@@ -33,7 +44,8 @@ Use **Add an item**, the arrows or drag to move an item, and the pencil to chang
 the minutes and **Who leads**: **A position** (the name then comes from the roster), **A person**, or **A visitor** you type in.
 Tap **Save** when you are done; nothing is saved before that. Everyone serving can read a note, so write nothing private in it.
 
-To start every week from the same plan, open one that is saved and choose **Use as our usual order** under ☰.
+To start every week from the same plan, open one that is saved and choose **Use as our usual plan** under ☰.
+Service planners don't have this button; the church office does it.
 
 ## How do I send the plan to the people serving?
 For: Pastors, Roster coordinators, Administrators
@@ -44,7 +56,19 @@ not plan. No message is sent: the people serving see it on their Home page and u
 **This Sunday** on Home, with the passage, the preacher and the song titles.
 
 When you change a plan that was sent, **Save** shows what changed. **Tell the people serving** adds it to
-**Changed since it was sent**; **Keep quiet** saves without adding it.
+**Changed since it was sent**; **Keep quiet** saves without adding it. If you take every item out of a plan that was sent,
+**Save** asks first: **Save the empty plan** means the people serving no longer see it.
+
+## Who may plan a service? How do I choose service planners?
+For: Administrators
+Also asked: Let the worship leader put in the songs. Give someone access to the service plan. Service leader. Who can send the plan?
+
+Open **Service plan**, tap **Set up**, and under **Service planners** tap **Choose service planners**. Type part of a name and tap
+the person; the ✕ beside a name takes them out. Nobody is a service planner until you choose them, and they must be a Church Partner or on the staff.
+
+A service planner sees drafts and puts a plan together just as the church office does: items, songs, readings, times and notes. They never see
+**Send to the people serving**, can't empty a plan that was sent, and can't change a service's date, time or cancellation. After a plan
+was sent, their changes go out as changes, under **Changed since it was sent**.
 
 ## Which Bible translation do the passages open in?
 For: Administrators
@@ -52,5 +76,5 @@ Also asked: Change the Bible version. Afrikaans Bible. isiZulu Bible. Another tr
 
 Open **Service plan**, tap **Set up**, and choose the translation under **Bible translation**. Church & Trellis only links to
 the passage; it never shows Bible text. For Afrikaans, isiZulu, isiXhosa or Sesotho choose **Other** and fill in a short name,
-the full name and a web link from a Bible website, with {passage} where the reference goes. **A different one for a service**
+the full name and a web link from a Bible website, starting with https and with {passage} where the reference goes. **A different one for a service**
 gives one regular service its own translation. Then tap **Save**.

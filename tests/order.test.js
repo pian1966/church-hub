@@ -111,6 +111,24 @@ ok(O.bibleLink('Ps 1', { link: 'https://bible.example.org/{passage}/read?x={pass
 ok([{ link: 'javascript:alert("{passage}")' }, { link: 'https://bible.example.org/' }].every(b => O.bibleLink('Ps 1', b).startsWith('https://www.biblegateway.com/')), 'only a web link that says where the passage goes');
 ok(O.bibleLink('', af) === '' && O.bibleLink('  ', af) === '' && O.bibleLink(undefined) === '' && O.bibleLink('A&version=X#\'"', af).endsWith('search=A%26version%3DX%23%27%22&version=AFR83'), 'nothing without a reference; odd characters stay inside it');
 ok(O.practised({ practised: 'John 3:16–17' }, items[2]) && !O.practised({ practised: 'John 3:16' }, items[2]) && !O.practised({}, { ref: '' }) && !O.practised(null, null) && !O.practised({ practised: '' }, {}), 'practised: until the passage changes');
+ok(O.bibleLink('Ps 1', { link: 'http://bible.example.org/{passage}' }).startsWith('https://www.biblegateway.com/'), 'the church’s own link is used only when it is https');
+
+console.log('I’ve practised it');
+{
+  const two = O.clean([{ id: 'r1', k: 'reading', pos: 'read', ref: 'Isaiah 9:2-7' }, { id: 'r2', k: 'reading', pos: 'read', ref: 'Luke 2:1-14' }, { id: 'r3', k: 'reading', pos: 'other', ref: 'Psalm 96' }]);
+  const t = { personId: 'p05', positionId: 'read' }, tick = (a, x, on, order) => Object.assign({}, a, { practised: O.ticked(a, x, order || two, on !== false) });
+  const one = tick(t, two[0]), both = tick(one, two[1]);
+  ok(one.practised === 'Isaiah 9:2-7 ~p05' && O.practised(one, two[0]) && !O.practised(one, two[1]), 'a tick keeps the passage, and whose it is');
+  ok(O.practised(both, two[0]) && O.practised(both, two[1]), 'one reader with two readings ticks each');
+  ok(tick(both, two[0], false).practised === 'Luke 2:1-14 ~p05' && tick(one, two[0], false).practised === '', 'a tick can be taken back');
+  ok(!O.practised(both, { ref: 'Luke 2:1-20' }), 'a changed passage is not ticked');
+  ok(!O.practised(Object.assign({}, both, { personId: 'p06' }), two[0]) && tick(Object.assign({}, both, { personId: 'p06' }), two[1]).practised === 'Luke 2:1-14 ~p06', 'someone who takes the place over starts without a tick');
+  ok(tick(both, two[1], true, [two[1]]).practised === 'Luke 2:1-14 ~p05', 'a passage no longer in the order is dropped');
+  const long = 'x'.repeat(59) + 'y', far = { personId: 'pe' + 'k3x9ab12', positionId: 'read' }, big = O.clean([{ id: 'a', k: 'reading', pos: 'read', ref: long }, { id: 'b', k: 'reading', pos: 'read', ref: 'z'.repeat(40) }]);
+  const l1 = tick(far, big[0], true, big), l2 = tick(l1, big[1], true, big);
+  ok(l1.practised.length <= 60 && O.practised(l1, big[0]) && l2.practised.length <= 60 && O.practised(l2, big[1]) && !O.practised(l2, big[0]), 'never more than 60 characters: without room for both, the newest stays');
+  ok(O.ticked(null, two[0], two, true).length <= 60 && O.ticked(t, {}, two, true) === '' && O.ticked(t, null, null, true) === '', 'nothing to tick: nothing kept');
+}
 
 if (fails) { console.log('\n' + fails + ' order-of-service test(s) FAILED'); process.exit(1); }
 console.log('\nAll order-of-service tests passed');

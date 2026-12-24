@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["pastor"],
+  "app": "visits",
+  "btn": ["Pastoral care", "Communion round", "Make this month’s list"],
+  "text": {
+    "en": "Was this month’s communion round made too early, with nobody on it? Under Pastoral care → Communion round, tap Make this month’s list again.",
+    "af": "Is hierdie maand se nagmaalrondte te vroeg gemaak, met niemand daarop nie? Onder Pastorale sorg → Nagmaalrondte, tik weer op Maak hierdie maand se lys.",
+    "zu": "Ingabe uhambo lweSidlo lwale nyanga lwenziwe kusenesikhathi, kungekho muntu kulo? Ngaphansi kokuthi Ukwelusa → Uhambo lweSidlo, thepha futhi u-Yenza uhlu lwale nyanga.",
+    "xh": "Ingaba ijikelo leSidlo lale nyanga lenziwe kwangethuba, kungekho mntu kulo? Phantsi kwe-Ukwalusa → Ijikelo leSidlo, cofa kwakhona u-Yenza uluhlu lwale nyanga.",
+    "st": "Na potoloho ya Selallo ya kgwedi ena e entswe e sa le pele, ho se motho ho yona? Tlasa Tlhokomelo ya boruti → Potoloho ya Selallo, tobetsa hape Etsa lethathamo la khoeli ena."
+  }
+}

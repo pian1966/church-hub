@@ -19,6 +19,10 @@
  *   isOwner(snapshotExists)      → yes/no: the owner check (the office has an owners/{email} entry for the signed-in address)
  *   monthlyRows(docs)            → [{ id: 'yyyy-mm', ...row }] sorted by month, with row.month = the yyyy-mm key
  *   grantFor(why, email, today)  → { until, why, by } for grants/{projectId}, or null when the reason is empty
+ *   confirmed(entry)             → is this churches/{projectId} record confirmed? Only `verified: true` itself, never a word
+ *   toConfirm(docs)              → the registrations still to confirm, newest first; docs: [{ id, data }]
+ *   sameEntry(a, b)              → is it still the registration the owner is looking at (who, when, name, country, contact)?
+ *   churchId(text)               → a church id as typed or pasted, tidied; '' when it can't be one
  */
 var Office = (function () {
   'use strict';
@@ -128,13 +132,28 @@ var Office = (function () {
     return { until: oneYearFrom(today), why: w.slice(0, 300), by: String(email) };
   }
 
+  function confirmed(entry) { return !!entry && entry.verified === true; }
+  /** A moment as a number: the office's own time stamp, or a plain number. */
+  function when(t) { return t && typeof t.toMillis === 'function' ? t.toMillis() : num(t); }
+  function toConfirm(docs) {
+    return (docs || []).filter(function (d) { return d && d.data && !confirmed(d.data); })
+      .sort(function (a, b) { return when(b.data.createdAt) - when(a.data.createdAt) || byName(a.id, b.id); });
+  }
+  function sameEntry(a, b) {
+    return !!a && !!b && when(a.createdAt) === when(b.createdAt) && ['ownerEmail', 'name', 'country', 'contactEmail'].every(function (k) { return a[k] === b[k]; });
+  }
+  function churchId(text) {
+    var t = String(text == null ? '' : text).trim().toLowerCase();
+    return /^[a-z][a-z0-9-]{4,29}$/.test(t) ? t : '';
+  }
+
   /** A part's id from the robot ('care', 'midweek-groups') as words for the screen ('Care', 'Midweek groups'). Sample names already read well. */
   function moduleName(id) {
     var t = String(id == null ? '' : id).replace(/[_-]+/g, ' ').trim();
     return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
   }
 
-  var Office = { moduleName: moduleName, csv: csv, oneYearFrom: oneYearFrom, isOwner: isOwner, monthlyRows: monthlyRows, grantFor: grantFor, summary: summary, attention: attention, plans: plans, countries: countries, versions: versions, modules: modules, QUIET_DAYS: QUIET_DAYS, LONG_HOLIDAY: LONG_HOLIDAY };
+  var Office = { confirmed: confirmed, toConfirm: toConfirm, sameEntry: sameEntry, churchId: churchId, moduleName: moduleName, csv: csv, oneYearFrom: oneYearFrom, isOwner: isOwner, monthlyRows: monthlyRows, grantFor: grantFor, summary: summary, attention: attention, plans: plans, countries: countries, versions: versions, modules: modules, QUIET_DAYS: QUIET_DAYS, LONG_HOLIDAY: LONG_HOLIDAY };
   if (typeof module !== 'undefined' && module.exports) { module.exports = Office; }
   return Office;
 })();

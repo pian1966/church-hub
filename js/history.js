@@ -73,13 +73,20 @@ var History = (function () {
       kind: kind, before: strip(before), after: strip(after), fields: fields };
   }
 
+  /** The parts of a service that are its Service plan (js/order.js): the items, the green light, what changed since it was sent. */
+  var PLAN = ['order', 'orderOk', 'orderLog'];
+  function plans(c, fields) { return c === 'services' && (fields || []).some(function (f) { return PLAN.indexOf(f) >= 0; }); }
+
   /** Saving as you type makes many small changes: the same person changing the same record within 10 minutes becomes one version.
-   *  Returns the entry to keep – `prev` (the latest kept for this record) widened to cover `next` – or `next` itself when they should stay apart. */
+   *  Returns the entry to keep – `prev` (the latest kept for this record) widened to cover `next` – or `next` itself when they should stay apart.
+   *  A Service plan and the rest of its service (date, time, cancelled) never join: a plan has no Undo (mayUndo), the rest keeps its own,
+   *  and that Undo must not carry an older plan. So two changes of the time stay apart too when someone else saved the plan in between. */
   function merge(prev, next) {
     if (!prev || !next || prev.c !== next.c || prev.rid !== next.rid || prev.by !== next.by) return next;
     if (prev.kind !== 'edit' || next.kind !== 'edit') return next;
     if (minutes(next.at) - minutes(prev.at) > MERGE_MIN) return next;
-    var fields = changed(prev.before, next.after);
+    var fields = changed(prev.before, next.after), plan = plans(next.c, next.fields);
+    if (plans(prev.c, prev.fields) !== plan || (!plan && plans(next.c, fields))) return next;
     if (!fields.length) return null;   // changed and changed back: nothing to keep (and prev should go)
     return { id: prev.id, c: prev.c, rid: prev.rid, at: next.at, by: prev.by, byName: prev.byName, kind: 'edit', before: prev.before, after: next.after, fields: fields };
   }
@@ -156,9 +163,12 @@ var History = (function () {
   }
   /** May this device take the change back? office: the signed-in person is an Administrator or a Pastor. A change to a person's record
    *  that names happy to cover (serveDouble) only for them: the person may take themselves off but never put themselves back on
-   *  (firestore.rules people), so an Undo would only be refused (roster-conflicts-design.md 7.2). Every other change: yes. */
-  function mayUndo(e, office) {
-    if (!e) return false;
+   *  (firestore.rules people), so an Undo would only be refused (roster-conflicts-design.md 7.2). A Service plan (Save, Send, Tell the people serving):
+   *  nobody – an Undo would throw the plan away, or take back what the people serving were told; it is changed on its own page. `current`
+   *  (optional) is the record as it is now: a service just added is not taken out again once it has a plan. Every other change: yes. */
+  function mayUndo(e, office, current) {
+    if (!e || plans(e.c, e.fields)) return false;
+    if (e.c === 'services' && e.kind === 'add' && current && !empty(current.order)) return false;
     return !(e.c === 'people' && (e.fields || []).indexOf('serveDouble') >= 0 && !office);
   }
   /** Take a version off the Undo list (a change that may not be undone joined it: the same id, saved minutes apart). */

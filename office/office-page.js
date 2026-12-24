@@ -2,14 +2,16 @@
  *
  * Without office settings (js/office-config.js empty) it shows MADE-UP sample data (office/sample.js). With them, the owner signs in
  * with Google; only an address listed in the office's owners collection sees anything real. OfficeData.load() then reads the
- * counts the office robot wrote (counts, monthly, modules). The office is a named Firebase app ('office'), so this page can never
- * touch a church's own project, and it never shows anything about a person. A free year is only RECORDED in grants/{projectId};
+ * counts the office robot wrote (counts, monthly, modules). The office is a Firebase app with a name of this page's own (APP), so this
+ * page can never touch a church's own project, and its sign-in is never the church app's (js/office.js, 'office'), nor the other way
+ * round. It never shows anything about a person. A free year is only RECORDED in grants/{projectId};
  * licences are issued by the robot later.
  * Everything from data goes on the page as text (textContent), never as HTML. */
 (function () {
   'use strict';
   var O = Office;
 
+  var APP = 'office-owner';   // never 'office': that is the church app's name for the office, on this same website
   var SDK_VERSION = '13.1.0';   // the same as js/store.js
   var cfg = window.CHURCH_TRELLIS_OFFICE || {};
   var live = !!(cfg.projectId && cfg.apiKey);
@@ -114,12 +116,14 @@
 
   var shown = [];
 
-  /** The ⋯ menu on a church row: one rare action, kept out of the way. */
+  /** A ⋯ menu: rare actions, kept out of the way. */
+  function moreMenu(name, buttons) {
+    var d = el('details', 'row-menu'), sm = el('summary', null, '⋯'), pop = el('div', 'pop'); sm.setAttribute('aria-label', 'More for ' + name);
+    buttons.forEach(function (b) { pop.appendChild(b); }); d.appendChild(sm); d.appendChild(pop); return d;
+  }
   function rowMenu(c) {
-    var d = el('details', 'row-menu'), sm = el('summary', null, '⋯'); sm.setAttribute('aria-label', 'More for ' + c.church);
-    var pop = el('div', 'pop'), b = el('button', null, 'Give a free year…'); b.type = 'button';
-    b.addEventListener('click', function () { d.open = false; grantBox(c); });
-    pop.appendChild(b); d.appendChild(sm); d.appendChild(pop); return d;
+    var d = moreMenu(c.church, [button('Give a free year…', '', function () { d.open = false; grantBox(c); })]);
+    return d;
   }
 
   function today() { var n = new Date(); return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2); }
@@ -193,12 +197,106 @@
     window.crypto.getRandomValues(bytes); for (var i = 0; i < 16; i++) out += abc[bytes[i] & 63];
     return out;
   }
+  /* ---------- Churches to confirm (step 24.3b) ----------
+   * Until the robot can check a church's public card, the owner confirms each church by hand: `verified` on churches/{id} is that tick,
+   * and nothing a church sends is counted before it. Opening the page reads the newest 30 registrations at most; Find reads one.
+   * Every button reads the registration again in a transaction and stops when it is no longer the one on the screen. */
+  var NEWEST = 30, NEXT_RUN = 'Its figures appear after the robot’s next run.';
+  var ENTRY_CHANGED = 'This registration changed while you were looking. Look again.';
+  var KEPT = ['churches/', 'reports/', 'cards/', 'approved/', 'cardChecks/', 'grants/'];   // everything the office keeps under a church's id that this page may remove
+  var waiting = {};   // the churches with a card waiting to be checked
+  function confirmSay(text, bad) { var m = $('confirm-msg'); m.textContent = text || ''; m.className = bad ? 'err' : 'note'; }
+
+  function loadConfirm() {
+    $('confirm').hidden = false;
+    return db.collection('churches').orderBy('createdAt', 'desc').limit(NEWEST).get().then(function (q) {
+      var docs = []; q.forEach(function (d) { docs.push({ id: d.id, data: d.data() }); });
+      var list = $('confirm-list'); clear(list);
+      O.toConfirm(docs).forEach(function (x) { list.appendChild(churchBox(x, false)); });
+      confirmHead();
+    }, function () { confirmSay('The registrations could not be loaded. Please check your connection and reload the page.', true); });
+  }
+  /** The heading and what to check are only there while a church is waiting */
+  function confirmHead() { $('confirm-head').hidden = !$('confirm-list').firstChild; }
+
+  /** One registration. found: it was looked up by its id, so it stays on the screen (and may be a confirmed one). */
+  function churchBox(x, found) {
+    var c = x.data, box = el('div', 'card'), yes = O.confirmed(c), head = el('div', 'entry-top');
+    box.setAttribute('data-church', x.id);
+    head.appendChild(el('h3', null, c.name + ' · ' + c.country)); box.appendChild(head);
+    box.appendChild(el('p', 'muted', 'Church id: ' + x.id));
+    box.appendChild(el('p', null, 'Registered by ' + c.ownerEmail + ' on ' + dayOf(c.createdAt)));
+    box.appendChild(el('p', null, 'Contact address: ' + c.contactEmail));
+    if (yes) box.appendChild(el('p', 'note', 'Confirmed'));
+    var act = el('div', 'actions'), all = [];
+    function run(fn, said) {
+      confirmSay(''); all.forEach(function (b) { b.disabled = true; });
+      fn().then(function (now) {
+        // The same registration may be in the list and under Find: both are told
+        [].slice.call(document.querySelectorAll('#confirm [data-church]')).forEach(function (n) {
+          if (n.getAttribute('data-church') !== x.id) return;
+          if (now && n.parentNode.id === 'find-result') n.parentNode.replaceChild(churchBox({ id: x.id, data: now }, true), n); else n.parentNode.removeChild(n);
+        });
+        confirmHead(); confirmSay(said);
+        if (waiting[x.id]) loadCards();
+      }, function (e) {
+        all.forEach(function (b) { b.disabled = false; });
+        if (!e || !e.changed) { confirmSay('That did not save. Please try again.', true); return; }
+        (found ? find(x.id) : loadConfirm()).then(function () { confirmSay(ENTRY_CHANGED, true); });
+      });
+    }
+    if (yes) {
+      all.push(twice('Not confirmed any more', 'Click again: its figures go, and another account may register it', 'btn', function () {
+        run(function () { return setConfirmed(x, false); }, c.name + ' is not confirmed any more. Its figures go after the robot’s next run.');
+      }));
+      act.appendChild(all[0]);
+    } else {
+      all.push(button('Confirm this church', 'btn primary', function () { run(function () { return setConfirmed(x, true); }, c.name + ' is confirmed. ' + NEXT_RUN); }));
+      act.appendChild(all[0]);
+      var rm = twice('Remove this registration', 'Click again to remove it and everything the office keeps for it', '', function () {
+        run(function () { return removeEntry(x); }, c.name + ' has been removed.');
+      });
+      all.push(rm); head.appendChild(moreMenu(c.name, [rm]));
+    }
+    box.appendChild(act); return box;
+  }
+
+  /** Reads the registration again; stops unless it is still the one on the screen. Then writes(tx, ref). */
+  function ifSameEntry(x, writes) {
+    var ref = db.doc('churches/' + x.id);
+    return db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (now) {
+        var d = now.exists ? now.data() : null;
+        if (!O.sameEntry(d, x.data) || O.confirmed(d) !== O.confirmed(x.data)) { var e = new Error(ENTRY_CHANGED); e.changed = true; throw e; }
+        return writes(tx, ref);
+      });
+    });
+  }
+  /** → the entry as it is now, for the screen */
+  function setConfirmed(x, on) {
+    return ifSameEntry(x, function (tx, ref) { tx.update(ref, { verified: on }); }).then(function () {
+      var d = {}; Object.keys(x.data).forEach(function (k) { d[k] = x.data[k]; }); d.verified = on; return d;
+    });
+  }
+  function removeEntry(x) {
+    return ifSameEntry(x, function (tx) { KEPT.forEach(function (p) { tx.delete(db.doc(p + x.id)); }); }).then(function () { return null; });
+  }
+
+  function find(text) {
+    var id = O.churchId(text), out = $('find-result'); clear(out); confirmSay('');
+    if (!id) { out.appendChild(el('p', 'err', 'That is not a church id. It looks like grace-church-ab12: small letters, digits and hyphens.')); return Promise.resolve(); }
+    return docOf('churches/' + id).then(function (d) {
+      clear(out); out.appendChild(d ? churchBox({ id: id, data: d }, true) : el('p', 'muted', 'No church has registered with that id.'));
+    }, function () { clear(out); out.appendChild(el('p', 'err', 'That could not be looked up. Please try again.')); });
+  }
+
   function cardsSay(text) { $('cards-msg').textContent = text || ''; }
 
   function loadCards() {
     $('cards').hidden = false; cardsSay('');
     return db.collection('cards').where('wait', '==', true).get().then(function (q) {
       var list = []; q.forEach(function (d) { list.push({ id: d.id, card: d.data() }); });
+      waiting = {}; list.forEach(function (x) { waiting[x.id] = true; });
       return Promise.all(list.map(function (x) {
         return Promise.all([docOf('churches/' + x.id), docOf('approved/' + x.id)]).then(function (r) { x.church = r[0]; x.approved = r[1]; return x; });
       }));
@@ -211,10 +309,11 @@
   }
 
   function cardBox(x) {
-    var box = el('div', 'card'), d = x.card || {}, c = d.card || {}, ch = x.church, ap = x.approved;
+    var box = el('div', 'card'), d = x.card || {}, c = d.card || {}, ch = x.church, ap = x.approved, yes = O.confirmed(ch);
     box.appendChild(el('h3', null, ch ? ch.name + ' · ' + ch.country : 'A church that is not registered'));
     box.appendChild(el('p', 'muted', ch ? 'Registered by ' + ch.ownerEmail + ' on ' + dayOf(ch.createdAt) : 'There is no registration for this card, so it can’t be sent out.'));
-    if (ch && !ap) { box.appendChild(el('p', 'warnline', 'First card from this church')); box.appendChild(el('p', 'warnline', 'Check that this address belongs to the church before you send its card out.')); }
+    if (ch && !yes) box.appendChild(el('p', 'warnline', 'Confirm this church first (Churches to confirm, above). Until then its photo is not shown and its card can’t be sent out.'));
+    if (yes && !ap) { box.appendChild(el('p', 'warnline', 'First card from this church')); box.appendChild(el('p', 'warnline', 'Check that this address belongs to the church before you send its card out.')); }
     if (ch && ap && millis(ap.regAt) !== millis(ch.createdAt)) box.appendChild(el('p', 'warnline', 'Registered again by another account'));
     if (d.out) box.appendChild(el('p', 'warnline', 'Asked to be taken out (already done)'));
     box.appendChild(el('p', 'muted', 'As other churches would see it:'));
@@ -225,7 +324,8 @@
     if (c.needsHelp) box.appendChild(el('p', 'muted', 'Would be grateful for help with their subscription'));
     if (c.where) box.appendChild(el('p', 'muted', 'Map spot: ' + c.where.lat + ', ' + c.where.lng));
     var badPhoto = false;
-    if (d.photo) {
+    if (d.photo && !yes) box.appendChild(el('p', 'muted', 'There is a photo on this card'));
+    else if (d.photo) {
       if (typeof d.photo === 'string' && PHOTO.test(d.photo)) { var img = document.createElement('img'); img.alt = 'The photo on this card'; img.src = d.photo; box.appendChild(img); }
       else { badPhoto = true; box.appendChild(el('p', 'err', 'This photo can’t be shown – send the card back')); }
     }
@@ -239,7 +339,7 @@
         buttons.forEach(function (b) { b.disabled = false; }); msg.textContent = 'That did not save. Please try again.';
       });
     }
-    if (ch && !badPhoto) buttons.push(button('Send it out', 'btn primary', function () { run(function () { return sendOut(x); }); }));
+    if (yes && !badPhoto) buttons.push(button('Send it out', 'btn primary', function () { run(function () { return sendOut(x); }); }));
     buttons.push(button('Send it back', 'btn', function () {
       var why = ta.value.trim().slice(0, 300);
       if (!why) { msg.textContent = 'Please write why first.'; ta.focus(); return; }
@@ -264,8 +364,8 @@
   function sendOut(x) {
     return ifUnchanged(x, ['approved/' + x.id, 'churches/' + x.id], function (tx, ref, got) {
       var had = got[0].exists ? got[0].data() : null, church = got[1].exists ? got[1].data() : null, d = x.card;
-      // The registration the owner looked at, not one made since
-      if (!church || millis(church.createdAt) !== millis(x.church.createdAt)) { var e = new Error(CHANGED); e.changed = true; throw e; }
+      // The registration the owner looked at, not one made since – and still confirmed
+      if (!O.confirmed(church) || millis(church.createdAt) !== millis(x.church.createdAt)) { var e = new Error(CHANGED); e.changed = true; throw e; }
       tx.set(db.doc('approved/' + x.id), { cid: had ? had.cid : newCid(), card: d.card, photo: d.photo, v: d.v, okAt: stamp(), by: me.email, regAt: church.createdAt });
       tx.set(db.doc('cardChecks/' + x.id), { v: d.v, state: 'ok', why: '', at: stamp() });
       tx.update(ref, { wait: false });
@@ -277,17 +377,22 @@
       tx.update(ref, { wait: false });
     });
   }
+  /** A button that asks twice: the first click changes its words for six seconds, the second does it. */
+  function twice(label, again, cls, fn) {
+    var armed = false, b = button(label, cls, function () {
+      if (!armed) { armed = true; b.textContent = again; setTimeout(function () { armed = false; b.textContent = label; }, 6000); return; }
+      armed = false; b.textContent = label; fn(b);
+    });
+    return b;
+  }
   /** Always all three records: the next account to hold the registration may read what is left. Two clicks. */
   function removeButton(id) {
-    var armed = false;
-    var b = button('Remove this church’s card', 'btn', function () {
-      if (!armed) { armed = true; b.textContent = 'Click again to remove its card, approval and what it was told'; setTimeout(function () { armed = false; b.textContent = 'Remove this church’s card'; }, 6000); return; }
+    return twice('Remove this church’s card', 'Click again to remove its card, approval and what it was told', 'btn', function (b) {
       b.disabled = true; cardsSay('');
       var batch = db.batch();
       ['cards/', 'approved/', 'cardChecks/'].forEach(function (p) { batch.delete(db.doc(p + id)); });
       batch.commit().then(loadCards, function () { b.disabled = false; cardsSay('That could not be removed. Please try again.'); });
     });
-    return b;
   }
   /** Every church with a card, read only when the fold is opened: where a checked card is removed when a church asks. */
   function loadAllCards() {
@@ -310,7 +415,7 @@
     g.appendChild(el('h2', null, title)); if (text) g.appendChild(el('p', null, text));
     (buttons || []).forEach(function (b) { g.appendChild(b); g.appendChild(document.createTextNode(' ')); });
   }
-  function button(label, cls, fn) { var b = el('button', cls || 'btn', label); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  function button(label, cls, fn) { var b = el('button', cls == null ? 'btn' : cls, label); b.type = 'button'; b.addEventListener('click', fn); return b; }
   function sampleLink(label) { var b = el('button', 'linkbtn', label || 'Show sample figures'); b.type = 'button'; b.addEventListener('click', showSample); var p = el('p'); p.appendChild(b); return p; }
 
   function showDashboard(d) {
@@ -351,7 +456,7 @@
     OfficeData.load().then(function (d) {
       $('who').hidden = false; $('who-text').textContent = 'Signed in as ' + me.email;
       if (!d.churches.length) {
-        gate('No church has reported counts yet', 'The office is ready and the robot has run, but no church has sent its counts. This page fills in as churches do.', [button('Sign out', 'btn', function () { auth.signOut(); })]);
+        gate('No church has reported counts yet', 'A church is counted here once you have confirmed it and the robot has run. This page fills in as churches do.', [button('Sign out', 'btn', function () { auth.signOut(); })]);
         $('gate').appendChild(sampleLink()); return;
       }
       showDashboard(d);
@@ -362,16 +467,18 @@
 
   function onUser(u) {
     me = u || null; $('who').hidden = true; $('cards').hidden = true; clear($('cards-list')); clear($('cards-all-list'));
+    $('confirm').hidden = true; confirmSay(''); clear($('confirm-list')); clear($('find-result')); waiting = {};
     if (!u) { OfficeData.sample = true; showSignIn(); return; }
     // The owner check comes first: nothing real is fetched until it passes.
     db.collection('owners').doc(u.email).get().then(function (snap) {
-      if (O.isOwner(snap.exists)) { showReal(); loadCards(); } else notOwner();
+      if (O.isOwner(snap.exists)) { showReal(); loadConfirm(); loadCards(); } else notOwner();
     }, function () { notOwner(); });
   }
 
   function start() {
     $('download').addEventListener('click', download);
     $('cards-all').addEventListener('toggle', function () { if ($('cards-all').open && me) loadAllCards(); });
+    $('find-form').addEventListener('submit', function (ev) { ev.preventDefault(); if (me) find($('find-id').value); });
     $('signout').addEventListener('click', function () { if (auth) auth.signOut(); });
     if (!live) { showSample(); return; }
     // Hide the sample until we know who is here
@@ -379,7 +486,7 @@
     var n = 0, names = ['app', 'auth', 'firestore'];
     function done() {
       fb = window.firebase;
-      var app; try { app = fb.app('office'); } catch (e) { app = fb.initializeApp(cfg, 'office'); }
+      var app; try { app = fb.app(APP); } catch (e) { app = fb.initializeApp(cfg, APP); }
       auth = app.auth(); db = app.firestore();
       auth.onAuthStateChanged(onUser);
     }

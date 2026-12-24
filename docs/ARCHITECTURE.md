@@ -509,7 +509,7 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   their `_at` (`stampOld`, at most 2,500 a day) and clear `gone/` after 90 days (`goneTidy`).
 - **Opening:** a whole list (`plan()` marks it `whole`) that this device loaded before – same sign-in, person, role and Pastor
   ticks, within 14 days (the owner, 23 Dec 2026; it was 3), not "View as", not a shared computer, online – comes from Firestore's own copy on the device
-  (`get({ source: 'cache' })`), then listens only to `where('_at', '>', newest seen − 1 minute)`; `gone/` since then is read once.
+  (`get({ source: 'cache' })`), then listens only to `where('_at', '>', newest seen − 15 seconds)`; what was deleted meanwhile is asked for once (`goneSince`), and then listened to.
   What this device knows per list (newest `_at`, up to when deletions are known, how many records, when it was last loaded whole, deleted
   ids) is kept in `localStorage` (`church_hub_sync:<projectId>:<email>:<person>:<role>:<ticks>`), one for each person on a shared sign-in,
   and wiped with the offline copy (`syncForget`, sign-out). Anything odd → the whole list as before (`startFull`): too few or too many
@@ -518,8 +518,29 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   copy, and nothing is saved while the day's allowance is used up (`quotaLoad`) or when the browser keeps no copy (`noCopy`). So a device
   opened on a used-up day, or that loses its connection half-way through a full load, still knows at the next opening what it knew before,
   and asks only for what changed since then (before 23 Dec 2026 it forgot everything, and the next opening was a full download).
-- **Deletions** are asked for from the opening before (`goneFrom`), not from the newest change: a page left open sees others' changes
-  as they come but their deletions only at the next opening, so the newest change says nothing about them.
+- **Pages left open** (24 Dec 2026, `reads-open-pages`). Firebase charges everything a device listens to again when it has been away for more
+  than 30 minutes, so a page that listens to whole lists downloads them all again each time the computer sleeps and wakes. A page that opened
+  with a full download therefore goes over to the same question once the database itself has answered and every record of the list has a
+  change time (`startFull` → `goOver` → `listenSince`), once for each list. The whole list is let go only when the database has answered the
+  new question, so no change can fall in between, the screens are not drawn again for it, and `fromServer` (`rosterSure`, `monthsSure`) never
+  wavers. What stays whole: "View as", a shared computer, a list with nothing in it or with a record without `_at`, a list whose place of deletion notes this
+  page isn't told of, one whose new question fails, and the lists asked for later in `extras()` (a member's church directory, a
+  department leader's turns).
+- **Deletions while the page is open** (`listenGone`): each of the three places this person may read, when they have a whole list of its, is
+  listened to from the look taken at the opening, less a minute; a note takes its record out of its list at once (`letGo`), unless it was saved
+  again since or this device's own save of it is on its way. A list goes over only once its place's listener has answered. If that listener
+  is refused or cut off, deletions are noticed at the next opening, as before.
+- **A save of this device's own that the database refuses** puts an older record back as it was (`held` in `listenSince`): it leaves the question
+  "changed since", and would otherwise look deleted.
+- **How far back each question reaches:** 15 seconds for changed records (`EARLIER`), a minute for deletion notes (`GONE_EARLIER`). `_at` is the
+  database's time for the request, and the record is visible when it has been saved, a moment later; 15 seconds covers that, and the full
+  download every 14 days is the net. Until 24 Dec 2026 both were a minute, so that many records of one list saved together were read again by every
+  device at every opening until that list had a later change; now only those of the last 15 seconds before the newest are. Notes keep their minute: a
+  missed change comes right with the record's next change, but a deleted record never changes again, and the notes of one minute are few.
+- **What this costs:** at a full download one read for each whole list (its new question: the newest record), one for each place listened to,
+  and one for the newest note of each place not already asked (so that its older notes needn't be); at an opening with "only what changed" one
+  for each place listened to. In both, what falls within the overlap is read once more. After that one read for each deletion.
+- **Deletions** are asked for from up to where they are known (`goneFrom`), not from the newest change: that says nothing about them.
 - **Deletion notes are read once** (24 Dec 2026, `reads-gone-notes`; before, a list nobody had touched for weeks made every opening read
   every note since then again). Each list remembers up to when its deletions are known (`gone`), and each of the three places is asked only
   from the oldest `gone` of its own lists, less a minute. After the database has answered, `gone` moves on to `goneUpTo`: the newest change or
@@ -527,10 +548,11 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   the newest note in the answer of the list's own place, if that is later. Never to another place's note: the places are answered one after
   another, and a record of this place may have been deleted in between (the Architect's read, 24 Dec 2026). It is always a time from the
   database, never the device's clock, and never a change that came after the answer about deletions. It is kept for each list, so one that
-  got no answer of its own from the database (refused, cut off, only the copy) holds its place back. A list downloaded whole needs no older
-  notes. Only a device's very first opening has no such time (it takes the newest public note's), so its second may read older notes once.
+  got no answer of its own from the database (refused, cut off, only the copy) holds its place back. While the page is open the mark moves on
+  with each note its own place's listener brings (`moveMark`), for a list the database itself has answered (`knows`); never with another place's
+  note, nor with a change in a list. A list downloaded whole needs no older notes: its place's newest note is asked for before the list is.
   All of this rests on two things: the rules make every `_at`, of a record and of a note, the database's own time (`okAt`, `goneNote`), and a
-  write is visible within the minute that every question overlaps (`EARLIER`) – the same as "only what changed" itself.
+  write is visible within the time that each question overlaps (`GONE_EARLIER` here, `EARLIER` for "only what changed" itself).
 - **A record deleted on this device** leaves a list opened from "only what changed" at once, and comes back only if the database refuses
   (`takeOut`; used by every delete of a `GONE_LISTS` record). Firestore doesn't tell such a list that an old record has gone.
 - **Rules first:** the app only stamps once it can read `gone/` (the newer rules are published); before that it behaves as before.

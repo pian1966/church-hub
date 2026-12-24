@@ -7,10 +7,16 @@ and churches that need a look. The sums are in `office/office-rules.js` (tested 
 **Signed out (or with `js/office-config.js` empty) it shows made-up sample data** (`office/sample.js`, churches called "Sample church 01…").
 The repository is public: real figures never go in it. Since 0.125.5 the owner signs in with Google; only an address in the office's
 `owners` list sees the real figures (`OfficeData.load` reads `counts`, `monthly` and `modules`), and the data is protected by the office's
-rules, not by hiding the page. A church row's ⋯ menu has "Give a free year", which only records `grants/{projectId}`; the page also
+rules, not by hiding the page. The page signs in under a name of its own, apart from the church app on the same browser. A church row's ⋯ menu has "Give a free year", which only records `grants/{projectId}`; the page also
 downloads the churches table as a spreadsheet (CSV).
 
 **Counts for a church as a whole only – never anything about a person.** This keeps the promise that no church's data is shared.
+
+**Only churches the owner has confirmed are counted.** A church that registers waits under **Churches to confirm** on the page (the newest
+30 are read when it opens; **Find a church by its id** reads one): who registered it, when, and its contact address. **Confirm this
+church** sets the tick (`churches/{projectId}.verified`), and its figures appear after the robot's next run; **Remove this
+registration** (asked twice) takes the registration, its counts, prayer card, approval, answer and grant in one go; **Not confirmed any
+more** takes the tick away. A prayer card from a church not confirmed yet shows no photo and can't be sent out.
 
 ## What each church reports (one row per church)
 church (name or id), city, country, setup_status (`live` / `setting_up` / `stalled`), plan (`paying` / `payment_holiday` / `praying` /
@@ -27,11 +33,13 @@ module, churches_enabled (Settings → Apps), churches_used_7d
 ## Where the real figures come from (0.125.3)
 The office project (`office/firestore.rules`, set up by the owner with `docs/OFFICE-SETUP.md`) keeps them:
 - each church's app sends its own counts to `reports/{projectId}` – the fields above except `church`, `country` and `age_months`, plus
-  `modules_enabled` and `modules_used_7d` (lists of part ids) and `sentAt`; the rules refuse any other field. The sender is task 062.
-- the office robot (`robot/office.js`, once a day, `.github/workflows/office-robot.yml`) writes `counts/{projectId}` (one row above,
+  `modules_enabled` and `modules_used_7d` (lists of part ids: small letters, digits and hyphens, a letter first, at most 31 characters each and 60 in a list) and
+  `sentAt`; the rules refuse any other field, and refuse a church's counts until the owner has confirmed it. The sender is task 062.
+- the office robot (`robot/office.js`, once a day, `.github/workflows/office-robot.yml`) reads the confirmed churches only and writes `counts/{projectId}` (one row above,
   with the name and country from the church's office entry and `age_months` from when it registered; `days_since_active` grows when a
   church stops reporting), `monthly/{yyyy-mm}` (this month, by the dashboard's own sums; earlier months stay) and `modules/{id}`.
-  A church that registered over 30 days ago and never reported is `stalled`.
+  A confirmed church that registered over 30 days ago and never reported is `stalled`. A record that fails never stops the others: the
+  run carries on and ends red. Its log is public and says only how much work was done, never a church's figures.
 - only the owner's address (in the office's `owners/` list) can read them. Task 064 reads these three into `OfficeData.load`;
   `module` is the part's id there (for example `rosters`), so 064 gives each its name.
 

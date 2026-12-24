@@ -1616,4 +1616,181 @@ module.exports = async function (ctx) {
     await finish(ps);
   }
   })();
+
+  /* ---------- Make a roster (#/rosters/make; step 9): the seven steps on one page, each opening the screen that does it ---------- */
+  {
+    console.log('Make a roster:');
+    /** A church with its people but nothing about rosters; drafts on, as a new church. how: 'office', 'leaders' or 'mixed' adds two departments. */
+    const church = (how, more) => {
+      const d = seedDocs();
+      ['services/', 'teams/', 'positions/', 'skills/', 'assignments/', 'serveOffers/', 'serveSwaps/', 'rosterPeriods/', 'awayAsks/', 'teamPools/', 'groups/'].forEach(c => Object.keys(d).filter(k => k.startsWith(c)).forEach(k => delete d[k]));
+      d['rosterConfig/main'] = { draftsOn: true };
+      if (how) {
+        const led = id => how === 'leaders' || (how === 'mixed' && id === 'music');
+        Object.assign(d, { 'services/mk1': { date: '2031-01-05', time: '09:00', name: 'Family service' }, 'services/mk2': { date: '2031-02-02', time: '09:00', name: 'Family service' },
+          'teams/welcome': { name: 'Welcome' }, 'teams/music': { name: 'Music' }, 'positions/door': { teamId: 'welcome', name: 'Door', needed: 1, signup: 'open' }, 'positions/tea': { teamId: 'welcome', name: 'Tea', needed: 1 },
+          'positions/keys': { teamId: 'music', name: 'Keyboard', needed: 1 }, 'skills/p14_door': { personId: 'p14', positionId: 'door', frequency: 'monthly', times: [] },
+          'skills/p12_door': { personId: 'p12', positionId: 'door', frequency: 'monthly', times: [] }, 'skills/p19_keys': { personId: 'p19', positionId: 'keys', frequency: 'monthly', times: [] } });
+        const by = {};
+        [['welcome', 'p15'], ['music', 'p21']].forEach(x => { if (led(x[0])) { Object.assign(d['teams/' + x[0]], { rosteredBy: 'leaders', leaderIds: [x[1]] }); by[x[0]] = x[1]; } });
+        d['rosterConfig/leaders'] = { by: by };
+      }
+      if (more) more(d); return d;
+    };
+    const open = async (s, r) => { await s.go(r || 'rosters/make'); await s.page.waitForSelector('main h1'); await s.page.waitForTimeout(150); };
+    const steps = s => s.page.evaluate(() => [...document.querySelectorAll('.mk-step')].map(e => ({ id: e.dataset.step, state: /gs-(done|todo|confirm)/.exec(e.className)[1], open: e.querySelector('details').open,
+      tags: [...e.querySelectorAll('summary .tag')].map(t => t.textContent).join(',') })));
+    const states = async s => (await steps(s)).map(x => x.id + ':' + x.state).join(' ');
+    const unfold = async (s, id) => { if (!(await s.page.evaluate(i => document.querySelector('.mk-step[data-step="' + i + '"] details').open, id))) await s.page.click('.mk-step[data-step="' + id + '"] summary'); };
+    const step = id => '.mk-step[data-step="' + id + '"] ';
+    const modal = s => s.page.evaluate(() => ((document.getElementById('modal') || {}).textContent) || '');
+    const close = s => s.page.click('#modal [data-act="hub:close"]');
+    const hash = s => s.page.evaluate(() => location.hash);
+    const until = async (s, fn, arg) => { for (let i = 0; i < 80; i++) { if (await s.page.evaluate(fn, arg)) return true; await s.page.waitForTimeout(50); } return false; };
+    const clickIn = (s, id, sel) => s.page.click(step(id) + sel);
+
+    /* an empty church is led here from the Roster tab, and each step opens the right screen */
+    let s = await session('linda.pillay@example.com', church(''));
+    await open(s, 'rosters');
+    check(!(await s.page.$('.matrix')) && !!(await s.page.$('.mk-empty a.btn.primary[href="#/rosters/make"]')), 'an empty church’s Roster tab points to Make a roster instead of showing an empty grid');
+    await s.page.click('.mk-empty a'); await s.page.waitForSelector('.mk-list');
+    check((await hash(s)) === '#/rosters/make' && (await states(s)) === 'services:todo departments:todo people:todo who:confirm away:todo fill:todo publish:todo' && /0 of 7 done/.test(await s.text()), 'seven steps, nothing ticked, Who rosters says Confirm, and no Prepare');
+    check((await steps(s)).filter(x => x.open).map(x => x.id).join() === 'services', '…only the next step is open');
+    check(/Who does what/.test(await s.text()) && /Department leader: makes their own department’s roster as a draft and marks it ready; the church office publishes\./.test(await s.text()), '…with the Who does what line');
+    await clickIn(s, 'services', '[data-act="rosters:adddates"]');
+    check(/Add services/.test(await modal(s)) && !!(await s.page.$('#sv-slot')), 'Services opens the Add services window');
+    await close(s);
+    check(await s.page.getAttribute(step('services') + 'a[href="#/rosters/dates"]', 'href') === '#/rosters/dates', '…and links to Service dates');
+    await unfold(s, 'departments');
+    check(!!(await s.page.$(step('departments') + '[data-act="rosters:setupdepts"]')) && !!(await s.page.$(step('departments') + '[data-act="rosters:newteam"]')), 'no departments: the starter departments or the first one, as on People and positions');
+    await unfold(s, 'fill');
+    check(/Add your service dates first/.test(await s.page.textContent(step('fill'))), 'Fill the roster asks for service dates first (only the steps that need them wait)');
+    await finish(s);
+
+    /* the office rosters; a church that returns half-way */
+    s = await session('linda.pillay@example.com', church('office'));
+    await open(s);
+    check((await states(s)) === 'services:done departments:done people:done who:confirm away:todo fill:todo publish:todo' && /3 of 7 done/.test(await s.text()), 'returning half-way: ticks for what is there, 3 of 7');
+    check((await steps(s)).filter(x => x.open).map(x => x.id).join() === 'fill' && /Next step/.test((await steps(s)).find(x => x.id === 'fill').tags), '…and Fill the roster is open as the next step');
+    await unfold(s, 'departments');
+    const tags = await s.page.evaluate(() => [...document.querySelectorAll('.mk-step[data-step="departments"] .mk-row')].map(r => r.querySelector('.mk-pos').textContent + ' ' + r.querySelector('.tag').textContent).join('|'));
+    check(tags === 'Door Anyone can join|Tea They ask first|Keyboard They ask first', 'beside each position, how people join (they ask first where nothing is set)');
+    await s.page.click(step('departments') + '.mk-pos[data-p="tea"]');
+    check(/Position settings/.test(await modal(s)) && /Tea/.test(await modal(s)) && /How people join/.test(await modal(s)), '…and a position opens its settings');
+    await s.page.click('#modal [data-act="rosters:posdone"]');
+    await unfold(s, 'people');
+    check(/1 can’t sign in/.test(await s.page.textContent(step('people') + '.mk-cant')) && /Aisha/.test(await s.page.textContent(step('people') + '.mk-cant')), 'People: who can’t sign in yet');
+    await s.page.click(step('people') + '[data-act="rosters:addmember"][data-p="tea"]');
+    check(/Add to Tea/.test(await modal(s)), '…Add opens the window for that position');
+    await close(s);
+    await s.page.click(step('people') + 'details.pos-names[data-p="door"] summary');
+    const learn = on => step('people') + '[data-act="rosters:mklearn"][data-p="door"][data-person="p14"][data-on="' + on + '"]';
+    check(await s.page.getAttribute(learn(''), 'aria-pressed') === 'true', '…someone starts as Signed off');
+    await s.page.click(learn('1')); await s.settle();
+    let docs = await s.docsNow();
+    check(docs['skills/p14_door'].trainee === true && await s.page.getAttribute(learn('1'), 'aria-pressed') === 'true', 'Still learning is saved, and the list stays open');
+    await s.page.click(learn('')); await s.settle(); docs = await s.docsNow();
+    check(!('trainee' in docs['skills/p14_door']) && await s.page.getAttribute(learn(''), 'aria-pressed') === 'true', '…and Signed off again');
+    await unfold(s, 'who');
+    check(await s.page.$$eval(step('who') + '.mk-dept', x => x.length) === 2 && !!(await s.page.$(step('who') + '[data-act="rosters:teamby"]')), 'Who rosters: a card per department with Office or Department leaders');
+    await s.page.click(step('who') + '[data-act="rosters:leaderadd"][data-id="music"]');
+    check(/Let a leader roster Music/.test(await modal(s)), '…and Let a leader roster Music opens with Music chosen');
+    await close(s);
+
+    await unfold(s, 'away');
+    check(await s.page.$$eval(step('away') + '.mk-choices .pchip', x => x.map(b => b.textContent).join('|')) === 'Every department the office rosters|One department|Skip for now', 'Ask who’s away: three choices');
+    await clickIn(s, 'away', '[data-act="rosters:mkaskone"]');
+    check(/Choose a department/.test(await modal(s)) && !(await s.page.$('#modal [data-act="rosters:mkaskgo"]')), 'One department asks which one first');
+    await s.page.click('#modal [data-act="rosters:mkaskdept"][data-t="music"]');
+    check(/1 volunteer serving in Music/.test(await modal(s)) && !!(await s.page.$('#modal [data-act="rosters:mkaskgo"][data-t="music"]')), '…then says who would be asked there');
+    await close(s);
+    await clickIn(s, 'away', '[data-act="rosters:mkskip"]');
+    check((await steps(s)).filter(x => x.open).map(x => x.id).indexOf('away') < 0 && !Object.keys(await s.docsNow()).some(k => k.startsWith('awayAsks/')), 'Skip for now folds the step and asks nobody');
+    await unfold(s, 'away'); await clickIn(s, 'away', '[data-act="rosters:mkask"]');
+    const facts = await s.page.$$eval('#modal .mk-fact', x => x.map(f => f.dataset.fact + ': ' + f.textContent));
+    check(facts.length === 4 && /2 volunteers serving in (Welcome, Music|Music, Welcome)/.test(facts[0]) && /can’t sign in/.test(facts[0]) && /Aisha/.test(facts[0]) && /Messages/.test(facts[1]) && /is due on/.test(facts[2]) && /No\./.test(facts[3]),
+      'before sending: who will be asked, how it arrives, the date replies are needed by, and whether a leader already asked');
+    await s.page.click('#modal [data-act="rosters:mkaskgo"]'); await s.settle(); docs = await s.docsNow();
+    const asks = Object.keys(docs).filter(k => k.startsWith('awayAsks/')).map(k => docs[k]);
+    check(asks.length === 1 && !asks[0].teamId && asks[0].people.slice().sort().join() === 'p14,p19' && asks[0].from === '2031-01-01' && asks[0].to === '2031-01-31', 'the existing request is made: January, for the two who can sign in');
+    check(Object.keys(docs).filter(k => k.startsWith('messages/') && docs[k].roster === 'awayask').length === 1, '…and sent in Messages');
+    check((await steps(s)).find(x => x.id === 'away').state === 'done' && /has asked about days away/.test(await s.page.textContent(step('away'))), '…the step is ticked and says it was asked');
+    await unfold(s, 'away'); await clickIn(s, 'away', '[data-act="rosters:mkask"]');
+    check(/already asked about these dates/.test(await modal(s)) && !(await s.page.$('#modal [data-act="rosters:mkaskgo"]')), '…and it isn’t asked a second time');
+    await close(s);
+
+    await unfold(s, 'fill');
+    check((await s.page.textContent(step('fill') + '.btn.primary')) === 'Start a draft for January 2031' && !(await s.page.$(step('fill') + 'a[href^="#/rosters/open"]')), 'Fill the roster leads to a draft first');
+    await s.page.click(step('fill') + '.btn.primary'); await s.settle();
+    check(await until(s, () => location.hash === '#/rosters' && !!document.querySelector('.matrix')) && (await s.docsNow())['rosterPeriods/2031-01'].state === 'draft', '…and opens the Roster tab on it');
+    check(!!(await s.page.$('.mk-link a[href="#/rosters/make"]')), 'until the first roster is published the Roster tab links to Make a roster');
+    await s.page.click('.mk-link a'); await s.page.waitForSelector('.mk-list'); await unfold(s, 'fill');
+    check(await s.page.getAttribute(step('fill') + 'a.btn.primary', 'href') === '#/rosters/open/2031-01', 'with a draft open, Open the roster goes to it');
+    await s.page.evaluate(() => Store.put('assignments', { serviceId: 'mk1', positionId: 'door', personId: 'p14', status: 'pending', source: 'manual' })); await s.settle();
+    await open(s); await s.page.waitForSelector('.mk-step.gs-done[data-step="fill"]').catch(() => {});   // drawn again once the name is in
+    check((await steps(s)).find(x => x.id === 'fill').state === 'done' && (await steps(s)).filter(x => x.open).map(x => x.id).join() === 'publish', 'a name in the draft: Fill is ticked, Check and publish is next');
+    await clickIn(s, 'publish', '[data-act="rosters:monthready"]'); await s.settle(); await unfold(s, 'publish');
+    await clickIn(s, 'publish', '[data-act="rosters:greenlight"]');
+    check(/Check and publish/.test(await modal(s)) && !!(await s.page.$('#modal [data-act="rosters:publishgo"]')), 'Check and publish opens the check window');
+    await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.page.waitForSelector('#modal [data-act="rosters:pubcant"]'); await s.settle();
+    await s.page.click('#modal [data-act="rosters:pubcant"]');
+    check(await until(s, () => location.hash === '#/rosters' && !!document.querySelector('.matrix')), '…and the steps after publishing go to the roster');
+    check(!(await s.page.$('.mk-link')), 'published: the Roster tab no longer links to Make a roster');
+    await open(s, 'rosters/setup');
+    check(!!(await s.page.$('.setup a[href="#/rosters/make"]')), '…it is under Set up');
+    await open(s);
+    check(/6 of 7 done/.test(await s.text()) && (await steps(s)).find(x => x.id === 'publish').state === 'done', '…and the page shows 6 of 7, with Who rosters still to confirm');
+    await finish(s);
+
+    /* the leaders roster */
+    s = await session('linda.pillay@example.com', church('leaders', d => { d['awayAsks/qm'] = { from: '2031-01-01', to: '2031-01-31', people: ['p19'], free: [], away: [], fromId: 'p21', fromName: 'Thabo', teamId: 'music', createdAt: 'x' }; }));
+    await open(s);
+    check((await steps(s)).find(x => x.id === 'who').state === 'done', 'leaders roster every department: Who rosters is ticked');
+    await unfold(s, 'away');
+    check(!(await s.page.$(step('away') + '[data-act="rosters:mkask"]')) && /rostered by its leaders/.test(await s.page.textContent(step('away'))) && /Thabo has asked Music/.test(await s.page.textContent(step('away'))), '…no office-wide choice, and what a leader has asked is shown');
+    await clickIn(s, 'away', '[data-act="rosters:mkaskone"]'); await s.page.click('#modal [data-act="rosters:mkaskdept"][data-t="music"]');
+    check(/Thabo has asked Music/.test(await s.page.textContent('#modal [data-fact="asked"]')) && !(await s.page.$('#modal [data-act="rosters:mkaskgo"]')), 'a department its leader has asked isn’t asked again');
+    await s.page.click('#modal [data-act="rosters:mkaskdept"][data-t="welcome"]'); await s.page.click('#modal [data-act="rosters:mkaskgo"]'); await s.settle(); docs = await s.docsNow();
+    check(Object.keys(docs).some(k => k.startsWith('awayAsks/') && docs[k].teamId === 'welcome' && docs[k].people.join() === 'p14'), 'the other one can be asked');
+    await finish(s);
+
+    /* a mixed church */
+    s = await session('sipho.dlamini@example.com', church('mixed', d => { d['awayAsks/qm'] = { from: '2031-01-01', to: '2031-01-31', people: ['p19'], free: [], away: [], fromId: 'p21', fromName: 'Thabo', teamId: 'music', createdAt: 'x' }; }));
+    await open(s);
+    await unfold(s, 'away'); await clickIn(s, 'away', '[data-act="rosters:mkask"]');
+    check(/1 volunteer serving in Welcome/.test(await s.page.textContent('#modal [data-fact="who"]')) && /Thabo has asked Music/.test(await s.page.textContent('#modal [data-fact="asked"]')), 'a mixed church: the office asks its own department, and sees that Music’s leader already asked');
+    await close(s);
+    await finish(s);
+
+    /* Prepare existing rosters, only where it applies; a coordinator where drafts aren't on yet */
+    s = await session('linda.pillay@example.com', seedDocs());
+    await open(s);
+    check((await steps(s))[0].id === 'prepare' && (await steps(s))[0].open, 'a church that rostered before drafts: an Administrator sees Prepare existing rosters first');
+    await clickIn(s, 'prepare', '[data-act="rosters:prepareask"]'); check(!!(await s.page.$('#modal #pp-n')), '…which opens its window');
+    await finish(s);
+    s = await session('sipho.dlamini@example.com', seedDocs()); await open(s);
+    check((await steps(s)).length === 7 && (await steps(s))[0].id === 'services', 'a Roster coordinator there has no Prepare step');
+    await finish(s);
+    s = await session('sipho.dlamini@example.com', church('office', d => { delete d['rosterConfig/main']; })); await open(s); await unfold(s, 'fill');
+    check(/Draft rosters aren’t on yet/.test(await s.page.textContent(step('fill'))) && !(await s.page.$(step('fill') + '.btn')), 'a new church where drafts aren’t on yet: no way to fill a live month from here');
+    await finish(s);
+    s = await session('tim.jacobs@example.com', church('office')); await s.go('rosters/make'); await s.page.waitForTimeout(300);
+    check(!(await s.page.$('.mk-list')), 'a volunteer doesn’t get the page');
+    await finish(s);
+
+    /* 390px in English, isiXhosa and Sesotho */
+    for (const lang of ['en', 'xh', 'st']) {
+      s = await session('linda.pillay@example.com', church('mixed')); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang);
+      await open(s);
+      await s.page.evaluate(() => document.querySelectorAll('.mk details').forEach(d => { d.open = true; }));
+      const wide = sel => s.page.evaluate(q => Math.max(0, document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll(q)].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))), sel);
+      let over = await wide('.mk *');
+      check(over <= 1, lang + ' at 390px: Make a roster fits' + (over > 1 ? ' (+' + over + ')' : ''));
+      if (process.env.SHOTS) { await s.page.waitForTimeout(600); await s.page.screenshot({ path: process.env.SHOTS + '/make-' + lang + '.png', fullPage: true }); }
+      await s.page.click('.mk [data-act="rosters:mkask"]'); over = await wide('#modal .dialog, #modal .dialog *');
+      check(over <= 1, lang + ' at 390px: the window before asking fits' + (over > 1 ? ' (+' + over + ')' : ''));
+      if (process.env.SHOTS) { await s.page.waitForTimeout(600); await s.page.screenshot({ path: process.env.SHOTS + '/make-ask-' + lang + '.png' }); }
+      await finish(s);
+    }
+  }
 };

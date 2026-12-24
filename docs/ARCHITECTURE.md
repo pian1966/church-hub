@@ -906,7 +906,7 @@ then `waiting` – in a transaction, and only if it still is `asked`. `cur` is '
 could undo a withdrawal that has just arrived.
 
 **`mailRoll/all`** is kept a few seconds after people, details or consents change, only while the database itself has confirmed all three lists (`Live.mailSure`), and only at a church where
-someone has Roster coordinator access. At most 400 keys at one opening.
+someone has Roster coordinator access (when the last one's access goes, the list is deleted). At most 400 keys at one opening.
 
 **Taking people out** (`mailDrop`): a person who died, left, was merged or deleted goes out of every email that waits, and out of the lists kept of one that was set aside (`'!away'`). Someone who withdrew goes out
 of the entries that rest on that line (the entry's key names it): withdrawing the weekly notices leaves them in an email that rests on Email.

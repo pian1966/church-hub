@@ -745,6 +745,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
 | Pastoral care about them | The entry, its timetable and small list record are deleted; a pastor's app removes the visits, notes and needs. **What a pastor holds for safeguarding stays** until a pastor releases it | Protecting others ("Pastoral care and visits") |
 | Visits they made to someone else | Stay without the name | The other person's care |
 | Archive documents that are about them or name them | Stay | The church's own records: decided by hand |
+| Emails to a group | Their address goes from every email that still waits, and from the list of who may be emailed. An email they sent themselves keeps their name, and one that could not reach them their record number, until it goes after 90 days | Who sent it; what the office must still put right ("Group email") |
 | The audit log | Stays | The record of who did what; it can't be edited |
 | The request itself | Stays without the name: the date, the kind, done | Proof that the church answered |
 | Someone else's record that points to them (a child's consent they gave, a spouse) and jobs in Settings (librarian, keeper…) | Stays without the name | It is about someone else; an Administrator chooses who has the job next |
@@ -942,6 +943,7 @@ Email from the church to a group of its people. (The records and rules are in pl
   Pastor opens the Email page; `MAIL_AWAY_KEEP` in `js/store.js`). People who withdraw, die, leave or are deleted meanwhile are taken out of those lists too. Its attachment is
   deleted at that first visit. The rest of a send (its subject, text, group and numbers, and the record numbers of people it could not reach) is kept 90 days. The robot's public log shows counts only.
 - **Asked in any other way.** A request to stop that comes by a reply, or by a word to the office, is honoured the same day it is read: untick Email on the person's page.
+- When a church's last Roster coordinator loses that access, the list is deleted by the app that takes it away.
 - Not kept: versions of a send (Version history), or anything of it on a device after signing out.
 
 ## Rostering: drafts, decline reasons and leaders (0.138.2; `firestore.rules` "rosters", `js/roster.js`, `docs/ROSTERING-PLAN.md`)

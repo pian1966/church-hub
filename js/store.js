@@ -2359,10 +2359,10 @@ var Store = (function () {
    * nothing here ever waits offline. Not in version history, and no "gone" notes. The demo keeps the same records in this browser; nothing is sent. */
   var MAIL_KEYS = 400, MAIL_WAIT = 5000, MAIL_PARTS = 40;   // keys given for the list at one opening; how long a change settles; the robot's PARTS_MAX
   var MAIL_KEEP = 90, MAIL_AWAY_KEEP = 30;   // days: a send; the lists of one the robot set aside because Gmail turned it away (POPIA "Group email" says both)
-  var mailHad, mailHadAt = 0, mailKeysGiven = 0, mailDealt = {}, mailSaid = {}, mailShut = {}, mailBusy = {}, mailOff = [], mailOffRun = null, mailOffTries = 0, mailRun = null, mailTimer = null, mailTimer2 = null;
+  var mailHad, mailHadAt = 0, mailKeysGiven = 0, mailDealt = {}, mailSaid = {}, mailShut = {}, mailBusy = {}, mailOff = [], mailOffRun = null, mailOffTries = 0, mailRun = null, mailTimer = null, mailTimer2 = null, mailQuick = false;
   // mailHad: mailRoll/all as this app last read or saved it (undefined: not read in this visit; null: there is none)
   function mailForget() {   // another sign-in, person or role: nothing of the last one stays
-    clearTimeout(mailTimer); clearTimeout(mailTimer2); mailTimer = mailTimer2 = null;
+    clearTimeout(mailTimer); clearTimeout(mailTimer2); mailTimer = mailTimer2 = null; mailQuick = false;
     mailHad = undefined; mailHadAt = 0; mailKeysGiven = 0; mailDealt = {}; mailSaid = {}; mailShut = {}; mailOff = []; mailOffTries = 0; mailRun = null;
   }
   function mailRole() {
@@ -2652,11 +2652,12 @@ var Store = (function () {
     }).then(function () { return n; });
   }
   /** A person was saved (or deleted: now is null): if they could get an email before and never can now – died, left, in the Bin, merged, deleted, or
-   *  under 18 after all – they are taken out of what waits. */
+   *  under 18 after all – they are taken out of what waits. A deletion looks always: they may have been in the Bin since before this was built. */
   function mailGone(before, now) {
     if (typeof MailOut === 'undefined' || !before || mailRole() !== 'office') return;
     var may = function (p) { return !!p && MailOut.members({ kind: 'everyone' }, { people: [p], today: serveDay() }).length > 0; };
-    if (may(before) && !may(now)) mailDrop([before.id]).catch(function () {});
+    if ((may(before) && !may(now)) || !now || now.category === 'Deleted') { mailDrop([before.id]).catch(function () {}); mailNow(); }
+    if (mailCoordinator(before) && !(now && mailCoordinator(now))) mailNow();   // perhaps the last Roster coordinator: then the list goes (mailRollSync)
   }
   /**
    * Lines of the consent register for Email or the weekly notices that were withdrawn in the last three days, or by the link in an email and not
@@ -2677,24 +2678,36 @@ var Store = (function () {
         audit('Consent withdrawn: ' + c.purpose + ' for ' + personName(c.personId) + ', by the link in an email', 'people/' + c.personId);
       }, function (e) { delete mailSaid[c.id]; console.warn('Consent: not noted', e && e.code); });
     });
-    if (drop.length) mailDrop(drop).catch(function () {});
+    if (drop.length) { mailDrop(drop).catch(function () {}); if (!LIVE) mailNow(); }
+  }
+  /** Something this app saved itself concerns the list of who may be emailed: in a second, whatever else arrives meanwhile. The demo: only a list
+   *  that is there already is kept right. */
+  function mailNow() {
+    if (LIVE) mailSoon(true);
+    else if (held('mailRoll', 'all')) setTimeout(function () { mailRollSync(); }, 0);
   }
   function mailLinesSoon() { if (!mailTimer2 && mailRole() === 'office') mailTimer2 = setTimeout(function () { mailTimer2 = null; mailLines(); }, 50); }
   /** Live: people, their private details or the consent register have arrived or changed (js: Live.arrived, follow, whenLoaded). A few seconds later, once
    *  it is quiet, what was withdrawn is dealt with and the list of who may be emailed kept right. */
-  function mailSoon() {
-    if (!LIVE || typeof MailOut === 'undefined' || !(isAdmin() || isPastor())) return;
-    clearTimeout(mailTimer); mailTimer = setTimeout(function () { mailTimer = null; mailLines(); mailRollSync(); }, MAIL_WAIT);
+  function mailSoon(quick) {
+    if (!LIVE || typeof MailOut === 'undefined' || !(isAdmin() || isPastor()) || mailQuick) return;
+    mailQuick = quick === true;
+    clearTimeout(mailTimer); mailTimer = setTimeout(function () { mailTimer = null; mailQuick = false; mailLines(); mailRollSync(); }, mailQuick ? 1000 : MAIL_WAIT);
   }
   /**
    * The list of who may be emailed (mailRoll/all: MailOut.roll), which Roster coordinators' apps read. Kept by Administrators' and Pastors' apps, and
    * only at a church where someone's card has Roster coordinator access (a card has one kind of access, so without Administrator or Pastor). Only from
    * lists the database itself has confirmed, never from this device's older copy. First each adult who agreed gets their stop key, 400 at
    * most at one opening. The stored list is read once at each opening, and written only when it says something else. Whoever is no longer
-   * on it is taken out of what waits. Resolves true when it was written.
+   * on it is taken out of what waits. When the last Roster coordinator's access goes, so does the list: this app has read it in this visit, so it knows
+   * that there is one (no read for a church that never had it). Resolves true when it was written.
    */
   function mailRollSync() {
-    if (mailRole() !== 'office' || (LIVE && !Live.mailSure()) || !all('people').some(mailCoordinator)) return Promise.resolve(false);
+    if (mailRole() !== 'office' || (LIVE && !Live.mailSure())) return Promise.resolve(false);
+    if (!all('people').some(mailCoordinator)) {
+      if (!(LIVE ? mailHad : held('mailRoll', 'all'))) return Promise.resolve(false);
+      return mailDb().unroll().then(function () { mailHad = null; return true; }, function (e) { console.warn('Who may be emailed: not deleted yet', e && e.code); return false; });
+    }
     if (mailRun) return mailRun.then(function () { mailSoon(); return false; });
     var me = user.id, d = mailData(), need = MailOut.needKeys(MailOut.members({ kind: 'everyone' }, d), d).slice(0, Math.max(0, MAIL_KEYS - mailKeysGiven));
     mailKeysGiven += need.length;
@@ -2733,6 +2746,7 @@ var Store = (function () {
       change: function (id, n, fn) { var x = held('mailTo', id + '~' + n); if (!x) return Promise.resolve(false); Object.assign(x, MailOut.listDoc(fn(copy(x.list)))); return ok(true); },
       keys: function (want) { var got = {}; want.forEach(function (w) { var c = held('consents', w.id); got[w.id] = !c || c.withdrawnAt || c.given !== true ? '' : (c.k = c.k || w.k); }); return ok(got); },
       lines: function (ids) { var o = {}; ids.forEach(function (id) { var c = held('consents', id); if (c) o[id] = copy(c); }); return Promise.resolve(o); },
+      unroll: function () { drop('mailRoll', function () { return true; }); return ok(); },
       // One browser is the whole demo church: the list its office's app would have kept is made when a Roster coordinator asks for it
       roll: function () {
         if (mailRole() === 'rosters') {
@@ -5920,6 +5934,7 @@ var Store = (function () {
           };
           return Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(next)).then(function () { return out; });
         },
+        unroll: function () { wrote(); return doc('mailRoll/all').delete(); },
         roll: function () { return doc('mailRoll/all').get({ source: 'server' }).then(function (s) { took('mailRoll', 1); return s.exists ? s.data() : null; }); }
       };
     })();

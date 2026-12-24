@@ -77,11 +77,16 @@ module.exports = async function (ctx) {
       const Q = firebase.firestore().collection('x').constructor.prototype, D = firebase.firestore().doc('x/y').constructor.prototype;
       const no = () => Object.assign(new Error('Quota exceeded'), { code: 'resource-exhausted' }), hit = name => !!mode && only.test(name);
       const notes = window.__notes = [];   // each question "what was deleted since…": the place, from when, how many notes came
+      // __between: what happens in the database after the public place has answered and before the other places are asked (once):
+      // { drop: a record deleted now, with its note in `place`; later: [a note, how many seconds newer] in another place }
+      const between = () => { const b = JSON.parse(sessionStorage.getItem('__between') || 'null'); if (!b) return; sessionStorage.removeItem('__between');
+        const sec = Date.now() / 1000, x = b.drop.split('/'); delete F.docs[b.drop]; F.docs[b.place + '/' + x[0] + '~' + x[1]] = { c: x[0], id: x[1], _at: { seconds: sec } };
+        const l = b.later[0].split('/')[1].split('~'); F.docs[b.later[0]] = { c: l[0], id: l[1], _at: { seconds: sec + b.later[1] } }; };
       const asked = window.__asked = [], qGet = Q.get, qOn = Q.onSnapshot, dGet = D.get, dOn = D.onSnapshot;
       const copyOf = q => qGet.call(q, { source: 'cache' }).then(r => { r.metadata = { fromCache: true, hasPendingWrites: false }; r.docChanges = () => r.docs.map(doc => ({ type: 'added', doc })); return r; });
       Q.get = function (o) {
         const from = (/^gone/.test(this.coll) && (this.filters || []).find(f => f[1] === '>')) || null;
-        if (from && (!hit(this.coll) || mode === 'copy only')) { const n = { place: this.coll, from: from[2].seconds * 1000, n: 0 }; notes.push(n); return (hit(this.coll) ? copyOf(this) : qGet.call(this, o)).then(r => { n.n = r.docs.length; return r; }); }
+        if (from && (!hit(this.coll) || mode === 'copy only')) { const n = { place: this.coll, from: from[2].seconds * 1000, n: 0 }; notes.push(n); return (hit(this.coll) ? copyOf(this) : qGet.call(this, o)).then(r => { n.n = r.docs.length; if (this.coll === 'gone') between(); return r; }); }
         if ((o && o.source === 'cache') || !hit(this.coll)) return qGet.call(this, o); return mode === 'copy only' ? copyOf(this) : Promise.reject(no()); };
       D.get = function (o) { return (o && o.source === 'cache') || !hit(this.path) || mode === 'copy only' ? dGet.call(this, o) : Promise.reject(no()); };
       Q.onSnapshot = function (a, b, c) {
@@ -346,6 +351,14 @@ module.exports = async function (ctx) {
     await d.page.evaluate(() => Store.preview('member')); await d.s.settle(); await d.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); });
     check(Object.keys(before).length > 10 && JSON.stringify(await d.remembered(LINDA)) === was, '“View as” leaves the device’s memory as it was');
     await d.page.evaluate(() => Store.preview('admin')); await d.s.settle(); }
+  // The places are answered one after another. A public record is deleted after the public place has answered, and the staff's place, asked
+  // after that, brings a note 90 seconds newer (the question took that long to arrive): the public lists' mark may not move on to it
+  await d.leave(); await busy(d);
+  { const k = await d.page.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem('__db'))).filter(x => x.startsWith('services/')).pop()), was = await d.page.evaluate(x => JSON.parse(sessionStorage.getItem('__db'))[x], k);
+    await d.page.evaluate(x => sessionStorage.setItem('__between', JSON.stringify({ drop: x, place: 'gone', later: ['goneStaff/skills~later', 90] })), k);
+    await d.open(); await d.leave({ [k]: was }); const m = await marks(d, LINDA);
+    check(m.services < m.skills && m.services === m.positions, 'a place answered later than another: its newer note moves only its own lists’ marks');
+    await d.open(); check(await d.how('services') === 'since' && !(await has(d, 'services', k.slice(9))), '… so a record deleted between the two answers is asked for, and gone, at the next opening'); }
   await finish(d.s);
 
   console.log('Download only what changed – deletion notes after 13 and 15 days, and an older memory:');

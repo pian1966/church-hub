@@ -3493,16 +3493,19 @@ var Store = (function () {
      * records, full: when the whole list last came from the database, dead: { id: time } of records deleted since then, v: REC_V }.
      * Deletion notes are read once (reads-gone-notes, 24 Dec 2026). Each of the three places (GONE_TIER) is asked only for the notes since the
      * oldest "gone" of the lists it is asked for (goneFrom), and "gone" moves on to goneUpTo: the newest database time this device had seen, in
-     * any list or note, when the opening's question about deletions was answered – not only the newest change of that one list, which for a
-     * list nobody touches is weeks ago. It is kept for each list, not for each place, so that a list which didn't get its own answer from the
-     * database (refused, cut off, only from the copy, or not opened at all this time) holds its place back until it does. */
+     * any list or note, before the opening's questions about deletions were asked – not only the newest change of that one list, which for a
+     * list nobody touches is weeks ago – or to the newest note in the answer of the list's own place, if that is later (startDelta). It is kept
+     * for each list, not for each place, so that a list which didn't get its own answer from the database (refused, cut off, only from the
+     * copy, or not opened at all this time) holds its place back until it does. */
     var GONE_LISTS = { people: 1, details: 1, directory: 1, names: 1, pickNames: 1, contacts: 1, families: 1, consents: 1, skills: 1,
       assignments: 1, guardians: 1, officeNotes: 1, teams: 1, positions: 1, services: 1, groups: 1, messages: 1, blockouts: 1, away: 1 };
     var SYNC_KEY = here('church_hub_sync:'), STAMP_KEY = here('church_hub_stamps'), FULL_EVERY = 14 * 864e5, EARLIER = 60000, REC_V = 2, FULL_EVERY_V1 = 3 * 864e5;   // V1: a record made by an older version is trusted only as long as that version trusted it
     var syncReal = false, stampOn = false, syncRecs = {}, atMax = {}, atOf = {}, noAt = {}, noAtIds = {}, deltaIds = {}, wholeRefs = [], subGen = 0, mode = {};
-    /* A database time (never this device's clock) that had passed before this opening asked for its lists: whatever was deleted up to then is in the
-     * answer about deletions, and in a whole list the database sends now. Never raised by a change that arrives after that answer: a
-     * deletion may lie in between, which this device hasn't been told of. */
+    /* A database time (never this device's clock) that had passed before this opening asked any place but the public one for its deletions, and
+     * before it asked for any list: whatever was deleted up to then is in each place's answer, and in a whole list the database sends now. It
+     * is the newest time in this device's memory, or the newest public note (the public place is asked first, alone). Never raised by
+     * another place's note (the places are answered one after another: a deletion may lie in between), nor by a change that arrives after the
+     * answers: this device hasn't been told of what was deleted in between. */
     var goneUpTo = 0;
     try { stampOn = localStorage.getItem(STAMP_KEY) === '1'; } catch (x) {}
     function serverTime() { return fb.firestore.FieldValue.serverTimestamp(); }
@@ -3619,8 +3622,8 @@ var Store = (function () {
       return m;
     }
     /** Is the database's newer rules in place (gone/ readable)? Then saves carry _at, and gone/ says what was deleted. since: { place: from when },
-     *  only the places a list is opened from "only what changed" for. Resolves { notes: { 'list~id': time }, newest: the newest of those times,
-     *  sure } – sure: the database itself said so – or null (refused, or not reached). */
+     *  only the places a list is opened from "only what changed" for. Resolves { notes: { 'list~id': time }, newest: { place: the newest of its
+     *  notes' times }, sure } – sure: the database itself said so – or null (refused, or not reached). */
     function goneSince(since) {
       if (offlineNow()) return Promise.resolve(null);
       var sure = true;   // Firestore answers from the device's copy when it can't reach the database
@@ -3635,7 +3638,8 @@ var Store = (function () {
         stampOn = true; try { localStorage.setItem(STAMP_KEY, '1'); } catch (x) {}
         return Promise.all(list.slice(1).map(function (t) { return ask(t).catch(function () { return null; }); })).then(function (rest) {
           if (rest.some(function (r) { return r === null; })) return null;   // couldn't read one: load those lists in full
-          var m = {}, newest = 0; [first].concat(rest).forEach(function (notes) { notes.forEach(function (g) { var t = atMs(g._at); m[g.c + '~' + g.id] = t; newest = Math.max(newest, t); }); });
+          var m = {}, newest = {};
+          [first].concat(rest).forEach(function (notes, i) { var n = 0; notes.forEach(function (g) { var t = atMs(g._at); m[g.c + '~' + g.id] = t; n = Math.max(n, t); }); newest[list[i]] = n; });
           return { notes: m, newest: newest, sure: sure };
         });
       }, function (e) {
@@ -3705,7 +3709,7 @@ var Store = (function () {
       sources.forEach(function (s) { if (deltaOk(s)) { var t = goneFrom(syncRecs[s.key]), g = GONE_TIER[s.coll]; since[g] = since[g] ? Math.min(since[g], t) : t; small[s.key] = 1; } });
       goneSince(since).then(function (gone) {
         if (gen !== subGen) return;   // stopped meanwhile (signed out, "View as")
-        if (gone) goneUpTo = Math.max(goneUpTo, gone.newest);
+        if (gone) goneUpTo = Math.max(goneUpTo, gone.newest.gone || 0);   // the public place's newest note: it was answered before the other places were asked
         sources.forEach(function (s) {
           keyColl[s.key] = s.coll;
           if (gone && small[s.key] && deltaOk(s)) startDelta(s, gone, gen, total); else startFull(s, gen, total);
@@ -3784,7 +3788,9 @@ var Store = (function () {
     }
     /** The copy on this device, then only the records changed since this device last looked (and what was deleted meanwhile). */
     function startDelta(s, gone, gen, total) {
-      var rec = syncRecs[s.key], first = true, upTo = goneUpTo; rec.dead = rec.dead || {}; if (rec.gone === undefined) rec.gone = rec.at;
+      // upTo: also the newest note in the answer of this list's own place – never another place's: that answer may have come later, with a
+      // record of this place deleted in between
+      var rec = syncRecs[s.key], first = true, upTo = Math.max(goneUpTo, gone.newest[GONE_TIER[s.coll]] || 0); rec.dead = rec.dead || {}; if (rec.gone === undefined) rec.gone = rec.at;
       // An answer from the database itself: everything up to now is known, and (gone.sure) every deletion up to this opening
       var note = function () {
         if (gen !== subGen) return;

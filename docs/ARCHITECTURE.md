@@ -514,10 +514,14 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 - **Deletion notes are read once** (24 Dec 2026, `reads-gone-notes`; before, a list nobody had touched for weeks made every opening read
   every note since then again). Each list remembers up to when its deletions are known (`gone`), and each of the three places is asked only
   from the oldest `gone` of its own lists, less a minute. After the database has answered, `gone` moves on to `goneUpTo`: the newest change or
-  note, in any list, that this device had seen when it asked. It is always a time from the database, never the device's clock, and never a
-  change that came after the answer about deletions. It is kept for each list, so one that got no answer of its own from the database
-  (refused, cut off, only the copy) holds its place back. A list downloaded whole needs no older notes. Only a device's very first opening
-  has no such time (it takes the newest public note's), so its second may read older notes once.
+  note, in any list, that this device had seen before it asked (and the newest public note: the public place is asked first, alone) – or to
+  the newest note in the answer of the list's own place, if that is later. Never to another place's note: the places are answered one after
+  another, and a record of this place may have been deleted in between (the Architect's read, 24 Dec 2026). It is always a time from the
+  database, never the device's clock, and never a change that came after the answer about deletions. It is kept for each list, so one that
+  got no answer of its own from the database (refused, cut off, only the copy) holds its place back. A list downloaded whole needs no older
+  notes. Only a device's very first opening has no such time (it takes the newest public note's), so its second may read older notes once.
+  All of this rests on two things: the rules make every `_at`, of a record and of a note, the database's own time (`okAt`, `goneNote`), and a
+  write is visible within the minute that every question overlaps (`EARLIER`) – the same as "only what changed" itself.
 - **A record deleted on this device** leaves a list opened from "only what changed" at once, and comes back only if the database refuses
   (`takeOut`; used by every delete of a `GONE_LISTS` record). Firestore doesn't tell such a list that an old record has gone.
 - **Rules first:** the app only stamps once it can read `gone/` (the newer rules are published); before that it behaves as before.

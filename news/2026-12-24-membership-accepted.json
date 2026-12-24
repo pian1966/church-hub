@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "admin",
+    "pastor"
+  ],
+  "app": "people",
+  "btn": [
+    "Accept",
+    "Print certificate",
+    "Certificate given"
+  ],
+  "text": {
+    "en": "When you <b>Accept</b> a new Church Partner, they and the Council get a message. Then use <b>Print certificate</b> and <b>Certificate given</b> on the application; Home reminds you until it is done.",
+    "af": "Wanneer jy ’n nuwe Kerkvennoot <b>Aanvaar</b>, kry hulle en die Raad ’n boodskap. Gebruik dan <b>Druk sertifikaat</b> en <b>Sertifikaat gegee</b> op die aansoek; Tuis herinner jou totdat dit gedoen is.",
+    "zu": "Uma <b>Wamukela</b> iLungu Lebandla elisha, lona noMkhandlu bathola umlayezo. Bese usebenzisa <b>Phrinta isitifiketi</b> nethi <b>Isitifiketi sinikeziwe</b> esicelweni; Ikhaya liyakukhumbuza kuze kube kwenziwe.",
+    "xh": "Xa <b>Usamkela</b> iLungu leBandla elitsha, lona neBhunga bafumana umyalezo. Emva koko sebenzisa <b>Printa isatifikethi</b> nethi <b>Isatifikethi sinikezelwe</b> kwisicelo; Ikhaya liyakukhumbuza de kwenziwe.",
+    "st": "Ha o <b>Amohela</b> Molekane e motjha wa Kereke, yena le Lekgotla ba fumana molaetsa. Jwale sebedisa <b>Hatisa setifikeiti</b> le <b>Setifikeiti se fanwe</b> kopong; Lapeng le a o hopotsa ho fihlela ho entswe."
+  }
+}

@@ -227,7 +227,7 @@ For: Pastors, Coordinators
 Also asked: Yearly report. Report every six months. Download as PDF.
 
 On **Reports**, the **Council report** (every six months) and the **Yearly report** show totals only, each beside the period before, and never a name. In the Council report you can type what went well,
-what was hard and what you ask of Council, and the fuel figure. Choose **Print** or **Download as PDF**. What you type saves by itself and is kept with that half-year; pastors and the
+what was hard and what you ask of Council, and the fuel figure. Choose **Print** or **Download as a PDF**. What you type saves by itself and is kept with that half-year; pastors and the
 coordinator can change it. Please leave out names.
 
 ## The numbers on the Overview or in a report look wrong

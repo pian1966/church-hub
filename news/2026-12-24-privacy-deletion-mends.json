@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "admin",
+    "pastor"
+  ],
+  "app": "privacy",
+  "btn": [
+    "Privacy",
+    "Delete their information",
+    "Run the deletion again"
+  ],
+  "text": {
+    "en": "Under <b>Privacy</b>, only an Administrator can now use <b>Delete their information</b>. If it stops half-way, <b>Run the deletion again</b> finishes it.",
+    "af": "Onder <b>Privaatheid</b> kan net ’n Administrateur nou <b>Skrap hul inligting</b> gebruik. As dit halfpad stop, maak <b>Laat loop die skrapping weer</b> dit klaar.",
+    "zu": "Ngaphansi kokuthi <b>Ubumfihlo</b>, uMphathi kuphela manje ongasebenzisa <b>Susa imininingwane yabo</b>. Uma kuma phakathi, <b>Phinda ukususa</b> kuyakuqeda.",
+    "xh": "Phantsi ko-<b>Ubumfihlo</b>, nguMlawuli kuphela ngoku onokusebenzisa <b>Cima ulwazi lwabo</b>. Ukuba kuma phakathi, <b>Phinda ukucima</b> kuyakugqiba.",
+    "st": "Tlasa <b>Lekunutu</b>, ke Motsamaisi feela jwale ya ka sebedisang <b>Hlakola tlhahisoleseding ya bona</b>. Haeba ho ema mahareng, <b>Pheta ho hlakola</b> ho a e qeta."
+  }
+}

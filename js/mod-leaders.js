@@ -93,10 +93,23 @@
     var left = t.over ? T('{n} days ago', { n: Math.abs(t.left) }) : t.left === 0 ? T('Expires today') : T('in {n} days', { n: t.left });
     return date + ' ' + left + ' · ' + eligibility(t);
   }
+  /** The Council's page: new Church Partners whose certificate is still to be given (a name and a date accepted), from the short list the
+   *  office's apps keep on the Council's record (certs; js/people/apply.js syncCerts). Shown to its members, Administrators and Pastors. */
+  function certsCard() {
+    var u = me(), seen = {}, list = [];
+    bodies().forEach(function (b) {
+      if (!/council/i.test(b.name || '') || !(manager() || (u && (b.memberIds || []).indexOf(u.id) >= 0))) return;
+      (b.certs || []).forEach(function (c) { if (!seen[c.personId]) { seen[c.personId] = 1; list.push(c); } });
+    });
+    if (!list.length) return '';
+    return '<section class="panel" id="lb-certs"><h2>' + T('Certificates still to give') + '</h2><p class="hint" style="margin-top:0">' + T('New Church Partners who have not received their certificate of membership yet.') + '</p><div class="list">' +
+      list.map(function (c) { return '<div class="item"><span class="grow"><b data-own-words>' + esc(c.name || T('Someone')) + '</b><small>' + (c.on ? esc(T('Accepted on {date}', { date: H.fmt(c.on, true) })) : '') + '</small></span></div>'; }).join('') + '</div>' +
+      (manager() ? '<div class="btns" style="margin-top:10px"><a class="btn small" href="#/people/applications">' + T('Open the applications') + '</a></div>' : '') + '</section>';
+  }
   function page() {
     var bs = bodies(), edit = manager(), soon = told() ? endingSoon() : [];
     return (soon.length ? '<div class="note warn"><b>' + TN('{n} term of office ends soon', '{n} terms of office end soon', soon.length) + '</b><ul style="margin:6px 0 0;padding-left:18px">' + soon.map(function (x) { return '<li data-own-words>' + esc(endingLine(x)) + '</li>'; }).join('') + '</ul></div>' : '') +
-      '<div class="page-head"><div><h1>' + T('Leadership') + '</h1><p class="lead">' + T('The church’s leadership groups – who serves on each, with their role, title and portfolios.') + '</p></div></div>' +
+      '<div class="page-head"><div><h1>' + T('Leadership') + '</h1><p class="lead">' + T('The church’s leadership groups – who serves on each, with their role, title and portfolios.') + '</p></div></div>' + certsCard() +
       (edit ? '<section class="panel"><h2>' + T('Add a leadership group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="lb-new" maxlength="80" placeholder="' + esc(T('e.g. Church Council')) + '"></label><button class="btn primary" data-act="leaders:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' : '') +
       (bs.length ? '<div class="grid2">' + bs.map(function (b) { return panel(b, edit); }).join('') + '</div>' : '<p class="empty">' + T('No leadership groups yet.') + '</p>');
   }

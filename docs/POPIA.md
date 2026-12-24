@@ -126,7 +126,22 @@ Only the person, Administrators and Pastors can read it (database rules); openin
 number** asked for (to confirm they are 18 or older) never goes into the application: it is saved in `idNumbers` (Administrators
 only; the person may give their own once, never change one already kept). On **Accept** they become a Church Partner from the
 date approved, and their Contact details consent (being in the church directory, which they ticked on the form) is recorded.
-The application is included in "export everything held about a person" and deleted with the person.
+The application is included in "export everything held about a person" and deleted with the person. While it waits there is no
+**Withdraw** button: the person asks the church office, which stops it with **Not now**. The application and its answers then stay
+until the person taps **OK** on their Me page, or until their information is deleted; the church office has no button that deletes an
+application.
+
+**Who is told, and what.** Purpose: the Council decides on membership, and the certificate must reach the new Church Partner. Basis: the
+person's application, which the church's constitution brings to the Council.
+- **When it is sent:** the members of the Council (every leadership group with "council" in its name) and the church secretary get one
+  message in Messages with the person's **name** and that they applied – never an answer from the form, and never the application itself.
+- **When it is accepted:** the person gets a message, and the Council's members get one with the **name and the date accepted**.
+- **Until the certificate is given**, the name and the date accepted are also in a short list on the Council's own record
+  (`leaderBodies`, `certs`). The page shows it to the Council's members, Administrators and Pastors; the record itself can be read by whoever
+  may see that group, so everyone signed in when the group is open. A person leaves the list when the certificate is given, when they
+  are no longer a Church Partner here, or after a deletion request (an Administrator's or Pastor's app takes the name out). Earlier versions
+  of the group's record, with the list, are kept 90 days for Administrators and Pastors ("Version history and Undo").
+- **On the application:** the date the certificate was given and who recorded it.
 
 ## Name badges
 For a newcomer who asks for one: the date asked for and the date printed, on the person's details (Administrators and Pastors).
@@ -693,24 +708,31 @@ nobody connects a Google account, and what is in the meeting or the document sta
 
 ## A request to be deleted: what goes and what stays (`js/mod-privacy.js` `erase`; `tests/app/privacy.js`)
 - **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin for someone who served or took
-  leave. Only who may open Privacy or empty the Bin. It can't be undone: no Undo is offered and no earlier version of their own record is kept.
+  leave. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
+  as done, and reads that an Administrator deletes. The Bin: who may empty it. It can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
+  device) and no earlier version of their own record is kept.
+- **Run again:** should a part of it stop, the other parts still run, the window afterwards names what was left, and **Run the deletion again** is offered there and on the
+  request while it is open. It finds everything by the person's record number, so it takes nothing of anyone else. A household that could not be deleted stays on their
+  record until then.
 - **Basis:** a person may ask for their information to be deleted (POPIA s24; other countries' laws alike). What stays, stays because another law needs it,
   because it is about someone else, or without the name. **This table is made from a test** that puts one made-up person into every list the app
   keeps, deletes them, and looks for their record number, name, email, number and address: a change to one changes the other. *Without the name* means that only
   the record number is left, which reads "Deleted person" everywhere.
 - **Before:** for someone on the staff the screen says that employment records must be kept for some years (check with whoever does the church's books), and how many
   library items are still out in their name. Warnings, never a block. **After:** it lists what is still to do by hand: their sign-in account, paper copies and downloads,
-  and what only a keeper or an event organiser may remove here.
+  what only a keeper or an event organiser may remove here, a job in Settings that needs someone new, messages that keep their name, parts of the app that are switched
+  off and so were not looked at, and an instruction about collecting a child that stays. It says that everything is deleted only when no part was refused.
 
 | List | What happens | Why |
 |---|---|---|
 | Name, contact details, birthday, address, photo, ID number, medical notes, office notes, pastoral notes | Deleted. Their record becomes "Deleted person"; of the staff details only the category and start date stay | Nothing else is needed for the church's figures |
-| Directory entry, names lists, app access (the access list, unused sign-in codes) | Deleted; an email address someone else also signs in with keeps working for them | |
-| Consents, guardians and who may collect, days away, how they serve, offers and requests, **the record that they stopped serving**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use | Deleted | |
+| Directory entry, names lists, app access (the access list, unused sign-in codes) | Deleted; an email address someone else also signs in with keeps working for them. A husband's or wife's own entry loses the name at once | |
+| Consents, guardians and who may collect them, days away, how they serve, offers and requests, **the record that they stopped serving**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use | Deleted | |
+| "Must not collect" on **someone else's child** that names them | **Stays, with the name** and the church's note, without their record number | It protects the child (the owner, 24 Dec 2026). Children's ministry removes it when it is no longer needed |
 | Earlier versions of their record (Version history) | Deleted, the one made by the deletion itself too | |
-| Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders | They are taken out, with their name; the group goes on | The group belongs to the others |
+| Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" and the Council's list of certificates still to give too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders | They are taken out, with their name; the group goes on | The group belongs to the others |
 | A household nobody else is or was in | Deleted | It carries their surname |
-| Rosters: places from today on; what they were to lead in a coming service's plan | Deleted; the plan's item stays, with nobody named | |
+| Rosters: places from today on; what they were to lead in a coming service's plan | Deleted; the plan's item stays, with nobody named. "I've practised it" goes from past places too | |
 | Rosters: past places and service plans, who served together, who could have taken a place | Past places stay without the name; they come off every list of who could take someone's place, or be asked next | Other people's rosters and the church's figures |
 | Leave and leave adjustments; leave already sent to Elvanto | Stay without the name, with the dates, the kind and the reason as recorded | Employment records |
 | Library loans | Stay without the name and number | The item's history, and what is still out |
@@ -726,11 +748,13 @@ nobody connects a Google account, and what is in the meeting or the document sta
 | The request itself | Stays without the name: the date, the kind, done | Proof that the church answered |
 | Someone else's record that points to them (a child's consent they gave, a spouse) and jobs in Settings (librarian, keeper…) | Stays without the name | It is about someone else; an Administrator chooses who has the job next |
 
+- **Who recorded something keeps their name there:** where the person, as staff, recorded a consent, decided leave or wrote a pastoral or office note about someone else,
+  that record keeps their name as who did it, as the audit log does; it goes when that record goes.
 - **Not removed yet, known and on the list:** (1) *messages* – those they sent keep their name, and a message only to them names them as the one it went to: the database
   lets nobody change a message once sent (an Administrator or Pastor can delete one); (2) *earlier versions of groups, households and events* that had their name in
   them – Administrators and Pastors only, gone after 90 days; (3) *the communion round's list* (name and address), *"Someone is unwell" reports* that
-  name them, and, for a pastoral visitor, their own monthly returns (without the name); (4) a part of the app that is switched off: its records aren't on the Administrator's device, so switch it on first; (5) *a Pastor with the Privacy tick* may not
-  change church groups, delete earlier versions or (unless a librarian or roster coordinator too) change loans and rosters: an Administrator should do the deletion.
+  name them, and, for a pastoral visitor, their own monthly returns (without the name); (4) a part of the app that is switched off (Community board, Marketplace, Events, Midweek Groups): its records
+  aren't on the Administrator's device, so switch it on first, or switch it on and run the deletion again; the window names such parts.
 - **Outside Church & Trellis's reach:** the sign-in account in Firebase (Authentication → Users: an email address and a Google name) – an Administrator deletes it there;
   paper copies and downloads; Elvanto, for a church that still uses it: the robot's nightly list of names comes from there, and an import would bring the person back.
 
@@ -776,7 +800,10 @@ This document describes POPIA; churches elsewhere should check the same points a
   any signed-in person may read it (turns, people and the like: the staff only); cleared after 90 days. One exception (0.139.2): a turn a team leader takes
   someone off, see "Rostering" below. Each device notes per list the newest change time it has seen, how many
   records it had, when it last loaded the whole list and which ids were deleted (no content), next to the offline copy and wiped with it at
-  sign-out; on a shared sign-in, one such note for each person who used it there. Who may see what is unchanged.
+  sign-out; on a shared sign-in, one such note for each person who used it there. It also notes whose photo it holds and which version
+  (ids and versions only), kept and wiped the same way, never on a shared or public computer. Who may see what is unchanged. Someone who
+  withdraws from the church directory is not shown from another device's copy once that device has reached the database, and their photo is
+  not taken from it either (`docs/ARCHITECTURE.md`, "Download only what changed").
 - **Data on devices (offline copy, from 0.30.0):** so that Church & Trellis opens without the internet, it keeps a copy on the phone or
   computer of what the signed-in person may see (Firebase's offline copy in the browser's storage, `js/store.js`) – nothing more
   than they could see by opening Church & Trellis there while signed in. Safeguards: the copy is **wiped when they sign out**, when an

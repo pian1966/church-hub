@@ -5,8 +5,9 @@
 # Locks the Merge button (once "Thread gate" is a required check in
 # Settings > Rules > Protect main) and puts "🔴 DO NOT MERGE – reason |"
 # at the front of the PR title while:
-#   - the PR description says "Architect read: needed" and the owner has not
-#     approved it (label "architect-approved", or a comment "/architect-ok"), or
+#   - the PR description says "Architect read: needed" and its latest commit is not
+#     approved (a comment "/architect-ok <commit>" or "/architect-ok" from the owner's
+#     account, or the label "architect-approved"); a new commit needs it again, or
 #   - the description says "Depends on: #577, #580" and any of those PRs is
 #     not merged yet, or
 #   - the PR has the label "do-not-merge".

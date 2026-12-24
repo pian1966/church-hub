@@ -4,3 +4,5 @@
   what stays and whether anyone gets a message, with **Cancel** and a button that names the action. Taking someone off a position under
   **Edit volunteering** now says how many draft places will be cleared and how many published ones stay. **How people join** says that
   people already waiting stay waiting. No rules, access, engine or data-layer change, and no new reads.
+  Also a fix on the Rosters summary: after tapping a line that goes to a place in the grid, a change arriving no longer jumps the grid
+  back to its top left corner and loses the highlight.

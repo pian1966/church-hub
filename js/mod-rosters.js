@@ -1127,12 +1127,28 @@
       state.start = all.map(function (s) { return s.id; }).indexOf(sid) - first; state.preview = null; H.render();
     }
     setTimeout(function () {
-      var el = find(); if (!el) return;
-      el.scrollIntoView({ block: 'center', inline: 'center' });
-      el.classList.add('ro-found'); setTimeout(function () { el.classList.remove('ro-found'); }, 2500);
-      if (el.focus) el.focus({ preventScroll: true });
+      unmark(); mark = { find: find }; showMark();
+      markTimer = setTimeout(unmark, 2500);
     }, 30);
   }
+  /* What showAt went to, while it is marked: { find, hands: the person has pressed, scrolled or typed since }. A redraw (a change
+   * arriving, the app's own saves) builds the grid afresh and at its top left corner, so the rosters module's after() marks it and
+   * brings it into view again. Once the person has taken over, the view is theirs: only the mark is put back. */
+  var mark = null, markTimer = null;
+  function showMark() {
+    var el = mark && mark.find(); if (!el) return;
+    el.classList.add('ro-found');
+    if (mark.hands) return;
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+    if (el.focus) el.focus({ preventScroll: true });
+  }
+  function unmark() {
+    clearTimeout(markTimer); mark = null;
+    [].forEach.call(document.querySelectorAll('.ro-found'), function (x) { x.classList.remove('ro-found'); });
+  }
+  if (typeof document !== 'undefined') ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(function (type) {
+    document.addEventListener(type, function () { if (mark) mark.hands = true; }, { capture: true, passive: true });
+  });
   /** The first of these in the roster grid, by what they carry in data- attributes. */
   function inGrid(sel, want) {
     return [].filter.call(document.querySelectorAll('.matrix ' + sel), function (x) { return Object.keys(want).every(function (k) { return x.dataset[k] === want[k]; }); })[0];
@@ -2764,6 +2780,7 @@
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
     signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(remindTick, 15 * 60000); },
     beforeRender: function () { if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!onPage()) state.others = false; else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
+    after: function () { showMark(); },   // a redraw while something is still marked in the grid (showAt)
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me
     stat: function (u) {
       if (manager()) { var g = nextGaps(); return g ? (g.n ? TN('{n} gap on {date}', '{n} gaps on {date}', g.n, { date: H.fmt(g.s.date) }) : T('All filled for {date}', { date: H.fmt(g.s.date) })) : T('No services planned'); }

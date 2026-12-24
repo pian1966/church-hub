@@ -1388,6 +1388,15 @@ module.exports = async function (ctx) {
   check(/Sam Peters stopped serving/.test(lineSays) && /1 draft place cleared/.test(lineSays) && /1 published place stays/.test(lineSays) && !(await s.docsNow())['assignments/dGone'], 'a stopped volunteer: the draft place is cleared and the line says so, with the published one that stays (' + lineSays + ')');
   await s.page.click('.ro-sum [data-line="stale"] .ro-go'); at = await found(s);
   check(!!at && at.id === 'dStay', '…and it goes to the published place');
+  // A change arriving while the place is marked draws the grid afresh: the person must not lose the place they asked for
+  await s.page.evaluate(() => { window.__fake.docs['services/svDec'].name = 'Carol service'; window.__fake.redeliver(); });
+  const stayed = await s.page.waitForFunction(() => {
+    const th = document.querySelector('.matrix thead th[data-s="svDec"]'); if (!th || !/Carol service/.test(th.textContent)) return null;
+    const c = document.querySelector('.matrix .chip[data-id="dStay"]'), r = c.getBoundingClientRect(), g = document.getElementById('ro-wrap').getBoundingClientRect();
+    return { marked: c.classList.contains('ro-found'), inView: r.top >= Math.max(0, g.top) && r.bottom <= Math.min(innerHeight, g.bottom) && r.left >= g.left && r.right <= g.right };
+  }, null, { timeout: 4000 }).then(h => h.jsonValue(), () => null);
+  check(!!stayed && stayed.marked && stayed.inView, '…and a change arriving then leaves it marked and in view (' + JSON.stringify(stayed) + ')');
+  check(await s.page.waitForFunction(() => !document.querySelector('.ro-found'), null, { timeout: 5000 }).then(() => true, () => false), '…until the mark’s time is up');
   await finish(s);
   // Changes not yet sent, and a clash: each line only while there is something
   s = await session('linda.pillay@example.com', drafts(d => { published(d); only(d); })); await goJan(s);

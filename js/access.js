@@ -308,6 +308,13 @@ var Access = (function () {
         'events.add': { kinds: STAFF_ROLES.slice(), job: 'organisers' }
       },
       settings: ['organisers.events'] },
+    // Service plan (js/mod-order.js). Everyone may open it; who sees notes and drafts is decided by its screens (the database lets
+    // everyone signed in read a service). Changing a plan and sending it is Hub.can('rosters.dates'), as for the services themselves.
+    { id: 'order', name: TX('Service plan'), desc: TX('Plan each service, send it to the people serving, and print it'), optIn: true,
+      perms: {
+        'order.view': { kinds: EVERYONE }
+      },
+      settings: ['bible', 'bibleAt'] },
     { id: 'reading', name: TX('Bible reading'), desc: TX('A daily Bible reading plan: where to read, a tick for each reading, and how the year is going'), optIn: true,
       perms: {
         // Everyone who signs in, attendees too: a person's ticks are kept on their own device and only they see them
@@ -466,7 +473,7 @@ var Access = (function () {
     { id: 'me', name: '', apps: ['me'] },
     { id: 'touch', name: TX('Keeping in touch'), apps: ['messages', 'events', 'board', 'market'] },
     { id: 'faith', name: TX('Growing in faith'), apps: ['reading', 'prayer', 'library', 'archive'] },
-    { id: 'family', name: TX('Church family and serving'), apps: ['people', 'groups', 'care', 'visits', 'life', 'leaders', 'customgroups', 'staffgroup', 'serve', 'rosters'] },
+    { id: 'family', name: TX('Church family and serving'), apps: ['people', 'groups', 'care', 'visits', 'life', 'leaders', 'customgroups', 'staffgroup', 'serve', 'rosters', 'order'] },
     { id: 'run', name: TX('Running the church'), apps: ['leave', 'petty', 'privacy', 'import', 'usage', 'support', 'settings'] },
     { id: 'help', name: TX('Help and about'), apps: ['help', 'words', 'about'] }
   ];
@@ -492,6 +499,7 @@ var Access = (function () {
     staffgroup: TX('staff, team'),
     serve: TX('volunteer, help, join a team'),
     rosters: TX('serving, volunteer, schedule, teams'),
+    order: TX('order of service, programme, bulletin, sermon, readings, liturgy'),
     leave: TX('holiday, time off, days off, vacation'),
     petty: TX('cash, money, tin, expenses, spend'),
     privacy: TX('popia, consent, data, safeguarding'),

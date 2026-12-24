@@ -12,7 +12,7 @@
  * id (random, made by the phone, not a person's id, name or email), the switched-on flag, the time of the last unlock and the time-away
  * choice – and, when someone says "No thanks" to the offer on Home, a "no" (one for the device) so it is never offered again. This
  * church's record is removed at sign-out, a wipe, a purge of the signed-in person and switching it off; the shared-or-public-computer
- * tick removes every church's.
+ * tick removes every church's. A lock switched on before 24 Dec 2026 is also kept under the name it had then, and goes with it.
  *
  * Two layers: the pure rules (everything above `device`: offering rules, the time-away rule, clearing – tested: tests/biolock.test.js)
  * and `device`, the one thin layer that talks to the browser (WebAuthn) – or, inside the Android app, to Android's own fingerprint,
@@ -41,24 +41,35 @@ var BioLock = (function () {
    * Each church has its own, named by Church.key (js/church.js) for the church this page talks to, so signing out of one church never
    * takes the lock off for another. The demo, and a page with no church, use the plain name (KEY).
    * Before 24 Dec 2026 there was one record for the device, under the plain name. It belongs to the church that owns the device's other
-   * old names (the same test js/store.js uses) and is asked for from there until it is moved to that church's own name. It is moved by
-   * write(), so after an unlock and never before one: a page that is still locked, or one of the older version in another tab, never
-   * finds the lock gone. On a full device it can't be moved, and stays in use where it is. */
+   * old names (the same test js/store.js uses) and is asked for from there until write() puts it under that church's own name: after an
+   * unlock, never before one. The plain name is then kept in step, not removed: a page of the older version, still open in another tab,
+   * knows only that name, and without a record there it would open by itself and never lock again. It goes when the lock goes (forget).
+   * A lock switched on when there was no plain name never gets one. On a full device the record stays in use where it is. */
   function inDemo() { return typeof location !== 'undefined' && /[?&]demo(=|&|$)/.test(location.search || ''); }
+  /** js/church.js, or null when it can't say whose the old names are: a copy from before 19 Dec 2026, which a phone with a weak signal
+   *  can still have beside a newer copy of this file. Nothing here may throw: the page is drawn first and locked after. */
+  function churches() { return typeof Church !== 'undefined' && Church.validId && Church.key && Church.oldKeysOwner && Church.ownsOldKeys ? Church : null; }
   /** The project id of the church this page talks to, decided as js/store.js does (HERE); '' in the demo and when there is none. */
   function church() {
-    var cfg = (typeof window !== 'undefined' && window.CHURCH_HUB_FIREBASE) || {};
-    return cfg.apiKey && cfg.projectId && !inDemo() && typeof Church !== 'undefined' && Church.validId(cfg.projectId) ? cfg.projectId : '';
+    var cfg = (typeof window !== 'undefined' && window.CHURCH_HUB_FIREBASE) || {}, c = churches();
+    return cfg.apiKey && cfg.projectId && !inDemo() && (!c || c.validId(cfg.projectId)) ? cfg.projectId : '';
   }
-  /** → { name: this church's own name, old: may this page use the plain-name record too?, move: may write() move it to `name`? }.
-   *  When it can't be known whose it is (js/church.js could not write that down: a full device), it stays what it was, the one lock of
-   *  the device: every church's page asks for it, a sign-out removes it, and it is not moved. */
+  /** Are these two records one lock (the plain name kept in step with a church's own)? A key's id is random, so the same id is the same
+   *  lock; in the Android app every id is the same word (APP_ID), so there the last unlock must be the same too. */
+  function sameLock(a, b) { return !!a && !!b && a.id === b.id && (a.id !== APP_ID || a.last === b.last); }
+  /** → { name: this church's own name, old: is the plain-name record this church's too?, move: may write() put it under `name`, and keep
+   *  the two in step? }. When it can't be known whose it is (js/church.js could not write that down: a full device; or it is an older
+   *  copy), it stays what it was, the one lock of the device: every church's page asks for it, a sign-out removes it, and it is not
+   *  moved. One that is this church's own record kept in step is always this church's, so a sign-out never leaves it behind. */
   function place(store) {
     var id = church(); if (!id) return { name: KEY, old: false, move: false };
+    var c = churches(), name = c ? c.key(KEY, id) : KEY + ':' + id;
+    if (sameLock(readAt(store, KEY), readAt(store, name))) return { name: name, old: true, move: true };
+    if (!c) return { name: name, old: true, move: false };
     var known = true;   // oldKeysOwner tries to write only when nothing is written down; here nothing is ever written
-    var owner = Church.oldKeysOwner({ getItem: function (k) { return store.getItem(k); }, setItem: function () { known = false; } }, id);
-    var mine = !known || Church.ownsOldKeys(owner, window.CHURCH_HUB_CHURCH, id);
-    return { name: Church.key(KEY, id), old: mine, move: mine && known };
+    var owner = c.oldKeysOwner({ getItem: function (k) { return store.getItem(k); }, setItem: function () { known = false; } }, id);
+    var mine = !known || c.ownsOldKeys(owner, window.CHURCH_HUB_CHURCH, id);
+    return { name: name, old: mine, move: mine && known };
   }
 
   /* ---------- the record on this device ---------- */
@@ -72,12 +83,12 @@ var BioLock = (function () {
     } catch (e) { return null; }
   }
   function put(store, name, text) { try { store.setItem(name, text); return store.getItem(name) === text; } catch (e) { return false; } }
-  /** Keep this church's record; a record from before (plain name) is then removed, once the new one is really there. */
+  /** Keep this church's record. A record from before (plain name) is written over with the same, once the church's own is really there. */
   function write(store, st) {
     var at = place(store), text = JSON.stringify(st), before = at.old ? readAt(store, KEY) : null;
     if (before && !at.move && !readAt(store, at.name)) return put(store, KEY, text);   // not known whose it is: it stays the device's one lock
     if (!put(store, at.name, text)) return !!before && !readAt(store, at.name) && put(store, KEY, text);   // no room for a new name: the old one stays in use
-    if (before && at.move) { remove(store, [KEY]); if (before.id !== st.id) device.signalGone(before.id); }
+    if (before && at.move && put(store, KEY, text) && before.id !== st.id) device.signalGone(before.id);   // could not be written over: that key is still asked for there
     return true;
   }
   function remove(store, names) { names.forEach(function (k) { try { store.removeItem(k); } catch (e) {} }); }
@@ -94,7 +105,7 @@ var BioLock = (function () {
     var at = place(store), names = [at.name];
     if (why === 'shared') names = names.concat(KEY, everyName(store));
     else if (at.old) names.push(KEY);
-    else if (inDemo()) return null;   // the demo has no lock of its own: the plain name can only be a church's record that is still to be moved
+    else if (inDemo()) return null;   // the demo has no lock of its own: the plain name can only be a church's record (still to be moved, or kept in step)
     var ids = names.map(function (k) { var st = readAt(store, k); return st && st.id; }).filter(function (id, i, a) { return id && a.indexOf(id) === i; });
     remove(store, why === 'shared' ? names.concat(ASKED_KEY) : names);
     ids.forEach(device.signalGone);   // the device layer does the call; it never throws and never waits

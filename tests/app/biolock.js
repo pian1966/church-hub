@@ -378,7 +378,7 @@ module.exports = async function (ctx) {
   s.errs.length = 0; await finish(s).catch(() => {});
 
   console.log('One lock per church:');
-  const OLD = 'church_hub_biolock', MINE = 'church_hub_biolock:demo-church-hub', OTHER = 'church_hub_biolock:demo-other';
+  const OLD = 'church_hub_biolock', MINE = 'church_hub_biolock:demo-church-hub', OTHER = 'church_hub_biolock:demo-other', BOTH = OLD + ' ' + MINE;
   const locks = async s => (await keys(s)).filter(k => k !== 'church_hub_biolock_asked').sort().join(' ');
   const openAt = async (s, q) => { await s.page.goto(s.page.url().split(/[?#]/)[0] + q); await s.page.waitForSelector('.app, #biolock, .signin-card h1', { timeout: 8000, state: 'attached' }); await s.page.waitForTimeout(400); };
   ({ s, auth } = await armed(TIM));
@@ -391,7 +391,7 @@ module.exports = async function (ctx) {
   check(await locked(s), '… a link to a church this phone does not know leaves it locked');
   await openAt(s, '');
   await auth.verified(true); await s.page.click('#bio-unlock'); await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
-  check(!(await locked(s)) && (await locks(s)) === MINE, 'the same fingerprint opens it, and the record is moved to the church’s own name');
+  check(!(await locked(s)) && (await locks(s)) === BOTH && await s.page.evaluate(([o, m]) => localStorage.getItem(o) === localStorage.getItem(m), [OLD, MINE]), 'the same fingerprint opens it, and the record is kept under the church’s own name and, the same, under the old one');
   await s.go('me'); await s.page.waitForSelector('#bio-on');
   check(await s.page.$eval('#bio-on', e => e.checked), '… the switch on Me still shows on: nothing to set up again');
   // a second church on the same phone
@@ -401,20 +401,56 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { location.hash = '#/me'; }); await s.page.waitForSelector('#bio-on');
   check(!(await s.page.$eval('#bio-on', e => e.checked)), '… and its switch on Me is off');
   await s.page.click('#bio-on'); await s.page.waitForFunction(k => !!localStorage.getItem(k), OTHER, { timeout: 6000 }).catch(() => {});
-  check((await locks(s)) === MINE + ' ' + OTHER, 'switched on there: each church has its own');
+  check((await locks(s)) === BOTH + ' ' + OTHER, 'switched on there: each church has its own');
   await s.page.evaluate(() => document.querySelector('[data-act="hub:signout"]').click()); await s.page.waitForSelector('[data-act="hub:signoutyes"]');
   await s.page.click('[data-act="hub:signoutyes"]'); await s.page.waitForSelector('.signin-card', { timeout: 6000 }).catch(() => {});
-  check(!!(await s.page.$('.signin-card')) && (await locks(s)) === MINE, 'signing out of the second church removes its lock and leaves the first church’s');
+  check(!!(await s.page.$('.signin-card')) && (await locks(s)) === BOTH, 'signing out of the second church removes its lock and leaves the first church’s, under both its names');
   await auth.verified(false); await s.page.evaluate(() => { Church.forget(localStorage, 'demo-other'); }); await openAt(s, '');
   check(await locked(s), '… the first church is still locked when it is opened');
   // the demo on the same phone
   await openAt(s, '?demo');
   await s.page.evaluate(() => { BioLock.forget(localStorage, 'sign-out'); });
-  check((await locks(s)) === MINE, 'signing out of the demo leaves it too');
+  check((await locks(s)) === BOTH, 'signing out of the demo leaves it too');
   // the shared-computer tick
   await openAt(s, ''); await s.page.evaluate(k => { localStorage.setItem(k, localStorage.getItem('church_hub_biolock:demo-church-hub')); Store.setSharedComputer(true); }, OTHER);
   check((await keys(s)).length === 0, 'the shared-computer tick removes every church’s, and leaves nothing');
   await finish(s).catch(() => {});
+
+  console.log('A page of the older version, still open beside the new one:');
+  // The same device and storage, with js/biolock.js as it was before 24 Dec 2026 (it knows only the device's one name)
+  const olderPage = async s => {
+    const page = await s.page.context().newPage(), home = s.page.url().split(/[?#]/)[0], t = { page };
+    await page.route(u => !u.href.startsWith(home.slice(0, home.indexOf('/index.html'))), r => r.abort());
+    await page.route(u => /\/js\/biolock\.js$/.test(u.pathname), r => r.fulfill({ path: ctx.path.join(ctx.TESTS, 'fixtures/biolock-one-per-device.js'), contentType: 'text/javascript' }));
+    await page.addInitScript(([src, seed, mail]) => {
+      window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test' };
+      (0, eval)(src); window.__fake.seed(seed); window.__fake.setUser({ email: mail, emailVerified: true });
+      const g = navigator.credentials.get.bind(navigator.credentials); window.__gets = 0; navigator.credentials.get = o => { window.__gets++; return g(o); };
+    }, [ctx.fake, seedDocs(), TIM]);
+    const cdp = await page.context().newCDPSession(page); await cdp.send('WebAuthn.enable');
+    const id = (await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: false, hasUserVerification: true, isUserVerified: false, automaticPresenceSimulation: true } })).authenticatorId;
+    for (const c of await auth.creds()) await cdp.send('WebAuthn.addCredential', { authenticatorId: id, credential: c });   // the phone's own key: one phone, two pages
+    await page.goto(home); await page.waitForSelector('#biolock', { timeout: 8000, state: 'attached' }).catch(() => {}); await page.waitForTimeout(300);
+    return Object.assign(t, { verified: v => cdp.send('WebAuthn.setUserVerified', { authenticatorId: id, isUserVerified: v }), gets: () => page.evaluate(() => window.__gets) });
+  };
+  ({ s, auth } = await armed(TIM));
+  await s.page.evaluate(([o, m]) => { localStorage.setItem(o, localStorage.getItem(m)); localStorage.removeItem(m); }, [OLD, MINE]);   // locked since before the change
+  const o = await olderPage(s);
+  check(await locked(o) && await o.page.evaluate(() => BioLock.write.toString().indexOf('place(') < 0), 'the older page is locked (and really runs the older js/biolock.js)');
+  await s.page.bringToFront(); await hide(s); await back(s, 3600000); await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  check(!(await locked(s)) && (await locks(s)) === BOTH, 'the new page is unlocked with the fingerprint');
+  await o.page.bringToFront(); let n = await o.gets(); await o.page.click('#bio-unlock'); await o.page.waitForTimeout(500);
+  check(await locked(o) && (await o.gets()) === n + 1, 'a tap on Unlock on the older page still asks the phone, and without a yes it stays locked');
+  await o.verified(true); await o.page.click('#bio-unlock'); await o.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  check(!(await locked(o)), '… and the same fingerprint opens it');
+  await o.page.evaluate(() => { location.hash = '#/me'; }); await o.page.waitForSelector('#bio-on');
+  check(await o.page.$eval('#bio-on', e => e.checked), '… its switch on Me shows on');
+  await o.verified(false); n = await o.gets(); await hide(o); await back(o, 3600000); await o.page.waitForTimeout(500);
+  check(await locked(o) && (await o.gets()) > n, '… and after an hour away it locks and asks again');
+  await s.page.bringToFront(); await s.page.evaluate(() => document.querySelector('[data-act="hub:signout"]').click()); await s.page.waitForSelector('[data-act="hub:signoutyes"]');
+  await s.page.click('[data-act="hub:signoutyes"]'); await s.page.waitForSelector('.signin-card', { timeout: 6000 }).catch(() => {});
+  check(!!(await s.page.$('.signin-card')) && (await locks(s)) === '', 'signing out on the new page leaves no record behind under either name');
+  await o.page.close(); await finish(s).catch(() => {});
 
   console.log('Where it is hidden:');
   s = await session(TIM, seedDocs(), { ua: PHONE, localhost: true }); await s.page.waitForTimeout(500);   // no fingerprint, face or screen lock on this phone

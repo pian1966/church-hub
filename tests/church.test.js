@@ -66,5 +66,130 @@ const broken = { getItem() { throw new Error('closed'); }, setItem() { throw new
 ok(Church.resolve('?c=demo-other', broken, HOWICK).mode === 'pending' && Church.resolve('', broken, HOWICK).from === 'built-in', 'a private window (storage closed) still works');
 ok(Church.param('?a=1&c=demo-other&b', 'c') === 'demo-other' && Church.param('?c', 'c') === '' && Church.param('', 'c') === null, 'reads ?c= from anywhere in the address');
 
+/* ---------- before a second church can be saved on a device (docs/ROADMAP.md; step 19.1) ---------- */
+const H = 'church-hub-7ec02', O = 'demo-other', T = 'stmarks-7k2p', MAIL = 'tim.jacobs@example.com', DAY = 864e5, T0 = Date.UTC(2027, 0, 4, 8);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const list = (...paths) => JSON.stringify(paths.map(p => ({ path: p, mine: {}, at: '2027-01-04 08:00' })));
+const NONE = { mode: 'none', config: null, projectId: '', from: '' }, PENDING = { mode: 'pending', config: null, projectId: O, from: '' };
+const page = (cfg, from) => ({ mode: 'live', config: cfg, projectId: cfg.projectId, from: from || 'device' });
+/** The same stand-in, full: nothing (or only what `may` allows) can be written; reading and removing still work. */
+const full = (st, may) => ({ getItem: st.getItem, removeItem: st.removeItem, key: st.key, get length() { return st.length; }, dump: st.dump,
+  setItem: (k, v) => { if (!may || !may(k)) throw new Error('QuotaExceededError'); st.setItem(k, v); } });
+const OLD = { ['church_hub_waiting:' + MAIL]: list('blockouts/b1'), ['church_hub_who:' + MAIL]: 'p14', church_hub_stamps: '1' };
+const DEMO = { church_hub_demo_v1: '{}', 'church_hub_late:demo:p14': '["d1"]', 'church_hub_notes:demo:p14': '{}' };
+const DEVICE = { church_hub_signin_email: MAIL, church_hub_shared_computer: '1', church_hub_pref_theme: '{}', church_hub_pref_updateCheck: '2027-01-04', church_hub_biolock: '{}' };
+const kept = (st, names) => Object.keys(names).every(k => st.getItem(k) === names[k]);
+
+console.log('Old names on the device, and saving a church (point 5)');
+ok(Church.hasOldNames(mem(OLD)) && Church.hasOldNames(mem({ church_hub_stamps: '1' })), 'names from before 0.160.15 are seen');
+ok(!Church.hasOldNames(mem(Object.assign({ ['church_hub_waiting:' + H + ':' + MAIL]: '[]', ['church_hub_stamps:' + H]: '1' }, DEMO, DEVICE))), 'this version’s names, the demo’s and the whole device’s are not old names');
+ok(!Church.hasOldNames(mem()) && !Church.hasOldNames(broken) && !Church.hasOldNames(null), 'an empty device, a private window: none');
+s = mem(OLD); let was = s.dump();
+ok(Church.save(s, O, OTHER) === false && same(s.dump(), was), 'old names and nobody knows whose: nothing saved, false');
+let f = full(s); Church.oldKeysOwner(f, '');
+ok(s.getItem('church_hub_keys_owner') === null && Church.save(f, O, OTHER) === false && same(s.dump(), was), 'a full device, where whose they are couldn’t be written down: the same');
+Church.oldKeysOwner(s, '');
+ok(Church.save(s, O, OTHER) && Church.current(s) === O && kept(s, OLD), 'written down at a later opening: the church is saved, the old names stay');
+ok(s.getItem('church_hub_keys_owner') === '@built-in', '…and without the built-in id the owner stays as it was');
+ok(Church.save(mem(), O, OTHER) && Church.save(mem(Object.assign({}, DEMO, DEVICE)), O, OTHER), 'no old names: saved as before');
+s = mem(Object.assign({ church_hub_keys_owner: '@built-in' }, OLD)); Church.save(s, O, OTHER, H);
+ok(s.getItem('church_hub_keys_owner') === H, 'the built-in church’s id is written down in place of "@built-in"');
+ok(Church.moveOldKeys(s, O, page(OTHER)) === 0 && Church.moveOldKeys(s, H, NONE) === 3 && s.getItem('church_hub_waiting:' + H + ':' + MAIL) === OLD['church_hub_waiting:' + MAIL], '…so the old names still move to the built-in church, and only there');
+s = mem(Object.assign({ church_hub_keys_owner: T }, OLD)); Church.save(s, O, OTHER, H);
+ok(s.getItem('church_hub_keys_owner') === T, 'an owner that is already a church never changes');
+
+console.log('Old names whose church is never opened again (point 4)');
+const waitingFor = owner => mem(Object.assign({ church_hub_keys_owner: owner }, OLD, DEMO, DEVICE, { ['church_hub_waiting:' + O + ':' + MAIL]: list('people/p1'), ['church_hub_waiting:' + T + ':' + MAIL]: list('people/p2') }));
+/** Open the page on these days (counted from T0); returns the day the names went, or null. */
+const open = (st, pg, days) => { for (const d of days) if (Church.clearWaited(st, pg, T0 + d * DAY)) return d; return null; };
+const every = (step, to) => { const a = []; for (let d = 0; d <= to; d += step) a.push(d); return a; };
+s = waitingFor(H);
+ok(open(s, page(OTHER), every(1, 56)) === null && kept(s, OLD), 'another church opened daily: after 56 days still there');
+ok(Church.clearWaited(s, page(OTHER), T0 + 57 * DAY) === 3 && !Church.hasOldNames(s), 'on day 57 they are removed');
+ok(kept(s, DEMO) && kept(s, DEVICE) && s.getItem('church_hub_waiting:' + O + ':' + MAIL) && s.getItem('church_hub_waiting:' + T + ':' + MAIL) && s.getItem('church_hub_keys_owner') === H, '…and nothing else: not this church’s names, another church’s, the demo’s or the device’s');
+ok(s.getItem('church_hub_old_seen') === null, '…the note of the count goes too');
+s = waitingFor(H);
+ok(open(s, page(OTHER), every(1, 58 * 24).map(h => h / 24)) >= 57, 'opened every hour: still counted in whole days');
+ok(open(waitingFor(H), page(OTHER), every(7, 100)) === 63, 'opened weekly: at the first opening after 56 days');
+ok(open(waitingFor(H), page(OTHER), every(30, 400)) === 270, 'opened monthly: each gap counts for a week at most, so later');
+
+console.log('A wrong clock never shortens it');
+s = waitingFor(H);
+ok(open(s, page(OTHER), [-3000, 0, 0.1]) === null && kept(s, OLD), 'first seen with the clock years behind, then put right: nothing removed');
+ok(open(s, page(OTHER), every(1, 40)) === null, '…nor in the 40 days after');
+s = waitingFor(H);
+ok(open(s, page(OTHER), [0, 5000, 5000.2, 0.3]) === null && JSON.parse(s.getItem('church_hub_old_seen')).days === 0, 'the clock years ahead for a while: nothing removed, and the count starts again when it is put right');
+s = waitingFor(H);
+ok(open(s, page(OTHER), [].concat(...Array.from({ length: 60 }, (_, i) => [i % 2 ? 900 : 0]))) === null && kept(s, OLD), 'a clock that jumps back and forth sixty times: never');
+[NaN, 0, -5, undefined].forEach(n => ok(Church.clearWaited(waitingFor(H), page(OTHER), n) === 0, '   no time (' + n + '): nothing'));
+s = waitingFor(H); open(s, page(OTHER), every(1, 56));
+s.setItem('church_hub_waiting:' + MAIL, list('blockouts/b1', 'messages/m2'));
+ok(open(s, page(OTHER), [57, 58, 80, 100]) === null && JSON.parse(s.getItem('church_hub_waiting:' + MAIL)).length === 2, 'a change added to the old list on the last day: the count starts again');
+['not json', '{}', '[]', '{"first":1,"last":0,"days":99}', '{"first":1,"last":2,"days":99}', 'null'].forEach(v => {
+  s = waitingFor(H); s.setItem('church_hub_old_seen', v);
+  ok(Church.clearWaited(s, page(OTHER), T0) === 0 && kept(s, OLD), '   a damaged note (' + v + ') starts the count again');
+});
+
+console.log('Never for the church this page talks to');
+const LONG = every(1, 200);
+ok(open(waitingFor(O), page(OTHER), LONG) === null, 'their own church’s page: never');
+[['none', NONE], ['pending', PENDING], ['"built-in"', page(HOWICK, 'built-in')], ['demo', { mode: 'demo', config: null, projectId: '', from: '' }], ['no page', null]]
+  .forEach(([what, pg]) => ok(open(waitingFor(O), pg, LONG) === null && open(waitingFor('@built-in'), pg, LONG) === null, '   page “' + what + '”: never'));
+ok(open(waitingFor('@built-in'), page(HOWICK), LONG) === null && open(waitingFor('@built-in'), page(OTHER), LONG) === null, '"@built-in" with no id known: it could be this very church, so never');
+s = waitingFor(H); open(s, page(OTHER), every(1, 56)); Church.clearWaited(s, NONE, T0 + 56.5 * DAY);
+ok(s.getItem('church_hub_old_seen') === null && open(s, page(OTHER), every(1, 56).map(d => d + 57)) === null, 'their church (or perhaps it) opened in between: the count starts again');
+s = waitingFor(H); open(s, page(OTHER), every(1, 56)); was = s.dump(); Church.clearWaited(s, { mode: 'demo' }, T0 + 57 * DAY);
+ok(same(s.dump(), was), 'the demo opened in between: nothing changes, the count neither');
+s = waitingFor(H); s.removeItem('church_hub_keys_owner');
+ok(open(s, page(OTHER), LONG) === null, 'nobody knows whose they are: never');
+s = waitingFor(H);
+ok(open(full(s), page(OTHER), LONG) === null && kept(s, OLD), 'a full device: the count can’t be kept, so nothing is removed');
+ok(Church.clearWaited(broken, page(OTHER), T0) === 0 && Church.clearWaited(null, page(OTHER), T0) === 0, 'a private window: nothing, no error');
+
+console.log('Clearing old names at a sign-out');
+s = waitingFor(H); s.setItem('church_hub_old_seen', '{}');
+ok(Church.clearOld(s) === 3 && !Church.hasOldNames(s) && s.getItem('church_hub_old_seen') === null, 'every old name goes, and the note of the count');
+ok(kept(s, DEMO) && kept(s, DEVICE) && s.getItem('church_hub_waiting:' + O + ':' + MAIL) && s.getItem('church_hub_waiting:' + T + ':' + MAIL), '…the demo’s, the device’s and names that carry a church stay');
+ok(Church.clearOld(s) === 0 && Church.clearOld(mem()) === 0 && Church.clearOld(broken) === 0 && Church.clearOld(null) === 0, 'nothing to clear, a private window: 0');
+s = mem(OLD);
+ok(Church.clearOld(full(s)) === 3 && s.length === 0, 'a full device: removing still works');
+
+console.log('The other churches’ names (point 3, for the shared-computer tick)');
+const both = {}; Church.PER_CHURCH.forEach(b => [H, O, T].forEach(id => { both[Church.key(b, id) + (/:$/.test(b) ? MAIL : '')] = id; }));
+s = mem(Object.assign({ ['church_hub_church:' + O]: JSON.stringify(OTHER), church_hub_current: O, church_hub_keys_owner: H }, both, OLD, DEMO, DEVICE));
+const rest = Church.others(s, H);
+ok(rest.length === 2 * Church.PER_CHURCH.length && rest.every(k => both[k] === O || both[k] === T), 'every kind of name, for both other churches (' + rest.length + ')');
+was = s.dump();
+ok(['', 'Bad id', undefined].every(id => Church.others(s, id).length === 0 && Church.wipeOthers(s, id) === 0) && same(s.dump(), was), 'this church not known: none, and nothing removed');
+ok(Church.wipeOthers(s, H) === rest.length && Church.others(s, H).length === 0, 'removed, and it says how many');
+ok(Object.keys(both).filter(k => both[k] === H).every(k => s.getItem(k) === H) && kept(s, OLD) && kept(s, DEMO) && kept(s, DEVICE) && Church.current(s) === O, '…this church’s own, old names, the demo’s, the device’s and the saved connections stay');
+s = mem({ 'church_hub_waiting:abc-def:x@y.org': '[]', 'church_hub_waiting:abc-def-2:x@y.org': '[]', 'church_hub_stamps:abc-def-2': '1', 'church_hub_pref_historyTidy:abc-def': '1' });
+ok(Church.others(s, 'abc-def').sort().join() === 'church_hub_stamps:abc-def-2,church_hub_waiting:abc-def-2:x@y.org', 'one id that begins with another is another church');
+ok(Church.others(mem({ 'church_hub_waiting:27821234567-1@pin.church-hub.invalid': '[]' }), H).length === 0, 'a number-and-PIN sign-in is not taken for a church');
+ok(Church.wipeOthers(broken, H) === 0 && Church.wipeOthers(null, H) === 0 && Church.others(broken, H).length === 0, 'a private window: 0');
+
+console.log('In the browser');
+const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'church.js'), 'utf8');
+/** Load js/church.js as a page does; at: the device's clock. Returns the page's window. */
+const load = (st, search, at) => { const w = { localStorage: st, location: { search: search || '' } };
+  new Function('window', 'Date', src)(w, { now: () => at || T0 }); return w; };
+// A phone that only ever used the built-in church: what this version leaves on it is what 0.160.15 left
+s = mem(Object.assign({}, OLD, DEVICE)); was = s.dump();
+LONG.forEach(d => load(s, '', T0 + d * DAY));
+ok(same(s.dump(), Object.assign({}, was, { church_hub_keys_owner: '@built-in' })), 'only ever the built-in church, 200 days: nothing removed, nothing new but whose the old names are');
+s = mem(DEVICE); LONG.forEach(d => load(s, d % 2 ? '?demo' : '', T0 + d * DAY));
+ok(same(s.dump(), Object.assign({}, DEVICE, { church_hub_keys_owner: '@built-in' })), '…the same without old names, and with the demo in between');
+s = mem(OLD); let w = load(s, '?demo'); w.CHURCH_HUB_FIREBASE = HOWICK;                       // firebase-config.js loads next
+ok(w.Church.save(s, O, OTHER) && s.getItem('church_hub_keys_owner') === H, 'a church saved from a page on the built-in connection: the built-in id is written down');
+ok(LONG.slice(0, 57).every(d => { load(s, '', T0 + d * DAY); return Church.hasOldNames(s); }), '…then only the other church is opened: 56 days still there');
+load(s, '', T0 + 57 * DAY);
+ok(!Church.hasOldNames(s) && Church.current(s) === O, '…and after that gone');
+s = mem(Object.assign({ church_hub_keys_owner: '@built-in', ['church_hub_church:' + T]: JSON.stringify(THIRD), church_hub_current: T }, OLD));
+w = load(s, ''); w.Church.save(s, O, OTHER);
+ok(s.getItem('church_hub_keys_owner') === '@built-in', 'saved from a saved church’s page: its connection is never taken for the built-in one');
+w = load(full(mem(OLD)), ''); w.CHURCH_HUB_FIREBASE = HOWICK;
+ok(w.Church.save(w.localStorage, O, OTHER) === false, 'a full device: the page opens, the church is not saved');
+ok(load(broken, '').CHURCH_HUB_CHURCH.mode === 'none' && load(undefined, '').CHURCH_HUB_CHURCH.mode === 'none', 'a private window: the page opens');
+
 if (fails) { console.log('\n' + fails + ' failed'); process.exit(1); }
 console.log('\nAll passed');

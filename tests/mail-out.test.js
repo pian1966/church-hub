@@ -184,6 +184,34 @@ const to = () => mail.map(m => m.to), copies = () => mail.filter(m => m.to === O
   r = await run(TUE, { FAKE_MAIL_SIGNIN: 'down', GITHUB_EVENT_NAME: 'workflow_dispatch' }); ok(r.code === 1, 'not answered in a run started by hand: a red cross');
   r = await run(TUE, { RUN_MINUTES: '-1' }); ok(!mail.length && r.writes === 0 && /1 send, 0 sent, 0 failed, 3 waiting/.test(r.out) && r.code === 0, 'its time is up: no new list is begun');
 
+  console.log('Gmail turns away five in a row, each for a reason of its own');
+  const away = (...l) => ({ FAKE_MAIL_REFUSE: JSON.stringify(Object.fromEntries(l.map(i => ['Someone' + i + '@example.org', { code: 'EMESSAGE', responseCode: 552, response: '552-5.7.0 blocked because its content presents a potential security issue' }]))) });
+  const nos = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), ids = (a, b) => nos(a, b).map(i => 'pers' + i), five = /turned away 5 emails in a row/;
+  reset(); add('s1', people(60)); add('s2', people(5, 101), { createdAt: '2027-03-09 09:00' }); r = await run(TUE, away(...nos(1, 60)), 'every email turned away');
+  ok(!mail.length && r.code === 1 && five.test(r.out) && /2 sends, 0 sent, 5 failed, 55 waiting/.test(r.out) && /Not looked at in this run: 1 send\./.test(r.out), 'the run stops, red, with a count; the next send is not begun');
+  same([S('s1').fail, S('s1').sent, S('s1').status, listsOf('s1'), today()], [ids(1, 5), 0, 'sending', 3, undefined], 'only those five are marked as not sent; everyone else still waits');
+  r = await run(TUE + 2 * 36e5, {}, 'the next run'); ok(mail.length === 60 && new Set(to()).size === 60 && to()[0] === 'Someone6@example.org' && !to().includes('Someone5@example.org') && S('s1').status === 'done' && S('s1').cur === '' && S('s1').sent === 55 && S('s1').fail.length === 5 && today() === 60 && r.code === 0, 'the next run sends to the rest, once each, and not to the five again');
+
+  const pair = person(16, { also: ['pers99'], k: KEY(16) + '~' + KEY(99), n: 'Name16 & Name99' }), pairs = people(30); pairs[15] = pair;
+  reset(); add('s1', pairs); r = await run(TUE, away(...nos(11, 15))); ok(mail.length === 10 && S('s1').sent === 10 && today() === 10 && /10 sent, 5 failed, 15 waiting/.test(r.out) && listsOf('s1') === 2, 'ten go, then five in a row are turned away: ten counted, five not sent, fifteen wait');
+  put('mailOut/s1/to/0', MailOut.listDoc(MailOut.without(MailOut.without(DB['mailOut/s1/to/0'].data.list, 'pers16', { people: [] }), 'pers3', { people: [] }))); await run(TUE + 36e5);
+  same([to(), S('s1').sent, S('s1').status, today()], [nos(16, 30).map(i => 'Someone' + i + '@example.org'), 25, 'done', 25], 'also when the office takes people out of that list meanwhile: nobody gets it twice, nobody is passed over');
+  reset(); add('s1', people(60)); r = await run(TUE, away(...nos(23, 27))); ok(mail.length === 22 && S('s1').fail.join() === ids(23, 27).join() && listsOf('s1') === 2 && r.code === 1, 'five in a row over two lists count as well'); await run(TUE + 36e5); ok(mail.length === 33 && S('s1').sent === 55 && S('s1').status === 'done', '…and the rest goes next time');
+  reset(); add('s1', people(30)); r = await run(TUE, away(1, 2, 3, 4, 6, 7, 8, 9)); ok(mail.length === 22 && S('s1').fail.length === 8 && S('s1').status === 'done' && r.code === 0 && !five.test(r.out), 'four, one that goes, and four more: not five in a row, the others go');
+  reset(); add('s1', people(30)); r = await run(TUE, away(...nos(21, 25))); ok(mail.length === 20 && listsOf('s1') === 1 && S('s1').cur === '' && /5 waiting/.test(r.out) && r.code === 1, 'the last five of a list: that list is finished, the next is not begun');
+  reset(); add('s1', people(30)); TROUBLE = { when: (ws) => ws.length === 2, after: true }; r = await run(TUE, away(...nos(3, 7))); ok(mail.length === 2 && S('s1').sent === 2 && today() === 2 && S('s1').fail.length === 5 && !/Trouble/.test(r.out), 'written, but the answer was lost: counted once');
+  TROUBLE = { always: true, when: settles }; r = await run(TUE + 36e5); TROUBLE = null; ok(mail.length === 18 && r.code === 1, 'the next run breaks off in what was left of that list…'); await run(TUE + 2 * 36e5);
+  same([to().length, S('s1').sent, S('s1').fail, today()], [5, 7, ids(3, 7).concat(ids(8, 25).map(x => '?' + x)), 25], '…and only the people of that run "may not have received it"');
+  reset(); add('s1', people(30), hers()); r = await run(TUE, away(...nos(1, 5))); ok(mail.length === 1 && copies().length === 1 && S('s1').status === 'sending' && today() === 1, 'a Roster coordinator’s send: the copy went…'); await run(TUE + 36e5); ok(mail.length === 25 && !copies().length && S('s1').status === 'done', '…and doesn’t go again');
+
+  console.log('The connection to Gmail');
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mail-out-stub-')), seen = path.join(dir, 'seen.jsonl'); fs.mkdirSync(path.join(dir, 'nodemailer'));
+    fs.writeFileSync(path.join(dir, 'nodemailer', 'index.js'), 'exports.createTransport = (o) => ({ verify: async () => true, close() {}, sendMail: async () => { require("fs").appendFileSync(' + JSON.stringify(seen) + ', JSON.stringify([o.socketTimeout, o.maxRequeues, o.pool]) + "\\n"); } });');
+    reset(); add('s1', people(1)); r = await run(TUE, { FAKE_MAIL: '', GMAIL_USER: 'church', GMAIL_APP_PASSWORD: 'x', NODE_PATH: dir });
+    same(fs.existsSync(seen) ? fs.readFileSync(seen, 'utf8') : r.out, '[120000,0,true]\n', 'an email that gets no answer is given up after two minutes, and never sent again by itself'); fs.rmSync(dir, { recursive: true });
+  }
+
   console.log('The attachment');
   const pdf = Buffer.from('%PDF made-up ' + 'x'.repeat(4000)), b64 = pdf.toString('base64'), file = { name: 'Roster January.pdf', type: 'application/pdf', size: pdf.length, parts: 2 };
   const parts = (id, l) => l.forEach((x, i) => put('mailOut/' + id + '/file/' + i, { data: x })), cut = [b64.slice(0, 3000), b64.slice(3000)];
@@ -213,6 +241,7 @@ const to = () => mail.map(m => m.to), copies = () => mail.filter(m => m.to === O
   reset(); add('s1', people(30), hers()); TROUBLE = { when: claims }; r = await run(TUE); ok(copies().length === 1 && mail.length === 1 && S('s1').status === 'waiting', 'broken off between the copy and the first email: nobody else has it yet…');
   await run(TUE + 36e5); ok(copies().length === 1 && mail.length === 31, '…so the copy goes again with the next run, never not at all');
   reset(); add('s1', people(30), hers()); r = await run(TUE, { FAKE_MAIL_REFUSE: JSON.stringify({ [OFFICE]: { code: 'EENVELOPE', responseCode: 550, response: '550-5.1.1 no such address' } }) }); ok(!mail.length && S('s1').status === 'waiting' && listsOf('s1') === 2 && /refused the church office’s copy/.test(r.out), 'Gmail refuses the copy: her email doesn’t go without it');
+  ok(r.code === 1, '…and the run ends red, so that someone is told');
   reset({ mailDaily: 50 }); put('mailOut/day', { days: { '2027-03-09': 25 } }); add('s1', people(25), hers()); await run(TUE); ok(!mail.length && S('s1').status === 'waiting', 'the copy and the list must both fit in the day: otherwise both wait');
 
   console.log('The database');

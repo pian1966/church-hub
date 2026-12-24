@@ -31,6 +31,17 @@
   function writesPolicy() { return librarian() || senior(); }
   function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
   function loans() { return S.list('loans'); }
+  function loanDays() { return L.loanDays(S.settings()); }
+  /* The church's loan period: chosen by Administrators only, because the church's settings can't be changed by other librarians. */
+  var PERIODS = [7, 14, 21, 28, 42, 56], periodPick = 0;
+  function periodText(days) { return days % 7 ? TN('{n} day', '{n} days', days) : TN('{n} week', '{n} weeks', days / 7); }
+  function periodDialog() {
+    var list = PERIODS.indexOf(periodPick) < 0 ? PERIODS.concat(periodPick).sort(function (a, b) { return a - b; }) : PERIODS;
+    H.modal(H.dialogHead(T('Loan period'), T('How long a loan lasts. It applies to new loans only: items already out keep their dates.')) +
+      '<div class="dlg-body"><div class="lib-periods" role="group" aria-label="' + esc(T('Loan period')) + '">' + list.map(function (d) {
+        return '<button type="button" class="ro-chip' + (d === periodPick ? ' on' : '') + '" data-act="library:periodpick" data-n="' + d + '" aria-pressed="' + (d === periodPick) + '">' + esc(periodText(d)) + '</button>';
+      }).join('') + '</div></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="library:periodsave">' + T('Save') + '</button></div>', T('Loan period'));
+  }
   function borrowerNames(activeLoans) {
     var names = Object.create(null);
     activeLoans.forEach(function (l) {
@@ -168,7 +179,8 @@
     if (n) buttons.push(['borrowed', 'Items I have borrowed', '', n]);
     if (libraryOn()) buttons.push(['library', 'Library', '']);
     if (libraryOn() && librarian()) buttons.push(['reviews', 'Reviews', active !== 'reviews' && RV.newDot() ? '<span class="rv-dot" role="img" aria-label="' + esc(T('New reviews')) + '"></span>' : '']);
-    if (H.isOn('archive')) buttons.push(['archives', 'Archives', '']);   // open to everyone: the shared documents (the page decides what each person sees)
+    // Archives: not offered to someone who may open nothing there (Administrators and the Council always may; others only the shared documents)
+    if (H.isOn('archive') && (active === 'archives' || ArchiveUI.mayOpenAny())) buttons.push(['archives', 'Archives', '']);
     if (buttons.length < 2) return '';
     // The app's usual tab bar (as on Messages, Rosters, Me…), under the page's title
     return '<nav class="seg lib-section" aria-label="' + esc(T('Library')) + '">' + buttons.map(function (b) {
@@ -268,6 +280,7 @@
       '<button data-act="library:duplicates">' + H.icon('M9 9h11v11H9zM5 15H4V4h11v1', 16) + T('Find duplicates') + '</button>', '<button data-act="library:authors">' + H.icon('M11 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c1-4 4-6 8-6M14 18l2 2 5-5', 16) + T('Check author names') + '</button>',
       '<button data-act="library:coversmissing">' + H.icon('M4 5h16v14H4zM4 16l5-5 5 5M13 14l3-3 4 4M15 8.5h.01', 16) + T('Find missing covers') + '</button>', '<button data-act="library:coversall">' + H.icon('M7 7h14v12H7zM3 16V3h14M7 17l4-4 4 4 2-2 4 3', 16) + T('Find covers for all books') + '</button>',
       '<button data-act="library:coversselectmissing">' + H.icon('M4 4h16v16H4zM8 12l3 3 5-6', 16) + T('Select books missing covers') + '</button>']
+      .concat(S.isAdmin() ? ['<button data-act="library:period">' + H.icon('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', 16) + T('Loan period') + '</button>'] : [])
       .concat(S.libraryPagesState().on ? ['<button data-act="library:cataloguecheck">' + H.icon('M4 5h16M4 10h16M4 15h9M15 17l2 2 4-4', 16) + T('Check the catalogue') + '</button>'] : [])
       .concat(S.aiReady() ? ['<button data-act="library:summaries">' + H.icon(H.ICON.sparkle, 16) + T('Write missing summaries') + '</button>'] : []) : [],
       pagesNow = S.libraryPagesState(),
@@ -1056,7 +1069,7 @@
   /* ---------- lending: to someone on the church's list, or to a visitor – always with a mobile number ---------- */
   function lendDialog(b, step) {
     var finder = window.CareUI && CareUI.finder; if (!finder) return;
-    var body = '<label class="field req">' + T('Date borrowed') + '<input type="date" id="lib-due" value="' + esc(val('lib-due') || L.addDays(H.today(), L.LOAN_DAYS)) + '"></label>';
+    var body = '<label class="field req">' + T('Date borrowed') + '<input type="date" id="lib-due" value="' + esc(val('lib-due') || L.addDays(H.today(), loanDays())) + '"></label>';
     if (step && step.person) {
       var p = step.person;
       body += '<p>' + esc(T('{name} has no mobile number on record. Type one so the item can be traced.', { name: H.name(p) })) + '</p>' +
@@ -1082,7 +1095,7 @@
    *  general "try again" when it has already been said (Store tells about refusals itself). */
   function libFailed(e) { if (e && /^(none|gone|done)$/.test(e.code || '')) H.toast(T(e.message), true); else if (e && e.message !== 'view only' && !e.told) H.toast(T('Couldn’t save it. Please try again.'), true); }
   function doLend(b, w) {
-    var r = L.lend(b, w, H.today(), val('lib-due'), loans()); if (!r) { H.toast(T('Every copy is on loan.'), true); return false; }
+    var r = L.lend(b, w, H.today(), val('lib-due'), loans(), loanDays()); if (!r) { H.toast(T('Every copy is on loan.'), true); return false; }
     // One write: the loan, the book's number on loan and the times borrowed (Most borrowed), from the book as the database has it
     S.libraryLend(b.id, r.loan, w.visitor ? 'Lent “' + b.title + '” to a visitor' : '').then(function (loan) {
       H.closeModal(); H.render(); H.toast(T('Lent to {name}', { name: loan.name }));
@@ -1354,13 +1367,14 @@
   });
   H.register({
     id: 'library', name: 'Library', desc: 'The church’s library – see what is in, and what you have borrowed', icon: BOOKS, tint: '#2F7A78', optIn: true,
-    show: function () { return H.isOn('library') || H.isOn('archive'); },
+    show: function () { return H.isOn('library') || (H.isOn('archive') && ArchiveUI.mayOpenAny()); },
     render: function (parts) { return page(parts); },
     after: function (parts) {
       if ((parts || [])[0] === 'archives' || !libraryOn()) { ArchiveUI.after(); return; }
       if ((parts || [])[0] === 'reviews' && librarian()) { RV.tabAfter(); return; }
       if (!librarian()) filters.borrower = '';
       applySearch(); updateCoverControls(); loadCovers(); loadPolicy();
+      if (H.isOn('archive')) setTimeout(ArchiveUI.noteShared, 0);
       if (openAfter && librarian() && S.needed('books')) { var go = openAfter; openAfter = ''; if (go === 'duplicates') duplicateDialog(); else authorsDialog(); }
       runChecksSoon();
       if (administrator() && needsLibrarianReview() && !librarianReviewShown) {
@@ -1394,6 +1408,16 @@
         else if (section === 'reviews' && libraryOn() && librarian()) { RV.resetTab(); H.go('library/reviews'); }
       },
       add: function () { if (librarian()) form({}); },
+      period: function () { if (S.isAdmin()) { periodPick = loanDays(); periodDialog(); } },
+      periodpick: function (el) {
+        periodPick = +el.dataset.n;
+        [].forEach.call(document.querySelectorAll('#modal .lib-periods button'), function (b) { var on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      },
+      periodsave: function () {
+        if (!S.isAdmin() || !periodPick) return;
+        if (periodPick !== loanDays()) S.setSettings({ libraryLoanDays: periodPick }, 'Library: the loan period was set to ' + periodPick + ' days');
+        H.closeModal(); H.render(); H.toast(T('Saved'));
+      },
       edit: function (el) { var b = S.get('books', el.dataset.id); if (b && librarian()) form(b); },
       coverrm: function () { newCover = ''; var el = document.getElementById('lib-cover-now'); if (el) el.innerHTML = '<span class="muted small">' + T('No picture yet.') + '</span>'; var rm = document.getElementById('lib-cover-rm'); if (rm) rm.hidden = true; },
       save: function (el) {
@@ -1726,7 +1750,7 @@
         var available = L.free(b);
         if (!available && !Store.isLive()) { H.toast(T('Every copy is on loan.'), true); return; }
         var item = { bookId: b.id, title: b.title, personId: who.personId, name: who.name, mobile: who.mobile, visitor: false,
-          out: H.today(), due: L.addDays(H.today(), L.LOAN_DAYS), back: '', note: '' };
+          out: H.today(), due: L.addDays(H.today(), loanDays()), back: '', note: '' };
         Store.requestLibraryLoan(b.id, item).then(function () {
           H.closeModal(); H.render(); H.toast(T('Checkout request sent. A librarian will verify it.'));
         }, function (error) {

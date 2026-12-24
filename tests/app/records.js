@@ -242,10 +242,34 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="archive:folder"]'); await click(s, '[data-act="archive:folderdel"]'); await click(s, '[data-act="archive:folderdel"]'); await s.settle();
   docs = await s.docsNow();
   check((docs['settings/church'].archiveCats || []).length === 5, 'an empty folder can be deleted');
-  await goTo(s, plan.split('/')[1]);
-  await click(s, '[data-act="archive:del"][data-id="' + plan.split('/')[1] + '"]'); await click(s, '[data-act="archive:del"][data-id="' + plan.split('/')[1] + '"]'); await s.settle();
+  // Move to… one record, then several ticked ones, with one Undo – at phone width
+  const planId = plan.split('/')[1], statementKey = 'archive/' + statementId;
+  const fits = () => s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await goTo(s, planId); await click(s, '[data-act="archive:move"][data-id="' + planId + '"]'); await s.page.waitForSelector('#modal .ar-moveto');
+  check((await s.page.textContent('#modal')).includes('Who can see each record stays the same.') && await s.page.isDisabled('#modal .ar-moveto[data-folder="plans"]') && await fits(), 'Move to… offers the folders (not the one it is in) and fits a phone');
+  await click(s, '#modal .ar-moveto[data-folder="other"]'); await s.settle(); docs = await s.docsNow();
+  check(docs[plan].cat === 'other' && docs[plan].access === 'office' && /Moved “.*” to Other records\./.test(await s.page.textContent('#ar-bar')) && !(await s.page.$('#ar-browse .ar-item [data-id="' + planId + '"]')), 'a record is moved with the ordinary save, keeping who can see it');
+  await click(s, '#ar-bar [data-act="archive:undo"]'); await s.settle(); docs = await s.docsNow();
+  check(docs[plan].cat === 'plans' && await s.page.isHidden('#ar-bar'), 'Undo puts it back');
+  const wasIn = [docs[plan].cat, docs[statementKey].cat];
+  await s.page.fill('#ar-q', 'a'); await s.page.waitForSelector('#ar-results .ar-tick[data-id="' + planId + '"]');
+  await s.page.check('#ar-results .ar-tick[data-id="' + planId + '"]'); await s.page.check('#ar-results .ar-tick[data-id="' + statementId + '"]');
+  check((await s.page.textContent('#ar-selbar')).includes('2 selected') && await fits(), 'records can be ticked without opening them');
+  await click(s, '[data-act="archive:movesel"]'); await s.page.waitForSelector('#modal .ar-moveto');
+  await click(s, '#modal .ar-moveto[data-folder="minutes"]'); await s.settle(); docs = await s.docsNow();
+  check(docs[plan].cat === 'minutes' && docs[statementKey].cat === 'minutes' && (await s.page.textContent('#ar-bar')).includes('2 records moved'), 'several ticked records are moved at once');
+  await click(s, '#ar-bar [data-act="archive:undo"]'); await s.settle(); docs = await s.docsNow();
+  check(docs[plan].cat === wasIn[0] && docs[statementKey].cat === wasIn[1], '…and one Undo puts them all back');
+  // Delete asks one clear question that names the record
+  await goTo(s, planId); await click(s, '[data-act="archive:del"][data-id="' + planId + '"]'); await s.page.waitForSelector('#modal [data-act="archive:delyes"]');
+  check((await s.page.textContent('#modal')).includes('Delete this record?') && (await s.page.textContent('#modal')).includes(docs[plan].title) && await fits(), 'deleting asks one question that names the record');
+  await click(s, '#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  check(!!(await s.docsNow())[plan], 'Cancel keeps it');
+  await click(s, '[data-act="archive:del"][data-id="' + planId + '"]'); await click(s, '#modal [data-act="archive:delyes"]'); await s.settle();
   docs = await s.docsNow();
   check(!docs[plan], 'a record can be deleted');
+  await s.page.setViewportSize({ width: 1280, height: 720 });
   await s.go('leaders'); await click(s, '[data-act="leaders:delgroup"][data-id="' + lb + '"]'); await click(s, '[data-act="leaders:delgroup"][data-id="' + lb + '"]'); await s.settle();
   docs = await s.docsNow();
   check(!!docs['leaderBodies/' + lb], 'a leadership group with records in the Archive can’t be deleted');
@@ -1180,5 +1204,38 @@ module.exports = async function (ctx) {
   const bareSeed = on(seedDocs());
   s = await session('jason.naidoo@example.com', bareSeed); await s.go('library'); await s.page.click('[data-act="library:section"][data-section="archives"]'); await s.page.waitForFunction(() => Store.needed('archive')).catch(() => {});
   check(/The church has not shared any documents here yet\./.test(await s.text()), 'with nothing shared, it says so in one friendly line');
+  await finish(s);
+
+  console.log('Archives tab: only for someone who has something to open there:');
+  s = await session('linda.pillay@example.com', wcSeed); await s.go('library/archives'); await s.page.waitForFunction(() => Store.settings().archiveShared === true, null, { timeout: 10000 }); await s.settle();
+  check(true, 'an Administrator’s app notes that something is shared with everyone');
+  await goTo(s, 'wc1'); await click(s, '[data-act="archive:del"][data-id="wc1"]'); await click(s, '#modal [data-act="archive:delyes"]'); await s.settle();
+  let now = await s.docsNow();
+  const others = Object.keys(now).filter(k => /^archive\/[^/]+$/.test(k) && now[k].access === 'church');
+  for (const k of others) { const id = k.split('/')[1]; await goTo(s, id); await click(s, '[data-act="archive:del"][data-id="' + id + '"]'); await click(s, '#modal [data-act="archive:delyes"]'); await s.settle(); }
+  now = await s.docsNow();
+  check(now['settings/church'].archiveShared === false, '…and that nothing is, once the last shared document has gone');
+  await finish(s);
+  s = await session('jason.naidoo@example.com', now); await s.go('library/all'); await s.page.waitForSelector('main h1');
+  check(!(await s.page.$('[data-act="library:section"][data-section="archives"]')), 'someone with nothing to open there is not offered Archives on the Library menu');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', now); await s.go('library/all'); await s.page.waitForSelector('[data-act="library:section"][data-section="archives"]');
+  check(true, 'a Council member still is');
+  await finish(s);
+
+  console.log('The church’s own loan period:');
+  const loanSeed = on(seedDocs()); loanSeed['settings/church'].librarianIds = ['p17']; loanSeed['settings/church'].librarianReviewedAt = new Date().toISOString();
+  loanSeed['books/lp1'] = { kind: 'Book', title: 'Loan period book', author: '', cat: '', subcat: '', copies: 1, out: 0, how: '', from: '', acquired: '', shelf: '', isbn: '', note: '', createdAt: '2026-10-01 08:00', updatedAt: '2026-10-01 08:00' };
+  s = await session('megan.smith@example.com', loanSeed); await s.go('library/all'); await s.page.waitForSelector('.lib-book', { state: 'attached' });
+  check(!(await s.page.$('[data-act="library:period"]')), 'a librarian who isn’t an Administrator is not offered Loan period (the church’s settings are not theirs to change)');
+  await finish(s);
+  s = await session('linda.pillay@example.com', loanSeed); await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('library/all'); await s.page.waitForSelector('.lib-book', { state: 'attached' });
+  await click(s, '[data-act="library:period"]'); await s.page.waitForSelector('#modal .lib-periods');
+  check(await s.page.getAttribute('.lib-periods [data-n="21"]', 'aria-pressed') === 'true' && await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the loan period starts at three weeks, as before');
+  await click(s, '.lib-periods [data-n="14"]'); await click(s, '[data-act="library:periodsave"]'); await s.settle();
+  check((await s.docsNow())['settings/church'].libraryLoanDays === 14, 'an Administrator sets two weeks');
+  await click(s, '[data-act="library:lend"][data-id="lp1"]'); await s.page.waitForSelector('#lib-due');
+  const due14 = await s.page.evaluate(() => Library.addDays(Hub.today(), 14));
+  check(await s.page.inputValue('#lib-due') === due14, 'a new loan is due two weeks from today');
   await finish(s);
 };

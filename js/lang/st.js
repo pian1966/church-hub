@@ -5861,6 +5861,16 @@ I18n.add('st', {
     "Nobody has been told yet. These people will hear from you:": "Ha ho motho ya so tsebiswe. Batho bana ba tla utloa ho uena:",
     "Send updates": "Romela lintlafatso",
     "Don’t tell them": "Se ba tsebise",
+    "Don’t tell {n} person?": "O se ke wa tsebisa motho e {n}?",   // needs a fluent speaker
+    "Don’t tell {n} people?": "O se ke wa tsebisa batho ba {n}?",   // needs a fluent speaker
+    "They stay on the roster and can see it in the app, but get no message.": "Ba dula lenaneng mme ba ka le bona ho app, empa ha ba fumane molaetsa.",   // needs a fluent speaker
+    "Your changes stay and show in the app, but these people get no message.": "Diphetoho tsa hao di a dula mme di bonahala ho app, empa batho bana ha ba fumane molaetsa.",   // needs a fluent speaker
+    "{n} person was asked to serve.": "Motho e {n} o kopilwe ho sebeletsa.",   // needs a fluent speaker
+    "{n} people were asked to serve.": "Batho ba {n} ba kopilwe ho sebeletsa.",   // needs a fluent speaker
+    "{n} person was taken off after saying yes.": "Motho e {n} o ntshitswe ka mora ho dumela.",   // needs a fluent speaker
+    "{n} people were taken off after saying yes.": "Batho ba {n} ba ntshitswe ka mora ho dumela.",   // needs a fluent speaker
+    "They will not hear about it.": "Ba ke ke ba utlwa ka hona.",   // needs a fluent speaker
+    "Send updates instead": "Ho e-na le hoo, romela lintlafatso",   // needs a fluent speaker
     "Allow leaders to edit after publishing": "Lumella baetapele ho fetola ka mora ho phatlalatsa",
     "Leaders can still change their own department’s roster once a month is published. You choose when people are told, with Send updates.": "Baetapele ba ntse ba ka fetola lenane la lefapha la bona ha khoeli e se e phatlalalitsoe. Uena u khetha hore batho ba tsebisoa neng, ka Romela lintlafatso.",
     "Prepare existing rosters": "Lokisa mananeng a seng a ntse a le teng",

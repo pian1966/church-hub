@@ -10,7 +10,7 @@
  *   'recordId.k', or '' while its line in the register has none, rosterIds: the Roster coordinators' person ids (askOk only),
  *   today 'yyyy-mm-dd'.
  *
- * mailOut/{id} (sending step 3): status, cur (the list being sent), sent (how many), fail (person ids; '?id' = may not have received it),
+ * mailOut/{id} (sending step 3): status, cur (the list being sent, or the one that rests half done: curOf), sent (how many), fail (person ids; '?id' = may not have received it),
  *   days { 'yyyy-mm-dd': how many }. mailOut/day: status 'waiting' or '', days (all sends together).
  *   status: 'asked' (the sender's app is still putting the send together) → 'waiting' → 'sending' → 'done'; 'stopped'. The robot has work
  *   only in 'waiting' and 'sending' (open). 'working' and 'refused' are no longer used. Nothing reads mailOut/day's status any more: the
@@ -319,18 +319,51 @@ var MailOut = (function () {
   /* ---------- for the robot: it only does what these say ---------- */
   /** Is anything waiting? day: the record mailOut/day (one read). */
   function waiting(day) { return !!day && day.status === 'waiting'; }
+  /** The counts of mailOut/day, days later than today left out. A count for today that isn't a number, or counts that aren't in order at
+   *  all, are a full day: better no more emails today than too many. */
+  function counts(day, today) {
+    var all = (day || {}).days, o = {};
+    if (all === undefined) return o;
+    if (!isMap(all)) { o[today] = CAP_MAX; return o; }
+    Object.keys(all).forEach(function (k) { if (k <= today) o[k] = all[k]; });
+    if (has(o, today) && !(typeof o[today] === 'number' && isFinite(o[today]) && o[today] >= 0)) o[today] = CAP_MAX;
+    return o;
+  }
   /** How many may still go today. today: 'yyyy-mm-dd', the church's day. */
-  function leftToday(day, settings, today) { return Math.max(0, cap(settings) - (((day || {}).days || {})[today] || 0)); }
+  function leftToday(day, settings, today) { return Math.max(0, cap(settings) - (counts(day, today)[today] || 0)); }
   /** The sends that still have work, oldest first: never one that is still asked for (its sender's app has that). */
   function open(sends) {
     return (sends || []).filter(function (s) { return s.status === 'waiting' || s.status === 'sending'; })
       .sort(function (a, b) { var x = String(a.createdAt || ''), y = String(b.createdAt || ''); return x < y ? -1 : x > y ? 1 : String(a.id) < String(b.id) ? -1 : 1; });
   }
   /**
-   * What to do next with one send: { act, list }. have: its lists that still exist, [{ id, n (how many people) }]. left: leftToday.
+   * The send's cur, read. '' = no list; '3' = list 3 is being sent. When the robot had to stop in the middle of a list, that list stays and
+   * rests: '["3",[ids],"rest"]', ids = everyone in it who was already tried; '["3",[ids],"on"]' = its other people are being sent to now.
+   * The robot may not change a list, only the send, so this is kept here.
+   */
+  function curOf(send) {
+    var c = (send || {}).cur, m = null; c = c === undefined || c === null ? '' : String(c);
+    try { m = JSON.parse(c); } catch (e) { m = null; }
+    var part = Array.isArray(m) && m.length === 3 && typeof m[0] === 'string' && Array.isArray(m[1]);
+    return part ? { list: m[0], ids: m[1], part: true, rest: m[2] === 'rest' } : { list: c, ids: [], part: false, rest: false };
+  }
+  /** Was this list being sent when an earlier run broke off? (A list that rests was not.) */
+  function begun(send, list) {
+    var c = curOf(send), raw = String((send || {}).cur || '');
+    return !!raw && (raw === String(list) || (!c.rest && c.list === String(list)));
+  }
+  function idsOf(x) { return x ? uniq([x.i].concat(x.also || [])) : []; }
+  /** The entries of this list that were not tried yet: all of them, unless it rests or was begun again. An entry counts as tried when anyone in
+   *  it was (a shared entry may have changed since), and also when it names nobody, because then nobody can tell. */
+  function undone(send, list, entries) {
+    var c = curOf(send); if (!c.part || c.list !== String(list)) return entries;
+    return entries.filter(function (x) { var who = idsOf(x); return who.length && !who.some(function (id) { return c.ids.indexOf(id) >= 0; }); });
+  }
+  /**
+   * What to do next with one send: { act, list }. have: its lists that still exist, [{ id, n (how many people: undone) }]. left: leftToday.
    *   'broken'   never send this list; write broken() and delete it: it was being sent when an earlier run broke off (send.cur), or it holds more
    *              than 25 people, which no app makes. Such a list comes before any other of the send, also when the day is full
-   *   'send'     write started(list), send it, then write sentList() and delete it
+   *   'send'     (a list that rests comes first) write started(list, send), send it, then write sentList() and delete it
    *   'tomorrow' the next list doesn't fit in what is left today
    *   'done'     no lists left: write finished() and delete the attachment
    *   'nothing'  stopped or already done
@@ -339,11 +372,12 @@ var MailOut = (function () {
     if (!open([send || {}]).length) return { act: 'nothing', list: '' };
     var l = (have || []).map(function (x) { return { id: String(x.id), n: x.n > 0 ? x.n : LIST }; }).sort(function (a, b) { return Number(a.id) - Number(b.id); });
     if (!l.length) return { act: 'done', list: '' };
-    var cur = send.cur === undefined || send.cur === null ? '' : String(send.cur);
-    if (cur && l.some(function (x) { return x.id === cur; })) return { act: 'broken', list: cur };
+    var cut = l.filter(function (x) { return begun(send, x.id); })[0], c = curOf(send);
+    if (cut) return { act: 'broken', list: cut.id };
     var big = l.filter(function (x) { return x.n > LIST; })[0];
     if (big) return { act: 'broken', list: big.id };
-    return l[0].n > left ? { act: 'tomorrow', list: '' } : { act: 'send', list: l[0].id };
+    var next = l.filter(function (x) { return c.rest && x.id === c.list; })[0] || l[0];
+    return next.n > left ? { act: 'tomorrow', list: '' } : { act: 'send', list: next.id };
   }
   /** A list as it was read (listDoc's shape): { ok: the entries that may be sent, bad: the ids (i) of the others, for sentList's failed }. An
    *  entry whose address the list doesn't name in e is never sent; with no e at all, none is. */
@@ -362,11 +396,14 @@ var MailOut = (function () {
     return f ? typeof bytes === 'number' && bytes === f.size && bytes <= FILE_MAX : bytes === 0;
   }
   function plus(days, today, n) { var o = Object.assign({}, days || {}); if (n > 0) o[today] = (o[today] || 0) + n; return o; }
-  /** To write before the first email of a list goes. */
-  function started(list) { return { status: 'sending', cur: String(list) }; }
-  /** To write for a list that was broken off: its people "may not have received it" ('?id'). people: the list, [{ i }]. */
+  /** To write before the first email of a list goes. send: needed when the list rests, so that who was tried stays known. */
+  function started(list, send) {
+    var c = curOf(send);
+    return { status: 'sending', cur: c.part && c.list === String(list) ? JSON.stringify([c.list, c.ids, 'on']) : String(list) };
+  }
+  /** To write for a list that was broken off: its people "may not have received it" ('?id'). people: the list (undone), [{ i }]. */
   function broken(send, people) {
-    return { fail: uniq(((send || {}).fail || []).concat((people || []).map(function (x) { return '?' + x.i; }))), cur: '' };
+    return { fail: uniq(((send || {}).fail || []).concat((people || []).map(function (x) { return '?' + x.i; }))), cur: curOf(send).rest ? send.cur : '' };
   }
   /** To write once a list has been sent, in one go with deleting it (so a list is never both counted and still there). failed: the ids Gmail
    *  refused, and those not tried because Gmail refused everything. */
@@ -374,13 +411,20 @@ var MailOut = (function () {
     var s = send || {}, bad = uniq(failed), ok = (people || []).filter(function (x) { return bad.indexOf(x.i) < 0; }).length;
     return { sent: (s.sent || 0) + ok, fail: uniq((s.fail || []).concat(bad)), days: plus(s.days, today, ok), cur: '' };
   }
+  /** To write when the robot stops in the middle of a list and the rest of it must wait. The list is NOT deleted. tried: the entries of it that
+   *  were tried in this run; failed: the ids among them that were turned away. */
+  function restList(send, list, tried, failed, today) {
+    var c = curOf(send), before = c.part && c.list === String(list) ? c.ids : [], r = sentList(send, tried, failed, today);
+    r.cur = JSON.stringify([String(list), uniq((tried || []).reduce(function (a, x) { return a.concat(idsOf(x)); }, before)), 'rest']);
+    return r;
+  }
   /** Is a send done? (No list of it is left.) */
   function isDone(send, have) { return nextList(send, have, 0).act === 'done'; }
   function finished() { return { status: 'done', cur: '' }; }
-  /** The record mailOut/day after a run: n more emails today, and whether anything still waits. Keeps the last 14 days it was used. A list
+  /** The record mailOut/day after a run: n more emails today, and whether anything still waits. Keeps the last 14 days it was used, none later than today. A list
    *  that was broken off counts in n too: its emails may have gone, and Gmail counted them. */
   function dayAfter(day, today, n, more) {
-    var all = plus((day || {}).days, today, n), keep = {};
+    var all = plus(counts(day, today), today, n), keep = {};
     Object.keys(all).sort().slice(-14).forEach(function (k) { keep[k] = all[k]; });
     return { status: more ? 'waiting' : '', days: keep };
   }
@@ -425,7 +469,7 @@ var MailOut = (function () {
    * church has a usable address in its settings.
    */
   function message(send, person, words, church) {
-    var s = send || {}, p = person || {}, T = words || fill, n = String(p.n || '').replace(/[\s\u0000-\u001f]+/g, ' ').trim() || T(W.friend);
+    var s = send || {}, p = person || {}, T = words || fill, n = oneLine(p.n, 80) || T(W.friend);
     var link = stopLink(p, s, church); if (!link) return null;
     var theirs = lastLines(s, words, church, p), en = lastLines(s, null, church, p), foot = JSON.stringify(theirs) === JSON.stringify(en) ? [en] : [theirs, en];
     var reply = String((church || {}).email || '').trim(), headers = { 'List-Unsubscribe': '<' + link + '>' };
@@ -470,7 +514,7 @@ var MailOut = (function () {
   return { PURPOSES: PURPOSES, LIST: LIST, WORDS: W, VOLUNTEER_KINDS: VOLUNTEER_KINDS, FILE_MAX: FILE_MAX, maySend: maySend, mayChoose: mayChoose, askOk: askOk, address: address,
     groups: groups, members: members, audience: audience, needKeys: needKeys, without: without, roll: roll, sameRoll: sameRoll, byRoll: byRoll, stillOn: stillOn, listDoc: listDoc, listPeople: listPeople, fileOk: fileOk, hers: hers, copy: copy,
     sendable: sendable, stopLink: stopLink, lastLines: lastLines,
-    lists: lists, cap: cap, plan: plan, waiting: waiting, leftToday: leftToday, open: open, nextList: nextList, started: started, broken: broken, sentList: sentList,
+    lists: lists, cap: cap, plan: plan, waiting: waiting, leftToday: leftToday, open: open, nextList: nextList, begun: begun, undone: undone, started: started, broken: broken, sentList: sentList, restList: restList,
     isDone: isDone, finished: finished, dayAfter: dayAfter, message: message, notOpened: notOpened };
 })();
 if (typeof module !== 'undefined') module.exports = MailOut;

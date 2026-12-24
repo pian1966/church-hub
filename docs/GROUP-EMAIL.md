@@ -64,6 +64,11 @@ GitHub emails you. The run's last lines say why:
   was sent and nothing is lost.
 - **Gmail takes no more email from this account for now:** the account reached Gmail's own limit. The robot stops for that day and carries on the next. People in
   the batch it was busy with are on the email's card as not sent.
+- **Gmail turned away 5 emails in a row:** often Gmail does not want the attachment or the text. Those five people are on the email's card as not sent;
+  everyone else still waits, and the next run goes on with them. Look at the email under **Sent**. If something in it is wrong, tap **Stop sending** before the
+  next run and write it again: otherwise each run tries five more, and emails written later wait behind it.
+- **Gmail refused the church office's copy:** that Roster coordinator's email waits. Check **Settings → Templates → Church email address**. If the address is
+  right, Gmail may not take the attachment. Every run has a red cross until it is put right or the email is stopped.
 - **Trouble with the database:** usually the day's free allowance is used up. The next run carries on.
 - **The day's count can't be kept,** or **something in a send isn't in order:** show Claude the line.
 
@@ -71,6 +76,6 @@ GitHub emails you. The run's last lines say why:
 - **A church with a website address of its own** adds a repository variable (Settings → Secrets and variables → Actions → **Variables**) `SITE_URL` with that
   address, for example `https://app.example.org/`. Otherwise the link that stops the emails opens on the shared address.
 - **Another time zone:** a church outside South Africa changes `TZ` in `.github/workflows/group-email.yml`.
-- **Privacy (POPIA):** the robot sees the addresses of one waiting email only, never the list of people, who agreed to what, or who may be emailed.
+- **Privacy (POPIA):** the robot sees the addresses only of emails that are waiting, never the list of people, who agreed to what, or who may be emailed.
   Each batch of addresses is deleted as soon as it has been sent.
 - **To stop all of it at once:** delete the secret `GMAIL_APP_PASSWORD`. That also stops the reminders by email.

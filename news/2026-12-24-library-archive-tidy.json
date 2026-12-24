@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["librarian"],
+  "app": "library",
+  "btn": ["Library"],
+  "text": {
+    "en": "The <b>Library</b> can now have its own loan period: an Administrator chooses it under <b>Librarian tools</b>. Items already out keep their dates.",
+    "af": "Die <b>Biblioteek</b> kan nou sy eie uitleentydperk hê: ’n Administrateur kies dit onder <b>Bibliotekaris-gereedskap</b>. Items wat reeds uit is, hou hul datums.",
+    "zu": "<b>Umtapo wezincwadi</b> manje ungaba nesawo isikhathi sokuboleka: umphathi usikhetha ngaphansi <b>kwamathuluzi abagcini bomtapo</b>. Izinto esezibolekiwe zigcina izinsuku zazo.",
+    "xh": "<b>Ithala leencwadi</b> ngoku linokuba nexesha lalo lokuboleka: umlawuli ulikhetha phantsi <b>kwezixhobo zabagcini-thala</b>. Izinto esezibolekiwe zigcina imihla yazo.",
+    "st": "<b>Laeborari</b> jwale e ka ba le nako ya yona ya kadimo: motsamaisi o e kgetha tlasa <b>Disebediswa tsa basebetsi ba laeborari</b>. Dintho tse seng di adimilwe di boloka matsatsi a tsona."
+  }
+}

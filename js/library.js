@@ -26,6 +26,9 @@ var Library = (function () {
   var REASONS = [TX('Withdrawn'), TX('Lost'), TX('Damaged'), TX('Given away'), TX('Other')];   // why an item left the library (Withdrawn: out of circulation)
   var KINDS = [TX('Book'), TX('DVD'), TX('CD'), TX('Audiobook'), TX('Magazine'), TX('Game'), TX('Other')];
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  /** How long a new loan lasts: the church's own number of days (settings libraryLoanDays, Library → Librarian tools → Loan
+   *  period), otherwise LOAN_DAYS. Loans already made keep their dates. */
+  function loanDays(settings) { var n = +(settings || {}).libraryLoanDays; return n >= 1 && n <= 365 && n === Math.floor(n) ? n : LOAN_DAYS; }
   function addDays(iso, n) { var p = String(iso).split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.toISOString().slice(0, 10); }
   function text(x, max) { return String(x || '').replace(/\s+/g, ' ').trim().slice(0, max || 150); }
   /** A book ready to save. */
@@ -81,13 +84,13 @@ var Library = (function () {
   }
   /** Lend a copy: the loan to save and the item with its new count. null when no copy is in.
    *  `who` is from borrower() (a person given straight in is taken as one with the mobile on their record). */
-  function lend(b, who, today, due, loans) {
+  function lend(b, who, today, due, loans, days) {
     if (free(b, loans) < 1) return null;
     if (!who || who.error) return null;
     if (who.personId === undefined) who = borrower(who);
     if (who.error) return null;
     var x = copy(b); x.out = outCount(b, loans) + 1;
-    return { book: x, loan: { bookId: b.id, title: b.title, personId: who.personId, name: who.name, mobile: who.mobile, visitor: !!who.visitor, out: today, due: due && due >= today ? due : addDays(today, LOAN_DAYS), back: '', note: '' } };
+    return { book: x, loan: { bookId: b.id, title: b.title, personId: who.personId, name: who.name, mobile: who.mobile, visitor: !!who.visitor, out: today, due: due && due >= today ? due : addDays(today, days || LOAN_DAYS), back: '', note: '' } };
   }
   /** A book came back: the loan with its return date, and the book with its new count (null if the book has gone). */
   function giveBack(loan, b, today, loans, returnNote) {
@@ -709,6 +712,6 @@ var Library = (function () {
     pagesPlan: pagesPlan, pageFor: pageFor, booksFromPages: booksFromPages, pagesDiff: pagesDiff, diffEmpty: diffEmpty, patchOf: patchOf, patchEmpty: patchEmpty, outFix: outFix, outFromLoans: outFromLoans,
     NOTICE: NOTICE, HIDE_DAYS: HIDE_DAYS, REVIEW_MIN: REVIEW_MIN, REVIEW_MAX: REVIEW_MAX, reviewId: reviewId, reviewName: reviewName, reviewText: reviewText, review: review, reviewOk: reviewOk, counts: counts, rateMove: rateMove, rating: rating, rateScore: rateScore, borrowed: borrowed, leftShelf: leftShelf, borrowFix: borrowFix, borrowSince: borrowSince, mayReview: mayReview, history: history, hiddenOld: hiddenOld, newestFirst: newestFirst,
     intl: intl, REMIND_DAYS: REMIND_DAYS, daysOut: daysOut, remindDue: remindDue, REASONS: REASONS, lose: lose, removeItem: removeItem, restore: restore, inLibrary: inLibrary, report: report, reportRows: reportRows, csv: csv,
-    parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, sameBook: sameBook, merge: merge, detailScore: detailScore, openDuplicatePairs: openDuplicatePairs, checkSummary: checkSummary, byMonth: byMonth, sameChecks: sameChecks, checksStale: checksStale, CHECK_DAYS: CHECK_DAYS, duplicatesReport: duplicatesReport, duplicateRows: duplicateRows, bookDetails: bookDetails, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, similarTitle: similarTitle, similarTo: similarTo, filedAlike: filedAlike, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
+    parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, sameBook: sameBook, merge: merge, detailScore: detailScore, openDuplicatePairs: openDuplicatePairs, checkSummary: checkSummary, byMonth: byMonth, sameChecks: sameChecks, checksStale: checksStale, CHECK_DAYS: CHECK_DAYS, duplicatesReport: duplicatesReport, duplicateRows: duplicateRows, bookDetails: bookDetails, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, loanDays: loanDays, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, similarTitle: similarTitle, similarTo: similarTo, filedAlike: filedAlike, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
 })();
 if (typeof module !== 'undefined') module.exports = Library;

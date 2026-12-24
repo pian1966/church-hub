@@ -529,7 +529,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
   only if the poster added one), so the church should keep that in mind before ticking.
 - Kept: the poster's first name, what they wrote, a phone number only if they add one (board only – the Marketplace has none),
   the area as a suburb (never an address), up to 3 small photos, who reported it, and the keeper's decision (first name, date,
-  note). Contact is a private message in Messages, never a public thread.
+  note). While a changed one waits for a keeper, what each changed box said before (at most 300 letters) is kept on it, for the keepers and its poster
+  only; the keeper's decision removes it. Contact is a private message in Messages, never a public thread.
 - How long: 30 days live (renewed twice at most); ended, sorted/sold or declined items are deleted 30 days later by the next
   poster or keeper who opens the page (`Community.tidy`). Keepers' decisions are in the audit log.
 

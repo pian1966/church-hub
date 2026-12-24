@@ -73,7 +73,7 @@
       return '<a href="#/market" data-act="market:kind" data-k="' + k[0] + '"' + (tab === '' && state.kind === k[0] ? ' class="on"' : '') + '>' + esc(k[1]) + '</a>';
     }).join('') + (mine.length ? '<a href="#/market/mine"' + (tab === 'mine' ? ' class="on"' : '') + '>' + T('My listings') + '</a>' : '') +
       (keeper ? '<a href="#/market/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (waitingN ? ' <span class="badge">' + waitingN + '</span>' : '') + '</a>' : '') + '</nav>';
-    if (tab === 'waiting') return html + U.queue(PART, function (x) { return '<span class="mk-qphoto">' + photo(x, 26) + '</span>'; });
+    if (tab === 'waiting') return html + U.queue(PART, function (x) { return '<span class="mk-qphoto">' + photo(x, 26) + '</span>'; }, money);
     if (tab === 'mine') return html + grid(mine, '') + safeLine();
     var list = shown.filter(function (x) {
       return (!state.kind || x.kind === state.kind) && (!state.cat || x.category === state.cat) && (!state.q || H.matches(x.title + ' ' + (x.body || '') + ' ' + (x.area || ''), state.q));
@@ -105,7 +105,7 @@
       '<p class="mk-bigprice">' + esc(priceText(x)) + (x.status === 'done' ? ' <span class="stamp inline">' + esc(T(U.stampLabel(PART, x))) + '</span>' : '') + '</p>' +
       '<p class="mk-facts">' + facts.map(function (f) { return '<span>' + esc(f) + '</span>'; }).join('') + '</p>' +
       (x.body ? '<p class="mk-body">' + esc(x.body) + '</p>' : '') +
-      '<p class="muted small">' + esc(T('Listed by {name}', { name: x.name || T('Someone') })) + ' · ' + esc(U.when(x)) + '</p>' + (mine ? U.ribbon(PART, x) + U.endedLine(x) : '') + keeperNote +
+      '<p class="muted small">' + esc(T('Listed by {name}', { name: x.name || T('Someone') })) + ' · ' + esc(U.when(x)) + '</p>' + (mine ? U.ribbon(PART, x) + U.endedLine(x) : U.changed(PART, x, money)) + keeperNote +
       (!mine ? '<p class="mk-safe">' + H.icon('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 16) + ' ' + T(SAFE) + '</p>' : '') + '</div>' +
       '<div class="dlg-foot">' + (mine ? U.ownButtons(PART, x) : U.otherButtons(PART, x)) + '</div></div>', x.title, true);
     if (x.photos) S.listingPhotos(x.id).then(function (pics) {
@@ -182,7 +182,7 @@
     var d = draft, old = d.id ? S.get(PART, d.id) : null, err = document.getElementById('mk-err');
     var f = { kind: d.kind, title: document.getElementById('mk-title').value, price: document.getElementById('mk-price').value, offer: document.getElementById('mk-offer').checked,
       condition: d.condition, category: document.getElementById('mk-cat').value, area: document.getElementById('mk-area').value, body: document.getElementById('mk-body').value,
-      rulesOk: document.getElementById('mk-ok').checked, photos: d.photos.length };
+      rulesOk: document.getElementById('mk-ok').checked, photos: d.photos.length, newPhotos: d.changed };   // new photos: always back to a keeper
     var thumbP = d.changed || !old ? thumbOf(d.photos[0]) : Promise.resolve(old.thumb || '');
     thumbP.then(function (thumb) {
       f.thumb = thumb;
@@ -191,7 +191,6 @@
         err.textContent = x.error === 'title' ? T('Give it a title.') : x.error === 'price' ? T('Type a price, or tick Open to offers.') : T('Please accept the Marketplace rules first.');
         return;
       }
-      if (old && x.status === 'live' && d.changed) { x = C.edit(PART, Object.assign({}, old, { status: 'waiting' }), f, u, now()); }   // new photos: back to a keeper
       x = S.put(PART, x, U.audit(PART, old ? (x.status === 'live' ? 'lowered a price' : 'changed a listing (back to the keepers)') : 'listed something'));
       if (x.status === 'waiting' && (d.changed || !old)) S.setListingPhotos(x.id, d.photos);
       draft = null; state.fly = x.id; setTimeout(function () { state.fly = ''; }, 1600);

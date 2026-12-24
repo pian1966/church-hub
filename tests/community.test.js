@@ -71,7 +71,7 @@ ok(C.ended(over(0), t) && !C.ended(a, t) && !C.ended(null, t) && C.goneAt(over(0
 ok(up0.status === 'live' && up0.renews === 1 && up0.endsAt === t + 30 * DAY && up0.decidedAt === a.decidedAt && up0.title === a.title && up1.renews === 2 && C.isLive(up1, t), 'an ended one, renewed never or once: straight back up for 30 days, which counts as a renewal');
 ok(C.renew(over(2), t) === null && C.askAgain(over(0), t) === null && C.askAgain(over(1), t) === null, 'renewed twice already: not by themselves');
 const asked = C.askAgain(Object.assign(over(2), { reports: ['p15'], photos: 2, thumb: 'data:x' }), t);
-ok(asked.status === 'waiting' && asked.by === '' && asked.decidedAt === 0 && asked.note === '' && !asked.reports.length && asked.renews === 2 && asked.endsAt === t + 30 * DAY && asked.title === a.title && asked.photos === 2 && asked.thumb === 'data:x', '…it goes to the keepers unchanged, its photos too, with no earlier approval left on it');
+ok(asked.status === 'waiting' && asked.by === '' && asked.decidedAt === 0 && C.changes('market', asked).from === 'ended' && C.changes('market', asked).rows.length === 0 && !asked.reports.length && asked.renews === 2 && asked.endsAt === t + 30 * DAY && asked.title === a.title && asked.photos === 2 && asked.thumb === 'data:x', '…it goes to the keepers unchanged, its photos too, with no earlier approval left on it');
 ok(C.askAgain(Object.assign({}, a, { renews: 2 }), t) === null && C.renew(n, t) === null && C.renew(ch, t) === null && C.renew(C.done(a, t), t) === null, 'only an ended one is sent again; one that waits, needs a change or is sorted can’t be renewed');
 const day = k => C.endedLately([Object.assign({}, a, { endsAt: t - (k - 1) * DAY })], me, t).length;
 ok(day(1) === 1 && day(14) === 1 && day(15) === 0 && C.endedLately([over(0)], who, t).length === 0 && C.endedLately([a], me, t).length === 0, 'its poster is told from day 1 to day 14, not on day 15; nobody else is');
@@ -88,6 +88,29 @@ ok(C.edit('market', Object.assign({}, live, { endsAt: t - DAY }), Object.assign(
 const changed = C.edit('market', live, Object.assign({}, base, { title: 'Oak bookshelf' }), tim, t);
 ok(changed.status === 'waiting' && changed.id === 'L1' && changed.createdAt === '2026-11-01 08:00' && changed.endsAt === live.endsAt, 'any other change goes back to a keeper');
 ok(C.edit('market', live, Object.assign({}, base, { price: '2000' }), tim, t).status === 'waiting', 'a higher price too');
+
+console.log('What was changed, for the keepers');
+const iso = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const up = Object.assign({ id: 'B1', createdAt: '2026-11-01 08:00' }, a, { kind: 'notice', title: 'Carols', body: 'Come at 6pm in the hall.\nBring a candle.', phone: '033 111 2222', status: 'live', note: '', by: 'Thandi', endsAt: t + 9 * DAY });
+const F = o => Object.assign({ kind: up.kind, title: up.title, body: up.body, phone: up.phone, until: '' }, o), ch1 = (old, o) => C.edit('board', old, F(o), tim, t), what = x => C.changes('board', x), boxes = x => what(x).rows.map(r => r.box).join();
+ok(what(n).from === 'new' && !what(n).rows.length && what(C.edit('board', n, F({ title: 'Other' }), tim, t)).from === 'new', 'a new one is new, also when it is changed before any keeper saw it');
+const e1 = ch1(up, { until: iso(t + 3 * DAY) });
+ok(what(e1).from === 'live' && boxes(e1) === 'until' && what(e1).rows[0].was === 0 && what(e1).rows[0].now === e1.endsAt, 'only the last day changed: said so, with the day before and now');
+const e2 = ch1(up, { body: up.body.replace('6pm', '7pm') }), r2b = what(e2).rows[0];
+ok(boxes(e2) === 'body' && r2b.was.trim() === '6pm' && r2b.now.trim() === '7pm' && !r2b.cut, 'words changed: only the words that differ, was and now');
+const e3 = C.edit('board', e2, F({ title: 'Carols by candlelight', body: up.body.replace('6pm', '8pm') }), tim, t), b3 = what(e3).rows.filter(r => r.box === 'body')[0];
+ok(boxes(e3) === 'title,body' && what(e3).rows[0].was === 'Carols' && b3.was.trim() === '6pm' && b3.now.trim() === '8pm', 'changed again while it waits: still against what a keeper approved');
+ok(what(C.edit('board', e3, F({}), tim, t)).from === 'live' && boxes(C.edit('board', e3, F({}), tim, t)) === '', 'changed back again: nothing in it was changed');
+const askd = C.decide(up, 'change', 'Please add a time', thandi, t), e4 = ch1(askd, { phone: '' });
+ok(what(e4).from === 'change' && what(e4).ask === 'Please add a time' && what(e4).by === 'Thandi' && boxes(e4) === 'phone' && what(e4).rows[0].now === '' && e4.by === '' && e4.decidedAt === 0, 'after a keeper asked: what was asked, by whom, and what was done');
+ok(what(ch1(C.decide(up, 'decline', 'Not here', thandi, t), {})).from === 'declined' && what(ch1(Object.assign({}, up, { endsAt: t - 1 }), {})).from === 'ended', 'sent again after it was declined, or after it ended');
+const long = Object.assign({}, up, { title: '"'.repeat(80), body: 'old "words" '.repeat(50).trim(), status: 'change', note: '"why" '.repeat(50), by: 'T'.repeat(60) }), e5 = ch1(long, { title: 'Short', body: 'All new', phone: '1' });
+ok(e5.note.length <= 300 && what(e5).from === 'change' && /title/.test(boxes(e5)) && /body/.test(boxes(e5)) && what(e5).rows.filter(r => r.box === 'body')[0].cut && what(e5).rows.filter(r => r.box === 'body')[0].now === 'All new', 'never more than the 300 letters the rules allow: the old words are shortened');
+ok(boxes(C.edit('board', e5, F({ title: 'Short', body: 'All new again', phone: '1' }), tim, t)).indexOf('body') >= 0, '…and a text whose old words were shortened still counts as changed');
+ok(C.decide(e3, 'approve', '', thandi, t).note === '' && C.decide(e3, 'change', 'Hm', thandi, t).note === 'Hm', 'a keeper’s decision takes the record away');
+ok(what(Object.assign({}, n, { note: '{bad' })).from === 'new' && what(Object.assign({}, n, { note: '{"from":"x"}' })).from === 'new', 'a record that can’t be read is left alone');
+const pics = C.edit('market', live, Object.assign({}, base, { price: '900', newPhotos: true }), tim, t);
+ok(pics.status === 'waiting' && C.changes('market', pics).rows.map(r => r.box).join() === 'price,photos' && C.changes('market', pics).rows[0].was === live.price, 'a listing: new photos go to a keeper even with a lower price, and both are named');
 
 console.log('Messages to the poster');
 const m = C.message('board', Object.assign({ id: 'b1' }, a), thandi, 'About your notice', ' I can recommend someone ');

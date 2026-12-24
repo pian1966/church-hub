@@ -1525,6 +1525,8 @@ await t('Community board: reports, renewing, sorted and taking down', async () =
   await cannot(db.member.doc('board/b1').update({ title: 'Changed while live', updatedAt: 'r' }));     // a change goes back to the keepers
   await cannot(db.member.doc('board/b1').update({ title: 'I need a plumber today', status: 'waiting', reports: [], updatedAt: 'r' }));   // the earlier approval would stay on it
   await can(db.member.doc('board/b1').update({ title: 'I need a plumber today', status: 'waiting', reports: [], by: '', decidedAt: 0, note: '', updatedAt: 'r' }));
+  await can(db.member.doc('board/b1').update({ title: 'I need a plumber now', status: 'waiting', reports: [], by: '', decidedAt: 0, note: '{"from":"live","was":{"title":"I need a plumber"}}', updatedAt: 'r' }));   // what was changed, for the keepers (Community.changes)
+  await cannot(db.member.doc('board/b1').update({ note: 'x'.repeat(301), status: 'waiting', updatedAt: 'r' }));
   await can(db.admin.doc('board/b1').update({ status: 'live', by: 'Linda', decidedAt: NOW, endsAt: NOW + 30 * DAY, updatedAt: 'y' }));
   await can(db.member.doc('board/b1').update({ status: 'done', doneAt: NOW, updatedAt: 'd' }));
   // One that has ended (its 30 days are over): its poster puts it up again, twice at most, for 30 days; then only through a keeper

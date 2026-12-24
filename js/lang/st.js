@@ -2009,6 +2009,14 @@ I18n.add('st', {
     "Province": "Profensi",
     "Country": "Naha",
     "Would like to receive": "O lakatsa ho fumana",
+    "Everyone who comes (adults)": "Bohle ba tlang (batho ba baholo)",   // needs a fluent speaker
+    "Everyone who serves": "Bohle ba sebeletsang",   // needs a fluent speaker
+    "You get this email because you agreed to get emails from {church}.": "O fumana imeile ena hobane o dumetse ho fumana diimeile tse tswang ho {church}.",   // needs a fluent speaker
+    "You get this email because you chose to get the weekly notices of {church} by email.": "O fumana imeile ena hobane o kgethile ho fumana ditsebiso tsa beke tsa {church} ka imeile.",   // needs a fluent speaker
+    "To stop these emails, reply with the word {stop}.": "Ho emisa diimeile tsena, araba ka lentswe {stop}.",   // needs a fluent speaker
+    "If you use Church & Trellis, you can also open Me and tap Change my choices.": "Haeba o sebedisa Church & Trellis, o ka boela wa bula Nna mme wa tobetsa Fetola dikgetho tsa ka.",   // needs a fluent speaker
+    "It can take two days before the emails stop.": "Ho ka nka matsatsi a mabedi pele diimeile di ema.",   // needs a fluent speaker
+    "friend": "motswalle",   // needs a fluent speaker
     "Weekly Church Notices (via Email)": "Ditsebiso tsa beke tsa kereke (ka imeile)",
     "Special things or people to pray for (via WhatsApp)": "Dintho kapa batho ba ikgethang ba ho rapellwa (ka WhatsApp)",
     "Special things or people to pray for (via Email)": "Dintho kapa batho ba ikgethang ba ho rapellwa (ka imeile)",

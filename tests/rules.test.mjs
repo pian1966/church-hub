@@ -1527,6 +1527,17 @@ await t('Community board: reports, renewing, sorted and taking down', async () =
   await can(db.member.doc('board/b1').update({ title: 'I need a plumber today', status: 'waiting', reports: [], by: '', decidedAt: 0, note: '', updatedAt: 'r' }));
   await can(db.admin.doc('board/b1').update({ status: 'live', by: 'Linda', decidedAt: NOW, endsAt: NOW + 30 * DAY, updatedAt: 'y' }));
   await can(db.member.doc('board/b1').update({ status: 'done', doneAt: NOW, updatedAt: 'd' }));
+  // One that has ended (its 30 days are over): its poster puts it up again, twice at most, for 30 days; then only through a keeper
+  await env.withSecurityRulesDisabled(async ctx => { const o = { status: 'live', by: 'Thandi', decidedAt: NOW - 32 * DAY, endsAt: NOW - 2 * DAY };
+    await ctx.firestore().doc('board/e1').set(notice(o)); await ctx.firestore().doc('board/e2').set(notice(Object.assign({ renews: 2 }, o))); await ctx.firestore().doc('market/e3').set(listing(Object.assign({ renews: 1 }, o))); });
+  await cannot(db.rosters.doc('board/e1').update({ renews: 1, endsAt: NOW + 30 * DAY, updatedAt: 'u' }));   // not someone else's
+  await cannot(db.member.doc('board/e1').update({ renews: 1, endsAt: NOW + 60 * DAY, updatedAt: 'u' }));
+  await cannot(db.member.doc('board/e1').update({ endsAt: NOW + 30 * DAY, updatedAt: 'u' }));               // it counts as a renewal
+  await cannot(db.member.doc('board/e1').update({ renews: 1, title: 'Something else', endsAt: NOW + 30 * DAY, updatedAt: 'u' }));
+  await can(db.member.doc('board/e1').update({ renews: 1, endsAt: NOW + 30 * DAY, updatedAt: 'u' }));
+  await can(db.member.doc('market/e3').update({ renews: 2, endsAt: NOW + 30 * DAY, updatedAt: 'u' }));
+  await cannot(db.member.doc('board/e2').update({ renews: 3, endsAt: NOW + 30 * DAY, updatedAt: 'u' }));
+  await can(db.member.doc('board/e2').update({ status: 'waiting', endsAt: NOW + 30 * DAY, note: '', by: '', decidedAt: 0, reports: [], updatedAt: 'u' }));
   await can(db.member.doc('board/b8').set(notice({ title: 'Lift to church' })));
   await cannot(db.rosters.doc('board/b8').delete()); await can(db.pastor.doc('board/b8').delete());
   await can(db.member.doc('board/b9').set(notice({ title: 'Mine to take down' }))); await can(db.member.doc('board/b9').delete());

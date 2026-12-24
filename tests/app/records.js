@@ -1164,6 +1164,69 @@ module.exports = async function (ctx) {
   check(/4\.3/.test(box) && /3 ratings/.test(box) && !/Clare Jacobs|David Smith|Kavi Govender|A clear, warm book/.test(box) && /shown only to church members/.test(box), 'an attendee, with the names switch off, sees the stars and the count but no reviews or names, and is told why');
   check((await s.page.evaluate(() => Store.stats().reads.by.bookReviews || 0)) <= 1, '…only their own review is looked for (one read), not everyone’s – nothing is refused (checked below)');
   await finish(s);
+
+  // The database no longer proves the averages (library-stars-simpler): the phone that opens an item's reviews puts its stars right
+  console.log('Library stars that are wrong are put right:');
+  const secs = ago => ({ seconds: Math.round(Date.now() / 1000) - ago, nanoseconds: 0 });
+  const starSeed = (b, ago) => { const d = JSON.parse(JSON.stringify(sc)); d['libraryStats/ratings'] = { b, last: 'p20~sc1', at: secs(ago === undefined ? 900 : ago) }; return d; };
+  const seenReads = x => ev(x, () => { const r = Store.stats().reads.by; return { reviews: r.bookReviews || 0, stats: r.libraryStats || 0 }; });
+  const starWrites = x => ev(x, () => window.__fake.writes.filter(w => w.some(p => /libraryStats\/ratings$/.test(p))).length);
+  const right = '{"s":13,"c":3}';   // sc1: Clare 5, David 4, Kavi 4; Sam's is hidden
+  s = await session('tim.jacobs@example.com', starSeed({ sc1: { s: 500, c: 10 }, sc2: { s: 9, c: 1 }, sc3: { s: 3, c: 2 } })); await quiet(s); await library(s);
+  rowText = await s.page.$eval('.lib-book[data-id="sc1"]', e => e.textContent);
+  check(/5\.0/.test(rowText) && !/50/.test(rowText) && /4\.0|5\.0/.test(await s.page.$eval('.lib-book[data-id="sc2"]', e => e.textContent)), 'a spoilt score never shows more than 5 stars');
+  check(await starWrites(s) === 0, '…and looking at the list writes nothing');
+  await openBook(s, 'sc1'); await s.settle(); let rs = await ratings(s);
+  check(JSON.stringify(rs.sc1) === right && (await s.docsNow())['libraryStats/ratings'].last === 'fix~sc1', 'a member opens an item whose stars are wrong: they are put right from its reviews (a hidden one never counts)');
+  check(JSON.stringify(rs.sc2) === '{"s":9,"c":1}' && JSON.stringify(rs.sc3) === '{"s":3,"c":2}' && await starWrites(s) === 1, '…that item only, in one write');
+  check(await ev(s, () => Library.rating(Store.libraryStats().ratings, 'sc1').avg) === 4.3, '…and the screens have the right average');
+  await ev(s, () => Store.reviewsFor('sc1', true)); await ev(s, () => Store.reviewsFor('sc1', true)); await s.settle();
+  check(await starWrites(s) === 1, '…looking again writes nothing more');
+  await finish(s);
+
+  s = await session('tim.jacobs@example.com', starSeed({ sc1: { s: 13, c: 3 }, sc2: { s: 4, c: 1 } })); await quiet(s); await library(s);
+  let was = await seenReads(s); await openBook(s, 'sc1'); await s.settle(); let nowR = await seenReads(s);
+  check(nowR.reviews - was.reviews === 3 && nowR.stats === was.stats && await starWrites(s) === 0, 'when they agree nothing is written, and opening an item’s reviews costs one read for each review, as before (' + (nowR.reviews - was.reviews) + ' and ' + (nowR.stats - was.stats) + ')');
+  await finish(s);
+
+  // Left alone: changed in the last 2 minutes, changed since this phone looked, 50 reviews or more, "View as", a refusal
+  const asIs = '{"s":9,"c":9}';
+  s = await session('tim.jacobs@example.com', starSeed({ sc1: { s: 9, c: 9 } }, 30)); await library(s);
+  await ev(s, () => Store.reviewsFor('sc1')); await s.settle();
+  check(JSON.stringify((await ratings(s)).sc1) === asIs && await starWrites(s) === 0, 'a score changed in the last 2 minutes is left alone');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', starSeed({ sc1: { s: 9, c: 9 } })); await library(s);
+  await ev(s, at => { window.__fake.docs['libraryStats/ratings'].at = at; return Store.reviewsFor('sc1'); }, secs(300)); await s.settle();
+  check(JSON.stringify((await ratings(s)).sc1) === asIs && await starWrites(s) === 0, '…and so is one that changed after this phone last heard of it');
+  await finish(s);
+  const many = starSeed({ sc3: { s: 9, c: 9 }, sc2: { s: 9, c: 9 } });
+  for (let i = 0; i < 50; i++) { many['bookReviews/pm' + i + '~sc3'] = Object.assign({}, sc['bookReviews/p20~sc1'], { bookId: 'sc3', personId: 'pm' + i, name: 'Made Up' + i }); if (i < 48) many['bookReviews/pm' + i + '~sc2'] = Object.assign({}, many['bookReviews/pm' + i + '~sc3'], { bookId: 'sc2' }); }
+  s = await session('tim.jacobs@example.com', many); await library(s);
+  await ev(s, () => Store.reviewsFor('sc3')); await s.settle();
+  check(JSON.stringify((await ratings(s)).sc3) === asIs && await starWrites(s) === 0, '…and one with 50 reviews or more, as they may not all have come');
+  await ev(s, () => Store.reviewsFor('sc2')); await s.settle();
+  check(JSON.stringify((await ratings(s)).sc2) === '{"s":196,"c":49}', '…while 49 are all of them');
+  await finish(s);
+  s = await session('linda.pillay@example.com', starSeed({ sc1: { s: 9, c: 9 } })); await library(s);
+  await ev(s, () => { Store.preview('member'); }); await s.page.waitForFunction(() => Store.preview() === 'member' && Store.needed('books') && Library.rating(Store.libraryStats().ratings, 'sc1').count === 9);
+  const viewed = await ev(s, () => Store.reviewsFor('sc1').then(l => l.length)); await s.settle();
+  check(viewed === 3 && JSON.stringify((await ratings(s)).sc1) === asIs && await starWrites(s) === 0, '“View as” shows the reviews and puts nothing right');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', starSeed({ sc1: { s: 9, c: 9 } })); await quiet(s); await library(s);
+  await ev(s, () => { window.__fake.failWrite = /libraryStats\/ratings/; }); await openBook(s, 'sc1'); await s.settle();
+  check(/Clare Jacobs/.test(await s.page.$eval('#rv-box', e => e.textContent)) && !(await s.page.$('.toast.err, .toast.bad')) && !/could not|couldn’t/i.test(await s.page.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join())), 'a repair that is refused is quiet: the reviews show as usual');
+  await finish(s);
+
+  // A librarian's phone holds hidden reviews too: they don't count, and a score that was wiped comes back
+  s = await session('megan.smith@example.com', starSeed({ sc1: { s: 17, c: 4 }, sc2: { s: 4, c: 1 } })); await library(s);
+  await ev(s, () => Store.reviewsFor('sc1')); await s.settle(); rs = await ratings(s);
+  check(JSON.stringify(rs.sc1) === right && JSON.stringify(rs.sc2) === '{"s":4,"c":1}', 'a librarian’s phone puts right a score that counted a hidden review');
+  await finish(s);
+  const wiped = starSeed({}); delete wiped['libraryStats/ratings'];
+  s = await session('megan.smith@example.com', wiped); await library(s);
+  await ev(s, () => Store.reviewsFor('sc1')); await s.settle();
+  check(JSON.stringify(await ratings(s)) === '{"sc1":' + right + '}', '…and makes the record again when it isn’t there');
+  await finish(s);
   /* ---------- The whole church: one document the church shares with everyone who signs in (16 Dec 2026) ---------- */
   console.log('Archives: a document shared with the whole church:');
   const wcSeed = on(seedDocs());

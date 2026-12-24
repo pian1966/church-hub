@@ -163,6 +163,38 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   check(!!full && full.full && full.dropped === 1 && !entriesOf(d2, 'xb004').length && !!d2['libraryStats/out'].full, 'the full check drops the entry of a book deleted behind the app’s back');
   await finish(s);
 
+  // The full check also adds up every item's stars again (library-stars-simpler): the database doesn't prove the averages
+  console.log('Library on a few pages – the full check recounts the stars:');
+  const starDocs = JSON.parse(JSON.stringify(d2)), secs = n => ({ seconds: Math.round(Date.now() / 1000) - n, nanoseconds: 0 });
+  const rev = (pid, bid, stars, hidden) => { starDocs['bookReviews/' + pid + '~' + bid] = { bookId: bid, personId: pid, name: 'Made Up', stars, text: 'A good read', agreed: true, notice: 1, hidden: !!hidden, at: secs(9000) }; };
+  rev('p15', 'xb010', 4); rev('p18', 'xb010', 5); rev('p19', 'xb010', 1, true); rev('p15', 'xb011', 3); rev('p18', 'xb013', 2);
+  starDocs['libraryStats/ratings'] = { b: { xb010: { s: 50, c: 10 }, xb012: { s: 5, c: 1 }, xb013: { s: 2, c: 1 } }, last: 'p15~xb010', at: secs(900) };   // xb010 wrong, xb011 wiped, xb012 with no review, xb013 right
+  const recounts = docs => Object.values(docs).filter(a => a && /^Checked the Library catalogue/.test(a.action || '')).map(a => a.action);
+  const was0 = recounts(starDocs).length, RIGHT = '{"xb010":{"s":9,"c":2},"xb012":{"s":0,"c":0},"xb013":{"s":2,"c":1},"xb011":{"s":3,"c":1}}';
+  const starsOf = async x => JSON.stringify((await x.docsNow())['libraryStats/ratings'].b);
+  s = await session(LIBRARIAN, starDocs); await open(s); await s.page.waitForTimeout(1800); await s.settle();
+  check(await starsOf(s) === JSON.stringify(starDocs['libraryStats/ratings'].b) && !(await reads(s)).by.bookReviews, 'the quick check, when a librarian opens the Library, reads no reviews and leaves the stars');
+  let sr = (await reads(s)).by, f1 = await ev(s, () => Store.libraryCatalogueCheck(true)); await s.settle(); let sd = await s.docsNow(), sr2 = (await reads(s)).by;
+  check(f1.stars === 3 && await starsOf(s) === RIGHT, 'the full check puts right every item whose stars differ: one nobody opened, one that was wiped, one with no reviews left');
+  check(recounts(sd).length === was0 + 1 && / 3 star ratings put right$/.test(recounts(sd).pop()), '…and the audit log says how many (a count only, no names)');
+  check(sr2.bookReviews === 4, '…for one read for each review that isn’t hidden (' + sr2.bookReviews + ')');
+  f1 = await ev(s, () => Store.libraryCatalogueCheck(true)); await s.settle(); sd = await s.docsNow();
+  check(f1.stars === 0 && recounts(sd).length === was0 + 1 && await starsOf(s) === RIGHT, 'checked again: nothing to put right, and nothing in the audit log');
+  await finish(s);
+  s = await session(LIBRARIAN, starDocs); await open(s); await s.page.waitForTimeout(1800); await s.settle();
+  await ev(s, () => {   // someone rates an item just after the first one is put right
+    const F = window.__fake; let once = false;
+    F.afterApply = ops => { if (once || !ops.some(o => o.path === 'libraryStats/ratings')) return; once = true; const r = F.docs['libraryStats/ratings']; r.b.xb020 = { s: 5, c: 1 }; r.last = 'p20~xb020'; };
+  });
+  f1 = await ev(s, () => Store.libraryCatalogueCheck(true)); await s.settle();
+  check(f1.stars === 1 && JSON.stringify((await s.docsNow())['libraryStats/ratings'].b.xb020) === '{"s":5,"c":1}', 'someone rates an item in the middle: the recount stops there and touches nothing of theirs');
+  await finish(s);
+  s = await session(LIBRARIAN, starDocs); await open(s); await s.page.waitForTimeout(1800); await s.settle();
+  const fullBefore = (await s.docsNow())['libraryStats/out'].at.seconds;
+  await ev(s, () => { window.__fake.failWrite = /libraryStats\/ratings/; }); f1 = await ev(s, () => Store.libraryCatalogueCheck(true)); await s.settle();
+  check(!!f1 && f1.stars === 0 && (await s.docsNow())['libraryStats/out'].at.seconds > fullBefore, 'a recount that fails doesn’t stop the rest of the check');
+  await finish(s);
+
   console.log('Library on a few pages – switched off, and on again:');
   s = await session(ADMIN, d2); await open(s);
   await ev(s, () => Store.libraryPagesOff()); await s.settle(); let d3 = await s.docsNow();

@@ -364,12 +364,11 @@
   function librarian(c) { return is(c, ['admin']) || (is(c, ANY) && meIn(c, (docs['settings/church'] || {}).librarianIds || [])); }
   /* The Library's reviews (firestore.rules bookReviews: the same names) */
   function isMap(v) { return !!v && typeof v === 'object' && !Array.isArray(v) && !v.__serverTs; }
-  function rVal(r) { return r && r.hidden === false ? r.stars : 0; }
-  function rOne(r) { return r && r.hidden === false ? 1 : 0; }
   function seesNames(c) { var on = (docs['settings/church'] || {}).attendeeCan; return !attendee(c) || (Array.isArray(on) ? on : ['names', 'write']).indexOf('names') >= 0; }
-  function reviewMoved(bid, before, after, afterDocs) {
-    var was = ((docs['libraryStats/ratings'] || {}).b || {})[bid] || {}, now = (((afterDocs || {})['libraryStats/ratings'] || {}).b || {})[bid] || {};
-    return (now.s || 0) === (was.s || 0) + rVal(after) - rVal(before) && (now.c || 0) === (was.c || 0) + rOne(after) - rOne(before);
+  /** firestore.rules okStars: one item's score, the item named in `last` (personId~bookId), exactly s and c, two whole numbers. */
+  function okStars(b, a) {
+    var bid = typeof a.last === 'string' ? a.last.split('~')[1] : undefined, x = bid !== undefined && isMap(a.b) ? a.b[bid] : null;
+    return isMap(x) && onlyChanges((b || {}).b || {}, a.b, [bid]) && Object.keys(x).length === 2 && Number.isInteger(x.s) && Number.isInteger(x.c);
   }
   function okWriter(pid, name) {
     var p = docs['people/' + pid], first = p.preferredName ? p.preferredName : (p.firstName || '');   // a missing person fails
@@ -1470,10 +1469,8 @@
       } },
     libraryPolicy: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (librarian(c) || keeper(c)) && (op === 'delete' || (id === 'policy' && onlyKeys(a, ['text', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },
-    // The Library's reviews and scores (firestore.rules bookReviews, libraryStats): a review and its item's score move together,
-    // checked from both sides – the review's change must move the score by exactly what it is worth (moved), and the score moves only
-    // with the one review named in `last` (rateMove). A review that isn't there is null here; the rules pass {} with a false
-    // hasBefore / hasAfter beside it (the console refuses a bare null) - the same decision.
+    // The Library's reviews and scores (firestore.rules bookReviews, libraryStats): who may post, change, hide, show, delete and read a
+    // review. The score is kept right by the apps, not proved here: a write changes one item's score, to two whole numbers (okStars).
     bookReviews: {
       read: function (c, id, d) {
         if (d === undefined) return is(c, ANY) && isMe(c, String(id).split('~')[0]);   // "have I reviewed this yet?" before it exists
@@ -1489,15 +1486,13 @@
         var ts = function (v) { return !!v && v.__serverTs === true; };
         if (op === 'create') return is(c, ANY) && isMe(c, a.personId) && okReview(id, a) && a.hidden === false
           && ['hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'].every(function (k) { return !(k in a); }) && ts(a.at)
-          && okWriter(a.personId, a.name) && !docs['books/' + a.bookId].removed && reviewMoved(a.bookId, null, a, after);
-        if (op === 'delete') return ((mine(c, b.personId) && (b.hidden === false || !after['books/' + b.bookId])) || librarian(c) || (may(c, 'people') && goneOrLeft(b.personId)))
-          && (!after['books/' + b.bookId] || reviewMoved(b.bookId, b, null, after));
+          && okWriter(a.personId, a.name) && !docs['books/' + a.bookId].removed;
+        if (op === 'delete') return (mine(c, b.personId) && (b.hidden === false || !after['books/' + b.bookId])) || librarian(c) || (may(c, 'people') && goneOrLeft(b.personId));
         if (mine(c, b.personId) && okReview(id, a) && onlyChanges(b, a, ['stars', 'text', 'name', 'notice', 'at', 'former']) && !('former' in a)
-          && ts(a.at) && okWriter(b.personId, a.name) && reviewMoved(b.bookId, b, a, after)) return true;
+          && ts(a.at) && okWriter(b.personId, a.name)) return true;
         if (librarian(c) && onlyChanges(b, a, ['hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy']) && typeof a.hidden === 'boolean'
           && (a.hidden ? isMe(c, a.hiddenBy || '') && ts(a.hiddenAt) && typeof (a.hiddenWhy || '') === 'string' && (a.hiddenWhy || '').length <= 200
-            : ['hiddenBy', 'hiddenAt', 'hiddenWhy'].every(function (k) { return !(k in a); }))
-          && reviewMoved(b.bookId, b, a, after)) return true;
+            : ['hiddenBy', 'hiddenAt', 'hiddenWhy'].every(function (k) { return !(k in a); }))) return true;
         return may(c, 'people') && goneOrLeft(b.personId) && onlyChanges(b, a, ['name', 'former']) && a.name === '' && a.former === true;
       } },
     libraryStats: { read: function (c) { return is(c, ANY); },
@@ -1515,12 +1510,7 @@
         }
         if (id === 'borrows') return librarian(c) && onlyKeys(a, ['n', 'since', 'updatedAt']) && isMap(a.n || {})
           && typeof (a.since || '') === 'string' && (a.since || '').length <= 10 && typeof (a.updatedAt || '') === 'string' && (a.updatedAt || '').length <= 40;
-        if (id !== 'ratings' || !is(c, ANY) || !onlyKeys(a, ['b', 'last', 'at']) || typeof a.last !== 'string' || !(a.at && a.at.__serverTs) || !isMap(a.b)) return false;
-        var r0 = docs['bookReviews/' + a.last] || null, r1 = after['bookReviews/' + a.last] || null;
-        if (!r0 && !r1) return false;
-        var bid = (r1 || r0).bookId, prev = (b || {}).b || {}, next = a.b, p = prev[bid] || {}, n = next[bid] || {};
-        return JSON.stringify(r0) !== JSON.stringify(r1) && onlyChanges(prev, next, [bid]) && onlyKeys(n, ['s', 'c'])
-          && (n.s || 0) === (p.s || 0) + rVal(r1) - rVal(r0) && (n.c || 0) === (p.c || 0) + rOne(r1) - rOne(r0) && (n.c || 0) >= 0 && (n.s || 0) >= 0;
+        return id === 'ratings' && is(c, ANY) && onlyKeys(a, ['b', 'last', 'at']) && !!a.at && a.at.__serverTs === true && okStars(b, a);
       } },
     partnerInfo: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (may(c, 'settings') || rector(c)) && (op === 'delete' || (id === 'requirements' && onlyKeys(a, ['text', 'link', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.link || '') === 'string' && (a.link || '').length <= 500 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },

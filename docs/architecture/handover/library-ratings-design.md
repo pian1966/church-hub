@@ -242,6 +242,15 @@ Everyone else sees only "Borrowed n times".
 
 ## 6. Security rules – sketch
 
+> **Changed 24 Dec 2026 (thread `library-stars-simpler`): the proof of the averages has been taken out,** by the owner's decision, to
+> make room in the rules (design: the project document `claude/library-room-and-lock-design-fable.md`, sections 2 to 5). Everything about
+> who may post, change, hide, show, delete and read a review stays as below. Gone: `moved` and `rateMove` with their helpers, "How the two
+> halves lock together", and the promise under "They **can** guarantee" that `s` and `c` are exactly the sum and number of the reviews.
+> In their place (`okStars`): one write may change one item's score, the item named in `last` (`personId~bookId`, or `fix~bookId` for a
+> repair), to exactly two whole numbers, with the server's time and nothing else in the record. The apps keep the sum right: a review and
+> its score are still saved together, the phone that opens an item's reviews puts a wrong score right (`Live.scoreFix`), and the full
+> catalogue check recounts every item (`scoresRecount`). So there is now a repair door, and a score changed by hand mends itself.
+
 For Opus to finish and test; the emulator is the judge. Plain keyboard characters only. Helper functions go **inside** the two
 `match` blocks (the file has 125 top-level functions; Firebase refuses too many and `tests/access.test.js` counts them).
 At most 10 `let` lines in a function, and at most 10 document look-ups per write (20 per transaction) – count them.

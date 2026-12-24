@@ -15,8 +15,8 @@
  *   5. none                           → not live (later: the landing screen, task 014).
  *
  * The connection values are not passwords (see js/firebase-config.js). This is the only file that reads or writes the
- * church_hub_church:, church_hub_current and church_hub_keys_owner keys, and it names what js/store.js keeps per church (key). Pure functions take the address's search part and a storage object,
- * so tests/church.test.js runs them in Node.
+ * church_hub_church:, church_hub_current, church_hub_keys_owner and church_hub_old_seen keys, and it names what js/store.js keeps per
+ * church (key). Pure functions take the address's search part and a storage object, so tests/church.test.js runs them in Node.
  */
 (function (root) {
   'use strict';
@@ -53,9 +53,17 @@
     return usable(cfg) && cfg.projectId === projectId ? cfg : null;
   }
 
-  /** Remember a church's connection on this device and make it this device's church. */
-  function save(storage, projectId, config) {
+  /**
+   * Remember a church's connection on this device and make it this device's church. False = nothing was saved.
+   * Refused while names from before key() are on the device and it is not written down whose they are (oldKeysOwner: a full device
+   * could not keep it): a later opening would then take them for the church saved here. The next opening tries to write it again.
+   * builtIn: the built-in connection's project id, when the page knows it (the browser fills it in, below). '@built-in' then becomes
+   * that id, so that later pages, which no longer see the built-in connection, still know exactly whose the old names are.
+   */
+  function save(storage, projectId, config, builtIn) {
     if (!validId(projectId) || !usable(config) || config.projectId !== projectId) return false;
+    if (hasOldNames(storage) && !get(storage, OWNER)) return false;
+    if (validId(builtIn) && get(storage, OWNER) === BUILT_IN) set(storage, OWNER, builtIn);
     set(storage, PREFIX + projectId, JSON.stringify(config));
     set(storage, CURRENT, projectId);
     return true;
@@ -139,9 +147,25 @@
     if (!rest || first === 'demo') return false;
     return !(validId(first) && rest.length > first.length + 1);   // '<projectId>:…' is already a church's name
   }
+  /** Every name on the device ([] when the storage is closed). Listed first, so that names can be removed while going through them. */
+  function allNames(storage) {
+    var out = [];
+    try { for (var i = 0; storage && i < storage.length; i++) { var k = storage.key(i); if (k) out.push(k); } } catch (e) { return []; }
+    return out;
+  }
+  /** Which of PER_CHURCH an old name is, or undefined when it isn't one. */
+  function oldBase(k) { return PER_CHURCH.filter(function (b) { return oldName(k, b); })[0]; }
+  function oldNames(storage) { return allNames(storage).filter(oldBase); }
+  /** Are names from before key() (no church in them) still on the device? */
+  function hasOldNames(storage) { return oldNames(storage).length > 0; }
+  /** Remove these names; returns how many are really gone. */
+  function drop(storage, names) {
+    return names.filter(function (k) { del(storage, k); return get(storage, k) === null; }).length;
+  }
   /**
    * Whose are the old names? Decided once, the first time this version opens on the device, from the church this device was on
-   * before that page (church_hub_current then), or the built-in church when it had never chosen one. Kept, never changed.
+   * before that page (church_hub_current then), or the built-in church when it had never chosen one. Kept, never given to another
+   * church (save() only writes the built-in church's own id in place of '@built-in').
    */
   function oldKeysOwner(storage, before) {
     var was = get(storage, OWNER);
@@ -174,11 +198,9 @@
    */
   function moveOldKeys(storage, projectId, page, owner) {
     if (!storage || !validId(projectId) || !ownsOldKeys(owner === undefined ? get(storage, OWNER) : owner, page, projectId)) return 0;
-    var names = [];
-    try { for (var i = 0; i < storage.length; i++) { var k = storage.key(i); if (k) names.push(k); } } catch (e) { return 0; }
     var moved = 0;
-    names.forEach(function (k) {
-      var base = PER_CHURCH.filter(function (b) { return oldName(k, b); })[0];
+    allNames(storage).forEach(function (k) {
+      var base = oldBase(k);
       if (!base) return;
       var value = get(storage, k); if (value === null) return;
       var to = base.charAt(base.length - 1) === ':' ? key(base, projectId) + k.slice(base.length) : key(base, projectId);
@@ -189,8 +211,83 @@
     return moved;
   }
 
+  /* ---------- old names whose church is never opened again ----------
+   * moveOldKeys leaves them for their own church. If that church is never opened again, they would stay for ever, with people's
+   * details in them. So the wait is counted, and after more than 56 days they are removed (clearWaited).
+   * THEY CAN HOLD CHANGES THAT WERE NEVER SENT (church_hub_waiting:): removing them loses those changes for good.
+   * So the count can only be too long, never too short, whatever the device's clock does:
+   *   - only days between two openings on another church's page count, and one gap counts for 7 days at most. A clock that jumps
+   *     from 2020 to today, or years ahead, adds a week, not 56 days;
+   *   - a clock that goes back a day or more starts the count again, and so does any difference in the waiting changes;
+   *   - so does a page that is, or may be, their own church's;
+   *   - nothing is counted while the note can't be written (a full device, a private window). */
+  var OLD_SEEN = 'church_hub_old_seen', DAY = 864e5, WAIT_DAYS = 56, GAP_DAYS = 7;
+
+  /** A short mark of the old waiting changes: another mark = something was added or sent. */
+  function waitingMark(storage) {
+    var text = oldNames(storage).filter(function (k) { return oldBase(k) === 'church_hub_waiting:'; }).sort()
+      .map(function (k) { return k + '=' + get(storage, k); }).join('\n'), h = 5381;
+    for (var i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    return text.length + '.' + h.toString(36);
+  }
+  /** Does this page certainly talk to another church than the old names' own? Only a saved church's page can say so: on the built-in
+   *  connection its id isn't known here, and '@built-in' names may be the saved church's own (save() writes the id when it can). */
+  function anotherChurch(storage, page) {
+    var owner = get(storage, OWNER);
+    return !!(page && page.mode === 'live' && page.config && page.from !== 'built-in' && validId(page.projectId) && validId(owner) && owner !== page.projectId);
+  }
+  /**
+   * Count how long old names have waited for a church this device no longer opens, and remove them once that is more than 56 days.
+   * Run at every opening, with page: the resolve() answer and now: the time in milliseconds. Returns how many names were removed.
+   */
+  function clearWaited(storage, page, now) {
+    if (!page || page.mode === 'demo' || !(now > 0)) return 0;   // the demo says nothing about which church this device uses
+    var text = get(storage, OLD_SEEN), note = null;
+    if (!anotherChurch(storage, page) || !hasOldNames(storage)) { if (text !== null) del(storage, OLD_SEEN); return 0; }
+    try { note = JSON.parse(text || 'null'); } catch (e) { note = null; }
+    var mark = waitingMark(storage), fine = note && note.first > 0 && note.last >= note.first && note.days >= 0 && note.mark === mark;
+    if (!fine || now <= note.last - DAY) { set(storage, OLD_SEEN, JSON.stringify({ first: now, last: now, days: 0, mark: mark })); return 0; }
+    var gap = (now - note.last) / DAY;
+    if (gap < 1) return 0;                                       // opened again the same day: counted at the next one
+    var next = JSON.stringify({ first: note.first, last: now, days: note.days + Math.min(gap, GAP_DAYS), mark: mark });
+    set(storage, OLD_SEEN, next);
+    if (get(storage, OLD_SEEN) !== next || JSON.parse(next).days <= WAIT_DAYS) return 0;
+    return clearOld(storage);
+  }
+  /**
+   * Remove every name from before key() at once, whichever church they belong to; returns how many. For a sign-out (js/store.js).
+   * Changes in them that were never sent are lost: the caller decides that this is right. The demo's names, names that carry a
+   * church, and names for the whole device stay.
+   */
+  function clearOld(storage) {
+    var n = drop(storage, oldNames(storage));
+    if (!hasOldNames(storage) && get(storage, OLD_SEEN) !== null) del(storage, OLD_SEEN);
+    return n;
+  }
+
+  /* ---------- the other churches' names (a shared or public computer) ---------- */
+  /** The church in a name made by key(), or '' (an old name, the demo's, or one for the whole device). */
+  function churchIn(k) {
+    for (var i = 0; i < PER_CHURCH.length; i++) {
+      var base = PER_CHURCH[i], list = base.charAt(base.length - 1) === ':';
+      if (k.indexOf(list ? base : base + ':') !== 0) continue;
+      var rest = k.slice(list ? base.length : base.length + 1), id = list ? rest.split(':')[0] : rest;
+      if (validId(id) && (!list || rest.length > id.length)) return id;
+    }
+    return '';
+  }
+  /** The names kept on this device for every church but this one. No valid projectId → none, so this church's can't be among them.
+   *  Not in the list: the saved connections (forget) and old names (clearOld). */
+  function others(storage, projectId) {
+    if (!validId(projectId)) return [];
+    return allNames(storage).filter(function (k) { var id = churchIn(k); return !!id && id !== projectId; });
+  }
+  /** Remove them, waiting changes included; returns how many. */
+  function wipeOthers(storage, projectId) { return drop(storage, others(storage, projectId)); }
+
   var Church = { resolve: resolve, save: save, forget: forget, current: current, remembered: remembered, link: link, validId: validId, param: param,
-    key: key, PER_CHURCH: PER_CHURCH, oldKeysOwner: oldKeysOwner, ownsOldKeys: ownsOldKeys, moveOldKeys: moveOldKeys, joinWaiting: joinWaiting };
+    key: key, PER_CHURCH: PER_CHURCH, oldKeysOwner: oldKeysOwner, ownsOldKeys: ownsOldKeys, moveOldKeys: moveOldKeys, joinWaiting: joinWaiting,
+    hasOldNames: hasOldNames, clearWaited: clearWaited, clearOld: clearOld, others: others, wipeOthers: wipeOthers };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = Church; return; }
   root.Church = Church;
@@ -201,6 +298,13 @@
   oldKeysOwner(store, get(store, CURRENT));   // before resolve() changes this device's church: whose the old names are (js/store.js moves them)
   var r = resolve(root.location ? root.location.search : '', store, null);
   root.CHURCH_HUB_CHURCH = r;
+  clearWaited(store, r, Date.now());   // old names whose church this device no longer opens (nothing to do on the built-in church's page)
+  /* A church saved from this page: when church.js chose no saved church, js/firebase-config.js gave the built-in connection
+   * (so a page must never put another church's connection in CHURCH_HUB_FIREBASE before it saves that church: save, then open it again). */
+  Church.save = function (storage, projectId, config, builtIn) {
+    var own = r.mode === 'live' && r.config ? null : root.CHURCH_HUB_FIREBASE;
+    return save(storage, projectId, config, builtIn || (own && own.projectId));
+  };
   if (r.mode === 'live' && r.config) root.CHURCH_HUB_FIREBASE = r.config;
   else if (r.mode === 'pending') root.CHURCH_HUB_PENDING = r.projectId;
 })(typeof window !== 'undefined' ? window : this);

@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "admin"
+  ],
+  "app": "people",
+  "btn": [
+    "People",
+    "Membership renewal",
+    "Send the reminder"
+  ],
+  "text": {
+    "en": "Ask Church Partners to renew once a year: <b>People</b>, <b>Membership renewal</b>, <b>Send the reminder</b>.",
+    "af": "Vra Kerkvennote een keer per jaar om te hernu: <b>Mense</b>, <b>Hernuwing van lidmaatskap</b>, <b>Stuur die herinnering</b>.",
+    "zu": "Cela amaLungu Ebandla ukuthi avuselele kanye ngonyaka: <b>Abantu</b>, <b>Ukuvuselelwa kobulungu</b>, <b>Thumela isikhumbuzi</b>.",
+    "xh": "Cela amaLungu eBandla ukuba ahlaziye kanye ngonyaka: <b>Abantu</b>, <b>Uhlaziyo lobulungu</b>, <b>Thumela isikhumbuzo</b>.",
+    "st": "Kopa Balekane ba Kereke ho nchafatsa hang ka selemo: <b>Batho</b>, <b>Nchafatso ya botho</b>, <b>Romela kgopotso</b>."
+  }
+}

@@ -46,16 +46,34 @@
   function eraseBtn(p) { return '<button class="btn small" data-act="privacy:erase" data-id="' + p.id + '">' + (p.category === 'Deleted' ? T('Run the deletion again') : T('Delete their information')) + '</button>'; }
   function adminDeletes() { return T('Only an Administrator can delete their information: ask one to do it here.'); }
 
+  /** Asked in the app (Me → My information, js/my-privacy.js) and not logged yet. */
+  function askedInApp() { return MyPrivacy.all().filter(function (c) { return c.status === 'waiting'; }); }
+  function askedBlock() {
+    var list = askedInApp(); if (!list.length) return '';
+    return '<section class="block" id="pv-asked"><h2>' + T('Asked in the app') + '</h2><p class="muted">' + T('They asked for their information to be deleted. Nothing has been deleted. Log the request, then speak to them.') + '</p><div class="list">' + list.map(function (c) {
+      var p = S.get('people', c.personId), due = MyPrivacy.dueOf(c);
+      return '<div class="item" style="align-items:flex-start;flex-wrap:wrap;gap:8px"><span class="grow" style="min-width:220px"><b>' + esc(H.name(p)) + '</b><small>' + esc(T('Asked on {date}', { date: H.fmt(MyPrivacy.dayOf(c), true) })) + ' · ' + esc(T('respond by {date}', { date: H.fmt(due, true) })) + '</small>' +
+        (c.note ? '<small style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(c.note) + '</small>' : '') + '</span>' + (due < H.today() ? '<span class="tag bad">' + T('Overdue') + '</span>' : '') +
+        '<button class="btn small" data-act="privacy:logasked" data-id="' + esc(c.id) + '">' + T('Log this request') + '</button></div>';
+    }).join('') + '</div></section>';
+  }
+  /** A logged request that was asked in the app and has been withdrawn there since. `asked` is when they asked, so that asking again is a new
+   *  request. Only said by someone who can read those requests, and never once the deletion has run (it takes the request with it). */
+  function withdrawn(d, p) {
+    if (!d.asked || d.status === 'Done' || !p || p.category === 'Deleted' || S.preview() || !H.can('people.changes')) return false;
+    return !MyPrivacy.all().some(function (c) { return c.personId === d.personId && c.createdAt === d.asked; });
+  }
+
   function renderRequests() {
     var list = S.list('dsr').slice().sort(function (a, b) { return a.received < b.received ? 1 : -1; });
-    return head() + tabs('requests') + '<div class="row" style="margin-bottom:12px"><p class="muted grow" style="margin:0">' + T('When someone asks to see, correct or delete their information, or objects to how it’s used.') + '</p><button class="btn primary" data-act="privacy:newreq">' + H.icon(H.ICON.plus, 18) + T('Log a request') + '</button></div>' +
+    return head() + tabs('requests') + '<div class="row" style="margin-bottom:12px"><p class="muted grow" style="margin:0">' + T('When someone asks to see, correct or delete their information, or objects to how it’s used.') + '</p><button class="btn primary" data-act="privacy:newreq">' + H.icon(H.ICON.plus, 18) + T('Log a request') + '</button></div>' + askedBlock() +
       (list.length ? '<div class="list">' + list.map(function (d) {
-        var p = S.get('people', d.personId), late = d.status !== 'Done' && d.due < H.today();
+        var p = S.get('people', d.personId), late = d.status !== 'Done' && d.due < H.today(), back = withdrawn(d, p);
         return '<div class="item" style="align-items:flex-start;flex-wrap:wrap;gap:8px"><span class="grow" style="min-width:220px"><b>' + esc(H.name(p) || T('Deleted person')) + ' · ' + esc(T(d.kind)) + '</b><small>' + esc(T('Received {date}', { date: H.fmt(d.received, true) })) + ' · ' + esc(T('respond by {date}', { date: H.fmt(d.due, true) })) + (d.notes ? ' · ' + esc(d.notes) : '') + '</small></span>' +
           '<span class="tag ' + (d.status === 'Done' ? 'ok' : late ? 'bad' : 'warn') + '">' + T(d.status === 'Done' ? 'Done' : late ? 'Overdue' : 'Open') + '</span>' +
           (d.status !== 'Done' ? '<span class="btns">' + (p && /^Access/.test(d.kind) ? '<button class="btn small" data-act="privacy:export" data-id="' + p.id + '">' + H.icon(H.ICON.download, 16) + T('Export their data') + '</button>' : '') +
-            (p && S.isAdmin() && /^Deletion/.test(d.kind) ? eraseBtn(p) : '') +
-            '<button class="btn small ok" data-act="privacy:done" data-id="' + d.id + '">' + T('Mark done') + '</button></span>' : '') + (p && d.status !== 'Done' && /^Deletion/.test(d.kind) ? S.isAdmin() ? thinkFirst(p) : p.category === 'Deleted' ? '' : '<p class="small muted pv-who" style="flex-basis:100%;margin:0">' + esc(adminDeletes()) + '</p>' : '') + '</div>';
+            (p && !back && S.isAdmin() && /^Deletion/.test(d.kind) ? eraseBtn(p) : '') +
+            '<button class="btn small ok" data-act="privacy:done" data-id="' + d.id + '">' + T('Mark done') + '</button></span>' : '') + (back ? '<p class="small pv-back" style="flex-basis:100%;margin:0;color:var(--warn)">' + T('They have withdrawn this request in the app, so don’t delete anything. Mark it as done.') + '</p>' : p && d.status !== 'Done' && /^Deletion/.test(d.kind) ? S.isAdmin() ? thinkFirst(p) : p.category === 'Deleted' ? '' : '<p class="small muted pv-who" style="flex-basis:100%;margin:0">' + esc(adminDeletes()) + '</p>' : '') + '</div>';
       }).join('') + '</div>' : '<p class="empty">' + T('No requests logged.') + '</p>');
   }
 
@@ -268,6 +286,7 @@
       });
       S.find('remindPrefs', function (r) { return r.id === p.id; }).forEach(function (r) { S.remove('remindPrefs', r.id); });   // how they wanted roster reminders (the robot's copy goes in Store.purge)
       S.find('detailChanges', function (c) { return c.personId === p.id; }).forEach(function (c) { S.remove('detailChanges', c.id); });   // changes they asked for
+      S.find('dsr', function (d) { return d.personId === p.id && d.asked && d.notes; }).forEach(function (d) { S.put('dsr', Object.assign(copy(d), { notes: '' })); });   // the request stays (the date, the kind, done), without what they wrote on Me
       S.find('wordIdeas', function (w) { return w.personId === p.id; }).forEach(function (w) { S.remove('wordIdeas', w.id); });   // translation suggestions
       S.find('partnerApps', function (a) { return a.personId === p.id; }).forEach(function (a) { S.remove('partnerApps', a.id); });   // partnership applications
       S.groupsWithout(p.id).then(noUndo);   // serving groups, and teams
@@ -354,7 +373,10 @@
     stat: function () { var c = checks().filter(function (x) { return !x[0]; }).length; return c ? TN('{n} thing to sort out', '{n} things to sort out', c) : T('All in order'); },
     todos: function () {
       var o = openRequests(); if (!H.can('privacy.manage')) return [];
-      return o.length ? [{ text: TN('{n} privacy request to answer', '{n} privacy requests to answer', o.length), href: '#/privacy/requests', tag: law().short }] : [];
+      var out = [], asked = askedInApp();
+      if (asked.length) out.push({ text: TN('{n} person asked for their information to be deleted', '{n} people asked for their information to be deleted', asked.length), href: '#/privacy/requests', tag: law().short, priority: true });   // the law sets a date, and Home shows only the first 8
+      if (o.length) out.push({ text: TN('{n} privacy request to answer', '{n} privacy requests to answer', o.length), href: '#/privacy/requests', tag: law().short });
+      return out;
     },
     render: function (p) {
       if (!H.can('privacy.manage')) return '<p class="empty">' + T('Only Administrators can open Privacy.') + '</p>';
@@ -390,7 +412,21 @@
         S.put('dsr', { personId: document.getElementById('rq-p').value, kind: document.getElementById('rq-k').value.split(' (')[0], received: d, due: addDays(d, law().days), status: 'Open', notes: document.getElementById('rq-n').value.trim() }, 'Logged a privacy request');
         H.closeModal(); H.render(); H.toast(T('Logged – respond by {date}', { date: H.fmt(addDays(d, law().days), true) }));
       },
-      done: function (el) { var d = S.get('dsr', el.dataset.id); d.status = 'Done'; d.doneAt = H.today(); S.put('dsr', d, 'Completed a privacy request'); H.render(); },
+      /** "Asked in the app" → the usual record, received on the day they asked. Its id comes from the request, so that two taps make one. */
+      logasked: function (el) {
+        var c = askedInApp().filter(function (x) { return x.id === el.dataset.id; })[0]; if (!c || !H.can('privacy.manage')) return;
+        if (S.preview() || S.offline() || S.quotaView()) { S.put('detailChanges', c); return; }   // nothing is saved now, and the Store says why
+        var id = c.id + '_' + String(c.createdAt || '').replace(/\D/g, ''), due = MyPrivacy.dueOf(c);
+        if (!S.get('dsr', id)) S.put('dsr', { id: id, personId: c.personId, kind: 'Deletion', received: MyPrivacy.dayOf(c), due: due, status: 'Open', notes: String(c.note || '').slice(0, 500), asked: c.createdAt || '' }, 'Logged a privacy request');
+        S.put('detailChanges', Object.assign(copy(c), { status: 'checked' }));   // the person reads "Received"
+        H.render(); H.toast(T('Logged – respond by {date}', { date: H.fmt(due, true) }));
+      },
+      done: function (el) {
+        var d = S.get('dsr', el.dataset.id); d.status = 'Done'; d.doneAt = H.today(); S.put('dsr', d, 'Completed a privacy request');
+        // Answered without a deletion: what they asked on Me is dealt with too, so that they can ask again
+        if (d.asked) MyPrivacy.all().forEach(function (c) { if (c.personId === d.personId && c.createdAt === d.asked) S.remove('detailChanges', c.id); });
+        H.render();
+      },
       export: function (el) { PeopleHelpers.exportPerson(S.get('people', el.dataset.id)); },
       erase: function (el) {
         if (!S.isAdmin()) { H.toast(adminDeletes(), true); return; }   // whatever brought them here

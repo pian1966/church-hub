@@ -59,7 +59,7 @@ For: Pastors, Roster coordinators, Administrators
 Also asked: Publish the order of service. Green light. Draft. Why can't the band see it? Tell people about a change.
 
 **Save** the plan, then tap **Send to the people serving**. Until then it is a draft, which no screen shows to anyone who may
-not plan. No email or phone message is sent: the people serving see it on their Home page, under **Me → Serving** and under **Service plan**,
+not plan. No email is sent: the people serving see it on their Home page, under **Me → Serving** and under **Service plan**,
 and those on the roster get a note in **Messages** from a week before. Everyone else sees
 **This Sunday** on Home, with the passage, the preacher and the song titles.
 

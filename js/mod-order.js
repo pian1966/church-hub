@@ -497,7 +497,7 @@
       send: function () {
         var s = draft && service(draft.id); if (!s || !sender()) return;
         dialog(T('Send to the people serving'), '<p>' + esc(T('Send the plan for {service} to the people serving?', { service: when(s) })) + '</p>' +
-          '<p class="hint">' + T('They can then see it, and it shows on Home. No message is sent.') + '</p>', cancelBtn() + '<button class="btn primary" data-act="order:sendyes">' + T('Send') + '</button>');
+          '<p class="hint">' + T('They can then see it, and it shows on Home and in Messages. No email is sent.') + '</p>', cancelBtn() + '<button class="btn primary" data-act="order:sendyes">' + T('Send') + '</button>');
       },
       sendyes: function () {
         var cur = draft && service(draft.id); H.closeModal();

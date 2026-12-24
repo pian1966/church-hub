@@ -7331,7 +7331,7 @@ I18n.add('st', {
     "A different one for a service": "E fapaneng bakeng sa tshebeletso",   // needs a fluent speaker
     "Plan each service, send it to the people serving, and print it": "Rera tshebeletso ka nngwe, o e romele ho ba sebeletsang, mme o e hatise",   // needs a fluent speaker
     "Send the plan for {service} to the people serving?": "O romele moralo wa {service} ho ba sebeletsang?",   // needs a fluent speaker
-    "They can then see it, and it shows on Home. No message is sent.": "Ba tla kgona ho o bona, mme o hlahe Lehae. Ha ho molaetsa o romelwang.",   // needs a fluent speaker
+    "They can then see it, and it shows on Home and in Messages. No email is sent.": "Ba tla kgona ho o bona, mme o hlahe Lehae le ho Melaetsa. Ha ho imeile e romelwang.",   // needs a fluent speaker
     "This replaces what is on the page. Nothing is saved until you tap Save.": "Sena se nkela sebaka se leqepheng. Ha ho letho le bolokwang ho fihlela o tobetsa Boloka.",   // needs a fluent speaker
     "The built-in plan": "Moralo o kentsweng kahare",   // needs a fluent speaker
     "For Other, fill in all three boxes. The link must start with https and hold {passage}.": "Bakeng sa Tse ding, tlatsa mabokose ohle a mararo. Lehokela le tshwanetse ho qala ka https mme le be le {passage}.",   // needs a fluent speaker

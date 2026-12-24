@@ -65,6 +65,7 @@ module.exports = async function (ctx) {
   check(/biblegateway\.com\/passage\/\?search=Luke%2015%3A1-10&version=NIV/.test(link) && await s.page.getAttribute('.od-ref', 'target') === '_blank' && /New International Version/.test(await page(s)), 'the passage is a link that opens in a new tab, with the translation’s name');
   await act(s, 'send'); await s.page.waitForSelector('[data-act="order:sendyes"]');
   check(/17:00 · Evening service/.test(await s.page.textContent('#modal')), 'the confirm names the service');
+  check(/shows on Home and in Messages\. No email is sent\./.test(await s.page.textContent('#modal')), '…and says where people see it, and that no email goes');
   await act(s, 'sendyes'); await s.settle();
   x = await svc(s);
   check(x.orderOk && x.orderOk.by === 'p02' && Array.isArray(x.orderLog) && !x.orderLog.length, 'sent to the people serving');

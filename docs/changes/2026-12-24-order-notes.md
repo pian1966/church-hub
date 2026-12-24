@@ -3,7 +3,7 @@
   change was told, with the changes in plain words. A reader who has the button **I've practised it** and hasn't tapped it is asked 2 days before
   whether they have practised (only while reminders are on). Nothing for a draft, a cancelled service or someone who said no, and nobody is told of
   their own change. **Me → Serving** has a **Service plan** button beside each such scheduled position. The notes are worked out on the reader's phone
-  (`Notes.order`) and never written; no rules, reads or access change. Who has the tick button is now one pure function, `Order.mayTick`.
+  (`Notes.order`) and never written; the window that sends a plan says so ("No email is sent"); no rules, reads or access change. Who has the tick button is now one pure function, `Order.mayTick`.
 
 Roadmap:
 - done: ⬜ A gentle reminder two days before if the reading isn't ticked (20.4)

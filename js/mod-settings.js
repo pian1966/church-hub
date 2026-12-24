@@ -70,12 +70,12 @@
     ['terminology', TX('Terminology (Church Words)'), TX('The words your church uses'), 'church', 'M4 7V5h16v2M9 19h6M12 5v14', 'words wording terms names music worship praise leader'],
     ['apps', TX('Apps'), TX('Switch parts of Church & Trellis on or off'), 'features', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 'modules switch on off people rosters leave care groups messages privacy import translations ai gemini artificial intelligence ask photo handwriting sign-up sheet visitor cards'],
     ['services', TX('Church Services'), TX('Service times, venues and rosters'), 'features', 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', 'service services times venue campus roster special good friday christmas easter weekly'],
-    ['application', TX('Membership application'), TX('Declaration, documents to read, loyalty'), 'features', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', 'partner partnership membership member application form declaration constitution statement of faith denomination affiliation loyalty links documents'],
+    ['application', TX('Membership application'), TX('What it takes and the documents to read'), 'features', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', 'partner partnership membership member application form declaration constitution statement of faith denomination affiliation loyalty links documents'],
     // Who can see what, attendees and what Pastors can do are one page (asked for 19 Nov 2026): the old addresses still open it
     ['access', TX('Access and roles'), TX('Who can see what, and what each kind of person can do'), 'access', 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'who can see what access roles see contact details directory care groups consent level basic church partner roster children attendee attendees attender visitor newcomer names reply write messages office pastor pastors senior rector assistant minister abilities permissions keepers librarians leaders view as designated jobs children’s minister childrens minister church secretary under 18'],
     ['reminders', TX('Reminders'), TX('Roster and pastoral care reminders by Messages, email and SMS'), 'comms', 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0', 'reminders reminder roster nudge sms text email gmail bulksms quiet hours days before good friday messages monthly limit pastoral care visits'],
     ['visits', TX('Pastoral care'), TX('How often people are visited, the team and the concern contacts'), 'features', 'M12 20S3 14 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 14 12 20 12 20z', 'pastoral care visits visiting care list concern contacts communion safeguarding prayer team load'],
-    ['emails', TX('Email templates'), TX('Birthday, anniversary and welcome emails'), 'comms', 'M3 5h18v14H3zM3 6l9 7 9-7', 'email emails template birthday anniversary welcome newcomer gmail signed sign off']
+    ['emails', TX('Templates'), TX('Certificate, membership form, letters, notices and emails'), 'comms', 'M3 5h18v14H3zM3 6l9 7 9-7', 'email emails template templates certificate declaration loyalty renewal letter weekly notices badge birthday anniversary welcome newcomer gmail signed sign off']
   ];
   /** The Senior Pastor (Rector) without the "settings" tick: only what attendees may do and the membership application. */
   var RECTOR_SECTIONS = ['access', 'application'];
@@ -176,6 +176,103 @@
           '<td data-label="' + esc(T('More than one')) + '"><input class="wd-2" data-k="' + t[0] + '" value="' + esc(words[t[0]][1]) + '" aria-label="' + esc(T('Your word for {word}', { word: t[1][1] })) + '"></td></tr>';
       }).join('') + '</tbody></table></div><button class="btn small" data-autosave data-act="settings:savewords">' + T('Save wording') + '</button></section>' + rolesPanel(st);
   }
+  /* ---------- Settings → Templates: the certificate, the membership form, the renewal letter and the weekly notices ----------
+   * Each is a card with its own window; the emails below them are as they were. The certificate, renewal letter and notices are
+   * kept in settings.templates (their defaults in js/people/apply.js, PeopleParts.templateOf), the form's words in settings.partnerApp. */
+  function maySaveTemplates() { return H.can('*') || H.can('settings.manage'); }
+  function tplCard(id, title, say, body) {
+    return '<section class="panel" id="tpl-' + id + '"><h2>' + esc(title) + '</h2><p class="hint" style="margin-top:0">' + esc(say) + '</p>' + body + '</section>';
+  }
+  function tplEdit(kind) { return '<button class="btn small" data-act="settings:tpl" data-k="' + kind + '">' + T('Change the wording') + '</button>'; }
+  function renderTemplates() {
+    var P = window.PeopleParts; if (!P || !P.templateOf) return '';
+    var st = S.settings() || {}, own = function (x) { return '<p data-own-words>' + x + '</p>'; };
+    var cert = P.templateOf('certificate'), ren = P.templateOf('renewal'), news = P.templateOf('notices');
+    var html = tplCard('certificate', T('Certificate of membership'), T('Printed for a new member, with their name and the date they were accepted.'), own('<b>' + esc(cert.heading) + '</b>') + tplEdit('certificate'));
+    if (H.can('*')) {
+      var pa = st.partnerApp || {};
+      html += tplCard('form', T('Membership form'), T('The declaration and the declaration of loyalty that people agree to when they apply.'),
+        '<p><span class="tag grey">' + (pa.loyalty ? T('With a declaration of loyalty') : T('No declaration of loyalty')) + '</span></p><div class="btns">' + tplEdit('form') +
+        '<button class="btn small ghost" data-ic="" data-act="settings:tplgo" data-to="ap-req">' + T('What it takes') + '</button>' +
+        '<button class="btn small ghost" data-ic="" data-act="settings:tplgo" data-to="ap-docs">' + T('Documents to read') + '</button></div>');
+    }
+    html += tplCard('renewal', T('Membership renewal letter'), T('The yearly letter asking members to renew.'), own('<b>' + esc(ren.subject) + '</b>') + tplEdit('renewal'));
+    html += tplCard('notices', T('Weekly notices'), T('The title, headings and words that stay the same each week.'),
+      '<p data-own-words>' + news.headings.map(function (h) { return '<span class="tag grey">' + esc(h) + '</span> '; }).join('') + '</p>' + tplEdit('notices'));
+    if (H.can('*') && H.isOn('people')) html += tplCard('badges', T('Name badges'), T('The size of each badge and how they sit on the page.'), '<a class="btn small" href="#/people/badges/layout">' + T('Badge layout') + '</a>');
+    return html;
+  }
+  function formatBox(id, label, value, rows, max, hint) {
+    var words = { bar: T('Formatting'), b: T('Bold'), i: T('Italic'), h: T('Heading'), ul: T('Bulleted list'), ol: T('Numbered list') };
+    return '<div class="field"><label for="' + id + '">' + esc(label) + '</label>' + RichText.tools(id, words, ['b', 'i', 'h', 'ul', 'ol']) +
+      '<textarea id="' + id + '" rows="' + rows + '" maxlength="' + max + '" data-own-words>' + esc(value) + '</textarea>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</div>';
+  }
+  function textBox(id, label, value, max, hint) {
+    return '<label class="field">' + esc(label) + '<input id="' + id + '" maxlength="' + max + '" value="' + esc(value) + '" data-own-words>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</label>';
+  }
+  function tplWindow(kind, title, body) {
+    H.modal(H.dialogHead(title) + '<div class="dlg-body">' + body + '<p id="tpl-err" class="note bad" role="alert" hidden></p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="settings:tplsave" data-k="' + kind + '">' + T('Save') + '</button></div>', title, kind === 'certificate');
+  }
+  /** What the certificate window holds now (saved or not), for the preview and for Save. */
+  function certTyped() {
+    var v = function (id) { return document.getElementById(id).value.trim(); };
+    return { heading: v('tpl-heading'), text: v('tpl-text'), signatures: [v('tpl-sig0'), v('tpl-sig1'), v('tpl-sig2')] };
+  }
+  function openTemplate(kind) {
+    var P = window.PeopleParts;
+    if (kind === 'form') {
+      var pa = (S.settings() || {}).partnerApp || {};
+      tplWindow(kind, T('Membership form'),
+        '<p class="hint" style="margin-top:0">' + T('{church} becomes your church’s name.') + '</p><div class="btns" style="margin-bottom:8px"><button type="button" class="btn small ghost" data-act="settings:tpldecl" data-k="general">' + T('General wording') + '</button>' +
+        '<button type="button" class="btn small ghost" data-act="settings:tpldecl" data-k="reach">REACH South Africa</button></div>' +
+        '<label class="field">' + T('Declaration on the form') + '<textarea id="tpl-decl" rows="7" maxlength="3000" data-own-words>' + esc(pa.declaration || P.DECL.general) + '</textarea></label>' +
+        '<label class="field">' + T('Declaration of loyalty') + '<textarea id="tpl-loyalty" rows="4" maxlength="3000" data-own-words>' + esc(pa.loyalty || '') + '</textarea><small>' + T('Leave it empty if your church does not ask for one.') + '</small></label>');
+      return;
+    }
+    var t = P.templateOf(kind);
+    if (kind === 'certificate') {
+      tplWindow(kind, T('Certificate of membership'), textBox('tpl-heading', T('Heading'), t.heading, 120) +
+        formatBox('tpl-text', T('Wording'), t.text, 6, 2000, T('{name}, {date} and {church} are filled in for each person.')) +
+        [0, 1, 2].map(function (i) { return textBox('tpl-sig' + i, T('Signature line {n}', { n: i + 1 }), t.signatures[i] || '', 80); }).join('') +
+        '<div class="field"><span>' + T('Preview') + '</span><div class="cert-prev" id="tpl-prev"></div></div>');
+      var draw = function () { var box = document.getElementById('tpl-prev'); if (box) box.innerHTML = P.certificateHtml('Sam Example', H.today(), certTyped()); };
+      draw();
+      ['tpl-heading', 'tpl-text', 'tpl-sig0', 'tpl-sig1', 'tpl-sig2'].forEach(function (id) { document.getElementById(id).addEventListener('input', H.pause(draw, 200)); });
+    } else if (kind === 'renewal') {
+      tplWindow(kind, T('Membership renewal letter'), textBox('tpl-subject', T('Subject'), t.subject, 200) +
+        formatBox('tpl-text', T('Letter'), t.text, 10, 3000, T('{firstName}, {year} and {church} are filled in for each person.')));
+    } else if (kind === 'notices') {
+      tplWindow(kind, T('Weekly notices'), textBox('tpl-title', T('Title'), t.title, 200, T('{date} becomes the date of the notices.')) +
+        formatBox('tpl-above', T('Words above'), t.above, 4, 2000) +
+        '<label class="field">' + T('Headings, one on each line') + '<textarea id="tpl-headings" rows="5" maxlength="800" data-own-words>' + esc(t.headings.join('\n')) + '</textarea></label>' +
+        formatBox('tpl-below', T('Words below'), t.below, 4, 2000));
+    }
+  }
+  function saveTemplate(kind) {
+    var st = S.settings() || {}, v = function (id) { return document.getElementById(id).value.replace(/\r\n?/g, '\n').trim(); };
+    var bad = function (m) { var e = document.getElementById('tpl-err'); e.textContent = m; e.hidden = false; };
+    if (kind === 'form') {
+      if (!H.can('*')) return;
+      S.setSettings({ partnerApp: Object.assign({}, st.partnerApp, { declaration: v('tpl-decl'), loyalty: v('tpl-loyalty') }) }, 'Partnership applications: changed the declarations');
+    } else {
+      if (!maySaveTemplates()) return;
+      var t;
+      if (kind === 'certificate') {
+        t = certTyped();
+        if (!t.heading || !t.text) return bad(T('Please give a heading and the wording.'));
+      } else if (kind === 'renewal') {
+        t = { subject: v('tpl-subject'), text: v('tpl-text') };
+        if (!t.subject || !t.text) return bad(T('Please give a subject and the letter.'));
+      } else if (kind === 'notices') {
+        t = { title: v('tpl-title'), above: v('tpl-above'), headings: v('tpl-headings').split('\n').map(function (h) { return h.trim().slice(0, 80); }).filter(Boolean).slice(0, 12), below: v('tpl-below') };
+        if (!t.title || !t.headings.length) return bad(T('Please give a title and at least one heading.'));
+      } else return;
+      var all = Object.assign({}, st.templates); all[kind] = t;
+      S.setSettings({ templates: all }, 'Changed a template: ' + { certificate: 'certificate of membership', renewal: 'membership renewal letter', notices: 'weekly notices' }[kind]);
+    }
+    H.closeModal(); H.render(); H.toast(T('Saved'));
+  }
   /** Email templates for anniversaries, birthdays, death days of spouses, and welcome messages. */
   /** The choice of how to open emails: the email program (church address) or Gmail in the browser. */
   function methodSelect(id, cur, st) {
@@ -195,7 +292,8 @@
       welcomeThreeWeeks: TX('Sent to a newcomer 3 weeks after their first visit. Placeholders: {firstName}, {lastName}, {fullName}, {churchName}.')
     };
 
-    return '<div data-autoscope><p class="hint set-lead">' + T('Editable email templates for birthdays, anniversaries, late spouse remembrance, and newcomer welcome messages.') + '</p>' +
+    return renderTemplates() + '<div data-autoscope><h3 class="band-head set-band">' + T('Birthday, anniversary and welcome emails') + '</h3>' +
+      '<p class="hint set-lead">' + T('Editable email templates for birthdays, anniversaries, late spouse remembrance, and newcomer welcome messages.') + '</p>' +
       '<section class="panel"><h2>' + T('Sending email') + '</h2>' +
       '<p class="hint" style="margin-top:0">' + T('Choose how Church & Trellis opens emails to send.') + '</p>' +
       '<div class="two"><label class="field">' + T('Church email address') + '<input id="em-office" type="email" value="' + esc(st.emailOffice || '') + '"></label>' +
@@ -835,6 +933,14 @@
       });
     },
     actions: {
+      tpl: function (el) { if (maySaveTemplates()) openTemplate(el.dataset.k); },
+      tplsave: function (el) { saveTemplate(el.dataset.k); },
+      tpldecl: function (el) { var t = document.getElementById('tpl-decl'); if (t) t.value = window.PeopleParts.DECL[el.dataset.k]; },
+      /** From the Membership form card to its panel on Settings → Membership application. */
+      tplgo: function (el) {
+        var to = el.dataset.to; location.hash = '#/settings/application';
+        setTimeout(function () { var e = document.getElementById(to); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'start' }); }, 150);
+      },
       saveemails: function () {
         var E = window.Emails; if (!E) return;
         var keys = ['birthday', 'anniversary', 'spouseDeath', 'welcomeFirst', 'welcomeThreeWeeks'];

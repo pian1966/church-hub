@@ -3836,7 +3836,7 @@ var Store = (function () {
       db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; local = {}; quotaLoad = false; sizes = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {}; apartSeen = {};
-      heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {};
+      heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; ownDirDue = false;
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
@@ -3870,7 +3870,7 @@ var Store = (function () {
     /** One list has given its first answer (or failed): count it towards "loading…", and open Church & Trellis after the last. A list of
      *  extras() isn't waited for: it is shown when it comes. */
     function firstDone(total, s) {
-      if (s.later) { if (ready) rebuildSoon(true); return; }
+      if (s.later) { if (ready && s.key === 'directory' && ownDirDue) { rebuild(); ownDirectory(); } if (ready) rebuildSoon(true); return; }
       var loaded = total - pending;
       if (--pending === 0) whenLoaded();
       else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
@@ -4574,7 +4574,7 @@ var Store = (function () {
       if (!previewRole && !offlineNow() && (careDir || (dirMe && dirMe.care))) {
         // Administrators and Pastors: everyone's entry, in case a change was missed (e.g. saved before the rules allowed it)
         if (is('admin', 'pastor')) setTimeout(function () { if (ready && session && !offlineNow()) resyncDirectory(); }, 1500);
-        else syncDirectory(session.personId);
+        else ownDirectory();
       }
       // Birthdays in the directory (0.115): filled in once for the entries written before them (Administrators and Pastors)
       if (!previewRole && !offlineNow() && is('admin', 'pastor') && !careDir && typeof Celebrate !== 'undefined') {
@@ -4885,6 +4885,17 @@ var Store = (function () {
         if (p.category === 'Church Partner' || p.category === 'Staff') outUnseen('names/' + pid);
         if ((home && may1('address')) || may1('spouse')) outUnseen('contacts/' + pid);
       }
+    }
+    /** At an opening a phone only brings its owner's own entry up to date (their Care Groups): it never makes one. What it holds of their
+     *  consents may be older than a "no" given on another device, while the directory it holds already knows that the entry is gone (the
+     *  deletion notes are read first, from the database) – and it would put them back. So only when their entry is in the directory as this
+     *  phone holds it; when that list comes a moment after the rest (extras), then. Somebody whose phone isn't given the directory (an
+     *  attendee) is kept up to date by an Administrator's or a Pastor's app, at its next opening (resyncDirectory). */
+    var ownDirDue = false;
+    function ownDirectory() {
+      ownDirDue = !raw.directory;
+      if (ownDirDue || !session || previewRole || offlineNow() || quotaLoad || is('admin', 'pastor')) return;
+      if (raw.directory[session.personId]) syncDirectory(session.personId);
     }
     /** Take the person's own entry out of a list this device doesn't hold – with its deletion note, so that it leaves every other device's copy
      *  too, not only the database (delDoc; the rules let everyone delete their own). Quiet: there may have been nothing. */

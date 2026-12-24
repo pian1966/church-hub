@@ -538,6 +538,13 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   - refused, or not given any more (Settings → Attendees): the list leaves the page and the device's memory of it goes (`laterDrop`).
 - **A person's own "no" to the directory** is taken out also on a phone that doesn't hold these lists (`outUnseen`): an attendee isn't given the
   directory, so their app used to find nothing to delete, and the entry stayed. It goes with its deletion note, or it would stay in other copies.
+- **At an opening a phone never makes its owner's directory entry, it only brings one up to date** (`ownDirectory`, found by the Architect's
+  read of `reads-members-directory`). With Care Groups in the directory, each phone looks at its owner's own entry when it opens. What it holds
+  of their consents can be older than a "no" given on another device or at the office, while the directory it holds already knows that the entry
+  is gone (the deletion notes come first, and from the database) – so it used to save the entry again. Now it does so only when the entry is in
+  the directory as this phone holds it, also when that list comes a moment after the rest. A phone that isn't given the directory (an attendee)
+  leaves its owner's entry to an Administrator's or a Pastor's app (`resyncDirectory`, at its next opening). Still open, on main before this:
+  that app's own check at an opening can do the same on a slow connection (`claude/reads-members-directory-read-fable.md` has the step for it).
 - **Photos** are asked for once for each version, as book covers are: the device notes which version of whose photo it holds
   (`church_hub_photos:<projectId>:<email>:<person>:<role>:<ticks>`; ids and versions only, wiped with the copy, never on a shared computer), and only for a
   photo the database itself gave. The copy is used only when the record that gives this person the right to the photo carries that version

@@ -739,6 +739,22 @@ module.exports = async function (ctx) {
     Store.put('consents', { id: 'mine1', personId: 'p14', purpose: 'Church directory', given: false, date: day, method: 'Changed in the app', recordedBy: 'Tim Jacobs', guardianId: '' }); });
   await d.s.settle(); { const db = await d.s.docsNow(); check(!!church()['directory/p14'] && !db['directory/p14'] && !!db['gone/directory~p14'], 'an attendee withdraws their consent on a phone that doesn’t hold the directory: their entry goes, with the note that takes it out of every other device’s copy'); }
   await expected(d, /^(create goneStaff\/contacts~p14|delete contacts\/p14)( |$)/); await finish(d.s);   // (nothing of theirs was shared with the staff: there was nothing to take out)
+  // A phone whose copy of its owner's own consents is older than their "no" on another device (or at the office) never puts them back at its
+  // next opening. With Care Groups in the directory, a phone brings its owner's own entry up to date at every opening – and the deletion notes,
+  // which come first and from the database, have already taken the entry out of the directory as this phone holds it
+  for (const [what, only] of [['its copy of their own consents answers before the database does', '^consents$'], ['every list answers from its copy first', '^(?!gone)']]) {
+    d = await device(TIM, church(x => { x['settings/church'].seeCare = ['member']; x['careGroups/cgRead'] = { name: 'Hilton', memberIds: ['p14'], leaderIds: [] }; })); await d.leave(); await d.open();
+    const care = ((await d.s.docsNow())['directory/p14'] || {}).care; await d.leave();
+    check(JSON.stringify(care) === JSON.stringify([{ id: 'cgRead', name: 'Hilton' }]), 'Care Groups in the directory: a Church Partner’s phone brings their own entry up to date at an opening (' + what + ')');
+    await d.elsewhere((db, copy, x, at) => { const day = new Date().toISOString().slice(0, 10);
+      Object.keys(db).filter(k => k.startsWith('consents/') && db[k].personId === 'p14' && db[k].purpose === 'Church directory' && !db[k].withdrawnAt).forEach(k => { db[k].withdrawnAt = day; db[k]._at = at(0); });
+      db['consents/no1'] = { personId: 'p14', purpose: 'Church directory', given: false, date: day, method: 'Changed in the app', recordedBy: 'Tim Jacobs', guardianId: '', _at: at(0) };
+      ['directory', 'names'].forEach(l => { delete db[l + '/p14']; db['gone/' + l + '~p14'] = { c: l, id: 'p14', _at: at(0) }; }); });
+    const stale = await d.page.evaluate(() => { const c = JSON.parse(sessionStorage.getItem('__copy')); return !!c['directory/p14'] && Object.keys(c).some(k => k.startsWith('consents/') && c[k].personId === 'p14' && c[k].purpose === 'Church directory' && c[k].given && !c[k].withdrawnAt); });
+    await d.open({ mode: 'copy only', only }); await d.page.waitForTimeout(500); await d.s.settle();
+    { const db = await d.s.docsNow(); check(stale && !db['directory/p14'] && !db['names/p14'] && !db['contacts/p14'], '… they said no on another device, and this phone still holds their yes: it does not put them back in the directory'); }
+    await finish(d.s);
+  }
   // "View as" and a shared computer
   d = await device(LINDA, church()); await d.leave(); await d.open();
   { const from = (await d.asked()).length; await d.page.evaluate(() => Store.preview('member')); await d.s.settle(); await d.page.waitForTimeout(300);

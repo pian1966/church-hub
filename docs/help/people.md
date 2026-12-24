@@ -183,7 +183,7 @@ For: Administrators, Pastors, Roster coordinators, Children's ministry
 Also asked: Saved search. Smart list. Keep a search. Rename or delete a saved search. Why can't I save my search?
 
 **To save one** (Administrators, and Pastors who may change the church's settings): in **Advanced search**, set the filters and
-tap **Search**. Beside the number found, tap ☰ → **Save this search**, give it a name (60 letters at most) and tap **Save**.
+tap **Search**. In the results, at the end of the buttons, tap ☰ → **Save this search**, give it a name (60 letters at most) and tap **Save**.
 You can keep 30.
 
 **To run one**, tap its name under **Saved searches**, above the filters. It fills in the filters and searches again, so it

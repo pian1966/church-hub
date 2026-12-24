@@ -386,10 +386,17 @@ module.exports = async function (ctx) {
     'PeopleParts.savedSearches(): run now, and people who have left or died are never in it');
   await s.go('people'); await s.go('people/search');
   check(await s.page.$$eval('#adv-saved [data-act="people:savedrun"]', b => b.length) === 3 && await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '390px: the chips fit the screen');
+  const onScreen = async sel => {
+    await s.page.click(sel + ' >> summary');
+    const ok = await s.page.waitForFunction(() => { const l = document.querySelector('details.menu[open] .menu-list'); if (!l) return false; const r = l.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth; }, null, { timeout: 2000 }).then(() => true, () => false);
+    await s.page.click(sel + ' >> summary'); return ok;
+  };
+  check(await onScreen('#adv-saved details.menu >> nth=0') && await onScreen('#adv-saved details.menu >> nth=2'), '390px: a chip’s ☰ opens on the screen');
+  await s.page.click('#adv-saved [data-act="people:savedrun"] >> nth=0'); await s.page.waitForSelector('.adv-table');
+  check(await onScreen('#adv-result details.menu'), '390px: so does the ☰ with Save this search');
   await s.page.click('#adv-saved details.menu >> nth=0 >> summary'); await s.page.click('#adv-saved [data-act="people:savedask"][data-id="' + saved[0].id + '"]');
   await s.page.click('[data-act="people:saveddel"]');
   check((await lists()).map(x => x.id).join() === 'sl_left,sl_age', 'and deleted, after being asked');
-  await s.page.screenshot({ path: '/tmp/s2-390.png' });
   const kept = (await s.docsNow())['settings/church'].smartLists;
   await finish(s);
   const withSaved = () => { const d = seedDocs(); d['settings/church'] = Object.assign({}, d['settings/church'], { smartLists: kept.concat([{ id: 'sl_cat', name: 'Partners', match: 'all', logic: '', filters: [{ field: 'category', op: 'eq', value: 'Church Partner' }] }]) }); return d; };

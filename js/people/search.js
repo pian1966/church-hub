@@ -184,11 +184,12 @@
   function savedPanel(byKey) {
     var lists = usableSearches(byKey), edit = maySaveSearch();
     if (!lists.length) return '';
-    return '<section class="panel" id="adv-saved"><h2>' + T('Saved searches') + '</h2><div class="row">' + lists.map(function (l) {
-      return '<span class="row" style="gap:2px;flex-wrap:nowrap;max-width:100%">' +
+    // One to a line, the ☰ at the right-hand end: its list opens leftwards, so it stays on a phone's screen
+    return '<section class="panel" id="adv-saved"><h2>' + T('Saved searches') + '</h2><div style="max-width:420px;display:grid;gap:6px">' + lists.map(function (l) {
+      return '<div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px">' +
         '<button type="button" class="pchip" data-act="people:savedrun" data-id="' + esc(l.id) + '" style="border-style:solid;text-align:left;min-width:0;overflow-wrap:anywhere">' + esc(l.name) + '</button>' +
         (edit ? H.menu('⋯', ['<button data-act="people:savedrename" data-id="' + esc(l.id) + '">' + T('Rename') + '</button>',
-          '<button class="menu-danger" data-act="people:savedask" data-id="' + esc(l.id) + '">' + H.icon(H.ICON.trash, 16) + T('Delete') + '</button>'], 'row-menu keep', T('More') + ': ' + l.name) : '') + '</span>';
+          '<button class="menu-danger" data-act="people:savedask" data-id="' + esc(l.id) + '">' + H.icon(H.ICON.trash, 16) + T('Delete') + '</button>'], 'row-menu keep', T('More') + ': ' + l.name) : '') + '</div>';
     }).join('') + '</div></section>';
   }
   /** The name box, for a new saved search (no id) or a new name for one. */
@@ -429,12 +430,13 @@
     Object.keys(sel).forEach(function (id) { if (ids.indexOf(id) < 0) delete sel[id]; });   // only people in these results can stay ticked
     var nSel = Object.keys(sel).length;
     return html + '<section class="panel" id="adv-result">' + bulkUndoNote() + '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0">' + TN('{n} person found', '{n} people found', r.rows.length) + '</h2>' +
-      '<div class="btns">' + (maySaveSearch() ? H.menu(T('More'), ['<button class="btn ghost" data-act="people:savesearch">' + T('Save this search') + '</button>'], 'keep') : '') + (bulk && r.rows.length ? '<button class="btn small' + (nSel ? ' primary' : '') + '" data-act="people:bulk"' + (nSel ? '' : ' disabled') + ' id="adv-bulk">' + (nSel ? T('Change {n} selected…', { n: nSel }) : T('Change selected…')) + '</button>' : '') +
+      '<div class="btns"' + (maySaveSearch() ? ' style="flex-grow:1"' : '') + '>' + (bulk && r.rows.length ? '<button class="btn small' + (nSel ? ' primary' : '') + '" data-act="people:bulk"' + (nSel ? '' : ' disabled') + ' id="adv-bulk">' + (nSel ? T('Change {n} selected…', { n: nSel }) : T('Change selected…')) + '</button>' : '') +
       (r.rows.length ? '<button class="btn small" data-act="people:advcsv">' + H.icon(H.ICON.download, 16) + T('Download (CSV)') + '</button>' : '') +
       // For the ticked people, or everyone found: name badges to print, and an invitation to become a Church Partner
       (r.rows.length && (H.can('*') || H.can('people.edit')) ? '<button class="btn small" data-act="people:advbadges">' + (nSel ? T('Add {n} ticked to name badges', { n: nSel }) : T('Add everyone found to name badges')) + '</button>' +
         (P.inviteApp ? '<button class="btn small" data-act="people:advapp">' + (nSel ? T('Invite {n} ticked to Church & Trellis', { n: nSel }) : T('Invite everyone found to Church & Trellis')) + '</button>' : '') +
-        (P.invite && window.QR ? '<button class="btn small" data-act="people:advinvite">' + (nSel ? T('Invite {n} ticked to apply', { n: nSel }) : T('Invite everyone found to apply')) + '</button>' : '') : '') + '</div></div>' +
+        (P.invite && window.QR ? '<button class="btn small" data-act="people:advinvite">' + (nSel ? T('Invite {n} ticked to apply', { n: nSel }) : T('Invite everyone found to apply')) + '</button>' : '') : '') +
+      (maySaveSearch() ? '<span style="margin-left:auto">' + H.menu(T('More'), ['<button class="btn ghost" data-act="people:savesearch">' + T('Save this search') + '</button>'], 'keep') + '</span>' : '') + '</div></div>' +
       (r.rows.length > 1 ? '<div style="margin-top:8px">' + sortSwitch() + '</div>' : '') +
       '<p class="hint">' + (what.length ? esc(what.join(A.match === 'all' ? ' · ' + T('and') + ' ' : A.match === 'any' ? ' · ' + T('or') + ' ' : ' · ')) + (A.match === 'logic' ? ' · ' + esc(T('Logic: {logic}', { logic: A.logic })) : '') : T('Everyone')) +
       (A.filters.some(function (f) { return f.field === 'status' || f.field === 'died' || f.field === 'diedYear'; }) ? '' : ' · ' + T('people who have left or died are left out unless you search on Status')) + '</p>' +

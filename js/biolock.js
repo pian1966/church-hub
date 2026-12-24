@@ -8,10 +8,11 @@
  * only "the owner of this device said yes". It is a lock on the app, not a vault: whoever is expert and holds the phone for long
  * enough is not stopped, and it does not protect the church's records on the device any better than before.
  *
- * What is kept, on this device only (localStorage): one record { v, id, on, last, away } – the credential's id (random, made by the
- * phone, not a person's id, name or email), the switched-on flag, the time of the last unlock and the time-away choice – and, when
- * someone says "No thanks" to the offer on Home, a "no" so it is never offered again. The record is removed at sign-out, a wipe,
- * the shared-or-public-computer tick, a purge of the signed-in person and switching it off.
+ * What is kept, on this device only (localStorage): for each church used on it one record { v, id, on, last, away } – the credential's
+ * id (random, made by the phone, not a person's id, name or email), the switched-on flag, the time of the last unlock and the time-away
+ * choice – and, when someone says "No thanks" to the offer on Home, a "no" (one for the device) so it is never offered again. This
+ * church's record is removed at sign-out, a wipe, a purge of the signed-in person and switching it off; the shared-or-public-computer
+ * tick removes every church's.
  *
  * Two layers: the pure rules (everything above `device`: offering rules, the time-away rule, clearing – tested: tests/biolock.test.js)
  * and `device`, the one thin layer that talks to the browser (WebAuthn) – or, inside the Android app, to Android's own fingerprint,
@@ -36,21 +37,67 @@ var BioLock = (function () {
   function awayMs(id) { for (var i = 0; i < AWAY.length; i++) if (AWAY[i].id === id) return AWAY[i].ms; return 60000; }
   function awayId(id) { for (var i = 0; i < AWAY.length; i++) if (AWAY[i].id === id) return id; return DEFAULT_AWAY; }
 
+  /* ---------- which church's record? ----------
+   * Each church has its own, named by Church.key (js/church.js) for the church this page talks to, so signing out of one church never
+   * takes the lock off for another. The demo, and a page with no church, use the plain name (KEY).
+   * Before 24 Dec 2026 there was one record for the device, under the plain name. It belongs to the church that owns the device's other
+   * old names (the same test js/store.js uses) and is asked for from there until it is moved to that church's own name. It is moved by
+   * write(), so after an unlock and never before one: a page that is still locked, or one of the older version in another tab, never
+   * finds the lock gone. On a full device it can't be moved, and stays in use where it is. */
+  function inDemo() { return typeof location !== 'undefined' && /[?&]demo(=|&|$)/.test(location.search || ''); }
+  /** The project id of the church this page talks to, decided as js/store.js does (HERE); '' in the demo and when there is none. */
+  function church() {
+    var cfg = (typeof window !== 'undefined' && window.CHURCH_HUB_FIREBASE) || {};
+    return cfg.apiKey && cfg.projectId && !inDemo() && typeof Church !== 'undefined' && Church.validId(cfg.projectId) ? cfg.projectId : '';
+  }
+  /** → { name: this church's own name, old: may this page use the plain-name record too?, move: may write() move it to `name`? }.
+   *  When it can't be known whose it is (js/church.js could not write that down: a full device), it stays what it was, the one lock of
+   *  the device: every church's page asks for it, a sign-out removes it, and it is not moved. */
+  function place(store) {
+    var id = church(); if (!id) return { name: KEY, old: false, move: false };
+    var known = true;   // oldKeysOwner tries to write only when nothing is written down; here nothing is ever written
+    var owner = Church.oldKeysOwner({ getItem: function (k) { return store.getItem(k); }, setItem: function () { known = false; } }, id);
+    var mine = !known || Church.ownsOldKeys(owner, window.CHURCH_HUB_CHURCH, id);
+    return { name: Church.key(KEY, id), old: mine, move: mine && known };
+  }
+
   /* ---------- the record on this device ---------- */
-  function read(store) {
+  /** The record of the church this page talks to, or null. Changes nothing. */
+  function read(store) { var at = place(store); return readAt(store, at.name) || (at.old ? readAt(store, KEY) : null); }
+  function readAt(store, name) {
     try {
-      var s = JSON.parse(store.getItem(KEY) || 'null');
+      var s = JSON.parse(store.getItem(name) || 'null');
       if (!s || s.v !== 1 || s.on !== true || typeof s.id !== 'string' || !s.id) return null;   // anything else is as if there were none
       return { v: 1, id: s.id, on: true, last: +s.last || 0, away: awayId(s.away) };
     } catch (e) { return null; }
   }
-  function write(store, st) { try { store.setItem(KEY, JSON.stringify(st)); return true; } catch (e) { return false; } }
-  /** Remove the device's record (the lock is off) and tell the browser, where it can be told, that the phone's key is no longer used. `why` is one of CLEARED_BY. The "No thanks" to the offer stays: it is not a secret,
-   *  and asking again after every sign-out would be nagging – except when it is a shared computer, where nothing is kept at all. */
+  function put(store, name, text) { try { store.setItem(name, text); return store.getItem(name) === text; } catch (e) { return false; } }
+  /** Keep this church's record; a record from before (plain name) is then removed, once the new one is really there. */
+  function write(store, st) {
+    var at = place(store), text = JSON.stringify(st), before = at.old ? readAt(store, KEY) : null;
+    if (before && !at.move && !readAt(store, at.name)) return put(store, KEY, text);   // not known whose it is: it stays the device's one lock
+    if (!put(store, at.name, text)) return !!before && !readAt(store, at.name) && put(store, KEY, text);   // no room for a new name: the old one stays in use
+    if (before && at.move) { remove(store, [KEY]); if (before.id !== st.id) device.signalGone(before.id); }
+    return true;
+  }
+  function remove(store, names) { names.forEach(function (k) { try { store.removeItem(k); } catch (e) {} }); }
+  /** The names of every church's record on this device ([] when the storage can't be listed). */
+  function everyName(store) {
+    var out = [];
+    try { for (var i = 0; i < store.length; i++) { var k = store.key(i); if (k && k.indexOf(KEY + ':') === 0) out.push(k); } } catch (e) {}
+    return out;
+  }
+  /** Remove this church's record (its lock is off; another church's stays) and tell the browser, where it can be told, that the phone's
+   *  key is no longer used. `why` is one of CLEARED_BY. 'shared' removes every church's: nothing is kept on a shared computer. The "No
+   *  thanks" to the offer stays: it is not a secret, and asking again after every sign-out would be nagging – except on a shared computer. */
   function forget(store, why) {
-    var gone = read(store);   // its key's id, so the browser can be told the key is no longer used
-    try { store.removeItem(KEY); if (why === 'shared') store.removeItem(ASKED_KEY); } catch (e) {}
-    if (gone) device.signalGone(gone.id);   // the device layer does the call; it never throws and never waits
+    var at = place(store), names = [at.name];
+    if (why === 'shared') names = names.concat(KEY, everyName(store));
+    else if (at.old) names.push(KEY);
+    else if (inDemo()) return null;   // the demo has no lock of its own: the plain name can only be a church's record that is still to be moved
+    var ids = names.map(function (k) { var st = readAt(store, k); return st && st.id; }).filter(function (id, i, a) { return id && a.indexOf(id) === i; });
+    remove(store, why === 'shared' ? names.concat(ASKED_KEY) : names);
+    ids.forEach(device.signalGone);   // the device layer does the call; it never throws and never waits
     return null;
   }
   /** Switch it on: the credential the phone made. Never on a shared or public computer (nothing is kept there). */

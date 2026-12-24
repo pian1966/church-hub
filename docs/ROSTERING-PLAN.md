@@ -1,5 +1,7 @@
 # Volunteering and rostering – the plan (decided 7 December 2026)
 
+> **Where it stands (24 Dec 2026):** the "easier rostering" steps are built up to the confirmations (People and positions, the Getting started card, Make a roster, the Rosters summary, Fill the gaps, the publish check, windows that ask first), and the help pages and both manuals describe them. **Not built yet:** telling the church office whenever someone stops serving, also with no coming places (step 11b).
+
 > **Wording (15 December 2026, 0.154.2):** on screen, in messages and in Help, what this plan calls a **team** is now a **department**
 > (Rosters → Departments), a **team leader** is a **department leader**, "the roster team" is **the church office**, and "Ask the whole
 > team" is **Ask everyone in this position**. The code keeps its old names (`teams`, `teamId`, `#/rosters/teams`). The lines below are

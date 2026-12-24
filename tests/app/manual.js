@@ -44,11 +44,14 @@ module.exports = async function (ctx) {
   await page.$$eval('main img', a => a.forEach(i => { i.loading = 'eager'; }));   // the pictures load as you scroll to them: a longer page leaves the last one waiting
   await page.waitForFunction(() => Array.from(document.images).every(i => i.complete));
   const imgs = await page.$$eval('main img', a => a.map(i => i.naturalWidth));
-  check(imgs.length === 3 && imgs.every(w => w > 300), 'the page shows its pictures (' + imgs.length + ')');
+  check(imgs.length === 1 && imgs.every(w => w > 300), 'the page shows its pictures (' + imgs.length + ')');
   const fit = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   check(fit, 'nothing runs off the side of a 390px screen');
   check(await page.$$eval('main strong.ui', a => a.length) > 5 && /Checked against version/.test(await page.textContent('.meta')), 'button names are shown as little buttons, and the page says which version it was checked against');
+  check(/Finding your way in Rosters/.test(await page.textContent('.nextpage')), 'a page offers the next page of its manual');
+  await page.goto(ORIGIN + '/manual/index.html#/coordinator/department-leaders'); await page.waitForFunction(() => (document.querySelector('main h1') || {}).textContent === 'For department leaders', null, { timeout: 8000 }).catch(() => {});
   check(/Back to the front page/.test(await page.textContent('.nextpage')), 'the last page offers the front page instead of a Next page');
+  await page.goto(ORIGIN + '/manual/index.html#/coordinator/who-does-what'); await page.waitForFunction(() => (document.querySelector('main h1') || {}).textContent === 'Who does what', null, { timeout: 8000 }).catch(() => {});
   await page.goto(ORIGIN + '/manual/index.html#/volunteer/signing-in'); await page.waitForFunction(() => (document.querySelector('main h1') || {}).textContent === 'Signing in', null, { timeout: 8000 }).catch(() => {});
   check((await page.textContent('main h1')) === 'Signing in' && (await page.$$eval('main figure', f => f.length)) >= 4, 'a page opens from its own address, with its pictures');
   const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);

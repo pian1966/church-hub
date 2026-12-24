@@ -42,7 +42,7 @@
         },
         {
           "id": "answering-a-turn",
-          "title": "Answering a turn",
+          "title": "Answering a request",
           "file": "answering-a-turn.md"
         },
         {
@@ -60,12 +60,52 @@
     {
       "id": "coordinator",
       "title": "Roster coordinator manual",
-      "intro": "For the people who make the rosters: setting up the first time, each month or quarter, and for leaders who roster their own department.",
+      "intro": "For the people who make the rosters: setting up, filling, checking and publishing, and for leaders who roster their own department.",
       "pages": [
         {
           "id": "who-does-what",
           "title": "Who does what",
           "file": "who-does-what.md"
+        },
+        {
+          "id": "three-tabs",
+          "title": "Finding your way in Rosters",
+          "file": "three-tabs.md"
+        },
+        {
+          "id": "people-and-positions",
+          "title": "People and positions",
+          "file": "people-and-positions.md"
+        },
+        {
+          "id": "set-up",
+          "title": "Set up",
+          "file": "set-up.md"
+        },
+        {
+          "id": "making-a-roster",
+          "title": "Making a roster",
+          "file": "making-a-roster.md"
+        },
+        {
+          "id": "fill-the-gaps",
+          "title": "Fill the gaps",
+          "file": "fill-the-gaps.md"
+        },
+        {
+          "id": "check-and-publish",
+          "title": "Check and publish",
+          "file": "check-and-publish.md"
+        },
+        {
+          "id": "after-publishing",
+          "title": "Changes after publishing",
+          "file": "after-publishing.md"
+        },
+        {
+          "id": "department-leaders",
+          "title": "For department leaders",
+          "file": "department-leaders.md"
         }
       ]
     }

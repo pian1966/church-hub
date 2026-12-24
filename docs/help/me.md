@@ -37,7 +37,7 @@ For: Everyone
 Also asked: Block out dates. I'm on holiday. Unavailable dates. Mark myself unavailable.
 
 Open **Me → Days away** and tap **Add days away**. Tick the days you can't serve and, for a longer time away such as a holiday, tap **Add dates**. Add a reason if you like
-(**Only the church office sees it**). You won't be put on the roster on those days. To take them off, use **Remove away
+(**Only the church office sees it**; a department's leader sees only that you are away). You won't be put on the roster on those days. To take them off, use **Remove away
 dates**. If you're already on the roster on a day you're away, Church & Trellis warns you – tap **I can't make it** for that scheduled position.
 You can also tap **Add days away** under **Coming up** on **Me**.
 Staff: approved leave is added here automatically (**From Leave**).
@@ -111,7 +111,10 @@ On **Me → Serving**, find the position under **How I serve** and tap **Change*
 
 **Take a break:** see **How do I take a break, and come back?**
 
+*How often* is the most you want to be asked. It is not a promise that you will be asked that often.
+
 **What happens next**
+- **Stopping with places coming up tells the church office.** With none coming up, the church office can see that you have stopped.
 - **Serving less often, at fewer services, or stopping starts at once.** Nobody has to say yes, and there is no Undo. In a position where someone looks first, you are asked once before you serve less, because going back to more often will need a yes from the church office.
 - **Serving more often, or at another service,** also starts at once in a position anyone can join. In a position where someone looks
   first it goes to the church office as a request: the position says what you asked and **Waiting for an answer**, and **Take back** removes it. You may add

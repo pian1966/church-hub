@@ -72,4 +72,4 @@ You arrive on **Home**. The bar at the bottom of your phone takes you around: **
 
 - If you are not sure which way to sign in, ask the church office which one they set up for you.
 
-Checked against version 0.160.8.
+Checked against version 0.164.0.

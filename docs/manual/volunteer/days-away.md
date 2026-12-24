@@ -4,7 +4,7 @@ Tell the church the days you cannot serve, such as a holiday or a work trip. You
 
 ## What is it for?
 
-Add your days away as soon as you know them. The people who make the roster then plan around you, and nobody has to ask you to swap.
+Add your days away as soon as you know them. The church office then plans around you, and nobody has to ask you to swap.
 
 ## Add days away
 
@@ -30,7 +30,7 @@ On the **Days away** tab, tap the bin beside the day. Its name is **Remove away 
 
 ## If you are already on the roster
 
-If you are scheduled on a day you add, the page says *You're on the roster* on a day you are away. It shows that position with **I can't make it**. Tap it to tell the church. See [Answering a turn](#/volunteer/answering-a-turn).
+If you are scheduled on a day you add, the page says *You're on the roster* on a day you are away. It shows that position with **I can't make it**. Tap it to tell the church. See [Answering a request](#/volunteer/answering-a-turn).
 
 ## Before a new roster is made
 
@@ -39,8 +39,8 @@ The church office may ask everyone before a new term's roster is made. You get a
 ## What happens next, and who is told
 
 - The roster is made without you on those days.
-- The church office can see your days away. Only the office sees your reason.
+- The church office can see your days away. Only the office sees your reason. Your department leader sees only that you are away.
 - Staff leave that has been approved is added by itself, with a tag, *From Leave*.
 - If you are already on the roster, the church is told only when you tap **I can't make it**.
 
-Checked against version 0.160.8.
+Checked against version 0.164.0.

@@ -197,10 +197,10 @@ module.exports = async function (ctx) {
   const view = async () => { if (!(await s.page.$('details.ro-view[open]'))) await s.page.click('details.ro-view > summary'); };
   check(!(await s.page.isVisible('[data-act="rosters:view"][data-v="month"]')) && (await s.page.textContent('details.ro-view > summary')).trim() === 'View', 'Rosters on a computer: Side by side, Fit my screen, 1 month and 1 quarter are folded into View');
   const fitN = (await s.page.$$('.svc-col')).length, fitOn = await s.page.getAttribute('[data-act="rosters:view"][data-v="fit"]', 'aria-pressed') === 'true';
-  await view();
-  for (let i = 0; i < 20; i++) { const minus = await s.page.$('[data-act="rosters:step"][data-d="-1"]:not([disabled])'); if (!minus) break; await minus.click(); await s.page.waitForTimeout(80); }
+  // (locators, not held elements: the menu is drawn again after each tap and opens with a short movement)
+  for (let i = 0; i < 20; i++) { await view(); const minus = s.page.locator('[data-act="rosters:step"][data-d="-1"]'); if (await minus.isDisabled()) break; await minus.click(); await s.page.waitForTimeout(200); }
   const one = (await s.page.$$('.svc-col')).length;
-  await s.page.click('[data-act="rosters:step"][data-d="1"]'); await s.page.waitForTimeout(150);
+  await view(); await s.page.click('[data-act="rosters:step"][data-d="1"]'); await s.page.waitForTimeout(200);
   const two = (await s.page.$$('.svc-col')).length;
   await view(); await s.page.click('[data-act="rosters:view"][data-v="month"]'); await s.page.waitForTimeout(150);
   const month = (await s.page.$$('.svc-col')).length;

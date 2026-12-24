@@ -550,12 +550,23 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 - **A person's own "no" to the directory** is taken out also on a phone that doesn't hold these lists (`outUnseen`): an attendee isn't given the
   directory, so their app used to find nothing to delete, and the entry stayed. It goes with its deletion note, or it would stay in other copies.
 - **At an opening a phone never makes its owner's directory entry, it only brings one up to date** (`ownDirectory`, found by the Architect's
-  read of `reads-members-directory`). With Care Groups in the directory, each phone looks at its owner's own entry when it opens. What it holds
-  of their consents can be older than a "no" given on another device or at the office, while the directory it holds already knows that the entry
-  is gone (the deletion notes come first, and from the database) – so it used to save the entry again. Now it does so only when the entry is in
-  the directory as this phone holds it, also when that list comes a moment after the rest. A phone that isn't given the directory (an attendee)
-  leaves its owner's entry to an Administrator's or a Pastor's app (`resyncDirectory`, at its next opening). Still open, on main before this:
-  that app's own check at an opening can do the same on a slow connection (`claude/reads-members-directory-read-fable.md` has the step for it).
+  read of `reads-members-directory`): only when the entry is in the directory as this phone holds it. A phone that isn't given the directory
+  (an attendee) leaves its owner's entry to an Administrator's or a Pastor's app (`resyncDirectory`, at its next opening).
+- **What the app does to the directory by itself at an opening waits for the database** (24 Dec 2026, `directory-check-waits`). The deletion
+  notes come first and what changed a moment later, so in between a device knows that somebody's entry is gone and still holds their "yes" – and
+  on a slow connection the office's check, 1.5 seconds after opening, put them back (or took out somebody who had just agreed). Now nothing
+  that runs by itself at an opening saves or deletes an entry in `directory`, `names`, `pickNames` or `contacts` until every list
+  `syncDirectory` works from stands as the database itself has it (`dirSure`; `answered`, kept by `follow` for the lists in `DIRS`): for the
+  office people, details, families, consents, Care Groups, the settings and the four lists themselves; for a person's own phone their record,
+  details, consents, Care Groups, the settings, and whichever of those lists it is given. "Stands" means the latest answer is not the
+  device's copy and holds no save of this device still on its way, also when it only says that nothing changed – so the settings, the Care
+  Groups and a person's own records are followed with metadata too (nothing more is read, and the screens get the same answers as before). A
+  list opened with only what changed also needs its deletions from the database itself (`knows`).
+  - `dirSoon` asks for the check (from `whenLoaded` and, at an opening, `syncLifeLeaders`), `dirLook` runs it once. No answer within a minute,
+    the connection gone or the allowance used up: not in this opening.
+  - What `js/app.js` does the moment the app is ready (`byItself`: noting the day of a first sign-in, upgrades, emptying the Bin) saves the
+    person's record as before; the directory entries that follow from it wait in the same way.
+  - What people do themselves (`syncDirectory` from a save, Settings → Who can see what) never waits, also offline.
 - **Photos** are asked for once for each version, as book covers are: the device notes which version of whose photo it holds
   (`church_hub_photos:<projectId>:<email>:<person>:<role>:<ticks>`; ids and versions only, wiped with the copy, never on a shared computer), and only for a
   photo the database itself gave. The copy is used only when the record that gives this person the right to the photo carries that version

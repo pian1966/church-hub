@@ -2888,6 +2888,7 @@ var Store = (function () {
     function known(path) {
       if (path in local) return local[path];
       var s = path.split('/'), from = { people: ['people'], details: ['details', 'detailsMe'], medical: ['medical'], directory: ['directory'], names: ['names'],
+        away: ['away', 'away:all'],   // the Rector holds everyone's in a list of its own: without it, taking back somebody's leave left no deletion note (del)
         assignments: ['assignments', 'assignments:own', 'assignments:pub', 'assignments:all'] }[s[0]] || [s[0]];
       var v;   // later collections win, as in merged(), but without copying every record just to read one
       from.forEach(function (k) { var m = raw[k]; if (m && m[s[1]] !== undefined) v = m[s[1]]; });
@@ -3702,6 +3703,8 @@ var Store = (function () {
     }
     /** Did this answer come only from this device's copy (not, or not yet, from the database)? */
     function fromCopy(snap) { return !!(snap && snap.metadata && snap.metadata.fromCache); }
+    /** Is it the database's own answer, with nothing of this device's still on its way? */
+    function settled(snap) { return !fromCopy(snap) && !(snap.metadata && snap.metadata.hasPendingWrites); }
     /** What a full answer from the database tells us: the newest change, how many records – unless some have no _at yet. full: when this load
      *  was first answered by the database. Never called for an answer from the device's copy (startFull): that tells nothing new.
      *  gone: a whole list from the database holds nothing that was deleted before it was asked for, so it needs none of the older notes (its
@@ -3864,7 +3867,7 @@ var Store = (function () {
       db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; local = {}; quotaLoad = false; sizes = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {}; apartSeen = {};
-      heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; ownDirDue = false;
+      heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; answered = {}; dirDue = null; dirOver = false;
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
@@ -3898,7 +3901,7 @@ var Store = (function () {
     /** One list has given its first answer (or failed): count it towards "loading…", and open Church & Trellis after the last. A list of
      *  extras() isn't waited for: it is shown when it comes. */
     function firstDone(total, s) {
-      if (s.later) { if (ready && s.key === 'directory' && ownDirDue) { rebuild(); ownDirectory(); } if (ready) rebuildSoon(true); return; }
+      if (s.later) { if (ready) rebuildSoon(true); return; }
       var loaded = total - pending;
       if (--pending === 0) whenLoaded();
       else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
@@ -3923,23 +3926,25 @@ var Store = (function () {
      *  sure (the whole lists): told of an answer from the database that changed no record – so what this device remembers of the list may be
      *  brought up to date. Without it a full load that found nothing new would never count as one, and every opening after it would be full.
      *  aside(answer): true while another listener still answers for this list (goOver): then nothing here says whether the list stands as the
-     *  database has it. */
+     *  database has it.
+     *  The lists the directory is worked out from (DIRS) are followed the same way, for `answered`: see dirSure. */
     var fromServer = {}, SURE = { skills: 1, services: 1, assignments: 1 }, MONTHS = { rosterPeriods: 1, rosterConfig: 1 };   // MONTHS: these too before a month is opened (Store.openDue)
     function follow(s, q, next, fail, sure, aside) {
       var leave = s.key === 'leaveRequests:all' || (s.key === 'leaveRequests' && is('admin'));
-      var judged = leave || (!!(SURE[s.key] || MONTHS[s.key]) && rosterer());
-      if (!judged && !sure) return q.onSnapshot(next, fail);
+      var judged = leave || (!!(SURE[s.key] || MONTHS[s.key]) && rosterer()), dir = !!DIRS[s.key];
+      if (!judged && !sure && !dir) return q.onSnapshot(next, fail);
       var told = false, last = '';
       return q.onSnapshot({ includeMetadataChanges: true }, function (snap) {
+        if (dir && !(aside && aside(snap))) { answered[s.key] = settled(snap); if (dirDue) setTimeout(dirLook, 0); }   // after what this answer changes (next)
         if (judged && !(aside && aside(snap))) {
           var was = rosterSure(), months = monthsSure(), had = fromServer[s.key]; fromServer[s.key] = !fromCopy(snap);
           if (leave && !had && fromServer[s.key]) leaveOpenSoon();
           if ((!was && rosterSure()) || (!months && monthsSure())) setTimeout(changed, 0);   // the last of them has just been confirmed: what waited for that may go on (clearDrafts, the office's lines, openDue)
         }
-        var one = typeof snap.docChanges !== 'function', is1 = one ? JSON.stringify((snap.exists && snap.data()) || null) : '';   // one record (rosterConfig/main) has no list of changes
+        var one = typeof snap.docChanges !== 'function', is1 = one ? canon((snap.exists && snap.data()) || null) : '';   // one record (rosterConfig/main) has no list of changes
         if (told && (one ? is1 === last : !snap.docChanges().length)) { if (sure && !fromCopy(snap)) sure(snap); return; }
         told = true; last = is1; next(snap);
-      }, function (e) { if (judged && !(aside && aside())) fromServer[s.key] = false; fail(e); });
+      }, function (e) { if (!(aside && aside())) { if (judged) fromServer[s.key] = false; if (dir) answered[s.key] = false; } fail(e); });
     }
     /** The whole list, listened to (as before 032): the first time, every 14 days, and whenever the copy can't be trusted. What the device
      *  remembers of the list stays until the database itself has answered (note): on a used-up day, or with the connection lost half-way, it is
@@ -4022,8 +4027,6 @@ var Store = (function () {
      *  question; then o.whole() lets go of the whole list – or says no (false), and everything stays as it was. */
     function listenSince(s, gen, total, o) {
       var rec = syncRecs[s.key], aside = !!o.whole, first = !aside, off = null, held = {};   // held: a record as it was before this device's own save, while that is on its way
-      // Is this the database's own answer, with nothing of this device's still on its way? Until then the whole list goes on
-      var settled = function (snap) { return !fromCopy(snap) && !(snap.metadata && snap.metadata.hasPendingWrites); };
       // An answer from the database itself: everything up to now is known, and (upTo) every deletion up to this opening
       var note = function () {
         if (past(s, gen)) return;
@@ -4036,7 +4039,7 @@ var Store = (function () {
         if (past(s, gen)) return;
         var over = false, same = true;
         if (aside) {
-          if (!settled(dsnap)) return;
+          if (!settled(dsnap)) return;   // until then the whole list goes on
           if (!o.whole()) { aside = null; off(); return; }
           aside = false; over = true; mode[s.key] = 'delta'; rec = syncRecs[s.key];
         }
@@ -4097,7 +4100,7 @@ var Store = (function () {
     function laterAgain(s) { if (extraSubs[s.key]) extraSubs[s.key](); delete extraSubs[s.key]; }
     /** Not followed any more, because the person may not have the list (now): nothing of it stays, neither on the page nor in what the device
      *  remembers – a mark that moved on without the list would hide a deletion from it. */
-    function laterDrop(k) { delete raw[k]; delete mode[k]; delete knows[k]; delete tried[k]; delete deltaIds[k]; delete syncRecs[k]; }
+    function laterDrop(k) { delete raw[k]; delete answered[k]; delete mode[k]; delete knows[k]; delete tried[k]; delete deltaIds[k]; delete syncRecs[k]; }
     /** Refused (an attendee whom Settings doesn't give the directory or the names: expected, and quiet), or failed. */
     function laterFailed(s, e) {
       console.warn('Could not load ' + s.key + ' (re-publish the database rules?)', e && e.code);
@@ -4146,10 +4149,10 @@ var Store = (function () {
     var careAllSub = null;
     function careAll(st) {
       var want = (is('rosters') || is('kids')) && !previewCare && ((st && st.seeCare) || []).indexOf(role()) >= 0;
-      if (!want && careAllSub) { try { careAllSub(); } catch (e) {} careAllSub = null; delete raw.careGroupsAll; if (ready) { rebuild(); remoteChanged(); } }
+      if (!want && careAllSub) { try { careAllSub(); } catch (e) {} careAllSub = null; delete raw.careGroupsAll; delete answered.careGroupsAll; if (ready) { rebuild(); remoteChanged(); } }
       if (!want || careAllSub) return;
       var firstC = true;
-      careAllSub = fs.collection('careGroups').onSnapshot(function (snap) {
+      careAllSub = follow({ key: 'careGroupsAll' }, fs.collection('careGroups'), function (snap) {
         var m = fromSnap('careGroupsAll', snap); raw.careGroupsAll = m; keyColl.careGroupsAll = 'careGroups'; counted('careGroupsAll', snap, firstC); firstC = false;
         if (ready) rebuildSoon(true);
       }, function (e) { console.warn('Could not load every care group (re-publish the database rules?)', e && e.code); careAllSub = null; });
@@ -4399,7 +4402,7 @@ var Store = (function () {
       });
     }
     function forget(coll) { Object.keys(local).forEach(function (k) { if (k.split('/')[0] === coll) delete local[k]; }); }
-    function stop() { if (session && ready) syncSave(); subGen++; unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
+    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
     function remoteChanged() {
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);
@@ -4601,8 +4604,7 @@ var Store = (function () {
       var careDir = careForMembers(db.settings) || Object.keys(raw.directory || {}).some(function (id) { return raw.directory[id].care; });
       if (!previewRole && !offlineNow() && (careDir || (dirMe && dirMe.care))) {
         // Administrators and Pastors: everyone's entry, in case a change was missed (e.g. saved before the rules allowed it)
-        if (is('admin', 'pastor')) setTimeout(function () { if (ready && session && !offlineNow()) resyncDirectory(); }, 1500);
-        else ownDirectory();
+        dirSoon(is('admin', 'pastor') ? '' : session.personId);
       }
       // Birthdays in the directory (0.115): filled in once for the entries written before them (Administrators and Pastors)
       if (!previewRole && !offlineNow() && is('admin', 'pastor') && !careDir && typeof Celebrate !== 'undefined') {
@@ -4611,16 +4613,16 @@ var Store = (function () {
           var want = Celebrate.forDirectory(Object.assign({}, dets[id] || {}, cardsNow[id] || {}), (dets[id] || {}).lateSpouseId ? { id: 1 } : null), got = raw.directory[id] || {};
           return (want.birthDay || '') !== (got.birthDay || '') || (want.weddingDay || '') !== (got.weddingDay || '');
         });
-        if (behind) setTimeout(function () { if (ready && session && !offlineNow()) resyncDirectory(); }, 1500);
+        if (behind) dirSoon();
       }
       // Church Partners' names for attendees (names/…): written with each directory entry; filled in once for a church
       // that had a directory before (Administrators and Pastors)
       if (!previewRole && !offlineNow() && is('admin', 'pastor') && !careDir && Object.keys(raw.directory || {}).length && !Object.keys(raw.names || {}).length)
-        setTimeout(function () { if (ready && session && !offlineNow()) resyncDirectory(); }, 1500);
+        dirSoon();
       // Midweek Group leaders: who they are, and every adult's name filled in once (Administrators and Pastors)
       if (!previewRole && !offlineNow() && is('admin', 'pastor')) setTimeout(function () {
         if (!ready || !session || previewRole || offlineNow() || !is('admin', 'pastor')) return;
-        syncLifeLeaders();
+        syncLifeLeaders(true);
       }, 1700);
       // Find a Midweek Group: the list rebuilt once a session, in case a leader switched a group on or off (Administrators and Pastors).
       // Only once every list has arrived (syncLifeList checks Live.loaded), never while viewing as someone else.
@@ -4633,7 +4635,8 @@ var Store = (function () {
         if (ready && session && !previewRole && !offlineNow() && Object.keys(raw).some(function (k) { return k.indexOf('lifeAsks:') === 0; })) lifeTidy();
       }, 4000);
       if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); syncPettyApprovers(); syncLeaveCard(); syncLeaveOpen(); } }, 2000);
-      onState({ stage: 'ready', person: meP, email: session.email, role: role() });
+      // What the app does the moment it is ready, nobody has asked for (js/app.js: the day of a first sign-in, upgrades, the Bin): byItself
+      byItself = true; try { onState({ stage: 'ready', person: meP, email: session.email, role: role() }); } finally { byItself = false; }
     }
     /** Administrators: the Leave Manager check robot's card (leaveCheck/card; js/leave-check.js card): the staff (id and email, to match
      *  Leave Manager's Staff tab) and who to tell (every Administrator and the Rector). Written only when it changed, and only while Leave is on. */
@@ -4716,6 +4719,7 @@ var Store = (function () {
       if (outbox.length) { var real = raw; raw = overlaid(real); try { rebuildAll(); } finally { raw = real; } }
       else rebuildAll();
       var ms = Date.now() - t0; stats.rebuilds++; stats.rebuildMs += ms; if (ms > stats.slowestRebuild) stats.slowestRebuild = ms;
+      if (dirDue) setTimeout(dirLook, 0);   // it was waiting for these records to be put together
     }
     function rebuildAll() {
       rev++;
@@ -4874,6 +4878,7 @@ var Store = (function () {
     // Basic access holds contacts; the lists come a moment after the rest), so that known() can't say there is anything to take out: outUnseen
     function syncDirectory(pid, no) {
       if (!(is('admin', 'pastor') || pid === session.personId)) return;
+      if (byItself) return dirSoon(pid);
       var p = get('people', pid), latest = dirCtx ? dirCtx.consent[pid] : find('consents', function (c) { return c.personId === pid && c.purpose === DIRECTORY && !c.withdrawnAt; })
         .sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
       var ok = p && p.familyRole !== 'child' && p.active !== false && latest && latest.given, see = (db.settings && db.settings.seeOthers) || {};
@@ -4914,17 +4919,48 @@ var Store = (function () {
         if ((home && may1('address')) || may1('spouse')) outUnseen('contacts/' + pid);
       }
     }
-    /** At an opening a phone only brings its owner's own entry up to date (their Care Groups): it never makes one. What it holds of their
-     *  consents may be older than a "no" given on another device, while the directory it holds already knows that the entry is gone (the
-     *  deletion notes are read first, from the database) – and it would put them back. So only when their entry is in the directory as this
-     *  phone holds it; when that list comes a moment after the rest (extras), then. Somebody whose phone isn't given the directory (an
-     *  attendee) is kept up to date by an Administrator's or a Pastor's app, at its next opening (resyncDirectory). */
-    var ownDirDue = false;
-    function ownDirectory() {
-      ownDirDue = !raw.directory;
-      if (ownDirDue || !session || previewRole || offlineNow() || quotaLoad || is('admin', 'pastor')) return;
-      if (raw.directory[session.personId]) syncDirectory(session.personId);
+    /* ---------- the directory at an opening: only what the database itself has just said (step directory-check-waits, 24 Dec 2026) ----------
+     * A list opened from this device's copy is put right in two steps: first what was deleted, a moment later what changed. In between, this
+     * device knows that someone's entry is gone and still holds their "yes" (or the other way round), and on a slow connection that lasts. So
+     * nothing that runs by itself at an opening saves or deletes an entry in directory, names, pickNames or contacts before every list
+     * syncDirectory works from (DIRS) stands as the database has it (dirSure); then it runs, once. No answer within a minute, the connection
+     * gone or the day's allowance used up: not in this opening. What a person does themselves never waits.
+     * answered: which of those lists' latest answer is the database's own, also when it says that nothing changed (follow).
+     * dirDue: what waits, { all, ids: only these people's, go: it may start, until }. dirOver: it has run, or it won't in this opening. */
+    var DIRS = { settings: 1, people: 1, details: 1, detailsMe: 1, families: 1, consents: 1, consentsMe: 1, careGroups: 1, careGroupsAll: 1, directory: 1, names: 1, pickNames: 1, contacts: 1 };
+    var DIR_OFFICE = ['settings', 'people', 'details', 'families', 'consents', 'careGroups', 'directory', 'names', 'pickNames', 'contacts'], DIR_OWN = ['settings', 'people', 'detailsMe', 'consentsMe', 'careGroups'];
+    var answered = {}, dirDue = null, dirOver = false, byItself = false, DIR_WAIT = 60000;
+    /** Do all of them stand as the database has them, with nothing of this device's own still to be sent? A list opened with only what changed
+     *  also needs every deletion since it was last open, from the database itself (knows). A person's own phone: also those of the other
+     *  lists it is given. */
+    function dirSure() {
+      var office = is('admin', 'pastor'), sure = function (k) { return answered[k] === true && (mode[k] !== 'delta' || !!knows[k]); };
+      return (office ? DIR_OFFICE : DIR_OWN).every(sure) && (office || ['directory', 'names', 'contacts', 'careGroupsAll'].every(function (k) { return !(inPlan[k] || extraSubs[k] || raw[k] || (k === 'careGroupsAll' && careAllSub)) || sure(k); }))
+        && !outbox.some(function (x) { return DIRS[Offline.collectionOf(x.path)]; });
     }
+    /** Look at the directory in this opening, once it can be sure: one person's entry, or everyone's (the office). */
+    function dirSoon(pid) {
+      if (dirOver || !session || previewRole || offlineNow() || quotaLoad) return;
+      if (!dirDue) {
+        var due = dirDue = { all: false, ids: {}, go: false, until: Date.now() + DIR_WAIT };
+        setTimeout(function () { if (dirDue === due) { due.go = true; dirLook(); } }, is('admin', 'pastor') ? 1800 : 0);   // everyone's takes a moment: not while the first screen is drawn, and after syncLifeLeaders has looked (1700), so that it is one run
+      }
+      if (pid) dirDue.ids[pid] = 1; else dirDue.all = true;
+    }
+    function dirLook() {
+      if (!dirDue || !dirDue.go) return;
+      var due = dirDue, no = !session || previewRole || offlineNow() || quotaLoad || Date.now() > due.until;
+      if (!no && (!ready || rebuildTimer || !dirSure())) return;   // asked again at the next answer, or when the records have been put together
+      dirDue = null; dirOver = true;
+      if (no) return;
+      if (!is('admin', 'pastor')) return ownDirectory();
+      if (due.all) resyncDirectory(); else Object.keys(due.ids).forEach(function (id) { syncDirectory(id); });
+    }
+    if (typeof window !== 'undefined') window.addEventListener('offline', function () { dirDue = null; dirOver = true; });
+    /** At an opening a phone only brings its owner's own entry up to date (their Care Groups): it never makes one. So only when their entry is in
+     *  the directory as this phone holds it. Somebody whose phone isn't given the directory (an attendee) is kept up to date by an
+     *  Administrator's or a Pastor's app, at its next opening (resyncDirectory). */
+    function ownDirectory() { if ((raw.directory || {})[session.personId]) syncDirectory(session.personId); }
     /** Take the person's own entry out of a list this device doesn't hold – with its deletion note, so that it leaves every other device's copy
      *  too, not only the database (delDoc; the rules let everyone delete their own). Quiet: there may have been nothing. */
     function outUnseen(path) {
@@ -4937,7 +4973,7 @@ var Store = (function () {
       return !!p && p.active !== false && p.familyRole !== 'child' && p.category !== 'Deceased' && !p.binnedAt && !p.mergedInto && p.firstName !== 'Deleted';
     }
     /** Administrators and Pastors: who leads a Midweek Group (lifeLeaders/all), so the rules let them read every adult's name. */
-    function syncLifeLeaders() {
+    function syncLifeLeaders(opening) {
       if (!is('admin', 'pastor') || previewRole) return;
       var ids = [];
       list('lifeGroups').forEach(function (g) { (g.leaderIds || []).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); }); });
@@ -4945,7 +4981,7 @@ var Store = (function () {
       var was = known('lifeLeaders/all');
       if (!same(ids, (was && was.ids) || [])) write('lifeLeaders/all', { ids: ids });
       // The first leader: everyone's name is filled in once (afterwards each change to a person keeps it in step)
-      if (ids.length && !Object.keys(raw.pickNames || {}).length && !Object.keys(local).some(function (k) { return k.indexOf('pickNames/') === 0; })) resyncDirectory();
+      if (ids.length && !Object.keys(raw.pickNames || {}).length && !Object.keys(local).some(function (k) { return k.indexOf('pickNames/') === 0; })) { if (opening) dirSoon(); else resyncDirectory(); }
     }
     /** Do Church Partners (Basic access) see anyone's care groups: all groups on the Care groups page, or a person's groups on
      *  their page in People? Then each directory entry carries the person's groups (names only). */
@@ -4972,6 +5008,7 @@ var Store = (function () {
      *  differ are written; one unusual record is skipped (and logged) rather than stopping the rest. */
     function resyncDirectory() {
       if (!is('admin', 'pastor') || previewRole) return 0;
+      if (byItself) { dirSoon(); return 0; }
       var n = 0, bad = 0;
       // Worked out once for everyone, not again for each person (with a thousand people that froze the phone for seconds)
       var ctx = { consent: {}, couple: {} };

@@ -76,5 +76,8 @@ I18n.rows([
     ["Unlimited", "Onbeperk", "Akunamkhawulo", "Akukho mda"],
     ["Leave at 0 if this group has no fixed terms. Administrators and the Senior Pastor are told 120 days before a term ends.", "Laat op 0 as hierdie groep geen vaste termyne het nie. Administrateurs en die Senior Pastoor word 120 dae voor ’n termyn eindig laat weet.", "Shiya ku-0 uma leli qembu lingenawo amathemu angashintshi. Abaphathi noMfundisi Omkhulu bazotshelwa ezinsukwini ezingu-120 ngaphambi kokuphela kwethemu.", "Shiya ku-0 ukuba eli qela alinazo iikota ezizinzileyo. AbaLawuli noMfundisi oyiNtloko baxelelwa kwiintsuku ezili-120 phambi kokuphela kwekota."],
     ["Maximum consecutive terms of office permissible before a mandatory break", "Maksimum opeenvolgende ampstermyne toegelaat voor ’n verpligte breek", "Amathemu esikhundla alandelanayo avunyelwe ngaphambi kwekhefu eliyimpoqo", "Iikota zesikhundla ezilandelelanayo ezivumelekileyo phambi kwekhefu elisisinyanzelo"],
-    ["Enter 0 for no limit.", "Tik 0 in vir geen beperking nie.", "Faka u-0 uma kungekho mkhawulo.", "Faka u-0 ukuba akukho mda."]
+    ["Enter 0 for no limit.", "Tik 0 in vir geen beperking nie.", "Faka u-0 uma kungekho mkhawulo.", "Faka u-0 ukuba akukho mda."],
+    ["Certificates still to give", "Sertifikate wat nog gegee moet word", "Izitifiketi ezisazonikezwa", "Izatifikethi ekusafuneka zinikezelwe"],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["New Church Partners who have not received their certificate of membership yet.", "Nuwe Kerkvennote wat nog nie hulle sertifikaat van lidmaatskap ontvang het nie.", "Amalungu Ebandla amasha angakasitholi isitifiketi sawo sobulungu.", "Amalungu eBandla amatsha angekasifumani isatifikethi sawo sobulungu."],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["Accepted on {date}", "Aanvaar op {date}", "Wamukelwe ngo-{date}", "Wamkelwe ngo-{date}"]   // needs a fluent speaker (isiZulu, isiXhosa)
 ]);

@@ -11,6 +11,14 @@ Also asked: Who are the elders? Who are the churchwardens? Who looks after finan
 Open **Leadership**. Each group lists the people who serve on it, with their role, title and what they look after. Some
 groups are shown only to their own members – if you don't see a group, it is one of those.
 
+## Which new Church Partners still need their certificate?
+For: Council members, Administrators, Pastors
+Also asked: Certificates of membership. Who was accepted? New members.
+
+Open **Leadership**. While someone is waiting for a certificate, **Certificates still to give** shows their name and the date they were
+accepted. A name goes away when the church office taps **Certificate given** on the application. The Council also gets a message
+when someone applies and when someone is accepted; the answers on the form are seen only by Administrators and Pastors.
+
 ## How do I add a leadership group?
 For: Administrators, Pastors
 Also asked: Set up the Council. Add the elders. Create a committee.

@@ -126,7 +126,22 @@ Only the person, Administrators and Pastors can read it (database rules); openin
 number** asked for (to confirm they are 18 or older) never goes into the application: it is saved in `idNumbers` (Administrators
 only; the person may give their own once, never change one already kept). On **Accept** they become a Church Partner from the
 date approved, and their Contact details consent (being in the church directory, which they ticked on the form) is recorded.
-The application is included in "export everything held about a person" and deleted with the person.
+The application is included in "export everything held about a person" and deleted with the person. While it waits there is no
+**Withdraw** button: the person asks the church office, which stops it with **Not now**. The application and its answers then stay
+until the person taps **OK** on their Me page, or until their information is deleted; the church office has no button that deletes an
+application.
+
+**Who is told, and what.** Purpose: the Council decides on membership, and the certificate must reach the new Church Partner. Basis: the
+person's application, which the church's constitution brings to the Council.
+- **When it is sent:** the members of the Council (every leadership group with "council" in its name) and the church secretary get one
+  message in Messages with the person's **name** and that they applied – never an answer from the form, and never the application itself.
+- **When it is accepted:** the person gets a message, and the Council's members get one with the **name and the date accepted**.
+- **Until the certificate is given**, the name and the date accepted are also in a short list on the Council's own record
+  (`leaderBodies`, `certs`). The page shows it to the Council's members, Administrators and Pastors; the record itself can be read by whoever
+  may see that group, so everyone signed in when the group is open. A person leaves the list when the certificate is given, when they
+  are no longer a Church Partner here, or after a deletion request (an Administrator's or Pastor's app takes the name out). Earlier versions
+  of the group's record, with the list, are kept 90 days for Administrators and Pastors ("Version history and Undo").
+- **On the application:** the date the certificate was given and who recorded it.
 
 ## Name badges
 For a newcomer who asks for one: the date asked for and the date printed, on the person's details (Administrators and Pastors).

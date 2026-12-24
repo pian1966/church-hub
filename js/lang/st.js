@@ -4580,6 +4580,17 @@ I18n.add('st', {
     "Received": "E amohetswe",
     "Click again: delete permanently": "Tobetsa hape: hlakola ka ho sa feleng",
     "Their personal information has been deleted": "Tlhahisoleseding ya bona ya motho e hlakotswe",
+    "Still to do by hand": "Tse ntseng di lokela ho etswa ka letsoho",  // needs a fluent speaker
+    "Their information has been deleted from Church & Trellis. These it can’t do for you:": "Tlhahisoleseding ya bona e hlakotswe ho Church & Trellis. Tsena e ke ke ya o etsetsa tsona:",  // needs a fluent speaker
+    "Remove their sign-in account: in the Firebase console, open Authentication → Users, find {email} and delete the account.": "Tlosa akhaonto ya bona ya ho kena: khonsoleng ya Firebase, bula Authentication → Users, fumana {email} mme o hlakole akhaonto.",  // needs a fluent speaker
+    "Remove their sign-in account, if they had one: in the Firebase console, open Authentication → Users and delete the account.": "Tlosa akhaonto ya bona ya ho kena, haeba ba ne ba ena le yona: khonsoleng ya Firebase, bula Authentication → Users mme o hlakole akhaonto.",  // needs a fluent speaker
+    "Destroy paper copies and downloads that name them: printed lists and rosters, spreadsheets, exported files.": "Senya dikhopi tsa pampiri le tse jarollotsweng tse nang le lebitso la bona: manane a mabitso le a tshebeletso a hatisitsweng, dispredshiti, difaele tse ntshitsweng.",  // needs a fluent speaker
+    "Ask a keeper to delete their notices and listings (Community board, Marketplace).": "Kopa mohlokomedi hore a hlakole ditsebiso le dipapatso tsa bona (Boto ya setjhaba, Mmaraka).",  // needs a fluent speaker
+    "Ask an event organiser to take them off the lists of events.": "Kopa mohlophisi wa ketsahalo hore a ba tlose mananeng a diketsahalo.",  // needs a fluent speaker
+    "Delete them in Elvanto too, or an import may bring them back.": "Ba hlakole le ho Elvanto, ho seng jwalo ho kenya dintlha ho ka ba kgutlisa.",  // needs a fluent speaker
+    "They are or were on the staff. Employment records must be kept for some years after someone leaves: check with whoever does the church’s books before you delete.": "Ke basebetsi kapa e ne e le basebetsi. Direkoto tsa mosebetsi di lokela ho bolokwa dilemo tse itseng ka mora hore motho a tsamaye: botsa ya etsang dibuka tsa kereke pele o hlakola.",  // needs a fluent speaker
+    "{n} library item is still out in their name. Ask for it back first: deleting takes their name and number off the loan.": "{n} ntho ya laeborari e ntse e adimilwe ka lebitso la bona. E kope pele: ho hlakola ho tlosa lebitso le nomoro ya bona kadimong.",  // needs a fluent speaker
+    "{n} library items are still out in their name. Ask for them back first: deleting takes their name and number off the loans.": "{n} dintho tsa laeborari di ntse di adimilwe ka lebitso la bona. Di kope pele: ho hlakola ho tlosa lebitso le nomoro ya bona dikadimong.",  // needs a fluent speaker
     "What happened to whose information.": "Se etsahetseng ho tlhahisoleseding ya mang.",
     "What happened": "Se etsahetseng",
     "e.g. A printed roster with phone numbers was left at the coffee shop": "mohl. Lenane le hatisitsweng le nang le dinomoro tsa mohala le siilwe lebenkeleng la kofi",

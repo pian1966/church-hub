@@ -88,4 +88,37 @@ module.exports = async function (ctx) {
   docs = await s.docsNow();
   check(!docs['history/hvOld'] && !!docs['history/hvNew'], 'versions older than 90 days are cleared out; newer ones stay');
   await finish(s);
+
+  /* ---------- a Service plan has no Undo; its service's time and cancellation keep theirs, and never touch the plan ---------- */
+  const od = seedDocs(), ID = 'se2', svc = async () => (await s.docsNow())['services/' + ID], bar = '#undo-bar:not([hidden]) [data-undo]';
+  od['settings/church'].modules = Object.assign({}, od['settings/church'].modules, { order: true });
+  s = await session('thandi.mokoena@example.com', od);
+  const dates = async () => { await s.go('rosters/dates'); await s.page.waitForSelector('.date-row[data-s="' + ID + '"]'); };
+  const setTime = async t => { await s.page.click('.date-row[data-s="' + ID + '"] [data-act="rosters:editdate"]'); await s.page.fill('#ed-time', t); await s.page.click('[data-act="rosters:savedate"]'); await s.settle(); };
+  await dates(); await setTime('17:10');
+  await s.page.waitForSelector(bar, { timeout: 6000 });
+  check(true, 'changing a service’s time offers Undo');
+  // Somebody else saves a plan, then the time is changed once more, within the same 10 minutes
+  await s.page.evaluate(id => { const F = window.__fake, k = 'services/' + id; F.docs[k] = Object.assign({}, F.docs[k], { order: [{ id: 'x1', kind: 'song', t: 'Their song', m: 4 }], _at: { seconds: Date.now() / 1000 } }); F.redeliver(); }, ID);
+  await dates(); await setTime('17:20'); await s.page.waitForSelector(bar, { timeout: 6000 });
+  await s.page.click(bar); await s.settle();
+  let x = await svc();
+  check(x.time === '17:10' && x.order && x.order[0].t === 'Their song', 'Undo of the time leaves a plan somebody else saved in between');
+  // A plan saved and sent: no Undo, not even after the bar's usual wait
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-item');
+  await s.page.click('.od-item [data-act="order:edit"]'); await s.page.waitForSelector('#modal #od-t'); await s.page.fill('#od-t', 'Amazing Grace'); await s.page.click('[data-act="order:done"]'); await s.page.waitForSelector('#modal #od-t', { state: 'detached' });
+  await s.page.click('[data-act="order:save"]'); await s.settle();
+  await s.page.click('[data-act="order:send"]'); await s.page.click('[data-act="order:sendyes"]'); await s.settle(); await s.page.waitForTimeout(3200);
+  x = await svc();
+  check(x.order[0].t === 'Amazing Grace' && !!x.orderOk && !(await s.page.$(bar)), 'a plan saved and sent: no Undo is offered');
+  docs = await s.docsNow();
+  check(Object.keys(docs).some(k => /^history\//.test(k) && docs[k].rid === ID && (docs[k].fields || []).indexOf('order') >= 0 && docs[k].after.order[0].t === 'Amazing Grace'), '… and its version is still kept');
+  // Cancelled minutes later: that has its Undo, and the sent plan stays
+  await dates(); await s.page.click('.date-row[data-s="' + ID + '"] [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('#cx-why');
+  await s.page.click('[data-act="rosters:cancelsave"]'); await s.settle();
+  check((await svc()).cancelled === true, 'the service is cancelled');
+  await s.page.waitForSelector(bar, { timeout: 6000 }); await s.page.click(bar); await s.settle();
+  x = await svc();
+  check(!x.cancelled && x.time === '17:10' && x.order[0].t === 'Amazing Grace' && !!x.orderOk, 'Undo puts the service back, and the plan is still there and still sent');
+  await finish(s);
 };

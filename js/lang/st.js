@@ -7339,6 +7339,10 @@ I18n.add('st', {
     "Only the pastors and the church office can empty a plan that was sent. Leave at least one item in it.": "Ke baruti le ofisi ya kereke feela ba ka ntshang tsohle moralong o rometsweng. Siya bonyane ntho e le nngwe ho ona.",   // needs a fluent speaker
     "The plan is empty now. The people serving will no longer see it.": "Moralo ha o sa na letho jwale. Ba sebeletsang ba ke ke ba hlola ba o bona.",   // needs a fluent speaker
     "Save the empty plan": "Boloka moralo o se nang letho",   // needs a fluent speaker
+    "The plan for {day} {time} is ready": "Moralo wa {day} {time} o se o lokile",   // needs a fluent speaker
+    "The plan for {day} {time} has changed": "Moralo wa {day} {time} o fetohile",   // needs a fluent speaker
+    "Your reading on {day}": "Palo ya hao ka {day}",   // needs a fluent speaker
+    "Have you practised {ref}?": "Na o itlwaeditse ho bala {ref}?",   // needs a fluent speaker
     "Service planners": "Bareri ba tshebeletso",   // needs a fluent speaker
     "Service planner": "Moreri wa tshebeletso",   // needs a fluent speaker
     "They put a plan together just as the church office does: songs, readings, times and notes. They never send it, and can’t change a date, a time or a cancellation.": "Ba hlophisa moralo jwalo ka ofisi ya kereke: dipina, dipalo, dinako le dintlha. Ha ba o romele, mme ba ke ke ba fetola letsatsi, nako kapa ho hlakolwa ha tshebeletso.",   // needs a fluent speaker

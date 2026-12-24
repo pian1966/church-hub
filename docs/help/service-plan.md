@@ -22,6 +22,9 @@ When a plan you have a part in is sent, your Home page says **You are serving on
 **Changed since it was sent** you see what has moved since. Under ☰, **Print the run sheet** prints it with times, names and
 notes. You are serving when the roster has you on that service, or the plan names you.
 
+If you are on the roster, a note in **Messages** also says that the plan is ready, from a week before the service, and what has changed
+since. **See the plan** opens it. Under **Me → Serving**, **Service plan** beside your scheduled position opens it too.
+
 ## I'm reading on Sunday – how do I say I have practised?
 For: Everyone
 Also asked: I've practised it. Tick my reading. Bible reader. The tick is gone. Why can't I tick my reading?
@@ -30,7 +33,11 @@ Open **Service plan** and tap the service. Beside your own reading, tap **I’ve
 who plan the service then see a ✓ beside the reading. If the passage changes, the tick goes, so you can look at the new one and tick again.
 
 The button is there once the plan was sent and you have said yes to your scheduled position. Only a reader who comes from the roster can
-tick; someone named in the plan by hand can't. In a department whose own leaders make its roster, the button isn't there yet.
+tick; someone named in the plan by hand can't. In a department whose own leaders make its roster, and for a
+department's leader on their own reading, the button isn't there yet.
+
+Two days before the service, if you have the button and haven't tapped it, a note in **Messages** asks whether you have practised.
+It goes when you tap **I’ve practised it**. There is no such note while the church's reminders are switched off.
 
 ## How do I plan a service?
 For: Pastors, Roster coordinators, Administrators, service planners
@@ -52,11 +59,12 @@ For: Pastors, Roster coordinators, Administrators
 Also asked: Publish the order of service. Green light. Draft. Why can't the band see it? Tell people about a change.
 
 **Save** the plan, then tap **Send to the people serving**. Until then it is a draft, which no screen shows to anyone who may
-not plan. No message is sent: the people serving see it on their Home page and under **Service plan**, and everyone else sees
+not plan. No email or phone message is sent: the people serving see it on their Home page, under **Me → Serving** and under **Service plan**,
+and those on the roster get a note in **Messages** from a week before. Everyone else sees
 **This Sunday** on Home, with the passage, the preacher and the song titles.
 
 When you change a plan that was sent, **Save** shows what changed. **Tell the people serving** adds it to
-**Changed since it was sent**; **Keep quiet** saves without adding it. If you take every item out of a plan that was sent,
+**Changed since it was sent** and gives the people on the roster a note in **Messages**; **Keep quiet** saves without either. If you take every item out of a plan that was sent,
 **Save** asks first: **Save the empty plan** means the people serving no longer see it.
 
 ## Who may plan a service? How do I choose service planners?

@@ -879,6 +879,8 @@ card, sharing with other churches starts only once Church & Trellis's office exi
 - **The note on an item** of a service's plan is free text for the people serving. Everyone serving at that service can read it, and so can those who plan.
   From everyone else it is hidden **by the screens only**, as are drafts and the items for the team: the database lets everyone signed in read
   a service. So nothing private belongs in a note; the box says so where it is typed, and so does Help.
+- **The notes in Messages** about a plan (that it is ready, what changed, "Have you practised …?") are worked out on the phone of the person who serves, from the
+  roster and the service it already holds (`Notes.order`). Nothing is written, and nobody else hears that a reader was asked. They never repeat a note on an item.
 
 ## Rostering: drafts, decline reasons and leaders (0.138.2; `firestore.rules` "rosters", `js/roster.js`, `docs/ROSTERING-PLAN.md`)
 - **Drafts** (`assignments.state`, `rosterPeriods`): a roster being worked on is hidden from volunteers until it is published – by the database rules,

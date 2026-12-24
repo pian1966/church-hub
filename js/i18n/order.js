@@ -92,4 +92,8 @@ I18n.rows([
     ['Choose service planners', 'Kies diensbeplanners', 'Khetha abahleli benkonzo', 'Khetha abacwangcisi benkonzo'],   // needs a fluent speaker
     ['Add a planner: type part of their name', 'Voeg ’n beplanner by: tik ’n deel van hulle naam', 'Engeza umhleli: thayipha ingxenye yegama lakhe', 'Yongeza umcwangcisi: chwetheza inxalenye yegama lakhe'],   // needs a fluent speaker
     ['order of service, programme, bulletin, sermon, readings, liturgy', 'erediens, program, bulletin, preek, skriflesings, liturgie', 'uhlelo lwenkonzo, iphrogramu, intshumayelo, ukufundwa kwemiBhalo, ilitheji', 'ulandelelwano lwenkonzo, inkqubo, intshumayelo, ukufundwa kweziBhalo'],   // needs a fluent speaker
+    ['The plan for {day} {time} is ready', 'Die plan vir {day} {time} is gereed', 'Uhlelo luka-{day} {time} selulungile', 'Isicwangciso sika-{day} {time} silungile'],   // needs a fluent speaker
+    ['The plan for {day} {time} has changed', 'Die plan vir {day} {time} het verander', 'Uhlelo luka-{day} {time} lushintshile', 'Isicwangciso sika-{day} {time} sitshintshile'],   // needs a fluent speaker
+    ['Your reading on {day}', 'Jou skriflesing op {day}', 'Ukufunda kwakho ngo-{day}', 'Ufundo lwakho ngo-{day}'],   // needs a fluent speaker
+    ['Have you practised {ref}?', 'Het jy {ref} geoefen?', 'Usukuprakthizile ukufunda {ref}?', 'Uziqhelisile ukufunda {ref}?'],   // needs a fluent speaker
 ]);

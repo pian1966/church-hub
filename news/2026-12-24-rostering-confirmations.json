@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters"],
+  "text": {
+    "en": "Changes with consequences under <b>Rosters</b>, such as who rosters a department, now ask you first and say what will happen.",
+    "af": "Veranderinge met gevolge onder <b>Roosters</b>, soos wie ’n departement rooster, vra jou nou eers en sê wat gaan gebeur.",
+    "zu": "Izinguquko ezinemiphumela ku-<b>Uhlelo lokusebenza</b>, njengokuthi ubani owenza uhlelo lomnyango, manje ziyakubuza kuqala futhi zisho okuzokwenzeka.",
+    "xh": "Iinguqu ezineziphumo kwi-<b>Uludwe lomsebenzi</b>, njengokuba ngubani owenza uludwe lwesebe, ngoku ziyakubuza kuqala zichaze oza kwenzeka.",
+    "st": "Diphetoho tse nang le ditlamorao ho <b>Manane a tshebeletso</b>, jwaloka hore ke mang ya etsang lenane la lefapha, jwale di o botsa pele mme di bolele se tla etsahala."
+  }
+}

@@ -158,7 +158,20 @@ function serve() {
     // Wait until every save has reached the (stand-in) database – robust on slow computers
     const settle = async () => { await page.waitForTimeout(60); await page.waitForFunction(() => window.__fake.pending === 0 && !document.querySelector('#busy:not([hidden])'), null, { timeout: 15000 }); await page.waitForTimeout(60); };
     const text = async () => (await page.textContent('main')) || '';
-    return { page, errs, ready, docsNow, denied, go, text, settle, close: () => context.close() };
+    // The app saves things of its own for a while after signing in (team lists, crews, the next month opening itself; the last one-off
+    // job starts at 8 seconds) and a moment after any change. atRest waits until those have landed and gives the whole database as text,
+    // so that "nothing changed" never depends on what happened to arrive meanwhile. appUse is left out: the usage count, saved every minute.
+    const atRest = async () => {
+      await page.waitForFunction(() => performance.now() > 10000, null, { timeout: 30000 });
+      for (let i = 0, last = ''; i < 15; i++) {
+        await settle(); const docs = await docsNow();
+        const now = JSON.stringify(Object.keys(docs).filter(k => !k.startsWith('appUse/')).sort().map(k => [k, docs[k]]));
+        if (now === last) return now;
+        last = now; await page.waitForTimeout(2000);
+      }
+      throw new Error('the app never came to rest');
+    };
+    return { page, errs, ready, docsNow, denied, go, text, settle, atRest, close: () => context.close() };
   }
   const ROUTES = ['home', 'help', 'help/me', 'people', 'people/families', 'people/search', 'people/p/p12', 'people/p/p10', 'people/p/p14', 'rosters', 'rosters/mine', 'rosters/teams', 'rosters/services', 'rosters/services/08%3A00', 'rosters/services/memorial', 'rosters/together', 'rosters/away', 'me', 'me/away', 'me/serve', 'serve', 'messages', 'messages/send', 'messages/sent', 'messages/all', 'messages/groups', 'life', 'words', 'words/check', 'words/checkers',
     'leave', 'leave/approvals', 'leave/team', 'leave/staff/p02', 'leave/away', 'leave/settings', 'privacy', 'privacy/requests', 'privacy/retention', 'privacy/breaches', 'privacy/audit', 'import', 'import/leave', 'settings', 'settings/terminology', 'board', 'board/waiting', 'market', 'market/waiting', 'events', 'events/mine', 'events/e/ev1', 'events/e/ev2'];

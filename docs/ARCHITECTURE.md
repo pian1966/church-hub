@@ -508,6 +508,15 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   and asks only for what changed since then (before 23 Dec 2026 it forgot everything, and the next opening was a full download).
 - **Deletions** are asked for from the opening before (`goneFrom`), not from the newest change: a page left open sees others' changes
   as they come but their deletions only at the next opening, so the newest change says nothing about them.
+- **Deletion notes are read once** (24 Dec 2026, `reads-gone-notes`; before, a list nobody had touched for weeks made every opening read
+  every note since then again). Each list remembers up to when its deletions are known (`gone`), and each of the three places is asked only
+  from the oldest `gone` of its own lists, less a minute. After the database has answered, `gone` moves on to `goneUpTo`: the newest change or
+  note, in any list, that this device had seen when it asked. It is always a time from the database, never the device's clock, and never a
+  change that came after the answer about deletions. It is kept for each list, so one that got no answer of its own from the database
+  (refused, cut off, only the copy) holds its place back. A list downloaded whole needs no older notes. Only a device's very first opening
+  has no such time (it takes the newest public note's), so its second may read older notes once.
+- **A record deleted on this device** leaves a list opened from "only what changed" at once, and comes back only if the database refuses
+  (`takeOut`; used by every delete of a `GONE_LISTS` record). Firestore doesn't tell such a list that an old record has gone.
 - **Rules first:** the app only stamps once it can read `gone/` (the newer rules are published); before that it behaves as before.
   Tests: `tests/app/changes.js`, `tests/rules.test.mjs` ("Download only what changed"), `tests/fake-firebase.js` (`GONE_LISTS`).
 ## Phone apps and prompts

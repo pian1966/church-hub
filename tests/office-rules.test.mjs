@@ -113,7 +113,8 @@ await check('a signed-in account asking for an id nobody has registered is answe
   const s = await assertSucceeds(ben.doc('churches/free-church-id99').get()); if (s.exists) throw new Error('it says there is one');
 })());
 await denied('… but not when signed out', nobody.doc('churches/free-church-id99').get());
-await allowed('a name of 119 letters and one emoji is accepted', amy.doc('churches/emoji-church-qr12').set(entry('amy@example.com', { name: 'a'.repeat(119) + '\u{1F54A}' })));
+await denied('a name of 119 letters and one emoji is refused: Google counts an emoji as two', amy.doc('churches/emoji-church-qr12').set(entry('amy@example.com', { name: 'a'.repeat(119) + '\u{1F54A}' })));
+await allowed('… and one of 118 letters and one emoji is accepted (120 in all)', amy.doc('churches/emoji-church-qr12').set(entry('amy@example.com', { name: 'a'.repeat(118) + '\u{1F54A}' })));
 await denied('nobody but the owner may list churches', amy.collection('churches').get());
 await denied('… not even signed out', nobody.collection('churches').get());
 await allowed('the owner reads every church', owner.collection('churches').get());

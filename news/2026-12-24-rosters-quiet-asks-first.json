@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "rosters", "deptlead"],
+  "app": "rosters",
+  "btn": ["Don’t tell them"],
+  "text": {
+    "en": "<b>Don’t tell them</b> on a changed roster now shows who will not be told before it goes ahead.",
+    "af": "<b>Moenie vir hulle sê nie</b> op ’n veranderde rooster wys nou wie nie ingelig sal word nie voordat dit voortgaan.",
+    "zu": "<b>Ungabatsheli</b> ohlelweni olushintshiwe manje ikhombisa ukuthi obani abangeke batshelwe ngaphambi kokuthi iqhubeke.",
+    "xh": "<b>Ungabaxeleli</b> kuludwe olutshintshiweyo ngoku ibonisa ukuba ngoobani abangayi kuxelelwa ngaphambi kokuba iqhubeke.",
+    "st": "<b>Se ba tsebise</b> lenaneng le fetotsweng jwale e bontsha hore ke bomang ba ke keng ba tsebiswa pele e tswela pele."
+  }
+}

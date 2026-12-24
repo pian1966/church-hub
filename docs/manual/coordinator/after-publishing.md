@@ -10,6 +10,10 @@ After a month is published, your changes wait instead of going out at once.
 
 ![Changes waiting after publishing. Send updates is ringed.](img/co-changes.png)
 
+**Don’t tell them** first opens a window that says who will not be told. You see the same lines again, and a note when someone was asked to serve or was taken off after saying yes. Tap **Send updates instead** to tell them after all, **Don’t tell them** to go ahead, or **Cancel** to leave the changes waiting. One or two small corrections, where nobody was newly asked and nobody who had said yes was taken off, need one tap only.
+
+![The window that asks first. Send updates instead is ringed.](img/co-quiet.png)
+
 The waiting changes are kept on the phone or computer you made them on. They are not on your other devices. Signing out forgets them, and you are warned first.
 
 ## When someone can't make it

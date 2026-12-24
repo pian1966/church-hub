@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "admin"
+  ],
+  "app": "privacy",
+  "btn": [
+    "Privacy",
+    "Still to do by hand"
+  ],
+  "text": {
+    "en": "Deleting someone’s information under <b>Privacy</b> now also takes them out of every group, coming roster and event, and <b>Still to do by hand</b> lists what is left for you.",
+    "af": "As jy iemand se inligting onder <b>Privaatheid</b> skrap, haal dit hulle nou ook uit elke groep, komende rooster en geleentheid, en <b>Nog met die hand te doen</b> wys wat vir jou oorbly.",
+    "zu": "Ukususa imininingwane yomuntu ngaphansi kokuthi <b>Ubumfihlo</b> manje kumkhipha nakuwo wonke amaqembu, amarosta ezayo nemicimbi, futhi <b>Okusamele kwenziwe ngesandla</b> kubonisa okusele kuwe.",
+    "xh": "Ukucima iinkcukacha zomntu phantsi ko-<b>Ubumfihlo</b> ngoku kumsusa nakuwo onke amaqela, iirosta ezizayo nemisitho, kwaye <b>Ekusafuneka kwenziwe ngesandla</b> ibonisa okusele kuwe.",
+    "st": "Ho hlakola tlhahisoleseding ya motho tlasa <b>Lekunutu</b> jwale ho mo tlosa le dihlopheng tsohle, mananeng a tlang a tshebeletso le diketsahalong, mme <b>Tse ntseng di lokela ho etswa ka letsoho</b> e bontsha tse setseng ho wena."
+  }
+}

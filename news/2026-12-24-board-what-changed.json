@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "admin",
+    "pastor"
+  ],
+  "app": "board",
+  "text": {
+    "en": "Keepers now see whether a notice or listing is new or changed, and exactly what was changed: what it said before and what it says now.",
+    "af": "Toesighouers sien nou of ’n kennisgewing of advertensie nuut of verander is, en presies wat verander is: wat dit voorheen gesê het en wat dit nou sê.",
+    "zu": "Abaqaphi manje babona ukuthi isaziso noma isikhangiso sisha noma sishintshiwe, nokuthi yini ngqo eshintshiwe: ebekukhona ngaphambili nokukhona manje.",
+    "xh": "Abajongi ngoku babona ukuba isaziso okanye intengiso intsha okanye itshintshiwe, nokuba yintoni kanye etshintshiweyo: ebikho ngaphambili nekhoyo ngoku.",
+    "st": "Bahlokomedi jwale ba bona hore na tsebiso kapa papatso e ntjha kapa e fetotswe, le hore na ho fetotsweng hantle: seo e neng e se bolela pele le seo e se bolelang jwale."
+  }
+}

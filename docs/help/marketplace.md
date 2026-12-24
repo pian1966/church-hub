@@ -51,8 +51,10 @@ after it ended; when you open it, it says on which day.
 
 ## I'm a keeper. How do I check listings?
 For: Administrators, Pastors, Keepers
-Also asked: Approve a listing. Waiting for a keeper.
+Also asked: Approve a listing. Waiting for a keeper. What was changed? Is this listing new or changed?
 
-On **Marketplace**, listings **waiting for a keeper** are listed at the top. Tap **Approve**, or **Ask for a change** (write a short
+On **Marketplace**, listings **waiting for a keeper** are listed under **Waiting for approval**. Each says whether it is **New**,
+changed or going up again, and lists each thing that was changed – the price, for example – with what it said before (**Was**) and what it
+says now (**Now**). Tap **Approve**, or **Ask for a change** (write a short
 note – it goes to the person in **Messages**), or **Decline**. Administrators choose the keepers under **Keepers…** and can
 write the rules everyone accepts under **Marketplace rules…**.

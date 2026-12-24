@@ -9,6 +9,9 @@
  *    Keepers (js/access.js JOBS.keepers): at first the pastors, the Administrators and the church secretary; the
  *    Administrator chooses others (settings.keepers.board / .market). A keeper must be a Church Partner or on the staff.
  *  - Changing a notice or listing sends it back to the keepers – except marking it sorted / sold, or lowering a price.
+ *  - What goes back to a keeper says what happened to it: while it waits, its note holds a short record (changeNote) of where it came from
+ *    (up, ended, asked to change, declined) and what each changed box said before. changes() reads it for the keepers. A keeper's
+ *    decision replaces it, so nothing old is kept after that. No record: it is new.
  *  - "Sorted, thank you!" / "Sold" shows a stamp across it for a day, then it goes.
  *  - A few days before it ends the poster is reminded and can renew it, twice.
  *  - Once it has ended only its poster still has it, labelled "Ended", under My notices / My listings. They are told on Home and in
@@ -136,8 +139,64 @@ var Community = (function () {
   function edit(part, old, f, me, now) {
     var x = make(part, Object.assign({ rulesOk: true }, f), me, now); if (x.error) return x;
     var keep = { id: old.id, createdAt: old.createdAt, renews: +old.renews || 0, reports: [] };
-    if (part === 'market' && isLive(old, now) && onlyCheaper(old, x)) return Object.assign({}, old, { price: x.price });
-    return Object.assign(x, keep, { endsAt: old.status === 'live' && !f.until && !chosen(old) ? +old.endsAt : x.endsAt });
+    if (part === 'market' && isLive(old, now) && !f.newPhotos && onlyCheaper(old, x)) return Object.assign({}, old, { price: x.price });
+    Object.assign(x, keep, { endsAt: old.status === 'live' && !f.until && !chosen(old) ? +old.endsAt : x.endsAt });
+    x.note = changeNote(part, old, x, now, f.newPhotos);
+    return x;
+  }
+
+  /* ---------- what was changed, for the keepers ---------- */
+  var BOXES = { board: ['kind', 'title', 'phone', 'until'], market: ['kind', 'title', 'price', 'offer', 'condition', 'category', 'area'] };   // body and photos apart
+  function box(x, k) { return k === 'until' ? (chosen(x) ? +x.endsAt : 0) : k === 'price' ? +x.price || 0 : k === 'offer' ? !!x.offer : String(x[k] == null ? '' : x[k]); }
+  /** The record on one that waits, or null: { from, ask, by, was: { box: what it said }, text: [start, end, the words that were there, cut?], photos }. */
+  function recordOf(x) {
+    if (!x || x.status !== 'waiting' || String(x.note || '').charAt(0) !== '{') return null;
+    try { var r = JSON.parse(x.note); return r && ['new', 'live', 'ended', 'change', 'declined'].indexOf(r.from) >= 0 ? r : null; } catch (e) { return null; }
+  }
+  /** Where two texts differ, in whole words: [letters the same at the start, at the end, what stood between them]. */
+  function between(a, b) {
+    var i = 0, j = 0, n = Math.min(a.length, b.length);
+    while (i < n && a[i] === b[i]) i++;
+    while (i > 0 && !(/\s/.test(a[i - 1]))) i--;
+    while (j < n - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+    while (j > 0 && !(/\s/.test(a[a.length - j]))) j--;
+    return [i, j, a.slice(i, a.length - j)];
+  }
+  /** The record for one that goes back to the keepers: against what a keeper last saw, also when it is changed again while it waits. */
+  function changeNote(part, old, x, now, newPhotos) {
+    var r = recordOf(old), base = Object.assign({}, old), lost = false;
+    if (old.status === 'waiting' && (!r || r.from === 'new')) return '';   // no keeper has seen it yet: still simply new
+    var y = { from: r ? r.from : ended(old, now) ? 'ended' : old.status };
+    if (r) {
+      Object.keys(r.was || {}).forEach(function (k) { if (k === 'until') base.endsAt = r.was.until; else base[k] = r.was[k]; });
+      if (Array.isArray(r.text)) { if (r.text[3]) lost = true; else base.body = old.body.slice(0, r.text[0]) + r.text[2] + old.body.slice(old.body.length - r.text[1]); }
+      if (r.ask) { y.ask = r.ask; y.by = r.by; }
+    } else if ((old.status === 'change' || old.status === 'declined') && old.note) { y.ask = String(old.note); y.by = oneLine(old.by, 30); }
+    BOXES[part].forEach(function (k) { if (box(base, k) !== box(x, k)) (y.was = y.was || {})[k] = box(base, k); });
+    if (lost) y.text = [0, 0, '', 1];
+    else if (String(base.body || '') !== x.body) y.text = between(String(base.body || ''), x.body);
+    if (part === 'market' && ((r && r.photos) || newPhotos || (+old.photos || 0) !== x.photos)) y.photos = 1;
+    return fit(y);
+  }
+  /** As text of at most 300 letters (the rules allow no more): the old words are shortened first, then what the keeper asked. */
+  function fit(y) {
+    var s = JSON.stringify(y), cut = function (t, over) { return t.slice(0, Math.max(0, t.length - over - 1)); };
+    while (s.length > MAX.note && y.text && y.text[2]) { y.text = [y.text[0], y.text[1], cut(y.text[2], s.length - MAX.note), 1]; s = JSON.stringify(y); }
+    while (s.length > MAX.note && y.ask) { y.ask = cut(y.ask.replace(/…$/, ''), s.length - MAX.note + 1); if (y.ask) y.ask += '…'; s = JSON.stringify(y); }
+    ['area', 'phone', 'title'].forEach(function (k) { while (s.length > MAX.note && y.was && y.was[k]) { y.was[k] = cut(y.was[k], s.length - MAX.note); s = JSON.stringify(y); } });
+    return s;
+  }
+  /**
+   * What a keeper is told about one that waits: { from: 'new' | 'live' | 'ended' | 'change' | 'declined', ask, by, rows: [{ box, was, now, cut }] }.
+   * Each row is one changed box: kind, title, body (only the words that differ), phone, until (ms, 0: thirty days), price, offer, condition,
+   * category, area, photos (no was or now).
+   */
+  function changes(part, x) {
+    var r = recordOf(x); if (!r) return { from: 'new', ask: '', by: '', rows: [] };
+    var rows = BOXES[part].filter(function (k) { return r.was && k in r.was; }).map(function (k) { return { box: k, was: r.was[k], now: box(x, k) }; }), t = r.text, b = String(x.body || '');
+    if (Array.isArray(t)) rows.push({ box: 'body', was: String(t[2] || ''), now: b.slice(+t[0] || 0, b.length - (+t[1] || 0)), cut: !!t[3] });
+    if (r.photos) rows.push({ box: 'photos' });
+    return { from: r.from, ask: String(r.ask || ''), by: String(r.by || ''), rows: rows };
   }
   function onlyCheaper(old, x) {
     var same = ['kind', 'title', 'body', 'offer', 'condition', 'category', 'area', 'photos', 'thumb'].every(function (k) { return JSON.stringify(old[k]) === JSON.stringify(x[k]); });
@@ -174,7 +233,7 @@ var Community = (function () {
   /** An ended one already renewed twice: unchanged, back to the keepers (as a change is). null when it hasn't ended, or can still be renewed. */
   function askAgain(x, now) {
     if (!ended(x, now) || (+x.renews || 0) < RENEWS) return null;
-    return Object.assign({}, x, { status: 'waiting', endsAt: now + DAYS * DAY, note: '', by: '', decidedAt: 0, reports: [] });
+    return Object.assign({}, x, { status: 'waiting', endsAt: now + DAYS * DAY, note: fit({ from: 'ended' }), by: '', decidedAt: 0, reports: [] });
   }
   /** Someone reports it to the keepers (once each). null when they already did, or it isn't live. */
   function report(x, pid, now) {
@@ -205,6 +264,6 @@ var Community = (function () {
     BOARD_KINDS: BOARD_KINDS, MARKET_KINDS: MARKET_KINDS, CATEGORIES: CATEGORIES, CONDITIONS: CONDITIONS, kindsOf: kindsOf, kind: kind,
     isLive: isLive, ended: ended, stamped: stamped, mine: mine, shown: shown, waiting: waiting, reported: reported, latest: latest,
     needsMe: needsMe, own: own, endedLately: endedLately, goneAt: goneAt, chosen: chosen, endOfDays: endOfDays, ending: ending, daysLeft: daysLeft, tidy: tidy,
-    make: make, edit: edit, parsePrice: parsePrice, decide: decide, done: done, renew: renew, askAgain: askAgain, report: report, tilt: tilt, message: message, firstName: firstName };
+    make: make, edit: edit, changes: changes, parsePrice: parsePrice, decide: decide, done: done, renew: renew, askAgain: askAgain, report: report, tilt: tilt, message: message, firstName: firstName };
 })();
 if (typeof module !== 'undefined') module.exports = Community;

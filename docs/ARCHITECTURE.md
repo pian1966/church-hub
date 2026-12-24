@@ -496,11 +496,18 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   `personId` and `teamId` (`takenOff()`), which the rules check when the leader's "no longer needed" message follows (`leaderTold`). Administrators' apps give older records
   their `_at` (`stampOld`, at most 2,500 a day) and clear `gone/` after 90 days (`goneTidy`).
 - **Opening:** a whole list (`plan()` marks it `whole`) that this device loaded before – same sign-in, person, role and Pastor
-  ticks, within 3 days, not "View as", not a shared computer, online – comes from Firestore's own copy on the device
+  ticks, within 14 days (the owner, 23 Dec 2026; it was 3), not "View as", not a shared computer, online – comes from Firestore's own copy on the device
   (`get({ source: 'cache' })`), then listens only to `where('_at', '>', newest seen − 1 minute)`; `gone/` since then is read once.
-  What this device knows per list (newest `_at`, how many records, deleted ids) is kept in `localStorage`
-  (`church_hub_sync:<projectId>:<email>:<person>:<role>:<ticks>`), wiped with the offline copy. Anything odd → the whole list as before
-  (`startFull`): too few or too many records, records without `_at`, an error, every 3 days.
+  What this device knows per list (newest `_at`, up to when deletions are known, how many records, when it was last loaded whole, deleted
+  ids) is kept in `localStorage` (`church_hub_sync:<projectId>:<email>:<person>:<role>:<ticks>`), one for each person on a shared sign-in,
+  and wiped with the offline copy (`syncForget`, sign-out). Anything odd → the whole list as before (`startFull`): too few or too many
+  records (a list of up to 50 must have every one), records without `_at`, an error, every 14 days.
+- **What the device remembers changes only on the database's own answer** (`fromCopy`, `follow`'s `sure`), never on one from the device's
+  copy, and nothing is saved while the day's allowance is used up (`quotaLoad`) or when the browser keeps no copy (`noCopy`). So a device
+  opened on a used-up day, or that loses its connection half-way through a full load, still knows at the next opening what it knew before,
+  and asks only for what changed since then (before 23 Dec 2026 it forgot everything, and the next opening was a full download).
+- **Deletions** are asked for from the opening before (`goneFrom`), not from the newest change: a page left open sees others' changes
+  as they come but their deletions only at the next opening, so the newest change says nothing about them.
 - **Rules first:** the app only stamps once it can read `gone/` (the newer rules are published); before that it behaves as before.
   Tests: `tests/app/changes.js`, `tests/rules.test.mjs` ("Download only what changed"), `tests/fake-firebase.js` (`GONE_LISTS`).
 ## Phone apps and prompts

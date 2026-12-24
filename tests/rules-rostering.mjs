@@ -780,6 +780,15 @@ export default async function (x) {
     await cannot(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'], updatedAt: '2026-12-10T06:00:00.000Z' + '0'.repeat(20) })));   // at most 40
     await can(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'], createdAt: '2026-12-10T06:00:00+02:00', updatedAt: '2026-12-10T06:00:00.000Z' })));
     await cannot(bot.doc('messages/needed_rr63').set(r({ roster: 'needed', to: ['p05'] })));                 // that chain is still asking
+    // The change time (_at; step robot-message-stamp): the robot sets it to the request's time, and no other time is taken. Each message
+    // is taken away first (an Administrator may), so that the time is the only thing that decides
+    const both = [['chain_rr63_1', r()], ['needed_rr64', r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'] })]];
+    for (const [id, note] of both) {
+      await can(admin.doc('messages/' + id).delete());
+      for (const at of [new Date(0), new Date(Date.now() - 6e4), new Date(Date.now() + 36e5), '2026-12-10T06:00', 0]) await cannot(bot.doc('messages/' + id).set(Object.assign({ _at: at }, note)));
+      await can(bot.doc('messages/' + id).set(Object.assign({ _at: x.at() }, note)));
+      await cannot(bot.doc('messages/' + id).set({ _at: x.at() }, { merge: true }));                          // made once: never stamped again by the robot
+    }
   });
 
   await t('rosters: reminders – the day before (one per person and day), and the roster team told when someone switches reminders off', async () => {

@@ -7061,6 +7061,52 @@ I18n.add('st', {
     "Volunteer: joins, answers and gives days away.": "Moithaopi: o a kena, o a araba mme o fana ka matsatsi a ho ba siyo.",   // needs a fluent speaker
     "From an empty church to a published roster. Come back whenever you like: the ticks show where you are.": "Ho tloha kerekeng e se nang letho ho isa lenaneng le phatlaladitsoeng. Khutla neng kapa neng: matšoao a bontša moo o leng teng.",   // needs a fluent speaker
     "A roster needs service dates and positions first. Make a roster shows what to do, one step at a time.": "Lenane le hloka matsatsi a litshebeletso le maemo pele. Etsa lenane la tshebeletso e bontša seo o lokelang ho se etsa, mohato ka mong.",   // needs a fluent speaker
+    "Let the church office roster {department}?": "Lumella ofisi ea kereke ho etsa lenane la {department}?",   // needs a fluent speaker
+    "The church office will make {department}’s roster.": "Ofisi ea kereke e tla etsa lenane la {department}.",   // needs a fluent speaker
+    "{names} can no longer change it. Nobody is removed as a leader.": "{names} ha ba sa tla khona ho le fetola. Ha ho motho ya tlosoang boetapeleng.",   // needs a fluent speaker
+    "Drafts already made stay. Nobody is sent a message.": "Meralo e seng e entsoe e sala e le teng. Ha ho motho ya romelloang molaetsa.",   // needs a fluent speaker
+    "Let the office roster": "Lumella ofisi ho etsa lenane",   // needs a fluent speaker
+    "Let department leaders roster {department}?": "Lumella baetapele ba lefapha ho etsa lenane la {department}?",   // needs a fluent speaker
+    "{names} will make {department}’s roster. The church office still publishes, and can still change it.": "{names} ba tla etsa lenane la {department}. Ofisi ea kereke e ntse e phatlalatsa, ebile e ka le fetola.",   // needs a fluent speaker
+    "No leader is chosen yet, so the church office still makes this roster until one is.": "Ha ho moetapele ya khethiloeng, kahoo ofisi ea kereke e ntse e etsa lenane lena ho fihlela a khethoa.",   // needs a fluent speaker
+    "Let leaders roster": "Lumella baetapele ho etsa lenane",   // needs a fluent speaker
+    "Choose Department leaders": "Khetha Baetapele ba lefapha",   // needs a fluent speaker
+    "Remove {name} as a leader of {department}?": "Tlosa {name} boetapeleng ba {department}?",   // needs a fluent speaker
+    "They lose this department’s roster and other departments’ drafts at once.": "Ba lahleheloa hang-hang ke lenane la lefapha lena le meralo ya mafapha a mang.",   // needs a fluent speaker
+    "They can no longer make this department’s roster.": "Ha ba sa tla khona ho etsa lenane la lefapha lena.",   // needs a fluent speaker
+    "They still lead {departments}, so they can still see drafts.": "Ba ntse ba etella {departments} pele, kahoo ba ntse ba ka bona meralo.",   // needs a fluent speaker
+    "Their other access stays, so they can still see drafts.": "Phumello ea bona e nngoe e sala e le teng, kahoo ba ntse ba ka bona meralo.",   // needs a fluent speaker
+    "The church office already makes this roster. They stop seeing drafts at once.": "Ofisi ea kereke e se e ntse e etsa lenane lena. Ba khaotsa ho bona meralo hang-hang.",   // needs a fluent speaker
+    "The church office already makes this roster.": "Ofisi ea kereke e se e ntse e etsa lenane lena.",   // needs a fluent speaker
+    "They are its only leader, so the church office makes this roster until another leader is chosen.": "Ke bona feela baetapele ba lona, kahoo ofisi ea kereke e etsa lenane lena ho fihlela ho khethoa moetapele e mong.",   // needs a fluent speaker
+    "Scheduled positions already on the roster stay. Nobody is sent a message.": "Dibaka tse hlophisitsoeng tse seng di le lenaneng di sala di le teng. Ha ho motho ya romelloang molaetsa.",   // needs a fluent speaker
+    "Remove as leader": "Tlosa boetapeleng",   // needs a fluent speaker
+    "Change what happens when someone in {department} can’t make it?": "Fetola se etsahalang ha motho e mong ho {department} a sa khone?",   // needs a fluent speaker
+    "This applies from the next “I can’t make it”. Asks already running carry on.": "Sena se sebetsa ho tloha ho “Nke ke ka kgona” e latelang. Dikopo tse seng di ntse di tsoela pele di tsoela pele.",   // needs a fluent speaker
+    "Nobody is sent a message.": "Ha ho motho ya romelloang molaetsa.",   // needs a fluent speaker
+    "Change it": "E fetole",   // needs a fluent speaker
+    "Remove the {service} service?": "Tlosa tshebeletso ya {service}?",   // needs a fluent speaker
+    "{n} position is switched on for it ({departments}).": "Boemo bo le {n} bo buletsoe yona ({departments}).",   // needs a fluent speaker
+    "{n} positions are switched on for it ({departments}).": "Maemo a {n} a buletsoe yona ({departments}).",   // needs a fluent speaker
+    "No positions are switched on for it.": "Ha ho maemo a buletsoeng yona.",   // needs a fluent speaker
+    "{n} scheduled position is on its coming dates.": "Sebaka se {n} se hlophisitsoeng se matsatsing a yona a tlang.",   // needs a fluent speaker
+    "{n} scheduled positions are on its coming dates.": "Dibaka tse hlophisitsoeng tse {n} di matsatsing a yona a tlang.",   // needs a fluent speaker
+    "Nobody is scheduled on a coming date of it.": "Ha ho motho ya hlophiselitsoeng letsatsi le tlang la yona.",   // needs a fluent speaker
+    "It comes off the list of services. Positions and their volunteers stay.": "E tlosoa lethathamong la ditshebeletso. Maemo le baithaopi ba ona ba sala.",   // needs a fluent speaker
+    "Dates already under Service dates stay, with everyone scheduled on them.": "Matsatsi a seng a le tlas’a Matsatsi a ditshebeletso a sala, hammoho le bohle ba hlophisitsoeng ho ona.",   // needs a fluent speaker
+    "Positions that serve at every Sunday service will then show on those dates too.": "Maemo a sebeletsang tshebeletsong e nngoe le e nngoe ea Sontaha a tla bonahala le matsatsing ao.",   // needs a fluent speaker
+    "You can bring it back later under Services.": "U ka e khutlisa hamorao tlas’a Ditshebeletso.",   // needs a fluent speaker
+    "There is no Undo. To have it again, add it with the same name.": "Ha ho Hlakolla. Ho ba le yona hape, e eketse ka lebitso le tshoanang.",   // needs a fluent speaker
+    "Remove service": "Tlosa tshebeletso",   // needs a fluent speaker
+    "People already waiting stay waiting.": "Batho ba seng ba emetse ba dula ba emetse.",   // needs a fluent speaker
+    "{n} draft place will be cleared.": "Sebaka se {n} sa moralo se tla hlakoloa.",   // needs a fluent speaker
+    "{n} draft places will be cleared.": "Dibaka tse {n} tsa moralo di tla hlakoloa.",   // needs a fluent speaker
+    "{n} published place stays until they tap “I can’t make it”.": "Sebaka se {n} se phatlaladitsoeng se sala ho fihlela ba tobetsa “Nke ke ka kgona”.",   // needs a fluent speaker
+    "{n} published places stay until they tap “I can’t make it”.": "Dibaka tse {n} tse phatlaladitsoeng di sala ho fihlela ba tobetsa “Nke ke ka kgona”.",   // needs a fluent speaker
+    "{n} other draft place stays for the church office to look at.": "Sebaka se seng se {n} sa moralo se sala hore ofisi ea kereke e se shebe.",   // needs a fluent speaker
+    "{n} other draft places stay for the church office to look at.": "Dibaka tse ling tse {n} tsa moralo di sala hore ofisi ea kereke e di shebe.",   // needs a fluent speaker
+    "Nobody is sent a message. The church office sees a line about it.": "Ha ho motho ya romelloang molaetsa. Ofisi ea kereke e bona mola ka taba ena.",   // needs a fluent speaker
+    "They aren’t scheduled on a coming date for it. Nobody is sent a message.": "Ha ba a hlophisetsoa letsatsi le tlang la bona. Ha ho motho ya romelloang molaetsa.",   // needs a fluent speaker
 },
 
 });

@@ -257,7 +257,20 @@ module.exports = async function (ctx) {
   check(tt.includes('Next:') && !(await s.page.$('[data-act="rosters:svcpos"][aria-pressed="true"]')), 'Good Friday starts with no positions, and says when it is next');
   await s.page.click('[data-act="rosters:svcdept"][data-t="dept-operational"]'); await s.settle(); docs = await s.docsNow();
   check(docs['positions/pos-host'].times.includes('good-friday') && docs['positions/pos-host'].times.includes('08:00') && docs['positions/pos-preaching'].times.includes('good-friday'), 'the Administrator switches on Service Leading for Good Friday (Sunday services stay as they were)');
-  await s.go('rosters/services/tenebrae'); await s.page.click('[data-act="rosters:svcremove"]'); await s.page.click('[data-act="rosters:svcremove"]'); await s.settle();
+  // Removing a service asks first: how many positions and coming scheduled positions it touches, and what stays
+  await s.page.evaluate(() => { Store.put('services', { id: 'svTen', date: '2031-04-01', time: '18:00', name: 'Tenebrae', slot: 'tenebrae', special: true }); Store.put('assignments', { id: 'aTen', serviceId: 'svTen', positionId: 'pos-host', personId: 'p15', status: 'accepted' }); });
+  await s.settle(); await s.go('rosters/services/tenebrae'); await s.page.click('[data-act="rosters:svcremove"]'); await s.page.waitForSelector('#modal [data-act="rosters:svcremovego"]');
+  const rm = await s.page.textContent('#modal .dialog'), rmWas = await s.docsNow();
+  check(/Remove the Tenebrae service\?/.test(rm) && /No positions are switched on for it\./.test(rm) && /1 scheduled position is on its coming dates\./.test(rm) && /Dates already under Service dates stay/.test(rm) && /You can bring it back later under Services\./.test(rm) && /Nobody is sent a message\./.test(rm), 'removing a service says how many positions and coming scheduled positions it touches, and what stays');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  check(JSON.stringify(await s.docsNow()) === JSON.stringify(rmWas), '…Cancel keeps the service');
+  await s.page.click('[data-act="rosters:svcremove"]'); await s.page.click('#modal [data-act="rosters:svcremovego"]'); await s.settle();
+  check(!!(await s.docsNow())['services/svTen'] && !!(await s.docsNow())['assignments/aTen'], '…its date and the person scheduled on it stay');
+  await s.page.evaluate(() => { Store.remove('assignments', 'aTen'); Store.remove('services', 'svTen'); }); await s.settle();
+  // How people join says that people already waiting stay waiting
+  await s.go('rosters/teams'); await s.page.click('[data-act="rosters:posset"][data-p="pos-host"]'); await s.page.waitForSelector('#modal [data-act="rosters:joinset"]');
+  check((await s.page.textContent('#modal .dialog')).includes('People already waiting stay waiting.'), 'How people join: people already waiting stay waiting');
+  await s.page.click('#modal [data-act="rosters:posdone"]'); await s.settle(); await s.go('rosters/services/tenebrae');
   await s.page.fill('#sv-special', 'Palm Sunday'); await s.page.click('[data-act="rosters:svcadd"]'); await s.settle(); docs = await s.docsNow();
   const sl2 = docs['settings/church'].serviceSlots;
   check(sl2.find(x => x.id === 'tenebrae').removed && sl2.find(x => x.label === 'Palm Sunday' && x.special) && (await s.text()).includes('Palm Sunday'), 'a special service can be removed (Tenebrae) or added (Palm Sunday)');
@@ -284,6 +297,10 @@ module.exports = async function (ctx) {
   await s.page.click('#modal [data-act="people:voldone"]'); await s.settle(); tt = await s.text();
   check(/10am weekly/.test(vrow) && tt.includes('Sound Desk: 10am weekly') && tt.includes('5pm monthly'), 'each position shows its own plain line, in the window and on the person’s page (' + vrow + ')');
   await openVol();
+  await s.page.click('#modal .vol-row[data-p="pos-sound"] [data-act="people:voloff"]'); await s.page.waitForSelector('#modal [data-act="people:voloffgo"]');
+  check(/They aren’t scheduled on a coming date for it\. Nobody is sent a message\./.test(await s.page.textContent('#modal .dialog')), 'taking off someone who isn’t scheduled says so');
+  await s.page.click('#modal .dlg-foot [data-act="people:volunteer"]'); await s.settle();
+  check((await mineSk()).some(k => k.positionId === 'pos-sound'), '…and Cancel keeps the position');
   await s.page.click('#modal .vol-row[data-p="pos-sound"] [data-act="people:voloff"]'); await s.page.click('#modal [data-act="people:voloffgo"]'); await s.settle();
   await s.page.click('#modal .vol-row[data-p="pos-drums"] [data-act="people:voloff"]'); await s.page.click('#modal [data-act="people:voloffgo"]'); await s.settle();
   check(!(await mineSk()).some(k => ['pos-sound', 'pos-drums'].includes(k.positionId)) && (await s.text()).includes('Volunteer'), 'a position is taken off after asking (an offer to serve they made stays)');

@@ -471,14 +471,57 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('#cx-tell')), 'cancelling a service nobody has been told about offers no message');
   await finish(s);
 
+  // Edit volunteering → taking someone off a position says what happens to their places first (step 11)
+  s = await session('linda.pillay@example.com', drafts());
+  await s.go('people/p/p14'); await s.page.click('[data-act="people:volunteer"]');
+  const off14 = '#modal .vol-row[data-p="door"] [data-act="people:voloff"]';
+  await s.page.click(off14); await s.page.waitForSelector('#modal [data-act="people:voloffgo"]');
+  const offAsk = await s.page.textContent('#modal .dialog'), offWas = await s.docsNow();
+  check(/1 draft place will be cleared\./.test(offAsk) && /1 published place stays until they tap “I can’t make it”\./.test(offAsk) && /Nobody is sent a message\. The church office sees a line about it\./.test(offAsk), 'taking someone off a position: how many draft places are cleared, how many published ones stay, and the office’s line');
+  await s.page.click('#modal .dlg-foot [data-act="people:volunteer"]'); await s.settle();
+  check(JSON.stringify(await s.docsNow()) === JSON.stringify(offWas) && !!(await s.page.$(off14)), '…Cancel leaves them serving, and nothing is cleared');
+  await s.page.click(off14); await s.page.click('#modal [data-act="people:voloffgo"]'); await s.settle();
+  check(await has(s, 'dTim', false) && await has(s, 'kTim', true), '…then the draft place is cleared and the published one stays');
+  await finish(s);
+
   // Who rosters each department, and the church's one switch (Set up)
   s = await session('linda.pillay@example.com', drafts());
   await s.go('rosters/setup'); await s.page.waitForSelector('#setup-who .team-who');
   const rows = await s.page.$$eval('#setup-who .setup-dept', els => els.map(e => ({ who: [...e.querySelectorAll('[data-act="rosters:teamby"]')].map(b => b.textContent).join('|'), leader: !!e.querySelector('[data-act="rosters:leaderadd"]'), when: e.querySelectorAll('[data-act="rosters:teamwhen"]').length })));
   check(rows.length === (await s.page.evaluate(() => Store.list('teams').length)) && rows.every(r => r.who === 'Office|Department leaders' && r.leader && r.when === 3), 'Set up: a row per department – Office or Department leaders, Let a leader roster it, and When someone can’t make it');
   check(/Let a leader roster Welcome/.test(await s.page.textContent('.setup-dept[data-dept="welcome"]')), '…the button names the department it hands over');
-  await s.page.click('.team-who [data-act="rosters:teamby"][data-id="welcome"][data-v="leaders"]'); await s.settle(); docs = await s.docsNow();
-  check(docs['teams/welcome'].rosteredBy === 'leaders', 'a team can be switched to Team leaders');
+  // Each of these asks first (step 11): what changes, for whom, what stays, whether anyone is told – and Cancel leaves everything alone
+  const win = async (tap) => { await s.page.click(tap); await s.page.waitForSelector('#modal .dlg-body.sure'); return s.page.textContent('#modal .dialog'); };
+  const cancel = async () => { await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle(); };
+  const go = async (act) => { await s.page.click('#modal [data-act="rosters:' + act + '"]'); await s.settle(); docs = await s.docsNow(); };
+  const same = async (before) => JSON.stringify(await s.docsNow()) === JSON.stringify(before);
+  const msgs = async () => Object.keys(await s.docsNow()).filter(k => k.startsWith('messages/')).length;
+  const byChip = v => '.team-who [data-act="rosters:teamby"][data-id="welcome"][data-v="' + v + '"]';
+  let was = await s.docsNow(), sent = await msgs(), winText = await win(byChip('leaders'));
+  check(/Let department leaders roster Welcome\?/.test(winText) && /No leader is chosen yet, so the church office still makes this roster/.test(winText) && /Drafts already made stay\. Nobody is sent a message\./.test(winText) && /Cancel.*Choose Department leaders/.test(winText), 'Office → Department leaders asks first: who makes the roster, drafts stay, nobody is told');
+  await cancel();
+  check(await same(was) && await s.page.getAttribute(byChip('office'), 'aria-pressed') === 'true', '…Cancel leaves the department with the office');
+  await win(byChip('leaders')); await go('teambygo');
+  check(docs['teams/welcome'].rosteredBy === 'leaders' && await msgs() === sent && !(await s.page.$('#modal .dialog:not(.leaving)')), 'a team can be switched to Team leaders');
+  await s.page.click(byChip('leaders')); await s.settle();
+  check(!(await s.page.$('#modal .dlg-body.sure')), '…and tapping the choice it already has asks nothing');
+  const drop = '#setup-who [data-act="rosters:leaderdrop"][data-id="tech"][data-person="p14"]', dropName = was['teams/tech'].name;
+  winText = await win('#setup-who [data-act="rosters:teamby"][data-id="tech"][data-v="office"]');
+  check(winText.includes('Let the church office roster ' + dropName + '?') && winText.includes('The church office will make ' + dropName + '’s roster.') && /Tim Jacobs can no longer change it\. Nobody is removed as a leader\./.test(winText) && /Drafts already made stay/.test(winText) && /Let the office roster/.test(winText), 'Department leaders → Office asks first, naming the leader');
+  was = await s.docsNow(); await cancel();
+  check(await same(was), '…and Cancel changes nothing');
+  await s.page.evaluate(() => Store.setTeamLeaders('welcome', ['p14'])); await s.settle();
+  winText = await win(drop);
+  check(/They can no longer make this department’s roster\./.test(winText) && /They still lead Welcome, so they can still see drafts\./.test(winText), 'removing someone who leads another department too says they still see drafts');
+  await cancel(); await s.page.evaluate(() => Store.setTeamLeaders('welcome', [])); await s.settle();
+  was = await s.docsNow(); winText = await win(drop);
+  check(winText.includes('Remove Tim Jacobs as a leader of ' + dropName + '?') && /They lose this department’s roster and other departments’ drafts at once\./.test(winText) && /They are its only leader, so the church office makes this roster until another leader is chosen\./.test(winText) && /already on the roster stay\. Nobody is sent a message\./.test(winText) && /Remove as leader/.test(winText), 'removing the last leader asks first: what they lose, and that the office makes the roster meanwhile');
+  await cancel();
+  check(await same(was) && !!(await s.page.$(drop)), '…Cancel keeps them as a leader');
+  await win(drop); await go('leaderdropgo');
+  check(!docs['teams/tech'].leaderIds.length && !docs['rosterConfig/leaders'].by.tech && !(await s.page.$(drop)) && await msgs() === sent, '…Remove as leader removes them, and nobody is sent a message');
+  await s.page.click('#undo-bar [data-undo]'); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/tech'].leaderIds.join() === 'p14' && docs['rosterConfig/leaders'].by.tech === 'p14', '…and Undo puts the leader back');
   await s.page.check('#rs-late'); await s.settle(); docs = await s.docsNow();
   check(docs['rosterConfig/main'].allowLeaderPostPublishEdits === true && await s.page.isChecked('#rs-late'), 'Set up: allow leaders to edit after publishing, saved at once');
   await finish(s);
@@ -766,7 +809,14 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', chainSeed()); await s.go('rosters/setup'); await s.page.waitForSelector('#setup-who .team-when');
   let chips = await s.page.$$eval('.setup-dept[data-dept="welcome"] .team-when .pchip', els => els.map(e => e.textContent + (e.classList.contains('on') ? '*' : '')));
   check(chips.join('|') === 'Tell my leader*|Ask the next free person|Ask everyone in this position', 'a team’s roster settings: “When someone can’t make it” – Tell my leader (the default), Ask the next free person, Ask the whole team');
-  await s.page.click('.setup-dept[data-dept="welcome"] [data-act="rosters:teamwhen"][data-v="next"]'); await s.settle();
+  const nextChip = '.setup-dept[data-dept="welcome"] [data-act="rosters:teamwhen"][data-v="next"]';
+  await s.page.click(nextChip); await s.page.waitForSelector('#modal [data-act="rosters:teamwhengo"]');
+  const whenAsk = await s.page.textContent('#modal .dialog');
+  check(/someone in Welcome can’t make it\?/.test(whenAsk) && /asked one at a time/.test(whenAsk) && /applies from the next “I can’t make it”\. Asks already running carry on\./.test(whenAsk) && /Nobody is sent a message\./.test(whenAsk), 'changing When someone can’t make it asks first: what it does, from when, and that running asks carry on');
+  const whenWas = await s.docsNow();
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  check(JSON.stringify(await s.docsNow()) === JSON.stringify(whenWas) && await s.page.$eval('.setup-dept[data-dept="welcome"] [data-v="leader"]', e => e.classList.contains('on')), '…Cancel leaves the choice as it was');
+  await s.page.click(nextChip); await s.page.click('#modal [data-act="rosters:teamwhengo"]'); await s.settle();
   let docs2 = await s.docsNow();
   check(docs2['teams/welcome'].onDecline === 'next' && await s.page.$eval('.setup-dept[data-dept="welcome"] [data-v="next"]', e => e.classList.contains('on')), '…choosing “Ask the next free person” is saved on the team');
   if (process.env.SHOTS) { await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/team-when.png' }); }
@@ -1371,9 +1421,12 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('.lsvc .lpos:has-text("Door")')) && !(await s.page.$('[data-id="welcome"][data-act="rosters:teamwhen"]')), '…and asking for another department’s page shows their own');
   // When someone can’t make it: the department’s setting, saved by its leader
   check((await s.page.$$('.ro-when [data-act="rosters:teamwhen"]')).length === 3 && /tells their leader/.test(await s.page.textContent('#ro-when-says')), 'When someone can’t make it: three choices and what the chosen one does');
-  await s.page.click('.ro-when [data-v="next"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('.ro-when [data-v="next"]'); await s.page.waitForSelector('#modal [data-act="rosters:teamwhengo"]');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  check(((await s.docsNow())['teams/tech'].onDecline || 'leader') === 'leader', 'a leader is asked first too, and Cancel changes nothing');
+  await s.page.click('.ro-when [data-v="next"]'); await s.page.click('#modal [data-act="rosters:teamwhengo"]'); await s.settle(); docs = await s.docsNow();
   check(docs['teams/tech'].onDecline === 'next' && /asked one at a time/.test(await s.page.textContent('#ro-when-says')), 'a leader’s choice arrives');
-  await s.page.click('.ro-when [data-v="team"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('.ro-when [data-v="team"]'); await s.page.click('#modal [data-act="rosters:teamwhengo"]'); await s.settle(); docs = await s.docsNow();
   check(docs['teams/tech'].onDecline === 'team' && /first to say yes/.test(await s.page.textContent('#ro-when-says')), '…and can be changed again');
   await s.page.click('[data-act="rosters:lready"]'); await s.settle();
   check(/Marked ready/.test(await s.page.textContent('.ro-mine')), 'marking the department ready shows on the card');

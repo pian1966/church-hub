@@ -52,7 +52,7 @@ Also asked: Open roles. Approval. Child-protection check setting. How people joi
 
 Open **Rosters → People and positions**, tap the position's name and look under **How people join**. **They ask first** is the usual choice.
 **Anyone can join** puts people in the position as soon as they tap **Join**. Tap **Needs a child-protection check first** for roles with
-children: people then always have to ask. Each tap is saved at once.
+children: people then always have to ask. Each tap is saved at once. People already waiting stay waiting.
 
 ## Someone joined or asked to join my department. What do I do?
 For: Everyone

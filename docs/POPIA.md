@@ -9,6 +9,13 @@ This is a design checklist, not legal advice – the church's Information Office
 - **Children's** information (check-in, allergies, guardians) may only be processed with a parent's or guardian's consent or another ground in s35.
 - **Health** information (allergies, medical notes) is also special personal information.
 
+## Who is responsible
+**Each church is the responsible party** for the personal information it keeps in Church & Trellis: it decides what is kept and why,
+in its own database in its own Google account. Church & Trellis's provider (named in `LICENSE`) is not sent that information and has
+no way into the database unless the church gives it one. The provider holds only the office record of each church that registers,
+and is responsible for that ("The Church & Trellis office" below, which also covers a prayer card's photo). The terms a church can
+read are `site/terms.html`. *Not legal advice.*
+
 ## The eight conditions and how the Hub meets them
 | Condition (POPIA) | In Church & Trellis |
 | --- | --- |
@@ -687,7 +694,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
   record). Nobody else can read it.
 - **How long:** 90 days, and at most the newest 50 versions of one record; an Administrator's app clears out older ones once a day.
   When someone asks to be deleted (purge), their versions are deleted too.
-- **Undo** works only on the device that made the change (the last 20 changes, for 30 minutes) and keeps nothing extra. Putting a
+- **Undo** works only on the device that made the change (the last 20 changes, for 30 minutes) and keeps nothing extra. A Service plan has no Undo. Putting a
   version back, and every Undo, is written in the audit log.
 
 ## Help: ask a question (0.111.0; `js/help.js`, `js/mod-help.js`)
@@ -830,6 +837,11 @@ changed by Administrators, and by Pastors who may change settings); changes are 
 to two decimals (about 1 km) on the prayer card, never the exact numbers, and **never** when the church keeps its location – or its whole prayer card –
 hidden. Keeping it hidden is a deliberate choice (a reason is asked for), reviewed every 90 days, and switching it off needs no questions. As with the prayer
 card, sharing with other churches starts only once Church & Trellis's office exists.
+
+## Service plan (Dec 2026; `js/order.js`, `js/mod-order.js`)
+- **The note on an item** of a service's plan is free text for the people serving. Everyone serving at that service can read it, and so can those who plan.
+  From everyone else it is hidden **by the screens only**, as are drafts and the items for the team: the database lets everyone signed in read
+  a service. So nothing private belongs in a note; the box says so where it is typed, and so does Help.
 
 ## Rostering: drafts, decline reasons and leaders (0.138.2; `firestore.rules` "rosters", `js/roster.js`, `docs/ROSTERING-PLAN.md`)
 - **Drafts** (`assignments.state`, `rosterPeriods`): a roster being worked on is hidden from volunteers until it is published – by the database rules,

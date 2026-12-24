@@ -250,28 +250,24 @@
     return back + '<div class="page-head"><div><h1>' + T('Partnership applications') + '</h1><p class="lead">' + T('Sent from people’s own page. Accepting makes them a Church Partner.') + '</p></div></div>' +
       invitePanel() +
       (list.length ? list.map(function (a) { return appCard(a, false); }).join('') : '<p class="empty">' + T('No applications yet.') + '</p>') +
-      (H.can('*') ? declPanel() : '');
+      (H.can('*') ? wordingPanel() + docsPanel() : '');
   }
   var auditedApp = {};
-  function declPanel() {
-    var st = S.settings() || {}, d = (st.partnerApp || {}).declaration || DECL.general;
-    return '<section class="panel" data-noauto><h2>' + T('Declaration on the form') + '</h2><p class="hint" style="margin-top:0">' + T('The words people agree to when they apply. {church} becomes your church’s name.') + '</p>' +
-      '<div class="btns" style="margin-bottom:8px"><button class="btn small" data-act="people:appdecl" data-k="general">' + T('General wording') + '</button><button class="btn small" data-act="people:appdecl" data-k="reach">REACH South Africa</button></div>' +
-      '<label class="field"><span class="sr">' + T('Declaration on the form') + '</span><textarea id="ap-decltext" rows="6" data-own-words>' + esc(d) + '</textarea></label>' +
-      '<button class="btn small save" data-act="people:appdeclsave">' + T('Save') + '</button></section>' + docsPanel();
+  /** The declaration and the declaration of loyalty are edited in Settings → Templates (membership step 1). */
+  function wordingPanel() {
+    return '<section class="panel" id="ap-wording"><h2>' + T('Declaration on the form') + '</h2><p class="hint" style="margin-top:0">' + T('The words people agree to when they apply are kept with the church’s other templates.') + '</p>' +
+      '<a class="btn small" href="#/settings/emails">' + T('Change the wording') + '</a></section>';
   }
-  /** Administrators: the documents people should read (links), and a declaration of loyalty if the denomination asks for one. Admin-only words. */
+  /** Administrators: the documents people should read (links). Admin-only words. */
   function docsPanel() {
     var pa = (S.settings() || {}).partnerApp || {}, links = (pa.links || []).slice(), eg = ['Constitution of ' + ((S.settings() || {}).churchName || 'the church'), 'Constitution of the denomination', 'Statement of faith'];
     while (links.length < Math.max(3, (pa.links || []).length + 1) && links.length < 8) links.push({ label: '', url: '' });
-    return '<section class="panel" id="ap-docs" data-noauto><h2>Documents and loyalty</h2>' +
+    return '<section class="panel" id="ap-docs" data-noauto><h2>Documents to read</h2>' +
       '<p class="hint" style="margin-top:0">Links shown on the form under “Please read before you apply”: your church’s constitution, the denomination’s or affiliation’s constitution, statements of faith. Put the documents online first (your website, or Google Drive shared with “Anyone with the link”) and paste the links here.</p>' +
       links.map(function (l, i) {
         return '<div class="two ap-doc"><label class="field">Name of the document<input class="ap-dl" data-i="' + i + '" maxlength="100" value="' + esc(l.label || '') + '" placeholder="' + esc(eg[i] || '') + '"></label>' +
           '<label class="field">Link<input class="ap-du" data-i="' + i + '" type="url" maxlength="500" value="' + esc(l.url || '') + '" placeholder="https://…"></label></div>';
       }).join('') +
-      '<label class="field">Declaration of loyalty (leave empty if not needed)<textarea id="ap-loytext" rows="4" maxlength="3000" data-own-words placeholder="e.g. I declare my loyalty to … and accept the authority of its Synod.">' + esc(pa.loyalty || '') + '</textarea>' +
-      '<small>If you fill this in, people tick “I make this declaration” on the form. {church} becomes your church’s name.</small></label>' +
       '<p id="ap-docerr" class="note bad" role="alert" hidden></p><button class="btn small save" data-act="people:appdocssave">Save</button></section>';
   }
 
@@ -286,6 +282,33 @@
       if (!document.getElementById('open-sans')) document.head.appendChild(Object.assign(document.createElement('link'), { id: 'open-sans', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700&display=swap' }));
       Promise.race([document.fonts.load('700 35pt "Open Sans"'), new Promise(function (r) { setTimeout(r, 1500); })]).then(function () { setTimeout(go, 50); });
     } else setTimeout(go, 50);
+  }
+
+  /* ---------- templates (Settings → Templates; settings.templates) ---------- */
+  // The church's own words, so the defaults are English like the declaration; a saved template wins, field by field.
+  var TEMPLATES = {
+    certificate: { heading: 'Certificate of membership', text: 'This is to certify that\n\n**{name}**\n\nwas received as a member of {church} on {date}.', signatures: ['Minister', 'Church secretary'] },
+    renewal: { subject: 'Renew your membership of {church} for {year}', text: 'Dear {firstName},\n\nIt is time to renew your membership of {church} for {year}.\n\nPlease check that your details are right, and then renew.\n\nThank you for being part of our church family.' },
+    notices: { title: 'Weekly notices – {date}', above: 'Here are this week’s notices.', headings: ['This week', 'For prayer', 'Coming up'], below: '' }
+  };
+  /** One template as it stands: what the church saved over the default. kind: 'certificate' | 'renewal' | 'notices'. */
+  function templateOf(kind) {
+    var saved = ((S.settings() || {}).templates || {})[kind];
+    return JSON.parse(JSON.stringify(Object.assign({}, TEMPLATES[kind], saved || {})));
+  }
+  /** The certificate's page. t: a certificate template (the saved one if left out); date: yyyy-mm-dd. */
+  function certificateHtml(name, date, t) {
+    t = t || templateOf('certificate');
+    var church = (S.settings() || {}).churchName || '', day = date ? H.fmt(date, true).replace(/^\S+ /, '') : '';
+    var fill = function (html) { return html.replace(/\{name\}/g, function () { return esc(name); }).replace(/\{date\}/g, function () { return esc(day); }).replace(/\{church\}/g, function () { return esc(church); }); };
+    var lines = (t.signatures || []).filter(Boolean).slice(0, 3);
+    return '<div class="cert" data-own-words><h1>' + fill(esc(t.heading || '')) + '</h1><div class="cert-text">' + fill(RichText.html(t.text || '')) + '</div>' +
+      (lines.length ? '<div class="cert-sigs">' + lines.map(function (l) { return '<p>' + fill(esc(l)) + '</p>'; }).join('') + '</div>' : '') + '</div>';
+  }
+  /** Print a person's certificate of membership, dated the day they were accepted (membership step 2 calls this). */
+  function printCertificate(person, date) {
+    if (!person) return;
+    printOnly(certificateHtml(((person.firstName || person.preferredName || '') + ' ' + (person.lastName || '')).trim(), date || H.today()), 'certificate');
   }
 
   /* ---------- name badges ---------- */
@@ -576,15 +599,8 @@
         links.push({ label: l || u, url: u });
       }
       if (wrong) { err.textContent = wrong; err.hidden = false; return; }
-      var loy = document.getElementById('ap-loytext').value.trim().slice(0, 3000);
-      S.setSettings({ partnerApp: Object.assign({}, (S.settings() || {}).partnerApp, { links: links, loyalty: loy }) }, 'Partnership applications: changed the documents to read and the declaration of loyalty');
+      S.setSettings({ partnerApp: Object.assign({}, (S.settings() || {}).partnerApp, { links: links }) }, 'Partnership applications: changed the documents to read');
       H.render(); H.toast(T('Saved'));
-    },
-    appdecl: function (el) { var t = document.getElementById('ap-decltext'); if (t) t.value = DECL[el.dataset.k]; },
-    appdeclsave: function () {
-      if (!H.can('*')) return; var v = document.getElementById('ap-decltext').value.trim().slice(0, 3000);
-      S.setSettings({ partnerApp: Object.assign({}, (S.settings() || {}).partnerApp, { declaration: v }) }, 'Partnership applications: changed the declaration');
-      H.toast(T('Saved'));
     },
     badgeon: function (el) { var p = S.get('people', el.dataset.id); if (p && canReview()) { setBadge(p, H.today(), '', 'Name badge to print: ' + H.name(p)); H.render(); H.toast(T('Added to the name badges to print')); } },
     badgeoff: function (el) { var p = S.get('people', el.dataset.id); if (p && canReview()) { setBadge(p, '', p.badgePrinted || '', 'Name badge taken off the list: ' + H.name(p)); H.render(); } },
@@ -612,5 +628,5 @@
     }
   });
 
-  Object.assign(P, { invite: invite, inviteLine: inviteLine, invitePanel: invitePanel, appFormHook: formHook, formSettings: function () { return (writesReq() ? reqPanel() : '') + (H.can('*') ? declPanel() : ''); }, addBadges: addBadges, layoutChanged: layoutChanged, printBadges: printBadges, printOnly: printOnly, mayApply: mayApply, appsWaiting: waiting, applyMePanel: mePanel, renderApplyForm: renderForm, renderApps: renderApps, renderBadges: renderBadges, badgesWaiting: badgesWaiting, badgeLine: badgeLine, setBadge: setBadge, badgeSheets: badgeSheets, DECL: DECL });
+  Object.assign(P, { invite: invite, inviteLine: inviteLine, invitePanel: invitePanel, appFormHook: formHook, formSettings: function () { return (writesReq() ? reqPanel() : '') + (H.can('*') ? docsPanel() + wordingPanel() : ''); }, addBadges: addBadges, layoutChanged: layoutChanged, printBadges: printBadges, printOnly: printOnly, mayApply: mayApply, appsWaiting: waiting, applyMePanel: mePanel, renderApplyForm: renderForm, renderApps: renderApps, renderBadges: renderBadges, badgesWaiting: badgesWaiting, badgeLine: badgeLine, setBadge: setBadge, badgeSheets: badgeSheets, DECL: DECL, templateOf: templateOf, certificateHtml: certificateHtml, printCertificate: printCertificate });
 })(PeopleParts);

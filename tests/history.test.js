@@ -111,6 +111,38 @@ console.log('Undo on this device');
   History.undoClear();
 }
 
+console.log('A Service plan has no Undo, and an Undo of its service never touches it (order-undo)');
+{
+  const V = (extra) => Object.assign({ id: 's1', date: '2031-01-05', time: '09:30', name: 'Morning service' }, extra);
+  const make = (a, b, min, by) => History.entry('services', a, b, by || who, '2026-12-24 10:' + (min < 10 ? '0' : '') + min, 'v' + min);
+  const A = [{ id: 'i1', kind: 'song', t: 'Old song' }], B = [{ id: 'i1', kind: 'song', t: 'New song' }], ready = { at: 5, by: 'u1' };
+  const save = make(V(), V({ order: A }), 0), send = make(V({ order: A }), V({ order: A, orderOk: ready, orderLog: [] }), 3);
+  ok(!History.mayUndo(save, true) && !History.mayUndo(send, true) && !History.mayUndo(History.merge(save, send), true), 'Save, Send, and the two joined: no Undo, for the church office either');
+  const tell = make(V({ order: A, orderOk: ready }), V({ order: B, orderOk: ready, orderLog: [{ id: 'i1', c: 't' }] }), 5);
+  ok(!History.mayUndo(tell, true) && !History.mayUndo(Object.assign({}, tell, { fields: ['orderLog'] }), true) && !History.mayUndo(Object.assign({}, tell, { fields: ['orderOk'] }), true), 'Tell the people serving: no Undo; the green light or the change log alone neither');
+  ok(History.merge(save, send).id === save.id && History.merge(save, send).after.orderOk.at === 5, '…and the versions are still kept, joined as before');
+  const time = make(V({ order: A }), V({ order: A, time: '10:00' }), 1), off = make(V({ order: A }), V({ order: A, cancelled: true, cancelReason: 'Storm' }), 1), date = make(V({ order: A }), V({ order: A, date: '2031-01-06' }), 1);
+  ok([time, off, date].every(e => History.mayUndo(e, false)), 'only the date, the time or a cancellation: Undo as before');
+  ok(History.mayUndo(Object.assign({}, save, { c: 'events' }), false), '…and only a service has a plan: the same word on another record changes nothing');
+  let r = History.restore(V({ order: B, orderOk: ready, time: '10:00' }), time);
+  ok(r.record.time === '09:30' && r.record.order[0].t === 'New song' && r.record.orderOk.at === 5, 'undoing the time puts back the time only: a plan saved since stays');
+  // Joining within 10 minutes
+  const after = make(V({ order: A }), V({ order: A, cancelled: true }), 4);
+  ok(History.merge(save, after) === after && History.mayUndo(after, false), 'a plan saved, then the service cancelled minutes later: kept apart, so the cancellation keeps its Undo');
+  r = History.restore(V({ order: A, cancelled: true }), after);
+  ok(!r.record.cancelled && r.record.order[0].t === 'Old song', '…which leaves the plan as it is');
+  const plan2 = make(V({ order: A, time: '10:00' }), V({ order: B, time: '10:00' }), 4);
+  ok(History.merge(time, plan2) === plan2, 'the time changed, then the plan saved: kept apart too');
+  const venue = make(V({ order: B, time: '10:00' }), V({ order: B, time: '10:00', venue: 'Hall' }), 6);
+  ok(History.merge(time, venue) === venue, 'the time, then the venue, with somebody else’s plan saved in between: kept apart…');
+  r = History.restore(V({ order: B, time: '10:00', venue: 'Hall' }), venue);
+  ok(r.record.order[0].t === 'New song' && !r.record.venue && r.record.time === '10:00', '…so the Undo never puts the older plan back over the newer one');
+  const venue2 = make(V({ order: A, time: '10:00' }), V({ order: A, time: '10:00', venue: 'Hall' }), 6);
+  ok(History.merge(time, venue2).id === time.id, 'the time, then the venue, with no plan in between: one version, as before');
+  const add = History.entry('services', null, V(), who, '2026-12-24 10:00', 'a1');
+  ok(History.mayUndo(add, true, V()) && History.mayUndo(add, true, V({ order: [] })) && !History.mayUndo(add, true, V({ order: A })), 'a service just added can be taken out again, until it has a plan');
+}
+
 console.log('Words');
 {
   ok(History.fieldLabel('details.homePhone') === 'Home phone', 'field label');

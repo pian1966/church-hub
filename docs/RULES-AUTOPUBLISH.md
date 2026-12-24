@@ -51,6 +51,12 @@ After each publish the robot also reads back the **true compiled size** of the r
 **Compiled size** (two figures, the ruleset's id and the time; Firebase refuses rules of 256,000 bytes or more); **Actions → Rules size → Run workflow** reads it at any time.
 It only reads, with a read-only permission, and changes nothing; if it can't read the size it shows a yellow warning and the publish still counts as done.
 
+**For whoever changes the rules: the size test counts from that figure.** `TRUE_AT` in `tools/rules-size.mjs` holds two numbers from the
+last **Publish database rules** run on `main`: the tokens and the V1 bytes in its **Compiled size** note. `tests/access.test.js` starts from
+those bytes, adds 6.0 for each token more than that (or takes 4.7 off for each token fewer), and keeps the result at or under 247,000.
+**Every pull request that changes `firestore.rules` sets `TRUE_AT` from the last such run on `main`** – the rules as they are before its own
+change, never the Rules lab's reading of its own. The Rules lab below stays the judge: it reads the true size of the pull request's own rules.
+
 ## If something goes wrong
 | What you see in the run | What to do |
 | --- | --- |

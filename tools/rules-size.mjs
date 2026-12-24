@@ -3,9 +3,14 @@
  * Firebase refuses to make rules live when "Total size of compiled executables must be smaller than 256000 bytes" (seen
  * 11 Dec 2026: 260,373 bytes). Nothing offline reports that size, so it is estimated from that one real figure: comments and
  * indentation don't count, code does – 48,450 tokens made 260,373 bytes, about 5.374 bytes a token (0.147.0, which published,
- * comes out at about 218,000; every refused version above 259,000). tests/access.test.js keeps the estimate at or under 247,000.
+ * comes out at about 218,000; every refused version above 259,000).
+ * tests/access.test.js does not count from that old figure any more but from the last TRUE one (rules-room-4, 24 Dec 2026): TRUE_AT below, the
+ * tokens and the bytes (form V1) that the last "Publish database rules" run on main printed as "true compiled size". figure() adds 6.0 bytes
+ * for each token more than that, or takes 4.7 off for each token fewer (both the cautious end of what has been measured), and the test keeps
+ * it at or under 247,000. EVERY pull request that changes firestore.rules sets TRUE_AT from the last such run on main (docs/RULES-AUTOPUBLISH.md).
+ * The Rules lab, which reads the true size of the pull request's own rules, stays the judge.
  *
- *   node tools/rules-size.mjs [file]                 tokens and the estimate (default: firestore.rules)
+ *   node tools/rules-size.mjs [file]                 tokens, the estimate and the test's figure (default: firestore.rules)
  *   node tools/rules-size.mjs --expand [file] [out]  the file with every call of the shared helpers named in EXPAND put back as
  *                                                    the text it stands for (the helper's own body, its arguments filled in), and
  *                                                    those helpers' definitions taken out; prints its tokens
@@ -17,6 +22,7 @@
  * The proof for 0.149.3: node tools/rules-size.mjs --check <(git show 11a3198:firestore.rules) firestore.rules
  * The proof for 0.152.1 (rules-room-1b): node tools/rules-size.mjs --check <(git show 4d30a43:firestore.rules) firestore.rules
  * The proof for 0.160.18 (rules-room-3): node tools/rules-size.mjs --check <(git show c06e1e8:firestore.rules) firestore.rules
+ * The proof for rules-room-4 (nd, nowMs): node tools/rules-size.mjs --check <(git show e7ed283c:firestore.rules) firestore.rules
  *   --check also reads a path segment written as $('name') as the plain segment name (the same address: pettyRef('books', id) is
  *   /databases/$(database)/documents/books/$(id)). A helper folded into its one caller is in EXPAND too: in the old file its calls are
  *   put back as its body, which is what the new file has written in.
@@ -25,6 +31,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const BYTES_PER_TOKEN = 260373 / 48450;
+// The last true reading: "Publish database rules" on main, run 51429128014 (23 Dec 2026, pull request 661). Set both from the last run on
+// main in every pull request that changes firestore.rules.
+export const TRUE_AT = { tokens: 45733, bytes: 243615 };
+/** The figure tests/access.test.js keeps at or under 247,000: the last true size, plus 6.0 bytes for each token since, or less 4.7 for each gone. */
+export const figure = (n, from = TRUE_AT) => Math.round(from.bytes + (n - from.tokens) * (n > from.tokens ? 6.0 : 4.7));
 // The shared helpers that save size (0.149.3: the first six are new; manager() and churchSettings() are older and now used where their bodies were
 // written out). Each stands for its body, word for word.
 export const EXPAND = ['okStr', 'onlyKeys', 'keysOnly', 'okReqStr', 'okLen', 'pettyNoOks', 'manager', 'churchSettings',
@@ -45,7 +56,9 @@ export const EXPAND = ['okStr', 'onlyKeys', 'keysOnly', 'okReqStr', 'okLen', 'pe
   // 0.160.18 (rules-room-3): checks written out in about 160 places, now written once on the database level; unchanged is inside
   // pettyEntries. eventRef and pettyLevel moved into the one block that uses each, their text as it was.
   'listUpTo', 'between', 'rec', 'recAfter', 'mineOld', 'mineNew', 'changed', 'okNewStr', 'textLike', 'listedIn', 'kept', 'unchanged',
-  'eventRef', 'pettyLevel'];
+  'eventRef', 'pettyLevel',
+  // rules-room-4: the record as it becomes and the server's time in milliseconds, in the parts no watched path passes.
+  'nd', 'nowMs'];
 
 /** The text with // comments (outside quotes) taken out. */
 export function uncomment(text) {
@@ -170,6 +183,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log('expanded: ' + t.length + ' tokens' + (a[2] ? ', written to ' + a[2] : ''));
   } else {
     const text = readFileSync(a[0] || 'firestore.rules', 'utf8'), n = tokens(text).length;
-    console.log((a[0] || 'firestore.rules') + ': ' + n + ' tokens, about ' + Math.round(n * BYTES_PER_TOKEN).toLocaleString('en') + ' bytes compiled (Firebase allows under 256,000)');
+    console.log((a[0] || 'firestore.rules') + ': ' + n + ' tokens, about ' + Math.round(n * BYTES_PER_TOKEN).toLocaleString('en') + ' bytes compiled (Firebase allows under 256,000)'
+      + '; from the last true size (' + TRUE_AT.bytes.toLocaleString('en') + ' for ' + TRUE_AT.tokens + ' tokens) about ' + figure(n).toLocaleString('en') + ', at most 247,000');
   }
 }

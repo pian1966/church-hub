@@ -2036,6 +2036,10 @@ I18n.add('st', {
     "If you use Church & Trellis, you can also open Me and tap Change my choices.": "Haeba o sebedisa Church & Trellis, o ka boela wa bula Nna mme wa tobetsa Fetola dikgetho tsa ka.",   // needs a fluent speaker
     "If an email was already on its way, one more may still reach you in the next two days.": "Haeba imeile e ne e se e le tseleng, e nngwe e ntse e ka o fihlela matsatsing a mabedi a tlang.",   // needs a fluent speaker
     "friend": "motswalle",   // needs a fluent speaker
+    "Copy for the church office: {subject}": "Khopi ya ofisi ya kereke: {subject}",   // needs a fluent speaker
+    "{name} is sending this email. People: {n}. Group: {group}.": "{name} o romela imeile ena. Batho: {n}. Sehlopha: {group}.",   // needs a fluent speaker
+    "A Roster coordinator": "Mohlophisi e mong wa manane",   // needs a fluent speaker
+    "Church & Trellis sends the church office a copy of every email a Roster coordinator sends to people who serve.": "Church & Trellis e romella ofisi ya kereke khopi ya imeile e nngwe le e nngwe eo Mohlophisi wa manane a e romellang batho ba sebeletsang.",   // needs a fluent speaker
     "Weekly Church Notices (via Email)": "Ditsebiso tsa beke tsa kereke (ka imeile)",
     "Special things or people to pray for (via WhatsApp)": "Dintho kapa batho ba ikgethang ba ho rapellwa (ka WhatsApp)",
     "Special things or people to pray for (via Email)": "Dintho kapa batho ba ikgethang ba ho rapellwa (ka imeile)",
@@ -4576,6 +4580,17 @@ I18n.add('st', {
     "Received": "E amohetswe",
     "Click again: delete permanently": "Tobetsa hape: hlakola ka ho sa feleng",
     "Their personal information has been deleted": "Tlhahisoleseding ya bona ya motho e hlakotswe",
+    "Still to do by hand": "Tse ntseng di lokela ho etswa ka letsoho",  // needs a fluent speaker
+    "Their information has been deleted from Church & Trellis. These it can’t do for you:": "Tlhahisoleseding ya bona e hlakotswe ho Church & Trellis. Tsena e ke ke ya o etsetsa tsona:",  // needs a fluent speaker
+    "Remove their sign-in account: in the Firebase console, open Authentication → Users, find {email} and delete the account.": "Tlosa akhaonto ya bona ya ho kena: khonsoleng ya Firebase, bula Authentication → Users, fumana {email} mme o hlakole akhaonto.",  // needs a fluent speaker
+    "Remove their sign-in account, if they had one: in the Firebase console, open Authentication → Users and delete the account.": "Tlosa akhaonto ya bona ya ho kena, haeba ba ne ba ena le yona: khonsoleng ya Firebase, bula Authentication → Users mme o hlakole akhaonto.",  // needs a fluent speaker
+    "Destroy paper copies and downloads that name them: printed lists and rosters, spreadsheets, exported files.": "Senya dikhopi tsa pampiri le tse jarollotsweng tse nang le lebitso la bona: manane a mabitso le a tshebeletso a hatisitsweng, dispredshiti, difaele tse ntshitsweng.",  // needs a fluent speaker
+    "Ask a keeper to delete their notices and listings (Community board, Marketplace).": "Kopa mohlokomedi hore a hlakole ditsebiso le dipapatso tsa bona (Boto ya setjhaba, Mmaraka).",  // needs a fluent speaker
+    "Ask an event organiser to take them off the lists of events.": "Kopa mohlophisi wa ketsahalo hore a ba tlose mananeng a diketsahalo.",  // needs a fluent speaker
+    "Delete them in Elvanto too, or an import may bring them back.": "Ba hlakole le ho Elvanto, ho seng jwalo ho kenya dintlha ho ka ba kgutlisa.",  // needs a fluent speaker
+    "They are or were on the staff. Employment records must be kept for some years after someone leaves: check with whoever does the church’s books before you delete.": "Ke basebetsi kapa e ne e le basebetsi. Direkoto tsa mosebetsi di lokela ho bolokwa dilemo tse itseng ka mora hore motho a tsamaye: botsa ya etsang dibuka tsa kereke pele o hlakola.",  // needs a fluent speaker
+    "{n} library item is still out in their name. Ask for it back first: deleting takes their name and number off the loan.": "{n} ntho ya laeborari e ntse e adimilwe ka lebitso la bona. E kope pele: ho hlakola ho tlosa lebitso le nomoro ya bona kadimong.",  // needs a fluent speaker
+    "{n} library items are still out in their name. Ask for them back first: deleting takes their name and number off the loans.": "{n} dintho tsa laeborari di ntse di adimilwe ka lebitso la bona. Di kope pele: ho hlakola ho tlosa lebitso le nomoro ya bona dikadimong.",  // needs a fluent speaker
     "What happened to whose information.": "Se etsahetseng ho tlhahisoleseding ya mang.",
     "What happened": "Se etsahetseng",
     "e.g. A printed roster with phone numbers was left at the coffee shop": "mohl. Lenane le hatisitsweng le nang le dinomoro tsa mohala le siilwe lebenkeleng la kofi",
@@ -7257,8 +7272,8 @@ I18n.add('st', {
     "Send to the people serving": "Romela ho ba sebeletsang",   // needs a fluent speaker
     "Print for the congregation": "Hatisetsa phutheho",   // needs a fluent speaker
     "Print the run sheet": "Hatisa leqephe la tsamaiso",   // needs a fluent speaker
-    "Stop using as our usual order": "Tlohela ho o sebedisa jwalo ka tatelano ya rona e tlwaelehileng",   // needs a fluent speaker
-    "Use as our usual order": "Sebedisa jwalo ka tatelano ya rona e tlwaelehileng",   // needs a fluent speaker
+    "Stop using as our usual plan": "Tlohela ho o sebedisa jwalo ka moralo wa rona o tlwaelehileng",   // needs a fluent speaker
+    "Use as our usual plan": "Sebedisa jwalo ka moralo wa rona o tlwaelehileng",   // needs a fluent speaker
     "Start from…": "Qala ho tswa…",   // needs a fluent speaker
     "Music stand": "Setematlana sa mmino",   // needs a fluent speaker
     "Discard changes": "Lahla diphetoho",   // needs a fluent speaker
@@ -7314,7 +7329,22 @@ I18n.add('st', {
     "They can then see it, and it shows on Home. No message is sent.": "Ba tla kgona ho o bona, mme o hlahe Lehae. Ha ho molaetsa o romelwang.",   // needs a fluent speaker
     "This replaces what is on the page. Nothing is saved until you tap Save.": "Sena se nkela sebaka se leqepheng. Ha ho letho le bolokwang ho fihlela o tobetsa Boloka.",   // needs a fluent speaker
     "The built-in plan": "Moralo o kentsweng kahare",   // needs a fluent speaker
-    "For Other, fill in all three boxes. The link must start with http and hold {passage}.": "Bakeng sa Tse ding, tlatsa mabokose ohle a mararo. Lehokela le tshwanetse ho qala ka http mme le be le {passage}.",   // needs a fluent speaker
+    "For Other, fill in all three boxes. The link must start with https and hold {passage}.": "Bakeng sa Tse ding, tlatsa mabokose ohle a mararo. Lehokela le tshwanetse ho qala ka https mme le be le {passage}.",   // needs a fluent speaker
+    "I’ve practised it": "Ke itlwaeditse yona",   // needs a fluent speaker
+    "Practised": "E itlwaeditswe",   // needs a fluent speaker
+    "Practised: {names}": "Ba itlwaeditseng: {names}",   // needs a fluent speaker
+    "Only a reader who comes from the roster (A position) can tick “I’ve practised it”.": "Ke mmadi ya tswang lenaneng la tshebeletso feela (Boemo) ya ka tshwayang “Ke itlwaeditse yona”.",   // needs a fluent speaker
+    "The pastors and the church office send it to the people serving.": "Baruti le ofisi ya kereke ke bona ba o romelang ho ba sebeletsang.",   // needs a fluent speaker
+    "This plan was sent": "Moralo ona o rometswe",   // needs a fluent speaker
+    "Only the pastors and the church office can empty a plan that was sent. Leave at least one item in it.": "Ke baruti le ofisi ya kereke feela ba ka ntshang tsohle moralong o rometsweng. Siya bonyane ntho e le nngwe ho ona.",   // needs a fluent speaker
+    "The plan is empty now. The people serving will no longer see it.": "Moralo ha o sa na letho jwale. Ba sebeletsang ba ke ke ba hlola ba o bona.",   // needs a fluent speaker
+    "Save the empty plan": "Boloka moralo o se nang letho",   // needs a fluent speaker
+    "Service planners": "Bareri ba tshebeletso",   // needs a fluent speaker
+    "Service planner": "Moreri wa tshebeletso",   // needs a fluent speaker
+    "They put a plan together just as the church office does: songs, readings, times and notes. They never send it, and can’t change a date, a time or a cancellation.": "Ba hlophisa moralo jwalo ka ofisi ya kereke: dipina, dipalo, dinako le dintlha. Ha ba o romele, mme ba ke ke ba fetola letsatsi, nako kapa ho hlakolwa ha tshebeletso.",   // needs a fluent speaker
+    "Nobody yet: only the pastors and the church office plan.": "Ha ho motho hajwale: ke baruti le ofisi ya kereke feela ba rerang.",   // needs a fluent speaker
+    "Choose service planners": "Kgetha bareri ba tshebeletso",   // needs a fluent speaker
+    "Add a planner: type part of their name": "Eketsa moreri: tlanya karolo ya lebitso la hae",   // needs a fluent speaker
     "order of service, programme, bulletin, sermon, readings, liturgy": "tatelano ya tshebeletso, lenaneo, thero, dipalo tsa Lengolo",   // needs a fluent speaker
     "Templates": "Dithempleiti",   // needs a fluent speaker
     "What it takes and the documents to read": "Se hlokehang le ditokomane tse balwang",   // needs a fluent speaker

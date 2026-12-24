@@ -22,5 +22,14 @@ I18n.rows([
     'Uma usebenzisa i-Church & Trellis, ungavula nokuthi Mina bese uthepha okuthi Shintsha ukukhetha kwami.', 'Ukuba usebenzisa i-Church & Trellis, unokuvula nokuthi Mna uze ucofe okuthi Tshintsha ukhetho lwam.'],   // zu, xh: needs a fluent speaker
   ['If an email was already on its way, one more may still reach you in the next two days.', 'As ’n e-pos reeds op pad was, kan nog een jou dalk in die volgende twee dae bereik.',
     'Uma i-imeyili ibisivele isendleleni, eyodwa isengafika kuwe ezinsukwini ezimbili ezizayo.', 'Ukuba i-imeyile ibisele isendleleni, enye isenokufika kuwe kwiintsuku ezimbini ezizayo.'],   // zu, xh: needs a fluent speaker
-  ['friend', 'vriend', 'mngane', 'mhlobo']   // zu, xh: needs a fluent speaker
+  ['friend', 'vriend', 'mngane', 'mhlobo'],   // zu, xh: needs a fluent speaker
+  // the church office's copy of a Roster coordinator's email
+  ['Copy for the church office: {subject}', 'Afskrif vir die kerkkantoor: {subject}',
+    'Ikhophi yehhovisi lesonto: {subject}', 'Ikopi yeofisi yecawa: {subject}'],   // zu, xh: needs a fluent speaker
+  ['{name} is sending this email. People: {n}. Group: {group}.', '{name} stuur hierdie e-pos. Mense: {n}. Groep: {group}.',
+    '{name} uthumela le imeyili. Abantu: {n}. Iqembu: {group}.', '{name} uthumela le imeyile. Abantu: {n}. Iqela: {group}.'],   // zu, xh: needs a fluent speaker
+  ['A Roster coordinator', '’n Roosterkoördineerder',
+    'Umhleli wohlelo lokusebenza othile', 'Umququzeleli othile woludwe lomsebenzi'],   // zu, xh: needs a fluent speaker
+  ['Church & Trellis sends the church office a copy of every email a Roster coordinator sends to people who serve.', 'Church & Trellis stuur vir die kerkkantoor ’n afskrif van elke e-pos wat ’n Roosterkoördineerder stuur aan mense wat dien.',
+    'I-Church & Trellis ithumelela ihhovisi lesonto ikhophi yayo yonke i-imeyili uMhleli wohlelo lokusebenza ayithumelela abantu abakhonzayo.', 'I-Church & Trellis ithumelela iofisi yecawa ikopi yayo yonke i-imeyile uMququzeleli woludwe lomsebenzi ayithumelela abantu abakhonzayo.']   // zu, xh: needs a fluent speaker
 ]);

@@ -5807,6 +5807,18 @@ I18n.add('st', {
     "Your department is marked ready. The office will publish the month when every department is ready.": "Lefapha la hao le tšoailoe le loketse. Ofisi e tla phatlalatsa khoeli ha mafapha ohle a loketse.",
     "Nobody sees this yet, and nobody is asked until the office publishes the month.": "Ha ho motho ya bonang sena hajoale, mme ha ho motho ya kopuoang ho fihlela ofisi e phatlalatsa khoeli.",
     "shown with a dashed border. Check them, then keep or discard.": "li bontšoa ka moeli o nang le matheba. Li hlahlobe, ebe u li boloka kapa u li lahla.",
+    "View": "Sheba",   // needs a fluent speaker
+    "See details": "Bona dintlha",   // needs a fluent speaker
+    "{n} place filled": "sebaka se le {n} se tlatsitswe",   // needs a fluent speaker
+    "{n} places filled": "dibaka tse {n} di tlatsitswe",   // needs a fluent speaker
+    "{n} still empty": "tse {n} di ntse di se na motho",   // needs a fluent speaker
+    "{n} person asked now": "motho a le {n} o botsitswe jwale",   // needs a fluent speaker
+    "{n} people asked now": "batho ba {n} ba botsitswe jwale",   // needs a fluent speaker
+    "Nobody is told until you publish.": "Ha ho motho ya tsebiswang ho fihlela o phatlalatsa.",   // needs a fluent speaker
+    "Nobody is told until the church office publishes.": "Ha ho motho ya tsebiswang ho fihlela ofisi ya kereke e phatlalatsa.",   // needs a fluent speaker
+    "Add a person to this position": "Eketsa motho boemong bona",   // needs a fluent speaker
+    "Ask someone directly": "Botsa motho ka kotloloho",   // needs a fluent speaker
+    "Also ask emergency-only volunteers": "Botsa le baithaopi ba thusang feela maemong a tshohanyetso",   // needs a fluent speaker
     "Keep these": "Boloka tsena",
     "No services in this month yet.": "Ha ho litšebeletso khoeling ena hajoale.",
     "learning": "oa ithuta",

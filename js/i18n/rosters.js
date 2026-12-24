@@ -678,6 +678,18 @@ I18n.rows([
     ["Your department is marked ready. The office will publish the month when every department is ready.", "Jou departement is as gereed gemerk. Die kantoor sal die maand publiseer wanneer elke departement gereed is.", "Umnyango wakho umakiwe ulungile. Ihhovisi lizoshicilela inyanga lapho yonke iminyango isilungile.", "Isebe lakho liphawulwe lilungile. Iofisi iza kupapasha inyanga xa onke amasebe elungile."],
     ["Nobody sees this yet, and nobody is asked until the office publishes the month.", "Niemand sien dit nog nie, en niemand word gevra voordat die kantoor die maand publiseer nie.", "Akekho obona lokhu okwamanje, futhi akekho ocelwayo kuze kushicilelwe inyanga ihhovisi.", "Akukho mntu ubona oku okwangoku, kwaye akukho mntu ucelwayo de iofisi ipapashe inyanga."],
     ["shown with a dashed border. Check them, then keep or discard.", "word met ’n stippellyn-rand gewys. Gaan dit na, behou dit dan of gooi dit weg.", "kuboniswa ngomphetho onamachashaza. Zihlole, bese uyazigcina noma uzilahle.", "kubonakala ngomgca onamachaphaza. Zikhangele, uze uzigcine okanye uzilahle."],
+    ["View", "Bekyk", "Buka", "Jonga"],   // needs a fluent speaker
+    ["See details", "Sien besonderhede", "Bona imininingwane", "Jonga iinkcukacha"],   // needs a fluent speaker
+    ["{n} place filled", "{n} plek gevul", "isikhala esingu-{n} sigcwalisiwe", "isithuba esi-{n} sizalisiwe"],   // needs a fluent speaker
+    ["{n} places filled", "{n} plekke gevul", "izikhala ezingu-{n} zigcwalisiwe", "izithuba ezingu-{n} zizalisiwe"],   // needs a fluent speaker
+    ["{n} still empty", "{n} nog leeg", "{n} zisengenalutho", "{n} zisengenanto"],   // needs a fluent speaker
+    ["{n} person asked now", "{n} persoon nou gevra", "umuntu ongu-{n} ubuziwe manje", "umntu o-{n} ubuziwe ngoku"],   // needs a fluent speaker
+    ["{n} people asked now", "{n} mense nou gevra", "abantu abangu-{n} babuziwe manje", "abantu abangu-{n} babuziwe ngoku"],   // needs a fluent speaker
+    ["Nobody is told until you publish.", "Niemand word ingelig voordat jy publiseer nie.", "Akekho otshelwayo uze ushicilele.", "Akukho bani uxelelwayo ude upapashe."],   // needs a fluent speaker
+    ["Nobody is told until the church office publishes.", "Niemand word ingelig voordat die kerkkantoor publiseer nie.", "Akekho otshelwayo kuze kushicilele ihhovisi lebandla.", "Akukho bani uxelelwayo ide ipapashe iofisi yecawa."],   // needs a fluent speaker
+    ["Add a person to this position", "Voeg iemand by hierdie posisie", "Faka umuntu kulesi sikhundla", "Yongeza umntu kwesi sikhundla"],   // needs a fluent speaker
+    ["Ask someone directly", "Vra iemand direk", "Buza othile ngqo", "Buza umntu ngqo"],   // needs a fluent speaker
+    ["Also ask emergency-only volunteers", "Vra ook vrywilligers wat net in noodgevalle help", "Buza namavolontiya asiza ngezimo eziphuthumayo kuphela", "Buza namavolontiya anceda kuphela kwimeko kaxakeka"],   // needs a fluent speaker
     ["Keep these", "Behou hierdie", "Gcina lezi", "Gcina ezi"],
     ["No services in this month yet.", "Nog geen dienste in hierdie maand nie.", "Azikho izinkonzo kule nyanga okwamanje.", "Akukho nkonzo kule nyanga okwangoku."],
     ["learning", "leer nog", "ufunda", "uyafunda"],

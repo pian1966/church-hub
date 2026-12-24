@@ -177,6 +177,42 @@
     if (r.held && !r.sent) t += (t ? ' · ' : '') + T('Nobody is told until this month’s roster is published');
     return t;
   }
+  /* ---------- after Fill the gaps: the headline, what keeping would do, and saying so ---------- */
+  function filled(list) { return list.filter(function (a) { return !a.trainee; }).length; }   // a trainee never fills a place
+  /** How many people keeping these suggestions would tell now: the same tests as tell(). */
+  function askedNow(list) {
+    var me = H.user(), ids = {};
+    if (me && H.isOn('messages')) list.forEach(function (a) { if (a.personId !== me.id && !held(a) && !lateMode(a) && signsIn(a.personId)) ids[a.personId] = 1; });
+    return Object.keys(ids).length;
+  }
+  /** The pop-up line after keeping. asked: askedNow() before tell(); r: what tell() answered. */
+  function keptLine(n, asked, r) {
+    var line = TN('{n} place filled', '{n} places filled', n), more = toldText({ missed: r.missed, queued: r.queued });
+    if (asked) line += '. ' + TN('{n} person asked now', '{n} people asked now', asked);
+    else if (r.held && !r.missed && !r.queued) return line + '. ' + (manager() ? T('Nobody is told until you publish.') : T('Nobody is told until the church office publishes.'));
+    return line + (more ? ' · ' + more : '');
+  }
+  /** "7 places filled · 2 still empty" */
+  function headline(list, empty) {
+    return '<p class="ro-head"><b>' + TN('{n} place filled', '{n} places filled', filled(list)) + (empty ? ' · ' + T('{n} still empty', { n: empty }) : '') + '</b></p>';
+  }
+  function missing(gaps) { return (gaps || []).reduce(function (n, g) { return n + g.missing; }, 0); }
+  function moreDetails(inner) { return '<details class="ro-more"><summary>' + T('See details') + '</summary>' + inner + '</details>'; }
+  function keepButtons(list, keep, discard) {
+    return '<div class="btns">' + (list.length ? '<button class="btn primary small" data-act="rosters:' + keep + '">' + (askedNow(list) ? T('Keep these and ask people') : T('Keep these')) + '</button>' : '') +
+      '<button class="btn small" data-act="rosters:' + discard + '">' + T('Discard') + '</button></div>';
+  }
+  /** Fill the gaps over these services. A suggestion taken out by hand (dropped) stays out when it is worked out again. */
+  function fill(ids, emergency, dropped) {
+    var res = R.autoFill(engineData(), ids, emergency ? { emergency: true } : {}), gone = dropped || {};
+    res.ids = ids; res.emergency = !!emergency; res.dropped = gone;
+    res.assignments = res.assignments.filter(function (a) { return !gone[dropKey(a)]; });
+    return res;
+  }
+  function dropKey(a) { return a.serviceId + '|' + a.positionId + '|' + a.personId; }
+  /** Someone was added by hand or to a position while suggestions are showing: work them out again, so the empty places are true. */
+  function refill() { var p = state.preview; if (p) state.preview = fill(p.ids, p.emergency, p.dropped); }
+
   /** Someone can't make a turn: the roster team hears about it in Messages (Administrators, Roster coordinators and the
    *  people chosen under Settings → Church Services) – and whom they asked to take their place, if they did. */
   function tellDeclined(a, asked, wholeTeam) {
@@ -1262,24 +1298,24 @@
     var sum = summary({ svcs: svcs, ids: ids, ed: ed, over: over });
     var html = head(T('Rosters'), T('Who is serving at each service. Families and friends who asked to serve together are kept together.'),
       (state.preview ? '' : '<button class="btn primary" data-act="rosters:autofill">' + H.icon(H.ICON.sparkle, 18) + T('Fill the gaps for me') + '</button>' +
-      '<button class="btn ro-print" data-act="rosters:print" title="' + esc(T('Print or download the roster')) + '">' + H.icon(PRINTER, 18) + '<span>' + T('Print') + '</span></button>' + H.menu(T('More'), [
-        mi('emergencyfill', H.ICON.sparkle, T('Emergency fill'), T('Also asks people who only help in emergencies'))
-      ].concat(sum.asks ? [] : [mi('awayask', CAL_OFF, T('Ask who’s away…'), T('Before you fill the roster'))]), 'keep'))) + tabs('');
+      '<button class="btn ro-print" data-act="rosters:print" title="' + esc(T('Print or download the roster')) + '">' + H.icon(PRINTER, 18) + '<span>' + T('Print') + '</span></button>' +
+      (sum.asks ? '' : H.menu(T('More'), [mi('awayask', CAL_OFF, T('Ask who’s away…'), T('Before you fill the roster'))], 'keep')))) + tabs('');
     var nav = '<div class="ro-nav" role="group" aria-label="' + esc(T('Go to a date')) + '">' +
       '<button type="button" class="ro-arrow" data-act="rosters:move" data-d="-' + Math.max(1, svcs.length) + '" aria-label="' + esc(T('Earlier services')) + '" title="' + esc(T('Earlier services')) + '">' + H.icon(H.ICON.back, 18) + '</button>' +
       '<label class="ro-date" title="' + esc(T('Go to a date')) + '"><input type="date" id="ro-date" value="' + esc(svcs.length ? svcs[0].date : H.today()) + '" aria-label="' + esc(T('Go to a date')) + '"></label>' +
       '<button type="button" class="ro-arrow next" data-act="rosters:move" data-d="' + Math.max(1, svcs.length) + '" aria-label="' + esc(T('Later services')) + '" title="' + esc(T('Later services')) + '">' + H.icon(H.ICON.back, 18) + '</button></div>';
     if (state.preview) {
-      var n = state.preview.assignments.length, flagged = {};
-      state.preview.assignments.forEach(function (a) { if (over[a.personId]) flagged[a.personId] = true; });
-      var nFlag = Object.keys(flagged).length;
-      html += '<div class="note info"><b>' + TN('{n} suggestion', '{n} suggestions', n) + '</b> ' + T('shown with a dashed border. Families and friends are kept together, people who are away are skipped, and scheduling is shared fairly.') +
+      var sug = state.preview.assignments, flagged = {};
+      sug.forEach(function (a) { if (over[a.personId]) flagged[a.personId] = true; });
+      var nFlag = Object.keys(flagged).length, cfLines = ConflictsUI.suggestLines(state.preview), tmLines = TeamsUI.suggestLines(state.preview);
+      var dropped = Object.keys(state.preview.dropped).length;
+      html += '<div class="note info ro-filled">' + headline(sug, missing(state.preview.gaps) + dropped) + keepButtons(sug, 'keep', 'discard') +
+        moreDetails('<p>' + TN('{n} suggestion', '{n} suggestions', sug.length) + ' ' + T('shown with a dashed border. Families and friends are kept together, people who are away are skipped, and scheduling is shared fairly.') +
         (state.preview.emergency ? ' ' + T('Emergency-only volunteers are included in these suggestions.') : '') +
         (nFlag ? ' <b class="over-note">' + TN('{n} person may be overcommitted – their name flashes', '{n} people may be overcommitted – their names flash', nFlag) + '</b>.' : '') + ' ' +
-        T('Hover or tap a suggestion to see why.') + (state.preview.gaps.length ? ' <b>' + TN('{n} slot still can’t be filled', '{n} slots still can’t be filled', state.preview.gaps.length) + '</b> – ' + T('see below.') : '') +
-        (ConflictsUI.suggestLines(state.preview).length ? '<ul class="tm-sum cf-sum">' + ConflictsUI.suggestLines(state.preview).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-        (TeamsUI.suggestLines(state.preview).length ? '<ul class="tm-sum">' + TeamsUI.suggestLines(state.preview).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-        '<div class="btns" style="margin-top:10px"><button class="btn primary small" data-act="rosters:keep">' + T('Keep these and ask people') + '</button><button class="btn small" data-act="rosters:discard">' + T('Discard') + '</button></div></div>';
+        T('Hover or tap a suggestion to see why.') + '</p>' +
+        (cfLines.length ? '<ul class="tm-sum cf-sum">' + cfLines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+        (tmLines.length ? '<ul class="tm-sum">' + tmLines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')) + '</div>';
     }
     html += sum.html;
     if (state.hidden.length) html += '<div class="ro-hidden"><span class="muted small">' + T('Hidden for now:') + '</span>' + state.hidden.map(function (v) {
@@ -1289,12 +1325,12 @@
     html += '<div class="ro-bar">' + nav + awayLink(svcs);
     if (!narrow()) {
       var shown = svcs.length, fit = state.view === 'fit';
-      var chip = function (v, label, on) { return '<button type="button" class="ro-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="rosters:view" data-v="' + v + '">' + label + '</button>'; };
-      html += '<div class="ro-count" role="group" aria-label="' + esc(T('Services side by side')) + '"><span class="muted small">' + T('Side by side:') + '</span>' +
-        '<span class="ro-step"><button type="button" data-act="rosters:step" data-d="-1" aria-label="' + esc(T('Fewer services')) + '"' + (shown <= 1 ? ' disabled' : '') + '>−</button>' +
+      var choice = function (v, label, on) { return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '" data-act="rosters:view" data-v="' + v + '">' + H.icon(on ? 'M20 6 9 17l-5-5' : 'M4 5h16v14H4zM12 5v14', 16) + label + '</button>'; };
+      html += H.menu(T('View'), ['<div class="ro-count" role="group" aria-label="' + esc(T('Services side by side')) + '"><span class="muted small">' + T('Side by side:') + '</span>' +
+        '<span class="ro-step"><button type="button" data-act="rosters:step" data-d="-1" aria-label="' + esc(T('Fewer services')) + '"' + (shown <= 1 ? ' disabled' : '') + '>' + H.icon('M5 12h14', 16) + '</button>' +
         '<output id="ro-n" title="' + esc(TN('Show {n} service at a time', 'Show {n} services at a time', shown)) + '">' + TN('<b>{n}</b> service', '<b>{n}</b> services', shown) + '</output>' +
-        '<button type="button" data-act="rosters:step" data-d="1" aria-label="' + esc(T('More services')) + '"' + (shown >= 16 && !months() ? ' disabled' : '') + '>+</button></span>' +
-        chip('fit', fit ? '✓ ' + T('Fits your screen') : T('Fit my screen'), fit) + chip('month', T('1 month'), state.view === 'month') + chip('quarter', T('1 quarter'), state.view === 'quarter') + '</div>';
+        '<button type="button" data-act="rosters:step" data-d="1" aria-label="' + esc(T('More services')) + '"' + (shown >= 16 && !months() ? ' disabled' : '') + '>' + H.icon(H.ICON.plus, 16) + '</button></span></div>',
+        choice('fit', fit ? T('Fits your screen') : T('Fit my screen'), fit), choice('month', T('1 month'), state.view === 'month'), choice('quarter', T('1 quarter'), state.view === 'quarter')], 'keep ro-view');
     }
     html += '</div><div class="legend ro-legend"><span><i style="background:var(--ok-soft)"></i>' + T('Accepted') + '</span><span><i style="background:var(--warn-soft)"></i>' + T('Waiting for a reply') + '</span><span><i style="background:#E6EEF7;border:1px dashed #7FA3CF"></i>' + T('Suggestion') + '</span><span><i style="border:1px dashed #D9A39A;background:#fff"></i>' + T('Gap') + '</span><span><i style="background:#F2EEEA"></i>' + T('Said no') + '</span><span><span class="over-key">' + T('May be overcommitted') + '</span></span></div>';
     if (!narrow()) html += '<label class="ro-slide"><span class="sr">' + T('Slide across to see more services') + '</span><input type="range" id="ro-slide" min="0" max="100" value="0" data-plain aria-label="' + esc(T('Slide across to see more services')) + '"></label>';
@@ -1352,10 +1388,12 @@
     html += '</tbody></table></div>';
     setTimeout(fitSlider, 0);
     if (state.preview && state.preview.gaps.length) {
-      html += '<section class="panel" style="margin-top:16px"><h2>' + T('Why some slots are still empty') + '</h2>' + state.preview.gaps.map(function (g) {
-        var s = S.get('services', g.serviceId);
-        return '<details style="margin:8px 0"><summary><b>' + esc((pos(g.positionId) || {}).name) + '</b>, ' + esc(H.fmt(s.date)) + ': ' + T('{n} more needed', { n: g.missing }) + '</summary><ul class="small muted">' + g.why.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></details>';
-      }).join('') + '<p class="hint">' + T('Add more people to this position, or ask someone directly with “+ Add someone”.') + '</p></section>';
+      html += '<section class="panel ro-gaps" style="margin-top:16px"><h2>' + T('Why some slots are still empty') + '</h2>' + state.preview.gaps.map(function (g) {
+        var s = S.get('services', g.serviceId), at = ' data-s="' + esc(g.serviceId) + '" data-p="' + esc(g.positionId) + '"';
+        return '<div class="ro-gap"><details><summary><b>' + esc((pos(g.positionId) || {}).name) + '</b>, ' + esc(H.fmt(s.date)) + ': ' + T('{n} more needed', { n: g.missing }) + '</summary><ul class="small muted">' + g.why.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></details>' +
+          '<div class="btns">' + (manager() ? '<button class="btn small" data-act="rosters:addmember"' + at + '>' + T('Add a person to this position') + '</button>' : '') +
+          '<button class="btn small" data-act="rosters:assign"' + at + '>' + T('Ask someone directly') + '</button></div></div>';
+      }).join('') + (state.preview.emergency ? '' : '<div class="btns ro-gap-foot"><button class="btn" data-act="rosters:emergencyfill">' + H.icon(H.ICON.sparkle, 16) + T('Also ask emergency-only volunteers') + '</button></div>') + '</section>';
     }
     return html;
   }
@@ -2111,9 +2149,12 @@
     html += TeamsUI.strip(t, d.full);   // the department's teams, with New team where they may
     html += otherDraftsChip(svcs, t);
     if (state.lpreview) {
-      html += '<div class="note info"><b>' + TN('{n} suggestion', '{n} suggestions', preview.length) + '</b> ' + T('shown with a dashed border. Check them, then keep or discard.') +
-        (ConflictsUI.suggestLines({ doubles: state.ldoubles }, function (id) { return poolName(t, id); }).length ? '<ul class="tm-sum cf-sum">' + ConflictsUI.suggestLines({ doubles: state.ldoubles }, function (id) { return poolName(t, id); }).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-        '<div class="btns" style="margin-top:10px"><button class="btn primary small" data-act="rosters:lkeep">' + T('Keep these') + '</button><button class="btn small" data-act="rosters:ldiscard">' + T('Discard') + '</button></div></div>';
+      var lname = function (id) { return poolName(t, id); }, lres = { doubles: state.ldoubles, lineups: state.llineups, gaps: state.lgaps };
+      var lcf = ConflictsUI.suggestLines(lres, lname), ltm = TeamsUI.suggestLines(lres);
+      html += '<div class="note info ro-filled">' + headline(preview, missing(state.lgaps)) + keepButtons(preview, 'lkeep', 'ldiscard') +
+        moreDetails('<p>' + TN('{n} suggestion', '{n} suggestions', preview.length) + ' ' + T('shown with a dashed border. Check them, then keep or discard.') + '</p>' +
+        (lcf.length ? '<ul class="tm-sum cf-sum">' + lcf.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+        (ltm.length ? '<ul class="tm-sum">' + ltm.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')) + '</div>';
     }
     html += lateBar();
     var smsBox = smsPanel(t);
@@ -2419,7 +2460,10 @@
         });
       },
       move: function (el) { state.start += +el.dataset.d; state.preview = null; state.pin = ''; H.render(); },
-      step: function (el) { state.cols = Math.max(1, Math.min(16, inView().length + +el.dataset.d)); state.view = 'n'; state.preview = null; state.pin = ''; H.render(); },
+      step: function (el) {
+        state.cols = Math.max(1, Math.min(16, inView().length + +el.dataset.d)); state.view = 'n'; state.preview = null; state.pin = ''; H.render();
+        setTimeout(function () { var m = document.querySelector('details.ro-view'); if (m) m.open = true; }, 0);   // − and + are tapped more than once
+      },
       view: function (el) { state.view = el.dataset.v; state.preview = null; state.pin = ''; H.render(); },
       showmonth: function (el) { showMonth(el.dataset.m); H.render(); },
       /** A summary line: to its scheduled position (data-id, or data-person at data-s) or its empty place (data-s, data-p). */
@@ -2492,14 +2536,14 @@
         var all = S.list('services').filter(function (x) { return !R.isCancelled(x); }), ym = leaderMonth(all);
         var ids = all.filter(function (x) { return R.monthOf(x.date) === ym && x.date >= H.today(); }).map(function (x) { return x.id; });
         var res = R.autoFill(leaderData(t).own, ids, {});
-        state.lpreview = res.assignments; state.ldoubles = res.doubles || []; H.render();
+        state.lpreview = res.assignments; state.ldoubles = res.doubles || []; state.llineups = res.lineups || []; state.lgaps = res.gaps || []; H.render();
         H.toast(res.assignments.length ? TN('{n} suggestion ready – check and keep it', '{n} suggestions ready – check and keep them', res.assignments.length) : T('Nothing more can be filled automatically'));
       },
       lkeep: function () {
         var kept = (state.lpreview || []).map(function (a) { return S.put('assignments', keepTurn(a, 'auto')); });
         S.audit('Kept ' + kept.length + ' roster suggestions for a team', 'assignments');
-        state.lpreview = null; var told = toldText(tell(kept, 'ask')); H.render();
-        H.toast(TN('{n} person added', '{n} people added', kept.length) + (told ? ' · ' + told : ''));
+        state.lpreview = null; var asked = askedNow(kept), r = tell(kept, 'ask'); H.render();
+        H.toast(keptLine(filled(kept), asked, r));
       },
       ldiscard: function () { state.lpreview = null; H.render(); },
       lassign: function (el) { var t = leaderTeam(); if (t) leaderCandDialog(t, el.dataset.s, el.dataset.p); },
@@ -2570,13 +2614,13 @@
       },
       autofill: function () {
         var ids = inView().filter(function (s) { return s.date >= H.today() && !R.isCancelled(s); }).map(function (s) { return s.id; });
-        state.preview = R.autoFill(engineData(), ids); state.preview.emergency = false;
+        state.preview = fill(ids, false);
         H.render();
         H.toast(state.preview.assignments.length ? TN('{n} suggestion ready – check and keep it', '{n} suggestions ready – check and keep them', state.preview.assignments.length) : T('Nothing more can be filled automatically'));
       },
       emergencyfill: function () {
         var ids = inView().filter(function (s) { return s.date >= H.today() && !R.isCancelled(s); }).map(function (s) { return s.id; });
-        state.preview = R.autoFill(engineData(), ids, { emergency: true }); state.preview.emergency = true;
+        state.preview = fill(ids, true, state.preview && state.preview.dropped);
         H.render();
         H.toast(state.preview.assignments.length ? TN('{n} suggestion ready – check and keep it', '{n} suggestions ready – check and keep them', state.preview.assignments.length) : T('Nothing more can be filled automatically'));
       },
@@ -2603,8 +2647,8 @@
         var kept = [];
         state.preview.assignments.forEach(function (a) { kept.push(S.put('assignments', keepTurn(a, a.source || 'auto'))); });
         S.audit('Kept ' + state.preview.assignments.length + (state.preview.emergency ? ' emergency' : '') + ' roster suggestions', 'assignments');
-        var n = state.preview.assignments.length; state.preview = null; var told = toldText(tell(kept, 'ask')); H.render();
-        H.toast(TN('{n} person asked to serve', '{n} people asked to serve', n) + (told ? ' · ' + told : ''));
+        state.preview = null; var asked = askedNow(kept), r = tell(kept, 'ask'); H.render();
+        H.toast(keptLine(filled(kept), asked, r));
       },
       discard: function () { state.preview = null; H.render(); },
       print: function () { if (canPrint()) printDialog(); },
@@ -2625,7 +2669,10 @@
         var a = S.get('assignments', el.dataset.id) || (state.preview && state.preview.assignments.filter(function (x) { return x.id === el.dataset.id; })[0]);
         if (a) slotDialog(a);
       },
-      dropsug: function (el) { state.preview.assignments = state.preview.assignments.filter(function (x) { return x.id !== el.dataset.id; }); H.closeModal(); H.render(); },
+      dropsug: function (el) {
+        state.preview.assignments = state.preview.assignments.filter(function (x) { if (x.id !== el.dataset.id) return true; state.preview.dropped[dropKey(x)] = true; return false; });
+        H.closeModal(); H.render();
+      },
       status: function (el) { var a = S.get('assignments', el.dataset.id); a.status = el.dataset.s; S.put('assignments', a, 'Roster status changed'); H.closeModal(); H.render(); },
       remove: function (el) {
         if (!H.confirmBtn(el, T('Click again to remove'))) return;
@@ -2683,7 +2730,7 @@
         tell([added], 'ask');
         if (old) { untold = untell(old); S.remove('assignments', old.id, 'Changed who serves on the roster'); }
         var tg = R.groupsOf(d, who, 'together').filter(function (g) { return g.strength === 'must'; })[0];
-        H.closeModal(); H.render();
+        H.closeModal(); refill(); H.render();
         if (old) H.toast(T('Changed to {name} – waiting for their reply', { name: H.name(person(who)) }) + untoldText(untold, person(old.personId)));
         else H.toast(tg ? T('Added. {name} always serves with {names} – use “Fill the gaps” to place them too.', { name: H.name(person(who)), names: tg.memberIds.filter(function (m) { return m !== who; }).map(function (m) { return H.name(person(m)); }).join(', ') }) : T('Added – waiting for their reply'));
       },
@@ -2949,7 +2996,7 @@
         var ids = Object.keys(adding.on).filter(function (id) { return adding.on[id]; }); if (!ids.length || ServeChoice.problem(adding.st)) return;
         el.disabled = true;
         S.addServing(el.dataset.p, ids, ServeChoice.value(adding.st)).then(function (r) {
-          adding = null; H.closeModal(); H.render(); H.toast(TN('{n} person added', '{n} people added', (r.added || []).length));
+          adding = null; H.closeModal(); refill(); H.render(); H.toast(TN('{n} person added', '{n} people added', (r.added || []).length));
         }, function (e) { el.disabled = false; refusedToast(e); });
       },
       welcome: function (el) {

@@ -2262,3 +2262,13 @@ html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([
 .v-care-panel > .row { margin-bottom: 4px; }
 .v-care-panel > p { margin: 8px 0 0; }
 .v-care-panel > .btns { margin-top: 14px; gap: 10px; }
+
+/* Fill the gaps: the headline, then details; a remedy beside each empty place; the View menu */
+.ro-filled .ro-head { margin: 0 0 10px; font-size: 17px; }
+.ro-more { margin-top: 10px; }
+.ro-more summary { cursor: pointer; font-weight: 600; }
+.ro-gap { margin: 12px 0; }
+.ro-gap .btns { margin-top: 6px; flex-wrap: wrap; }
+.ro-gap .btns .btn, .ro-gap-foot .btn { white-space: normal; text-align: left; max-width: 100%; }
+.menu-list .ro-count { padding: 6px 12px; }
+.menu-list .ro-step button { display: inline-flex; align-items: center; justify-content: center; }

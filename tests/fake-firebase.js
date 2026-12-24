@@ -1674,6 +1674,7 @@
     var num = function (x) { return x && typeof x === 'object' && 'seconds' in x ? x.seconds : x; };   // a timestamp compares by its time
     return q.filters.every(function (f) { var v = f[0] === '__name__' ? lastId(k) : d[f[0]]; return f[1] === '==' ? v === f[2] : f[1] === '<' ? v !== undefined && num(v) < num(f[2]) : f[1] === '<=' ? v !== undefined && num(v) <= num(f[2]) : f[1] === '>' ? v !== undefined && num(v) > num(f[2]) : f[1] === '>=' ? v !== undefined && num(v) >= num(f[2]) : f[1] === 'array-contains' ? Array.isArray(v) && v.indexOf(f[2]) >= 0 : f[1] === 'in' ? f[2].indexOf(v) >= 0 : f[1] === 'array-contains-any' ? Array.isArray(v) && v.some(function (x) { return f[2].indexOf(x) >= 0; }) : false; });
   }
+  // F.unsent (a record's path): this device's own save of it hasn't been answered yet, as Firestore says of a record and of its list
   function run(q, from) {
     var docs = from || F.docs;
     var out = Object.keys(docs).filter(function (k) { return parentOf(k) === q.coll && matches(q, docs[k], k); });
@@ -1684,7 +1685,7 @@
     if (q.order) out.sort(function (a, b) { var x = (docs[a][q.order[0]] || {}).seconds || 0, y = (docs[b][q.order[0]] || {}).seconds || 0; return q.order[1] === 'desc' ? y - x : x - y; });
     if (q.after) { var at = out.map(lastId).indexOf(q.after); out = at >= 0 ? out.slice(at + 1) : out; }
     if (q.lim) out = out.slice(0, q.lim);
-    return { docs: out.map(function (k) { return { id: lastId(k), data: (function (d) { return function () { return JSON.parse(JSON.stringify(d)); }; })(docs[k]) }; }), metadata: { hasPendingWrites: false, fromCache: !from && !!(F.fromCache && F.fromCache.test(q.coll)) } };
+    return { docs: out.map(function (k) { return { id: lastId(k), data: (function (d) { return function () { return JSON.parse(JSON.stringify(d)); }; })(docs[k]), metadata: { hasPendingWrites: F.unsent === k } }; }), metadata: { hasPendingWrites: out.indexOf(F.unsent) >= 0, fromCache: !from && !!(F.fromCache && F.fromCache.test(q.coll)) } };
   }
   function deliver(l) {
     // A test can hold some answers back (F.hold, a RegExp of collection or document names; F.release() sends them): a phone whose list
@@ -1703,6 +1704,14 @@
       }
     } catch (e) { if (e.code === 'permission-denied') { l.dead = true; if (l.err) l.err(e); } else throw e; }
   }
+  /** What the app is listening to now: { list (or doc), since: only what changed after a time, part: with another condition, n: how many records
+   *  the question holds – what Firebase charges again (at least one) when the device wakes after a long sleep }. Allows nothing: only looks. */
+  F.listening = function () {
+    return listeners.filter(function (l) { return !l.off && !l.dead; }).map(function (l) {
+      if (l.doc) return { doc: l.doc, n: 1 };
+      var f = l.query.filters; return { list: l.query.coll, since: f.some(function (x) { return x[0] === '_at'; }), part: f.some(function (x) { return x[0] !== '_at'; }), n: run(l.query).docs.length };
+    });
+  };
   F.redeliver = function () { listeners.forEach(function (l) { if (!l.off && !l.dead && !l.held) deliver(l); }); };   // records a test changed by hand reach the app
   F.release = function () { F.hold = null; listeners.forEach(function (l) { if (l.held && !l.off) { l.held = false; deliver(l); } }); };
   function listen(l) { listeners.push(l); setTimeout(function () { if (!l.off) deliver(l); }, F.olderRules && l.doc === 'rosterConfig/main' ? 400 : 0);   // …and that refusal comes last

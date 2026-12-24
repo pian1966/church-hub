@@ -249,7 +249,7 @@ function makeSampleData() {
       modules: { people: true, rosters: true, leave: true, privacy: true, import: true, settings: true, board: true, market: true, events: true },
       informationOfficer: { name: '[Information Officer]', email: '[email]', phone: '[phone]', registered: false, deputy: '' },
       retentionMonths: 24,
-      privacyNotice: 'Christ Church Howick collects your personal information to keep church records, care for you, organise serving rosters and keep in touch. We only use it for these purposes, keep it secure, and store it in South Africa. You may ask to see, correct or delete your information at any time by contacting our Information Officer.'
+      privacyNotice: 'Christ Church Howick collects your personal information to keep church records, care for you, organise serving rosters and keep in touch. We only use it for these purposes, keep it secure, and store it in South Africa. We do not sell your information or pass it on, and it is handled only by the services the church uses. You may ask to see, correct or delete your information at any time by contacting our Information Officer.'
     },
     people: people, families: fam, consents: consents, notes: notes, teams: teams, positions: positions, skills: skills,
     services: services, assignments: assignments, groups: groups, apart: apart, blockouts: blockouts, serveOffers: serveOffers, guardians: guardians, noCollect: noCollect,

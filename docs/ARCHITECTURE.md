@@ -461,6 +461,15 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   belong to the church the device was on when this version first opened (`church_hub_keys_owner`, or `@built-in`), and are moved
   only on that church's page, before anything reads them (`Church.moveOldKeys`; waiting changes are joined by record: one entry for each record, and when the same record is in both
   lists the new list's entry is kept – `Church.joinWaiting`).
+- **Before a second church can be saved on a device** (step 19.1, Dec 2026, `js/church.js`; nothing in the app saves a church yet, and a device that only uses
+  the built-in church never reaches any of this): `Church.save` saves nothing and returns false while old names are there (`Church.hasOldNames`) and
+  `church_hub_keys_owner` could not be written (a full device); it also writes the built-in church's own id in place of `@built-in`, because a saved church's page
+  no longer sees the built-in connection. **Old names whose church is never opened again** are removed after more than 56 days (`Church.clearWaited`, run by `church.js` at each
+  opening; the count is `church_hub_old_seen`). They can hold changes that were never sent, so the count can only be too long: it runs only on the page of a saved
+  church that is certainly not their own; one gap between two openings counts for 7 days at most (a wrong clock adds a week, not 56 days; a device opened
+  monthly takes about nine months); a clock that goes back a day or more, a change in the old waiting list or a page that may be their own church's starts it again.
+  For `js/store.js` to call, not called yet (step 19.3): `Church.clearOld(storage)` removes every old name at once; `Church.others(storage, projectId)` lists the names
+  kept for every other church and `Church.wipeOthers` removes them (the shared-computer tick). Saved connections (`church_hub_church:`) are in neither.
 - **Hidden offline** (`js/app.js`): `ONLINE_ONLY` (Usage, Import, Subscription) leaves the menu, Home and All apps while offline (`opens()`), and the router sends a typed address home; "View as" (`viewAsOffered`), About → Updates, Archive previews and the Library's View / Info button are not drawn offline; the microphone and the AI already were.
 - **Changes that wait** (0.127.0, `docs/OFFLINE-SAVING-PLAN.md`): `blocked(c, obj)` lets a change through offline when
   `Offline.mayWait(c, obj, me)` (stage 1: away dates, roster replies, messages, leave requests, event sign-ups, one's own details).

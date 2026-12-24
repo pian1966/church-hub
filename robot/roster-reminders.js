@@ -233,7 +233,9 @@ async function moveChains(ctx, c) {
     catch (e) { if (e.status !== 403) throw e; c.noteGetRefused++; }   // a message saved before 0.145.3 under this id: count it and carry on
     const m = { kind: 'roster', roster: needed ? 'needed' : 'cover', turns: [sw.id], fromId: 'robot', fromName: '', to, title: '', audience: '', body: '',
       deliveredBy: [], readBy: [], createdAt: stamp };
-    try { await commit([setFields('messages/' + id, m, '')]); c.notes++; }
+    // _at, the database's own time: Administrators' and Pastors' devices ask only for messages changed since they last looked (js/store.js startDelta)
+    const note = Object.assign(setFields('messages/' + id, m, ''), { updateTransforms: [{ fieldPath: '_at', setToServerValue: 'REQUEST_TIME' }] });
+    try { await commit([note]); c.notes++; }
     catch (e) { if (!refused(e)) throw e; c.noteRefused++; }
   }
 }

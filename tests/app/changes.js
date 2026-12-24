@@ -231,6 +231,26 @@ module.exports = async function (ctx) {
   check(!(await has(d, 'skills', goneSkill.k.slice(7))), '… and does not come back from the device’s copy on a used-up day');
   d.quiet(); await finish(d.s);
 
+  // The reminder robot's message (robot/roster-reminders.js moveChains) comes with a change time, so whoever reads the whole list of messages
+  // with "only what changed" gets it at their next opening, not at the next full load (step robot-message-stamp)
+  console.log('Download only what changed – a message from the reminder robot:');
+  const pastor = Object.keys(seedDocs()).find(k => k.startsWith('roles/') && seedDocs()[k].role === 'pastor').slice(6);
+  for (const [who, email] of [['an Administrator', LINDA], ['a Pastor', pastor]]) {
+    const pid = seedDocs()['roles/' + email].personId, office = { kind: 'office', audience: 'Office', title: '', body: 'Please call me', fromId: 'p14', fromName: 'Tim Jacobs', to: [], deliveredBy: ['p14'], readBy: ['p14'], createdAt: new Date().toISOString().slice(0, 16) };
+    const db = timed(Object.assign(seedDocs(), { 'messages/earlier': office }));   // (a list that is empty is always asked for whole)
+    d = await device(email, db);
+    await d.leave(); await d.open();
+    check(await d.how('messages') === 'since' && !(await has(d, 'messages', 'needed_robot')), who + ' who opened before: messages are asked for by their change time');
+    await d.leave();
+    await d.elsewhere((docs, copy, to, at) => { docs['messages/needed_robot'] = { kind: 'roster', roster: 'needed', turns: [Object.keys(docs).find(k => k.startsWith('assignments/') && docs['services/' + docs[k].serviceId] && docs['positions/' + docs[k].positionId]).slice(12)], fromId: 'robot', fromName: '', to: [to], title: '', audience: '', body: '', deliveredBy: [], readBy: [], createdAt: new Date().toISOString().slice(0, 16), _at: at(0) }; }, pid);
+    await d.open();
+    const got = await has(d, 'messages', 'needed_robot');
+    check(await d.how('messages') === 'since' && !!got && got.fromId === 'robot' && !('_at' in got), '… and the robot’s message is there at the next opening, with only what changed asked for');
+    await d.s.go('messages'); await d.page.waitForSelector('.msg');
+    check(/A place is needed/.test(await d.page.textContent('main')) && /Nobody was free to take this place/.test(await d.page.textContent('main')), '… and shows in Messages');
+    await finish(d.s);
+  }
+
   console.log('Download only what changed – a shared sign-in:');
   const two = timed(seedDocs()), A = lindaId, B = 'p14';
   two['roles/' + LINDA] = Object.assign({}, two['roles/' + LINDA], { roles: ['admin', 'member'], also: [B], people: { [A]: { name: 'Linda', role: 'admin' }, [B]: { name: 'Tim', role: 'member' } } });

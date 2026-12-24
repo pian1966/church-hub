@@ -259,6 +259,24 @@ console.log('Reviews, scores and times borrowed:');
   ok(L.rating(stats, 'b2').avg === 4.6 && L.rating(stats, 'b2').count === 20 && L.rating(stats, 'b3').avg === 3.7 && L.rating(stats, 'zz').count === 0 && L.rating(null, 'b1').avg === 0, 'the average to one decimal and how many; nothing for an unrated item');
   const order = ['b1', 'b2', 'b3', 'zz'].sort((a, b) => L.rateScore(stats, b) - L.rateScore(stats, a));
   ok(order.join() === 'b2,b1,b3,zz' && L.rateScore(stats, 'b1') < L.rateScore(stats, 'b2') && L.rateScore(stats, 'zz') === -1, 'Highest rated: a lone 5 star ranks below twenty ratings averaging 4.6; unrated last');
+  // Whatever the record holds, the screens show 1 to 5 stars and a whole number of ratings (the rules don't prove the sum)
+  const odd = { b: { hi: { s: 500, c: 10 }, lo: { s: -7, c: 3 }, neg: { s: -5, c: -1 }, half: { s: 9, c: 2.4 }, txt: { s: 'x', c: 'y' }, big: { s: 5, c: Infinity }, nos: { c: 2 }, inf: { s: Infinity, c: 2 }, nul: null, str: 'ab', obj: { s: {}, c: {} } } };
+  const shown = Object.keys(odd.b).map(id => L.rating(odd, id));
+  ok(shown.every(r => Number.isInteger(r.count) && r.count >= 0 && (r.count ? r.avg >= 1 && r.avg <= 5 : r.avg === 0)), 'a spoilt score is never shown as more than 5 stars, less than 1, or a count below 0 or not whole');
+  ok(L.rating(odd, 'hi').avg === 5 && L.rating(odd, 'hi').count === 10 && L.rating(odd, 'lo').avg === 1 && L.rating(odd, 'neg').count === 0 && L.rating(odd, 'half').count === 2, '…too many stars show as 5, too few as 1, a count below 0 as none');
+  ok(Object.keys(odd.b).every(id => { const v = L.rateScore(odd, id); return v === -1 || (v > 1 && v <= 5); }) && L.rateScore(odd, 'hi') === (50 + 7) / 12 && L.rateScore(odd, 'neg') === -1, '…and Highest rated sorts by the same');
+  // Adding up again: only the reviews that count, and only what differs
+  const rs = [{ bookId: 'b1', stars: 5, hidden: false }, { bookId: 'b1', stars: 3, hidden: true }, { bookId: 'b1', stars: 2, hidden: false }];
+  ok(JSON.stringify(L.scoreSum(rs)) === '{"s":7,"c":2}' && JSON.stringify(L.scoreSum([])) === '{"s":0,"c":0}' && JSON.stringify(L.scoreSum(null)) === '{"s":0,"c":0}', 'the reviews added up: a hidden one never counts');
+  const want = x => JSON.stringify(L.scoreWant({ b: { b1: x } }, 'b1', rs));
+  ok(want({ s: 7, c: 2 }) === 'null' && ['{"s":7,"c":3}', '{"s":8,"c":2}', '{"s":7}', '{"s":"7","c":2}', '{"s":7,"c":2,"x":1}', 'null', '7'].every(x => want(JSON.parse(x)) === '{"s":7,"c":2}'), 'what a score should be: nothing when it agrees, the right two numbers when it doesn’t');
+  ok(L.scoreWant({ b: {} }, 'b1', []) === null && L.scoreWant(null, 'b1', []) === null && L.scoreWant({ b: { b1: { s: 0, c: 0 } } }, 'b1', []) === null && JSON.stringify(L.scoreWant({ b: {} }, 'b1', rs)) === '{"s":7,"c":2}' && JSON.stringify(L.scoreWant({ b: { b1: { s: 4, c: 1 } } }, 'b1', [])) === '{"s":0,"c":0}',
+    '…no score and no reviews agree; a score that was wiped comes back; one with no reviews goes to 0');
+  const all = rs.concat([{ bookId: 'b2', stars: 4, hidden: false }, { bookId: 'b3', stars: 1, hidden: false }]);
+  ok(JSON.stringify(L.scoreFixes({ b: { b1: { s: 9, c: 2 }, b2: { s: 4, c: 1 }, b9: { s: 3, c: 1 }, b8: { s: 0, c: 0 } } }, all)) === '{"b1":{"s":7,"c":2},"b9":{"s":0,"c":0},"b3":{"s":1,"c":1}}', 'the recount: every item whose score differs, in the record or only in the reviews');
+  ok(JSON.stringify(L.scoreFixes({ b: { b1: { s: 7, c: 2 }, b2: { s: 4, c: 1 }, b3: { s: 1, c: 1 } } }, all)) === '{}' && JSON.stringify(L.scoreFixes(null, null)) === '{}', '…and nothing when all is well');
+  const T0 = 1796000000000;
+  ok(L.scoreStill(T0, T0, T0 + 120000) && !L.scoreStill(T0, T0, T0 + 119999) && !L.scoreStill(T0, T0 + 1, T0 + 999999) && !L.scoreStill(NaN, T0, T0 + 999999) && !L.scoreStill(T0, undefined, T0 + 999999), 'a score is put right only when its record is as it was and has been left alone for 2 minutes');
   ok(L.borrowed({ n: { b1: 4 } }, 'b1') === 4 && L.borrowed({ n: {} }, 'b1') === 0 && L.borrowed(null, 'b1') === 0, 'times borrowed, 0 when never');
   const ls = [{ id: 'l1', bookId: 'b1', out: '2026-03-02', back: '2026-03-20' }, { id: 'l2', bookId: 'b1', out: '2026-05-01', back: '', status: 'approved' },
     { id: 'l3', bookId: 'b1', out: '2026-06-01', back: '', status: 'pending' }, { id: 'l4', bookId: 'b2', out: '2026-02-10', back: '2026-02-10', status: 'rejected' },

@@ -537,7 +537,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
     can find it, and the words themselves may still point to who wrote them: it is nameless, not anonymous.
   - Their rights: see it (on the item, and in "everything held about them"), correct it (edit), delete it (themselves, or on request).
   - Librarians hiding, showing again or deleting someone's review are in the audit log by the item's title, without names.
-  - `libraryStats/ratings` names the review changed most recently (`last`: a person id and an item id, no words), and everyone
+  - `libraryStats/ratings` names the review changed most recently (`last`: a person id and an item id, no words; only the item when
+    a phone has put its stars right), and everyone
     signed in can read it, so it can show that a person's review of an item was just changed, hidden or deleted – though not what
     it said – until the next rating replaces it. Accepted.
 - **Times borrowed** (`libraryStats/borrows`: a number per item) are not personal information. **Borrowing history** on an item

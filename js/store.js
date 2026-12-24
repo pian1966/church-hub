@@ -2099,8 +2099,8 @@ var Store = (function () {
 
   /* ================= the Library: reviews (stars with a comment), scores and times borrowed =================
    * docs/architecture/handover/library-ratings-design.md; the rules: js/library.js and firestore.rules (bookReviews, libraryStats).
-   * Live, a review and its item's score are saved together (Live.reviewSave…); reviews are fetched when a page asks and kept for the
-   * visit; the scores arrive with the books. None of it waits offline, and "View as" saves nothing. Each returns a promise. */
+   * Live, a review and its item's score are saved together (Live.reviewSave…), and a wrong score is put right by the phone that sees it
+   * (Live.scoreFix); reviews are fetched when a page asks and kept for the visit; the scores arrive with the books. None of it waits offline, and "View as" saves nothing. Each returns a promise. */
   function libErr(msg, code) { var e = new Error(msg); e.code = code; return e; }
   function today() { return now().slice(0, 10); }
   /** Nothing may be saved now – without telling anyone (for what runs by itself as a page is shown). */
@@ -2163,7 +2163,7 @@ var Store = (function () {
     if (offline()) return Promise.resolve(null);
     return Live.reviewGet(rid).catch(function () { return null; });
   }
-  // The demo: a review and its item's score change together, as the database's rules make them
+  // The demo: a review and its item's score change together, as the live app saves them
   function demoReview(rid, bookId, before, after) {
     db.bookReviews = all('bookReviews').filter(function (r) { return r.id !== rid; });
     if (after) db.bookReviews.push(after);
@@ -5812,14 +5812,15 @@ var Store = (function () {
     }
     /** The catalogue check (librarians; section 4.4). Quick: the books saved since the last check (minus 2 hours), each compared with its
      *  page entry – 1 read when nothing was saved. Full (when asked, or when the last full check is missing or 30 days old): every book,
-     *  and entries whose book has gone are dropped. Then the numbers on loan are compared with the loans this phone holds. */
+     *  and entries whose book has gone are dropped. Then the numbers on loan are compared with the loans this phone holds, and – full only –
+     *  the stars with every review that isn't hidden (scoresRecount: one read for each). */
     function catalogueCheck(full) {
       if (!catOn() || !session || previewRole || offlineNow() || quotaLoad) return Promise.resolve(null);
       var o = outRec() || {}, stamp = function (t) { var ms = Date.parse(String(t || '').replace(' ', 'T') + 'Z'); return isFinite(ms) ? ms : 0; };
       var whole = !!full || !o.checked || !o.full || Date.now() - stamp(o.full) > LIB_FULL_DAYS * 864e5;
       var since = new Date(stamp(o.checked) - 2 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
       var q = whole ? fs.collection('books') : fs.collection('books').where('updatedAt', '>=', since);
-      var res = { added: 0, fixed: 0, dropped: 0, out: 0, full: whole };
+      var res = { added: 0, fixed: 0, dropped: 0, out: 0, stars: 0, full: whole };
       return q.get({ source: 'server' }).then(function (snap) {
         took('books', size(snap));
         var books = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }), by = {};
@@ -5841,12 +5842,12 @@ var Store = (function () {
         var fix = Library.outFix(rec.o || {}, all('loans'), atMs(rec.at), Date.now(), ids.concat(Object.keys(rec.o || {})));
         res.out = Object.keys(fix).length;
         return Promise.all(Object.keys(fix).map(function (id) { var seenN = Math.max(0, +(rec.o || {})[id] || 0); return outSet(id, fix[id], function (bk, mirrorN) { return mirrorN === seenN; }); }));
-      }).then(function () {
+      }).then(function () { return whole ? scoresRecount(res) : null; }).then(function () {
         var t = now(), u = { checked: t, at: serverTime() }; if (whole) u.full = t;
         lastWrite = Date.now(); stats.writes++;
         return outRef().update(u);
       }).then(function () {
-        if (whole && (res.added || res.fixed || res.dropped || res.out)) audit('Checked the Library catalogue: ' + res.added + ' added, ' + res.fixed + ' corrected, ' + res.dropped + ' taken off the pages, ' + res.out + ' numbers on loan put right', 'libraryCatalogue');
+        if (whole && (res.added || res.fixed || res.dropped || res.out || res.stars)) audit('Checked the Library catalogue: ' + res.added + ' added, ' + res.fixed + ' corrected, ' + res.dropped + ' taken off the pages, ' + res.out + ' numbers on loan put right, ' + res.stars + ' star ratings put right', 'libraryCatalogue');
         if (ready) { rebuild(); remoteChanged(); }
         libPagesNews(Object.assign({ kind: 'checked', ok: true }, res));
         return res;
@@ -5854,7 +5855,8 @@ var Store = (function () {
     }
 
     /* ---------- the Library's reviews (stars with a comment), scores and times borrowed (js/library.js; firestore.rules bookReviews,
-     * libraryStats). A review and its item's score are always written together, in one transaction: the rules refuse either alone.
+     * libraryStats). A review and its item's score are always written together, in one transaction. The rules don't prove the sum: a score
+     * that is wrong is put right by the phone that opens the item's reviews, and by the full catalogue check (scoreFix, scoresRecount).
      * Reviews are fetched when asked for (get(), never listened to); the scores arrive with the books (lazyRefs). Nothing here waits
      * offline. ---------- */
     function inc(n) { return fb.firestore.FieldValue.increment(n); }
@@ -5862,13 +5864,57 @@ var Store = (function () {
     /** A server time as the screens see it: 'YYYY-MM-DD HH:MM' (UTC, like now()). */
     function stampText(v) { var ms = atMs(v); return ms ? new Date(ms).toISOString().slice(0, 16).replace('T', ' ') : typeof v === 'string' ? v : ''; }
     function revOut(id, d) { var o = Object.assign({}, d); o.id = id; ['at', 'hiddenAt'].forEach(function (k) { if (o[k] !== undefined) o[k] = stampText(o[k]); }); return o; }
-    function revList(q) { return q.get().then(function (snap) { took('bookReviews', size(snap)); return { docs: snap.docs, reviews: snap.docs.map(function (d) { return revOut(d.id, d.data()); }) }; }); }
+    function revList(q) { return q.get().then(function (snap) { took('bookReviews', size(snap)); return { docs: snap.docs, copy: fromCopy(snap), reviews: snap.docs.map(function (d) { return revOut(d.id, d.data()); }) }; }); }
     function revFail(msg, code) { var e = new Error(msg); e.code = code; e.told = true; return e; }   // the screen says it in the person's language
-    /** One item's reviews: those not hidden (all of them for librarians – all = true), at most 50. */
+    /** One item's reviews: those not hidden (all of them for librarians – all = true), at most 50. When every one of them has come from the
+     *  database and they don't add up to the item's score, the score is put right (quietly; nothing is read to notice). */
+    var REVIEWS_AT_MOST = 50;
     function reviewsFor(bookId, all) {
-      var q = fs.collection('bookReviews').where('bookId', '==', bookId);
+      var q = fs.collection('bookReviews').where('bookId', '==', bookId), seen = scoresSeen();   // the scores as they were before asking
       if (!all) q = q.where('hidden', '==', false);
-      return revList(q.limit(50)).then(function (r) { return r.reviews; });
+      return revList(q.limit(REVIEWS_AT_MOST)).then(function (r) {
+        var want = seen && !r.copy && r.docs.length < REVIEWS_AT_MOST && !silentNo() ? Library.scoreWant(seen, bookId, r.reviews) : null;
+        if (want) scoreFix(bookId, want, seen);
+        return r.reviews;
+      });
+    }
+    /** The scores as this phone has them now: { b, at (milliseconds; -1: no such record yet) }; null while they haven't come. */
+    function scoresSeen() {
+      if (!raw.libraryStats) return null;
+      var r = raw.libraryStats.ratings;
+      return { b: (r && r.b) || {}, at: r ? atMs(r.at) : -1 };
+    }
+    /** Set one item's score to the right two numbers (want: { s, c }), in a transaction that reads the record first: nothing happens if it has
+     *  changed since `seen`, or changed in the last 2 minutes (Library.scoreStill), so two phones never take turns. mine: this phone's own
+     *  repair a moment ago (its `last`), after which the recount goes on while nobody else has written. Quiet. Resolves whether it wrote. */
+    function scoreFix(bookId, want, seen, mine) {
+      var ref = doc('libraryStats/ratings'), wrote = false;
+      return fs.runTransaction(function (tx) {
+        return tx.get(ref).then(function (s) {
+          var d = s.exists ? s.data() : null, last = 'fix~' + bookId, score = { s: want.s, c: want.c };
+          took('libraryStats', 1);
+          wrote = mine ? !!d && d.last === mine : d ? Library.scoreStill(seen.at, atMs(d.at), Date.now()) : seen.at < 0;
+          if (!wrote) return;
+          lastWrite = Date.now(); stats.writes++;
+          if (d) tx.update(ref, fpath('b', bookId), score, 'last', last, 'at', serverTime());
+          else { var b = {}; b[bookId] = score; tx.set(ref, { b: b, last: last, at: serverTime() }); }
+        });
+      }).then(function () { return wrote; }, function (e) { console.warn('star rating not put right', e && e.code); return false; });
+    }
+    /** The full catalogue check's recount (librarians): every review that isn't hidden is read, and each item whose score differs is put
+     *  right, one at a time; res.stars counts them. It stops when someone else rates something meanwhile (the next look puts the rest right).
+     *  It never fails: the rest of the check goes on. */
+    function scoresRecount(res) {
+      var seen = scoresSeen(); if (!seen) return Promise.resolve();
+      return fs.collection('bookReviews').where('hidden', '==', false).get({ source: 'server' }).then(function (snap) {
+        took('bookReviews', size(snap));
+        var fix = Library.scoreFixes(seen, snap.docs.map(function (d) { return d.data(); })), ids = Object.keys(fix), mine = '';
+        var step = function () {
+          var id = ids.shift(); if (!id) return;
+          return scoreFix(id, fix[id], seen, mine).then(function (ok) { if (!ok) return; res.stars++; mine = 'fix~' + id; return step(); });
+        };
+        return step();
+      }).catch(function (e) { console.warn('star ratings not recounted', e && e.code); });
     }
     function reviewsWhere(field, value) { return revList(fs.collection('bookReviews').where(field, '==', value)).then(function (r) { return r.reviews; }); }
     /** One review by its id (null when there is none – looking for one's own before posting is allowed). */

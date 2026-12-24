@@ -24,6 +24,22 @@ var Households = (function () {
   /** Relationships that can normally give consent for a child (a parent or legal guardian). */
   var CONSENTING = ['Mother', 'Father', 'Parent', 'Legal guardian', 'Foster carer'];
 
+  /** A household's name made from its adults, in the order app.js (familyName) uses – first added first – or, with swap, the
+   *  other way round: "Ann & Jack Smith" instead of "Jack & Ann Smith". '' when it has no adults. */
+  function adultsName(fid, people, swap) {
+    var adults = (people || []).filter(function (p) { return p.familyId === fid && p.familyRole !== 'child' && p.active !== false; })
+      .sort(function (a, b) { return (a.createdAt || '') < (b.createdAt || '') ? -1 : (a.createdAt || '') > (b.createdAt || '') ? 1 : (a.id < b.id ? -1 : 1); });
+    if (swap) adults.reverse();
+    var bySurname = [];
+    adults.forEach(function (p) {
+      var g = bySurname.filter(function (x) { return x.last === p.lastName; })[0];
+      if (!g) bySurname.push(g = { last: p.lastName, firsts: [] });
+      g.firsts.push(p.preferredName || p.firstName);
+    });
+    var join = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' & ' + a[a.length - 1]; };
+    return join(bySurname.map(function (g) { return join(g.firsts) + ' ' + g.last; }));
+  }
+
   function householdsOf(p) {
     if (!p) return [];
     var out = p.familyId ? [p.familyId] : [];
@@ -300,7 +316,7 @@ var Households = (function () {
     return out.slice(0, 3);
   }
 
-  return { spouseSuggestions: spouseSuggestions, addressSuggestions: addressSuggestions, addressMismatches: addressMismatches, differentAddress: differentAddress, spouseToOffer: spouseToOffer, addressKey: addressKey, sameAddress: sameAddress, hasAddress: hasAddress, liveApart: liveApart, RELATIONSHIPS: RELATIONSHIPS, CONSENTING: CONSENTING, householdsOf: householdsOf, inHousehold: inHousehold, linksOf: linksOf,
+  return { spouseSuggestions: spouseSuggestions, addressSuggestions: addressSuggestions, addressMismatches: addressMismatches, differentAddress: differentAddress, spouseToOffer: spouseToOffer, addressKey: addressKey, sameAddress: sameAddress, hasAddress: hasAddress, liveApart: liveApart, RELATIONSHIPS: RELATIONSHIPS, CONSENTING: CONSENTING, adultsName: adultsName, householdsOf: householdsOf, inHousehold: inHousehold, linksOf: linksOf,
     consentAdults: consentAdults, childrenOf: childrenOf, defaultsFor: defaultsFor, suggestedLinks: suggestedLinks, needs: needs,
     couples: couples, couplesToCheck: couplesToCheck, pairKey: pairKey, weddingOf: weddingOf, lateSpouseSuggestions: lateSpouseSuggestions };
 })();

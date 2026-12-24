@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "pastor"],
+  "app": "people",
+  "btn": ["People", "Households"],
+  "text": {
+    "en": "In <b>People</b> you can drag a photo onto someone’s picture on a computer, add the next person in a household straight away, and swap the order of names in a household under <b>Households</b>.",
+    "af": "In <b>Mense</b> kan jy op ’n rekenaar ’n foto op iemand se prentjie sleep, dadelik die volgende persoon in ’n huishouding byvoeg, en die volgorde van name onder <b>Huishoudings</b> omruil.",
+    "zu": "Ku-<b>Abantu</b> ungahudulela isithombe esithombeni somuntu kukhompyutha, ungeze omunye umuntu ekhaya ngokushesha, futhi ushintshe ukulandelana kwamagama ngaphansi kwe-<b>Amakhaya</b>.",
+    "xh": "Ku-<b>Abantu</b> ungarhuqela ifoto emfanekisweni womntu kwikhompyutha, wongeze omnye umntu ekhaya kwangoko, utshintshe nolandelelwano lwamagama phantsi kwe-<b>Amakhaya</b>.",
+    "st": "Ho <b>Batho</b> o ka hulela foto setshwantshong sa motho khomputeng, wa eketsa motho e mong wa lelapa hanghang, wa ba wa fetola tatellano ya mabitso tlasa <b>Malapa</b>."
+  }
+}

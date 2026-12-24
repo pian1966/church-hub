@@ -519,7 +519,8 @@ var Library = (function () {
    * own record has it; '' once they have left, with former: true), stars 1–5, text, agreed: true, notice (the wording they saw), at,
    * hidden, and hiddenBy / hiddenAt / hiddenWhy while a librarian has hidden it }. The scores: libraryStats/ratings =
    * { b: { bookId: { s: sum of the stars that count, c: how many count } }, last, at }; times lent: libraryStats/borrows = { n: { bookId: n }, since }.
-   * A review counts while it exists and is not hidden; firestore.rules checks every change of the score against it. */
+   * A review counts while it exists and is not hidden. firestore.rules lets one write change one item's score, to two whole numbers, but does
+   * not prove the sum: the apps keep it right (scoreSum, scoreFixes; js/store.js scoreMove, scoreFix), and the screens never show nonsense. */
   var NOTICE = 1, HIDE_DAYS = 90, REVIEW_MIN = 2, REVIEW_MAX = 1000;
   /** One review per person per item: its id. */
   function reviewId(personId, bookId) { return String(personId || '') + '~' + String(bookId || ''); }
@@ -542,7 +543,34 @@ var Library = (function () {
     var v = function (r) { return counts(r) ? Math.round(+r.stars) || 0 : 0; }, one = function (r) { return counts(r) ? 1 : 0; };
     return { s: v(after) - v(before), c: one(after) - one(before) };
   }
-  function scoreOf(stats, bookId) { var x = (((stats || {}).b || {})[bookId]) || {}; return { s: Math.max(0, +x.s || 0), c: Math.max(0, +x.c || 0) }; }
+  /** An item's score as the screens use it, whatever the record holds: a whole number of ratings, 0 or more, and between 1 and 5 stars each. */
+  function scoreOf(stats, bookId) {
+    var x = (((stats || {}).b || {})[bookId]) || {}, c = Math.max(0, Math.round(+x.c) || 0);
+    if (!c || !isFinite(c)) return { s: 0, c: 0 };
+    return { s: Math.max(c, Math.min(5 * c, +x.s || 0)), c: c };
+  }
+  /** The reviews that count, added up as their item's score: { s: their stars, c: how many }. */
+  function scoreSum(reviews) {
+    return (reviews || []).reduce(function (t, r) { var m = rateMove(null, r); return { s: t.s + m.s, c: t.c + m.c }; }, { s: 0, c: 0 });
+  }
+  /** What an item's score should be when the record says something else; null when they agree (no score at all is 0 and 0).
+   *  reviews: every review of that item (hidden ones don't count). */
+  function scoreWant(stats, bookId, reviews) {
+    var x = ((stats || {}).b || {})[bookId], want = scoreSum(reviews);
+    var same = x === undefined ? !want.s && !want.c : !!x && x.s === want.s && x.c === want.c && Object.keys(x).length === 2;
+    return same ? null : want;
+  }
+  /** The recount: every item whose score differs from its reviews, in the record or not: { bookId: { s, c } }, {} when all is well.
+   *  reviews: every review that isn't hidden, of all items. */
+  function scoreFixes(stats, reviews) {
+    var by = {}, out = {};
+    (reviews || []).forEach(function (r) { if (r && r.bookId) (by[r.bookId] = by[r.bookId] || []).push(r); });
+    Object.keys((stats || {}).b || {}).concat(Object.keys(by)).forEach(function (id) { var w = scoreWant(stats, id, by[id]); if (w) out[id] = w; });
+    return out;
+  }
+  /** May a wrong score be put right now? Only while the record is as this phone saw it before it asked for the reviews (seen, at: when the
+   *  record changed, in milliseconds), and it has been left alone for 2 minutes – as outFix waits. */
+  function scoreStill(seen, at, now) { return isFinite(+at) && isFinite(+now) && +seen === +at && +now - +at >= OUT_QUIET_MS; }
   /** An item's stars: { avg (to one decimal), count }; { avg: 0, count: 0 } when nobody has rated it. stats = libraryStats/ratings. */
   function rating(stats, bookId) { var x = scoreOf(stats, bookId); return x.c ? { avg: Math.round(x.s / x.c * 10) / 10, count: x.c } : { avg: 0, count: 0 }; }
   /** For "Highest rated": the average mixed with two imaginary 3.5-star ratings, so one lone 5 does not outrank twenty 4.6s; -1 unrated (last). */
@@ -710,7 +738,7 @@ var Library = (function () {
 
   return { PAGE_ITEMS: PAGE_ITEMS, PAGE_FULL: PAGE_FULL, PAGE_MOVE: PAGE_MOVE, PAGE_RULE: PAGE_RULE, pageEntry: pageEntry, pageBytes: pageBytes, pageSize: pageSize, pageId: pageId, pageList: pageList,
     pagesPlan: pagesPlan, pageFor: pageFor, booksFromPages: booksFromPages, pagesDiff: pagesDiff, diffEmpty: diffEmpty, patchOf: patchOf, patchEmpty: patchEmpty, outFix: outFix, outFromLoans: outFromLoans,
-    NOTICE: NOTICE, HIDE_DAYS: HIDE_DAYS, REVIEW_MIN: REVIEW_MIN, REVIEW_MAX: REVIEW_MAX, reviewId: reviewId, reviewName: reviewName, reviewText: reviewText, review: review, reviewOk: reviewOk, counts: counts, rateMove: rateMove, rating: rating, rateScore: rateScore, borrowed: borrowed, leftShelf: leftShelf, borrowFix: borrowFix, borrowSince: borrowSince, mayReview: mayReview, history: history, hiddenOld: hiddenOld, newestFirst: newestFirst,
+    NOTICE: NOTICE, HIDE_DAYS: HIDE_DAYS, REVIEW_MIN: REVIEW_MIN, REVIEW_MAX: REVIEW_MAX, reviewId: reviewId, reviewName: reviewName, reviewText: reviewText, review: review, reviewOk: reviewOk, counts: counts, rateMove: rateMove, rating: rating, rateScore: rateScore, scoreSum: scoreSum, scoreWant: scoreWant, scoreFixes: scoreFixes, scoreStill: scoreStill, borrowed: borrowed, leftShelf: leftShelf, borrowFix: borrowFix, borrowSince: borrowSince, mayReview: mayReview, history: history, hiddenOld: hiddenOld, newestFirst: newestFirst,
     intl: intl, REMIND_DAYS: REMIND_DAYS, daysOut: daysOut, remindDue: remindDue, REASONS: REASONS, lose: lose, removeItem: removeItem, restore: restore, inLibrary: inLibrary, report: report, reportRows: reportRows, csv: csv,
     parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, sameBook: sameBook, merge: merge, detailScore: detailScore, openDuplicatePairs: openDuplicatePairs, checkSummary: checkSummary, byMonth: byMonth, sameChecks: sameChecks, checksStale: checksStale, CHECK_DAYS: CHECK_DAYS, duplicatesReport: duplicatesReport, duplicateRows: duplicateRows, bookDetails: bookDetails, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, loanDays: loanDays, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, similarTitle: similarTitle, similarTo: similarTo, filedAlike: filedAlike, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
 })();

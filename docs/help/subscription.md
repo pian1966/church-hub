@@ -67,8 +67,14 @@ Also asked: Past prayer cards. Previous prayer points. History of our prayer car
 
 Yes. Open **Subscription**, then **Prayer card for your church**, and open **Our past prayer cards** under the card. The newest is
 first, grouped by year: the date, your town or area and the two prayer points, and who saved it where that is known. It says when a
-card was hidden or had a photo (old photos are not kept). The card you use now is not in the list. You can only read them: they
+card was hidden or had a photo (old photos are not kept). The card you use now is in the list only once its prayer points have an answer. You can only read them: they
 can't be changed, deleted or sent from there. A Pastor with the settings tick can see them too.
+
+## How do we write down answers to prayer?
+For: Administrators
+Also asked: Answers to prayer. Answered prayers. Which prayers were answered? Look back. Give thanks. June and December.
+
+Twice a year, in June and in December, your church is asked which of its own prayer points were answered. One person is asked: whoever wrote the newest prayer card, or else the Senior Pastor, or else the Administrators. They see **Answers to prayer** on **Home** and in **Messages**: tap **Look back**. For each point choose **Answered**, **Partly answered** or **Still praying**, and if you like, give thanks in a line. You may leave any of them blank. Then tap **Done**; **Change an answer** takes you back. Pray for things, not people by name. The answers are kept with your own church's prayer cards and show in **Our past prayer cards**. Nothing is sent to other churches.
 
 ## Is it safe for churches where Christians face danger?
 For: Administrators

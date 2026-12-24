@@ -415,7 +415,22 @@ I18n.add('st', {
     "Answers to prayer": "Dikarabo tsa dithapelo",
     "Look back at your church’s prayer points from the last six months. Were any of them answered?": "Shebang morao dintlheng tsa thapelo tsa kereke ya lona tsa dikgwedi tse tsheletseng tse fetileng. Na ho na le tse arabilweng?",
     "Look back": "Sheba morao",
-    "This page is coming soon. Here your church will look back at its prayer points and give thanks for the answers.": "Leqephe lena le tla haufinyane. Mona kereke ya lona e tla sheba morao dintlheng tsa yona tsa thapelo, e lebohele dikarabo.",
+    "Take a quiet moment to look back: which of these prayers has God answered?": "Ipheng motsotso wa kgutso ho sheba morao: ke dife dithapeleng tsena tseo Modimo a di arabileng?",
+    "Answered": "E arabilwe",
+    "Partly answered": "E arabilwe karolo",
+    "Still praying": "Re sa rapela",
+    "Give thanks in a line, if you like": "Lebohang ka mola o le mong, ha le rata",
+    "You may leave any of them blank.": "Le ka tlohela efe kapa efe e se na letho.",
+    "Thanks be to God!": "Ho lebohuwe Modimo!",
+    "Thank you for looking back and giving thanks. May these answers encourage your church to keep praying.": "Re a leboha ha le shebile morao mme la leboha. Eka dikarabo tsena di ka kgothaletsa kereke ya lona ho tswela pele ho rapela.",
+    "Thank you for praying": "Re a leboha ha le rapela",
+    "God hears every prayer, also those we are still waiting on. Thank you for looking back – keep on praying.": "Modimo o utlwa thapelo e nngwe le e nngwe, le tseo re sa di emetseng. Re a leboha ha le shebile morao – tswelang pele ho rapela.",
+    "Change an answer": "Fetola karabo",
+    "There is nothing to look back on just now. We’ll ask again in June and December.": "Ha ho letho leo re ka le shebang morao hona jwale. Re tla botsa hape ka Phupjane le Tshitwe.",
+    "Couldn’t fetch your prayer points just now.": "Ha rea kgona ho lata dintlha tsa lona tsa thapelo hona jwale.",
+    "The prayer points have changed. Please check your answers and tap Done again.": "Dintlha tsa thapelo di fetohile. Ka kopo hlahlobang dikarabo tsa lona mme le tobetse Ho entswe hape.",
+    "Couldn’t save just now. Please try again.": "Ha rea kgona ho boloka hona jwale. Ka kopo leka hape.",
+    "The card you use now": "Karete eo le e sebedisang jwale",
     "Our past prayer cards": "Dikarete tsa rona tsa thapelo tsa nakong e fetileng",
     "This card was hidden": "Karete ena e ne e patilwe",
     "It had a photo. Old photos are not kept.": "E ne e na le senepe. Dinepe tsa kgale ha di bolokwe.",
@@ -5728,13 +5743,38 @@ I18n.add('st', {
     "Departments that aren’t ready yet": "Mafapha a ntseng a sa loka",
     "People on two positions that conflict": "Batho ditulong tse pedi tse hanyetsanang",
     "Places still empty": "Libaka tse sa ntse li le feela",
-    "Everything looks good. Publishing tells each person about their schedule in one message.": "Ntho tsohle e shebahala hantle. Ho phatlalatsa ho tsebisa motho ka mong ka lenane la hae molaetsa o le mong.",
     "Worth a look before you publish – you can still publish if you are happy.": "Ho lokela ho sheba pele u phatlalatsa – u ntse u ka phatlalatsa haeba u khotsofetse.",
-    "Publish": "Phatlalatsa",
     "People and positions": "Batho le maemo",   // needs a fluent speaker
     "How often rosters are made": "Manane a etsoa hangata hakae",   // needs a fluent speaker
     "How long each roster is, when it is due, and when leaders are reminded.": "Bolelele ba lenane ka leng, nako eo le lokelang ho ba le loketse ka eona, le nako eo baetapele ba hopotsoang ka eona.",   // needs a fluent speaker
     "It opens by itself on {date}.": "Le ipulehela ka bo lona ka la {date}.",   // needs a fluent speaker
+    "Draft – nobody else can see it yet.": "Moralo – ha ho motho e mong ya ka o bonang hajoale.",   // needs a fluent speaker
+    "Ready – nobody is told until you publish.": "E loketse – ha ho motho ya bolellwang ho fihlela u phatlalatsa.",   // needs a fluent speaker
+    "Published – volunteers see names as soon as you add them.": "E hatisitswe – baithaupi ba bona mabitso hang ha u a kenya.",   // needs a fluent speaker
+    "The dates below are already published.": "Matsatsi a ka tlase a se a phatlaladitswe.",   // needs a fluent speaker
+    "Show {month}": "Bontsha {month}",   // needs a fluent speaker
+    "The roster for {months} opens by itself on {date}.": "Lenane la {months} le ipulehela ka bo lona ka la {date}.",   // needs a fluent speaker
+    "{n} position has nobody yet": "Boemo bo {n} ha bo na motho hajoale",   // needs a fluent speaker
+    "{n} positions have nobody yet": "Maemo a {n} ha a na motho hajoale",   // needs a fluent speaker
+    "{n} person hasn’t given days away": "Motho a le {n} ha a so fane ka matsatsi a ho ba siyo",   // needs a fluent speaker
+    "{n} people haven’t given days away": "Batho ba {n} ha ba so fane ka matsatsi a ho ba siyo",   // needs a fluent speaker
+    "{n} department still in draft": "Lefapha le {n} le sa le moralong",   // needs a fluent speaker
+    "{n} departments still in draft": "Mafapha a {n} a sa le moralong",   // needs a fluent speaker
+    "Every department is ready": "Lefapha ka leng le loketse",   // needs a fluent speaker
+    "{n} person hasn’t answered": "Motho a le {n} ha a so arabe",   // needs a fluent speaker
+    "{n} people haven’t answered": "Batho ba {n} ha ba so arabe",   // needs a fluent speaker
+    "{n} person may be overcommitted": "Motho a le {n} a ka ba le boikarabelo bo bongata",   // needs a fluent speaker
+    "{n} people may be overcommitted": "Batho ba {n} ba ka ba le boikarabelo bo bongata",   // needs a fluent speaker
+    "{department} is ready to check": "{department} e loketse ho hlahlojwa",   // needs a fluent speaker
+    "These changes are waiting on this device.": "Diphetoho tsena di emetse sesebedisweng sena.",   // needs a fluent speaker
+    "The people who can do that position and are free that day are asked one at a time.": "Batho ba ka etsang boemo boo mme ba lokolohile ka letsatsi leo ba kopuwa ka bonngwe ka bonngwe.",   // needs a fluent speaker
+    "This works only when Messages is switched on.": "Sena se sebetsa feela ha Melaetsa e bulehile.",   // needs a fluent speaker
+    "Everyone who can do that position is asked at once, and the first to say yes takes the place.": "Bohle ba ka etsang boemo boo ba kopuwa hang, mme wa pele ya dumelang o nka sebaka seo.",   // needs a fluent speaker
+    "The person who can’t come tells their leader, and nobody else is asked.": "Motho ya sa khoneng ho tla o bolella moetapele wa hae, mme ha ho motho e mong ya kopuwang.",   // needs a fluent speaker
+    "Marked ready": "E tšoailoe e loketse",   // needs a fluent speaker
+    "Not marked ready yet": "Ha e so tšoauoe e loketse",   // needs a fluent speaker
+    "You mark your department ready. The church office publishes.": "Wena o tšoaea lefapha la hao le loketse. Ofisi ea kereke ea phatlalatsa.",   // needs a fluent speaker
+    "No longer matches": "Ha e sa nyalana",   // needs a fluent speaker
     "It is already open.": "Le se le butsoe.",   // needs a fluent speaker
     "How rosters work at your church. Set these once and change them when you need to.": "Kamoo manane a sebetsang kateng kerekeng ea lona. Li hlophise hang, u li fetole ha ho hlokahala.",   // needs a fluent speaker
     "How each service looks, and which positions it needs.": "Kamoo tšebeletso ka ’ngoe e shebahalang kateng, le maemo ao e a hlokang.",   // needs a fluent speaker
@@ -5764,8 +5804,19 @@ I18n.add('st', {
     "Not ready after all": "Ha se se loketse hantle",
     "Your department is marked ready. The office will publish the month when every department is ready.": "Lefapha la hao le tšoailoe le loketse. Ofisi e tla phatlalatsa khoeli ha mafapha ohle a loketse.",
     "Nobody sees this yet, and nobody is asked until the office publishes the month.": "Ha ho motho ya bonang sena hajoale, mme ha ho motho ya kopuoang ho fihlela ofisi e phatlalatsa khoeli.",
-    "This month is published. Ask the office if something needs to change.": "Khoeli ena e phatlalalitsoe. Botsa ofisi haeba ho na le seo se lokelang ho fetoloa.",
     "shown with a dashed border. Check them, then keep or discard.": "li bontšoa ka moeli o nang le matheba. Li hlahlobe, ebe u li boloka kapa u li lahla.",
+    "View": "Sheba",   // needs a fluent speaker
+    "See details": "Bona dintlha",   // needs a fluent speaker
+    "{n} place filled": "sebaka se le {n} se tlatsitswe",   // needs a fluent speaker
+    "{n} places filled": "dibaka tse {n} di tlatsitswe",   // needs a fluent speaker
+    "{n} still empty": "tse {n} di ntse di se na motho",   // needs a fluent speaker
+    "{n} person asked now": "motho a le {n} o botsitswe jwale",   // needs a fluent speaker
+    "{n} people asked now": "batho ba {n} ba botsitswe jwale",   // needs a fluent speaker
+    "Nobody is told until you publish.": "Ha ho motho ya tsebiswang ho fihlela o phatlalatsa.",   // needs a fluent speaker
+    "Nobody is told until the church office publishes.": "Ha ho motho ya tsebiswang ho fihlela ofisi ya kereke e phatlalatsa.",   // needs a fluent speaker
+    "Add a person to this position": "Eketsa motho boemong bona",   // needs a fluent speaker
+    "Ask someone directly": "Botsa motho ka kotloloho",   // needs a fluent speaker
+    "Also ask emergency-only volunteers": "Botsa le baithaopi ba thusang feela maemong a tshohanyetso",   // needs a fluent speaker
     "Keep these": "Boloka tsena",
     "No services in this month yet.": "Ha ho litšebeletso khoeling ena hajoale.",
     "learning": "oa ithuta",
@@ -6933,6 +6984,34 @@ I18n.add('st', {
     "Group people into a team": "Kopanya batho sehlopheng",   // needs a fluent speaker
     "Not serving in any position yet.": "Ha a sebeletse boemong bofe kapa bofe hajwale.",   // needs a fluent speaker
     "Two positions that one person can’t do at the same service, such as Tea duty and Drums? Tap ☰ beside either under Rosters → People and positions, then Conflicts with…. The roster then asks you for an Okay before it puts one person on both.": "Mebaka e mmedi eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe, jwalo ka Tee le Meropa? Tobetsa ☰ haufi le e nngwe tlasa Mananeo → Batho le maemo, ebe E hanyetsana le…. Lenane le tla u kopa Ho lokile pele le beha motho a le mong ho tsona ka bobedi.",   // needs a fluent speaker
+    "Publish roster": "Phatlalatsa lenane",   // needs a fluent speaker
+    "Publish anyway": "Phatlalatsa leha ho le jwalo",   // needs a fluent speaker
+    "{n} person will be told in Messages now.": "Motho a le {n} o tla tsebiswa ho Melaetsa hona jwale.",   // needs a fluent speaker
+    "{n} people will be told in Messages now.": "Batho ba {n} ba tla tsebiswa ho Melaetsa hona jwale.",   // needs a fluent speaker
+    "Nobody will be told in Messages now.": "Ha ho motho ya tla tsebiswa ho Melaetsa hona jwale.",   // needs a fluent speaker
+    "Messages are switched off (Settings → Apps), so nobody is told in the app.": "Melaetsa e tingwe (Ditlhophiso → Di-app), kahoo ha ho motho ya tsebiswang ka app.",   // needs a fluent speaker
+    "Email and SMS reminders follow before each service.": "Dikgopotso tsa imeile le SMS di latela pele ho tshebeletso ka nngwe.",   // needs a fluent speaker
+    "Email reminders follow before each service.": "Dikgopotso tsa imeile di latela pele ho tshebeletso ka nngwe.",   // needs a fluent speaker
+    "{n} person can’t sign in yet and must be reached another way.": "Motho a le {n} ha a eso kgone ho kena mme o tlameha ho fihlellwa ka tsela e nngwe.",   // needs a fluent speaker
+    "{n} people can’t sign in yet and must be reached another way.": "Batho ba {n} ha ba eso kgone ho kena mme ba tlameha ho fihlellwa ka tsela e nngwe.",   // needs a fluent speaker
+    "This tells {n} person about every Sunday up to {date}.": "Sena se tsebisa motho a le {n} ka Sontaha se seng le se seng ho fihlela ka {date}.",   // needs a fluent speaker
+    "This tells {n} people about every Sunday up to {date}.": "Sena se tsebisa batho ba {n} ka Sontaha se seng le se seng ho fihlela ka {date}.",   // needs a fluent speaker
+    "Changes after publishing are sent separately.": "Diphetoho ka mora ho phatlalatsa di romelwa ka thoko.",   // needs a fluent speaker
+    "Everything looks good.": "Ntho tsohle e shebahala hantle.",   // needs a fluent speaker
+    "People who are away but scheduled": "Batho ba siyo empa ba beilwe lenaneng",   // needs a fluent speaker
+    "People kept apart who are serving together": "Batho ba arohantsweng ba sebeletsang mmoho",   // needs a fluent speaker
+    "People who may be overcommitted": "Batho ba ka nnang ba be le boitlamo bo bongata haholo",   // needs a fluent speaker
+    "Volunteers who can’t sign in yet": "Baithaopi ba so kgoneng ho kena",   // needs a fluent speaker
+    "A message is waiting for them. That doesn’t mean they have read it.": "Molaetsa o ba emetse. Seo ha se bolele hore ba se ba o badile.",   // needs a fluent speaker
+    "{n} person couldn’t be reached in the app. Reach them by email, WhatsApp or SMS.": "Motho a le {n} ha a a fihlellwa ka app. Mo fihlele ka imeile, WhatsApp kapa SMS.",   // needs a fluent speaker
+    "{n} people couldn’t be reached in the app. Reach them by email, WhatsApp or SMS.": "Batho ba {n} ha ba a fihlellwa ka app. Ba fihlele ka imeile, WhatsApp kapa SMS.",   // needs a fluent speaker
+    "Who are they?": "Ke bomang?",   // needs a fluent speaker
+    "See who can’t make it": "Bona ba sa kgoneng ho tla",   // needs a fluent speaker
+    "Nobody has said they can’t make it yet. When someone does, it shows on the roster as Said no.": "Ha ho motho ya seng a itse ha a kgone. Ha e mong a bolela jwalo, ho hlaha lenaneng e le O itse tjhe.",   // needs a fluent speaker
+    "Ask who’s away for {months}": "Botsa ba tla beng ba le siyo bakeng sa {months}",   // needs a fluent speaker
+    "Days away for {months} have already been asked for.": "Matsatsi a ho ba siyo bakeng sa {months} a se a kopuwe.",   // needs a fluent speaker
+    "Start the next roster": "Qala lenane le latelang",   // needs a fluent speaker
+    "Open the roster for {months}": "Bula lenane la {months}",   // needs a fluent speaker
 },
 
 });

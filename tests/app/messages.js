@@ -232,7 +232,7 @@ module.exports = async function (ctx) {
   Object.assign(rs['settings/church'], { rosterExtra: docs['settings/church'].rosterExtra, rosterTeam: docs['settings/church'].rosterTeam });
   await finish(s);
   s = await session('sipho.dlamini@example.com', rs); await s.go('rosters'); await s.page.waitForTimeout(300);
-  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:remind"]'); await s.page.waitForSelector('[data-act="rosters:remindnow"]');
+  await s.page.click('.ro-sum [data-act="rosters:remind"]'); await s.page.waitForSelector('[data-act="rosters:remindnow"]');
   check((await s.page.textContent('#modal')).includes('Tim Jacobs'), 'they are asked to confirm, with the names of those to remind');
   await s.page.click('[data-act="rosters:remindnow"]'); await s.settle(); docs = await s.docsNow();
   const rem = Object.keys(docs).filter(k => /^messages\//.test(k) && docs[k].kind === 'roster' && docs[k].roster === 'remind').map(k => Object.assign({ id: k.split('/')[1] }, docs[k]));

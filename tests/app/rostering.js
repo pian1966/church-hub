@@ -18,7 +18,7 @@ module.exports = async function (ctx) {
   check((await s.page.textContent('#pp-n')).includes('About ' + none + ' scheduled positions') && /can’t be undone/.test(ask) && /empty Serving list/.test(ask) && /quiet time/.test(ask) && !!(await s.page.$('#modal a[href="#/usage"]')) && !(await s.page.$('#pp-old')), 'Prepare existing rosters asks first: how many turns (' + none + '), and what to know; no Usage figures are fetched for it');
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/prepare.png' });
   check(!(await s.docsNow())['rosterConfig/main'], '…and nothing has changed yet');
-  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await s.page.click('#modal .dlg-foot button[data-act="hub:close"]');
   let docs = await s.docsNow(); const n = Object.keys(docs).filter(k => k.startsWith('assignments/')).length, before = JSON.parse(JSON.stringify(docs));
   check(await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'draft').then(() => false, () => true)), 'a month can’t be a draft before the existing rosters are prepared');
   const first = await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle();
@@ -309,6 +309,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="rosters:greenlight"]'); await s.page.waitForSelector('#modal [data-act="rosters:publishgo"]');
   check(/January to March 2031/.test(await s.page.textContent('#modal')), 'Check and publish is for the whole quarter');
   await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   const qm = Object.values(docs).filter(m => m.roster === 'ask' && m.turns && (m.turns.includes('dTim') || m.turns.includes('dTim2')));
   check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m].state === 'published') && docs['assignments/dTim'].state === 'published' && docs['assignments/dTim2'].state === 'published', 'Publish: every month of the quarter and every turn in it');
   check(!!(await s.page.$('.ro-month [data-act="rosters:startdraft"][data-m="2031-04"]')) && !(await s.page.$('.ro-month [data-act="rosters:startdraft"][data-m="2031-01"]')), 'straight after publishing a quarter, the button offers the next quarter');
@@ -332,7 +333,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', drafts(d => { d['messages/none'] = undefined; delete d['messages/none']; }));
   await goJan(s);
   let t2 = await s.text();
-  check(!!(await s.page.$('.ro-month .ro-steps li.on')) && /Draft/.test(await s.page.textContent('.ro-month .ro-steps li.on')) && t2.includes('January 2031'), 'the roster shows the month as a draft, with its steps');
+  check(!!(await s.page.$('.ro-sum .ro-stage.draft')) && /January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && /Draft – nobody else can see it yet\./.test(await s.page.textContent('.ro-sum')), 'the roster opens with its summary: the month, its stage, and what that means');
   check(!!(await s.page.$('.chip.draft')) && !(await s.page.$('.chip.pending[data-id="dTim"]')), 'a draft turn is a plain grey name – never “waiting for a reply”');
   await s.page.click('[data-act="rosters:monthready"]'); await s.settle(); docs = await s.docsNow();
   check(docs['rosterPeriods/2031-01'].state === 'ready' && !!(await s.page.$('[data-act="rosters:greenlight"]')), 'Mark the month ready: the main button becomes Check and publish');
@@ -341,6 +342,7 @@ module.exports = async function (ctx) {
   check(/aren’t ready yet/.test(t2), 'the check says which teams are not ready yet');
   check(!Object.values(await s.docsNow()).some(d => d.roster === 'ask'), 'nothing is sent while the month is a draft or ready');
   await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   const asks = Object.values(docs).filter(d => d.roster === 'ask' && d.turns && d.turns.includes('dTim'));
   check(docs['rosterPeriods/2031-01'].state === 'published' && docs['assignments/dTim'].state === 'published' && asks.length === 1 && asks[0].to.join() === 'p14', 'Publish: the month and its turns go out, and each person gets one message');
   check(!(await s.page.$('.ro-month-teams')) && !(await s.page.$('[data-act="rosters:startdraft"][data-m="2031-01"]')), 'a published month shows no team chips, and its main button never offers its own month as a draft');
@@ -406,7 +408,8 @@ module.exports = async function (ctx) {
   await goJan(s); let x = await addOne(s);
   await reload(s); await goJan(s);
   check(!!(await s.page.$('.ro-late')) && !(await asksFor(s, x)), 'someone added after publishing waits too, through a reload');
-  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:remind"]');
+  check(!(await s.page.$('.ro-sum [data-act="rosters:remind"]')) || !/Tim Jacobs/.test(await s.page.textContent('.ro-late')), 'the summary offers Remind only for people who were asked');
+  if (await s.page.$('.ro-sum [data-act="rosters:remind"]')) await s.page.click('.ro-sum [data-act="rosters:remind"]');
   await s.page.waitForTimeout(200);
   if (await s.page.$('#modal [data-act="rosters:remindnow"]')) await s.page.click('#modal [data-act="rosters:remindnow"]');
   await s.settle();
@@ -416,6 +419,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="rosters:startdraft"]').catch(() => {});
   await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'ready')); await s.settle(); await goJan(s);
   await s.page.click('[data-act="rosters:greenlight"]'); await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle();
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   check((await asksFor(s, x)) === 1, 'publishing the month again doesn’t ask them a second time');
   await finish(s);
   // Already told by the time they come back (here: a message is there): not listed, not sent again
@@ -1183,7 +1187,7 @@ module.exports = async function (ctx) {
   await s.page.click('.who-line a[href="#/rosters/setup/welcome"]'); await s.page.waitForSelector('.setup-dept[data-dept="welcome"]');
   check(await h1(s) === 'Set up', '…with a link to Set up');
   await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.click('.page-head details.menu > summary');
-  check((await s.page.$$('.page-head .menu-list button')).length === 3 && !/Roster settings/.test(await s.text()), 'the ☰ menu on Roster: three jobs, no Roster settings');
+  check((await s.page.$$('.page-head .menu-list button')).length === 1 && !(await s.page.$('.page-head [data-act="rosters:emergencyfill"], .page-head [data-act="rosters:remind"]')) && !/Roster settings/.test(await s.text()), 'the ☰ menu on Roster: Ask who’s away only, no Emergency fill (step 8b) and no Roster settings');
   await s.page.click('.page-head details.menu > summary');
   await finish(s);
   s = await session('sipho.dlamini@example.com', seedDocs()); await s.go('rosters/setup'); await s.page.waitForSelector('.setup');
@@ -1232,7 +1236,7 @@ module.exports = async function (ctx) {
   await choose();
   const asked = await s.page.textContent('#modal');
   check(/Let Tim Jacobs roster Welcome\?/.test(asked) && /Tim Jacobs will make this department’s roster and will see other departments’ drafts \(names and dates only\)\. The church office still publishes\./.test(asked), 'Let a leader roster: one question says what it means');
-  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  await s.page.click('#modal .dlg-foot button[data-act="hub:close"]'); await s.settle();
   check(await state() === was, '…Cancel leaves everything as it was');
   await choose(); await s.page.evaluate(() => { window.__fake.writes.length = 0; });
   await s.page.click('#modal [data-act="rosters:leadergo"]'); await s.settle(); docs = await s.docsNow();
@@ -1268,4 +1272,348 @@ module.exports = async function (ctx) {
     check(!wide.length, lang + ' at 390px: the tabs, Roster, People and positions and Set up fit' + (wide.length ? ' (' + wide.join(', ') + ')' : ''));
     await finish(s);
   }
+
+  /* ---------- the summary above the roster, and a leader’s page (step 8a) ---------- */
+  console.log('The summary above the roster:');
+  const line = (s, k) => s.page.$('.ro-sum .ro-line[data-line="' + k + '"]');
+  const lineText = async (s, k) => ((await s.page.textContent('.ro-sum .ro-line[data-line="' + k + '"]')) || '').replace(/\s+/g, ' ').trim();
+  const found = s => s.page.waitForSelector('.matrix .ro-found', { timeout: 4000 }).then(h => h.evaluate(e => ({ cls: e.className, s: e.dataset.s || '', p: e.dataset.p || '', id: e.dataset.id || '', text: e.textContent })), () => null);
+  const lines = s => s.page.$$eval('.ro-sum > .ro-lines > .ro-line', els => els.map(e => e.dataset.line).join(' '));
+  // A month: the stage, one button, and only the lines that have something to say (nothing else scheduled, so nothing to answer or check)
+  const only = d => { Object.keys(d).filter(k => k.startsWith('groups/') || k.startsWith('assignments/') && k !== 'assignments/dTim').forEach(k => delete d[k]); };
+  s = await session('linda.pillay@example.com', drafts(only)); await s.go('rosters'); await s.page.waitForSelector('.ro-sum');
+  check(/January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && (await s.page.$$('.ro-sum .btn.primary')).length === 1 && /Mark January 2031 ready/.test(await s.page.textContent('.ro-sum .btn.primary')) && !!(await s.page.$('.ro-sum .ro-below [data-act="rosters:showmonth"]')),
+    'before the grid is moved, the summary is about the roster being made, and says the dates below are published');
+  await s.page.click('.ro-sum [data-act="rosters:showmonth"]'); await s.settle();
+  check(!!(await s.page.$('.matrix thead th[data-s="svJan"]')) && !(await s.page.$('.ro-below')) && /January 2031/.test(await s.page.textContent('.ro-sum h2')), 'Show January moves the grid to that roster');
+  let have = await lines(s);
+  check(have === 'empty away depts', 'a new draft: empty places, people who haven’t given days away, departments – and nothing else (' + have + ')');
+  check(/\d+ positions? (has|have) nobody yet/.test(await lineText(s, 'empty')) && /\d+ (person hasn’t|people haven’t) given days away/.test(await lineText(s, 'away')) && /1 department still in draft/.test(await lineText(s, 'depts')), '…each with its count');
+  check(!(await s.page.$('.page-head [data-act="rosters:awayask"]')), '…and Ask who’s away has moved from ☰ to its line');
+  await s.page.click('.ro-sum [data-line="empty"] .ro-go'); let at = await found(s);
+  check(!!at && /gap/.test(at.cls), 'the empty places line goes to an empty place in the grid');
+  await s.page.click('.ro-sum [data-act="rosters:todept"][data-id="tech"]'); await s.page.waitForTimeout(150);
+  check(await s.page.evaluate(() => !!document.querySelector('.matrix tr.team-row[data-team="tech"] .ro-found')), 'a department’s chip goes to that department in the grid');
+  await s.page.click('.ro-sum [data-act="rosters:awayask"]'); await s.page.waitForSelector('#aa-f');
+  check((await s.page.inputValue('#aa-f')) === '2031-01-01' && (await s.page.inputValue('#aa-t')) === '2031-01-31', 'Ask who’s away opens the window with the roster’s own dates');
+  await s.page.click('#modal [data-act="rosters:awaysend"]'); await s.settle(); docs = await s.docsNow();
+  const sumAsk = Object.keys(docs).find(k => k.startsWith('awayAsks/') && docs[k].from === '2031-01-01' && docs[k].to === '2031-01-31');
+  check(!!sumAsk && !(await line(s, 'away')) && /Days away for/.test(await lineText(s, 'asked')) && /0 of \d+ answered/.test(await lineText(s, 'asked')) && !!(await s.page.$('.ro-sum [data-act="rosters:awayremind"]')), '…once asked, the line follows who has answered, with Remind the others');
+  // Mark ready and publish from the summary; after publishing, the next one
+  await s.page.click('.ro-sum [data-act="rosters:monthready"]'); await s.settle();
+  check(/January 2031 · Ready/.test(await s.page.textContent('.ro-sum h2')) && /Ready – nobody is told until you publish\./.test(await s.page.textContent('.ro-sum')) && /Check and publish/.test(await s.page.textContent('.ro-sum .btn.primary')), 'ready: the next button is Check and publish');
+  await finish(s);
+  // Who hasn’t answered: Remind them, from the summary
+  s = await session('linda.pillay@example.com', drafts(published)); await goJan(s);
+  check(/Published – volunteers can see it and answer\./.test(await s.page.textContent('.ro-sum')) && /\d+ (person hasn’t|people haven’t) answered/.test(await lineText(s, 'unanswered')) && !(await line(s, 'away')) && !(await line(s, 'depts')), 'a published roster: who hasn’t answered; no draft lines');
+  await s.page.click('.ro-sum [data-act="rosters:remind"]'); await s.page.waitForSelector('#modal [data-act="rosters:remindnow"]');
+  check(/Tim Jacobs/.test(await s.page.textContent('#modal')), 'Remind them names who will be reminded');
+  await s.page.click('#modal [data-act="rosters:remindnow"]'); await s.settle();
+  check((await notes(s, 'remind')).some(m => m.to.join() === 'p14' && m.turns.includes('dTim')), '…and sends the reminder');
+  await finish(s);
+  // A quarter and six months are one line each
+  for (const [every, last, name] of [['quarter', 3, 'January to March 2031'], ['half', 6, 'January to June 2031']]) {
+    s = await session('linda.pillay@example.com', quarter(d => { d['rosterConfig/main'].rosterEvery = every; for (let m = 1; m <= last; m++) d['rosterPeriods/2031-0' + m] = { state: 'draft', teams: {} }; })); await openJan(s);
+    check((await s.page.textContent('.ro-sum h2')).replace(/\s+/g, ' ').trim() === name + ' · Draft' && (await s.page.$$('.ro-sum h2')).length === 1 && (await s.page.textContent('.ro-sum .btn.primary')).trim() === 'Mark ' + name + ' ready', 'a roster of ' + last + ' months is one line: ' + name);
+    await finish(s);
+  }
+  // It opens by itself: said while the next roster’s reminder date is still to come
+  s = await session('linda.pillay@example.com', drafts(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: 28, promptDays: 1 }; })); await s.go('rosters'); await s.page.waitForSelector('.ro-sum');
+  check(/The roster for \w+ \d{4} opens by itself on .*\d{4}\./.test(await s.page.textContent('.ro-sum .ro-next')), 'the summary says when the next roster opens by itself (' + (await s.page.textContent('.ro-sum .ro-next')) + ')');
+  await finish(s);
+  // Someone who stopped: what was cleared and what stays, in the words of the office’s notice
+  const stopped = () => {
+    const d = drafts(x => {
+      x['rosterPeriods/2030-12'] = { state: 'published', teams: {} }; x['services/svDec'] = { date: '2030-12-01', time: '09:30', name: 'Morning service' };
+      x['assignments/dStay'] = { serviceId: 'svDec', positionId: 'sound', personId: 'p19', status: 'accepted', state: 'published', teamId: 'tech', periodId: '2030-12' };
+      x['assignments/dGone'] = { serviceId: 'svJan', positionId: 'sound', personId: 'p19', status: 'pending', state: 'draft', teamId: 'tech', periodId: '2031-01' };
+    });
+    Object.keys(d).filter(k => k.startsWith('skills/') && d[k].personId === 'p19' && d[k].positionId === 'sound').forEach(k => delete d[k]);
+    return d;
+  };
+  s = await session('linda.pillay@example.com', stopped()); await goJan(s);
+  await s.page.waitForFunction(() => /draft place cleared/.test((document.querySelector('.ro-sum [data-line="stale"]') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  const lineSays = (await line(s, 'stale')) ? await lineText(s, 'stale') : '';
+  check(/Sam Peters stopped serving/.test(lineSays) && /1 draft place cleared/.test(lineSays) && /1 published place stays/.test(lineSays) && !(await s.docsNow())['assignments/dGone'], 'a stopped volunteer: the draft place is cleared and the line says so, with the published one that stays (' + lineSays + ')');
+  await s.page.click('.ro-sum [data-line="stale"] .ro-go'); at = await found(s);
+  check(!!at && at.id === 'dStay', '…and it goes to the published place');
+  await finish(s);
+  // Changes not yet sent, and a clash: each line only while there is something
+  s = await session('linda.pillay@example.com', drafts(d => { published(d); only(d); })); await goJan(s);
+  check(!(await line(s, 'late')) && !(await line(s, 'check')), 'nothing changed and nothing clashes: neither line');
+  await s.page.evaluate(() => { Store.put('blockouts', { id: 'bSum', personId: 'p14', from: '2031-01-05', to: '2031-01-05' }); Hub.render(); }); await s.settle();
+  check(/Please check/.test(await lineText(s, 'check')) && /Tim Jacobs is away/.test(await lineText(s, 'check')), 'away but scheduled: Please check');
+  await s.page.click('.ro-sum [data-line="check"] .ro-at'); at = await found(s);
+  check(!!at && at.id === 'dTim', '…which goes to that place');
+  await takeOff(s);
+  check(/1 change since publishing/.test(await lineText(s, 'late')) && /Tim Jacobs/.test(await lineText(s, 'late')) && /waiting on this device/.test(await lineText(s, 'late')) && !!(await s.page.$('.ro-sum [data-act="rosters:sendupdates"]')) && !!(await s.page.$('.ro-sum [data-act="rosters:keepquiet"]')),
+    'a change since publishing waits in the summary: who will be told, on this device, Send updates and Don’t tell them');
+  await finish(s);
+  // The To do line when a department is marked ready
+  s = await session('sipho.dlamini@example.com', drafts(d => { d['rosterPeriods/2031-01'].teams = { tech: 'ready' }; })); await s.go('home'); await s.page.waitForSelector('main h1');
+  const techName = await s.page.evaluate(() => Store.get('teams', 'tech').name);
+  check((await s.text()).includes(techName + ' is ready to check') && !!(await s.page.$('a[href="#/rosters/open/2031-01"]')), 'a department marked ready: the roster team gets a To do line on Home');
+  await s.page.click('a[href="#/rosters/open/2031-01"]'); await s.page.waitForSelector('.ro-sum');
+  check(/January 2031/.test(await s.page.textContent('.ro-sum h2')) && !!(await s.page.$('.matrix thead th[data-s="svJan"]')) && /Every department is ready/.test(await lineText(s, 'depts')), '…which opens that roster');
+  await finish(s);
+  s = await session('sipho.dlamini@example.com', drafts()); await s.go('home'); await s.page.waitForSelector('main h1');
+  check(!/is ready to check/.test(await s.text()), '…and none while it is still in draft');
+  await finish(s);
+
+  /* ---------- a leader’s page ---------- */
+  console.log('A department leader’s page:');
+  s = await session('tim.jacobs@example.com', drafts()); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');
+  let top = (await s.page.textContent('.ro-month')).replace(/\s+/g, ' ');
+  check(/January 2031/.test(top) && /Draft/.test(top) && /Not marked ready yet/.test(top) && /You mark your department ready\. The church office publishes\./.test(top), 'a leader’s page leads with the month, its stage, and that they mark it ready');
+  check(await s.page.evaluate(() => { const c = document.querySelector('main .ro-month'), o = [...document.querySelectorAll('main .ro-when, main .lsvc')]; return o.every(x => c.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING); }), '…before the rest');
+  check(!(await s.page.$('.ro-sum')) && !(await s.page.$('[data-act="rosters:lteam"][data-id="welcome"]')) && !(await s.page.$('.pchip[data-act="rosters:teamwhen"][data-id="welcome"]')), '…only their own department');
+  await s.go('rosters/team/welcome'); await s.page.waitForSelector('.ro-month');
+  check(!(await s.page.$('.lsvc .lpos:has-text("Door")')) && !(await s.page.$('[data-id="welcome"][data-act="rosters:teamwhen"]')), '…and asking for another department’s page shows their own');
+  // When someone can’t make it: the department’s setting, saved by its leader
+  check((await s.page.$$('.ro-when [data-act="rosters:teamwhen"]')).length === 3 && /tells their leader/.test(await s.page.textContent('#ro-when-says')), 'When someone can’t make it: three choices and what the chosen one does');
+  await s.page.click('.ro-when [data-v="next"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/tech'].onDecline === 'next' && /asked one at a time/.test(await s.page.textContent('#ro-when-says')), 'a leader’s choice arrives');
+  await s.page.click('.ro-when [data-v="team"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/tech'].onDecline === 'team' && /first to say yes/.test(await s.page.textContent('#ro-when-says')), '…and can be changed again');
+  await s.page.click('[data-act="rosters:lready"]'); await s.settle();
+  check(/Marked ready/.test(await s.page.textContent('.ro-mine')), 'marking the department ready shows on the card');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', drafts());
+  check(await s.page.evaluate(() => !Hub.can('rosters.onDecline', 'welcome')), 'the choice is not offered for another department');
+  await s.page.evaluate(() => Store.put('teams', Object.assign({}, Store.get('teams', 'welcome'), { onDecline: 'team' }))); await s.settle();
+  check(((await s.docsNow())['teams/welcome'].onDecline || '') !== 'team' && (await s.denied()).some(x => /teams\/welcome/.test(x)), '…and a save for another department is refused by the rules');
+  await s.close();
+  s = await session('tim.jacobs@example.com', drafts(d => { d['teams/tech'].rosteredBy = 'office'; }));
+  check(await s.page.evaluate(() => !Hub.can('rosters.onDecline', 'tech')), 'a department the office rosters: its leader is not offered the choice');
+  await s.page.evaluate(() => Store.put('teams', Object.assign({}, Store.get('teams', 'tech'), { onDecline: 'team' }))); await s.settle();
+  check(((await s.docsNow())['teams/tech'].onDecline || '') !== 'team' && (await s.denied()).some(x => /teams\/tech/.test(x)), '…and a save for it is refused by the rules');
+  await s.close();
+  // A draft place of theirs that no longer matches, and a month that is out
+  const left = () => { const d = drafts(x => { x['assignments/dLeft'] = { serviceId: 'svJan', positionId: 'sound', personId: 'p20', status: 'pending', state: 'draft', teamId: 'tech', periodId: '2031-01' }; }); Object.keys(d).filter(k => k.startsWith('skills/') && d[k].personId === 'p20').forEach(k => delete d[k]); d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }], ids: ['p20'], skills: [], away: [], groups: [] }; return d; };
+  s = await session('tim.jacobs@example.com', left()); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month [data-line="stale"]');
+  check(/Kavi G\. stopped serving/.test(await s.page.textContent('.ro-month [data-line="stale"]')) && !!(await s.page.$('.lsvc .chip.stale[data-id="dLeft"]')), 'a leader sees their own draft place that no longer matches, flagged and listed');
+  await s.settle();
+  // noted as it happens: the page may be drawn again a moment later (slower machines), which drops the focus
+  await s.page.evaluate(() => document.addEventListener('focusin', e => { window.__went = window.__went || e.target.dataset.id; }));
+  await s.page.click('.ro-month [data-line="stale"] .ro-go');
+  check(await s.page.waitForFunction(() => window.__went === 'dLeft', null, { timeout: 3000 }).then(() => true, () => false), '…and the line goes to it');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', drafts(published)); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');
+  for (let i = 0; i < 90 && !/January 2031/.test(await s.page.textContent('.ro-month')); i++) { await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle(); }
+  check(/This month’s roster is already out\. Ask the church office if something needs to change\./.test(await s.page.textContent('#lm-out')) && !(await s.page.$('.ro-mine')), 'a published month: already out, ask the church office');
+  await finish(s);
+  // 390px: the summary and the leader’s page, in English, isiXhosa and Sesotho
+  for (const lang of ['en', 'xh', 'st']) {
+    for (const [mail, where, seed] of [['linda.pillay@example.com', 'rosters', stopped()], ['tim.jacobs@example.com', 'rosters/team', drafts()]]) {
+      s = await session(mail, seed); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang);
+      await s.go(where); await s.page.waitForSelector('.ro-month'); await s.page.waitForTimeout(400);
+      const over = await s.page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('.ro-month, .ro-month *, .ro-when, .ro-when *')].filter(e => !e.closest('.sr')).map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
+      const wideOne = over > 1 ? await s.page.evaluate(() => [...document.querySelectorAll('.ro-month *, .ro-when *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.tagName + '.' + e.className + ' “' + e.textContent.slice(0, 40) + '”').pop()) : '';
+      check(over <= 1, lang + ' at 390px: ' + (where === 'rosters' ? 'the summary' : 'a leader’s page') + ' fits' + (over > 1 ? ' (+' + over + ' ' + wideOne + ')' : ''));
+      if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/summary-' + where.replace('/', '-') + '-' + lang + '.png', fullPage: true });
+      await finish(s);
+    }
+  }
+
+  /* ---------- after Fill the gaps: a headline, the right button, a remedy beside each empty place (step 8b) ---------- */
+  console.log('Fill the gaps:');
+  {
+  const oneService = d => {   // one date, and nobody for the sound desk, so that a place stays empty
+    Object.keys(d).filter(k => k.startsWith('services/') && k !== 'services/svJan' || k.startsWith('skills/') && d[k].positionId === 'sound').forEach(k => delete d[k]);
+  };
+  const filledUp = async s => { await goJan(s); await s.page.click('[data-act="rosters:autofill"]'); await s.page.waitForSelector('.ro-filled'); };
+  const numbers = async s => {
+    const head = (await s.page.textContent('.ro-filled .ro-head')).trim(), m = head.match(/^(\d+) places? filled(?: · (\d+) still empty)?$/);
+    const chips = (await s.page.$$('.matrix .chip.auto')).length;
+    const empty = await s.page.$$eval('.ro-gaps summary', els => els.reduce((n, e) => n + Number((e.textContent.match(/(\d+) more needed/) || [0, 0])[1]), 0));
+    return { head, ok: !!m && Number(m[1]) === chips && Number(m[2] || 0) === empty, filled: chips, empty };
+  };
+  const popup = async (s, re) => { await s.page.waitForFunction(x => [...document.querySelectorAll('.toast')].some(t => new RegExp(x).test(t.textContent)), re.source, { timeout: 4000 }).catch(() => {}); return s.page.$$eval('.toast', els => els.map(e => e.textContent).join(' | ')); };
+  // A draft month: Keep these, and nobody is told
+  s = await session('linda.pillay@example.com', drafts(oneService)); await filledUp(s);
+  let nums = await numbers(s);
+  check(nums.ok && nums.filled > 0 && nums.empty > 0, 'the headline gives the two numbers: places filled and still empty (' + nums.head + ')');
+  check((await s.page.textContent('.ro-filled [data-act="rosters:keep"]')).trim() === 'Keep these' && !!(await s.page.$('.ro-filled [data-act="rosters:discard"]')), 'a draft month: the button says Keep these, beside Discard');
+  check(!(await s.page.$('.ro-filled details[open]')) && /See details/.test(await s.page.textContent('.ro-filled summary')) && /shared fairly/.test(await s.page.textContent('.ro-filled details')), '…the rest folds under See details');
+  const msgs = async () => Object.values(await s.docsNow()).filter(d => d.roster === 'ask').length, askedBefore = await msgs();
+  await s.page.click('.ro-filled [data-act="rosters:keep"]'); let said = await popup(s, /places? filled/); await s.settle();
+  check(new RegExp(nums.filled + ' places? filled\\. Nobody is told until you publish\\.').test(said) && (await msgs()) === askedBefore, '…the pop-up says nobody is told until you publish, and nobody is (' + said + ')');
+  await finish(s);
+  // A published month (no drafts): Keep these and ask people, and how many
+  const open = () => { const d = drafts(oneService); delete d['rosterConfig/main']; delete d['rosterPeriods/2031-01']; delete d['assignments/dTim']; return d; };
+  s = await session('linda.pillay@example.com', open()); await filledUp(s);
+  check((await s.page.textContent('.ro-filled [data-act="rosters:keep"]')).trim() === 'Keep these and ask people', 'a published month: the button says Keep these and ask people');
+  await s.page.click('.ro-filled [data-act="rosters:keep"]'); said = await popup(s, /asked now/); await s.settle();
+  const askedOf = [...new Set(Object.values(await s.docsNow()).filter(d => d.roster === 'ask').flatMap(d => d.to))].length, saidN = Number((said.match(/(\d+) (person|people) asked now/) || [])[1]);
+  check(saidN > 0 && saidN === askedOf, '…and the pop-up says how many are asked now (' + said + '; ' + askedOf + ' messaged)');
+  await finish(s);
+  // The remedies beside each empty place, and emergency-only volunteers from the foot
+  s = await session('linda.pillay@example.com', drafts(oneService)); await filledUp(s);
+  const gap = await s.page.$eval('.ro-gap', e => ({ s: e.querySelector('[data-act="rosters:assign"]').dataset.s, p: e.querySelector('[data-act="rosters:assign"]').dataset.p, name: e.querySelector('summary b').textContent, btns: [...e.querySelectorAll('.btns button')].map(b => b.textContent.trim()) }));
+  check(gap.btns.join('|') === 'Add a person to this position|Ask someone directly', 'each empty place has its two remedies (' + gap.btns.join(', ') + ')');
+  await s.page.click('.ro-gap [data-act="rosters:addmember"]'); await s.page.waitForSelector('#modal .am-win');
+  check((await s.page.textContent('#modal')).includes('Add to ' + gap.name) && (await s.page.getAttribute('#modal [data-act="rosters:savemember"]', 'data-p')) === gap.p, 'Add a person to this position opens Add for that position');
+  await s.page.click('#modal .dlg-foot button[data-act="hub:close"]');
+  await s.page.click('.ro-gap [data-act="rosters:assign"]'); await s.page.waitForSelector('#modal .dlg-foot');
+  check((await s.page.textContent('#modal')).includes(gap.name + ' · ') && (await s.page.getAttribute('#modal [data-act="rosters:emergencyassign"]', 'data-s')) === gap.s && (await s.page.getAttribute('#modal [data-act="rosters:emergencyassign"]', 'data-p')) === gap.p, 'Ask someone directly opens the picker for that place and date');
+  await s.page.click('#modal .dlg-foot button[data-act="hub:close"]');
+  check((await s.page.$$('.ro-gaps [data-act="rosters:emergencyfill"]')).length === 1, 'at the foot, once: Also ask emergency-only volunteers');
+  await s.page.click('.ro-gaps [data-act="rosters:emergencyfill"]'); await s.settle();
+  check(/Emergency-only volunteers are included/.test(await s.page.textContent('.ro-filled')) && !(await s.page.$('[data-act="rosters:emergencyfill"]')), '…which runs Emergency fill');
+  await finish(s);
+  // 390px in English, isiXhosa and Sesotho
+  for (const lang of ['en', 'xh', 'st']) {
+    s = await session('linda.pillay@example.com', drafts(oneService)); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang); await filledUp(s);
+    await s.page.click('.ro-filled summary');
+    const over = await s.page.evaluate(() => Math.max(...[...document.querySelectorAll('.ro-filled, .ro-filled .btn, .ro-gaps, .ro-gaps .btn')].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
+    check(over <= 1 && !(await s.page.$('details.ro-view')), lang + ' at 390px: the headline, the buttons and the empty places fit, and there is no View menu' + (over > 1 ? ' (+' + over + ')' : ''));
+    if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/fill-' + lang + '.png', fullPage: true });
+    await finish(s);
+  }
+  }
+  await (async () => {
+  /* ---------- publishing (step 10): the check, the publish window, and what comes next ---------- */
+  console.log('Publishing a roster:');
+  const NOW = { date: '2030-12-10T10:00:00+02:00' };   // every roster below is still to come
+  const six = [1, 2, 3, 4, 5, 6], ins = six.map(i => 'x' + i), outs = six.map(i => 'y' + i);
+  // A made-up church of its own: x1–x6 can sign in, y1–y6 can't; positions and turns are only what each check needs
+  const pubChurch = (months, more) => {
+    const d = seedDocs();
+    Object.keys(d).filter(k => /^(assignments|apart|services)\//.test(k) || (/^groups\//.test(k) && d[k].kind === 'apart')).forEach(k => delete d[k]);
+    d['rosterConfig/main'] = { draftsOn: true };
+    months.forEach(m => { d['rosterPeriods/2031-' + m] = { state: 'ready', teams: {} }; });
+    ins.forEach((id, i) => { d['people/' + id] = { firstName: 'Ina' + (i + 1), lastName: 'Tester', category: 'Church Partner', active: true, email: id + '@example.com', appRole: 'member' }; });
+    outs.concat(['z1']).forEach((id, i) => { d['people/' + id] = { firstName: (id === 'z1' ? 'Zed' : 'Yan' + (i + 1)), lastName: 'Tester', category: 'Church Partner', active: true }; });
+    Object.assign(d['people/z1'], { email: 'z1@example.com', appRole: 'member' });
+    const sv = (id, date, extra) => { d['services/' + id] = Object.assign({ date, time: '09:30', name: 'Morning service' }, extra); };
+    const turn = (person, serviceId, extra) => {
+      d['assignments/' + person + '_' + serviceId] = Object.assign({ serviceId, positionId: 'door', personId: person, status: 'pending', source: 'manual', state: 'draft', teamId: 'welcome', periodId: d['services/' + serviceId].date.slice(0, 7) }, extra);
+      d['skills/' + person + '_door'] = { personId: person, positionId: 'door', frequency: 'monthly', times: [] };
+    };
+    more(d, sv, turn);
+    return d;
+  };
+  const troubles = (d, sv, turn) => {
+    sv('s05', '2031-01-05'); sv('s12', '2031-01-12'); sv('s19', '2031-01-19'); sv('sOff', '2031-01-26', { cancelled: true });
+    ins.concat(['p03']).forEach(id => { turn(id, 's05'); turn(id, 's12'); });   // twice a week apart, each asking for monthly; p03 is employed staff
+    turn('p01', 's05'); outs.forEach(id => turn(id, 's19')); turn('z1', 'sOff');   // z1 is only on a cancelled service
+    ins.forEach(id => { d['blockouts/b' + id] = { personId: id, from: '2031-01-12', to: '2031-01-12', reason: 'Visiting family' }; });
+    [['x1', 'x2'], ['x3', 'x4'], ['x5', 'x6']].forEach((m, i) => { d['apart/a' + i] = { memberIds: m, name: 'Pair ' + i, note: '' }; });
+  };
+  const publisher = async (docs, opts) => { const s = await session('linda.pillay@example.com', docs, opts || NOW); return s; };
+  const openPublish = async (s, date) => {
+    await s.go('rosters'); await s.page.waitForSelector('#ro-date');
+    await s.page.evaluate(v => { const i = document.getElementById('ro-date'); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, date || '2031-01-05'); await s.settle();
+    await s.page.click('.ro-sum [data-act="rosters:greenlight"]'); await s.page.waitForSelector('#modal [data-act="rosters:publishgo"]');
+  };
+  const sections = s => s.page.$$eval('#modal .gl-sec', els => els.map(e => ({ t: e.querySelector('b').textContent, lines: [...e.querySelectorAll('li:not(.muted)')].map(x => x.textContent), more: (e.querySelector('li.muted') || {}).textContent || '' })));
+  const publish = async s => { await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.page.waitForSelector('#modal .pub-next'); await s.settle(); };
+  const askMsgs = async s => Object.values(await s.docsNow()).filter(d => d.roster === 'ask');
+
+  let ps = await publisher(pubChurch(['01'], troubles)); await openPublish(ps);
+  let secs = await sections(ps);
+  const sec = t => secs.find(x => x.t === t) || { lines: [], more: '' };
+  const five = (t, line) => sec(t).lines.length === 5 && /^and \d+ more$/.test(sec(t).more) && sec(t).lines.every(l => line.test(l));
+  check(five('People who are away but scheduled', /Tester – .+ · .*12 Jan.*09:30$/) && sec('People who are away but scheduled').more === 'and 1 more' && !/Visiting/.test(await ps.page.textContent('#modal')), 'away but scheduled: five, then "and 1 more", each with its date and never the reason');
+  check(five('People who may be overcommitted', /^Ina\d Tester – Only 7 days/) && sec('People who may be overcommitted').more === 'and 1 more' && !/Pieter/.test(sec('People who may be overcommitted').lines.join()), 'may be overcommitted: five, then "and 1 more"; employed staff are left out');
+  check(five('People kept apart who are serving together', /^Ina\d Tester & Ina\d Tester · .*Jan.*09:30$/) && sec('People kept apart who are serving together').more === 'and 1 more', 'kept apart but serving together: five, then "and 1 more", with the date');
+  check(five('Volunteers who can’t sign in yet', /^Yan\d Tester$/) && sec('Volunteers who can’t sign in yet').more === 'and 1 more', 'can’t sign in yet: five, then "and 1 more"');
+  check(sec('Places still empty').lines.every(l => /Jan.*09:30/.test(l)) && !secs.some(x => x.lines.some(l => /26 Jan/.test(l))), 'empty places carry their date and time; nothing about the cancelled service');
+  let win = await ps.page.textContent('#modal .pub-facts');
+  check(/January 2031/.test(await ps.page.textContent('#modal .dlg-h')) && /7 people will be told in Messages now\./.test(win) && /6 people can’t sign in yet and must be reached another way\./.test(win) && /Changes after publishing are sent separately\./.test(win) && !/reminders follow|every Sunday/.test(win),
+    'the publish window: the roster, 7 will be told, 6 can’t sign in, changes go separately; nothing about reminders while they are off (' + win + ')');
+  check((await ps.page.textContent('#modal [data-act="rosters:publishgo"]')).trim() === 'Publish anyway' && !(await askMsgs(ps)).length, 'with warnings open the button is Publish anyway, and nothing is sent yet');
+  check(await ps.page.evaluate(() => { const r = document.querySelector('#modal .pub-big').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'the window opens at its top: how many will be told is in view');
+  if (process.env.SHOTS) await ps.page.screenshot({ path: process.env.SHOTS + '/publish-check.png' });
+  await publish(ps);
+  let msgs = await askMsgs(ps), docs2 = await ps.docsNow(), after = await ps.page.textContent('#modal');
+  check(msgs.length === 7 && msgs.every(m => m.to.length === 1) && !msgs.some(m => m.to[0] === 'z1' || m.to[0] === 'p01') && docs2['rosterPeriods/2031-01'].state === 'published',
+    'published: one message for each of the 7, none for the publisher or for someone only on a cancelled service');
+  check(/January 2031 is published/.test(after) && /7 people told in Messages/.test(after) && /doesn’t mean they have read it/.test(after) && /6 people couldn’t be reached in the app/.test(after) && /Yan1 Tester/.test(after),
+    'afterwards: the same 7 told (written, not read) and the same 6 to reach another way, by name');
+  const kinds = () => ps.page.$$eval('#modal .pub-next .ro-line', els => els.map(e => e.dataset.line));
+  check((await kinds()).join() === 'remind,cant,away,opens' && /The roster for February 2031 opens by itself on /.test(after), 'next: Remind them, who can’t make it, Ask who’s away for February, and when February opens by itself (' + (await kinds()).join() + ')');
+  if (process.env.SHOTS) await ps.page.screenshot({ path: process.env.SHOTS + '/publish-done.png' });
+  await ps.page.click('#modal .pub-next [data-act="rosters:remind"]'); await ps.page.waitForSelector('#modal [data-act="rosters:remindnow"]');
+  check(/Remind \d+ people\?/.test(await ps.page.textContent('#modal .dlg-h')), 'Remind them opens the reminder window, which asks first');
+  await finish(ps);
+
+  ps = await publisher(pubChurch(['01'], troubles)); await openPublish(ps); await publish(ps);
+  await ps.page.click('#modal .pub-next [data-act="rosters:awayask"]'); await ps.page.waitForSelector('#aa-f');
+  check((await ps.page.inputValue('#aa-f')) === '2031-02-01' && (await ps.page.inputValue('#aa-t')) === '2031-02-28', 'Ask who’s away opens the ask with February’s dates');
+  await finish(ps);
+
+  ps = await publisher(pubChurch(['01'], (d, sv, turn) => { troubles(d, sv, turn); d['assignments/x1_s12'].status = 'declined'; })); await openPublish(ps); await publish(ps);
+  await ps.page.click('#modal .pub-next [data-act="rosters:pubcant"]');
+  await ps.page.waitForSelector('.matrix .chip.ro-found[data-id="x1_s12"]');
+  check(!(await ps.page.$('#modal .dialog')), 'See who can’t make it goes to the roster, at the person who said no');
+  await finish(ps);
+
+  ps = await publisher(pubChurch(['01'], (d, sv, turn) => { troubles(d, sv, turn); d['rosterPeriods/2031-02'] = { state: 'draft', teams: {} }; sv('sFeb', '2031-02-02'); })); await openPublish(ps); await publish(ps);
+  await ps.page.click('#modal .pub-next [data-act="rosters:pubcant"]'); await ps.page.waitForSelector('#toast.show');
+  check(/Nobody has said they can’t make it yet\./.test(await ps.page.textContent('#toast')) && !!(await ps.page.$('.matrix')), '…and with nobody, it says so on the roster');
+  await ps.go('home'); await finish(ps);
+  ps = await publisher(pubChurch(['01'], (d, sv, turn) => { troubles(d, sv, turn); d['rosterPeriods/2031-02'] = { state: 'draft', teams: {} }; sv('sFeb', '2031-02-02'); })); await openPublish(ps); await publish(ps);
+  await ps.page.click('#modal .pub-next [data-act="rosters:pubopen"]'); await ps.settle();
+  check(/February 2031 · Draft/.test(await ps.page.textContent('.ro-sum h2')), 'a next roster already open: Open the roster for February takes you to it');
+  await finish(ps);
+
+  // The next roster’s day has passed and it isn’t open: Start the next roster
+  ps = await publisher(pubChurch(['01'], (d, sv, turn) => { troubles(d, sv, turn); d['rosterConfig/main'] = { draftsOn: true, dueDay: 28, promptDays: 28 }; sv('sFeb', '2031-02-02'); }), { date: '2031-01-02T10:00:00+02:00' });
+  await ps.page.evaluate(() => { Store.openDue = () => Promise.resolve([]); });   // nobody's phone has opened it by itself yet
+  await openPublish(ps); await publish(ps);
+  await ps.page.click('#modal .pub-next [data-act="rosters:pubstart"]'); await ps.settle();
+  check((await ps.docsNow())['rosterPeriods/2031-02'].state === 'draft' && /February 2031 · Draft/.test(await ps.page.textContent('.ro-sum h2')), 'Start the next roster: February is a draft, and on screen');
+  await finish(ps);
+
+  // Nothing to look at: Publish roster
+  ps = await publisher(pubChurch(['01'], (d, sv, turn) => {
+    Object.keys(d).filter(k => /^positions\//.test(k) && k !== 'positions/door').forEach(k => delete d[k]); d['positions/door'] = Object.assign({}, d['positions/door'], { needed: 1, neededBy: {}, times: [] });
+    Object.keys(d).filter(k => /^teams\//.test(k)).forEach(k => { d[k].rosteredBy = 'office'; });
+    sv('s05', '2031-01-05'); turn('x1', 's05'); d['rosterConfig/main'].remindOn = true;
+  })); await openPublish(ps);
+  win = await ps.page.textContent('#modal');
+  check(/Everything looks good\./.test(win) && (await ps.page.textContent('#modal [data-act="rosters:publishgo"]')).trim() === 'Publish roster' && /1 person will be told in Messages now\./.test(win) && /Email reminders follow before each service\./.test(win),
+    'nothing open: Publish roster, and with reminders on it says email reminders follow');
+  await finish(ps);
+
+  // A quarter, and six months
+  for (const [every, months] of [['quarter', ['01', '02', '03']], ['half', ['01', '02', '03', '04', '05', '06']]]) {
+    ps = await publisher(pubChurch(months, (d, sv, turn) => {
+      Object.assign(d['rosterConfig/main'], { rosterEvery: every, remindOn: true, smsOn: true });
+      months.forEach(m => { sv('s' + m, '2031-' + m + '-02'); turn('x1', 's' + m); turn('x2', 's' + m); turn('y1', 's' + m); });
+    })); await openPublish(ps, '2031-01-02');
+    win = await ps.page.textContent('#modal .pub-facts');
+    const long = months.length === 6, name = long ? 'January to June 2031' : 'January to March 2031';
+    check((await ps.page.textContent('#modal .dlg-h')).includes(name) && /2 people will be told in Messages now\./.test(win) && /Email and SMS reminders follow before each service\./.test(win) &&
+      (long ? /This tells 2 people about every Sunday up to .*2 Jun/.test(win) : !/every Sunday/.test(win)), every + ': ' + name + (long ? ', with the line about every Sunday up to the last date' : ', no line about every Sunday') + ' (' + win + ')');
+    await publish(ps);
+    docs2 = await ps.docsNow(); msgs = await askMsgs(ps);
+    check(months.every(m => docs2['rosterPeriods/2031-' + m].state === 'published' && docs2['assignments/x1_s' + m].state === 'published') && msgs.length === 2 && msgs.every(m => m.turns.length === months.length) &&
+      /2 people told in Messages/.test(await ps.page.textContent('#modal')) && /1 person couldn’t be reached/.test(await ps.page.textContent('#modal')), '…every month published, one message each for 2 people, 1 to reach another way');
+    await finish(ps);
+  }
+  // Another month of the quarter at its own stage is never published along with the one the window names
+  ps = await publisher(pubChurch(['02'], (d, sv, turn) => {
+    d['rosterConfig/main'].rosterEvery = 'quarter'; d['rosterPeriods/2031-01'] = { state: 'published', teams: {} }; d['rosterPeriods/2031-03'] = { state: 'draft', teams: {} };
+    sv('s02', '2031-02-02'); sv('s03', '2031-03-02'); turn('x1', 's02'); turn('x2', 's03');
+  })); await openPublish(ps, '2031-02-02');
+  check(/February 2031/.test(await ps.page.textContent('#modal .dlg-h')) && !/March/.test(await ps.page.textContent('#modal .dlg-h')), 'part of a quarter already out: the window names only February');
+  await publish(ps); docs2 = await ps.docsNow();
+  check(docs2['rosterPeriods/2031-02'].state === 'published' && docs2['rosterPeriods/2031-03'].state === 'draft' && docs2['assignments/x2_s03'].state === 'draft' && (await askMsgs(ps)).length === 1, '…and only February goes out; March stays a draft');
+  await finish(ps);
+
+  // 390px in English, isiXhosa and Sesotho
+  for (const lang of ['en', 'xh', 'st']) {
+    ps = await publisher(pubChurch(['01'], troubles)); await ps.page.setViewportSize({ width: 390, height: 844 }); await ps.page.evaluate(l => I18n.set(l), lang);
+    const wide = () => ps.page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('#modal .dialog, #modal .dialog *')].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
+    await openPublish(ps); let over = await wide();
+    check(over <= 1, lang + ' at 390px: the publish window fits' + (over > 1 ? ' (+' + over + ')' : ''));
+    if (process.env.SHOTS) await ps.page.screenshot({ path: process.env.SHOTS + '/publish-check-' + lang + '.png' });
+    await publish(ps); over = await wide();
+    check(over <= 1, lang + ' at 390px: the window afterwards fits' + (over > 1 ? ' (+' + over + ')' : ''));
+    if (process.env.SHOTS) { await ps.page.waitForTimeout(400); await ps.page.screenshot({ path: process.env.SHOTS + '/publish-done-' + lang + '.png' }); }
+    await finish(ps);
+  }
+  })();
 };

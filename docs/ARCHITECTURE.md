@@ -1115,7 +1115,7 @@ administration: it makes sure every church is prayed for.
 - *Every church has a card and looks at it once a month* (`Coffee.cardCheck`: missing / due / ok; `prayerCard.updated` is the
   day it was saved or checked). Until then Home and the Pray page ask its Administrators: "Make our prayer card", or "Update
   the prayer card" / "Keep it as it is" (which only sets `updated`).
-- *Answers to prayer, in June and December* (23 Dec 2026; the reminder is held back by `Coffee.REVIEW_LIVE` until its page `#/support/answers` is built).
+- *Answers to prayer, in June and December* (23 Dec 2026; page `#/support/answers` in `js/mod-support.js`, switched on by `Coffee.REVIEW_LIVE`).
   `Coffee.reviewDue` says what is asked, `Store.cardReview` / `cardReviewSave` read and keep the answers with the card they belong to
   (`settings/prayerCards.cards[day].review`), `Store.cardReviewAsked` says who is asked. The history isn't on any phone, so `Store.reviewLook` reads it:
   one read a day at most, only on phones of people who may change the card, none once the round is done.

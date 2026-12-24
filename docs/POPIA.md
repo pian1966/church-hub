@@ -761,10 +761,10 @@ paying, whether there was a photo – never the old photo itself – the day, an
 so the church can look back, and give thanks, on what it asked others to pray for. Kept **for ever, by the owner's decision of 21 Dec
 2026**; an Administrator can delete it. Only Administrators, and Pastors with the "settings" tick, add to it or are given it by the app;
 like all settings, the record itself could be read by anyone signed in to the church. It goes to nobody outside the church.
-**Answers to prayer (from 23 Dec 2026; the reminder and its page are still switched off, `Coffee.REVIEW_LIVE`):** in June and December the church is
+**Answers to prayer (from 23 Dec 2026; page `#/support/answers`, switch `Coffee.REVIEW_LIVE`):** in June and December the church is
 asked which of its own prayer points were answered. An answer is kept with the card it belongs to, in the same record and as long: for each
 prayer point "yes", "partly", "still praying" or left blank, a thank-you line of at most 160 characters, the day, and who answered. Purpose: giving
-thanks. It is about the church's prayer points, not a person; the page must remind people to give thanks without naming anyone. **Who reads it:** the
+thanks. It is about the church's prayer points, not a person; the page reminds people to pray for things, not people by name. **Who reads it:** the
 app gives it only to Administrators and Pastors with the "settings" tick, but, like all settings, the record itself could be read by anyone
 signed in to the church. Nothing is shared with other churches (`share` stays false). The reminder ("Answers to prayer") is worked out on the
 phone of the one who wrote the card (else the Senior Pastor, else the Administrators), is never stored, and holds no prayer point and no name.

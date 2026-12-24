@@ -171,7 +171,7 @@ console.log('Answers to prayer: June and December');
   const card = (points, x) => Object.assign({ points, by: 'p1' }, x), J = JSON.stringify;
   const rev = (at, n) => ({ at, by: 'p1', points: Array.from({ length: n }, () => ({ state: '', thanks: '', share: false })) });
   const due = (cards, day) => C.reviewDue(cards, day), what = r => r && r.round + ': ' + r.items.map(x => x.day + '/' + x.i + ' ' + x.point).join(', ');
-  check(C.REVIEW_MONTHS.join() === '6,12' && C.REVIEW_LIVE === false, 'June and December for every church; the reminder is held back until its page is built');
+  check(C.REVIEW_MONTHS.join() === '6,12' && C.REVIEW_LIVE === true, 'June and December for every church; the reminder is on');
   check(J(C.reviewRound('2027-06-01')) === J({ round: '2027-06', opens: '2027-06-01', from: '2026-12-01', to: '2027-05-31' }) && J(C.reviewRound('2027-12-01')) === J({ round: '2027-12', opens: '2027-12-01', from: '2027-06-01', to: '2027-11-30' }), 'June looks at 1 December to 31 May, December at 1 June to 30 November');
   check(C.reviewRound('2027-05-31').round === '2026-12' && C.reviewRound('2027-11-30').round === '2027-06' && C.reviewRound('2027-12-31').round === '2027-12' && C.reviewRound('2028-01-01').round === '2027-12', 'a round stays open until the next one begins, over the year’s end too');
   check(C.reviewRound('') === null && due(null, '2027-06-02') === null && due({}, '2027-06-02') === null && due({ '2027-02-01': card([]) }, '2027-06-02') === null && due({ '2027-02-01': card(['  ']) }, '2027-06-02') === null, 'no cards, or no prayer points: nothing to ask');

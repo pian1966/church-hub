@@ -344,9 +344,9 @@ var Coffee = (function () {
   /* ---------- Answers to prayer: twice a year the church looks back on its own prayer points ----------
    * (decided 21 Dec 2026; docs/architecture/handover/prayer-cards-office-design.md section 11). Fixed months for every church. The answers
    * are kept with the card they belong to, in the church's own history of cards (settings/prayerCards.cards[day].review), and go nowhere else.
-   * REVIEW_LIVE: the one switch for the reminder. While false nobody is reminded and no phone reads the history for it; the step that builds
-   * the page (#/support/answers) turns it on. Read each time as Coffee.REVIEW_LIVE, so a test can switch it. */
-  var REVIEW_MONTHS = [6, 12], REVIEW_LIVE = false, THANKS_MAX = 160, REVIEW_STATES = ['yes', 'part', 'still'];
+   * REVIEW_LIVE: the one switch for the reminder (the page is #/support/answers). While false nobody is reminded and no phone reads the
+   * history for it. Read each time as Coffee.REVIEW_LIVE, so a test can switch it. */
+  var REVIEW_MONTHS = [6, 12], REVIEW_LIVE = true, THANKS_MAX = 160, REVIEW_STATES = ['yes', 'part', 'still'];
   /**
    * The round a day falls in: { round: 'yyyy-mm', opens, from, to } – open from the 1st of June or December until the next one begins; it
    * looks at the cards of the six months before (from … to, both days included). null for a bad date.

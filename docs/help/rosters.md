@@ -64,8 +64,8 @@ If you can't see who is serving, no message can be sent from there: ask the chur
 For: Roster coordinators, Administrators
 Also asked: Show more Sundays. The roster is too wide. Hide the evening service.
 
-On a computer or tablet the roster opens with as many services as fit your screen (**Fits your screen**). Next to
-**Side by side:** use **−** and **+** to show from 1 to 16 services, tap **Fit my screen** to go back, or choose **1 month**
+On a computer or tablet the roster opens with as many services as fit your screen. Tap **View**: next to
+**Side by side:** use **−** and **+** to show from 1 to 16 services, tap **Fit my screen** to go back (it reads **Fits your screen** while it is on), or choose **1 month**
 or **1 quarter**. When the roster is wider than the screen, a slider above it (and a scroll bar below) moves along. On a
 phone you see one service at a time. To leave a service out for now, tap the
 **eye** on its heading; it moves to **Hidden for now**, where one tap brings it back (**Show all** brings them all back).
@@ -76,9 +76,9 @@ Also asked: Ask who's away. Ask everyone for their days away. Ask my department.
 
 When a roster is due, a card on **Home** called **Ask volunteers when they'll be away** appears for department leaders and the church office. It lists the departments, says **Everyone who serves in them is asked for their dates away.**, and adds **The roster for {months} is due on {date}. The church office needs replies by then.** Tap **Ask my department** and everyone in the department is asked, as described below. The card then shows **{n} of {all} have replied**, and **Remind those who haven't replied** nudges them. Open **{n} people haven't replied yet** to see who: the names are grouped by service, then department, then position, and anyone not placed yet is under **Not yet placed**. Someone who serves in more than one place appears under each. It never shows anyone's dates. The card appears in the days before the due date set under **Rosters → Set up → How often rosters are made**.
 
-On **Rosters**, open **☰ → Ask who's away…**. Choose the term (or type the **From** and **To** days) and tap **Ask them**. Everyone serving in a
+On **Rosters**, while a draft is open and people haven't given days away, tap **Ask who's away** on its line at the top. At other times open **☰ → Ask who's away…**. Choose the term (or type the **From** and **To** days) and tap **Ask them**. Everyone serving in a
 department who uses Church & Trellis (and isn't taking a break) gets a message, **Are you away soon?**, and a card on **Me → Serving**. Each
-person adds their days away or taps **I'm free – no days away**. **Rosters** then shows **Days away for {dates}** – how many have
+person adds their days away or taps **I'm free – no days away**. The top of **Rosters** then shows **{n} people haven't given days away**, with **Days away for {dates}** – how many have
 answered, **{free} free, {away} away** – and **Remind the others** nudges those who haven't. People who can't sign in yet are counted, so
 you can reach them by email, WhatsApp or SMS yourself. Their days away then count when you **fill the roster**.
 
@@ -91,7 +91,7 @@ On **Rosters → Set up**, under **Who rosters each department**, find the depar
 - **Ask the next free person**: the people who can do that position and are free that day are asked one at a time. Each has 24 hours to answer, or 6 hours when the service is within 3 days. A **Sorry, I can't**, or no answer in time, asks the next person. After three people, or when nobody is left to ask, it stops: your department's leaders and the church office get a message titled **A place is needed**. This works only when **Messages** is switched on for your church.
 - **Ask everyone in this position**: everyone who can do that position is asked at once, and the first to say yes takes the place, as before. The person who can't come may also choose to tell only their leader.
 
-Roster coordinators, Administrators, the Senior Pastor and Pastors who may manage rosters change it there. A department's own leaders ask one of them to change it.
+Roster coordinators, Administrators, the Senior Pastor and Pastors who may manage rosters change it there. A department's own leaders change it for their own department on their **Rosters** page, under **When someone can't make it**, while the department is set to **Department leaders**. A line under the three choices says what the chosen one does.
 
 ## Someone can't make their scheduled position. What happens?
 For: Roster coordinators, Administrators
@@ -119,19 +119,38 @@ The order is: add the coming services (**Rosters → Service dates**), add depar
 Start a draft before you put names on a month: in a month that isn't a draft, volunteers can see the names as soon as you add
 them. The card goes once something is published.
 
+## What does the top of the Rosters page tell me?
+For: Roster coordinators, Administrators
+Also asked: Summary. What still needs doing. Please check. Positions with nobody. Is the roster published? When does the next roster open? A department is ready to check.
+
+One card names the roster and its stage, such as **January 2027 · Draft**, with the next step as its button and one line about what the stage means. A roster of three, six or twelve months is one line. Where the next roster will open by itself, the card says when. Under that are only the lines that need something from you, and tapping a line takes you to the place:
+- positions that have nobody yet;
+- people who haven't given days away, with **Ask who's away**;
+- departments still in draft, and which are ready;
+- places that no longer match because someone stopped serving, dropped a service or is on a break;
+- changes since publishing that are not yet sent, with **Send updates** and **Don’t tell them**;
+- people who haven't answered, with **Remind them**;
+- people who may be overcommitted, and **Please check**: someone away but scheduled, or serving-together and Keep apart clashes.
+
+A month with no record of its own that already has names on it says **Published**: volunteers can see it. When a department's leader marks the department ready, the roster team also gets a **To do** line on **Home**, **{department} is ready to check**.
+
 ## How do I make next month's roster as a draft?
 For: Roster coordinators, Administrators
-Also asked: Draft roster. Nobody should be told yet. Publish the roster. Ready and published. Check before I publish.
+Also asked: Draft roster. Nobody should be told yet. Publish the roster. Publish anyway. Ready and published. Check before I publish. How many people will be told? What happens after I publish?
 
 **The next roster opens by itself**, as a draft, on the reminder date (see *How often are rosters made, and when are they due?*): the first time someone in the church office opens Church & Trellis on or after that day. Nobody is told. A month that already has scheduled positions is left alone. You can also start one yourself, at any time, with **Start a draft for {month}**.
 
 A new church has draft rosters from the start. In a church that already has scheduled positions, an Administrator first opens **Rosters → Set up** and taps **Prepare existing rosters** (once; it shows only while there are scheduled positions). A window says how many scheduled positions will be
 updated and what to know first: wait until nearly everyone has the new version (**Usage** shows it), because phones on an old version show an empty
-Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. It is safe to do again later (**Run it again**): it only fills in what older scheduled positions are missing, such as their month, so reminders find them. After that, above the roster you see the month with three steps: **Draft**, **Ready** and **Published**. Tap **Start a draft for
+Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. It is safe to do again later (**Run it again**): it only fills in what older scheduled positions are missing, such as their month, so reminders find them. After that, the top of the roster names the month and its stage: **Draft**, **Ready** or **Published**. Tap **Start a draft for
 {month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
-Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**. The check
-looks across every department: departments still in draft, people in two departments at the same time and places still empty. You can still publish if you are
-happy. **Publish** then sends each person one message about their schedule. Under the month, the line **Published – volunteers can see it and answer.** tells you it is out.
+Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**.
+
+The window first says what publishing will do: which roster it is, how many people will be told in **Messages** now, how many can't sign in yet and must be reached another way, whether email and SMS reminders follow (only when reminders are on), and that changes after publishing are sent separately. For a roster of six months or a year it also says up to which date people are being told.
+
+Under that is anything worth a look, across every department: departments not ready, people away but scheduled, two positions that conflict, more than one service a day, people kept apart who are serving together, people who may be overcommitted (employed staff are left out), teams with someone missing, empty places and volunteers who can't sign in yet. The first five of each are named, then **and {n} more**. These are warnings only. With nothing open the button is **Publish roster**; otherwise it is **Publish anyway**. **Not yet** closes the window and tells nobody.
+
+Publishing sends each person one message about their schedule. Then a window says how many were told in Messages (a message is waiting for them, which doesn't mean they have read it) and who couldn't be reached in the app, so you can email, WhatsApp or SMS them. From there you can tap **Remind them**, **See who can’t make it** or **Ask who’s away for {months}**, and it says when the next roster opens by itself, or offers **Start the next roster** or **Open the roster for {months}**. **Done** closes it. At the top of Rosters, the line **Published – volunteers can see it and answer.** tells you it is out.
 
 ## How often are rosters made, and when are they due?
 For: Roster coordinators, Administrators
@@ -143,7 +162,7 @@ Under **Rosters → Set up → How often rosters are made**, **Rosters are made*
 For: Roster coordinators, Administrators
 Also asked: Send updates. Don’t tell them. Keep quiet. Late changes. Don't tell people about a small change.
 
-After a month is published, changes wait instead of going out at once. A bar above the roster says **{n} changes since publishing** and lists exactly
+After a month is published, changes wait instead of going out at once. The top of the roster says **{n} changes since publishing** and lists exactly
 who will hear what, with the month's name. Tap **Send updates** to tell only those people, or **Don’t tell them** to tell nobody. Nothing is sent until you
 choose. The waiting changes are kept on the phone or computer you made them on, so you can close the page and come back later: they are at the top of
 **Rosters** until you choose. They are not on your other devices. Signing out forgets them (you are warned first), and on a **shared or public
@@ -166,7 +185,7 @@ person who can sign in to Church & Trellis, tap **Next** and say yes to the ques
 place – **Free** (green), **Possible** (amber, because someone else is rostering them, or another department has them on a draft that day – it says
 who, with a **Message** button) or **Can't** (red, with the reason). Leaders see no phone numbers. They see other departments' drafts as names and dates
 only, marked as drafts (Children's ministry only after tapping **Show other departments' drafts**). When their
-part is done they tap **Mark my department ready**; the office publishes the month once every department is ready. A month you haven't started yet says
+part is done they tap **Mark my department ready**; the office publishes the month once every department is ready. The top of their page shows the month, its stage, **Marked ready** or **Not marked ready yet**, and any draft places of theirs that no longer match. A month you haven't started yet says
 **Not open yet**, and leaders can't change it (but they may start the next roster early: see *Can a department leader start before the office?*); a month that is this month or earlier says that it is already out and to ask the church office if something needs to change. On the same card, **Allow leaders to edit after publishing** lets them go on changing
 their department's roster in a month that was started as a draft and then published; they choose when the people they change are told, with **Send updates**.
 
@@ -219,11 +238,11 @@ For: Roster coordinators, Administrators
 Also asked: Make the roster. Auto roster. Generate the roster.
 
 1. Open **Rosters** and tap **Fill the gaps for me**.
-2. Church & Trellis suggests people for the empty slots (dashed border). Hover or tap a suggestion to see why it chose them.
-3. Tap **Keep these and ask people** – everyone suggested is asked to accept – or **Discard** to throw them away.
+2. Church & Trellis suggests people for the empty slots (dashed border). At the top it says how many places were filled and how many are still empty. **See details** tells the rest: who may be overcommitted, people on two positions, and teams. Hover or tap a suggestion to see why it chose them.
+3. Tap **Keep these**, or **Discard** to throw them away. When keeping them would tell someone straight away, the button reads **Keep these and ask people**, and the message afterwards says how many were asked. In a draft month nobody is told until you publish. In a published month with draft rosters on, they wait until you tap **Send updates**.
 
 If some slots can't be filled, Church & Trellis lists them under **Why some slots are still empty** (for example, not enough
-people in the position, or everyone is away). Add more people to this position, or ask someone directly.
+people in the position, or everyone is away). Beside each one, tap **Add a person to this position** or **Ask someone directly**. At the foot of the list, **Also ask emergency-only volunteers** fills again with the people who help only in emergencies.
 
 ## How do I put a particular person on the roster, or take them off?
 For: Roster coordinators, Administrators
@@ -251,7 +270,7 @@ The church office switches reminders on and chooses the days under **Settings �
 For: Roster coordinators, Administrators
 Also asked: Chase up volunteers. Nobody answered.
 
-On **Rosters**, open **☰ → Remind those who haven't replied**. Church & Trellis says how many people it will remind; tap
+At the top of **Rosters**, on the line **{n} people haven't answered**, tap **Remind them**. Church & Trellis says how many people it will remind; tap
 **Send reminders** and each of them gets a message in **Messages**.
 
 ## How do I set which Sundays have Holy Communion?

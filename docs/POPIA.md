@@ -733,10 +733,10 @@ nobody connects a Google account, and what is in the meeting or the document sta
 |---|---|---|
 | Name, contact details, birthday, address, photo, ID number, medical notes, office notes, pastoral notes | Deleted. Their record becomes "Deleted person"; of the staff details only the category and start date stay | Nothing else is needed for the church's figures |
 | Directory entry, names lists, app access (the access list, unused sign-in codes) | Deleted; an email address someone else also signs in with keeps working for them. A husband's or wife's own entry loses the name at once | |
-| Consents, guardians and who may collect them, days away, how they serve, offers and requests, **the record that they stopped serving**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use | Deleted | |
+| Consents, guardians and who may collect them, days away, how they serve, offers and requests, **the record that they stopped serving or were taken off a position**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use | Deleted | |
 | "Must not collect" on **someone else's child** that names them | **Stays, with the name** and the church's note, without their record number | It protects the child (the owner, 24 Dec 2026). Children's ministry removes it when it is no longer needed |
 | Earlier versions of their record (Version history) | Deleted, the one made by the deletion itself too | |
-| Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" and the Council's list of certificates still to give too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders | They are taken out, with their name; the group goes on | The group belongs to the others |
+| Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" and the Council's list of certificates still to give too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders (also since when they led) | They are taken out, with their name; the group goes on | The group belongs to the others |
 | A household nobody else is or was in | Deleted | It carries their surname |
 | Rosters: places from today on; what they were to lead in a coming service's plan | Deleted; the plan's item stays, with nobody named. "I've practised it" goes from past places too | |
 | Rosters: past places and service plans, who served together, who could have taken a place | Past places stay without the name; they come off every list of who could take someone's place, or be asked next | Other people's rosters and the church's figures |
@@ -933,8 +933,8 @@ card, sharing with other churches starts only once Church & Trellis's office exi
 - **Since when someone leads** (`teams.leadSince`: a record number and a time; 24 Dec 2026, step 13f): written with the choice, only for a new leader. Purpose: their own
   phone can tell them once ("You are now a leader of …", worked out there, never written). It is on the department's record, which everyone who signs in may read, like who
   leads it; no screen shows it to anyone else. Not in Version history. It goes when they lead it no more, or at the church office's next change of that department's
-  leaders after 30 days. A Pastor without the roster tick can't write or remove it: whoever they choose gets no message, and the time stays with someone they remove (also
-  when that person's information is deleted) until the church office next changes that department's leaders.
+  leaders after 30 days. A Pastor without the roster tick can't write or remove it: whoever they choose gets no message, and the time stays with someone they remove until the
+  church office next changes that department's leaders, or an Administrator deletes that person's information (then it goes at once).
 - **What a leader can't do** (decided 8 Dec 2026): put someone on their team who hasn't offered (they ask the roster team, in a message with the name they type
   and a short note), write to them more than the one welcome, or answer a turn for them – someone put on a turn is always asked.
 - **Who put someone on a turn** (`assignments.updatedBy`, a record number): the team leader or roster-team member who last set who serves on it. Purpose: a change

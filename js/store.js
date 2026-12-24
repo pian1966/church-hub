@@ -685,11 +685,12 @@ var Store = (function () {
     });
     if (Object.keys(since).length) t.leadSince = since; else delete t.leadSince;
   }
-  /** Someone left, died or was deleted: they lead no team any more. keepId: a duplicate's other record, which leads instead. */
+  /** Someone left, died or was deleted: they lead no team any more. keepId: a duplicate's other record, which leads instead.
+   *  Also a department they lead no more that still says since when they did (leadStamp: a Pastor without the roster tick couldn't take it out). */
   function dropTeamLeader(personId, keepId) {
     all('teams').slice().forEach(function (t) {
-      if ((t.leaderIds || []).indexOf(personId) < 0) return;
-      setTeamLeaders(t.id, t.leaderIds.map(function (x) { return x === personId ? keepId || '' : x; }), '', keepId);
+      if ((t.leaderIds || []).indexOf(personId) < 0 && !(rosterOffice() && (t.leadSince || {})[personId])) return;
+      setTeamLeaders(t.id, (t.leaderIds || []).map(function (x) { return x === personId ? keepId || '' : x; }), '', keepId);
     });
   }
   /** Yes to someone who offered to join a team (the roster team, or that team's leader): the skill and the end of the offer in one

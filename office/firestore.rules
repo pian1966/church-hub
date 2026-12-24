@@ -6,12 +6,14 @@ rules_version = '2';
 // agreed: each church's name, country, the Google account that set it up, a contact address, counts for the church as a
 // whole (docs/CREATOR-DASHBOARD.md), and its prayer card as other churches see it.
 //
-//   churches/{projectId}  name, country, ownerEmail, contactEmail, createdAt, reg (+ verified, set by the robot)
-//   reports/{projectId}   the church's own counts, sent by its app (the church's ownerEmail only; whole-church numbers only)
+//   churches/{projectId}  name, country, ownerEmail, contactEmail, createdAt, reg (+ verified: the owner's tick, put on
+//                         his own page, office.html, until the robot can check a church's public card - task 011)
+//   reports/{projectId}   the church's own counts, sent by its app (the church's ownerEmail only; whole-church numbers only),
+//                         once the owner has confirmed the church
 //   counts/{projectId}    one dashboard row per church, written by the office robot (robot/office.js)
 //   monthly/{yyyy-mm}     one row per month, written by the robot
 //   modules/{moduleId}    one row per part of the app, written by the robot
-//   licences/{projectId}  { token } - anyone may get one by id; nobody may list them; only the robot writes
+//   licences/{projectId}  nothing issues or reads one today: no match below, so refused for everyone (task 061)
 //   payments/{id}         robot only (it signs in with a service account, which does not go through these rules)
 //   grants/{projectId}    { until, why, by } - the owner only: a free year, a waiver
 //   owners/{email}        who counts as Church & Trellis's owner. Added by hand in the Firebase console, so no owner's
@@ -51,6 +53,16 @@ service cloud.firestore {
       return okText(d.name, 120) && okText(d.country, 60) && okEmail(d.contactEmail);
     }
 
+    // A report's list of the app's parts: short part names (js/access.js: small letters, digits, hyphen; a letter first), at most
+    // 60 of them and 2,000 characters in all. The last line refuses anything that is not text (a number, a true, a map).
+    function okParts(v) {
+      return v is list && v.size() <= 60
+        && (v.size() == 0
+          || (v.join(',').size() <= 2000
+            && v.join(',').matches('^[a-z][a-z0-9-]{0,30}(,[a-z][a-z0-9-]{0,30})*$')
+            && v.join(',').split(',') == v));
+    }
+
     // What a church may report: counts for the church as a whole, and nothing about a person.
     function okReport(d) {
       return d.keys().hasAll(['setup_status', 'plan', 'sentAt'])
@@ -68,8 +80,8 @@ service cloud.firestore {
         && (!('version' in d) || (d.version is string && d.version.matches('^[0-9]{1,3}[.][0-9]{1,4}[.][0-9]{1,4}$')))
         && (!('prayer_card_current' in d) || d.prayer_card_current in ['yes', 'no'])
         && (!('holiday_months' in d) || okCount(d.holiday_months, 1200))
-        && (!('modules_enabled' in d) || (d.modules_enabled is list && d.modules_enabled.size() <= 60))
-        && (!('modules_used_7d' in d) || (d.modules_used_7d is list && d.modules_used_7d.size() <= 60));
+        && (!('modules_enabled' in d) || okParts(d.modules_enabled))
+        && (!('modules_used_7d' in d) || okParts(d.modules_used_7d));
     }
 
     // The prayer circle (cards, approved, cardChecks below)
@@ -106,10 +118,13 @@ service cloud.firestore {
     }
 
     match /churches/{id} {
-      // Your own church only (or "not there yet"); the owner reads every church. Nobody else may list them.
-      allow get: if isOwner() || (google() && (resource == null || resource.data.ownerEmail == me()));
+      // An address in owners/ is Church & Trellis's own: it never stands for a church.
+      function notAnOwner() { return !exists(/databases/$(database)/documents/owners/$(me())); }
+      // Your own church only (or "not there yet"); the owner reads every church. Nobody else may list them. The church's own check
+      // comes first, so a church reading its own entry costs one read and not two.
+      allow get: if google() && (resource == null || resource.data.get('ownerEmail', '') == me() || isOwner());
       allow list: if isOwner();
-      // Once, by a Google account registering a church as itself. "verified" is the robot's to set.
+      // Once, by a Google account registering a church as itself. "verified" is the owner's to set (below).
       allow create: if google()
         && id.matches('^[a-z][a-z0-9-]{4,29}$')
         && request.resource.data.keys().hasOnly(['name', 'country', 'ownerEmail', 'contactEmail', 'createdAt', 'reg'])
@@ -117,10 +132,10 @@ service cloud.firestore {
         && request.resource.data.ownerEmail == me()
         && request.resource.data.createdAt == request.time
         && request.resource.data.reg is string && request.resource.data.reg.matches('^[A-Za-z0-9_-]{20}$')
-        && okChurchFields(request.resource.data);
-      // A registration the robot never verified, older than 7 days, may be taken over by another account registering the same
-      // church afresh (rules review O1, 2 Dec 2026): nobody can hold a church's place by registering it first. The robot only
-      // counts a church and gives it a licence once verified (it reads the same reg from the church's own public card).
+        && okChurchFields(request.resource.data)
+        && notAnOwner();
+      // A registration that is not confirmed and is older than 7 days may be taken over by another account registering the same
+      // church afresh (rules review O1, 2 Dec 2026). A confirmed one never. The robot counts a church only once it is confirmed.
       // Never while the church has a card in the office (Architect's read, 22 Dec 2026): whoever holds the registration may read
       // that card and its fetch key, and change it or take it out of the circle - for a hidden church, that would tie its project
       // id to its prayer points. Once the owner deletes the card (the removal route), the registration can be taken over again.
@@ -133,23 +148,31 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.reg is string && request.resource.data.reg.matches('^[A-Za-z0-9_-]{20}$')
         && okChurchFields(request.resource.data)
+        && notAnOwner()
         && !exists(/databases/$(database)/documents/cards/$(id));
       // Later, the same account may change only the name, country and contact address.
       allow update: if google()
         && resource.data.ownerEmail == me()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'country', 'contactEmail'])
         && okChurchFields(request.resource.data);
-      allow delete: if false;
+      // Church & Trellis's owner confirms a church by hand, on his own page (office.html), or takes the tick away again. Until
+      // the robot can check a church's public card (task 011), "verified" is that tick, and he may change nothing else.
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified'])
+        && request.resource.data.get('verified', null) is bool;
+      // ... and he may remove a registration that is not confirmed. Nobody else deletes one.
+      allow delete: if isOwner() && resource.data.get('verified', false) != true;
     }
 
     match /reports/{id} {
-      // The church's app sends its counts, signed in as the account that registered the church.
+      // The church's app sends its counts, signed in as the account that registered the church, once the owner has confirmed it.
       allow create, update: if google()
         && exists(/databases/$(database)/documents/churches/$(id))
         && get(/databases/$(database)/documents/churches/$(id)).data.ownerEmail == me()
+        && get(/databases/$(database)/documents/churches/$(id)).data.get('verified', false) == true
         && okReport(request.resource.data);
-      allow read: if isOwner();
-      allow delete: if false;
+      // The owner reads them, and removes one together with its registration
+      allow read, delete: if isOwner();
     }
 
     // What the owner's page shows. Only the robot writes these.
@@ -157,11 +180,8 @@ service cloud.firestore {
     match /monthly/{month} { allow read: if isOwner(); allow write: if false; }
     match /modules/{module} { allow read: if isOwner(); allow write: if false; }
 
-    match /licences/{id} {
-      // Anyone may fetch one church's licence by its id; nobody may list them. Only the robot writes.
-      allow get: if true;
-      allow list, write: if false;
-    }
+    // licences/{projectId}: no match at all - refused for everyone, like payments. Nothing issues or reads a licence today; the
+    // step that first does (task 061) brings its rule back here, with a read of its own.
 
     match /payments/{id} {
       allow read, write: if false;

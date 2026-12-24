@@ -60,12 +60,13 @@ module.exports = async function (ctx) {
     await s.page.addInitScript(([colls, stale]) => {
       try { localStorage.clear(); } catch (e) { /* a full load: each list opens with its listener, as on a phone that kept a copy */ }
       const q = firebase.firestore().collection('people'), QP = Object.getPrototypeOf(q), real = QP.onSnapshot;
-      QP.onSnapshot = function (cb, err) {
-        if (colls.indexOf(this.coll) < 0 || (this.filters || []).length) return real.call(this, cb, err);
+      QP.onSnapshot = function (a, b, c) {   // (next, error), or with { includeMetadataChanges: true } first, as js/store.js follow asks for the whole lists
+        if (colls.indexOf(this.coll) < 0 || (this.filters || []).length) return real.call(this, a, b, c);
+        const cb = typeof a === 'function' ? a : b;
         const self = this, pre = this.coll + '/'; let off = null, stop = false;
         setTimeout(() => { if (stop) return; const docs = Object.keys(stale).filter(k => k.indexOf(pre) === 0 && k.indexOf('/', pre.length) < 0).map(k => ({ id: k.slice(pre.length), data: () => JSON.parse(JSON.stringify(stale[k])) }));
           const ch = docs.map(d => ({ type: 'added', doc: d })); cb({ docs: docs, metadata: { fromCache: true, hasPendingWrites: false }, docChanges: () => ch }); }, 0);
-        setTimeout(() => { if (!stop) off = real.call(self, cb, err); }, 1500);
+        setTimeout(() => { if (!stop) off = real.call(self, a, b, c); }, 1500);
         return function () { stop = true; if (off) off(); };
       };
     }, [colls, older]);

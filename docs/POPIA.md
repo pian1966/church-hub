@@ -688,7 +688,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
   record). Nobody else can read it.
 - **How long:** 90 days, and at most the newest 50 versions of one record; an Administrator's app clears out older ones once a day.
   When someone asks to be deleted (purge), their versions are deleted too.
-- **Undo** works only on the device that made the change (the last 20 changes, for 30 minutes) and keeps nothing extra. Putting a
+- **Undo** works only on the device that made the change (the last 20 changes, for 30 minutes) and keeps nothing extra. A Service plan has no Undo. Putting a
   version back, and every Undo, is written in the audit log.
 
 ## Help: ask a question (0.111.0; `js/help.js`, `js/mod-help.js`)
@@ -831,6 +831,11 @@ changed by Administrators, and by Pastors who may change settings); changes are 
 to two decimals (about 1 km) on the prayer card, never the exact numbers, and **never** when the church keeps its location – or its whole prayer card –
 hidden. Keeping it hidden is a deliberate choice (a reason is asked for), reviewed every 90 days, and switching it off needs no questions. As with the prayer
 card, sharing with other churches starts only once Church & Trellis's office exists.
+
+## Service plan (Dec 2026; `js/order.js`, `js/mod-order.js`)
+- **The note on an item** of a service's plan is free text for the people serving. Everyone serving at that service can read it, and so can those who plan.
+  From everyone else it is hidden **by the screens only**, as are drafts and the items for the team: the database lets everyone signed in read
+  a service. So nothing private belongs in a note; the box says so where it is typed, and so does Help.
 
 ## Rostering: drafts, decline reasons and leaders (0.138.2; `firestore.rules` "rosters", `js/roster.js`, `docs/ROSTERING-PLAN.md`)
 - **Drafts** (`assignments.state`, `rosterPeriods`): a roster being worked on is hidden from volunteers until it is published – by the database rules,
@@ -1116,13 +1121,21 @@ downloading is written to the audit log (dates only, and whether drafts were inc
   "The prayer circle through Church & Trellis's office" above).
 - **Purpose:** the yearly reminder and receipt, licences, and the owner's view of how Church & Trellis is doing (`docs/CREATOR-DASHBOARD.md`).
   The church is told in one sentence when it registers (`docs/architecture/TARGET.md` 10.1).
+- **Confirmed by hand:** the owner confirms each church on his own page (`office.html`) after checking that the address belongs to it.
+  Before that the office accepts no counts from it, the robot counts it nowhere, and the photo on its prayer card is not shown. The
+  lists of the app's parts hold only short part names (small letters, digits and hyphens).
 - **Who is responsible:** Church & Trellis's owner, for the two email addresses per church (RISKS.md R13). The owner's Google account
   must use two-step sign-in (OFFICE-SETUP.md step 1).
 - **Access:** a church may add only its own entry, as the Google account that registers it, and later change only its name, country
-  and contact address; it may read only its own entry. Only the addresses in the office's `owners/` list (added by hand in the Firebase
-  console, never written in this public repository) can read every church, the counts and the grants. Payments: the robot only.
-  The robot's service-account key is a GitHub secret; its public log shows counts only (no church names, project ids, emails or dates).
-- **Deleting:** a church that leaves can ask for its entry to be removed; deleting the office project removes everything in it.
+  and contact address; it may read only its own entry. An owner's address cannot stand for a church. Only the addresses in the office's `owners/` list (added by hand in the Firebase
+  console, never written in this public repository) can read every church, the counts and the grants, and confirm a church or remove a registration.
+  Payments: the robot only.
+  The robot's service-account key is a GitHub secret; its public log says only how much work was done (how many confirmed churches,
+  records read and written, failures) – never a church's figures, name, project id, address or date, nor Google's error messages.
+- **Deleting:** a church that leaves can ask for its entry to be removed: the owner does it on his page (**Remove this registration**:
+  the entry, its counts, prayer card, approval, answer and grant in one go; a confirmed church is first set to not confirmed), and its
+  dashboard row goes at the robot's next run. The robot's own note of which cards it was shown (`rounds/`, circle ids and dates only)
+  stays until removed by hand. Deleting the office project removes everything in it.
 
 
 ## Fingerprint and face unlock (0.154.0, in the older Android app from 0.154.4; `js/biolock.js`, `docs/help/private-on-this-phone.md`)

@@ -29,11 +29,12 @@
     var w = what(e.c);
     return e.kind === 'remove' ? T('Deleted: {what}.', { what: w }) : e.kind === 'add' ? T('Added: {what}.', { what: w }) : T('Changes saved.');
   }
+  function may(e) { return D.mayUndo(e, S.isAdmin() || S.isPastor(), S.get(e.c, e.rid)); }
   /** Each saved change arrives here from the data layer. Edits wait a moment (people may still be typing), additions and deletions show at once. */
   function seen(e) {
     if (!e || undoing || !D.covered(e.c)) return;
     if (e.c === 'services' && e.kind === 'add' && !S.rosterOffice()) return;   // a Pastor or the secretary cancels a date; only the roster team deletes one
-    if (!D.mayUndo(e, S.isAdmin() || S.isPastor())) {   // taking yourself off happy to cover: only the church office can put you back, so no Undo
+    if (!may(e)) {   // a Service plan; or taking yourself off happy to cover, where only the church office can put you back: no Undo
       D.undoDrop(e.id); clearTimeout(pending); hideBar(); return;
     }
     D.undoPush(e);
@@ -42,6 +43,7 @@
   }
   function undo() {
     var e = D.undoPeek(); if (!e) { hideBar(); return; }
+    if (!may(e)) { D.undoDrop(e.id); hideBar(); return; }   // e.g. the service just added has a Service plan by now
     var cur = S.get(e.c, e.rid), r = D.restore(cur, e);
     if (r.newer && !warned) { warned = true; say(T('Someone has changed this since. Undo anyway?'), 10000, true); return; }
     undoing = true;
@@ -54,6 +56,7 @@
     } finally { undoing = false; }
     warned = false; clearTimeout(pending);
     var more = D.undoPeek();
+    while (more && !may(more)) { D.undoDrop(more.id); more = D.undoPeek(); }
     say(T('Undone.'), 8000, !!more);
     H.render();
   }

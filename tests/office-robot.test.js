@@ -7,7 +7,7 @@ const R = require('../robot/office.js');
 const Office = require('../office/office-rules.js');
 const TODAY = '2026-11-30';
 
-const church = (name, created, extra) => Object.assign({ name, country: 'South Africa', ownerEmail: 'amy@example.com', contactEmail: 'office@example.com', createdAt: created, reg: 'abcdefghij0123456789' }, extra || {});
+const church = (name, created, extra) => Object.assign({ name, country: 'South Africa', ownerEmail: 'amy@example.com', contactEmail: 'office@example.com', createdAt: created, reg: 'abcdefghij0123456789', verified: true }, extra || {});   // confirmed by the owner
 const report = (extra) => Object.assign({ city: 'Durban', setup_status: 'live', plan: 'paying', billing: 'monthly', monthly_zar: 50, members_total: 120, members_on_app: 40,
   days_since_active: 2, version: '0.125.2', prayer_card_current: 'yes', holiday_months: 0, modules_enabled: ['people', 'rosters'], modules_used_7d: ['people'], sentAt: '2026-11-29T08:00:00Z' }, extra || {});
 
@@ -46,6 +46,14 @@ console.log('This month, and the parts of the app');
   ok(p.modules.people.churches_enabled === 2 && p.modules.people.churches_used_7d === 1 && p.modules.rosters.churches_enabled === 1, 'parts of the app counted once per live church');
   ok(!p.modules.library && !Object.keys(p.modules).some(k => /\W/.test(k.replace(/-/g, ''))), 'churches still setting up and odd part names are left out');
   ok(!p.modules['thandi-mokoena'], 'only the app’s own parts are counted – anything else in a report (a name, say) never reaches the dashboard');
+  const three = (extra) => R.plan([Object.assign(church('A', '2026-01-01T00:00:00Z'), { id: 'church-aaaa' }), Object.assign(church('B', '2026-01-01T00:00:00Z', extra), { id: 'church-bbbb' })],
+    [Object.assign(report(), { id: 'church-aaaa' }), Object.assign(report({ members_on_app: 9, modules_enabled: ['library'] }), { id: 'church-bbbb' })], TODAY);
+  ok(['true', false, undefined, 1, null].every(v => { const q = three({ verified: v }); return Object.keys(q.counts).join() === 'church-aaaa' && q.monthly['2026-11'].churches_live === 1 && q.monthly['2026-11'].members_on_app === 40 && !q.modules.library; }),
+    'a church the owner has not confirmed (no tick, or a word in its place) has no row, and is in no total and no part of the app');
+  ok(three({}).monthly['2026-11'].churches_live === 2, '… and once confirmed it counts');
+  ok(R.moduleRows([{ row: { setup_status: 'live' }, report: report() }], new Set()).length === 0, 'without the list of the app’s own parts, no parts are counted');
+  const dove = R.row(church('a'.repeat(119) + '\u{1F54A}', '2026-01-01T00:00:00Z'), report({ city: 'b'.repeat(78) + '\u{1F54A}' }), TODAY);
+  ok(dove.church === 'a'.repeat(119) && dove.city === 'b'.repeat(78) + '\u{1F54A}' && dove.church.isWellFormed(), 'a long name is cut by whole characters: an emoji is kept or left out, never cut in two');
   const shown = Office.modules(Object.values(p.modules), Object.values(p.counts));
   ok(shown.length === 2 && shown[0].module === 'people' && shown[0].enabled_pct === 100, 'the dashboard’s sums read the rows as they are');
 }
@@ -64,11 +72,12 @@ const apprDoc = (k, extra) => Object.assign({ cid: CIDS[k], card: pcard(k), phot
   const withId = (o, id) => Object.assign({ id }, o);
   const approved = ['a', 'b', 'c'].map(k => withId(apprDoc(k), PIDS[k])).concat([withId(apprDoc('d', { card: pcard('d', { discreet: true }) }), PIDS.d)]);
   const cards = ['a', 'b', 'c'].map(k => withId(sentDoc(k), PIDS[k])).concat([withId(sentDoc('d', { card: pcard('d', { discreet: true, title: '', place: '' }), photo: '' }), PIDS.d), withId(sentDoc('e', { wait: true }), PIDS.e)]);
-  ok(R.circlePlan([], cards, [], {}, TODAY) === null, 'nothing approved yet → nothing to do');
-  let p = R.circlePlan(approved, cards, [], {}, TODAY);
+  const ALL = Object.values(PIDS).concat(['copycat-church-1']);   // the churches the owner has confirmed
+  ok(R.circlePlan([], cards, [], {}, TODAY, ALL) === null, 'nothing approved yet → nothing to do');
+  let p = R.circlePlan(approved, cards, [], {}, TODAY, ALL);
   ok(p.missing.length === 5 && !Object.keys(p.turns).length, 'the first time, every church’s round is needed first');
   const rounds = {}; p.missing.forEach(id => { rounds[id] = {}; });
-  p = R.circlePlan(approved, cards, [], rounds, TODAY);
+  p = R.circlePlan(approved, cards, [], rounds, TODAY, ALL);
   ok(Object.keys(p.turns).length === 5 && p.count === 4 && p.given === 5, 'a record for every church that has sent a card – even one still waiting (E) – with the 4 approved cards going out');
   const all = JSON.stringify(p.turns);
   ok(!Object.values(PIDS).some(id => all.includes(id)), 'no project id anywhere in what churches fetch');
@@ -78,21 +87,29 @@ const apprDoc = (k, extra) => Object.assign({ cid: CIDS[k], card: pcard(k), phot
   ok(p.turns[KEYS.a].need.length === 1 && p.turns[KEYS.a].need[0].id === CIDS.c && p.turns[KEYS.a].need[0].photo === '' && !p.turns[KEYS.c].need.length, 'the churches asking for help (without photos), never itself');
   ok(Object.keys(p.rounds).length === 5 && p.rounds[PIDS.a].seen[p.turns[KEYS.a].weeks['2026-11-30'].id] === '2026-11-30', 'each church’s true record is written');
   ok(Object.values(p.turns).every(t => /^[a-f0-9]{12}$/.test(t.sig)), 'each record carries a short fingerprint of what is in it (sig)');
-  const again = R.circlePlan(approved, cards, Object.keys(p.turns).map(k => withId(p.turns[k], k)), rounds, '2026-12-01');
+  const again = R.circlePlan(approved, cards, Object.keys(p.turns).map(k => withId(p.turns[k], k)), rounds, '2026-12-01', ALL);
   ok(Object.keys(p.turns).every(k => again.turns[k].sig === p.turns[k].sig && again.turns[k].madeAt === TODAY), 'nothing changed the next day: the same fingerprint and the same date');
-  const dup = R.circlePlan(approved, cards.concat([withId(sentDoc('a'), 'copycat-church-1')]), [], rounds, TODAY);
+  const dup = R.circlePlan(approved, cards.concat([withId(sentDoc('a'), 'copycat-church-1')]), [], rounds, TODAY, ALL);
   ok(!dup.turns[KEYS.a], 'a fetch key claimed by two churches is given to neither');
+  const some = Object.values(PIDS).filter(id => id !== PIDS.b && id !== PIDS.e);   // Hope and New are not confirmed
+  const less = R.circlePlan(approved, cards.concat([withId(sentDoc('a'), 'copycat-church-1')]), [], rounds, TODAY, some);
+  ok(Object.keys(less.turns).sort().join() === [KEYS.a, KEYS.c, KEYS.d].join() && less.count === 3, 'a church that is not confirmed is given no cards – and its card cannot clash with a confirmed church’s key');
+  ok(!JSON.stringify(less.turns).includes(CIDS.b) && !JSON.stringify(less.turns).includes('Hope'), '… nor does its card go out to anyone, although it was approved');
+  const none = R.circlePlan(approved, cards, [], rounds, TODAY);
+  ok(none && !Object.keys(none.turns).length && !none.count && !none.missing.length, 'nobody confirmed: nothing for anyone');
 }
 
 // ---- stand-in Google servers: the token server checks the robot's signed note with the made-up key's public half ----
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const KEY = JSON.stringify({ type: 'service_account', project_id: 'demo-office', client_email: 'robot@demo-office.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
 const DB = {}, calls = [];
+// Records Google refuses to write, delete or read, by path; its message repeats what was sent, as Google's may
+let FAIL = {}, ODD = false, onlyWrites = false;
 let grants = 0;
 const enc = (v) => require('../robot/robot.js').toValue(v);
 const docJSON = (p) => ({ name: 'projects/demo-office/databases/(default)/documents/' + p, fields: enc(DB[p]).mapValue.fields, updateTime: 'x' });
 function reset() {
-  Object.keys(DB).forEach(k => delete DB[k]); calls.length = 0;
+  Object.keys(DB).forEach(k => delete DB[k]); calls.length = 0; FAIL = {}; ODD = false;
   DB['churches/grace-church-ab12'] = church('Grace Church', '2026-05-10T09:00:00Z');
   DB['churches/hope-church-cd34'] = church('Hope Church', '2026-09-01T09:00:00Z', { ownerEmail: 'ben@example.com' });
   DB['reports/grace-church-ab12'] = report();
@@ -103,7 +120,8 @@ function reset() {
 const srv = http.createServer((req, res) => {
   let body = ''; req.on('data', c => body += c); req.on('end', () => {
     const u = new URL(req.url, 'http://x'), send = (code, j) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(j)); };
-    calls.push({ method: req.method, path: decodeURIComponent(u.pathname) });
+    const asks = u.pathname.endsWith(':runQuery');   // a question: it only reads, although Google wants it sent as a POST
+    calls.push({ method: asks ? 'GET' : req.method, path: decodeURIComponent(u.pathname), asks });
     if (u.pathname === '/token') {
       const jwt = new URLSearchParams(body).get('assertion') || '', [h, c, s] = jwt.split('.');
       const good = s && crypto.createVerify('RSA-SHA256').update(h + '.' + c).verify(publicKey, Buffer.from(s, 'base64url'));
@@ -112,14 +130,21 @@ const srv = http.createServer((req, res) => {
       grants++; return send(200, { access_token: 'ACCESS', expires_in: 3600 });
     }
     if (req.headers.authorization !== 'Bearer ACCESS') return send(403, { error: { message: 'PERMISSION_DENIED' } });
+    if (asks) {   // like Google: only records whose field holds exactly that value (true is not 'true')
+      const q = JSON.parse(body).structuredQuery, f = q.where.fieldFilter, want = JSON.stringify(f.value);
+      const hits = Object.keys(DB).filter(k => k.startsWith(q.from[0].collectionId + '/') && f.op === 'EQUAL' && JSON.stringify(enc(DB[k][f.field.fieldPath])) === want).map(k => ({ document: docJSON(k), readTime: 'x' }));
+      return send(200, hits.length ? hits : [{ readTime: 'x' }]);
+    }
     const m = u.pathname.match(/\/projects\/demo-office\/databases\/\(default\)\/documents\/(.*)$/);
     if (!m) return send(404, { error: { message: 'NOT_FOUND' } });
     const p = decodeURIComponent(m[1]);
     if (req.method === 'GET' && !p.includes('/')) {   // a collection, one at a time to test paging
       const all = Object.keys(DB).filter(k => k.startsWith(p + '/')).sort(), from = Number(u.searchParams.get('pageToken') || 0);
       const docs = all.slice(from, from + 1).map(docJSON);
+      if (ODD && p === 'reports' && !from) docs.unshift({ name: 'projects/demo-office/databases/(default)/documents/reports/%E0%A4%A', fields: {} });   // a name that cannot be read
       return send(200, Object.assign(docs.length ? { documents: docs } : {}, from + 1 < all.length ? { nextPageToken: String(from + 1) } : {}));
     }
+    if (FAIL[p] && !(onlyWrites && req.method === 'GET')) return send(FAIL[p].code || 400, { error: { code: FAIL[p].code || 400, message: 'Invalid value at ' + p + ': ' + body, status: FAIL[p].status || 'INVALID_ARGUMENT' } });
     if (req.method === 'GET') return DB[p] ? send(200, docJSON(p)) : send(404, { error: { message: 'NOT_FOUND' } });   // one record
     if (req.method === 'PATCH') { const f = JSON.parse(body).fields, o = {}; Object.keys(f).forEach(k => { o[k] = require('../robot/robot.js').fromValue(f[k]); }); DB[p] = o; return send(200, docJSON(p)); }
     if (req.method === 'DELETE') { delete DB[p]; return send(200, {}); }
@@ -151,7 +176,9 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(calls.every(c => c.path === '/token' || c.path.startsWith('/v1/projects/demo-office/')), 'talks only to the office project – never to a church’s own project');
     const all = JSON.stringify(Object.keys(DB).filter(k => !/^(churches|reports)\//.test(k)).map(k => DB[k]));
     ok(!/@|abcdefghij|2026-05-10|2026-11-29/.test(all), 'nothing it writes holds an email address, proof string or date');
-    ok(/Live: 1 · paying: 1 · people on the app: 40/.test(r.stdout), 'the log gives counts');
+    ok(/Confirmed churches: 2\n/.test(r.stdout) && /Reports read: 1 · dashboard rows written: 2 · removed: 1 · this month written: 1 · parts of the app written: 2 · removed: 1/.test(r.stdout), 'the log says how much work was done');
+    ok(!/Live|paying|people on the app/i.test(r.stdout) && !/Failures/.test(r.stdout), '… and no church’s own figures (changed on purpose, 24 Dec 2026)');
+    ok(calls.some(c => c.asks) && !calls.some(c => /\/documents\/churches(\/|$)/.test(c.path)), 'it asks for the confirmed churches only, and never reads the whole list');
     ok(!/@|Grace|Hope|Durban|grace-church|hope-church|2026-/.test(r.stdout), 'the public log has no names, places, project ids, emails or dates');
 
     console.log('A second run the same day');
@@ -159,11 +186,51 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(!r.err && !calls.some(c => c.method !== 'GET' && c.path !== '/token'), 'changes nothing');
 
 
+    console.log('Only the churches the owner has confirmed');
+    reset();
+    DB['churches/new-church-ij34'] = church('New Church', '2026-05-10T09:00:00Z', { verified: undefined }); delete DB['churches/new-church-ij34'].verified;
+    DB['churches/word-church-kl56'] = church('Word Church', '2026-05-10T09:00:00Z', { verified: 'true' });
+    DB['reports/new-church-ij34'] = report({ members_on_app: 97531, modules_enabled: ['library'], country: 'Kenya' });
+    DB['reports/word-church-kl56'] = report({ members_on_app: 86420 });
+    DB['counts/new-church-ij34'] = { church: 'New Church', setup_status: 'live' };   // from when every church was counted
+    r = await runRobot();
+    ok(!r.err && /Confirmed churches: 2\n/.test(r.stdout) && !DB['counts/new-church-ij34'] && !DB['counts/word-church-kl56'] && DB['counts/grace-church-ab12'], 'a registration that is not confirmed gets no row, and a row it had is removed');
+    ok(DB['monthly/2026-11'].churches_live === 1 && DB['monthly/2026-11'].members_on_app === 40 && !DB['modules/library'], '… and it is in no total and no part of the app');
+    DB['churches/grace-church-ab12'].verified = false; r = await runRobot();
+    ok(!r.err && !DB['counts/grace-church-ab12'] && DB['monthly/2026-11'].churches_live === 0, 'when the owner takes the tick away, its row goes at the next run');
+
+    console.log('One record that fails does not stop the rest');
+    reset(); ODD = true;
+    FAIL = { 'counts/grace-church-ab12': {}, 'counts/gone-church-ef56': { code: 503, status: 'UNAVAILABLE' }, 'modules/people': {} };
+    r = await runRobot();
+    ok(r.err && r.err.code === 1, 'the run ends red (exit code 1)');
+    ok(DB['counts/hope-church-cd34'] && !DB['counts/grace-church-ab12'] && DB['monthly/2026-11'].churches_live === 1 && DB['modules/rosters'] && !DB['modules/old-part'], 'the other churches’ rows, this month and the other parts are still written, and old rows still removed');
+    ok(/Prayer circle: no cards approved yet/.test(r.stdout), '… and the prayer circle still has its run');
+    ok(/Failures: 4 \(/.test(r.stdout) && /HTTP 400 INVALID_ARGUMENT/.test(r.stdout) && /HTTP 503 UNAVAILABLE/.test(r.stdout) && /a record whose name cannot be read/.test(r.stdout), 'the log counts the failures: Google’s number and status word');
+    ok(!/Invalid value|@|Grace|Hope|Durban|grace-church|hope-church|gone-church|2026-|fields|120|E0%A4/.test(r.stdout), '… and never its message, which can repeat what was being written');
+    FAIL = {}; ODD = false; r = await runRobot();
+    ok(!r.err && DB['counts/grace-church-ab12'] && DB['modules/people'], 'the next run writes what was missing');
+
+    console.log('Without the list of the app’s own parts');
+    const os = require('os'), fs = require('fs'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-robot-'));
+    const without = async (what) => {   // the robot is started with js/access.js replaced
+      const f = path.join(dir, 'pre.js');
+      fs.writeFileSync(f, "const M = require('module'), load = M._load; M._load = function (p) { if (/js\\/access\\.js$/.test(p)) { " + what + " } return load.apply(this, arguments); };");
+      return runRobot({ NODE_OPTIONS: '--require ' + f });
+    };
+    for (const [name, what] of [['it cannot be loaded', "throw new Error('no such file');"], ['it is empty', 'return { APPS: [], PARTS: [] };']]) {
+      reset(); r = await without(what);
+      ok(r.err && r.err.code === 1 && /no parts were counted/.test(r.stdout) && !DB['modules/people'] && DB['counts/grace-church-ab12'] && DB['monthly/2026-11'], name + ': no parts are counted, the log says so and the run ends red; the churches’ rows are still written');
+      ok(!!DB['modules/old-part'], '… and the rows of the last good run stay as they are');
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+
     console.log('The prayer circle: a run against the office');
     reset(); calls.length = 0;
     r = await runRobot();
     ok(!r.err && /no cards approved yet/.test(r.stdout) && !calls.some(c => /\/(cards|turns|rounds)/.test(c.path)) && !Object.keys(DB).some(k => /^(turns|rounds)\//.test(k)), 'while nothing is approved it does nothing – it does not even read the cards');
     const seedCircle = () => {
+      Object.keys(PIDS).forEach(k => { DB['churches/' + PIDS[k]] = church(NAMES[k], '2026-05-10T09:00:00Z'); });
       ['a', 'b', 'c'].forEach(k => { DB['cards/' + PIDS[k]] = sentDoc(k); DB['approved/' + PIDS[k]] = apprDoc(k); });
       DB['cards/' + PIDS.d] = sentDoc('d', { card: pcard('d', { discreet: true, title: '', place: '' }), photo: '' });
       DB['approved/' + PIDS.d] = apprDoc('d', { card: pcard('d', { discreet: true, title: 'Quiet Church' }) });   // even if a name slipped into an approved hidden card
@@ -217,6 +284,23 @@ srv.listen(0, '127.0.0.1', async () => {
     r = await runRobot({ TODAY: '2026-12-01' });
     ok(!DB['turns/' + KEYS.e], 'when a church’s card is removed from the office, the record it fetched goes too');
 
+    console.log('The prayer circle: failures, and churches that are not confirmed');
+    reset(); seedCircle();
+    FAIL = { ['rounds/' + PIDS.a]: {}, ['turns/' + KEYS.b]: { code: 503, status: 'UNAVAILABLE' }, 'counts/grace-church-ab12': {} };
+    r = await runRobot(); tn = turnsNow();
+    ok(r.err && r.err.code === 1 && Object.keys(tn).sort().join() === [KEYS.c, KEYS.d, KEYS.e].join(), 'a church whose true record could not be read or written gets no new record this run; the others do, and the run ends red');
+    ok(/Prayer circle: records written: 3/.test(r.stdout) && ![].concat(Object.values(PIDS), Object.values(NAMES), Object.values(CIDS), Object.values(KEYS), ['Rain for', 'Durban', 'Invalid value']).some(x => r.stdout.includes(x)), 'the log says how much was done and never what was in it');
+    FAIL = {}; r = await runRobot(); tn = turnsNow();
+    ok(!r.err && Object.keys(tn).length === 5, 'the next run gives every church its record');
+    DB['churches/' + PIDS.b].verified = false; r = await runRobot(); tn = turnsNow();
+    ok(!r.err && !tn[KEYS.b] && Object.keys(tn).length === 4 && !JSON.stringify(tn).includes(CIDS.b), 'a church no longer confirmed: its record goes, and its card leaves every other church’s');
+    Object.values(PIDS).forEach(id => { DB['churches/' + id].verified = false; }); r = await runRobot();
+    ok(!r.err && !Object.keys(turnsNow()).length, '… and with nobody confirmed no record is left');
+    // The write that fails when the round could be read
+    reset(); seedCircle(); onlyWrites = true; FAIL = { ['rounds/' + PIDS.a]: {} };
+    r = await runRobot(); tn = turnsNow(); onlyWrites = false;
+    ok(r.err && !tn[KEYS.a] && Object.keys(tn).length === 4 && !DB['rounds/' + PIDS.a], 'its true record refused only when written: still no new record for that church');
+
     console.log('When something is wrong');
     r = await runRobot({ OFFICE_KEY: '' });
     ok(r.err && /OFFICE_KEY is missing/.test(r.stdout), 'no key → says so plainly');
@@ -225,6 +309,8 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(r.err && /couldn’t sign in to the office/.test(r.stdout) && !/PRIVATE KEY|robot@/.test(r.stdout), 'a wrong key → a plain message, and the key is never printed');
     const said = R.hide('Document "projects/office-1/databases/(default)/documents/turns/' + 'k'.repeat(32) + '" is too large; projects/office-1/databases/(default)/documents/rounds/grace-church-ab12 (amy@example.com)');
     ok(!/k{32}|grace-church|office-1|amy@/.test(said) && /documents\/<record>/.test(said), 'an error from the office never puts a church’s key, project id or an address in the log');
+    ok(R.why(Object.assign(new Error('Grace Church is wrong'), { status: 400, word: 'INVALID_ARGUMENT' })) === 'HTTP 400 INVALID_ARGUMENT' && R.why(Object.assign(new Error('x'), { status: 500, word: 'Grace Church' })) === 'HTTP 500'
+      && !/Grace/.test(R.why(new TypeError('cannot read Grace Church'))), 'an error is its number and Google’s status word, never a message');
   } finally {
     srv.close();
     console.log(fails ? '\n' + fails + ' FAILED' : '\nAll office robot tests passed');

@@ -164,6 +164,8 @@ console.log('clean: what may leave the office');
   ok(shown.where.lat === -29.86 && shown.where.lng === 31.02, 'the map spot is rounded to two decimals (about 1 km)');
   ok(shown.points.length === 2 && shown.title === 'Grace Church' && shown.photo === photo, 'at most two prayer points; text tidied; a real photo kept');
   ok(JSON.stringify(Object.keys(shown)) === JSON.stringify(['id', 'discreet', 'title', 'place', 'region', 'where', 'photo', 'points', 'needsHelp']), 'exactly the fields the screens draw – nothing else gets through');
+  const DOVE = '\u{1F54A}', long = C.clean({ discreet: false, title: 'a'.repeat(119) + DOVE, place: 'b'.repeat(118) + DOVE, points: ['c'.repeat(159) + DOVE + 'd'] }, '', cid(1));
+  ok(long.title === 'a'.repeat(119) && long.points[0] === 'c'.repeat(159) && long.place === 'b'.repeat(118) + DOVE && JSON.stringify(long).isWellFormed(), 'long text is cut by whole characters: an emoji is kept or left out, never cut in two');
   ok(C.clean({ discreet: false, points: ['x'] }, 'javascript:alert(1)', cid(1)).photo === '' && C.clean({ discreet: false, points: ['x'] }, 'data:image/png;base64,' + 'A'.repeat(60001), cid(1)).photo === '', 'something that is not a photo, or a photo over 60,000 characters, is dropped');
   ok(C.clean({ discreet: false, where: { lat: 200, lng: 'x' }, points: ['x'] }, '', cid(1)).where === null, 'a map spot that is not a real place is dropped');
   ok(C.clean({ points: ['x'] }, '', PID) === null && C.clean({ points: ['x'] }, '', '') === null, 'no card without a proper circle id (a project id is refused)');

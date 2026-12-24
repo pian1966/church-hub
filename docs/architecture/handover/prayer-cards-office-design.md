@@ -472,6 +472,9 @@ cards['2026-08-03'].review = { at: '2026-12-02', by: '<person id>',
   settings) and sends one email on the 1st and one on the 15th if still unanswered – its public log counts only.
 - **If the writer has left** (marked as left, or no longer has access): the note goes to the church leader instead – suggested:
   the Senior Pastor (`settings.seniorPastorId`), and if none, the Administrators (question Q2).
+- **Designed in full on 24 Dec 2026: `prayer-cards-thanks-design.md`, which replaces the outline below.** (It differs in one thing
+  that matters: `rounds` keeps only the last date a card was shown, which cannot say who prayed for a given request, so the robot
+  also keeps a weekly record.)
 - **Sharing an answer** (per answer, only when `share` is ticked, never with a person's name): a later office collection
 
 ```
@@ -558,8 +561,8 @@ leaves a key that the next try reuses, never two keys.
 | `prayer-cards-history-screens` | Claude Sonnet 5.5, medium | "Our past prayer cards" for Administrators and Pastors. |
 | `prayer-cards-review-data` | Claude Opus 5.5, medium | `Coffee.reviewDue`, the worked-out note in `js/notes.js`, the fallback person (built 23 Dec 2026; no email, see section 11). |
 | `prayer-cards-review-screens` | Claude Sonnet 5.5, medium | The thanksgiving page: answered / partly / still praying, the thank-you line, the share tick. |
-| `prayer-cards-thanks-design` | Claude Fable 5.2, medium | A short design for sharing answers through the office (section 11 is the outline), then Opus for its rules and robot. |
-| `prayer-cards-circle-list` | Claude Sonnet 5.5, medium (after an Architect note) | Optional: "All the churches in the circle", in pages. Left out of step 1 (decision D5). |
+| `prayer-cards-thanks-design` | Claude Fable 5.2, high | Done 24 Dec 2026: `prayer-cards-thanks-design.md` – sharing answers through the office, with the build prompts for its three steps (6a rules, robot and data: Opus; 6b the read: Fable; 6c screens: Sonnet). |
+| `prayer-cards-circle-list` | Claude Sonnet 5.5, medium (after an Architect note) | Optional: "All the churches in the circle", in pages. Left out of step 1 (decision D5). Looked at again on 24 Dec 2026 (`prayer-cards-thanks-design.md` section 13): not now. |
 | `register-church` (task 062) and `public-card` (011) | as their task files say | Still needed for licences. When built, the robot verifies registrations and the owner's check stops being the only proof. |
 
 ---

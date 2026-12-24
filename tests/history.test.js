@@ -111,6 +111,15 @@ console.log('Undo on this device');
   History.undoClear();
 }
 
+console.log('The Council’s list of certificates still to give has no Undo (membership-accepted)');
+{
+  const B = (extra) => Object.assign({ id: 'cc', name: 'Church Council', open: false, memberIds: ['p1'] }, extra), one = [{ personId: 'p9', name: 'Jason Naidoo', on: '2026-12-24' }];
+  const make = (a, b, c) => History.entry(c || 'leaderBodies', a, b, who, '2026-12-24 10:00');
+  ok(!History.mayUndo(make(B({ certs: one }), B()), true) && !History.mayUndo(make(B(), B({ certs: one })), true), 'a name added or taken off by the app: no Undo, for the church office either (it would put the name back)');
+  ok(History.mayUndo(make(B(), B({ name: 'Council' })), true) && History.mayUndo(make(B(), B({ memberIds: ['p1', 'p2'] })), true) && History.mayUndo(make(null, B()), true), 'a change somebody made to the group: Undo as before');
+  ok(History.mayUndo(make(B(), B({ certs: one }), 'groups'), true), '…and only on a leadership group');
+}
+
 console.log('A Service plan has no Undo, and an Undo of its service never touches it (order-undo)');
 {
   const V = (extra) => Object.assign({ id: 's1', date: '2031-01-05', time: '09:30', name: 'Morning service' }, extra);

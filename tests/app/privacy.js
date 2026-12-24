@@ -17,10 +17,13 @@ function places(data) {
     people: [{ id, firstName: WHO.first, lastName: WHO.last, preferredName: WHO.known, email: WHO.email, mobile: WHO.mobile, familyId: 'fz9', familyRole: 'adult', category: 'Church Partner', active: true, appRole: 'member', source: 'sample', createdAt: at,
       birthDate: '1980-05-05', maritalStatus: 'Married', address: { street: WHO.street, city: 'Howick', postcode: '3290' }, keyDates: [{ label: 'Baptism', date: '2001-01-01' }], staff: { category: 'Office Staff', start: '2020-01-01', workDays: '' } },
       // Someone else, whose own record names the person: theirs, not the person's
-      { id: 'pz8', firstName: 'Bheki', lastName: 'Example', email: 'bheki@example.com', mobile: '083 555 0100', familyId: 'fz8', familyRole: 'adult', category: 'Church Partner', active: true, appRole: 'member', source: 'sample', createdAt: at, spouseId: id, maritalStatus: 'Married' }],
+      { id: 'pz8', firstName: 'Bheki', lastName: 'Example', email: 'bheki@example.com', mobile: '083 555 0100', familyId: 'fz8', familyRole: 'adult', category: 'Church Partner', active: true, appRole: 'member', source: 'sample', createdAt: at, spouseId: id, maritalStatus: 'Married' },
+      // The child of someone else whom the person must not collect
+      { id: 'pz7', firstName: 'Sipho', lastName: 'Example', familyId: 'fz8', familyRole: 'child', category: 'Child', active: true, appRole: 'member', source: 'sample', createdAt: at }],
     families: [{ id: 'fz9', name: WHO.last + ' family', custom: false }, { id: 'fz8', name: 'Example family', custom: false, couples: ['pz8|' + id] }],
     consents: [{ id: 'cz1', personId: id, purpose: 'Church records', given: true, date: day(-90), method: 'Online form', recordedBy: 'Linda Pillay' },
-      { id: 'cz2', personId: 'p12', purpose: 'Photos', given: true, date: day(-90), method: 'Paper form', recordedBy: 'Linda Pillay', guardianId: id }],
+      { id: 'cz2', personId: 'p12', purpose: 'Photos', given: true, date: day(-90), method: 'Paper form', recordedBy: 'Linda Pillay', guardianId: id },
+      { id: 'cz4', personId: 'pz8', purpose: 'Church directory', given: true, date: day(-90), method: 'Online form', recordedBy: 'Linda Pillay' }],
     notes: [{ id: 'nz1', personId: id, text: 'A made-up pastoral note.', by: 'Thandi Mokoena', at: day(-9) }],
     officeNotes: [{ id: 'oz1', personId: id, text: 'A made-up office note.', by: 'Linda Pillay', at: day(-9) }],
     teams: [{ id: 'tz1', name: 'Made-up department', leaderIds: [id, 'p17'], rosteredBy: 'leaders' }],
@@ -32,7 +35,10 @@ function places(data) {
       { id: 'az2', serviceId: next.id, positionId: 'door', personId: id, status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: next.date.slice(0, 7), updatedBy: 'p01' },
       // Other people's places, with the person on the list of who could take them
       { id: 'az3', serviceId: past.id, positionId: 'door', personId: 'p15', status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: past.date.slice(0, 7), cover: ['p14', id], coverNames: ['Tim Jacobs', known] },
-      { id: 'az4', serviceId: next.id, positionId: 'tea', personId: 'p15', status: 'declined', state: 'published', source: 'manual', teamId: 'hosp', periodId: next.date.slice(0, 7), cover: ['p14', id], coverNames: ['Tim Jacobs', known] }],
+      { id: 'az4', serviceId: next.id, positionId: 'tea', personId: 'p15', status: 'declined', state: 'published', source: 'manual', teamId: 'hosp', periodId: next.date.slice(0, 7), cover: ['p14', id], coverNames: ['Tim Jacobs', known] },
+      // A reading they practised (js/order.js: the passage, then the end of the reader's record number): on a past place of theirs, and on one someone else took over
+      { id: 'az5', serviceId: past.id, positionId: 'read', personId: id, status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: past.date.slice(0, 7), practised: 'Luke 2:1-7 ~' + id },
+      { id: 'az6', serviceId: next.id, positionId: 'read', personId: 'p15', status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: next.date.slice(0, 7), practised: 'Luke 2:1-7 ~' + id }],
     groups: [{ id: 'gz1', name: 'Made-up serving group', kind: 'together', strength: 'must', memberIds: [id, 'p14', 'p15'], byId: id, byName: known, askedAt: at },
       { id: 'gz2', name: 'Made-up team', kind: 'lineup', teamId: 'welcome', memberIds: [id, 'p14'], seats: [{ p: 'door', id: id, n: 'Zazi T.' }, { p: 'door', id: 'p14', n: 'Tim J.' }], leaderId: id, times: [], every: 'monthly', order: 9 }],
     apart: [{ id: 'xz1', kind: 'apart', name: 'Made-up pair', memberIds: [id, 'p14'], note: '' }, { id: 'xz2', personId: id, otherId: 'p15', note: 'made up', createdAt: at }],
@@ -45,7 +51,7 @@ function places(data) {
     elvantoSync: [{ id: 'lz1', personId: id, name: known, start: day(-40), end: day(-38), want: 'Unavailable', have: '', haveNote: '', status: 'Done', note: '' }],
     robotStatus: 'when each robot last ran: no people',
     guardians: [{ id: 'guz1', childId: 'p12', adultId: id, relationship: 'Aunt', canConsent: false, primary: false, mayCollect: true, confirmed: true }],
-    noCollect: [{ id: 'ncz1', childId: 'p13', personId: id, name: '', note: 'made up' }],
+    noCollect: [{ id: 'ncz1', childId: 'pz7', personId: id, name: '', note: 'made up' }, { id: 'ncz2', childId: id, personId: 'p15', name: '', note: 'made up' }],
     serveOffers: [{ id: 'soz1', personId: id, positionId: 'tea', teamId: 'hosp', kind: 'join', frequency: 'monthly', note: '', status: 'waiting', createdAt: at }],
     serveStops: [{ id: 'stoppedz1', personId: id, positionId: 'tea', kind: 'stop', status: 'waiting', createdAt: at, updatedAt: at }],
     serveSwaps: [{ id: 'az2', fromId: id, fromName: known, toId: 'p14', toName: 'Tim Jacobs', serviceId: next.id, positionId: 'door', status: 'asked', turn: { id: 'az2', personId: id } },
@@ -71,7 +77,9 @@ function places(data) {
     msgGroups: [{ id: 'mgz', name: 'Made-up message group', leaderIds: [id], memberIds: [id, 'p14'], names: { [id]: known, p14: 'Tim Jacobs' } }],
     partnerApps: [{ id: 'paz1', personId: id, spouse: '', faith: 'made up', status: 'waiting', createdAt: at }],
     leaderBodies: [{ id: 'lbz', name: 'Made-up leaders', open: true, memberIds: [id, 'p03'], names: { [id]: known, p03: 'Pieter van Wyk' }, seats: { [id]: { role: 'Chair', roles: ['Chair'], from: '2024-01-01' }, p03: {} }, past: [] },
-      { id: 'lbz2', name: 'Made-up elders', open: true, memberIds: ['p03'], names: { p03: 'Pieter van Wyk' }, seats: { p03: {} }, past: [{ personId: id, name: known, role: 'Secretary', from: '2018-01-01', to: '2020-01-01' }] }],
+      { id: 'lbz2', name: 'Made-up elders', open: true, memberIds: ['p03'], names: { p03: 'Pieter van Wyk' }, seats: { p03: {} }, past: [{ personId: id, name: known, role: 'Secretary', from: '2018-01-01', to: '2020-01-01' }] },
+      // The Council's list of certificates of membership still to give (js/people/apply.js): they are not a member of it
+      { id: 'lbz3', name: 'Made-up Council', open: true, memberIds: ['p03'], names: { p03: 'Pieter van Wyk' }, seats: { p03: {} }, past: [], certs: [{ personId: id, name: known, on: day(-4) }, { personId: 'p14', name: 'Tim Jacobs', on: day(-3) }] }],
     archive: [{ id: 'arz1', title: 'Contract of ' + known, cat: 'contracts', date: day(-400), note: '', access: 'private', bodyId: '', aboutId: id, aboutName: known, shownTo: id, link: '', by: 'Linda Pillay' }],
     books: 'the items: a donor’s name is typed text, no person is chosen',
     loans: [{ id: 'lnz1', bookId: 'bk1', title: 'Made-up book', personId: id, name: known, mobile: WHO.mobile, visitor: false, out: day(-10), due: day(11), back: '', reminded: '' },
@@ -121,7 +129,8 @@ function beside(data) {
   data.leave.requests.push({ id: 'LZ1', staffId: WHO.id, type: 'ANN', start: day(-40), end: day(-38), half: 'None', status: 'Approved', reason: 'Made-up reason', requestedOn: day(-60), decidedBy: 'Linda Pillay', decidedOn: day(-59) },
     { id: 'LZ2', staffId: WHO.id, type: 'ANN', start: day(40), end: day(42), half: 'None', status: 'Approved', reason: 'Made-up reason', requestedOn: day(-6), decidedBy: 'Linda Pillay', decidedOn: day(-5) });
   data.leave.adjustments.push({ id: 'LA1', staffId: WHO.id, type: 'ANN', year: +day(0).slice(0, 4), days: 1, reason: 'Made up' });
-  Object.assign(data.settings, { librarianIds: ['p05', WHO.id], seeOthers: { member: [], rosters: ['address'], kids: [] } });
+  Object.assign(data.settings, { librarianIds: ['p05', WHO.id], seeOthers: { member: ['spouse'], rosters: ['address', 'spouse'], kids: [] } });
+  data.settings.keepers = Object.assign({}, data.settings.keepers, { order: [WHO.id] });   // a service planner
   Object.assign(data.settings.modules, { library: true, care: true, life: true, leaders: true, petty: true, visits: true, archive: true });
 }
 /** The same records as the live database keeps them (js/store.js: a person is several documents; notes one document each person). */
@@ -147,6 +156,8 @@ function liveDocs(ctx, data) {
   lv.adjustments.forEach(r => { out['leaveAdjustments/' + r.id] = strip(r); });
   // Kept only in the live database
   const nm = { firstName: WHO.first, lastName: WHO.last, preferredName: WHO.known };
+  // The husband's own entries carry the person's name as text (where the church lets people see each other's spouse)
+  Object.assign(out, { 'directory/pz8': { firstName: 'Bheki', lastName: 'Example', preferredName: '', shareSpouse: WHO.known + ' ' + WHO.last }, 'contacts/pz8': { shareSpouse: WHO.known + ' ' + WHO.last } });
   Object.assign(out, { ['directory/' + WHO.id]: Object.assign({ birthDay: '05-05' }, nm), ['names/' + WHO.id]: nm, ['contacts/' + WHO.id]: { shareAddress: WHO.street }, ['photos/' + WHO.id]: { data: 'data:image/jpeg;base64,AAAA' },
     ['idNumbers/' + WHO.id]: { value: 'made up' }, ['medical/' + WHO.id]: { notes: 'made up' }, ['remindTo/' + WHO.id]: { email: WHO.email }, 'turnReminders/trz1': { personId: WHO.id, kind: 'first', at },
     'consents/cz3': { personId: WHO.id, purpose: 'Church directory', given: true, date: day(-90), method: 'Online form', recordedBy: 'Linda Pillay' }, 'books/bk1': { title: 'Made-up book', copies: 3, out: 1 },
@@ -158,10 +169,11 @@ function liveDocs(ctx, data) {
  * The same list is the table in docs/POPIA.md ("A request to be deleted: what goes and what stays"): change them together. */
 const STAYS = {
   'people/pz9': 'id', 'details/pz9': 'id',                                        // "Deleted person"; for staff the category and start date
-  'assignments/az1': 'id', 'crews/PAST': 'id', 'services/PAST': 'id',                            // past rosters
+  'assignments/az1': 'id', 'assignments/az5': 'id', 'crews/PAST': 'id', 'services/PAST': 'id',                            // past rosters
   'leaveRequests/LZ1': 'id', 'leaveRequests/LZ2': 'id', 'leaveAdjustments/LA1': 'id', 'away/LZ1': 'id', 'away/LZ2': 'id', 'elvantoSync/lz1': 'id', 'leaveCheck/open': 'id',   // leave
   'loans/lnz1': 'id', 'loans/lnz2': 'id', 'libraryStats/ratings': 'id',
   'eventSignups/evz1_pz9': 'id', 'eventSignups/evz2_pz9': 'id', 'events/evz1': 'id', 'studies/syz1': 'id', 'awayAsks/aaz2': 'id',
+  'noCollect/ncz1': 'NAME',                                                       // someone else's child whom they must not collect: Children's ministry removes it
   'dsr/dz1': 'id', 'audit': 'NAME', 'archive/arz1': 'NAME', 'pettyNames/pz9': 'NAME', 'pettyEntries/pez1': 'id', 'pettyMonths/ptz1_2020-01': 'id', 'pettyTins/ptz1': 'id',
   'consents/cz2': 'id', 'people/pz8': 'id', 'details/pz8': 'id', 'families/fz8': 'id',   // someone else's own record
   'settings': 'id',                                                               // a job they held (Settings), until someone else is chosen
@@ -222,6 +234,8 @@ module.exports = async function (ctx) {
     check(groups.every(k => now[k] && now[k].memberIds.length === was[k].memberIds.length - 1 && !JSON.stringify(now[k]).includes(WHO.id)), where + ': out of the Care Group, Midweek Group, leadership, message and church group – the others stay in');
     check(!Object.keys(now).some(k => /share/.test(k) && k.includes(WHO.id)), where + ': their card in each group (what they shared) goes');
     check(g('leaderBodies/lbz2').past.length === 0 && g('leaderBodies/lbz2').memberIds.length === 1, where + ': … and the line “served before” on a leadership group');
+    check(JSON.stringify((g('leaderBodies/lbz3').certs || []).map(x => x.personId)) === '["p14"]' && g('leaderBodies/lbz3').memberIds.length === 1, where + ': … and off the Council’s list of certificates still to give');
+    check(now['assignments/az5'] && now['assignments/az6'] && !g('assignments/az5').practised && !g('assignments/az6').practised && g('assignments/az6').personId === 'p15', where + ': the reading they practised goes, from their past place and from one someone else took over');
     check(!now['assignments/az2'] && !(g('crews/' + next).people || []).includes(WHO.id) && now['assignments/az3'], where + ': their coming places on the roster go, past ones stay');
     check(JSON.stringify([g('assignments/az3').cover, g('assignments/az3').coverNames, g('assignments/az3').personId]) === '[["p14"],["Tim Jacobs"],"p15"]', where + ': no longer on the list of who could take someone’s place');
     check(JSON.stringify([g('serveSwaps/az4').chain, g('serveSwaps/az4').asked, g('serveSwaps/az4').status]) === '[["p14","p16"],["p14"],"asked"]', where + ': … nor in line to be asked next; the ask itself goes on');
@@ -232,6 +246,8 @@ module.exports = async function (ctx) {
     check(JSON.stringify(g('eventSignups/evz2_pz9').names) === '["Deleted person"]' && g('events/evz1').byName === 'Deleted person' && g('events/evz1').status === 'live', where + ': a past sign-up and an event they put up stay, without the name');
     check(!now['board/bnz1'] && !now['market/mkz1'] && !now['marketPhotos/mkz1'] && now['board/bnz2'], where + ': their own notice and listing go, with its photos; someone else’s stays');
     check([g('loans/lnz1'), g('loans/lnz2')].every(l => l.name === 'Deleted person' && !l.mobile && l.bookId) && g('loans/lnz1').back === '', where + ': library loans stay, without the name or number');
+    const nc = Object.assign({}, g('noCollect/ncz1')); ['id', 'createdAt', 'updatedAt', '_at'].forEach(k => delete nc[k]);
+    check(JSON.stringify(Object.keys(nc).sort().map(k => [k, nc[k]])) === '[["childId","pz7"],["name","Zazi Testperson"],["note","made up"],["personId",""]]' && !now['noCollect/ncz2'], where + ': the instruction that they must not collect someone else’s child stays, with the name and nothing else of theirs; one about themselves goes');
     check(!now['families/fz9'] && now['families/fz8'], where + ': a household nobody else was in goes');
     return left;
   }
@@ -266,6 +282,12 @@ module.exports = async function (ctx) {
   const touched = Object.keys(was).filter(k => !/^messages\//.test(k) && JSON.stringify(looked[k]) !== JSON.stringify(was[k]));
   check(!touched.length, 'View as: a deletion saves nothing' + (touched.length ? ' – changed: ' + touched.join(', ') : ''));
 
+  // Only an Administrator: a Pastor with the Privacy tick sees one plain line where the button was, and nothing starts the deletion for them
+  const only = /Only an Administrator can delete their information/;
+  await page.evaluate(() => { Store.preview('pastor'); Hub.render(); });
+  await page.goto(BASE + '?demo#/privacy/requests'); await page.waitForTimeout(200);
+  check(!(await page.$('[data-act="privacy:erase"]')), 'View as a Pastor: no button to delete'); await page.evaluate(() => { Store.preview('admin'); Hub.render(); });
+
   // What to think of first, and at 390px in three languages: the warnings, then the window afterwards
   await page.setViewportSize({ width: 390, height: 844 });
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= 390 && Array.from(document.querySelectorAll('#modal *')).every(e => e.getBoundingClientRect().right <= 391));
@@ -281,15 +303,53 @@ module.exports = async function (ctx) {
   await page.click('[data-act="privacy:erase"][data-id="pz9"]'); await page.click('[data-act="privacy:erase"][data-id="pz9"]');
   await page.waitForSelector('#pv-hand');
   const hand = await page.textContent('#modal');
-  check(/Authentication → Users/.test(hand) && hand.includes(WHO.email) && /Destroy paper copies/.test(hand) && !/Ask a keeper|event organiser/.test(hand), 'after: the window lists what is still to do by hand, with the address of the sign-in account');
+  check(/Authentication → Users/.test(hand) && hand.includes(WHO.email) && /Destroy paper copies/.test(hand) && /Their information has been deleted from/.test(hand) && !(await page.$('#modal [data-act="privacy:erase"]')) && !/Ask a keeper|event organiser/.test(hand), 'after: the window lists what is still to do by hand, with the address of the sign-in account');
+  check(/Messages they sent keep their name for now/.test(hand) && /for the job they had: ([^.]*, )?Librarian\./.test(hand) && (/Service planner/.test(hand) || !(await page.evaluate(() => !!Access.JOBS.planners))) && /must not collect a child stays, with their name/.test(hand), '… that messages keep the name, that the Library needs a new librarian, and that the instruction about a child stays');
+  check(/switched off, so they were not looked at: (?!.*Midweek Groups)/.test(hand) === (await page.evaluate(() => ['board', 'market', 'events'].some(x => Store.settings().modules[x] !== true))), '… and a part of the app that is switched off, only when one is');
   check(await fits(), '… and fits a phone (en)'); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/privacy-after.png' });
-  check(!(await page.$('main [data-act="privacy:erase"][data-id="pz9"]')) && !/Employment records/.test(await page.textContent('main')) && !!(await page.$('main [data-act="privacy:done"][data-id="dz1"]')), '… and the request only asks to be marked as done');
+  check((await page.textContent('main [data-act="privacy:erase"][data-id="pz9"]')) === 'Run the deletion again' && !/Employment records/.test(await page.textContent('main')) && !!(await page.$('main [data-act="privacy:done"][data-id="dz1"]')), '… and the request, while it is open, offers to run the deletion again or to be marked as done');
   await page.waitForTimeout(3000);
   check(await page.evaluate(() => { const b = document.getElementById('undo-bar'); return !History_peek() && (!b || b.hidden); function History_peek() { return (0, eval)('History').undoPeek(); } }), 'the deletion can’t be undone, and no Undo is offered');
   const now = flat(await read()); judge('demo', was, now, past, next, DEMO);
   check(!Object.keys(now).some(k => /^history\//.test(k) && now[k].c === 'people' && now[k].rid === WHO.id), 'no earlier version of their own record is kept – not even the one the deletion itself makes');
   check(!now['bookReviews/pz9~bk1'], 'someone who asked to be deleted: their library review goes');
   check(Object.keys(now).some(k => /^audit\//.test(k) && /^Deleted the personal information of/.test(now[k].action)), 'the deletion is in the audit log');
+
+  // Run again on a finished deletion: nothing of anyone else goes, nothing changes but the line in the audit log
+  const again = async () => { await page.click('main [data-act="privacy:erase"][data-id="pz9"]'); await page.click('main [data-act="privacy:erase"][data-id="pz9"]'); await page.waitForSelector('#pv-hand'); };
+  const bare = d => { const o = {}; Object.keys(d).forEach(k => { if (!/^(audit|messages|settings)\//.test(k)) o[k] = JSON.stringify(Object.assign({}, d[k], { updatedAt: 0, _at: 0 })); }); return o; };
+  const differ = (a, b) => Object.keys(Object.assign({}, a, b)).filter(k => a[k] !== b[k]);
+  await enter('privacy/requests'); const done1 = bare(flat(await read()));
+  await again(); const twice = flat(await read()), moved2 = differ(done1, bare(twice));
+  check(!moved2.length, 'run again on a finished deletion: nothing else goes or changes' + (moved2.length ? ' – ' + moved2.join(', ') : ''));
+  check(Object.keys(twice).filter(k => /^audit\//.test(k) && /^Deleted the personal information of/.test(twice[k].action)).length === 1, '… and the audit log says it was run again, not that someone else was deleted');
+  await page.evaluate(() => { Store.settings().modules.market = false; Store.settings().modules.life = false; const d = Store.get('dsr', 'dz1'); d.status = 'Done'; });
+  await page.evaluate(() => Hub.closeModal()); await again();
+  check(/not looked at: ([^.]*, )?Marketplace, ([^.]*, )?Midweek Groups\./.test(await page.textContent('#modal')), 'parts that are switched off are named');
+  await page.evaluate(() => { Hub.closeModal(); Store.put('dsr', Object.assign({}, Store.get('dsr', 'dz1'), { status: 'Done' })); Hub.render(); });
+  check(!(await page.$('main [data-act="privacy:erase"][data-id="pz9"]')), 'once the request is done, the deletion is not offered again');
+
+  // Stopped half-way: the window names what was left, and the same request finishes it – the household too
+  await enter('privacy/requests', data); errs.length = 0;
+  await page.evaluate(() => { window.__put = Store.put; window.__remove = Store.remove;
+    Store.put = function (c) { if (c === 'careGroups' || c === 'loans' || c === 'leaderBodies' || c === 'msgGroups') throw new Error('made-up stop'); return window.__put.apply(Store, arguments); };
+    Store.remove = function (c) { if (c === 'families') throw new Error('made-up stop'); return window.__remove.apply(Store, arguments); }; });
+  await again(); let stop = await page.textContent('#modal');
+  check(/Not everything could be deleted/.test(stop) && !/Their information has been deleted/.test(stop) && /still be named in: Households, Groups, Library\. Run the deletion again/.test(stop) && !/personal information has been deleted/.test(await page.textContent('#toast')), 'stopped half-way: the window says so and names what was left');
+  check(await page.$eval('#pv-hand li', x => /Something stopped/.test(x.textContent)) && !!(await page.$('#modal [data-act="privacy:erase"]')) && await fits(), '… first in the list, with the button to run it again, and fits a phone');
+  for (const lang of ['xh', 'st', 'en']) {
+    await page.evaluate(l => new Promise(r => { const f = () => { Hub.closeModal(); Hub.render(); setTimeout(r, 300); }; const x = I18n.set(l); if (x && x.then) x.then(f, f); else f(); }), lang);
+    await again(); check(await fits() && (lang === 'en') === /Not everything could be deleted/.test(await page.textContent('#modal')), '… in the reader’s language (' + lang + ')');
+    if (process.env.SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOTS + '/privacy-stopped-' + lang + '.png' }); }
+  }
+  const half = flat(await read());
+  check(half['people/pz9'].firstName === 'Deleted' && !!half['families/fz9'] && !half['board/bnz1'] && !half['consents/cz1'], '… and the other parts were finished all the same');
+  await page.evaluate(() => { Store.put = window.__put; Store.remove = window.__remove; window.__put('families', { id: 'fz7', name: 'Empty family', custom: false }); });
+  await page.click('#modal [data-act="privacy:erase"]'); await page.click('#modal [data-act="privacy:erase"]'); await page.waitForTimeout(300);
+  check(/Their information has been deleted from/.test(await page.textContent('#modal')), 'run again from the window: now everything is done, and it says so');
+  await page.waitForTimeout(2800); const now3 = flat(await read()); judge('run again', was, now3, past, next, DEMO);
+  check(!!now3['families/fz7'], 'run again: an empty household that was never theirs stays');
+  check(!errs.filter(e => !/deletion|made-up stop/.test(e)).length, 'no other errors after a stop'); errs.length = 0;
 
   // From the Bin (PrivacyErase): the same, only their review stays, without the name
   await enter('people/bin', Object.assign(JSON.parse(JSON.stringify(data)), { people: data.people.map(p => p.id === WHO.id ? Object.assign({}, p, { active: false, binnedAt: day(-1) }) : p) }));
@@ -307,17 +367,36 @@ module.exports = async function (ctx) {
   const askDelete = async () => { await s.go('privacy/requests'); await s.page.click('[data-act="privacy:erase"][data-id="pz9"]'); await s.page.click('[data-act="privacy:erase"][data-id="pz9"]'); await s.page.waitForSelector('#pv-hand'); await s.atRest(); };
   const before = JSON.parse(JSON.stringify(await s.docsNow())); await askDelete();
   let docs = await s.docsNow(); judge('live', before, docs, past, next, {});
+  check(before['directory/pz8'].shareSpouse && docs['directory/pz8'] && docs['directory/pz8'].firstName === 'Bheki' && !docs['directory/pz8'].shareSpouse && !docs['contacts/pz8'], 'live: the husband’s directory entry and contacts lose the name at once; the rest of his entry stays');
   const private_ = ['directory', 'names', 'pickNames', 'contacts', 'photos', 'idNumbers', 'medical', 'notes', 'officeNotes', 'remindPrefs', 'remindTo', 'appUse', 'care', 'careIll', 'careDue', 'careTeam'].map(c => c + '/pz9').concat(['turnReminders/trz1', 'roles/' + WHO.email, 'bookReviews/pz9~bk1']);
   check(private_.every(k => before[k] && !docs[k]), 'live: the directory, photo, ID number, notes, care entry, reminders, review and sign-in go' + private_.filter(k => !before[k] || docs[k]).map(k => ' – ' + k).join(''));
   check(!Object.keys(docs).some(k => /^history\//.test(k) && docs[k].c === 'people' && docs[k].rid === WHO.id), 'live: no earlier version of their own record is kept');
   await finishQuiet(s, 'live', /^delete careIll\/pz9 \(deletion request\)$/);   // as in finish(): taken out without reading, and there was nothing left
 
+  // A Pastor who is not an Administrator, with every tick: the line instead of the button, on both pages, and the action itself refuses
+  const seedP = JSON.parse(JSON.stringify(seed)), ticks = ['settings', 'access', 'people', 'idnumbers', 'leave', 'rosters', 'privacy', 'import', 'words'];
+  seedP['settings/church'].pastorCan = ticks; Object.keys(seedP).filter(k => /^roles\//.test(k) && seedP[k].role === 'pastor').forEach(k => { seedP[k].can = ticks.slice().sort(); });
+  seedP['people/p10'].active = false;
+  s = await session('thandi.mokoena@example.com', seedP); await s.atRest(); await s.go('privacy/requests');
+  check(await s.page.evaluate(() => Hub.can('privacy.manage')) && only.test(await s.text()) && !(await s.page.$('[data-act="privacy:erase"]')) && !!(await s.page.$('main [data-act="privacy:done"]')) && !!(await s.page.$('main [data-act="privacy:newreq"]')), 'a Pastor with the Privacy tick: logs and marks as done; an Administrator deletes, says one plain line');
+  await s.page.setViewportSize({ width: 390, height: 844 }); check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390), '… and it fits a phone');
+  await s.go('privacy/retention'); check(only.test(await s.text()) && !(await s.page.$('[data-act="privacy:erase"]')), '… the same under Retention');
+  const quiet = await s.docsNow();
+  await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'privacy:erase'; b.dataset.id = 'pz9'; b.id = 'made-up'; document.querySelector('main').appendChild(b); b.click(); b.click(); }); await s.atRest();
+  const left = await s.docsNow(); check(left['people/pz9'].firstName === WHO.first && JSON.stringify(left['consents/cz1']) === JSON.stringify(quiet['consents/cz1']) && !(await s.page.$('#pv-hand')), '… and the deletion can’t be started by any other road');
+  await finishQuiet(s, 'a Pastor');
+
   // Others keep the board, the Marketplace and events here, and a pastor holds the care entry: those stay, nothing is refused in silence, and the window says who must do it
   const seed2 = JSON.parse(JSON.stringify(seed)); Object.assign(seed2['settings/church'], { keepers: Object.assign({}, seed2['settings/church'].keepers, { board: ['p14'], market: ['p14'] }), organisers: { events: ['p14'] } });
   seed2['care/pz9'].hold = true;
-  s = await session('linda.pillay@example.com', seed2); await s.atRest(); await askDelete();
+  s = await session('linda.pillay@example.com', seed2); await s.atRest();
+  // … and the database refuses one change (a made-up refusal of the message group): the window, already open, names that too
+  await s.page.evaluate(() => { const f = firebase.firestore(), d = f.doc; f.doc = p => { const x = d(p); if (p === 'msgGroups/mgz') x.set = () => Promise.reject(Object.assign(new Error('made-up refusal'), { code: 'permission-denied' })); return x; }; });
+  await askDelete(); await s.page.waitForFunction(() => /still be named in: Groups/.test(document.getElementById('modal').textContent), null, { timeout: 20000 }).catch(() => {});
+  check(/still be named in: Groups\. Run the deletion again/.test(await s.page.textContent('#modal')) && s.errs.every(e => /save this/.test(e)), 'a change the database refuses is named in the open window'); s.errs.length = 0;
   docs = await s.docsNow(); const say = await s.page.textContent('#modal');
   check(/Ask a keeper to delete/.test(say) && /Ask an event organiser/.test(say) && /safeguarding/.test(say), 'where others are the keepers and organisers, the window says to ask them');
+  check(/Not everything could be deleted/.test(say) && !/Their information has been deleted from/.test(say), '… and never that everything is deleted');
   check(!!docs['care/pz9'] && !!docs['visits/vz1'] && !!docs['visitNotes/vz1'], 'what a pastor holds for safeguarding stays');
   check(!!docs['board/bnz1'] && docs['eventSignups/evz1_pz9'].people.includes(WHO.id) && docs['people/pz9'].firstName === 'Deleted', '… and their notice and sign-ups wait for those people, the rest is deleted');
   await finishQuiet(s, 'live, with other keepers', /^delete care(Ill)?\/pz9/);

@@ -19,6 +19,8 @@ Tap **Add person**. Fill in the boxes marked with a * (shaded, with a coloured e
 household, or **They live on their own (new household)** if they live on their own). Choose whether they're an adult or a **Child (under 18)** in
 the household. Only add what the church needs, and ask for their consent when you add them. Church & Trellis warns you as you
 type if a similar person is already there.
+After someone is added, their page asks **Add another person to this household?** Tap **Yes** and the surname, household and home address (with its latitude and longitude) are
+filled in for you; change any of them as needed. Email, mobile, birthday, consent and notes are never copied. Tap **Not now** to leave it.
 If an adult's email address or mobile number isn't known, tap **Not known** beside the box (on the same line as its name); tap **Add it** later to type it in.
 
 ## How do I change someone's details?
@@ -147,6 +149,18 @@ A household is who lives together. Choose it in **Edit details** (**Household**)
 both: **Also lives in another household**. The **Households** page lists them; a household is named after its adults unless
 you give it your own name. Couples are worked out from each household – confirm them under **Households → Couples to
 confirm**.
+
+## How do I show a household as Ann and Jack instead of Jack and Ann?
+For: Administrators, Pastors
+Also asked: Swap household names. Wrong order of names. Change who is named first. Rename a household.
+
+On **People**, tap **Households**, find the household and tap **Rename**. Under **Name after the adults**, tick **Swap the order** (it shows the new name) and tap **Save**. The name still follows the adults in the household. To give a household a name of its own, choose **Use this name** instead.
+
+## How do I add or change someone's photo?
+For: Everyone
+Also asked: Drag and drop a picture. Upload a photo. Profile picture.
+
+Open the person and tap **Add photo** or **Change photo**. On a computer you can also drag a picture from a folder onto their photo (the round picture at the top of their page). Administrators and Pastors can change anyone's photo, Children's ministry a child's, and adults their own.
 
 ## How do I find and merge duplicates?
 For: Administrators, Pastors

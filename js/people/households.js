@@ -21,6 +21,11 @@
   function notDup() { return P.notDup.apply(this, arguments); }
 
   /* ---------- families ---------- */
+  // A household whose names were swapped (families.swap, set in Rename household) is named the other way round everywhere
+  // Hub.familyName is used. Every other household is named by app.js as before.
+  var plainName = H.familyName;
+  function adultsName(f, swap) { return HS.adultsName(f.id, S.find('people', function (p) { return p.familyId === f.id; }), swap); }
+  H.familyName = function (f) { return (f && f.swap && !(f.custom && f.name) && adultsName(f, true)) || plainName(f); };
   var scrolledTo = '';   // the section already scrolled to, so a later change on the page doesn't pull you back up
   function renderFamilies(at) {
     if (at && scrolledTo !== at) { scrolledTo = at; setTimeout(function () { var e = document.getElementById(at); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); }
@@ -322,19 +327,24 @@
       },
     renamefam: function (el) {
         var f = S.get('families', el.dataset.id);
+        var one = adultsName(f, false), other = adultsName(f, true), now = f.swap ? other : one, turned = f.swap ? one : other;
         H.modal(H.dialogHead(T('Rename {name}', { name: H.familyName(f) })) + '<div class="dlg-body">' +
           '<label class="check"><input type="radio" name="rf-mode" value="auto"' + (f.custom ? '' : ' checked') + '><span><b>' + T('Name after the adults') + '</b> <span class="muted">' + T('(recommended, updates itself)') + '</span></span></label>' +
+          (one !== other ? '<label class="check" style="margin-left:28px"><input type="checkbox" id="rf-swap"><span>' + esc(T('Swap the order: {name}', { name: turned })) + '</span></label>' : '') +
           '<label class="check"><input type="radio" name="rf-mode" value="own"' + (f.custom ? ' checked' : '') + '><span><b>' + T('Use this name') + '</b></span></label>' +
           '<label class="field"><span class="sr">' + T('Household name') + '</span><input id="rf-name" value="' + esc(f.custom ? f.name : '') + '" placeholder="' + esc(T('e.g. The Jacobs household')) + '"></label></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="people:saverename" data-id="' + f.id + '">' + T('Save') + '</button></div>', T('Rename household'));
-        var inp = document.getElementById('rf-name');
+        var inp = document.getElementById('rf-name'), sw = document.getElementById('rf-swap');
+        if (sw) sw.addEventListener('change', function () { document.querySelector('input[name="rf-mode"][value="auto"]').checked = true; });
         inp.addEventListener('input', function () { document.querySelector('input[name="rf-mode"][value="own"]').checked = true; });
       },
     saverename: function (el) {
         var f = JSON.parse(JSON.stringify(S.get('families', el.dataset.id))), own = document.querySelector('input[name="rf-mode"]:checked').value === 'own', n = document.getElementById('rf-name').value.trim();
         if (own && !n) { H.toast(T('Type the name, or choose “Name after the adults”'), true); return; }
         if (own) { f.name = n; f.custom = true; } else { f.custom = false; }
-        S.put('families', f, 'Renamed a household: ' + (own ? n : 'named after its adults'));
+        var sw = document.getElementById('rf-swap');   // ticked = the other way round from how it showed when the window opened
+        if (sw && sw.checked) { if (f.swap) delete f.swap; else f.swap = true; }
+        S.put('families', f, 'Renamed a household: ' + (own ? n : 'named after its adults' + (f.swap ? ', names swapped' : '')));
         H.closeModal(); H.render(); H.toast(T('Saved – shown as {name}', { name: H.familyName(f) }));
       }
   });

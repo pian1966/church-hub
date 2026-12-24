@@ -156,5 +156,6 @@ I18n.rows([
     ['Rename household', 'Hernoem huishouding', 'Qamba kabusha ikhaya', 'Thiya ikhaya ngokutsha'],
     ['Probably married', 'Waarskynlik getroud', 'Mhlawumbe bashadile', 'Mhlawumbi batshatile'],
     ['Likely', 'Waarskynlik', 'Kungenzeka kakhulu', 'Kunokwenzeka kakhulu'],
-    ['Possible', 'Moontlik', 'Kungenzeka', 'Kunokwenzeka']
+    ['Possible', 'Moontlik', 'Kungenzeka', 'Kunokwenzeka'],
+    ['Swap the order: {name}', 'Ruil die volgorde om: {name}', 'Shintsha ukulandelana: {name}', 'Tshintsha ulandelelwano: {name}'] // needs a fluent speaker
 ]);

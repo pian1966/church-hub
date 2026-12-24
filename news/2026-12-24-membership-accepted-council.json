@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "archivist"
+  ],
+  "not": [
+    "admin",
+    "pastor"
+  ],
+  "app": "leaders",
+  "btn": [
+    "Leadership"
+  ],
+  "text": {
+    "en": "On the Council? You now get a message when someone applies to become a Church Partner, and <b>Leadership</b> shows who still has to receive a certificate.",
+    "af": "Op die Raad? Jy kry nou ’n boodskap wanneer iemand aansoek doen om ’n Kerkvennoot te word, en <b>Leierskap</b> wys wie nog ’n sertifikaat moet kry.",
+    "zu": "UseMkhandlwini? Manje uthola umlayezo uma othile efaka isicelo sokuba iLungu Lebandla, futhi <b>Ubuholi</b> bukhombisa ukuthi ubani osazothola isitifiketi.",
+    "xh": "UkwiBhunga? Ngoku ufumana umyalezo xa umntu efaka isicelo sokuba liLungu leBandla, kwaye <b>Ubunkokeli</b> bubonisa ukuba ngubani osaza kufumana isatifikethi.",
+    "st": "O Lekgotleng? Jwale o fumana molaetsa ha motho a etsa kopo ya ho ba Molekane wa Kereke, mme <b>Boetapele</b> bo bontsha hore na ke mang ya ntseng a tla fumana setifikeiti."
+  }
+}

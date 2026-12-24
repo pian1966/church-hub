@@ -216,6 +216,17 @@ Also asked: Bulk update. Change category for everyone.
 In **Advanced search**, tick people in the results and choose **Change selected…** (marital status, category, gender,
 Church Partner dates, or filling gaps). **Undo** puts everyone back.
 
+## How do I answer an application to become a Church Partner, and follow the certificate?
+For: Administrators, Pastors
+Also asked: Partnership application. Accept a new member. Print a membership certificate. Who still needs a certificate? Someone wants to stop their application.
+
+Open the application from your to-do list on Home, or under **People → Partnership applications**. Tap **Accept**, or **Not now** with a
+short reply (also when someone asks you to stop their application). The Council and the church secretary have already had a message with
+the person's name, never their answers. **Accept** tells the person and the Council.
+
+Then the certificate: tap **Print certificate** on the application, and **Certificate given** once the person has it. Until then your to-do
+list counts the new Church Partners still to receive theirs. People accepted before this was added are not counted.
+
 ## Someone has died. What do I do?
 For: Administrators, Pastors
 

@@ -377,10 +377,20 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
 - **Apply** (Me → Become a Church Partner, `#/people/apply`): adults who aren't Church Partners (nor have died). The church's
   form: about you (details from their record; ID number → `idNumbers`, given once by themselves), spouse, anniversary, children,
   since when; faith (yes/no and how they came to faith); other church; membership class, Bible study, questions, serving; the
-  declaration and Contact details (directory). Saved in `partnerApps` as `waiting`; they can withdraw it.
+  declaration and Contact details (directory). Saved in `partnerApps` as `waiting`. A waiting
+  application offers no Withdraw: the person asks the church office, which answers it with **Not now**.
 - **Review** (People → Partnership applications, `#/people/applications/<id>`, and a Home to-do): Administrators and Pastors.
   **Accept** (date approved, approved by, note) → category Church Partner, `partnerSince`, Contact details consent
   (`PeopleParts.partnerAgrees`). **Not now** sends a short reply. **Print** gives a clean copy (`#print-only`, the rest hidden).
+- **Told, and the certificate** (membership step 2; `js/people/apply.js` "telling the Council"): a moment after signing in and after any
+  change, an Administrator's or Pastor's app looks for applications sent in the last 7 days without `toldAt`. It saves `toldAt` first, waits
+  1.5 seconds and sends only when its own mark still stands (two phones at once: the last one written stands); the message's id
+  (`told_<application>`) lets the database refuse a second one. It is an ordinary message (kind `people`) to the members of every leadership
+  group with "council" in its name and to `settings.secretaryIds`, without Administrators, Pastors and the applicant. **Accept** marks
+  the application `certDue` and sends `yes_<application>` to the person and `cert_<application>` to the Council; **Certificate given** saves
+  `certOn` and `certBy`. Until then there is a Home to-do (`PeopleParts.certsDue`), and the Council's own record carries `certs`
+  (`[{ personId, name, on }]`, `syncCerts`), which Leadership shows to its members, Administrators and Pastors, as Council members can't
+  read applications. The list is put right by the same quiet look (e.g. after a deletion request). Only `certDue` applications count.
 - **The declaration** is the church's (Administrators, at the foot of the list): general wording or REACH South Africa's, or
   their own; `{church}` becomes the church's name. Settings: `partnerApp.declaration`.
 - **Documents to read**: an Administrator can mark an Archive document for the membership application. Store copies only

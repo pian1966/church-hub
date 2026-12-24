@@ -33,7 +33,10 @@ module.exports = async function (ctx) {
   check(docs['idNumbers/p10'] && docs['idNumbers/p10'].value === '9001015009086', '… the ID number is kept apart, where only Administrators can read it');
   const told = Object.keys(docs).filter(k => /^messages\//.test(k) && docs[k].about === 'partnerApp').map(k => docs[k]);
   check(told.length === 0, '… and nothing is written to Messages: the Office’s phones (Administrators and Pastors) work the note out from the application (one shape for notes, step 2b)');
-  check(/waiting for a Pastor/.test(await s.page.textContent('#me-apply')), 'their page now says it is waiting for a Pastor');
+  t = await s.page.textContent('#me-apply');
+  check(/Sent on .*\. To change or stop it, speak to the church office\./.test(t) && !/Withdraw/.test(t) && !(await s.page.$('#me-apply button')), 'their page now says when it was sent, and to speak to the church office to change or stop it – there is no Withdraw');
+  await s.go('people/apply');
+  check(/speak to the church office/.test(await s.text()) && !(await s.page.$('#app-form')), 'the form is not offered again while it waits');
   check((await s.denied()).length === 0, 'nothing refused by the security rules');
   await s.close();
   const after = JSON.parse(JSON.stringify(docs)), appId = key.split('/')[1];
@@ -120,12 +123,123 @@ module.exports = async function (ctx) {
   await s.go('people/p/p10');
   check(/Coming to the church since/.test(await s.text()) && /2025/.test(await s.page.textContent('.kv')), 'his page shows when he started coming to the church');
   await finish(s);
+  await toldAndCertificate(after, appId);
+
   // The form shows the changed declaration (Jason, as if not yet accepted)
   for (const k of Object.keys(seedForm)) if (k.startsWith('partnerApps/')) delete seedForm[k];
   seedForm['people/p10'].category = 'Attender';
   s = await session('jason.naidoo@example.com', seedForm); await s.go('people/apply'); await s.page.waitForSelector('#app-form');
   check(/I promise to take part in the life of /.test(await s.page.textContent('.decl')) && !(await s.page.$('#ap-loyal')), 'the form shows the changed declaration, and no declaration of loyalty when it is empty');
   await s.close();
+
+  /* Membership step 2: the Council and the church secretary are told, the person is told when accepted, and the certificate is followed */
+  async function toldAndCertificate(base, id) {
+    console.log('A new Church Partner: who is told, and the certificate:');
+    const path = 'partnerApps/' + id, copy = x => JSON.parse(JSON.stringify(x));
+    const notes = d => Object.keys(d).filter(k => /^messages\/(told|yes|cert)_/.test(k)).map(k => Object.assign({ key: k }, d[k]));
+    // Tim (p14, a plain member) and Linda (the Administrator) are on the Council; Clare (p15) is the church secretary
+    const c0 = copy(base), admin = c0['roles/linda.pillay@example.com'].personId, pastor = c0['roles/pieter.vanwyk@example.com'].personId;
+    c0['leaderBodies/cc'] = { name: 'Church Council', open: false, memberIds: ['p14', admin, pastor], names: { p14: 'Tim Jacobs' }, seats: {}, past: [] };
+    c0['settings/church'].modules = Object.assign({}, c0['settings/church'].modules, { leaders: true, messages: true });
+    c0['settings/church'].secretaryIds = ['p15'];
+    c0['partnerApps/old'] = Object.assign({}, c0[path], { personId: 'p14', status: 'accepted', approvedOn: '2025-02-01', createdAt: '2025-01-01 08:00' });   // accepted before certificates were followed
+    const until = async (x, has) => { let d; for (let i = 0; i < 60; i++) { d = await x.docsNow(); if (has(d)) break; await x.page.waitForTimeout(200); } return d; };
+
+    // Messages switched off: nothing is sent or marked
+    const off = copy(c0); off['settings/church'].modules.messages = false;
+    let x = await session('linda.pillay@example.com', off); await x.page.waitForTimeout(7000);
+    let d = await x.docsNow();
+    check(!d[path].toldAt && !notes(d).length, 'while Messages is switched off nobody is told, and the application is not marked');
+    await x.close();
+    // Sent more than 7 days ago: the Council is not told now
+    const late = copy(c0); late[path].createdAt = '2026-01-05 08:00';
+    x = await session('linda.pillay@example.com', late); await x.page.waitForTimeout(7000);
+    d = await x.docsNow(); check(!d[path].toldAt && !notes(d).length, 'an application sent more than 7 days ago is left alone');
+    await x.close();
+    // Two office phones at the same moment: this one marks it, the other one's mark lands last – so the other one tells them, not this one
+    x = await session('linda.pillay@example.com', copy(c0));
+    await until(x, y => y[path].toldAt);
+    await x.page.evaluate(p => { const f = firebase.firestore().doc(p); return f.get().then(q => f.set(Object.assign({}, q.data(), { toldAt: 'the other phone' }))); }, path);
+    await x.page.waitForTimeout(6000); d = await x.docsNow();
+    check(d[path].toldAt === 'the other phone' && !notes(d).length, 'two office phones at once: only the phone whose mark stands sends the message');
+    await x.close();
+
+    x = await session('linda.pillay@example.com', copy(c0));
+    d = await until(x, y => notes(y).length); await x.page.waitForTimeout(6000); d = await x.docsNow();
+    let n = notes(d);
+    check(n.length === 1 && n[0].kind === 'people' && n[0].to.slice().sort().join() === 'p14,p15' && !!d[path].toldAt, 'a new application: one message, to the Council and the church secretary; the Administrator and the Pastor on the Council are left out (they see the application itself)');
+    check(n.length === 1 && n[0].body === 'Jason Naidoo has applied to become a Church Partner. A Pastor will bring it to the Council.' && !/teenager|Welcome team|9001015009086/.test(JSON.stringify(n)), '… with the name only, never an answer from the form');
+    check(d[path].status === 'waiting' && /Grew up/.test(d[path].story), '… the application itself is as it was sent');
+    check((await x.denied()).length === 0, 'nothing refused by the security rules');
+    await x.close();
+    x = await session('pieter.vanwyk@example.com', copy(d)); await x.page.waitForTimeout(7000);
+    check(notes(await x.docsNow()).length === 1, 'another office phone opened afterwards sends nothing more');
+    // The Pastor accepts
+    await x.go('people/applications/' + id); await x.page.click('[data-act="people:appaccept"]'); await x.page.click('[data-act="people:appaccepted"]'); await x.settle();
+    d = await x.docsNow(); n = notes(d);
+    const yes = n.find(m => /yes_/.test(m.key)), cert = n.find(m => /cert_/.test(m.key)), today = d[path].approvedOn;
+    check(d[path].certDue === true && yes && yes.to.join() === 'p10' && /^You were accepted as a Church Partner on /.test(yes.body), 'Accept: Jason gets a message that he was accepted');
+    check(cert && cert.to.join() === 'p14' && /^Jason Naidoo was accepted on .*\. Their certificate is still to be given\.$/.test(cert.body), '… and the Council one that his certificate is still to be given (not the secretary, not the office)');
+    check(JSON.stringify(d['leaderBodies/cc'].certs) === JSON.stringify([{ personId: 'p10', name: 'Jason Naidoo', on: today }]) && d['leaderBodies/cc'].memberIds.length === 3, 'the Council’s record has the short list: a name and a date, nothing else');
+    await x.go('home'); check(/1 new Church Partner still to receive their certificate/.test(await x.text()), 'Home: “1 new Church Partner still to receive their certificate” (the one accepted long ago is not counted)');
+    await x.go('people/applications/' + id);
+    check(await x.page.isVisible('[data-act="people:certprint"]') && await x.page.isVisible('[data-act="people:certgiven"]'), 'the application offers Print certificate and Certificate given');
+    await x.page.evaluate(() => { window.__printed = ''; window.print = () => { window.__printed = document.getElementById('print-only').textContent; window.dispatchEvent(new Event('afterprint')); }; });
+    await x.page.click('[data-act="people:certprint"]'); await x.page.waitForFunction(() => window.__printed, null, { timeout: 4000 }).catch(() => {});
+    check(await x.page.evaluate(() => /Jason Naidoo/.test(window.__printed)), 'Print certificate prints his certificate');
+    await x.page.setViewportSize({ width: 390, height: 800 });
+    check(await x.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the application fits a phone (390px)');
+    await x.page.setViewportSize({ width: 1280, height: 900 });
+    check((await x.denied()).length === 0, 'a Pastor may save all of it: nothing refused by the security rules');
+    const accepted = copy(await x.docsNow());
+
+    // Jason's own page
+    let y = await session('jason.naidoo@example.com', copy(accepted)); await y.go('me'); await y.page.waitForSelector('#me-apply', { timeout: 5000 }).catch(() => {}); t = await y.text();
+    check(/You were accepted as a Church Partner on/.test(t) && /certificate of membership is still to be given to you/.test(t), 'his Me page: accepted, and his certificate is still to be given');
+    await y.page.setViewportSize({ width: 390, height: 800 });
+    check(await y.page.evaluate(() => { const b = document.querySelector('#me-apply').getBoundingClientRect(); return [...document.querySelectorAll('#me-apply *')].every(e => e.getBoundingClientRect().right <= b.right + 1); }), '… and it fits a phone (390px)');
+    await finish(y);
+    // Tim, a plain member on the Council, at phone width
+    y = await session('tim.jacobs@example.com', copy(accepted)); await y.page.setViewportSize({ width: 390, height: 800 }); await y.go('leaders'); await y.page.waitForSelector('#lb-certs', { timeout: 5000 }).catch(() => {});
+    t = (await y.page.textContent('#lb-certs').catch(() => '')) || '';
+    check(/Certificates still to give/.test(t) && /Jason Naidoo/.test(t) && /Accepted on/.test(t) && !(await y.page.$('#lb-certs a')), 'a Council member who is a plain member sees the card: the name and the date accepted');
+    check(await y.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth) , '… and it fits a phone (390px)');
+    const held = await y.page.evaluate(() => JSON.stringify(Store.list('partnerApps').filter(a => a.personId !== 'p14')));
+    await y.go('people/applications/' + id);
+    check(held === '[]' && /This is for Administrators and Pastors/.test(await y.text()) && !/Grew up/.test(await y.text()), '… and nothing of the form');
+    await y.go('messages'); await y.page.waitForTimeout(300);
+    check(/Jason Naidoo has applied to become a Church Partner/.test(await y.text()) && /Their certificate is still to be given/.test(await y.text()), '… and has the two messages');
+    await finish(y);
+    // An open Council: someone who isn't on it doesn't see the card
+    const open = copy(accepted); open['leaderBodies/cc'].open = true;
+    y = await session('jason.naidoo@example.com', open); await y.go('leaders'); await y.page.waitForTimeout(300);
+    check(/Church Council/.test(await y.text()) && !(await y.page.$('#lb-certs')), 'someone who may see the Council but isn’t on it doesn’t get the card');
+    await finish(y);
+
+    // Certificate given: gone from the to-do, the Council's list and (after 30 days) his page
+    await x.go('people/applications/' + id); await x.page.click('[data-act="people:certgiven"]'); await x.page.waitForSelector('#cg-date'); await x.page.click('[data-act="people:certsave"]'); await x.settle();
+    d = await x.docsNow();
+    check(d[path].certOn === today && /van Wyk/.test(d[path].certBy) && !(d['leaderBodies/cc'].certs || []).length, 'Certificate given: the date and who recorded it are kept, and the Council’s list is empty');
+    check(/Certificate given on/.test(await x.text()) && !(await x.page.$('[data-act="people:certgiven"]')), 'the application says when it was given');
+    await x.go('home'); check(!/still to receive their certificate/.test(await x.text()), 'the to-do is gone');
+    const given = copy(d);
+    await finish(x);
+    y = await session('tim.jacobs@example.com', copy(given)); await y.go('leaders'); await y.page.waitForTimeout(300);
+    check(/Church Council/.test(await y.text()) && !(await y.page.$('#lb-certs')), 'the Council’s card is gone');
+    await finish(y);
+    y = await session('jason.naidoo@example.com', copy(given)); await y.go('me'); await y.page.waitForTimeout(300);
+    check(/Certificate given on/.test(await y.page.textContent('#me-apply')), 'his page says when it was given, for 30 days');
+    await finish(y);
+    const older = copy(given); older[path].certOn = '2026-01-10';
+    y = await session('jason.naidoo@example.com', older); await y.go('me'); await y.page.waitForTimeout(300);
+    check(!(await y.page.$('#me-apply')), '… and after that nothing more');
+    await finish(y);
+    // Someone deleted from the records leaves the Council's list too
+    const gone = copy(accepted); delete gone[path]; Object.assign(gone['people/p10'], { firstName: 'Deleted', lastName: 'person', active: false, category: 'Deleted' });
+    x = await session('linda.pillay@example.com', gone); d = await until(x, z => !(z['leaderBodies/cc'].certs || []).length);
+    check(!(d['leaderBodies/cc'].certs || []).length, 'someone whose information was deleted leaves the Council’s list by itself');
+    await finish(x);
+  }
 
   console.log('Name badges:');
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('people');

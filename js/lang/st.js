@@ -4984,7 +4984,6 @@ I18n.add('st', {
     "{n} partnership applications to review": "Dikopo tsa botho ba setho tse {n} tsa ho hlahlojwa",
     "{n} name badge to print": "Beche ya lebitso e {n} ya ho hatiswa",
     "{n} name badges to print": "Dibeche tsa mabitso tse {n} tsa ho hatiswa",
-    "Sent on {date} – waiting for a Pastor to reply": "E rometswe ka {date} – e emetse karabo ya Moruti",
     "Not accepted for now": "Ha e a amohelwa hajwale",
     "You can vote at church meetings, and lead or teach in the church.": "O ka vouta dikopanong tsa kereke, wa etella pele kapa wa ruta kerekeng.",
     "Apply to become a Church Partner": "Kopa ho ba Molekane wa Kereke",
@@ -5016,6 +5015,23 @@ I18n.add('st', {
     "To review": "Tsa ho hlahlojwa",
     "Sent on": "E rometswe ka",
     "Approved on {date} by {name}": "E amohetswe ka {date} ke {name}",
+    "Sent on {date}. To change or stop it, speak to the church office.": "E rometswe ka {date}. Ho e fetola kapa ho e emisa, bua le ofisi ya kereke.",   // needs a fluent speaker
+    "You were accepted as a Church Partner on {date}": "O amohetswe e le Molekane wa Kereke ka {date}",   // needs a fluent speaker
+    "Your certificate of membership is still to be given to you.": "O ntse o tla fuwa setifikeiti sa hao sa botho.",   // needs a fluent speaker
+    "You were accepted as a Church Partner on {date}. Your certificate of membership is still to be given to you.": "O amohetswe e le Molekane wa Kereke ka {date}. O ntse o tla fuwa setifikeiti sa hao sa botho.",   // needs a fluent speaker
+    "{name} has applied to become a Church Partner. A Pastor will bring it to the Council.": "{name} o entse kopo ya ho ba Molekane wa Kereke. Moruti o tla e tlisa Lekgotleng.",   // needs a fluent speaker
+    "{name} was accepted on {date}. Their certificate is still to be given.": "{name} o amohetswe ka {date}. Setifikeiti sa hae se ntse se tla fanwa.",   // needs a fluent speaker
+    "Certificate given": "Setifikeiti se fanwe",   // needs a fluent speaker
+    "Certificate given on {date}": "Setifikeiti se fanwe ka {date}",   // needs a fluent speaker
+    "Certificate still to be given": "Setifikeiti se ntse se tla fanwa",   // needs a fluent speaker
+    "Print certificate": "Hatisa setifikeiti",   // needs a fluent speaker
+    "Given on": "Se fanwe ka",   // needs a fluent speaker
+    "Recorded by {name}": "E ngotswe ke {name}",   // needs a fluent speaker
+    "{n} new Church Partner still to receive their certificate": "Molekane e motjha wa Kereke ya {n} o ntse a tla fumana setifikeiti sa hae",   // needs a fluent speaker
+    "{n} new Church Partners still to receive their certificate": "Balekane ba batjha ba Kereke ba {n} ba ntse ba tla fumana ditifikeiti tsa bona",   // needs a fluent speaker
+    "Certificates still to give": "Ditifikeiti tse ntseng di tla fanwa",   // needs a fluent speaker
+    "New Church Partners who have not received their certificate of membership yet.": "Balekane ba batjha ba Kereke ba so kang ba fumana setifikeiti sa bona sa botho.",   // needs a fluent speaker
+    "Accepted on {date}": "O amohetswe ka {date}",   // needs a fluent speaker
     "Print": "Hatisa",
     "This is for Administrators and Pastors.": "Sena ke sa Batsamaisi le Baruti.",
     "No applications yet.": "Ha ho dikopo hajwale.",

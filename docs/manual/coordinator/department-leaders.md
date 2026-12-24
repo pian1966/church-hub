@@ -4,7 +4,7 @@ If the church has made you a **Department leader** and chosen that leaders make 
 
 ## Start early
 
-The page shows the month and its stage. The church office opens the next roster, or you can. Where it says **Not open yet**, tap **Start** the month **early for** your department. It becomes a draft, nobody sees it, and only the church office can publish.
+The page opens on the first month you can work on and shows its stage. The church office opens the next roster, or you can. Where it says **Not open yet**, tap **Start** the month **early for** your department. It becomes a draft, nobody sees it, and only the church office can publish.
 
 ![Not open yet. Start early is ringed.](img/co-leader-early.png)
 
@@ -12,13 +12,15 @@ The page shows the month and its stage. The church office opens the next roster,
 
 Tap **Fill the gaps for me**, or tap an empty place. You see who is **Free**, **Possible** or **Can't**, and why. You can only add people who have offered or are already in the position. You never see phone numbers or why someone is away.
 
+What **Fill the gaps for me** suggests is shown just under the month: tap **Keep these** or **Discard**. If someone you have placed is away that day, their name says **Away** and a line above the dates says who and when.
+
 ![A department's draft. Mark my department ready is ringed.](img/co-leader.png)
 
 To ask for someone who has not offered, tap **Ask for someone to join**. The church office speaks to them first.
 
 ## Mark it ready
 
-When you have finished, tap **Mark my department ready**. The church office publishes. Volunteers are told only then.
+When you have finished, tap **Mark my department ready**, also if the church office has already marked the roster ready. The church office publishes. Volunteers are told only then.
 
 ## People who ask to join
 

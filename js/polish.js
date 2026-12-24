@@ -70,7 +70,7 @@ var Polish = (function () {
     'rosters:addmember': TX('Add someone who can serve in this position'),
     'rosters:chainstop': TX('Their place is theirs again, and nobody else is asked.'),
     'rosters:asknext': TX('Tells your leader, and asks the next free person to take your place'),
-    'rosters:askjoin': TX('The roster coordinator speaks to them first, and adds them if they say yes.'),
+    'rosters:askjoin': TX('The church office speaks to them first, and adds them if they say yes.'),
     'events:report': TX('Everyone who has signed up, ready to print'),
     'events:new': TX('Put up an event for people to sign up to'),
     'library:add': TX('Add a book, DVD or other item'),

@@ -245,16 +245,16 @@ A department leader then finds
 **Rosters** in their menu: their own department's roles by date, **Fill the gaps for me** for that department only, and a list of who could serve each
 place – **Free** (green), **Possible** (amber, because someone else is rostering them, or another department has them on a draft that day – it says
 who, with a **Message** button) or **Can't** (red, with the reason). Leaders see no phone numbers. They see other departments' drafts as names and dates
-only, marked as drafts (Children's ministry only after tapping **Show other departments' drafts**). When their
-part is done they tap **Mark my department ready**; the office publishes the month once every department is ready. The top of their page shows the month, its stage, **Marked ready** or **Not marked ready yet**, and any draft places of theirs that no longer match. A month you haven't started yet says
-**Not open yet**, and leaders can't change it (but they may start the next roster early: see *Can a department leader start before the office?*); a month that is this month or earlier says that it is already out and to ask the church office if something needs to change. On the same card, **Allow leaders to edit after publishing** lets them go on changing
+only, marked as drafts (Children's ministry only after tapping **Show other departments' drafts**). **Rosters** opens on the first month they can work on: a draft or ready month, else one they may start early. What **Fill the gaps for me** suggests is shown just under the month, with **Keep these** and **Discard**. Someone already placed on a day they are away shows **Away**, and a line above the dates says who and when, never why. When their
+part is done they tap **Mark my department ready** (also when the church office has already marked the roster ready); the office publishes the month once every department is ready. The top of their page shows the month, its stage, **Marked ready** or **Not marked ready yet**, and any draft places of theirs that no longer match. A month you haven't started yet says
+**Not open yet**, and leaders can't change it (but they may start the next roster early: see *Can a department leader start before the office?*); a month that is already out says **Published**, and to ask the church office if something needs to change. On the same card, **Allow leaders to edit after publishing** lets them go on changing
 their department's roster in a month that was started as a draft and then published; they choose when the people they change are told, with **Send updates**.
 
 ## Can a department leader start before the office?
 For: Department leaders, Roster coordinators, Administrators
 Also asked: Open a month early. Not open yet. Start my roster early. I want to plan ahead for my department.
 
-Yes, for the next roster. Open **Rosters**, which shows your department, and go to the month with the arrows. Where it says **Not open yet**, tap **Start {month} early for {department}**. The month
+Yes, for the next roster. Open **Rosters**, which shows your department. With no draft open it starts on the month you can start early; the arrows move between months. Where it says **Not open yet**, tap **Start {month} early for {department}**. The month
 is then a draft and you can fill your own department's places. Nobody sees it until the church office publishes, and only the church office can publish.
 The button is there only while your department is set to **Department leaders**, only for the months of the next roster, and never for a month that already has
 scheduled positions: that month is already out. When the church office opens the roster, what you have done stays as it is.

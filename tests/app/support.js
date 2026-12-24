@@ -885,8 +885,8 @@ module.exports = async function (ctx) {
   check(/Small Church/.test(await s.text()) && !!(await s.page.$('[data-act="support:other"][data-id="circleCCCCCCCCCC"]')), 'pay for another church lists the churches asking for help, by circle id');
   await finish(s);
 
-  /* ---------- the owner's page: Cards to check ---------- */
-  console.log('The owner’s page, cards to check:');
+  /* ---------- the owner's page: Churches to confirm, Cards to check ---------- */
+  console.log('The owner’s page, churches to confirm and cards to check:');
   {
     const context = await ctx.browser.newContext({ serviceWorkers: 'block' }), page = await context.newPage(), errs = [];
     page.on('pageerror', e => errs.push(e.message));
@@ -895,21 +895,63 @@ module.exports = async function (ctx) {
     await page.addInitScript(() => {
       const card = (title, extra) => Object.assign({ card: { discreet: false, title, place: 'Howick', region: 'Southern Africa', points: ['<b>Rain</b>'], needsHelp: false }, photo: '', v: '2026-12-21', key: 'k'.repeat(32), out: false, wait: true, sentAt: 100 }, extra);
       const D = window.__D = { 'owners/andy@example.com': {},
-        'churches/aaa-church': { name: 'First Church', country: 'South Africa', ownerEmail: 'a@example.com', createdAt: 1 },
-        'churches/bbb-church': { name: 'Second Church', country: 'Lesotho', ownerEmail: 'b@example.com', createdAt: 2 },
-        'cards/aaa-church': card('First Church'), 'cards/bbb-church': card('Second Church', { photo: 'data:image/gif;base64,AAAA' }) };
+        'churches/aaa-church': { name: 'First Church', country: 'South Africa', ownerEmail: 'a@example.com', contactEmail: 'a@example.com', createdAt: 1, verified: true },
+        'churches/bbb-church': { name: 'Second Church', country: 'Lesotho', ownerEmail: 'b@example.com', contactEmail: 'b@example.com', createdAt: 2, verified: true },
+        'churches/new-church-cd34': { name: '<i>New</i> Church', country: 'Kenya', ownerEmail: 'c@example.com', contactEmail: 'office@example.com', createdAt: Date.UTC(2026, 11, 20) },
+        'churches/old-church-ef56': { name: 'Old Church', country: 'Peru', ownerEmail: 'd@example.com', contactEmail: 'd@example.com', createdAt: Date.UTC(2026, 11, 1), verified: 'true' },
+        'reports/old-church-ef56': {},
+        'approved/old-church-ef56': {}, 'cardChecks/old-church-ef56': {}, 'grants/old-church-ef56': {},
+        'cards/aaa-church': card('First Church'), 'cards/bbb-church': card('Second Church', { photo: 'data:image/gif;base64,AAAA' }),
+        'cards/new-church-cd34': card('New Church', { photo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }) };
       const snap = p => ({ id: p.split('/')[1], exists: p in D, data: () => JSON.parse(JSON.stringify(D[p])) });
       const ref = p => ({ path: p, get: () => Promise.resolve(snap(p)) });
-      const query = (name, only) => ({ get: () => Promise.resolve({ forEach: f => Object.keys(D).filter(p => p.startsWith(name + '/') && (!only || D[p][only[0]] === only[1])).forEach(p => f(snap(p))) }) });
+      const query = (name, only) => ({ get: () => Promise.resolve({ forEach: f => Object.keys(D).filter(p => p.startsWith(name + '/') && (!only || D[p][only[0]] === only[1])).forEach(p => f(snap(p))) }),
+        orderBy: (k, way) => ({ limit: n => ({ get: () => { window.__asked.push([name, k, way, n].join(' ')); return Promise.resolve({ forEach: f => Object.keys(D).filter(p => p.startsWith(name + '/')).sort((a, b) => D[b][k] - D[a][k]).slice(0, n).forEach(p => f(snap(p))) }); } }) }) });
+      window.__asked = []; window.__names = [];
       const write = { set: (r, d) => { D[r.path] = d; }, update: (r, d) => { Object.assign(D[r.path], d); }, delete: r => { delete D[r.path]; } };
       const db = { doc: ref, collection: n => Object.assign(query(n), { doc: id => ref(n + '/' + id), where: (f, op, v) => query(n, [f, v]) }),
         runTransaction: fn => Promise.resolve(fn(Object.assign({ get: r => r.get() }, write))), batch: () => Object.assign({ commit: () => Promise.resolve() }, write) };
       const auth = { onAuthStateChanged: cb => setTimeout(() => cb({ email: 'andy@example.com' }), 0), signOut: () => {} };
       const app = { auth: () => auth, firestore: () => db };
-      window.firebase = { app: () => app, initializeApp: () => app, firestore: { FieldValue: { serverTimestamp: () => 'now' } }, auth: { GoogleAuthProvider: function () {} } };
+      window.firebase = { app: n => { window.__names.push(n); throw new Error('not made yet'); }, initializeApp: (c, n) => { window.__names.push(n); return app; }, firestore: { FieldValue: { serverTimestamp: () => 'now' } }, auth: { GoogleAuthProvider: function () {} } };
     });
     await page.goto(ctx.BASE.replace('index.html', 'office.html'));
     await page.waitForSelector('#cards-list .card');
+    // Churches to confirm
+    await page.waitForSelector('#confirm-list .card');
+    const entry = name => page.locator('#confirm-list .card').filter({ hasText: name }), said = t => page.waitForFunction(t => document.querySelector('#confirm-msg').textContent.includes(t), t).then(() => true, () => false);
+    const list = await page.textContent('#confirm-list');
+    check(await page.evaluate(() => window.__names.length === 2 && window.__names.every(n => n && n !== 'office' && n !== '[DEFAULT]')), 'the page signs in to the office under a name of its own, never the church app’s');
+    check(await page.evaluate(() => window.__asked.join() === 'churches createdAt desc 30'), 'one question for the newest 30 registrations');
+    check(await page.locator('#confirm-list .card').count() === 2 && /<i>New<\/i> Church · Kenya.*new-church-cd34.*Registered by c@example\.com on 2026-12-20.*Contact address: office@example\.com.*Old Church/.test(list) && !/First Church/.test(list), 'the churches not confirmed yet, newest first, as plain text: name, country, id, who registered it and when, contact address (a tick typed as a word is no tick)');
+    check(await page.isVisible('#confirm-head') && /Only confirm a church you set up yourself/.test(await page.textContent('#confirm-head')), 'above them: when to confirm a church');
+    const newCard = () => page.locator('#cards-list .card').filter({ hasText: 'New Church' });
+    check(await newCard().locator('img').count() === 0 && await newCard().getByRole('button', { name: 'Send it out' }).count() === 0 && /Confirm this church first/.test(await newCard().textContent()), 'a card from a church not confirmed yet: no photo, no Send it out, and a line saying to confirm it first');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await entry('New').locator('.row-menu summary').click();
+    check(await page.evaluate(() => { const p = document.querySelector('#confirm .row-menu[open] .pop').getBoundingClientRect(); return p.left >= 0 && p.right <= 390 && document.documentElement.scrollWidth <= 390; }), 'it fits a phone, with its menu open');
+    await entry('New').locator('.row-menu summary').click(); await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => { window.__D['churches/new-church-cd34'].ownerEmail = 'other@example.com'; });
+    await entry('New').getByRole('button', { name: 'Confirm this church' }).click();
+    check(await said('changed while you were looking') && await page.evaluate(() => !window.__D['churches/new-church-cd34'].verified) && /other@example\.com/.test(await entry('New').textContent()), 'a registration that changed while being looked at is not confirmed: it is shown again');
+    await entry('New').getByRole('button', { name: 'Confirm this church' }).click();
+    check(await said('Its figures appear after the robot’s next run') && await page.evaluate(() => window.__D['churches/new-church-cd34'].verified === true) && await entry('New').count() === 0, 'Confirm this church: the tick is set and it leaves the list');
+    check(await newCard().locator('img').waitFor().then(() => true, () => false) && await newCard().getByRole('button', { name: 'Send it out' }).count() === 1, '… and its card now shows its photo and may be sent out');
+    await entry('Old').locator('.row-menu summary').click();
+    await entry('Old').getByRole('button', { name: 'Remove this registration' }).click();
+    check(await page.evaluate(() => !!window.__D['churches/old-church-ef56']), 'Remove this registration asks again first');
+    await entry('Old').getByRole('button', { name: /Click again/ }).click();
+    check(await said('has been removed') && await page.evaluate(() => !Object.keys(window.__D).some(k => /old-church/.test(k))) && !(await page.isVisible('#confirm-head')), '… then takes the registration and everything kept for it; with nothing left to confirm the heading goes');
+    await page.click('#find summary');
+    const findChurch = async id => { await page.fill('#find-id', id); await page.click('#find-form button'); await page.waitForFunction(() => document.querySelector('#find-result').firstChild); return page.textContent('#find-result'); };
+    check(/No church has registered with that id/.test(await findChurch('nobody-here')) && /not a church id/.test(await findChurch('../owners')), 'Find a church by its id: nothing there, or not an id');
+    const found = await findChurch(' New-Church-cd34 '), res = page.locator('#find-result');
+    check(/Confirmed/.test(found) && await res.getByRole('button', { name: 'Confirm this church' }).count() === 0 && await res.locator('.row-menu').count() === 0, 'a confirmed church says so, and cannot be removed');
+    await res.getByRole('button', { name: 'Not confirmed any more' }).click(); await res.getByRole('button', { name: /Click again/ }).click();
+    check(await said('is not confirmed any more') && await page.evaluate(() => window.__D['churches/new-church-cd34'].verified === false) && await res.getByRole('button', { name: 'Confirm this church' }).count() === 1, 'Not confirmed any more: the tick is taken away, and it can be confirmed again');
+    await page.waitForFunction(() => /Confirm this church first/.test(document.querySelector('#cards-list').textContent));
+    // Cards to check (the stand-in office starts afresh)
+    await page.reload(); await page.waitForSelector('#cards-list .card');
     const text = await page.textContent('#cards-list');
     check(/First card from this church/.test(text) && /a@example\.com/.test(text) && /<b>Rain<\/b>/.test(text), 'a first card: the registering address, the warning, and a church’s words as plain text');
     check(/Region \(shown if this church is kept hidden\): Southern Africa/.test(text), 'the region is on the screen too: everything that goes out is seen');

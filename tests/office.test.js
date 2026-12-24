@@ -72,5 +72,17 @@ console.log('Spreadsheet, free year, owner check, months');
   ok(Office.grantFor('x'.repeat(400), 'o@x.y', '2026-11-30').why.length === 300, 'a reason is cut at 300 characters');
 }
 
+console.log('Churches to confirm');
+{
+  const E = (extra) => Object.assign({ name: 'Grace Church', country: 'Kenya', ownerEmail: 'a@example.com', contactEmail: 'office@example.com', createdAt: 5, reg: 'x' }, extra);
+  ok(Office.confirmed({ verified: true }) === true && ['true', 1, false, undefined, null].every(v => Office.confirmed({ verified: v }) === false) && Office.confirmed(null) === false, 'only the tick itself confirms a church, never a word or a number');
+  const stamp = (n) => ({ toMillis: () => n });
+  const l = Office.toConfirm([{ id: 'a', data: E({ createdAt: stamp(1) }) }, { id: 'b', data: E({ verified: true }) }, { id: 'c', data: E({ createdAt: stamp(9) }) }, { id: 'd', data: E({ verified: 'true', createdAt: 4 }) }, null]);
+  ok(l.map(x => x.id).join() === 'c,d,a' && Office.toConfirm(null).length === 0, 'the registrations not confirmed yet, newest first');
+  ok(Office.sameEntry(E(), E({ verified: true })) && Office.sameEntry(E({ createdAt: stamp(5) }), E()), 'the same registration, whatever its tick says');
+  ok([{ ownerEmail: 'b@example.com' }, { createdAt: 6 }, { name: 'Other' }, { country: 'Peru' }, { contactEmail: 'b@example.com' }].every(x => !Office.sameEntry(E(), E(x))) && !Office.sameEntry(null, E()) && !Office.sameEntry(E(), null), 'registered again, or a name or address changed: not the one that was looked at');
+  ok(Office.churchId('  Grace-Church-AB12 ') === 'grace-church-ab12' && ['', null, 'abc', '1church', 'grace church', 'a/b/c/d', '../owners', 'x'.repeat(31)].every(t => Office.churchId(t) === ''), 'a church id as typed: tidied, or nothing when it can’t be one');
+}
+
 console.log(fails ? '\n' + fails + ' failed' : '\nAll passed');
 process.exit(fails ? 1 : 0);

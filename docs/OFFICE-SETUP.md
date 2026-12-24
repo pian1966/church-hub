@@ -11,9 +11,10 @@ point**, and the one file marked *secret* (step 8) goes only into GitHub.
 
 What the pieces are, so the steps make sense:
 - `office/firestore.rules` – the office's security rules: a church may add only its own entry; nobody can list the churches
-  except you; payments are the robot's alone.
+  except you; only you can confirm a church or remove a registration; payments are the robot's alone.
 - `js/office-config.js` – the office's public settings (like a street address: not secret).
-- `robot/office.js` – the office robot. Once a day GitHub runs it; it turns what each church sends into your dashboard's rows.
+- `robot/office.js` – the office robot. Once a day GitHub runs it; it turns what each church you have confirmed sends into your
+  dashboard's rows.
 
 ---
 
@@ -51,7 +52,8 @@ What the pieces are, so the steps make sense:
 1. On GitHub, open **office/firestore.rules** → the **Copy raw file** button (two overlapping squares, top right of the file).
 2. In Firebase: **Firestore Database → Rules** → select everything in the box → paste → **Publish**.
 3. Do this again whenever a pull request changes `office/firestore.rules` (Claude will say so).
-   **The rules gained the prayer circle on 21 and 22 December 2026, so they must be published again.**
+   **The rules changed on 24 December 2026 (you confirm each church; you can remove a registration), so they must be published
+   again.** Then run the Office robot once (step 10).
 
 ### 7. Make yourself the owner
 1. **Firestore Database → Data → Start collection**. Collection ID: **owners** → **Next**.
@@ -77,14 +79,48 @@ What the pieces are, so the steps make sense:
 
 ### 10. Run the robot once to check
 1. On GitHub: **Actions → Office robot → Run workflow → Run workflow**.
-2. After a minute it should be green, and its log says something like *Churches in the office: 0*. That is right: no church
-   sends its counts yet (that comes with "Register your church", task 062). The log also has a line that starts
-   *Prayer circle:* – counts only, never a church's name or a prayer point.
+2. After a minute it should be green, and its log says something like *Confirmed churches: 0*. That is right until you have
+   confirmed one. The log is public, so it says only how much work was done (how many churches, records read and written) – never
+   a church's figures, name, address or a date. Your figures are on your own page.
+3. **If it is red:** its last lines say how many records failed, with Google's error number. Everything else was still done, and the
+   next night's run tries again. Tell Claude if it is red twice.
 
 ---
 
-**What happens next (Claude's side):** task 062 lets a church register itself and send its counts; task 064 puts your Google
-sign-in and the real figures on `office.html` in place of the sample data; licences and payments follow (061, 063, 067).
+## For each church on its own website
+
+A church that uses its own copy of Church & Trellis (its own web address) needs two entries in the office before it can register.
+Both are in Church & Trellis's Google account, about five minutes:
+1. **console.firebase.google.com** (office project) → **Authentication → Settings → Authorized domains → Add domain** → the church's
+   address without `https://`, for example `gracechurch.github.io` → **Add**.
+2. **console.cloud.google.com** (office project) → **APIs & Services → Credentials → Browser key** → **Websites → Add** →
+   the church's address with `https://` in front and `/*` after it, for example `https://gracechurch.github.io/*` → **Save**.
+
+Three rules to keep:
+- **The church's full address, exactly.** Never a shared name such as `github.io` on its own: that is every website kept there.
+- **Sign in to the office as the owner only on your own page**, `app.churchandtrellis.com/office.html` – never on a church's
+  website, also when you are helping them. The church signs in there with its own Google account.
+- **When a church leaves, or moves to the shared address, take its address out again** in both places.
+
+## Confirm each church
+
+A church that registers is not counted until you have confirmed it, one click for each church:
+1. Open your page (`office.html`) and sign in. **Churches to confirm** is near the top when there is one; it shows who registered it
+   (the Google address), when, and the contact address.
+2. **Only confirm a church you set up yourself, or whose address you have checked with the church** (phone them). Then press
+   **Confirm this church**. Its figures appear after the robot's next run (each night, or run it by hand as in step 10).
+3. A registration you don't know, or a church that asks to be taken out: its **⋯** menu → **Remove this registration** (it asks
+   twice). It removes the registration and everything else kept for it: its counts, its prayer card and what you decided about it,
+   and any free year.
+4. **Find a church by its id** shows one church. A confirmed church is there under **Not confirmed any more**: press that first if
+   you want to remove it. Its row on your page goes at the robot's next run.
+
+Always use these buttons. Don't type the tick into the Firebase console.
+
+---
+
+**What happens next (Claude's side):** your page with the real figures is built (`office.html`). Still to come: a church registering
+itself and sending its counts (they wait until you have confirmed it), the robot checking a church's own public card in place of your click, and licences and payments, if they are wanted.
 
 **If you stop using it:** deleting the office project in Firebase removes everything in it. Churches keep working – nothing about
 their people was ever there, except a photo on a prayer card, when the church had ticked that everyone in it agreed.

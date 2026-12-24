@@ -1333,8 +1333,10 @@ module.exports = async function (ctx) {
   // A month: the stage, one button, and only the lines that have something to say (nothing else scheduled, so nothing to answer or check)
   const only = d => { Object.keys(d).filter(k => k.startsWith('groups/') || k.startsWith('assignments/') && k !== 'assignments/dTim').forEach(k => delete d[k]); };
   s = await session('linda.pillay@example.com', drafts(only)); await s.go('rosters'); await s.page.waitForSelector('.ro-sum');
-  check(/January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && (await s.page.$$('.ro-sum .btn.primary')).length === 1 && /Mark January 2031 ready/.test(await s.page.textContent('.ro-sum .btn.primary')) && !!(await s.page.$('.ro-sum .ro-below [data-act="rosters:showmonth"]')),
-    'before the grid is moved, the summary is about the roster being made, and says the dates below are published');
+  check(/January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && (await s.page.$$('.ro-sum .btn.primary')).length === 1 && /Mark January 2031 ready/.test(await s.page.textContent('.ro-sum .btn.primary')) && !!(await s.page.$('.matrix thead th[data-s="svJan"]')) && !(await s.page.$('.ro-below')),
+    'before the grid is moved, the summary is about the roster being made, and the grid starts there');
+  for (let i = 0; i < 6 && await s.page.$('.matrix thead th[data-s="svJan"]'); i++) { await s.page.click('.ro-nav .ro-arrow:not(.next)'); await s.page.waitForTimeout(60); }
+  check(/January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && !!(await s.page.$('.ro-sum .ro-below [data-act="rosters:showmonth"]')), 'moved back to published dates, the summary stays about it and says the dates below are published');
   await s.page.click('.ro-sum [data-act="rosters:showmonth"]'); await s.settle();
   check(!!(await s.page.$('.matrix thead th[data-s="svJan"]')) && !(await s.page.$('.ro-below')) && /January 2031/.test(await s.page.textContent('.ro-sum h2')), 'Show January moves the grid to that roster');
   let have = await lines(s);
@@ -1486,7 +1488,7 @@ module.exports = async function (ctx) {
   };
   const filledUp = async s => { await goJan(s); await s.page.click('[data-act="rosters:autofill"]'); await s.page.waitForSelector('.ro-filled'); };
   const numbers = async s => {
-    const head = (await s.page.textContent('.ro-filled .ro-head')).trim(), m = head.match(/^(\d+) places? filled(?: · (\d+) still empty)?$/);
+    const head = (await s.page.textContent('.ro-filled .ro-head')).trim(), m = head.match(/^(\d+) places? filled(?: in January 2031|, \w+ 5 Jan)(?: · (\d+) still empty)?$/);
     const chips = (await s.page.$$('.matrix .chip.auto')).length;
     const empty = await s.page.$$eval('.ro-gaps summary', els => els.reduce((n, e) => n + Number((e.textContent.match(/(\d+) more needed/) || [0, 0])[1]), 0));
     return { head, ok: !!m && Number(m[1]) === chips && Number(m[2] || 0) === empty, filled: chips, empty };
@@ -1534,6 +1536,187 @@ module.exports = async function (ctx) {
     await finish(s);
   }
   }
+  await (async () => {
+  /* ---------- Fill all of {month}, or one week at a time (step 13a): on a phone, with a published service before the draft ---------- */
+  console.log('Fill the whole month:');
+  const PHONE = { date: '2030-12-10T10:00:00+02:00', ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' }, who = [1, 2, 3, 4, 5, 6].map(i => 'w' + i);
+  const JAN = ['2031-01-05', '2031-01-12', '2031-01-19', '2031-01-26'], DEC = ['2030-12-15', '2030-12-22'], FEB = ['2031-02-02', '2031-02-09'];
+  // A made-up church: one position, two services every Sunday, six people who can each serve every week; December is published
+  const fillChurch = (months, more) => {
+    const d = seedDocs();
+    Object.keys(d).filter(k => /^(assignments|apart|services|skills|positions|blockouts|away|rosterPeriods)\//.test(k) || (/^groups\//.test(k) && ['apart', 'together', 'lineup'].includes(d[k].kind))).forEach(k => delete d[k]);
+    d['positions/door'] = { name: 'Door', teamId: 'welcome', needed: 1, times: [] };
+    d['rosterConfig/main'] = { draftsOn: true };
+    Object.assign(d, { 'rosterPeriods/2030-12': { state: 'published', teams: {} } });
+    Object.keys(months).forEach(m => { d['rosterPeriods/' + m] = { state: months[m], teams: {} }; });
+    who.forEach((id, i) => { d['people/' + id] = { firstName: 'Wil' + (i + 1), lastName: 'Tester', category: 'Church Partner', active: true, email: id + '@example.com', appRole: 'member' }; d['skills/' + id] = { personId: id, positionId: 'door', frequency: 'weekly', times: [] }; });
+    DEC.concat(JAN, FEB).forEach(x => { d['services/a' + x] = { date: x, time: '09:30', name: 'Morning service' }; d['services/b' + x] = { date: x, time: '17:00', name: 'Evening service' }; });
+    d['services/cOff'] = { date: '2031-01-19', time: '14:00', name: 'Afternoon service', cancelled: true };
+    if (more) more(d); return d;
+  };
+  const phone = (docs, mail) => session(mail || 'sipho.dlamini@example.com', docs, PHONE);
+  const onRoster = async s => { await s.go('rosters'); await s.page.waitForSelector('#ro-wrap'); };
+  const on = async s => { const d = await s.docsNow(), n = {}; Object.keys(d).filter(k => k.startsWith('assignments/')).forEach(k => { n[d[k].serviceId] = (n[d[k].serviceId] || 0) + 1; }); return n; };
+  const both = list => list.flatMap(x => ['a' + x, 'b' + x]).sort().join();
+  const cols = s => s.page.$$eval('.matrix thead th[data-s]', els => els.map(e => e.dataset.s));
+  const words = async (s, sel) => ((await s.page.textContent(sel)) || '').replace(/\s+/g, ' ').trim();
+  const later = async s => { await s.page.click('.ro-nav .ro-arrow.next'); await s.page.waitForTimeout(60); }, earlier = async s => { await s.page.click('.ro-nav .ro-arrow:not(.next)'); await s.page.waitForTimeout(60); };
+  const FILL = '.page-head [data-act="rosters:autofill"]', WEEK = '.page-head [data-act="rosters:weekfill"]', KEEP = '.ro-filled [data-act="rosters:keep"]', LIVE = 'This roster is already published. Volunteers will see the change at once.';
+
+  // Six taps for an ordinary month: Rosters, Fill all of January, Keep these, Mark ready, Check and publish, Publish
+  let f = await phone(fillChurch({ '2031-01': 'draft' })), taps = 0;
+  const tap = async sel => { await f.page.click(sel); taps++; await f.page.waitForTimeout(120); };
+  await f.go('home'); await f.page.waitForSelector('main h1'); await tap('main a[href="#/rosters"] >> visible=true'); await f.page.waitForSelector('#ro-wrap');
+  check((await cols(f)).join() === 'a2031-01-05,b2031-01-05,a2031-01-12' && /January 2031 · Draft/.test(await words(f, '.ro-sum h2')) && !(await f.page.$('.ro-below')), 'a draft is open and nobody moved the grid: it starts at the first service of the draft, as the card says (' + (await cols(f)).join() + ')');
+  check(await words(f, FILL) === 'Fill all of January' && await words(f, WEEK) === 'One week at a time' && (await f.page.$$('.page-head .btn.primary')).length === 1, 'the main button names the month, with One week at a time beside it');
+  await tap(FILL); await f.page.waitForSelector('.ro-filled');
+  check(/^8 places filled in January 2031$/.test(await words(f, '.ro-filled .ro-head')) && (await words(f, '.ro-filled')).includes('Nobody is told until you publish.') && !(await words(f, '.ro-filled')).includes(LIVE), 'the preview says how many, in which month, and that nobody is told (' + await words(f, '.ro-filled .ro-head') + ')');
+  check(!Object.keys(await on(f)).length, '…nothing is saved yet');
+  await later(f); check(!!(await f.page.$('.ro-filled')) && (await f.page.$$('.matrix .chip.auto')).length === 2 && !(await cols(f)).includes('a2031-01-05'), 'going on to later services keeps the suggestions, so they can all be looked at first'); await earlier(f);
+  await tap(KEEP); await f.settle();
+  let got = await on(f);
+  check(Object.keys(got).sort().join() === both(JAN) && Object.values(got).every(n => n === 1), 'one tap on Fill all of January and one on Keep these: every coming service of the draft is filled, also off the screen, and none of December, February or a cancelled one (' + Object.keys(got).sort().join() + ')');
+  const all8 = await f.docsNow();
+  check(Object.keys(all8).filter(k => k.startsWith('assignments/')).every(k => all8[k].state === 'draft') && !Object.values(all8).some(x => x.roster === 'ask'), '…all as a draft, and nobody is told');
+  await tap('.ro-sum [data-act="rosters:monthready"]'); await f.settle(); check(await words(f, FILL) === 'Fill all of January', 'marked ready, the button still names the month');
+  await tap('.ro-sum [data-act="rosters:greenlight"]'); await f.page.waitForSelector('#modal [data-act="rosters:publishgo"]');
+  await tap('#modal [data-act="rosters:publishgo"]'); await f.settle();
+  check((await f.docsNow())['rosterPeriods/2031-01'].state === 'published' && taps === 6, 'a month with two services every Sunday, from Home to published: ' + taps + ' taps');
+  await f.page.click('#modal .dlg-foot [data-act="hub:close"]'); await f.settle();
+  check((await cols(f))[0] === 'a2031-01-05' && await words(f, FILL) === 'Fill the gaps for me' && !(await f.page.$(WEEK)), '…the grid stays on the roster just published, and the button is Fill the gaps for me again');
+  await finish(f);
+
+  // Back at the published dates: the card stays about the draft, says so, and one tap still never touches them
+  f = await phone(fillChurch({ '2031-01': 'draft' })); await onRoster(f); await earlier(f);
+  check((await cols(f)).every(id => /2030-12/.test(id)) && /January 2031 · Draft/.test(await words(f, '.ro-sum h2')) && await words(f, '.ro-below') === 'The dates below are already published. Show January 2031', 'moving back to published dates: the line says so, with Show January');
+  await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  check((await cols(f))[0] === 'a2031-01-05' && !!(await f.page.$('.matrix .chip.auto')), 'Fill all of January from there brings January into view');
+  await f.page.click(KEEP); await f.settle(); check(Object.keys(await on(f)).sort().join() === both(JAN), '…and writes nothing to the published dates');
+  await finish(f);
+  f = await phone(fillChurch({ '2031-01': 'draft' })); await onRoster(f); await f.page.click(FILL); await later(f); await f.page.click('.ro-filled [data-act="rosters:discard"]'); await f.settle();
+  check(!(await f.page.$('.ro-filled')) && !(await f.page.$('.matrix .chip.auto')) && !Object.keys(await on(f)).length, 'Discard drops everything, also what is off the screen');
+  await finish(f);
+
+  // A big month: each place is a save of its own, so the app says it is saving until they are all there
+  const bigMonth = d => { d['positions/door'].needed = 4; ['v1', 'v2'].forEach(id => { d['people/' + id] = { firstName: id, lastName: 'Tester', category: 'Church Partner', active: true }; d['skills/' + id] = { personId: id, positionId: 'door', frequency: 'weekly', times: [] }; }); };
+  f = await phone(fillChurch({ '2031-01': 'draft' }, bigMonth)); await onRoster(f);
+  await f.page.click(FILL); await f.page.waitForSelector('.ro-filled'); await f.page.click(KEEP);
+  check(await f.page.waitForSelector('#busy:not([hidden])', { timeout: 4000 }).then(h => h.textContent()).then(t => /Saving/.test(t) && /keep this page open/.test(t), () => false), 'a big month: Saving, and to keep the page open');
+  await f.settle(); got = await on(f);
+  check(Object.keys(got).sort().join() === both(JAN) && Object.values(got).every(n => n === 4) && /32 places filled\. Nobody is told until you publish\./.test(await f.page.textContent('.toast')), '…and then all 32 places are saved (' + Object.values(got).join() + ')');
+  await finish(f);
+  // Enter twice on Keep these: the grey page stops taps, not keys, and the button keeps the cursor
+  f = await phone(fillChurch({ '2031-01': 'draft' }, bigMonth)); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await f.page.evaluate(() => { const put = Store.put; Store.put = function () { Store.put = put; throw new Error('made up by the test: the first save fails'); }; });
+  await f.page.focus(KEEP); await f.page.keyboard.press('Enter'); await f.page.waitForFunction(() => /Something went wrong/.test((document.querySelector('.toast') || { textContent: '' }).textContent)); await f.settle();
+  check(!Object.keys(await on(f)).length && !!(await f.page.$(KEEP)), 'a big month whose saving fails: nothing is saved, and Keep these is still there');
+  for (let i = f.errs.length - 1; i >= 0; i--) if (/made up by the test/.test(f.errs[i])) f.errs.splice(i, 1);   // the app writes the failure in the browser's log, as it should
+  await f.page.focus(KEEP); await Promise.all([f.page.keyboard.press('Enter'), f.page.keyboard.press('Enter')]); await f.settle(); await f.page.waitForTimeout(300); await f.settle(); got = await on(f);
+  check(Object.keys(got).sort().join() === both(JAN) && Object.values(got).every(n => n === 4), '…it can be tried again, and Enter twice saves each place once (' + Object.values(got).join() + ')');
+  await finish(f);
+
+  // One week at a time
+  f = await phone(fillChurch({ '2031-01': 'draft' }, d => { ['a', 'b'].forEach(x => { d['assignments/z' + x] = { serviceId: x + '2031-01-05', positionId: 'door', personId: x === 'a' ? 'w1' : 'w2', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' }; });
+    d['services/sGF'] = { date: '2031-01-24', time: '18:00', name: 'Prayer evening' }; })); await onRoster(f);
+  await f.page.click(WEEK); await f.page.waitForSelector('.ro-filled');
+  check(/^2 places filled in the week of Sun 12 Jan$/.test(await words(f, '.ro-filled .ro-head')) && (await cols(f))[0] === 'a2031-01-12' && /January 2031 · Draft/.test(await words(f, '.ro-sum h2')), 'One week at a time goes to the first week that still has an empty place, and moves the grid there (' + await words(f, '.ro-filled .ro-head') + ')');
+  await f.page.click(KEEP); await f.settle(); got = await on(f);
+  check(Object.keys(got).sort().join() === both(JAN.slice(0, 2)), '…and fills that week only');
+  check(/Next: the week of Sun 19 Jan/.test(await words(f, '.ro-week')) && !(await f.page.$('.ro-filled')), 'after Keep these it offers the next week');
+  await f.page.click('.ro-week [data-act="rosters:weekfill"]'); await f.page.waitForSelector('.ro-filled'); check(/week of Sun 19 Jan$/.test(await words(f, '.ro-filled .ro-head')), '…one tap away');
+  await f.page.click(KEEP); await f.settle(); await f.page.click('.ro-week [data-act="rosters:weekfill"]'); await f.page.waitForSelector('.ro-filled');
+  check(/^3 places filled in the week of Fri 24 Jan$/.test(await words(f, '.ro-filled .ro-head')), 'a week is Monday to Sunday, so a Friday service goes with its Sunday (' + await words(f, '.ro-filled .ro-head') + ')');
+  await f.page.click(KEEP); await f.settle(); got = await on(f);
+  check(!(await f.page.$('.ro-week')) && Object.keys(got).sort().join() === both(JAN).split(',').concat('sGF').sort().join(), 'after the last week of the draft it stops: it never goes on to February');
+  await f.page.click(WEEK); await f.page.waitForTimeout(100);
+  check(!(await f.page.$('.ro-filled')) && /Every place in January 2031 is filled\./.test((await f.page.$$eval('.toast', els => els.map(e => e.textContent).join(' | ')))), 'with nothing left empty it says so');
+  await finish(f);
+  // A week nobody can fill: go on to the next one instead of staying on it
+  f = await phone(fillChurch({ '2031-01': 'draft' }, d => { who.forEach(id => { d['blockouts/b' + id] = { personId: id, from: '2031-01-05', to: '2031-01-05' }; }); })); await onRoster(f);
+  await f.page.click(WEEK); await f.page.waitForSelector('.ro-filled');
+  check(/^0 places filled in the week of Sun 5 Jan · 2 still empty$/.test(await words(f, '.ro-filled .ro-head')) && !(await f.page.$(KEEP)), 'a week nobody can fill says so');
+  await f.page.click('.ro-filled [data-act="rosters:weekfill"]'); await f.page.waitForTimeout(100); check(/week of Sun 12 Jan$/.test(await words(f, '.ro-filled .ro-head')), '…with the way on to the next week');
+  // Emergency-only volunteers: the same dates as the preview
+  await f.page.click('.ro-filled [data-act="rosters:discard"]'); await f.page.click(FILL); await f.page.waitForSelector('.ro-gaps [data-act="rosters:emergencyfill"]');
+  await f.page.evaluate(() => Store.put('skills', { id: 'emg', personId: 'p14', positionId: 'door', frequency: 'emergency', times: [] })); await f.settle();
+  check(/^6 places filled in January 2031 · 2 still empty$/.test(await words(f, '.ro-filled .ro-head')), 'Fill all of January fills what it can, and counts the rest (' + await words(f, '.ro-filled .ro-head') + ')');
+  await f.page.click('.ro-gaps [data-act="rosters:emergencyfill"]'); await f.settle();
+  check(/^8 places filled in January 2031$/.test(await words(f, '.ro-filled .ro-head')), 'Also ask emergency-only volunteers covers the whole month too (' + await words(f, '.ro-filled .ro-head') + ')');
+  await f.page.click(KEEP); await f.settle(); got = await on(f); check(Object.keys(got).sort().join() === both(JAN), '…and only it');
+  await finish(f);
+
+  // A quarter: its open months only – a month with no record reads as published, so a name there would show at once
+  const quarterly = d => { d['rosterConfig/main'] = { draftsOn: true, rosterEvery: 'quarter' }; d['services/aMar'] = { date: '2031-03-02', time: '09:30', name: 'Morning service' }; };
+  f = await phone(fillChurch({ '2031-01': 'draft', '2031-02': 'draft', '2031-03': 'draft' }, quarterly)); await onRoster(f);
+  check(await words(f, FILL) === 'Fill January to March', 'a longer roster: Fill January to March');
+  await f.page.click(FILL); await f.page.waitForSelector('.ro-filled'); check(/^13 places filled in January to March 2031$/.test(await words(f, '.ro-filled .ro-head')), '…all of its months (' + await words(f, '.ro-filled .ro-head') + ')');
+  await finish(f);
+  f = await phone(fillChurch({ '2031-01': 'draft' }, quarterly)); await onRoster(f);
+  const only1 = await words(f, FILL); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled'); await f.page.click(KEEP); await f.settle();
+  check(only1 === 'Fill all of January' && Object.keys(await on(f)).sort().join() === both(JAN), 'a quarter with only January open: only January is filled (' + only1 + ')');
+  await finish(f);
+
+  // Published, and nothing open: the services in view, as before – but it says so before anything is saved
+  f = await phone(fillChurch({}, d => { ['2031-01', '2031-02'].forEach(m => { d['rosterPeriods/' + m] = { state: 'published', teams: {} }; }); })); await onRoster(f);
+  check(await words(f, FILL) === 'Fill the gaps for me' && !(await f.page.$(WEEK)) && (await cols(f))[0] === 'a2030-12-15', 'a published roster: Fill the gaps for me, from the first coming service');
+  await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  const bar = await words(f, '.ro-filled');
+  check(bar.startsWith(LIVE) && /3 places filled, Sun 15 Dec to Sun 22 Dec/.test(bar) && !/Nobody is told until you publish/.test(bar) && !Object.keys(await on(f)).length, 'the warning comes first, with the dates, and nothing is saved yet (' + bar.slice(0, 160) + ')');
+  if (process.env.SHOTS) await f.page.screenshot({ path: process.env.SHOTS + '/fill-published.png' });
+  await f.page.click(KEEP); await f.settle(); check(Object.keys(await on(f)).sort().join() === 'a2030-12-15,a2030-12-22,b2030-12-15', '…then Keep these fills the services in view, as before');
+  await finish(f);
+  // Published by someone else while the suggestions are on the screen: the bar changes to the warning
+  f = await phone(fillChurch({ '2031-01': 'draft' })); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await f.page.evaluate(() => { window.__fake.docs['rosterPeriods/2031-01'].state = 'published'; window.__fake.redeliver(); });
+  check(await f.page.waitForFunction(l => (document.querySelector('.ro-filled') || { textContent: '' }).textContent.startsWith(l), LIVE, { timeout: 4000 }).then(() => true, () => false), 'published elsewhere meanwhile: the bar warns before Keep these');
+  await finish(f);
+  // … also when the page is not redrawn, because a window is open or the cursor is in a box: the first tap on Keep these only shows the warning
+  const elsewhere = async (s, months) => {
+    await s.page.evaluate(ms => { ms.forEach(m => { window.__fake.docs['rosterPeriods/' + m].state = 'published'; }); window.__fake.redeliver(); }, months);
+    await s.page.waitForFunction(ms => ms.every(m => (Store.get('rosterPeriods', m) || {}).state === 'published'), months); await s.page.waitForTimeout(500);
+  };
+  const warnedFirst = async (s, places, live, what, again) => {   // again: the bar was already warning, about another month
+    if (!again) check((await words(s, '.ro-filled')).includes('Nobody is told until you publish.'), what + ': the page was not redrawn, so the bar is still the old one');
+    await s.page.click(KEEP); await s.settle();
+    const bar = (await s.page.$('.ro-filled')) ? await words(s, '.ro-filled') : '(no bar)', n = Object.keys(await on(s)).length;
+    check(n === 0 && bar.startsWith(LIVE) && !bar.includes('Nobody is told until you publish.'), what + ': one tap on Keep these writes nothing, and the bar now starts with the warning (' + n + ' dates written; ' + bar.slice(0, 90) + ')');
+    check((await words(s, '.toast')) === LIVE, '…and the pop-up says so too, so the tap is not lost');
+    if (await s.page.$(KEEP)) await s.page.click(KEEP); await s.settle();
+    const d = await s.docsNow(), as = Object.keys(d).filter(k => k.startsWith('assignments/')).map(k => d[k]);
+    check(as.length === places && as.filter(a => a.state === 'published').length === live && !(await s.page.$('.ro-filled')), what + ': the next tap saves (' + as.length + ' places, ' + as.filter(a => a.state === 'published').length + ' published)');
+  };
+  f = await phone(fillChurch({ '2031-01': 'draft' })); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await f.page.click('.matrix .chip.auto'); await f.page.waitForSelector('#modal .overlay'); await elsewhere(f, ['2031-01']);
+  await f.page.click('#modal [data-act="hub:close"]'); await f.page.waitForSelector('#modal .overlay', { state: 'detached' });
+  await warnedFirst(f, 8, 8, 'published while a suggestion’s window was open');
+  await finish(f);
+  f = await phone(fillChurch({ '2031-01': 'draft' })); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await f.page.focus('#ro-date'); await elsewhere(f, ['2031-01']);
+  await warnedFirst(f, 8, 8, 'published while the cursor was in Go to a date');
+  await finish(f);
+  f = await phone(fillChurch({ '2031-01': 'draft', '2031-02': 'draft', '2031-03': 'draft' }, quarterly)); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await f.page.focus('#ro-date'); await elsewhere(f, ['2031-02']);
+  await warnedFirst(f, 13, 4, 'only February of the quarter published meanwhile');
+  await finish(f);
+  // … and a further month published after the warning about the first one
+  f = await phone(fillChurch({ '2031-01': 'draft', '2031-02': 'draft', '2031-03': 'draft' }, quarterly)); await onRoster(f); await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
+  await elsewhere(f, ['2031-02']); check((await words(f, '.ro-filled')).startsWith(LIVE), 'February of the quarter published: the page is redrawn, with the warning');
+  await f.page.focus('#ro-date'); await elsewhere(f, ['2031-01']);
+  await warnedFirst(f, 13, 12, 'January published too, after the warning about February', true);
+  await finish(f);
+
+  // 390px in English, isiXhosa and Sesotho
+  for (const lang of ['en', 'xh', 'st']) {
+    f = await phone(fillChurch({ '2031-01': 'draft' }, quarterly)); await f.page.evaluate(l => I18n.set(l), lang); await onRoster(f);
+    const wide = sel => f.page.evaluate(q => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll(q)].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))), sel);
+    const shot = async n => { if (process.env.SHOTS) await f.page.screenshot({ path: process.env.SHOTS + '/month-' + n + '-' + lang + '.png' }); };
+    let over = [await wide('.page-head .btn, .ro-sum .btn')]; await shot('open');
+    await f.page.click(WEEK); await f.page.waitForSelector('.ro-filled'); over.push(await wide('.ro-filled, .ro-filled *')); await shot('week');
+    await f.page.click(KEEP); await f.settle(); over.push(await wide('.ro-week, .ro-week *')); await shot('next');
+    check(over.every(x => x <= 1), lang + ' at 390px: the two buttons, the bar and the next week fit (' + over.join() + ')');
+    await finish(f);
+  }
+  })();
   await (async () => {
   /* ---------- publishing (step 10): the check, the publish window, and what comes next ---------- */
   console.log('Publishing a roster:');

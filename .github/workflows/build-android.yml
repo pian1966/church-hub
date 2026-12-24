@@ -1,6 +1,7 @@
 name: Build Android app
 
 # Builds the Church & Trellis Android app: ChurchHub.apk (to download and install) and ChurchHub.aab (for the Play Store).
+# Every run then opens the app twice on an Android emulator, and stops there if it crashes.
 # A merge only builds them (a test copy under the run's "Artifacts"). The owner publishes with "Run workflow", which puts the
 # .apk on the Releases page, where members download it from:
 # https://github.com/pian1966/church-hub/releases/download/android/ChurchHub.apk
@@ -15,10 +16,12 @@ on:
     paths:
       - 'android/**'
       - '.github/workflows/build-android.yml'
+      - 'tools/android-open-test.sh'
   pull_request:            # test build only – nothing is published from a pull request
     paths:
       - 'android/**'
       - '.github/workflows/build-android.yml'
+      - 'tools/android-open-test.sh'
       - '.github/workflows/publish.yml'
       - '.well-known/**'
       - 'tools/publish-site.js'
@@ -107,6 +110,12 @@ jobs:
             echo "::error::.well-known/assetlinks.json does not name this fingerprint, so the app would show the address bar. Add $sha to it."
             exit 1
           fi
+
+      # A build can be green and the app still crash the moment it opens (24 Dec 2026). So it is opened here, twice, before anyone can
+      # download it: a crash stops the run, and neither the test copy nor the Releases page gets the app.
+      - name: Open the app twice on an Android emulator
+        timeout-minutes: 20
+        run: bash tools/android-open-test.sh out/ChurchHub.apk
 
       - name: Keep the app (for a try on a phone)
         uses: actions/upload-artifact@v4

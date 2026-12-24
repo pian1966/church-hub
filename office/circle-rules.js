@@ -45,7 +45,8 @@ var Circle = (function () {
   /** The Monday of a date's week ('2026-12-24' → '2026-12-21'); '' for a bad date. */
   function weekKey(iso) { var n = weekNo(iso); return isNaN(n) ? '' : monday(n); }
   function nextWeek(iso) { var n = weekNo(iso); return isNaN(n) ? '' : monday(n + 1); }
-  function text(v, max) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : ''; }
+  /** Tidied, and cut by whole characters: never through the middle of one that takes two places (an emoji). */
+  function text(v, max) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max).replace(/[\uD800-\uDBFF]$/, '') : ''; }
   function inRange(v, lo, hi) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi; }
   function round2(v) { return Math.round(v * 100) / 100; }
 

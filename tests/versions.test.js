@@ -24,6 +24,9 @@ console.log('The Android app clears what the older app left (android/…/OldAppC
   ok(has('KEPT', ['shared_prefs/com.google.androidbrowserhelper.xml', 'shared_prefs/TrustedWebActivityLauncherPrefs.xml']), 'and still names what the new app keeps');
   ok(/FALLBACK_STRATEGY"\s+android:value="customtabs"/.test(manifest), 'and the new app never opens a WebView of its own, whose folders these would be');
   ok(/testReleaseUnitTest/.test(fs.readFileSync(path.join(root, '.github/workflows/build-android.yml'), 'utf8')), 'and GitHub’s Android build runs its tests');
+  const manage = (/<activity\s+android:name="com\.google\.androidbrowserhelper\.trusted\.ManageDataLauncherActivity"([\s\S]*?)<\/activity>/.exec(manifest) || [])[1] || '';
+  ok(/android:exported="false"/.test(manage) && /MANAGE_SPACE_URL"\s+android:value="https:\/\/app\.churchandtrellis\.com\/"/.test(manage),
+    'and it declares ManageDataLauncherActivity with its MANAGE_SPACE_URL, without which it crashes at opening');
 }
 
 console.log('The repository:');

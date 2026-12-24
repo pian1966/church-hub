@@ -928,10 +928,14 @@ hiddenBy / hiddenAt / hiddenWhy while hidden, former once the writer has left �
 the active list under the name on their own record (`Library.reviewName`, `mayReview`). **Scores** live beside the books, never on
 them (a book save rewrites the whole record, older apps and Undo would wipe them): `libraryStats/ratings` = { b: { bookId: { s, c } },
 last, at } and `libraryStats/borrows` = { n: { bookId: n }, since } – two records, loaded only with the books (`lazyRefs('books')`).
-A review and its score change in one transaction with `increment` (`Live.reviewSave`, `reviewDelete`, `reviewHide`), and the rules
-lock the two together: a review's change must move its item's score by exactly `Library.rateMove(before, after)` (`moved`), and the
-score moves only with the one review named in `last` (`rateMove`) – so nobody, an Administrator included, can type an average in, and
-the only way to spoil it is editing either by hand in the console. A hidden review's stars don't count. Who may do what (rules, tested
+A review and its score change in one transaction with `increment` (`Live.reviewSave`, `reviewDelete`, `reviewHide`).
+The rules don't prove the sum (since `library-stars-simpler`, 24 Dec 2026; the owner's decision, to make room): a write may change one
+item's score, the item named in `last`, to two whole numbers (`okStars`), and the apps keep it right. The phone that opens an item's
+reviews adds them up when all of them came (fewer than 50) and, if the score differs, sets it (`Live.scoreFix`: 1 read and 1 write, only
+then; `last` is `fix~` and the item's id; not while the record changed in the last 2 minutes or since this phone looked, nor in "View as",
+offline or with the day's reads used up). The full catalogue check recounts every item (`scoresRecount`: one read for each review that
+isn't hidden, every 30 days or when a librarian asks; the audit line counts them). Whatever the record holds, the screens show 1 to 5
+stars and a whole count (`Library.rating`, `rateScore`). A hidden review's stars don't count. Who may do what (rules, tested
 in `tests/rules-library.mjs` on the emulator and against `tests/fake-firebase.js`): everyone signed in reads reviews that aren't
 hidden (a query must say `hidden == false`; attendees only with the names switch on); the writer posts, edits and deletes their own
 (a hidden one stays hidden, and while it is hidden its writer can change it but not delete it – a librarian can, a deletion request

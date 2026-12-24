@@ -83,9 +83,10 @@ var Order = (function () {
   var STARTER = [['welcome', 5], ['song', 5], ['prayer', 5], ['song', 5], ['notices', 5], ['offering', 5], ['reading', 5], ['sermon', 25], ['prayer', 5], ['song', 5]];
   var STARTER_COMMUNION = [['welcome', 5], ['song', 5], ['prayer', 5], ['notices', 5], ['offering', 5], ['reading', 5], ['sermon', 20], ['prayer', 5], ['communion', 15], ['song', 5]];
   function starter(communion) { return clean((communion ? STARTER_COMMUNION : STARTER).map(function (s) { return { k: s[0], m: s[1] }; })); }
-  /** An order used again for another day: kind, title, minutes, position and team stay; the rest is emptied; new ids. */
+  /** An order used again for another day: kind, title, minutes, position and team stay; the rest is emptied; new ids.
+   *  A song's or the sermon's title goes too: it was that week's song or sermon. */
   function reuse(order) {
-    return clean(clean(order).map(function (x) { return { k: x.k, t: x.t, m: x.m, pos: x.pos, team: x.team }; }));
+    return clean(clean(order).map(function (x) { return { k: x.k, t: x.k === 'song' || x.k === 'sermon' ? '' : x.t, m: x.m, pos: x.pos, team: x.team }; }));
   }
   /**
    * What a new order starts with → { items, from }: from = the service it came from, or null for the built-in starter.

@@ -172,6 +172,15 @@ function makeSampleData() {
   // Two services every Sunday, at two of the church's regular times (settings has none of its own, so they are 8am, 10am and 5pm: js/serving.js DEFAULT_SLOTS)
   var services = sundays.map(function (d, i) { return { id: 'sv' + i, date: d, time: '10:00', slot: '10:00', name: 'Morning service' }; })
     .concat(sundays.map(function (d, i) { return { id: i === 7 ? 'sv10' : 'se' + i, date: d, time: '17:00', slot: '17:00', name: 'Evening service' }; }));   // Musa is signed up at both on the last but two
+  // Service plan (switched on in Settings → Apps): next Sunday 10:00 is planned and sent, and is the usual one; the Sunday after is a draft
+  var I = function (id, k, m, more) { return Object.assign({ id: id, k: k, t: '', m: m }, more); };
+  Object.assign(services[2], { pattern: true, orderOk: { at: C.addDays(day0, -1).getTime(), by: 'p02' }, orderLog: [], order: [
+    I('d1', 'welcome', 5, { who: 'p03' }), I('d2', 'song', 5, { t: 'Be Thou My Vision', pos: 'vocals', key: 'D', note: 'Please ask everyone to stand.' }),
+    I('d3', 'prayer', 5, { pos: 'prayer' }), I('d4', 'song', 5, { t: 'Amazing Grace', pos: 'vocals', key: 'G' }), I('d5', 'notices', 5, { who: 'p05' }),
+    I('d6', 'offering', 5), I('d7', 'reading', 5, { pos: 'read', ref: 'John 3:1-17' }), I('d8', 'sermon', 25, { who: 'p02', ref: 'John 3:16' }),
+    I('d9', 'song', 5, { t: 'Holy, Holy, Holy', pos: 'vocals', key: 'D' }), I('d10', 'other', 0, { t: 'Count the offering', team: true })] });
+  services[3].order = [I('e1', 'welcome', 5, { who: 'p03' }), I('e2', 'song', 5, { t: 'O God, Our Help in Ages Past', pos: 'vocals' }), I('e3', 'reading', 5, { pos: 'read', ref: 'Psalm 23' }),
+    I('e4', 'sermon', 25, { who: 'p02' }), I('e5', 'song', 5, { pos: 'vocals' })];
   var A = function (sv, pos, person, status) { return { id: 'as' + sv + pos + person, serviceId: sv, positionId: pos, personId: person, status: status, source: 'manual' }; };
   var assignments = [
     // two past Sundays, so fair turns have history

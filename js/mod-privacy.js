@@ -103,12 +103,13 @@
   function drop(list, id) { return (list || []).filter(function (x) { return x !== id; }); }
   /** A group they are in or lead (Care Group, Midweek Group, leadership, message or church group): the group as it is without them, or null when they aren't in it. */
   function groupWithout(g, id) {
-    var past = (g.past || []).some(function (x) { return x.personId === id; });
-    if (!has(g.memberIds, id) && !has(g.leaderIds, id) && !past) return null;
+    var named = function (k) { return (g[k] || []).some(function (x) { return x.personId === id; }); }, past = named('past'), certs = named('certs');
+    if (!has(g.memberIds, id) && !has(g.leaderIds, id) && !past && !certs) return null;
     g = copy(g);
     ['memberIds', 'leaderIds'].forEach(function (k) { if (g[k]) g[k] = drop(g[k], id); });
     ['names', 'roles', 'seats'].forEach(function (k) { if (g[k]) delete g[k][id]; });
     if (past) g.past = g.past.filter(function (x) { return x.personId !== id; });   // "served before" on a leadership group
+    if (certs) { g.certs = g.certs.filter(function (x) { return x.personId !== id; }); if (!g.certs.length) delete g.certs; }   // the Council's list of certificates still to give
     return g;
   }
   function leaveGroups(id) {
@@ -130,6 +131,9 @@
     var today = H.today(), dayOf = function (sid) { return (S.get('services', sid) || {}).date || ''; };
     S.find('assignments', function (a) { return a.personId === id && dayOf(a.serviceId) >= today; }).forEach(function (a) { S.remove('assignments', a.id); });
     S.find('assignments', function (a) { return has(a.cover, id); }).forEach(function (a) { S.put('assignments', coverWithout(a, id)); });
+    // "I've practised it" on a reader's place, which ends in a piece of their record number (js/order.js tickEnd): off past places, and off one someone else took over
+    var end = ' ~' + String(id).slice(-6);
+    S.find('assignments', function (a) { return typeof a.practised === 'string' && (a.personId === id || a.practised.slice(-end.length) === end); }).forEach(function (a) { a = copy(a); delete a.practised; S.put('assignments', a); });
     S.find('serveSwaps', function (x) { return has(x.chain, id) || has(x.nos, id) || has(x.before, id) || has((x.turn || {}).cover, id); }).forEach(function (x) {   // other people's asks (their own are gone by now)
       x = copy(x); ['chain', 'asked', 'nos', 'before'].forEach(function (k) { if (x[k]) x[k] = drop(x[k], id); });
       if (x.turn) x.turn = coverWithout(x.turn, id);

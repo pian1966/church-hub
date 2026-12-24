@@ -715,9 +715,9 @@ nobody connects a Google account, and what is in the meeting or the document sta
 | Consents, guardians and who may collect them, days away, how they serve, offers and requests, **the record that they stopped serving**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use | Deleted | |
 | "Must not collect" on **someone else's child** that names them | **Stays, with the name** and the church's note, without their record number | It protects the child (the owner, 24 Dec 2026). Children's ministry removes it when it is no longer needed |
 | Earlier versions of their record (Version history) | Deleted, the one made by the deletion itself too | |
-| Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders | They are taken out, with their name; the group goes on | The group belongs to the others |
+| Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" and the Council's list of certificates still to give too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders | They are taken out, with their name; the group goes on | The group belongs to the others |
 | A household nobody else is or was in | Deleted | It carries their surname |
-| Rosters: places from today on; what they were to lead in a coming service's plan | Deleted; the plan's item stays, with nobody named | |
+| Rosters: places from today on; what they were to lead in a coming service's plan | Deleted; the plan's item stays, with nobody named. "I've practised it" goes from past places too | |
 | Rosters: past places and service plans, who served together, who could have taken a place | Past places stay without the name; they come off every list of who could take someone's place, or be asked next | Other people's rosters and the church's figures |
 | Leave and leave adjustments; leave already sent to Elvanto | Stay without the name, with the dates, the kind and the reason as recorded | Employment records |
 | Library loans | Stay without the name and number | The item's history, and what is still out |

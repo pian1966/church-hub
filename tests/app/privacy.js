@@ -35,7 +35,10 @@ function places(data) {
       { id: 'az2', serviceId: next.id, positionId: 'door', personId: id, status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: next.date.slice(0, 7), updatedBy: 'p01' },
       // Other people's places, with the person on the list of who could take them
       { id: 'az3', serviceId: past.id, positionId: 'door', personId: 'p15', status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: past.date.slice(0, 7), cover: ['p14', id], coverNames: ['Tim Jacobs', known] },
-      { id: 'az4', serviceId: next.id, positionId: 'tea', personId: 'p15', status: 'declined', state: 'published', source: 'manual', teamId: 'hosp', periodId: next.date.slice(0, 7), cover: ['p14', id], coverNames: ['Tim Jacobs', known] }],
+      { id: 'az4', serviceId: next.id, positionId: 'tea', personId: 'p15', status: 'declined', state: 'published', source: 'manual', teamId: 'hosp', periodId: next.date.slice(0, 7), cover: ['p14', id], coverNames: ['Tim Jacobs', known] },
+      // A reading they practised (js/order.js: the passage, then the end of the reader's record number): on a past place of theirs, and on one someone else took over
+      { id: 'az5', serviceId: past.id, positionId: 'read', personId: id, status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: past.date.slice(0, 7), practised: 'Luke 2:1-7 ~' + id },
+      { id: 'az6', serviceId: next.id, positionId: 'read', personId: 'p15', status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: next.date.slice(0, 7), practised: 'Luke 2:1-7 ~' + id }],
     groups: [{ id: 'gz1', name: 'Made-up serving group', kind: 'together', strength: 'must', memberIds: [id, 'p14', 'p15'], byId: id, byName: known, askedAt: at },
       { id: 'gz2', name: 'Made-up team', kind: 'lineup', teamId: 'welcome', memberIds: [id, 'p14'], seats: [{ p: 'door', id: id, n: 'Zazi T.' }, { p: 'door', id: 'p14', n: 'Tim J.' }], leaderId: id, times: [], every: 'monthly', order: 9 }],
     apart: [{ id: 'xz1', kind: 'apart', name: 'Made-up pair', memberIds: [id, 'p14'], note: '' }, { id: 'xz2', personId: id, otherId: 'p15', note: 'made up', createdAt: at }],
@@ -74,7 +77,9 @@ function places(data) {
     msgGroups: [{ id: 'mgz', name: 'Made-up message group', leaderIds: [id], memberIds: [id, 'p14'], names: { [id]: known, p14: 'Tim Jacobs' } }],
     partnerApps: [{ id: 'paz1', personId: id, spouse: '', faith: 'made up', status: 'waiting', createdAt: at }],
     leaderBodies: [{ id: 'lbz', name: 'Made-up leaders', open: true, memberIds: [id, 'p03'], names: { [id]: known, p03: 'Pieter van Wyk' }, seats: { [id]: { role: 'Chair', roles: ['Chair'], from: '2024-01-01' }, p03: {} }, past: [] },
-      { id: 'lbz2', name: 'Made-up elders', open: true, memberIds: ['p03'], names: { p03: 'Pieter van Wyk' }, seats: { p03: {} }, past: [{ personId: id, name: known, role: 'Secretary', from: '2018-01-01', to: '2020-01-01' }] }],
+      { id: 'lbz2', name: 'Made-up elders', open: true, memberIds: ['p03'], names: { p03: 'Pieter van Wyk' }, seats: { p03: {} }, past: [{ personId: id, name: known, role: 'Secretary', from: '2018-01-01', to: '2020-01-01' }] },
+      // The Council's list of certificates of membership still to give (js/people/apply.js): they are not a member of it
+      { id: 'lbz3', name: 'Made-up Council', open: true, memberIds: ['p03'], names: { p03: 'Pieter van Wyk' }, seats: { p03: {} }, past: [], certs: [{ personId: id, name: known, on: day(-4) }, { personId: 'p14', name: 'Tim Jacobs', on: day(-3) }] }],
     archive: [{ id: 'arz1', title: 'Contract of ' + known, cat: 'contracts', date: day(-400), note: '', access: 'private', bodyId: '', aboutId: id, aboutName: known, shownTo: id, link: '', by: 'Linda Pillay' }],
     books: 'the items: a donor’s name is typed text, no person is chosen',
     loans: [{ id: 'lnz1', bookId: 'bk1', title: 'Made-up book', personId: id, name: known, mobile: WHO.mobile, visitor: false, out: day(-10), due: day(11), back: '', reminded: '' },
@@ -125,6 +130,7 @@ function beside(data) {
     { id: 'LZ2', staffId: WHO.id, type: 'ANN', start: day(40), end: day(42), half: 'None', status: 'Approved', reason: 'Made-up reason', requestedOn: day(-6), decidedBy: 'Linda Pillay', decidedOn: day(-5) });
   data.leave.adjustments.push({ id: 'LA1', staffId: WHO.id, type: 'ANN', year: +day(0).slice(0, 4), days: 1, reason: 'Made up' });
   Object.assign(data.settings, { librarianIds: ['p05', WHO.id], seeOthers: { member: ['spouse'], rosters: ['address', 'spouse'], kids: [] } });
+  data.settings.keepers = Object.assign({}, data.settings.keepers, { order: [WHO.id] });   // a service planner
   Object.assign(data.settings.modules, { library: true, care: true, life: true, leaders: true, petty: true, visits: true, archive: true });
 }
 /** The same records as the live database keeps them (js/store.js: a person is several documents; notes one document each person). */
@@ -163,7 +169,7 @@ function liveDocs(ctx, data) {
  * The same list is the table in docs/POPIA.md ("A request to be deleted: what goes and what stays"): change them together. */
 const STAYS = {
   'people/pz9': 'id', 'details/pz9': 'id',                                        // "Deleted person"; for staff the category and start date
-  'assignments/az1': 'id', 'crews/PAST': 'id', 'services/PAST': 'id',                            // past rosters
+  'assignments/az1': 'id', 'assignments/az5': 'id', 'crews/PAST': 'id', 'services/PAST': 'id',                            // past rosters
   'leaveRequests/LZ1': 'id', 'leaveRequests/LZ2': 'id', 'leaveAdjustments/LA1': 'id', 'away/LZ1': 'id', 'away/LZ2': 'id', 'elvantoSync/lz1': 'id', 'leaveCheck/open': 'id',   // leave
   'loans/lnz1': 'id', 'loans/lnz2': 'id', 'libraryStats/ratings': 'id',
   'eventSignups/evz1_pz9': 'id', 'eventSignups/evz2_pz9': 'id', 'events/evz1': 'id', 'studies/syz1': 'id', 'awayAsks/aaz2': 'id',
@@ -228,6 +234,8 @@ module.exports = async function (ctx) {
     check(groups.every(k => now[k] && now[k].memberIds.length === was[k].memberIds.length - 1 && !JSON.stringify(now[k]).includes(WHO.id)), where + ': out of the Care Group, Midweek Group, leadership, message and church group – the others stay in');
     check(!Object.keys(now).some(k => /share/.test(k) && k.includes(WHO.id)), where + ': their card in each group (what they shared) goes');
     check(g('leaderBodies/lbz2').past.length === 0 && g('leaderBodies/lbz2').memberIds.length === 1, where + ': … and the line “served before” on a leadership group');
+    check(JSON.stringify((g('leaderBodies/lbz3').certs || []).map(x => x.personId)) === '["p14"]' && g('leaderBodies/lbz3').memberIds.length === 1, where + ': … and off the Council’s list of certificates still to give');
+    check(now['assignments/az5'] && now['assignments/az6'] && !g('assignments/az5').practised && !g('assignments/az6').practised && g('assignments/az6').personId === 'p15', where + ': the reading they practised goes, from their past place and from one someone else took over');
     check(!now['assignments/az2'] && !(g('crews/' + next).people || []).includes(WHO.id) && now['assignments/az3'], where + ': their coming places on the roster go, past ones stay');
     check(JSON.stringify([g('assignments/az3').cover, g('assignments/az3').coverNames, g('assignments/az3').personId]) === '[["p14"],["Tim Jacobs"],"p15"]', where + ': no longer on the list of who could take someone’s place');
     check(JSON.stringify([g('serveSwaps/az4').chain, g('serveSwaps/az4').asked, g('serveSwaps/az4').status]) === '[["p14","p16"],["p14"],"asked"]', where + ': … nor in line to be asked next; the ask itself goes on');
@@ -296,7 +304,7 @@ module.exports = async function (ctx) {
   await page.waitForSelector('#pv-hand');
   const hand = await page.textContent('#modal');
   check(/Authentication → Users/.test(hand) && hand.includes(WHO.email) && /Destroy paper copies/.test(hand) && /Their information has been deleted from/.test(hand) && !(await page.$('#modal [data-act="privacy:erase"]')) && !/Ask a keeper|event organiser/.test(hand), 'after: the window lists what is still to do by hand, with the address of the sign-in account');
-  check(/Messages they sent keep their name for now/.test(hand) && /for the job they had: Librarian\./.test(hand) && /must not collect a child stays, with their name/.test(hand), '… that messages keep the name, that the Library needs a new librarian, and that the instruction about a child stays');
+  check(/Messages they sent keep their name for now/.test(hand) && /for the job they had: ([^.]*, )?Librarian\./.test(hand) && (/Service planner/.test(hand) || !(await page.evaluate(() => !!Access.JOBS.planners))) && /must not collect a child stays, with their name/.test(hand), '… that messages keep the name, that the Library needs a new librarian, and that the instruction about a child stays');
   check(/switched off, so they were not looked at: (?!.*Midweek Groups)/.test(hand) === (await page.evaluate(() => ['board', 'market', 'events'].some(x => Store.settings().modules[x] !== true))), '… and a part of the app that is switched off, only when one is');
   check(await fits(), '… and fits a phone (en)'); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/privacy-after.png' });
   check((await page.textContent('main [data-act="privacy:erase"][data-id="pz9"]')) === 'Run the deletion again' && !/Employment records/.test(await page.textContent('main')) && !!(await page.$('main [data-act="privacy:done"][data-id="dz1"]')), '… and the request, while it is open, offers to run the deletion again or to be marked as done');

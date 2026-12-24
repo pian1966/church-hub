@@ -366,10 +366,23 @@
       vol = null; H.render(); H.toast(T('Saved')); if (p) volunteerDialog(S.get('people', p.id));
     }, function (e) { el.disabled = false; if (e && e.message !== 'view only') H.toast(T(e.message), true); });
   }
+  /** What taking them off does to their coming scheduled positions (RosterCore.staleParts, as if the record were already gone): the church
+   *  office's app clears the drafts nobody has answered, the published ones stay, and the office sees a line about it (Store.unmatched). */
+  function volunteerOffLines(p, positionId) {
+    var parts = RosterCore.staleParts({ services: S.list('services'), assignments: S.find('assignments', function (a) { return a.personId === p.id && a.positionId === positionId; }),
+      skills: S.find('skills', function (k) { return !(k.personId === p.id && k.positionId === positionId); }) }, H.today());
+    var clear = parts.clear.length, stay = parts.stay.length, look = parts.look.length, any = clear + stay + look;
+    return [T('They won’t be rostered for it any more.'),
+      clear ? TN('{n} draft place will be cleared.', '{n} draft places will be cleared.', clear, { n: clear }) : '',
+      stay ? TN('{n} published place stays until they tap “I can’t make it”.', '{n} published places stay until they tap “I can’t make it”.', stay, { n: stay }) : '',
+      look ? TN('{n} other draft place stays for the church office to look at.', '{n} other draft places stay for the church office to look at.', look, { n: look }) : '',
+      any ? T('Nobody is sent a message. The church office sees a line about it.') : T('They aren’t scheduled on a coming date for it. Nobody is sent a message.')
+    ].filter(Boolean);
+  }
   function volunteerOff(p, positionId) {
     var po = S.get('positions', positionId); if (!po || !canVolunteer()) return;
     var title = T('Take {name} off {position}?', { name: H.name(p), position: po.name });
-    H.modal(H.dialogHead(title) + '<div class="dlg-body"><p>' + T('They won’t be rostered for it any more.') + '</p></div>' +
+    H.modal(H.dialogHead(title) + '<div class="dlg-body">' + volunteerOffLines(p, positionId).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="people:volunteer" data-id="' + esc(p.id) + '">' + T('Cancel') + '</button><button class="btn primary" data-act="people:voloffgo" data-id="' + esc(p.id) + '" data-p="' + esc(positionId) + '">' + T('Yes, take them off') + '</button></div>', title);
   }
   function volunteerOffGo(p, positionId) {

@@ -1095,16 +1095,6 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 
 /* Printing only one part (an application, or sheets of name badges): everything else is hidden */
 #print-only { display: none; }
-/* The certificate of membership: the printed page, and its preview in Settings → Templates */
-.cert { display: flex; flex-direction: column; align-items: center; text-align: center; color: #000; background: #fff; border: 3px double #000; padding: 24px 18px; overflow-wrap: anywhere; }
-.cert h1 { font-size: 1.6em; margin: 0 0 1em; color: #000; }
-.cert-text { flex: 1; line-height: 1.6; } .cert-text p { margin: 0 0 .8em; } .cert-text ul, .cert-text ol { text-align: left; }
-.cert-sigs { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 24px; align-self: stretch; margin-top: 3em; }
-.cert-sigs p { flex: 1; min-width: 120px; margin: 0; padding-top: 4px; border-top: 1px solid #000; font-size: .9em; }
-.cert-prev { border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; }
-.cert-prev .cert { border-width: 3px; margin: 8px; font-size: 13px; }
-#print-only.certificate { font-family: Inter, Arial, sans-serif; }
-#print-only.certificate .cert { min-height: 245mm; box-sizing: border-box; padding: 22mm 16mm; border-width: 5px; font-size: 16pt; break-inside: avoid; }
 @media print {
   html.printing body > *:not(#print-only) { display: none !important; }
   html.printing #print-only { display: block; }

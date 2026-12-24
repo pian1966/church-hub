@@ -10,6 +10,9 @@ Google sometimes moves buttons around; if something isn't where this guide says,
 own copy uses its own GitHub address instead. Christ Church Howick now uses `app.churchandtrellis.com` (see `NEW-ADDRESS.md`),
 which must be allowed in steps 3 and 8 as well.
 
+**A church with its own copy of the website:** wherever this page says `pian1966`, use the church's GitHub username (its address, and the
+files in its copy), and wherever it says `church-hub-cch`, use the church's own project ID. Do **step 11** before anyone joins.
+
 **Before you start**
 - Use a computer, not a phone.
 - Sign in to Google with **the church's Google account** (the one the church office controls), not a personal account.
@@ -22,8 +25,8 @@ which must be allowed in steps 3 and 8 as well.
 ## Step 1 – Create the project
 1. Go to **https://console.firebase.google.com** and check the round picture at the top right is the church's account.
 2. Click **Create a project** (or **Add project**).
-3. Project name: type `Church & Trellis CCH`. Firebase shows a project ID underneath (e.g. `church-hub-cch`); write it down. Click **Continue**.
-4. If it asks about Gemini / AI assistance, you can switch it off. Click **Continue**.
+3. Project name: type `Church & Trellis CCH` (a brand new account may first show **Get started by setting up a Firebase project**). Firebase shows a project ID underneath (e.g. `church-hub-cch`); write it down. Click **Continue**.
+4. If it asks about Gemini / AI assistance or the Google Developer Program, switch them off (they may start switched on). Click **Continue**.
 5. **Google Analytics: switch it OFF** (Church & Trellis doesn't need it, and POPIA says collect only what you need). Click **Create project**.
 6. Wait until it says the project is ready, then click **Continue**.
 
@@ -34,7 +37,7 @@ The project stays on the free **Spark** plan. Don't add a credit card; a church 
 2. Click **Create database**.
 3. If asked for an edition, choose **Standard edition**. Click **Next**.
 4. Database ID: leave it as **(default)**.
-5. Location: choose **africa-south1 (Johannesburg)**.
+5. Location: choose **africa-south1 (Johannesburg)**, then **Next**.
    ⚠️ **This can't be changed later.** Check it says Johannesburg before you continue.
 6. Security rules: choose **Start in production mode** (this locks everything until step 7). Click **Create**.
 
@@ -45,14 +48,15 @@ The project stays on the free **Spark** plan. Don't add a credit card; a church 
 3. Click **Add new provider** → **Email/Password** → switch on **Email/Password** *and* **Email link (passwordless sign-in)** → **Save**.
    (The first switch is also what lets members with no email sign in with their cellphone number and a PIN.)
 4. Click **Add new provider** → **Anonymous** → switch it on → **Save**. (This lets members with no email use a sign-in
-   code from the church to choose their PIN. On its own it lets nobody see anything.)
+   code from the church to choose their PIN. On its own it lets nobody see anything.) Leave any clean-up box unticked.
+   Check that **Google**, **Email/Password** and **Anonymous** all say Enabled: without the last two, sign-in codes and PINs don't work.
 5. Click the **Settings** tab → **Authorized domains** → **Add domain** → type `pian1966.github.io` → **Add**.
 
 ## Step 4 – Register the website and get its settings
 1. Click the **gear icon** next to **Project Overview** (top left) → **Project settings**.
 2. Scroll down to **Your apps** and click the **web** icon, which looks like `</>`.
 3. App nickname: `Church & Trellis website`. **Don't** tick "Firebase Hosting". Click **Register app**.
-4. Firebase shows some code containing `const firebaseConfig = { ... }`. Leave this page open: you need four of its lines in step 6:
+4. Firebase shows some code (if it offers **npm**, **CDN** or **Config**, choose **Config**) containing `const firebaseConfig = { ... }`. Leave this page open: you need four of its lines in step 6:
    `apiKey`, `authDomain`, `projectId` and `appId`. Click **Continue to console**.
 
 ## Step 5 – Add yourself as the first Administrator
@@ -87,7 +91,7 @@ These decide who can see what (POPIA). Without them nobody can use Church & Trel
 4. Click **Publish**.
 
 Whenever `firestore.rules` changes on GitHub, repeat this step – or let GitHub do it for you after every merge: see
-**RULES-AUTOPUBLISH.md** (a one-time setup of about 10 minutes).
+**RULES-AUTOPUBLISH.md** (a one-time setup of about 10 minutes). A church with its own copy always does this: step 11.
 
 ## Step 8 – Only let the church's website use the key
 1. Open **https://console.cloud.google.com/apis/credentials** (signed in as the church's account) and choose the
@@ -113,6 +117,19 @@ Whenever `firestore.rules` changes on GitHub, repeat this step – or let GitHub
 3. To take access away, choose **No access**, or **Mark as left**. It works at once.
 
 People added without access stay on the church records but can't sign in.
+
+## Step 11 – A church with its own copy: let GitHub publish the website and the rules
+A church's website and its database rules must always change together, so do both of these before anyone joins.
+
+1. **The website.** In the church's copy, **Actions** → **I understand my workflows, go ahead and enable them**. Then **Settings → Pages** →
+   **Source: GitHub Actions**, and **Actions → Publish the app → Run workflow** (PUBLISHING.md).
+2. **The rules.** Follow **RULES-AUTOPUBLISH.md** with the church's own project (not the one named in that guide) and the church's own
+   copy: the secret `FIREBASE_RULES_KEY` goes into the copy, and **Publish database rules** is run from the copy's **Actions** tab. The
+   project's name at the top of Google Cloud is the church's own. The setup tool has these steps with the church's own links.
+3. **About once a month**, in the copy: **Sync fork → Update branch**. The website and the rules then update by themselves. If GitHub says
+   there is a conflict or offers to discard anything, don't: discarding would remove the church's `js/firebase-config.js`.
+4. Send the church's website address to the person helping you: Church & Trellis's office needs it before the church can send its prayer
+   card or its counts, once those are switched on (OFFICE-SETUP.md, "For each church on its own website").
 
 ## Later – App Check for the database (optional)
 

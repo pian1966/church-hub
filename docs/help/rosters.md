@@ -213,7 +213,12 @@ Also asked: Send updates. Don’t tell them. Keep quiet. Late changes. Don't tel
 
 After a month is published, changes wait instead of going out at once. The top of the roster says **{n} changes since publishing** and lists exactly
 who will hear what, with the month's name. Tap **Send updates** to tell only those people, or **Don’t tell them** to tell nobody. Nothing is sent until you
-choose. The waiting changes are kept on the phone or computer you made them on, so you can close the page and come back later: they are at the top of
+choose.
+
+**Don’t tell them** first opens a window that says how many people will not be told, with the same lines, and how many were asked to serve or were taken off
+after saying yes. Tap **Send updates instead** to tell them after all, **Don’t tell them** to go ahead (your changes stay, and nobody gets a message), or
+**Cancel**. One or two small corrections, where nobody was newly asked and nobody who had said yes was taken off, need one tap only. Where one person is
+listed for two services on the same day, each line gives the time. The waiting changes are kept on the phone or computer you made them on, so you can close the page and come back later: they are at the top of
 **Rosters** until you choose. They are not on your other devices. Signing out forgets them (you are warned first), and on a **shared or public
 computer** they are lost if you close the page. A change for a day that has passed drops off the list.
 

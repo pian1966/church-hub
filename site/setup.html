@@ -95,6 +95,11 @@ main { padding: 36px 0 120px; min-height: 70vh; }
 .field input, .field select, .field textarea { width: 100%; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--paper); font-size: 1.05rem; transition: border-color .15s, box-shadow .15s; }
 .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
 .field.req input, .field.req select, .field.req textarea { background: #FFFBF7; }
+.field.tick-field { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--line); cursor: pointer; }
+.field.tick-field input { width: 26px; height: 26px; flex: none; padding: 0; margin: 0; accent-color: var(--brand); }
+.field.tick-field input:focus { box-shadow: 0 0 0 4px var(--brand-soft); }
+.field.tick-field > span { margin: 0; }
+.note p + p { margin-top: 8px; }
 .field textarea { min-height: 150px; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: .88rem; }
 .field .hint { color: var(--ink-3); font-size: .9rem; margin-top: 6px; }
 .field .hint.ok { color: var(--leaf); font-weight: 700; }
@@ -215,7 +220,10 @@ main { padding: 36px 0 120px; min-height: 70vh; }
 .qr { margin-top: 10px; }
 .qr svg { width: 160px; height: 160px; border-radius: 12px; }
 @media (max-width: 860px) {
-  .stepview { grid-template-columns: 1fr; gap: 0; }
+  .stepview { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  /* A long name of a button or page wraps, so that no step is wider than the phone. */
+  .how { grid-template-columns: minmax(0, 1fr); }
+  .ui, .open { white-space: normal; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .rail { position: static; }
   .rail nav { display: none; }
   .bar { display: block; }
@@ -323,7 +331,7 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
     document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', k); } });
   }
   function countryOptions(sel) {
-    return '<option value="">Choose…</option>' + Countries.grouped().map(function (g) {
+    return '<option value="">Choose…</option>' + K.countryChoices(Countries).map(function (g) {
       return '<optgroup label="' + esc(g.continent) + '">' + g.countries.map(function (c) { return '<option value="' + c.code + '"' + (c.code === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</optgroup>';
     }).join('');
   }
@@ -348,13 +356,13 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
     if (!cs.length) {
       return '<section class="hello"><div><p class="eyebrow">Welcome</p><h1>Let’s set up Church & Trellis for your church.</h1>' +
         '<p class="lead">One friendly step at a time, from the church’s own Google account to your first sign-in. Stop whenever you like. Progress is kept in this browser, or in the progress file you save. It is not shared.</p>' +
-        '<div class="need"><span class="chip">' + icon('M3 5h18v12H3zM8 21h8M12 17v4', 16) + 'A computer</span><span class="chip">' + icon('M7 3h10v18H7zM11 18h2', 16) + 'The church office’s phone</span><span class="chip">' + icon('M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 16) + 'About an hour</span><span class="chip">' + icon('M12 3v18M6 9h12', 16) + 'No technical knowledge</span></div>' +
+        '<div class="need"><span class="chip">' + icon('M3 5h18v12H3zM8 21h8M12 17v4', 16) + 'A computer</span><span class="chip">' + icon('M7 3h10v18H7zM11 18h2', 16) + 'The church office’s phone</span><span class="chip">' + icon('M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 16) + 'An hour or two</span><span class="chip">' + icon('M12 3v18M6 9h12', 16) + 'No technical knowledge</span></div>' +
         '<div class="actions"><a class="btn primary" href="#/new">Start</a><button type="button" class="btn ghost" data-act="load">I have a progress file</button></div></div>' + journey + '</section>';
     }
     return '<div class="section-head" style="margin-top:0"><div class="grow"><p class="eyebrow">Setting up</p><h1>Your churches</h1><p>Pick up where you left off. Progress is kept in this browser, or in the progress file you save. It is not shared.</p></div><a class="btn primary" href="#/new">Set up another church</a></div>' +
       '<div class="churches">' + cs.map(function (ch) {
         var p = K.progress(ch);
-        return '<a class="card church" href="#/c/' + esc(ch.id) + '">' + ring(p.done, p.total, 64) + '<span><b>' + esc(ch.name) + '</b><small>' + (p.next ? 'Next: ' + esc(p.next.title) : 'Every step ticked') + '</small></span></a>';
+        return '<a class="card church" href="#/c/' + esc(ch.id) + '">' + ring(p.done, p.total, 64) + '<span><b>' + esc(ch.name) + '</b><small>' + (K.notServed(ch.country) ? 'Not set up in this country' : p.next ? 'Next: ' + esc(p.next.title) : 'Every step ticked') + '</small></span></a>';
       }).join('') + '</div>';
   }
 
@@ -363,13 +371,22 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
       '<div class="card step" style="margin-top:14px"><p class="eyebrow">A new church</p><h1>Which church are we setting up?</h1><p class="why">Church & Trellis uses this to suggest addresses and to keep the church’s information close to home.</p>' +
       '<form id="newform"><label class="field req"><span>Church name</span><input name="name" required autocomplete="organization" placeholder="e.g. St Mark’s Church, Pietermaritzburg"></label>' +
       '<label class="field req"><span>Country</span><select name="country" required>' + countryOptions(guessCountry()) + '</select></label>' +
+      '<div id="noserve" role="status"></div>' +
       '<label class="field"><span>Your name</span><input name="you" autocomplete="name"></label>' +
       '<div class="foot"><span class="grow"></span><button class="btn primary">Begin</button></div></form></div></div>';
+  }
+
+  /** A saved church in a country that isn't served: the reason, and the way to put a wrong country right. Nothing more. */
+  function notHere(ch) {
+    return '<div style="max-width:620px;margin:0 auto"><a href="#/" class="linkbtn" style="text-decoration:none">‹ Back</a>' +
+      '<div class="card step" style="margin-top:14px"><h1>' + esc(ch.name) + '</h1>' + K.notServedNote(K.notServed(ch.country)) +
+      '<div class="foot"><span class="grow"></span><a class="btn" href="#/c/' + esc(ch.id) + '/s/church">Change the country</a></div></div></div>';
   }
 
   function tickClass(state, here) { return state === 'done' ? ' on' : state === 'confirm' ? ' confirm' : here ? ' here' : ''; }
 
   function overview(ch) {
+    if (K.notServed(ch.country)) return notHere(ch);
     var p = K.progress(ch), c = K.ctx(ch, Countries), t = today();
     var head = '<section class="over-head">' + ring(p.done, p.total) + '<div class="grow"><p class="eyebrow">' + (p.live ? 'First sign-in ticked' : 'Setting up') + '</p><h1>' + esc(ch.name) + '</h1>' +
       '<p class="lead">' + (c.site && p.live ? '<a href="' + esc(c.site) + '" target="_blank" rel="noopener">' + esc(c.site.replace('https://', '')) + '</a> · ' : '') + esc(c.countryName) + ' · information kept in ' + esc(c.place) + '</p></div></section>';
@@ -437,8 +454,8 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
     var s = K.STEPS.filter(function (x) { return x.id === sid; })[0];
     if (!s) return overview(ch);
     var c = K.ctx(ch, Countries), p = K.progress(ch), chap = K.chapterOf(s.chapter), idx = K.STEPS.indexOf(s), done = K.stepDone(ch, s.id), state = K.stepState(ch, s.id);
-    var rail = '<aside class="rail"><a class="back" href="#/c/' + esc(ch.id) + '">‹ ' + esc(ch.name) + '</a><div class="bar" aria-hidden="true"><i style="width:' + Math.round(p.done / p.total * 100) + '%"></i></div><nav aria-label="Steps">' +
-      K.SIDES.map(function (side) {
+    var rail = '<aside class="rail"><a class="back" href="#/c/' + esc(ch.id) + '">‹ ' + esc(ch.name) + '</a><div class="bar" aria-hidden="true"' + (c.notServed ? ' hidden' : '') + '><i style="width:' + Math.round(p.done / p.total * 100) + '%"></i></div><nav aria-label="Steps">' +
+      (c.notServed ? [] : K.SIDES).map(function (side) {
         return '<h3 class="sidename">' + esc(side.title) + '</h3>' + side.chapters.map(function (cid) {
           return '<h4>' + esc(K.chapterOf(cid).title) + '</h4>' + K.stepsIn(cid).map(function (x) {
             return '<a class="s' + (x.id === s.id ? ' on' : '') + '" href="#/c/' + esc(ch.id) + '/s/' + x.id + '"' + (x.id === s.id ? ' aria-current="step"' : '') + '><span class="tick' + tickClass(K.stepState(ch, x.id), !!p.next && p.next.id === x.id) + '"></span>' + esc(x.title) + '</a>';
@@ -459,7 +476,8 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
 
   function field(ch, c, f) {
     var v = f.key === 'adminEmail' ? (ch.adminEmail || ch.churchEmail || '') : (ch[f.key] || ''), cls = 'field' + (f.req ? ' req' : ''), input;
-    if (f.type === 'country') input = '<select data-key="' + f.key + '"' + (K.stepDone(ch, 'fb-db') ? '' : '') + '>' + countryOptions(v) + '</select>';
+    if (f.type === 'tick') return '<label class="' + cls + ' tick-field"><input type="checkbox" data-key="' + f.key + '"' + (v ? ' checked' : '') + '><span>' + esc(f.label) + '</span></label>';
+    if (f.type === 'country') input = '<select data-key="' + f.key + '">' + countryOptions(v) + '</select>';
     else if (f.type === 'config') input = '<textarea data-key="' + f.key + '" spellcheck="false" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;…&quot;,&#10;  …&#10;};">' + esc(v) + '</textarea><div class="found" id="found"></div>';
     else input = '<input data-key="' + f.key + '" value="' + esc(v) + '"' + (f.type === 'email' ? ' type="email" autocomplete="off"' : ' autocomplete="off"') + ' spellcheck="false">';
     var ideas = '';
@@ -469,7 +487,7 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
   }
   function placePicker(ch) {
     var c = K.ctx(ch, Countries), fixed = K.stepDone(ch, 'fb-db');
-    if (fixed) return '';
+    if (fixed || c.notServed) return '';
     return '<details class="place-pick"><summary>Keep it somewhere else</summary><label class="field"><span>Where the church’s information is kept</span><select data-key="location">' +
       Object.keys(K.PLACES).map(function (k) { return '<option value="' + k + '"' + (k === c.location ? ' selected' : '') + '>' + esc(K.PLACES[k]) + '</option>'; }).join('') + '</select></label></details>';
   }
@@ -480,6 +498,8 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
     var html, ch = parts[0] === 'c' ? church(parts[1]) : null;
     document.getElementById('menu').open = false;
     document.getElementById('forget').hidden = !ch;
+    // A country that isn't served: the first step explains why, and no other step opens.
+    if (ch && parts[2] === 's' && K.notServed(ch.country)) parts[3] = 'church';
     if (parts[0] === 'new') html = newChurch();
     else if (ch && parts[2] === 's') html = stepPage(ch, parts[3]);
     else if (ch) html = overview(ch);
@@ -491,10 +511,20 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
   }
   function wire(ch, parts) {
     var form = document.getElementById('newform');
+    if (form) {
+      var countryBox = form.querySelector('[name="country"]');
+      var served = function () {
+        var no = K.notServed(countryBox.value);
+        document.getElementById('noserve').innerHTML = no ? K.notServedNote(no) : '';
+        form.querySelector('.foot button').disabled = !!no;
+      };
+      countryBox.addEventListener('change', served);
+      served();
+    }
     if (form) form.addEventListener('submit', function (e) {
       e.preventDefault();
       var d = new FormData(form), name = String(d.get('name') || '').trim();
-      if (!name) return;
+      if (!name || K.notServed(d.get('country'))) return;
       var id = K.slug(name, 24) + '-' + Math.random().toString(36).slice(2, 6);
       db.churches[id] = { id: id, name: name, country: d.get('country'), you: String(d.get('you') || '').trim(), done: { church: today() }, grow: {}, created: today(), seen: NOW };
       touch(db.churches[id]);
@@ -512,14 +542,18 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
     view.querySelectorAll('.qr[data-qr]').forEach(function (q) { if (q.dataset.qr && window.QR) q.innerHTML = QR.svg(q.dataset.qr, { px: 160 }); });
   }
   function bindField(ch, s, el) {
-    el.addEventListener('input', function () { setField(ch, s, el.dataset.key, el.value); });
-    el.addEventListener('change', function () { setField(ch, s, el.dataset.key, el.value, true); });
+    var value = function () { return el.type === 'checkbox' ? (el.checked ? today() : '') : el.value; };   // a tick keeps its day
+    el.addEventListener('input', function () { setField(ch, s, el.dataset.key, value()); });
+    el.addEventListener('change', function () { setField(ch, s, el.dataset.key, value(), true); });
   }
   function setField(ch, s, key, value, rerender) {
     if (key === 'gh') value = value.trim();
     ch[key] = value;
+    if (key === 'terms' && !value && ch.done) delete ch.done.terms;   // unticked: not read after all
     if (key === 'cfgText') { var r = K.parseConfig(value); ch.cfg = r.ok ? r.cfg : ch.cfg && r.cfg.projectId === ch.cfg.projectId ? ch.cfg : r.cfg; }
-    touch(ch); hints(ch, s);
+    touch(ch);
+    if (rerender && key === 'country') return route();   // the steps beside it come and go with the country
+    hints(ch, s);
     // Instructions that use what was typed (the church's address, the email…) follow it, without disturbing the boxes.
     if (rerender) {
       var c = K.ctx(ch, Countries), ins = document.getElementById('instr'), ex = document.getElementById('extra');

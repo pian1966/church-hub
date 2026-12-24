@@ -272,6 +272,16 @@ module.exports = async function (ctx) {
   check(!(await said(s)).includes(SOUND), '…and when the office takes them off, there is no line');
   await finish(s);
 
+  // Back on it by a department leader's yes: the leader's phone may not delete the record of the stop, so it is still in the database (the Architect's read, 24 Dec 2026)
+  const ledYes = JSON.parse(j(after)), soundStop = stopsIn(ledYes).find(k => ledYes[k].positionId === 'sound'), minsAgo = n => new Date(Date.now() - n * 60000).toISOString().slice(0, 16).replace('T', ' ');
+  ledYes[soundStop].createdAt = ledYes[soundStop].updatedAt = minsAgo(30);
+  ledYes['skills/p14_sound'] = { personId: 'p14', positionId: 'sound', frequency: 'monthly', times: [], createdAt: minsAgo(10), updatedAt: minsAgo(10) };
+  s = await session('sipho.dlamini@example.com', ledYes); await sleep(s, 1700); await s.settle();
+  check(!(await said(s)).includes(SOUND) && await s.page.evaluate(() => Store.list('serveStops').length === 2), 'serving there again by a leader’s yes, the record of the stop still there: no line');
+  await s.page.evaluate(() => Store.remove('skills', 'p14_sound', 'Removed from a team')); await s.settle(); await sleep(s, 300); docs = await s.docsNow();
+  check(!(await said(s)).includes(SOUND) && !docs[soundStop], '…and when the office then takes them off: no line, and the earlier stop goes with it');
+  await finish(s);
+
   // Marked as left since
   const went = JSON.parse(j(after)); went['people/p14'].active = false; ['e1', 'e2'].forEach(k => delete went['assignments/' + k]);
   s = await session('linda.pillay@example.com', went); await sleep(s, 1700); await s.settle();

@@ -64,6 +64,7 @@ var Polish = (function () {
     'rosters:rename': TX('Change the name. Everything that uses it shows the new name; messages already sent keep the old one.'),
     'rosters:cfpos': TX('Positions one person can’t do at the same service as this one'),
     'rosters:autofill': TX('Suggests people for the empty places. You check them before they are saved.'),
+    'rosters:weekfill': TX('Suggests people for the next week that still has empty places. You check them before they are saved.'),
     'rosters:print': TX('Print or download the roster'),
     'rosters:newteam': TX('A department holds the positions people serve in, such as Welcome or Music.'),
     'rosters:addmember': TX('Add someone who can serve in this position'),

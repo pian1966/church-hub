@@ -69,16 +69,25 @@ module.exports = async function (ctx) {
       const F = window.__fake, kept = sessionStorage.getItem('__db'); if (!F || !kept) return;
       Object.keys(F.docs).forEach(k => delete F.docs[k]); F.seed(JSON.parse(kept)); F.cache = JSON.parse(sessionStorage.getItem('__copy'));
       if (sessionStorage.getItem('__old')) {   // the device's memory as the version before this one wrote it
-        sessionStorage.removeItem('__old');
-        Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).forEach(k => { const o = JSON.parse(localStorage.getItem(k)); Object.keys(o).forEach(l => { delete o[l].v; delete o[l].gone; }); localStorage.setItem(k, JSON.stringify(o)); });
+        const v662 = sessionStorage.getItem('__old') === '662'; sessionStorage.removeItem('__old');   // '662': from 23 Dec 2026, each list's deletions known only up to its own newest change
+        Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).forEach(k => { const o = JSON.parse(localStorage.getItem(k)); Object.keys(o).forEach(l => { if (v662) { o[l].gone = o[l].at; return; } delete o[l].v; delete o[l].gone; }); localStorage.setItem(k, JSON.stringify(o)); });
       }
       const skew = +sessionStorage.getItem('__skew') || 0, now = Date.now; if (skew) Date.now = () => now.call(Date) + skew;
       const mode = sessionStorage.getItem('__mode') || '', only = new RegExp(sessionStorage.getItem('__only') || '.');
       const Q = firebase.firestore().collection('x').constructor.prototype, D = firebase.firestore().doc('x/y').constructor.prototype;
       const no = () => Object.assign(new Error('Quota exceeded'), { code: 'resource-exhausted' }), hit = name => !!mode && only.test(name);
+      const notes = window.__notes = [];   // each question "what was deleted since…": the place, from when, how many notes came
+      // __between: what happens in the database after the public place has answered and before the other places are asked (once):
+      // { drop: a record deleted now, with its note in `place`; later: [a note, how many seconds newer] in another place }
+      const between = () => { const b = JSON.parse(sessionStorage.getItem('__between') || 'null'); if (!b) return; sessionStorage.removeItem('__between');
+        const sec = Date.now() / 1000, x = b.drop.split('/'); delete F.docs[b.drop]; F.docs[b.place + '/' + x[0] + '~' + x[1]] = { c: x[0], id: x[1], _at: { seconds: sec } };
+        const l = b.later[0].split('/')[1].split('~'); F.docs[b.later[0]] = { c: l[0], id: l[1], _at: { seconds: sec + b.later[1] } }; };
       const asked = window.__asked = [], qGet = Q.get, qOn = Q.onSnapshot, dGet = D.get, dOn = D.onSnapshot;
       const copyOf = q => qGet.call(q, { source: 'cache' }).then(r => { r.metadata = { fromCache: true, hasPendingWrites: false }; r.docChanges = () => r.docs.map(doc => ({ type: 'added', doc })); return r; });
-      Q.get = function (o) { if ((o && o.source === 'cache') || !hit(this.coll)) return qGet.call(this, o); return mode === 'copy only' ? copyOf(this) : Promise.reject(no()); };
+      Q.get = function (o) {
+        const from = (/^gone/.test(this.coll) && (this.filters || []).find(f => f[1] === '>')) || null;
+        if (from && (!hit(this.coll) || mode === 'copy only')) { const n = { place: this.coll, from: from[2].seconds * 1000, n: 0 }; notes.push(n); return (hit(this.coll) ? copyOf(this) : qGet.call(this, o)).then(r => { n.n = r.docs.length; if (this.coll === 'gone') between(); return r; }); }
+        if ((o && o.source === 'cache') || !hit(this.coll)) return qGet.call(this, o); return mode === 'copy only' ? copyOf(this) : Promise.reject(no()); };
       D.get = function (o) { return (o && o.source === 'cache') || !hit(this.path) || mode === 'copy only' ? dGet.call(this, o) : Promise.reject(no()); };
       Q.onSnapshot = function (a, b, c) {
         asked.push({ list: this.coll, since: (this.filters || []).some(f => f[0] === '_at'), part: (this.filters || []).some(f => f[0] !== '_at') });
@@ -112,6 +121,8 @@ module.exports = async function (ctx) {
         await d.page.reload(); await d.page.waitForSelector('.app', { timeout: 15000 }); await d.settle(); await d.page.waitForTimeout(150);
       },
       asked: () => d.page.evaluate(() => window.__asked),
+      /** How many deletion notes this opening asked the database for. */
+      notes: () => d.page.evaluate(() => window.__notes.reduce((t, x) => t + x.n, 0)),
       remembered: who => d.page.evaluate(k => { const at = Object.keys(localStorage).find(x => x.indexOf(k) === 0); return at ? JSON.parse(localStorage.getItem(at)) : null; }, KEY + who),
       quiet: () => { for (let i = d.errs.length - 1; i >= 0; i--) if (/Quota exceeded/.test(d.errs[i])) d.errs.splice(i, 1); }
     };
@@ -215,8 +226,8 @@ module.exports = async function (ctx) {
   await d.leave(); await d.open();
   const goneSkill = await d.page.evaluate(lists => {
     const F = window.__fake, sec = Date.now() / 1000, k = Object.keys(F.docs).filter(x => x.startsWith('skills/')).pop(), was = F.docs[k];   // not one this page was told of (it only hears of recent ones)
-    delete F.docs[k]; F.docs['goneStaff/skills~' + k.slice(7)] = { c: 'skills', id: k.slice(7), _at: { seconds: sec - 1200 } };
-    lists.forEach(l => { const one = Object.keys(F.docs).find(x => x.startsWith(l + '/') && x.split('/').length === 2); if (one) F.docs[one]._at = { seconds: sec }; });   // every list has a newer change
+    delete F.docs[k]; F.docs['goneStaff/skills~' + k.slice(7)] = { c: 'skills', id: k.slice(7), _at: { seconds: sec } };   // deleted now, with this page open…
+    lists.forEach(l => { const one = Object.keys(F.docs).find(x => x.startsWith(l + '/') && x.split('/').length === 2); if (one) F.docs[one]._at = { seconds: sec + 1200 }; });   // …and 20 minutes later every list has a newer change
     F.redeliver(); return { k: k, was: was };
   }, LISTS);
   await d.s.settle(); await d.leave({ [goneSkill.k]: goneSkill.was }); await d.open();
@@ -272,6 +283,140 @@ module.exports = async function (ctx) {
     await d.page.evaluate(() => Store.live.signOut()); await d.page.waitForSelector('.signin-card h1');
     await d.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     check((await d.page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).length)) === 0, 'signing out removes what the device remembers, for everyone on the sign-in');
+    await finish(d.s);
+  }
+
+  /* ---------- deletion notes are read once (step reads-gone-notes) ----------
+   * 500 records were deleted in the last hour (the public ones, services, first); most lists have not been touched since before that. */
+  const withNotes = (docs, many) => { for (let i = 0; i < many; i++) { const c = i < many * 0.75 ? ['assignments', 'skills', 'details'][i % 3] : 'services', place = { services: 'gone', details: 'goneOffice' }[c] || 'goneStaff'; docs[place + '/' + c + '~made' + i] = { c, id: 'made' + i, _at: { seconds: Date.now() / 1000 - 100 - 3400 * i / many } }; } return docs; };
+  const roleOf = r => Object.keys(seedDocs()).find(k => k.startsWith('roles/') && seedDocs()[k].role === r).slice(6);
+  /** Delete one record of this list in the database only, with its note; this device's copy still has it. */
+  const dropOne = async (d, list, place) => {
+    const k = await d.page.evaluate(l => Object.keys(JSON.parse(sessionStorage.getItem('__db'))).filter(x => x.startsWith(l + '/') && x.split('/').length === 2).pop(), list);
+    await d.elsewhere((db, copy, x, at) => { delete db[x[0]]; const b = x[0].split('/'); db[x[1] + '/' + b[0] + '~' + b[1]] = { c: b[0], id: b[1], _at: at(0) }; }, [k, place]);
+    return k.split('/')[1];
+  };
+  const QUIET = ['skills', 'goneStaff'], BUSY = ['assignments', 'goneStaff'], PUBLIC = ['services', 'gone'], OFFICE = ['details', 'goneOffice'];
+  /** Meanwhile somebody works on the roster: a list that keeps changing. */
+  const busy = d => d.elsewhere((db, copy, x, at) => { db[Object.keys(db).find(k => k.startsWith('assignments/'))]._at = at(0); });
+  const marks = async (d, who) => { const r = await d.remembered(who); return Object.fromEntries(Object.keys(r).map(l => [l, r[l].gone])); };
+
+  console.log('Download only what changed – deletion notes are read once:');
+  for (const [who, email, office] of [['an Administrator', LINDA, true], ['a Pastor', roleOf('pastor'), true], ['a Roster coordinator', roleOf('rosters'), false]]) {   // office: may they read the notes of the office's own lists?
+    d = await device(email, withNotes(timed(seedDocs()), 500));
+    check(await d.page.evaluate(() => { const by = Store.stats().reads.by; return (by.goneStaff || 0) <= 1 && (by.goneOffice || 0) <= 1; }), who + ', the first opening: whole lists, which need no deletion notes');
+    await d.leave(); await d.open();
+    check(await d.how('skills') === 'since' && await d.notes() > (office ? 300 : 200), '… the next asks once for the notes that first opening could not know of (' + await d.notes() + ' notes)');
+    await d.leave(); await d.open();
+    check(await d.how('skills') === 'since' && await d.notes() <= 12, '… and the opening after that does not ask for them again (' + await d.notes() + ' notes: the last minute’s, to be sure)');
+    const gone = []; await d.leave(); await busy(d);
+    for (const [list, place] of [QUIET, BUSY, PUBLIC].concat(office ? [OFFICE] : [])) gone.push([list, await dropOne(d, list, place)]);
+    await d.open();
+    const there = []; for (const [list, id] of gone) if (await d.how(list) !== 'since' || await has(d, list, id)) there.push(list);
+    check(!there.length && await d.notes() <= 20, '… records deleted elsewhere since then are gone at the next opening, of a list nobody touches and of one that keeps changing' + (there.length ? ' – not: ' + there : ''));
+    await d.leave(Object.assign({}, ...gone.map(([l, id]) => ({ [l + '/' + id]: seedDocs()[l + '/' + id] ? timed({ [l + '/' + id]: seedDocs()[l + '/' + id] })[l + '/' + id] : undefined })))); await d.open();
+    const back = []; for (const [list, id] of gone) if (await has(d, list, id)) back.push(list);
+    check(!back.length, '… and stay away at the one after, though the device’s copy still holds them' + (back.length ? ' – not: ' + back : ''));
+    await finish(d.s);
+  }
+
+  console.log('Download only what changed – what may not move the mark:');
+  d = await device(LINDA, withNotes(timed(seedDocs()), 500));
+  await d.leave(); await d.open(); await d.leave(); await d.open();
+  for (const [mode, only, what] of [['refused', '', 'an opening refused for the day’s allowance'], ['copy, then refused', '', 'one refused after the copy had answered'], ['copy only', '', 'one that never reached the database'], ['copy only', '^gone', 'one where only the device’s copy said what was deleted'], ['refused', '^goneOffice', 'one refused half-way, for one place']]) {
+    await d.leave(); await busy(d); await d.open();   // the last thing this device saw is newer than its marks, so a wrong answer would move them
+    await d.leave(); const before = await marks(d, LINDA), newest = (await d.remembered(LINDA)).assignments.at; await busy(d);
+    if (!(newest > Math.max(...Object.values(before)))) check(false, 'the test is set up so that the marks could move');
+    const q = await dropOne(d, ...QUIET), b = await dropOne(d, ...BUSY), o = await dropOne(d, ...OFFICE);
+    await d.open({ mode, only }); const asked = await d.asked(); await d.leave(); const after = await marks(d, LINDA);
+    if (!/goneOffice/.test(only)) { const moved = Object.keys(before).filter(l => after[l] !== before[l]), whole = []; for (const l of moved) if (asked.some(x => x.list === l && !x.since && !x.part)) whole.push(l);   // (an empty list is always asked for whole, and needs no notes)
+      check(moved.length === whole.length && !whole.includes('skills'), what + ': up to when deletions are known stays as it was, for every list opened from the copy' + (moved.length > whole.length ? ' – not: ' + moved : '')); }
+    // (what the device's copy holds: as it was before that opening, so the deleted records too)
+    d.quiet(); await d.open();
+    check(!(await has(d, 'skills', q)) && !(await has(d, 'assignments', b)) && !(await has(d, 'details', o)), '… after ' + what + ', records deleted meanwhile are gone at the next opening');
+  }
+  // One list didn't get its own answer: its place is asked from its own, older mark; the other places are not held back
+  await d.leave(); await busy(d); await d.open({ mode: 'copy only', only: '^skills$' }); await d.leave(); await busy(d); await d.open({ mode: 'copy only', only: '^skills$' }); await d.leave();
+  { const m = await marks(d, LINDA); check(m.skills < m.families && m.families === m.positions, 'one list answered only from the copy: its own mark stays behind, the others’ move on');
+    const id = await dropOne(d, ...QUIET); await d.open(); const from = await d.page.evaluate(() => Object.fromEntries(window.__notes.map(n => [n.place, n.from])));
+    check(Math.abs(from.goneStaff - (m.skills - 60000)) < 5 && Math.abs(from.gone - (m.positions - 60000)) < 5 && !(await has(d, 'skills', id)), '… so its place is asked from there, the other places from their own, and a record deleted meanwhile is gone'); }
+  // A list this device had not opened for a while (its memory is older than the others')
+  await d.leave(); { const id = await dropOne(d, ...PUBLIC);
+    await d.open(); await d.leave();   // everyone knows now; then the memory of services as it was long before, with the copy still holding the record
+    await d.page.evaluate(([k, x]) => { const at = Object.keys(localStorage).find(y => y.indexOf(k) === 0), o = JSON.parse(localStorage.getItem(at)); o.services.gone = Date.now() - 2 * 3600e3; o.services.dead = {}; o.services.n++; localStorage.setItem(at, JSON.stringify(o));
+      const c = JSON.parse(sessionStorage.getItem('__copy')); c['services/' + x] = { date: '2030-01-06', time: '09:00', _at: { seconds: Date.now() / 1000 - 3 * 3600 } }; sessionStorage.setItem('__copy', JSON.stringify(c)); }, [KEY + LINDA, id]);
+    await d.open(); check(await d.how('services') === 'since' && !(await has(d, 'services', id)), 'a list whose memory is older than the others’: the notes it missed are asked for, and the deleted record is gone'); }
+  // View as: nothing is remembered from it
+  await d.leave(); { const before = await marks(d, LINDA); await d.open(); await d.page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); }); const was = JSON.stringify(await d.remembered(LINDA));
+    await d.page.evaluate(() => Store.preview('member')); await d.s.settle(); await d.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); });
+    check(Object.keys(before).length > 10 && JSON.stringify(await d.remembered(LINDA)) === was, '“View as” leaves the device’s memory as it was');
+    await d.page.evaluate(() => Store.preview('admin')); await d.s.settle(); }
+  // The places are answered one after another. A public record is deleted after the public place has answered, and the staff's place, asked
+  // after that, brings a note 90 seconds newer (the question took that long to arrive): the public lists' mark may not move on to it
+  await d.leave(); await busy(d);
+  { const k = await d.page.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem('__db'))).filter(x => x.startsWith('services/')).pop()), was = await d.page.evaluate(x => JSON.parse(sessionStorage.getItem('__db'))[x], k);
+    await d.page.evaluate(x => sessionStorage.setItem('__between', JSON.stringify({ drop: x, place: 'gone', later: ['goneStaff/skills~later', 90] })), k);
+    await d.open(); await d.leave({ [k]: was }); const m = await marks(d, LINDA);
+    check(m.services < m.skills && m.services === m.positions, 'a place answered later than another: its newer note moves only its own lists’ marks');
+    await d.open(); check(await d.how('services') === 'since' && !(await has(d, 'services', k.slice(9))), '… so a record deleted between the two answers is asked for, and gone, at the next opening'); }
+  await finish(d.s);
+
+  console.log('Download only what changed – deletion notes after 13 and 15 days, and an older memory:');
+  d = await device(LINDA, withNotes(timed(seedDocs()), 500));
+  await d.leave(); await d.open(); await d.leave();
+  { const q = await dropOne(d, ...QUIET), b = await dropOne(d, ...BUSY); await d.open({ skew: 13 * DAY });
+    check(await d.all('since') && await d.notes() <= 20 && !(await has(d, 'skills', q)) && !(await has(d, 'assignments', b)), 'after 13 days: only what changed, and what was deleted meanwhile is gone'); }
+  await d.leave(); { const q = await dropOne(d, ...QUIET), b = await dropOne(d, ...BUSY); await d.open({ skew: 15 * DAY });
+    check(await d.all('whole') && await d.notes() === 0 && !(await has(d, 'skills', q)) && !(await has(d, 'assignments', b)), 'after 15 days: whole lists, no notes needed, and what was deleted meanwhile is gone');
+    await d.leave(); await d.open({ skew: 15 * DAY }); check(await d.all('since') && await d.notes() <= 20, '… and the opening after a whole download does not go back to the old notes (' + await d.notes() + ')'); }
+  for (const [old, what] of [['662', 'of 23 December'], ['1', 'before that']]) {
+    await d.leave(); const q = await dropOne(d, ...QUIET), b = await dropOne(d, ...BUSY); await d.page.evaluate(x => sessionStorage.setItem('__old', x), old); await d.open({ skew: 15 * DAY });
+    check(await d.all('since') && !(await has(d, 'skills', q)) && !(await has(d, 'assignments', b)), 'a memory left by the version ' + what + ' is used safely: what was deleted meanwhile is gone');
+    if (old === '662') check(await d.notes() > 500, '… it asks once more for every note since the quietest list changed (' + await d.notes() + ')');
+    await d.leave(); await d.open({ skew: 15 * DAY }); check(await d.notes() <= 20, '… and from then on the old notes are not asked for again (' + await d.notes() + ')');
+  }
+  await finish(d.s);
+
+  console.log('Download only what changed – a record deleted on this device:');
+  d = await device(LINDA, timed(seedDocs()));
+  await d.leave(); await d.open();
+  {
+    /** Another change reaches this list from elsewhere (and so the lists are drawn again). */
+    const change = async list => { await d.page.evaluate(l => { const F = window.__fake, k = Object.keys(F.docs).find(x => x.startsWith(l + '/') && x.split('/').length === 2); F.docs[k] = Object.assign({}, F.docs[k], { _at: { seconds: Date.now() / 1000 } }); F.redeliver(); }, list); await d.s.settle(); await d.page.waitForTimeout(350); };
+    const last = list => d.page.evaluate(l => Object.keys(window.__fake.docs).filter(x => x.startsWith(l + '/') && x.split('/').length === 2).pop().split('/')[1], list);
+    for (const list of ['skills', 'families', 'services', 'groups']) {
+      const id = await last(list), n = await d.page.evaluate(l => Store.list(l).length, list);
+      await d.page.evaluate(([l, i]) => Store.remove(l, i), [list, id]); await d.s.settle(); await change(list); await change('people');
+      check(await d.how(list) === 'since' && !(await has(d, list, id)) && (await d.page.evaluate(l => Store.list(l).length, list)) === n - 1, 'deleted here, then another change to that list arrives: it stays away (' + list + ')');
+    }
+    // Undo: saved again under the same id
+    const id = await last('skills'), rec = await has(d, 'skills', id);
+    await d.page.evaluate(i => Store.remove('skills', i), id); await d.s.settle();
+    await d.page.evaluate(r => Store.put('skills', r), rec); await d.s.settle(); await change('skills');
+    check(!!(await has(d, 'skills', id)), 'deleted here and put back (Undo): it is there');
+    // A deletion the database refuses: shown again
+    const kept = (await d.page.evaluate(() => Object.keys(window.__fake.docs).filter(x => x.startsWith('skills/')).slice(-2)[0])).split('/')[1];
+    await d.page.evaluate(i => { window.__fake.failWrite = /^skills\//; Store.remove('skills', i); }, kept); await d.s.settle(); await d.page.waitForTimeout(350); await d.page.evaluate(() => { window.__fake.failWrite = null; });
+    check(!!(await has(d, 'skills', kept)), 'a deletion that didn’t go through: the record is on the screen again');
+    for (let i = d.s.errs.length - 1; i >= 0; i--) if (/delete this/.test(d.s.errs[i])) d.s.errs.splice(i, 1);
+    await d.leave(); await d.open();
+    const db = await d.s.docsNow(), same = await d.page.evaluate(() => ['skills', 'families', 'services'].map(l => Store.list(l).length).join());
+    check(await d.all('since', ['skills', 'families', 'services', 'groups']) && !!(await has(d, 'skills', id)) && !!(await has(d, 'skills', kept)) && same === ['skills', 'families', 'services'].map(l => Object.keys(db).filter(k => k.startsWith(l + '/')).length).join(), '… and the next opening, with only what changed, shows exactly what the database holds');
+  }
+  await finish(d.s);
+
+  console.log('Download only what changed – deletion notes on a shared sign-in:');
+  const both = withNotes(timed(seedDocs()), 500);
+  both['roles/' + LINDA] = Object.assign({}, both['roles/' + LINDA], { roles: ['admin', 'member'], also: [B], people: { [A]: { name: 'Linda', role: 'admin' }, [B]: { name: 'Tim', role: 'member' } } });
+  d = await device(LINDA, both);
+  {
+    const as = async id => { await d.page.evaluate(x => Store.live.choose(x), id); await d.page.waitForSelector('.app'); await d.s.settle(); await d.page.waitForTimeout(200); };
+    await as(A); await as(B); await as(A); await d.leave();
+    const id = await dropOne(d, ...PUBLIC);
+    await d.open({}); await as(A); check(!(await has(d, 'services', id)), 'a record deleted elsewhere is gone for the first person');
+    await d.leave({ ['services/' + id]: Object.assign({}, seedDocs()['services/' + id], { _at: { seconds: Date.now() / 1000 - 2 * HOUR } }) }); await d.open({});
+    const from = (await d.asked()).length; await as(B);
+    check(await d.how('services', from) === 'since' && !(await has(d, 'services', id)), '… and for the second, whose own mark is older: what the first person’s device knows is not taken as theirs');
     await finish(d.s);
   }
 };

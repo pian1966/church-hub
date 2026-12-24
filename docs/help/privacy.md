@@ -39,8 +39,9 @@ Also asked: Take me out of the directory. Unsubscribe. Stop messages.
 For: Everyone
 Also asked: My data. Delete my information. POPIA request. Right to be forgotten.
 
-Yes – ask the church's Information Officer (their name is in the privacy notice). They log your request in Church & Trellis and
-answer within the time the law allows. They can export everything about you, correct it, or delete it.
+Yes. **Me → My details → My information** says who to ask at your church. They can export everything about you, correct it, or delete it.
+To have it deleted you can also tap **Ask for my information to be deleted** there: see
+[my-information.md](my-information.md). They answer within the time the law allows.
 
 If it is deleted, your details go from every list. Some things stay, most of them without your name: past rosters, leave and library
 loans. The church must keep some records as they are: petty cash, the audit log, minutes and contracts, and what protects someone:
@@ -79,7 +80,9 @@ Also asked: Deletion request. Erase a person. Someone wants to be forgotten. Sti
 
 Only an Administrator can do this. A Pastor who may open Privacy can log the request and mark it as done.
 
-1. **Privacy → Requests → Log a request**, and choose **Deletion**.
+1. **Privacy → Requests → Log a request**, and choose **Deletion**. If they asked on their own Me page, they are at the top under **Asked in
+   the app**: tap **Log this request** instead. Then speak to them: nothing has been deleted yet. If the request later says they have
+   withdrawn it, don't delete anything and tap **Mark done**.
 2. Read any line under their name. For someone on the staff: employment records must be kept for some years, so check with whoever does
    the church's books first. If library items are still out in their name, ask for them back first.
 3. Tap **Delete their information** twice. This can't be undone. It also clears your Undo list, so a change you made just before can't be undone either.

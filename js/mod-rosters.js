@@ -1154,11 +1154,50 @@
     return notes.slice(0, 3).map(one).join('') + (notes.length > 3 ? '<li class="ro-line"><details><summary>' + esc(T('and {n} more', { n: notes.length - 3 })) + '</summary><ul class="ro-lines">' + notes.slice(3).map(one).join('') + '</ul></details></li>' : '');
   }
   function staleTurns() { return R.stale({ skills: S.list('skills'), services: S.list('services'), assignments: S.list('assignments') }, H.today()); }
+  /* ---------- days away on a day already on the published roster ----------
+   * A published place stays until the person says I can't make it, so days away only take off nothing: they are told, and asked. */
+  /** The published places still waiting or accepted, today on, that these people hold, soonest first. */
+  function rosteredOn(pids) {
+    var t = H.today(), at = function (a) { return S.get('services', a.serviceId); };
+    return S.find('assignments', function (a) { var sv = at(a); return pids.indexOf(a.personId) >= 0 && !R.isDraft(a) && (a.status === 'pending' || a.status === 'accepted') && !!sv && sv.date >= t && !R.isCancelled(sv); })
+      .sort(function (a, b) { return Serving.byWhen(at(a), at(b)); });
+  }
+  /** After Save in Add days away: "You are already on the roster on…". ids: the scheduled positions to list. */
+  function onRosterDialog(ids) {
+    var list = ids.map(function (id) { return S.get('assignments', id); }), days = [];
+    list.forEach(function (a) { var d = S.get('services', a.serviceId).date; if (days.indexOf(d) < 0) days.push(d); });
+    var title = TN('You are already on the roster on one of these days', 'You are already on the roster on {n} of these days', days.length);
+    H.modal(H.dialogHead(title, T('Days away stop new requests. These ones stay until you answer.')) + '<div class="dlg-body"><div class="list aw-on">' + list.map(function (a) {
+      var sv = S.get('services', a.serviceId);
+      return '<div class="item"><span class="grow"><b>' + esc((pos(a.positionId) || {}).name || T('A role that has been removed')) + '</b><small>' + esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small></span>' +
+        '<button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined" data-more="' + esc(ids.join()) + '">' + T('I can’t make it') + '</button></div>';
+    }).join('') + '</div></div><div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('I’ll still come') + '</button></div>', title);
+  }
+  /** I can't make it was used in that window: show it again with what is still to answer, or close it. */
+  function onRosterAgain() {
+    var ids = state.awayMore; state.awayMore = null;
+    if (!ids) return;
+    var left = ids.filter(function (id) { var a = S.get('assignments', id); return a && (a.status === 'pending' || a.status === 'accepted'); });
+    if (left.length) onRosterDialog(left); else H.closeModal();
+  }
+  /** Add days away: the tag "on the roster" on each day the chosen person already has a published place. */
+  function markRostered() {
+    var who = (document.getElementById('aw-p') || {}).value, mine = S.myIds ? S.myIds() : [(H.user() || {}).id];
+    var days = rosteredOn(mine.indexOf(who) >= 0 ? mine : [who]).map(function (a) { return S.get('services', a.serviceId).date; });
+    document.querySelectorAll('.aw-day').forEach(function (l) {
+      var old = l.querySelector('.tag'); if (old) old.remove();
+      if (days.indexOf(l.querySelector('.aw-d').value) < 0) return;
+      var tag = document.createElement('span'); tag.className = 'tag warn'; tag.textContent = T('on the roster');
+      l.lastElementChild.append(' ', tag);
+    });
+  }
   /** "Please check": away but rostered, two positions that conflict, kept apart, a team with someone missing (RosterCore.check). */
   function checkLine(problems) {
     if (!problems.length) return '';
     var one = function (p) {
-      return '<li><button type="button" class="ro-at" data-act="rosters:tochip" data-s="' + esc(p.serviceId || '') + '" data-person="' + esc(p.personId || '') + '">' + esc(TeamsUI.checkText(p)) + '</button></li>';
+      // "Away but rostered" (the only red line about one person) says which service: two on one day are two lines
+      var sv = p.level === 'bad' && p.personId && S.get('services', p.serviceId), when = sv ? H.fmt(sv.date) + ', ' + sv.time + ': ' : '';
+      return '<li><button type="button" class="ro-at" data-act="rosters:tochip" data-s="' + esc(p.serviceId || '') + '" data-person="' + esc(p.personId || '') + '">' + esc(when + TeamsUI.checkText(p)) + '</button></li>';
     };
     return '<li class="ro-line" data-line="check"><div class="note warn ro-check"><b>' + T('Please check') + '</b><ul>' + problems.slice(0, 4).map(one).join('') + '</ul>' +
       (problems.length > 4 ? '<details><summary>' + esc(T('and {n} more', { n: problems.length - 4 })) + '</summary><ul>' + problems.slice(4).map(one).join('') + '</ul></details>' : '') + '</div></li>';
@@ -2561,14 +2600,16 @@
    * the team's pool (teamPools: short names, the team's skills, days away as "Away" – never why), so staff leave shows only as Away. */
   function leaderTeams() { return teams().filter(function (t) { return H.can('rosters.lead', t.id); }); }
   function leaderTeam() { var l = leaderTeams(); return l.filter(function (t) { return t.id === state.lt; })[0] || l[0] || null; }
-  function leaderMonth(svcs) {
+  function leaderMonth(t) {
     if (state.lm) return state.lm;
-    // Not chosen yet: the first month from this month on that is still a draft or ready, else the first that has a record, else the next service's month
-    var thisMonth = R.monthOf(H.today()), recs = periods().filter(function (p) { return p.id >= thisMonth; }).sort(function (a, b) { return a.id < b.id ? -1 : 1; });
-    var open = recs.filter(function (p) { return p.state === 'draft' || p.state === 'ready'; })[0] || recs[0];
-    if (open) return open.id;
-    var up = svcs.filter(function (x) { return x.date >= H.today(); }).sort(Serving.byWhen)[0] || svcs[0];
-    return up ? R.monthOf(up.date) : R.monthOf(H.today());
+    // Not moved yet: the first month they can work on – a draft or ready one, else one they may start early – else this month
+    var thisMonth = R.monthOf(H.today()), open = periods().filter(function (p) { return p.id >= thisMonth && (p.state === 'draft' || p.state === 'ready'); }).map(function (p) { return p.id; }).sort()[0];
+    return open || leaderEarly(t) || thisMonth;
+  }
+  /** The first month of the next roster this leader may start early for the department; '' when none (the church office has no such button). */
+  function leaderEarly(t) {
+    var due = !manager() && t && R.nextRoster(config(), R.churchDay(Date.now()));
+    return ((due && due.months) || []).filter(function (ym) { return !periodOf(ym) && H.can('rosters.openEarly', t.id, ym) && S.mayOpenEarly(ym, t.id); })[0] || '';
   }
   /** The engine's data for one leader: full = everything they may see (for who is free and who is serving elsewhere); own = their team's roles only. */
   function leaderData(t) {
@@ -2603,6 +2644,18 @@
     var words = { T: T, TN: TN, nameOf: function (id) { return poolName(t, id); }, posName: function (id) { return (pos(id) || {}).name || ''; }, slotNames: function (ids) { return ids.map(slotName); } };
     return '<ul class="ro-lines">' + Object.keys(by).map(function (k) { return goLine('stale', 'data-act="rosters:lstale" data-id="' + esc(by[k].id) + '"', esc(Notes.unmatchedText(by[k], words))); }).join('') + '</ul>';
   }
+  /** The places on this month's dates whose person is away that day: [{ id (the scheduled position), personId, date }]. From the dates this phone
+   *  holds – the department's list for a leader, which never says why. */
+  function leaderAway(d, mine, svcs) {
+    var date = {}; svcs.forEach(function (s) { date[s.id] = s.date; });
+    return mine.filter(function (a) { return a.status !== 'declined' && date[a.serviceId] && R.awayReason(d.full, a.personId, date[a.serviceId]); })
+      .map(function (a) { return { id: a.id, personId: a.personId, date: date[a.serviceId] }; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  }
+  /** One line for each person and day, above the dates; tapping it goes to the place. */
+  function leaderAwayLines(t, list) {
+    var seen = {}, lines = list.filter(function (x) { var k = x.personId + '|' + x.date; return !seen[k] && (seen[k] = true); });
+    return lines.length ? '<ul class="ro-lines">' + lines.map(function (x) { return goLine('away', 'data-act="rosters:lstale" data-id="' + esc(x.id) + '"', esc(T('{name} is away on {date}', { name: poolName(t, x.personId) || T('Someone'), date: H.fmt(x.date, true) }))); }).join('') + '</ul>' : '';
+  }
   /** Who is rostering a person at a service in another team, in words ("Music is rostering them"). */
   function whoElse(c) {
     return (c.elsewhere || []).map(function (e) { var tm = team(e.teamId); return tm ? tm.name : ''; }).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
@@ -2610,37 +2663,42 @@
   function renderTeamRoster() {
     var t = leaderTeam();
     if (!t) return head(T('My department'), T('You don’t lead a department yet.'), '') + '<p class="empty">' + T('When you are chosen as a department’s leader, its roster is here.') + '</p>';
-    var all = S.list('services').filter(function (x) { return !R.isCancelled(x); }).sort(Serving.byWhen), ym = leaderMonth(all);
+    var all = S.list('services').filter(function (x) { return !R.isCancelled(x); }).sort(Serving.byWhen), ym = leaderMonth(t);
     var svcs = all.filter(function (x) { return R.monthOf(x.date) === ym && x.date >= H.today(); });
     var st = R.periodState(periods(), ym), can = H.can('rosters.leaderEdit', t.id, ym), ready = H.can('rosters.leaderReady', t.id, ym);
     var period = periodOf(ym), closed = !period && !manager(), early = closed && H.can('rosters.openEarly', t.id, ym) && S.mayOpenEarly(ym, t.id), mineReady = ((period || {}).teams || {})[t.id] === 'ready';
+    var out = closed && (ym <= H.today().slice(0, 7) || isOut(ym)), canMark = ready && st !== 'published' && !mineReady;   // out: no record, but volunteers already see it
     var offers = manager() ? '' : renderOffers(t.id);
     var d = leaderData(t), mine = S.list('assignments').filter(function (a) { return seeable(a) && a.teamId === t.id || seeable(a) && (pos(a.positionId) || {}).teamId === t.id; });
     var preview = state.lpreview || [], plist = d.own.positions.filter(function (p) { return p.teamId === t.id; });
     var stale = leaderStale(t, d), isStale = {}, theirs = t.rosteredBy === 'leaders';
     stale.forEach(function (x) { isStale[x.id] = true; });
+    var away = leaderAway(d, mine, svcs), isAway = {};
+    away.forEach(function (x) { isAway[x.id] = true; });
     var many = leaderTeams().length > 1;
     var html = head(t.name, T('Who is serving in {team} each Sunday. You can only change your own department.', { team: t.name }),
       (can && !state.lpreview ? '<button class="btn primary" data-act="rosters:lfill">' + H.icon(H.ICON.sparkle, 18) + T('Fill the gaps for me') + '</button>' : '') +
       (!manager() && H.isOn('messages') && S.rosterTeam().length ? '<button class="btn" data-act="rosters:askjoin" data-id="' + esc(t.id) + '">' + T('Ask for someone to join') + '</button>' : '')) +
       '<p style="margin:0 0 14px"><a href="#/me/serve">‹ ' + T('My serving') + '</a>' + (setsDates() ? ' · <a href="#/rosters/dates">' + T('Service dates') + '</a>' : '') + '</p>';
     if (many) html += '<div class="pchips" role="group" aria-label="' + esc(T('Your departments')) + '">' + leaderTeams().map(function (x) { return '<button type="button" class="pchip' + (x.id === t.id ? ' on' : '') + '" data-act="rosters:lteam" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
+    // Whose job is what, until they have marked a month ready once
+    if (theirs && !periods().some(function (p) { return leaderTeams().some(function (x) { return (p.teams || {})[x.id] === 'ready'; }); }))
+      html += '<p class="small" id="lm-first">' + esc(T('You make the {department} roster. You mark it ready; the church office publishes.', { department: t.name })) + '</p>';
     html += '<div class="ro-month" data-m="' + ym + '"><div class="ro-month-top"><button type="button" class="ro-arrow" data-act="rosters:lmonth" data-d="-1" aria-label="' + esc(T('Earlier month')) + '">' + H.icon(H.ICON.back, 18) + '</button><b>' + esc(monthName(ym)) + '</b>' +
       '<button type="button" class="ro-arrow next" data-act="rosters:lmonth" data-d="1" aria-label="' + esc(T('Later month')) + '">' + H.icon(H.ICON.back, 18) + '</button>' +
-      '<span class="tag ' + (closed ? 'grey' : st === 'published' ? 'ok' : 'warn') + '">' + esc(closed ? T('Not open yet') : st === 'published' ? T('Published') : st === 'ready' ? T('Ready') : T('Draft')) + '</span>' +
-      (ready && st === 'draft' && !mineReady ? '<button class="btn primary small" data-act="rosters:lready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Mark my department ready') + '</button>' : '') +
+      '<span class="tag ' + (closed && !out ? 'grey' : st === 'published' ? 'ok' : 'warn') + '">' + esc(closed && !out ? T('Not open yet') : st === 'published' ? T('Published') : st === 'ready' ? T('Ready') : T('Draft')) + '</span>' +
+      (canMark ? '<button class="btn primary small" data-act="rosters:lready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Mark my department ready') + '</button>' : '') +
       (ready && mineReady && st !== 'published' ? '<button class="btn small" data-act="rosters:lunready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Not ready after all') + '</button>' : '') + '</div>' +
       (theirs && !closed && st !== 'published' ? '<p class="ro-mine"><span class="tag ' + (mineReady ? 'ok' : 'warn') + '">' + esc(mineReady ? T('Marked ready') : T('Not marked ready yet')) + '</span></p>' : '') +
       (theirs ? '<p class="small ro-job">' + esc(T('You mark your department ready. The church office publishes.')) + '</p>' : '') +
+      (canMark && st === 'ready' ? '<p class="small ro-job" id="lm-office-ready">' + esc(T('The church office has marked this roster ready. Mark your department ready when you are finished.')) + '</p>' : '') +
       (st !== 'published' ? '<p class="muted small">' + (mineReady ? T('Your department is marked ready. The office will publish the month when every department is ready.') : T('Nobody sees this yet, and nobody is asked until the office publishes the month.')) + '</p>'
         : early ? '<div class="btns" style="margin-top:10px"><button class="btn primary small" style="white-space:normal;text-align:left;max-width:100%" data-act="rosters:openearly" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + esc(T('Start {month} early for {department}', { month: monthName(ym), department: t.name })) + '</button></div>' +
           '<p class="muted small" id="lm-early">' + T('Nobody sees it until the church office publishes.') + '</p>'
-        : closed ? '<p class="muted small" id="lm-closed">' + (ym <= H.today().slice(0, 7) || isOut(ym) ? T('This month’s roster is already out. Ask the church office if something needs to change.')
-          : T('The roster coordinator hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.', { month: monthName(ym) })) + '</p>'
-        : can ? '' : '<p class="muted small" id="lm-out">' + T('This month’s roster is already out. Ask the church office if something needs to change.') + '</p>') + leaderStaleLines(t, stale) + '</div>';
-    html += offers + whenPanel(t);
-    html += TeamsUI.strip(t, d.full);   // the department's teams, with New team where they may
-    html += otherDraftsChip(svcs, t);
+        : closed ? '<p class="muted small" id="lm-closed">' + (out ? T('This month’s roster is already out. Ask the church office if something needs to change.')
+          : T('The church office hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.', { month: monthName(ym) })) + '</p>'
+        : can ? '' : '<p class="muted small" id="lm-out">' + T('This month’s roster is already out. Ask the church office if something needs to change.') + '</p>') + leaderStaleLines(t, stale) + leaderAwayLines(t, away) + '</div>';
+    // What Fill the gaps for me suggests: directly under the month, where Keep these is seen
     if (state.lpreview) {
       var lname = function (id) { return poolName(t, id); }, lres = { doubles: state.ldoubles, lineups: state.llineups, gaps: state.lgaps };
       var lcf = ConflictsUI.suggestLines(lres, lname), ltm = TeamsUI.suggestLines(lres);
@@ -2649,6 +2707,9 @@
         (lcf.length ? '<ul class="tm-sum cf-sum">' + lcf.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
         (ltm.length ? '<ul class="tm-sum">' + ltm.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')) + '</div>';
     }
+    html += offers + whenPanel(t);
+    html += TeamsUI.strip(t, d.full);   // the department's teams, with New team where they may
+    html += otherDraftsChip(svcs, t);
     html += lateBar();
     var smsBox = smsPanel(t);
     if (!svcs.length) return html + '<p class="empty">' + T('No services in this month yet.') + '</p>' + TeamsUI.groupLink(t, d.full) + smsBox;
@@ -2656,8 +2717,8 @@
       var rows = plist.filter(function (p) { return runsAt(p, sv); }).map(function (p) {
         var here = mine.filter(function (a) { return a.serviceId === sv.id && a.positionId === p.id; }), extra = preview.filter(function (a) { return a.serviceId === sv.id && a.positionId === p.id; });
         var live = here.filter(function (a) { return a.status !== 'declined' && !a.trainee; }).length + extra.filter(function (a) { return !a.trainee; }).length, cells = here.map(function (a) {
-          var cls = (held(a) ? 'draft' : a.status) + (isStale[a.id] ? ' stale' : '');
-          return '<button class="chip ' + cls + '" data-act="rosters:lslot" data-id="' + esc(a.id) + '">' + (isStale[a.id] ? '<span aria-hidden="true">⚠ </span><span class="sr">' + esc(T('No longer matches')) + ' </span>' : '') + esc(poolName(t, a.personId) || T('Someone')) + (a.trainee ? ' · ' + esc(T('learning')) : '') + '</button>';
+          var cls = (held(a) ? 'draft' : a.status) + (isStale[a.id] ? ' stale' : '') + (isAway[a.id] ? ' drafted' : '');
+          return '<button class="chip ' + cls + '" data-act="rosters:lslot" data-id="' + esc(a.id) + '">' + (isStale[a.id] ? '<span aria-hidden="true">⚠ </span><span class="sr">' + esc(T('No longer matches')) + ' </span>' : '') + esc(poolName(t, a.personId) || T('Someone')) + (a.trainee ? ' · ' + esc(T('learning')) : '') + (isAway[a.id] ? '<small class="dnote"><span aria-hidden="true">⚠ </span>' + esc(T('Away')) + '</small>' : '') + '</button>';
         }).join('') + extra.map(function (a) { var dm = suggestMark(d.full, a, t.id); return '<span class="chip auto' + (dm ? ' drafted' : '') + '"' + (dm ? ' title="' + esc('⚠ ' + dm.note) + '"' : '') + '>' + esc(poolName(t, a.personId)) + (a.trainee ? ' · ' + esc(T('learning')) : '') + (dm ? '<small class="dnote">⚠ ' + esc(dm.note) + '</small>' : '') + '</span>'; }).join('');
         for (var i = live; can && i < R.neededFor(p, sv); i++) cells += '<button class="chip gap" data-act="rosters:lassign" data-s="' + esc(sv.id) + '" data-p="' + esc(p.id) + '">+ ' + T('Add someone') + '</button>';
         return '<div class="lrow"><span class="lpos">' + esc(p.name) + '</span><span class="slot">' + (cells || '<span class="muted small">–</span>') + '</span></div>';
@@ -2769,7 +2830,7 @@
   /** A leader has someone in mind who hasn't offered: the roster team hears, speaks to them and adds them (decided 8 Dec 2026). */
   function askJoinDialog(t, positionId) {
     var ps = orderedPositions().filter(function (p) { return p.teamId === t.id; }); if (!ps.length) return;
-    H.modal(H.dialogHead(T('Ask for someone to join'), t.name) + '<div class="dlg-body"><p class="note info" style="margin-top:0">' + T('The roster coordinator speaks to them first, and adds them if they say yes.') + '</p>' +
+    H.modal(H.dialogHead(T('Ask for someone to join'), t.name) + '<div class="dlg-body"><p class="note info" style="margin-top:0">' + T('The church office speaks to them first, and adds them if they say yes.') + '</p>' +
       '<label class="field req">' + T('Who do you have in mind?') + '<input id="aj-who" maxlength="80" autocomplete="off" placeholder="' + esc(T('Name and surname')) + '"></label>' +
       '<label class="field">' + T('For which role?') + '<select id="aj-p">' + ps.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === positionId ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field">' + T('A short note for the coordinator') + '<textarea id="aj-note" rows="2" maxlength="300"></textarea></label></div>' +
@@ -3020,7 +3081,7 @@
       },
       lteam: function (el) { state.lt = el.dataset.id; state.lpreview = null; H.render(); },
       lmonth: function (el) {
-        var all = S.list('services').filter(function (x) { return !R.isCancelled(x); }), cur = leaderMonth(all), n = +el.dataset.d;
+        var cur = leaderMonth(leaderTeam()), n = +el.dataset.d;
         state.lm = R.monthOf(addMonths(cur + '-01', n)); state.lpreview = null; H.render();
       },
       openearly: function (el) {
@@ -3035,10 +3096,11 @@
       },
       lfill: function () {
         var t = leaderTeam(); if (!t) return;
-        var all = S.list('services').filter(function (x) { return !R.isCancelled(x); }), ym = leaderMonth(all);
+        var all = S.list('services').filter(function (x) { return !R.isCancelled(x); }), ym = leaderMonth(t);
         var ids = all.filter(function (x) { return R.monthOf(x.date) === ym && x.date >= H.today(); }).map(function (x) { return x.id; });
         var res = R.autoFill(leaderData(t).own, ids, {});
-        state.lpreview = res.assignments; state.ldoubles = res.doubles || []; state.llineups = res.lineups || []; state.lgaps = res.gaps || []; H.render();
+        state.lm = ym; state.lpreview = res.assignments; state.ldoubles = res.doubles || []; state.llineups = res.lineups || []; state.lgaps = res.gaps || []; H.render();   // the page stays on this month while they look
+        var bar = document.querySelector('main .ro-filled'); if (bar) bar.scrollIntoView({ block: 'center' });
         H.toast(res.assignments.length ? TN('{n} suggestion ready – check and keep it', '{n} suggestions ready – check and keep them', res.assignments.length) : T('Nothing more can be filled automatically'));
       },
       lkeep: function () {
@@ -3306,11 +3368,13 @@
       reply: function (el) {
         var a = S.get('assignments', el.dataset.id); if (!a || a.status === el.dataset.s) return;
         var sv = S.get('services', a.serviceId);
+        state.awayMore = el.dataset.more ? el.dataset.more.split(',') : null;   // asked from the "already on the roster" window
         // Can't make it, and others on the team are free that day: offer to ask one of them to take their place
         if (el.dataset.s === 'declined' && sv && sv.date >= H.today() && H.isOn('messages') && !manager()) { if (chainOn(a)) nextDialog(a); else coverDialog(a, a.teamId && R.onDecline(team(a.teamId)) === 'team'); return; }
         a.status = el.dataset.s; S.put('assignments', a, el.dataset.s === 'accepted' ? 'Accepted a serving turn' : 'Declined a serving turn');
         if (a.status === 'declined') tellDeclined(a);
         H.render(); H.toast(T(el.dataset.s === 'accepted' ? 'Thank you!' : 'Thanks for letting us know'));
+        onRosterAgain();
       },
       declinego: function (el) {
         var a = S.get('assignments', el.dataset.id); if (!a) return;
@@ -3320,6 +3384,7 @@
         if (note.trim() && told && S.saveDeclineNote) S.saveDeclineNote(told, note);   // the reason is only for the people who hear about it
         if (whole) askTeam(a);
         H.closeModal(); H.render(); H.toast(whole ? T('Thanks – we’ve asked everyone in this position') : T('Thanks for letting us know'));
+        onRosterAgain();
       },
       /** "Ask the next free person": the volunteer says they can't make it; their turn is saved as declined first, then the ask, then its message. */
       asknext: function (el) {
@@ -3330,6 +3395,7 @@
         var told = tellDeclined(a, sw ? sw.toName : '');                            // the leader and the office hear it (and who was asked)
         if (note.trim() && told && S.saveDeclineNote) S.saveDeclineNote(told, note);   // the reason is only for the people who hear about it
         H.closeModal(); H.render(); H.toast(sw ? T('Thanks – we’ve asked {name}', { name: sw.toName || T('the next person') }) : T('Thanks for letting us know'));
+        onRosterAgain();
       },
       chainstop: function (el) {
         var sw = swapOf(el.dataset.id), mine = S.myIds ? S.myIds() : [(H.user() || {}).id];
@@ -3439,6 +3505,8 @@
           '<label class="field" style="margin-top:12px">' + T('Reason') + '<input id="aw-r" placeholder="' + T('e.g. holiday') + '"><small>' + T('Only the church office sees it.') + '</small></label><p id="aw-err" class="note bad" hidden></p></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="rosters:saveaway">' + T('Save') + '</button></div>', awHead);
         if (!days.length) MOD.actions.awayrange();
+        markRostered();
+        var whoBox = document.getElementById('aw-p'); if (whoBox.tagName === 'SELECT') whoBox.addEventListener('change', markRostered);
       },
       awayrange: function () {
         var box = document.getElementById('aw-ranges'), row = document.createElement('div');
@@ -3466,7 +3534,12 @@
         });
         S.audit('Added ' + out.length + ' away date' + (out.length === 1 ? '' : 's') + ' for ' + H.name(person(who)), 'blockouts');
         markAsks(who, 'away');   // answers "Are you away?" for that person
-        H.closeModal(); H.render(); H.toast(TN('{n} away date saved – no rostering on those days', '{n} away dates saved – no rostering on those days', out.length));
+        var mine = S.myIds ? S.myIds() : [(H.user() || {}).id], self = mine.indexOf(who) >= 0;
+        var held = self ? rosteredOn(mine).filter(function (a) { var d = S.get('services', a.serviceId).date; return out.some(function (x) { return x[0] <= d && x[1] >= d; }); }) : [];
+        H.closeModal(); H.render();
+        if (held.length) onRosterDialog(held.map(function (a) { return a.id; }));
+        else if (self) H.toast(TN('{n} away date saved – you won’t be asked on those days', '{n} away dates saved – you won’t be asked on those days', out.length));
+        else H.toast(TN('{n} away date saved – they won’t be asked on those days', '{n} away dates saved – they won’t be asked on those days', out.length));
       },
       delaway: function (el) { S.remove('blockouts', el.dataset.id, 'Removed away dates'); H.render(); },
       newteam: function () { if (manager()) newDeptDialog(); },
@@ -3552,7 +3625,7 @@
           if (!m.error && S.put('messages', m).id) n++;
         });
         if (n) S.audit('Asked the roster team to add someone to a team', 'positions/' + po.id);
-        H.closeModal(); H.toast(n ? T('The roster coordinator has been asked') : T('That didn’t work – please try again'), !n);
+        H.closeModal(); H.toast(n ? T('The church office has been asked') : T('That didn’t work – please try again'), !n);
       },
       addmember: function (el) {
         if (!manager()) { var lt = team((pos(el.dataset.p) || {}).teamId); if (lt && H.can('rosters.lead', lt.id)) askJoinDialog(lt, el.dataset.p); return; }   // a leader adds only people who offered

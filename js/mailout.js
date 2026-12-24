@@ -418,6 +418,17 @@ var MailOut = (function () {
     r.cur = JSON.stringify([String(list), uniq((tried || []).reduce(function (a, x) { return a.concat(idsOf(x)); }, before)), 'rest']);
     return r;
   }
+  /** Does this send rest, because an earlier run had to stop in the middle of a list of it? */
+  function rests(send) { return !!send && send.status === 'sending' && curOf(send).rest; }
+  /**
+   * To write when a send that rested is turned away again at once: it is set aside, 'stopped' with '!away' in fail, and its lists are NOT deleted.
+   * The people just turned away are not marked: like everyone not tried yet they are what undone() leaves of its lists. lost: those of them whose
+   * connection broke; they may have the email, so they are marked. A send stopped meanwhile by a person keeps that stop, without '!away'.
+   */
+  function setAside(send, list, lost, today) {
+    var r = restList(send, list, lost, (lost || []).map(function (x) { return x.i; }), today);
+    return open([send || {}]).length ? { fail: uniq(r.fail.concat('!away')), cur: r.cur, status: 'stopped' } : { fail: r.fail, cur: r.cur };
+  }
   /** Is a send done? (No list of it is left.) */
   function isDone(send, have) { return nextList(send, have, 0).act === 'done'; }
   function finished() { return { status: 'done', cur: '' }; }
@@ -514,7 +525,7 @@ var MailOut = (function () {
   return { PURPOSES: PURPOSES, LIST: LIST, WORDS: W, VOLUNTEER_KINDS: VOLUNTEER_KINDS, FILE_MAX: FILE_MAX, maySend: maySend, mayChoose: mayChoose, askOk: askOk, address: address,
     groups: groups, members: members, audience: audience, needKeys: needKeys, without: without, roll: roll, sameRoll: sameRoll, byRoll: byRoll, stillOn: stillOn, listDoc: listDoc, listPeople: listPeople, fileOk: fileOk, hers: hers, copy: copy,
     sendable: sendable, stopLink: stopLink, lastLines: lastLines,
-    lists: lists, cap: cap, plan: plan, waiting: waiting, leftToday: leftToday, open: open, nextList: nextList, begun: begun, undone: undone, started: started, broken: broken, sentList: sentList, restList: restList,
+    lists: lists, cap: cap, plan: plan, waiting: waiting, leftToday: leftToday, open: open, nextList: nextList, begun: begun, undone: undone, started: started, broken: broken, sentList: sentList, restList: restList, rests: rests, setAside: setAside,
     isDone: isDone, finished: finished, dayAfter: dayAfter, message: message, notOpened: notOpened };
 })();
 if (typeof module !== 'undefined') module.exports = MailOut;

@@ -2,9 +2,8 @@
  * Made-up people only. Run: node tests/mailout.test.js */
 'use strict';
 const I18n = require('../js/i18n.js');
-if (I18n.AREAS.indexOf('mail') < 0) require('../js/i18n/mail.js');   // not in js/i18n.js's list yet
 require('../js/lang/st.js');
-const X = require('../js/mailout.js');
+const X = require('../js/mailout.js'), StopLink = require('../js/stoplink.js');
 let fails = 0;
 function ok(value, what) { if (!value) { fails++; console.log('  ✗ ' + what); } else console.log('  ✓ ' + what); }
 const same = (a, b, what) => ok(JSON.stringify(a) === JSON.stringify(b), what + (JSON.stringify(a) === JSON.stringify(b) ? '' : ': ' + JSON.stringify(a)));
@@ -24,7 +23,11 @@ const people = [
   P('bin', 'Bin', { binnedAt: '2026-12-01' }), P('merged', 'Mo', { mergedInto: 'busy' })
 ];
 const agreedNot = { no: 1, kid: 1, teen: 1 }, weekly = { ann: 1 };
+// one line of the consent register for each person and purpose, with its own key; busy's has none yet
+const rec = {}; people.forEach((p, i) => { rec[p.id] = 'cmc' + (100 + i) + '.' + ('K' + i + 'x').padEnd(22, 'aB3_-'); });
+const key = (id, purpose) => id === 'busy' || !rec[id] ? '' : purpose === 'Email' ? rec[id] : rec[id].replace('cmc', 'cwn');
 const d = {
+  key: key, rosterIds: ['rose'],
   people: people, today: TODAY,
   agreed: (id, purpose) => purpose === 'Email' ? !agreedNot[id] : purpose === 'Weekly Church Notices (via Email)' ? !!weekly[id] : false,
   teams: [{ id: 'music', name: 'Music' }, { id: 'door', name: 'Welcome' }],
@@ -48,13 +51,19 @@ const d = {
 const mem = (kind, id) => X.members({ kind: kind, id: id || '' }, d);
 
 console.log('Who may send');
-ok(X.maySend({ manager: true }) && !X.maySend({ manager: false }) && !X.maySend(null) && !X.maySend({ coordinator: true }), 'an Administrator or a Pastor, nobody else');
+const boss = { manager: true, rosters: false }, rose = { manager: false, rosters: true }, both = { manager: true, rosters: true }, nobody = { manager: false, rosters: false };
+ok(X.maySend(boss) && X.maySend(rose) && X.maySend(both) && !X.maySend(nobody) && !X.maySend(null) && !X.maySend({}) && !X.maySend({ manager: 'yes', rosters: 1 }), 'an Administrator, a Pastor or a Roster coordinator, nobody else');
+ok(['serving', 'department', 'position', 'team'].every(k => X.mayChoose(rose, { kind: k })), 'a Roster coordinator may choose everyone who serves, a department, a position and a team');
+ok(['partners', 'everyone', 'staff', 'care', 'life', 'leaders', 'group', 'custom', 'saved', 'people', '', undefined].every(k => !X.mayChoose(rose, { kind: k })) && !X.mayChoose(rose, null), 'and nothing else: not Church Partners, a Care Group or a saved search');
+ok(X.mayChoose(boss, { kind: 'partners' }) && X.mayChoose(both, { kind: 'saved' }) && !X.mayChoose(boss, null) && !X.mayChoose(nobody, { kind: 'serving' }) && !X.mayChoose(null, { kind: 'serving' }), 'an Administrator or Pastor any group; anyone else none');
 
 console.log('The groups');
 const gs = X.groups(d), kinds = gs.map(g => g.kind);
 same(kinds, ['partners', 'everyone', 'staff', 'serving', 'department', 'department', 'position', 'position', 'position', 'team', 'care', 'life', 'leaders', 'group', 'custom', 'saved'], 'every kind is offered, in order');
 ok(gs.some(g => g.kind === 'team' && g.name === 'Band A' && g.under === 'Music') && !gs.some(g => g.id === 'pair'), 'a team stands under its department; "serving together" is not a group to email');
 ok(gs.filter(g => g.own).length === 12 && gs.filter(g => !g.own).every(g => I18n.word('af', g.name)), 'the church’s own names are marked; the others have their words');
+same(X.groups(d, rose).map(g => g.kind), ['serving', 'department', 'department', 'position', 'position', 'position', 'team'], 'a Roster coordinator is offered only the groups of people who serve');
+ok(X.groups(d, boss).length === gs.length && X.groups(d, both).length === gs.length && !X.groups(d, nobody).length && !X.groups(d, null).length, 'an Administrator or Pastor every group; someone who may not send none');
 ok(X.groups().length === 4 && X.members({ kind: 'nonsense' }, d).length === 0 && X.members(null, null).length === 0, 'nothing passed: only the four fixed groups, and nobody');
 same(mem('partners'), ['jack', 'ann', 'busy'], 'Church Partners');
 same(mem('staff'), ['boss'], 'staff');
@@ -65,11 +74,22 @@ same(mem('team', 'band'), ['jack', 'busy'], 'a team: the seat of someone who sto
 same(mem('care', 'c1'), ['busy', 'ann', 'died'], 'a Care Group'); same(mem('life', 'l1'), ['teen', 'busy'], 'a Midweek Group'); same(mem('leaders', 'b1'), ['boss'], 'a leadership group');
 same(mem('group', 'm1'), ['ann', 'jack'], 'a message group, with its leaders'); same(mem('custom', 'g1'), ['ann', 'no'], 'an Administrator’s own group'); same(mem('saved', 'v1'), ['fixed', 'back'], 'a saved search');
 
+console.log('What a Roster coordinator asked for');
+const asked = (more, group) => Object.assign({ status: 'asked', by: 'rose', subject: 'The side door is closed', text: 'Please use the front.', group: Object.assign({ kind: 'position', id: 'usher', name: 'Usher' }, group || {}) }, more || {});
+const askWhy = (more, group, dd) => { const a = X.askOk(asked(more, group), dd || d); return a.ok === !a.why ? a.why : 'mixed up'; };
+same([askWhy(), askWhy({}, { kind: 'serving', id: '' }), askWhy({}, { kind: 'department', id: 'music' }), askWhy({}, { kind: 'team', id: 'band' })], ['', '', '', ''], 'people who serve: it may go');
+same([askWhy({}, { kind: 'partners', id: '' }), askWhy({}, { kind: 'care', id: 'c1' }), askWhy({}, { kind: 'saved', id: 'v1' }), askWhy({ group: null }), askWhy({ kind: 'weekly' }), X.askOk(null, null).why], ['group', 'group', 'group', 'group', 'group', 'group'], 'any other group, whatever name it is given, and the weekly notices');
+same([askWhy({}, { id: 'nothere' }), askWhy({}, { kind: 'team', id: 'pair' }), askWhy({}, { kind: 'department', id: 'usher' })], ['gone', 'gone', 'gone'], 'a group that is no longer there, or is of another kind');
+same([askWhy({ by: 'jack' }), askWhy({ by: '' }), askWhy({}, {}, Object.assign({}, d, { rosterIds: undefined }))], ['who', 'who', 'who'], 'a sender who is not a Roster coordinator now');
+same([askWhy({ subject: ' ' }), askWhy({ subject: undefined }), askWhy({ subject: 'x'.repeat(201) }), askWhy({ text: 'x'.repeat(20001) }), askWhy({ text: {} }), askWhy({ subject: 'x'.repeat(200), text: 'x'.repeat(20000) })], ['text', 'text', 'text', 'text', 'text', ''], 'no subject, or too long');
+same([askWhy({ file: { size: 3 * 1024 * 1024 } }), askWhy({ file: { size: 3 * 1024 * 1024 + 1 } }), askWhy({ file: { name: 'roster.pdf' } }), askWhy({ file: null })], ['', 'file', 'file', ''], 'a file over 3 MB, or one that does not say how big it is');
+
 console.log('Who gets it');
 const all = X.audience(people.map(p => p.id), d);
 same(all.to.map(x => x.i), ['jack', 'rest', 'busy', 'stopped', 'boss', 'fixed'], 'the people who agreed and have a working address');
 same(all.out, { consent: ['no'], address: ['bad', 'none'], gone: ['died', 'left', 'bin', 'merged'], minor: ['teen', 'kid'], bounced: ['back'] }, 'everyone else is under one reason');
-same(all.to[0], { i: 'jack', e: 'Home@example.org', n: 'Jack & Ann' }, 'a couple sharing an address: one email, both first names');
+same(all.to[0], { i: 'jack', e: 'Home@example.org', n: 'Jack & Ann', k: rec.jack + '~' + rec.ann, also: ['ann'] }, 'a couple sharing an address: one email, both first names and both stop keys');
+same(all.to[1], { i: 'rest', e: 'rest@example.org', n: 'Ruth', k: rec.rest }, 'anyone else: their own key, and nobody beside them');
 same(all.shared, { jack: ['ann'] }, 'and who the other one is');
 ok(all.to.length + 1 + Object.values(all.out).reduce((n, l) => n + l.length, 0) === people.length, 'nobody is lost or counted twice');
 const three = X.audience(mem('serving').concat(mem('care', 'c1'), mem('partners')), d);
@@ -86,6 +106,28 @@ same(par.out.minor, [], 'and the children are not left out then');
 ok(X.audience(['teen'], Object.assign({}, d, { guardians: [d.guardians[1]] }), { parents: true }).out.minor.join() === 'teen', 'a child none of whose parents can get it is still shown as left out');
 ok(X.audience(['kid'], Object.assign({}, d, { people: people.map(p => p.id === 'kid' ? Object.assign({}, p, { active: false, category: 'Deceased' }) : p) }), { parents: true }).to.length === 0, 'the parents of a child who died are never written to');
 ok(X.audience(['kid', 'jack'], d, { parents: true }).to.length === 1, 'a parent who is in the group too gets one email');
+ok(X.audience(['teen'], d, { parents: true, who: rose }).out.minor.join() === 'teen' && !X.audience(['teen'], d, { parents: true, who: rose }).to.length && !X.audience(['teen'], d, { parents: true, who: null }).to.length && X.audience(['teen'], d, { parents: true, who: boss }).to.length === 1, 'never to the parents for a Roster coordinator');
+console.log('The stop keys');
+ok(wk.to[0].k === key('ann', 'Weekly Church Notices (via Email)') && wk.to[0].k !== rec.ann, 'the weekly notices carry the key of that choice, not of Email');
+same(X.needKeys(people.map(p => p.id), d), ['busy'], 'who would get it and has no key yet; nobody who gets no email');
+same(X.needKeys(['teen', 'jack', 'ann'], Object.assign({}, d, { key: undefined }), { parents: true }), ['boss', 'jack', 'ann'], 'the parents instead, and both of a couple');
+ok(X.audience(['jack', 'ann'], Object.assign({}, d, { key: () => 'jack@example.org' })).to[0].k === '~', 'something that is not a key counts as none');
+ok(X.sendable(all.to[0]) && X.sendable(all.to[1]) && !X.sendable(all.to[2]) && !X.sendable(null) && !X.sendable({ i: 'a', e: 'a@b.co' }), 'an entry without its key can’t be sent');
+{
+  const half = X.audience(['jack', 'ann'], Object.assign({}, d, { key: (id, p) => id === 'ann' ? '' : key(id, p) }));
+  ok(half.to[0].k === rec.jack + '~' && !X.sendable(half.to[0]) && !X.sendable({ i: 'jack', k: rec.jack, also: ['ann'] }) && X.needKeys(['jack', 'ann'], Object.assign({}, d, { key: (id, p) => id === 'ann' ? '' : key(id, p) })).join() === 'ann', 'a couple of whom one has no key: not until both do');
+}
+
+console.log('Taking someone out of a waiting list');
+{
+  const list = all.to.slice(0, 2), before = JSON.stringify(list);
+  same(X.without(list, 'ann', d), [{ i: 'jack', e: 'Home@example.org', n: 'Jack', k: rec.jack }, list[1]], 'one of a couple: the entry stays for the other');
+  const left = X.without(list, 'jack', d); same(left, [{ i: 'ann', e: 'Home@example.org', n: 'Ann', k: rec.ann }, list[1]], 'also when it was in their name');
+  ok(X.sendable(left[0]) && StopLink.parse(X.stopLink(left[0], {}, { site: 'https://app.example.org/' }).split('#')[1]).keys.length === 1, 'and its link then stops them for that one only');
+  same(X.without(list, 'rest', d), [list[0]], 'an entry with nobody left goes'); ok(JSON.stringify(X.without(list, 'ghost', d)) === before && JSON.stringify(list) === before, 'someone who is not in it changes nothing, and the list passed is left as it was');
+  const three = { i: 'jack', e: 'h@example.org', n: 'Jack & Ann & Ben', k: rec.jack + '~' + rec.ann + '~' + rec.rest, also: ['ann', 'rest'] };
+  same(X.without([three], 'ann', d), [{ i: 'jack', e: 'h@example.org', n: 'Jack & Ruth', k: rec.jack + '~' + rec.rest, also: ['rest'] }], 'one of three'); same(X.without(null, 'x'), [], 'no list');
+}
 ok(['a@b.co', 'first.last+x@mail.example.co.za', 'o’neil@example.org'].every(X.address) && !['', null, 'a@b', '@b.co', 'a@@b.co', 'a b@c.co', 'a@b.co, c@d.co', 'a@b.co\nBcc: c@d.co', 'a@-b.co', '.a@b.co', 'a..b@c.co', '<a@b.co>'].some(X.address), 'what is shaped like one address, and what isn’t');
 
 console.log('The lists and the plan');
@@ -101,6 +143,7 @@ console.log('The robot');
 ok(X.waiting({ status: 'waiting' }) && !X.waiting({ status: '' }) && !X.waiting(null), 'is anything waiting');
 ok(X.leftToday({ days: { [TODAY]: 260 } }, {}, TODAY) === 40 && X.leftToday(null, {}, TODAY) === 300 && X.leftToday({ days: { [TODAY]: 400, '2026-12-23': 9 } }, {}, TODAY) === 0, 'how many may still go today');
 same(X.open([{ id: 'b', status: 'waiting', createdAt: '2' }, { id: 'c', status: 'done', createdAt: '0' }, { id: 'a', status: 'sending', createdAt: '1' }, { id: 'e', status: 'stopped', createdAt: '0' }]).map(s => s.id), ['a', 'b'], 'the sends with work, oldest first');
+ok(['asked', 'working', 'refused'].every(s => !X.open([{ id: 'x', status: s }]).length && X.nextList({ status: s, cur: '0' }, [{ id: '0', n: 1 }], 300).act === 'nothing' && !X.isDone({ status: s }, [])), 'one that is asked, being worked out or refused is not the robot’s business');
 const send = { status: 'waiting', cur: '', sent: 0, fail: [] };
 same(X.nextList(send, [{ id: '10', n: 5 }, { id: '2', n: 25 }], 300), { act: 'send', list: '2' }, 'the next list is the lowest number, not the first in the alphabet');
 same(X.nextList(send, [{ id: '0', n: 25 }], 24).act, 'tomorrow', 'a list that doesn’t fit waits until tomorrow'); same(X.nextList(send, [{ id: '1', n: 1 }], 1).act, 'send', 'one that just fits goes');
@@ -142,20 +185,37 @@ ok(Object.keys(X.dayAfter({ days: Object.fromEntries(Array.from({ length: 20 }, 
 
 console.log('The email');
 const T = lang => (s, v) => String(I18n.word(lang, s) || s).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
-const church = { name: 'Hill & Dale Church', email: 'office@example.org' };
+const church = { name: 'Hill & Dale Church', email: 'office@example.org', site: 'https://app.example.org/' };
 const S = { subject: 'News for {firstName}', text: '# Camp\n\nDear {firstName},\n\n**Bring** a hat: https://example.org/a__b__c\n- tea' };
-const en = X.message(S, all.to[0], T('en'), church), af = X.message(S, all.to[0], T('af'), church);
+const en = X.message(S, all.to[0], T('en'), church), afS = Object.assign({ lang: 'af' }, S), af = X.message(afS, all.to[0], T('af'), church);
+const link = X.stopLink(all.to[0], S, church), alone = X.message(S, all.to[1], T('en'), church);
 ok(en.to === 'Home@example.org' && en.subject === 'News for Jack & Ann', 'to one person, the name in the subject');
 ok(en.text.startsWith('Camp\n\nDear Jack & Ann,\n\nBring a hat: https://example.org/a__b__c\n- tea') && !/\{|\*\*/.test(en.text), 'the plain text: names filled in, marks taken away, links left alone');
 ok(en.html.includes('<b>Bring</b>') && en.html.includes('Dear Jack &amp; Ann,') && en.html.includes('<li>tea</li>') && en.html.includes('Hill &amp; Dale Church'), 'the formatted text');
-ok([en.text, en.html.replace(/&amp;/g, '&')].every(x => x.includes('because you agreed to get emails from Hill & Dale Church') && x.includes('reply with the word STOP') && x.includes('open Me and tap Change my choices') && x.includes('two days')), 'why they got it and how to stop, in both');
-ok(en.text.split('STOP').length === 2 && af.text.split('STOP').length === 3 && af.text.includes('antwoord met die woord STOP') && af.text.includes('reply with the word STOP'), 'an Afrikaans sender: the last lines in Afrikaans and in English; an English one: once');
+ok([en.text, en.html.replace(/&amp;/g, '&')].every(x => ['Sent by Hill & Dale Church. Write to the church office: office@example.org', 'because you agreed to get emails from Hill & Dale Church', 'To stop these emails, open this link and tap the button:', 'for everyone who uses this email address', 'open Me and tap Change my choices', 'one more may still reach you in the next two days'].every(l => x.includes(l))), 'who sent it, why they got it and how to stop, in both');
+ok(!alone.text.includes('everyone who uses this email address') && alone.text.includes('open this link'), 'the line about a shared address only where it is shared');
+same(StopLink.parse(link.split('#')[1]), { kind: 'e', lang: 'en', keys: [rec.jack, rec.ann].map(StopLink.key) }, 'the link of a couple stops the emails for both');
+ok(en.text.split('\n').filter(l => l === link).length === 1 && en.html.includes('<a href="' + link + '">Stop these emails</a>') && !en.html.replace('href="' + link, '').includes(link), 'the link as it is in the plain text, on a line of its own; behind "Stop these emails" in the formatted text');
+ok(!en.text.includes('usher') && !JSON.stringify(X.message(Object.assign({ group: { kind: 'position', id: 'usher', name: 'Secret group' } }, S), all.to[0], T('en'), church)).includes('Secret group'), 'the email never names the group');
+ok(af.text.split(I18n.word('af', X.WORDS.stop)).length === 2 && af.text.split(X.WORDS.stop).length === 2 && en.text.split(X.WORDS.stop).length === 2, 'an Afrikaans sender: the last lines in Afrikaans and in English; an English one: once');
+ok(af.html.includes('>Stop hierdie e-posse</a>') && af.html.includes('>Stop these emails</a>') && StopLink.parse(X.stopLink(all.to[0], afS, church).split('#')[1]).lang === 'af', 'and the page opens in the sender’s language');
+['en', 'af', 'zu', 'xh', 'st'].forEach(l => {
+  const t = l === 'en' ? (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m) : T(l), v = { church: church.name, email: church.email }, w = X.WORDS, s = Object.assign({ lang: l }, S), lk = X.stopLink(all.to[0], s, church);
+  same(X.lastLines(s, l === 'en' ? null : t, church, all.to[0]), [[t(w.from, v), t(w.why, v)], [t(w.stop), lk, t(w.shared)], [t(w.app), t(w.days)]], I18n.name(l) + ': the last lines');
+  ok(X.message(s, all.to[0], t, church).text.includes([t(w.from, v), t(w.why, v), '', t(w.stop), lk, t(w.shared), '', t(w.app), t(w.days)].join('\n')), I18n.name(l) + ': and so in the email');
+});
 ok(X.message(Object.assign({ kind: 'weekly' }, S), all.to[0], null, church).text.includes('you chose to get the weekly notices'), 'the weekly notices say so');
-same(en.headers, { 'Reply-To': 'office@example.org', 'List-Unsubscribe': '<mailto:office@example.org?subject=STOP>' }, 'replies and Gmail’s own Unsubscribe go to the office');
-same(X.message(S, all.to[0], null, { name: 'X', email: 'office@example.org\nBcc: a@b.co' }).headers, {}, 'an address that isn’t one makes no headers');
-const evil = X.message({ subject: 'Hi\r\nBcc: a@b.co {firstName}', text: '{firstName} $& <script>x</script>' }, { i: 'e', e: 'e@example.org', n: '<img src=x>\n$1 https://bad.example' }, null, church);
-ok(!/[\r\n]/.test(evil.subject) && !evil.html.includes('<img') && !evil.html.includes('<script') && !evil.html.includes('href') && evil.text.startsWith('<img src=x> $1 https://bad.example $& <script>'), 'nothing in a name or a subject can add a header, a tag or a link');
-ok(X.message({ text: 'Dear {firstName}' }, { e: 'a@b.co', n: '' }, T('af'), church).text.startsWith('Dear vriend'), 'no first name: "friend"');
+ok(StopLink.parse(X.stopLink(wk.to[0], { kind: 'weekly' }, church).split('#')[1]).kind === 'w', 'and their link stops the weekly notices only');
+ok(en.headers['Reply-To'] === 'office@example.org' && en.headers['List-Unsubscribe'] === '<' + link + '>' && Object.keys(en.headers).length === 2, 'replies go to the office; List-Unsubscribe is the link and nothing else, and there is no List-Unsubscribe-Post');
+ok([en, af, alone, X.message(Object.assign({ kind: 'weekly' }, S), wk.to[0], T('st'), church)].every(m => !/STOP|mailto/.test(JSON.stringify(m))), 'nobody is asked to reply STOP, and there is no mailto anywhere');
+const bad = X.message(S, all.to[0], null, { name: 'X', email: 'office@example.org\nBcc: a@b.co', site: church.site });
+same(Object.keys(bad.headers), ['List-Unsubscribe'], 'an address that isn’t one makes no header'); ok(bad.text.includes('\nSent by X.\n') && !bad.text.includes('Bcc'), 'nor a line: then only who sent it');
+ok(X.message(S, all.to[2], null, church) === null && X.message(S, null, null, church) === null, 'an entry with no key gives no message');
+ok([undefined, '', 'http://app.example.org/', 'https://app.example.org/>\nBcc: a@b.co'].every(x => X.message(S, all.to[0], null, Object.assign({}, church, { site: x })) === null) && X.message(S, all.to[0], null, null) === null, 'nor does a church without a usable site address: every email carries its link');
+ok(X.stopLink(all.to[0], S, Object.assign({ id: 'hill-church-1' }, church)).startsWith('https://app.example.org/stop.html?c=hill-church-1#e/'), 'the link names the church when its links do');
+const evil = X.message({ subject: 'Hi\r\nBcc: a@b.co {firstName}', text: '{firstName} $& <script>x</script>' }, { i: 'e', e: 'e@example.org', n: '<img src=x>\n$1 https://bad.example', k: rec.rest }, null, church);
+ok(!/[\r\n]/.test(evil.subject) && !evil.html.includes('<img') && !evil.html.includes('<script') && evil.html.split('href').length === 2 && evil.html.includes('href="' + X.stopLink(all.to[1], {}, church) + '"') && evil.text.startsWith('<img src=x> $1 https://bad.example $& <script>'), 'nothing in a name or a subject can add a header, a tag or a link');
+ok(X.message({ text: 'Dear {firstName}' }, { i: 'a', e: 'a@b.co', n: '', k: rec.rest }, T('af'), church).text.startsWith('Dear vriend'), 'no first name: "friend"');
 
 console.log('Not opened');
 same(X.notOpened({ fromId: 'boss', to: ['boss', 'jack', 'ann', 'ann'], readBy: ['boss', 'jack'] }), ['ann'], 'those it went to who haven’t opened it, never the sender'); same(X.notOpened(null), [], 'no message');

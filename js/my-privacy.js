@@ -45,7 +45,7 @@
         '<p style="margin:6px 0">' + T('Nothing has been deleted yet. The church office will contact you.') + '</p>' +
         '<button class="btn small" data-act="people:privwithdraw"' + no + '>' + T('Withdraw') + '</button></div>' + why;
     } else if (p.familyRole === 'child') html += '<p class="hint">' + T('To have your information deleted, speak to the church office together with your parent or guardian.') + '</p>';
-    else html += '<div class="btns" style="margin-top:12px"><button class="btn small" data-act="people:privask"' + no + '>' + T('Ask for my information to be deleted') + '</button></div>' + why;
+    else html += '<div class="btns" style="margin-top:12px"><button class="btn small pi-ask" data-act="people:privask"' + no + '>' + T('Ask for my information to be deleted') + '</button></div>' + why;
     return html + '</section>';
   }
 

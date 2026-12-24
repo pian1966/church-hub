@@ -8,3 +8,8 @@
 .cert-prev .cert { border-width: 3px; margin: 8px; font-size: 13px; }
 #print-only.certificate { font-family: Inter, Arial, sans-serif; }
 #print-only.certificate .cert { min-height: 245mm; box-sizing: border-box; padding: 22mm 16mm; border-width: 5px; font-size: 16pt; break-inside: avoid; }
+/* Membership renewal letters (js/people/renewal.js): one to a page */
+#print-only.letters { font-family: Inter, Arial, sans-serif; color: #000; }
+#print-only.letters .rn-letter { padding: 14mm 14mm 0; font-size: 12pt; line-height: 1.5; break-after: page; page-break-after: always; overflow-wrap: anywhere; }
+#print-only.letters .rn-letter:last-child { break-after: auto; page-break-after: auto; }
+#print-only.letters .rn-from { text-align: right; } #print-only.letters h1 { font-size: 15pt; }

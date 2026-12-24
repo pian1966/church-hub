@@ -143,6 +143,21 @@ person's application, which the church's constitution brings to the Council.
   of the group's record, with the list, are kept 90 days for Administrators and Pastors ("Version history and Undo").
 - **On the application:** the date the certificate was given and who recorded it.
 
+## Membership renewal
+Once a year the church asks its Church Partners to renew and to check their details. Purpose: keeping the membership roll true.
+Basis: the person's membership of a religious body (POPIA s 28) and, for the renewal itself, their own statement.
+- **The line in the consent register** (`consents`, purpose "Membership renewal"): the person, the date, who recorded it and how –
+  "Changed in the app" (their own tap on **My details are right – renew**) or "Told the church office" (an Administrator or Pastor,
+  for someone who said so). Only Administrators, Pastors and the person can read it. Recording it for someone else is
+  audit-logged. It is part of "export everything held about a person" and is deleted with the person. It is not a consent the
+  person can withdraw, and nothing depends on it: nothing happens by itself to someone who does not renew.
+- **The date on the person's details** ("Partnership last updated"): copied from that line when an Administrator or Pastor opens
+  the renewal page; one audit line with the number only.
+- **The reminder** is one message to the Church Partners (no personal information in it); the year, date and sender are kept in
+  the church's settings.
+- **Printed letters** carry the person's name and address, for those who haven't renewed and don't use Church & Trellis. Printing
+  them is audit-logged. Hand them over or post them, and destroy any left over.
+
 ## Name badges
 For a newcomer who asks for one: the date asked for and the date printed, on the person's details (Administrators and Pastors).
 Only their first name (or the name they're known by) and surname are printed. Purpose: welcoming people by name; basis: they asked.

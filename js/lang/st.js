@@ -3583,6 +3583,7 @@ I18n.add('st', {
     "No household matches. Try another name.": "Ha ho lelapa le tshwanang. Leka lebitso le leng.",
     "Own name": "Lebitso la lona",
     "Named after its adults": "Le bitswa ka mabitso a batho ba lona ba baholo",
+    "Swap the order: {name}": "Fetola tatellano: {name}",   // needs a fluent speaker
     "Spouses": "Banyalani",
     "Partners": "Balekane",
     "to confirm": "ho netefatsa",
@@ -3620,6 +3621,7 @@ I18n.add('st', {
     "Saved: {a} and {b} now share one address": "Ho bolokilwe: {a} le {b} jwale ba arolelana aterese e le nngwe",
     "Got it – their addresses won’t be compared": "Ho lokile – diaterese tsa bona di ke ke tsa bapiswa",
     "Change {name}’s address too?": "Fetola le aterese ya {name}?",
+    "Add another person to this household?": "Eketsa motho e mong lelapeng lena?",   // needs a fluent speaker
     "Married couples and partners normally share one home address.": "Banyalani ba nyetsaneng le balekane ka tlwaelo ba arolelana aterese e le nngwe ya hae.",
     "No, leave it": "Tjhe, e tlohele",
     "Yes, change {name}’s address": "E, fetola aterese ya {name}",

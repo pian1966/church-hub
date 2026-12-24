@@ -123,6 +123,33 @@
     if (H.can('*') || H.can('people.edit')) return true;
     return p.familyRole === 'child' ? H.can('medical') : isMe(p);
   }
+  /** The photo at the top of their page. For those who may change it, a picture can also be dragged onto it. */
+  function photoSpot(p) {
+    var av = H.avatar(p, p.photo ? 96 : 64);
+    return canPhoto(p) ? '<span class="photo-drop" data-id="' + esc(p.id) + '">' + av + '</span>' : av;
+  }
+  /** The photo under the files being dragged (null for anything else, such as dragged text). */
+  function photoUnder(ev) {
+    var t = ev.target && ev.target.nodeType === 3 ? ev.target.parentNode : ev.target, types = ev.dataTransfer && ev.dataTransfer.types;
+    return t && t.closest && types && Array.prototype.indexOf.call(types, 'Files') >= 0 ? t.closest('.photo-drop') : null;
+  }
+  ['dragenter', 'dragover'].forEach(function (type) {
+    document.addEventListener(type, function (ev) {
+      var z = photoUnder(ev); if (!z) return;
+      ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; z.classList.add('drag');
+    });
+  });
+  document.addEventListener('dragleave', function (ev) {
+    var z = photoUnder(ev); if (z && !z.contains(ev.relatedTarget)) z.classList.remove('drag');
+  });
+  document.addEventListener('drop', function (ev) {
+    var z = photoUnder(ev); if (!z) return;
+    ev.preventDefault(); z.classList.remove('drag');
+    var p = S.get('people', z.dataset.id), f = document.getElementById('pp-photo');
+    if (!p || !canPhoto(p) || !f || f.dataset.id !== p.id || !ev.dataTransfer.files.length) return;
+    f.files = ev.dataTransfer.files;   // handed to the upload button's own box, so the same checks, window and save follow
+    f.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   /** Administrators: go straight to a staff member's leave, or set it up if they're marked Staff but not yet in Leave. */
   function leaveButton(p) {
     var leaveOn = ((S.settings() || {}).modules || {}).leave !== false;
@@ -152,7 +179,7 @@
         !child && p.inDirectory ? CelebrateUI.tag(p) : '') : '');   // the directory carries the day only for those who agreed
     var html = '<div class="crumb-bar"><a class="crumb" href="#/people">' + H.icon(H.ICON.back, 16) + T('People') + '</a>' +
       '</div>' +
-      '<div class="page-head"><div class="row">' + H.avatar(p, p.photo ? 96 : 64) + '<div><div class="name-row"><h1>' + esc(H.name(p)) + '</h1></div><div class="row" style="margin-top:6px">' + tags + '</div>' + (P.badgeLine ? P.badgeLine(p) : '') + (P.inviteLine ? P.inviteLine(p) : '') + (P.welcomeLine ? P.welcomeLine(p) : '') + '</div></div>' +
+      '<div class="page-head"><div class="row">' + photoSpot(p) + '<div><div class="name-row"><h1>' + esc(H.name(p)) + '</h1></div><div class="row" style="margin-top:6px">' + tags + '</div>' + (P.badgeLine ? P.badgeLine(p) : '') + (P.inviteLine ? P.inviteLine(p) : '') + (P.welcomeLine ? P.welcomeLine(p) : '') + '</div></div>' +
       '<div class="btns profile-btns">' + (full || H.can('people.edit') ? '<button class="btn edit-main" data-act="people:edit" data-id="' + p.id + '">' + H.icon(IC.edit, 18) + T('Edit details') + '</button>' : '') + (groupKinds(p).length ? '<button class="btn" data-act="people:groups" data-id="' + p.id + '">' + H.icon(H.ICON.people, 18) + T('Groups') + '</button>' : '') +
       (canPhoto(p) ? '<button class="btn" data-act="people:photo" data-id="' + p.id + '">' + H.icon(IC.camera, 18) + T(p.photo ? 'Change photo' : 'Add photo') + '</button>' +
         (p.photo ? '<button class="btn" data-act="people:nophoto" data-id="' + p.id + '">' + H.icon(H.ICON.trash, 18) + T('Remove photo') + '</button>' : '') +
@@ -174,6 +201,10 @@
     // The blocks go in three columns (css/hub.css, .person-cols), each stacking its own blocks, so short blocks sit under
     // each other instead of leaving gaps beside a long one: (a) details and household, (b) notes and volunteering,
     // (c) the long Consent block. Two columns on a smaller screen (Consent across the bottom), one on a phone.
+    // Just added: the next person in the same household (js/people/edit.js sets this; it goes when another page is opened)
+    if (state.another && state.another !== id) state.another = '';
+    if (state.another === id && p.familyId && canSeeAll()) html += '<section class="panel prompt" id="pp-another"><h2>' + T('Add another person to this household?') + '</h2>' +
+      '<div class="btns"><button class="btn primary" data-act="people:anotheryes" data-id="' + esc(p.id) + '">' + T('Yes') + '</button><button class="btn" data-act="people:anotherno">' + T('Not now') + '</button></div></section>';
     var head = html, col = { a: '', b: '', c: '' }; html = '';
     // Contact (left out when there's nothing this person may see, e.g. a young child for Children's ministry)
     var contact = '<section class="panel"><h2>' + T('Contact and details') + '</h2><dl class="kv">' +

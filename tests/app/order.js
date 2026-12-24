@@ -65,6 +65,7 @@ module.exports = async function (ctx) {
   check(/biblegateway\.com\/passage\/\?search=Luke%2015%3A1-10&version=NIV/.test(link) && await s.page.getAttribute('.od-ref', 'target') === '_blank' && /New International Version/.test(await page(s)), 'the passage is a link that opens in a new tab, with the translation’s name');
   await act(s, 'send'); await s.page.waitForSelector('[data-act="order:sendyes"]');
   check(/17:00 · Evening service/.test(await s.page.textContent('#modal')), 'the confirm names the service');
+  check(/shows on Home and in Messages\. No email is sent\./.test(await s.page.textContent('#modal')), '…and says where people see it, and that no email goes');
   await act(s, 'sendyes'); await s.settle();
   x = await svc(s);
   check(x.orderOk && x.orderOk.by === 'p02' && Array.isArray(x.orderLog) && !x.orderLog.length, 'sent to the people serving');
@@ -97,6 +98,38 @@ module.exports = async function (ctx) {
   t = await s.page.textContent('.od-item.mine');
   check(/Welcome/.test(t) && /Your part/.test(t) && /Only the team reads this note/.test(t) && (await s.page.$$('.od-item.mine')).length === 1, 'his own item is highlighted, and only his');
   check(/Team huddle/.test(await page(s)) && !(await s.page.$('[data-act="order:save"], [data-act="order:add"], [data-act="order:edit"], [data-act="order:send"]')), 'he sees the whole plan and can change nothing');
+  await finish(s);
+
+  /* ---------- the notes in Messages, and the link on Me → Serving (js/notes.js order) ---------- */
+  const notes = s => s.page.evaluate(() => Store.list('messages').filter(m => m.about === 'order').map(m => m.id).sort());
+  s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(sent)));
+  await s.go('messages'); await s.page.waitForSelector('.msg[data-id="os_' + ID + '"]');
+  t = await s.page.textContent('.msg[data-id="os_' + ID + '"]');
+  check(/The plan for \S+ \d+ \S+ 17:00 is ready/.test(t) && /Church & Trellis/.test(t) && !(await s.docsNow())['messages/os_' + ID], 'Messages: the plan is ready; nothing is written');
+  await s.page.click('.msg[data-id="os_' + ID + '"] a.btn'); await s.page.waitForSelector('.od-item.mine');
+  check(await s.page.evaluate(() => location.hash) === '#/order/' + ID, 'See the plan opens the service’s plan');
+  await s.go('me/serve'); await s.page.waitForSelector('.me-plan[href="#/order/' + ID + '"]');
+  check(/^Service plan$/.test(await s.page.textContent('.me-plan >> nth=0')) && !(await s.page.$('.me-plan[href="#/order/sv3"]')), 'Me → Serving: Service plan beside his scheduled position, only where it was sent');
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  for (const lang of ['en', 'xh', 'st']) {
+    await s.page.evaluate(v => I18n.set(v), lang);
+    for (const where of ['me/serve', 'messages']) {
+      await s.go('home'); await s.go(where); await s.page.waitForSelector(where === 'messages' ? '.msg[data-id="os_' + ID + '"]' : '.me-plan');
+      check(await s.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 1, 'at 390px, ' + where + ' fits (' + lang + ')');
+      if (process.env.SHOTS) { await s.page.locator(where === 'messages' ? '.msg[data-id="os_' + ID + '"]' : '.me-plan').first().scrollIntoViewIfNeeded(); await s.page.screenshot({ path: process.env.SHOTS + '/order-' + where.replace('/', '-') + '-' + lang + '.png', animations: 'disabled' }); }
+    }
+  }
+  await s.page.evaluate(() => I18n.set('en'));
+  await finish(s);
+  const no = JSON.parse(JSON.stringify(sent)); Object.keys(no).forEach(k => { if (/^assignments\//.test(k) && no[k] && no[k].serviceId === ID && no[k].personId === 'p14') no[k].status = 'declined'; });
+  s = await session('tim.jacobs@example.com', no);
+  await s.go('me/serve'); await s.page.waitForSelector('.me-tabs');
+  check(!(await s.page.$('.me-plan[href="#/order/' + ID + '"]')) && !(await notes(s)).some(id => id.indexOf('os_' + ID) === 0), 'he said no: no note and no link');
+  await finish(s);
+  const partOff = JSON.parse(JSON.stringify(sent)); partOff['settings/church'].modules.order = false;
+  s = await session('tim.jacobs@example.com', partOff);
+  await s.go('me/serve'); await s.page.waitForSelector('.me-tabs');
+  check(!(await s.page.$('.me-plan')) && !(await notes(s)).length, 'Service plan switched off: no note and no link');
   await finish(s);
 
   /* ---------- Anja is not serving ---------- */
@@ -149,6 +182,9 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(told)));
   await s.go('order/' + ID); await s.page.waitForSelector('.od-log');
   check(/The passage for Sermon is now Luke 15:11-32/.test(await s.page.textContent('.od-log')) && !/key|is now in A/.test(await s.page.textContent('.od-log')), 'the people serving see what was told, and not what was kept quiet');
+  await s.go('messages'); await s.page.waitForSelector('.msg[data-id^="os_' + ID + '_"]');
+  t = await s.page.textContent('.msg[data-id^="os_' + ID + '_"]');
+  check(/has changed/.test(t) && /The passage for Sermon is now Luke 15:11-32/.test(t) && (await s.page.$$('.msg[data-id^="os_' + ID + '_"]')).length === 1, 'Messages: one note with what was told');
   await finish(s);
 
   /* ---------- Set up, the usual order, and a phone in three languages ---------- */
@@ -254,10 +290,17 @@ module.exports = async function (ctx) {
   check(!(await s.page.$(TICK)), 'no tick before he has said yes to reading');
   await finish(s);
   reads['assignments/kRead'].status = 'accepted';
+  reads['rosterConfig/main'] = Object.assign({}, reads['rosterConfig/main'], { remindOn: true });   // reminders are on: Messages asks him too
   s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(reads)));
   await s.go('order/' + ID); await s.page.waitForSelector(TICK);
   check((await s.page.$$(TICK)).length === 1 && await s.page.getAttribute(TICK, 'aria-pressed') === 'false' && /I’ve practised it/.test(await s.page.textContent(TICK)), 'I’ve practised it, on his own reading only');
+  await s.page.evaluate(id => { const F = window.__fake, k = 'services/' + id, d = new Date(); d.setDate(d.getDate() + 1); F.docs[k] = Object.assign({}, F.docs[k], { date: LeaveCore.iso(d), _at: { seconds: Date.now() / 1000 } }); F.redeliver(); }, ID);
+  const asked = () => s.page.evaluate(() => { const m = Store.get('messages', 'osr_kRead'); return m ? m.body : ''; });
+  await s.page.waitForFunction(() => Store.get('messages', 'osr_kRead'));
+  check(await asked() === 'Have you practised Luke 2:1-14?', 'the day before, Messages asks whether he has practised');
+  await s.go('home'); await s.go('order/' + ID); await s.page.waitForSelector(TICK);
   await s.page.click(TICK); await s.settle();
+  check(await asked() === '', '…and no longer once he taps the button');
   let turn = (await s.docsNow())['assignments/kRead'];
   check(turn.practised === 'Luke 2:1-14 ~p14' && turn.status === 'accepted' && await s.page.getAttribute(TICK, 'aria-pressed') === 'true', 'his tick is kept on his own scheduled position');
   await s.page.click(TICK); await s.settle();

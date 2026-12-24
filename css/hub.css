@@ -2045,7 +2045,7 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 .ro-sum { max-width: 860px; }
 .ro-sum-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
 .ro-sum-title { flex: 1 1 220px; min-width: 0; }
-.ro-sum-head .btn { white-space: normal; max-width: 100%; }
+.ro-sum .btn { white-space: normal; max-width: 100%; text-align: center; line-height: 1.3; padding-block: 6px; }   /* long words in another language wrap */
 .ro-sum h2 { font-size: 17px; line-height: 1.35; margin: 0; }
 .ro-stage { color: var(--muted); }
 .ro-stage.ready, .ro-stage.published { color: var(--ok, #1E7A46); }

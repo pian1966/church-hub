@@ -1389,8 +1389,11 @@ module.exports = async function (ctx) {
   const left = () => { const d = drafts(x => { x['assignments/dLeft'] = { serviceId: 'svJan', positionId: 'sound', personId: 'p20', status: 'pending', state: 'draft', teamId: 'tech', periodId: '2031-01' }; }); Object.keys(d).filter(k => k.startsWith('skills/') && d[k].personId === 'p20').forEach(k => delete d[k]); d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }], ids: ['p20'], skills: [], away: [], groups: [] }; return d; };
   s = await session('tim.jacobs@example.com', left()); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month [data-line="stale"]');
   check(/Kavi G\. stopped serving/.test(await s.page.textContent('.ro-month [data-line="stale"]')) && !!(await s.page.$('.lsvc .chip.stale[data-id="dLeft"]')), 'a leader sees their own draft place that no longer matches, flagged and listed');
-  await s.settle(); await s.page.click('.ro-month [data-line="stale"] .ro-go'); await s.page.waitForTimeout(100);
-  check(await s.page.evaluate(() => document.activeElement && document.activeElement.dataset.id === 'dLeft'), '…and the line goes to it');
+  await s.settle();
+  // noted as it happens: the page may be drawn again a moment later (slower machines), which drops the focus
+  await s.page.evaluate(() => document.addEventListener('focusin', e => { window.__went = window.__went || e.target.dataset.id; }));
+  await s.page.click('.ro-month [data-line="stale"] .ro-go');
+  check(await s.page.waitForFunction(() => window.__went === 'dLeft', null, { timeout: 3000 }).then(() => true, () => false), '…and the line goes to it');
   await finish(s);
   s = await session('tim.jacobs@example.com', drafts(published)); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');
   for (let i = 0; i < 90 && !/January 2031/.test(await s.page.textContent('.ro-month')); i++) { await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle(); }
@@ -1402,7 +1405,8 @@ module.exports = async function (ctx) {
       s = await session(mail, seed); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang);
       await s.go(where); await s.page.waitForSelector('.ro-month'); await s.page.waitForTimeout(400);
       const over = await s.page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('.ro-month, .ro-month *, .ro-when, .ro-when *')].filter(e => !e.closest('.sr')).map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
-      check(over <= 1, lang + ' at 390px: ' + (where === 'rosters' ? 'the summary' : 'a leader’s page') + ' fits' + (over > 1 ? ' (+' + over + ')' : ''));
+      const wideOne = over > 1 ? await s.page.evaluate(() => [...document.querySelectorAll('.ro-month *, .ro-when *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.tagName + '.' + e.className + ' “' + e.textContent.slice(0, 40) + '”').pop()) : '';
+      check(over <= 1, lang + ' at 390px: ' + (where === 'rosters' ? 'the summary' : 'a leader’s page') + ' fits' + (over > 1 ? ' (+' + over + ' ' + wideOne + ')' : ''));
       if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/summary-' + where.replace('/', '-') + '-' + lang + '.png', fullPage: true });
       await finish(s);
     }

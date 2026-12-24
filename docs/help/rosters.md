@@ -93,6 +93,8 @@ On **Rosters → Set up**, under **Who rosters each department**, find the depar
 
 Roster coordinators, Administrators, the Senior Pastor and Pastors who may manage rosters change it there. A department's own leaders change it for their own department on their **Rosters** page, under **When someone can't make it**, while the department is set to **Department leaders**. A line under the three choices says what the chosen one does.
 
+When you tap another choice you are asked first: tap **Change it** (or **Cancel**). It applies from the next **I can't make it**; anyone already being asked carries on. Nobody is sent a message.
+
 ## Someone can't make their scheduled position. What happens?
 For: Roster coordinators, Administrators
 Also asked: Declined a turn. Declined a scheduled position. Cover for a turn. Someone asked to swap. Take my place. Asked: who was asked.
@@ -196,12 +198,19 @@ Also asked: Remove someone from a position. Someone has stopped serving. Take a 
 On **Rosters → People and positions**, open the names under the role and tap the **×** beside the person. You are asked first, and told how many of their coming scheduled positions
 for that role will be removed. Tap **Yes, take them off**. In a published month, nobody is told until you choose **Send updates**.
 
+You can also do it from the person's page: **Edit volunteering**, then the **×** beside the position. This works differently: you are told how many draft places will be cleared and how many published ones stay until the person taps **I can't make it**, and the church office sees a line about it. Nobody is sent a message. Tap **Yes, take them off** to go ahead.
+
 ## Can a department's leaders make their own roster?
 For: Roster coordinators, Administrators, Pastors
 Also asked: Department leaders. Let the music leader roster the Music department. Who rosters this department. Appoint a leader.
 
 Yes. On **Rosters → Set up**, under **Who rosters each department**, each department has **Office** (the default) or **Department leaders**. Tap **Let a leader roster** that department (it is in **Department settings** on **People and positions** too), pick a
-person who can sign in to Church & Trellis, tap **Next** and say yes to the question. That adds the leader and chooses **Department leaders** together. Once a department is on **Department leaders**, **Add a leader** adds another. A department leader then finds
+person who can sign in to Church & Trellis, tap **Next** and say yes to the question. That adds the leader and chooses **Department leaders** together. Once a department is on **Department leaders**, **Add a leader** adds another.
+
+To change a department between **Office** and **Department leaders**, tap the other choice. A window says who will make its roster from then on; tap **Let the office roster**, **Let leaders roster** or, when no leader is chosen yet, **Choose Department leaders**. Drafts already made stay and nobody is sent a message.
+To remove a leader, tap the **×** beside their name. The window says what they will lose; tap **Remove as leader**. If they were the only leader of a department set to **Department leaders**, the church office makes its roster until another is chosen. Each of these can be taken back with **Undo** on the bar that appears.
+
+A department leader then finds
 **Rosters** in their menu: their own department's roles by date, **Fill the gaps for me** for that department only, and a list of who could serve each
 place – **Free** (green), **Possible** (amber, because someone else is rostering them, or another department has them on a draft that day – it says
 who, with a **Message** button) or **Can't** (red, with the reason). Leaders see no phone numbers. They see other departments' drafts as names and dates
@@ -443,6 +452,8 @@ Also asked: No creche at the 10am. Change a service's positions.
 Open **Rosters → Set up → Services**, choose the service, and tap a position to switch it on or off at that service (**Switch all
 on** / **Switch all off**). Its volunteers stay as they are. Administrators can also choose the service's **Look**
 (colour and picture) and **Mood** (words volunteers see).
+
+To remove a special service, open it and tap **Remove this service**. A window says how many positions are switched on for it and how many scheduled positions are on its coming dates, and what stays: dates already under **Service dates** stay, with everyone scheduled on them, and nobody is sent a message. Tap **Remove service** to go ahead. A usual special service, such as Good Friday, can be brought back with **Bring back** under **Services**; one you added yourself has no Undo, so add it again by name.
 
 ## How do I add a Sunday or a special service, like Good Friday or a funeral?
 For: Roster coordinators, Pastors, Administrators, the church secretary

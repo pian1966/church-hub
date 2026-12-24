@@ -1127,12 +1127,28 @@
       state.start = all.map(function (s) { return s.id; }).indexOf(sid) - first; state.preview = null; H.render();
     }
     setTimeout(function () {
-      var el = find(); if (!el) return;
-      el.scrollIntoView({ block: 'center', inline: 'center' });
-      el.classList.add('ro-found'); setTimeout(function () { el.classList.remove('ro-found'); }, 2500);
-      if (el.focus) el.focus({ preventScroll: true });
+      unmark(); mark = { find: find }; showMark();
+      markTimer = setTimeout(unmark, 2500);
     }, 30);
   }
+  /* What showAt went to, while it is marked: { find, hands: the person has pressed, scrolled or typed since }. A redraw (a change
+   * arriving, the app's own saves) builds the grid afresh and at its top left corner, so the rosters module's after() marks it and
+   * brings it into view again. Once the person has taken over, the view is theirs: only the mark is put back. */
+  var mark = null, markTimer = null;
+  function showMark() {
+    var el = mark && mark.find(); if (!el) return;
+    el.classList.add('ro-found');
+    if (mark.hands) return;
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+    if (el.focus) el.focus({ preventScroll: true });
+  }
+  function unmark() {
+    clearTimeout(markTimer); mark = null;
+    [].forEach.call(document.querySelectorAll('.ro-found'), function (x) { x.classList.remove('ro-found'); });
+  }
+  if (typeof document !== 'undefined') ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(function (type) {
+    document.addEventListener(type, function () { if (mark) mark.hands = true; }, { capture: true, passive: true });
+  });
   /** The first of these in the roster grid, by what they carry in data- attributes. */
   function inGrid(sel, want) {
     return [].filter.call(document.querySelectorAll('.matrix ' + sel), function (x) { return Object.keys(want).every(function (k) { return x.dataset[k] === want[k]; }); })[0];
@@ -2030,7 +2046,11 @@
       });
       H.render();
     },
-    svcremove: function (el) { var x = slotById(el.dataset.s); if (!H.confirmBtn(el)) return; S.setSettings({ serviceSlots: Serving.removeSlot(S.settings(), x.id) }, 'Removed the special service ' + x.label); H.go('rosters/services'); },
+    svcremove: function (el) { var x = slotById(el.dataset.s); if (x && x.special && !x.removed && canLook()) slotRemoveDialog(x); },
+    svcremovego: function (el) {
+      var x = slotById(el.dataset.s); H.closeModal(); if (!x || !x.special || x.removed || !canLook()) return;
+      S.setSettings({ serviceSlots: Serving.removeSlot(S.settings(), x.id) }, 'Removed the special service ' + x.label); H.go('rosters/services');
+    },
     svcadd: function () {
       var n = document.getElementById('sv-special').value.trim().slice(0, 40);
       if (!n) { H.toast(T('Type the name of the service first'), true); return; }
@@ -2126,6 +2146,7 @@
     return '<div class="ps-part"><span class="fl">' + T('How people join') + '</span><div class="pchips" role="group" aria-label="' + esc(T('How people join')) + '">' +
       chip('open', open, T('Anyone can join'), check) + chip('approval', !open, T('They ask first')) + '</div>' +
       '<p class="hint">' + (check ? T('People always have to ask for this role.') : open ? T('They join at once, and the leader is told.') : T('The department leader or roster coordinator says yes or not now.')) + '</p>' +
+      '<p class="hint">' + T('People already waiting stay waiting.') + '</p>' +
       '<div class="pchips"><button type="button" class="pchip' + (check ? ' on' : '') + '" aria-pressed="' + check + '" data-act="rosters:joincheck" data-p="' + esc(p.id) + '">' + T('Needs a child-protection check first') + '</button></div></div>';
   }
   /** What it involves: the words volunteers read on Serve (the record still calls it the tooltip). Saved as you type. */
@@ -2338,12 +2359,63 @@
     var now = R.onDecline(t), chip = function (v, label) { return '<button type="button" class="pchip' + (now === v ? ' on' : '') + '" aria-pressed="' + (now === v) + '" data-act="rosters:teamwhen" data-id="' + esc(t.id) + '" data-v="' + v + '">' + label + '</button>'; };
     return '<div class="team-who team-when"><p class="team-who-h">' + T('When someone can’t make it') + '</p><div class="pchips" role="group" aria-label="' + esc(T('When someone can’t make it')) + '">' + chip('leader', T('Tell my leader')) + chip('next', T('Ask the next free person')) + chip('team', T('Ask everyone in this position')) + '</div></div>';
   }
+  /** What a choice of When someone can't make it does, in one line. */
+  function whenSays(v) {
+    return v === 'next' ? T('The people who can do that position and are free that day are asked one at a time.') + (H.isOn('messages') ? '' : ' ' + T('This works only when Messages is switched on.'))
+      : v === 'team' ? T('Everyone who can do that position is asked at once, and the first to say yes takes the place.') : T('The person who can’t come tells their leader, and nobody else is asked.');
+  }
   /** The same three chips on a leader's page, with a line saying what the chosen one does. '' for whoever may not change it. */
   function whenPanel(t) {
     var chips = teamWhen(t); if (!chips) return '';
-    var now = R.onDecline(t), says = now === 'next' ? T('The people who can do that position and are free that day are asked one at a time.') + (H.isOn('messages') ? '' : ' ' + T('This works only when Messages is switched on.'))
-      : now === 'team' ? T('Everyone who can do that position is asked at once, and the first to say yes takes the place.') : T('The person who can’t come tells their leader, and nobody else is asked.');
-    return '<section class="panel ro-when">' + chips + '<p class="hint" id="ro-when-says" aria-live="polite">' + esc(says) + '</p></section>';
+    return '<section class="panel ro-when">' + chips + '<p class="hint" id="ro-when-says" aria-live="polite">' + esc(whenSays(R.onDecline(t))) + '</p></section>';
+  }
+  /* ---------- Ask first: a window saying what changes, for whom, what stays and whether anyone is told; nothing changes until its button ---------- */
+  /** lines: plain sentences ('' is left out). verb: names the action. data: the button's data-… values. */
+  function sureWindow(title, lines, verb, act, data) {
+    var attrs = Object.keys(data).map(function (k) { return ' data-' + k + '="' + esc(data[k]) + '"'; }).join('');
+    H.modal(H.dialogHead(title) + '<div class="dlg-body sure">' + lines.filter(Boolean).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="' + act + '"' + attrs + '>' + esc(verb) + '</button></div>', title);
+  }
+  function whenDialog(t, v) {
+    sureWindow(T('Change what happens when someone in {department} can’t make it?', { department: t.name }),
+      [whenSays(v), T('This applies from the next “I can’t make it”. Asks already running carry on.'), T('Nobody is sent a message.')],
+      T('Change it'), 'rosters:teamwhengo', { id: t.id, v: v });
+  }
+  function leaderNames(t) { return (t.leaderIds || []).map(person).filter(Boolean).sort(byName).map(function (p) { return H.name(p); }).join(', '); }
+  /** Office or Department leaders: who makes the roster from now on. */
+  function rosteredDialog(t, v) {
+    var names = leaderNames(t), stay = T('Drafts already made stay. Nobody is sent a message.'), d = { department: t.name, names: names }, go = { id: t.id, v: v };
+    if (v === 'office') return sureWindow(T('Let the church office roster {department}?', d), [T('The church office will make {department}’s roster.', d),
+      names ? T('{names} can no longer change it. Nobody is removed as a leader.', d) : '', stay], T('Let the office roster'), 'rosters:teambygo', go);
+    sureWindow(T('Let department leaders roster {department}?', d), [names ? T('{names} will make {department}’s roster. The church office still publishes, and can still change it.', d)
+      : T('No leader is chosen yet, so the church office still makes this roster until one is.'), stay], names ? T('Let leaders roster') : T('Choose Department leaders'), 'rosters:teambygo', go);
+  }
+  /** Removing a leader: what that person loses. A leader of any department, and the staff, see drafts (firestore.rules assignments). */
+  function leaderDropDialog(t, who) {
+    var p = person(who), theirs = t.rosteredBy === 'leaders', staff = window.Access && Access.STAFF_ROLES.indexOf(p.appRole) >= 0;
+    var others = teams().filter(function (x) { return x.id !== t.id && (x.leaderIds || []).indexOf(who) >= 0; }).map(function (x) { return x.name; });
+    var last = !(t.leaderIds || []).some(function (id) { return id !== who && person(id); }), lines;
+    var keeps = others.length ? T('They still lead {departments}, so they can still see drafts.', { departments: others.join(', ') }) : staff ? T('Their other access stays, so they can still see drafts.') : '';
+    if (theirs) lines = keeps ? [T('They can no longer make this department’s roster.'), keeps] : [T('They lose this department’s roster and other departments’ drafts at once.')];
+    else lines = keeps ? [T('The church office already makes this roster.'), keeps] : [T('The church office already makes this roster. They stop seeing drafts at once.')];
+    if (theirs && last) lines.push(T('They are its only leader, so the church office makes this roster until another leader is chosen.'));
+    lines.push(T('Scheduled positions already on the roster stay. Nobody is sent a message.'));
+    sureWindow(T('Remove {name} as a leader of {department}?', { name: H.name(p), department: t.name }), lines, T('Remove as leader'), 'rosters:leaderdropgo', { id: t.id, person: who });
+  }
+  /** Removing a special service: what it touches, counted from what this device already holds. */
+  function slotRemoveDialog(x) {
+    var positions = S.list('positions'), depts = Serving.structure(x, teams(), positions), n = depts.reduce(function (a, d) { return a + d.positions.length; }, 0);
+    var dates = {}; upcoming().forEach(function (s) { if (Serving.slotOf(s) === x.id) dates[s.id] = 1; });   // coming, not cancelled
+    var turns = S.find('assignments', function (a) { return dates[a.serviceId] && a.status !== 'declined'; }).length, coming = Object.keys(dates).length > 0;
+    var comesBack = Serving.removeSlot(S.settings(), x.id).some(function (y) { return y.id === x.id; });   // the usual special services can be brought back
+    sureWindow(T('Remove the {service} service?', { service: x.label }), [
+      n ? TN('{n} position is switched on for it ({departments}).', '{n} positions are switched on for it ({departments}).', n, { n: n, departments: depts.map(function (d) { return d.team.name; }).join(', ') }) : T('No positions are switched on for it.'),
+      turns ? TN('{n} scheduled position is on its coming dates.', '{n} scheduled positions are on its coming dates.', turns, { n: turns }) : T('Nobody is scheduled on a coming date of it.'),
+      T('It comes off the list of services. Positions and their volunteers stay.'),
+      coming ? T('Dates already under Service dates stay, with everyone scheduled on them.') : '',
+      coming && positions.some(function (p) { return !(p.times || []).length; }) ? T('Positions that serve at every Sunday service will then show on those dates too.') : '',
+      comesBack ? T('You can bring it back later under Services.') : T('There is no Undo. To have it again, add it with the same name.'),
+      T('Nobody is sent a message.')], T('Remove service'), 'rosters:svcremovego', { s: x.id });
   }
   /* ---------- Who rosters this team? (Office by default, or the team's leaders) ---------- */
   function teamWho(t) {
@@ -2708,6 +2780,7 @@
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
     signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(remindTick, 15 * 60000); },
     beforeRender: function () { if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!onPage()) state.others = false; else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
+    after: function () { showMark(); },   // a redraw while something is still marked in the grid (showAt)
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me
     stat: function (u) {
       if (manager()) { var g = nextGaps(); return g ? (g.n ? TN('{n} gap on {date}', '{n} gaps on {date}', g.n, { date: H.fmt(g.s.date) }) : T('All filled for {date}', { date: H.fmt(g.s.date) })) : T('No services planned'); }
@@ -2792,8 +2865,12 @@
       showslot: function (el) { var v = el.dataset.v; state.hidden = v ? state.hidden.filter(function (x) { return x !== v; }) : []; H.render(); },
       teamslot: function (el) { state.teamSlot = el.dataset.s || ''; H.render(); },
       teamby: function (el) {
-        var t = team(el.dataset.id); if (!t || !H.can('rosters.appoint', t.id)) return;
-        if (S.setTeamLeaders(t.id, t.leaderIds || [], el.dataset.v)) { H.closeModal(); H.render(); }
+        var t = team(el.dataset.id), v = el.dataset.v === 'leaders' ? 'leaders' : 'office'; if (!t || !H.can('rosters.appoint', t.id)) return;
+        if (v !== (t.rosteredBy === 'leaders' ? 'leaders' : 'office')) rosteredDialog(t, v);
+      },
+      teambygo: function (el) {
+        var t = team(el.dataset.id); if (!t || !H.can('rosters.appoint', t.id)) return H.closeModal();
+        S.setTeamLeaders(t.id, t.leaderIds || [], el.dataset.v); H.closeModal(); H.render();
       },
       leaderadd: function (el) { var t = team(el.dataset.id); if (t && H.can('rosters.appoint', t.id)) leaderDialog(t, !!el.dataset.hand); },
       leaderaddgo: function (el) {
@@ -2809,8 +2886,11 @@
         H.toast(ok ? T('{name} can now make the {department} roster', { name: H.name(person(who)), department: t.name }) : T('That didn’t work – please try again'), !ok);
       },
       leaderdrop: function (el) {
-        var t = team(el.dataset.id); if (!t) return;
-        S.setTeamLeaders(t.id, (t.leaderIds || []).filter(function (x) { return x !== el.dataset.person; })); H.render();
+        var t = team(el.dataset.id); if (t && H.can('rosters.appoint', t.id) && person(el.dataset.person)) leaderDropDialog(t, el.dataset.person);
+      },
+      leaderdropgo: function (el) {
+        var t = team(el.dataset.id); if (!t || !H.can('rosters.appoint', t.id)) return H.closeModal();
+        S.setTeamLeaders(t.id, (t.leaderIds || []).filter(function (x) { return x !== el.dataset.person; })); H.closeModal(); H.render();
       },
       rhythm: function () { rhythmDialog(); },
       rhythmsave: function () {
@@ -3128,8 +3208,12 @@
       },
       teamwhen: function (el) {
         var t = team(el.dataset.id); if (!t || !H.can('rosters.onDecline', t.id) || R.DECLINE_MODES.indexOf(el.dataset.v) < 0) return;
+        if (el.dataset.v !== R.onDecline(t)) whenDialog(t, el.dataset.v);
+      },
+      teamwhengo: function (el) {
+        var t = team(el.dataset.id); if (!t || !H.can('rosters.onDecline', t.id) || R.DECLINE_MODES.indexOf(el.dataset.v) < 0) return H.closeModal();
         S.put('teams', Object.assign({}, t, { onDecline: el.dataset.v }), 'Team ' + t.name + ': when someone can’t make it – ' + el.dataset.v);
-        H.render();
+        H.closeModal(); H.render();
       },
       takeyes: function (el) { answerSwap(el.dataset.id, true); H.render(); H.toast(T('Thank you!')); },
       takeno: function (el) { answerSwap(el.dataset.id, false); H.render(); H.toast(T('Thanks for letting us know')); },

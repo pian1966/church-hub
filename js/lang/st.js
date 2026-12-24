@@ -2036,6 +2036,10 @@ I18n.add('st', {
     "If you use Church & Trellis, you can also open Me and tap Change my choices.": "Haeba o sebedisa Church & Trellis, o ka boela wa bula Nna mme wa tobetsa Fetola dikgetho tsa ka.",   // needs a fluent speaker
     "If an email was already on its way, one more may still reach you in the next two days.": "Haeba imeile e ne e se e le tseleng, e nngwe e ntse e ka o fihlela matsatsing a mabedi a tlang.",   // needs a fluent speaker
     "friend": "motswalle",   // needs a fluent speaker
+    "Copy for the church office: {subject}": "Khopi ya ofisi ya kereke: {subject}",   // needs a fluent speaker
+    "{name} is sending this email. People: {n}. Group: {group}.": "{name} o romela imeile ena. Batho: {n}. Sehlopha: {group}.",   // needs a fluent speaker
+    "A Roster coordinator": "Mohlophisi e mong wa manane",   // needs a fluent speaker
+    "Church & Trellis sends the church office a copy of every email a Roster coordinator sends to people who serve.": "Church & Trellis e romella ofisi ya kereke khopi ya imeile e nngwe le e nngwe eo Mohlophisi wa manane a e romellang batho ba sebeletsang.",   // needs a fluent speaker
     "Weekly Church Notices (via Email)": "Ditsebiso tsa beke tsa kereke (ka imeile)",
     "Special things or people to pray for (via WhatsApp)": "Dintho kapa batho ba ikgethang ba ho rapellwa (ka WhatsApp)",
     "Special things or people to pray for (via Email)": "Dintho kapa batho ba ikgethang ba ho rapellwa (ka imeile)",

@@ -541,7 +541,8 @@ module.exports = async function (ctx) {
   await s.go('messages'); await s.page.waitForSelector('.msg a[href="#/rosters/team/hosp"]');
   const nlText = await s.page.textContent('.msg:has(a[href="#/rosters/team/hosp"])');
   check((await nlOf(s)).length === 1 && nlText.includes('You are now a leader of ' + hospName + '.') && nlText.includes('You make the ' + hospName + ' roster and mark it ready; the church office publishes it.'), 'the new leader has one message, which says what a leader does');
-  await s.page.click('.msg a[href="#/rosters/team/hosp"]'); await s.page.waitForSelector('.page-head h1');
+  await s.page.click('.msg a[href="#/rosters/team/hosp"]'); 
+  await s.page.waitForFunction(n => ((document.querySelector('.page-head h1') || {}).textContent || '').includes(n), hospName, { timeout: 10000 }).catch(() => {});   // Messages has a title too: wait for the page to change
   check((await s.page.textContent('.page-head h1')).includes(hospName), '…and its button opens their department');
   await s.page.evaluate(() => { const m = Store.list('messages').find(x => x.about === 'newLeader'); Store.remove('messages', m.id); }); await s.page.reload(); await s.page.waitForFunction(() => window.Hub && Hub.user());
   check(!(await nlOf(s)).length, 'deleted: it stays away'); await finish(s);

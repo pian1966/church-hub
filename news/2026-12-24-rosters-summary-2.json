@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["deptlead"],
+  "app": "rosters",
+  "btn": ["Rosters", "When someone can’t make it"],
+  "text": {
+    "en": "Your page under <b>Rosters</b> now starts with your department’s month, and you can set <b>When someone can’t make it</b> yourself.",
+    "af": "Jou bladsy onder <b>Roosters</b> begin nou met jou departement se maand, en jy kan <b>Wanneer iemand nie kan kom nie</b> self stel.",
+    "zu": "Ikhasi lakho ngaphansi kuka-<b>Uhlelo lokusebenza</b> manje liqala ngenyanga yomnyango wakho, futhi ungazisethela <b>Uma othile engakwazi ukuza</b>.",
+    "xh": "Iphepha lakho phantsi kwe-<b>Uludwe lomsebenzi</b> ngoku liqala ngenyanga yesebe lakho, yaye ungazisetela <b>Xa umntu engakwazi ukuza</b>.",
+    "st": "Leqephe la hao tlasa <b>Manane a tshebeletso</b> jwale le qala ka kgwedi ya lefapha la hao, mme o ka iketsetsa <b>Ha motho a sa khone ho tla</b>."
+  }
+}

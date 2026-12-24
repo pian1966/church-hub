@@ -332,7 +332,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', drafts(d => { d['messages/none'] = undefined; delete d['messages/none']; }));
   await goJan(s);
   let t2 = await s.text();
-  check(!!(await s.page.$('.ro-month .ro-steps li.on')) && /Draft/.test(await s.page.textContent('.ro-month .ro-steps li.on')) && t2.includes('January 2031'), 'the roster shows the month as a draft, with its steps');
+  check(!!(await s.page.$('.ro-sum .ro-stage.draft')) && /January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && /Draft – nobody else can see it yet\./.test(await s.page.textContent('.ro-sum')), 'the roster opens with its summary: the month, its stage, and what that means');
   check(!!(await s.page.$('.chip.draft')) && !(await s.page.$('.chip.pending[data-id="dTim"]')), 'a draft turn is a plain grey name – never “waiting for a reply”');
   await s.page.click('[data-act="rosters:monthready"]'); await s.settle(); docs = await s.docsNow();
   check(docs['rosterPeriods/2031-01'].state === 'ready' && !!(await s.page.$('[data-act="rosters:greenlight"]')), 'Mark the month ready: the main button becomes Check and publish');
@@ -406,7 +406,8 @@ module.exports = async function (ctx) {
   await goJan(s); let x = await addOne(s);
   await reload(s); await goJan(s);
   check(!!(await s.page.$('.ro-late')) && !(await asksFor(s, x)), 'someone added after publishing waits too, through a reload');
-  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:remind"]');
+  check(!(await s.page.$('.ro-sum [data-act="rosters:remind"]')) || !/Tim Jacobs/.test(await s.page.textContent('.ro-late')), 'the summary offers Remind only for people who were asked');
+  if (await s.page.$('.ro-sum [data-act="rosters:remind"]')) await s.page.click('.ro-sum [data-act="rosters:remind"]');
   await s.page.waitForTimeout(200);
   if (await s.page.$('#modal [data-act="rosters:remindnow"]')) await s.page.click('#modal [data-act="rosters:remindnow"]');
   await s.settle();
@@ -1183,7 +1184,7 @@ module.exports = async function (ctx) {
   await s.page.click('.who-line a[href="#/rosters/setup/welcome"]'); await s.page.waitForSelector('.setup-dept[data-dept="welcome"]');
   check(await h1(s) === 'Set up', '…with a link to Set up');
   await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.click('.page-head details.menu > summary');
-  check((await s.page.$$('.page-head .menu-list button')).length === 3 && !/Roster settings/.test(await s.text()), 'the ☰ menu on Roster: three jobs, no Roster settings');
+  check((await s.page.$$('.page-head .menu-list button')).length === 2 && !(await s.page.$('.page-head [data-act="rosters:remind"]')) && !/Roster settings/.test(await s.text()), 'the ☰ menu on Roster: Emergency fill and Ask who’s away, no Roster settings (Remind is on the roster’s summary)');
   await s.page.click('.page-head details.menu > summary');
   await finish(s);
   s = await session('sipho.dlamini@example.com', seedDocs()); await s.go('rosters/setup'); await s.page.waitForSelector('.setup');
@@ -1267,5 +1268,147 @@ module.exports = async function (ctx) {
     }
     check(!wide.length, lang + ' at 390px: the tabs, Roster, People and positions and Set up fit' + (wide.length ? ' (' + wide.join(', ') + ')' : ''));
     await finish(s);
+  }
+
+  /* ---------- the summary above the roster, and a leader’s page (step 8a) ---------- */
+  console.log('The summary above the roster:');
+  const line = (s, k) => s.page.$('.ro-sum .ro-line[data-line="' + k + '"]');
+  const lineText = async (s, k) => ((await s.page.textContent('.ro-sum .ro-line[data-line="' + k + '"]')) || '').replace(/\s+/g, ' ').trim();
+  const found = s => s.page.waitForSelector('.matrix .ro-found', { timeout: 4000 }).then(h => h.evaluate(e => ({ cls: e.className, s: e.dataset.s || '', p: e.dataset.p || '', id: e.dataset.id || '', text: e.textContent })), () => null);
+  const lines = s => s.page.$$eval('.ro-sum > .ro-lines > .ro-line', els => els.map(e => e.dataset.line).join(' '));
+  // A month: the stage, one button, and only the lines that have something to say (nothing else scheduled, so nothing to answer or check)
+  const only = d => { Object.keys(d).filter(k => k.startsWith('groups/') || k.startsWith('assignments/') && k !== 'assignments/dTim').forEach(k => delete d[k]); };
+  s = await session('linda.pillay@example.com', drafts(only)); await s.go('rosters'); await s.page.waitForSelector('.ro-sum');
+  check(/January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && (await s.page.$$('.ro-sum .btn.primary')).length === 1 && /Mark January 2031 ready/.test(await s.page.textContent('.ro-sum .btn.primary')) && !!(await s.page.$('.ro-sum .ro-below [data-act="rosters:showmonth"]')),
+    'before the grid is moved, the summary is about the roster being made, and says the dates below are published');
+  await s.page.click('.ro-sum [data-act="rosters:showmonth"]'); await s.settle();
+  check(!!(await s.page.$('.matrix thead th[data-s="svJan"]')) && !(await s.page.$('.ro-below')) && /January 2031/.test(await s.page.textContent('.ro-sum h2')), 'Show January moves the grid to that roster');
+  let have = await lines(s);
+  check(have === 'empty away depts', 'a new draft: empty places, people who haven’t given days away, departments – and nothing else (' + have + ')');
+  check(/\d+ positions? (has|have) nobody yet/.test(await lineText(s, 'empty')) && /\d+ (person hasn’t|people haven’t) given days away/.test(await lineText(s, 'away')) && /1 department still in draft/.test(await lineText(s, 'depts')), '…each with its count');
+  check(!(await s.page.$('.page-head [data-act="rosters:awayask"]')), '…and Ask who’s away has moved from ☰ to its line');
+  await s.page.click('.ro-sum [data-line="empty"] .ro-go'); let at = await found(s);
+  check(!!at && /gap/.test(at.cls), 'the empty places line goes to an empty place in the grid');
+  await s.page.click('.ro-sum [data-act="rosters:todept"][data-id="tech"]'); await s.page.waitForTimeout(150);
+  check(await s.page.evaluate(() => !!document.querySelector('.matrix tr.team-row[data-team="tech"] .ro-found')), 'a department’s chip goes to that department in the grid');
+  await s.page.click('.ro-sum [data-act="rosters:awayask"]'); await s.page.waitForSelector('#aa-f');
+  check((await s.page.inputValue('#aa-f')) === '2031-01-01' && (await s.page.inputValue('#aa-t')) === '2031-01-31', 'Ask who’s away opens the window with the roster’s own dates');
+  await s.page.click('#modal [data-act="rosters:awaysend"]'); await s.settle(); docs = await s.docsNow();
+  const sumAsk = Object.keys(docs).find(k => k.startsWith('awayAsks/') && docs[k].from === '2031-01-01' && docs[k].to === '2031-01-31');
+  check(!!sumAsk && !(await line(s, 'away')) && /Days away for/.test(await lineText(s, 'asked')) && /0 of \d+ answered/.test(await lineText(s, 'asked')) && !!(await s.page.$('.ro-sum [data-act="rosters:awayremind"]')), '…once asked, the line follows who has answered, with Remind the others');
+  // Mark ready and publish from the summary; after publishing, the next one
+  await s.page.click('.ro-sum [data-act="rosters:monthready"]'); await s.settle();
+  check(/January 2031 · Ready/.test(await s.page.textContent('.ro-sum h2')) && /Ready – nobody is told until you publish\./.test(await s.page.textContent('.ro-sum')) && /Check and publish/.test(await s.page.textContent('.ro-sum .btn.primary')), 'ready: the next button is Check and publish');
+  await finish(s);
+  // Who hasn’t answered: Remind them, from the summary
+  s = await session('linda.pillay@example.com', drafts(published)); await goJan(s);
+  check(/Published – volunteers can see it and answer\./.test(await s.page.textContent('.ro-sum')) && /\d+ (person hasn’t|people haven’t) answered/.test(await lineText(s, 'unanswered')) && !(await line(s, 'away')) && !(await line(s, 'depts')), 'a published roster: who hasn’t answered; no draft lines');
+  await s.page.click('.ro-sum [data-act="rosters:remind"]'); await s.page.waitForSelector('#modal [data-act="rosters:remindnow"]');
+  check(/Tim Jacobs/.test(await s.page.textContent('#modal')), 'Remind them names who will be reminded');
+  await s.page.click('#modal [data-act="rosters:remindnow"]'); await s.settle();
+  check((await notes(s, 'remind')).some(m => m.to.join() === 'p14' && m.turns.includes('dTim')), '…and sends the reminder');
+  await finish(s);
+  // A quarter and six months are one line each
+  for (const [every, last, name] of [['quarter', 3, 'January to March 2031'], ['half', 6, 'January to June 2031']]) {
+    s = await session('linda.pillay@example.com', quarter(d => { d['rosterConfig/main'].rosterEvery = every; for (let m = 1; m <= last; m++) d['rosterPeriods/2031-0' + m] = { state: 'draft', teams: {} }; })); await openJan(s);
+    check((await s.page.textContent('.ro-sum h2')).replace(/\s+/g, ' ').trim() === name + ' · Draft' && (await s.page.$$('.ro-sum h2')).length === 1 && (await s.page.textContent('.ro-sum .btn.primary')).trim() === 'Mark ' + name + ' ready', 'a roster of ' + last + ' months is one line: ' + name);
+    await finish(s);
+  }
+  // It opens by itself: said while the next roster’s reminder date is still to come
+  s = await session('linda.pillay@example.com', drafts(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: 28, promptDays: 1 }; })); await s.go('rosters'); await s.page.waitForSelector('.ro-sum');
+  check(/The roster for \w+ \d{4} opens by itself on .*\d{4}\./.test(await s.page.textContent('.ro-sum .ro-next')), 'the summary says when the next roster opens by itself (' + (await s.page.textContent('.ro-sum .ro-next')) + ')');
+  await finish(s);
+  // Someone who stopped: what was cleared and what stays, in the words of the office’s notice
+  const stopped = () => {
+    const d = drafts(x => {
+      x['rosterPeriods/2030-12'] = { state: 'published', teams: {} }; x['services/svDec'] = { date: '2030-12-01', time: '09:30', name: 'Morning service' };
+      x['assignments/dStay'] = { serviceId: 'svDec', positionId: 'sound', personId: 'p19', status: 'accepted', state: 'published', teamId: 'tech', periodId: '2030-12' };
+      x['assignments/dGone'] = { serviceId: 'svJan', positionId: 'sound', personId: 'p19', status: 'pending', state: 'draft', teamId: 'tech', periodId: '2031-01' };
+    });
+    Object.keys(d).filter(k => k.startsWith('skills/') && d[k].personId === 'p19' && d[k].positionId === 'sound').forEach(k => delete d[k]);
+    return d;
+  };
+  s = await session('linda.pillay@example.com', stopped()); await goJan(s);
+  await s.page.waitForFunction(() => /draft place cleared/.test((document.querySelector('.ro-sum [data-line="stale"]') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  const lineSays = (await line(s, 'stale')) ? await lineText(s, 'stale') : '';
+  check(/Sam Peters stopped serving/.test(lineSays) && /1 draft place cleared/.test(lineSays) && /1 published place stays/.test(lineSays) && !(await s.docsNow())['assignments/dGone'], 'a stopped volunteer: the draft place is cleared and the line says so, with the published one that stays (' + lineSays + ')');
+  await s.page.click('.ro-sum [data-line="stale"] .ro-go'); at = await found(s);
+  check(!!at && at.id === 'dStay', '…and it goes to the published place');
+  await finish(s);
+  // Changes not yet sent, and a clash: each line only while there is something
+  s = await session('linda.pillay@example.com', drafts(d => { published(d); only(d); })); await goJan(s);
+  check(!(await line(s, 'late')) && !(await line(s, 'check')), 'nothing changed and nothing clashes: neither line');
+  await s.page.evaluate(() => { Store.put('blockouts', { id: 'bSum', personId: 'p14', from: '2031-01-05', to: '2031-01-05' }); Hub.render(); }); await s.settle();
+  check(/Please check/.test(await lineText(s, 'check')) && /Tim Jacobs is away/.test(await lineText(s, 'check')), 'away but scheduled: Please check');
+  await s.page.click('.ro-sum [data-line="check"] .ro-at'); at = await found(s);
+  check(!!at && at.id === 'dTim', '…which goes to that place');
+  await takeOff(s);
+  check(/1 change since publishing/.test(await lineText(s, 'late')) && /Tim Jacobs/.test(await lineText(s, 'late')) && /waiting on this device/.test(await lineText(s, 'late')) && !!(await s.page.$('.ro-sum [data-act="rosters:sendupdates"]')) && !!(await s.page.$('.ro-sum [data-act="rosters:keepquiet"]')),
+    'a change since publishing waits in the summary: who will be told, on this device, Send updates and Don’t tell them');
+  await finish(s);
+  // The To do line when a department is marked ready
+  s = await session('sipho.dlamini@example.com', drafts(d => { d['rosterPeriods/2031-01'].teams = { tech: 'ready' }; })); await s.go('home'); await s.page.waitForSelector('main h1');
+  const techName = await s.page.evaluate(() => Store.get('teams', 'tech').name);
+  check((await s.text()).includes(techName + ' is ready to check') && !!(await s.page.$('a[href="#/rosters/open/2031-01"]')), 'a department marked ready: the roster team gets a To do line on Home');
+  await s.page.click('a[href="#/rosters/open/2031-01"]'); await s.page.waitForSelector('.ro-sum');
+  check(/January 2031/.test(await s.page.textContent('.ro-sum h2')) && !!(await s.page.$('.matrix thead th[data-s="svJan"]')) && /Every department is ready/.test(await lineText(s, 'depts')), '…which opens that roster');
+  await finish(s);
+  s = await session('sipho.dlamini@example.com', drafts()); await s.go('home'); await s.page.waitForSelector('main h1');
+  check(!/is ready to check/.test(await s.text()), '…and none while it is still in draft');
+  await finish(s);
+
+  /* ---------- a leader’s page ---------- */
+  console.log('A department leader’s page:');
+  s = await session('tim.jacobs@example.com', drafts()); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');
+  let top = (await s.page.textContent('.ro-month')).replace(/\s+/g, ' ');
+  check(/January 2031/.test(top) && /Draft/.test(top) && /Not marked ready yet/.test(top) && /You mark your department ready\. The church office publishes\./.test(top), 'a leader’s page leads with the month, its stage, and that they mark it ready');
+  check(await s.page.evaluate(() => { const c = document.querySelector('main .ro-month'), o = [...document.querySelectorAll('main .ro-when, main .lsvc')]; return o.every(x => c.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING); }), '…before the rest');
+  check(!(await s.page.$('.ro-sum')) && !(await s.page.$('[data-act="rosters:lteam"][data-id="welcome"]')) && !(await s.page.$('.pchip[data-act="rosters:teamwhen"][data-id="welcome"]')), '…only their own department');
+  await s.go('rosters/team/welcome'); await s.page.waitForSelector('.ro-month');
+  check(!(await s.page.$('.lsvc .lpos:has-text("Door")')) && !(await s.page.$('[data-id="welcome"][data-act="rosters:teamwhen"]')), '…and asking for another department’s page shows their own');
+  // When someone can’t make it: the department’s setting, saved by its leader
+  check((await s.page.$$('.ro-when [data-act="rosters:teamwhen"]')).length === 3 && /tells their leader/.test(await s.page.textContent('#ro-when-says')), 'When someone can’t make it: three choices and what the chosen one does');
+  await s.page.click('.ro-when [data-v="next"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/tech'].onDecline === 'next' && /asked one at a time/.test(await s.page.textContent('#ro-when-says')), 'a leader’s choice arrives');
+  await s.page.click('.ro-when [data-v="team"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/tech'].onDecline === 'team' && /first to say yes/.test(await s.page.textContent('#ro-when-says')), '…and can be changed again');
+  await s.page.click('[data-act="rosters:lready"]'); await s.settle();
+  check(/Marked ready/.test(await s.page.textContent('.ro-mine')), 'marking the department ready shows on the card');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', drafts());
+  check(await s.page.evaluate(() => !Hub.can('rosters.onDecline', 'welcome')), 'the choice is not offered for another department');
+  await s.page.evaluate(() => Store.put('teams', Object.assign({}, Store.get('teams', 'welcome'), { onDecline: 'team' }))); await s.settle();
+  check(((await s.docsNow())['teams/welcome'].onDecline || '') !== 'team' && (await s.denied()).some(x => /teams\/welcome/.test(x)), '…and a save for another department is refused by the rules');
+  await s.close();
+  s = await session('tim.jacobs@example.com', drafts(d => { d['teams/tech'].rosteredBy = 'office'; }));
+  check(await s.page.evaluate(() => !Hub.can('rosters.onDecline', 'tech')), 'a department the office rosters: its leader is not offered the choice');
+  await s.page.evaluate(() => Store.put('teams', Object.assign({}, Store.get('teams', 'tech'), { onDecline: 'team' }))); await s.settle();
+  check(((await s.docsNow())['teams/tech'].onDecline || '') !== 'team' && (await s.denied()).some(x => /teams\/tech/.test(x)), '…and a save for it is refused by the rules');
+  await s.close();
+  // A draft place of theirs that no longer matches, and a month that is out
+  const left = () => { const d = drafts(x => { x['assignments/dLeft'] = { serviceId: 'svJan', positionId: 'sound', personId: 'p20', status: 'pending', state: 'draft', teamId: 'tech', periodId: '2031-01' }; }); Object.keys(d).filter(k => k.startsWith('skills/') && d[k].personId === 'p20').forEach(k => delete d[k]); d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }], ids: ['p20'], skills: [], away: [], groups: [] }; return d; };
+  s = await session('tim.jacobs@example.com', left()); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month [data-line="stale"]');
+  check(/Kavi G\. stopped serving/.test(await s.page.textContent('.ro-month [data-line="stale"]')) && !!(await s.page.$('.lsvc .chip.stale[data-id="dLeft"]')), 'a leader sees their own draft place that no longer matches, flagged and listed');
+  await s.settle();
+  // noted as it happens: the page may be drawn again a moment later (slower machines), which drops the focus
+  await s.page.evaluate(() => document.addEventListener('focusin', e => { window.__went = window.__went || e.target.dataset.id; }));
+  await s.page.click('.ro-month [data-line="stale"] .ro-go');
+  check(await s.page.waitForFunction(() => window.__went === 'dLeft', null, { timeout: 3000 }).then(() => true, () => false), '…and the line goes to it');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', drafts(published)); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');
+  for (let i = 0; i < 90 && !/January 2031/.test(await s.page.textContent('.ro-month')); i++) { await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle(); }
+  check(/This month’s roster is already out\. Ask the church office if something needs to change\./.test(await s.page.textContent('#lm-out')) && !(await s.page.$('.ro-mine')), 'a published month: already out, ask the church office');
+  await finish(s);
+  // 390px: the summary and the leader’s page, in English, isiXhosa and Sesotho
+  for (const lang of ['en', 'xh', 'st']) {
+    for (const [mail, where, seed] of [['linda.pillay@example.com', 'rosters', stopped()], ['tim.jacobs@example.com', 'rosters/team', drafts()]]) {
+      s = await session(mail, seed); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang);
+      await s.go(where); await s.page.waitForSelector('.ro-month'); await s.page.waitForTimeout(400);
+      const over = await s.page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('.ro-month, .ro-month *, .ro-when, .ro-when *')].filter(e => !e.closest('.sr')).map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
+      const wideOne = over > 1 ? await s.page.evaluate(() => [...document.querySelectorAll('.ro-month *, .ro-when *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.tagName + '.' + e.className + ' “' + e.textContent.slice(0, 40) + '”').pop()) : '';
+      check(over <= 1, lang + ' at 390px: ' + (where === 'rosters' ? 'the summary' : 'a leader’s page') + ' fits' + (over > 1 ? ' (+' + over + ' ' + wideOne + ')' : ''));
+      if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/summary-' + where.replace('/', '-') + '-' + lang + '.png', fullPage: true });
+      await finish(s);
+    }
   }
 };

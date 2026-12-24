@@ -1333,8 +1333,10 @@ module.exports = async function (ctx) {
   // A month: the stage, one button, and only the lines that have something to say (nothing else scheduled, so nothing to answer or check)
   const only = d => { Object.keys(d).filter(k => k.startsWith('groups/') || k.startsWith('assignments/') && k !== 'assignments/dTim').forEach(k => delete d[k]); };
   s = await session('linda.pillay@example.com', drafts(only)); await s.go('rosters'); await s.page.waitForSelector('.ro-sum');
-  check(/January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && (await s.page.$$('.ro-sum .btn.primary')).length === 1 && /Mark January 2031 ready/.test(await s.page.textContent('.ro-sum .btn.primary')) && !!(await s.page.$('.ro-sum .ro-below [data-act="rosters:showmonth"]')),
-    'before the grid is moved, the summary is about the roster being made, and says the dates below are published');
+  check(/January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && (await s.page.$$('.ro-sum .btn.primary')).length === 1 && /Mark January 2031 ready/.test(await s.page.textContent('.ro-sum .btn.primary')) && !!(await s.page.$('.matrix thead th[data-s="svJan"]')) && !(await s.page.$('.ro-below')),
+    'before the grid is moved, the summary is about the roster being made, and the grid starts there');
+  for (let i = 0; i < 6 && await s.page.$('.matrix thead th[data-s="svJan"]'); i++) { await s.page.click('.ro-nav .ro-arrow:not(.next)'); await s.page.waitForTimeout(60); }
+  check(/January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && !!(await s.page.$('.ro-sum .ro-below [data-act="rosters:showmonth"]')), 'moved back to published dates, the summary stays about it and says the dates below are published');
   await s.page.click('.ro-sum [data-act="rosters:showmonth"]'); await s.settle();
   check(!!(await s.page.$('.matrix thead th[data-s="svJan"]')) && !(await s.page.$('.ro-below')) && /January 2031/.test(await s.page.textContent('.ro-sum h2')), 'Show January moves the grid to that roster');
   let have = await lines(s);
@@ -1486,7 +1488,7 @@ module.exports = async function (ctx) {
   };
   const filledUp = async s => { await goJan(s); await s.page.click('[data-act="rosters:autofill"]'); await s.page.waitForSelector('.ro-filled'); };
   const numbers = async s => {
-    const head = (await s.page.textContent('.ro-filled .ro-head')).trim(), m = head.match(/^(\d+) places? filled(?: · (\d+) still empty)?$/);
+    const head = (await s.page.textContent('.ro-filled .ro-head')).trim(), m = head.match(/^(\d+) places? filled(?: in January 2031|, \w+ 5 Jan)(?: · (\d+) still empty)?$/);
     const chips = (await s.page.$$('.matrix .chip.auto')).length;
     const empty = await s.page.$$eval('.ro-gaps summary', els => els.reduce((n, e) => n + Number((e.textContent.match(/(\d+) more needed/) || [0, 0])[1]), 0));
     return { head, ok: !!m && Number(m[1]) === chips && Number(m[2] || 0) === empty, filled: chips, empty };

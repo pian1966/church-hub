@@ -15,8 +15,8 @@ For: Members
 Also asked: Who sees my phone number? Privacy in care groups.
 
 Your name always. If you agreed to the **Care group** consent, also a small photo, your mobile, email, address and
-birthday (day and month only). Without it they see **Details not shared**. Change this under **Me → My details →
-Consent → Change my choices**. Your card updates when you change your details or consent.
+birthday (day and month only). Without it they see **Details not shared**. Change this under **Me → Consent →
+Change my choices**. Your card updates when you change your details or consent.
 
 ## How do I see the members of my group? (carers)
 For: Carers
@@ -70,14 +70,14 @@ the nearest groups (★ marks the closest). Tick people, check their group, then
 For: Administrators (and the Rector, if allowed to change Settings)
 Also asked: Show care group on the person's page. Hide care groups from members.
 
-Yes, if you choose so: **Settings → Who can see what → Care groups → See which care group someone is in, on their page in
+Yes, if you choose so: **Settings → Access and roles → Care Groups → See which Care Group someone is in, on their page in
 People** (Basic access). It's separate from letting them see the list of all groups on the Care groups page.
 
 ## Who can see the care groups?
 For: Administrators
 Also asked: Can roster coordinators see care groups? Can members see other groups?
 
-**Settings → Who can see what → Care groups**. You can let Roster coordinators and/or Children's ministry see every group
+**Settings → Access and roles → Care Groups**. You can let Roster coordinators and/or Children's ministry see every group
 (names only, read-only), let Church Partners see who is in each group, and choose whether members see everyone in their
 own group or only its carers.
 

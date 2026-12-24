@@ -139,10 +139,14 @@ jobs:
         run: node tests/privacy-law.test.js
       - name: Services and special services
         run: node tests/serving.test.js
+      - name: Service planning (the rules of an order of service)
+        run: node tests/order.test.js
       - name: Care groups
         run: node tests/care.test.js
       - name: Messages
         run: node tests/messages.test.js
+      - name: Email to a group (who gets it, who is left out, the daily plan)
+        run: node tests/mailout.test.js
       - name: Leadership groups, the Archive and the Library
         run: node tests/leaders.test.js && node tests/archive.test.js && node tests/library.test.js && node tests/rules-library.test.js && node tests/rules-members.test.js && node tests/rules-life.test.js && node tests/richtext.test.js
       - name: Home tips and what's new
@@ -153,6 +157,8 @@ jobs:
         run: node tests/offline.test.js && node tests/church.test.js && node tests/storage-keys.test.js
       - name: Petty cash (tins, approvals, the running total)
         run: node tests/petty.test.js && node tests/petty-report.test.js
+      - name: Songs (ChordPro chord charts)
+        run: node tests/chordpro.test.js
       - name: Events (signing up, reminders 3 days and 1 day before), the email robot, and names from a photo of a sheet
         run: node tests/events.test.js && node tests/event-mail.test.js && node tests/name-list.test.js
       - name: Roster reminders (what is due when), the reminder robot and the pastoral care reminder robot

@@ -390,7 +390,8 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
   the application `certDue` and sends `yes_<application>` to the person and `cert_<application>` to the Council; **Certificate given** saves
   `certOn` and `certBy`. Until then there is a Home to-do (`PeopleParts.certsDue`), and the Council's own record carries `certs`
   (`[{ personId, name, on }]`, `syncCerts`), which Leadership shows to its members, Administrators and Pastors, as Council members can't
-  read applications. The list is put right by the same quiet look (e.g. after a deletion request). Only `certDue` applications count.
+  read applications. The list is put right by the same quiet look (e.g. after a deletion request), and
+  a change of the list alone has no Undo (`History.mayUndo`). **Accept** does nothing while offline, so no message can wait and go out later. Only `certDue` applications count.
 - **The declaration** is the church's (Administrators, at the foot of the list): general wording or REACH South Africa's, or
   their own; `{church}` becomes the church's name. Settings: `partnerApp.declaration`.
 - **Documents to read**: an Administrator can mark an Archive document for the membership application. Store copies only

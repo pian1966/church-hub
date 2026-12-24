@@ -2,4 +2,6 @@
   and the church secretary get one message, with the name only, when someone applies to become a Church Partner; the person and the Council get one
   on Accept. The application gains Print certificate and Certificate given; until it is given there is a to-do for Administrators and Pastors, a line on
   the person’s Me page and a card in Leadership for the Council (`certs` on its record). A waiting application no longer offers Withdraw: the church
-  office stops it. No rules change; the Council and the secretary learn a name they did not see before (POPIA.md).
+  office stops it. No rules change; the Council and the secretary learn a name they did not see before (POPIA.md). After the
+  Architect's read: Accept while offline sends nothing and says so; a name always leaves the Council's list when the certificate is given; a change of
+  that list alone has no Undo (`js/history.js`).

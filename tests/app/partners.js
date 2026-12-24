@@ -174,6 +174,17 @@ module.exports = async function (ctx) {
     await x.close();
     x = await session('pieter.vanwyk@example.com', copy(d)); await x.page.waitForTimeout(7000);
     check(notes(await x.docsNow()).length === 1, 'another office phone opened afterwards sends nothing more');
+    // Accept while offline: nothing can be saved, so nobody may be told – not even later, when the phone is back online
+    let z = await session('linda.pillay@example.com', copy(d)); await z.page.waitForTimeout(5000);
+    await z.go('people/applications/' + id); await z.page.click('[data-act="people:appaccept"]'); await z.page.waitForSelector('#aa-date');
+    await z.page.context().setOffline(true); await z.page.waitForTimeout(400);
+    await z.page.click('[data-act="people:appaccepted"]'); await z.page.waitForTimeout(800);
+    check(!/is now a Church Partner/.test(await z.page.textContent('#toast')) && /offline/i.test(await z.page.textContent('#toast')), 'Accept while offline: the screen says you are offline, never that he is now a Church Partner');
+    check(await z.page.evaluate(() => !Store.list('messages').some(m => /^(yes|cert)_/.test(m.id))), '… and no message waits on the phone');
+    await z.page.context().setOffline(false); await z.page.waitForTimeout(5000);
+    let e = await z.docsNow();
+    check(e[path].status === 'waiting' && e['people/p10'].category !== 'Church Partner' && notes(e).length === 1, '… back online nobody is told anything, and the application still waits');
+    await z.close();
     // The Pastor accepts
     await x.go('people/applications/' + id); await x.page.click('[data-act="people:appaccept"]'); await x.page.click('[data-act="people:appaccepted"]'); await x.settle();
     d = await x.docsNow(); n = notes(d);
@@ -221,8 +232,21 @@ module.exports = async function (ctx) {
     d = await x.docsNow();
     check(d[path].certOn === today && /van Wyk/.test(d[path].certBy) && !(d['leaderBodies/cc'].certs || []).length, 'Certificate given: the date and who recorded it are kept, and the Council’s list is empty');
     check(/Certificate given on/.test(await x.text()) && !(await x.page.$('[data-act="people:certgiven"]')), 'the application says when it was given');
+    await x.page.waitForTimeout(3200);
+    check(!(await x.page.isVisible('#undo-bar [data-undo]')), 'no Undo is offered for the Council’s list: it would put his name back');
     await x.go('home'); check(!/still to receive their certificate/.test(await x.text()), 'the to-do is gone');
     const given = copy(d);
+    // This phone has just emptied the list. Another phone accepts Clare (p15); her certificate is given on this one: her name goes too
+    await x.page.evaluate(([on, app]) => {
+      const f = firebase.firestore();
+      return f.doc('partnerApps/a2').set(Object.assign({}, app, { personId: 'p15', certOn: null, certBy: null }))
+        .then(() => f.doc('leaderBodies/cc').get()).then(q => f.doc('leaderBodies/cc').set(Object.assign({}, q.data(), { certs: [{ personId: 'p15', name: 'Clare Jacobs', on }] })));
+    }, [today, given[path]]);
+    await x.page.waitForTimeout(4000); d = await x.docsNow();
+    check((d['leaderBodies/cc'].certs || []).map(c => c.personId).join() === 'p15', 'another phone accepts someone: her name is on the Council’s list');
+    await x.go('people/applications/a2'); await x.page.click('[data-act="people:certgiven"]'); await x.page.waitForSelector('#cg-date'); await x.page.click('[data-act="people:certsave"]'); await x.settle();
+    d = await x.docsNow();
+    check(d['partnerApps/a2'].certOn === today && !(d['leaderBodies/cc'].certs || []).length, '… and leaves it when her certificate is given on a phone that had already emptied the list once');
     await finish(x);
     y = await session('tim.jacobs@example.com', copy(given)); await y.go('leaders'); await y.page.waitForTimeout(300);
     check(/Church Council/.test(await y.text()) && !(await y.page.$('#lb-certs')), 'the Council’s card is gone');
@@ -238,6 +262,8 @@ module.exports = async function (ctx) {
     const gone = copy(accepted); delete gone[path]; Object.assign(gone['people/p10'], { firstName: 'Deleted', lastName: 'person', active: false, category: 'Deleted' });
     x = await session('linda.pillay@example.com', gone); d = await until(x, z => !(z['leaderBodies/cc'].certs || []).length);
     check(!(d['leaderBodies/cc'].certs || []).length, 'someone whose information was deleted leaves the Council’s list by itself');
+    await x.page.waitForTimeout(3200);
+    check(!(await x.page.isVisible('#undo-bar [data-undo]')), '… and no Undo bar comes up by itself, which would put the name back');
     await finish(x);
   }
 

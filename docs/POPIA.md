@@ -127,7 +127,9 @@ number** asked for (to confirm they are 18 or older) never goes into the applica
 only; the person may give their own once, never change one already kept). On **Accept** they become a Church Partner from the
 date approved, and their Contact details consent (being in the church directory, which they ticked on the form) is recorded.
 The application is included in "export everything held about a person" and deleted with the person. While it waits there is no
-**Withdraw** button: the person asks the church office, which stops it with **Not now** or deletes it on request.
+**Withdraw** button: the person asks the church office, which stops it with **Not now**. The application and its answers then stay
+until the person taps **OK** on their Me page, or until their information is deleted; the church office has no button that deletes an
+application.
 
 **Who is told, and what.** Purpose: the Council decides on membership, and the certificate must reach the new Church Partner. Basis: the
 person's application, which the church's constitution brings to the Council.

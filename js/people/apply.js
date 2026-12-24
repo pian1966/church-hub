@@ -378,9 +378,9 @@
       });
       S.find('partnerApps', function (a) { return certOwed(a) || (newId && a.id === newId); }).forEach(function (a) { out[a.personId] = { personId: a.personId, name: H.name(S.get('people', a.personId)), on: a.approvedOn || '' }; });
       var list = Object.keys(out).map(function (k) { return out[k]; }).sort(function (x, y) { return x.on < y.on ? -1 : x.on > y.on ? 1 : x.name < y.name ? -1 : 1; });
-      var flat = function (l) { return JSON.stringify((l || []).map(function (c) { return [c.personId, c.name, c.on]; })); }, sig = flat(list);
-      if (sig === flat(b.certs) || (!newId && certSig[b.id] === sig)) return;   // the same list is written by itself once at most
-      certSig[b.id] = sig;
+      var flat = function (l) { return JSON.stringify((l || []).map(function (c) { return [c.personId, c.name, c.on]; })); }, sig = flat(list), step = flat(b.certs) + '>' + sig;
+      if (sig === flat(b.certs) || (!newId && certSig[b.id] === step)) return;   // the same change (from this list to that one) twice running is not made: two phones never argue
+      certSig[b.id] = step;
       b = JSON.parse(JSON.stringify(b)); if (list.length) b.certs = list; else delete b.certs;
       S.put('leaderBodies', b);
     });
@@ -670,6 +670,7 @@
     },
     appaccepted: function (el) {
       var a = S.get('partnerApps', el.dataset.id); if (!a || !canReview()) return;
+      if (S.offline() || S.preview() || S.quotaView()) { S.put('partnerApps', a); return; }   // nothing can be saved now, and the Store says why; a message could wait on the phone and go out later, so none may be written
       var d = document.getElementById('aa-date').value || H.today(), was = S.get('people', a.personId); if (!was) return;
       var p = JSON.parse(JSON.stringify(was)), wasCat = p.category;
       p.category = 'Church Partner'; p.partnerSince = d;

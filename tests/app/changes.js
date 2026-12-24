@@ -81,6 +81,7 @@ module.exports = async function (ctx) {
       if (sessionStorage.getItem('__long')) Object.keys(localStorage).filter(k => k.indexOf('church_hub_last_live:') === 0).forEach(k => localStorage.removeItem(k));   // away for longer than Firebase remembers
       if (sessionStorage.getItem('__fresh')) Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).forEach(k => localStorage.removeItem(k));   // a device that remembers nothing: the first opening
       if (sessionStorage.getItem('__slow')) F.fromCache = new RegExp(sessionStorage.getItem('__slow'));   // these lists answer from the device's copy until the test says (F.confirm()): a slow connection
+      if (sessionStorage.getItem('__hold')) F.hold = new RegExp(sessionStorage.getItem('__hold'));   // these lists or places don't answer at all until the test says (F.release()): theirs is the last answer to come
       const skew = +sessionStorage.getItem('__skew') || 0, now = Date.now; if (skew) Date.now = () => now.call(Date) + skew;
       const mode = sessionStorage.getItem('__mode') || '', only = new RegExp(sessionStorage.getItem('__only') || '.');
       const Q = firebase.firestore().collection('x').constructor.prototype, D = firebase.firestore().doc('x/y').constructor.prototype;
@@ -101,8 +102,8 @@ module.exports = async function (ctx) {
       D.get = function (o) { return (o && o.source === 'cache') || !hit(this.path) || mode === 'copy only' ? dGet.call(this, o) : Promise.reject(no()); };
       Q.onSnapshot = function (a, b, c) {
         asked.push({ list: this.coll, since: (this.filters || []).some(f => f[0] === '_at'), part: (this.filters || []).some(f => f[0] !== '_at') });
-        // __late: as Firestore does, "what changed since" first answers from the device's copy; the database answers when the test says (__answer())
-        if (sessionStorage.getItem('__late') && !/^gone/.test(this.coll) && (this.filters || []).some(f => f[0] === '_at')) {
+        // __late: as Firestore does, "what changed since" first answers from the device's copy; the database answers when the test says (__answer()). '1': every list; else a RegExp of the lists
+        const late = sessionStorage.getItem('__late'); if (late && (late === '1' || new RegExp(late).test(this.coll)) && !/^gone/.test(this.coll) && (this.filters || []).some(f => f[0] === '_at')) {
           let off = null, over = false; copyOf(this).then(r => { if (!over) b(r); });
           (window.__waiting = window.__waiting || []).push(no => { if (over) return; if (no === this.coll) return c(Object.assign(new Error('failed'), { code: 'internal' })); off = qOn.call(this, a, b, c); });
           return () => { over = true; if (off) off(); };
@@ -133,7 +134,7 @@ module.exports = async function (ctx) {
       }, [f.toString(), arg]),
       open: async o => {
         o = o || {};
-        await d.page.evaluate(x => { sessionStorage.setItem('__mode', x.mode || ''); sessionStorage.setItem('__only', x.only || ''); sessionStorage.setItem('__skew', String(x.skew || 0)); sessionStorage.setItem('__fresh', x.fresh ? '1' : ''); sessionStorage.setItem('__late', x.late ? '1' : ''); sessionStorage.setItem('__long', x.long ? '1' : ''); }, o);
+        await d.page.evaluate(x => { sessionStorage.setItem('__mode', x.mode || ''); sessionStorage.setItem('__only', x.only || ''); sessionStorage.setItem('__skew', String(x.skew || 0)); sessionStorage.setItem('__fresh', x.fresh ? '1' : ''); sessionStorage.setItem('__late', !x.late ? '' : x.late === 1 ? '1' : x.late); sessionStorage.setItem('__long', x.long ? '1' : ''); }, o);
         await d.page.reload(); await d.page.waitForSelector('.app', { timeout: 15000 }); await d.settle(); await d.page.waitForTimeout(150);
       },
       asked: () => d.page.evaluate(() => window.__asked),
@@ -755,6 +756,100 @@ module.exports = async function (ctx) {
     { const db = await d.s.docsNow(); check(stale && !db['directory/p14'] && !db['names/p14'] && !db['contacts/p14'], '… they said no on another device, and this phone still holds their yes: it does not put them back in the directory'); }
     await finish(d.s);
   }
+  /* ---------- the directory at an opening: only what the database itself has just said (step directory-check-waits) ----------
+   * An Administrator's or a Pastor's app checks everyone's entry at an opening. On a slow connection the deletion notes are in and the changed
+   * consents are not: it used to put back somebody who had just withdrawn, and take out somebody who had just agreed. */
+  console.log('Download only what changed – the office’s check of the directory waits for the database:');
+  { const DIRW = /^(delete )?(directory|names|pickNames|contacts)\//, DAY0 = new Date().toISOString().slice(0, 10);
+    const group = x => { x['settings/church'].seeCare = ['member']; x['careGroups/cgRead'] = { name: 'Hilton', memberIds: ['p14', LISTED], leaderIds: [] }; };
+    const CARE = JSON.stringify([{ id: 'cgRead', name: 'Hilton' }]);
+    /** What this opening saved in the directory and the lists beside it, in order. */
+    const saved = async d => (await d.page.evaluate(() => window.__fake.writes)).reduce((a, w) => a.concat(w), []).filter(x => DIRW.test(x));
+    /** p14 said no on another device: the old yes withdrawn, a new answer, both entries gone with their notes. */
+    const saysNo = d => d.elsewhere((db, copy, x, at) => {
+      Object.keys(db).filter(k => k.startsWith('consents/') && db[k].personId === 'p14' && db[k].purpose === 'Church directory' && !db[k].withdrawnAt).forEach(k => { db[k].withdrawnAt = x; db[k]._at = at(0); });
+      db['consents/no1'] = { personId: 'p14', purpose: 'Church directory', given: false, date: x, method: 'Changed in the app', recordedBy: 'Tim Jacobs', guardianId: '', _at: at(0) };
+      ['directory', 'names'].forEach(l => { delete db[l + '/p14']; db['gone/' + l + '~p14'] = { c: l, id: 'p14', _at: at(0) }; }); }, DAY0);
+    /** An entry that missed its Care Group, also in this device's copy: what the check is there to put right. */
+    const missed = d => d.elsewhere((db, copy, id) => { delete db['directory/' + id].care; delete copy['directory/' + id].care; }, LISTED);
+    const care = async (d, id) => JSON.stringify(((await d.s.docsNow())['directory/' + (id || LISTED)] || {}).care);
+    const back = async d => { const db = await d.s.docsNow(); return ['directory', 'names', 'contacts'].filter(l => db[l + '/p14']); };
+    /** Open, and let the time of the check go by (1.8 seconds after opening; it was 1.5, and 1.7 for the Midweek Groups' names). */
+    const opened = async (d, o) => { await d.open(o); await d.page.waitForTimeout(2600); await d.s.settle(); };
+    const answer = async d => { await d.page.evaluate(() => window.__answer()); await d.s.settle(); await d.page.waitForTimeout(500); await d.s.settle(); };
+
+    for (const [who, email] of [['an Administrator', LINDA], ['a Pastor', roleOf('pastor')]]) {
+      d = await device(email, church(group)); await d.leave(); await opened(d, { fresh: 1 });
+      check(await care(d, 'p14') === CARE && await care(d) === CARE, who + '’s phone: the first opening brings the entries up to date (Care Groups in the directory)');
+      // Everything that changed comes late
+      await d.leave(); await saysNo(d); await missed(d); await opened(d, { late: 1 });
+      const copyYes = await d.page.evaluate(() => Store.list('consents').some(c => c.personId === 'p14' && c.purpose === 'Church directory' && c.given && !c.withdrawnAt));
+      check(copyYes && !(await back(d)).length && !(await saved(d)).length, '… somebody withdrew on another device, and what changed comes late: nobody is put back, and nothing is saved while this phone still holds their yes');
+      await answer(d);
+      check(!(await back(d)).length && await care(d) === CARE && (await saved(d)).join() === 'directory/' + LISTED, '… the answers have come: the check runs, puts right the entry that had missed its Care Group, and changes nothing else (' + (await saved(d)).join() + ')');
+      await d.leave(); await opened(d); check(!(await back(d)).length && !(await saved(d)).length, '… and at the next opening it finds nothing to change');
+      // Only the consents come late: somebody agreed meanwhile (their entry is here already), somebody else withdrew
+      const NEW = 'p15'; await d.leave();
+      await d.elsewhere((db, copy, x, at) => { [db, copy].forEach(b => { Object.keys(b).filter(k => k.startsWith('consents/') && b[k].personId === x[0] && b[k].purpose === 'Church directory').forEach(k => delete b[k]); ['directory', 'names', 'contacts'].forEach(l => delete b[l + '/' + x[0]]); });
+        const p = db['people/' + x[0]]; db['consents/yes1'] = { personId: x[0], purpose: 'Church directory', given: true, date: x[1], method: 'Changed in the app', recordedBy: '', guardianId: '', _at: at(0) };
+        db['directory/' + x[0]] = { firstName: p.firstName, lastName: p.lastName, preferredName: p.preferredName || '', _at: at(0) }; }, [NEW, DAY0]);
+      await missed(d); await opened(d, { late: '^consents$' });
+      const early = await d.page.evaluate(id => [!!(Store.get('people', id) || {}).inDirectory, Store.list('consents').some(c => c.id === 'yes1')], NEW);
+      check(early[0] && !early[1] && !!(await d.s.docsNow())['directory/' + NEW] && !(await saved(d)).length, '… somebody agreed on another device: their entry is here before their yes, and they are not taken out');
+      await answer(d); { const w = await saved(d); check(!!(await d.s.docsNow())['directory/' + NEW] && await care(d) === CARE && !w.some(x => /^delete /.test(x)) && w.includes('directory/' + LISTED), '… nor when it has come and the check has run'); }
+      await finish(d.s);
+    }
+
+    // The lists that aren't opened with "only what changed" (the settings, the Care Groups): the database says only that it holds the same
+    d = await device(LINDA, church(group)); await d.leave(); await opened(d);
+    for (const list of ['^settings/church$', '^careGroups$']) {
+      await d.leave(); await missed(d); await d.page.evaluate(x => sessionStorage.setItem('__slow', x), list); await opened(d); await d.page.evaluate(() => sessionStorage.removeItem('__slow'));
+      const before = [await care(d), (await saved(d)).length]; await d.page.evaluate(() => window.__fake.confirm()); await d.s.settle(); await d.page.waitForTimeout(400); await d.s.settle();
+      check(before[0] === undefined && before[1] === 0 && await care(d) === CARE, 'an Administrator’s phone waits for ' + (/set/.test(list) ? 'the settings' : 'the Care Groups') + ' too, also when the database only says that nothing changed'); }
+    // Not in this opening: no answer within a minute; the connection went; the allowance is used up
+    for (const [what, f] of [['no answer within a minute', () => { const n = Date.now; Date.now = () => n.call(Date) + 61000; }], ['the connection went meanwhile', () => { window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); }]]) {
+      await d.leave(); await missed(d); await opened(d, { late: 1 }); await d.page.evaluate(x => (0, eval)('(' + x + ')')(), f.toString()); await answer(d);
+      check(await care(d) === undefined && !(await saved(d)).length, what + ': the check does not run in this opening'); }
+    await d.leave(); await saysNo(d); await opened(d, { mode: 'refused', only: '^consents$' });
+    check(!(await back(d)).length && !(await saved(d)).length, 'a day the allowance is used up: it does not run either'); d.quiet();
+    await d.leave(); await opened(d); check(await care(d) === CARE && !(await back(d)).length, '… and at the next opening it runs as always');
+    // What the office does itself never waits: somebody's yes recorded here, while the answers are still on their way
+    await d.leave(); await opened(d, { late: 1 });
+    await d.page.evaluate(day => Store.put('consents', { id: 'office1', personId: 'p14', purpose: 'Church directory', given: true, date: day + 'T', method: 'Form', recordedBy: 'Linda Pillay', guardianId: '' }), DAY0);
+    await d.s.settle(); check((await back(d)).includes('directory'), 'a yes the office records itself is in the directory at once, also before the answers have come');
+    await d.page.evaluate(() => window.__answer()); await finish(d.s);
+
+    // Somebody is deleted for good on another device while this phone opens (the Architect's read): their entries go with everyone's deletion
+    // notes, their record and consents with the staff's – and the staff's notes are the last to answer. Until then this phone still holds
+    // their record and their yes, and no entry: the check waits for each place's notes too
+    for (const [who, email] of [['an Administrator', LINDA], ['a Pastor', roleOf('pastor')]]) {
+      d = await device(email, church(group)); await d.leave(); await opened(d, { fresh: 1 }); await d.leave();
+      await d.elsewhere((db, copy) => { delete db['directory/p14'].care; delete copy['directory/p14'].care; });   // (so that the check has something to put right)
+      await d.page.evaluate(() => sessionStorage.setItem('__hold', '^goneStaff$')); await d.open({ late: 1 }); await d.page.evaluate(() => sessionStorage.removeItem('__hold'));
+      await d.now((db, id, at) => { const note = (place, c, i) => { db[place + '/' + c + '~' + i] = { c, id: i, _at: at(0) }; };
+        Object.keys(db).filter(k => k.startsWith('consents/') && db[k].personId === id).forEach(k => { delete db[k]; note('goneStaff', 'consents', k.split('/')[1]); });
+        [['people', 'goneStaff'], ['details', 'goneOffice'], ['directory', 'gone'], ['names', 'gone'], ['pickNames', 'goneStaff'], ['contacts', 'goneStaff']].forEach(([l, place]) => { if (db[l + '/' + id]) { delete db[l + '/' + id]; note(place, l, id); } }); }, LISTED, true);
+      await d.page.evaluate(() => window.__answer()); await d.s.settle(); await d.page.evaluate(() => window.__fake.redeliver()); await d.page.waitForTimeout(2600); await d.s.settle();
+      const holds = await d.page.evaluate(id => { const p = Store.get('people', id); return !!p && !p.inDirectory && Store.list('consents').some(c => c.personId === id && c.purpose === 'Church directory' && c.given && !c.withdrawnAt); }, LISTED);
+      const out = async () => { const db = await d.s.docsNow(); return !['directory', 'names', 'pickNames', 'contacts'].some(l => db[l + '/' + LISTED]); };
+      check(holds && await out() && !(await saved(d)).length, who + '’s phone: somebody is deleted for good elsewhere while it opens, and the staff’s deletion notes answer last: nothing is saved while it still holds their record and their yes');
+      await d.page.evaluate(() => window.__fake.release()); await d.s.settle(); await d.page.waitForTimeout(500); await d.s.settle();
+      check(await out() && !(await d.page.evaluate(id => !!Store.get('people', id), LISTED)) && await care(d, 'p14') === CARE && (await saved(d)).join() === 'directory/p14', '… and when they have answered, the check runs, and they are not put back (' + (await saved(d)).join() + ')');
+      await finish(d.s);
+    }
+
+    // A person's own phone: the same waiting, and it never makes an entry
+    d = await device(TIM, church(group)); await d.leave(); await d.open();
+    await d.leave(); await d.elsewhere(db => { db['careGroups/cgRead'].name = 'Hilton North'; });
+    await d.page.evaluate(() => sessionStorage.setItem('__slow', '^consents$')); await d.open(); await d.page.waitForTimeout(500); await d.page.evaluate(() => sessionStorage.removeItem('__slow'));
+    { const b = await care(d, 'p14'), w = (await saved(d)).length; await d.page.evaluate(() => window.__fake.confirm()); await d.s.settle(); await d.page.waitForTimeout(400); await d.s.settle();
+      check(b === CARE && w === 0 && await care(d, 'p14') === JSON.stringify([{ id: 'cgRead', name: 'Hilton North' }]), 'a Church Partner’s phone brings their own entry up to date once the database has confirmed their own consents, and not before'); }
+    await finish(d.s);
+    // The day of a first sign-in is noted by itself at an opening: the person's record is saved, their entry in the directory is not made with it
+    d = await device(TIM, church()); await d.leave(); await saysNo(d); await d.elsewhere((db, copy) => { delete db['people/p14'].appFirstSeen; delete copy['people/p14'].appFirstSeen; });
+    await d.open({ mode: 'copy only', only: '^consents$' }); await d.page.waitForTimeout(500); await d.s.settle();
+    check(!!(await d.s.docsNow())['people/p14'].appFirstSeen && !(await back(d)).length, 'the day of their first sign-in is noted from a phone that still holds their yes: they are not put back in the directory by that');
+    await finish(d.s); }
   // "View as" and a shared computer
   d = await device(LINDA, church()); await d.leave(); await d.open();
   { const from = (await d.asked()).length; await d.page.evaluate(() => Store.preview('member')); await d.s.settle(); await d.page.waitForTimeout(300);
@@ -768,7 +863,12 @@ module.exports = async function (ctx) {
     d = await device(P, church(x => { x['settings/church'].seniorPastorId = pid; for (let i = 0; i < 6; i++) x['away/made' + i] = { personId: 'p1' + i, from: '2030-01-01', to: '2030-01-02', _at: { seconds: Date.now() / 1000 - HOUR - i * 120 } }; }));
     await d.leave(); await d.open(); check(await d.how('away') === 'since' && (await off()).includes('made3'), 'the Rector’s second opening asks everyone’s days away only for what changed');
     await d.leave(); await d.elsewhere((db, copy, x, at) => { delete db['away/made3']; db['gone/away~made3'] = { c: 'away', id: 'made3', _at: at(0) }; }); await d.open();
-    check(await d.how('away') === 'since' && !(await off()).includes('made3') && (await off()).includes('made4'), '… and days away taken back meanwhile are gone'); await finish(d.s); }
+    check(await d.how('away') === 'since' && !(await off()).includes('made3') && (await off()).includes('made4'), '… and days away taken back meanwhile are gone');
+    // The Rector takes back somebody else's approved leave here: the note goes with it, for the phones that hold everyone's days away
+    await finish(d.s);
+    d = await device(P, church(x => { x['settings/church'].seniorPastorId = pid; x['roles/' + P].can = ['leave']; x['leaveRequests/back1'] = { staffId: 'p05', type: 'Annual', start: '2030-03-01', end: '2030-03-02', half: 'None', status: 'Approved', reason: '' }; x['away/back1'] = { personId: 'p05', from: '2030-03-01', to: '2030-03-02', _at: { seconds: Date.now() / 1000 - HOUR } }; }));
+    await d.page.evaluate(() => { Store.leave().requests.find(r => r.id === 'back1').status = 'Cancelled'; Store.saveLeave('Took back leave'); }); await d.s.settle();
+    { const db = await d.s.docsNow(); check(pid !== 'p05' && !db['away/back1'] && !!db['gone/away~back1'], 'the Rector takes back somebody else’s approved leave: the days away go, with the note that takes them off every other phone'); } await finish(d.s); }
   for (const [who, email, want] of [['who isn’t on the staff', TIM, 'whole'], ['who is a Roster coordinator', roleOf('rosters'), 'since']]) {
     const pid = seedDocs()['roles/' + email].personId;
     d = await device(email, church(x => { x['careGroups/lifeT'] = { name: 'Tuesday', type: 'life', leaderIds: [pid], memberIds: [pid] }; x['lifeLeaders/all'] = { ids: [pid] }; x['pickNames/p15'] = { firstName: 'Clare', lastName: 'Jacobs', _at: { seconds: Date.now() / 1000 - HOUR } }; x['pickNames/p16'] = { firstName: 'Megan', lastName: 'Jacobs', _at: { seconds: Date.now() / 1000 - 2 * HOUR } }; }));

@@ -815,7 +815,10 @@ This document describes POPIA; churches elsewhere should check the same points a
   any signed-in person may read it (turns, people and the like: the staff only); cleared after 90 days. One exception (0.139.2): a turn a team leader takes
   someone off, see "Rostering" below. Each device notes per list the newest change time it has seen, how many
   records it had, when it last loaded the whole list and which ids were deleted (no content), next to the offline copy and wiped with it at
-  sign-out; on a shared sign-in, one such note for each person who used it there. Who may see what is unchanged.
+  sign-out; on a shared sign-in, one such note for each person who used it there. It also notes whose photo it holds and which version
+  (ids and versions only), kept and wiped the same way, never on a shared or public computer. Who may see what is unchanged. Someone who
+  withdraws from the church directory is not shown from another device's copy once that device has reached the database, and their photo is
+  not taken from it either (`docs/ARCHITECTURE.md`, "Download only what changed").
 - **Data on devices (offline copy, from 0.30.0):** so that Church & Trellis opens without the internet, it keeps a copy on the phone or
   computer of what the signed-in person may see (Firebase's offline copy in the browser's storage, `js/store.js`) – nothing more
   than they could see by opening Church & Trellis there while signed in. Safeguards: the copy is **wiped when they sign out**, when an
@@ -918,6 +921,8 @@ card, sharing with other churches starts only once Church & Trellis's office exi
 - **The note on an item** of a service's plan is free text for the people serving. Everyone serving at that service can read it, and so can those who plan.
   From everyone else it is hidden **by the screens only**, as are drafts and the items for the team: the database lets everyone signed in read
   a service. So nothing private belongs in a note; the box says so where it is typed, and so does Help.
+- **The notes in Messages** about a plan (that it is ready, what changed, "Have you practised …?") are worked out on the phone of the person who serves, from the
+  roster and the service it already holds (`Notes.order`). Nothing is written, and nobody else hears that a reader was asked. They never repeat a note on an item.
 
 ## Rostering: drafts, decline reasons and leaders (0.138.2; `firestore.rules` "rosters", `js/roster.js`, `docs/ROSTERING-PLAN.md`)
 - **Drafts** (`assignments.state`, `rosterPeriods`): a roster being worked on is hidden from volunteers until it is published – by the database rules,

@@ -146,6 +146,9 @@ var Access = (function () {
     // church secretary (settings.rosterExtra) to begin with; an Administrator changes or adds Keepers (settings.keepers.petty).
     pettyKeepers: { key: 'keepers', label: TX('Petty cash keepers'), one: TX('Petty cash keeper'), parts: ['petty'],
       defaults: function (st) { return (st.rosterExtra || []).slice(); } },
+    // Service planners (js/mod-order.js; decided 24 Dec 2026): worship and service leaders who put a service's plan together. They never send
+    // it and never change a date, a time or a cancellation (firestore.rules services). settings.keepers.order; nobody by default.
+    planners: { key: 'keepers', label: TX('Service planners'), one: TX('Service planner'), parts: ['order'], defaults: function () { return []; } },
     // Pastoral visitors (docs/PASTORAL-VISITS-PLAN.md section 3): named on a person's care-list entry; this list only tells each
     // person's app to load their people (settings.carers.visits). Chosen by the coordinator and the pastors; nobody by default.
     carers: { key: 'carers', label: TX('Pastoral visitors'), one: TX('Pastoral visitor'), parts: ['visits'], defaults: function () { return []; } }
@@ -309,12 +312,14 @@ var Access = (function () {
       },
       settings: ['organisers.events'] },
     // Service plan (js/mod-order.js). Everyone may open it; who sees notes and drafts is decided by its screens (the database lets
-    // everyone signed in read a service). Changing a plan and sending it is Hub.can('rosters.dates'), as for the services themselves.
+    // everyone signed in read a service). Changing a plan and sending it is Hub.can('rosters.dates'), as for the services themselves; the
+    // service planners the church chose (order.plan) change it too, and never send it.
     { id: 'order', name: TX('Service plan'), desc: TX('Plan each service, send it to the people serving, and print it'), optIn: true,
       perms: {
-        'order.view': { kinds: EVERYONE }
+        'order.view': { kinds: EVERYONE },
+        'order.plan': { kinds: [], job: 'planners' }
       },
-      settings: ['bible', 'bibleAt'] },
+      settings: ['bible', 'bibleAt', 'keepers.order'] },
     { id: 'reading', name: TX('Bible reading'), desc: TX('A daily Bible reading plan: where to read, a tick for each reading, and how the year is going'), optIn: true,
       perms: {
         // Everyone who signs in, attendees too: a person's ticks are kept on their own device and only they see them

@@ -30,6 +30,7 @@
 .od-who { font-size: 14px; }
 .od-note { margin: 4px 0 0; font-size: 13px; color: var(--muted); white-space: pre-line; }
 .od-ref { font-weight: 600; }
+.od-tick { margin: 6px 0 2px; }
 .od-acts { display: flex; margin-left: auto; }
 .od-acts .icon-btn { width: 38px; height: 38px; }
 .od-acts .icon-btn:disabled { opacity: .3; cursor: default; }
@@ -62,6 +63,8 @@
 .od-slot { border-top: 1px solid var(--line-2); padding: 10px 0; }
 .od-slot summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
 .od-set > .btn.primary { margin-top: 16px; }
+.od-planners .tag { margin: 0 4px 4px 0; }
+.od-find { margin-top: 12px; }
 
 /* ---------- the printed sheets ---------- */
 @media print {

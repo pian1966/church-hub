@@ -30,7 +30,7 @@ A month with no stage of its own that already has names says *Published*: volunt
 
 ## Start a draft
 
-Tap **Start a draft for** the month, at the top of **Roster**. The roster may still be showing earlier dates. Tap **Show** and the month's name, under the button, to go to the new month.
+Tap **Start a draft for** the month, at the top of **Roster**. The roster then goes to the first service of that month. If you move back to dates that are already published, a line says so: tap **Show** and the month's name to return.
 
 ![The top of the Roster tab. Start a draft is ringed.](img/co-start.png)
 

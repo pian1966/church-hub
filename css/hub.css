@@ -2289,6 +2289,10 @@ html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([
 
 /* Fill the gaps: the headline, then details; a remedy beside each empty place; the View menu */
 .ro-filled .ro-head { margin: 0 0 10px; font-size: 17px; }
+.ro-filled .ro-live { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }   /* a published roster: said before Keep these */
+.ro-filled .ro-told { margin: -6px 0 10px; }
+.ro-filled .btns, .ro-week .btns { flex-wrap: wrap; }
+.ro-week .ro-head { margin: 0 0 10px; }
 .ro-more { margin-top: 10px; }
 .ro-more summary { cursor: pointer; font-weight: 600; }
 .ro-gap { margin: 12px 0; }

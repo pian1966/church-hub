@@ -26,6 +26,34 @@ I18n.rows([
     ["already filled in", "reeds ingevul", "sekugcwalisiwe", "sele kuzalisiwe"],
     ["people with no home address", "mense sonder ’n huisadres", "abantu abangenalo ikheli lasekhaya", "abantu abangenayo idilesi yasekhaya"],
     ["People with no home address are left out.", "Mense sonder ’n huisadres word uitgelaat.", "Abantu abangenalo ikheli lasekhaya bayashiywa.", "Abantu abangenayo idilesi yasekhaya bayashiywa."],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Saved searches', 'Gestoorde soektogte', 'Ukusesha okulondoloziwe', 'Ukukhangela okugciniweyo'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Save this search', 'Stoor hierdie soektog', 'Londoloza lokhu kusesha', 'Gcina olu khangelo'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Everyone who signs in could read this name. Don’t put a person’s name in it.', 'Almal wat aanmeld, kan hierdie naam lees. Moenie ’n persoon se naam daarin sit nie.', 'Wonke umuntu ongenayo angalifunda leli gama. Ungafaki igama lomuntu kulo.', 'Wonke umntu ongenayo angalifunda eli gama. Sukufaka igama lomntu kulo.'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Rename the saved search', 'Hernoem die gestoorde soektog', 'Qamba kabusha ukusesha okulondoloziwe', 'Thiya ngokutsha ukhangelo olugciniweyo'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Delete the saved search “{name}”?', 'Skrap die gestoorde soektog “{name}”?', 'Susa ukusesha okulondoloziwe okuthi “{name}”?', 'Cima ukhangelo olugciniweyo oluthi “{name}”?'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Only the saved search is removed. No one’s details change.', 'Net die gestoorde soektog word verwyder. Niemand se besonderhede verander nie.', 'Kususwa ukusesha okulondoloziwe kuphela. Imininingwane yamuntu ayishintshi.', 'Kususwa ukhangelo olugciniweyo kuphela. Iinkcukacha zakhe nabani azitshintshi.'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Search saved', 'Soektog gestoor', 'Ukusesha kulondoloziwe', 'Ukhangelo lugciniwe'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Search renamed', 'Soektog hernoem', 'Ukusesha kuqanjwe kabusha', 'Ukhangelo luthiywe ngokutsha'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Search deleted', 'Soektog geskrap', 'Ukusesha kususiwe', 'Ukhangelo lucinyiwe'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Give the search a name.', 'Gee die soektog ’n naam.', 'Nika ukusesha igama.', 'Nika ukhangelo igama.'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['There is already a saved search with that name.', 'Daar is reeds ’n gestoorde soektog met daardie naam.', 'Sekukhona ukusesha okulondoloziwe okunalelo gama.', 'Sele kukho ukhangelo olugciniweyo olunelo gama.'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['There are already {n} saved searches. Delete one first.', 'Daar is reeds {n} gestoorde soektogte. Skrap eers een.', 'Sekukhona ukusesha okulondoloziwe okungu-{n}. Susa okukodwa kuqala.', 'Sele kukho ukhangelo olugciniweyo oluyi-{n}. Cima olunye kuqala.'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['This search uses something you can’t search on.', 'Hierdie soektog gebruik iets waarop jy nie kan soek nie.', 'Lokhu kusesha kusebenzisa into ongakwazi ukusesha ngayo.', 'Olu khangelo lusebenzisa into ongenakukhangela ngayo.'],
+    // needs a fluent speaker (isiZulu, isiXhosa)
+    ['Everyone who signs in can read a saved search, so it can’t keep what is in “{field}”.', 'Almal wat aanmeld, kan ’n gestoorde soektog lees, daarom kan dit nie hou wat in “{field}” is nie.', 'Wonke umuntu ongenayo angakufunda ukusesha okulondoloziwe, ngakho ngeke kugcine okuku-“{field}”.', 'Wonke umntu ongenayo angalufunda ukhangelo olugciniweyo, ngoko alunakugcina oko kuku-“{field}”.'],
     ['No value needed', 'Geen waarde nodig nie', 'Alikho inani elidingekayo', 'Akukho xabiso lifunekayo'],
     ['Month', 'Maand', 'Inyanga', 'Inyanga'],
     ['Choose a month…', 'Kies ’n maand…', 'Khetha inyanga…', 'Khetha inyanga…'],

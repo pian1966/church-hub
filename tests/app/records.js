@@ -1208,7 +1208,7 @@ module.exports = async function (ctx) {
   check(JSON.stringify((await ratings(s)).sc2) === '{"s":196,"c":49}', '…while 49 are all of them');
   await finish(s);
   s = await session('linda.pillay@example.com', starSeed({ sc1: { s: 9, c: 9 } })); await library(s);
-  await ev(s, () => { Store.preview('member'); }); await s.page.waitForTimeout(800); await library(s);
+  await ev(s, () => { Store.preview('member'); }); await s.page.waitForFunction(() => Store.preview() === 'member' && Store.needed('books') && Library.rating(Store.libraryStats().ratings, 'sc1').count === 9);
   const viewed = await ev(s, () => Store.reviewsFor('sc1').then(l => l.length)); await s.settle();
   check(viewed === 3 && JSON.stringify((await ratings(s)).sc1) === asIs && await starWrites(s) === 0, '“View as” shows the reviews and puts nothing right');
   await finish(s);

@@ -108,16 +108,37 @@ Only the church office and the person who can't come can stop a chain. While som
 
 ## We have never made a roster here. Where do I start?
 For: Roster coordinators, Administrators
-Also asked: Getting started with rosters. First roster. Set up rosters. What order do I do things in?
-Go: home
+Also asked: Getting started with rosters. Make a roster. First roster. Set up rosters. What order do I do things in? Where is the checklist? The roster page is empty.
+Go: rosters
 
-Start on **Home**: the **Getting started with rosters** card shows the next thing to do, and **See all steps** lists them all.
-The order is: add the coming services (**Rosters → Service dates**), add departments and positions, put people in them
-(**Rosters → People and positions**), choose who rosters if it isn't the church office, ask who's away, fill a draft, then
-**Check and publish**.
+Open **Make a roster**: one page with seven steps, each with its own button. It is a list, not a fixed path, so you can stop
+and come back, and the ticks show where you are. **Confirm** means Church & Trellis can't tell whether you have decided.
 
-Start a draft before you put names on a month: in a month that isn't a draft, volunteers can see the names as soon as you add
-them. The card goes once something is published.
+You get there with **See all steps** on the **Getting started with rosters** card on **Home**, or with **Make a roster** on
+the **Roster** tab until your first roster is published. After that it is on **Set up**. While there are no service dates or
+no positions yet, the **Roster** tab sends you there.
+
+The steps are:
+- **Services**: add the services that are coming.
+- **Departments and positions**: each position says how people join, **Anyone can join** or **They ask first**. Tap a position
+  to change it under **How people join**.
+- **People**: **Add** people to each position. For each person choose **Still learning** or **Signed off**. Someone still
+  learning never fills a place: they go as an extra, beside someone who is signed off. The step also lists who can't sign in
+  yet.
+- **Who rosters** (optional): for each department, **Office** or **Department leaders**, and who its leaders are.
+- **Ask who's away** (optional): **Every department the office rosters**, **One department** or **Skip for now**. Before
+  anything is sent you see who will be asked, how it arrives, the date replies are needed by and whether a leader has
+  already asked. Tap **Ask them** to send it.
+- **Fill the roster**: **Start a draft** first, then put names on it. In a month that isn't a draft, volunteers see names as
+  soon as you add them.
+- **Check and publish**: mark the month ready, then **Check and publish** shows who will be told before anything is sent.
+
+A church that was rostering before there were drafts has one step first, for an Administrator: **Prepare existing rosters**.
+
+**Who does what**: an Administrator can do everything. A Roster coordinator makes and publishes rosters. A Pastor does the
+same while **Manage rosters, teams and services** is ticked for Pastors, but never sees why someone can't make it. A
+department leader makes their own department's roster as a draft and marks it ready; the church office publishes. A
+volunteer joins, answers and gives days away.
 
 ## What does the top of the Rosters page tell me?
 For: Roster coordinators, Administrators

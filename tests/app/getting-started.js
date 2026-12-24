@@ -19,17 +19,17 @@ module.exports = async function (ctx) {
     const c = document.getElementById('gs-card'); if (!c) return null;
     const n = c.querySelector('.gs-next');
     return { count: c.querySelector('.gs-count').textContent, next: n && n.dataset.step, title: c.querySelector('h2').textContent, button: n && n.querySelector('.btn').textContent,
-      href: n && n.querySelector('.btn').getAttribute('href'), primaries: c.querySelectorAll('.btn.primary').length, open: c.querySelector('#gs-all').open };
+      href: n && n.querySelector('.btn').getAttribute('href'), primaries: c.querySelectorAll('.btn.primary').length, all: c.querySelector('#gs-all').getAttribute('href') };
   });
   const home = async (s, step) => { await s.go('rosters/mine'); await s.go('home'); await wait(s, st => { const n = document.querySelector('#gs-card .gs-next'); return st ? !!n && n.dataset.step === st : !document.getElementById('gs-card'); }, step); return card(s); };
 
   /* ---------- an empty church: one step at a time until it is published ---------- */
   let s = await session('linda.pillay@example.com', emptyChurch()), c = await home(s, 'services');
   check(c && c.title === 'Getting started with rosters' && c.count === '0 of 7 done' && c.next === 'services', 'an empty church: the card says 0 of 7 done, and Services is next');
-  check(c && c.button === 'Service dates' && c.href === '#/rosters/dates' && c.primaries === 1 && !c.open, '…with one main button to the right screen, and the other steps folded away');
-  await s.page.click('#gs-all summary');
-  const rows = await s.page.evaluate(() => [...document.querySelectorAll('#gs-all .gs-row')].map(r => r.className.replace('gs-row gs-', '') + ' ' + r.querySelector('b').textContent));
-  check(rows.join('|') === 'todo Services|todo Departments and positions|todo People|confirm Who rosters|todo Ask who’s away|todo Fill the roster|todo Check and publish', 'See all steps opens all seven inside the card; Who rosters says Confirm, not a tick');
+  check(c && c.button === 'Service dates' && c.href === '#/rosters/dates' && c.primaries === 1 && c.all === '#/rosters/make', '…with one main button to the right screen, and See all steps to Make a roster');
+  await s.page.click('#gs-all'); await s.page.waitForSelector('.mk-list');
+  const rows = await s.page.evaluate(() => [...document.querySelectorAll('.mk-step')].map(r => r.className.replace('panel mk-step gs-', '') + ' ' + r.querySelector('b').textContent));
+  check(rows.join('|') === 'todo Services|todo Departments and positions|todo People|confirm Who rosters|todo Ask who’s away|todo Fill the roster|todo Check and publish', 'See all steps opens Make a roster with all seven; Who rosters says Confirm, not a tick');
 
   await s.page.evaluate(() => { const day = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10); Store.put('services', { id: 'gs1', date: day, time: '09:00', name: 'Family service' }); });
   await s.settle(); c = await home(s, 'departments');
@@ -40,9 +40,6 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => Store.put('skills', { personId: 'p14', positionId: 'gp' }));
   await s.settle(); c = await home(s, 'fill');
   check(c && c.next === 'fill' && c.count === '3 of 7 done' && c.button === 'Open the roster', 'someone in the position: Fill the roster is next (the two optional steps are passed over)');
-  await s.page.click('#gs-all summary'); await s.page.click('#gs-all [data-act="rosters:awayask"]');
-  check(await wait(s, () => /away/i.test((document.getElementById('modal') || {}).textContent || '')), 'Ask who’s away in the list opens its window from Home');
-  await s.page.click('#modal [data-act="hub:close"]');
   const ym = await s.page.evaluate(() => { const m = Store.get('services', 'gs1').date.slice(0, 7); Store.setRosterMonth(m, 'draft'); return m; });
   await s.settle();
   await s.page.evaluate(() => Store.put('assignments', { serviceId: 'gs1', positionId: 'gp', personId: 'p14', status: 'pending', source: 'manual' }));
@@ -59,13 +56,12 @@ module.exports = async function (ctx) {
   await s.page.setViewportSize({ width: 390, height: 844 });
   for (const lang of ['en', 'xh', 'st']) {
     await s.page.evaluate(l => { I18n.set(l); }, lang); await s.go('rosters/mine'); await s.go('home'); await s.page.waitForSelector('#gs-card');
-    await s.page.evaluate(() => { document.getElementById('gs-all').open = true; });
     const wide = await s.page.evaluate(() => Math.max(document.documentElement.scrollWidth - window.innerWidth, ...[...document.querySelectorAll('#gs-card *')].map(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === 'visible' && e.clientWidth ? e.scrollWidth - e.clientWidth : 0)));
     check(wide <= 0, 'at 390px in ' + lang + ' nothing in the card runs off the side' + (wide > 0 ? ' (' + wide + 'px)' : ''));
     if (process.env.SHOTS) { await s.page.waitForTimeout(900); await s.page.locator('#gs-card').screenshot({ path: process.env.SHOTS + '/card-' + lang + '.png', animations: 'disabled' }); }
   }
   await s.page.evaluate(() => I18n.set('en')); await s.go('rosters/mine'); await s.go('home'); await s.page.waitForSelector('#gs-card');
-  await s.page.click('#gs-all summary'); await s.page.click('[data-gs="hide"]');
+  await s.page.click('[data-gs="hide"]');
   check(await wait(s, () => !document.getElementById('gs-card') && /bring it back from Help/.test(document.body.textContent)), 'Hide this card takes it off Home and says where to get it back');
   check(!(await home(s, '')), '…and it stays off');
   await s.page.reload(); await s.page.waitForSelector('.app'); await s.go('home'); await s.page.waitForTimeout(150);

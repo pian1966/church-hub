@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "everyone"
+  ],
+  "app": "me",
+  "btn": [
+    "Me",
+    "My information"
+  ],
+  "text": {
+    "en": "Under <b>Me</b>, the new card <b>My information</b> says who to ask about what the church keeps about you, and lets you ask for it to be deleted.",
+    "af": "Onder <b>Ek</b> sê die nuwe kaart <b>My inligting</b> vir wie jy kan vra oor wat die kerk oor jou hou, en kan jy vra dat dit geskrap word.",
+    "zu": "Ngaphansi kokuthi <b>Mina</b>, ikhadi elisha elithi <b>Imininingwane yami</b> lisho ukuthi ubuze bani ngalokho ibandla elikugcina ngawe, futhi ungacela ukuthi kususwe.",
+    "xh": "Phantsi ko-<b>Mna</b>, ikhadi elitsha elithi <b>Ulwazi lwam</b> lixela ukuba ubuze bani ngoko icawa ekugcinayo ngawe, kwaye ungacela ukuba kucinywe.",
+    "st": "Tlasa <b>Nna</b>, karete e ntjha ya <b>Tlhahisoleseding ya ka</b> e bolela hore o botse mang ka seo kereke e se bolokang ka wena, mme o ka kopa hore se hlakolwe."
+  }
+}

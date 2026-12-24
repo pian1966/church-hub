@@ -2512,6 +2512,30 @@ I18n.add('st', {
     "The team that leads music in services": "Sehlopha se etellang mmino pele ditshebeletsong",
     "Who gets the church ready and helps the service run (a position under Service Leading)": "Ya lokisang kereke le ho thusa hore tshebeletso e tsamaye hantle (boemo ka tlasa Ho etella tshebeletso pele)",
     "Who leads the music in a service": "Ya etellang mmino pele tshebeletsong",
+    "My information": "Tlhahisoleseding ya ka",  // needs a fluent speaker
+    "Questions about what the church keeps about you? Ask:": "Na o na le dipotso ka seo kereke e se bolokang ka wena? Botsa:",  // needs a fluent speaker
+    "Questions about what the church keeps about you? Speak to the church office.": "Na o na le dipotso ka seo kereke e se bolokang ka wena? Bua le ofisi ya kereke.",  // needs a fluent speaker
+    "You need a connection for this. Try again when you are back online.": "O hloka kgokelo bakeng sa sena. Leka hape ha o se o kgutletse inthaneteng.",  // needs a fluent speaker
+    "You asked for your information to be deleted": "O kopile hore tlhahisoleseding ya hao e hlakolwe",  // needs a fluent speaker
+    "Asked on {date}": "Kopo e entswe ka {date}",  // needs a fluent speaker
+    "The church office must answer by {date}": "Ofisi ya kereke e tlameha ho araba ka {date}",  // needs a fluent speaker
+    "Nothing has been deleted yet. The church office will contact you.": "Ha ho letho le hlakotsweng hajwale. Ofisi ya kereke e tla ikopanya le wena.",  // needs a fluent speaker
+    "To have your information deleted, speak to the church office together with your parent or guardian.": "Hore tlhahisoleseding ya hao e hlakolwe, bua le ofisi ya kereke mmoho le motswadi kapa mohlokomedi wa hao.",  // needs a fluent speaker
+    "Ask for my information to be deleted": "Kopa hore tlhahisoleseding ya ka e hlakolwe",  // needs a fluent speaker
+    "Nothing is deleted now.": "Ha ho letho le hlakolwang hona jwale.",  // needs a fluent speaker
+    "The church office will contact you first. By law they must answer within {n} days.": "Ofisi ya kereke e tla ikopanya le wena pele. Ho ya ka molao e tlameha ho araba matsatsing a {n}.",  // needs a fluent speaker
+    "Once your information is deleted it can’t be brought back, and you can’t use Church & Trellis any more.": "Ha tlhahisoleseding ya hao e se e hlakotswe e ke ke ya kgutliswa, mme o ke ke wa hlola o sebedisa Church & Trellis.",  // needs a fluent speaker
+    "What the church must keep": "Seo kereke e tlamehang ho se boloka",  // needs a fluent speaker
+    "Past rosters, leave and library loans, without your name": "Manane a fetileng, matsatsi a phomolo le dikadimo tsa laeborari, ntle le lebitso la hao",  // needs a fluent speaker
+    "Petty cash records, with your name, because the law asks for them": "Direkoto tsa tjhelete e nyane, tse nang le lebitso la hao, hobane molao o a di batla",  // needs a fluent speaker
+    "Minutes and other church documents that name you, and the log of who did what": "Metsotso le ditokomane tse ding tsa kereke tse bolelang lebitso la hao, le rekoto ya hore na ke mang ya entseng eng",  // needs a fluent speaker
+    "What is needed to protect someone else, such as a child": "Se hlokehang ho sireletsa motho e mong, jwalo ka ngwana",  // needs a fluent speaker
+    "If you are or were on the staff: your kind of post and the date you started": "Haeba o mosebeletsi kapa o kile wa eba yena: mofuta wa mosebetsi wa hao le letsatsi leo o qadileng ka lona",  // needs a fluent speaker
+    "Messages you sent: for now they keep your name": "Melaetsa eo o e rometseng: hajwale e ntse e boloka lebitso la hao",  // needs a fluent speaker
+    "That you asked, and when it was done": "Hore o kopile, le hore na e entswe neng",  // needs a fluent speaker
+    "Anything you want to tell the church office?": "Na ho na le seo o batlang ho se bolella ofisi ya kereke?",  // needs a fluent speaker
+    "Sent – the church office will contact you": "E rometswe – ofisi ya kereke e tla ikopanya le wena",  // needs a fluent speaker
+    "Your request is withdrawn": "Kopo ya hao e hutswe",  // needs a fluent speaker
     "Kept by the church office": "Di bolokwa ke ofisi ya kereke",
     "Something wrong or missing here? Please tell the church office and they will change it.": "Ho na le se fosahetseng kapa se haellang mona? Ka kopo bolella ofisi ya kereke mme ba tla se fetola.",
     "This phone or computer": "Selefouno ena kapa khomphutha ena",
@@ -4626,6 +4650,12 @@ I18n.add('st', {
     "Ask a keeper to delete their notices and listings (Community board, Marketplace).": "Kopa mohlokomedi hore a hlakole ditsebiso le dipapatso tsa bona (Boto ya setjhaba, Mmaraka).",  // needs a fluent speaker
     "Ask an event organiser to take them off the lists of events.": "Kopa mohlophisi wa ketsahalo hore a ba tlose mananeng a diketsahalo.",  // needs a fluent speaker
     "Run the deletion again": "Pheta ho hlakola",  // needs a fluent speaker
+    "Asked in the app": "E kopilwe ka hara app",  // needs a fluent speaker
+    "They asked for their information to be deleted. Nothing has been deleted. Log the request, then speak to them.": "Ba kopile hore tlhahisoleseding ya bona e hlakolwe. Ha ho letho le hlakotsweng. Ngola kopo, ebe o bua le bona.",  // needs a fluent speaker
+    "Log this request": "Ngola kopo ena",  // needs a fluent speaker
+    "They have withdrawn this request in the app, so don’t delete anything. Mark it as done.": "Ba hutse kopo ena ka hara app, kahoo o se ke wa hlakola letho. E tshwaye e le e phethilweng.",  // needs a fluent speaker
+    "{n} person asked for their information to be deleted": "Motho ya {n} o kopile hore tlhahisoleseding ya hae e hlakolwe",  // needs a fluent speaker
+    "{n} people asked for their information to be deleted": "Batho ba {n} ba kopile hore tlhahisoleseding ya bona e hlakolwe",  // needs a fluent speaker
     "Only an Administrator can delete their information: ask one to do it here.": "Ke Motsamaisi feela ya ka hlakolang tlhahisoleseding ya bona: kopa e mong a e etse mona.",  // needs a fluent speaker
     "Not everything could be deleted": "Ha se tsohle tse hlakotsweng",  // needs a fluent speaker
     "Not everything could be deleted. What is left comes first:": "Ha se tsohle tse hlakotsweng. Tse setseng di tla pele:",  // needs a fluent speaker

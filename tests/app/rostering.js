@@ -1597,6 +1597,14 @@ module.exports = async function (ctx) {
   check(!(await f.page.$('.ro-filled')) && !(await f.page.$('.matrix .chip.auto')) && !Object.keys(await on(f)).length, 'Discard drops everything, also what is off the screen');
   await finish(f);
 
+  // A big month: each place is a save of its own, so the app says it is saving until they are all there
+  f = await phone(fillChurch({ '2031-01': 'draft' }, d => { d['positions/door'].needed = 4; ['v1', 'v2'].forEach(id => { d['people/' + id] = { firstName: id, lastName: 'Tester', category: 'Church Partner', active: true }; d['skills/' + id] = { personId: id, positionId: 'door', frequency: 'weekly', times: [] }; }); })); await onRoster(f);
+  await f.page.click(FILL); await f.page.waitForSelector('.ro-filled'); await f.page.click(KEEP);
+  check(await f.page.waitForSelector('#busy:not([hidden])', { timeout: 4000 }).then(h => h.textContent()).then(t => /Saving/.test(t) && /keep this page open/.test(t), () => false), 'a big month: Saving, and to keep the page open');
+  await f.settle(); got = await on(f);
+  check(Object.keys(got).sort().join() === both(JAN) && Object.values(got).every(n => n === 4) && /32 places filled\. Nobody is told until you publish\./.test(await f.page.textContent('.toast')), '…and then all 32 places are saved (' + Object.values(got).join() + ')');
+  await finish(f);
+
   // One week at a time
   f = await phone(fillChurch({ '2031-01': 'draft' }, d => { ['a', 'b'].forEach(x => { d['assignments/z' + x] = { serviceId: x + '2031-01-05', positionId: 'door', personId: x === 'a' ? 'w1' : 'w2', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' }; });
     d['services/sGF'] = { date: '2031-01-24', time: '18:00', name: 'Prayer evening' }; })); await onRoster(f);

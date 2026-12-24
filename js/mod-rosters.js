@@ -3169,17 +3169,21 @@
         lateDrop(lateList().filter(function (q) { return q.month === ym && (manager() || H.can('rosters.leaderEdit', lateTeam(q.a), ym)); }).map(function (q) { return q.id; }));
         H.closeModal(); H.render(); H.toast(T('Nobody was told'));
       },
-      /** Everything in the preview, also what is off the screen. */
+      /** Everything in the preview, also what is off the screen. A whole month is well over a hundred places: the app says it is saving and to
+       *  keep the page open, as each place is a save of its own. */
       keep: function () {
-        var kept = [], p = state.preview, about = p && p.about, more = ''; if (!p) return;
-        state.preview.assignments.forEach(function (a) { kept.push(S.put('assignments', keepTurn(a, a.source || 'auto'))); });
-        S.audit('Kept ' + state.preview.assignments.length + (state.preview.emergency ? ' emergency' : '') + ' roster suggestions', 'assignments');
-        state.preview = null; var asked = askedNow(kept), r = tell(kept, 'ask');
-        if (about.scope === 'week') {
-          state.week = nextWeek(about.months, about.week) ? { months: about.months, week: about.week } : null;
-          if (!state.week) more = ' ' + T('That was the last week to fill in {months}.', { months: blockName(about.months) });
-        }
-        H.render(); H.toast(keptLine(filled(kept), asked, r) + more);
+        var p = state.preview; if (!p) return;
+        var save = function () {
+          var kept = p.assignments.map(function (a) { return S.put('assignments', keepTurn(a, a.source || 'auto')); }), about = p.about, more = '';
+          S.audit('Kept ' + p.assignments.length + (p.emergency ? ' emergency' : '') + ' roster suggestions', 'assignments');
+          state.preview = null; var asked = askedNow(kept), r = tell(kept, 'ask');
+          if (about.scope === 'week') {
+            state.week = nextWeek(about.months, about.week) ? { months: about.months, week: about.week } : null;
+            if (!state.week) more = ' ' + T('That was the last week to fill in {months}.', { months: blockName(about.months) });
+          }
+          H.render(); return keptLine(filled(kept), asked, r) + more;
+        }, said = '';
+        if (p.assignments.length > 30) H.busy(T('Saving…'), function () { said = save(); }).then(function () { H.toast(said); }, function () {}); else H.toast(save());
       },
       discard: function () { state.preview = null; H.render(); },
       print: function () { if (canPrint()) printDialog(); },

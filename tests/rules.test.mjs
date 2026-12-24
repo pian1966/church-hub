@@ -2147,6 +2147,136 @@ await library({ t, can, cannot, at: stampNow, inc: n => firebase.firestore.Field
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) { const ref = ctx.firestore().doc(p); await (docs[p] === null ? ref.delete() : ref.set(docs[p])); } }) });
 
+// Email to a group (js/mailout.js, js/store.js mail…; POPIA "Group email"): a send, its lists and its file; who may be emailed; the look before
+// sending; and the link that stops the emails without signing in. Its own made-up people and records (ids starting gm).
+console.log('Email to a group');
+{
+  const seed = docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); });
+  const user = email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore();
+  const now = () => firebase.firestore.FieldValue.serverTimestamp(), del = () => firebase.firestore.FieldValue.delete();
+  const KEY = 'abcdefghijklmnopqrst-_', OTHER = 'ABCDEFGHIJKLMNOPQRST-_', mail = n => 'gm' + n + '@example.com';
+  const send = (by, more) => Object.assign({ kind: 'group', subject: 'Sunday', text: 'Hello {firstName}', lang: 'en', group: { kind: 'serving', id: '', name: 'Everyone who serves' }, by, byName: 'Made-up',
+    n: 2, of: 3, file: null, status: 'waiting', why: '', sent: 0, fail: [], days: {}, cur: '', createdAt: '2026-12-24T10:00:00.000Z' }, more);
+  const hers = (by, more) => send(by, Object.assign({ rc: true, status: 'asked' }, more));
+  const toList = (...ns) => ({ list: ns.map(n => ({ i: 'gm' + n, e: mail(n), n: 'Made-up', k: 'gmc' + n + '.' + KEY })), e: ns.map(mail) });
+  const line = (n, more) => Object.assign({ personId: 'gm' + n, purpose: 'Email', given: true, date: '2026-01-01', method: 'Paper connect card', k: KEY }, more);
+  const noKey = line(3); delete noKey.k;
+  await seed({
+    'roles/gm-rose@example.com': { role: 'rosters', personId: 'gmrose' }, 'roles/gm-ray@example.com': { role: 'rosters', personId: 'gmray', also: ['gmjo'] },
+    'mailOut/gmadmin': send('p01'), 'mailOut/gmadmin/to/0': toList(1, 2), 'mailOut/gmadmin/file/0': { data: 'QUJD' },
+    'mailOut/gmrose': hers('gmrose'), 'mailOut/gmrose/to/0': toList(1), 'mailOut/gmrose/file/0': { data: 'QUJD' }, 'mailOut/gmray': hers('gmray'),
+    'mailRoll/all': { k: { gm1: 'gmc1.' + KEY }, e: Array.from({ length: 600 }, (_, n) => mail(n + 1)), at: '2026-12-24T09:00:00.000Z', by: 'p01' },
+    'consents/gmc1': line(1), 'consents/gmc2': line(2), 'consents/gmc3': noKey, 'consents/gmc4': line(4, { withdrawnAt: '2026-12-01' }), 'consents/gmc5': line(5, { purpose: 'SMS' }),
+    'consents/gmc6': line(6, { purpose: 'Weekly Church Notices (via Email)' }), 'consents/gmc7': line(7, { k: 'short' }), 'consents/gmc8': line(8, { personId: 'p14' }), 'consents/gmc9': line(9), 'consents/gmc10': line(10)
+  });
+  const rose = user('gm-rose@example.com'), ray = user('gm-ray@example.com'), nobody = env.unauthenticatedContext().firestore();
+  const OUTSIDE = [['Children’s ministry', db.kids], ['a member', db.member], ['an attendee', db.attendee], ['someone not signed in', nobody]];
+  const M = (d, p) => d.doc('mailOut/' + p);
+
+  await t('group email: an Administrator and a Pastor make, read, change and delete sends, lists and files', async () => {
+    for (const [who, d] of [['a', db.admin], ['p', db.pastor]]) {
+      const id = 'gmx' + who;
+      await can(M(d, id).set(send(who === 'a' ? 'p01' : 'p02', { status: 'asked' }))); await can(M(d, id + '/to/0').set(toList(1, 2))); await can(M(d, id + '/file/0').set({ data: 'QUJD' }));
+      await can(M(d, id).update({ status: 'waiting' })); await can(M(d, id + '/to/0').update(toList(2)));
+      await can(list(d.collection('mailOut'))); await can(list(d.collection('mailOut').where('status', 'in', ['waiting', 'sending']))); await can(list(d.collection('mailOut/' + id + '/to'))); await can(M(d, id + '/file/0').get());
+      await can(M(d, id + '/to/0').delete()); await can(M(d, id + '/file/0').delete()); await can(M(d, id).delete());
+      await can(M(d, 'gmrose').get()); await can(M(d, 'gmrose/to/0').get());   // and see a Roster coordinator's
+    }
+  });
+  await t('group email: the robot reads, notes what went and deletes a list; it changes nothing else', async () => {
+    await can(M(robotDb, 'gmadmin').get()); await can(M(robotDb, 'gmadmin/to/0').get()); await can(M(robotDb, 'gmadmin/file/0').get()); await can(list(robotDb.collection('mailOut/gmadmin/to')));
+    await can(list(robotDb.collection('mailOut').where('status', 'in', ['waiting', 'sending'])));
+    await can(M(robotDb, 'gmadmin').update({ status: 'sending', cur: '0' })); await can(M(robotDb, 'gmadmin').update({ sent: 2, fail: ['gm9'], days: { '2026-12-24': 2 }, cur: '' }));
+    for (const f of [{ subject: 'Other' }, { text: 'Other' }, { n: 9 }, { by: 'p02' }, { group: {} }, { file: { name: 'x' } }, { status: 'sending', lang: 'af' }]) await cannot(M(robotDb, 'gmadmin').update(f));
+    await cannot(M(robotDb, 'gmadmin/to/0').update({ list: [] })); await cannot(M(robotDb, 'gmadmin/to/0').update({ e: ['x@example.com'] })); await cannot(M(robotDb, 'gmadmin/to/0').set(toList(9)));
+    await cannot(M(robotDb, 'gmadmin/file/0').update({ data: 'WA==' }));
+    await cannot(M(impostor, 'gmadmin').get()); await cannot(M(impostor, 'gmadmin').update({ status: 'done' }));
+    await can(M(robotDb, 'gmadmin/to/0').delete()); await can(M(robotDb, 'gmadmin/file/0').delete());
+  });
+  await t('group email: only the robot makes mailOut/day, and it makes nothing else: no send, no list, no part of a file', async () => {
+    for (const d of [rose, db.kids, db.member, db.attendee, nobody, impostor]) { await cannot(M(d, 'day').set({ days: {} })); await cannot(M(d, 'day').get()); }
+    await cannot(M(rose, 'day').set(hers('gmrose')));   // not dressed up as a send of hers either
+    await cannot(M(robotDb, 'gmnew').set(send('p01'))); await cannot(M(robotDb, 'gmnew').set(hers('gmrose'))); await cannot(M(robotDb, 'gmadmin/to/9').set(toList(1))); await cannot(M(robotDb, 'gmadmin/file/9').set({ data: 'QUJD' }));
+    await can(M(robotDb, 'day').set({ days: {} })); await can(M(robotDb, 'day').update({ days: { '2026-12-24': 25 } })); await can(M(robotDb, 'day').get()); await can(M(db.pastor, 'day').get());
+    for (const d of [rose, db.member, nobody]) { await cannot(M(d, 'day').get()); await cannot(M(d, 'day').update({ days: {} })); await cannot(M(d, 'day').update({ status: 'waiting' })); await cannot(M(d, 'day').delete()); }
+  });
+  await t('group email: a Roster coordinator makes a send only as themselves, marked rc, and only as asked', async () => {
+    await can(M(rose, 'gmr1').set(hers('gmrose')));
+    await cannot(M(rose, 'gmr2').set(send('gmrose', { status: 'asked' }))); await cannot(M(rose, 'gmr2').set(hers('gmrose', { rc: false }))); await cannot(M(rose, 'gmr2').set(hers('gmrose', { rc: 'true' })));
+    await cannot(M(rose, 'gmr2').set(hers('gmray'))); await cannot(M(rose, 'gmr2').set(hers('p01'))); await cannot(M(rose, 'gmr2').set(hers('')));
+    for (const status of ['waiting', 'sending', 'done', 'stopped', '', null]) await cannot(M(rose, 'gmr2').set(hers('gmrose', { status })));
+    const none = hers('gmrose'); delete none.status; await cannot(M(rose, 'gmr2').set(none));
+    await can(M(ray, 'gmr3').set(hers('gmjo')));   // someone who shares the sign-in: whoever reads that inbox may do either's work
+  });
+  await t('group email: a Roster coordinator reads their own sends and nobody else’s, by get and by list', async () => {
+    await can(M(rose, 'gmrose').get()); await can(list(rose.collection('mailOut').where('by', '==', 'gmrose')));
+    await cannot(M(rose, 'gmray').get()); await cannot(M(rose, 'gmadmin').get()); await cannot(M(rose, 'gmnone').get());
+    await cannot(list(rose.collection('mailOut'))); await cannot(list(rose.collection('mailOut').where('by', '==', 'gmray'))); await cannot(list(rose.collection('mailOut').where('status', '==', 'waiting')));
+    await can(list(ray.collection('mailOut').where('by', '==', 'gmjo'))); await cannot(M(db.rosters, 'gmrose').get());
+  });
+  await t('group email: a Roster coordinator changes nothing of their own send but the status, and that only to waiting or stopped', async () => {
+    for (const f of [{ subject: 'Other' }, { text: 'Other' }, { by: 'gmray' }, { rc: false }, { rc: del() }, { n: 500 }, { cur: '0' }, { sent: 2 }, { group: { kind: 'partners' } }, { status: 'waiting', text: 'Other' }]) await cannot(M(rose, 'gmrose').update(f));
+    for (const status of ['sending', 'done', 'asked', '']) await cannot(M(rose, 'gmr1').update({ status }));
+    await can(M(rose, 'gmrose').update({ status: 'waiting' })); await can(M(rose, 'gmrose').update({ status: 'stopped' }));
+    await cannot(M(rose, 'gmrose').delete()); await cannot(M(rose, 'gmray').update({ status: 'stopped' })); await cannot(M(rose, 'gmadmin').update({ status: 'stopped' }));
+  });
+  await t('group email: a Roster coordinator’s list goes only under their own send, and only with addresses the office’s list has', async () => {
+    await can(M(rose, 'gmr1/to/0').set(toList(1, 2)));
+    await can(M(rose, 'gmr1/to/1').set(toList(...Array.from({ length: 25 }, (_, n) => 576 + n))));   // 25 against 600
+    await cannot(M(rose, 'gmr1/to/2').set(toList(1, 601))); await cannot(M(rose, 'gmr1/to/2').set({ list: toList(1).list })); await cannot(M(rose, 'gmr1/to/2').set({ list: toList(1).list, e: null }));
+    await cannot(M(rose, 'gmadmin/to/5').set(toList(1))); await cannot(M(rose, 'gmray/to/5').set(toList(1))); await cannot(M(rose, 'gmnone/to/0').set(toList(1)));
+    await cannot(M(rose, 'gmr1/to/0').get()); await cannot(list(rose.collection('mailOut/gmr1/to'))); await cannot(M(rose, 'gmr1/to/0').update({ e: [] })); await cannot(M(rose, 'gmr1/to/0').set(toList(3))); await cannot(M(rose, 'gmr1/to/0').delete());
+    await cannot(M(rose, 'gmrose/to/0').get()); await cannot(list(rose.collection('mailOut/gmrose/to')));
+    const was = (await db.admin.doc('mailRoll/all').get()).data(); await can(db.admin.doc('mailRoll/all').delete());
+    await cannot(M(rose, 'gmr1/to/3').set(toList(1)));   // no list of who may be emailed: nobody
+    await can(db.admin.doc('mailRoll/all').set(was));
+  });
+  await t('group email: a Roster coordinator adds a part of a file, and can’t read, change or delete one', async () => {
+    await can(M(rose, 'gmr1/file/0').set({ data: 'QUJD' }));
+    await cannot(M(rose, 'gmr1/file/0').get()); await cannot(list(rose.collection('mailOut/gmr1/file'))); await cannot(M(rose, 'gmr1/file/0').set({ data: 'WA==' })); await cannot(M(rose, 'gmr1/file/0').delete());
+  });
+  await t('who may be emailed: Administrators and Pastors keep it, a Roster coordinator only reads it, nobody else either', async () => {
+    const R = d => d.doc('mailRoll/all'), full = (await R(db.admin).get()).data();
+    await can(R(db.pastor).set(full)); await can(R(db.admin).set(full)); await can(R(db.pastor).get()); await can(R(rose).get());
+    await cannot(R(rose).set(full)); await cannot(R(rose).update({ by: 'gmrose' })); await cannot(R(rose).delete()); await cannot(rose.doc('mailRoll/other').set({ e: [] }));
+    for (const [, d] of OUTSIDE.concat([['the robot', robotDb]])) { await cannot(R(d).get()); await cannot(list(d.collection('mailRoll'))); await cannot(R(d).set(full)); await cannot(R(d).delete()); }
+  });
+  await t('the look before sending: a Roster coordinator opens one Email line by its number – no list of them, no other purpose, no change', async () => {
+    await can(rose.doc('consents/gmc1').get()); await can(rose.doc('consents/gmc4').get());   // also one that is withdrawn: that is what they look for
+    await cannot(rose.doc('consents/gmc5').get()); await cannot(rose.doc('consents/gmc6').get()); await cannot(rose.doc('consents/c2').get()); await cannot(rose.doc('consents/c3').get()); await cannot(rose.doc('consents/gmcnone').get());
+    await cannot(list(rose.collection('consents'))); await cannot(list(rose.collection('consents').where('purpose', '==', 'Email'))); await cannot(list(rose.collection('consents').where('personId', '==', 'gm1')));
+    await cannot(rose.doc('consents/gmc1').update({ given: false })); await cannot(rose.doc('consents/gmc1').update({ withdrawnAt: '2026-12-24' })); await cannot(rose.doc('consents/gmc1').update({ k: OTHER })); await cannot(rose.doc('consents/gmc1').delete());
+  });
+  await t('group email: Children’s ministry, a member, an attendee and someone not signed in can do none of it', async () => {
+    for (const [, d] of OUTSIDE) {
+      await cannot(M(d, 'gmadmin').get()); await cannot(list(d.collection('mailOut'))); await cannot(M(d, 'gmadmin/to/0').get()); await cannot(M(d, 'gmadmin/file/0').get());
+      await cannot(M(d, 'gmo').set(hers('p04'))); await cannot(M(d, 'gmo').set(hers('p14'))); await cannot(M(d, 'gmo').set(hers(''))); await cannot(M(d, 'gmr1/to/9').set(toList(1))); await cannot(M(d, 'gmr1/file/9').set({ data: 'QUJD' }));
+      await cannot(M(d, 'gmadmin').update({ status: 'stopped' })); await cannot(M(d, 'gmadmin').delete()); await cannot(d.doc('consents/gmc1').get());
+    }
+  });
+  await t('the stop link: someone not signed in withdraws the one line whose key they hold, once, and nothing else', async () => {
+    const C = (d, n) => d.doc('consents/gmc' + n), stop = (k, more) => Object.assign({ withdrawnAt: '2026-12-24', stopKey: k }, more);
+    await cannot(C(nobody, 1).update(stop(OTHER))); await cannot(C(nobody, 1).update({ withdrawnAt: '2026-12-24' })); await cannot(C(nobody, 1).update(stop(''))); await cannot(C(nobody, 1).update({ stopKey: KEY }));
+    await cannot(C(nobody, 3).update(stop(KEY))); await cannot(C(nobody, 3).update({ withdrawnAt: '2026-12-24' })); await cannot(C(nobody, 4).update(stop(KEY))); await cannot(C(nobody, 7).update(stop('short')));   // no key, withdrawn already, a key too short to be one
+    for (const f of [{ given: false }, { k: OTHER }, { personId: 'gm2' }, { purpose: 'SMS' }, { stopSeen: '2026-12-24' }, { updatedAt: 'x' }, { withdrawnAt: 'today' }, { withdrawnAt: '' }, { withdrawnAt: true }, { withdrawnAt: '2026-12-24 or so' }]) await cannot(C(nobody, 1).update(stop(KEY, f)));
+    await cannot(C(nobody, 1).set(stop(KEY))); await cannot(C(nobody, 1).delete()); await cannot(C(nobody, 1).get()); await cannot(list(nobody.collection('consents'))); await cannot(list(nobody.collection('consents').where('k', '==', KEY)));
+    await can(C(nobody, 1).update(stop(KEY)));
+    await cannot(C(nobody, 1).update(stop(KEY))); await cannot(C(nobody, 1).update(stop(KEY, { withdrawnAt: '2026-12-25' }))); await cannot(C(nobody, 1).update({ withdrawnAt: del() })); await cannot(C(nobody, 1).update({ withdrawnAt: '' })); await cannot(C(nobody, 1).get());
+    await can(C(nobody, 6).update(stop(KEY)));   // the weekly notices have a line, and a key, of their own
+  });
+  await t('the stop link: a signed-in member can do no more with someone’s key than a stranger', async () => {
+    const c = d => d.doc('consents/gmc2');
+    await cannot(c(db.member).get()); await cannot(c(db.member).update({ withdrawnAt: '2026-12-24', stopKey: OTHER })); await cannot(c(db.member).update({ withdrawnAt: '2026-12-24', stopKey: KEY, given: false }));
+    await can(c(db.member).update({ withdrawnAt: '2026-12-24', stopKey: KEY })); await cannot(c(db.member).update({ withdrawnAt: del() }));
+    await can(rose.doc('consents/gmc9').update({ withdrawnAt: '2026-12-24', stopKey: KEY })); await cannot(rose.doc('consents/gmc9').update({ withdrawnAt: '' }));
+  });
+  await t('a person’s own change to their own consent, and an Administrator’s, are as before', async () => {
+    await cannot(db.member.doc('consents/gmc8').update({ k: OTHER })); await cannot(db.member.doc('consents/gmc8').update({ given: false })); await can(db.member.doc('consents/gmc8').update({ withdrawnAt: '2026-12-24' }));
+    await can(db.member.doc('consents/gmc11').set({ personId: 'p14', purpose: 'Email', given: true, date: '2026-12-24', method: 'Changed in the app' })); await cannot(db.member.doc('consents/gmc12').set({ personId: 'gm1', purpose: 'Email', given: true, method: 'Changed in the app' }));
+    await can(db.pastor.doc('consents/gmc10').update({ k: OTHER })); await can(db.admin.doc('consents/gmc10').update({ withdrawnAt: '2026-12-24' })); await can(db.admin.doc('consents/gmc10').update({ stopSeen: '2026-12-24' })); await can(db.admin.doc('consents/gmc10').set(line(10)));
+  });
+}
+
 // Pastoral care and visits (tests/rules-visits.mjs; the same checks run against the copy in tests/fake-firebase.js). It seeds its own
 // church settings and puts them back, so it runs before the rostering checks.
 console.log('Pastoral care and visits');

@@ -2343,6 +2343,42 @@ await togetherRead(Object.assign({ del: () => firebase.firestore.FieldValue.dele
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 
+// The page behind the link in a group email (stop.html): js/stop-page.js itself, on a page of nothing but its boxes, with its plain request sent
+// to the emulator as it stands (no sign-in, no key of the church's). What it says is worked out from the emulator's real answers, printed here.
+await t('the stop page: its own request withdraws the line once, and a used link, a wrong key and a missing record are refused – and it says so', async () => {
+  const vm = createRequire(import.meta.url)('node:vm'), K = 'madeUpStopPageKey0000001', file = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  const line = { personId: 'gm1', purpose: 'Email', given: true, date: '2026-01-01', k: K }, must = (ok, what) => { if (!ok) throw new Error(what); };
+  const record = async id => { let d; await env.withSecurityRulesDisabled(async ctx => { d = (await ctx.firestore().doc('consents/' + id).get()).data(); }); return d; };
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('consents/stoppage1').set(line); await ctx.firestore().doc('consents/stoppage2').set(line); });
+  /** Opens the link on a page of its own and taps the button: { said (its heading), trouble, sent, answers }. */
+  async function tap(id, key) {
+    const boxes = {}, on = {}, sent = [], answers = [], box = id => boxes[id] || (boxes[id] = { hidden: true, focus() {}, addEventListener(e, fn) { on[id] = fn; } });
+    const page = { document: { getElementById: box, documentElement: {}, addEventListener(e, fn) { on.open = fn; } }, addEventListener() {}, navigator: { language: 'en' }, location: { search: '', hash: '#e/en/' + id + '.' + key + '/z' },
+      CHURCH_HUB_FIREBASE: { projectId: 'demo-church-hub' }, URLSearchParams, AbortController, setTimeout, clearTimeout,
+      fetch: async (url, o) => {
+        must(url.startsWith('https://firestore.googleapis.com/v1/projects/demo-church-hub/') && !url.includes('?') && Object.keys(o.headers).join() === 'Content-Type', 'the page’s request has a key or a sign-in');
+        const r = await fetch(url.replace('https://firestore.googleapis.com', 'http://' + (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080')), { method: o.method, headers: o.headers, body: o.body, signal: o.signal });
+        sent.push(url); answers.push(r.status + ' ' + (await r.clone().text()).replace(/\s+/g, ' ').slice(0, 600)); return r;
+      } };
+    page.window = page; vm.createContext(page);
+    for (const f of ['js/stoplink.js', 'js/stop-page.js', 'js/i18n/mail.js', 'js/i18n/stop.js']) vm.runInContext(file(f), page, { filename: f });
+    on.open(); must(!sent.length && !boxes.stop.hidden, 'opening the page must ask nothing and show the button');
+    on.stop(); for (let i = 0; i < 200 && boxes.stop.disabled && !boxes.stop.hidden; i++) await new Promise(r => setTimeout(r, 50));
+    console.log('    the emulator’s answer: ' + answers.join(' | '));
+    return { said: boxes.title.textContent, trouble: boxes.trouble.hidden ? '' : boxes.trouble.textContent, sent: sent.length };
+  }
+  const refused = async (id, key, what) => {
+    const before = JSON.stringify(await record(id)), r = await tap(id, key);
+    must(r.sent === 1 && r.said === 'This link has already been used, or it is too old.' && !r.trouble, what + ': the page said "' + r.said + '" ' + r.trouble); must(JSON.stringify(await record(id)) === before, what + ': something changed');
+  };
+  const r = await tap('stoppage1', K), now = await record('stoppage1');
+  must(r.sent === 1 && r.said === 'Done. You will get no more of these emails.' && !r.trouble, 'the right key: the page said "' + r.said + '" ' + r.trouble);
+  must(/^20\d\d-\d\d-\d\d$/.test(now.withdrawnAt) && now.stopKey === K && Math.abs(now._at.toMillis() - Date.now()) < 60000 && Object.keys(line).every(k => now[k] === line[k]) && Object.keys(now).length === Object.keys(line).length + 3, 'the right key: not exactly withdrawnAt, stopKey and _at');
+  await refused('stoppage1', K, 'the same link again');
+  await refused('stoppage2', K.replace('1', '2'), 'a wrong key');
+  await refused('stoppagenone', K, 'a missing record');
+});
+
 await env.cleanup();
 console.log(failed ? `\n${failed} rule test(s) FAILED, ${passed} passed` : `\nAll ${passed} rule tests passed`);
 process.exit(failed ? 1 : 0);

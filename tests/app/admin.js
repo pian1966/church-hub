@@ -259,11 +259,12 @@ module.exports = async function (ctx) {
   check(docs['positions/pos-host'].times.includes('good-friday') && docs['positions/pos-host'].times.includes('08:00') && docs['positions/pos-preaching'].times.includes('good-friday'), 'the Administrator switches on Service Leading for Good Friday (Sunday services stay as they were)');
   // Removing a service asks first: how many positions and coming scheduled positions it touches, and what stays
   await s.page.evaluate(() => { Store.put('services', { id: 'svTen', date: '2031-04-01', time: '18:00', name: 'Tenebrae', slot: 'tenebrae', special: true }); Store.put('assignments', { id: 'aTen', serviceId: 'svTen', positionId: 'pos-host', personId: 'p15', status: 'accepted' }); });
-  await s.settle(); await s.go('rosters/services/tenebrae'); await s.page.click('[data-act="rosters:svcremove"]'); await s.page.waitForSelector('#modal [data-act="rosters:svcremovego"]');
-  const rm = await s.page.textContent('#modal .dialog'), rmWas = await s.docsNow();
+  await s.settle(); await s.go('rosters/services/tenebrae'); const rmWas = await s.atRest();
+  await s.page.click('[data-act="rosters:svcremove"]'); await s.page.waitForSelector('#modal [data-act="rosters:svcremovego"]');
+  const rm = await s.page.textContent('#modal .dialog');
   check(/Remove the Tenebrae service\?/.test(rm) && /No positions are switched on for it\./.test(rm) && /1 scheduled position is on its coming dates\./.test(rm) && /Dates already under Service dates stay/.test(rm) && /You can bring it back later under Services\./.test(rm) && /Nobody is sent a message\./.test(rm), 'removing a service says how many positions and coming scheduled positions it touches, and what stays');
-  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
-  check(JSON.stringify(await s.docsNow()) === JSON.stringify(rmWas), '…Cancel keeps the service');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  check(await s.atRest() === rmWas, '…Cancel keeps the service');
   await s.page.click('[data-act="rosters:svcremove"]'); await s.page.click('#modal [data-act="rosters:svcremovego"]'); await s.settle();
   check(!!(await s.docsNow())['services/svTen'] && !!(await s.docsNow())['assignments/aTen'], '…its date and the person scheduled on it stay');
   await s.page.evaluate(() => { Store.remove('assignments', 'aTen'); Store.remove('services', 'svTen'); }); await s.settle();

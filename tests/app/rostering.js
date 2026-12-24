@@ -309,6 +309,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="rosters:greenlight"]'); await s.page.waitForSelector('#modal [data-act="rosters:publishgo"]');
   check(/January to March 2031/.test(await s.page.textContent('#modal')), 'Check and publish is for the whole quarter');
   await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   const qm = Object.values(docs).filter(m => m.roster === 'ask' && m.turns && (m.turns.includes('dTim') || m.turns.includes('dTim2')));
   check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m].state === 'published') && docs['assignments/dTim'].state === 'published' && docs['assignments/dTim2'].state === 'published', 'Publish: every month of the quarter and every turn in it');
   check(!!(await s.page.$('.ro-month [data-act="rosters:startdraft"][data-m="2031-04"]')) && !(await s.page.$('.ro-month [data-act="rosters:startdraft"][data-m="2031-01"]')), 'straight after publishing a quarter, the button offers the next quarter');
@@ -341,6 +342,7 @@ module.exports = async function (ctx) {
   check(/aren’t ready yet/.test(t2), 'the check says which teams are not ready yet');
   check(!Object.values(await s.docsNow()).some(d => d.roster === 'ask'), 'nothing is sent while the month is a draft or ready');
   await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   const asks = Object.values(docs).filter(d => d.roster === 'ask' && d.turns && d.turns.includes('dTim'));
   check(docs['rosterPeriods/2031-01'].state === 'published' && docs['assignments/dTim'].state === 'published' && asks.length === 1 && asks[0].to.join() === 'p14', 'Publish: the month and its turns go out, and each person gets one message');
   check(!(await s.page.$('.ro-month-teams')) && !(await s.page.$('[data-act="rosters:startdraft"][data-m="2031-01"]')), 'a published month shows no team chips, and its main button never offers its own month as a draft');
@@ -417,6 +419,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="rosters:startdraft"]').catch(() => {});
   await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'ready')); await s.settle(); await goJan(s);
   await s.page.click('[data-act="rosters:greenlight"]'); await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle();
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   check((await asksFor(s, x)) === 1, 'publishing the month again doesn’t ask them a second time');
   await finish(s);
   // Already told by the time they come back (here: a message is there): not listed, not sent again
@@ -1468,4 +1471,149 @@ module.exports = async function (ctx) {
     await finish(s);
   }
   }
+  await (async () => {
+  /* ---------- publishing (step 10): the check, the publish window, and what comes next ---------- */
+  console.log('Publishing a roster:');
+  const NOW = { date: '2030-12-10T10:00:00+02:00' };   // every roster below is still to come
+  const six = [1, 2, 3, 4, 5, 6], ins = six.map(i => 'x' + i), outs = six.map(i => 'y' + i);
+  // A made-up church of its own: x1–x6 can sign in, y1–y6 can't; positions and turns are only what each check needs
+  const pubChurch = (months, more) => {
+    const d = seedDocs();
+    Object.keys(d).filter(k => /^(assignments|apart|services)\//.test(k) || (/^groups\//.test(k) && d[k].kind === 'apart')).forEach(k => delete d[k]);
+    d['rosterConfig/main'] = { draftsOn: true };
+    months.forEach(m => { d['rosterPeriods/2031-' + m] = { state: 'ready', teams: {} }; });
+    ins.forEach((id, i) => { d['people/' + id] = { firstName: 'Ina' + (i + 1), lastName: 'Tester', category: 'Church Partner', active: true, email: id + '@example.com', appRole: 'member' }; });
+    outs.concat(['z1']).forEach((id, i) => { d['people/' + id] = { firstName: (id === 'z1' ? 'Zed' : 'Yan' + (i + 1)), lastName: 'Tester', category: 'Church Partner', active: true }; });
+    Object.assign(d['people/z1'], { email: 'z1@example.com', appRole: 'member' });
+    const sv = (id, date, extra) => { d['services/' + id] = Object.assign({ date, time: '09:30', name: 'Morning service' }, extra); };
+    const turn = (person, serviceId, extra) => {
+      d['assignments/' + person + '_' + serviceId] = Object.assign({ serviceId, positionId: 'door', personId: person, status: 'pending', source: 'manual', state: 'draft', teamId: 'welcome', periodId: d['services/' + serviceId].date.slice(0, 7) }, extra);
+      d['skills/' + person + '_door'] = { personId: person, positionId: 'door', frequency: 'monthly', times: [] };
+    };
+    more(d, sv, turn);
+    return d;
+  };
+  const troubles = (d, sv, turn) => {
+    sv('s05', '2031-01-05'); sv('s12', '2031-01-12'); sv('s19', '2031-01-19'); sv('sOff', '2031-01-26', { cancelled: true });
+    ins.concat(['p03']).forEach(id => { turn(id, 's05'); turn(id, 's12'); });   // twice a week apart, each asking for monthly; p03 is employed staff
+    turn('p01', 's05'); outs.forEach(id => turn(id, 's19')); turn('z1', 'sOff');   // z1 is only on a cancelled service
+    ins.forEach(id => { d['blockouts/b' + id] = { personId: id, from: '2031-01-12', to: '2031-01-12', reason: 'Visiting family' }; });
+    [['x1', 'x2'], ['x3', 'x4'], ['x5', 'x6']].forEach((m, i) => { d['apart/a' + i] = { memberIds: m, name: 'Pair ' + i, note: '' }; });
+  };
+  const publisher = async (docs, opts) => { const s = await session('linda.pillay@example.com', docs, opts || NOW); return s; };
+  const openPublish = async (s, date) => {
+    await s.go('rosters'); await s.page.waitForSelector('#ro-date');
+    await s.page.evaluate(v => { const i = document.getElementById('ro-date'); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, date || '2031-01-05'); await s.settle();
+    await s.page.click('.ro-sum [data-act="rosters:greenlight"]'); await s.page.waitForSelector('#modal [data-act="rosters:publishgo"]');
+  };
+  const sections = s => s.page.$$eval('#modal .gl-sec', els => els.map(e => ({ t: e.querySelector('b').textContent, lines: [...e.querySelectorAll('li:not(.muted)')].map(x => x.textContent), more: (e.querySelector('li.muted') || {}).textContent || '' })));
+  const publish = async s => { await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.page.waitForSelector('#modal .pub-next'); await s.settle(); };
+  const askMsgs = async s => Object.values(await s.docsNow()).filter(d => d.roster === 'ask');
+
+  let ps = await publisher(pubChurch(['01'], troubles)); await openPublish(ps);
+  let secs = await sections(ps);
+  const sec = t => secs.find(x => x.t === t) || { lines: [], more: '' };
+  const five = (t, line) => sec(t).lines.length === 5 && /^and \d+ more$/.test(sec(t).more) && sec(t).lines.every(l => line.test(l));
+  check(five('People who are away but scheduled', /Tester – .+ · .*12 Jan.*09:30$/) && sec('People who are away but scheduled').more === 'and 1 more' && !/Visiting/.test(await ps.page.textContent('#modal')), 'away but scheduled: five, then "and 1 more", each with its date and never the reason');
+  check(five('People who may be overcommitted', /^Ina\d Tester – Only 7 days/) && sec('People who may be overcommitted').more === 'and 1 more' && !/Pieter/.test(sec('People who may be overcommitted').lines.join()), 'may be overcommitted: five, then "and 1 more"; employed staff are left out');
+  check(five('People kept apart who are serving together', /^Ina\d Tester & Ina\d Tester · .*Jan.*09:30$/) && sec('People kept apart who are serving together').more === 'and 1 more', 'kept apart but serving together: five, then "and 1 more", with the date');
+  check(five('Volunteers who can’t sign in yet', /^Yan\d Tester$/) && sec('Volunteers who can’t sign in yet').more === 'and 1 more', 'can’t sign in yet: five, then "and 1 more"');
+  check(sec('Places still empty').lines.every(l => /Jan.*09:30/.test(l)) && !secs.some(x => x.lines.some(l => /26 Jan/.test(l))), 'empty places carry their date and time; nothing about the cancelled service');
+  let win = await ps.page.textContent('#modal .pub-facts');
+  check(/January 2031/.test(await ps.page.textContent('#modal .dlg-h')) && /7 people will be told in Messages now\./.test(win) && /6 people can’t sign in yet and must be reached another way\./.test(win) && /Changes after publishing are sent separately\./.test(win) && !/reminders follow|every Sunday/.test(win),
+    'the publish window: the roster, 7 will be told, 6 can’t sign in, changes go separately; nothing about reminders while they are off (' + win + ')');
+  check((await ps.page.textContent('#modal [data-act="rosters:publishgo"]')).trim() === 'Publish anyway' && !(await askMsgs(ps)).length, 'with warnings open the button is Publish anyway, and nothing is sent yet');
+  check(await ps.page.evaluate(() => { const r = document.querySelector('#modal .pub-big').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'the window opens at its top: how many will be told is in view');
+  if (process.env.SHOTS) await ps.page.screenshot({ path: process.env.SHOTS + '/publish-check.png' });
+  await publish(ps);
+  let msgs = await askMsgs(ps), docs2 = await ps.docsNow(), after = await ps.page.textContent('#modal');
+  check(msgs.length === 7 && msgs.every(m => m.to.length === 1) && !msgs.some(m => m.to[0] === 'z1' || m.to[0] === 'p01') && docs2['rosterPeriods/2031-01'].state === 'published',
+    'published: one message for each of the 7, none for the publisher or for someone only on a cancelled service');
+  check(/January 2031 is published/.test(after) && /7 people told in Messages/.test(after) && /doesn’t mean they have read it/.test(after) && /6 people couldn’t be reached in the app/.test(after) && /Yan1 Tester/.test(after),
+    'afterwards: the same 7 told (written, not read) and the same 6 to reach another way, by name');
+  const kinds = () => ps.page.$$eval('#modal .pub-next .ro-line', els => els.map(e => e.dataset.line));
+  check((await kinds()).join() === 'remind,cant,away,opens' && /The roster for February 2031 opens by itself on /.test(after), 'next: Remind them, who can’t make it, Ask who’s away for February, and when February opens by itself (' + (await kinds()).join() + ')');
+  if (process.env.SHOTS) await ps.page.screenshot({ path: process.env.SHOTS + '/publish-done.png' });
+  await ps.page.click('#modal .pub-next [data-act="rosters:remind"]'); await ps.page.waitForSelector('#modal [data-act="rosters:remindnow"]');
+  check(/Remind \d+ people\?/.test(await ps.page.textContent('#modal .dlg-h')), 'Remind them opens the reminder window, which asks first');
+  await finish(ps);
+
+  ps = await publisher(pubChurch(['01'], troubles)); await openPublish(ps); await publish(ps);
+  await ps.page.click('#modal .pub-next [data-act="rosters:awayask"]'); await ps.page.waitForSelector('#aa-f');
+  check((await ps.page.inputValue('#aa-f')) === '2031-02-01' && (await ps.page.inputValue('#aa-t')) === '2031-02-28', 'Ask who’s away opens the ask with February’s dates');
+  await finish(ps);
+
+  ps = await publisher(pubChurch(['01'], (d, sv, turn) => { troubles(d, sv, turn); d['assignments/x1_s12'].status = 'declined'; })); await openPublish(ps); await publish(ps);
+  await ps.page.click('#modal .pub-next [data-act="rosters:pubcant"]');
+  await ps.page.waitForSelector('.matrix .chip.ro-found[data-id="x1_s12"]');
+  check(!(await ps.page.$('#modal .dialog')), 'See who can’t make it goes to the roster, at the person who said no');
+  await finish(ps);
+
+  ps = await publisher(pubChurch(['01'], (d, sv, turn) => { troubles(d, sv, turn); d['rosterPeriods/2031-02'] = { state: 'draft', teams: {} }; sv('sFeb', '2031-02-02'); })); await openPublish(ps); await publish(ps);
+  await ps.page.click('#modal .pub-next [data-act="rosters:pubcant"]'); await ps.page.waitForSelector('#toast.show');
+  check(/Nobody has said they can’t make it yet\./.test(await ps.page.textContent('#toast')) && !!(await ps.page.$('.matrix')), '…and with nobody, it says so on the roster');
+  await ps.go('home'); await finish(ps);
+  ps = await publisher(pubChurch(['01'], (d, sv, turn) => { troubles(d, sv, turn); d['rosterPeriods/2031-02'] = { state: 'draft', teams: {} }; sv('sFeb', '2031-02-02'); })); await openPublish(ps); await publish(ps);
+  await ps.page.click('#modal .pub-next [data-act="rosters:pubopen"]'); await ps.settle();
+  check(/February 2031 · Draft/.test(await ps.page.textContent('.ro-sum h2')), 'a next roster already open: Open the roster for February takes you to it');
+  await finish(ps);
+
+  // The next roster’s day has passed and it isn’t open: Start the next roster
+  ps = await publisher(pubChurch(['01'], (d, sv, turn) => { troubles(d, sv, turn); d['rosterConfig/main'] = { draftsOn: true, dueDay: 28, promptDays: 28 }; sv('sFeb', '2031-02-02'); }), { date: '2031-01-02T10:00:00+02:00' });
+  await ps.page.evaluate(() => { Store.openDue = () => Promise.resolve([]); });   // nobody's phone has opened it by itself yet
+  await openPublish(ps); await publish(ps);
+  await ps.page.click('#modal .pub-next [data-act="rosters:pubstart"]'); await ps.settle();
+  check((await ps.docsNow())['rosterPeriods/2031-02'].state === 'draft' && /February 2031 · Draft/.test(await ps.page.textContent('.ro-sum h2')), 'Start the next roster: February is a draft, and on screen');
+  await finish(ps);
+
+  // Nothing to look at: Publish roster
+  ps = await publisher(pubChurch(['01'], (d, sv, turn) => {
+    Object.keys(d).filter(k => /^positions\//.test(k) && k !== 'positions/door').forEach(k => delete d[k]); d['positions/door'] = Object.assign({}, d['positions/door'], { needed: 1, neededBy: {}, times: [] });
+    Object.keys(d).filter(k => /^teams\//.test(k)).forEach(k => { d[k].rosteredBy = 'office'; });
+    sv('s05', '2031-01-05'); turn('x1', 's05'); d['rosterConfig/main'].remindOn = true;
+  })); await openPublish(ps);
+  win = await ps.page.textContent('#modal');
+  check(/Everything looks good\./.test(win) && (await ps.page.textContent('#modal [data-act="rosters:publishgo"]')).trim() === 'Publish roster' && /1 person will be told in Messages now\./.test(win) && /Email reminders follow before each service\./.test(win),
+    'nothing open: Publish roster, and with reminders on it says email reminders follow');
+  await finish(ps);
+
+  // A quarter, and six months
+  for (const [every, months] of [['quarter', ['01', '02', '03']], ['half', ['01', '02', '03', '04', '05', '06']]]) {
+    ps = await publisher(pubChurch(months, (d, sv, turn) => {
+      Object.assign(d['rosterConfig/main'], { rosterEvery: every, remindOn: true, smsOn: true });
+      months.forEach(m => { sv('s' + m, '2031-' + m + '-02'); turn('x1', 's' + m); turn('x2', 's' + m); turn('y1', 's' + m); });
+    })); await openPublish(ps, '2031-01-02');
+    win = await ps.page.textContent('#modal .pub-facts');
+    const long = months.length === 6, name = long ? 'January to June 2031' : 'January to March 2031';
+    check((await ps.page.textContent('#modal .dlg-h')).includes(name) && /2 people will be told in Messages now\./.test(win) && /Email and SMS reminders follow before each service\./.test(win) &&
+      (long ? /This tells 2 people about every Sunday up to .*2 Jun/.test(win) : !/every Sunday/.test(win)), every + ': ' + name + (long ? ', with the line about every Sunday up to the last date' : ', no line about every Sunday') + ' (' + win + ')');
+    await publish(ps);
+    docs2 = await ps.docsNow(); msgs = await askMsgs(ps);
+    check(months.every(m => docs2['rosterPeriods/2031-' + m].state === 'published' && docs2['assignments/x1_s' + m].state === 'published') && msgs.length === 2 && msgs.every(m => m.turns.length === months.length) &&
+      /2 people told in Messages/.test(await ps.page.textContent('#modal')) && /1 person couldn’t be reached/.test(await ps.page.textContent('#modal')), '…every month published, one message each for 2 people, 1 to reach another way');
+    await finish(ps);
+  }
+  // Another month of the quarter at its own stage is never published along with the one the window names
+  ps = await publisher(pubChurch(['02'], (d, sv, turn) => {
+    d['rosterConfig/main'].rosterEvery = 'quarter'; d['rosterPeriods/2031-01'] = { state: 'published', teams: {} }; d['rosterPeriods/2031-03'] = { state: 'draft', teams: {} };
+    sv('s02', '2031-02-02'); sv('s03', '2031-03-02'); turn('x1', 's02'); turn('x2', 's03');
+  })); await openPublish(ps, '2031-02-02');
+  check(/February 2031/.test(await ps.page.textContent('#modal .dlg-h')) && !/March/.test(await ps.page.textContent('#modal .dlg-h')), 'part of a quarter already out: the window names only February');
+  await publish(ps); docs2 = await ps.docsNow();
+  check(docs2['rosterPeriods/2031-02'].state === 'published' && docs2['rosterPeriods/2031-03'].state === 'draft' && docs2['assignments/x2_s03'].state === 'draft' && (await askMsgs(ps)).length === 1, '…and only February goes out; March stays a draft');
+  await finish(ps);
+
+  // 390px in English, isiXhosa and Sesotho
+  for (const lang of ['en', 'xh', 'st']) {
+    ps = await publisher(pubChurch(['01'], troubles)); await ps.page.setViewportSize({ width: 390, height: 844 }); await ps.page.evaluate(l => I18n.set(l), lang);
+    const wide = () => ps.page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('#modal .dialog, #modal .dialog *')].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
+    await openPublish(ps); let over = await wide();
+    check(over <= 1, lang + ' at 390px: the publish window fits' + (over > 1 ? ' (+' + over + ')' : ''));
+    if (process.env.SHOTS) await ps.page.screenshot({ path: process.env.SHOTS + '/publish-check-' + lang + '.png' });
+    await publish(ps); over = await wide();
+    check(over <= 1, lang + ' at 390px: the window afterwards fits' + (over > 1 ? ' (+' + over + ')' : ''));
+    if (process.env.SHOTS) { await ps.page.waitForTimeout(400); await ps.page.screenshot({ path: process.env.SHOTS + '/publish-done-' + lang + '.png' }); }
+    await finish(ps);
+  }
+  })();
 };

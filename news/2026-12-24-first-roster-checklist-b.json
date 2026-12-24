@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Check and publish"],
+  "text": {
+    "en": "<b>Check and publish</b> now says who will be told before you publish, and shows what to do next afterwards.",
+    "af": "<b>Gaan na en publiseer</b> sê nou wie ingelig sal word voor jy publiseer, en wys daarna wat om volgende te doen.",
+    "zu": "<b>Hlola bese ushicilela</b> manje ikutshela ukuthi obani abazotshelwa ngaphambi kokuba ushicilele, bese ikukhombisa okulandelayo.",
+    "xh": "<b>Khangela uze upapashe</b> ngoku ikuxelela ukuba ngoobani abaza kuxelelwa phambi kokuba upapashe, ize ibonise okulandelayo.",
+    "st": "<b>Hlahloba ebe u phatlalatsa</b> jwale e bolela hore ke bomang ba tla tsebiswa pele o phatlalatsa, mme ka mora moo e bontsha se latelang."
+  }
+}

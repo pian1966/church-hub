@@ -969,15 +969,21 @@
    *  not started by then, the day that one starts (RosterCore.askTime answers for one roster at a time). */
   function nextOpening() {
     if (!draftsOn()) return null;
-    var cfg = config(), today = H.today(), now = R.askTime(cfg, today), data = { periods: periods(), assignments: S.list('assignments'), services: S.list('services') };
+    var cfg = config(), today = H.today(), data = { periods: periods(), assignments: S.list('assignments'), services: S.list('services') };
     for (var k = 1; k <= 24; k++) {
       var ym = addMonths(today.slice(0, 7) + '-01', k).slice(0, 7), d = R.dueFor(cfg, ym);
       if (!d || d.months[0] !== ym) continue;   // each roster once, from its first month
       var months = R.openable(d.months, data); if (!months.length) continue;
-      var on = now && d.from > now.from && d.prompt < now.from ? now.from : d.prompt;
-      if (on > today) return { months: months, date: on };
+      var on = openingDate(d.months);
+      if (on) return { months: months, date: on };
     }
     return null;
+  }
+  /** The day the roster that starts with these months opens by itself (Store.openDue), or '' when that day has passed or drafts are off. */
+  function openingDate(months) {
+    var cfg = config(), today = H.today(), d = draftsOn() && R.dueFor(cfg, months[0]); if (!d) return '';
+    var now = R.askTime(cfg, today), on = now && d.from > now.from && d.prompt < now.from ? now.from : d.prompt;
+    return on > today ? on : '';
   }
   /** Which roster is open, its stage and the one next step – for those who may open and publish a month. */
   function stageHead(ym, svcs) {
@@ -1251,30 +1257,123 @@
     var m = (e && e.message) || ''; if (m === 'view only') return;   // the app has already said why (offline, or viewing as another role)
     H.toast(m && !(e && e.code) ? T(m) : T('That didn’t work – please try again'), true);
   }
-  /** One check across every team before a month goes out: teams still in draft, people on two positions that conflict, empty places. */
+  /* ---------- publishing: look first, say exactly who will be told, publish, then what comes next ---------- */
+  /** What publishing these months means: their coming services (not cancelled), who is scheduled on them, and – by the same tests as
+   *  tell() – who gets a message now (told) and who can't sign in yet (missed). The window, the publishing and the window afterwards
+   *  all go by this, so their numbers agree. */
+  function publishPlan(months) {
+    var today = H.today(), services = S.list('services').filter(function (s) { return months.indexOf(R.monthOf(s.date)) >= 0 && s.date >= today && !R.isCancelled(s); }).sort(Serving.byWhen);
+    var ids = services.map(function (s) { return s.id; });
+    var live = S.list('assignments').filter(function (a) { return ids.indexOf(a.serviceId) >= 0 && a.status !== 'declined'; });
+    var turns = live.filter(function (a) { return !toldAlready(a); }), me = H.user(), told = [], missed = [];
+    R.byPerson(turns, services).forEach(function (x) {
+      if (me && x.personId === me.id) return;
+      if (!signsIn(x.personId)) missed.push(x.personId); else if (H.isOn('messages')) told.push(x.personId);
+    });
+    return { months: months, services: services, ids: ids, live: live, turns: turns, told: told, missed: missed };
+  }
+  /** Who on this roster may be overcommitted (RosterCore.overcommitted, which leaves employed staff out): [{ id, why }]. Judged on this
+   *  roster, what is still to come before it, and the last time each person served in each position – not on older history. */
+  function publishOver(ed, plan) {
+    if (!plan.services.length) return [];
+    var date = {}, until = plan.services[plan.services.length - 1].date, today = H.today(), last = {}, ahead = [], one = {};
+    ed.services.forEach(function (s) { date[s.id] = s.date; });
+    ed.assignments.forEach(function (a) {
+      var d = date[a.serviceId], k = a.personId + '|' + a.positionId; if (!d || d > until || a.status === 'declined') return;
+      if (d >= today) ahead.push(a); else if (!last[k] || date[last[k].serviceId] < d) last[k] = a;
+    });
+    var before = Object.keys(last).map(function (k) { return last[k]; }).filter(function (a) { var k = a.personId + '|' + date[a.serviceId]; return one[k] ? false : (one[k] = true); });
+    var over = R.overcommitted(Object.assign({}, ed, { assignments: before.concat(ahead) })), on = {};
+    plan.live.forEach(function (a) { on[a.personId] = true; });
+    return Object.keys(over).filter(function (id) { return on[id] && person(id); }).map(function (id) { return { id: id, why: over[id][0] }; });
+  }
+  /** What still wants a look: [[title, lines]], only the kinds that have any. None of them stops publishing. */
+  function publishChecks(plan) {
+    var ed = engineData(), data = Object.assign({}, ed, { teams: S.list('teams') }), gs = plan.months.map(function (m) { return R.greenLight(data, periods(), m); });
+    var on = {}; plan.ids.forEach(function (id) { on[id] = true; });
+    var waiting = [], twice = [], empty = [];
+    gs.forEach(function (x) {   // a longer roster is checked month by month and shown as one list
+      x.waiting.forEach(function (id) { if (waiting.indexOf(id) < 0) waiting.push(id); });
+      twice = twice.concat(x.twice.filter(function (y) { return on[y.serviceId]; })); empty = empty.concat(x.empty.filter(function (y) { return on[y.serviceId]; }));
+    });
+    var nm = function (id) { return H.name(person(id)); }, pn = function (id) { return (S.get('positions', id) || {}).name || ''; };
+    var when = function (sid) { var s = S.get('services', sid); return s ? H.fmt(s.date) + ', ' + s.time : ''; };
+    var away = [], apart = [];
+    plan.services.forEach(function (s) {
+      var here = plan.live.filter(function (a) { return a.serviceId === s.id; });
+      here.forEach(function (a) { if (R.awayReason(ed, a.personId, s.date)) away.push(esc(nm(a.personId) + ' – ' + pn(a.positionId) + ' · ' + when(s.id))); });
+      (ed.groups || []).forEach(function (g) {
+        if (g.kind !== 'apart') return;
+        var both = g.memberIds.filter(function (m) { return here.some(function (a) { return a.personId === m; }); });
+        if (both.length > 1) apart.push(esc(both.map(nm).join(' & ') + ' · ' + when(s.id)));
+      });
+    });
+    var found = R.check(data, plan.ids);   // teams on a date without one of their people; people at more than one service on a day without their yes
+    return [
+      [T('Departments that aren’t ready yet'), waiting.map(function (id) { return esc((team(id) || {}).name || ''); })],
+      [T('People who are away but scheduled'), away],
+      [T('People on two positions that conflict'), twice.map(function (x) { return esc(nm(x.personId) + ' – ' + pn(x.positions[0]) + ' + ' + pn(x.positions[1]) + ' · ' + when(x.serviceId)); })],
+      [T('People at more than one service on a day'), ConflictsUI.dayLines(found)],
+      [T('People kept apart who are serving together'), apart],
+      [T('People who may be overcommitted'), publishOver(ed, plan).map(function (x) { return esc(nm(x.id) + ' – ' + x.why); })],
+      [T('Teams with someone missing'), found.filter(function (x) { return x.lineupId; }).map(function (x) { return esc(TeamsUI.checkText(x)); })],
+      [T('Places still empty'), empty.map(function (x) { return esc(pn(x.positionId) + ' · ' + when(x.serviceId)) + ' (' + TN('{n} more needed', '{n} more needed', x.missing) + ')'; })],
+      [T('Volunteers who can’t sign in yet'), plan.missed.filter(person).map(function (id) { return esc(nm(id)); }).sort()]
+    ].filter(function (x) { return x[1].length; });
+  }
+  /** What publishing will do, in plain sentences. */
+  function publishFacts(plan) {
+    var n = plan.told.length, r = S.reminders(), end = plan.services.length ? plan.services[plan.services.length - 1].date : '';
+    var p = function (text, cls) { return '<p' + (cls ? ' class="' + cls + '"' : '') + '>' + esc(text) + '</p>'; };
+    return '<div class="pub-facts">' +
+      p(!H.isOn('messages') ? T('Messages are switched off (Settings → Apps), so nobody is told in the app.') : n ? TN('{n} person will be told in Messages now.', '{n} people will be told in Messages now.', n) : T('Nobody will be told in Messages now.'), 'pub-big') +
+      (r.remindOn && (r.nudgeOn || r.firstOn || r.lastOn) ? p(r.smsOn && r.smsLimit ? T('Email and SMS reminders follow before each service.') : T('Email reminders follow before each service.')) : '') +
+      (plan.missed.length ? p(TN('{n} person can’t sign in yet and must be reached another way.', '{n} people can’t sign in yet and must be reached another way.', plan.missed.length)) : '') +
+      (plan.months.length >= 6 && n ? p(TN('This tells {n} person about every Sunday up to {date}.', 'This tells {n} people about every Sunday up to {date}.', n, { date: H.fmt(end, true) })) : '') +
+      p(T('Changes after publishing are sent separately.')) + '</div>';
+  }
+  /** A long window is read from its top: the app puts the cursor on the first button, which here is at the foot. */
+  function fromTop() { [].forEach.call(document.querySelectorAll('#modal .overlay, #modal .dialog'), function (x) { x.scrollTop = 0; }); }
   function greenLightDialog(ym) {
-    var months = blockOf(ym), data = Object.assign({}, engineData(), { teams: S.list('teams') }), gs = months.map(function (m) { return R.greenLight(data, periods(), m); });
-    var g = { ok: gs.every(function (x) { return x.ok; }), waiting: [], twice: [], empty: [] };   // a quarter is checked month by month and shown as one list
-    gs.forEach(function (x) { x.waiting.forEach(function (id) { if (g.waiting.indexOf(id) < 0) g.waiting.push(id); }); g.twice = g.twice.concat(x.twice); g.empty = g.empty.concat(x.empty); });
-    var nm = function (id) { return H.name(person(id)); }, tn = function (id) { return (team(id) || {}).name || ''; };
+    var plan = publishPlan(openTogether(ym)), found = publishChecks(plan);
     // The first five lines of each list, then one line for the rest, so a long list never fills the window
-    var list = function (title, items) { return items.length ? '<div class="gl-sec"><b>' + title + '</b><ul>' + items.slice(0, 5).map(function (x) { return '<li>' + x + '</li>'; }).join('') + (items.length > 5 ? '<li class="muted">' + T('and {n} more', { n: items.length - 5 }) + '</li>' : '') + '</ul></div>' : ''; };
-    var body = list(T('Departments that aren’t ready yet'), g.waiting.map(function (id) { return esc(tn(id)); })) +
-      list(T('People on two positions that conflict'), g.twice.map(function (x) {   // only conflicts: doubling up is allowed (js/roster.js greenLight)
-        var s = S.get('services', x.serviceId), pn = function (id) { return (S.get('positions', id) || {}).name || ''; };
-        return esc(nm(x.personId)) + ' – ' + esc(pn(x.positions[0]) + ' + ' + pn(x.positions[1])) + (s ? ' · ' + esc(H.fmt(s.date)) : '');
-      })) +
-      list(T('Places still empty'), g.empty.map(function (x) { var s = S.get('services', x.serviceId), p = S.get('positions', x.positionId); return esc(p ? p.name : '') + (s ? ' · ' + esc(H.fmt(s.date)) : '') + ' (' + TN('{n} more needed', '{n} more needed', x.missing) + ')'; }));
-    var inMonths = S.list('services').filter(function (x) { return months.indexOf(R.monthOf(x.date)) >= 0 && !R.isCancelled(x); }).map(function (x) { return x.id; });
-    var tm = R.check(data, inMonths).filter(function (x) { return x.lineupId; });   // a team on a date without one of its people
-    if (tm.length) g.ok = false;
-    body += list(T('Teams with someone missing'), tm.map(function (x) { return esc(TeamsUI.checkText(x)); }));
-    var dy = ConflictsUI.dayLines(R.check(data, inMonths));   // at more than one service on a day without their yes (conflicts are already listed above)
-    if (dy.length) g.ok = false;
-    body += list(T('People at more than one service on a day'), dy);
-    H.modal(H.dialogHead(T('Check and publish'), blockName(months)) + '<div class="dlg-body">' +
-      (g.ok ? '<p class="note ok">' + T('Everything looks good. Publishing tells each person about their schedule in one message.') + '</p>' : '<div class="note warn">' + T('Worth a look before you publish – you can still publish if you are happy.') + '</div>' + body) +
-      '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Not yet') + '</button><button class="btn primary" data-act="rosters:publishgo" data-m="' + ym + '">' + T('Publish') + '</button></div>', blockName(months));
+    var list = function (title, items) { return '<div class="gl-sec"><b>' + esc(title) + '</b><ul>' + items.slice(0, 5).map(function (x) { return '<li>' + x + '</li>'; }).join('') + (items.length > 5 ? '<li class="muted">' + T('and {n} more', { n: items.length - 5 }) + '</li>' : '') + '</ul></div>'; };
+    H.modal(H.dialogHead(T('Check and publish'), blockName(plan.months)) + '<div class="dlg-body">' + publishFacts(plan) +
+      (found.length ? '<div class="note warn">' + T('Worth a look before you publish – you can still publish if you are happy.') + '</div>' + found.map(function (x) { return list(x[0], x[1]); }).join('') : '<p class="note ok">' + T('Everything looks good.') + '</p>') +
+      '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Not yet') + '</button><button class="btn primary" data-act="rosters:publishgo" data-m="' + ym + '">' + (found.length ? T('Publish anyway') : T('Publish roster')) + '</button></div>', blockName(plan.months));
+    fromTop();
+  }
+  /** The roster after these months: the first later one that isn't out yet (null when there is none in two years). */
+  function nextRosterAfter(months) {
+    var last = months[months.length - 1], now = R.monthOf(H.today());
+    for (var k = 1; k <= 24; k++) { var c = addMonths(last + '-01', k).slice(0, 7); if (c >= now && !isOut(c)) return openTogether(c); }
+    return null;
+  }
+  /** After publishing: what was written, who is still to be reached, and the next useful steps. "Told" is a message written, not read. */
+  function publishedDialog(months, sent, missed) {
+    var msgs = H.isOn('messages'), wait = msgs ? unanswered() : [], next = nextRosterAfter(months), rows = '';
+    var row = function (kind, attrs, title, sub) { return goLine(kind, attrs, '<b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '')); };
+    var say = function (kind, text) { return '<li class="ro-line" data-line="' + kind + '"><span class="grow">' + esc(text) + '</span></li>'; };
+    if (wait.length) rows += row('remind', 'data-act="rosters:remind"', T('Remind them'), TN('{n} person hasn’t answered', '{n} people haven’t answered', wait.length));
+    rows += row('cant', 'data-act="rosters:pubcant" data-m="' + months.join(',') + '"', T('See who can’t make it'));
+    if (next) {
+      var name = blockName(next), today = H.today(), from = next[0] + '-01', to = LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(addMonths(next[next.length - 1] + '-01', 1)), -1)), opens;
+      if (from < today) from = today;
+      if (msgs) rows += S.find('awayAsks', function (q) { return askOpen(q) && !q.teamId && q.from <= to && q.to >= from; }).length ? say('asked', T('Days away for {months} have already been asked for.', { months: name }))
+        : row('away', 'data-act="rosters:awayask" data-f="' + from + '" data-t="' + to + '"', T('Ask who’s away for {months}', { months: name }));
+      if (next.every(periodOf)) rows += row('open', 'data-act="rosters:pubopen" data-m="' + next[0] + '"', T('Open the roster for {months}', { months: name }));
+      else if ((opens = openingDate(next))) rows += say('opens', T('The roster for {months} opens by itself on {date}.', { months: name, date: H.fmt(opens, true) }));
+      else rows += row('start', 'data-act="rosters:pubstart" data-m="' + next[0] + '"', T('Start the next roster'), name);
+    }
+    var title = T('{month} is published', { month: blockName(months) });
+    H.modal(H.dialogHead(title) + '<div class="dlg-body"><div class="pub-facts">' +
+      '<p class="pub-big">' + esc(!msgs ? T('Messages are switched off (Settings → Apps), so nobody is told in the app.') : sent ? TN('{n} person told in Messages', '{n} people told in Messages', sent) : T('Nobody needed telling')) + '</p>' +
+      (sent ? '<p class="muted small">' + esc(T('A message is waiting for them. That doesn’t mean they have read it.')) + '</p>' : '') +
+      (missed.length ? '<p class="pub-missed">' + esc(TN('{n} person couldn’t be reached in the app. Reach them by email, WhatsApp or SMS.', '{n} people couldn’t be reached in the app. Reach them by email, WhatsApp or SMS.', missed.length)) + '</p>' +
+        '<details class="pos-names"><summary>' + esc(T('Who are they?')) + '</summary><p class="small">' + missed.map(function (id) { return esc(person(id) ? H.name(person(id)) : T('Someone')); }).sort().join(', ') + '</p></details>' : '') +
+      '</div><ul class="ro-lines pub-next">' + rows + '</ul></div>' +
+      '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Done') + '</button></div>', title);
+    fromTop();
   }
 
   /* ---------- matrix ---------- */
@@ -2628,14 +2727,29 @@
       monthready: function (el) { var ym = el.dataset.m; setBlock(ym, 'ready').then(function (r) { H.render(); H.toast(T('{month} is marked ready', { month: blockName(r.months) })); }, refusedToast); },
       greenlight: function (el) { greenLightDialog(el.dataset.m); },
       publishgo: function (el) {
-        var ym = el.dataset.m, months = blockOf(ym), ids = S.list('assignments').filter(function (a) { return months.indexOf(monthOfTurn(a)) >= 0 && a.status !== 'declined'; }).map(function (a) { return a.id; });
-        Promise.resolve(S.publishRosterBlock(ym)).then(function () {   // every month of the roster, then one message for each person (tell groups by person)
+        if (el.disabled) return; el.disabled = true;
+        // The months the card and the window name – never another month of the same quarter that is at its own stage
+        var months = openTogether(el.dataset.m), plan = publishPlan(months), ids = plan.turns.map(function (a) { return a.id; });
+        months.reduce(function (p, m) { return p.then(function () { return S.publishRosterMonth(m); }); }, Promise.resolve()).then(function () {   // every month, then one message for each person (tell groups by person)
           var turns = ids.map(function (id) { return S.get('assignments', id); }).filter(function (a) { return a && !toldAlready(a); });
-          var told = toldText(tell(turns, 'ask', true));
+          var r = tell(turns, 'ask', true);
           lateDrop(lateList().filter(function (q) { return q.kind === 'ask' && ids.indexOf(q.id) >= 0; }).map(function (q) { return q.id; }));
-          H.closeModal(); H.render();
-          H.toast(T('{month} is published', { month: blockName(months) }) + (told ? ' · ' + told : ''));
-        }, refusedToast);
+          state.pin = ''; H.render(); publishedDialog(months, r.sent, plan.missed);
+        }, function (e) { el.disabled = false; refusedToast(e); });
+      },
+      /** After publishing: to the roster just published, at the first place someone has said no to (if anyone has). */
+      pubcant: function (el) {
+        var months = el.dataset.m.split(','), today = H.today();
+        var no = S.find('assignments', function (a) { var s = a.status === 'declined' && S.get('services', a.serviceId); return !!s && s.date >= today && !R.isCancelled(s) && months.indexOf(R.monthOf(s.date)) >= 0; })
+          .sort(function (a, b) { return Serving.byWhen(S.get('services', a.serviceId), S.get('services', b.serviceId)); });
+        H.closeModal(); showMonth(months[0]); H.render();
+        if (no.length) showAt(no[0].serviceId, function () { return inGrid('.chip[data-act="rosters:slot"]', { id: no[0].id }); });
+        else H.toast(T('Nobody has said they can’t make it yet. When someone does, it shows on the roster as Said no.'));
+      },
+      pubopen: function (el) { H.closeModal(); showMonth(el.dataset.m); H.render(); },
+      pubstart: function (el) {
+        var ym = el.dataset.m; H.closeModal();
+        setBlock(ym, 'draft').then(function (r) { showMonth(ym); H.render(); H.toast(T('{month} is now a draft. Nobody is told until you publish.', { month: blockName(r.months) })); }, refusedToast);
       },
       sendupdates: function (el) { lateSend(el.dataset.m); },
       keepquiet: function (el) {

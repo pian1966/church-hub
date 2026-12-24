@@ -66,5 +66,10 @@ ok(C({ date: '2026-12-25', title: 'Christmas' }) === 'future' && C({ date: '1026
 ok(C({ date: '2026-11-14', title: 'Treasurer’s report', recs: mrecs }) === 'meeting:2026-11-12' && C({ date: '2026-11-12', title: 'Treasurer’s report', recs: mrecs }) === '' && C({ date: '2026-11-14', title: 'Report', byDate: false, recs: mrecs }) === '', 'other documents of that month share another date: is it the same meeting? (only in a date-sorted folder)');
 ok(C({ date: '2026-11-12', title: 'minutes ', recs: mrecs }) === 'same' && C({ date: '2026-11-12', title: 'Minutes', recs: mrecs, id: 'x' }) === 'same' && C({ date: '2026-09-01', title: 'Minutes', recs: mrecs }) === '' && C({ date: '2026-11-12', title: 'Minutes', recs: [Object.assign({ id: 'x' }, mrecs[1])], id: 'x' }) === '', 'the same title already in that month (not counting the record itself)');
 
+// the Archives tab: not offered to someone who has nothing to open there
+const shares = A.mayOpenAny, mine = [{ access: 'church' }];
+ok(shares({ admin: true }, { archiveShared: false }, []) && shares({ council: true }, { archiveShared: false }, []), 'Administrators and Council members always have the Archives');
+ok(!shares({}, { archiveShared: false }, []) && shares({}, { archiveShared: true }, []) && shares({}, {}, []) && shares({}, { archiveShared: false }, mine), 'everyone else: only when something is shared with the whole church, or it isn’t known yet');
+
 if (fails) { console.log('\n' + fails + ' archive test(s) FAILED'); process.exit(1); }
 console.log('\nAll archive tests passed');

@@ -112,5 +112,17 @@ I18n.rows([
     ["Date changed to {date}", "Datum verander na {date}", "Usuku lushintshwe lwaba ngu-{date}", "Umhla utshintshwe waba ngu-{date}"],
     ["Church & Trellis will show a summary before saving", "Church & Trellis sal ’n opsomming wys voor dit stoor", "I-Church & Trellis izobonisa isifinyezo ngaphambi kokugcina", "I-Church & Trellis iya kubonisa isishwankathelo phambi kokugcina"],
     ["Church & Trellis will save straight away (it still asks about a date that looks wrong)", "Church & Trellis sal dadelik stoor (dit vra steeds oor ’n datum wat verkeerd lyk)", "I-Church & Trellis izogcina ngokushesha (isazobuza ngosuku olubukeka lungalungile)", "I-Church & Trellis iya kugcina ngoko nangoko (isaza kubuza ngomhla obonakala ungachanekanga)"],
-    ["Keep at least one folder", "Hou ten minste een vouer", "Gcina okungenani ifolda eyodwa", "Gcina ubuncinane ifolda enye"]
+    ["Keep at least one folder", "Hou ten minste een vouer", "Gcina okungenani ifolda eyodwa", "Gcina ubuncinane ifolda enye"],
+    ["Move to…", "Skuif na…", "Yisa ku…", "Fudusela ku…"],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["Move “{title}” to…", "Skuif “{title}” na…", "Yisa i-“{title}” ku…", "Fudusela “{title}” ku…"],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["Move {n} record to…", "Skuif {n} rekord na…", "Yisa irekhodi elingu-{n} ku…", "Fudusela irekhodi e-{n} ku…"],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["Move {n} records to…", "Skuif {n} rekords na…", "Yisa amarekhodi angu-{n} ku…", "Fudusela iirekhodi ezi-{n} ku…"],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["Choose a folder. Who can see each record stays the same.", "Kies ’n vouer. Wie elke rekord kan sien, bly dieselfde.", "Khetha ifolda. Ongabona irekhodi ngalinye akashintshi.", "Khetha ifolda. Abanokubona irekhodi nganye abatshintshi."],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["Moved “{title}” to {folder}.", "“{title}” is na {folder} geskuif.", "I-“{title}” iyiswe ku-{folder}.", "“{title}” ifudusiselwe ku-{folder}."],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["{n} records moved to {folder}.", "{n} rekords is na {folder} geskuif.", "Amarekhodi angu-{n} ayiswe ku-{folder}.", "Iirekhodi ezi-{n} zifudusiselwe ku-{folder}."],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["Moved back.", "Terug geskuif.", "Kubuyiselwe emuva.", "Kubuyiselwe umva."],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["Delete this record?", "Skrap hierdie rekord?", "Susa leli rekhodi?", "Cima le rekhodi?"],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["Its file is deleted too.", "Die lêer daarvan word ook geskrap.", "Nefayela lalo liyasuswa.", "Nefayile yayo iyacinywa."],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["It is also taken off the membership form.", "Dit word ook van die lidmaatskapsvorm afgehaal.", "Liyasuswa nasefomini lobulungu.", "Iyasuswa nakwifomu yobulungu."],   // isiZulu, isiXhosa: needs a fluent speaker
+    ["{n} selected", "{n} gekies", "{n} okhethiwe", "{n} okhethiweyo"],   // isiZulu, isiXhosa: needs a fluent speaker
 ]);

@@ -139,11 +139,17 @@ from it, with who borrowed it. Returned loans are removed after a year.
 For: Librarians
 Also asked: Check out a book. Return a book. Mark a book as returned.
 
-Tap **Lend** next to the item, check the **Date borrowed** date (three weeks unless you change it), type part of the borrower's
-name and pick them. Every borrower needs a mobile number so an item can be traced: if their record has none, Church & Trellis asks
+Tap **Lend** next to the item. The date under **Date borrowed** is the day it is due back (the church's loan period from today,
+three weeks unless your church chose another; change it if you like). Type part of the borrower's name and pick them. Every borrower needs a mobile number so an item can be traced: if their record has none, Church & Trellis asks
 you to type one. For **someone not on the church's list**, open that part and type their name and mobile number.
 When the item comes back, tap **Returned** next to it under **On loan**. You can add a note about damage or anything else;
 the borrower's mobile number is then cleared. Overdue items are marked, and Home tells you how many there are.
+
+## How do I change how long a loan lasts?
+For: Administrators
+Also asked: Loan period. Lend for two weeks. Change the due date for all books.
+
+On **Library**, tap **Librarian tools**, then **Loan period**, choose how long, and tap **Save**. It applies to new loans and requests to borrow from then on; items already out keep their dates. Only Administrators can change it, because it is one of the church's settings – a librarian who isn't an Administrator can ask one. The friendly reminder is still sent three weeks after an item is borrowed, whatever the loan period.
 
 ## How do I import a list of books?
 For: Librarians

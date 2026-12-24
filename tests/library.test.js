@@ -368,5 +368,10 @@ console.log('Reviews, scores and times borrowed:');
   ok(JSON.stringify(L.outFromLoans(loansF)) === JSON.stringify({ b1: 2, b3: 1 }), 'outFromLoans: what is on loan, from the loans');
 }
 
+// the church's own loan period
+ok(L.loanDays({}) === L.LOAN_DAYS && L.loanDays(null) === 21 && L.loanDays({ libraryLoanDays: 14 }) === 14 && L.loanDays({ libraryLoanDays: 0 }) === 21 && L.loanDays({ libraryLoanDays: 'soon' }) === 21 && L.loanDays({ libraryLoanDays: 10.5 }) === 21, 'loan period: the church’s own, else three weeks');
+const lentFor = (due, days) => L.lend({ id: 'b1', title: 'A', copies: 1 }, { personId: 'p', name: 'N', mobile: '0820001234' }, '2026-12-01', due, [], days).loan.due;
+ok(lentFor('', 14) === '2026-12-15' && lentFor('', undefined) === '2026-12-22' && lentFor('2026-12-05', 14) === '2026-12-05', 'a new loan lasts the loan period, unless another date is chosen');
+
 if (fails) { console.log('\n' + fails + ' library test(s) FAILED'); process.exit(1); }
 console.log('\nAll library tests passed');

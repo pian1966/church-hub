@@ -204,6 +204,35 @@ const to = () => mail.map(m => m.to), copies = () => mail.filter(m => m.to === O
   same([to().length, S('s1').sent, S('s1').fail, today()], [5, 7, ids(3, 7).concat(ids(8, 25).map(x => '?' + x)), 25], '…and only the people of that run "may not have received it"');
   reset(); add('s1', people(30), hers()); r = await run(TUE, away(...nos(1, 5))); ok(mail.length === 1 && copies().length === 1 && S('s1').status === 'sending' && today() === 1, 'a Roster coordinator’s send: the copy went…'); await run(TUE + 36e5); ok(mail.length === 25 && !copies().length && S('s1').status === 'done', '…and doesn’t go again');
 
+  console.log('Turned away again at the next run: set aside');
+  const aside = /Set aside, because Gmail turned away its first 5 emails again: 1 send\./, left = (id) => [].concat(...kids('mailOut/' + id + '/to').map(k => MailOut.undone(S(id), k.split('/').pop(), DB[k].data.list))).map(x => x.i);
+  const both = (a, b) => ({ FAKE_MAIL_REFUSE: JSON.stringify(Object.assign({}, JSON.parse(a.FAKE_MAIL_REFUSE), JSON.parse(b.FAKE_MAIL_REFUSE))) });
+  reset(); add('s1', people(60), { file: { name: 'a.pdf', type: 'application/pdf', size: 3, parts: 1 } }); put('mailOut/s1/file/0', { data: 'AAAA' }); add('s2', people(30, 101), { createdAt: '2027-03-09 09:00' });
+  r = await run(TUE, away(...nos(1, 60))); ok(!mail.length && S('s1').status === 'sending' && !aside.test(r.out) && r.code === 1, 'the first time it only rests');
+  r = await run(TUE + 2 * 36e5, away(...nos(1, 60), ...nos(101, 104)), 'every email of the first send turned away again');
+  same([S('s1').status, S('s1').fail, S('s1').sent, listsOf('s1'), left('s1')], ['stopped', ids(1, 5).concat('!away'), 0, 3, ids(6, 60)], 'the send is stopped, with its reason; nobody more is marked as not sent, and its lists stay');
+  ok(mail.length === 26 && to()[0] === 'Someone105@example.org' && S('s2').status === 'done' && S('s2').fail.length === 4, 'the next send goes in the same run, and its own refusals are counted from nought');
+  ok(r.code === 1 && aside.test(r.out) && !five.test(r.out) && /2 sends, 26 sent, 4 failed, 0 waiting/.test(r.out), 'that run is red, with a count');
+  r = await run(TUE + 4 * 36e5); ok(!mail.length && r.code === 0 && /nothing waiting/.test(r.out), 'once: the next run is green, and leaves it alone');
+
+  reset(); add('s1', people(60)); add('s2', people(30, 101), { createdAt: '2027-03-09 09:00' }); await run(TUE, away(...nos(1, 5))); r = await run(TUE + 36e5, away(...nos(1, 60), ...nos(101, 130)));
+  ok(!mail.length && S('s1').status === 'stopped' && S('s2').status === 'sending' && S('s2').fail.join() === ids(101, 105).join() && aside.test(r.out) && five.test(r.out), 'the next send is turned away as well: that one rests, as the first did');
+  reset(); add('s1', people(60)); await run(TUE, away(...nos(1, 5))); r = await run(TUE + 36e5, away(6, 7, ...nos(9, 13)));
+  ok(to().join() === 'Someone8@example.org' && S('s1').status === 'sending' && S('s1').fail.join() === [6, 7, 9, 10, 11, 12, 13].reduce((l, i) => l.concat('pers' + i), ids(1, 5)).join() && !aside.test(r.out) && five.test(r.out), 'even one that goes out in between: it rests again, counted afresh…');
+  r = await run(TUE + 2 * 36e5, away(...nos(14, 18))); ok(!mail.length && S('s1').status === 'stopped' && left('s1').join() === ids(14, 60).join() && aside.test(r.out), '…and is set aside when the next five are turned away at once');
+  reset(); add('s1', people(60)); await run(TUE, away(...nos(18, 22))); r = await run(TUE + 36e5, away(...nos(23, 27)));
+  same([mail.length, S('s1').status, S('s1').fail, left('s1')], [0, 'stopped', ids(18, 25).concat('!away'), ids(26, 60)], 'its first five over two lists: everyone is either marked or still in a list');
+  reset(); add('s1', people(60)); await run(TUE, away(...nos(1, 5))); r = await run(TUE + 36e5, both(away(6, 8, 9, 10, 11), broken(7)));
+  same([S('s1').status, S('s1').fail, left('s1')], ['stopped', ids(1, 5).concat('pers7', '!away'), ['pers6'].concat(ids(8, 60))], 'an email whose connection broke may have gone: that person is marked, and is not among those still to be sent to');
+  reset(); add('s2', people(3, 101), { createdAt: '2027-03-09 07:00' }); add('s1', people(60), { status: 'sending', cur: '["0",["pers1"],"rest"]' }); r = await run(TUE, away(101, 102, 103, ...nos(2, 6)));
+  ok(S('s2').status === 'done' && S('s1').status === 'stopped' && left('s1').join() === ids(2, 60).join(), 'refusals of an earlier send are not counted among its five');
+  reset(); add('s1', people(30), hers()); await run(TUE, away(...nos(1, 5))); r = await run(TUE + 36e5, away(...nos(6, 10))); ok(!mail.length && S('s1').status === 'stopped' && aside.test(r.out) && today() === 1, 'a Roster coordinator’s send too, with no second copy');
+
+  const asides = (ws) => ws.some(w => w.update && w.update.fields.cur && /"rest"/.test(w.update.fields.cur.stringValue));
+  const second = async () => { reset(); add('s1', people(30)); add('s2', people(2, 101), { createdAt: '2027-03-09 09:00' }); await run(TUE, away(...nos(1, 5))); };
+  await second(); stopAt('s1', asides); r = await run(TUE + 36e5, away(...nos(6, 10))); ok(S('s1').status === 'stopped' && S('s1').fail.join() === ids(1, 5).join() && mail.length === 2 && r.code === 0 && !aside.test(r.out), 'stopped by the office in that very moment: it is the office’s stop, not the robot’s');
+  await second(); TROUBLE = { when: asides, after: true }; r = await run(TUE + 36e5, away(...nos(6, 10))); ok(S('s1').status === 'stopped' && S('s1').fail.join() === ids(1, 5).concat('!away').join() && mail.length === 2 && aside.test(r.out) && !/Trouble/.test(r.out), 'written, but the answer was lost: all the same');
+
   console.log('The connection to Gmail');
   {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mail-out-stub-')), seen = path.join(dir, 'seen.jsonl'); fs.mkdirSync(path.join(dir, 'nodemailer'));

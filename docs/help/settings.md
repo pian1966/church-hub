@@ -134,7 +134,21 @@ For: Administrators
 Church & Trellis suggests emails (birthdays, anniversaries, late-spouse remembrance, newcomer welcome) only to people who agreed to
 email (a married couple gets one anniversary email together). Under **Send emails using** choose your email program or the
 church's Gmail (opens in the browser – be signed in there with the church's Gmail account), set the **Signed by** name, and
-edit the email templates. Church & Trellis opens each email ready to send – you press send.
+edit the emails. All of this is under **Settings → Templates**, below the cards. Church & Trellis opens each email ready to send – you press send.
+
+## Where do I change the certificate, the membership declaration, the renewal letter or the weekly notices?
+For: Administrators
+Also asked: Certificate of membership. Signature lines. Declaration of loyalty. Change the declaration on the form. Renewal letter. Notices headings. Email templates.
+Go: settings
+
+**Settings → Templates** has a card for each. Tap **Change the wording**, then **Save**.
+- **Certificate of membership**: the heading, the wording and up to three lines for signatures. {name}, {date} and {church} are filled in for each person, and **Preview** shows the printed page with a made-up name.
+- **Membership form**: the declaration and the declaration of loyalty that people agree to when they apply (Administrators only). **What it takes** and **Documents to read** take you to **Settings → Membership application**.
+- **Membership renewal letter**: the subject and the letter, with {firstName}, {year} and {church}.
+- **Weekly notices**: the title (with {date}), the words above and below, and the headings, one on each line.
+
+The certificate, the renewal letter and the weekly notices are kept ready here; printing a certificate for a person and sending the letter or notices come later.
+**Name badges** has **Badge layout**, and the birthday, anniversary and welcome emails are below the cards.
 
 ## How do I bring people across from my old church management system?
 For: Administrators

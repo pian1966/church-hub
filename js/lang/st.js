@@ -2028,9 +2028,13 @@ I18n.add('st', {
     "Everyone who serves": "Bohle ba sebeletsang",   // needs a fluent speaker
     "You get this email because you agreed to get emails from {church}.": "O fumana imeile ena hobane o dumetse ho fumana diimeile tse tswang ho {church}.",   // needs a fluent speaker
     "You get this email because you chose to get the weekly notices of {church} by email.": "O fumana imeile ena hobane o kgethile ho fumana ditsebiso tsa beke tsa {church} ka imeile.",   // needs a fluent speaker
-    "To stop these emails, reply with the word {stop}.": "Ho emisa diimeile tsena, araba ka lentswe {stop}.",   // needs a fluent speaker
+    "Sent by {church}. Write to the church office: {email}": "E rometswe ke {church}. Ngolla ofisi ya kereke: {email}",   // needs a fluent speaker
+    "Sent by {church}.": "E rometswe ke {church}.",   // needs a fluent speaker
+    "To stop these emails, open this link and tap the button:": "Ho emisa diimeile tsena, bula lehokela lena mme o tobetse konopo:",   // needs a fluent speaker
+    "Stop these emails": "Emisa diimeile tsena",   // needs a fluent speaker
+    "It stops them for everyone who uses this email address.": "E di emisetsa bohle ba sebedisang aterese ena ya imeile.",   // needs a fluent speaker
     "If you use Church & Trellis, you can also open Me and tap Change my choices.": "Haeba o sebedisa Church & Trellis, o ka boela wa bula Nna mme wa tobetsa Fetola dikgetho tsa ka.",   // needs a fluent speaker
-    "It can take two days before the emails stop.": "Ho ka nka matsatsi a mabedi pele diimeile di ema.",   // needs a fluent speaker
+    "If an email was already on its way, one more may still reach you in the next two days.": "Haeba imeile e ne e se e le tseleng, e nngwe e ntse e ka o fihlela matsatsing a mabedi a tlang.",   // needs a fluent speaker
     "friend": "motswalle",   // needs a fluent speaker
     "Weekly Church Notices (via Email)": "Ditsebiso tsa beke tsa kereke (ka imeile)",
     "Special things or people to pray for (via WhatsApp)": "Dintho kapa batho ba ikgethang ba ho rapellwa (ka WhatsApp)",
@@ -2303,6 +2307,28 @@ I18n.add('st', {
     "{item} has no set length now": "{item}: ha ho sa na nako e behilweng",   // needs a fluent speaker
     "{before} is now called {item}": "Lebitso le letjha: {item} (pele: {before})",   // needs a fluent speaker
     "The note for {item} has changed": "{item}: lengolwana le fetohile",   // needs a fluent speaker
+    "Verse": "Temana",   // needs a fluent speaker
+    "Chorus": "Khorase",   // needs a fluent speaker
+    "Bridge": "Borokgo ba pina",   // needs a fluent speaker
+    "Tab": "Tab ya katara",   // needs a fluent speaker
+    "Verse {n}": "Temana {n}",   // needs a fluent speaker
+    "Chorus {n}": "Khorase {n}",   // needs a fluent speaker
+    "Bridge {n}": "Borokgo ba pina {n}",   // needs a fluent speaker
+    "Part {n}": "Karolo {n}",   // needs a fluent speaker
+    "CCLI number": "Nomoro ya CCLI",   // needs a fluent speaker
+    "Musical key": "Senotlolo sa mmino",   // needs a fluent speaker
+    "Tempo": "Lebelo",   // needs a fluent speaker
+    "Time signature": "Morethetho",   // needs a fluent speaker
+    "Sections": "Dikarolo",   // needs a fluent speaker
+    "{n} bpm": "{n} ka motsotso",   // needs a fluent speaker
+    "Public domain": "Ha e na tokelo ya mongodi",   // needs a fluent speaker
+    "The tab was not changed: tab cannot be moved to another key.": "Tab ha e a fetolwa: e ke ke ya iswa senotlolong se seng.",   // needs a fluent speaker
+    "This song is too long: the end of it is left out.": "Pina ena e telele haholo: qetello ya yona e siilwe.",   // needs a fluent speaker
+    "The first line is used as the title. It is still in the words too.": "Mola wa pele o sebedisitswe e le sehlooho. O ntse o le teng le mantsweng.",   // needs a fluent speaker
+    "The song has no title in it, so the file’s name is used.": "Pina ha e na sehlooho, kahoo ho sebedisitswe lebitso la faele.",   // needs a fluent speaker
+    "Some letters in this file could not be read. Check the words.": "Ditlhaku tse ding faeleng ena ha di a balwa. Hlahloba mantswe.",   // needs a fluent speaker
+    "The chords stand on lines of their own here, so they are read as words. Put each one inside the words, in square brackets, like [G].": "Di-chord di meleng ya tsona mona, kahoo di balwa jwalo ka mantswe. Kenya e nngwe le e nngwe hara mantswe, ka masakaneng a sekwere, jwalo ka [G].",   // needs a fluent speaker
+    "The file does not say which key the song is in. It looks like {key}.": "Faele ha e bolele hore pina e senotlolong sefe. E bonahala e le {key}.",   // needs a fluent speaker
     "As usual": "Jwalo ka tlwaelo",
     "Communion this time": "Selallo lekgetlong lena",
     "Ask for communion servers and providers for this day": "Kopa bathusi le bafani ba Selallo bakeng sa letsatsi lena",
@@ -7272,6 +7298,38 @@ I18n.add('st', {
     "The built-in plan": "Moralo o kentsweng kahare",   // needs a fluent speaker
     "For Other, fill in all three boxes. The link must start with http and hold {passage}.": "Bakeng sa Tse ding, tlatsa mabokose ohle a mararo. Lehokela le tshwanetse ho qala ka http mme le be le {passage}.",   // needs a fluent speaker
     "order of service, programme, bulletin, sermon, readings, liturgy": "tatelano ya tshebeletso, lenaneo, thero, dipalo tsa Lengolo",   // needs a fluent speaker
+    "Templates": "Dithempleiti",   // needs a fluent speaker
+    "What it takes and the documents to read": "Se hlokehang le ditokomane tse balwang",   // needs a fluent speaker
+    "Certificate, membership form, letters, notices and emails": "Setifikeiti, foromo ya botho, mangolo, ditsebiso le di-email",   // needs a fluent speaker
+    "Certificate of membership": "Setifikeiti sa botho",   // needs a fluent speaker
+    "Printed for a new member, with their name and the date they were accepted.": "Se hatisetswa setho se setjha, se na le lebitso la sona le letsatsi leo se amohetsweng ka lona.",   // needs a fluent speaker
+    "Change the wording": "Fetola mantswe",   // needs a fluent speaker
+    "Membership form": "Foromo ya botho",   // needs a fluent speaker
+    "The declaration and the declaration of loyalty that people agree to when they apply.": "Phatlalatso le phatlalatso ya botshepehi tseo batho ba dumellanang le tsona ha ba etsa kopo.",   // needs a fluent speaker
+    "With a declaration of loyalty": "Ho na le phatlalatso ya botshepehi",   // needs a fluent speaker
+    "No declaration of loyalty": "Ha ho phatlalatso ya botshepehi",   // needs a fluent speaker
+    "What it takes": "Se hlokehang",   // needs a fluent speaker
+    "Documents to read": "Ditokomane tse balwang",   // needs a fluent speaker
+    "Membership renewal letter": "Lengolo la ho ntjhafatsa botho",   // needs a fluent speaker
+    "The yearly letter asking members to renew.": "Lengolo la selemo le selemo le kopang ditho ho ntjhafatsa.",   // needs a fluent speaker
+    "Weekly notices": "Ditsebiso tsa beke",   // needs a fluent speaker
+    "The title, headings and words that stay the same each week.": "Sehlooho, dihlotshwana le mantswe a dulang a tshwana beke e nngwe le e nngwe.",   // needs a fluent speaker
+    "The size of each badge and how they sit on the page.": "Boholo ba beje ka nngwe le kamoo di dulang leqepheng.",   // needs a fluent speaker
+    "{church} becomes your church’s name.": "{church} e fetoha lebitso la kereke ya hao.",   // needs a fluent speaker
+    "Leave it empty if your church does not ask for one.": "E tlohele e se na letho haeba kereke ya hao e sa e kope.",   // needs a fluent speaker
+    "Signature line {n}": "Mola wa tshaeno {n}",   // needs a fluent speaker
+    "Wording": "Mantswe",   // needs a fluent speaker
+    "{name}, {date} and {church} are filled in for each person.": "{name}, {date} le {church} di tlatswa bakeng sa motho ka mong.",   // needs a fluent speaker
+    "Letter": "Lengolo",   // needs a fluent speaker
+    "{firstName}, {year} and {church} are filled in for each person.": "{firstName}, {year} le {church} di tlatswa bakeng sa motho ka mong.",   // needs a fluent speaker
+    "{date} becomes the date of the notices.": "{date} e fetoha letsatsi la ditsebiso.",   // needs a fluent speaker
+    "Words above": "Mantswe a kahodimo",   // needs a fluent speaker
+    "Headings, one on each line": "Dihlooho, se le seng molaong o mong le o mong",   // needs a fluent speaker
+    "Words below": "Mantswe a katlase",   // needs a fluent speaker
+    "Please give a heading and the wording.": "Ka kopo, fana ka sehlooho le mantswe.",   // needs a fluent speaker
+    "Please give a subject and the letter.": "Ka kopo, fana ka sehlooho le lengolo.",   // needs a fluent speaker
+    "Please give a title and at least one heading.": "Ka kopo, fana ka sehlooho le sehlotshwana se le seng bonyane.",   // needs a fluent speaker
+    "The words people agree to when they apply are kept with the church’s other templates.": "Mantswe ao batho ba dumellanang le ona ha ba etsa kopo a bolokwa mmoho le dithempleiti tse ding tsa kereke.",   // needs a fluent speaker
 },
 
 });

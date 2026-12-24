@@ -366,8 +366,9 @@ await t('directory: everyone signed in can read; it holds only the contact detai
 await t('families: staff roles only', () => only('families/f2', ['admin', 'pastor', 'kids', 'rosters']));
 
 console.log('Consent');
-await t('consent records: Admin and Pastor; Children’s ministry only medical/photo consent; members their own', async () => {
-  await only('consents/c1', ['admin', 'pastor']);
+await t('consent records: Admin and Pastor; Children’s ministry only medical/photo consent; members their own; a Roster coordinator one Email line by its number', async () => {
+  await only('consents/c1', ['admin', 'pastor', 'rosters']);   // an Email line: the look just before sending ("Email to a group" below), one at a time
+  await only('consents/c3', ['admin', 'pastor', 'member']); await cannot(list(db.rosters.collection('consents'))); await cannot(list(db.rosters.collection('consents').where('purpose', '==', 'Email')));
   await can(read(db.kids, 'consents/c2')); await can(list(db.kids.collection('consents').where('purpose', '==', MED)));
   await cannot(list(db.kids.collection('consents')));
   await can(list(db.member.collection('consents').where('personId', '==', 'p14'))); await cannot(list(db.member.collection('consents')));

@@ -2358,6 +2358,7 @@ var Store = (function () {
    * Two kinds of sender: 'office' – an Administrator or a Pastor – and 'rosters' – a Roster coordinator who is neither. Never in "View as", and
    * nothing here ever waits offline. Not in version history, and no "gone" notes. The demo keeps the same records in this browser; nothing is sent. */
   var MAIL_KEYS = 400, MAIL_WAIT = 5000, MAIL_PARTS = 40;   // keys given for the list at one opening; how long a change settles; the robot's PARTS_MAX
+  var MAIL_KEEP = 90, MAIL_AWAY_KEEP = 30;   // days: a send; the lists of one the robot set aside because Gmail turned it away (POPIA "Group email" says both)
   var mailHad, mailHadAt = 0, mailKeysGiven = 0, mailDealt = {}, mailSaid = {}, mailShut = {}, mailBusy = {}, mailOff = [], mailOffRun = null, mailOffTries = 0, mailRun = null, mailTimer = null, mailTimer2 = null;
   // mailHad: mailRoll/all as this app last read or saved it (undefined: not read in this visit; null: there is none)
   function mailForget() {   // another sign-in, person or role: nothing of the last one stays
@@ -2584,14 +2585,16 @@ var Store = (function () {
         .map(function (e) { var o = { i: e.i, n: e.n }; if (e.also) o.also = e.also.slice(); return o; });
     });
   }
+  /** Did the robot set it aside ('!away' in fail), and does it still have its lists? Then they hold everyone who was left. */
+  function mailAway(x) { return x.status === 'stopped' && !x.tidied && Array.isArray(x.fail) && x.fail.indexOf('!away') >= 0; }
   /** When a send was last alive, in milliseconds: the newer of when it was made and the last day the robot sent some of it. 0: it says neither. */
   function mailWhen(x) {
     return Object.keys(x.days || {}).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d); }).concat([x.createdAt]).reduce(function (t, d) { return Math.max(t, Date.parse(d) || 0); }, 0);
   }
   /**
    * Once a visit to the Email page, quietly. Administrators and Pastors: sends older than 90 days go, with all that is under them; so does one still
-   * 'asked' after an hour; what a finished or stopped send left behind goes once – but a send the robot set aside ('!away' in fail) keeps its
-   * lists until it is sent again (mailQueue, again) or is 90 days old, or nobody could tell who was left. A send that rests is still 'sending': left alone.
+   * 'asked' after an hour; what a finished or stopped send left behind goes once – but a send the robot set aside (mailAway) loses only its file, and
+   * keeps its lists until it is sent again (mailQueue, again) or for 30 days, or nobody could tell who was left. A send that rests is still 'sending': left alone.
    * A Roster coordinator: their own send still 'asked' after ten minutes is stopped. mailOut/day is no send (it is never in list('mailOut')).
    */
   function mailTidy() {
@@ -2602,8 +2605,9 @@ var Store = (function () {
       var jobs = mailSends().filter(function (x) { return !mailBusy[x.id]; }).map(function (x) {
         var age = t - mailWhen(x), asked = x.status === 'asked', over = x.status === 'done' || x.status === 'stopped';
         if (r === 'rosters') return asked && age > 6e5 ? function () { return m.status(x.id, ['asked'], 'stopped'); } : null;
-        if (age > 90 * 864e5 || (asked && age > 36e5)) return function () { return m.clear(x.id, (x.file || {}).parts || 0, true).then(function () { return m.drop(x.id); }); };
-        if (over && !x.tidied && !(x.status === 'stopped' && (x.fail || []).indexOf('!away') >= 0)) return function () { return mailClear(x.id); };
+        if (age > MAIL_KEEP * 864e5 || (asked && age > 36e5)) return function () { return m.clear(x.id, (x.file || {}).parts || 0, true).then(function () { return m.drop(x.id); }); };
+        if (mailAway(x) && age <= MAIL_AWAY_KEEP * 864e5) return x.file && !x.fileGone ? function () { return m.files(x.id, x.file.parts || 0).then(function () { return m.update('mailOut/' + x.id, { fileGone: true }); }); } : null;
+        if (over && !x.tidied) return function () { return mailClear(x.id); };
         return null;
       }).filter(Boolean);
       return jobs.reduce(function (p, job) { return p.then(job).then(function () { done++; }, function (e) { console.warn('Email to a group: tidy', e && e.code); }); }, Promise.resolve())
@@ -2611,9 +2615,10 @@ var Store = (function () {
     });
   }
   /**
-   * Take people out of every email that still waits. who: person ids, or { i: person, line: a consent line's number } – then only where their
+   * Take people out of every email that still waits, and out of the lists kept of one the robot set aside (mailAway). who: person ids, or { i: person, line: a consent line's number } – then only where their
    * entry rests on that line (its key names it), so that someone who stopped only the weekly notices, or has since agreed again, stays in what
-   * they agreed to. What is asked for in one moment goes together: one read when nothing waits, however many people. Tried again when it fails.
+   * they agreed to. What is asked for in one moment goes together: two reads when nothing waits, however many people (two questions: the database can't
+   * be asked "waiting, or set aside" in one with the library the app uses), or one while the Email page is open. Tried again when it fails.
    */
   function mailDrop(who) {
     if (mailRole() !== 'office' || !(who.length || mailOff.length)) return Promise.resolve(0);
@@ -2639,7 +2644,7 @@ var Store = (function () {
       }, entries);
     };
     return m.going().then(function (sends) {
-      return sends.reduce(function (p, x) {
+      return sends.filter(function (x) { return x.status !== 'stopped' || mailAway(x); }).reduce(function (p, x) {
         return p.then(function () { return m.lists(x.id); }).then(function (ls) {
           return Promise.all(ls.filter(function (l) { return !same(out(l.list || []), l.list || []); }).map(function (l) { return m.change(x.id, l.id, out).then(function (did) { if (did) n++; }); }));
         });
@@ -2721,9 +2726,10 @@ var Store = (function () {
       update: function (path, fields) { var b = path.split('/'), x = held(b[0], b[1]); if (!x) return Promise.reject(mailErr('not-found', 'gone')); Object.assign(x, copy(fields)); return ok(); },
       status: function (id, from, to) { var x = held('mailOut', id); if (!x || from.indexOf(x.status) < 0) return Promise.resolve(false); x.status = to; return ok(true); },
       clear: function (id) { drop('mailTo', function (x) { return x.send === id; }); Object.keys(demoFiles).forEach(function (k) { if (k.indexOf('mail:' + id + '/') === 0) delete demoFiles[k]; }); return ok(); },
+      files: function (id) { Object.keys(demoFiles).forEach(function (k) { if (k.indexOf('mail:' + id + '/') === 0) delete demoFiles[k]; }); return ok(); },
       drop: function (id) { drop('mailOut', function (x) { return x.id === id; }); return ok(); },
       lists: function (id) { return Promise.resolve(all('mailTo').filter(function (x) { return x.send === id; }).map(function (x) { return { id: x.no, list: copy(x.list), e: copy(x.e) }; })); },
-      going: function () { return Promise.resolve(all('mailOut').filter(function (x) { return x.status === 'waiting' || x.status === 'sending'; }).map(copy)); },
+      going: function () { return Promise.resolve(all('mailOut').filter(function (x) { return x.status === 'waiting' || x.status === 'sending' || mailAway(x); }).map(copy)); },
       change: function (id, n, fn) { var x = held('mailTo', id + '~' + n); if (!x) return Promise.resolve(false); Object.assign(x, MailOut.listDoc(fn(copy(x.list)))); return ok(true); },
       keys: function (want) { var got = {}; want.forEach(function (w) { var c = held('consents', w.id); got[w.id] = !c || c.withdrawnAt || c.given !== true ? '' : (c.k = c.k || w.k); }); return ok(got); },
       lines: function (ids) { var o = {}; ids.forEach(function (id) { var c = held('consents', id); if (c) o[id] = copy(c); }); return Promise.resolve(o); },
@@ -5862,10 +5868,16 @@ var Store = (function () {
             return go(paths.map(function (p) { wrote(); return doc('mailOut/' + id + '/' + p).delete(); }));
           }).then(function () { return all ? rows(fs.collection('mailOut/' + id + '/file')).then(function (fsLeft) { return go(fsLeft.map(function (f) { wrote(); return doc('mailOut/' + id + '/file/' + f.id).delete(); })); }) : null; });
         },
+        files: function (id, parts) { var jobs = []; for (var i = 0; i < Math.min(parts, MAIL_PARTS); i++) { wrote(); jobs.push(doc('mailOut/' + id + '/file/' + i).delete()); } return go(jobs); },
         drop: function (id) { wrote(); return ref(id).delete(); },
         lists: function (id) { return rows(fs.collection('mailOut/' + id + '/to')); },
-        /** The sends the robot still has work in: one read when there are none. */
-        going: function () { return rows(fs.collection('mailOut').where('status', 'in', ['waiting', 'sending'])); },
+        /** The sends the robot still has work in, and those it set aside: one read for each question when there are none; the second isn't asked
+         *  while this app already follows every send (need('mailOut')). */
+        going: function () {
+          var c = fs.collection('mailOut');
+          return go([rows(c.where('status', 'in', ['waiting', 'sending'])), raw.mailOut && lazySubs.mailOut ? all('mailOut').filter(mailAway).map(copy) : rows(c.where('fail', 'array-contains', '!away'))])
+            .then(function (l) { return l[0].concat(l[1].filter(mailAway)); });
+        },
         /** Change one waiting list, read again in the same step – and only if it is still there: the robot deletes a list as it sends it, and one
          *  that came back would be sent twice. */
         change: function (id, n, fn) {

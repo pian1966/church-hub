@@ -537,7 +537,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
     can find it, and the words themselves may still point to who wrote them: it is nameless, not anonymous.
   - Their rights: see it (on the item, and in "everything held about them"), correct it (edit), delete it (themselves, or on request).
   - Librarians hiding, showing again or deleting someone's review are in the audit log by the item's title, without names.
-  - `libraryStats/ratings` names the review changed most recently (`last`: a person id and an item id, no words), and everyone
+  - `libraryStats/ratings` names the review changed most recently (`last`: a person id and an item id, no words; only the item when
+    a phone has put its stars right), and everyone
     signed in can read it, so it can show that a person's review of an item was just changed, hidden or deleted – though not what
     it said – until the next rating replaces it. Accepted.
 - **Times borrowed** (`libraryStats/borrows`: a number per item) are not personal information. **Borrowing history** on an item
@@ -906,6 +907,8 @@ card, sharing with other churches starts only once Church & Trellis's office exi
 - **The note on an item** of a service's plan is free text for the people serving. Everyone serving at that service can read it, and so can those who plan.
   From everyone else it is hidden **by the screens only**, as are drafts and the items for the team: the database lets everyone signed in read
   a service. So nothing private belongs in a note; the box says so where it is typed, and so does Help.
+- **The notes in Messages** about a plan (that it is ready, what changed, "Have you practised …?") are worked out on the phone of the person who serves, from the
+  roster and the service it already holds (`Notes.order`). Nothing is written, and nobody else hears that a reader was asked. They never repeat a note on an item.
 
 ## Rostering: drafts, decline reasons and leaders (0.138.2; `firestore.rules` "rosters", `js/roster.js`, `docs/ROSTERING-PLAN.md`)
 - **Drafts** (`assignments.state`, `rosterPeriods`): a roster being worked on is hidden from volunteers until it is published – by the database rules,

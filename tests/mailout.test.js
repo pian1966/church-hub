@@ -213,6 +213,25 @@ same(X.sentList({ sent: 25, fail: ['a'], days: { '2026-12-23': 25 } }, many(3), 
 ok(X.isDone(cur, []) && !X.isDone(cur, [{ id: '1', n: 1 }]) && !X.isDone({ status: 'stopped' }, []) && X.finished().status === 'done', 'a send is done when no list is left');
 same(X.dayAfter({ status: 'waiting', days: { [TODAY]: 100 } }, TODAY, 50, false), { status: '', days: { [TODAY]: 150 } }, 'the day’s count');
 ok(Object.keys(X.dayAfter({ days: Object.fromEntries(Array.from({ length: 20 }, (_, i) => ['2026-11-' + String(i + 1).padStart(2, '0'), 1])) }, TODAY, 1, true).days).length === 14, 'only the last 14 days are kept');
+{
+  const D = (v) => ({ days: { [TODAY]: v } });
+  ok(['many', '12', null, {}, [], true, NaN, Infinity, -5].every(v => X.leftToday(D(v), {}, TODAY) === 0 && X.leftToday(D(v), { mailDaily: 450 }, TODAY) === 0) && ['x', 7, [], null].every(v => X.leftToday({ days: v }, {}, TODAY) === 0), 'a day’s count that isn’t a number is a full day');
+  ok(X.leftToday({}, {}, TODAY) === 300 && X.leftToday({ days: {} }, {}, TODAY) === 300 && X.leftToday(D(0), {}, TODAY) === 300, 'no count yet: nothing has gone');
+  ok(['many', null, -5].every(v => { const d = X.dayAfter(D(v), TODAY, 25, false); return typeof d.days[TODAY] === 'number' && X.leftToday(d, { mailDaily: 450 }, TODAY) === 0; }) && X.leftToday(X.dayAfter({ days: 'x' }, TODAY, 0, false), {}, TODAY) === 0, '…and stays full once more is counted');
+  const later = Object.fromEntries(Array.from({ length: 14 }, (_, i) => ['2099-01-' + String(i + 1).padStart(2, '0'), 1]));
+  same(X.dayAfter({ days: Object.assign({ '2026-12-23': 9 }, later) }, TODAY, 25, false).days, { '2026-12-23': 9, [TODAY]: 25 }, 'days later than today are dropped first, so today’s count is always kept');
+}
+{
+  const l = [{ i: 'a' }, { i: 'b', also: ['c'] }, { i: 'd' }, { i: 'e' }], s0 = { status: 'sending', cur: '2', sent: 1, fail: ['z'] };
+  const r = Object.assign({}, s0, X.restList(s0, '2', l.slice(0, 2), ['b'], TODAY));
+  same([r.sent, r.fail, r.days, r.status], [2, ['z', 'b'], { [TODAY]: 1 }, 'sending'], 'a list that rests: those who were tried are counted');
+  same([X.undone(r, '2', l), X.undone(r, '2', [{ i: 'c' }, { i: 'e' }, {}]), X.undone(r, '3', l).length], [l.slice(2), [{ i: 'e' }], 4], '…and are left out next time, also when a shared entry changed; other lists are whole');
+  same([X.nextList(r, [{ id: '1', n: 9 }, { id: '2', n: 2 }], 99), X.nextList(r, [{ id: '3', n: 9 }], 99)], [{ act: 'send', list: '2' }, { act: 'send', list: '3' }], 'it goes on with that list first, if it is still there');
+  const on = Object.assign({}, r, X.started('2', r));
+  ok(X.nextList(on, [{ id: '2', n: 2 }], 99).act === 'broken' && X.begun(on, '2') && !X.begun(r, '2') && X.undone(on, '2', l).length === 2, 'claimed again and broken off: never sent again, and who was tried before is still known');
+  const twice = X.restList(on, '2', [l[2]], [], TODAY); same(X.undone(twice, '2', l), [l[3]], 'it may rest more than once');
+  ok(X.broken(r, [{ i: 'q' }]).cur === r.cur && X.broken(on, [l[2]]).cur === '' && X.started('3', r).cur === '3' && X.started('2').cur === '2', 'a list that is too long doesn’t wipe out what is known of the one that rests');
+}
 // a whole run: 650 people over three days, the first run breaking off in the middle of a list
 {
   const lists = {}; X.lists(many(650)).forEach((l, i) => { lists[i] = l; });
@@ -271,6 +290,10 @@ ok(X.stopLink(all.to[0], S, Object.assign({ id: 'hill-church-1' }, church)).star
 const evil = X.message({ subject: 'Hi\r\nBcc: a@b.co {firstName}', text: '{firstName} $& <script>x</script>' }, { i: 'e', e: 'e@example.org', n: '<img src=x>\n$1 https://bad.example', k: rec.rest }, null, church);
 ok(!/[\r\n]/.test(evil.subject) && !evil.html.includes('<img') && !evil.html.includes('<script') && evil.html.split('href').length === 2 && evil.html.includes('href="' + X.stopLink(all.to[1], {}, church) + '"') && evil.text.startsWith('<img src=x> $1 https://bad.example $& <script>'), 'nothing in a name or a subject can add a header, a tag or a link');
 ok(X.message({ text: 'Dear {firstName}' }, { i: 'a', e: 'a@b.co', n: '', k: rec.rest }, T('af'), church).text.startsWith('Dear vriend'), 'no first name: "friend"');
+{
+  const m = X.message({ subject: '{firstName}', text: 'Dear {firstName}!' }, { i: 'a', e: 'a@b.co', n: 'é'.repeat(200), k: rec.rest }, null, church);
+  ok(m.subject === 'é'.repeat(80) && m.text.startsWith('Dear ' + 'é'.repeat(80) + '!') && m.html.includes('é'.repeat(80) + '!') && !m.html.includes('é'.repeat(81)), 'a very long first name is cut at 80 letters');
+}
 
 console.log('The church office’s copy');
 {

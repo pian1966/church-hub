@@ -24,6 +24,7 @@
  * The proof for 0.152.1 (rules-room-1b): node tools/rules-size.mjs --check <(git show 4d30a43:firestore.rules) firestore.rules
  * The proof for 0.160.18 (rules-room-3): node tools/rules-size.mjs --check <(git show c06e1e8:firestore.rules) firestore.rules
  * The proof for rules-room-4 (nd, nowMs): node tools/rules-size.mjs --check <(git show e7ed283c:firestore.rules) firestore.rules
+ * The proof for library-stars-simpler part B (nd in the Library's reviews and stars): node tools/rules-size.mjs --check <(git show c4ebe111:firestore.rules) firestore.rules
  *   --check also reads a path segment written as $('name') as the plain segment name (the same address: pettyRef('books', id) is
  *   /databases/$(database)/documents/books/$(id)). A helper folded into its one caller is in EXPAND too: in the old file its calls are
  *   put back as its body, which is what the new file has written in.
@@ -32,9 +33,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const BYTES_PER_TOKEN = 260373 / 48450;
-// The last true reading: "Publish database rules" on main, run 51537025741 (24 Dec 2026, pull request 679). Set both from the last run on
+// The last true reading: "Publish database rules" on main, run 51627023890 (24 Dec 2026, pull request 709). Set both from the last run on
 // main in every pull request that changes firestore.rules.
-export const TRUE_AT = { tokens: 45365, bytes: 237377 };
+export const TRUE_AT = { tokens: 45421, bytes: 237664 };
 /** The figure tests/access.test.js keeps at or under 247,000: the last true size, plus 6.0 bytes for each token since, or less 4.7 for each gone. */
 export const figure = (n, from = TRUE_AT) => Math.round(from.bytes + (n - from.tokens) * (n > from.tokens ? 6.0 : 4.7));
 // The shared helpers that save size (0.149.3: the first six are new; manager() and churchSettings() are older and now used where their bodies were

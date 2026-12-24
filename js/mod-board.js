@@ -84,7 +84,7 @@
       '<div class="dlg-body"><div class="note big k-' + x.kind + (x.status === 'done' ? ' done' : '') + '" style="--c:' + colour(x.kind) + '"><span class="pin" style="--pin:#D9480F" aria-hidden="true"></span>' +
       '<b class="note-t">' + esc(x.title) + '</b>' + (x.body ? '<span class="note-b">' + esc(x.body) + '</span>' : '') + phone +
       '<span class="note-f">' + esc(T('Pinned by {name}', { name: x.name || T('Someone') })) + ' · ' + esc(U.when(x)) + '</span>' + (mine ? U.ribbon(PART, x) : '') +
-      (x.status === 'done' ? '<span class="stamp" aria-hidden="true">' + esc(T(U.stampLabel(PART, x))) + ' ✓</span>' : '') + '</div>' + keeperNote + (mine ? U.endedLine(x) : '') + '</div>' +
+      (x.status === 'done' ? '<span class="stamp" aria-hidden="true">' + esc(T(U.stampLabel(PART, x))) + ' ✓</span>' : '') + '</div>' + keeperNote + (mine ? U.endedLine(x) : U.changed(PART, x)) + '</div>' +
       '<div class="dlg-foot">' + (mine ? U.ownButtons(PART, x) : U.otherButtons(PART, x)) + '</div></div>', x.title);
   }
 

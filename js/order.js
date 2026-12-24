@@ -1,0 +1,244 @@
+/*
+ * Church & Trellis – Service planning: the order of a service (welcome, songs, readings, sermon…) and what follows from it.
+ * The rules of it (pure: no DOM, no Store, no network), for js/mod-order.js. Tested: tests/order.test.js.
+ *
+ * Kept on the dated service's own record, services/{id}:
+ *   order:    at most 40 items, in order: { id, k, t, m, pos | who | name, song, key, ref, note, team }
+ *             k = the kind (KINDS), t = title (80), m = minutes (0–180). Who leads is one of: pos = a roster position's id (the
+ *             name comes from the roster), who = a person's id, name = typed, for a visitor (60). song = a song's id, key = its key,
+ *             ref = a Bible reference (60), note (300; everyone serving can read it), team: true = not for the congregation.
+ *             id, k, t and m are always there; the others only when they hold something.
+ *   orderOk:  { at, by }: the green light, sent to the people serving. Absent = a draft.
+ *   orderLog: what changed since then, newest first, at most 30: { at, by, id, c, a, b } (see diff)
+ *   pattern:  true = "our usual order" for its regular service, with communion or without.
+ *
+ * PLAIN TEXT: titles, names, references and notes are what people typed, and every label, sentence and link made here holds them
+ * as they are. A screen must escape each one (esc) before it goes on a page, the links too.
+ */
+var Order = (function () {
+  'use strict';
+  var TX = function (s) { return s; };   // translated where shown
+  function T(s, v) {
+    if (typeof I18n !== 'undefined' && I18n.t) return I18n.t(s, v);
+    return v ? s.replace(/\{(\w+)\}/g, function (m, k) { return k in v ? String(v[k]) : m; }) : s;
+  }
+  // Asked when needed, so the files may load in any order
+  function serving() { return typeof Serving !== 'undefined' ? Serving : require('./serving.js'); }
+  function roster() { return typeof RosterCore !== 'undefined' ? RosterCore : require('./roster.js'); }
+
+  var MAX_ITEMS = 40, MAX_LOG = 30, MAX_MIN = 180, ID = 80;
+  var KINDS = { welcome: TX('Welcome'), song: TX('Song'), reading: TX('Reading'), prayer: TX('Prayer'), sermon: TX('Sermon'), notices: TX('Notices'),
+    offering: TX('Offering'), communion: TX('Communion'), other: TX('Other') };
+  var NIV = { code: 'NIV', name: 'New International Version', link: '' };
+
+  function has(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  function newId() { return 'o' + Math.random().toString(36).slice(2, 10); }
+  /** Text as kept: trimmed, at most n characters, never half an emoji. lines: a note keeps its line breaks. */
+  function text(v, n, lines) {
+    var s = typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+    s = (lines ? s.replace(/\r\n?/g, '\n') : s.replace(/\s+/g, ' ')).trim();
+    if (s.length > n) s = s.slice(0, n).replace(/[\uD800-\uDBFF]$/, '').trim();
+    return s;
+  }
+
+  /* ---------- the items ---------- */
+  /** An order as it may be kept: the limits above, every id there once, boxes we don't know left out. Not a list = []. */
+  function clean(order) {
+    var ids = {};
+    return (Array.isArray(order) ? order : []).filter(function (x) { return x && typeof x === 'object' && !Array.isArray(x); }).slice(0, MAX_ITEMS).map(function (x) {
+      var id = text(x.id, ID), m = Math.round(Number(x.m));
+      while (!id || has(ids, id)) id = newId();
+      ids[id] = 1;
+      var o = { id: id, k: has(KINDS, x.k) ? x.k : 'other', t: text(x.t, 80), m: m > 0 ? Math.min(m, MAX_MIN) : 0 };
+      var put = function (k, v) { if (v) o[k] = v; return !!v; };
+      if (!put('pos', text(x.pos, ID)) && !put('who', text(x.who, ID))) put('name', text(x.name, 60));
+      put('song', text(x.song, ID)); put('key', text(x.key, 10)); put('ref', text(x.ref, 60)); put('note', text(x.note, 300, true));
+      if (x.team === true) o.team = true;
+      return o;
+    });
+  }
+  /** Where a service's order stands: 'none' (no items), 'draft', or 'ready' (sent to the people serving). */
+  function state(service) {
+    if (!service || !clean(service.order).length) return 'none';
+    return service.orderOk && service.orderOk.at ? 'ready' : 'draft';
+  }
+
+  function bare(x) { return x.t || T(KINDS[x.k]); }
+  /** Which one of its name an item is: 3 for the third "Song", 0 when it is the only one. */
+  function nth(x, list) {
+    var same = list.filter(function (y) { return bare(y) === bare(x); });
+    if (same.length < 2) return 0;
+    for (var i = 0; i < same.length; i++) if (same[i].id === x.id) return i + 1;
+    return 0;
+  }
+  /** What to call an item: its title, or its kind in the reader's language; numbered when several share it ("Song 3"). */
+  function label(item, order) {
+    var x = clean([item])[0]; if (!x) return '';
+    var n = nth(x, clean(order));
+    return bare(x) + (n ? ' ' + n : '');
+  }
+
+  /* ---------- starting a new order ---------- */
+  // Titles are empty, so every phone shows the kind in its own language: [kind, minutes, not for the congregation]
+  var STARTER = [['welcome', 5], ['song', 5], ['prayer', 5], ['song', 5], ['notices', 5], ['offering', 5], ['reading', 5], ['sermon', 25], ['prayer', 5], ['song', 5]];
+  var STARTER_COMMUNION = [['welcome', 5], ['song', 5], ['prayer', 5], ['notices', 5], ['offering', 5], ['reading', 5], ['sermon', 20], ['prayer', 5], ['communion', 15], ['song', 5]];
+  function starter(communion) { return clean((communion ? STARTER_COMMUNION : STARTER).map(function (s) { return { k: s[0], m: s[1] }; })); }
+  /** An order used again for another day: kind, title, minutes, position and team stay; the rest is emptied; new ids. */
+  function reuse(order) {
+    return clean(clean(order).map(function (x) { return { k: x.k, t: x.t, m: x.m, pos: x.pos, team: x.team }; }));
+  }
+  /**
+   * What a new order starts with → { items, from }: from = the service it came from, or null for the built-in starter.
+   * From the newest earlier service of the same regular service, with communion or without like this one, that is marked as the
+   * usual order; else the newest one like it that has an order. A special service held "like the 10am" may start from the 10am's,
+   * but the 10am never starts from a special one (a funeral is no pattern for Sunday).
+   */
+  function startFrom(service, services, settings) {
+    var S = serving(), slot = S.slotOf(service), communion = S.hasCommunion(service, settings);
+    var like = !slot ? [] : (services || []).filter(function (x) {
+      return x && x.id !== service.id && S.slotOf(x) === slot && S.byWhen(x, service) < 0 && (service.special || !x.special) &&
+        S.hasCommunion(x, settings) === communion && state(x) !== 'none';
+    }).sort(function (a, b) { return S.byWhen(b, a); });
+    var from = like.filter(function (x) { return x.pattern === true; })[0] || like[0] || null;
+    return { items: from ? reuse(from.order) : starter(communion), from: from };
+  }
+
+  /* ---------- times ---------- */
+  function clock(min) { var x = min % 1440, h = Math.floor(x / 60), m = x % 60; return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
+  /** When each item starts, from the service's start time ('10:00') → { items: [{ id, at: '10:05', m }], end: '11:15', minutes: 75 }.
+   *  Without a start time every at, and the end, is ''. A service that goes past midnight goes on at 00:00. */
+  function times(order, startTime) {
+    var p = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(startTime || '')), start = p ? +p[1] * 60 + +p[2] : 0, sum = 0;
+    var items = clean(order).map(function (x) { var at = p ? clock(start + sum) : ''; sum += x.m; return { id: x.id, at: at, m: x.m }; });
+    return { items: items, end: p ? clock(start + sum) : '', minutes: sum };
+  }
+
+  /* ---------- what changed ---------- */
+  /** Who leads an item, in one text: 'pos:<id>', 'who:<id>', 'name:<typed>' or ''. */
+  function leader(x) { return x.pos ? 'pos:' + x.pos : x.who ? 'who:' + x.who : x.name ? 'name:' + x.name : ''; }
+  /** An item's name as the log keeps it: its title, or {song} / {song 3} for one without, which each reader sees in their language. */
+  function coded(x, list) { var n = list ? nth(x, list) : 0; return x.t ? x.t + (n ? ' ' + n : '') : '{' + x.k + (n ? ' ' + n : '') + '}'; }
+  function decoded(s) {
+    var p = /^\{(\w+)(?: (\d+))?\}$/.exec(String(s || ''));
+    return p && has(KINDS, p[1]) ? T(KINDS[p[1]]) + (p[2] ? ' ' + p[2] : '') : String(s || '');
+  }
+  /** The ids that kept their place: the longest run of items still in their old sequence. Whatever is not in it was moved. */
+  function stayed(before, after) {
+    var was = {}, run = [], best = -1, keep = {};
+    before.forEach(function (x, i) { was[x.id] = i; });
+    var both = after.filter(function (x) { return has(was, x.id); });
+    both.forEach(function (x, i) {
+      run[i] = { n: 1, prev: -1 };
+      for (var j = 0; j < i; j++) if (was[both[j].id] < was[x.id] && run[j].n + 1 > run[i].n) run[i] = { n: run[j].n + 1, prev: j };
+      if (best < 0 || run[i].n > run[best].n) best = i;
+    });
+    for (; best >= 0; best = run[best].prev) keep[both[best].id] = 1;
+    return keep;
+  }
+  /**
+   * What changed between two orders → one entry for each change, { id: the item, c, a, b } (a = before, b = after):
+   *   'added' (b its name), 'removed' (a its name), 'moved' (b = the id of the item it now follows, '' = first; a = that item's name),
+   *   'song', 'key', 'ref', 'who' (who leads: leader()), 'minutes', 'title' (or, for an item without one, its kind),
+   *   'note' (a and b stay empty: the log never repeats a note).
+   * An item that only shifted because another was added, removed or moved is not a change; nor is "not for the congregation".
+   */
+  function diff(before, after) {
+    var A = clean(before), B = clean(after), old = {}, now = {}, out = [], keep = stayed(A, B);
+    A.forEach(function (x) { old[x.id] = x; }); B.forEach(function (x) { now[x.id] = x; });
+    var add = function (id, c, a, b) { out.push({ id: id, c: c, a: a, b: b }); };
+    B.forEach(function (y, i) {
+      var x = has(old, y.id) ? old[y.id] : null, prev = B[i - 1];
+      if (!x) { add(y.id, 'added', '', coded(y, B)); return; }
+      if (!keep[y.id]) add(y.id, 'moved', prev ? coded(prev, B) : '', prev ? prev.id : '');
+      if (coded(x) !== coded(y)) add(y.id, 'title', coded(x), coded(y));
+      ['song', 'key', 'ref'].forEach(function (k) { if ((x[k] || '') !== (y[k] || '')) add(y.id, k, x[k] || '', y[k] || ''); });
+      if (leader(x) !== leader(y)) add(y.id, 'who', leader(x), leader(y));
+      if (x.m !== y.m) add(y.id, 'minutes', x.m, y.m);
+      if ((x.note || '') !== (y.note || '')) add(y.id, 'note', '', '');
+    });
+    A.forEach(function (x) { if (!has(now, x.id)) add(x.id, 'removed', coded(x, A), ''); });
+    return out;
+  }
+  /** The log with these changes in it, newest first, at most 30. by = the person's id, now = milliseconds. */
+  function logAfter(log, changes, by, now) {
+    var fresh = (changes || []).map(function (c) { return { at: now, by: by || '', id: c.id, c: c.c, a: c.a, b: c.b }; });
+    return fresh.concat((Array.isArray(log) ? log : []).filter(function (x) { return x && x.c; })).slice(0, MAX_LOG);
+  }
+  /**
+   * One change in a plain sentence ("Song 3 is now in G"); '' for one we don't know. order = the order as it is now.
+   * names(kind, id), if given, says what a 'song', a position ('pos': who holds it) or a person ('who') is called; '' = not known here.
+   */
+  function words(change, order, names) {
+    var c = change || {}, list = clean(order);
+    var find = function (id) { return id ? list.filter(function (x) { return x.id === id; })[0] : null; };
+    var called = function (kind, id) { return (names && id && names(kind, id)) || ''; };
+    var it = find(c.id), item = it ? label(it, list) : T('An item since taken out');
+    switch (c.c) {
+      case 'added': return T('{item} was added', { item: it ? item : decoded(c.b) });
+      case 'removed': return T('{item} was taken out', { item: decoded(c.a) });
+      case 'moved':
+        if (!c.b) return T('{item} moved to the start', { item: item });
+        var other = find(c.b);
+        return T('{item} moved to after {other}', { item: item, other: other ? label(other, list) : decoded(c.a) });
+      case 'song':
+        var song = called('song', c.b);
+        return song ? T('The song for {item} is now {song}', { item: item, song: song }) : T('The song for {item} has changed', { item: item });
+      case 'key': return c.b ? T('{item} is now in {key}', { item: item, key: c.b }) : T('{item} has no set key now', { item: item });
+      case 'ref': return c.b ? T('The passage for {item} is now {ref}', { item: item, ref: c.b }) : T('{item} has no passage now', { item: item });
+      case 'who':
+        if (!c.b) return T('Nobody is named to lead {item} now', { item: item });
+        var p = /^(pos|who|name):([^]*)$/.exec(String(c.b)), name = !p ? '' : p[1] === 'name' ? p[2] : called(p[1], p[2]);
+        return name ? T('{name} now leads {item}', { name: name, item: item }) : T('Who leads {item} has changed', { item: item });
+      case 'minutes': return +c.b ? T('{item} is now {n} min long', { item: item, n: c.b }) : T('{item} has no set length now', { item: item });
+      case 'title': return T('{before} is now called {item}', { before: decoded(c.a), item: decoded(c.b) });
+      case 'note': return T('The note for {item} has changed', { item: item });
+    }
+    return '';
+  }
+
+  /* ---------- who sees what ---------- */
+  /**
+   * The items that are this person's: ids = their id (or ids); turns = the scheduled positions (assignments) AT THIS SERVICE – give
+   * serviceId too and any of another service are left out. A draft or declined position doesn't count.
+   */
+  function mine(order, turns, ids, serviceId) {
+    var me = [].concat(ids || []).filter(Boolean), held = {};
+    (turns || []).forEach(function (a) {
+      if (a && a.positionId && me.indexOf(a.personId) >= 0 && a.status !== 'declined' && !roster().isDraft(a) && (!serviceId || a.serviceId === serviceId)) held[a.positionId] = 1;
+    });
+    return clean(order).filter(function (x) { return x.pos ? has(held, x.pos) : !!x.who && me.indexOf(x.who) >= 0; });
+  }
+  /** What the congregation may see: [] until it is sent; never an item for the team only, and of the others only these boxes
+   *  (so never a note, whatever is added to an item later). */
+  function forAll(service) {
+    if (state(service) !== 'ready') return [];
+    return clean(service.order).filter(function (x) { return !x.team; }).map(function (x) {
+      var o = {};
+      ['id', 'k', 't', 'pos', 'who', 'name', 'song', 'ref'].forEach(function (k) { if (has(x, k)) o[k] = x[k]; });
+      return o;
+    });
+  }
+
+  /* ---------- the Bible ---------- */
+  /** The translation read at this service → { code, name, link }: its regular service's own, else the church's, else the NIV. */
+  function bibleFor(service, settings) {
+    var s = settings || {}, slot = serving().slotOf(service);
+    var b = [has(s.bibleAt, slot) ? s.bibleAt[slot] : null, s.bible].filter(function (x) { return x && (text(x.code, 20) || text(x.link, 500)); })[0] || NIV;
+    return { code: text(b.code, 20), name: text(b.name, 80) || text(b.code, 20), link: text(b.link, 500) };
+  }
+  /** The web address of a passage: the church's own link with {passage} filled in, else Bible Gateway. '' without a reference.
+   *  Only a http(s) link with {passage} in it is used. A long dash is sent as a plain one, as every Bible site reads that. */
+  function bibleLink(ref, bible) {
+    var r = text(ref, 60).replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\uD800-\uDFFF]/g, ''), b = bible || NIV, link = text(b.link, 500);
+    if (!r) return '';
+    var enc = function (s) { return encodeURIComponent(s).replace(/'/g, '%27'); };
+    if (/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(link) && link.indexOf('{passage}') >= 0) return link.split('{passage}').join(enc(r));
+    return 'https://www.biblegateway.com/passage/?search=' + enc(r) + '&version=' + enc(text(b.code, 20) || NIV.code);
+  }
+  /** Has the reader practised this passage? Their scheduled position keeps the reference they practised, so a new passage unticks it. */
+  function practised(turn, item) { var r = text(item && item.ref, 60); return !!r && text(turn && turn.practised, 60) === r; }
+
+  return { KINDS: KINDS, MAX_ITEMS: MAX_ITEMS, MAX_LOG: MAX_LOG, clean: clean, state: state, label: label, starter: starter, reuse: reuse, startFrom: startFrom, times: times,
+    leader: leader, diff: diff, logAfter: logAfter, words: words, mine: mine, forAll: forAll, bibleFor: bibleFor, bibleLink: bibleLink, practised: practised };
+})();
+if (typeof module !== 'undefined') module.exports = Order;

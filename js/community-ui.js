@@ -43,8 +43,28 @@ var CommunityUI = (function () {
 
   /* ---------- the keepers' list ---------- */
   function when(x) { var t = +x.decidedAt || Date.parse(String(x.createdAt || '').replace(' ', 'T')); return t ? H.fmt(new Date(t).toISOString().slice(0, 10)) : ''; }
-  /** "Waiting for approval" (and anything reported): each with Approve / Ask for a change / Decline. thumb(x): its picture. */
-  function queue(part, thumb) {
+  var FROM = { new: TX('New'), live: TX('Changed – it was already up'), ended: TX('To go up again – its time was over'), change: TX('Changed after a keeper asked'), declined: TX('Sent again – it wasn’t put up before') };
+  var BOX = { kind: TX('What kind'), title: TX('Title'), body: TX('The words'), phone: TX('Phone number'), until: TX('Last day'), price: TX('Price'), offer: TX('Open to offers'), condition: TX('Condition'), category: TX('Category'), area: TX('Area'), photos: TX('Photos') };
+  function boxText(part, k, v, money) {
+    var name = function (l) { var f = l.filter(function (c) { return c[0] === v; })[0]; return f ? T(f[1]) : ''; };
+    return k === 'kind' ? name(C.kindsOf(part)) : k === 'condition' ? name(C.CONDITIONS) : k === 'category' ? name(C.CATEGORIES) : k === 'until' ? (+v ? day(+v) : T('30 days after it goes up')) :
+      k === 'price' ? (+v > 0 ? (money ? money(+v) : String(v)) : '') : k === 'offer' ? (v ? T('Yes') : T('No')) : String(v || '');
+  }
+  /** For a keeper, on one that waits: is it new, changed or going up again, and what each changed box said before and says now (Community.changes). */
+  function changed(part, x, money) {
+    if (x.status !== 'waiting' || !keeper(part)) return '';
+    var c = C.changes(part, x), none = '<i>' + T('Nothing there') + '</i>';
+    var rows = c.rows.map(function (r) {
+      var was = boxText(part, r.box, r.was, money), head = '<li><b>' + esc(T(BOX[r.box])) + '</b>';
+      if (r.box === 'photos') return head + '<span>' + T('The photos were changed.') + '</span></li>';
+      return head + (r.cut && !was ? '' : '<span><em>' + T('Was') + '</em> ' + (was ? esc(was) + (r.cut ? '…' : '') : none) + '</span>') + '<span><em>' + T('Now') + '</em> ' + (esc(boxText(part, r.box, r.now, money)) || none) + '</span></li>';
+    }).join('');
+    return '<div class="cm-what' + (c.from === 'new' ? ' new' : '') + '" data-from="' + c.from + '"><strong>' + esc(T(FROM[c.from])) + '</strong>' +
+      (c.ask ? '<p>' + esc(T('{name} wrote: {note}', { name: c.by || T('Keeper'), note: c.ask })) + '</p>' : '') +
+      (rows ? '<ul>' + rows + '</ul>' : c.from === 'new' ? '' : '<p>' + T('Nothing in it was changed.') + '</p>') + '</div>';
+  }
+  /** "Waiting for approval" (and anything reported): each with Approve / Ask for a change / Decline. thumb(x): its picture; money(n): a price in words. */
+  function queue(part, thumb, money) {
     var w = C.waiting(list(part)), r = C.reported(list(part), now());
     if (!w.length && !r.length) return '<p class="empty cm-empty">' + H.icon('M5 12l5 5L20 7', 22) + '<br>' + T('Nothing is waiting – all done.') + '</p>';
     var row = function (x, reported) {
@@ -53,6 +73,7 @@ var CommunityUI = (function () {
         '<small class="muted">' + esc(part === 'market' ? T('Listed by {name}', { name: x.name || T('Someone') }) : T('Pinned by {name}', { name: x.name || T('Someone') })) + ' · ' + esc(when(x)) +
         (C.chosen(x) ? ' · ' + esc(T('Up until {date}', { date: day(+x.endsAt) })) : '') +
         (reported ? ' · <span class="cm-flag">' + esc(TN('Reported by {n} person', 'Reported by {n} people', x.reports.length)) + '</span>' : '') + '</small>' +
+        (reported ? '<div class="cm-what"><strong>' + T('Reported – it is still up, and nothing in it was changed') + '</strong></div>' : changed(part, x, money)) +
         '<div class="btns cm-q-btns"><button class="btn primary small" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="approve">' + H.icon('M5 12l5 5L20 7', 16) + ' ' + T('Approve') + '</button>' +
         '<button class="btn small" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="change">' + T('Ask for a change') + '</button>' +
         '<button class="btn small" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="decline">' + (reported ? T('Take it down') : T('Decline')) + '</button></div></div></article>';
@@ -206,7 +227,8 @@ var CommunityUI = (function () {
   function badge(part) { var n = keeper(part) ? C.waiting(list(part)).length : 0; return n + C.needsMe(list(part), who(), now()).filter(function (x) { return x.status === 'change'; }).length; }
   function todos(part) {
     var out = [], t = now();
-    if (keeper(part)) { var n = C.waiting(list(part)).length; if (n) out.push({ text: TN(W(part, 'queue')[0], W(part, 'queue')[1], n), href: '#/' + part + '/waiting', priority: true }); }
+    if (keeper(part)) { var w = C.waiting(list(part)), n = w.length, fresh = w.filter(function (x) { return C.changes(part, x).from === 'new'; }).length;
+      if (n) out.push({ text: TN(W(part, 'queue')[0], W(part, 'queue')[1], n) + (fresh < n ? ' (' + T('{a} new, {b} changed or sent again', { a: fresh, b: n - fresh }) + ')' : ''), href: '#/' + part + '/waiting', priority: true }); }
     C.needsMe(list(part), who(), t).forEach(function (x) {
       out.push({ text: T(x.status === 'change' ? W(part, 'ask') : W(part, 'ends'), { title: x.title }), href: '#/' + part + '/mine' });
     });
@@ -261,6 +283,6 @@ var CommunityUI = (function () {
     };
   }
 
-  return { WORDS: WORDS, keeper: keeper, manager: manager, who: who, me: me, now: now, list: list, poster: poster, audit: audit, queue: queue, ribbon: ribbon, endedLine: endedLine, endedNote: endedNote, ownButtons: ownButtons, otherButtons: otherButtons,
+  return { WORDS: WORDS, keeper: keeper, manager: manager, who: who, me: me, now: now, list: list, poster: poster, audit: audit, queue: queue, changed: changed, ribbon: ribbon, endedLine: endedLine, endedNote: endedNote, ownButtons: ownButtons, otherButtons: otherButtons,
     doneLabel: doneLabel, stampLabel: stampLabel, finish: finish, tidy: tidy, badge: badge, todos: todos, shrink: shrink, actions: actions, when: when, messagesOn: messagesOn };
 })();

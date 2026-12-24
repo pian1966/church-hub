@@ -73,6 +73,13 @@ var Archive = (function () {
     if (r.bodyId && (w.bodies || []).indexOf(r.bodyId) >= 0) return true;
     return !!r.shownTo && ids.indexOf(r.shownTo) >= 0;
   }
+  /** Has this person anything to open in the Archives? Administrators and the Council: yes. Everyone else only what is shared
+   *  with the whole church: no once settings.archiveShared says there is none (kept by Administrators' apps), unless one of
+   *  the records this device holds is shared after all. Not known yet counts as yes. */
+  function mayOpenAny(who, settings, recs) {
+    var w = who || {};
+    return !!(w.admin || w.council) || (settings || {}).archiveShared !== false || (recs || []).some(function (r) { return r.access === 'church'; });
+  }
   /** A safe web link (https or http), or ''. */
   function link(s) { s = String(s || '').trim(); if (s && !/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s; return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : ''; }
   /** A Google Docs or Drive document link as an embeddable preview URL, or '' when it is not supported. */
@@ -208,7 +215,7 @@ var Archive = (function () {
     if (t && others.some(function (r) { return String(r.title || '').trim().toLowerCase() === t && (!o.byDate || String(r.date || '').slice(0, 7) === date.slice(0, 7)); })) out.push({ code: 'same', date: '' });
     return out;
   }
-  return { ACCESS: ACCESS, CATS: CATS, MAX: MAX, PART: PART, cats: cats, cat: cat, clean: clean, sees: sees, link: link, embedUrl: embedUrl, split: split, join: join, sizeText: sizeText, year: year, years: years, list: list, missingMonths: missingMonths, copy: copy,
+  return { ACCESS: ACCESS, CATS: CATS, MAX: MAX, PART: PART, cats: cats, cat: cat, clean: clean, sees: sees, mayOpenAny: mayOpenAny, link: link, embedUrl: embedUrl, split: split, join: join, sizeText: sizeText, year: year, years: years, list: list, missingMonths: missingMonths, copy: copy,
     kids: kids, path: path, under: under, count: count, month: month, months: months, inMonth: inMonth, MONTHS: MONTHS, named: named, checkDate: checkDate };
 })();
 if (typeof module !== 'undefined') module.exports = Archive;

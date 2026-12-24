@@ -17,7 +17,7 @@
   var BOX = 'M3 5h18v4H3zM5 9v10h14V9M10 13h4';
   var PEN = 'M4 20h4L20 8l-4-4L4 16zM14 6l4 4';
   var FOLDER = 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z';
-  var state = { q: '', folder: '', yr: '', mo: 0 };
+  var state = { q: '', folder: '', yr: '', mo: 0, sel: {}, moving: [] };
   var previewUrl = '', previewObserver = null, previewTimer = 0;
 
   function me() { return H.user(); }
@@ -47,6 +47,16 @@
   function reads(r) { return !!r && A.sees(r, who()) && (canAccess() || r.access === 'church'); }
   /** Only an Administrator changes a whole-church document (a Council member can read it, nothing more). */
   function mayChange(r) { return keeper() && (r.access !== 'church' || administrator()); }
+  /** May this person open anything in the Archives? (js/archive.js; nothing is fetched to find out.) */
+  function mayOpenAny() { return A.mayOpenAny({ admin: canAccess() }, S.settings(), shared()); }
+  /** An Administrator's app writes down whether anything is shared with everyone (only Administrators can share). An empty list
+   *  may only mean it hasn't arrived, so it counts only straight after this device saved or deleted a record (sure). */
+  function noteShared(sure) {
+    if (!administrator() || S.offline()) return;
+    var all = S.list('archive'), has = all.some(function (r) { return r.access === 'church'; });
+    if (!has && !all.length && sure !== true) return;
+    if ((S.settings() || {}).archiveShared !== has) S.setSettings({ archiveShared: has });
+  }
   /** The shelf: for everyone who is not an Administrator or on the Council – the documents the church has shared, nothing to add or change. */
   function shelf(tabs) {
     var list = shared(), loading = S.needed && !S.needed('archive');
@@ -96,11 +106,12 @@
     var ext = (String(r.file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || '', k = KINDS[ext] || [ext ? ext.slice(0, 4).toUpperCase() : 'FILE', '#6B625A'];
     return '<span class="ar-badge" style="--c:' + k[1] + '" aria-hidden="true">' + esc(k[0]) + '</span>';
   }
-  function item(r, edit, where) {
+  function item(r, edit, where, tick) {
     var bits = [H.fmt(r.date, true)];
     if (r.aboutName) bits.push(T('About {name}', { name: r.aboutName }));
     if (r.file) bits.push(r.file.name + ' (' + A.sizeText(r.file.size) + ')');
-    return '<div class="item rec-item ar-item" data-find="' + esc([r.title, r.note, r.aboutName, r.file ? r.file.name : '', where ? place(r.cat, r.date) : ''].join(' ')) + '">' + badge(r) +
+    return '<div class="item rec-item ar-item" data-find="' + esc([r.title, r.note, r.aboutName, r.file ? r.file.name : '', where ? place(r.cat, r.date) : ''].join(' ')) + '">' +
+      (tick && edit && mayChange(r) ? '<input type="checkbox" class="ar-tick" data-id="' + esc(r.id) + '" aria-label="' + esc(T('Tick {name}', { name: r.title })) + '"' + (state.sel[r.id] ? ' checked' : '') + '>' : '') + badge(r) +
       '<span class="grow ar-body"><b data-own-words>' + esc(r.title) + '</b>' + (where ? '<small class="ar-where-tag">' + H.icon(FOLDER, 13) + ' ' + esc(place(r.cat, r.date)) + '</small>' : '') +
       '<small class="ar-meta">' + bits.map(esc).join(' · ') + '</small>' + (r.note ? (window.RichText && RichText.formatted(r.note) ? '<div class="rich small ar-note" data-own-words>' + RichText.html(r.note) + '</div>' : '<small class="ar-note" data-own-words>' + esc(r.note) + '</small>') : '') +
       (edit ? '<small class="ar-tags"><span class="tag grey">' + H.icon(r.access === 'church' ? H.ICON.eye : H.ICON.lock, 12) + ' ' + esc(r.access === 'church' ? T('The whole church') : accessText(r)) + '</span>' + (r.shownTo ? ' <span class="tag grey">' + esc(T('Shown to {name}', { name: r.aboutName })) + '</span>' : '') + '</small>' : '') + '</span><span class="rec-acts">' +
@@ -109,6 +120,7 @@
       (r.file ? '<button class="btn small" data-act="archive:open" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.download, 16) + T('Download') + '</button>' : '') +
       (A.link(r.link) ? '<a class="btn small" href="' + esc(A.link(r.link)) + '" target="_blank" rel="noopener noreferrer" data-act="archive:link" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.link, 16) + T('Open the link') + '</a>' : '') +
       (edit && mayChange(r) ? '<button class="icon-btn ghost" data-act="archive:edit" data-id="' + esc(r.id) + '" aria-label="' + esc(T('Edit {name}', { name: r.title })) + '" title="' + esc(T('Edit')) + '">' + H.icon(PEN, 16) + '</button>' +
+        '<button class="icon-btn ghost" data-act="archive:move" data-id="' + esc(r.id) + '" aria-label="' + esc(T('Move “{title}” to…', { title: r.title })) + '" title="' + esc(T('Move to…')) + '">' + H.icon(FOLDER, 16) + '</button>' +
         '<button class="icon-btn ghost" data-act="archive:del" data-id="' + esc(r.id) + '" aria-label="' + esc(T('Delete {name}', { name: r.title })) + '" title="' + esc(T('Delete')) + '">' + H.icon(H.ICON.trash, 16) + '</button>' : '') + '</span></div>';
   }
   /** A date-sorted folder is usually filed monthly: the months of this year with nothing filed yet (up to last month), for the people who file them. */
@@ -152,7 +164,7 @@
       html += tiles.length ? '<div class="cards ar-tiles">' + tiles.join('') + '</div>' : '';
       var latest = all.slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }).slice(0, 4);
       if (all.length >= 3) html += '<h2 class="ar-label">' + T('Latest documents') + '</h2><div class="list ar-docs">' + latest.map(function (r) { return item(r, edit, true); }).join('') + '</div>';
-      if (stray.length) html += '<section class="panel ar-panel"><h2 style="margin:0 0 8px">' + T('Other records') + '</h2><div class="list">' + stray.map(function (r) { return item(r, edit); }).join('') + '</div></section>';
+      if (stray.length) html += '<section class="panel ar-panel"><h2 style="margin:0 0 8px">' + T('Other records') + '</h2><div class="list">' + stray.map(function (r) { return item(r, edit, false, true); }).join('') + '</div></section>';
       return html;
     }
     var mine = A.list(all, f.id, ''), recs = [], h = hue(f.id);
@@ -163,7 +175,7 @@
     html += '<div class="ar-head"><h2 data-own-words>' + esc(title) + '</h2>' + (edit ? '<span class="tag grey">' + H.icon(H.ICON.lock, 12) + ' ' + esc(accessText({ access: f.access, bodyId: '' })) + '</span>' : '') + '</div>';
     if (edit && f.byDate && state.yr && !state.mo) html += gaps(all, f.id, state.yr);
     if (tiles.length) html += '<div class="cards ar-tiles' + (cal ? ' ar-cals' : '') + '">' + tiles.join('') + '</div>';
-    if (recs.length) html += '<div class="list ar-docs">' + recs.map(function (r) { return item(r, edit); }).join('') + '</div>';
+    if (recs.length) html += '<div class="list ar-docs">' + recs.map(function (r) { return item(r, edit, false, true); }).join('') + '</div>';
     if (!tiles.length && !recs.length) html += '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('Nothing in this folder yet.') + '</p>' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + '</div>';
     return html;
   }
@@ -186,8 +198,79 @@
     if (!all.length && !folderAdmin()) return html + '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('No records yet.') + '</p></div>';
     if (all.length) html += '<label class="search ar-search">' + H.icon(H.ICON.search, 18) + '<span class="sr">' + T('Search the archive') + '</span><input id="ar-q" type="search" placeholder="' + esc(T('Search the archive')) + '" value="' + esc(state.q) + '" autocomplete="off"></label>';
     html += '<div id="ar-browse">' + crumbs() + (!all.length && !f ? '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('No records yet.') + '</p>' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + '</div>' : '') + browse(all, edit) + '</div>';
-    html += '<div id="ar-results" class="list" hidden>' + A.list(all, '', '').map(function (r) { return item(r, edit, true); }).join('') + '</div>';
-    return html + '<p class="empty" id="ar-none" hidden>' + T('Nothing matches.') + '</p>';
+    html += '<div id="ar-results" class="list" hidden>' + A.list(all, '', '').map(function (r) { return item(r, edit, true, true); }).join('') + '</div>';
+    html += '<p class="empty" id="ar-none" hidden>' + T('Nothing matches.') + '</p>';
+    // ticks for records that have gone (or may no longer be changed here) are forgotten
+    Object.keys(state.sel).forEach(function (id) { if (!all.some(function (r) { return r.id === id && mayChange(r); })) delete state.sel[id]; });
+    return html + (edit ? '<div class="ar-selbar" id="ar-selbar" role="status" hidden><b id="ar-selcount"></b><button class="btn small primary" data-act="archive:movesel">' + H.icon(FOLDER, 16) + T('Move to…') + '</button><button class="btn small ghost" data-act="archive:untick">' + T('Untick all') + '</button></div>' : '');
+  }
+  /** The bar for the ticked records. */
+  function showTicked() {
+    var bar = document.getElementById('ar-selbar'); if (!bar) return;
+    var n = Object.keys(state.sel).length;
+    bar.hidden = !n;
+    document.getElementById('ar-selcount').textContent = T('{n} selected', { n: n });
+  }
+  function untick() {
+    state.sel = {}; [].forEach.call(document.querySelectorAll('.ar-tick'), function (c) { c.checked = false; }); showTicked();
+  }
+
+  /* ---------- moving records to another folder ---------- */
+  function moveDialog(ids) {
+    var recs = ids.map(function (id) { return S.get('archive', id); }).filter(function (r) { return r && mayChange(r); });
+    if (!keeper() || !recs.length) return;
+    state.moving = recs.map(function (r) { return r.id; });
+    var head = recs.length === 1 ? T('Move “{title}” to…', { title: recs[0].title }) : TN('Move {n} record to…', 'Move {n} records to…', recs.length);
+    H.modal(H.dialogHead(head) + '<div class="dlg-body"><p class="hint">' + T('Choose a folder. Who can see each record stays the same.') + '</p><div class="ar-movelist">' + tree().map(function (x) {
+      var here = recs.every(function (r) { return r.cat === x.c.id; });
+      return '<button type="button" class="ar-moveto" data-act="archive:moveto" data-folder="' + esc(x.c.id) + '" style="--d:' + x.depth + ';--c:' + hue(x.c.id) + '"' + (here ? ' disabled aria-current="true"' : '') + '>' + H.icon(FOLDER, 18) + '<span data-own-words>' + esc(T(x.c.name)) + '</span></button>';
+    }).join('') + '</div></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button></div>', T('Move to…'));
+  }
+  /** One record into a folder, with the ordinary save. True when it was saved (the Store says why when it wasn't). */
+  function refile(id, to) {
+    var r = S.get('archive', id); if (!r || !mayChange(r) || r.cat === to) return false;
+    var x = A.copy(r); x.cat = to;
+    S.put('archive', x, 'Moved the archive record “' + r.title + '” from “' + catName(r.cat) + '” to “' + catName(to) + '”');
+    return (S.get('archive', id) || {}).cat === to;
+  }
+  function move(to) {
+    if (!keeper() || !A.cat(S.settings(), to)) return;
+    var done = [];
+    state.moving.forEach(function (id) {
+      var r = S.get('archive', id), from = r && r.cat;
+      if (refile(id, to)) done.push({ id: id, from: from, to: to, title: r.title });
+    });
+    state.moving = []; state.sel = {}; H.closeModal(); H.render();
+    if (!done.length) return;
+    undoBar(done.length === 1 ? T('Moved “{title}” to {folder}.', { title: done[0].title, folder: catName(to) }) : T('{n} records moved to {folder}.', { n: done.length, folder: catName(to) }), done);
+  }
+  /* one Undo for everything just moved (the look of the app's Undo bar; records in the Archives have no version history) */
+  var bar = null, barTimer = 0, moved = [];
+  function barHide() { clearTimeout(barTimer); moved = []; if (bar) bar.hidden = true; }
+  function undoBar(text, done) {
+    if (!bar || !document.body.contains(bar)) { bar = document.createElement('div'); bar.id = 'ar-bar'; bar.className = 'undo-bar ar-bar'; bar.setAttribute('role', 'status'); document.body.appendChild(bar); }
+    clearTimeout(barTimer); moved = done;
+    bar.innerHTML = '<span>' + esc(text) + '</span><button type="button" class="btn small" data-act="archive:undo">' + T('Undo') + '</button><button type="button" class="icon-btn ghost" data-act="archive:barx" aria-label="' + esc(T('Close')) + '">' + H.icon(H.ICON.x, 16) + '</button>';
+    bar.hidden = false; barTimer = setTimeout(barHide, 14000);
+  }
+  /** Undo: put back what was moved (only what is still where it was put). */
+  function undoMove() {
+    var back = 0;
+    moved.forEach(function (m) { var r = S.get('archive', m.id); if (r && r.cat === m.to && refile(m.id, m.from)) back++; });
+    barHide(); H.render(); if (back) H.toast(T('Moved back.'));
+  }
+
+  function deleteDialog(r) {
+    H.modal(H.dialogHead(T('Delete this record?'), r.title) + '<div class="dlg-body"><p>' + esc(T('“{title}” will be removed for good.', { title: r.title })) + '</p>' +
+      (r.file ? '<p class="hint">' + T('Its file is deleted too.') + '</p>' : '') +
+      (r.displayOnApplication ? '<p class="hint">' + T('It is also taken off the membership form.') + '</p>' : '') + '</div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary danger" data-act="archive:delyes" data-id="' + esc(r.id) + '">' + T('Delete') + '</button></div>', T('Delete this record?'));
+  }
+  /** May this person delete it? (Says why not.) */
+  function mayDelete(r) {
+    if (!r || !mayChange(r)) return false;
+    if (r.displayOnApplication && !administrator()) { H.toast(T('Only an Administrator can remove a document displayed on the membership form.'), true); return false; }
+    return true;
   }
   /** Searching looks through every folder at once, and shows where each document is. */
   function applySearch() {
@@ -412,20 +495,27 @@
         showParts(); showWhere();
       } else if (id === 'ar-date') showWhere();
       else if (id === 'ar-access' || id === 'ar-about') showParts();
+      else if (ev.target.classList && ev.target.classList.contains('ar-tick')) {
+        var rid = ev.target.dataset.id, on = ev.target.checked;
+        if (on) state.sel[rid] = true; else delete state.sel[rid];
+        [].forEach.call(document.querySelectorAll('.ar-tick'), function (c) { if (c.dataset.id === rid) c.checked = on; });   // also in the search results
+        showTicked();
+      }
     });
   }
 
   /** Opens the folder (and year and month) a record is in. */
   function show(id) {
     var r = S.get('archive', id), c = r && A.cat(S.settings(), r.cat); if (!r) return;
-    state.q = ''; state.folder = c ? c.id : ''; state.yr = c && c.byDate ? A.year(r) : ''; state.mo = c && c.byDate ? A.month(r) : 0; H.render();
+    state.q = ''; state.sel = {}; state.folder = c ? c.id : ''; state.yr = c && c.byDate ? A.year(r) : ''; state.mo = c && c.byDate ? A.month(r) : 0; H.render();
   }
-  window.ArchiveUI = { page: page, after: applySearch, canAccess: canAccess, show: show };
+  function after() { applySearch(); showTicked(); setTimeout(noteShared, 0); }
+  window.ArchiveUI = { page: page, after: after, canAccess: canAccess, mayOpenAny: mayOpenAny, noteShared: noteShared, show: show };
   H.register({
     id: 'archive', name: 'Archives', desc: 'Minutes, plans, contracts and other church records', icon: BOX, tint: '#7A5C3E', optIn: true, inLibrary: true,
     show: function () { return false; },
     render: function () { return ''; },
-    after: function () { applySearch(); },
+    after: after,
     stat: function () { return TN('{n} record', '{n} records', visible().length); },
     actions: {
       add: function () {
@@ -462,7 +552,7 @@
           if (warns.length || asks() || el.dataset.review || sharing(rec, old)) { err.hidden = true; review(rec, old, file, warns); return; }
         } else if (document.getElementById('ar-noask') && document.getElementById('ar-noask').checked) S.pref('archiveAsk', 'off');
         var why = (old ? 'Changed the archive record “' : 'Added to the archive: “') + rec.title + '” (' + place(rec.cat, rec.date) + '; seen by: ' + rec.access + (rec.shownTo ? ' and the person it is about' : '') + ')';
-        var done = function () { H.closeModal(); H.render(); H.toast(T('Saved')); if (file && !S.isLive()) H.toast(T('The demo keeps files only until you close the page.')); };
+        var done = function () { noteShared(true); H.closeModal(); H.render(); H.toast(T('Saved')); if (file && !S.isLive()) H.toast(T('The demo keeps files only until you close the page.')); };
         var syncRecord = function () {
           if (old && old.displayOnApplication && !administrator()) { S.put('archive', rec, why); return Promise.resolve(); }
           if (old && old.displayOnApplication && !rec.displayOnApplication) {
@@ -482,13 +572,23 @@
           });
         }).then(syncRecord).then(done, fail);
       },
-      del: function (el) {
-        var r = S.get('archive', el.dataset.id); if (!r || !mayChange(r) || !H.confirmBtn(el, '✕?')) return;
-        if (r.displayOnApplication && !administrator()) { H.toast(T('Only an Administrator can remove a document displayed on the membership form.'), true); return; }
+      del: function (el) { var r = S.get('archive', el.dataset.id); if (mayDelete(r)) deleteDialog(r); },
+      delyes: function (el) {
+        var r = S.get('archive', el.dataset.id); if (!mayDelete(r)) { H.closeModal(); return; }
+        H.closeModal();
         var remove = r.displayOnApplication ? S.removeApplicationDocument(r.id, r.file && r.file.parts) : Promise.resolve();
-        remove.then(function () { S.remove('archive', r.id, 'Deleted the archive record “' + r.title + '” (' + catName(r.cat) + ')'); H.render(); H.toast(T('Deleted')); })
-          .catch(function (e) { console.error(e); H.toast(T('Couldn’t remove the document from the membership form. Please try again.'), true); });
+        remove.then(function () {
+          S.remove('archive', r.id, 'Deleted the archive record “' + r.title + '” (' + catName(r.cat) + ')');
+          if (S.get('archive', r.id)) return;   // not saved: the Store has said why
+          delete state.sel[r.id]; noteShared(true); H.render(); H.toast(T('Deleted'));
+        }).catch(function (e) { console.error(e); H.toast(T('Couldn’t remove the document from the membership form. Please try again.'), true); });
       },
+      move: function (el) { moveDialog([el.dataset.id]); },
+      movesel: function () { moveDialog(Object.keys(state.sel)); },
+      moveto: function (el) { move(el.dataset.folder); },
+      untick: untick,
+      undo: undoMove,
+      barx: barHide,
       open: function (el) {
         var r = S.get('archive', el.dataset.id); if (!r || !r.file || !reads(r)) return;
         downloadRecord(r);
@@ -512,7 +612,7 @@
       link: function (el) { var r = S.get('archive', el.dataset.id); if (reads(r)) logOpen(r); },   // the link itself opens in a new tab
       storageinfo: function () { storageDialog(); },
       go: function (el) {
-        state.folder = el.dataset.folder || ''; state.yr = el.dataset.yr || ''; state.mo = +el.dataset.mo || 0; state.q = '';
+        state.folder = el.dataset.folder || ''; state.yr = el.dataset.yr || ''; state.mo = +el.dataset.mo || 0; state.q = ''; state.sel = {};
         H.render(); var h = document.querySelector('.ar-crumbs [aria-current]') || document.querySelector('h1'); if (h && h.focus) h.focus();
       },
       usedate: function (el) {

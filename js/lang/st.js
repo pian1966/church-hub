@@ -1010,6 +1010,21 @@ I18n.add('st', {
     "Your notice has ended": "Tsebiso ya hao e fedile",
     "“{title}” is no longer on the Community board. You can put it up again under My notices. It will be deleted on {date}.": "“{title}” ha e sa le Botong ya setjhaba. O ka e kenya hape tlasa Ditsebiso tsa ka. E tla hlakolwa ka {date}.",
     "{keeper} put “{title}” on the Community board. It stays up until {date}.": "{keeper} o kentse “{title}” Botong ya setjhaba. E tla dula ho fihlela ka {date}.",
+    "Changed – it was already up": "E fetotswe – e ne e se e kentswe",
+    "To go up again – its time was over": "E lokela ho kenngwa hape – nako ya yona e ne e fedile",
+    "Changed after a keeper asked": "E fetotswe kamora hore mohlokomedi a kope",
+    "Sent again – it wasn’t put up before": "E rometswe hape – ha e a ka ya kenngwa pele",
+    "What kind": "Mofuta",
+    "The words": "Mantswe",
+    "Phone number": "Nomoro ya mohala",
+    "30 days after it goes up": "Matsatsi a 30 kamora hore e kenngwe",
+    "Nothing there": "Ha ho letho moo",
+    "The photos were changed.": "Dinepe di fetotswe.",
+    "Was": "E ne e re",
+    "Nothing in it was changed.": "Ha ho letho le fetotsweng ho yona.",
+    "{name} wrote: {note}": "{name} o ngotse: {note}",
+    "Reported – it is still up, and nothing in it was changed": "E tlalehilwe – e ntse e kentswe, mme ha ho letho le fetotsweng ho yona",
+    "{a} new, {b} changed or sent again": "{a} tse ntjha, {b} tse fetotsweng kapa tse rometsweng hape",
     "Up until {date}": "E dula ho fihlela ka {date}",
     "The day it was to come down has passed. Ask for a change instead.": "Letsatsi leo e neng e lokela ho theolwa ka lona le fetile. Ho ena le hoo, kopa phetoho.",
     "Take it down after": "E theole ka mora",
@@ -2009,6 +2024,14 @@ I18n.add('st', {
     "Province": "Profensi",
     "Country": "Naha",
     "Would like to receive": "O lakatsa ho fumana",
+    "Everyone who comes (adults)": "Bohle ba tlang (batho ba baholo)",   // needs a fluent speaker
+    "Everyone who serves": "Bohle ba sebeletsang",   // needs a fluent speaker
+    "You get this email because you agreed to get emails from {church}.": "O fumana imeile ena hobane o dumetse ho fumana diimeile tse tswang ho {church}.",   // needs a fluent speaker
+    "You get this email because you chose to get the weekly notices of {church} by email.": "O fumana imeile ena hobane o kgethile ho fumana ditsebiso tsa beke tsa {church} ka imeile.",   // needs a fluent speaker
+    "To stop these emails, reply with the word {stop}.": "Ho emisa diimeile tsena, araba ka lentswe {stop}.",   // needs a fluent speaker
+    "If you use Church & Trellis, you can also open Me and tap Change my choices.": "Haeba o sebedisa Church & Trellis, o ka boela wa bula Nna mme wa tobetsa Fetola dikgetho tsa ka.",   // needs a fluent speaker
+    "It can take two days before the emails stop.": "Ho ka nka matsatsi a mabedi pele diimeile di ema.",   // needs a fluent speaker
+    "friend": "motswalle",   // needs a fluent speaker
     "Weekly Church Notices (via Email)": "Ditsebiso tsa beke tsa kereke (ka imeile)",
     "Special things or people to pray for (via WhatsApp)": "Dintho kapa batho ba ikgethang ba ho rapellwa (ka WhatsApp)",
     "Special things or people to pray for (via Email)": "Dintho kapa batho ba ikgethang ba ho rapellwa (ka imeile)",
@@ -2257,6 +2280,29 @@ I18n.add('st', {
     "Holy Communion": "Selallo se Halalelang",
     "Communion, as usual for this service": "Selallo, jwalo ka tlwaelo tshebeletsong ena",
     "No communion, as usual for this service": "Ha ho Selallo, jwalo ka tlwaelo tshebeletsong ena",
+    "Song": "Pina",   // needs a fluent speaker
+    "Reading": "Ho balwa ha Lengolo",   // needs a fluent speaker
+    "Sermon": "Thero",   // needs a fluent speaker
+    "Notices": "Ditsebiso",   // needs a fluent speaker
+    "Offering": "Nyehelo",   // needs a fluent speaker
+    "An item since taken out": "Ntho e seng e ntshitswe",   // needs a fluent speaker
+    "{item} was added": "Ho ekeditswe: {item}",   // needs a fluent speaker
+    "{item} was taken out": "Ho ntshitswe: {item}",   // needs a fluent speaker
+    "{item} moved to the start": "{item}: e isitswe qalong",   // needs a fluent speaker
+    "{item} moved to after {other}": "{item}: jwale e tla kamora sena: {other}",   // needs a fluent speaker
+    "The song for {item} is now {song}": "{item}: pina jwale ke {song}",   // needs a fluent speaker
+    "The song for {item} has changed": "{item}: pina e fetohile",   // needs a fluent speaker
+    "{item} is now in {key}": "{item}: senotlolo sa mmino jwale ke {key}",   // needs a fluent speaker
+    "{item} has no set key now": "{item}: ha ho sa na senotlolo sa mmino se behilweng",   // needs a fluent speaker
+    "The passage for {item} is now {ref}": "{item}: temana jwale ke {ref}",   // needs a fluent speaker
+    "{item} has no passage now": "{item}: ha ho sa na temana",   // needs a fluent speaker
+    "Nobody is named to lead {item} now": "{item}: ha ho motho ya kgethetsweng ho etella pele jwale",   // needs a fluent speaker
+    "{name} now leads {item}": "{item}: jwale ho etella pele {name}",   // needs a fluent speaker
+    "Who leads {item} has changed": "{item}: motho ya etellang pele o fetohile",   // needs a fluent speaker
+    "{item} is now {n} min long": "{item}: jwale metsotso e {n}",   // needs a fluent speaker
+    "{item} has no set length now": "{item}: ha ho sa na nako e behilweng",   // needs a fluent speaker
+    "{before} is now called {item}": "Lebitso le letjha: {item} (pele: {before})",   // needs a fluent speaker
+    "The note for {item} has changed": "{item}: lengolwana le fetohile",   // needs a fluent speaker
     "As usual": "Jwalo ka tlwaelo",
     "Communion this time": "Selallo lekgetlong lena",
     "Ask for communion servers and providers for this day": "Kopa bathusi le bafani ba Selallo bakeng sa letsatsi lena",
@@ -3270,6 +3316,20 @@ I18n.add('st', {
     "6 months": "Likhoeli tse 6",
     "A year": "Selemo",
     "{n} week": "Beke e {n}",
+    "{n} selected": "{n} tse kgethilweng",   // needs a fluent speaker
+    "Move to…": "Fetisetsa ho…",   // needs a fluent speaker
+    "Move “{title}” to…": "Fetisetsa “{title}” ho…",   // needs a fluent speaker
+    "Move {n} record to…": "Fetisetsa rekoto e {n} ho…",   // needs a fluent speaker
+    "Move {n} records to…": "Fetisetsa direkoto tse {n} ho…",   // needs a fluent speaker
+    "Choose a folder. Who can see each record stays the same.": "Kgetha foldara. Ba ka bonang rekoto ka nngwe ha ba fetohe.",   // needs a fluent speaker
+    "Moved “{title}” to {folder}.": "“{title}” e fetiseditswe ho {folder}.",   // needs a fluent speaker
+    "{n} records moved to {folder}.": "Direkoto tse {n} di fetiseditswe ho {folder}.",   // needs a fluent speaker
+    "Moved back.": "Ho kgutliseditswe morao.",   // needs a fluent speaker
+    "Delete this record?": "Hlakola rekoto ena?",   // needs a fluent speaker
+    "Its file is deleted too.": "Faele ya yona le yona ea hlakolwa.",   // needs a fluent speaker
+    "It is also taken off the membership form.": "E boetse e tloswa foromong ya botho.",   // needs a fluent speaker
+    "Loan period": "Nako ya kadimo",   // needs a fluent speaker
+    "How long a loan lasts. It applies to new loans only: items already out keep their dates.": "Kadimo e nka nako e kae. Ho sebetsa feela ho dikadimo tse ntjha: dintho tse seng di adimilwe di boloka matsatsi a tsona.",   // needs a fluent speaker
     "{n} weeks": "Libeke tse {n}",
     "Download PDF": "Khoasolla PDF",
     "No service": "Ha ho tšebeletso",

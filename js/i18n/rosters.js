@@ -482,6 +482,30 @@ I18n.rows([
     ["Holy Communion", "Heilige Nagmaal", "Isidlo Esingcwele", "Isidlo esiNgcwele"],
     ["Communion, as usual for this service", "Nagmaal, soos gewoonlik by hierdie diens", "Isidlo Esingcwele, njengokujwayelekile kule nkonzo", "Isidlo esiNgcwele, njengesiqhelo kule nkonzo"],
     ["No communion, as usual for this service", "Geen Nagmaal nie, soos gewoonlik by hierdie diens", "Asikho Isidlo Esingcwele, njengokujwayelekile kule nkonzo", "Akukho Sidlo siNgcwele, njengesiqhelo kule nkonzo"],
+    // The order of a service (js/order.js): what an item is called, and what changed since it was sent
+    ["Song", "Lied", "Ingoma", "Ingoma"],   // zu, xh: needs a fluent speaker
+    ["Reading", "Skriflesing", "Ukufundwa kwemiBhalo", "Ukufundwa kweziBhalo"],   // zu, xh: needs a fluent speaker
+    ["Sermon", "Preek", "Intshumayelo", "Intshumayelo"],   // zu, xh: needs a fluent speaker
+    ["Notices", "Aankondigings", "Izaziso", "Izaziso"],   // zu, xh: needs a fluent speaker
+    ["Offering", "Kollekte", "Umnikelo", "Umnikelo"],   // zu, xh: needs a fluent speaker
+    ["An item since taken out", "’n Item wat intussen uitgehaal is", "Into eseyikhishiwe", "Into esele ikhutshiwe"],   // zu, xh: needs a fluent speaker
+    ["{item} was added", "{item} is bygevoeg", "Kwengezwe: {item}", "Kongezwe: {item}"],   // zu, xh: needs a fluent speaker
+    ["{item} was taken out", "{item} is uitgehaal", "Kukhishiwe: {item}", "Kukhutshiwe: {item}"],   // zu, xh: needs a fluent speaker
+    ["{item} moved to the start", "{item} het na die begin geskuif", "{item}: kuyiswe ekuqaleni", "{item}: kusiwe ekuqaleni"],   // zu, xh: needs a fluent speaker
+    ["{item} moved to after {other}", "{item} kom nou ná {other}", "{item}: manje kuza ngemva kwalokhu: {other}", "{item}: ngoku kuza emva koku: {other}"],   // zu, xh: needs a fluent speaker
+    ["The song for {item} is now {song}", "Die lied vir {item} is nou {song}", "{item}: ingoma manje ithi {song}", "{item}: ingoma ngoku ithi {song}"],   // zu, xh: needs a fluent speaker
+    ["The song for {item} has changed", "Die lied vir {item} het verander", "{item}: ingoma ishintshile", "{item}: ingoma itshintshile"],   // zu, xh: needs a fluent speaker
+    ["{item} is now in {key}", "{item} is nou in {key}", "{item}: ukhiye manje ngu-{key}", "{item}: isitshixo somculo ngoku ngu-{key}"],   // zu, xh: needs a fluent speaker
+    ["{item} has no set key now", "{item} het nou geen vaste toonsoort nie", "{item}: awusekho ukhiye obekiwe", "{item}: akusekho sitshixo somculo simiselweyo"],   // zu, xh: needs a fluent speaker
+    ["The passage for {item} is now {ref}", "Die gedeelte vir {item} is nou {ref}", "{item}: isiqephu manje sithi {ref}", "{item}: isicatshulwa ngoku sithi {ref}"],   // zu, xh: needs a fluent speaker
+    ["{item} has no passage now", "{item} het nou geen gedeelte nie", "{item}: asisekho isiqephu", "{item}: akusekho sicatshulwa"],   // zu, xh: needs a fluent speaker
+    ["Nobody is named to lead {item} now", "Niemand is nou aangewys om {item} te lei nie", "{item}: akekho obekelwe ukuhola manje", "{item}: akukho mntu umiselwe ukukhokela ngoku"],   // zu, xh: needs a fluent speaker
+    ["{name} now leads {item}", "{name} lei nou {item}", "{item}: manje kuhola u-{name}", "{item}: ngoku kukhokela u-{name}"],   // zu, xh: needs a fluent speaker
+    ["Who leads {item} has changed", "Wie {item} lei, het verander", "{item}: umuntu oholayo ushintshile", "{item}: umntu okhokelayo utshintshile"],   // zu, xh: needs a fluent speaker
+    ["{item} is now {n} min long", "{item} is nou {n} min. lank", "{item}: manje imizuzu engu-{n}", "{item}: ngoku yimizuzu eyi-{n}"],   // zu, xh: needs a fluent speaker
+    ["{item} has no set length now", "{item} het nou geen vaste lengte nie", "{item}: asisekho isikhathi esibekiwe", "{item}: akusekho xesha limiselweyo"],   // zu, xh: needs a fluent speaker
+    ["{before} is now called {item}", "{before} heet nou {item}", "Igama elisha: {item} (belithi: {before})", "Igama elitsha: {item} (belisithi: {before})"],   // zu, xh: needs a fluent speaker
+    ["The note for {item} has changed", "Die nota vir {item} het verander", "{item}: inothi lishintshile", "{item}: inqaku litshintshile"],   // zu, xh: needs a fluent speaker
     ["As usual", "Soos gewoonlik", "Njengokujwayelekile", "Njengesiqhelo"],
     ["Communion this time", "Nagmaal hierdie keer", "Isidlo Esingcwele kulokhu", "Isidlo esiNgcwele ngeli xesha"],
     ["Ask for communion servers and providers for this day", "Vra vir Nagmaal-bedienaars en -voorsieners vir hierdie dag", "Cela abasizi nabahlinzeki beSidlo Esingcwele ngalolu suku", "Cela abancedisi nababoneleli beSidlo esiNgcwele ngalo mhla"],

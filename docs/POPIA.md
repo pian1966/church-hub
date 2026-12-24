@@ -9,6 +9,13 @@ This is a design checklist, not legal advice – the church's Information Office
 - **Children's** information (check-in, allergies, guardians) may only be processed with a parent's or guardian's consent or another ground in s35.
 - **Health** information (allergies, medical notes) is also special personal information.
 
+## Who is responsible
+**Each church is the responsible party** for the personal information it keeps in Church & Trellis: it decides what is kept and why,
+in its own database in its own Google account. Church & Trellis's provider (named in `LICENSE`) is not sent that information and has
+no way into the database unless the church gives it one. The provider holds only the office record of each church that registers,
+and is responsible for that ("The Church & Trellis office" below, which also covers a prayer card's photo). The terms a church can
+read are `site/terms.html`. *Not legal advice.*
+
 ## The eight conditions and how the Hub meets them
 | Condition (POPIA) | In Church & Trellis |
 | --- | --- |

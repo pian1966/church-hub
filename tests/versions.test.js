@@ -55,6 +55,14 @@ ok(rv === (v || '').split('.').slice(0, 2).join('.'), 'brochure.html was checked
 const su = fs.readFileSync(path.join(root, 'site/setup.html'), 'utf8'), sv = (/name="reviewed-for" content="(\d+\.\d+)"/.exec(su) || [])[1];
 ok(sv === (v || '').split('.').slice(0, 2).join('.'), 'the setup tool was checked for version ' + (v || '').split('.').slice(0, 2).join('.') +
   (sv === (v || '').split('.').slice(0, 2).join('.') ? '' : ' – it says ' + sv + '. Add what this version brings to site/setup-kit.js (a Grow item with its `since`, a changed step, or a Coming item moved up), then change reviewed-for in site/setup.html'));
+// The terms page for churches (site/terms.html) and the two promises it makes, in the owner's words
+const web = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8'), terms = fs.readFileSync(path.join(root, 'site/terms.html'), 'utf8');
+const plain = s => s.replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+ok(/<footer>[\s\S]*href="terms\.html"[\s\S]*<\/footer>/.test(web), 'the website’s foot links to the terms page');
+ok(plain(terms).includes('Church & Trellis never receives your people\'s information, and never sells it or passes it on. It is handled only by the services your own church switches on (Google, which keeps the database; an email or SMS service if you use reminders), and only for your church. Anyone can ask for their information to be deleted.'), 'the terms page gives the two promises word for word');
+const holder = (/^Required Notice: Copyright \d{4} (.+?) \(/m.exec(fs.readFileSync(path.join(root, 'LICENSE'), 'utf8')) || [])[1];
+ok(!!holder && terms.includes(holder), 'the terms page names the copyright holder in LICENSE (' + holder + ')');
+ok(!/never shared with/i.test(web), 'the website no longer says “never shared”: the church’s own services handle the information');
 // What's new: the repository's list is empty; each line is a file in news/ (tests/new-lines.test.js checks those)
 const nj = fs.readFileSync(path.join(root, 'js/news.js'), 'utf8').replace(/\/\*[^]*?\*\//g, '').trim();
 ok(nj === 'var ChurchHubNews = [];', 'js/news.js is the empty list' + (nj === 'var ChurchHubNews = [];' ? '' : ' – take main’s: a What’s new line is a file in news/'));
@@ -85,7 +93,7 @@ async function publishing() {
     const langs = fs.readdirSync(path.join(root, 'js/lang')).filter(f => /\.js$/.test(f)).map(f => 'js/lang/' + f), codes = table(at(one.out, 'js/file-versions.js'));
     ok(langs.length > 20 && Object.keys(codes).length === langs.length && langs.every(f => codes[f] === P.code(one.out, f)), 'js/file-versions.js has every language file with its fingerprint');
     ok(at(one.out, 'js/news.js') === P.newsJs(P.newsList(root, '2027-01-01')), 'js/news.js is made from the files in news/');
-    ok(['CNAME', 'sw.js', 'manifest.webmanifest', 'brochure.html', 'docs/help/me.md', 'docs/manual/manual.json', 'manual/index.html', 'site/setup.html', 'office.html', 'firestore.rules'].every(f => at(one.out, f) === fs.readFileSync(path.join(root, f), 'utf8')) &&
+    ok(['CNAME', 'sw.js', 'manifest.webmanifest', 'brochure.html', 'docs/help/me.md', 'docs/manual/manual.json', 'manual/index.html', 'site/setup.html', 'site/terms.html', 'office.html', 'firestore.rules'].every(f => at(one.out, f) === fs.readFileSync(path.join(root, f), 'utf8')) &&
       !['.git', '.github', 'node_modules'].some(f => fs.existsSync(path.join(one.out, f))), 'the rest of the repository is there as it is, without .git, .github and node_modules');
     ok(at(one.out, '.well-known/assetlinks.json') === fs.readFileSync(path.join(root, '.well-known/assetlinks.json'), 'utf8') &&
       fs.readdirSync(one.out).filter(f => f[0] === '.').join() === '.well-known', 'the Android app’s link file is published, and no other name starting with a dot');

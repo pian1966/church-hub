@@ -1064,7 +1064,7 @@ var Store = (function () {
     var t = Date.now(), when = {}, stops = all('serveStops');
     stops.filter(function (o) { return !o.byOffice; }).forEach(function (o) {
       var key = o.personId + '|' + o.positionId, who = get('people', o.personId), ms = Math.min(Remind.msOf(o.createdAt), t);
-      if (servingOf(o.personId, o.positionId).length || ms < (when[key] || 0)) return;   // on it again, or this page hasn't heard yet that their record went (its next opening does)
+      if (servingOf(o.personId, o.positionId).length || ms < (when[key] || 0)) return;   // on it again, or this page hasn't heard yet that their record went (its note comes on its own, a moment before or after the stop: listenGone)
       if (!by[key] && (!who || Remind.gone(who) || !get('positions', o.positionId) || t - ms >= STOP_DAYS * 864e5)) return;
       var g = at(o.personId, o.positionId, 'stopped'); g.stop = o.id; g.at = when[key] = ms;   // one line about one stop, dated when it happened
     });

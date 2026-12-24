@@ -419,7 +419,7 @@ stays until they say they can't make it". The first words say who decided it:
 - "Thandi **no longer serves** as Reader": Church & Trellis can't tell which it was, because it was done with an older version of the app.
 
 When someone stops by their own choice there is always a line, also when they had no places: "Thandi stopped serving as Reader."
-It goes by itself after 30 days, or when they serve there again, and you can delete it in **Messages**. A computer that stays open shows it the next time Church & Trellis is opened. There is no such line when the church office took the person off and they had no places.
+It goes by itself after 30 days, or when they serve there again, and you can delete it in **Messages**. A computer that already has Church & Trellis open shows it straight away. There is no such line when the church office took the person off and they had no places.
 Only the roster team sees these lines. The number that was cleared shows for 14 days, on the phone or computer that cleared
 them; the others show what stays. If a line says there is a draft place **to look at**, someone put it there by hand before the
 person's serving changed: decide whether to keep it.

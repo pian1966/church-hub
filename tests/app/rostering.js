@@ -613,10 +613,16 @@ module.exports = async function (ctx) {
     const bare = (more) => due(d => { Object.keys(d).filter(k => k.startsWith('assignments/') && ((d['services/' + d[k].serviceId] || {}).date || '9') >= nextYm && d[k].serviceId !== 'svJan').forEach(k => delete d[k]);
       d['services/svNext'] = { date: nextYm + '-14', time: '09:30', name: 'Morning service' }; if (more) more(d); });
     const place = (id, o) => ({ ['assignments/' + id]: Object.assign({ serviceId: 'svNext', positionId: 'door', personId: 'p19', status: 'accepted', state: 'published', teamId: 'welcome', periodId: nextYm }, o) });
-    const months = d => Object.keys(d).filter(k => k.startsWith('rosterPeriods/')).map(k => k.slice(14)).sort(), later = s => s.page.waitForTimeout(1700);
+    const months = d => Object.keys(d).filter(k => k.startsWith('rosterPeriods/')).map(k => k.slice(14)).sort();
+    // What the app does by itself comes 1.2 seconds after the last change it heard of (js/mod-rosters.js, onChange), which on a busy computer is
+    // long after the page opened. So: wait in the page until nothing has changed for longer than that – the app's own timer was set first and is
+    // shorter, so it has run – and until whatever it saved has arrived.
+    const later = async s => { await s.page.evaluate(() => new Promise(done => { let t; const again = () => { clearTimeout(t); t = setTimeout(done, 1700); }; Store.onChange(again); again(); })); await s.settle(); };
+    // … and where something must come of it, until it is there (the check after it says so if it never comes)
+    const arrives = (s, id) => s.page.waitForFunction(k => !!window.__fake.docs[k], id, { timeout: 20000 }).catch(() => {});
     const wrote = s => s.page.evaluate(() => window.__fake.writes.filter(w => w.some(p => p.startsWith('rosterPeriods/'))).length);
     for (const [who, mail] of [['an Administrator', 'linda.pillay@example.com'], ['a Roster coordinator', 'sipho.dlamini@example.com']]) {
-      s = await session(mail, bare()); await s.go('home'); await later(s); await s.settle(); docs = await s.docsNow();
+      s = await session(mail, bare()); await s.go('home'); await arrives(s, 'rosterPeriods/' + nextYm); await later(s); docs = await s.docsNow();
       const rec = docs['rosterPeriods/' + nextYm] || {};
       check(rec.state === 'draft' && JSON.stringify(rec.teams) === '{}' && months(docs).join() === nextYm + ',2031-01' && await wrote(s) === 1, 'the roster opens itself: on the reminder date, when ' + who + ' opens the app, the next month becomes a draft – one record, nothing else');
       check(Object.keys(docs).some(k => k.startsWith('audit/') && /^The roster opened by itself as a draft/.test(docs[k].action)) && !Object.values(docs).some(m => m.roster === 'ask'), '…the history log says so, and nobody is told');
@@ -636,8 +642,8 @@ module.exports = async function (ctx) {
     check(!race.had && race.r.length === 0 && race.asked === 1 && docs['rosterPeriods/' + nextYm].state === 'ready' && docs['rosterPeriods/' + nextYm].teams.tech === 'ready', 'a month another phone has opened meanwhile is left exactly as it is'); await finish(s);
     // Six months and a year: every month of the roster together
     s = await session('linda.pillay@example.com', bare(d => { d['rosterConfig/main'].rosterEvery = 'half'; }));
-    await s.go('home'); await later(s); await s.settle(); docs = await s.docsNow();
     const half = RC.askTime({ rosterEvery: 'half', dueDay: 28, promptDays: 28 }, RC.churchDay(Date.now())), want = (half ? half.months : []).concat(['2031-01']).sort().join();
+    await s.go('home'); for (const m of half ? half.months : []) await arrives(s, 'rosterPeriods/' + m); await later(s); docs = await s.docsNow();
     check(months(docs).join() === want, 'a roster of six months: ' + (half ? 'its six months open together' : 'not its reminder date yet, so nothing opens')); await finish(s);
 
     // A department's leader starts early
@@ -696,7 +702,7 @@ module.exports = async function (ctx) {
     const cfgWrites = s => s.page.evaluate(() => window.__fake.writes.filter(w => w.some(p => p === 'rosterConfig/main')).length);
     s = await session('linda.pillay@example.com', empty()); await s.go('home'); await later(s);
     check(!(await s.docsNow())['rosterConfig/main'], 'a new church: nothing before Rosters is opened');
-    await s.go('rosters'); await later(s); await s.settle(); docs = await s.docsNow();
+    await s.go('rosters'); await arrives(s, 'rosterConfig/main'); await later(s); docs = await s.docsNow();
     check((docs['rosterConfig/main'] || {}).draftsOn === true && await cfgWrites(s) === 1 && !(await s.page.$('#modal > *')), '…then draft rosters are on, quietly, in one write');
     await s.go('rosters/setup'); await s.page.waitForSelector('.setup');
     check(!(await s.page.$('.rs-prep')) && !(await s.page.$('[data-act="rosters:prepareask"]')), '…and Set up has no Prepare existing rosters card'); await finish(s);

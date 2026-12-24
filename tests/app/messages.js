@@ -87,9 +87,11 @@ module.exports = async function (ctx) {
   check(officeMessage && officeMessage[1].to.length === 0 && officeMessage[1].fromId === 'p14', 'a member can send a message to the Office channel without choosing recipients');
   await s.go('messages/sent');
   check(await s.page.$('.msg-status.sent[aria-label="Sent"]'), 'sent messages show an accessible grey sent tick');
-  await s.page.click('.msg-chat .msg-status.sent');
-  check((await s.page.textContent('.msg-mark-tip')).includes('Sent: on its way'), 'tapping the ticks shows what they mean in a small note');
-  await s.page.waitForSelector('.msg-mark-tip', { state: 'detached', timeout: 6000 });
+  // The note is gone again after 4 seconds, which a busy computer can take to come and look: what it said is written down as it appears
+  await s.page.evaluate(() => { window.__tips = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('msg-mark-tip')) window.__tips.push(n.textContent); }))).observe(document.body, { childList: true, subtree: true }); });
+  await s.page.click('.msg-chat .msg-status.sent'); await s.page.waitForFunction(() => window.__tips.length > 0, null, { timeout: 15000 }).catch(() => {});
+  check((await s.page.evaluate(() => window.__tips.join('|'))).includes('Sent: on its way'), 'tapping the ticks shows what they mean in a small note');
+  await s.page.waitForSelector('.msg-mark-tip', { state: 'detached', timeout: 20000 });
   check(!(await s.page.$('.msg-mark-tip')), 'the note about the ticks goes away by itself');
   check(await s.page.$$eval('.msg-legend-list li', l => l.length) === 4 && (await s.page.textContent('.msg-legend')).includes('Read by some'), 'Sent explains what the signs mean, including “read by some”');
   await s.page.click('.msg-legend > summary');

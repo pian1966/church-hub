@@ -131,10 +131,10 @@
     });
     var html = head(T('Days away'), T('Days you can’t serve. You won’t be put on the roster on them.'),
       '<button class="btn primary" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>', 'away');
-    if (clashes.length) html += '<div class="note warn"><b>' + TN('You’re on the roster on {n} day you’re away', 'You’re on the roster on {n} days you’re away', clashes.length) + '</b><div class="list" style="margin-top:8px">' + clashes.map(function (a) {
+    if (clashes.length) html += '<div class="note warn"><div class="grow"><b>' + TN('You’re on the roster on {n} day you’re away', 'You’re on the roster on {n} days you’re away', clashes.length) + '</b><div class="list" style="margin-top:8px">' + clashes.map(function (a) {
       var s = service(a.serviceId);
       return '<div class="item"><span class="grow"><b>' + esc(posName(a.positionId)) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time) + '</small></span><button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button></div>';
-    }).join('') + '</div></div>';
+    }).join('') + '</div></div></div>';
     html += list.length ? '<div class="list">' + list.map(function (a) {
       return '<div class="item"><span class="me-cal" aria-hidden="true"><b>' + LeaveCore.parse(a.from).getDate() + '</b>' + esc(H.mon()[LeaveCore.parse(a.from).getMonth()]) + '</span>' +
         '<span class="grow"><b>' + esc(dates(a)) + '</b><small>' + esc(reasonText(a.reason)) + '</small></span>' +

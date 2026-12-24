@@ -2375,8 +2375,15 @@ I18n.add('st', {
     "To": "Ho fihlela",
     "Each stretch needs a first day, and the last day can’t be before it.": "Nako ka nngwe e hloka letsatsi la pele, mme letsatsi la ho qetela le ke ke la ba pele ho lona.",
     "Tick at least one day, or add a stretch.": "Tshwaya bonyane letsatsi le le leng, kapa o kenye nako.",
-    "{n} away date saved – no rostering on those days": "Letsatsi le le {n} la ho ba siyo le bolokilwe – ha ho lenane ka matsatsi ao",
-    "{n} away dates saved – no rostering on those days": "Matsatsi a {n} a ho ba siyo a bolokilwe – ha ho lenane ka matsatsi ao",
+    "{n} away date saved – you won’t be asked on those days": "Letsatsi le {n} la ho ba siyo le bolokilwe – o ke ke wa kopuwa matsatsing ao",   // needs a fluent speaker
+    "{n} away dates saved – you won’t be asked on those days": "Matsatsi a {n} a ho ba siyo a bolokilwe – o ke ke wa kopuwa matsatsing ao",   // needs a fluent speaker
+    "{n} away date saved – they won’t be asked on those days": "Letsatsi le {n} la ho ba siyo le bolokilwe – a ke ke a kopuwa matsatsing ao",   // needs a fluent speaker
+    "{n} away dates saved – they won’t be asked on those days": "Matsatsi a {n} a ho ba siyo a bolokilwe – a ke ke a kopuwa matsatsing ao",   // needs a fluent speaker
+    "You are already on the roster on one of these days": "O se o ntse o le lenaneng ka le leng la matsatsi ana",   // needs a fluent speaker
+    "You are already on the roster on {n} of these days": "O se o ntse o le lenaneng ka matsatsi a {n} ho ana",   // needs a fluent speaker
+    "Days away stop new requests. These ones stay until you answer.": "Matsatsi a ho ba siyo a thibela dikopo tse ntjha. Tsena di a sala ho fihlela o araba.",   // needs a fluent speaker
+    "I’ll still come": "Ke sa tla tla",   // needs a fluent speaker
+    "on the roster": "o lenaneng",   // needs a fluent speaker
     "Staff leave with the same rules as Leave Manager: only working days count, public holidays are free, and approved leave keeps people off the roster.": "Phomolo ya basebetsi ka melao e tshwanang le ya Leave Manager: ho balwa matsatsi a mosebetsi feela, matsatsi a phomolo a setjhaba a lokolohile, mme phomolo e dumelletsweng e ntsha batho lenaneng.",
     "Request leave": "Kopa phomolo",
     "My leave": "Phomolo ya ka",

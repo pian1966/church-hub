@@ -89,6 +89,13 @@
 .cm-q-body { margin: 4px 0; white-space: pre-line; }
 .cm-q b, .cm-q small { display: block; }
 .cm-q-btns { margin-top: 10px; }
+/* For the keepers: is it new or changed, and what each changed box said before and says now */
+.cm-what { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--warn-soft); color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+.cm-what.new { display: inline-block; padding: 4px 12px; background: var(--surface-2); }
+.cm-what strong { display: block; } .cm-what p { margin: 4px 0 0; }
+.cm-what ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.cm-what li > * { display: block; } .cm-what li > span { white-space: pre-line; }
+.cm-what em { font-style: normal; font-weight: 600; color: var(--muted); margin-right: 4px; }
 .cm-flag { color: var(--bad); font-weight: 700; }
 .cm-mini { list-style: none; margin: 0; padding: 4px; width: 120px; flex: 0 0 auto; }
 .cm-empty { display: grid; place-items: center; gap: 6px; padding: 30px; color: var(--ok); }

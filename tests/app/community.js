@@ -126,6 +126,23 @@ module.exports = async function (ctx) {
   const say = await s.page.$$eval('#modal .dlg-foot .btn', n => n.map(b => ({ t: b.innerText.trim(), h: b.getBoundingClientRect().height, r: b.getBoundingClientRect().right })));
   check(say.map(b => b.t).join() === 'I can help,Report to the keepers,Take it down' && say.every(b => b.h >= 44 && b.r <= 390), 'a keeper’s buttons on someone else’s notice are in words, and fit a phone: ' + say.map(b => b.t).join());
   await finish(s);
+  // A notice that was up is changed: the keepers are told exactly what
+  const wasUp = Object.assign({}, seed, { 'board/bn1': Object.assign({}, seed['board/bn1'], { personId: 'p14', status: 'live', by: 'Thandi', note: '', title: 'Carol service', body: 'Come at 6pm to the hall.', phone: '', endsAt: Date.now() + 9 * DAY }) });
+  s = await session('tim.jacobs@example.com', wasUp);
+  await s.go('board'); await s.page.click('.note-in[data-id="bn1"]'); await s.page.waitForSelector('#modal [data-act="board:edit"]'); await s.page.click('#modal [data-act="board:edit"]'); await s.page.waitForSelector('#bd-title');
+  await s.page.fill('#bd-body', 'Come at 7pm to the hall.'); await setDay(inDays(5)); await s.page.click('[data-act="board:save"]'); await s.settle();
+  docs = await s.docsNow(); const moved = docs['board/bn1'];
+  check(moved.status === 'waiting' && moved.note.length <= 300 && /"live"/.test(moved.note), 'a changed notice goes to the keepers with a record of what was changed (the rules allow it)');
+  await finish(s);
+  s = await session('thandi.mokoena@example.com', Object.assign({}, seed, { 'board/bn1': moved }));
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('home'); check(/2 notices waiting for a keeper \(1 new, 1 changed or sent again\)/.test(await s.text()), 'a keeper’s To do says how many are new and how many changed');
+  await s.go('board/waiting'); const told2 = await s.page.$$eval('.cm-q .cm-what', n => n.map(e => e.innerText.replace(/\s+/g, ' ').trim()));
+  check(told2.includes('New') && told2.some(x => /^Changed – it was already up Last day Was 30 days after it goes up Now .+ The words Was 6pm Now 7pm$/.test(x)), 'the keepers’ list says new, or exactly what was changed: ' + told2.join(' | '));
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390), '…and it fits a phone');
+  await s.page.click('[data-act="board:decide"][data-id="bn1"][data-a="approve"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['board/bn1'].status === 'live' && docs['board/bn1'].note === '', 'approved: the record is gone');
+  await finish(s);
   // Someone else sees them again, and is never told about someone else's ended ones
   s = await session('sipho.dlamini@example.com', Object.assign({}, over, { 'board/bn1': upAgain, 'market/mk1': docs['market/mk1'] }));
   await s.go('board'); t = await s.text(); check(/I need a plumber/.test(t) && !/Long over|renewed twice/.test(t), 'someone else sees the notice again, and no ended one');

@@ -1,0 +1,37 @@
+# Changes after publishing
+
+After a month is published, your changes wait instead of going out at once.
+
+## Send the changes
+
+1. Change the roster as usual.
+2. The top of **Roster** says how many changes there are since publishing, and lists who will hear what.
+3. Tap **Send updates** to tell only those people, or **Don’t tell them** to tell nobody.
+
+![Changes waiting after publishing. Send updates is ringed.](img/co-changes.png)
+
+The waiting changes are kept on the phone or computer you made them on. They are not on your other devices. Signing out forgets them, and you are warned first.
+
+## When someone can't make it
+
+They tap **I can't make it**. You and the department's leaders are told. What happens next is the department's choice under **Set up**:
+
+- **Tell my leader**: the leader finds someone.
+- **Ask the next free person**: people who can do that position and are free are asked one at a time.
+- **Ask everyone in this position**: the first to say yes takes the place.
+
+The person who can’t come never sees a list of who is free. To put someone else on yourself, tap the name and **Change person**.
+
+## When someone stops or takes a break
+
+It happens at once. Places on a draft are cleared by themselves. Published places stay until the person taps **I can't make it**.
+
+## Cancel a service
+
+Tap the button under the date, **Cancel this service…**. The service stays on the roster, marked *Cancelled*, and you can tell everyone on it.
+
+## People who haven't answered
+
+On the line that counts them, tap **Remind them**.
+
+Checked against version 0.164.0.

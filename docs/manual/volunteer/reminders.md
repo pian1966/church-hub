@@ -32,4 +32,4 @@ If the church has no cellphone number for you, ask the office to add it first.
 
 Tap **Messages** at the bottom of your phone. **Inbox** shows what you have been sent. If a message is a request, answer it there with **Yes** or **I can't make it**, or on **Me**.
 
-Checked against version 0.160.8.
+Checked against version 0.164.0.

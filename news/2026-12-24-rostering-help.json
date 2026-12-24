@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Help"],
+  "text": {
+    "en": "The roster coordinator manual now has step-by-step pages with pictures. Open it from <b>Help</b>.",
+    "af": "Die handleiding vir roosterkoördineerders het nou stap-vir-stap-bladsye met prente. Maak dit oop vanaf <b>Help</b>.",
+    "zu": "Incwajana yomhleli werosta manje inamakhasi anyathelo ngonyathelo anezithombe. Yivule ku-<b>Usizo</b>.",
+    "xh": "Incwadana yomlungelelanisi werosta ngoku inamaphepha anamanyathelo nemifanekiso. Yivule ku-<b>Uncedo</b>.",
+    "st": "Bukana ya mohokahanyi wa lenane jwale e na le maqephe a mehato ka ditshwantsho. E bule ho <b>Thuso</b>."
+  }
+}

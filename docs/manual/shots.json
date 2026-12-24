@@ -11,6 +11,12 @@
     "volunteer4": "p20"
   },
   "sourceOnly": {
+    "Manage rosters, teams and services": "a tick on Settings → Access and roles, which only an Administrator sees",
+    "Add the first position": "shows only in a department with no positions, which the demo does not have",
+    "See all steps": "on the Getting started card, which shows only until the first roster is published; the demo's is already out",
+    "Getting started with rosters": "the card shows only until the first roster is published; the demo's is already out",
+    "Keep these and ask people": "shows only when keeping would tell someone at once; the demo keeps a change for Send updates",
+    "Publish roster": "shows only when there is nothing to warn about, which the demo roster does not reach",
     "Yes, that's me": "the screen after a real sign-in code, which the demo cannot give",
     "I don't have my own number": "the screen after a real sign-in code, which the demo cannot give",
     "I'm free – no days away": "shows only when the church office has asked everyone whether they will be away before a new roster, which the demo does not do",
@@ -107,16 +113,6 @@
       "ring": {
         "text": "People and positions",
         "exact": true
-      }
-    },
-    {
-      "id": "who-leader",
-      "file": "who-leader.png",
-      "who": "leader",
-      "leads": "tech",
-      "route": "rosters",
-      "ring": {
-        "text": "Ask for someone to join"
       }
     },
     {
@@ -668,6 +664,27 @@
       "mustShow": [
         "Church directory"
       ]
-    }
+    },
+    {"id": "co-away", "file": "co-away.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"text": "Days away"}, "wait": 500}], "ring": {"text": "Add away dates"}},
+    {"id": "co-positions", "file": "co-positions.png", "who": "coordinator", "route": "rosters/teams", "ring": {"css": ".pos-more"}},
+    {"id": "co-position", "file": "co-position.png", "who": "coordinator", "route": "rosters/teams", "steps": [{"click": {"css": ".pos-name"}}], "ring": {"text": "Conflicts with…"}, "mustShow": ["How people join"]},
+    {"id": "co-add", "file": "co-add.png", "who": "coordinator", "route": "rosters/teams", "steps": [{"click": {"css": "[data-act=\"rosters:addmember\"]"}}, {"click": {"text": "Anja Botha", "exact": true}}], "ring": {"css": "#modal .btn.primary"}, "mustShow": ["Which services?"]},
+    {"id": "co-setup", "file": "co-setup.png", "who": "coordinator", "route": "rosters/setup", "ring": {"text": "Let a leader roster Welcome"}, "mustShow": ["Who rosters each department"]},
+    {"id": "co-rhythm", "file": "co-rhythm.png", "who": "coordinator", "route": "rosters/setup", "steps": [{"click": {"text": "How often rosters are made"}}], "ring": {"text": "Save", "exact": true}, "mustShow": ["Every six months"]},
+    {"id": "co-leader-add", "file": "co-leader-add.png", "who": "coordinator", "route": "rosters/setup", "steps": [{"click": {"text": "Let a leader roster Welcome"}}], "ring": {"text": "Next", "exact": true}},
+    {"id": "co-together", "file": "co-together.png", "who": "coordinator", "route": "rosters/together", "ring": {"text": "Keep them apart"}, "mustShow": ["Private requests"]},
+    {"id": "co-make", "file": "co-make.png", "who": "coordinator", "route": "rosters/make", "mustShow": ["Check and publish"]},
+    {"id": "co-start", "file": "co-start.png", "who": "coordinator", "route": "rosters", "ring": {"text": "Start a draft for January 2027"}},
+    {"id": "co-filled", "file": "co-filled.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"text": "Start a draft for January 2027"}}, {"click": {"text": "Show January 2027"}, "wait": 1200}, {"click": {"text": "Fill the gaps for me"}, "wait": 800}, {"wait": 6500}], "ring": {"text": "Keep these"}, "mustShow": ["places filled"]},
+    {"id": "co-add-someone", "file": "co-add-someone.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"css": ".chip.gap"}}], "mustShow": ["Add someone"]},
+    {"id": "co-scheduled", "file": "co-scheduled.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"css": ".chip.pending"}}], "ring": {"text": "Change person"}},
+    {"id": "co-ready", "file": "co-ready.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"text": "Start a draft for January 2027"}}, {"click": {"text": "Show January 2027"}, "wait": 1200}, {"click": {"text": "Fill the gaps for me"}, "wait": 800}, {"click": {"text": "Keep these"}, "wait": 1000}, {"click": {"text": "Mark January 2027 ready"}, "wait": 1000}, {"wait": 6500}], "ring": {"text": "Check and publish"}, "mustShow": ["Ready"]},
+    {"id": "co-check", "file": "co-check.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"text": "Start a draft for January 2027"}}, {"click": {"text": "Show January 2027"}, "wait": 1200}, {"click": {"text": "Fill the gaps for me"}, "wait": 800}, {"click": {"text": "Keep these"}, "wait": 1000}, {"click": {"text": "Mark January 2027 ready"}, "wait": 1000}, {"click": {"text": "Check and publish"}, "wait": 600}, {"wait": 6500}], "ring": {"text": "Publish anyway"}, "mustShow": ["Check and publish"]},
+    {"id": "co-published", "file": "co-published.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"text": "Start a draft for January 2027"}}, {"click": {"text": "Show January 2027"}, "wait": 1200}, {"click": {"text": "Fill the gaps for me"}, "wait": 800}, {"click": {"text": "Keep these"}, "wait": 1000}, {"click": {"text": "Mark January 2027 ready"}, "wait": 1000}, {"click": {"text": "Check and publish"}, "wait": 600}, {"click": {"text": "Publish anyway"}, "wait": 1500}], "ring": {"text": "Done", "exact": true}, "mustShow": ["is published"]},
+    {"id": "co-changes", "file": "co-changes.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"css": ".chip.accepted"}}, {"click": {"text": "Take off the roster"}}, {"click": {"text": "Click again to remove"}, "wait": 1500}, {"wait": 6500}], "ring": {"text": "Send updates"}, "mustShow": ["since publishing"]},
+    {"id": "co-leader-early", "file": "co-leader-early.png", "who": "leader", "route": "rosters", "steps": [{"click": {"css": "[data-act=\"rosters:lmonth\"][data-d=\"1\"]"}}], "ring": {"text": "Start January 2027 early for Technical"}, "mustShow": ["Not open yet"], "leads": "tech"},
+    {"id": "co-leader", "file": "co-leader.png", "who": "leader", "route": "rosters", "steps": [{"click": {"css": "[data-act=\"rosters:lmonth\"][data-d=\"1\"]"}}, {"click": {"text": "Start January 2027 early for Technical"}, "wait": 1200}, {"wait": 6500}], "ring": {"text": "Mark my department ready"}, "mustShow": ["Draft"], "leads": "tech"},
+    {"id": "co-dates", "file": "co-dates.png", "who": "coordinator", "route": "rosters/dates", "ring": {"text": "Add services"}},
+    {"id": "co-why", "file": "co-why.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"text": "Fill the gaps for me"}, "wait": 800}, {"wait": 6500}], "ring": {"text": "Add a person to this position"}, "mustShow": ["Why some slots are still empty"]}
   ]
 }

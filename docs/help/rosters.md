@@ -157,6 +157,32 @@ One card names the roster and its stage, such as **January 2027 · Draft**, with
 
 A month with no record of its own that already has names on it says **Published**: volunteers can see it. When a department's leader marks the department ready, the roster team also gets a **To do** line on **Home**, **{department} is ready to check**.
 
+## What do Draft, Ready and Published mean?
+For: Everyone
+Also asked: Draft roster. Is the roster published? Why can't I see next month? When do volunteers hear? Roster stages.
+Go: rosters
+
+A roster goes through three stages.
+- **Draft**: names can be put on it, but nobody is asked and volunteers cannot see it.
+- **Ready**: it is finished and waiting for the church office. Still nobody is told.
+- **Published**: volunteers see it and are asked, each with one message.
+
+What happens next: only the church office publishes, with **Check and publish**. A department's leaders mark their own department ready. A month with no stage of its own that already has names on it counts as **Published**, so volunteers see names as soon as they are added.
+
+Who sees it: the church office, a department's leaders and Pastors can see drafts. Volunteers see only what is published, and may see and print the whole published roster (names, positions and dates only).
+
+How to change it: in a published month, changes wait until you choose **Send updates** or **Don’t tell them**.
+
+## Who is a Department leader, and who is a Band leader?
+For: Everyone
+Also asked: Department leader. Band leader. Team leader. Difference between a department, a team and a leader.
+
+A **department** is a group of positions, such as Worship or Technical. A **team** is a few people in one department who serve together, such as a band.
+
+A **Department leader** may make the roster for their department, when **Rosters → Set up → Who rosters each department** says **Department leaders**. A **Band leader** leads a team: they can read a request to join it, but have no roster rights.
+
+Who changes it: the church office chooses Department leaders under **Who rosters each department**. The Band leader is chosen in the team's window, under **More options**. Nobody is sent a message.
+
 ## How do I make next month's roster as a draft?
 For: Roster coordinators, Administrators
 Also asked: Draft roster. Nobody should be told yet. Publish the roster. Publish anyway. Ready and published. Check before I publish. How many people will be told? What happens after I publish?
@@ -166,7 +192,7 @@ Also asked: Draft roster. Nobody should be told yet. Publish the roster. Publish
 A new church has draft rosters from the start. In a church that already has scheduled positions, an Administrator first opens **Rosters → Set up** and taps **Prepare existing rosters** (once; it shows only while there are scheduled positions). A window says how many scheduled positions will be
 updated and what to know first: wait until nearly everyone has the new version (**Usage** shows it), because phones on an old version show an empty
 Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. It is safe to do again later (**Run it again**): it only fills in what older scheduled positions are missing, such as their month, so reminders find them. After that, the top of the roster names the month and its stage: **Draft**, **Ready** or **Published**. Tap **Start a draft for
-{month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
+{month}**. The roster may still be showing earlier dates: tap **Show {month}** under the button, because **Fill the gaps for me** works on the dates you can see. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
 Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**.
 
 The window first says what publishing will do: which roster it is, how many people will be told in **Messages** now, how many can't sign in yet and must be reached another way, whether email and SMS reminders follow (only when reminders are on), and that changes after publishing are sent separately. For a roster of six months or a year it also says up to which date people are being told.
@@ -267,7 +293,7 @@ adds them if they say yes.
 For: Roster coordinators, Administrators
 Also asked: Make the roster. Auto roster. Generate the roster.
 
-1. Open **Rosters** and tap **Fill the gaps for me**.
+1. Open **Rosters**, go to the dates you want to fill, and tap **Fill the gaps for me**. It works on the dates you can see.
 2. Church & Trellis suggests people for the empty slots (dashed border). At the top it says how many places were filled and how many are still empty. **See details** tells the rest: who may be overcommitted, people on two positions, and teams. Hover or tap a suggestion to see why it chose them.
 3. Tap **Keep these**, or **Discard** to throw them away. When keeping them would tell someone straight away, the button reads **Keep these and ask people**, and the message afterwards says how many were asked. In a draft month nobody is told until you publish. In a published month with draft rosters on, they wait until you tap **Send updates**.
 

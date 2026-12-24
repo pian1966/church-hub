@@ -124,5 +124,32 @@ check(eq([3, '', 1, 2].sort(PS.compare), [1, 2, 3, '']), 'numbers sort, empty la
 check(eq(['b10', 'B2', 'a'].sort(PS.compare), ['a', 'B2', 'b10']), 'text sorts naturally');
 check(PS.valueKind('date', 'between') === 'two' && PS.valueKind('anniv', 'month') === 'month' && PS.valueKind('yesno', 'yes') === 'none', 'value boxes per operator');
 
+console.log('Saved searches');
+{
+  const SF = Object.assign({}, FIELDS, {
+    cat: { type: 'choice', label: 'Category', options: ['Partner', 'Attender'] }, name: { type: 'text', label: 'Name' }, email: { type: 'text', label: 'Email' },
+    household: { type: 'list', label: 'Household', options: ['Sample family'] }, guardians: { type: 'list', label: 'Parents and guardians' },
+    birthDate: { type: 'date', label: 'Date of birth' }, birthday: { type: 'anniv', label: 'Birthday' }
+  });
+  const S = (filters, match, logic) => ({ filters, match: match || 'all', logic: logic || '' });
+  const save = (f, others) => PS.cantSave(S([].concat(f)), SF, others);
+  const many = Array.from({ length: 30 }, (x, i) => ({ name: 'List ' + i }));
+  check(save(F('cat', 'eq', 'Partner')) === '' && save([]) === '', 'a choice from a list can be saved, and a search for everyone');
+  check(/already 30 saved searches/.test(save(F('cat', 'eq', 'Partner'), many)) && save(F('cat', 'eq', 'Partner'), many.slice(1)) === '', 'too many: 30 at most');
+  check(PS.cantSave(S([F('nope', 'eq', 'x')]), SF) !== '' && PS.cantRun(S([F('nope', 'empty')]), SF) !== '', 'unknown field (or one this person may not see)');
+  check(PS.cantRun(S([F('cat', 'gt', '1')]), SF) !== '' && PS.cantRun(S([F('toString', 'eq', 'x')]), SF) !== '', 'a comparison or field that doesn’t exist');
+  check(PS.cantRun(S([F('cat', 'eq', 'Partner')], 'logic', '1 AND 2'), SF) !== '', 'logic that names a filter that isn’t there');
+  check([F('name', 'has', 'Anna'), F('email', 'eq', 'a@example.com'), F('household', 'inc', 'Sample family'), F('guardians', 'inc', 'Anna Sample'), F('cat', 'eq', 'Anna Sample'), F('birthDate', 'eq', '1986-11-02'), F('birthday', 'eq', '1986-11-02'), F('birthDate', 'between', '1986-11-02', '1986-11-02')].every(f => save(f) !== ''),
+    'nothing typed, no person’s or family’s name and no one person’s own date is ever kept');
+  check([F('name', 'nempty'), F('email', 'empty'), F('household', 'empty'), F('birthDate', 'before', '2008-01-01'), F('birthDate', 'between', '1960-01-01', '1970-01-01'), F('birthday', 'month', '2'), F('added', 'eq', '2026-10-20'), F('age', 'gt', '18'), F('dir', 'yes')].every(f => save(f) === ''),
+    '“is empty”, lists, numbers and dates that point to nobody can be saved');
+  check([F('added', 'eq', 'Anna'), F('birthDate', 'before', 'Anna'), F('added', 'between', '2026-01-01', 'Anna'), F('birthday', 'month', 'Anna'), F('added', 'last', '2', '', 'Anna')].every(f => save(f) !== ''), 'no word slips in through a date, a month or a unit');
+  const t = PS.tidy(S([{ field: 'email', op: 'empty', value: 'a@example.com', value2: 'x', unit: 'days' }, F('added', 'last', '2', 'x', 'weeks'), F('age', 'gt', 18, '', 'days')], 'all', 'Anna'), SF);
+  check(eq(t, { match: 'all', logic: '', filters: [{ field: 'email', op: 'empty' }, { field: 'added', op: 'last', value: '2', unit: 'weeks' }, { field: 'age', op: 'gt', value: '18' }] }), 'only what the comparisons use is kept: nothing typed earlier');
+  check(PS.tidy(S([], 'logic', ' 1 '), SF).logic === '1', 'your own logic is kept when it is used');
+  check(PS.cleanName('  Men \n over 60  ') === 'Men over 60' && PS.cleanName('x'.repeat(80)).length === 60, 'a name is tidied and at most 60 letters');
+  check(PS.nameProblem('', []) !== '' && PS.nameProblem('men', [{ name: 'Men' }]) !== '' && PS.nameProblem('Women', [{ name: 'Men' }]) === '', 'a name is needed, and only once');
+}
+
 if (fails) { console.log('\n' + fails + ' people search test(s) FAILED'); process.exit(1); }
 console.log('\nAll people search tests passed');

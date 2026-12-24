@@ -250,6 +250,61 @@ var PeopleSearch = (function () {
     return { ids: ids };
   }
 
+  /* ---------- saved searches (settings.smartLists): everyone who signs in can read them ---------- */
+  var SAVED_MAX = 30, NAME_MAX = 60;
+  /** Lists to choose from whose values are a person's or a family's name. */
+  var NAMES_PEOPLE = { household: 1, guardians: 1 };
+  /** Dates that are a person's own: one exact day of these could point to someone. */
+  var OWN_DATES = { birthDate: 1, birthday: 1, wedding: 1, died: 1 };
+
+  /** The search as it is kept: only the values its comparisons use, so nothing typed earlier is saved with it. */
+  function tidy(search, fields) {
+    var match = search.match === 'any' || search.match === 'logic' ? search.match : 'all';
+    return { match: match, logic: match === 'logic' ? String(search.logic || '').trim() : '', filters: (search.filters || []).map(function (f) {
+      var def = fields[f.field], k = def ? valueKind(def.type, f.op) : 'none', out = { field: f.field, op: f.op };
+      if (k !== 'none') out.value = String(f.value);
+      if (k === 'two') out.value2 = String(f.value2);
+      if (k === 'span') out.unit = f.unit || 'days';
+      return out;
+    }) };
+  }
+  /** Can a saved search be run by someone who may search on `fields`? '' or why not, in plain English. */
+  function cantRun(search, fields) {
+    var fs = (search && search.filters) || [];
+    for (var i = 0; i < fs.length; i++) if (!Object.prototype.hasOwnProperty.call(fields, fs[i].field) || incomplete(fs[i], fields)) return T('This search uses something you can’t search on.');
+    if (search && search.match === 'logic') return parseLogic(search.logic, fs.length).error || '';
+    return '';
+  }
+  /** May this filter's value be read by everyone? Only what is picked from a list, a number, or a date that points to nobody:
+   *  never anything typed (names, phone numbers, addresses, notes), a person's or family's name, or one person's own exact day. */
+  function openValue(f, def) {
+    var k = valueKind(def.type, f.op);
+    if (k === 'none') return true;
+    if (def.type === 'choice' || def.type === 'list') return !NAMES_PEOPLE[f.field] && (def.options || []).map(String).indexOf(String(f.value)) >= 0;
+    if (def.type === 'number') return !isNaN(Number(f.value)) && (k !== 'two' || !isNaN(Number(f.value2)));
+    if (def.type !== 'date' && def.type !== 'anniv') return false;
+    if (k === 'span') return !isNaN(Number(f.value)) && UNITS.some(function (u) { return u[0] === (f.unit || 'days'); });
+    if (k === 'month') return /^([1-9]|1[0-2])$/.test(String(f.value));
+    var isDate = function (v) { return /^\d{4}-\d\d-\d\d$/.test(String(v)); };   // never a word typed into a date box
+    if (!isDate(f.value) || (k === 'two' && !isDate(f.value2))) return false;
+    if (OWN_DATES[f.field] && (f.op === 'eq' || f.op === 'ne' || (k === 'two' && day(f.value) === day(f.value2)))) return false;
+    return true;
+  }
+  /** May this search be saved beside the `others` already saved? '' or why not. */
+  function cantSave(search, fields, others) {
+    if ((others || []).length >= SAVED_MAX) return T('There are already {n} saved searches. Delete one first.', { n: SAVED_MAX });
+    var why = cantRun(search, fields);
+    if (why) return why;
+    var typed = (search.filters || []).filter(function (f) { return !openValue(f, fields[f.field]); })[0];
+    return typed ? T('Everyone who signs in can read a saved search, so it can’t keep what is in “{field}”.', { field: fields[typed.field].label }) : '';
+  }
+  /** A saved search's name: tidied and cut to length; '' or why it can't be used (`others`: the other saved searches). */
+  function cleanName(name) { return String(name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim(); }
+  function nameProblem(name, others) {
+    if (!name) return T('Give the search a name.');
+    return (others || []).some(function (x) { return low(x.name) === low(name); }) ? T('There is already a saved search with that name.') : '';
+  }
+
   /** A filter in words, e.g. "Age is more than 18" or "Birthday is in the next 2 weeks". */
   function describe(f, def, show) {
     if (!def) return '';
@@ -270,6 +325,6 @@ var PeopleSearch = (function () {
   }
 
   return { words: words, alts: alts, found: found, OPS: OPS, UNITS: UNITS, MONTHS: MONTHS, opsFor: opsFor, opLabel: opLabel, valueKind: valueKind, test: test, parseLogic: parseLogic,
-    incomplete: incomplete, run: run, describe: describe, compare: compare, md: md };
+    incomplete: incomplete, run: run, SAVED_MAX: SAVED_MAX, NAME_MAX: NAME_MAX, tidy: tidy, cantRun: cantRun, cantSave: cantSave, cleanName: cleanName, nameProblem: nameProblem, describe: describe, compare: compare, md: md };
 })();
 if (typeof module !== 'undefined') module.exports = PeopleSearch;

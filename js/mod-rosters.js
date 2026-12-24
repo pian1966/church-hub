@@ -1236,18 +1236,49 @@
     state.pin = ym; state.hidden = [];
     if (sv) gridFrom(sv.id);
   }
+  /** Who will hear what, one line for each change. One person at two services on a day: each line says the time. */
+  function lateLines(q) {
+    return q.map(function (x) {
+      var po = pos(x.a.positionId), sv = S.get('services', x.a.serviceId);
+      var twice = sv && q.some(function (y) { return y.date === x.date && y.a.personId === x.a.personId && y.a.serviceId !== x.a.serviceId; });
+      return '<li>' + esc(lateName(x)) + ' – ' + (x.kind === 'off' ? T('no longer needed for') : T('asked to serve:')) + ' ' + esc((po ? po.name : '') + (x.date ? ' · ' + H.fmt(x.date) : '') + (twice ? ', ' + sv.time : '')) + '</li>';
+    }).join('');
+  }
+  function lateCant(q) {
+    var n = q.map(function (x) { return x.a.personId; }).filter(function (id, i, l) { return l.indexOf(id) === i && person(id) && !signsIn(id); }).length;
+    return n ? '<p class="small">' + esc(TN('{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', '{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', n)) + '</p>' : '';
+  }
+  function peopleIn(q) { return q.map(function (x) { return x.a.personId; }).filter(function (id, i, l) { return l.indexOf(id) === i; }).length; }
+  /** Don’t tell them says who will not be told before it does it – except for one or two small corrections, where nobody was newly
+   *  asked and nobody who had said yes was taken off. Returns false when one tap is enough. */
+  function quietAsk(ym) {
+    var q = lateShown().filter(function (x) { return x.month === ym; });
+    var asked = q.filter(function (x) { return x.kind === 'ask'; }), yes = q.filter(function (x) { return x.kind === 'off' && x.a.status === 'accepted'; });
+    if (q.length <= 2 && !asked.length && !yes.length) return false;
+    var said = [];
+    if (asked.length) said.push(TN('{n} person was asked to serve.', '{n} people were asked to serve.', peopleIn(asked)));
+    if (yes.length) said.push(TN('{n} person was taken off after saying yes.', '{n} people were taken off after saying yes.', peopleIn(yes)));
+    var title = TN('Don’t tell {n} person?', 'Don’t tell {n} people?', peopleIn(q));
+    H.modal(H.dialogHead(title, monthName(ym)) + '<div class="dlg-body"><div class="gl-sec"><ul>' + lateLines(q) + '</ul></div>' + lateCant(q) +
+      (said.length ? '<div class="note warn"><span>' + esc(said.concat(T('They will not hear about it.')).join(' ')) + '</span></div>' : '') +
+      '<p>' + esc(q.some(function (x) { return x.kind === 'off'; }) ? T('Your changes stay and show in the app, but these people get no message.')
+        : T('They stay on the roster and can see it in the app, but get no message.')) + '</p>' +
+      '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn" data-act="rosters:quietgo" data-m="' + esc(ym) + '">' + T('Don’t tell them') +
+      '</button><button class="btn primary" data-act="rosters:sendupdates" data-m="' + esc(ym) + '">' + T('Send updates instead') + '</button></div>', title);
+    fromTop();
+    return true;
+  }
+  /** Forget what is waiting for this month, so that nobody is told. */
+  function quietDrop(ym) {
+    lateDrop(lateList().filter(function (q) { return q.month === ym && (manager() || H.can('rosters.leaderEdit', lateTeam(q.a), ym)); }).map(function (q) { return q.id; }));
+    H.closeModal(); H.render(); H.toast(T('Nobody was told'));
+  }
   /** Changes made after publishing, a bar for each month that has some: exactly who will be told, and two choices. */
   function lateBar() {
     var shown = lateShown();
     return shown.map(function (q) { return q.month; }).filter(function (m, i, l) { return l.indexOf(m) === i; }).sort().map(function (ym) {
       var q = shown.filter(function (x) { return x.month === ym; });
-      var lines = q.map(function (x) {
-        var po = pos(x.a.positionId);
-        return '<li>' + esc(lateName(x)) + ' – ' + (x.kind === 'off' ? T('no longer needed for') : T('asked to serve:')) + ' ' + esc((po ? po.name : '') + (x.date ? ' · ' + H.fmt(x.date) : '')) + '</li>';
-      }).join('');
-      var cant = q.map(function (x) { return x.a.personId; }).filter(function (id, i, l) { return l.indexOf(id) === i && person(id) && !signsIn(id); }).length;
-      return '<div class="note info ro-late" data-m="' + esc(ym) + '"><b>' + esc(monthName(ym)) + ' · ' + TN('{n} change since publishing', '{n} changes since publishing', q.length) + '</b> ' + T('Nobody has been told yet. These people will hear from you:') + '<ul>' + lines + '</ul>' +
-        (cant ? '<p class="small">' + esc(TN('{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', '{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', cant)) + '</p>' : '') +
+      return '<div class="note info ro-late" data-m="' + esc(ym) + '"><b>' + esc(monthName(ym)) + ' · ' + TN('{n} change since publishing', '{n} changes since publishing', q.length) + '</b> ' + T('Nobody has been told yet. These people will hear from you:') + '<ul>' + lateLines(q) + '</ul>' + lateCant(q) +
         '<p class="small">' + (S.rosterLateKept() ? T('These changes are waiting on this device.') : T('This is a shared or public computer, so choose before you close this page.')) + '</p>' +
         '<div class="btns"><button class="btn primary small" data-act="rosters:sendupdates" data-m="' + esc(ym) + '">' + T('Send updates') + '</button><button class="btn small" data-act="rosters:keepquiet" data-m="' + esc(ym) + '">' + T('Don’t tell them') + '</button></div></div>';
     }).join('');
@@ -3167,11 +3198,8 @@
         }, function (e) { el.disabled = false; refusedToast(e); });
       },
       sendupdates: function (el) { lateSend(el.dataset.m); },
-      keepquiet: function (el) {
-        var ym = el.dataset.m;
-        lateDrop(lateList().filter(function (q) { return q.month === ym && (manager() || H.can('rosters.leaderEdit', lateTeam(q.a), ym)); }).map(function (q) { return q.id; }));
-        H.closeModal(); H.render(); H.toast(T('Nobody was told'));
-      },
+      keepquiet: function (el) { if (!quietAsk(el.dataset.m)) quietDrop(el.dataset.m); },
+      quietgo: function (el) { quietDrop(el.dataset.m); },
       /** Everything in the preview, also what is off the screen. A whole month is well over a hundred places: the app says it is saving and to
        *  keep the page open, as each place is a save of its own. The page isn't redrawn while a window is open or the cursor is in a box, so
        *  someone else may have published these dates unseen: then the first tap only shows the warning, also when only a further month

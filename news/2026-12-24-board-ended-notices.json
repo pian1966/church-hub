@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "everyone"
+  ],
+  "not": [
+    "attendee"
+  ],
+  "app": "board",
+  "btn": [
+    "My notices",
+    "Put it up again",
+    "Take it down after"
+  ],
+  "text": {
+    "en": "When your notice has ended, you are now told. Open it under My notices and tap Put it up again. For an event, choose its day under Take it down after.",
+    "af": "Wanneer jou kennisgewing verval het, word jy nou laat weet. Maak dit oop onder My kennisgewings en tik Sit dit weer op. Vir ’n geleentheid, kies die dag onder Haal dit af ná.",
+    "zu": "Uma isaziso sakho siphelelwe yisikhathi, manje uyaziswa. Sivule ngaphansi kokuthi Izaziso zami bese uthepha Kufake futhi. Uma kungumcimbi, khetha usuku lwawo ngaphansi kokuthi Usuku lokugcina sisebhodini.",
+    "xh": "Xa isaziso sakho siphelelwe lixesha, ngoku uyaziswa. Sivule phantsi kwe-Izaziso zam uze ucofe Kubeke kwakhona. Ukuba ngumsitho, khetha usuku lwawo phantsi kwe-Usuku lokugqibela sisebhodini.",
+    "st": "Ha tsebiso ya hao e fedile, jwale o a tsebiswa. E bule tlasa Ditsebiso tsa ka mme o tobetse E kenye hape. Bakeng sa ketsahalo, kgetha letsatsi la yona tlasa E theole ka mora."
+  }
+}

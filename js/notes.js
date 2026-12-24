@@ -30,6 +30,9 @@
  *     (id sw_<group>_<reader>); for the church office, someone named who can't be told in the app (swo_<group>_<person>_<reader>), and that
  *     a private request waits, naming nobody (ap_<reader>). None is made while TOGETHER_LIVE is false: step S4 switches it on with the
  *     screens, so no note points to a button that isn't there. Never stored;
+ *   - a notice on the Community board or a listing in the Marketplace that has ended (js/community.js): for its poster only, for 14 days or
+ *     until it is put up again or taken down. js/community-ui.js hands over the reader's own ones (provide), and nothing while the part is off.
+ *     Id ce_<part>_<notice>_<when it ended>_<reader>, so ending a second time makes a new note. Never stored;
  * Nothing is worked out for a record the phone does not hold, so nobody sees a note about a record they may not see.
  * Read or not, and hidden, are kept on the device by Store (js/store.js workedOut); a worked-out note cannot be deleted.
  * POPIA: nothing new is kept anywhere – these notes are made from records the reader may already see.
@@ -41,6 +44,7 @@ var Notes = (function () {
   function R() { return lib('Remind', './remind.js'); }
   function E() { return lib('Events', './events.js'); }
   function P() { return lib('Petty', './petty.js'); }
+  function C() { return lib('Community', './community.js'); }
   function M() { return lib('Msg', './messages.js'); }
   function fill(s, v) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return v && v[k] !== undefined ? v[k] : m; }); }
   function byId(list) { var m = {}; (list || []).forEach(function (x) { if (x && x.id) m[x.id] = x; }); return m; }
@@ -164,6 +168,22 @@ var Notes = (function () {
     return [local({ id: leaveCheckId(d.day, d.me), kind: 'direct', groupId: '', audience: '', about: 'leaveCheck', aboutId: d.day, title: T('Leave Manager check'),
       body: TN('{n} leave booking doesn’t match between Leave Manager and Church & Trellis', '{n} leave bookings don’t match between Leave Manager and Church & Trellis', d.n, { n: d.n }),
       fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, Date.parse(d.at || '') || now)];
+  }
+  /* ---------- a notice or a listing that has ended (Community board, Marketplace) ---------- */
+  function endedId(part, x, me) { return 'ce_' + part + '_' + x.id + '_' + (+x.endsAt || 0) + '_' + me; }
+  /** d = { me, board, market (the notices and listings on this phone; only the reader's own count), T, fmtDate: fn(ms) → a date in words }.
+   *  One note each, dated when it ended, for 14 days (Community.TOLD). */
+  function ended(d, now) {
+    var Cm = C(), T = d.T || fill, day = d.fmtDate || function (ms) { return new Date(ms).toISOString().slice(0, 10); }; if (!d.me) return [];
+    var make = function (part) {
+      return Cm.endedLately(d[part], { id: d.me }, now).map(function (x) {
+        var v = { title: x.title, date: day(Cm.goneAt(x)) };
+        return local({ id: endedId(part, x, d.me), kind: 'direct', groupId: '', audience: '', about: part + 'Ended', aboutId: x.id, title: part === 'market' ? T('Your listing has ended') : T('Your notice has ended'),
+          body: part === 'market' ? T('“{title}” is no longer in the Marketplace. You can put it up again under My listings. It will be deleted on {date}.', v) : T('“{title}” is no longer on the Community board. You can put it up again under My notices. It will be deleted on {date}.', v),
+          fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, +x.endsAt);
+      });
+    };
+    return make('board').concat(make('market'));
   }
   /* ---------- answers to prayer (June and December) ---------- */
   function cardReviewId(round, me) { return 'pc_review_' + digits(round) + '_' + me; }
@@ -326,6 +346,7 @@ var Notes = (function () {
     take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(unmatched, d.unmatched); take(petty, d.petty); take(together, d.together); take(cantTell, d.together); take(apartAsks, d.together); take(cardReview, d.cardReview);
     var ov = d.over !== undefined ? d.over : providers.over ? providers.over(d, t) : null; take(over, ov);
     var lc = d.leaveCheck !== undefined ? d.leaveCheck : providers.leaveCheck ? providers.leaveCheck(d, t) : null; take(leaveCheck, lc);
+    var en = d.ended !== undefined ? d.ended : providers.ended ? providers.ended(d, t) : null; take(ended, en);
     var seen = {}; out = out.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; });
     return { notes: out, lowSince: low };
   }
@@ -356,6 +377,6 @@ var Notes = (function () {
   }
 
   return { TOGETHER_LIVE: true, together: together, togetherId: togetherId, cantTell: cantTell, cantTellId: cantTellId, apartAsks: apartAsks, apartAskId: apartAskId,
-    SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, cardReview: cardReview, cardReviewId: cardReviewId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
+    SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, ended: ended, endedId: endedId, cardReview: cardReview, cardReviewId: cardReviewId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

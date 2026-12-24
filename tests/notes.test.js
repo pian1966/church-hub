@@ -175,6 +175,25 @@ console.log('The Leave Manager check (Administrators and the Rector)');
   ok(N.work({}, Date.now()).notes.map(m => m.about).join() === 'leaveCheck' && N.work({ leaveCheck: null }, Date.now()).notes.length === 0, 'the Leave screen supplies it (Notes.provide)');
 }
 
+console.log('A notice or a listing that has ended (its poster only)');
+{
+  const DAY = 864e5, NOW = Date.parse('2027-03-10T10:00:00Z'), end = NOW - DAY;
+  const x = o => Object.assign({ id: 'b1', title: 'I need a plumber', personId: 'p14', status: 'live', renews: 0, endsAt: end }, o), d = o => Object.assign({ me: 'p14', board: [x()], market: [] }, o);
+  const n = N.ended(d(), NOW);
+  ok(n.length === 1 && n[0].id === 'ce_board_b1_' + end + '_p14' && n[0].id === N.endedId('board', x(), 'p14') && n[0].local === true && n[0].about === 'boardEnded' && n[0].aboutId === 'b1' && n[0].to.join() === 'p14' && n[0].fromId === 'robot' && n[0].createdAt === '2027-03-09 10:00', 'one note for the poster, from Church & Trellis, dated when it ended');
+  ok(n[0].title === 'Your notice has ended' && n[0].body === '“I need a plumber” is no longer on the Community board. You can put it up again under My notices. It will be deleted on 2027-04-08.', '…what it was, where to put it up again, and when it is deleted');
+  const l = N.ended(d({ board: [], market: [x({ id: 'm1', title: 'Pram' })] }), NOW);
+  ok(l.length === 1 && l[0].title === 'Your listing has ended' && l[0].about === 'marketEnded' && /“Pram” is no longer in the Marketplace.*under My listings/.test(l[0].body), 'a listing: the same, in its own words');
+  ok(!N.ended(d({ me: 'p15' }), NOW).length && !N.ended(d({ me: '' }), NOW).length, 'nobody else gets it');
+  ok(N.ended(d(), end + 13.9 * DAY).length === 1 && !N.ended(d(), end + 14 * DAY).length, 'for 14 days');
+  ok(!N.ended(d({ board: [x({ endsAt: NOW + 30 * DAY, renews: 1 })] }), NOW).length && !N.ended(d({ board: [x({ status: 'waiting' })] }), NOW).length && !N.ended(d({ board: [] }), NOW).length, 'put up again, sent to the keepers or taken down: no note');
+  const later = NOW + 32 * DAY, two = N.ended(d({ board: [x({ endsAt: NOW + 30 * DAY, renews: 1 })] }), later);
+  ok(two.length === 1 && two[0].id !== n[0].id, 'ending a second time makes a new note');
+  N.provide('ended', () => d());
+  ok(N.work({ over: null, leaveCheck: null }, NOW).notes.map(m => m.about).join() === 'boardEnded' && !N.work({ over: null, leaveCheck: null, ended: null }, NOW).notes.length, 'the board’s screens supply it (Notes.provide)');
+  N.provide('ended', () => null);
+}
+
 console.log('Answers to prayer: June and December');
 {
   const NOW = Date.parse('2027-06-10T10:00:00Z'), d = { me: 'p01', round: '2027-06' }, n = N.cardReview(d, NOW);

@@ -81,6 +81,8 @@
 .cm-err { color: var(--bad); font-weight: 600; min-height: 1em; margin: 6px 0 0; }
 .cm-down { color: var(--bad); }
 .cm-keeper-note { margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); }
+.mk-card .cm-ribbon.over, .mk-open .cm-ribbon.over { background: var(--surface-2); color: var(--ink); }
+.cm-ended { margin: 14px 0 0; color: var(--muted); }
 .cm-h2 { font-size: 18px; margin: 22px 0 10px; } .cm-h2:first-child { margin-top: 0; }
 .cm-q { display: flex; gap: 14px; align-items: flex-start; padding: 14px; margin-bottom: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); animation: cmin .3s ease both; }
 .cm-q[data-reported] { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }

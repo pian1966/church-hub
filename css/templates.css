@@ -13,3 +13,9 @@
 #print-only.letters .rn-letter { padding: 14mm 14mm 0; font-size: 12pt; line-height: 1.5; break-after: page; page-break-after: always; overflow-wrap: anywhere; }
 #print-only.letters .rn-letter:last-child { break-after: auto; page-break-after: auto; }
 #print-only.letters .rn-from { text-align: right; } #print-only.letters h1 { font-size: 15pt; }
+/* Membership renewal at phone width, in every language: its buttons wrap rather than push the card wider, and in the office's
+   list the button goes under a name that would otherwise be squeezed. */
+.btn[data-act^="people:rn"] { white-space: normal; max-width: 100%; text-align: center; padding-top: 6px; padding-bottom: 6px; }
+#rn-list .item { flex-wrap: wrap; }
+#rn-list .item .grow { flex: 1 1 170px; }
+#rn-list .item .btn { margin-left: auto; }

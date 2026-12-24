@@ -426,9 +426,14 @@ module.exports = async function (ctx) {
   await s.go('me'); await s.page.waitForSelector('#me-renew', { timeout: 5000 }).catch(() => {});
   t2 = (await s.page.textContent('#me-renew').catch(() => '')) || '';
   check(/Renew your membership for 2027/.test(t2) && await s.page.isVisible('#me-renew a[href="#/people/p/p14"]'), 'a Church Partner’s Me page: “Renew your membership for 2027”, with a link to My details');
-  for (const lang of ['en', 'af', 'st']) {
+  const cardFits = async () => await fits() && await s.page.evaluate(() => { const b = document.querySelector('#me-renew').getBoundingClientRect(); return [...document.querySelectorAll('#me-renew *')].every(e => e.getBoundingClientRect().right <= b.right + 1); });
+  const wider = await s.page.addStyleTag({ content: '/* none yet */' });   // other computers' letters are wider than these: the card must hold with those too
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
     await s.page.evaluate(l => { I18n.set(l); }, lang); await s.go('home'); await s.go('me'); await s.page.waitForSelector('#me-renew');
-    check(await fits() && await s.page.evaluate(() => { const b = document.querySelector('#me-renew').getBoundingClientRect(); return [...document.querySelectorAll('#me-renew *')].every(e => e.getBoundingClientRect().right <= b.right + 1); }), 'the card fits a phone (390px, ' + lang + ')');
+    check(await cardFits(), 'the card fits a phone (390px, ' + lang + ')');
+    await wider.evaluate(e => { e.textContent = 'body * { letter-spacing: .07em !important }'; });
+    check(await cardFits(), '… and with room to spare for wider letters (' + lang + ')');
+    await wider.evaluate(e => { e.textContent = ''; });
   }
   await s.page.evaluate(() => { I18n.set('en'); }); await s.go('home'); await s.go('me'); await s.page.waitForSelector('#me-renew');
   await s.page.click('[data-act="people:rnyes"]'); await s.settle(); docs = await s.docsNow();
@@ -480,9 +485,9 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="people:advrun"]'); await s.page.waitForSelector('.adv-sel', { timeout: 5000 }).catch(() => {});
   check(await s.page.$$eval('.adv-sel', (x, w) => x.map(e => e.value).sort().join() === ['p14', w].sort().join(), who), 'Advanced search finds both by “Partnership last updated”');
   await s.page.setViewportSize({ width: 390, height: 844 });
-  for (const lang of ['en', 'zu', 'xh']) {
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
     await s.page.evaluate(l => { I18n.set(l); }, lang); await s.go('home'); await s.go('people/renewal'); await s.page.waitForSelector('#rn-tabs');
-    check(await fits(), 'the office’s page fits a phone (390px, ' + lang + ')');
+    check(await fits() && await s.page.$$eval('#rn-list .item .grow', x => x.length > 0 && x.every(e => e.getBoundingClientRect().width >= 150)), 'the office’s page fits a phone, with room for the names (390px, ' + lang + ')');
   }
   await s.page.evaluate(() => { I18n.set('en'); });
   check((await s.denied()).length === 0, 'nothing refused by the security rules');

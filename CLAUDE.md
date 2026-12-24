@@ -106,7 +106,7 @@ A session should say which tier it is running at, and stop and ask if the task's
 - New features are modules (`js/mod-*.js`) registered with `Hub.register`; a big module can be split like People
   (`js/people/*.js` share helpers through `PeopleParts`; add a new file to `index.html` before `js/mod-people.js`).
   Data goes through `Store` only, never localStorage directly.
-- Rules files (`roster`, `leave-import`, `elvanto-import`, `elvanto-sync`, `households`, `people-search`, `duplicates`, `countries`,
+- Rules files (`order`, `roster`, `leave-import`, `elvanto-import`, `elvanto-sync`, `households`, `people-search`, `duplicates`, `countries`,
   `privacy-law`, `wording`, `serving`, `roster-pdf`, `remind`, `care`, `messages`, `access`, `badges`, `leaders`, `archive`, `library`, `community`, `studies`, `events`, `name-list`, `sesotho`, `tips`, `coffee`, `church`, `celebrate`, `health`, `usage`, `history`, `petty`, `petty-report`, `offline`, `biolock`, `visits`, `notes`, `leave-check`, `getting-started`, `chordpro`, `office/office-rules.js`, `office/circle-rules.js`, and `site/setup-kit.js`) stay pure and tested: run their `node tests/<name>.test.js` before committing.
   Test data is made up (`tests/fixtures`); never add a real export to the repository.
 - Advanced search only offers fields a role may see – never medical/pastoral notes or collection restrictions.

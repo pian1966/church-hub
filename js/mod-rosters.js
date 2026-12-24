@@ -1233,7 +1233,8 @@
       (H.can('rosters.publish') ? setupLink('type="button" data-act="rosters:rhythm"', 'button', T('How often rosters are made'), T('How long each roster is, when it is due, and when leaders are reminded.'), T(every[1])) : '') +
       whoCard() +
       (mgr ? setupLink('href="#/rosters/together"', 'a', T('Serving together'), T('Families and friends who serve at the same service, and people kept apart.')) : '') +
-      ConflictsUI.panel() + prepareCard() + '</div>';
+      ConflictsUI.panel() + prepareCard() +
+      (mgr && !GettingStarted.show(GettingStartedCard.data()) ? setupLink('href="#/rosters/make"', 'a', T('Make a roster'), T('The seven steps from an empty church to a published roster.')) : '') + '</div>';
     // Came from a department's card: its row is brought into view
     if (deptId) setTimeout(function () { var row = [].filter.call(document.querySelectorAll('.setup-dept'), function (x) { return x.dataset.dept === deptId; })[0]; if (row) row.scrollIntoView({ block: 'center' }); }, 0);
     return html;
@@ -1376,6 +1377,211 @@
     fromTop();
   }
 
+  /* ---------- Make a roster (#/rosters/make; step 9): the seven steps of js/getting-started.js on one page. A checklist, not a wizard:
+   * each step opens the screen or window that already does it, and no rule of the roster is worked out here. ---------- */
+  var mk = { open: {}, pick: '' };   // which steps the person opened or closed (until they leave the page); the department being asked
+  if (typeof document !== 'undefined') document.addEventListener('click', function (ev) {
+    var s = ev.target.closest && ev.target.closest('details.mk-d > summary'); if (s) mk.open[s.parentNode.dataset.mk] = !s.parentNode.open;
+  });
+  /** Months that are being made (a draft, or ready) and have a service still to come, the first first. (A roster can open itself
+   *  before its service dates are added: there is nothing to fill in it yet.) */
+  function openDrafts() {
+    var has = {}; upcoming().forEach(function (s) { has[R.monthOf(s.date)] = true; });
+    return periods().filter(function (p) { return has[p.id] && (p.state === 'draft' || p.state === 'ready'); }).map(function (p) { return p.id; }).sort();
+  }
+  /** The rosters that could be started as a draft: the first two with a coming service, no record and nothing already out.
+   *  Each is the months of one roster, from this month on. */
+  function startChoices() {
+    var now = R.monthOf(H.today()), out = [], seen = {};
+    upcoming().forEach(function (s) {
+      var ym = R.monthOf(s.date); if (out.length > 1 || seen[ym] || periodOf(ym) || isOut(ym)) return;
+      var months = openTogether(ym).filter(function (m) { return m >= now; });
+      months.forEach(function (m) { seen[m] = true; });
+      out.push(months);
+    });
+    return out;
+  }
+  /** The roster days away are asked about (the one being made, or else the next to be due): RosterCore.dueFor, from today on. */
+  function askDue() {
+    var ym = openDrafts()[0] || (startChoices()[0] || [])[0], d = ym ? R.dueFor(config(), ym) : R.nextDue(config(), H.today());
+    return d && d.to >= H.today() ? Object.assign({}, d, { from: d.from < H.today() ? H.today() : d.from }) : null;
+  }
+  function deptPositions(t) { return S.find('positions', function (p) { return p.teamId === t.id; }); }
+  function hasPositions() { return teams().some(function (t) { return deptPositions(t).length; }); }
+  function officeDepts() { return teams().filter(function (t) { return R.asksAway(t) === 'office' && deptPositions(t).length; }); }
+  /** Who would be asked: '' = the departments the office rosters (as Store.awayAskWho), else everyone in one department. */
+  function mkWho(teamId, day) {
+    // One department, whoever rosters it: the office's own list of who to ask, taken for that department only
+    var ids = teamId ? R.askForOffice({ teams: [Object.assign({}, team(teamId), { rosteredBy: 'office' })], people: S.list('people'), positions: S.list('positions'), skills: S.list('skills') }, S.myIds(), day)
+      : S.awayAskWho('', day);
+    return { use: ids.filter(signsIn), missed: ids.filter(function (id) { return !signsIn(id); }) };
+  }
+  /** Open asks about any of these dates. */
+  function mkAsks(due) { return S.find('awayAsks', function (q) { return askOpen(q) && q.from <= due.to && q.to >= due.from; }); }
+  /** Those that have already reached this target: the office's own ask, or (one department) that department's leader's, or an ask of everyone. */
+  function mkAsked(teamId, due, use) {
+    return mkAsks(due).filter(function (q) {
+      if (!teamId) return !q.teamId;
+      return q.teamId === teamId || (!q.teamId && use.length > 0 && use.every(function (id) { return (q.people || []).indexOf(id) >= 0; }));
+    });
+  }
+  function mkAskLine(q) {
+    var c = R.askCount(q), name = q.fromName || T('The church office'), dept = q.teamId ? (team(q.teamId) || {}).name || '' : '';
+    return '<li class="mk-row" data-ask="' + esc(q.id) + '"><span class="grow"><b>' + esc(dept ? T('{name} has asked {department}', { name: name, department: dept }) : T('{name} has asked about days away', { name: name })) + '</b>' +
+      '<small>' + esc(askDates(q) + ' · ' + T('{n} of {all} answered', { n: c.answered, all: c.asked })) + '</small></span>' +
+      (c.waiting.length ? '<button type="button" class="btn small" data-act="rosters:awayremind" data-id="' + esc(q.id) + '">' + T('Remind the others') + '</button>' : '') + '</li>';
+  }
+  /** Before sending: who will be asked, how it arrives, the date replies are needed by, and whether a leader has already asked. */
+  function mkAskDialog(teamId, choose) {
+    var due = askDue(); if (!due) return;
+    var t = teamId ? team(teamId) : null, ready = !choose || !!t, w = ready ? mkWho(teamId, due.to) : { use: [], missed: [] };
+    var asked = ready ? mkAsked(teamId, due, w.use) : [], months = blockName(due.months), date = H.fmt(due.due, true);
+    var names = function (ids) { return ids.map(function (id) { return esc(H.name(person(id))); }).sort().join(', '); };
+    var fact = function (k, title, body) { return '<div class="mk-fact" data-fact="' + k + '"><dt>' + esc(title) + '</dt><dd>' + body + '</dd></div>'; };
+    var chips = !choose ? '' : '<div class="pchips" role="group" aria-label="' + esc(T('One department')) + '">' + teams().filter(function (x) { return deptPositions(x).length; }).map(function (x) {
+      return '<button type="button" class="pchip' + (x.id === teamId ? ' on' : '') + '" aria-pressed="' + (x.id === teamId) + '" data-act="rosters:mkaskdept" data-t="' + esc(x.id) + '">' + esc(x.name) + '</button>';
+    }).join('') + '</div>';
+    var facts = '';
+    if (ready) {
+      var deptNames = (t ? [t] : officeDepts()).map(function (x) { return x.name; }).join(', ');
+      // For every department: what the leaders of the others have asked already. For one: whether anything has reached it.
+      var leaders = teamId ? asked : mkAsks(due).filter(function (q) { return !!q.teamId; });
+      facts = '<dl class="mk-facts">' +
+        fact('who', T('Who will be asked'), (w.use.length ? esc(TN('{n} volunteer serving in {departments}', '{n} volunteers serving in {departments}', w.use.length, { departments: deptNames })) +
+          '<details class="pos-names"><summary>' + T('Who are they?') + '</summary><p class="small">' + names(w.use) + '</p></details>' : esc(T('Nobody serving there can sign in to Church & Trellis yet.'))) +
+          (w.missed.length ? '<p class="small">' + esc(TN('{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', '{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', w.missed.length)) + ': ' + names(w.missed) + '</p>' : '')) +
+        fact('how', T('How it arrives'), esc(T('A message in Messages in Church & Trellis. They add days away under Me → Serving, or tap “I’m free”.'))) +
+        fact('by', T('Reply by'), esc(due.due < H.today() ? T('The roster for {months} was due on {date}. It’s not too late to ask.', { months: months, date: date })
+          : T('The roster for {months} is due on {date}. The church office needs replies by then.', { months: months, date: date }))) +
+        fact('asked', T('Has a leader already asked?'), leaders.length ? '<ul class="mk-rows">' + leaders.map(mkAskLine).join('') + '</ul>' : esc(T('No.'))) +
+        '</dl>' + (!teamId && asked.length ? '<p class="note info">' + esc(T('The church office has already asked about these dates.')) + '</p><ul class="mk-rows">' + asked.map(mkAskLine).join('') + '</ul>' : '');
+    } else facts = '<p class="hint">' + T('Choose a department.') + '</p>';
+    var go = ready && w.use.length && !asked.length;
+    H.modal(H.dialogHead(T('Ask who’s away'), months) + '<div class="dlg-body mk-ask">' + chips + facts + '</div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + (go ? T('Cancel') : T('Close')) + '</button>' + (go ? '<button class="btn primary" data-act="rosters:mkaskgo" data-t="' + esc(teamId) + '">' + T('Ask them') + '</button>' : '') + '</div>', T('Ask who’s away'));
+  }
+
+  function mkLink(to, text, primary) { return '<a class="btn' + (primary ? ' primary' : '') + ' small" href="#/' + to + '">' + text + '</a>'; }
+  function mkGo(html) { return '<div class="btns mk-go">' + html + '</div>'; }
+  function mkP(text, cls) { return '<p' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</p>'; }
+  /** What is inside each step, by its id in js/getting-started.js. */
+  var MK_BODY = {
+    prepare: function () {
+      return mkGo('<button type="button" class="btn primary small" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button>');
+    },
+    services: function () {
+      var soon = upcoming(), s = soon[0];
+      if (!s) return mkP(T('No service dates yet.')) + mkP(T('Each service has a name, a day, a time and a venue.'), 'hint') +
+        mkGo('<button type="button" class="btn primary small" data-act="rosters:adddates">' + T('Add services') + '</button>' + mkLink('rosters/dates', T('Service dates')));
+      return mkP(esc(TN('{n} service coming', '{n} services coming', soon.length))) +
+        mkP(esc([H.fmt(s.date, true), s.time, s.name, s.venue && s.name.indexOf(s.venue) < 0 ? s.venue : ''].filter(Boolean).join(' · ')), 'muted small') + mkGo(mkLink('rosters/dates', T('Service dates')));
+    },
+    departments: function () {
+      var tl = teams();
+      if (!tl.length) return mkP(T('No departments yet.')) + mkGo('<button type="button" class="btn primary small" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button>' +
+        '<button type="button" class="btn small" data-act="rosters:newteam">' + T('Add the first department') + '</button>');
+      return tl.map(function (t) {
+        var ps = deptPositions(t);
+        return '<div class="mk-dept" data-dept="' + esc(t.id) + '"><h3>' + esc(t.name) + '</h3>' + (ps.length ? '<ul class="mk-rows">' + ps.map(function (p) {
+          var open = !Serving.needsCheck(p) && Serving.joinMode(p) === 'open';
+          return '<li class="mk-row"><span class="grow"><button type="button" class="link mk-pos" data-act="rosters:posset" data-p="' + esc(p.id) + '">' + esc(p.name) + '</button></span><span class="tag grey">' + (open ? T('Anyone can join') : T('They ask first')) + '</span></li>';
+        }).join('') + '</ul>' : '<button type="button" class="btn small" data-act="rosters:newpos" data-t="' + esc(t.id) + '">' + T('Add the first position') + '</button>') + '</div>';
+      }).join('') + mkP(T('To change how people join, tap a position, then <b>How people join</b>. Until you change it, they ask first.'), 'hint') + mkGo(mkLink('rosters/teams', T('People and positions'), true));
+    },
+    people: function () {
+      if (!hasPositions()) return mkP(T('Add departments and positions first.')) + mkGo(mkLink('rosters/teams', T('People and positions')));
+      var skills = S.list('skills'), missed = {};
+      var html = teams().map(function (t) {
+        var ps = deptPositions(t); if (!ps.length) return '';
+        return '<div class="mk-dept" data-dept="' + esc(t.id) + '"><h3>' + esc(t.name) + '</h3>' + ps.map(function (p) {
+          var ks = skills.filter(function (k) { var pp = person(k.personId); return k.positionId === p.id && !!pp && pp.active !== false; }).sort(function (a, b) { return byName(person(a.personId), person(b.personId)); });
+          return '<div class="mk-people" data-p="' + esc(p.id) + '"><div class="mk-row"><span class="grow"><b>' + esc(p.name) + '</b>' + (ks.length ? '' : '<small>' + T('No one yet.') + '</small>') + '</span>' +
+            '<button type="button" class="btn small" data-act="rosters:addmember" data-p="' + esc(p.id) + '" aria-label="' + esc(T('Add to {position}', { position: p.name })) + '">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div>' +
+            (ks.length ? '<details class="pos-names" data-p="' + esc(p.id) + '"' + (openPos[p.id] ? ' open' : '') + '><summary>' + esc(TN('{n} person', '{n} people', ks.length)) + '</summary><ul class="mk-rows">' + ks.map(function (k) {
+              var name = H.name(person(k.personId)), out = !signsIn(k.personId);
+              if (out) missed[k.personId] = name;
+              var chip = function (on, pressed, label) { return '<button type="button" class="pchip' + (pressed ? ' on' : '') + '" aria-pressed="' + pressed + '" data-act="rosters:mklearn" data-p="' + esc(p.id) + '" data-person="' + esc(k.personId) + '" data-on="' + on + '">' + label + '</button>'; };
+              return '<li class="mk-row mk-person" data-person="' + esc(k.personId) + '"><span class="grow">' + esc(name) + (out ? '<small>' + T('Can’t sign in yet') + '</small>' : '') + '</span>' +
+                '<span class="pchips" role="group" aria-label="' + esc(name + ' · ' + p.name) + '">' + chip('1', !!k.trainee, T('Still learning')) + chip('', !k.trainee, T('Signed off')) + '</span></li>';
+            }).join('') + '</ul></details>' : '') + '</div>';
+        }).join('') + '</div>';
+      }).join('');
+      var cant = Object.keys(missed).map(function (id) { return esc(missed[id]); }).sort();
+      return html + mkP(T('Someone still learning never fills a place: they go as an extra, beside someone who is signed off.'), 'hint') +
+        (cant.length ? '<div class="mk-cant">' + mkP(esc(TN('{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', '{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', cant.length))) +
+          '<details class="pos-names"><summary>' + T('Who are they?') + '</summary><p class="small">' + cant.join(', ') + '</p></details></div>' : '') +
+        mkGo(mkLink('rosters/teams', T('People and positions'), true));
+    },
+    who: function () {
+      if (!teams().length) return mkP(T('Add departments and positions first.'));
+      if (!draftsOn()) return mkP(T('While draft rosters are off, the church office makes every roster.')) + mkGo(mkLink('rosters/setup', T('Set up')));
+      return teams().map(function (t) {
+        return '<div class="mk-dept panel" data-dept="' + esc(t.id) + '"><h3>' + esc(t.name) + '</h3>' + teamWho(t) + '</div>';
+      }).join('') + mkGo(mkLink('rosters/setup', T('Set up')));
+    },
+    away: function () {
+      if (!H.isOn('messages')) return mkP(T('Messages are switched off (Settings → Apps), so nobody is told in the app.'));
+      var due = askDue();
+      if (!due || !askWho().use.length) return mkP(T('Add people who can sign in to a position first.'));
+      var asks = mkAsks(due), office = officeDepts().length;
+      return (asks.length ? '<ul class="mk-rows">' + asks.map(mkAskLine).join('') + '</ul>' : '') +
+        '<div class="pchips mk-choices">' + (office ? '<button type="button" class="pchip" data-act="rosters:mkask">' + T('Every department the office rosters') + '</button>' : '') +
+        '<button type="button" class="pchip" data-act="rosters:mkaskone">' + T('One department') + '</button><button type="button" class="pchip" data-act="rosters:mkskip">' + T('Skip for now') + '</button></div>' +
+        (office ? '' : mkP(T('Every department is rostered by its leaders, who can ask their own people.'), 'hint'));
+    },
+    fill: function () {
+      if (!upcoming().length) return mkP(T('Add your service dates first.')) + mkGo(mkLink('rosters/dates', T('Service dates')));
+      if (!draftsOn()) {
+        // A church that rostered before drafts carries on as it was; a new one waits for drafts, so no name shows before it is published
+        return S.list('assignments').length ? mkP(T('Draft rosters aren’t on yet, so volunteers see names as soon as you add them.')) + mkGo(mkLink('rosters', T('Open the roster'), true))
+          : mkP(T('Draft rosters aren’t on yet. An Administrator opening Rosters switches them on; then you can start a draft here.'));
+      }
+      var ym = openDrafts()[0];
+      if (ym) {
+        var month = blockName(openTogether(ym));
+        return mkP(esc(R.periodState(periods(), ym) === 'ready' ? T('{month} is marked ready', { month: month }) : T('{month} is a draft. Volunteers don’t see it.', { month: month }))) +
+          mkP(T('Add names to a month that is a draft. In other months volunteers see them at once.'), 'hint') + mkGo(mkLink('rosters/open/' + ym, T('Open the roster'), true));
+      }
+      var choices = startChoices();
+      if (!choices.length) return mkP(T('The coming months are already published.')) + mkGo(mkLink('rosters', T('Open the roster')));
+      return mkP(T('Start a draft first. In a month that is not a draft, volunteers see names as soon as you add them.')) + mkGo(choices.map(function (m, i) {
+        return '<button type="button" class="btn small' + (i ? '' : ' primary') + '" data-act="rosters:mkstart" data-m="' + m[0] + '">' + esc(T('Start a draft for {month}', { month: blockName(m) })) + '</button>';
+      }).join(''));
+    },
+    publish: function (d) {
+      if (!draftsOn()) return S.list('assignments').length ? mkP(T('While draft rosters are off, volunteers see the roster as you make it.')) + mkGo(mkLink('rosters', T('Open the roster')))
+        : mkP(T('Start a draft and fill it first.'));
+      var ym = openDrafts()[0];
+      if (ym && R.periodState(periods(), ym) === 'ready') return mkP(T('You see who will be told before anything is sent.')) +
+        mkGo('<button type="button" class="btn primary small" data-act="rosters:greenlight" data-m="' + ym + '">' + T('Check and publish') + '</button>');
+      if (ym) return mkP(T('When the names are in, mark it ready. Then check and publish.')) +
+        mkGo('<button type="button" class="btn primary small" data-act="rosters:monthready" data-m="' + ym + '">' + esc(T('Mark {month} ready', { month: blockName(openTogether(ym)) })) + '</button>');
+      if (GettingStarted.released(d)) return mkP(T('Published – volunteers can see it and answer.')) + mkGo(mkLink('rosters', T('Open the roster')));
+      return mkP(T('Start a draft and fill it first.'));
+    }
+  };
+  function renderMake() {
+    var d = GettingStartedCard.data(), G = GettingStarted, rows = G.steps(d), next = G.next(rows), done = G.done(rows);
+    var step = function (s) {
+      var w = GettingStartedCard.words[s.id], isNext = !!next && next.id === s.id, open = mk.open[s.id] === undefined ? isNext : mk.open[s.id];
+      var tags = (isNext ? '<span class="tag">' + T('Next step') + '</span>' : '') + (s.state === 'confirm' ? '<span class="tag warn">' + T('Confirm') + '</span>' : '') +
+        (s.optional ? '<span class="tag grey">' + T('Optional') + '</span>' : '');
+      return '<li class="panel mk-step gs-' + s.state + '" data-step="' + s.id + '"><details class="mk-d" data-mk="' + s.id + '"' + (open ? ' open' : '') + '><summary>' +
+        '<span class="gs-mark" aria-hidden="true">' + (s.state === 'done' ? H.icon(H.ICON.check, 15) : '') + '</span><span class="gs-text"><b>' + esc(T(w[0])) + '</b>' +
+        (s.state === 'done' ? '<span class="sr">' + T('Done') + '</span>' : '') + '<small>' + esc(T(w[1])) + '</small>' + (tags ? '<span class="gs-tags">' + tags + '</span>' : '') +
+        '</span></summary><div class="mk-body">' + MK_BODY[s.id](d) + '</div></details></li>';
+    };
+    var who = [T('Administrator: everything.'), T('Roster coordinator: makes and publishes rosters.'),
+      T('Pastor: the same as a roster coordinator while <b>Manage rosters, teams and services</b> is ticked for Pastors; never sees why someone can’t make it.'),
+      T('Department leader: makes their own department’s roster as a draft and marks it ready; the church office publishes.'), T('Volunteer: joins, answers and gives days away.')];
+    return head(T('Make a roster'), T('From an empty church to a published roster. Come back whenever you like: the ticks show where you are.')) + tabs('make') +
+      '<div class="mk"><div class="gs-head"><span class="gs-count">' + T('{n} of 7 done', { n: done }) + '</span></div><div class="gs-bar" aria-hidden="true"><i style="width:' + Math.round(done / G.TOTAL * 100) + '%"></i></div>' +
+      '<p class="mk-who"><b>' + T('Who does what') + '</b> · ' + who.join(' ') + '</p><ol class="mk-list">' + rows.map(step).join('') + '</ol></div>';
+  }
+
+  /** To the roster grid: drawn again when it is already the page, else gone to (after publishing from Make a roster). */
+  function toRoster() { if (/^#\/rosters$/.test(location.hash)) H.render(); else H.go('rosters'); }
+
   /* ---------- matrix ---------- */
   /** Days away: the way to that page, with how many people are away on any of the dates shown. */
   function awayLink(svcs) {
@@ -1385,6 +1591,9 @@
     return '<a class="ro-chip ro-away" href="#/rosters/away">' + H.icon(CAL_OFF, 16) + T('Days away') + (days.length ? '<span class="muted">· ' + TN('{n} person', '{n} people', n) + '</span>' : '') + '</a>';
   }
   function renderMatrix() {
+    // No service dates, or no positions: an empty grid helps nobody, so the way to Make a roster instead
+    if (!S.list('services').length || !hasPositions()) return head(T('Rosters'), T('Who is serving at each service. Families and friends who asked to serve together are kept together.')) + tabs('') +
+      '<div class="empty mk-empty"><p>' + T('A roster needs service dates and positions first. Make a roster shows what to do, one step at a time.') + '</p><div class="btns"><a class="btn primary" href="#/rosters/make">' + T('Make a roster') + '</a></div></div>';
     var svcs = inView(), ids = svcs.map(function (s) { return s.id; });
     var extra = state.preview ? state.preview.assignments : [];
     var all = S.list('assignments').filter(seeable).concat(extra), away = awayList();
@@ -1398,7 +1607,9 @@
     var html = head(T('Rosters'), T('Who is serving at each service. Families and friends who asked to serve together are kept together.'),
       (state.preview ? '' : '<button class="btn primary" data-act="rosters:autofill">' + H.icon(H.ICON.sparkle, 18) + T('Fill the gaps for me') + '</button>' +
       '<button class="btn ro-print" data-act="rosters:print" title="' + esc(T('Print or download the roster')) + '">' + H.icon(PRINTER, 18) + '<span>' + T('Print') + '</span></button>' +
-      (sum.asks ? '' : H.menu(T('More'), [mi('awayask', CAL_OFF, T('Ask who’s away…'), T('Before you fill the roster'))], 'keep')))) + tabs('');
+      (sum.asks ? '' : H.menu(T('More'), [mi('awayask', CAL_OFF, T('Ask who’s away…'), T('Before you fill the roster'))], 'keep')))) + tabs('') +
+      // Until the church's first roster is published, the steps are one tap away; after that they are under Set up
+      (GettingStarted.show(GettingStartedCard.data()) ? '<p class="mk-link"><a href="#/rosters/make">' + T('Make a roster') + ' ›</a></p>' : '');
     var nav = '<div class="ro-nav" role="group" aria-label="' + esc(T('Go to a date')) + '">' +
       '<button type="button" class="ro-arrow" data-act="rosters:move" data-d="-' + Math.max(1, svcs.length) + '" aria-label="' + esc(T('Earlier services')) + '" title="' + esc(T('Earlier services')) + '">' + H.icon(H.ICON.back, 18) + '</button>' +
       '<label class="ro-date" title="' + esc(T('Go to a date')) + '"><input type="date" id="ro-date" value="' + esc(svcs.length ? svcs[0].date : H.today()) + '" aria-label="' + esc(T('Go to a date')) + '"></label>' +
@@ -2496,7 +2707,7 @@
   var MOD; H.register(MOD = {
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
     signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(remindTick, 15 * 60000); },
-    beforeRender: function () { if (!onPage()) state.others = false; else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
+    beforeRender: function () { if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!onPage()) state.others = false; else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me
     stat: function (u) {
       if (manager()) { var g = nextGaps(); return g ? (g.n ? TN('{n} gap on {date}', '{n} gaps on {date}', g.n, { date: H.fmt(g.s.date) }) : T('All filled for {date}', { date: H.fmt(g.s.date) })) : T('No services planned'); }
@@ -2540,6 +2751,7 @@
       if (v === 'services' && manager()) return p[1] ? renderService(decodeURIComponent(p[1])) : renderServices();
       if (v === 'together') return renderTogether();
       if (v === 'open' && manager()) { showMonth(p[1] || ''); H.go('rosters'); return ''; }
+      if (v === 'make' && manager()) return renderMake();
       // Everyone's own serving lives on Me → Serving (one place): the old addresses open it
       var meOn = H.isOn('me');
       if (v === 'away') { if (!manager() && meOn) { H.go('me/away'); return ''; } return renderAway(); }
@@ -2742,14 +2954,47 @@
         var months = el.dataset.m.split(','), today = H.today();
         var no = S.find('assignments', function (a) { var s = a.status === 'declined' && S.get('services', a.serviceId); return !!s && s.date >= today && !R.isCancelled(s) && months.indexOf(R.monthOf(s.date)) >= 0; })
           .sort(function (a, b) { return Serving.byWhen(S.get('services', a.serviceId), S.get('services', b.serviceId)); });
-        H.closeModal(); showMonth(months[0]); H.render();
+        H.closeModal(); showMonth(months[0]); toRoster();
         if (no.length) showAt(no[0].serviceId, function () { return inGrid('.chip[data-act="rosters:slot"]', { id: no[0].id }); });
         else H.toast(T('Nobody has said they can’t make it yet. When someone does, it shows on the roster as Said no.'));
       },
-      pubopen: function (el) { H.closeModal(); showMonth(el.dataset.m); H.render(); },
+      pubopen: function (el) { H.closeModal(); showMonth(el.dataset.m); toRoster(); },
       pubstart: function (el) {
         var ym = el.dataset.m; H.closeModal();
-        setBlock(ym, 'draft').then(function (r) { showMonth(ym); H.render(); H.toast(T('{month} is now a draft. Nobody is told until you publish.', { month: blockName(r.months) })); }, refusedToast);
+        setBlock(ym, 'draft').then(function (r) { showMonth(ym); toRoster(); H.toast(T('{month} is now a draft. Nobody is told until you publish.', { month: blockName(r.months) })); }, refusedToast);
+      },
+      /* ---- Make a roster ---- */
+      mklearn: function (el) {
+        if (!manager() || el.getAttribute('aria-pressed') === 'true') return;
+        S.setLearning(el.dataset.person, el.dataset.p, el.dataset.on === '1').then(function () { H.render(); H.toast(T('Saved')); }, refusedToast);
+      },
+      mkask: function () { if (manager()) mkAskDialog(''); },
+      mkaskone: function () { if (manager()) { mk.pick = ''; mkAskDialog(mk.pick, true); } },
+      mkaskdept: function (el) { if (manager()) { mk.pick = el.dataset.t; mkAskDialog(mk.pick, true); } },
+      mkaskgo: function (el) {
+        var teamId = el.dataset.t || '', due = askDue(), me = H.user(); if (!manager() || !due || el.disabled) return;
+        var w = mkWho(teamId, due.to);
+        if (!w.use.length || mkAsked(teamId, due, w.use).length) { H.closeModal(); H.render(); return; }
+        el.disabled = true;
+        var q = S.askAway(teamId, due, w.use, Msg.nameOf(me));   // the ask is saved first, then the message
+        if (!q) { H.closeModal(); H.toast(T('That didn’t work – please try again'), true); return; }
+        var n = askNote(q, w.use);
+        H.closeModal(); H.render(); H.toast(n ? TN('{n} person told in Messages', '{n} people told in Messages', n) : T('Messages are switched off (Settings → Apps)'));
+      },
+      mkskip: function () {
+        mk.open.away = false; mk.open.fill = true; H.render();
+        // (the app keeps folds open across a redraw, so these two are set on the page as well)
+        var fold = function (id) { return document.querySelector('details.mk-d[data-mk="' + id + '"]'); }, away = fold('away'), fill = fold('fill');
+        if (away) away.open = false;
+        if (fill) { fill.open = true; fill.querySelector('summary').focus(); fill.scrollIntoView({ block: 'center' }); }
+      },
+      /** Start a draft for one roster's months, then to the Roster tab on it. */
+      mkstart: function (el) {
+        var months = startChoices().filter(function (m) { return m[0] === el.dataset.m; })[0]; if (!manager() || !months || el.disabled) return;
+        el.disabled = true;
+        (openTogether(months[0]).length === months.length ? setBlock(months[0], 'draft') : Promise.all(months.map(function (m) { return S.setRosterMonth(m, 'draft'); }))).then(function () {
+          showMonth(months[0]); H.go('rosters'); H.toast(T('{month} is now a draft. Nobody is told until you publish.', { month: blockName(months) }));
+        }, function (e) { el.disabled = false; refusedToast(e); });
       },
       sendupdates: function (el) { lateSend(el.dataset.m); },
       keepquiet: function (el) {

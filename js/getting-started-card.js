@@ -1,7 +1,7 @@
 /*
  * Church & Trellis – the "Getting started with rosters" card on Home, for Administrators and Roster coordinators until the
- * church's first roster is published. It shows the next thing to do; See all steps opens the whole list inside the card. The
- * steps and their states are js/getting-started.js. Hiding it is each person's own choice, kept on this device (Store.pref);
+ * church's first roster is published. It shows the next thing to do; See all steps opens the whole list, the Make a roster page
+ * (#/rosters/make, drawn by js/mod-rosters.js from the same list and words). The steps and their states are js/getting-started.js. Hiding it is each person's own choice, kept on this device (Store.pref);
  * Help brings it back. Nothing is read from the database for it: these roles' phones already hold every list it looks at.
  */
 (function () {
@@ -33,13 +33,6 @@
   function go(s, cls, inner) {
     return s.act ? '<button type="button" class="' + cls + '" data-act="' + s.act + '">' + inner + '</button>' : '<a class="' + cls + '" href="#/' + s.to + '">' + inner + '</a>';
   }
-  function row(s) {
-    var w = WORDS[s.id], state = s.state === 'done' ? T('Done') : s.state === 'confirm' ? T('Confirm') : T('To do');
-    return '<li>' + go(s, 'gs-row gs-' + s.state, '<span class="gs-mark" aria-hidden="true">' + (s.state === 'done' ? H.icon(H.ICON.check, 15) : '') + '</span>' +
-      '<span class="gs-text"><b>' + esc(T(w[0])) + '</b><small>' + esc(T(w[1])) + '</small>' +
-      '<span class="gs-tags"><span class="tag ' + (s.state === 'done' ? 'ok' : s.state === 'confirm' ? 'warn' : 'grey') + '">' + esc(state) + '</span>' +
-      (s.optional ? '<span class="tag grey">' + esc(T('Optional')) + '</span>' : '') + '</span></span>') + '</li>';
-  }
   function card() {
     try {
       if (!mine() || hidden()) return '';
@@ -49,7 +42,7 @@
         '<div class="gs-head"><h2 id="gs-title">' + T('Getting started with rosters') + '</h2><span class="gs-count">' + T('{n} of 7 done', { n: done }) + '</span></div>' +
         '<div class="gs-bar" aria-hidden="true"><i style="width:' + Math.round(done / G.TOTAL * 100) + '%"></i></div>' +
         (next ? '<div class="gs-next" data-step="' + next.id + '"><p class="gs-eyebrow">' + T('Next step') + '</p><h3>' + esc(T(w[0])) + '</h3><p>' + esc(T(w[1])) + '</p>' + go(next, 'btn primary', esc(T(w[2]))) + '</div>' : '') +
-        '<details id="gs-all"><summary>' + T('See all steps') + '</summary><ol class="gs-list">' + rows.map(row).join('') + '</ol></details>' +
+        '<p class="gs-all"><a class="link" id="gs-all" href="#/rosters/make">' + T('See all steps') + '</a></p>' +
         (S.preview() ? '' : '<p class="gs-foot"><button type="button" class="link" data-gs="hide">' + T('Hide this card') + '</button></p>') + '</section>';
     } catch (e) { console.error('getting started', e); return ''; }
   }
@@ -64,5 +57,5 @@
     else { S.pref(key(), ''); H.go('home'); }
   });
 
-  window.GettingStartedCard = { card: card, helpRow: helpRow };
+  window.GettingStartedCard = { card: card, helpRow: helpRow, data: data, words: WORDS };
 })();

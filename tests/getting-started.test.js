@@ -64,5 +64,12 @@ ok(ids(coordinator).indexOf('prepare') < 0 && !G.show(coordinator), 'a Roster co
 ok(ids(data({ draftsOn: false })).indexOf('prepare') < 0 && G.show(data({ draftsOn: false, admin: false })), 'a new church with nothing scheduled never sees it, and the card shows');
 ok(ids(data({ assignments: [draft] })).indexOf('prepare') < 0, 'nor a church with drafts on');
 
+console.log('Make a roster: the office rosters, its leaders do, or both');
+const office = { id: 't1', rosteredBy: 'office' }, led = { id: 't2', rosteredBy: 'leaders', leaderIds: ['a'] };
+ok(state(data({ teams: [office, Object.assign({}, office, { id: 't2' })] }), 'who') === 'confirm', 'the office rosters every department: Confirm');
+ok(state(data({ teams: [led] }), 'who') === 'done' && state(data({ teams: [office, led] }), 'who') === 'done', 'leaders, or a mix: ticked');
+ok(G.done(G.steps(data(Object.assign({}, ready, { teams: [team, led] })))) === 4, 'half-way: services, departments, people and who rosters – 4 of 7');
+ok(G.steps(data({ teams: [led] })).map(s => s.id).join() === ids(data()), '…the same seven steps whoever rosters');
+
 if (fails) { console.log('\n' + fails + ' getting started test(s) FAILED'); process.exit(1); }
 console.log('\nAll getting started tests passed');

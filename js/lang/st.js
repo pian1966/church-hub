@@ -7012,6 +7012,55 @@ I18n.add('st', {
     "Days away for {months} have already been asked for.": "Matsatsi a ho ba siyo bakeng sa {months} a se a kopuwe.",   // needs a fluent speaker
     "Start the next roster": "Qala lenane le latelang",   // needs a fluent speaker
     "Open the roster for {months}": "Bula lenane la {months}",   // needs a fluent speaker
+    "Make a roster": "Etsa lenane la tshebeletso",   // needs a fluent speaker
+    "The seven steps from an empty church to a published roster.": "Mehato e supileng ho tloha kerekeng e se nang letho ho isa lenaneng le phatlaladitsweng.",   // needs a fluent speaker
+    "The church office": "Ofisi ea kereke",   // needs a fluent speaker
+    "{name} has asked {department}": "{name} o botsitse {department}",   // needs a fluent speaker
+    "{name} has asked about days away": "{name} o botsitse ka matsatsi a ho ba siyo",   // needs a fluent speaker
+    "One department": "Lefapha le le leng",   // needs a fluent speaker
+    "Who will be asked": "Ba tla botsoa ke bo mang",   // needs a fluent speaker
+    "{n} volunteer serving in {departments}": "Moithaopi a le {n} ya sebeletsang ho {departments}",   // needs a fluent speaker
+    "{n} volunteers serving in {departments}": "Baithaopi ba {n} ba sebeletsang ho {departments}",   // needs a fluent speaker
+    "Nobody serving there can sign in to Church & Trellis yet.": "Ha ho ya sebeletsang moo ya ka kenang ho Church & Trellis hajoale.",   // needs a fluent speaker
+    "How it arrives": "Kamoo o fihlang ka teng",   // needs a fluent speaker
+    "A message in Messages in Church & Trellis. They add days away under Me → Serving, or tap “I’m free”.": "Molaetsa ho Melaetsa ka har’a Church & Trellis. Ba eketsa matsatsi a ho ba siyo tlasa Nna → Ho sebeletsa, kapa ba tobetse “Ke lokolohile”.",   // needs a fluent speaker
+    "Reply by": "Ho arajoa ka",   // needs a fluent speaker
+    "Has a leader already asked?": "Na moetapele o se a botsitse?",   // needs a fluent speaker
+    "No.": "Che.",   // needs a fluent speaker
+    "The church office has already asked about these dates.": "Ofisi ea kereke e se e botsitse ka matsatsi aa.",   // needs a fluent speaker
+    "Choose a department.": "Khetha lefapha.",   // needs a fluent speaker
+    "No service dates yet.": "Ha ho matsatsi a litshebeletso hajoale.",   // needs a fluent speaker
+    "Each service has a name, a day, a time and a venue.": "Tshebeletso ka nngwe e na le lebitso, letsatsi, nako le sebaka.",   // needs a fluent speaker
+    "{n} service coming": "Tshebeletso e {n} e tlang",   // needs a fluent speaker
+    "{n} services coming": "Litshebeletso tse {n} tse tlang",   // needs a fluent speaker
+    "To change how people join, tap a position, then <b>How people join</b>. Until you change it, they ask first.": "Ho fetola kamoo batho ba kenang ka teng, tobetsa boemo, ebe <b>Kamoo batho ba kenang ka teng</b>. Ho fihlela o e fetola, ba kopa pele.",   // needs a fluent speaker
+    "Add departments and positions first.": "Eketsa mafapha le maemo pele.",   // needs a fluent speaker
+    "Can’t sign in yet": "Ha a so kgone ho kena",   // needs a fluent speaker
+    "Signed off": "O netefaditsoe",   // needs a fluent speaker
+    "Someone still learning never fills a place: they go as an extra, beside someone who is signed off.": "Ya ntseng a ithuta ha a ke a tlatsa sebaka: o ya e le ya eketsehileng, pela ya netefaditsoeng.",   // needs a fluent speaker
+    "While draft rosters are off, the church office makes every roster.": "Ha meralo e tinngoe, ofisi ea kereke e etsa manane ohle.",   // needs a fluent speaker
+    "Add people who can sign in to a position first.": "Eketsa batho ba ka kenang boemong pele.",   // needs a fluent speaker
+    "Every department the office rosters": "Mafapha ohle ao ofisi e a hlophisang",   // needs a fluent speaker
+    "Skip for now": "Tlola hona joale",   // needs a fluent speaker
+    "Every department is rostered by its leaders, who can ask their own people.": "Lefapha ka leng le hlophisoa ke baetapele ba lona, ba ka botsang batho ba bona.",   // needs a fluent speaker
+    "Add your service dates first.": "Eketsa matsatsi a litshebeletso tsa hao pele.",   // needs a fluent speaker
+    "Draft rosters aren’t on yet, so volunteers see names as soon as you add them.": "Meralo ha e so buloe, kahoo baithaopi ba bona mabitso hang ha o a eketsa.",   // needs a fluent speaker
+    "Draft rosters aren’t on yet. An Administrator opening Rosters switches them on; then you can start a draft here.": "Meralo ha e so buloe. Motsamaisi ya bulang Manane o a e bula; jwale o ka qala moralo mona.",   // needs a fluent speaker
+    "{month} is a draft. Volunteers don’t see it.": "{month} ke moralo. Baithaopi ha ba o bone.",   // needs a fluent speaker
+    "Add names to a month that is a draft. In other months volunteers see them at once.": "Eketsa mabitso khweding e ntseng e ralwa. Likhweding tse ling baithaopi ba a bona hanghang.",   // needs a fluent speaker
+    "The coming months are already published.": "Likgwedi tse tlang di se di phatlaladitsoe.",   // needs a fluent speaker
+    "Start a draft first. In a month that is not a draft, volunteers see names as soon as you add them.": "Qala ka moralo pele. Khweding e seng moralo, baithaopi ba bona mabitso hang ha o a eketsa.",   // needs a fluent speaker
+    "While draft rosters are off, volunteers see the roster as you make it.": "Ha meralo e tinngoe, baithaopi ba bona lenane ha o ntse o le etsa.",   // needs a fluent speaker
+    "Start a draft and fill it first.": "Qala moralo mme o o tlatse pele.",   // needs a fluent speaker
+    "You see who will be told before anything is sent.": "O bona ba tla bolelloa pele ho romeloang eng kapa eng.",   // needs a fluent speaker
+    "When the names are in, mark it ready. Then check and publish.": "Ha mabitso a kentse, e tšoaee e loketse. Ebe o hlahloba o phatlalatse.",   // needs a fluent speaker
+    "Administrator: everything.": "Motsamaisi: tsohle.",   // needs a fluent speaker
+    "Roster coordinator: makes and publishes rosters.": "Mohokahanyi oa manane: o etsa le ho phatlalatsa manane.",   // needs a fluent speaker
+    "Pastor: the same as a roster coordinator while <b>Manage rosters, teams and services</b> is ticked for Pastors; never sees why someone can’t make it.": "Moruti: joaloka mohokahanyi oa manane ha feela <b>Laola manane, dihlopha le ditshebeletso</b> e tšoailoe bakeng sa baruti; ha a bone le ka mohla hore ke hobaneng motho a sa khone.",   // needs a fluent speaker
+    "Department leader: makes their own department’s roster as a draft and marks it ready; the church office publishes.": "Moetapele oa lefapha: o etsa lenane la lefapha la hae e le moralo ebe o le tšoaea le loketse; ofisi ea kereke ea phatlalatsa.",   // needs a fluent speaker
+    "Volunteer: joins, answers and gives days away.": "Moithaopi: o a kena, o a araba mme o fana ka matsatsi a ho ba siyo.",   // needs a fluent speaker
+    "From an empty church to a published roster. Come back whenever you like: the ticks show where you are.": "Ho tloha kerekeng e se nang letho ho isa lenaneng le phatlaladitsoeng. Khutla neng kapa neng: matšoao a bontša moo o leng teng.",   // needs a fluent speaker
+    "A roster needs service dates and positions first. Make a roster shows what to do, one step at a time.": "Lenane le hloka matsatsi a litshebeletso le maemo pele. Etsa lenane la tshebeletso e bontša seo o lokelang ho se etsa, mohato ka mong.",   // needs a fluent speaker
 },
 
 });

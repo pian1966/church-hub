@@ -210,8 +210,9 @@ Go: home
 
 **Getting started with rosters** is on **Home** until your church's first roster is published. It says how many of the seven
 steps are done and shows the **Next step**: what it is, why it matters and one button that opens the right screen. Tap
-**See all steps** for the whole list: services, departments and positions, people, who rosters, asking who's away, filling the
-roster, and **Check and publish**. Choosing who rosters and asking who's away are **Optional**. **Confirm** means Church &
+**See all steps** to open **Make a roster**, one page with the whole list: services, departments and positions, people, who
+rosters, asking who's away, filling the roster, and **Check and publish**. Each step opens to show what is there and its own
+button. Choosing who rosters and asking who's away are **Optional**. **Confirm** means Church &
 Trellis can't tell whether you have decided, so it gives no tick.
 
 A church that was rostering before there were drafts has one step first, for an Administrator: **Prepare existing rosters**.

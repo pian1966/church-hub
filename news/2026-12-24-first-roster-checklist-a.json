@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Make a roster"],
+  "text": {
+    "en": "<b>Make a roster</b> shows the seven steps from an empty church to a published roster on one page, and where you have got to.",
+    "af": "<b>Maak ’n rooster</b> wys die sewe stappe van ’n leë kerk tot ’n gepubliseerde rooster op een bladsy, en hoe ver jy al is.",
+    "zu": "<b>Yenza uhlelo lokusebenza</b> ibonisa izinyathelo eziyisikhombisa kusukela ebandleni elingenalutho kuze kube irosta eshicilelwe ekhasini elilodwa, nokuthi ufike kuphi.",
+    "xh": "<b>Yenza uludwe lomsebenzi</b> ibonisa amanyathelo asixhenxe ukusuka kwibandla elingenanto ukuya kuludwe olupapashiweyo kwiphepha elinye, nokuba ufike phi.",
+    "st": "<b>Etsa lenane la tshebeletso</b> ho bontsha mehato e supileng ho tloha kerekeng e se nang letho ho isa lenaneng le phatlaladitsweng leqepheng le le leng, le moo o seng o fihlile teng."
+  }
+}

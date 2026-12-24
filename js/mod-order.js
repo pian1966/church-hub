@@ -1,0 +1,484 @@
+/* Church & Trellis – Service plan: what happens in each service and who leads it. The church's planners (rosters.dates) put it
+ * together, save it, and send it to the people serving; they see their own part, the congregation sees This Sunday on Home.
+ * Off until an Administrator switches it on (Settings → Apps; js/access.js PARTS 'order').
+ * Routes: #/order (the coming services), #/order/<service> (one service), #/order/setup (the Bible translation).
+ * The rules: js/order.js (pure); the look and the two printed sheets: css/order.css.
+ * The order is kept on the service's own record and saved with Store.put('services', …), one write for a whole editing session.
+ * Notes, items for the team only and drafts are hidden by these screens, not by the database (everyone signed in reads services).
+ *
+ * Two doors for later parts, used only when they are there:
+ *   window.SongsUI = { render(parts) → html: the Songs tab (#/order/songs); allowed() → may this person have it (else planners);
+ *                      pick(item, done): choose a song for a song item, then done({ song, key, t }) }
+ *   window.Stand   = { render(serviceId) → html }: #/order/stand/<service>, "Music stand" on a sent order (a draft: planners). */
+(function () {
+  'use strict';
+  var H = Hub, S = Store, R = RosterCore, V = Serving, O = Order, T = I18n.t, esc = H.esc;
+  var TX = function (s) { return s; };   // translated where shown
+  var ICON = 'M9 6h11M9 12h11M9 18h7M4.5 6h.01M4.5 12h.01M4.5 18h.01';
+  var UP = 'M6 14l6-6 6 6', DOWN = 'M6 10l6 6 6-6', PEN = 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4';
+  var GRIP = 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01';
+  var DAYS = [TX('Sunday'), TX('Monday'), TX('Tuesday'), TX('Wednesday'), TX('Thursday'), TX('Friday'), TX('Saturday')];
+  // Only translations Bible Gateway was seen to have (its list of versions, December 2026: none in Afrikaans, isiZulu, isiXhosa or Sesotho)
+  var BIBLES = [['NIV', 'New International Version'], ['ESV', 'English Standard Version'], ['NLT', 'New Living Translation'], ['NKJV', 'New King James Version'],
+    ['GNT', 'Good News Translation'], ['CEV', 'Contemporary English Version'], ['KJV', 'King James Version']];
+
+  var draft = null;     // what a planner is working on: { id, userId, base, items, fresh, from, dirty }
+  var editing = null;   // the item open in the dialog: { id, song }
+  var showAll = false;
+
+  /* ---------- reading what is there ---------- */
+  function planner() { return H.can('rosters.dates'); }
+  function settings() { return S.settings() || {}; }
+  function services() { return S.list('services'); }
+  function service(id) { return id ? S.get('services', id) : null; }
+  function myIds() { return S.preview() ? [] : S.myIds(); }
+  function dow(iso) { var p = String(iso).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getDay(); }
+  function day(iso) { return T(DAYS[dow(iso)]); }
+  /** "Sunday 27 Dec 2026" */
+  function longDate(iso) { var p = String(iso).split('-'); return day(iso) + ' ' + +p[2] + ' ' + I18n.mon()[+p[1] - 1] + ' ' + p[0]; }
+  function uniq(list) { return list.filter(function (x, i) { return x && list.indexOf(x) === i; }); }
+  function copy(a, b) { return Object.assign({}, a, b); }
+  function posName(id) { return (S.get('positions', id) || {}).name || ''; }
+  function personName(id) { var p = S.get('people', id); return p ? H.name(p) : ''; }
+  /** My scheduled positions at this service (position ids): never a draft or a declined one. */
+  function myPositions(s) {
+    var ids = myIds();
+    return uniq(S.list('assignments').filter(function (a) { return a.serviceId === s.id && ids.indexOf(a.personId) >= 0 && a.status !== 'declined' && !R.isDraft(a); }).map(function (a) { return a.positionId; }));
+  }
+  /** Who holds a position at this service, as far as this phone may see. */
+  function holders(posId, s) {
+    var out = S.list('assignments').filter(function (a) { return a.serviceId === s.id && a.positionId === posId && a.status !== 'declined' && !R.isDraft(a); }).map(function (a) { return personName(a.personId); }).filter(Boolean);
+    if (!out.length) { var c = S.get('crews', s.id); if (c) out = (c.list || []).filter(function (l) { return l.p === posId; }).map(function (l) { return l.n; }); }
+    return uniq(out);
+  }
+  function myItems(s, items) { return O.mine(items, S.list('assignments'), myIds(), s.id); }
+  function serving(s) { var ids = myIds(); return myPositions(s).length > 0 || O.clean(s.order).some(function (x) { return x.who && ids.indexOf(x.who) >= 0; }); }
+  /** Planners, and the people serving once it is sent, see everything; everyone else what the congregation may see. */
+  function full(s) { return planner() || serving(s); }
+  /** Who leads, in words. named = only the name of a person, never the position's. */
+  function leaderText(x, s, named) {
+    if (x.pos) { var n = holders(x.pos, s); return n.length ? n.join(', ') : named ? '' : posName(x.pos); }
+    if (x.who) return personName(x.who);
+    return x.name || '';
+  }
+  function names(s) { return function (kind, id) { return kind === 'pos' ? holders(id, s).join(', ') || posName(id) : kind === 'who' ? personName(id) : ''; }; }
+  /** "Your part": my positions, and the items that are mine with their times. */
+  function myPart(s, items) {
+    var at = {}; O.times(items, s.time).items.forEach(function (t) { at[t.id] = t.at; });
+    return uniq(myPositions(s).map(posName)).concat(myItems(s, items).map(function (x) { return O.label(x, items) + (at[x.id] ? ' ' + at[x.id] : ''); })).join(' · ');
+  }
+  function passage(ref, s) {
+    var b = O.bibleFor(s, settings());
+    return '<a class="od-ref" href="' + esc(O.bibleLink(ref, b)) + '" target="_blank" rel="noopener">' + esc(ref) + '</a>' + (b.name ? ' <span class="muted small">' + esc(b.name) + '</span>' : '');
+  }
+  function chip(s) {
+    if (R.isCancelled(s)) return '<span class="tag od-off">' + T('Cancelled') + '</span>';
+    var st = O.state(s);
+    return st === 'ready' ? '<span class="tag od-sent">' + T('Sent') + '</span>' : st === 'draft' ? '<span class="tag">' + T('Draft') + '</span>' : '<span class="tag grey">' + T('Not planned yet') + '</span>';
+  }
+
+  /* ---------- the pages' heads ---------- */
+  function songsAllowed() { var x = window.SongsUI; return !!x && (x.allowed ? !!x.allowed() : planner()); }
+  function tabs(on) {
+    var list = [['', TX('Services')]];
+    if (songsAllowed()) list.push(['songs', TX('Songs')]);
+    if (H.can('settings.manage')) list.push(['setup', TX('Set up')]);
+    return list.length < 2 ? '' : '<nav class="seg">' + list.map(function (x) { return '<a href="#/order' + (x[0] ? '/' + x[0] : '') + '"' + (on === x[0] ? ' class="on"' : '') + '>' + T(x[1]) + '</a>'; }).join('') + '</nav>';
+  }
+  function head(on) {
+    return '<div class="page-head"><div><h1>' + T('Service plan') + '</h1><p class="lead">' + T('What happens in each service, and who leads it.') + '</p></div></div>' + tabs(on);
+  }
+
+  /* ---------- the coming services ---------- */
+  function listPage() {
+    var today = H.today(), can = planner();
+    var list = services().filter(function (s) { return s.date >= today && (can || O.state(s) === 'ready'); }).sort(V.byWhen);
+    var shown = showAll ? list : list.slice(0, 8);
+    var empty = can ? '<section class="panel"><p class="empty">' + T('There are no coming services yet. They come from Rosters.') + '</p>' +
+      (H.isOn('rosters') ? '<a class="btn" href="#/rosters">' + T('Open Rosters') + '</a>' : '') + '</section>' :
+      '<section class="panel"><p class="empty">' + T('Nothing has been sent yet. A service’s plan appears here once it is sent to the people serving.') + '</p></section>';
+    return head('') + (list.length ? '<div class="od-cards">' + shown.map(function (s) {
+      var part = O.state(s) === 'ready' || can ? myPart(s, O.clean(s.order)) : '';
+      return '<a class="panel od-card" href="#/order/' + esc(s.id) + '"><span class="od-when"><b>' + esc(H.fmt(s.date)) + '</b><span>' + esc(s.time) + ' · ' + esc(s.name) + '</span></span>' + chip(s) +
+        (part ? '<span class="od-part">' + T('Your part') + ': ' + esc(part) + '</span>' : '') + '</a>';
+    }).join('') + '</div>' + (list.length > shown.length ? '<button class="btn ghost" data-act="order:all">' + T('Show all {n}', { n: list.length }) + '</button>' : '') : empty);
+  }
+
+  /* ---------- one service ---------- */
+  /** The planner's working copy. It is taken afresh from the service unless there is unsaved work. */
+  function editFor(s) {
+    var stored = JSON.stringify(O.clean(s.order)), u = H.user().id;
+    if (draft && draft.id === s.id && draft.userId === u && (draft.dirty || draft.base === stored)) return draft;
+    var fresh = O.state(s) === 'none';
+    var start = fresh ? O.startFrom(s, services(), settings()) : { items: O.clean(s.order), from: null };
+    draft = { id: s.id, userId: u, base: stored, items: start.items, fresh: fresh, from: start.from, dirty: false };
+    return draft;
+  }
+  function changed(items) {
+    draft.items = O.clean(items);
+    draft.dirty = draft.fresh || JSON.stringify(draft.items) !== draft.base;
+    H.render();
+  }
+  function row(x, s, items, at, mine, can, i) {
+    var label = O.label(x, items), kind = x.t && x.t.toLowerCase() !== T(O.KINDS[x.k]).toLowerCase() ? T(O.KINDS[x.k]) : '';
+    var who = leaderText(x, s, !can && !full(s));
+    var more = [x.ref ? passage(x.ref, s) : '', x.key && full(s) ? esc(T('Key: {key}', { key: x.key })) : ''].filter(Boolean).join(' · ');
+    var btn = function (act, icon, name, off) { return '<button type="button" class="icon-btn ghost" data-act="order:' + act + '" data-id="' + esc(x.id) + '" aria-label="' + esc(name + ': ' + label) + '" title="' + esc(name) + '"' + (off ? ' disabled' : '') + '>' + H.icon(icon, 18) + '</button>'; };
+    return '<li class="od-item' + (mine ? ' mine' : '') + (x.team ? ' team' : '') + '" data-sort="' + esc(x.id) + '">' +
+      (can ? '<button type="button" class="od-grip" aria-label="' + esc(T('Drag to move {item}', { item: label })) + '" title="' + esc(T('Drag to move')) + '">' + H.icon(GRIP, 18) + '</button>' : '') +
+      '<span class="od-at">' + esc(at) + '</span><div class="od-main"><b>' + esc(label) + '</b>' + (kind ? ' <span class="muted small">' + esc(kind) + '</span>' : '') +
+      (who ? '<div class="od-who">' + esc(who) + '</div>' : '') + (more ? '<div>' + more + '</div>' : '') +
+      (x.note && full(s) ? '<p class="od-note">' + esc(x.note) + '</p>' : '') +
+      (mine ? '<span class="tag od-mine">' + T('Your part') + '</span>' : '') + (x.team ? ' <span class="tag grey">' + T('Not for the congregation') + '</span>' : '') + '</div>' +
+      (can ? '<div class="od-acts">' + btn('up', UP, T('Move up'), i === 0) + btn('down', DOWN, T('Move down'), i === items.length - 1) + btn('edit', PEN, T('Change')) + btn('drop', H.ICON.x, T('Remove')) + '</div>' : '') + '</li>';
+  }
+  /** "Changed since it was sent": the newest word on each thing that changed. */
+  function logHtml(s) {
+    var seen = {}, list = O.clean(s.order);
+    var lines = (s.orderLog || []).filter(function (c) { var k = c.id + '|' + c.c; if (seen[k]) return false; seen[k] = 1; return true; })
+      .map(function (c) { return O.words(c, list, names(s)); }).filter(Boolean);
+    return lines.length ? '<section class="panel od-log"><h2>' + T('Changed since it was sent') + '</h2><ul>' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></section>' : '';
+  }
+  function servicePage(s) {
+    var can = planner(), all = full(s), st = O.state(s), d = can ? editFor(s) : null;
+    var items = can ? d.items : all ? O.clean(s.order) : O.clean(O.forAll(s));
+    var times = O.times(can || all ? items : s.order, s.time), at = {};
+    times.items.forEach(function (t) { at[t.id] = t.at; });
+    var mine = {}; myItems(s, items).forEach(function (x) { mine[x.id] = 1; });
+    var off = R.isCancelled(s), upcoming = s.date >= H.today();
+
+    var main = !can ? '' : d.dirty || d.fresh ? '<button class="btn primary" data-act="order:save">' + T('Save') + '</button>' :
+      st === 'draft' && !off && upcoming ? '<button class="btn primary" data-act="order:send">' + T('Send to the people serving') + '</button>' : '';
+    var more = [];
+    if (items.length) more.push('<button class="btn ghost" data-act="order:print" data-id="' + esc(s.id) + '">' + T('Print for the congregation') + '</button>');
+    if (items.length && all) more.push('<button class="btn ghost" data-act="order:runsheet" data-id="' + esc(s.id) + '">' + T('Print the run sheet') + '</button>');
+    if (can && V.slotOf(s) && !s.special && st !== 'none' && !d.dirty) more.push('<button class="btn ghost" data-act="order:usual" data-id="' + esc(s.id) + '">' + (s.pattern ? T('Stop using as our usual order') : T('Use as our usual order')) + '</button>');
+    if (can) more.push('<button class="btn ghost" data-act="order:startfrom">' + T('Start from…') + '</button>');
+    var stand = window.Stand && items.length && !(can && d.dirty) && (st === 'ready' || can) ? '<a class="btn" href="#/order/stand/' + esc(s.id) + '">' + T('Music stand') + '</a>' : '';
+    var btns = main + (can && d.dirty ? '<button class="btn ghost" data-act="order:discard">' + T('Discard changes') + '</button>' : '') + stand + (more.length ? H.menu(T('More'), more, 'keep') : '');
+
+    var status = '';
+    if (can) {
+      status = d.fresh ? (d.from ? T('Starts from the plan for {date}.', { date: H.fmt(d.from.date, true) }) : T('Starts from the built-in plan.')) + ' ' + T('Nothing is saved yet.') :
+        d.dirty ? T('You have changes that are not saved.') :
+        st === 'ready' ? T('Sent to the people serving on {date}.', { date: H.fmt(LeaveCore.iso(new Date(s.orderOk.at)), true) }) :
+        st === 'draft' ? T('A draft: only the planners see it.') : T('Nothing is saved yet.');
+    }
+    return '<p class="od-back"><a href="#/order">‹ ' + T('Service plan') + '</a></p>' +
+      '<div class="page-head"><div><h1>' + esc(longDate(s.date)) + '</h1><p class="lead">' + esc(s.time + ' · ' + s.name) + '</p></div>' +
+      (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>' +
+      (off ? '<p class="note bad">' + T('Cancelled') + (s.cancelReason ? ': ' + esc(s.cancelReason) : '') + '</p>' : '') +
+      (status ? '<p class="od-status">' + chip(s) + ' <span>' + esc(status) + '</span></p>' : '') +
+      (all && st === 'ready' ? logHtml(s) : '') +
+      '<section class="panel od-list">' + (items.length ? '<ol class="od-items">' + items.map(function (x, i) { return row(x, s, items, at[x.id] || '', !!mine[x.id], can, i); }).join('') + '</ol>' :
+        '<p class="empty">' + T('Nothing in this plan yet.') + '</p>') +
+      (can ? '<button class="btn" data-act="order:add"' + (items.length >= O.MAX_ITEMS ? ' disabled' : '') + '>' + T('Add an item') + '</button>' : '') +
+      (items.length && times.end ? '<p class="od-end">' + esc(T('Expected end: {time}', { time: times.end })) + '</p>' : '') + '</section>';
+  }
+
+  /* ---------- saving, sending, leaving ---------- */
+  function dialog(title, body, foot, sub) { H.modal(H.dialogHead(title, sub) + '<div class="dlg-body od-dlg">' + body + '</div><div class="dlg-foot">' + foot + '</div>', title); }
+  var cancelBtn = function () { return '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button>'; };
+  function when(s) { return longDate(s.date) + ' · ' + s.time + ' · ' + s.name; }
+
+  /** Onto the service as the Store holds it now, so a date or a cancellation changed meanwhile is never undone. */
+  function write(tell) {
+    var cur = draft && service(draft.id); if (!cur) return;
+    var items = O.clean(draft.items), x = copy(cur, { order: items });
+    if (O.state(cur) === 'ready' && tell) x.orderLog = O.logAfter(cur.orderLog, O.diff(cur.order, items), H.user().id, Date.now());
+    if (!items.length) { delete x.orderOk; delete x.orderLog; }   // emptied: not sent any more, so what is added later is a draft
+    S.put('services', x, 'Saved the service plan for ' + cur.name + ' on ' + cur.date);
+    H.closeModal();
+    if (JSON.stringify(O.clean(service(cur.id).order)) !== JSON.stringify(items)) return;   // not saved (no connection…): the work stays
+    draft = null; H.render(); H.toast(T('Saved'));
+  }
+  function save() {
+    var cur = draft && service(draft.id); if (!cur) return;
+    if (JSON.stringify(O.clean(cur.order)) !== draft.base) {
+      dialog(T('Someone else changed this plan'), '<p>' + T('It changed while you were working on it. Which should be kept?') + '</p>',
+        '<button class="btn" data-act="order:theirs">' + T('Show theirs') + '</button><button class="btn primary" data-act="order:minewins">' + T('Save mine') + '</button>');
+      return;
+    }
+    if (O.state(cur) === 'ready' && draft.items.length) {
+      var lines = O.diff(cur.order, draft.items).map(function (c) { return O.words(c, draft.items, names(cur)); }).filter(Boolean);
+      if (lines.length) {
+        dialog(T('What changed'), '<ul class="od-changes">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>',
+          '<button class="btn" data-act="order:quiet">' + T('Keep quiet') + '</button><button class="btn primary" data-act="order:tell">' + T('Tell the people serving') + '</button>', when(cur));
+        return;
+      }
+    }
+    write(false);
+  }
+  var leaveTo = '';
+  // Added before the app's own listener (that one comes with Hub.start), so the page being worked on is back before it draws
+  if (typeof window !== 'undefined') window.addEventListener('hashchange', function () {
+    if (!draft || !draft.dirty || !H.user() || H.user().id !== draft.userId) return;
+    var here = '#/order/' + draft.id;
+    if (location.hash === here) return;
+    leaveTo = location.hash;
+    history.replaceState(null, '', here);
+    setTimeout(function () {
+      dialog(T('Leave without saving?'), '<p>' + T('You have changes that are not saved.') + '</p>',
+        '<button class="btn" data-act="order:leave">' + T('Leave without saving') + '</button><button class="btn primary" data-act="hub:close">' + T('Keep working') + '</button>');
+    }, 0);
+  });
+
+  /* ---------- one item ---------- */
+  function choices(name, list, on) {
+    return '<div class="od-chips" role="group" aria-label="' + esc(name) + '">' + list.map(function (c) {
+      return '<button type="button" class="btn small od-chip" data-act="order:pick" data-v="' + c[0] + '" aria-pressed="' + (c[0] === on) + '">' + esc(c[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function option(v, label, on) { return '<option value="' + esc(v) + '"' + (v === on ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+  function positionOptions(s, on) {
+    var out = option('', T('Choose a position…'), on), found = !on;
+    V.structure(V.allSlots(settings()).filter(function (y) { return y.id === V.slotOf(s); })[0] || { id: V.slotOf(s), special: !!s.special }, S.list('teams'), S.list('positions')).forEach(function (g) {
+      out += '<optgroup label="' + esc(g.team.name) + '">' + g.positions.map(function (p) { if (p.id === on) found = true; return option(p.id, p.name, on); }).join('') + '</optgroup>';
+    });
+    return out + (found ? '' : option(on, posName(on), on));
+  }
+  function personOptions(on) {
+    var list = S.find('people', function (p) { return p.id === on || (p.familyRole !== 'child' && p.active !== false && !p.mergedInto && !p.binnedAt && !p.deceasedAt && p.category !== 'Deceased'); }).sort(H.byName);
+    return option('', T('Choose a person…'), on) + list.map(function (p) { return option(p.id, H.name(p), on); }).join('');
+  }
+  function placeholder(k) { return k === 'song' ? T('Type the song’s name') : T(O.KINDS[k]); }
+  function itemDialog(x, isNew) {
+    var s = service(draft.id), lead = x.pos ? 'pos' : x.who ? 'who' : x.name ? 'name' : 'none';
+    editing = { id: isNew ? null : x.id, song: x.song || '' };
+    var kinds = Object.keys(O.KINDS).map(function (k) { return [k, T(O.KINDS[k])]; });
+    dialog(isNew ? T('Add an item') : T('Change the item'),
+      '<div id="od-kind">' + choices(T('Kind'), kinds, x.k) + '</div>' +
+      '<label class="field">' + T('Title') + '<input id="od-t" maxlength="80" value="' + esc(x.t || '') + '" placeholder="' + esc(placeholder(x.k)) + '"></label>' +
+      (window.SongsUI && window.SongsUI.pick ? '<button type="button" class="btn od-song" data-act="order:picksong"' + (x.k === 'song' ? '' : ' hidden') + '>' + T('Choose a song') + '</button>' : '') +
+      '<div class="two"><label class="field">' + T('Minutes') + '<input id="od-m" type="number" inputmode="numeric" min="0" max="180" value="' + (x.m || '') + '"></label>' +
+      '<label class="field od-song"' + (x.k === 'song' ? '' : ' hidden') + '>' + T('Key') + '<input id="od-key" maxlength="10" value="' + esc(x.key || '') + '"></label></div>' +
+      '<label class="field od-reading"' + (x.k === 'reading' || x.k === 'sermon' || x.ref ? '' : ' hidden') + '>' + T('Bible passage') + '<input id="od-ref" maxlength="60" value="' + esc(x.ref || '') + '"></label>' +
+      '<h3 class="od-h">' + T('Who leads') + '</h3><div id="od-lead">' + choices(T('Who leads'), [['none', T('Nobody')], ['pos', T('A position')], ['who', T('A person')], ['name', T('A visitor')]], lead) + '</div>' +
+      '<div class="od-lead-pos"' + (lead === 'pos' ? '' : ' hidden') + '><label class="field">' + T('Position') + '<select id="od-pos">' + positionOptions(s, x.pos || '') + '</select></label></div>' +
+      '<div class="od-lead-who"' + (lead === 'who' ? '' : ' hidden') + '><label class="field">' + T('Person') + '<select id="od-who" class="findable">' + personOptions(x.who || '') + '</select></label></div>' +
+      '<div class="od-lead-name"' + (lead === 'name' ? '' : ' hidden') + '><label class="field">' + T('Name') + '<input id="od-name" maxlength="60" value="' + esc(x.name || '') + '"></label></div>' +
+      '<label class="field">' + T('Note') + '<textarea id="od-note" rows="3" maxlength="300">' + esc(x.note || '') + '</textarea></label>' +
+      '<p class="hint">' + T('Everyone serving can read this. Nothing private here.') + '</p>' +
+      '<label class="check"><input type="checkbox" id="od-team"' + (x.team ? ' checked' : '') + '><span>' + T('Not for the congregation') + '</span></label>',
+      cancelBtn() + '<button class="btn primary" data-act="order:done">' + (isNew ? T('Add') : T('Done')) + '</button>');
+  }
+  function pressed(id) { var b = document.querySelector('#' + id + ' [aria-pressed="true"]'); return b ? b.dataset.v : ''; }
+  function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+  function fromDialog() {
+    var k = pressed('od-kind') || 'other', lead = pressed('od-lead'), team = document.getElementById('od-team');
+    var x = { id: editing.id || 'o' + Math.random().toString(36).slice(2, 10), k: k, t: val('od-t'), m: val('od-m'), note: val('od-note'), team: !!(team && team.checked) };
+    if (lead === 'pos') x.pos = val('od-pos'); else if (lead === 'who') x.who = val('od-who'); else if (lead === 'name') x.name = val('od-name');
+    if (k === 'song') { x.song = editing.song; x.key = val('od-key'); }
+    var ref = document.getElementById('od-ref'); if (ref && !ref.closest('[hidden]')) x.ref = ref.value;
+    return x;
+  }
+
+  /* ---------- printing ---------- */
+  function printSheet(html) {
+    var box = document.getElementById('print-only') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'print-only' }));
+    H.closeModal(); box.className = 'order'; box.innerHTML = html;
+    document.documentElement.classList.add('printing');
+    var done = function () { window.removeEventListener('afterprint', done); document.documentElement.classList.remove('printing'); box.className = ''; box.innerHTML = ''; };
+    window.addEventListener('afterprint', done);
+    setTimeout(function () { try { window.print(); } catch (e) { done(); H.toast(T('Printing works best from a computer.'), true); } }, 50);
+  }
+  function sheetHead(s) {
+    return '<header><h1>' + esc(settings().churchName || '') + '</h1><h2>' + esc(s.name) + '</h2><p>' + esc(longDate(s.date) + ' · ' + s.time) + '</p></header>';
+  }
+  /** The sheet for the congregation: never a note or an item for the team, and no times. */
+  function congregationSheet(s, items) {
+    var vis = O.clean(O.forAll({ order: items, orderOk: { at: 1 } })), bible = O.bibleFor(s, settings());
+    return sheetHead(s) + '<ol>' + vis.map(function (x) {
+      var who = leaderText(x, s, true);
+      return '<li><b>' + esc(O.label(x, vis)) + '</b>' + (x.ref ? ' <span>' + esc(x.ref) + (bible.code ? ' (' + esc(bible.code) + ')' : '') + '</span>' : '') + (who ? ' <i>' + esc(who) + '</i>' : '') + '</li>';
+    }).join('') + '</ol>';
+  }
+  /** The run sheet, for the people serving: times, names, keys and notes. */
+  function runSheet(s, items) {
+    var times = O.times(items, s.time), bible = O.bibleFor(s, settings());
+    return sheetHead(s) + '<table><thead><tr><th>' + T('Time') + '</th><th>' + T('Item') + '</th><th>' + T('Who leads') + '</th><th>' + T('Note') + '</th></tr></thead><tbody>' + items.map(function (x, i) {
+      var extra = [x.ref ? x.ref + (bible.code ? ' (' + bible.code + ')' : '') : '', x.key ? T('Key: {key}', { key: x.key }) : '', x.note || ''].filter(Boolean);
+      return '<tr><td>' + esc(times.items[i].at) + '</td><td><b>' + esc(O.label(x, items)) + '</b>' + (x.team ? '<br><i>' + T('Not for the congregation') + '</i>' : '') + '</td><td>' + esc(leaderText(x, s)) + '</td><td>' + extra.map(esc).join('<br>') + '</td></tr>';
+    }).join('') + '</tbody></table>' + (times.end ? '<p>' + esc(T('Expected end: {time}', { time: times.end })) + '</p>' : '');
+  }
+  function shownItems(s) { return planner() && draft && draft.id === s.id ? draft.items : full(s) ? O.clean(s.order) : O.clean(O.forAll(s)); }
+
+  /* ---------- Home ---------- */
+  function card() {
+    if (!H.isOn('order') || !H.can('order.view')) return '';
+    var today = H.today(), end = R.addDays(today, 7);
+    var sent = services().filter(function (s) { return s.date >= today && s.date <= end && !R.isCancelled(s) && O.state(s) === 'ready'; }).sort(V.byWhen);
+    if (!sent.length) return '';
+    var mineList = sent.filter(serving), box = function (title, body) { return '<section class="panel od-home"><h2>' + H.icon(ICON, 18) + ' ' + esc(title) + '</h2>' + body + '</section>'; };
+    var see = function (s) { return '<a class="btn small" href="#/order/' + esc(s.id) + '">' + T('See the plan') + '</a>'; };
+    if (mineList.length) {
+      var first = mineList[0];
+      return box(first.date === today ? T('You are serving today at {time}', { time: first.time }) : T('You are serving on {day} at {time}', { day: day(first.date), time: first.time }),
+        mineList.map(function (s) {
+          return '<div class="od-home-svc"><p class="muted small">' + esc(when(s)) + '</p><p><b>' + T('Your part') + ':</b> ' + esc(myPart(s, O.clean(s.order))) + '</p>' + see(s) + '</div>';
+        }).join(''));
+    }
+    var date = sent[0].date;
+    return box(dow(date) === 0 ? T('This Sunday') : T('On {day}', { day: day(date) }), sent.filter(function (s) { return s.date === date; }).map(function (s) {
+      var items = O.clean(O.forAll(s));   // the congregation's own list: no notes, nothing for the team
+      var refs = uniq(items.map(function (x) { return x.ref || ''; })), preacher = uniq(items.filter(function (x) { return x.k === 'sermon'; }).map(function (x) { return leaderText(x, s, true); }));
+      var songs = items.filter(function (x) { return x.k === 'song' && x.t; }).map(function (x) { return x.t; });
+      return '<div class="od-home-svc"><p><b>' + esc(s.time + ' · ' + s.name) + '</b></p>' +
+        (refs.length ? '<p>' + refs.map(function (r) { return passage(r, s); }).join('<br>') + '</p>' : '') +
+        (preacher.length ? '<p>' + esc(T('Preacher: {name}', { name: preacher.join(', ') })) + '</p>' : '') +
+        (songs.length ? '<p>' + esc(T('Songs: {songs}', { songs: songs.join(' · ') })) + '</p>' : '') + see(s) + '</div>';
+    }).join(''));
+  }
+
+  /* ---------- Set up: the Bible translation ---------- */
+  function bibleChoice(key, saved, same) {
+    var preset = saved && !saved.link && BIBLES.filter(function (b) { return b[0] === saved.code; })[0];
+    var on = !saved ? (same ? '' : 'NIV') : preset ? preset[0] : 'other', x = on === 'other' ? saved : {};
+    var radio = function (v, label, title) { return '<label class="od-radio"' + (title ? ' title="' + esc(title) + '"' : '') + '><input type="radio" name="od-bible-' + esc(key) + '" value="' + esc(v) + '"' + (v === on ? ' checked' : '') + '><span>' + esc(label) + '</span></label>'; };
+    var box = function (f, label, v, max) { return '<label class="field">' + label + '<input data-f="' + f + '" maxlength="' + max + '" value="' + esc(v || '') + '"></label>'; };
+    return '<fieldset class="od-tr" data-key="' + esc(key) + '"><div class="od-chips">' + (same ? radio('', T('Same as the church')) : '') +
+      BIBLES.map(function (b) { return radio(b[0], b[0], b[1]); }).join('') + radio('other', T('Other')) + '</div>' +
+      '<div class="od-other"' + (on === 'other' ? '' : ' hidden') + '>' + box('code', T('Short name (code)'), x.code, 20) + box('name', T('Full name'), x.name, 80) + box('link', T('Web link, with {passage} where the reference goes'), x.link, 500) + '</div></fieldset>';
+  }
+  function setupPage() {
+    var st = settings(), at = st.bibleAt || {};
+    return head('setup') + '<section class="panel od-set"><h2>' + T('Bible translation') + '</h2>' +
+      '<p class="hint">' + T('Passages open on a Bible website in this translation. Church & Trellis only links to them.') + '</p>' + bibleChoice('church', st.bible || null, false) +
+      '<p class="hint">' + T('For Afrikaans, isiZulu, isiXhosa or Sesotho, choose Other and paste a link from a Bible website: Bible Gateway doesn’t have them.') + '</p>' +
+      '<h2>' + T('A different one for a service') + '</h2>' + V.slots(st).map(function (slot) {
+        var own = at[slot.id] || null;
+        return '<details class="od-slot"><summary>' + esc(V.slotLabel(slot.id, st) + ' · ' + (own ? own.name || own.code : T('Same as the church'))) + '</summary>' + bibleChoice(slot.id, own, true) + '</details>';
+      }).join('') + '<p class="note bad" id="od-err" hidden></p><button class="btn primary" data-act="order:setsave">' + T('Save') + '</button></section>';
+  }
+  /** What one choice says: null = the same as the church, false = not filled in properly. */
+  function chosen(el) {
+    var on = (el.querySelector('input[type="radio"]:checked') || {}).value || '';
+    if (!on) return null;
+    var preset = BIBLES.filter(function (b) { return b[0] === on; })[0];
+    if (preset) return { code: preset[0], name: preset[1], link: '' };
+    var f = function (k) { return el.querySelector('[data-f="' + k + '"]').value.trim(); };
+    var x = { code: f('code'), name: f('name'), link: f('link') };
+    return x.code && x.name && /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(x.link) && x.link.indexOf('{passage}') >= 0 ? x : false;
+  }
+  if (typeof document !== 'undefined') document.addEventListener('change', function (ev) {
+    var el = ev.target.closest && ev.target.closest('.od-tr'); if (!el) return;
+    el.closest('.od-set').setAttribute('data-keep', '1');   // half-filled: a change from elsewhere doesn't redraw over it
+    var other = el.querySelector('.od-other'); if (ev.target.type === 'radio') other.hidden = ev.target.value !== 'other';
+  });
+
+  /* ---------- the page ---------- */
+  function render(parts) {
+    var p = (parts && parts[0]) || '';
+    if (draft && !draft.dirty && draft.id !== p) draft = null;
+    if (p === 'setup' && H.can('settings.manage')) return setupPage();
+    if (p === 'songs' && songsAllowed()) return head('songs') + window.SongsUI.render(parts.slice(1));
+    var s = service(p === 'stand' ? parts[1] : p);
+    if (s && (planner() || O.state(s) === 'ready')) return p === 'stand' && window.Stand ? window.Stand.render(s.id) : servicePage(s);
+    return listPage();
+  }
+
+  /* ---------- moving ---------- */
+  function move(id, by) {
+    var list = draft.items.slice(), i = list.map(function (x) { return x.id; }).indexOf(id), j = i + by;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    list.splice(j, 0, list.splice(i, 1)[0]);
+    changed(list);
+    var again = document.querySelector('[data-act="order:' + (by < 0 ? 'up' : 'down') + '"][data-id="' + CSS.escape(id) + '"]'); if (again && !again.disabled) again.focus();
+  }
+  if (window.Polish) Polish.sortable({ handle: '.od-grip', item: 'li.od-item', done: function (ids) {
+    if (!draft) return;
+    var by = {}; draft.items.forEach(function (x) { by[x.id] = x; });
+    changed(ids.map(function (id) { return by[id]; }).filter(Boolean));
+  } });
+
+  H.register({
+    id: 'order', name: 'Service plan', desc: 'Plan each service, send it to the people serving, and print it', tint: '#6A4C93', optIn: true, roles: [], perm: 'order.view',   // roles: [] – only who js/access.js allows
+    icon: ICON,
+    stat: function () { return T('Plan each service, send it to the people serving, and print it'); },
+    homeCard: card,
+    render: render,
+    actions: {
+      all: function () { showAll = true; H.render(); },
+      add: function () { if (draft) itemDialog({ k: 'song', m: 5 }, true); },
+      edit: function (el) { var x = draft && draft.items.filter(function (y) { return y.id === el.dataset.id; })[0]; if (x) itemDialog(x, false); },
+      drop: function (el) { if (draft) changed(draft.items.filter(function (y) { return y.id !== el.dataset.id; })); },
+      up: function (el) { if (draft) move(el.dataset.id, -1); },
+      down: function (el) { if (draft) move(el.dataset.id, 1); },
+      pick: function (el) {
+        var group = el.parentNode, box = group.parentNode, v = el.dataset.v;
+        [].forEach.call(group.children, function (b) { b.setAttribute('aria-pressed', String(b === el)); });
+        var dlg = el.closest('.dlg-body');
+        if (box.id === 'od-kind') {
+          [].forEach.call(dlg.querySelectorAll('.od-song'), function (x) { x.hidden = v !== 'song'; });
+          dlg.querySelector('.od-reading').hidden = !(v === 'reading' || v === 'sermon' || val('od-ref'));
+          document.getElementById('od-t').placeholder = placeholder(v);
+        } else ['pos', 'who', 'name'].forEach(function (k) { dlg.querySelector('.od-lead-' + k).hidden = v !== k; });
+      },
+      picksong: function () {
+        var x = fromDialog(), isNew = !editing.id;
+        window.SongsUI.pick(x, function (p) { itemDialog(O.clean([copy(x, p)])[0], isNew); });
+      },
+      done: function () {
+        if (!draft || !editing) return;
+        var x = fromDialog(), was = editing.id, list = was ? draft.items.map(function (y) { return y.id === was ? x : y; }) : draft.items.concat([x]);
+        editing = null; H.closeModal(); changed(list);
+      },
+      save: save,
+      tell: function () { write(true); },
+      quiet: function () { write(false); },
+      theirs: function () { draft = null; H.closeModal(); H.render(); },
+      minewins: function () { var cur = draft && service(draft.id); if (!cur) return; draft.base = JSON.stringify(O.clean(cur.order)); H.closeModal(); save(); },
+      discard: function (el) { if (H.confirmBtn(el)) { draft = null; H.render(); } },
+      leave: function () { draft = null; H.closeModal(); location.hash = leaveTo; },
+      send: function () {
+        var s = draft && service(draft.id); if (!s) return;
+        dialog(T('Send to the people serving'), '<p>' + esc(T('Send the plan for {service} to the people serving?', { service: when(s) })) + '</p>' +
+          '<p class="hint">' + T('They can then see it, and it shows on Home. No message is sent.') + '</p>', cancelBtn() + '<button class="btn primary" data-act="order:sendyes">' + T('Send') + '</button>');
+      },
+      sendyes: function () {
+        var cur = draft && service(draft.id); H.closeModal();
+        if (!cur || O.state(cur) !== 'draft' || R.isCancelled(cur)) { H.render(); return; }
+        S.put('services', copy(cur, { orderOk: { at: Date.now(), by: H.user().id }, orderLog: [] }), 'Sent the service plan for ' + cur.name + ' on ' + cur.date + ' to the people serving');
+        var sent = O.state(service(cur.id)) === 'ready';
+        H.render(); if (sent) H.toast(T('Sent'));
+      },
+      usual: function (el) {
+        var s = service(el.dataset.id); if (!s) return;
+        var on = !s.pattern, slot = V.slotOf(s), communion = V.hasCommunion(s, settings());
+        S.put('services', copy(s, { pattern: on }), (on ? 'Made' : 'Stopped using') + ' the plan of ' + s.date + (on ? ' the usual one for ' : ' as the usual one for ') + s.name);
+        if (on) services().filter(function (x) { return x.id !== s.id && x.pattern && V.slotOf(x) === slot && V.hasCommunion(x, settings()) === communion; }).forEach(function (x) {
+          S.put('services', copy(x, { pattern: false }), 'The plan of ' + x.date + ' is no longer the usual one for ' + x.name);
+        });
+        H.render(); if (!!service(s.id).pattern === on) H.toast(T('Saved'));
+      },
+      startfrom: function () {
+        var s = draft && service(draft.id); if (!s) return;
+        var list = services().filter(function (x) { return x.id !== s.id && O.state(x) !== 'none'; }).sort(function (a, b) { return V.byWhen(b, a); }).slice(0, 12);
+        dialog(T('Start from…'), '<p class="hint">' + T('This replaces what is on the page. Nothing is saved until you tap Save.') + '</p><div class="od-froms">' +
+          '<button class="btn" data-act="order:from" data-id="">' + T('The built-in plan') + '</button>' +
+          list.map(function (x) { return '<button class="btn" data-act="order:from" data-id="' + esc(x.id) + '">' + esc(when(x)) + '</button>'; }).join('') + '</div>', cancelBtn());
+      },
+      from: function (el) {
+        var s = draft && service(draft.id), x = service(el.dataset.id); if (!s) return;
+        H.closeModal(); draft.from = x || null;
+        changed(x ? O.reuse(x.order) : O.starter(V.hasCommunion(s, settings())));
+      },
+      print: function (el) { var s = service(el.dataset.id); if (s) printSheet(congregationSheet(s, shownItems(s))); },
+      runsheet: function (el) { var s = service(el.dataset.id); if (s && full(s)) printSheet(runSheet(s, shownItems(s))); },
+      setsave: function () {
+        var st = settings(), bibleAt = copy(st.bibleAt, {}), bible = null, bad = false;
+        [].forEach.call(document.querySelectorAll('.od-tr'), function (el) {
+          var x = chosen(el), key = el.dataset.key;
+          if (x === false) { bad = true; var d = el.closest('details'); if (d) d.open = true; return; }
+          if (key === 'church') bible = x; else if (x) bibleAt[key] = x; else delete bibleAt[key];
+        });
+        var err = document.getElementById('od-err');
+        if (bad || !bible) { if (err) { err.textContent = T('For Other, fill in all three boxes. The link must start with http and hold {passage}.'); err.hidden = false; } return; }
+        S.setSettings({ bible: bible, bibleAt: bibleAt }, 'Changed the Bible translation');
+        var box = document.querySelector('.od-set'); if (box) box.removeAttribute('data-keep');
+        if (document.activeElement) document.activeElement.blur();
+        H.render(); if (JSON.stringify(settings().bible) === JSON.stringify(bible)) H.toast(T('Saved'));
+      }
+    }
+  });
+})();

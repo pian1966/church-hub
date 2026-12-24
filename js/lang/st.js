@@ -7185,6 +7185,82 @@ I18n.add('st', {
     "{n} other draft places stay for the church office to look at.": "Dibaka tse ling tse {n} tsa moralo di sala hore ofisi ea kereke e di shebe.",   // needs a fluent speaker
     "Nobody is sent a message. The church office sees a line about it.": "Ha ho motho ya romelloang molaetsa. Ofisi ea kereke e bona mola ka taba ena.",   // needs a fluent speaker
     "They aren’t scheduled on a coming date for it. Nobody is sent a message.": "Ha ba a hlophisetsoa letsatsi le tlang la bona. Ha ho motho ya romelloang molaetsa.",   // needs a fluent speaker
+    // Service plan (js/mod-order.js)
+    "Service plan": "Moralo wa tshebeletso",   // needs a fluent speaker
+    "Not planned yet": "Ha e so rerwe",   // needs a fluent speaker
+    "Songs": "Dipina",   // needs a fluent speaker
+    "What happens in each service, and who leads it.": "Se etsahalang tshebeletsong ka nngwe, le hore ke mang ya se etellang pele.",   // needs a fluent speaker
+    "There are no coming services yet. They come from Rosters.": "Ha ho eso be le ditshebeletso tse tlang. Di tswa ho Manane a tshebeletso.",   // needs a fluent speaker
+    "Open Rosters": "Bula Manane a tshebeletso",   // needs a fluent speaker
+    "Nothing has been sent yet. A service’s plan appears here once it is sent to the people serving.": "Ha ho eso romelwe letho. Moralo wa tshebeletso o hlaha mona ha o se o rometswe ho ba sebeletsang.",   // needs a fluent speaker
+    "Your part": "Karolo ya hao",   // needs a fluent speaker
+    "Key: {key}": "Senotlolo: {key}",   // needs a fluent speaker
+    "Drag to move {item}": "Hula ho suthisa {item}",   // needs a fluent speaker
+    "Drag to move": "Hula ho suthisa",   // needs a fluent speaker
+    "Not for the congregation": "Ha se ya phutheho",   // needs a fluent speaker
+    "Changed since it was sent": "Se fetohileng ho tloha ha o romelwa",   // needs a fluent speaker
+    "Send to the people serving": "Romela ho ba sebeletsang",   // needs a fluent speaker
+    "Print for the congregation": "Hatisetsa phutheho",   // needs a fluent speaker
+    "Print the run sheet": "Hatisa leqephe la tsamaiso",   // needs a fluent speaker
+    "Stop using as our usual order": "Tlohela ho o sebedisa jwalo ka tatelano ya rona e tlwaelehileng",   // needs a fluent speaker
+    "Use as our usual order": "Sebedisa jwalo ka tatelano ya rona e tlwaelehileng",   // needs a fluent speaker
+    "Start from…": "Qala ho tswa…",   // needs a fluent speaker
+    "Music stand": "Setematlana sa mmino",   // needs a fluent speaker
+    "Discard changes": "Lahla diphetoho",   // needs a fluent speaker
+    "Starts from the plan for {date}.": "Ho qalwa ho moralo wa {date}.",   // needs a fluent speaker
+    "Starts from the built-in plan.": "Ho qalwa ho moralo o kentsweng kahare.",   // needs a fluent speaker
+    "Nothing is saved yet.": "Ha ho eso bolokwe letho.",   // needs a fluent speaker
+    "You have changes that are not saved.": "O na le diphetoho tse sa bolokwang.",   // needs a fluent speaker
+    "Sent to the people serving on {date}.": "O rometswe ho ba sebeletsang ka {date}.",   // needs a fluent speaker
+    "A draft: only the planners see it.": "Taolo: ke bareri feela ba e bonang.",   // needs a fluent speaker
+    "Nothing in this plan yet.": "Ha ho letho moralong ona hajwale.",   // needs a fluent speaker
+    "Add an item": "Eketsa ntho",   // needs a fluent speaker
+    "Expected end: {time}": "Qetello e lebelletsweng: {time}",   // needs a fluent speaker
+    "Someone else changed this plan": "Motho e mong o fetotse moralo ona",   // needs a fluent speaker
+    "It changed while you were working on it. Which should be kept?": "O fetohile ha o ntse o o sebetsa. Ke ofe o lokelang ho bolokwa?",   // needs a fluent speaker
+    "Show theirs": "Bontsha wa bona",   // needs a fluent speaker
+    "Save mine": "Boloka wa ka",   // needs a fluent speaker
+    "Keep quiet": "Se bolelle motho",   // needs a fluent speaker
+    "Tell the people serving": "Bolella ba sebeletsang",   // needs a fluent speaker
+    "Leave without saving?": "O tswe ntle le ho boloka?",   // needs a fluent speaker
+    "Leave without saving": "Tswa ntle le ho boloka",   // needs a fluent speaker
+    "Keep working": "Tswela pele ho sebetsa",   // needs a fluent speaker
+    "Choose a position…": "Kgetha boemo…",   // needs a fluent speaker
+    "Type the song’s name": "Tlanya lebitso la pina",   // needs a fluent speaker
+    "Change the item": "Fetola ntho",   // needs a fluent speaker
+    "Kind": "Mofuta",   // needs a fluent speaker
+    "Choose a song": "Kgetha pina",   // needs a fluent speaker
+    "Minutes": "Metsotso",   // needs a fluent speaker
+    "Key": "Senotlolo",   // needs a fluent speaker
+    "Bible passage": "Temana ya Bebele",   // needs a fluent speaker
+    "Who leads": "Ya etellang pele",   // needs a fluent speaker
+    "A position": "Boemo",   // needs a fluent speaker
+    "A person": "Motho",   // needs a fluent speaker
+    "A visitor": "Moeti",   // needs a fluent speaker
+    "Everyone serving can read this. Nothing private here.": "Bohle ba sebeletsang ba ka bala sena. Ha ho letho la sephiri mona.",   // needs a fluent speaker
+    "Item": "Ntho",   // needs a fluent speaker
+    "See the plan": "Bona moralo",   // needs a fluent speaker
+    "You are serving today at {time}": "O sebeletsa kajeno ka {time}",   // needs a fluent speaker
+    "You are serving on {day} at {time}": "O sebeletsa ka {day} ka {time}",   // needs a fluent speaker
+    "This Sunday": "Sontaha sena",   // needs a fluent speaker
+    "On {day}": "Ka {day}",   // needs a fluent speaker
+    "Preacher: {name}": "Moruti: {name}",   // needs a fluent speaker
+    "Songs: {songs}": "Dipina: {songs}",   // needs a fluent speaker
+    "Same as the church": "E tshwanang le ya kereke",   // needs a fluent speaker
+    "Short name (code)": "Lebitso le lekgutshwane (khoutu)",   // needs a fluent speaker
+    "Full name": "Lebitso le felletseng",   // needs a fluent speaker
+    "Web link, with {passage} where the reference goes": "Lehokela la webe, le nang le {passage} moo tshupiso e kenang teng",   // needs a fluent speaker
+    "Bible translation": "Phetolelo ya Bebele",   // needs a fluent speaker
+    "Passages open on a Bible website in this translation. Church & Trellis only links to them.": "Ditemana di buleha webosaeteng ya Bebele ka phetolelo ena. Church & Trellis e fana ka lehokela feela.",   // needs a fluent speaker
+    "For Afrikaans, isiZulu, isiXhosa or Sesotho, choose Other and paste a link from a Bible website: Bible Gateway doesn’t have them.": "Bakeng sa Seafrikanse, Sezulu, Sexhosa kapa Sesotho, kgetha Tse ding mme o manehe lehokela le tswang webosaeteng ya Bebele: Bible Gateway ha e na tsona.",   // needs a fluent speaker
+    "A different one for a service": "E fapaneng bakeng sa tshebeletso",   // needs a fluent speaker
+    "Plan each service, send it to the people serving, and print it": "Rera tshebeletso ka nngwe, o e romele ho ba sebeletsang, mme o e hatise",   // needs a fluent speaker
+    "Send the plan for {service} to the people serving?": "O romele moralo wa {service} ho ba sebeletsang?",   // needs a fluent speaker
+    "They can then see it, and it shows on Home. No message is sent.": "Ba tla kgona ho o bona, mme o hlahe Lehae. Ha ho molaetsa o romelwang.",   // needs a fluent speaker
+    "This replaces what is on the page. Nothing is saved until you tap Save.": "Sena se nkela sebaka se leqepheng. Ha ho letho le bolokwang ho fihlela o tobetsa Boloka.",   // needs a fluent speaker
+    "The built-in plan": "Moralo o kentsweng kahare",   // needs a fluent speaker
+    "For Other, fill in all three boxes. The link must start with http and hold {passage}.": "Bakeng sa Tse ding, tlatsa mabokose ohle a mararo. Lehokela le tshwanetse ho qala ka http mme le be le {passage}.",   // needs a fluent speaker
+    "order of service, programme, bulletin, sermon, readings, liturgy": "tatelano ya tshebeletso, lenaneo, thero, dipalo tsa Lengolo",   // needs a fluent speaker
 },
 
 });

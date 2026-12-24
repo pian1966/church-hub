@@ -243,4 +243,24 @@ A session should say which tier it is running at, and stop and ask if the task's
   builder; its verdict is a plain "safe to merge", with nothing left for the owner to decide or do first; every check is green. That chat
   writes `/architect-ok <full commit>` for the commit that was read. If only main was brought in since, it first checks that the pull
   request's own changes are the same as those that were read; if they are not, the Architect reads again.
+- **Sharing a lift: finished pull requests tested once and merged together** (the owner's yes, 24 Dec 2026; also after an Architect's read).
+  1. A chat that runs a run sheet may put two to four of its own sheet's finished pull requests into one new branch from the latest `main`,
+     open one combined pull request, test it once and merge it.
+  2. Each one must be green on its own (Thread gate may be red only because approval is still to come). If it says `Architect read: needed`,
+     a separate Fable agent must have given a plain "safe to merge", with nothing left for the owner to decide or do first.
+  3. At most one may change `firestore.rules`, and at most one `js/store.js`. No two may change the same program file. Word lists
+     (`js/i18n/`, `js/lang/st.js`) and documents may be shared.
+  4. Bring each one in with an ordinary merge commit, never squashed, so that each can be undone on its own. A conflict in a program file:
+     leave that one out.
+  5. For each one that was read, prove that every line it adds or removes is exactly what the Architect read (`git diff -U0`, without the
+     `index` and `@@` lines). If one line differs, leave it out and have it read again.
+  6. The combined description lists every pull request in it and each read's document. It says `Architect read: needed` if any of them needed
+     one. (Write that line once only, and no `Depends on:` line for a pull request that is in the lift: the Thread gate reads the first line
+     it finds.) After the proof in point 5, the running chat writes `/architect-ok <full combined commit>`. Builders and reading agents never do.
+  7. Merge only that exact commit, with an ordinary merge commit, once every check is green, Thread gate too. If `main` moves first, bring it
+     in, repeat the proof and test again. Afterwards check that GitHub shows each one as merged.
+  8. If the combined test fails, find out which one caused it, take it out, and test the rest again. Never skip or weaken a test. If it fails
+     twice, merge them one at a time.
+  9. If `firestore.rules` changed, watch "Publish database rules" until it is green.
+  10. An urgent fix never waits for a lift.
 - At the end of a session: write your `docs/changes/` file (above): the changelog line, what is now done on the roadmap, and any new to-dos.

@@ -3487,6 +3487,37 @@ I18n.add('st', {
     "{old} becomes {new}; its people and their scheduled positions stay.": "{old} e fetoha {new}; batho ba yona le dibaka tsa bona tse lenaneng di sala.",
     "Nothing is removed.": "Ha ho letho le tloswang.",
     "{name} has applied to become a Church Partner.": "{name} o kentse kopo ya ho ba Molekane wa Kereke.",
+    "Told the church office": "Ho boleletswe ofisi ya kereke",   // needs a fluent speaker
+    "To renew, open Me in Church & Trellis: check your details, then tap My details are right – renew. If you don’t use Church & Trellis, tell the church office.": "Ho nchafatsa, bula Nna ho Church & Trellis: hlahloba dintlha tsa hao, ebe o tobetsa Dintlha tsa ka di nepahetse – nchafatsa. Haeba o sa sebedise Church & Trellis, bolella ofisi ya kereke.",   // needs a fluent speaker
+    "To renew, check that your details are right and tell the church office.": "Ho nchafatsa, netefatsa hore dintlha tsa hao di nepahetse ebe o bolella ofisi ya kereke.",   // needs a fluent speaker
+    "The Message could not be sent. Print letters instead.": "Molaetsa ha o a kgona ho romelwa. Hatisa mangolo bakeng sa oona.",   // needs a fluent speaker
+    "Send the reminder": "Romela kgopotso",   // needs a fluent speaker
+    "Remind those who have not": "Hopotsa ba so kang ba nchafatsa",   // needs a fluent speaker
+    "Print letters": "Hatisa mangolo",   // needs a fluent speaker
+    "Membership renewal": "Nchafatso ya botho",   // needs a fluent speaker
+    "Once a year, Church Partners renew their membership and check their details.": "Hang ka selemo, Balekane ba Kereke ba nchafatsa botho ba bona mme ba hlahloba dintlha tsa bona.",   // needs a fluent speaker
+    "No reminder for {year} has been sent yet.": "Ha ho kgopotso ya {year} e seng e rometswe.",   // needs a fluent speaker
+    "An Administrator sends the reminder.": "Kgopotso e romelwa ke Motsamaisi.",   // needs a fluent speaker
+    "Reminder for {year} sent on {date} by {name}.": "Kgopotso ya {year} e rometswe ka {date} ke {name}.",   // needs a fluent speaker
+    "Renewed {n}": "Ba nchafaditseng {n}",   // needs a fluent speaker
+    "Not yet {n}": "Ba so kang {n}",   // needs a fluent speaker
+    "Nobody has renewed yet.": "Ha ho motho ya seng a nchafaditse.",   // needs a fluent speaker
+    "Everyone has renewed.": "Bohle ba nchafaditse.",   // needs a fluent speaker
+    "Renewed {date}": "E nchafaditswe ka {date}",   // needs a fluent speaker
+    "Mark as renewed": "Tshwaya e le e nchafaditsweng",   // needs a fluent speaker
+    "Their Me page then asks them to renew for {year}.": "Leqephe la bona la Nna le be le ba kopa ho nchafatsa bakeng sa {year}.",   // needs a fluent speaker
+    "Messages is switched off, so no Message goes out. The card on Me still appears: print letters for the others.": "Melaetsa e timilwe, kahoo ha ho molaetsa o romelwang. Karete e ho Nna e ntse e hlaha: hatisetsa ba bang mangolo.",   // needs a fluent speaker
+    "Read the letter": "Bala lengolo",   // needs a fluent speaker
+    "and by email to {n} who agreed": "le ka imeile ho ba {n} ba dumetseng",   // needs a fluent speaker
+    "Renewed on {date}. Thank you.": "E nchafaditswe ka {date}. Re a leboha.",   // needs a fluent speaker
+    "Renew your membership for {year}": "Nchafatsa botho ba hao bakeng sa {year}",   // needs a fluent speaker
+    "First check that your details are right.": "Qala ka ho netefatsa hore dintlha tsa hao di nepahetse.",   // needs a fluent speaker
+    "My details are right – renew": "Dintlha tsa ka di nepahetse – nchafatsa",   // needs a fluent speaker
+    "Send the membership renewal reminder": "Romela kgopotso ya ho nchafatsa botho",   // needs a fluent speaker
+    "The renewal letter goes as a Message to {n} Church Partner.": "Lengolo la nchafatso le romelwa e le molaetsa ho Molekane wa Kereke ya {n}.",   // needs a fluent speaker
+    "The renewal letter goes as a Message to {n} Church Partners.": "Lengolo la nchafatso le romelwa e le molaetsa ho Balekane ba Kereke ba {n}.",   // needs a fluent speaker
+    "Send the letter again to {n} Church Partner who has not renewed.": "Romela lengolo hape ho Molekane wa Kereke ya {n} ya so kang a nchafatsa.",   // needs a fluent speaker
+    "Send the letter again to {n} Church Partners who have not renewed.": "Romela lengolo hape ho Balekane ba Kereke ba {n} ba so kang ba nchafatsa.",   // needs a fluent speaker
     "Open the applications": "Bula dikopo",
     "One fewer for {position}": "E le nngwe e fokotseng bakeng sa {position}",
     "One more for {position}": "E le nngwe e eketsehileng bakeng sa {position}",

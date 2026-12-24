@@ -1,4 +1,5 @@
-/* Church & Trellis – browser test, part: applying to become a Church Partner, and name badges (js/people/apply.js).
+/* Church & Trellis – browser test, part: applying to become a Church Partner, name badges (js/people/apply.js) and the
+ * yearly membership renewal (js/people/renewal.js).
  * One part of tests/app.test.js, which starts the browser and runs every part in turn: node tests/app.test.js */
 'use strict';
 module.exports = async function (ctx) {
@@ -391,5 +392,133 @@ module.exports = async function (ctx) {
   await finish(s);
   s = await session('thandi.mokoena@example.com', seedDocs()); await s.go('people');
   check(!(await s.page.$('.pp-sel')), 'another Pastor doesn’t get the tick boxes');
+  await finish(s);
+
+  console.log('Membership renewal:');
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const rows = (d, c) => Object.keys(d).filter(k => k.startsWith(c + '/')).map(k => d[k]);
+  const renewals = d => rows(d, 'consents').filter(c => c.purpose === 'Membership renewal');
+  const counts = async () => (await s.page.textContent('#rn-tabs')).replace(/\s+/g, ' ');
+  const fits = () => s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  const stubPrint = () => s.page.evaluate(() => { window.__printed = ''; window.print = () => { window.__printed = document.getElementById('print-only').innerHTML; }; });
+  // In January, nothing sent yet: an Administrator's To do line, the button at the top of People, and the page
+  s = await session('linda.pillay@example.com', seedDocs(), { date: '2027-01-12T10:00:00' }); await s.go('home');
+  check(/Send the membership renewal reminder/.test(await s.text()), 'January: Administrators have “Send the membership renewal reminder” to do');
+  await s.go('people'); check(await s.page.isVisible('a[href="#/people/renewal"]'), 'People: a Membership renewal button');
+  await s.page.click('a[href="#/people/renewal"]'); await s.page.waitForSelector('[data-act="people:rnsend"]');
+  const n = await s.page.evaluate(() => Msg.recipients('partners', '', { people: Store.list('people') }).filter(id => Store.get('people', id).familyRole !== 'child').length);
+  check(n > 3 && /No reminder for 2027 has been sent yet/.test(await s.text()), 'nothing sent yet: the page says so, with “Send the reminder”');
+  await s.page.click('[data-act="people:rnsend"]'); await s.page.waitForSelector('[data-act="people:rngosend"]');
+  let t2 = await s.page.textContent('#modal');
+  check(new RegExp('goes as a Message to ' + n + ' Church Partners').test(t2) && await s.page.isHidden('#rn-email') && !/by email/.test(await s.page.innerText('#modal')), 'the window says who gets it; email is not offered (group email is not built)');
+  await s.page.click('[data-act="people:rngosend"]'); await s.settle(); docs = await s.docsNow();
+  const set = docs['settings/church'].renewal, msg = docs['messages/renewal_2027'];
+  check(set && set.year === 2027 && set.sentAt === '2027-01-12' && !!set.by, 'Send: the year, the date and who sent it are kept');
+  check(!!msg && msg.kind === 'partners' && msg.to.length === n && /My details are right – renew/.test(msg.body) && !/\{(year|church|firstName)\}/.test(msg.title + msg.body) && /2027/.test(msg.title + msg.body), '… and the renewal letter is one Message to the Church Partners');
+  check(/Reminder for 2027 sent on/.test(await s.text()) && !(await s.page.$('[data-act="people:rnsend"]')) && await s.page.isVisible('[data-act="people:rnremind"]'), 'the page now offers to remind those who have not');
+  await s.go('home'); check(!/Send the membership renewal reminder/.test(await s.text()), 'the To do line is gone');
+  check((await s.denied()).length === 0, 'nothing refused by the security rules');
+  const sent = clone(await s.docsNow());
+  await s.close();
+
+  // A member who is a Church Partner renews from their own page
+  s = await session('tim.jacobs@example.com', clone(sent), { date: '2027-01-14T10:00:00' }); await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('me'); await s.page.waitForSelector('#me-renew', { timeout: 5000 }).catch(() => {});
+  t2 = (await s.page.textContent('#me-renew').catch(() => '')) || '';
+  check(/Renew your membership for 2027/.test(t2) && await s.page.isVisible('#me-renew a[href="#/people/p/p14"]'), 'a Church Partner’s Me page: “Renew your membership for 2027”, with a link to My details');
+  const cardFits = async () => await fits() && await s.page.evaluate(() => { const b = document.querySelector('#me-renew').getBoundingClientRect(); return [...document.querySelectorAll('#me-renew *')].every(e => e.getBoundingClientRect().right <= b.right + 1); });
+  const wider = await s.page.addStyleTag({ content: '/* none yet */' });   // other computers' letters are wider than these: the card must hold with those too
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
+    await s.page.evaluate(l => { I18n.set(l); }, lang); await s.go('home'); await s.go('me'); await s.page.waitForSelector('#me-renew');
+    check(await cardFits(), 'the card fits a phone (390px, ' + lang + ')');
+    await wider.evaluate(e => { e.textContent = 'body * { letter-spacing: .07em !important }'; });
+    check(await cardFits(), '… and with room to spare for wider letters (' + lang + ')');
+    await wider.evaluate(e => { e.textContent = ''; });
+  }
+  await s.page.evaluate(() => { I18n.set('en'); }); await s.go('home'); await s.go('me'); await s.page.waitForSelector('#me-renew');
+  await s.page.click('[data-act="people:rnyes"]'); await s.settle(); docs = await s.docsNow();
+  const mine = renewals(docs);
+  check(mine.length === 1 && mine[0].personId === 'p14' && mine[0].given === true && mine[0].date === '2027-01-14' && mine[0].method === 'Changed in the app', 'one button: a renewal line in the consent register, in their own name');
+  check(/Renewed on .*2027\. Thank you\./.test(await s.text()) && !(await s.page.$('[data-act="people:rnyes"]')), '… and the card says “Renewed on …. Thank you.”');
+  check((await s.denied()).length === 0, 'the security rules let a member record their own renewal');
+  const renewed = clone(docs);
+  await s.close();
+
+  // An attender and a child see no card
+  s = await session('jason.naidoo@example.com', clone(sent), { date: '2027-01-14T10:00:00' }); await s.go('me'); await s.page.waitForTimeout(400);
+  check(!(await s.page.$('#me-renew')) && !/Renew your membership/.test(await s.text()), 'an Attender sees no renewal card');
+  await s.go('people/renewal'); check(/This is for Administrators and Pastors/.test(await s.text()), '… and the office’s page is not for them');
+  await s.close();
+  const kid = clone(sent); kid['people/p16'].category = 'Church Partner'; kid['roles/liam.jacobs@example.com'] = { role: 'member', personId: 'p16' };
+  s = await session('liam.jacobs@example.com', kid, { date: '2027-01-14T10:00:00' }); await s.go('me'); await s.page.waitForTimeout(400);
+  check(await s.page.evaluate(() => Hub.user() && Hub.user().id === 'p16') && !(await s.page.$('#me-renew')), 'a child sees no renewal card, whatever their record says');
+  await s.close();
+
+  // The office: counts, the date on the person, Remind, Mark as renewed, letters; in three languages at phone width
+  s = await session('linda.pillay@example.com', clone(renewed), { date: '2027-01-15T10:00:00' }); await s.go('people/renewal'); await s.page.waitForSelector('#rn-tabs');
+  await s.page.waitForTimeout(300); await s.settle(); docs = await s.docsNow();
+  check((await counts()).includes('Renewed 1') && (await counts()).includes('Not yet ' + (n - 1)), 'the office’s counts: Renewed 1, Not yet ' + (n - 1));
+  check(docs['details/p14'].partnerUpdated === '2027-01-14' && rows(docs, 'audit').filter(a => /Copied membership renewal dates to "Partnership last updated": 1$/.test(a.action)).length === 1,
+    'opening the page copies the date to “Partnership last updated”, with one line in the audit log');
+  await s.page.click('#rn-tabs [data-tab="yes"]'); await s.page.waitForSelector('#rn-list');
+  check(/Tim Jacobs/.test(await s.page.textContent('#rn-list')), 'Renewed: the names');
+  await s.page.click('#rn-tabs [data-tab="no"]');
+  await s.page.click('[data-act="people:rnremind"]'); await s.page.waitForSelector('[data-act="people:rngoremind"]');
+  check(new RegExp((n - 1) + ' Church Partners who have not renewed').test(await s.page.textContent('#modal')), 'Remind those who have not: says how many');
+  await s.page.click('[data-act="people:rngoremind"]'); await s.settle(); docs = await s.docsNow();
+  const again = rows(docs, 'messages').filter(m => m.kind === 'partners' && /2027/.test(m.title));
+  const reminder = again.filter(m => m.to.length === n - 1)[0];
+  check(again.length === 2 && !!reminder && reminder.to.indexOf('p14') < 0, '… the letter goes again, and not to someone who has renewed');
+  await s.go('people/renewal'); await s.page.waitForSelector('#rn-list');
+  const mark = '#rn-list [data-act="people:rnmark"]', who = await s.page.getAttribute(mark, 'data-id');
+  await s.page.click(mark); await s.page.click(mark + '[data-id="' + who + '"]'); await s.settle(); await s.page.waitForTimeout(400); await s.settle(); docs = await s.docsNow();
+  const told2 = renewals(docs).filter(c => c.personId === who);
+  check(told2.length === 1 && told2[0].method === 'Told the church office' && told2[0].date === '2027-01-15' && (await counts()).includes('Renewed 2'), 'Mark as renewed: the same record, “Told the church office”');
+  check(docs['details/' + who].partnerUpdated === '2027-01-15', '… and the date reaches their record');
+  await stubPrint();
+  await s.page.click('[data-act="hub:menu"]').catch(() => {});
+  await s.page.click('[data-act="people:rnprint"]'); await s.page.waitForFunction(() => window.__printed, null, { timeout: 4000 }).catch(() => {});
+  check(await s.page.evaluate(() => (window.__printed.match(/class="rn-letter/g) || []).length > 0 && /tell the church office/.test(window.__printed) && !/\{(year|church|firstName)\}/.test(window.__printed)), 'Print letters: one for each Church Partner who doesn’t sign in');
+  await s.go('people/p/p14'); check(/Renewed .*2027/.test(await s.text()), 'their page says “Renewed …” beside Church Partner');
+  await s.go('people/search'); await s.page.waitForSelector('#adv');
+  await s.page.selectOption('.adv-field[data-i="0"]', 'partnerUpdated'); await s.page.selectOption('.adv-op[data-i="0"]', 'after'); await s.page.fill('.adv-v[data-i="0"]', '2027-01-01');
+  await s.page.click('[data-act="people:advrun"]'); await s.page.waitForSelector('.adv-sel', { timeout: 5000 }).catch(() => {});
+  check(await s.page.$$eval('.adv-sel', (x, w) => x.map(e => e.value).sort().join() === ['p14', w].sort().join(), who), 'Advanced search finds both by “Partnership last updated”');
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
+    await s.page.evaluate(l => { I18n.set(l); }, lang); await s.go('home'); await s.go('people/renewal'); await s.page.waitForSelector('#rn-tabs');
+    check(await fits() && await s.page.$$eval('#rn-list .item .grow', x => x.length > 0 && x.every(e => e.getBoundingClientRect().width >= 150)), 'the office’s page fits a phone, with room for the names (390px, ' + lang + ')');
+  }
+  await s.page.evaluate(() => { I18n.set('en'); });
+  check((await s.denied()).length === 0, 'nothing refused by the security rules');
+  const year1 = clone(await s.docsNow());
+  await s.close();
+
+  // A Pastor without the “change settings” tick sees the page but doesn't send
+  s = await session('pieter.vanwyk@example.com', seedDocs(), { date: '2027-01-12T10:00:00' }); await s.go('people/renewal'); await s.page.waitForTimeout(400);
+  const maySend = await s.page.evaluate(() => Hub.can('settings.manage'));
+  check(maySend === !!(await s.page.$('[data-act="people:rnsend"]')) && (maySend || /An Administrator sends the reminder/.test(await s.text())), 'a Pastor: Send only with the settings tick');
+  await s.close();
+
+  // Once group email is built, the window offers it too (stand-ins for the Store's two calls)
+  s = await session('linda.pillay@example.com', seedDocs(), { date: '2027-01-12T10:00:00' }); await s.go('people/renewal'); await s.page.waitForSelector('[data-act="people:rnsend"]');
+  await s.page.evaluate(() => { Store.mailWho = () => Promise.resolve({ to: [1, 2, 3] }); Store.mailQueue = (send, ids) => { window.__mail = { send, ids }; return Promise.resolve(); }; });
+  await s.page.click('[data-act="people:rnsend"]'); await s.page.waitForSelector('#rn-email:not([hidden])', { timeout: 4000 }).catch(() => {});
+  check(/and by email to 3 who agreed/.test(await s.page.innerText('#modal')), 'with group email: “and by email to 3 who agreed”, ticked');
+  await s.page.click('[data-act="people:rngosend"]'); await s.settle();
+  check(await s.page.evaluate(() => !!window.__mail && window.__mail.send.kind === 'renewal' && window.__mail.send.group.kind === 'partners' && /\{firstName\}/.test(window.__mail.send.text)), '… and the letter is queued, to be named for each person');
+  await s.close();
+
+  // The next January asks again
+  s = await session('linda.pillay@example.com', clone(year1), { date: '2028-01-10T10:00:00' }); await s.go('home');
+  check(/Send the membership renewal reminder/.test(await s.text()), 'the next January: the To do line is back');
+  await s.go('people/renewal'); await s.page.waitForSelector('[data-act="people:rnsend"]', { timeout: 5000 }).catch(() => {});
+  check(!!(await s.page.$('[data-act="people:rnsend"]')), '… and Send the reminder');
+  await s.page.click('[data-act="people:rnsend"]'); await s.page.click('[data-act="people:rngosend"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['settings/church'].renewal.year === 2028 && !!docs['messages/renewal_2028'] && (await counts()).includes('Renewed 0'), 'sent for 2028: nobody has renewed yet');
+  const year2 = clone(docs);
+  await s.close();
+  s = await session('tim.jacobs@example.com', year2, { date: '2028-01-11T10:00:00' }); await s.go('me'); await s.page.waitForSelector('#me-renew', { timeout: 5000 }).catch(() => {});
+  check(/Renew your membership for 2028/.test((await s.page.textContent('#me-renew').catch(() => '')) || ''), '… and a Church Partner who renewed last year is asked again');
   await finish(s);
 };

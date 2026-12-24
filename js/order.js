@@ -261,7 +261,25 @@ var Order = (function () {
     return list.length ? list.join('|') + end : '';
   }
 
+  /** Can this scheduled position keep a tick? Not yet in a department its leaders roster, nor for a leader's own (unless they put themselves
+   *  on it): the database would refuse the leader's next change, or the tick. Both need one word in firestore.rules and js/store.js. */
+  function keepsTick(turn, d) {
+    var one = function (list, id) { return (list || []).filter(function (x) { return x && x.id === id; })[0] || null; };
+    var id = turn.teamId || (one(d.positions, turn.positionId) || {}).teamId, team = id && one(d.teams, id);
+    return !team || (team.rosteredBy !== 'leaders' && (!!d.publish || !(d.leads && d.leads(id)) || turn.updatedBy === d.me));
+  }
+  /**
+   * Does the person on this scheduled position have the button "I've practised it" for this item? Only for their own reading in a plan that
+   * was sent, at a service that is not cancelled, once they said yes to it. Asked by the button itself (js/mod-order.js) and by the note
+   * "Have you practised…?" (js/notes.js), so nobody is asked who has no button. d = { me (the person signed in), positions, teams, publish
+   * (they may publish rosters), leads: fn(departmentId) → do they lead it }. Whose position it is, and the day, are the caller's to check.
+   */
+  function mayTick(turn, item, service, d) {
+    return !!turn && !!item && !!service && item.k === 'reading' && !!item.ref && !!item.pos && item.pos === turn.positionId && turn.serviceId === service.id &&
+      turn.status === 'accepted' && !roster().isDraft(turn) && state(service) === 'ready' && !roster().isCancelled(service) && keepsTick(turn, d || {});
+  }
+
   return { KINDS: KINDS, MAX_ITEMS: MAX_ITEMS, MAX_LOG: MAX_LOG, clean: clean, state: state, label: label, starter: starter, reuse: reuse, startFrom: startFrom, times: times,
-    leader: leader, diff: diff, logAfter: logAfter, words: words, mine: mine, forAll: forAll, bibleFor: bibleFor, bibleLink: bibleLink, practised: practised, ticked: ticked };
+    leader: leader, diff: diff, logAfter: logAfter, words: words, mine: mine, forAll: forAll, bibleFor: bibleFor, bibleLink: bibleLink, practised: practised, ticked: ticked, mayTick: mayTick };
 })();
 if (typeof module !== 'undefined') module.exports = Order;

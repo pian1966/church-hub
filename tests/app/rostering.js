@@ -366,8 +366,53 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', drafts(published));
   await goJan(s); await takeOff(s);
   await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.settle(); docs = await s.docsNow();
-  check(!Object.values(docs).some(d => d.roster === 'off') && !(await s.page.$('.ro-late')), 'Keep quiet: nobody is told');
+  check(!Object.values(docs).some(d => d.roster === 'off') && !(await s.page.$('.ro-late')) && !(await s.page.$('#modal .dialog')), 'Keep quiet: a single small correction goes in one tap, and nobody is told');
   await finish(s);
+
+  {
+  // Don’t tell them says who will not be told before it does it (step 13b)
+  const qWaiting = s => s.page.evaluate(() => Store.rosterLate().length);
+  const qMessages = async s => Object.keys(await s.docsNow()).filter(k => k.startsWith('messages/')).length;
+  const qThree = async (s) => {
+    await goJan(s);
+    await s.page.evaluate(() => { Store.put('services', { id: 'svEve', date: '2031-01-05', time: '17:00', name: 'Evening service' }); });
+    for (const [sid, who] of [['svJan', 'p14'], ['svEve', 'p14'], ['svJan', 'p19']]) {
+      await s.page.evaluate(([sid, who]) => { const a = Store.put('assignments', { serviceId: sid, positionId: sid === 'svEve' || who === 'p14' ? 'door' : 'sound', personId: who, status: 'pending', source: 'manual' }); window.__asked = (window.__asked || []).concat(a.id); }, [sid, who]);
+    }
+    await s.page.evaluate(() => { const list = window.__asked.map(id => { const a = Store.get('assignments', id); return { id, kind: 'ask', month: '2031-01', date: Store.get('services', a.serviceId).date, a: { id, serviceId: a.serviceId, positionId: a.positionId, personId: a.personId, status: 'pending' } }; }); Store.rosterLate(list); Hub.render(); });
+    await s.settle();
+  };
+  s = await session('linda.pillay@example.com', drafts(d => { published(d); delete d['assignments/dTim']; delete d['messages/mTimAsk']; }));
+  await qThree(s);
+  let qBar = await s.page.textContent('.ro-late'), qSent = await qMessages(s);
+  check(/3 changes since publishing/.test(qBar) && /Door · [^<]*, 09:30/.test(qBar) && /Door · [^<]*, 17:00/.test(qBar), 'one person at two services on a day: each line says the time (' + qBar + ')');
+  await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.page.waitForSelector('#modal .dlg-foot');
+  let qWin = (await s.page.textContent('#modal')).replace(/\s+/g, ' ');
+  check(/Don’t tell 2 people\?/.test(qWin) && /, 17:00/.test(qWin) && /They stay on the roster and can see it in the app, but get no message\./.test(qWin), 'Don’t tell them opens a window first: how many people, the same lines, and what follows');
+  check(/2 people were asked to serve\. They will not hear about it\./.test(await s.page.textContent('#modal .note.warn')), '…with an amber line saying how many were asked to serve');
+  check((await qWaiting(s)) === 3 && (await qMessages(s)) === qSent && !!(await s.page.$('.ro-late')), '…and nothing is sent or dropped until it is confirmed');
+  check((await s.page.$$('#modal .dlg-foot .btn.primary')).length === 1 && (await s.page.textContent('#modal .dlg-foot .btn.primary')).trim() === 'Send updates instead', '…the one main button is Send updates instead');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  check((await qWaiting(s)) === 3 && !!(await s.page.$('.ro-late')), 'Cancel leaves the changes waiting');
+  await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.page.click('#modal [data-act="rosters:sendupdates"]'); await s.settle();
+  check((await qMessages(s)) > qSent && !(await qWaiting(s)) && !(await s.page.$('#modal .dialog')) && !(await s.page.$('.ro-late')), 'Send updates instead tells them');
+  await finish(s);
+  s = await session('linda.pillay@example.com', drafts(d => { published(d); delete d['assignments/dTim']; delete d['messages/mTimAsk']; }));
+  await s.page.setViewportSize({ width: 390, height: 844 }); await qThree(s); qSent = await qMessages(s);
+  await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.page.waitForSelector('#modal [data-act="rosters:quietgo"]'); await s.page.waitForTimeout(400);
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#modal .dlg-foot .btn')].every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })), 'at 390px the window fits, with its three buttons in view');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/dont-tell-phone.png' });
+  await s.page.click('#modal [data-act="rosters:quietgo"]'); await s.settle();
+  check((await qMessages(s)) === qSent && !(await qWaiting(s)) && !(await s.page.$('.ro-late')), 'Don’t tell them in the window: nobody is told');
+  await finish(s);
+  // Someone who had said yes is taken off: the window says so
+  s = await session('linda.pillay@example.com', drafts(d => { published(d); d['assignments/dTim'].status = 'accepted'; }));
+  await goJan(s); await takeOff(s);
+  await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.page.waitForSelector('#modal .dlg-foot');
+  qWin = (await s.page.textContent('#modal')).replace(/\s+/g, ' ');
+  check(/Don’t tell 1 person\?/.test(qWin) && /1 person was taken off after saying yes\./.test(qWin) && /Your changes stay and show in the app/.test(qWin) && !/They stay on the roster/.test(qWin) && (await qWaiting(s)) === 1, 'taken off after saying yes: the window opens and says so');
+  await finish(s);
+  }
 
   /* ---------- waiting changes are kept on this device until someone chooses ---------- */
   // A reload, with the database as it is now (the stand-in starts again from what it is given)

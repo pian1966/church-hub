@@ -14,6 +14,9 @@
  * - When docs/FIREBASE-SETUP.md changes, change the matching STEP here.
  * - When something in COMING is built, move it to GROW (at the weekly release).
  * - When the middle version number goes up (the weekly release), read this file and set reviewed-for in site/setup.html (tests/versions.test.js).
+ * - The countries that are not served (NOT_SERVED) are the owner's list, looked at again each January.
+ * - A step must be able to be followed by another church: never send it to a guide that names Christ Church Howick's own project
+ *   or copy without saying so.
  *
  * Pure: no DOM. Step and item bodies are functions of `c` (Kit.ctx(church)) returning HTML made with the helpers in H.
  */
@@ -84,6 +87,34 @@ var SetupKit = (function () {
     return 'eur3';
   }
 
+  /* ---------- countries that are not served (the owner's list, 24 Dec 2026; looked at again each January) ----------
+   * A church's list of names, phone numbers and homes could put people in danger there. js/countries.js has no address list for
+   * them, so they are added to this page's own country list: a church there must be able to choose its country to be told. */
+  var NOT_SERVED = {
+    AF: { name: 'Afghanistan', continent: 'Asia' },
+    CN: { name: 'China', continent: 'Asia' },
+    ER: { name: 'Eritrea', continent: 'Africa' },
+    IR: { name: 'Iran', continent: 'Asia' },
+    KP: { name: 'North Korea', continent: 'Asia' }
+  };
+  /** The country's name when it is not served, otherwise ''. */
+  function notServed(code) { return Object.prototype.hasOwnProperty.call(NOT_SERVED, code) ? NOT_SERVED[code].name : ''; }
+  /** This page's country list, by continent: js/countries.js and the countries that are not served. countries: Countries. */
+  function countryChoices(countries) {
+    return countries.grouped().map(function (g) {
+      var xs = g.countries.filter(function (c) { return !notServed(c.code); }).map(function (c) { return { code: c.code, name: c.name }; });
+      Object.keys(NOT_SERVED).forEach(function (k) { if (NOT_SERVED[k].continent === g.continent) xs.push({ code: k, name: NOT_SERVED[k].name }); });
+      return { continent: g.continent, countries: xs.sort(function (a, b) { return a.name.localeCompare(b.name); }) };
+    });
+  }
+  /** Why the setup stops here – kindly, and without judging anyone. */
+  function notServedNote(name) {
+    return '<div class="note"><p><b>We don’t set up Church &amp; Trellis for churches in ' + esc(name) + '.</b></p>' +
+      '<p>This is to keep people there safe. It is not a judgement on you or your church.</p>' +
+      '<p>Church &amp; Trellis is not end-to-end encrypted: Google, which keeps the database, and anyone able to compel Google, could read a church’s list of names, phone numbers and homes. In some places that list could put people in danger.</p>' +
+      '<p>We look at the list of countries again each January. Chosen the wrong country? Just change it.</p></div>';
+  }
+
   /* ---------- Firebase's settings: read them from what Firebase shows, and write the church's settings file ---------- */
   var KEYS = ['apiKey', 'authDomain', 'projectId', 'appId'];
   var CHECK = {
@@ -135,7 +166,7 @@ var SetupKit = (function () {
     var site = gh ? 'https://' + gh.toLowerCase() + '.github.io/church-hub/' : '';
     return {
       name: ch.name || 'your church', short: initials(ch.name || ''), you: ch.you || '',
-      countryName: co ? co.name : (ch.country || ''), location: loc, place: PLACES[loc] || loc,
+      countryName: notServed(ch.country) || (co ? co.name : (ch.country || '')), notServed: notServed(ch.country), location: loc, place: PLACES[loc] || loc,
       email: (ch.churchEmail || '').trim().toLowerCase(), adminEmail: (ch.adminEmail || ch.churchEmail || '').trim().toLowerCase(),
       emailIdeas: emailIdeas(ch.name || ''), githubIdea: githubIdea(ch.name || ''), projectName: projectName(ch.name || ''),
       gh: gh, repo: gh ? 'https://github.com/' + gh + '/church-hub' : '', site: site, domain: gh ? gh.toLowerCase() + '.github.io' : '',
@@ -155,13 +186,17 @@ var SetupKit = (function () {
     esc: esc
   };
   var ui = H.ui, copy = H.copy, open = H.open, note = H.note, warn = H.warn, ol = H.ol;
+  /** The robots’ guides are written for Church & Trellis’s own church: what a church with its own copy does differently. */
+  function inOwnCopy(robot) {
+    return note('The guide names Church & Trellis’s own church: use your church’s copy and database wherever it does. GitHub also switches timed robots off in a copy: in the church’s copy, ' + ui('Actions') + ' → ' + ui(robot) + ' → ' + ui('Enable workflow') + '.');
+  }
 
   /* ---------- the setup itself: chapters and steps ---------- */
   var CHAPTERS = [
     { id: 'ready', title: 'Get ready', blurb: 'The church’s own Google account, so the church – not a person – owns everything.' },
     { id: 'website', title: 'The church’s website', blurb: 'The church’s own copy of Church & Trellis, free on GitHub.' },
     { id: 'database', title: 'The church’s database', blurb: 'A private, free database on Google, near your church.' },
-    { id: 'open', title: 'Connect and open', blurb: 'Tell the website where its database is, and sign in.' },
+    { id: 'open', title: 'Connect and open', blurb: 'Tell the website where its database is, sign in, and let GitHub look after changes.' },
     { id: 'first', title: 'Before anyone joins', blurb: 'Privacy, the church’s words, services and staff.' }
   ];
 
@@ -178,8 +213,16 @@ var SetupKit = (function () {
     { id: 'church', chapter: 'ready', title: 'About the church', mins: 1,
       why: 'Church & Trellis uses these to suggest addresses and choose where the church’s information is kept.',
       fields: [{ key: 'name', label: 'Church name', req: true }, { key: 'country', label: 'Country', type: 'country', req: true }, { key: 'you', label: 'Your name' }],
-      body: function (c) { return note('The church’s information will be kept in <b>' + esc(c.place) + '</b>, the nearest place Google offers. You can change this until the database is made – after that it is fixed.'); },
-      ready: function (ch) { return !!(ch.name && ch.country); }, checks: true },
+      body: function (c) { return c.notServed ? notServedNote(c.notServed) : note('The church’s information will be kept in <b>' + esc(c.place) + '</b>, the nearest place Google offers. You can change this until the database is made – after that it is fixed.'); },
+      ready: function (ch) { return !!(ch.name && ch.country && !notServed(ch.country)); }, checks: true },
+
+    { id: 'terms', chapter: 'ready', title: 'Read the terms', mins: 5,
+      why: 'They say in plain words whose the information is, what Church & Trellis keeps about your church, and about paying.',
+      fields: [{ key: 'terms', label: 'We have read the terms', type: 'tick', req: true }],
+      body: function () {
+        return '<p>' + open('terms.html', 'Read the terms for churches') + '</p><p>They open in a new tab. Show them to whoever in your church can agree to them, then tick the box.</p>';
+      },
+      ready: function (ch) { return !!ch.terms; } },
 
     { id: 'gmail', chapter: 'ready', title: 'A Google account for the church', mins: 10,
       why: 'Whoever owns this account owns the church’s information, so it must belong to the church, not to you.',
@@ -187,10 +230,10 @@ var SetupKit = (function () {
       body: function (c) {
         return '<p>Already have one the church office controls? Type it below and tick this step. Otherwise:</p>' + ol([
           open('https://accounts.google.com/signup', 'Create a Google account') + ' – it opens in a new tab.',
-          'First and last name: the church’s name, for example ' + ui(c.name) + '.',
-          'When Google asks what the account is for, choose ' + ui('For my personal use') + '. A free Gmail address is all Church & Trellis needs – you don’t need to pay for Google Workspace.',
+          'If Google asks what the account is for, choose the one for <b>personal use</b>. A free Gmail address is all Church & Trellis needs – you don’t need to pay for Google Workspace.',
+          'First and last name: the church’s name, for example ' + ui(c.name) + '. If Google asks for a birthday and gender, give those of the adult who looks after the account.',
           'Choose an address. Ideas (tap one to copy it): ' + c.emailIdeas.map(function (e) { return copy(e.replace('@gmail.com', ''), e); }).join(' '),
-          'Use the <b>church office’s</b> phone number for the security code, so the account never depends on one person’s phone.',
+          'If Google asks for a phone number, use the <b>church office’s</b>, so the account never depends on one person’s phone.',
           'Write the password on paper and keep it in the church safe (or the church’s password manager). <b>Never type it into this tool.</b>'
         ]);
       },
@@ -213,7 +256,7 @@ var SetupKit = (function () {
         return ol([
           open('https://github.com/signup', 'Create a GitHub account') + ' with ' + (c.email ? copy(c.email) : 'the church’s Google email') + '.',
           'Username idea: ' + copy(c.githubIdea) + ' – it becomes part of the church’s web address.',
-          'Choose the free plan if asked. Keep the password with the Google one.'
+          'GitHub emails a code to the church’s address: type it on GitHub’s page. Choose the free plan if asked. Keep the password with the Google one.'
         ]) + (c.gh ? note('Your church’s address will be <b>' + esc(c.site) + '</b>') : '');
       },
       ready: function (ch) { return validGithub(ch.gh); } },
@@ -229,15 +272,15 @@ var SetupKit = (function () {
         ]);
       } },
 
-    { id: 'pages', chapter: 'website', title: 'Switch the website on', mins: 3,
-      why: 'This puts the church’s copy on the internet at its own address.',
+    { id: 'pages', chapter: 'website', title: 'Let GitHub publish the church’s website', mins: 3,
+      why: 'A church’s website and its database rules must always change together, so GitHub publishes both for you, starting here with the website.',
       body: function (c) {
         return ol([
           (c.repo ? open(c.repo + '/settings/pages', 'Open the website settings') : 'In the church’s copy, click ' + ui('Settings') + ' → ' + ui('Pages')) + '.',
           'Under ' + ui('Build and deployment') + ', Source: choose ' + ui('GitHub Actions') + '. It is saved at once; you don’t need any of the suggestions GitHub shows below it.',
           (c.repo ? open(c.repo + '/actions/workflows/publish.yml', 'Open Publish the app') : 'Click ' + ui('Actions') + ' → ' + ui('Publish the app')) + ', then click ' + ui('Run workflow') + ' and the green ' + ui('Run workflow') + ' button. From now on this happens by itself after every change.',
           'After a minute or two the church’s address works: ' + (c.site ? copy(c.site) : 'https://<username>.github.io/church-hub/') + '.'
-        ]) + note('It shows a sign-in page that doesn’t work yet. That’s expected – it has no database until the next chapter.');
+        ]) + note('It shows a sign-in page that doesn’t work yet. That’s expected – it isn’t connected to your church’s database until “Connect the website to the database”. Don’t sign in there yet.');
       } },
 
     { id: 'fb-project', chapter: 'database', title: 'Create the database’s home', mins: 3,
@@ -245,10 +288,10 @@ var SetupKit = (function () {
       body: function (c) {
         return ol([
           open('https://console.firebase.google.com', 'Open Firebase') + ' and check the round picture at the top right is the <b>church’s</b> account' + (c.email ? ' (' + esc(c.email) + ')' : '') + '.',
-          'Click ' + ui('Create a project') + ' (or ' + ui('Get started with a Firebase project') + ').',
+          'Click ' + ui('Create a project') + '. A brand new account may show ' + ui('Get started by setting up a Firebase project') + ' instead.',
           'Name: ' + copy(c.projectName) + '. Click ' + ui('Continue') + '.',
-          'If it offers Gemini or AI assistance, switch it off. ' + ui('Continue') + '.',
-          'Switch <b>Google Analytics off</b> – Church & Trellis doesn’t need it. Click ' + ui('Create project') + ', wait, then ' + ui('Continue') + '.'
+          'Switch off anything about <b>Gemini</b> (AI assistance), the <b>Google Developer Program</b> and <b>Google Analytics</b>. They may start switched on, and Church & Trellis needs none of them. ' + ui('Continue') + ' if asked.',
+          'Click ' + ui('Create project') + ', wait, then ' + ui('Continue') + '.'
         ]) + note('The church stays on the free <b>Spark</b> plan. Don’t add a bank card.');
       } },
 
@@ -257,23 +300,23 @@ var SetupKit = (function () {
       body: function (c) {
         return ol([
           'In the menu on the left, open ' + ui('Databases & Storage') + ' → ' + ui('Firestore') + ' (older screens: ' + ui('Build') + ' → ' + ui('Firestore Database') + ').',
-          'Click ' + ui('Create database') + '. If asked for an edition, choose ' + ui('Standard edition') + '.',
+          'Click ' + ui('Create database') + '. If asked for an edition, choose ' + ui('Standard edition') + ' → ' + ui('Next') + '.',
           'Database ID: leave it as ' + ui('(default)') + '.',
-          'Location: choose ' + copy(c.location, c.location + ' – ' + c.place) + '.',
+          'Location: choose ' + copy(c.location, c.location + ' – ' + c.place) + ' → ' + ui('Next') + '.',
           'Choose ' + ui('Start in production mode') + ' and click ' + ui('Create') + '.'
         ]) + warn('The place can’t be changed later. Check it says <b>' + esc(c.place) + '</b> before clicking Create.');
       } },
 
     { id: 'fb-signin', chapter: 'database', title: 'Switch on signing in', mins: 4,
-      why: 'People sign in with Google or with a link sent to their email – no passwords to forget.',
+      why: 'People sign in with Google, with a link sent to their email or, if they have no email, with a PIN they choose.',
       body: function (c) {
         return ol([
           'In the left menu open ' + ui('Security') + ' → ' + ui('Authentication') + ' (older: ' + ui('Build') + ' → ' + ui('Authentication') + '). Click ' + ui('Get started') + '.',
           ui('Sign-in method') + ' → ' + ui('Google') + ' → switch ' + ui('Enable') + ' on → choose the church’s email as support email → ' + ui('Save') + '.',
           ui('Add new provider') + ' → ' + ui('Email/Password') + ' → switch on <b>both</b> ' + ui('Email/Password') + ' and ' + ui('Email link (passwordless sign-in)') + ' → ' + ui('Save') + '.',
-          ui('Add new provider') + ' → ' + ui('Anonymous') + ' → switch it on → ' + ui('Save') + '. This lets members with no email use a code from the office to choose a PIN; on its own it lets nobody see anything.',
+          ui('Add new provider') + ' → ' + ui('Anonymous') + ' → switch it on (leave any clean-up box unticked) → ' + ui('Save') + '. This lets members with no email use a code from the office to choose a PIN; on its own it lets nobody see anything.',
           ui('Settings') + ' tab → ' + ui('Authorized domains') + ' → ' + ui('Add domain') + ' → ' + (c.domain ? copy(c.domain) : '<i>your GitHub username</i>.github.io') + ' → ' + ui('Add') + '.'
-        ]);
+        ]) + warn('Before you tick this: on ' + ui('Sign-in method') + ', check that <b>Google</b>, <b>Email/Password</b> and <b>Anonymous</b> all say Enabled. Without the last two, sign-in codes and PINs don’t work.');
       } },
 
     { id: 'fb-web', chapter: 'database', title: 'Get the database’s address', mins: 3,
@@ -281,10 +324,10 @@ var SetupKit = (function () {
       fields: [{ key: 'cfgText', label: 'Paste what Firebase shows', type: 'config', req: true }],
       body: function () {
         return ol([
-          'Click the ' + ui('gear') + ' next to ' + ui('Project Overview') + ' (top left) → ' + ui('Project settings') + '.',
+          'Click the ' + ui('gear') + ' (Settings) at the top left → ' + ui('Project settings') + ' (or ' + ui('General') + ').',
           'Scroll to ' + ui('Your apps') + ' and click the web icon ' + ui('</>') + '.',
           'Nickname: ' + copy('Church & Trellis website') + '. Don’t tick Firebase Hosting. Click ' + ui('Register app') + '.',
-          'Select all the code Firebase shows (it starts with ' + ui('import') + ' or ' + ui('const firebaseConfig') + '), copy it, and paste it in the box below.'
+          'If it offers ' + ui('npm') + ', ' + ui('CDN') + ' or ' + ui('Config') + ', choose ' + ui('Config') + '. Select all the code Firebase shows, copy it, and paste it in the box below.'
         ]) + note('These lines are not passwords – every visitor’s phone receives them. Sign-in and the security rules keep the information safe.');
       },
       ready: function (ch) { return parseConfig(ch.cfgText).ok; }, checks: true },
@@ -311,7 +354,7 @@ var SetupKit = (function () {
           (c.projectId ? open(c.fb('firestore/databases/-default-/security/rules'), 'Open the rules page') : 'Open ' + ui('Firestore') + ' → ' + ui('Rules')) + '.',
           'Click in the editor, select everything (' + ui('Ctrl+A') + ', or ' + ui('⌘+A') + ' on a Mac) and paste (' + ui('Ctrl+V') + ' / ' + ui('⌘+V') + ').',
           'Click ' + ui('Publish') + '.'
-        ]) + note('When Church & Trellis’s rules change, it tells Administrators to do this again (it’s on your Keep it up to date list).');
+        ]) + note('You paste them by hand only this once. Later in this setup GitHub takes over, so that the rules always change together with the website.');
       } },
 
     { id: 'fb-key', chapter: 'database', title: 'Let only the church’s website use it', mins: 3,
@@ -333,7 +376,7 @@ var SetupKit = (function () {
           '<button type="button" class="copy file" data-file="1">Copy the church’s settings file</button>',
           (c.repo ? open(c.repo + '/edit/main/js/firebase-config.js', 'Open the file on GitHub') : 'Open ' + ui('js/firebase-config.js') + ' in the church’s copy and click the pencil') + ' (signed in as ' + (c.gh ? esc(c.gh) : 'the church') + ').',
           'Click in the file, select everything (' + ui('Ctrl+A') + ' / ' + ui('⌘+A') + ') and paste (' + ui('Ctrl+V') + ' / ' + ui('⌘+V') + ').',
-          'Click ' + ui('Commit changes…') + ' → ' + ui('Commit changes') + '.'
+          'Click ' + ui('Commit changes…') + ', keep ' + ui('Commit directly to the main branch') + ', then ' + ui('Commit changes') + '. GitHub publishes the website again by itself.'
         ]);
       } },
 
@@ -341,10 +384,34 @@ var SetupKit = (function () {
       why: 'You become the church’s first Administrator, and Church & Trellis sets up its starter settings.',
       body: function (c) {
         return ol([
-          'Wait two minutes after the last step, then ' + open(c.app(), 'Open Church & Trellis') + '. You should see ' + ui('Sign in') + '.',
+          'Wait two minutes after connecting the website, then ' + open(c.app(), 'Open Church & Trellis') + '. You should see ' + ui('Sign in') + '.',
           'Click ' + ui('Sign in with Google') + ' and choose ' + (c.adminEmail ? ui(c.adminEmail) : 'the email from “first Administrator”') + ' (or use ' + ui('Email me a link') + ').',
           'Church & Trellis says ' + ui('Set up Church & Trellis') + ': check the church’s name, type your name and click ' + ui('Set up') + '.'
         ]) + note('Bookmark this page – it is your church’s own Church & Trellis. When you invite people from inside Church & Trellis, the invitation carries this address for you, so there is nothing to copy.') + note('Seeing the demo instead? The browser kept the old page – wait a minute and refresh. Seeing “No access yet”? Check the email in the first-Administrator step matches exactly.');
+      } },
+
+    { id: 'autorules', chapter: 'open', title: 'Let GitHub publish the security rules', mins: 10,
+      why: 'A church’s website and its database rules must always change together, and after this one-time step they do so by themselves.',
+      body: function (c) {
+        return ol([
+          open('https://console.cloud.google.com/iam-admin/serviceaccounts' + (c.projectId ? '?project=' + c.projectId : ''), 'Open the service accounts page') + ' (signed in as the church’s account). Check that the top of the page shows the church’s own project' + (c.projectId ? ' (' + esc(c.projectId) + ' or the name you gave it)' : '') + '. Leave the account called ' + ui('firebase-adminsdk') + ' alone – it can do everything.',
+          'Click ' + ui('+ Create service account') + '. Name: ' + copy('GitHub rules publisher') + ' → ' + ui('Create and continue') + '.',
+          'Give it these three roles and no others, typing each name in the role box’s search (' + ui('Add another role') + ' between them): ' + copy('Firebase Rules Admin') + ' ' + copy('Service Account User') + ' ' + copy('Service Usage Consumer') + ' → ' + ui('Continue') + ' → ' + ui('Done') + '.',
+          'Click the new account → ' + ui('Keys') + ' → ' + ui('Add key') + ' → ' + ui('Create new key') + ' → ' + ui('JSON') + ' → ' + ui('Create') + '. A small file downloads.',
+          (c.repo ? open(c.repo + '/settings/secrets/actions', 'Open the copy’s secrets page') : 'In the church’s copy, click ' + ui('Settings') + ' → ' + ui('Secrets and variables') + ' → ' + ui('Actions')) + ' → ' + ui('New repository secret') + '. Name: ' + copy('FIREBASE_RULES_KEY') + '. Secret: open the downloaded file in Notepad (or TextEdit), copy everything, paste it there → ' + ui('Add secret') + '.',
+          'Delete the downloaded file, then empty the Recycle Bin (or Trash).',
+          (c.repo ? open(c.repo + '/actions/workflows/publish-rules.yml', 'Open Publish database rules') : 'Click ' + ui('Actions') + ' → ' + ui('Publish database rules')) + ' → ' + ui('Run workflow') + ' → the green ' + ui('Run workflow') + ' button. After a few minutes it shows a green tick and the note ' + ui('Rules published') + '.'
+        ]) + warn('The downloaded file is secret, like a password: it goes only into that one box on GitHub. Never email it, send it in a chat or paste it into this tool.') +
+          note('A yellow “Rules not published” means the secret’s name isn’t exactly right. A red cross: send the person helping you a picture of the page.');
+      } },
+
+    { id: 'tell', chapter: 'open', title: 'Tell Church & Trellis you have started', mins: 2,
+      why: 'Church & Trellis’s office accepts a church’s prayer card, or its counts, only from a website address it has been told about.',
+      body: function (c) {
+        return ol([
+          'Copy the church’s website address: ' + (c.site ? copy(c.site) : '(it shows here once the church’s GitHub username is filled in)'),
+          'Send it, with the church’s name, to the person helping you. No one helping you? Email it to <a href="mailto:hello@churchandtrellis.com">hello@churchandtrellis.com</a>.'
+        ]) + note('They add your address at the office. Sharing prayer cards between churches and sending counts (numbers for the church as a whole, never anyone’s name) are not switched on yet – this gets you ready. Send only the address and the church’s name, never a password or a key.');
       } },
 
     { id: 'privacy', chapter: 'first', title: 'Privacy first', mins: 10, mods: ['privacy'],
@@ -352,7 +419,7 @@ var SetupKit = (function () {
       route: 'privacy',
       body: function (c) {
         return ol([
-          open(c.app('privacy'), 'Open Privacy') + ': fill in the ' + ui('Information Officer') + ' and read and approve the privacy notice.',
+          open(c.app('privacy'), 'Open Privacy') + ': under ' + ui('Information Officer') + ' tap ' + ui('Edit') + ' and fill it in. Then read the privacy notice, change what doesn’t fit your church, and tap ' + ui('Save notice') + '.',
           'Accept Google’s data processing terms: ' + (c.projectId ? open(c.fb('settings/general'), 'Project settings') : 'Firebase → Project settings') + ' → look for ' + ui('Data privacy') + ' / ' + ui('Data processing terms') + '.'
         ]);
       } },
@@ -361,15 +428,15 @@ var SetupKit = (function () {
       why: 'Church & Trellis speaks your church’s language – Rector or Pastor, Parishioner or Member.',
       body: function (c) {
         return ol([
-          open(c.app('settings/general'), 'Name, country and where the church is') + ' – check the church’s name and country, then give the spot where it meets as latitude and longitude (Church & Trellis checks it with OpenStreetMap, so even a church with no street address can be found by the churches that pray for it).',
+          open(c.app('settings/general'), 'Settings → General') + ' – check the church’s name and country, then give the spot where it meets as latitude and longitude (Church & Trellis checks it with OpenStreetMap, so even a church with no street address can be found by the churches that pray for it).',
           open(c.app('settings/colours'), 'Appearance') + ' – choose the church’s colour and page pictures (each person can then choose their own under ' + ui('Me → Appearance') + ').',
-          open(c.app('settings/terminology'), 'Church words') + ' – choose your kind of church, then change any word.'
+          open(c.app('settings/terminology'), 'Terminology (Church Words)') + ' – choose your kind of church, then change any word.'
         ]);
       } },
 
     { id: 'services', chapter: 'first', title: 'Service times', mins: 5,
       why: 'Rosters, the calendar and the service outlines all start from the church’s services.',
-      body: function (c) { return ol([open(c.app('settings/services'), 'Open Church services') + ' and add each regular service: its name, day, time and venue.']); } },
+      body: function (c) { return ol([open(c.app('settings/services'), 'Open Church Services') + ' and add each regular service: its name, day, time and venue.']); } },
 
     { id: 'access', chapter: 'first', title: 'Who can see what', mins: 5,
       why: 'Decide what members and visitors may see of each other – phone numbers, addresses, groups.',
@@ -384,7 +451,7 @@ var SetupKit = (function () {
       why: 'A small trial with two or three staff first catches surprises before the whole church joins.',
       body: function (c) {
         return ol([
-          open(c.app('people'), 'Open People') + ' → ' + ui('Add person') + '. Fill in their email and choose their ' + ui('App access') + ' (Administrator, Pastor, Roster coordinator…). ' + ui('Save') + '.',
+          open(c.app('people'), 'Open People') + ' → ' + ui('Add person') + '. Fill in their email, choose their ' + ui('App access') + ' (Administrator, Pastor, Roster coordinator…) and tap ' + ui('Add person') + '.',
           'Tell them the church’s address ' + (c.site ? copy(c.site) : '') + ' and to sign in with that email.',
           'Try things together with made-up people before the real records go in.'
         ]);
@@ -477,7 +544,7 @@ var SetupKit = (function () {
       how: function (c) { return ol([open(c.app('rosters'), 'Open Rosters') + '. Before filling a new term, ' + ui('More') + ' → ' + ui('Ask who’s away…') + ' (or ' + ui('Ask who’s away') + ' at the top of a draft roster) asks every volunteer to add their days away or say they’re free.', 'Tap ' + ui('Start a draft for …') + ' (the button names the month) first: volunteers don’t see a draft. The roster goes to that month. Tap ' + ui('Fill all of …') + ' to fill the whole month, or ' + ui('One week at a time') + ', look at the suggestions and tap ' + ui('Keep these') + '. If a service is cancelled, tap ' + ui('Cancel this service…') + ' under its date – it stays on the roster as a narrow column, and you can tell everyone on it.', 'Nobody is asked while the month is a draft. When it is right, tap ' + ui('Mark … ready') + ' (the button names the month), then ' + ui('Check and publish') + '.', 'To put it up on the noticeboard, tap ' + ui('Print') + ', choose how long and which services, then ' + ui('Download PDF') + ' or ' + ui('Print') + '.']); } },
     { id: 'roster-reminders', group: 'serving', optional: true, title: 'Roster reminders by email and SMS', mods: ['rosters'], since: '0.145',
       what: 'A robot on GitHub emails people on the roster before they serve – 7, 4 and 2 days before each service, whatever day it falls on (and sends an SMS to someone with no email address who agreed) – and asks the next free person when somebody doesn’t answer in time. Reminders in Messages, including one the day before, need nothing more. Nothing is emailed or texted until the church office switches reminders on.',
-      how: function () { return ol(['Follow ' + open(DOCS + 'ROSTER-REMINDERS.md', 'Roster reminders by email and SMS') + ' – the church’s Gmail, a BulkSMS token if you want SMS, one database index, and a test run (about 30 minutes, once).']); } },
+      how: function () { return ol(['Follow ' + open(DOCS + 'ROSTER-REMINDERS.md', 'Roster reminders by email and SMS') + ' – the church’s Gmail, a BulkSMS token if you want SMS, one database index, and a test run (about 30 minutes, once).']) + inOwnCopy('Roster reminders'); } },
     { id: 'roster-reminders-on', group: 'serving', optional: true, title: 'Switch on roster reminders', mods: ['rosters'], since: '0.148',
       what: 'Once the setup above is done, the church office chooses how many days before each service every reminder goes, and at what time, and switches reminders on. Each person chooses on their Me page how they are reminded; someone with no email address can agree to SMS, which an Administrator switches on and limits each month.',
       how: function (c) { return ol([open(c.app('settings/reminders'), 'Open Settings → Reminders') + ', check the days and times (the example shows a Sunday and Good Friday), then tap ' + ui('Save') + '.', 'When the setup steps are done, tap ' + ui('Switch reminders on') + '. An Administrator can also switch on ' + ui('Send reminders by SMS') + ' and set the monthly limit.']); } },
@@ -501,7 +568,7 @@ var SetupKit = (function () {
       what: 'Put church events up; people tap I’ll be there and are reminded 3 days and 1 day before – in Messages, and by email if they ask. Anyone on the staff can add people who put their name down on a paper sheet.',
       how: function (c) { return ol([open(c.app('settings/apps'), 'Open Settings → Apps') + ' and switch on ' + ui('Events') + '.',
         open(c.app('events'), 'Open Events') + ' → ' + ui('More') + ' → ' + ui('Event organisers…') + ' – the pastors, the Administrators and the church secretary put events up until you choose others.',
-        'Reminders in Messages need nothing more. For reminders by email too, follow ' + open(DOCS + 'EVENT-EMAILS.md', 'Event reminders by email') + ' (about 15 minutes, once).']); } },
+        'Reminders in Messages need nothing more. For reminders by email too, follow ' + open(DOCS + 'EVENT-EMAILS.md', 'Event reminders by email') + ' (about 15 minutes, once).']) + inOwnCopy('Event reminders by email'); } },
     { id: 'reading', group: 'talk', title: 'Bible reading plan', mods: ['reading'], since: '0.126',
       what: 'M’Cheyne’s Bible reading plan: each day it shows where to read in your own Bible, people tick each reading, and see how the year is going. Only they see their ticks.',
       how: function (c) { return ol([open(c.app('settings/apps'), 'Open Settings → Apps') + ' and switch on ' + ui('Bible reading') + '.', 'Nothing more to set up – each person starts the plan themselves.']); } },
@@ -515,7 +582,7 @@ var SetupKit = (function () {
         'Tell your privacy notice that photos of sign-up sheets and visitor cards are read by Google’s Gemini (and not kept). Without AI, people can still type or say the names.']); } },
     { id: 'visits', group: 'groups', title: 'Pastoral care: visits and the care list', mods: ['visits'], since: '0.149',
       what: 'Pastors, the care coordinator and named visitors record a visit in about thirty seconds, see their own people, send a monthly return, run the communion round, keep a quiet care list (who is unwell, where, who visits, what they need) and are reminded when a visit is due. Every note says who may read it, a concern can be raised privately (including one about a minister), and any member can tell the church about someone who is unwell. The pastors and the coordinator also get an overview with graphs, a map of who has been visited (exact places, the area only, or no map – your choice) and a monthly summary and reports for Council that carry no names. It stays off until you switch it on, and only once the church’s database rules are up to date.',
-      how: function (c) { return ol(['First check that the church’s security rules are up to date (they publish themselves if you set up automatic publishing, otherwise publish them again as in the Firebase setup guide).',
+      how: function (c) { return ol(['First check that the church’s security rules are up to date: they publish themselves when you get the latest Church & Trellis (in the church’s copy, ' + ui('Actions') + ' → ' + ui('Publish database rules') + ' shows a green tick).',
         open(c.app('settings/apps'), 'Open Settings → Apps') + ' and switch on ' + ui('Pastoral care') + '.',
         'Open ' + open(c.app('settings/visits'), 'Settings → Pastoral care') + ' and choose the concern contacts (the only people who read a concern about a minister) and how often people are visited, and whether the map shows exact places, the area only or nothing.',
         'On the same page, under ' + ui('Who does what') + ', choose the pastoral care coordinator and deputy, the pastoral visitors and the secretary.','Open ' + open(c.app('visits'), 'Pastoral care') + ', add the first people to the care list.']); } },
@@ -597,22 +664,14 @@ var SetupKit = (function () {
       how: function (c) { return ol([open(c.app('support/card'), 'Open your prayer card') + ' and add a photo and two prayer points. Pray for things, not people by name.',
         'Each month Home asks you to look at it again: change it, or tap ' + ui('Keep it as it is') + '.',
         'Churches that pay may turn off the weekly card on Home under ' + ui('Churches to pray for') + '; churches that pray instead of paying keep it on.']); } },
-    { id: 'autorules', group: 'care', title: 'Let GitHub publish the security rules', mods: [], since: '0.31',
-      what: 'A one-time setup (about 10 minutes) so the rules update themselves whenever Church & Trellis changes them.',
-      how: function () { return ol([open(DOCS + 'RULES-AUTOPUBLISH.md', 'Follow the guide') + ' in the church’s copy.']); } },
-    { id: 'publishing', group: 'care', title: 'Let GitHub publish the church’s website', mods: [], since: '0.164',
-      what: 'For a church set up before 23 December 2026: change one GitHub setting, once, so that every phone is offered each new version and What’s new shows on Home. Set up since then? It is already done – just tick it.',
-      how: function (c) {
-        return ol([(c.repo ? open(c.repo + '/actions', 'Open the copy’s Actions tab') : 'In the church’s copy, click ' + ui('Actions')) + '. If GitHub asks, click ' + ui('I understand my workflows, go ahead and enable them') + '.',
-          (c.repo ? open(c.repo + '/settings/pages', 'Open the website settings') : 'Click ' + ui('Settings') + ' → ' + ui('Pages')) + '. Under ' + ui('Build and deployment') + ', Source: choose ' + ui('GitHub Actions') + '.',
-          (c.repo ? open(c.repo + '/actions/workflows/publish.yml', 'Open Publish the app') : 'Click ' + ui('Actions') + ' → ' + ui('Publish the app')) + ', click ' + ui('Run workflow') + ' and the green ' + ui('Run workflow') + ' button. If it isn’t there yet, bring the copy up to date first (' + ui('Get the latest Church & Trellis') + ').']);
-      } },
     { id: 'sync', group: 'care', title: 'Get the latest Church & Trellis', mods: ['about'], since: '0.1', every: 30,
-      what: 'New features arrive on the main Church & Trellis first. Bring them into the church’s copy about once a month.',
+      what: 'New features arrive on the main Church & Trellis first. Bring them into the church’s copy about once a month: the website and the database rules then update together by themselves.',
       how: function (c) {
         return ol([(c.repo ? open(c.repo, 'Open the church’s copy') : 'Open the church’s copy on GitHub') + ' (signed in as the church).',
-          'Click ' + ui('Sync fork') + ' → ' + ui('Update branch') + '. Done – the website updates within a few minutes.',
-          'If Church & Trellis says the rules changed, publish them again: ' + '<button type="button" class="copy rules" data-rules="1">Copy the rules</button> ' + (c.projectId ? open(c.fb('firestore/databases/-default-/security/rules'), 'Open the rules page') : '') + ' → paste → ' + ui('Publish') + '.']);
+          'Click ' + ui('Sync fork') + ' → ' + ui('Update branch') + '. There is nothing to paste.',
+          (c.repo ? open(c.repo + '/actions', 'Open the Actions tab') : 'Click ' + ui('Actions')) + ' a few minutes later: ' + ui('Publish the app') + ' has a green tick, and so does ' + ui('Publish database rules') + ' when the rules changed.']) +
+          warn('If GitHub says there is a conflict, or offers to discard anything, stop and ask the person helping you: discarding would remove your church’s settings file.') +
+          note('A yellow “Rules not published” means the step “Let GitHub publish the security rules” isn’t finished. A red cross beside ' + ui('Sync Codebase to Google Doc') + ' does no harm: that one is for Church & Trellis’s own use.');
       } },
     { id: 'backup', group: 'care', title: 'Check the church’s accounts', mods: [], since: '0.1', every: 180,
       what: 'Twice a year: can the second owner still get in, and are the passwords and backup codes still in the safe?',
@@ -662,6 +721,7 @@ var SetupKit = (function () {
     UPSTREAM: UPSTREAM, SIDES: SIDES, CHAPTERS: CHAPTERS, STEPS: STEPS, GROUPS: GROUPS, GROW: GROW, COMING: COMING, NOT_SETUP: NOT_SETUP, PLACES: PLACES, H: H,
     slug: slug, initials: initials, emailIdeas: emailIdeas, githubIdea: githubIdea, validGithub: validGithub, validEmail: validEmail,
     projectName: projectName, place: place, parseConfig: parseConfig, configFile: configFile, ctx: ctx,
+    NOT_SERVED: NOT_SERVED, notServed: notServed, countryChoices: countryChoices, notServedNote: notServedNote,
     progress: progress, stepDone: stepDone, stepState: stepState, chapterOf: chapterOf, stepsIn: stepsIn, growState: growState, isNew: isNew, minor: minor, esc: esc
   };
 })();

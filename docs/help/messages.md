@@ -107,6 +107,8 @@ department's leader, **Still to answer** – who has not said yes after the fina
 place, or nobody can be found, the message is **From Church & Trellis** (**Can you take [name]'s place?** and **A place is needed**). See
 [rosters.md](rosters.md) and **How should we remind you?** in [me.md](me.md).
 
+If the church makes you a department leader, you get one message, *You are now a leader of* your department, with **Open your department**. It goes after 30 days, or when you delete it.
+
 Your reminders (and an event's **Reminder:** 3 days and 1 day before) are made by your own phone from the roster or your sign-up, so
 they show even without the internet, and only the latest one for each day is there. Whether you have read one is remembered on that
 phone. A reminder goes once the service or event has started.

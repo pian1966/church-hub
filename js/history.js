@@ -27,8 +27,9 @@ var History = (function () {
   };
   /** Never copied into a version. */
   var SKIP = ['updatedAt', 'createdAt', 'medical', 'photo', 'idNumber', 'pin', 'pinHash'];
-  /** Worked out on the phone from other records (the directory, the access list), not changed by anyone: never copied or compared. */
-  var NOISE = ['inDirectory', 'nameOnly', 'appRole', 'shareAddress', 'shareSpouse', 'birthDay', 'weddingDay', 'employed'];   // employed: from the staff details (js/roster.js employed)
+  /** Worked out on the phone from other records (the directory, the access list), not changed by anyone: never copied or compared.
+   *  leadSince: when a department's new leader was chosen, only for the message on their own phone (Store.setTeamLeaders). */
+  var NOISE = ['inDirectory', 'nameOnly', 'appRole', 'shareAddress', 'shareSpouse', 'birthDay', 'weddingDay', 'employed', 'leadSince'];   // employed: from the staff details (js/roster.js employed)
 
   function covered(c) { return Object.prototype.hasOwnProperty.call(COVER, c); }
   function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }

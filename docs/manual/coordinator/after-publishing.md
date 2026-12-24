@@ -26,7 +26,9 @@ The person who can’t come never sees a list of who is free. To put someone els
 
 It happens at once. Places on a draft are cleared by themselves. Published places stay until the person taps **I can't make it**.
 
-When a volunteer stops serving in a position, the church office sees one line in **Messages** and on Home, for example *Thandi stopped serving as Reader.* It is there also when they had no places coming up. It goes by itself after 14 days.
+When a volunteer stops serving in a position, the church office sees one line in **Messages** and on Home, for example *Thandi stopped serving as Reader.* It is there also when they had no places coming up. It goes by itself after 30 days.
+
+When the church office took someone off a position on their page and they still have places coming up, the line says *Thandi was taken off Reader*, with how many places were cleared and how many stay. If it says *Thandi no longer serves as Reader*, the app can’t tell which of the two it was, because it was done with an older version.
 
 ## Cancel a service
 

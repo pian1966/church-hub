@@ -526,6 +526,35 @@ module.exports = async function (ctx) {
   check(!!docs['skills/p15_tea'] && !!docs['messages/welcome_p15_tea'], '…about the place whose id is the person and the role');
   await finish(s);
 
+  console.log('A new department leader gets one message (step 13f):');
+  const nlSeed = seedDocs(); Object.keys(nlSeed).filter(k => k.startsWith('people/')).forEach(k => { nlSeed[k].appFirstSeen = '2026-12-01'; });
+  nlSeed['rosterConfig/main'] = Object.assign({}, nlSeed['rosterConfig/main'], { draftsOn: true });
+  nlSeed['teams/hosp'] = Object.assign({}, nlSeed['teams/hosp'], { leaderIds: ['p15'], rosteredBy: 'leaders' }); nlSeed['rosterConfig/leaders'] = { by: { hosp: 'p15' }, lastTeam: 'hosp' };
+  nlSeed['teamPools/hosp'] = { people: [], skills: [], away: [], groups: [] };   // kept by the roster team’s app
+  const nlOf = s => s.page.evaluate(() => Store.list('messages').filter(m => m.about === 'newLeader').map(m => m.title));
+  s = await session('sipho.dlamini@example.com', nlSeed);
+  await s.page.evaluate(() => Store.setTeamLeaders('hosp', ['p15', 'p14'], 'leaders')); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/hosp'].leaderIds.join() === 'p15,p14' && Object.keys(docs['teams/hosp'].leadSince).join() === 'p14' && docs['rosterConfig/leaders'].by.hosp === 'p15 p14', 'choosing a leader notes since when, for the new one only');
+  check(!(await nlOf(s)).length && !Object.keys(docs).some(k => k.startsWith('messages/') && docs[k].about === 'newLeader'), '…and nothing is written to Messages, nor shown to the one who chose'); await finish(s);
+  const nlDocs = JSON.parse(JSON.stringify(docs)), hospName = nlDocs['teams/hosp'].name;
+  s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(nlDocs)));   // his phone opens later
+  await s.go('messages'); await s.page.waitForSelector('.msg a[href="#/rosters/team/hosp"]');
+  const nlText = await s.page.textContent('.msg:has(a[href="#/rosters/team/hosp"])');
+  check((await nlOf(s)).length === 1 && nlText.includes('You are now a leader of ' + hospName + '.') && nlText.includes('You make the ' + hospName + ' roster and mark it ready; the church office publishes it.'), 'the new leader has one message, which says what a leader does');
+  await s.page.click('.msg a[href="#/rosters/team/hosp"]'); await s.page.waitForSelector('.page-head h1');
+  check((await s.page.textContent('.page-head h1')).includes(hospName), '…and its button opens their department');
+  await s.page.evaluate(() => { const m = Store.list('messages').find(x => x.about === 'newLeader'); Store.remove('messages', m.id); }); await s.page.reload(); await s.page.waitForFunction(() => window.Hub && Hub.user());
+  check(!(await nlOf(s)).length, 'deleted: it stays away'); await finish(s);
+  s = await session('clare.jacobs@example.com', JSON.parse(JSON.stringify(nlDocs))); await s.go('messages');
+  check(!(await nlOf(s)).length, 'someone who led the department already gets none'); await finish(s);
+  nlDocs['roles/visitor@example.com'] = { role: 'member', personId: 'p10' };
+  s = await session('visitor@example.com', JSON.parse(JSON.stringify(nlDocs))); await s.go('messages');
+  check(!(await nlOf(s)).length, '…nor does a member'); await finish(s);
+  s = await session('sipho.dlamini@example.com', nlDocs); await s.page.evaluate(() => Store.setTeamLeaders('hosp', ['p15'])); await s.settle(); docs = await s.docsNow();
+  check(!('leadSince' in docs['teams/hosp']), 'taken off as a leader: nothing is kept about since when');
+  await s.page.evaluate(() => { Store.setTeamLeaders('hosp', ['p14', 'p15']); Store.dropTeamLeader('p14', 'p10'); }); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/hosp'].leaderIds.join() === 'p10,p15' && !('leadSince' in docs['teams/hosp']), 'two records of one person joined: the kept one leads on, and is told nothing new'); await finish(s);
+
   console.log('Visitor (Jason):');
   const visitorSeed = seedDocs();
   visitorSeed['roles/visitor@example.com'] = { role: 'member', personId: 'p10' };

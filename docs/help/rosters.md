@@ -181,7 +181,7 @@ A **department** is a group of positions, such as Worship or Technical. A **team
 
 A **Department leader** may make the roster for their department, when **Rosters → Set up → Who rosters each department** says **Department leaders**. A **Band leader** leads a team: they can read a request to join it, but have no roster rights.
 
-Who changes it: the church office chooses Department leaders under **Who rosters each department**. The Band leader is chosen in the team's window, under **More options**. Nobody is sent a message.
+Who changes it: the church office chooses Department leaders under **Who rosters each department**. The Band leader is chosen in the team's window, under **More options**. A new Department leader gets one message in **Messages**, *You are now a leader of* their department; a new Band leader gets none.
 
 ## How do I make next month's roster as a draft?
 For: Roster coordinators, Administrators
@@ -232,6 +232,8 @@ Also asked: Department leaders. Let the music leader roster the Music department
 
 Yes. On **Rosters → Set up**, under **Who rosters each department**, each department has **Office** (the default) or **Department leaders**. Tap **Let a leader roster** that department (it is in **Department settings** on **People and positions** too), pick a
 person who can sign in to Church & Trellis, tap **Next** and say yes to the question. That adds the leader and chooses **Department leaders** together. Once a department is on **Department leaders**, **Add a leader** adds another.
+
+The new leader gets one message in **Messages**, made by their own phone: *You are now a leader of* the department, what a leader does there, and **Open your department**. It goes after 30 days, when they delete it, or when they no longer lead the department. Nobody else is told. People who were leaders before this was added get no message, and neither does a leader chosen by a Pastor who may not manage rosters.
 
 To change a department between **Office** and **Department leaders**, tap the other choice. A window says who will make its roster from then on; tap **Let the office roster**, **Let leaders roster** or, when no leader is chosen yet, **Choose Department leaders**. Drafts already made stay and nobody is sent a message.
 To remove a leader, tap the **×** beside their name. The window says what they will lose; tap **Remove as leader**. If they were the only leader of a department set to **Department leaders**, the church office makes its roster until another is chosen. Each of these can be taken back with **Undo** on the bar that appears.
@@ -403,7 +405,7 @@ on that department's roster. Someone who wants to serve more often, or at one mo
 
 ## Someone stopped serving or took a break. What happens to their places on the roster?
 For: Roster coordinators, Administrators
-Also asked: Places that no longer match. Why did a draft place disappear? Draft places cleared. A volunteer left. Someone is on a break but still on the roster. How do I know when a volunteer stops?
+Also asked: What does "was taken off" mean? Places that no longer match. Why did a draft place disappear? Draft places cleared. A volunteer left. Someone is on a break but still on the roster. How do I know when a volunteer stops?
 
 When someone stops serving in a position, no longer serves at one of its services, or takes a break:
 - **Draft places** nobody has answered yet are cleared by themselves the next time someone on the roster team opens Church & Trellis, so
@@ -411,8 +413,13 @@ When someone stops serving in a position, no longer serves at one of its service
 - **Published places stay** until the person taps **I can't make it**. Church & Trellis never takes someone off a published roster by itself.
 
 Home's **To do** and Messages say what happened, for example "Thandi stopped serving as Reader · 2 draft places cleared · 1 published place
-stays until they say they can't make it". When someone stops by their own choice there is always a line, also when they had no places: "Thandi stopped serving as Reader."
-It goes by itself after 14 days, or when they serve there again, and you can delete it in **Messages**. A computer that stays open shows it the next time Church & Trellis is opened. There is no such line when the church office took the person off and they had no places.
+stays until they say they can't make it". The first words say who decided it:
+- "Thandi **stopped serving** as Reader": they chose it themselves.
+- "Thandi **was taken off** Reader": the church office took them off on their page (**Edit volunteering**).
+- "Thandi **no longer serves** as Reader": Church & Trellis can't tell which it was, because it was done with an older version of the app.
+
+When someone stops by their own choice there is always a line, also when they had no places: "Thandi stopped serving as Reader."
+It goes by itself after 30 days, or when they serve there again, and you can delete it in **Messages**. A computer that stays open shows it the next time Church & Trellis is opened. There is no such line when the church office took the person off and they had no places.
 Only the roster team sees these lines. The number that was cleared shows for 14 days, on the phone or computer that cleared
 them; the others show what stays. If a line says there is a draft place **to look at**, someone put it there by hand before the
 person's serving changed: decide whether to keep it.

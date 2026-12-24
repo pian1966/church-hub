@@ -1280,4 +1280,27 @@ I18n.rows([
     ["{n} other draft places stay for the church office to look at.", "{n} ander konsepplekke bly vir die kerkkantoor om na te kyk.", "Ezinye izindawo zohlaka ezingu-{n} ziyahlala ukuze ihhovisi lebandla lizibheke.", "Ezinye iindawo zoyilo ezi-{n} ziyahlala ukuze iofisi yecawe izijonge."],   // zu, xh: needs a fluent speaker
     ["Nobody is sent a message. The church office sees a line about it.", "Niemand kry ’n boodskap nie. Die kerkkantoor sien ’n reël daaroor.", "Akekho othunyelelwa umlayezo. Ihhovisi lebandla libona umugqa ngalokhu.", "Akukho mntu uthunyelelwa umyalezo. Iofisi yecawe ibona umgca ngako."],   // zu, xh: needs a fluent speaker
     ["They aren’t scheduled on a coming date for it. Nobody is sent a message.", "Hulle is nie op ’n komende datum daarvoor geroosteer nie. Niemand kry ’n boodskap nie.", "Abahlelelwe usuku oluzayo lwawo. Akekho othunyelelwa umlayezo.", "Abacwangciselwanga umhla ozayo waso. Akukho mntu uthunyelelwa umyalezo."],   // zu, xh: needs a fluent speaker
+    // Songs (js/songs.js): the names of a song’s sections, the set list, the CCLI report, and what is wrong with an imported file
+    ["Verse", "Vers", "Ivesi", "Ivesi"],   // zu, xh: needs a fluent speaker
+    ["Chorus", "Koor", "Ikhorasi", "Ikhorasi"],   // zu, xh: needs a fluent speaker
+    ["Bridge", "Brug", "Ibhuloho lengoma", "Ibhulorho yengoma"],   // zu, xh: needs a fluent speaker
+    ["Tab", "Tabulatuur", "I-tab yesiginci", "I-tab yesiginkci"],   // zu, xh: needs a fluent speaker
+    ["Verse {n}", "Vers {n}", "Ivesi {n}", "Ivesi {n}"],   // zu, xh: needs a fluent speaker
+    ["Chorus {n}", "Koor {n}", "Ikhorasi {n}", "Ikhorasi {n}"],   // zu, xh: needs a fluent speaker
+    ["Bridge {n}", "Brug {n}", "Ibhuloho lengoma {n}", "Ibhulorho yengoma {n}"],   // zu, xh: needs a fluent speaker
+    ["Part {n}", "Deel {n}", "Ingxenye {n}", "Icandelo {n}"],   // zu, xh: needs a fluent speaker
+    ["CCLI number", "CCLI-nommer", "Inombolo ye-CCLI", "Inombolo ye-CCLI"],   // zu, xh: needs a fluent speaker
+    ["Musical key", "Toonsoort", "Ukhiye womculo", "Isitshixo somculo"],   // zu, xh: needs a fluent speaker
+    ["Tempo", "Tempo", "Isivinini", "Isantya"],   // zu, xh: needs a fluent speaker
+    ["Time signature", "Tydmaat", "Isigqi", "Isingqi"],   // zu, xh: needs a fluent speaker
+    ["Sections", "Afdelings", "Izigaba", "Amacandelo"],   // zu, xh: needs a fluent speaker
+    ["{n} bpm", "{n} slae per minuut", "{n} ngomzuzu", "{n} ngomzuzu"],   // zu, xh: needs a fluent speaker
+    ["Public domain", "Openbare domein", "Ayinalo ilungelo lobunikazi", "Ayinalungelo labunini"],   // zu, xh: needs a fluent speaker
+    ["The tab was not changed: tab cannot be moved to another key.", "Die tabulatuur is nie verander nie: dit kan nie na ’n ander toonsoort geskuif word nie.", "I-tab ayishintshwanga: ayikwazi ukuyiswa kokunye ukhiye.", "I-tab ayitshintshwanga: ayinakusiwa kwesinye isitshixo."],   // zu, xh: needs a fluent speaker
+    ["This song is too long: the end of it is left out.", "Hierdie lied is te lank: die einde daarvan is weggelaat.", "Le ngoma inde kakhulu: isiphetho sayo sishiywe ngaphandle.", "Le ngoma inde kakhulu: isiphelo sayo sishiyiwe."],   // zu, xh: needs a fluent speaker
+    ["The first line is used as the title. It is still in the words too.", "Die eerste reël word as die titel gebruik. Dit is ook nog in die woorde.", "Umugqa wokuqala usetshenziswe njengesihloko. Usekhona nasemazwini.", "Umgca wokuqala usetyenziswe njengesihloko. Usekho nasemazwini."],   // zu, xh: needs a fluent speaker
+    ["The song has no title in it, so the file’s name is used.", "Daar is geen titel in die lied nie, daarom word die lêer se naam gebruik.", "Ingoma ayinasihloko, ngakho kusetshenziswe igama lefayela.", "Ingoma ayinasihloko, ngoko kusetyenziswe igama lefayile."],   // zu, xh: needs a fluent speaker
+    ["Some letters in this file could not be read. Check the words.", "Sommige letters in hierdie lêer kon nie gelees word nie. Gaan die woorde na.", "Ezinye izinhlamvu kuleli fayela azifundekanga. Hlola amazwi.", "Abanye oonobumba kule fayile abafundekanga. Khangela amazwi."],   // zu, xh: needs a fluent speaker
+    ["The chords stand on lines of their own here, so they are read as words. Put each one inside the words, in square brackets, like [G].", "Die akkoorde staan hier op hul eie reëls, daarom word hulle as woorde gelees. Sit elkeen binne-in die woorde, in vierkantige hakies, soos [G].", "Amakhodi asemigqeni yawo lapha, ngakho afundwa njengamazwi. Faka ngalinye phakathi kwamazwi, kubakaki abayisikwele, njengokuthi [G].", "Iikhodi zikwimigca yazo apha, ngoko zifundwa njengamazwi. Faka nganye phakathi kwamazwi, kwizibiyeli ezisisikwere, njengo-[G]."],   // zu, xh: needs a fluent speaker
+    ["The file does not say which key the song is in. It looks like {key}.", "Die lêer sê nie in watter toonsoort die lied is nie. Dit lyk soos {key}.", "Ifayela alisho ukuthi ingoma ikumuphi ukhiye. Kubukeka kungu-{key}.", "Ifayile ayitsho ukuba ingoma ikwesiphi isitshixo. Kukhangeleka ingu-{key}."],   // zu, xh: needs a fluent speaker
 ]);

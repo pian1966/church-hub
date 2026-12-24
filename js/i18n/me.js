@@ -170,6 +170,5 @@ I18n.rows([
     ["Yes, take a break", "Ja, neem ’n blaaskans", "Yebo, phumula", "Ewe, phumla"],   // zu, xh: needs a fluent speaker
     ["Stop serving here?", "Ophou om hier te dien?", "Uyeke ukukhonza lapha?", "Uyeke ukukhonza apha?"],   // zu, xh: needs a fluent speaker
     ["The church office is told.", "Die kerkkantoor word laat weet.", "Ihhovisi lebandla liyaziswa.", "I-ofisi yecawa iyaxelelwa."],   // zu, xh: needs a fluent speaker
-    ["The church office can see that you have stopped.", "Die kerkkantoor kan sien dat jy opgehou het.", "Ihhovisi lebandla liyabona ukuthi uyekile.", "I-ofisi yecawa iyabona ukuba uyekile."],   // zu, xh: needs a fluent speaker
     ["The church office will be asked first. Until they answer, you stay on a break.", "Die kerkkantoor word eerste gevra. Totdat hulle antwoord, bly jy op ’n blaaskans.", "Kuzobuzwa ihhovisi lebandla kuqala. Lize liphendule, uhlala uphumule.", "Kuza kubuzwa i-ofisi yecawa kuqala. Ide iphendule, uhlala uphumle."],   // zu, xh: needs a fluent speaker
 ]);

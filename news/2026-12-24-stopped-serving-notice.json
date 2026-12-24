@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Messages"],
+  "text": {
+    "en": "When a volunteer stops serving in a position, you now always see a line on Home and in <b>Messages</b>, also when they had no places coming up.",
+    "af": "Wanneer ’n vrywilliger ophou dien in ’n posisie, sien jy nou altyd ’n reël op Tuis en in <b>Boodskappe</b>, ook wanneer hulle geen komende plekke gehad het nie.",
+    "zu": "Uma ivolontiya liyeka ukukhonza endaweni ethile, manje uhlala ubona umugqa ekhaya naku-<b>Imilayezo</b>, noma belingenazo izindawo ezizayo.",
+    "xh": "Xa ivolontiya liyeka ukukhonza kwindawo ethile, ngoku usoloko ubona umgca ekhaya naku-<b>Imiyalezo</b>, nokuba belingenazo iindawo ezizayo.",
+    "st": "Ha moithaopi a emisa ho sebeletsa boemong bo itseng, jwale o dula o bona mola lehae le ho <b>Melaetsa</b>, le ha a ne a se na dibaka tse tlang."
+  }
+}

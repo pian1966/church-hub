@@ -158,6 +158,10 @@ console.log('Places that no longer match (the church office; step B1b)');
   ok(one({ why: 'service', slots: ['10:00', '17:00'], cleared: 1, stay: 0, look: 2 }).body === 'Thandi Mokoena no longer serves as Reader at 10am, 5pm · 1 draft place cleared · 2 draft places to look at' && one({ why: 'break', cleared: 0, stay: 3 }).body === 'Thandi Mokoena is taking a break from Reader · 3 published places stay until they say they can’t make it', '…a service dropped, and a break; only the parts that have something to say');
   ok(one({ last: '', stay: 0 }).id !== n.id && one({ why: 'break' }).id !== n.id && one({ cleared: 5 }).id === n.id, 'deleted once, it stays away – until something else happens');
   ok(!N.unmatched(Object.assign({}, d, { items: [] }), 0).length && !N.unmatched(Object.assign({}, d, { me: '', items: [base] }), 0).length && N.unmatched(Object.assign({}, d, { items: Array.from({ length: 50 }, (_, i) => Object.assign({}, base, { personId: 'p' + i })) }), 0).length === 30, 'nothing to say, or nobody reading: no note; never more than 30');
+  // Step 11b: someone stopped by their own choice (stop: the record of it)
+  const s1 = one({ stop: 'stoppedA', cleared: 0, stay: 0, last: '' }), s2 = one({ stop: 'stoppedA' });
+  ok(s1.body === 'Thandi Mokoena stopped serving as Reader.' && s1.title === 'Someone stopped serving' && s1.about === 'stopped', 'stopped with no places: one short line');
+  ok(s2.body === n.body && s2.about === 'unmatched' && s2.title === n.title && s2.id === s1.id && one({ stop: 'stoppedB' }).id !== s1.id, '…with places the line is as it was; one stop has one id, whatever becomes of the places, and a second stop is a new line');
   N.provide('over', () => null); ok(N.work({ unmatched: Object.assign({}, d, { items: [base] }) }, Date.now()).notes.some(m => m.about === 'unmatched') && !N.work({}, Date.now()).notes.length, 'Store hands it over only on the church office’s phones (noteData)');
 }
 

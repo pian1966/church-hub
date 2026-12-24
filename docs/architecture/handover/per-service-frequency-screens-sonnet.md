@@ -43,7 +43,7 @@ the position runs at. `at`: `{ '17:00': 'weekly' }` for a service with its own; 
 | `Store.serveChange(positionId, choice, note)` | Saves what serves less now, and makes one waiting request for each service that serves more. The note goes on the requests only. A break stays as it is | `{ how, record, requests }` |
 | `Store.takeBreak(positionId, slot, until)` | A break from now. `slot`: a service id, or `''` for all of the position. `until`: the last day (`yyyy-mm-dd`, today or later), or `''` for "Until I say" | `{ how, record, requests }`: `'saved'`, or `'same'` when they are on that break already |
 | `Store.endBreak(positionId, slot, frequency)` | **I'm back.** `slot` as above (`''` ends the position's break and leaves a single service's). `frequency` matters only for a record with the old word "break" (below) | `{ how, record, requests }` |
-| `Store.stopServing(positionId)` | Stops: the record and every request about it go | `{ how: 'saved', record: null, requests: [] }` |
+| `Store.stopServing(positionId)` | Stops: the record and every request about it go, and the church office is told, also with no places (step 11b: a record of the stop, `serveOffers/stopped…`, in the same write; screens never see it among the requests) | `{ how: 'saved', record: null, requests: [] }` |
 | `Store.remove('serveOffers', id)` | **Take back** a request | – |
 
 - **Requests** (`Store.find('serveOffers', …)`, `personId` = me, `kind` not `'team'`): there can be several for one position, one for each
@@ -85,7 +85,7 @@ Ask `Hub.can` first, as the screens do now. Each is refused for anyone but the r
 | `Store.setServing(personId, positionId, choice)` | Changes someone's whole choice for one position they are in (People → Edit volunteering), saved at once whatever it is. Their breaks and "still learning" stay; give `pause` only to change the breaks | The record |
 | `Store.setLearning(personId, positionId, true or false)` | **Still learning** / **Signed off** | The record |
 | `Store.unmatchedNotes()` | **Not a promise.** The lines about places that no longer match: `[{ id, body, … }]`, as Home's To do and Messages show them | – |
-| `Store.unmatched()` | The same as data: `[{ personId, positionId, why: 'stopped' / 'service' / 'break', slots, cleared, stay, look, at, last }]` (Step 8a's summary) | – |
+| `Store.unmatched()` | The same as data: `[{ personId, positionId, why: 'stopped' / 'service' / 'break', slots, cleared, stay, look, at, last, stop }]` (Step 8a's summary); `stop`: the id of the record of their own stop, or `''` | – |
 
 ## Screens that still read `frequency` or `times` directly
 

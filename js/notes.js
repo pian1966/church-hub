@@ -19,7 +19,9 @@
  *     for 14 days after the decision; "wallet low" while the wallet is low, once (id petty_<wallet>_low_<person>, no step number).
  *   - scheduled positions that no longer match (step B1b): for the church office, one note for each person and position when someone stopped,
  *     dropped a service or took a break – how many draft places this device cleared (Store.clearDrafts keeps that count for 14 days) and how
- *     many published ones stay. Id um_<person>_<position>_<why>_<the last date>_<reader>; never stored;
+ *     many published ones stay. Id um_<person>_<position>_<why>_<the last date>_<reader>; never stored. When the person themselves stopped (step 11b:
+ *     Store's record of a stop) there is a line also with no places, for 14 days, and its id is the stop's own, so it stays one line, and stays
+ *     deleted, however the counts change;
  *   - the Leave Manager check (robot/leave-check.js; js/leave-check.js): for Administrators and the Rector, one note while the robot's
  *     last result (from the last 3 days) has bookings that don't match – a count only, never a name, a date or a kind of leave.
  *     Id lc_<the day it ran>_<reader>; never stored (the robot writes no message).
@@ -195,7 +197,7 @@ var Notes = (function () {
       fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, Math.min(Date.parse(d.round + '-01T00:00:00Z'), now))];
   }
   /* ---------- scheduled positions that no longer match (step B1b) ---------- */
-  function unmatchedId(x, me) { return 'um_' + x.personId + '_' + x.positionId + '_' + x.why + '_' + (x.last ? digits(x.last) : 'c' + Math.floor((x.at || 0) / DAY)) + '_' + me; }
+  function unmatchedId(x, me) { if (x.stop) return 'um_' + x.personId + '_' + x.positionId + '_' + x.stop + '_' + me; return 'um_' + x.personId + '_' + x.positionId + '_' + x.why + '_' + (x.last ? digits(x.last) : 'c' + Math.floor((x.at || 0) / DAY)) + '_' + me; }
   /** "Thandi Mokoena stopped serving as Reader · 2 draft places cleared · 1 published place stays until they say they can't make it". */
   function unmatchedText(x, d) {
     var T = d.T || fill, TN = d.TN || function (one, many, n, v) { return fill(n === 1 ? one : many, v); };
@@ -204,17 +206,19 @@ var Notes = (function () {
     if (x.cleared) parts.push(TN('{n} draft place cleared', '{n} draft places cleared', x.cleared, { n: x.cleared }));
     if (x.stay) parts.push(TN('{n} published place stays until they say they can’t make it', '{n} published places stay until they say they can’t make it', x.stay, { n: x.stay }));
     if (x.look) parts.push(TN('{n} draft place to look at', '{n} draft places to look at', x.look, { n: x.look }));
-    return parts.join(' · ');
+    return parts.length > 1 || x.why !== 'stopped' ? parts.join(' · ') : parts[0] + '.';
   }
   /**
    * For the church office: one note for each person and position whose coming scheduled positions no longer match, because they stopped,
-   * dropped a service or took a break. d = { me, items (Store.unmatched: { personId, positionId, why, slots, cleared, stay, look, at, last }),
+   * dropped a service or took a break. d = { me, items (Store.unmatched: { personId, positionId, why, slots, cleared, stay, look, at, last, stop }),
    * nameOf, posName, slotNames: fn(ids) → words, T, TN }. Worked out on the phone, never stored; at most 30. A note goes when its places do.
+   * Someone who stopped and has no places: about 'stopped', only that they did (Store.unmatched keeps it for 14 days).
    */
   function unmatched(d, now) {
     var T = d.T || fill; if (!d.me) return [];
     return (d.items || []).slice(0, 30).map(function (x) {
-      return local({ id: unmatchedId(x, d.me), kind: 'direct', groupId: '', audience: '', about: 'unmatched', aboutId: x.personId + '_' + x.positionId, title: T('Places that no longer match'),
+      var only = !!x.stop && !x.cleared && !x.stay && !x.look;
+      return local({ id: unmatchedId(x, d.me), kind: 'direct', groupId: '', audience: '', about: only ? 'stopped' : 'unmatched', aboutId: x.personId + '_' + x.positionId, title: only ? T('Someone stopped serving') : T('Places that no longer match'),
         body: unmatchedText(x, d), fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, x.at || now);
     });
   }

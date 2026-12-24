@@ -403,7 +403,7 @@ on that department's roster. Someone who wants to serve more often, or at one mo
 
 ## Someone stopped serving or took a break. What happens to their places on the roster?
 For: Roster coordinators, Administrators
-Also asked: Places that no longer match. Why did a draft place disappear? Draft places cleared. A volunteer left. Someone is on a break but still on the roster.
+Also asked: Places that no longer match. Why did a draft place disappear? Draft places cleared. A volunteer left. Someone is on a break but still on the roster. How do I know when a volunteer stops?
 
 When someone stops serving in a position, no longer serves at one of its services, or takes a break:
 - **Draft places** nobody has answered yet are cleared by themselves the next time someone on the roster team opens Church & Trellis, so
@@ -411,7 +411,9 @@ When someone stops serving in a position, no longer serves at one of its service
 - **Published places stay** until the person taps **I can't make it**. Church & Trellis never takes someone off a published roster by itself.
 
 Home's **To do** and Messages say what happened, for example "Thandi stopped serving as Reader · 2 draft places cleared · 1 published place
-stays until they say they can't make it". Only the roster team sees it. The number that was cleared shows for 14 days, on the phone or computer that cleared
+stays until they say they can't make it". When someone stops by their own choice there is always a line, also when they had no places: "Thandi stopped serving as Reader."
+It goes by itself after 14 days, or when they serve there again, and you can delete it in **Messages**. A computer that stays open shows it the next time Church & Trellis is opened. There is no such line when the church office took the person off and they had no places.
+Only the roster team sees these lines. The number that was cleared shows for 14 days, on the phone or computer that cleared
 them; the others show what stays. If a line says there is a draft place **to look at**, someone put it there by hand before the
 person's serving changed: decide whether to keep it.
 

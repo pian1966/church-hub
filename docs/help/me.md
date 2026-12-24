@@ -114,7 +114,7 @@ On **Me → Serving**, find the position under **How I serve** and tap **Change*
 *How often* is the most you want to be asked. It is not a promise that you will be asked that often.
 
 **What happens next**
-- **Stopping with places coming up tells the church office.** With none coming up, the church office can see that you have stopped.
+- **The church office is told when you stop,** also when you have no places coming up.
 - **Serving less often, at fewer services, or stopping starts at once.** Nobody has to say yes, and there is no Undo. In a position where someone looks first, you are asked once before you serve less, because going back to more often will need a yes from the church office.
 - **Serving more often, or at another service,** also starts at once in a position anyone can join. In a position where someone looks
   first it goes to the church office as a request: the position says what you asked and **Waiting for an answer**, and **Take back** removes it. You may add

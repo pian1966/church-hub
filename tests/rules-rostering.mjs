@@ -1072,6 +1072,19 @@ export default async function (x) {
     await can(rosters.doc('skills/s81_rsdesk').set(own('rsdesk', { times: ['08:00', '17:00'], at: { '17:00': 'monthly' }, pause: { '*': '2027-03-31' }, frequency: 'monthly' })));
     const asks = (o) => Object.assign({ personId: 's81', positionId: 'rsdesk', kind: 'change', frequency: 'weekly', times: [], note: '', status: 'waiting', createdAt: 'x', updatedAt: 'x' }, o);
     await can(me.doc('serveOffers/sl1').set(asks({ kind: 'stop', frequency: '' }))); await can(me.doc('serveOffers/sl2').set(asks({ frequency: 'break' }))); await can(me.doc('serveOffers/sl3').set(asks()));
+    // Step 11b: a stop leaves its record in the write that deletes the person's own record; in nobody else's name, and a leader doesn't read it
+    const stop = (db, id, pid) => { const b = db.batch(); b.delete(db.doc('skills/s81_rsdesk')); b.set(db.doc('serveOffers/' + id), { personId: pid, positionId: 'rsdesk', kind: 'stop', status: 'waiting', createdAt: 'x', updatedAt: 'x' }); return b.commit(); };
+    await cannot(stop(other, 'stoppedx', 's81')); await cannot(stop(me, 'stoppedx', 's82')); await can(stop(me, 'stopped1', 's81'));
+    await can(rosters.doc('serveOffers/stopped1').get()); await can(me.doc('serveOffers/stopped1').get()); await cannot(leader.doc('serveOffers/stopped1').get()); await cannot(other.doc('serveOffers/stopped1').get());
+    await can(rosters.doc('serveOffers/stopped1').delete()); await start('rsdesk');
+    // …and as the app sends it (Live.serveStop): the record, its note for other phones and the record of the stop in one write – also from the fourth person on a
+    // shared sign-in and from an attendee who serves. The person deletes it on serving there again, the church office after 14 days (the Architect's read, 24 Dec 2026)
+    const whole = (db, kid, id, pid) => { const b = db.batch(); b.delete(db.doc('skills/' + kid)); b.set(db.doc('goneStaff/skills~' + kid), { c: 'skills', id: kid, _at: x.at() }); b.set(db.doc('serveOffers/' + id), { personId: pid, positionId: 'rsdesk', kind: 'stop', status: 'waiting', createdAt: 'x', updatedAt: 'x' }); return b.commit(); };
+    await cannot(whole(other, 's81_rsdesk', 'stopped2', 's81')); await can(whole(fourth, 's81_rsdesk', 'stopped2', 's81')); await can(fourth.doc('serveOffers/stopped2').delete());
+    await seed({ 'skills/p53_rsdesk': { personId: 'p53', positionId: 'rsdesk', frequency: 'monthly', times: [], createdAt: 'x', updatedAt: 'x' } });
+    await cannot(whole(visitor, 'p53_rsdesk', 'stopped3', 's81')); await can(whole(visitor, 'p53_rsdesk', 'stopped3', 'p53'));
+    await cannot(leader.doc('serveOffers/stopped3').get()); await cannot(leader.doc('serveOffers/stopped3').delete()); await cannot(me.doc('serveOffers/stopped3').delete());
+    await can(rosters.doc('serveOffers/stopped3').delete()); await start('rsdesk');
     // Joining with a whole choice, breaks too; and a leader's yes to one
     await can(me.doc('skills/s81_rscup').set(own('rscup', { times: ['08:00', '17:00'], at: { '17:00': 'weekly' }, pause: { '08:00': '' } })));
     await seed({ 'serveOffers/sl4': asks({ personId: 's82', kind: 'join', teamId: 'rsdept', times: ['08:00', '17:00'], at: { '17:00': 'weekly' } }) });

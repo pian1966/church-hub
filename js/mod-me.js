@@ -539,7 +539,7 @@
     if (!record(positionId)) return;
     var title = T('Stop serving here?'), n = published(positionId);
     H.modal(H.dialogHead(title, posName(positionId)) + '<div class="dlg-body sc-win"><p>' +
-      (n ? staysLine(n) + ' ' + T('The church office is told.') : T('The church office can see that you have stopped.')) + '</p><p class="hint">' +
+      (n ? staysLine(n) + ' ' : '') + T('The church office is told.') + '</p><p class="hint">' +
       (openRole(positionId) ? T('You can join again whenever you like.') : T('To serve here again you would need to ask to join.')) + '</p>' + ERR + '</div>' +
       foot('<button class="btn primary" data-act="me:stopgo" data-p="' + esc(positionId) + '">' + T('Stop serving here') + '</button>'), title);
   }

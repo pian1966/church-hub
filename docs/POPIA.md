@@ -396,6 +396,14 @@ nobody connects a Google account, and what is in the meeting or the document sta
   team's own phones say so ("… stopped serving as Reader · 2 draft places cleared"), worked out from records they already read. Never why, and nothing is
   written for it. How many drafts a device cleared is kept on that device for 14 days: record numbers and counts, no names; wiped at sign-out like
   the rest. The clearing itself is one line in the audit log. A break's last day is seen by the roster team and the department's leaders: it is not a reason.
+- Someone stopped serving (24 Dec 2026, step 11b; `Store.stopServing`, `STOP_ID`): so that the church office hears of it also when there were no places, the person's
+  own app leaves one small record in the write that takes them off: `serveOffers/stopped…` = their record number, the position's and the time; never a reason, no name.
+  Purpose: the office knows who to thank and which position needs someone. Read by the person, the roster team and the Rector, who all read such requests already (no
+  rule changed); not by a department's leaders. The line itself is worked out on the roster team's phones. The record goes when the person serves there again, when their
+  information is deleted, and after 14 days (the next time a phone of the church office opens the app after that). Two cases keep it a little longer (the Architect's read,
+  24 Dec 2026): while a published place of theirs is still on the roster it stays until that place has gone, so the one line about them stays one line; and when it was a
+  department's leader who said yes to their serving there again, the leader's phone may not delete it, so no line is shown for it and it goes after the 14 days, or
+  sooner when the church office changes their serving there or they stop again. It is in the "everything held about them" download.
 - To do: how long messages are kept (ROADMAP) – until then Administrators, Pastors and senders can delete them.
 
 ## Leadership groups (the Council, elders, leaders)

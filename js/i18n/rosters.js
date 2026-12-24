@@ -376,6 +376,7 @@ I18n.rows([
     ['{n} published places stay until they say they can’t make it', '{n} gepubliseerde plekke bly totdat hulle sê hulle kan nie', 'Izindawo ezingu-{n} ezishicilelwe zihlala kuze kube bathi abakwazi', 'Iindawo ezi-{n} ezipapashiweyo zihlala de bathi abakwazi'],   // zu, xh: needs a fluent speaker
     ['{n} draft place to look at', '{n} konsepplek om na te kyk', 'Indawo eyi-{n} yohlaka okufanele ibhekwe', 'Indawo eyi-{n} yoyilo ekufuneka ijongwe'],   // zu, xh: needs a fluent speaker
     ['{n} draft places to look at', '{n} konsepplekke om na te kyk', 'Izindawo ezingu-{n} zohlaka okufanele zibhekwe', 'Iindawo ezi-{n} zoyilo ekufuneka zijongwe'],   // zu, xh: needs a fluent speaker
+    ['Someone stopped serving', 'Iemand het opgehou dien', 'Othile uyekile ukukhonza', 'Umntu othile uyekile ukukhonza'],   // zu, xh: needs a fluent speaker
     ['Places that no longer match', 'Plekke wat nie meer pas nie', 'Izindawo ezingasahambisani', 'Iindawo ezingasahambelaniyo'],   // zu, xh: needs a fluent speaker
     ['Taking a break from {service}', 'Neem ’n blaaskans van {service}', 'Uphumule ku-{service}', 'Uphumle kwi-{service}'],   // zu, xh: needs a fluent speaker
     ['Taking a break from {service} until {date}', 'Neem ’n blaaskans van {service} tot {date}', 'Uphumule ku-{service} kuze kube {date}', 'Uphumle kwi-{service} de kube {date}'],   // zu, xh: needs a fluent speaker

@@ -435,7 +435,7 @@ module.exports = async function (ctx) {
   check(!docs['skills/kp14prayer'].pause && docs['skills/kp14prayer'].at['10:00'] === 'monthly' && !/break/.test(await lineOf('prayer')), '“I’m back” ends it at once, with how often as before');
   // Stop
   await open('guitar', 'stop');
-  check((await s.page.textContent('#modal')).includes('The church office can see that you have stopped.') && (await s.page.textContent('#modal')).includes('you would need to ask to join'), 'stopping asks once, and says what it means');
+  check((await s.page.textContent('#modal')).includes('The church office is told.') && (await s.page.textContent('#modal')).includes('you would need to ask to join'), 'stopping asks once, and says what it means');
   await s.page.click('#modal [data-act="me:stopgo"]'); await done();
   check(!docs['skills/kp14guitar'] && !!docs['skills/kp14read'] && !(await s.page.$('.my-pos[data-pos="guitar"]')), 'Stop serving here takes only that position off');
   // Isixhosa and Sesotho on a phone: nothing runs off the side, no button is cut off

@@ -317,7 +317,7 @@ I18n.rows([
     ['{n} suggestion ready – check and keep it', '{n} voorstel gereed – kyk en hou dit', 'Isiphakamiso esingu-{n} silungile – sihlole bese usigcina', 'Isindululo esi-{n} silungile – sijonge uze usigcine'],
     ['{n} suggestions ready – check and keep them', '{n} voorstelle gereed – kyk en hou hulle', 'Iziphakamiso ezingu-{n} zilungile – zihlole bese uzigcina', 'Izindululo ezi-{n} zilungile – zijonge uze uzigcine'],
     ['Nothing more can be filled automatically', 'Niks meer kan outomaties gevul word nie', 'Akukho okunye okungagcwaliswa ngokuzenzakalela', 'Akukho nto yongezelelweyo inokuzaliswa ngokuzenzekelayo'],
-    ['Added. {name} always serves with {names} – use “Fill the gaps” to place them too.', 'Bygevoeg. {name} dien altyd saam met {names} – gebruik “Vul die gapings” om hulle ook in te deel.', 'Wengeziwe. U-{name} uhlala ekhonza no-{names} – sebenzisa “Gcwalisa izikhala” ukuze nabo ubabeke.', 'Wongeziwe. U-{name} uhlala ekhonza no-{names} – sebenzisa “Zalisa izithuba” ukuze nabo ubabeke.'],
+    ['Added. {name} always serves with {names} – use “{button}” to place them too.', 'Bygevoeg. {name} dien altyd saam met {names} – gebruik “{button}” om hulle ook in te deel.', 'Wengeziwe. U-{name} uhlala ekhonza no-{names} – sebenzisa “{button}” ukuze nabo ubabeke.', 'Wongeziwe. U-{name} uhlala ekhonza no-{names} – sebenzisa “{button}” ukuze nabo ubabeke.'],
     ['Added – waiting for their reply', 'Bygevoeg – wag vir hul antwoord', 'Wengeziwe – kulindwe impendulo yakhe', 'Wongeziwe – kulindelwe impendulo yakhe'],
     ['Name of the new department (e.g. Music)', 'Naam van die nuwe departement (bv. Musiek)', 'Igama lomnyango omusha (isb. Umculo)', 'Igama lesebe elitsha (umz. Umculo)'],
     ['Name of the position (e.g. Camera)', 'Naam van die posisie (bv. Kamera)', 'Igama lesikhundla (isb. Ikhamera)', 'Igama lesikhundla (umz. Ikhamera)'],
@@ -1133,6 +1133,22 @@ I18n.rows([
     ["Ready – nobody is told until you publish.", "Gereed – niemand word gesê voordat jy publiseer nie.", "Kulungile – akekho otshelwayo kuze kube ushicilela.", "Kulungile – akukho mntu uxelelwayo de upapashe."],   // zu, xh: needs a fluent speaker
     ["Published – volunteers see names as soon as you add them.", "Gepubliseer – vrywilligers sien name sodra jy hulle byvoeg.", "Kushicilelwe – amavolontiya abona amagama ngokushesha uma uwengeza.", "Kupapashwe – amavolontiya abona amagama kwakamsinya nje ukuba uwongeze."],   // zu, xh: needs a fluent speaker
     ["The dates below are already published.", "Die datums hieronder is reeds gepubliseer.", "Izinsuku ezingezansi sezivele zishicilelwe.", "Imihla engezantsi sele ipapashiwe."],   // zu, xh: needs a fluent speaker
+    // Fill all of {month}, or one week at a time (step 13a)
+    ["Fill all of {month}", "Vul die hele {month}", "Gcwalisa yonke inyanga: {month}", "Zalisa yonke inyanga: {month}"],   // zu, xh: needs a fluent speaker
+    ["Fill {months}", "Vul {months}", "Gcwalisa {months}", "Zalisa {months}"],   // zu, xh: needs a fluent speaker
+    ["One week at a time", "Een week op ’n slag", "Isonto ngalinye", "Iveki nganye"],   // zu, xh: needs a fluent speaker
+    ["{n} place filled in {dates}", "{n} plek gevul in {dates}", "{dates}: isikhala esingu-{n} sigcwalisiwe", "{dates}: isithuba esi-{n} sizalisiwe"],   // zu, xh: needs a fluent speaker
+    ["{n} places filled in {dates}", "{n} plekke gevul in {dates}", "{dates}: izikhala ezingu-{n} zigcwalisiwe", "{dates}: izithuba ezingu-{n} zizalisiwe"],   // zu, xh: needs a fluent speaker
+    ["{n} place filled, {dates}", "{n} plek gevul, {dates}", "isikhala esingu-{n} sigcwalisiwe, {dates}", "isithuba esi-{n} sizalisiwe, {dates}"],   // zu, xh: needs a fluent speaker
+    ["{n} places filled, {dates}", "{n} plekke gevul, {dates}", "izikhala ezingu-{n} zigcwalisiwe, {dates}", "izithuba ezingu-{n} zizalisiwe, {dates}"],   // zu, xh: needs a fluent speaker
+    ["the week of {date}", "die week van {date}", "Isonto lika-{date}", "Iveki ka-{date}"],   // zu, xh: needs a fluent speaker
+    ["Next: {week}", "Volgende: {week}", "Okulandelayo: {week}", "Okulandelayo: {week}"],   // zu, xh: needs a fluent speaker
+    ["Fill this week", "Vul hierdie week", "Gcwalisa leli sonto", "Zalisa le veki"],   // zu, xh: needs a fluent speaker
+    ["Go on to the next week", "Gaan na die volgende week", "Dlulela esontweni elilandelayo", "Dlulela kwiveki elandelayo"],   // zu, xh: needs a fluent speaker
+    ["Every place in {months} is filled.", "Elke plek in {months} is gevul.", "{months}: zonke izikhala zigcwalisiwe.", "{months}: zonke izithuba zizalisiwe."],   // zu, xh: needs a fluent speaker
+    ["That was the last week to fill in {months}.", "Dit was die laaste week om te vul in {months}.", "Lelo bekuyisonto lokugcina okufanele ligcwaliswe: {months}.", "Leyo ibiyiveki yokugqibela ekufuneka izalisiwe: {months}."],   // zu, xh: needs a fluent speaker
+    ["This roster is already published. Volunteers will see the change at once.", "Hierdie rooster is reeds gepubliseer. Vrywilligers sal die verandering dadelik sien.", "Lolu hlelo seluvele lushicilelwe. Abazinikele bazolubona ushintsho ngaso leso sikhathi.", "Olu ludwe sele lupapashiwe. Amavolontiya aza kulubona utshintsho kwangoko."],   // zu, xh: needs a fluent speaker
+    ["Suggests people for the next week that still has empty places. You check them before they are saved.", "Stel mense voor vir die volgende week wat nog oop plekke het. Jy kyk eers daarna voor dit gestoor word.", "Iphakamisa abantu besonto elilandelayo elisenezikhala. Uyabahlola ngaphambi kokuba bagcinwe.", "Icebisa abantu beveki elandelayo esenezithuba. Uyabajonga phambi kokuba bagcinwe."],   // zu, xh: needs a fluent speaker
     ["Show {month}", "Wys {month}", "Bonisa i-{month}", "Bonisa i-{month}"],   // zu, xh: needs a fluent speaker
     ["The roster for {months} opens by itself on {date}.", "Die rooster vir {months} gaan vanself oop op {date}.", "Uhlelo lwe-{months} luzivulekela ngokwalo ngomhla ka-{date}.", "Uludwe lwe-{months} luzivulekela ngokwalo ngomhla we-{date}."],   // zu, xh: needs a fluent speaker
     ["{n} position has nobody yet", "{n} posisie het nog niemand nie", "Isikhundla esingu-{n} asinamuntu okwamanje", "Isikhundla esi-{n} asinamntu okwangoku"],   // zu, xh: needs a fluent speaker

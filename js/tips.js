@@ -63,7 +63,7 @@
     { id: 'carer-msg', who: ['carer'], app: 'messages', href: '#/messages', text: TX('As a carer, you can send a message to everyone in your Care Group from Messages.') },
     // Roster coordinators
     { id: 'ros-cancel', btn: ['Rosters', 'Cancel this service…'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX("Service cancelled? Don’t delete it: tap ⊘ under its date on Rosters and choose Cancel this service… – the roster keeps a narrow column for it, and you can tell everyone on it kindly.") },
-    { id: 'ros-fill', btn: ['Fill the gaps for me'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('Fill the gaps for me (on Rosters) suggests fair scheduling, keeping everyone’s days away and leave in mind.') },
+    { id: 'ros-fill', btn: ['Rosters'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('On Rosters, one tap fills the whole month while it is a draft, keeping everyone’s days away and leave in mind. You check the names first.') },
     { id: 'ros-rename', btn: ['Rosters', 'People and positions'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters/teams', text: TX('To rename a department or a position, tap ☰ beside it on Rosters → People and positions, then Rename…. It keeps its people and settings.') },
     { id: 'ros-offers', btn: ['Rosters', 'People and positions'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('Offers to serve from members wait for you at the top of Rosters → People and positions.') },
     // Children's ministry

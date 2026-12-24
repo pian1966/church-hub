@@ -18,7 +18,7 @@ module.exports = async function (ctx) {
   check((await s.page.textContent('#pp-n')).includes('About ' + none + ' scheduled positions') && /can’t be undone/.test(ask) && /empty Serving list/.test(ask) && /quiet time/.test(ask) && !!(await s.page.$('#modal a[href="#/usage"]')) && !(await s.page.$('#pp-old')), 'Prepare existing rosters asks first: how many turns (' + none + '), and what to know; no Usage figures are fetched for it');
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/prepare.png' });
   check(!(await s.docsNow())['rosterConfig/main'], '…and nothing has changed yet');
-  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await s.page.click('#modal .dlg-foot button[data-act="hub:close"]');
   let docs = await s.docsNow(); const n = Object.keys(docs).filter(k => k.startsWith('assignments/')).length, before = JSON.parse(JSON.stringify(docs));
   check(await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'draft').then(() => false, () => true)), 'a month can’t be a draft before the existing rosters are prepared');
   const first = await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle();
@@ -1184,7 +1184,7 @@ module.exports = async function (ctx) {
   await s.page.click('.who-line a[href="#/rosters/setup/welcome"]'); await s.page.waitForSelector('.setup-dept[data-dept="welcome"]');
   check(await h1(s) === 'Set up', '…with a link to Set up');
   await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.click('.page-head details.menu > summary');
-  check((await s.page.$$('.page-head .menu-list button')).length === 2 && !(await s.page.$('.page-head [data-act="rosters:remind"]')) && !/Roster settings/.test(await s.text()), 'the ☰ menu on Roster: Emergency fill and Ask who’s away, no Roster settings (Remind is on the roster’s summary)');
+  check((await s.page.$$('.page-head .menu-list button')).length === 1 && !(await s.page.$('.page-head [data-act="rosters:emergencyfill"], .page-head [data-act="rosters:remind"]')) && !/Roster settings/.test(await s.text()), 'the ☰ menu on Roster: Ask who’s away only, no Emergency fill (step 8b) and no Roster settings');
   await s.page.click('.page-head details.menu > summary');
   await finish(s);
   s = await session('sipho.dlamini@example.com', seedDocs()); await s.go('rosters/setup'); await s.page.waitForSelector('.setup');
@@ -1233,7 +1233,7 @@ module.exports = async function (ctx) {
   await choose();
   const asked = await s.page.textContent('#modal');
   check(/Let Tim Jacobs roster Welcome\?/.test(asked) && /Tim Jacobs will make this department’s roster and will see other departments’ drafts \(names and dates only\)\. The church office still publishes\./.test(asked), 'Let a leader roster: one question says what it means');
-  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  await s.page.click('#modal .dlg-foot button[data-act="hub:close"]'); await s.settle();
   check(await state() === was, '…Cancel leaves everything as it was');
   await choose(); await s.page.evaluate(() => { window.__fake.writes.length = 0; });
   await s.page.click('#modal [data-act="rosters:leadergo"]'); await s.settle(); docs = await s.docsNow();
@@ -1410,5 +1410,62 @@ module.exports = async function (ctx) {
       if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/summary-' + where.replace('/', '-') + '-' + lang + '.png', fullPage: true });
       await finish(s);
     }
+  }
+
+  /* ---------- after Fill the gaps: a headline, the right button, a remedy beside each empty place (step 8b) ---------- */
+  console.log('Fill the gaps:');
+  {
+  const oneService = d => {   // one date, and nobody for the sound desk, so that a place stays empty
+    Object.keys(d).filter(k => k.startsWith('services/') && k !== 'services/svJan' || k.startsWith('skills/') && d[k].positionId === 'sound').forEach(k => delete d[k]);
+  };
+  const filledUp = async s => { await goJan(s); await s.page.click('[data-act="rosters:autofill"]'); await s.page.waitForSelector('.ro-filled'); };
+  const numbers = async s => {
+    const head = (await s.page.textContent('.ro-filled .ro-head')).trim(), m = head.match(/^(\d+) places? filled(?: · (\d+) still empty)?$/);
+    const chips = (await s.page.$$('.matrix .chip.auto')).length;
+    const empty = await s.page.$$eval('.ro-gaps summary', els => els.reduce((n, e) => n + Number((e.textContent.match(/(\d+) more needed/) || [0, 0])[1]), 0));
+    return { head, ok: !!m && Number(m[1]) === chips && Number(m[2] || 0) === empty, filled: chips, empty };
+  };
+  const popup = async (s, re) => { await s.page.waitForFunction(x => [...document.querySelectorAll('.toast')].some(t => new RegExp(x).test(t.textContent)), re.source, { timeout: 4000 }).catch(() => {}); return s.page.$$eval('.toast', els => els.map(e => e.textContent).join(' | ')); };
+  // A draft month: Keep these, and nobody is told
+  s = await session('linda.pillay@example.com', drafts(oneService)); await filledUp(s);
+  let nums = await numbers(s);
+  check(nums.ok && nums.filled > 0 && nums.empty > 0, 'the headline gives the two numbers: places filled and still empty (' + nums.head + ')');
+  check((await s.page.textContent('.ro-filled [data-act="rosters:keep"]')).trim() === 'Keep these' && !!(await s.page.$('.ro-filled [data-act="rosters:discard"]')), 'a draft month: the button says Keep these, beside Discard');
+  check(!(await s.page.$('.ro-filled details[open]')) && /See details/.test(await s.page.textContent('.ro-filled summary')) && /shared fairly/.test(await s.page.textContent('.ro-filled details')), '…the rest folds under See details');
+  const msgs = async () => Object.values(await s.docsNow()).filter(d => d.roster === 'ask').length, askedBefore = await msgs();
+  await s.page.click('.ro-filled [data-act="rosters:keep"]'); let said = await popup(s, /places? filled/); await s.settle();
+  check(new RegExp(nums.filled + ' places? filled\\. Nobody is told until you publish\\.').test(said) && (await msgs()) === askedBefore, '…the pop-up says nobody is told until you publish, and nobody is (' + said + ')');
+  await finish(s);
+  // A published month (no drafts): Keep these and ask people, and how many
+  const open = () => { const d = drafts(oneService); delete d['rosterConfig/main']; delete d['rosterPeriods/2031-01']; delete d['assignments/dTim']; return d; };
+  s = await session('linda.pillay@example.com', open()); await filledUp(s);
+  check((await s.page.textContent('.ro-filled [data-act="rosters:keep"]')).trim() === 'Keep these and ask people', 'a published month: the button says Keep these and ask people');
+  await s.page.click('.ro-filled [data-act="rosters:keep"]'); said = await popup(s, /asked now/); await s.settle();
+  const askedOf = [...new Set(Object.values(await s.docsNow()).filter(d => d.roster === 'ask').flatMap(d => d.to))].length, saidN = Number((said.match(/(\d+) (person|people) asked now/) || [])[1]);
+  check(saidN > 0 && saidN === askedOf, '…and the pop-up says how many are asked now (' + said + '; ' + askedOf + ' messaged)');
+  await finish(s);
+  // The remedies beside each empty place, and emergency-only volunteers from the foot
+  s = await session('linda.pillay@example.com', drafts(oneService)); await filledUp(s);
+  const gap = await s.page.$eval('.ro-gap', e => ({ s: e.querySelector('[data-act="rosters:assign"]').dataset.s, p: e.querySelector('[data-act="rosters:assign"]').dataset.p, name: e.querySelector('summary b').textContent, btns: [...e.querySelectorAll('.btns button')].map(b => b.textContent.trim()) }));
+  check(gap.btns.join('|') === 'Add a person to this position|Ask someone directly', 'each empty place has its two remedies (' + gap.btns.join(', ') + ')');
+  await s.page.click('.ro-gap [data-act="rosters:addmember"]'); await s.page.waitForSelector('#modal .am-win');
+  check((await s.page.textContent('#modal')).includes('Add to ' + gap.name) && (await s.page.getAttribute('#modal [data-act="rosters:savemember"]', 'data-p')) === gap.p, 'Add a person to this position opens Add for that position');
+  await s.page.click('#modal .dlg-foot button[data-act="hub:close"]');
+  await s.page.click('.ro-gap [data-act="rosters:assign"]'); await s.page.waitForSelector('#modal .dlg-foot');
+  check((await s.page.textContent('#modal')).includes(gap.name + ' · ') && (await s.page.getAttribute('#modal [data-act="rosters:emergencyassign"]', 'data-s')) === gap.s && (await s.page.getAttribute('#modal [data-act="rosters:emergencyassign"]', 'data-p')) === gap.p, 'Ask someone directly opens the picker for that place and date');
+  await s.page.click('#modal .dlg-foot button[data-act="hub:close"]');
+  check((await s.page.$$('.ro-gaps [data-act="rosters:emergencyfill"]')).length === 1, 'at the foot, once: Also ask emergency-only volunteers');
+  await s.page.click('.ro-gaps [data-act="rosters:emergencyfill"]'); await s.settle();
+  check(/Emergency-only volunteers are included/.test(await s.page.textContent('.ro-filled')) && !(await s.page.$('[data-act="rosters:emergencyfill"]')), '…which runs Emergency fill');
+  await finish(s);
+  // 390px in English, isiXhosa and Sesotho
+  for (const lang of ['en', 'xh', 'st']) {
+    s = await session('linda.pillay@example.com', drafts(oneService)); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang); await filledUp(s);
+    await s.page.click('.ro-filled summary');
+    const over = await s.page.evaluate(() => Math.max(...[...document.querySelectorAll('.ro-filled, .ro-filled .btn, .ro-gaps, .ro-gaps .btn')].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
+    check(over <= 1 && !(await s.page.$('details.ro-view')), lang + ' at 390px: the headline, the buttons and the empty places fit, and there is no View menu' + (over > 1 ? ' (+' + over + ')' : ''));
+    if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/fill-' + lang + '.png', fullPage: true });
+    await finish(s);
+  }
   }
 };

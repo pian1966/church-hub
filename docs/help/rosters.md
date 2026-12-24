@@ -64,8 +64,8 @@ If you can't see who is serving, no message can be sent from there: ask the chur
 For: Roster coordinators, Administrators
 Also asked: Show more Sundays. The roster is too wide. Hide the evening service.
 
-On a computer or tablet the roster opens with as many services as fit your screen (**Fits your screen**). Next to
-**Side by side:** use **−** and **+** to show from 1 to 16 services, tap **Fit my screen** to go back, or choose **1 month**
+On a computer or tablet the roster opens with as many services as fit your screen. Tap **View**: next to
+**Side by side:** use **−** and **+** to show from 1 to 16 services, tap **Fit my screen** to go back (it reads **Fits your screen** while it is on), or choose **1 month**
 or **1 quarter**. When the roster is wider than the screen, a slider above it (and a scroll bar below) moves along. On a
 phone you see one service at a time. To leave a service out for now, tap the
 **eye** on its heading; it moves to **Hidden for now**, where one tap brings it back (**Show all** brings them all back).
@@ -234,11 +234,11 @@ For: Roster coordinators, Administrators
 Also asked: Make the roster. Auto roster. Generate the roster.
 
 1. Open **Rosters** and tap **Fill the gaps for me**.
-2. Church & Trellis suggests people for the empty slots (dashed border). Hover or tap a suggestion to see why it chose them.
-3. Tap **Keep these and ask people** – everyone suggested is asked to accept – or **Discard** to throw them away.
+2. Church & Trellis suggests people for the empty slots (dashed border). At the top it says how many places were filled and how many are still empty. **See details** tells the rest: who may be overcommitted, people on two positions, and teams. Hover or tap a suggestion to see why it chose them.
+3. Tap **Keep these**, or **Discard** to throw them away. When keeping them would tell someone straight away, the button reads **Keep these and ask people**, and the message afterwards says how many were asked. In a draft month nobody is told until you publish. In a published month with draft rosters on, they wait until you tap **Send updates**.
 
 If some slots can't be filled, Church & Trellis lists them under **Why some slots are still empty** (for example, not enough
-people in the position, or everyone is away). Add more people to this position, or ask someone directly.
+people in the position, or everyone is away). Beside each one, tap **Add a person to this position** or **Ask someone directly**. At the foot of the list, **Also ask emergency-only volunteers** fills again with the people who help only in emergencies.
 
 ## How do I put a particular person on the roster, or take them off?
 For: Roster coordinators, Administrators

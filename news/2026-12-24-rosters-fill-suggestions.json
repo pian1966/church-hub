@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-24",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Fill the gaps for me", "View"],
+  "text": {
+    "en": "<b>Fill the gaps for me</b> now says how many places are still empty, with the fix beside each one. On a computer, the width of the roster is under <b>View</b>.",
+    "af": "<b>Vul die gapings vir my</b> sê nou hoeveel plekke nog leeg is, met die oplossing langs elkeen. Op ’n rekenaar is die breedte van die rooster onder <b>Bekyk</b>.",
+    "zu": "<b>Ngigcwalisela izikhala</b> manje ikutshela ukuthi zingaki izikhala ezisele, nesixazululo eduze kwesinye nesinye. Kukhompyutha, ububanzi berosta bungaphansi kuka-<b>Buka</b>.",
+    "xh": "<b>Ndizalisele izithuba</b> ngoku ikuxelela ukuba zingaphi izithuba ezisaseleyo, nesisombululo ecaleni kwesinye ngasinye. Kwikhompyutha, ububanzi berosta buphantsi kwe-<b>Jonga</b>.",
+    "st": "<b>Ntlatsetse dikgeo</b> jwale e bolela hore ke dibaka tse kae tse ntseng di se na motho, mme tharollo e pela se seng le se seng. Khomputeng, bophara ba lenane bo tlasa <b>Sheba</b>."
+  }
+}

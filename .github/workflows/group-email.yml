@@ -1,0 +1,50 @@
+# Church & Trellis – email to a group (robot/mail-out.js; for the owner: docs/GROUP-EMAIL.md).
+# Sends the emails that an Administrator, a Pastor or a Roster coordinator wrote in Church & Trellis, one to each person, from the church's
+# Gmail: at most 300 a day (settings.mailDaily). Asked for every 2 hours; GitHub starts it only a few times a day, so each run does all it may.
+#
+# Repository secrets (Settings → Secrets and variables → Actions), the same as the reminder robots':
+#   ROBOT_EMAIL, ROBOT_PASSWORD     – the robot's own Church & Trellis sign-in
+#   GMAIL_USER, GMAIL_APP_PASSWORD  – the church's Gmail address and an app password for it (never the real password)
+# Repository variables, both optional: MAIL_FROM_NAME (another name than the church's), and SITE_URL (only for a church with a website address of
+# its own: that address, so that the link that stops the emails opens there).
+# Until the secrets are set, the job says so and stops. This repository is public: the log shows counts only.
+name: Group email
+
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: group-email
+  cancel-in-progress: false     # two runs never overlap, so no list is ever sent by two; a run that is sending is never cut off
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30         # the robot starts no new list after 20 minutes
+    env:
+      TZ: Africa/Johannesburg       # the church's time zone: "300 a day" counts in the church's days
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install the email sender
+        run: mkdir -p /tmp/mailer && npm install --prefix /tmp/mailer --no-audit --no-fund nodemailer@6.9.16
+
+      - name: Send the group emails that are waiting
+        env:
+          ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
+          ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          NODE_PATH: /tmp/mailer/node_modules
+        run: node robot/mail-out.js

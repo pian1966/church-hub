@@ -4,7 +4,9 @@
   taken out. Now everything the app does to the directory by itself at an opening, on the office's phones and on a person's own, waits until the
   database has answered every list it works from; without an answer within a minute it leaves it to the next opening. What people save
   themselves is unchanged. Also: when the Rector takes back somebody's approved leave, the days away now leave every other phone at once
-  (no deletion note was left, so roster makers could see that person as away for up to 14 days). No rules or access change.
+  (no deletion note was left, so roster makers could see that person as away for up to 14 days). From the Architect's read (Fable 5.2): the
+  check also waits for each place's deletion notes to answer, so that somebody deleted for good on another device in the very seconds of
+  an opening is not put back in the directory. No rules or access change.
 
 Roadmap:
 - done: ⬜ The office's own check of the directory at an opening waits

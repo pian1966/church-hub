@@ -561,7 +561,10 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   details, consents, Care Groups, the settings, and whichever of those lists it is given. "Stands" means the latest answer is not the
   device's copy and holds no save of this device still on its way, also when it only says that nothing changed – so the settings, the Care
   Groups and a person's own records are followed with metadata too (nothing more is read, and the screens get the same answers as before). A
-  list opened with only what changed also needs its deletions from the database itself (`knows`).
+  list opened with only what changed also needs its deletions from the database itself (`knows`), and those since this opening asked for
+  them: its place's own listener must have answered (`liveGone`). The places answer one after another, so with everyone's notes in and the
+  staff's not yet, somebody deleted for good on another device in those seconds had no entry on this phone and still a record and a "yes"
+  – and was put back for good, as the check only goes through the people there are (the Architect's read of this step).
   - `dirSoon` asks for the check (from `whenLoaded` and, at an opening, `syncLifeLeaders`), `dirLook` runs it once. No answer within a minute,
     the connection gone or the allowance used up: not in this opening.
   - What `js/app.js` does the moment the app is ready (`byItself`: noting the day of a first sign-in, upgrades, emptying the Bin) saves the

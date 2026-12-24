@@ -81,6 +81,7 @@ module.exports = async function (ctx) {
       if (sessionStorage.getItem('__long')) Object.keys(localStorage).filter(k => k.indexOf('church_hub_last_live:') === 0).forEach(k => localStorage.removeItem(k));   // away for longer than Firebase remembers
       if (sessionStorage.getItem('__fresh')) Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).forEach(k => localStorage.removeItem(k));   // a device that remembers nothing: the first opening
       if (sessionStorage.getItem('__slow')) F.fromCache = new RegExp(sessionStorage.getItem('__slow'));   // these lists answer from the device's copy until the test says (F.confirm()): a slow connection
+      if (sessionStorage.getItem('__hold')) F.hold = new RegExp(sessionStorage.getItem('__hold'));   // these lists or places don't answer at all until the test says (F.release()): theirs is the last answer to come
       const skew = +sessionStorage.getItem('__skew') || 0, now = Date.now; if (skew) Date.now = () => now.call(Date) + skew;
       const mode = sessionStorage.getItem('__mode') || '', only = new RegExp(sessionStorage.getItem('__only') || '.');
       const Q = firebase.firestore().collection('x').constructor.prototype, D = firebase.firestore().doc('x/y').constructor.prototype;
@@ -817,6 +818,25 @@ module.exports = async function (ctx) {
     await d.page.evaluate(day => Store.put('consents', { id: 'office1', personId: 'p14', purpose: 'Church directory', given: true, date: day + 'T', method: 'Form', recordedBy: 'Linda Pillay', guardianId: '' }), DAY0);
     await d.s.settle(); check((await back(d)).includes('directory'), 'a yes the office records itself is in the directory at once, also before the answers have come');
     await d.page.evaluate(() => window.__answer()); await finish(d.s);
+
+    // Somebody is deleted for good on another device while this phone opens (the Architect's read): their entries go with everyone's deletion
+    // notes, their record and consents with the staff's – and the staff's notes are the last to answer. Until then this phone still holds
+    // their record and their yes, and no entry: the check waits for each place's notes too
+    for (const [who, email] of [['an Administrator', LINDA], ['a Pastor', roleOf('pastor')]]) {
+      d = await device(email, church(group)); await d.leave(); await opened(d, { fresh: 1 }); await d.leave();
+      await d.elsewhere((db, copy) => { delete db['directory/p14'].care; delete copy['directory/p14'].care; });   // (so that the check has something to put right)
+      await d.page.evaluate(() => sessionStorage.setItem('__hold', '^goneStaff$')); await d.open({ late: 1 }); await d.page.evaluate(() => sessionStorage.removeItem('__hold'));
+      await d.now((db, id, at) => { const note = (place, c, i) => { db[place + '/' + c + '~' + i] = { c, id: i, _at: at(0) }; };
+        Object.keys(db).filter(k => k.startsWith('consents/') && db[k].personId === id).forEach(k => { delete db[k]; note('goneStaff', 'consents', k.split('/')[1]); });
+        [['people', 'goneStaff'], ['details', 'goneOffice'], ['directory', 'gone'], ['names', 'gone'], ['pickNames', 'goneStaff'], ['contacts', 'goneStaff']].forEach(([l, place]) => { if (db[l + '/' + id]) { delete db[l + '/' + id]; note(place, l, id); } }); }, LISTED, true);
+      await d.page.evaluate(() => window.__answer()); await d.s.settle(); await d.page.evaluate(() => window.__fake.redeliver()); await d.page.waitForTimeout(2600); await d.s.settle();
+      const holds = await d.page.evaluate(id => { const p = Store.get('people', id); return !!p && !p.inDirectory && Store.list('consents').some(c => c.personId === id && c.purpose === 'Church directory' && c.given && !c.withdrawnAt); }, LISTED);
+      const out = async () => { const db = await d.s.docsNow(); return !['directory', 'names', 'pickNames', 'contacts'].some(l => db[l + '/' + LISTED]); };
+      check(holds && await out() && !(await saved(d)).length, who + '’s phone: somebody is deleted for good elsewhere while it opens, and the staff’s deletion notes answer last: nothing is saved while it still holds their record and their yes');
+      await d.page.evaluate(() => window.__fake.release()); await d.s.settle(); await d.page.waitForTimeout(500); await d.s.settle();
+      check(await out() && !(await d.page.evaluate(id => !!Store.get('people', id), LISTED)) && await care(d, 'p14') === CARE && (await saved(d)).join() === 'directory/p14', '… and when they have answered, the check runs, and they are not put back (' + (await saved(d)).join() + ')');
+      await finish(d.s);
+    }
 
     // A person's own phone: the same waiting, and it never makes an entry
     d = await device(TIM, church(group)); await d.leave(); await d.open();

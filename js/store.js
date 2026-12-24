@@ -3791,6 +3791,7 @@ var Store = (function () {
         Object.keys(knows).forEach(moveMark);
         if (!me.ok) { me.ok = true; Object.keys(tried).forEach(function (k) { if (typeof tried[k] === 'function') tried[k](); }); }
         if (gone && ready) rebuildSoon(true);
+        if (dirDue) setTimeout(dirLook, 0);   // the directory's check may have been waiting for this place (dirSure)
       };
       unsubs.push(follow({ key: t }, fs.collection(t).where('_at', '>', fb.firestore.Timestamp.fromMillis(upToOf(t) - GONE_EARLIER)), function (snap) {
         if (gen !== subGen) return;
@@ -4931,10 +4932,14 @@ var Store = (function () {
     var DIR_OFFICE = ['settings', 'people', 'details', 'families', 'consents', 'careGroups', 'directory', 'names', 'pickNames', 'contacts'], DIR_OWN = ['settings', 'people', 'detailsMe', 'consentsMe', 'careGroups'];
     var answered = {}, dirDue = null, dirOver = false, byItself = false, DIR_WAIT = 60000;
     /** Do all of them stand as the database has them, with nothing of this device's own still to be sent? A list opened with only what changed
-     *  also needs every deletion since it was last open, from the database itself (knows). A person's own phone: also those of the other
-     *  lists it is given. */
+     *  also needs every deletion since it was last open, from the database itself (knows) – and those since this opening asked for them: its
+     *  place's own listener must have answered (liveGone ok; the Architect's read, 24 Dec 2026). The places answer one after another: with
+     *  everyone's notes in and the staff's not yet, somebody deleted for good on another device in those seconds had no entry here and still a
+     *  record and a "yes", and was put back in the directory – for good, as the check only goes through the people there are. A person's own
+     *  phone: also those of the other lists it is given. */
     function dirSure() {
-      var office = is('admin', 'pastor'), sure = function (k) { return answered[k] === true && (mode[k] !== 'delta' || !!knows[k]); };
+      var office = is('admin', 'pastor'), place = function (k) { var g = liveGone[GONE_TIER[listName(k)]]; return !!g && g.ok; };
+      var sure = function (k) { return answered[k] === true && (mode[k] !== 'delta' || (!!knows[k] && place(k))); };
       return (office ? DIR_OFFICE : DIR_OWN).every(sure) && (office || ['directory', 'names', 'contacts', 'careGroupsAll'].every(function (k) { return !(inPlan[k] || extraSubs[k] || raw[k] || (k === 'careGroupsAll' && careAllSub)) || sure(k); }))
         && !outbox.some(function (x) { return DIRS[Offline.collectionOf(x.path)]; });
     }

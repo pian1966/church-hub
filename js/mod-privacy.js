@@ -41,6 +41,11 @@
       '<section class="panel"><h2>' + T('How long we keep information') + '</h2><label class="field">' + T('Review people who have left or been inactive after') + '<select id="pv-ret">' + [12, 24, 36, 60].map(function (m) { return '<option value="' + m + '"' + (st.retentionMonths === m ? ' selected' : '') + '>' + T('{n} months', { n: m }) + '</option>'; }).join('') + '</select></label><button class="btn small" data-autosave data-act="privacy:ret">' + T('Save') + '</button><p class="hint">' + T('Staff leave records are kept as employment records.') + '</p></section></div>';
   }
 
+  /** Only an Administrator deletes someone's information (the owner, 24 Dec 2026): the database lets nobody else do all of it. A Pastor with
+   *  the Privacy tick reads who does; "View as" shows what the other role sees. While the request is open it can be run again: it finishes what stopped half-way. */
+  function eraseBtn(p) { return '<button class="btn small" data-act="privacy:erase" data-id="' + p.id + '">' + (p.category === 'Deleted' ? T('Run the deletion again') : T('Delete their information')) + '</button>'; }
+  function adminDeletes() { return T('Only an Administrator can delete their information: ask one to do it here.'); }
+
   function renderRequests() {
     var list = S.list('dsr').slice().sort(function (a, b) { return a.received < b.received ? 1 : -1; });
     return head() + tabs('requests') + '<div class="row" style="margin-bottom:12px"><p class="muted grow" style="margin:0">' + T('When someone asks to see, correct or delete their information, or objects to how it’s used.') + '</p><button class="btn primary" data-act="privacy:newreq">' + H.icon(H.ICON.plus, 18) + T('Log a request') + '</button></div>' +
@@ -49,8 +54,8 @@
         return '<div class="item" style="align-items:flex-start;flex-wrap:wrap;gap:8px"><span class="grow" style="min-width:220px"><b>' + esc(H.name(p) || T('Deleted person')) + ' · ' + esc(T(d.kind)) + '</b><small>' + esc(T('Received {date}', { date: H.fmt(d.received, true) })) + ' · ' + esc(T('respond by {date}', { date: H.fmt(d.due, true) })) + (d.notes ? ' · ' + esc(d.notes) : '') + '</small></span>' +
           '<span class="tag ' + (d.status === 'Done' ? 'ok' : late ? 'bad' : 'warn') + '">' + T(d.status === 'Done' ? 'Done' : late ? 'Overdue' : 'Open') + '</span>' +
           (d.status !== 'Done' ? '<span class="btns">' + (p && /^Access/.test(d.kind) ? '<button class="btn small" data-act="privacy:export" data-id="' + p.id + '">' + H.icon(H.ICON.download, 16) + T('Export their data') + '</button>' : '') +
-            (p && p.category !== 'Deleted' && /^Deletion/.test(d.kind) ? '<button class="btn small" data-act="privacy:erase" data-id="' + p.id + '">' + T('Delete their information') + '</button>' : '') +
-            '<button class="btn small ok" data-act="privacy:done" data-id="' + d.id + '">' + T('Mark done') + '</button></span>' : '') + (p && d.status !== 'Done' && /^Deletion/.test(d.kind) ? thinkFirst(p) : '') + '</div>';
+            (p && S.isAdmin() && /^Deletion/.test(d.kind) ? eraseBtn(p) : '') +
+            '<button class="btn small ok" data-act="privacy:done" data-id="' + d.id + '">' + T('Mark done') + '</button></span>' : '') + (p && d.status !== 'Done' && /^Deletion/.test(d.kind) ? S.isAdmin() ? thinkFirst(p) : p.category === 'Deleted' ? '' : '<p class="small muted pv-who" style="flex-basis:100%;margin:0">' + esc(adminDeletes()) + '</p>' : '') + '</div>';
       }).join('') + '</div>' : '<p class="empty">' + T('No requests logged.') + '</p>');
   }
 
@@ -58,8 +63,9 @@
     var months = S.settings().retentionMonths || 24, cutoff = addDays(H.today(), -Math.round(months * 30.4));
     var left = S.find('people', function (p) { return p.active === false && p.firstName !== 'Deleted' && !p.binnedAt; });
     var stale = S.find('people', function (p) { return p.active !== false && (p.updatedAt || p.createdAt || '9') < cutoff && !S.find('assignments', function (a) { return a.personId === p.id; }).length; });
-    var row = function (p, why) { return '<div class="item" style="flex-wrap:wrap">' + H.avatar(p, 32) + '<span class="grow">' + '<a class="name-chip" href="#/people/p/' + esc(p.id) + '">' + esc(H.name(p)) + '</a>' + '<small>' + esc(why) + '</small></span><button class="btn small" data-act="privacy:erase" data-id="' + p.id + '">' + T('Delete their information') + '</button>' + thinkFirst(p) + '</div>'; };
+    var row = function (p, why) { return '<div class="item" style="flex-wrap:wrap">' + H.avatar(p, 32) + '<span class="grow">' + '<a class="name-chip" href="#/people/p/' + esc(p.id) + '">' + esc(H.name(p)) + '</a>' + '<small>' + esc(why) + '</small></span>' + (S.isAdmin() ? eraseBtn(p) + thinkFirst(p) : '') + '</div>'; };
     return head() + tabs('retention') + '<p class="muted">' + T('{law} says information should not be kept longer than needed. Review these people: delete their information, or keep them if they’re still connected.', { law: esc(law().short) }) + '</p>' +
+      (S.isAdmin() ? '' : '<p class="note pv-who">' + esc(adminDeletes()) + '</p>') +
       '<section class="block"><h2>' + T('People who have left or died') + '</h2>' + (left.length ? '<div class="list">' + left.slice().sort(H.byName).map(function (p) { return row(p, p.deceasedAt ? T('Died {date}', { date: H.fmt(p.deceasedAt, true) }) : T('Marked as left {date}', { date: p.archivedAt ? H.fmt(p.archivedAt, true) : '' }).trim()); }).join('') + '</div>' : '<p class="empty">' + T('No one has been marked as left.') + '</p>') + '</section>' +
       '<section class="block"><h2>' + T('No activity for {n} months', { n: months }) + '</h2>' + (stale.length ? '<div class="list">' + stale.slice().sort(H.byName).map(function (p) { return row(p, T('Last updated {date}', { date: (p.updatedAt || '').slice(0, 10) })); }).join('') + '</div>' : '<p class="empty">' + T('No one is overdue for review.') + '</p>') + '</section>';
   }
@@ -173,23 +179,55 @@
     });
     return ok;
   }
-  /** Records that stay, without the name (and the number): library loans, the links a Midweek Group's leader posted, and what was sent to Elvanto about past leave. */
-  function nameless(id) {
+  /** Records that stay, without the name (and the number). Library loans: */
+  function namelessLoans(id) {
     if (H.can('*') || has((S.settings() || {}).librarianIds, (H.user() || {}).id)) S.find('loans', function (l) { return l.personId === id; }).forEach(function (l) { S.put('loans', Object.assign(copy(l), { name: NOBODY, mobile: '' })); });
+  }
+  /** … the links a Midweek Group's leader posted. False when their name has to stay on one. */
+  function namelessLinks(id) {
+    var ok = true;
     S.find('studies', function (x) { return x.fromId === id || has(x.to, id); }).forEach(function (x) {
       var members = (S.get('lifeGroups', x.groupId) || {}).memberIds || [], to = drop(x.to, id);
-      if (!to.every(function (m) { return has(members, m); })) return;   // someone else on it has left the group since: the database takes no change to it. It is deleted a year after its date
+      // someone else on it has left the group since: the database takes no change to it. It is deleted a year after its date
+      if (!to.every(function (m) { return has(members, m); })) { if (x.fromId === id && x.fromName !== NOBODY) ok = false; return; }
       x = Object.assign(copy(x), { to: to }); if (x.fromId === id) x.fromName = NOBODY;
       S.put('studies', x);
     });
-    // Not while the robot still has to find them in Elvanto by name
-    if (H.can('import.manage')) S.find('elvantoSync', function (x) { return x.personId === id && x.status === 'Done' && x.name !== NOBODY; }).forEach(function (x) { S.put('elvantoSync', Object.assign(copy(x), { name: NOBODY })); });
+    return ok;
   }
-  /** Their household, when nobody else is or was in it: it carries their surname. */
-  function leaveHomes(p) {
-    [p.familyId].concat(p.householdIds || []).filter(function (f, i, all) { return f && all.indexOf(f) === i && S.get('families', f); }).forEach(function (f) {
-      if (!S.find('people', function (x) { return x.id !== p.id && (x.familyId === f || has(x.householdIds, f)); }).length) S.remove('families', f);
+  /** … and what was sent to Elvanto about past leave. False while the robot still has to find them in Elvanto by name. */
+  function namelessLeave(id) {
+    var ok = true;
+    if (H.can('import.manage')) S.find('elvantoSync', function (x) { return x.personId === id && x.name !== NOBODY; }).forEach(function (x) {
+      if (x.status === 'Done') S.put('elvantoSync', Object.assign(copy(x), { name: NOBODY })); else ok = false;
     });
+    return ok;
+  }
+  /** Their household, when nobody else is or was in it: it carries their surname. Returns the ones that couldn't be deleted: they stay on
+   *  the person's record, so that running the deletion again finds them (and never touches a household that wasn't theirs). */
+  function leaveHomes(p) {
+    return [p.familyId].concat(p.householdIds || []).filter(function (f, i, all) { return f && all.indexOf(f) === i && S.get('families', f); }).filter(function (f) {
+      if (S.find('people', function (x) { return x.id !== p.id && (x.familyId === f || has(x.householdIds, f)); }).length) return false;
+      try { S.remove('families', f); return false; } catch (e) { console.error('deletion', e); return true; }
+    });
+  }
+  /** "Must not collect" on someone else's child that names them: it stays, with the name and nothing else of theirs, not even their record
+   *  number (the owner, 24 Dec 2026: it protects the child; Children's ministry removes it). Returns how many. */
+  function keepCollect(p) {
+    if (p.category === 'Deleted') return 0;   // run again: the name was written the first time
+    return S.find('noCollect', function (x) { return x.personId === p.id && x.childId !== p.id; }).map(function (x) { S.put('noCollect', Object.assign(copy(x), { personId: '', name: H.name(p) })); }).length;
+  }
+  /** What still holds them although the deletion took it out: the database refused it. Names of parts of the app, for byHand. */
+  function stillIn(id, done) {
+    var by = function (k) { return function (x) { return x[k] === id; }; }, any = function (lists, test) { return lists.some(function (c) { return S.find(c, test).length > 0; }); };
+    var out = [], today = H.today(), rec = S.get('people', id);
+    if ((rec && rec.category !== 'Deleted') || any(['consents', 'skills', 'blockouts', 'serveOffers', 'detailChanges', 'partnerApps'], by('personId')) || any(['guardians'], function (l) { return l.childId === id || l.adultId === id; })) out.push('People');
+    if (S.find('assignments', function (a) { return has(a.cover, id) || (a.personId === id && ((S.get('services', a.serviceId) || {}).date || '') >= today); }).length) out.push('Rosters');
+    if (any(['careGroups', 'lifeGroups', 'leaderBodies', 'msgGroups', 'customGroups'], function (g) { return !!groupWithout(g, id); })) out.push('Groups');
+    if (S.find('loans', function (l) { return l.personId === id && l.name !== NOBODY; }).length) out.push('Library');
+    if (done.events !== false && S.find('events', function (e) { return e.byId === id && e.byName !== NOBODY; }).length) out.push('Events');
+    if (done.board !== false && any(['board', 'market'], by('personId'))) out.push('Community board');
+    return out;
   }
   /** Changes made by the deletion can't be taken back with Undo (its list holds the records as they were), and its bar goes. */
   function noUndo() {
@@ -198,45 +236,60 @@
     History.undoClear(); hide(); setTimeout(hide, 2500);   // the bar of an edit comes up 2.5 seconds after it
   }
   // forget: the person asked for their information to be deleted (this page's own button) – their library reviews go too. From the
-  // Bin (someone who served or took leave) they stay, without the name. Says what this sign-in may not remove: { board, events } – false where someone else must; null when nothing can be saved now.
+  // Bin (someone who served or took leave) they stay, without the name. Says what is left:
+  // { board, events } – false where someone else must; { studies, elvanto } – false where the name stays for now; left – the parts of the
+  // app where something stopped it; collect – how many "must not collect" instructions stay. Null when nothing can be saved now.
+  // Safe to run again: everything is found by the person's id.
   function erase(p, forget) {
     if (S.preview() || S.offline() || S.quotaView()) { S.put('people', p); return null; }   // nothing is saved now, and the Store says why. Asked here once: not every part below asks by itself
-    var name = H.name(p), done = {};
+    var name = H.name(p), again = p.category === 'Deleted', done = { left: [] }, homes = [];
     p = copy(p);   // as it was: S.purge and S.put change the record itself
-    S.find('guardians', function (l) { return l.childId === p.id || l.adultId === p.id; }).forEach(function (l) { S.remove('guardians', l.id); });
-    S.find('noCollect', function (x) { return x.childId === p.id || x.personId === p.id; }).forEach(function (x) { S.remove('noCollect', x.id); });
-    S.find('consents', function (c) { return c.personId === p.id; }).forEach(function (c) { S.remove('consents', c.id); });
-    S.find('notes', function (n) { return n.personId === p.id; }).forEach(function (n) { S.remove('notes', n.id); });
-    S.dropTeamLeader(p.id);   // serving teams they led, and the reasons they gave for turns they couldn't make
-    S.find('declineNotes', function (n) { return n.fromId === p.id; }).forEach(function (n) { S.remove('declineNotes', n.id); });
-    S.find('skills', function (k) { return k.personId === p.id; }).forEach(function (k) { S.remove('skills', k.id); });
-    S.find('blockouts', function (b) { return b.personId === p.id; }).forEach(function (b) { S.remove('blockouts', b.id); });
-    S.find('serveOffers', function (o) { return o.personId === p.id; }).forEach(function (o) { S.remove('serveOffers', o.id); });
-    // Taking someone's place and "Are you away?": the asks they made or were sent, and their answers (0.108.0)
-    S.find('serveSwaps', function (x) { return x.fromId === p.id || x.toId === p.id || (x.toIds || []).indexOf(p.id) >= 0; }).forEach(function (x) { S.remove('serveSwaps', x.id); });
-    S.find('awayAsks', function (q) { return q.fromId === p.id || ['people', 'free', 'away'].some(function (k) { return (q[k] || []).indexOf(p.id) >= 0; }); }).forEach(function (q) {
-      q = copy(q); ['people', 'free', 'away'].forEach(function (k) { q[k] = drop(q[k], p.id); }); if (q.fromId === p.id) q.fromName = ''; S.put('awayAsks', q);   // no name: "the church office" asks
+    done.collect = keepCollect(p);   // first, and not in a part: should it stop, nothing is deleted yet and the name is not lost
+    /** One part of the deletion: should it stop half-way, the others still run, and the window names it. */
+    var part = function (title, fn) { try { fn(); } catch (e) { console.error('deletion', e); if (!has(done.left, title)) done.left.push(title); } };
+    part('People', function () {
+      S.find('guardians', function (l) { return l.childId === p.id || l.adultId === p.id; }).forEach(function (l) { S.remove('guardians', l.id); });
+      S.find('noCollect', function (x) { return x.childId === p.id; }).forEach(function (x) { S.remove('noCollect', x.id); });
+      S.find('consents', function (c) { return c.personId === p.id; }).forEach(function (c) { S.remove('consents', c.id); });
+      S.find('notes', function (n) { return n.personId === p.id; }).forEach(function (n) { S.remove('notes', n.id); });
+      S.dropTeamLeader(p.id);   // serving teams they led, and the reasons they gave for turns they couldn't make
+      S.find('declineNotes', function (n) { return n.fromId === p.id; }).forEach(function (n) { S.remove('declineNotes', n.id); });
+      S.find('skills', function (k) { return k.personId === p.id; }).forEach(function (k) { S.remove('skills', k.id); });
+      S.find('blockouts', function (b) { return b.personId === p.id; }).forEach(function (b) { S.remove('blockouts', b.id); });
+      S.find('serveOffers', function (o) { return o.personId === p.id; }).forEach(function (o) { S.remove('serveOffers', o.id); });
+      // Taking someone's place and "Are you away?": the asks they made or were sent, and their answers (0.108.0)
+      S.find('serveSwaps', function (x) { return x.fromId === p.id || x.toId === p.id || (x.toIds || []).indexOf(p.id) >= 0; }).forEach(function (x) { S.remove('serveSwaps', x.id); });
+      S.find('awayAsks', function (q) { return q.fromId === p.id || ['people', 'free', 'away'].some(function (k) { return (q[k] || []).indexOf(p.id) >= 0; }); }).forEach(function (q) {
+        q = copy(q); ['people', 'free', 'away'].forEach(function (k) { q[k] = drop(q[k], p.id); }); if (q.fromId === p.id) q.fromName = ''; S.put('awayAsks', q);   // no name: "the church office" asks
+      });
+      S.find('remindPrefs', function (r) { return r.id === p.id; }).forEach(function (r) { S.remove('remindPrefs', r.id); });   // how they wanted roster reminders (the robot's copy goes in Store.purge)
+      S.find('detailChanges', function (c) { return c.personId === p.id; }).forEach(function (c) { S.remove('detailChanges', c.id); });   // changes they asked for
+      S.find('wordIdeas', function (w) { return w.personId === p.id; }).forEach(function (w) { S.remove('wordIdeas', w.id); });   // translation suggestions
+      S.find('partnerApps', function (a) { return a.personId === p.id; }).forEach(function (a) { S.remove('partnerApps', a.id); });   // partnership applications
+      S.groupsWithout(p.id).then(noUndo);   // serving groups, and teams
     });
-    S.find('remindPrefs', function (r) { return r.id === p.id; }).forEach(function (r) { S.remove('remindPrefs', r.id); });   // how they wanted roster reminders (the robot's copy goes in Store.purge)
-    S.find('detailChanges', function (c) { return c.personId === p.id; }).forEach(function (c) { S.remove('detailChanges', c.id); });   // changes they asked for
-    S.find('wordIdeas', function (w) { return w.personId === p.id; }).forEach(function (w) { S.remove('wordIdeas', w.id); });   // translation suggestions
-    S.find('partnerApps', function (a) { return a.personId === p.id; }).forEach(function (a) { S.remove('partnerApps', a.id); });   // partnership applications
-    S.groupsWithout(p.id).then(noUndo);   // serving groups, and teams
-    S.put('people', { id: p.id, firstName: 'Deleted', lastName: 'person', active: false, appRole: 'member', familyRole: p.familyRole, category: 'Deleted', deletedAt: H.today(), staff: p.staff ? { category: p.staff.category, start: p.staff.start } : undefined },
-      'Deleted the personal information of ' + name + ' (kept anonymous serving and leave statistics)');
-    // Medical and pastoral notes, even though Administrators can't read them, and their earlier versions. After their record is saved: saving
-    // it keeps a version too, with everything they had in it, and that one must go with the others.
-    S.purge(p.id);
-    // Looked at once more when everything has reached the database: a version saved at the last moment goes too (one read; only an Administrator may delete versions)
-    if (S.isLive() && S.isAdmin()) S.whenSaved(15000).then(function () { return S.versions('people', p.id); }).then(function (l) { if (l.length) S.purge(p.id); }).catch(function (e) { console.warn('history', e && (e.code || e.message)); });
-    if (forget) S.reviewsForget(p.id); else S.reviewsUnname(p.id);   // after their record is saved: the rules wait for it
+    part('Households', function () { homes = leaveHomes(p); if (homes.length) done.left.push('Households'); });   // before their record is saved without its household
+    part('People', function () {
+      S.put('people', { id: p.id, firstName: 'Deleted', lastName: 'person', active: false, appRole: 'member', familyRole: p.familyRole, category: 'Deleted', deletedAt: p.deletedAt || H.today(), householdIds: homes.length ? homes : undefined, staff: p.staff ? { category: p.staff.category, start: p.staff.start } : undefined },
+        again ? 'Ran the deletion of a deleted person’s information again' : 'Deleted the personal information of ' + name + ' (kept anonymous serving and leave statistics)');
+      // Medical and pastoral notes, even though Administrators can't read them, and their earlier versions. After their record is saved: saving
+      // it keeps a version too, with everything they had in it, and that one must go with the others.
+      S.purge(p.id);
+      // A husband's or wife's directory entry and contacts carry their name as text: at once, not when that person's record is next saved. No reads;
+      // it writes only entries that differ (one or two documents)
+      S.resyncDirectory();
+      // Looked at once more when everything has reached the database: a version saved at the last moment goes too (one read; only an Administrator may delete versions)
+      if (S.isLive() && S.isAdmin()) S.whenSaved(15000).then(function () { return S.versions('people', p.id); }).then(function (l) { if (l.length) S.purge(p.id); }).catch(function (e) { console.warn('history', e && (e.code || e.message)); });
+      if (forget) S.reviewsForget(p.id); else S.reviewsUnname(p.id);   // after their record is saved: the rules wait for it
+    });
     // Then wherever else they are or their name is kept – last, so that nothing in someone else's record can hold up what is above
-    leaveRosters(p.id);
-    leaveGroups(p.id);
-    done.events = leaveEvents(p.id);
-    done.board = leaveBoards(p.id);
-    nameless(p.id);
-    leaveHomes(p);
+    part('Rosters', function () { leaveRosters(p.id); });
+    part('Groups', function () { leaveGroups(p.id); });
+    part('Events', function () { done.events = leaveEvents(p.id); });
+    part('Community board', function () { done.board = leaveBoards(p.id); });
+    part('Library', function () { namelessLoans(p.id); });
+    part('Midweek Groups', function () { done.studies = namelessLinks(p.id); });
+    part('Leave', function () { done.elvanto = namelessLeave(p.id); });
     noUndo();
     return done;
   }
@@ -248,21 +301,48 @@
     if (n) out.push(TN('{n} library item is still out in their name. Ask for it back first: deleting takes their name and number off the loan.', '{n} library items are still out in their name. Ask for them back first: deleting takes their name and number off the loans.', n));
     return out.map(function (t) { return '<p class="small pv-first" style="flex-basis:100%;margin:0;color:var(--warn)">' + esc(t) + '</p>'; }).join('');
   }
-  /** After the deletion: what Church & Trellis can't do itself. p: the person as they were (only to name the sign-in account, on this screen). */
+  /** The jobs in Settings they still hold, as recorded there (an id in a list): someone new must be chosen. */
+  function jobsOf(id) {
+    var st = S.settings() || {}, out = [];
+    Object.keys(Access.JOBS).forEach(function (k) {
+      var j = Access.JOBS[k];
+      j.parts.forEach(function (x) { if (has((st[j.key] || {})[x], id)) out.push(T(j.one) + (j.parts.length > 1 ? ' (' + T(Access.part(x).name) + ')' : '')); });
+    });
+    Object.keys(Access.POSITIONS).forEach(function (k) { if (has(st[Access.POSITIONS[k].key], id)) out.push(T(Access.POSITIONS[k].one)); });
+    if (has(st.librarianIds, id)) out.push(T('Librarian'));
+    if (st.seniorPastorId === id) out.push(T('Senior Pastor'));
+    if (has(st.rosterExtra, id)) out.push(T('Also told when someone can’t serve'));
+    return out;
+  }
+  /** Parts that are switched off and whose records the deletion would change: a phone doesn't hold them then (plan() in js/store.js). */
+  function notLooked() {
+    var on = (S.settings() || {}).modules || {};
+    return [['board', 'Community board'], ['market', 'Marketplace'], ['events', 'Events'], ['life', 'Midweek Groups']].filter(function (x) { return on[x[0]] !== true; }).map(function (x) { return T(x[1]); });
+  }
+  /** After the deletion: what is left, and what Church & Trellis can't do itself. p: the person as they were (only to name the sign-in account, on this screen). */
   function byHand(p, done) {
-    var mail = String(p.email || '').trim().toLowerCase(), el = (S.settings() || {}).elvanto || {};
+    var mail = String(p.email || '').trim().toLowerCase(), el = (S.settings() || {}).elvanto || {}, jobs = jobsOf(p.id), off = notLooked();
     var shared = !!mail && S.find('people', function (x) { return x.id !== p.id && x.active !== false && String(x.email || '').trim().toLowerCase() === mail; }).length > 0;
-    var list = [
+    var left = [   // of what a deletion takes out: what it could not
+      done.left.length ? T('Something stopped before it was finished, so they may still be named in: {list}. Run the deletion again.', { list: done.left.map(function (x) { return T(x); }).join(', ') }) : '',
+      done.board === false ? T('Ask a keeper to delete their notices and listings (Community board, Marketplace).') : '',
+      done.events === false ? T('Ask an event organiser to take them off the lists of events.') : '',
+      done.studies === false ? T('A link they posted for a Midweek Group keeps their name until a year after its date.') : '',
+      done.elvanto === false ? T('Leave that still has to go to Elvanto keeps their name until it has been sent and the deletion is run again.') : ''
+    ].filter(Boolean);
+    var list = left.concat([
       shared ? '' : mail ? T('Remove their sign-in account: in the Firebase console, open Authentication → Users, find {email} and delete the account.', { email: p.email })
         : T('Remove their sign-in account, if they had one: in the Firebase console, open Authentication → Users and delete the account.'),
       T('Destroy paper copies and downloads that name them: printed lists and rosters, spreadsheets, exported files.'),
-      done.board ? '' : T('Ask a keeper to delete their notices and listings (Community board, Marketplace).'),
-      done.events ? '' : T('Ask an event organiser to take them off the lists of events.'),
+      jobs.length ? T('Choose someone else under Settings for the job they had: {list}.', { list: jobs.join(', ') }) : '',
+      T('Messages they sent keep their name for now. An Administrator or Pastor can delete one under Messages.'),
+      off.length ? T('These parts of the app are switched off, so they were not looked at: {list}. If the church used one, switch it on under Settings → Apps and look there too.', { list: off.join(', ') }) : '',
+      done.collect ? T('The instruction that they must not collect a child stays, with their name, to protect the child. Children’s ministry removes it when it is no longer needed.') : '',
       p.elvantoId || el.on || el.read ? T('Delete them in Elvanto too, or an import may bring them back.') : ''
-    ].filter(Boolean), care = window.PrivacyCareNote().trim();
-    H.modal(H.dialogHead(T('Still to do by hand'), T('Their information has been deleted from Church & Trellis. These it can’t do for you:')) + '<div class="dlg-body"><ul id="pv-hand">' +
+    ].filter(Boolean)), care = window.PrivacyCareNote().trim();
+    H.modal(H.dialogHead(T('Still to do by hand'), left.length ? T('Not everything could be deleted. What is left comes first:') : T('Their information has been deleted from Church & Trellis. These it can’t do for you:')) + '<div class="dlg-body"><ul id="pv-hand" data-id="' + esc(p.id) + '">' +
       list.map(function (t) { return '<li style="margin:0 0 10px;overflow-wrap:anywhere">' + esc(t) + '</li>'; }).join('') + '</ul>' + (care ? '<p class="hint">' + esc(care) + '</p>' : '') + '</div>' +
-      '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Still to do by hand'));
+      '<div class="dlg-foot">' + (done.left.length ? '<button class="btn" data-act="privacy:erase" data-id="' + esc(p.id) + '">' + T('Run the deletion again') + '</button>' : '') + '<button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Still to do by hand'));
   }
 
   H.register({
@@ -309,10 +389,17 @@
       done: function (el) { var d = S.get('dsr', el.dataset.id); d.status = 'Done'; d.doneAt = H.today(); S.put('dsr', d, 'Completed a privacy request'); H.render(); },
       export: function (el) { PeopleHelpers.exportPerson(S.get('people', el.dataset.id)); },
       erase: function (el) {
+        if (!S.isAdmin()) { H.toast(adminDeletes(), true); return; }   // whatever brought them here
         if (!H.confirmBtn(el, T('Click again: delete permanently'))) return;
         var p = S.get('people', el.dataset.id); if (!p) return;
         p = copy(p); var done = erase(p, true), care = window.PrivacyCareNote(); if (!done) return;
-        H.render(); H.toast(T('Their personal information has been deleted') + (care ? '.' + care : '')); byHand(p, done);
+        var all = !done.left.length && ['board', 'events', 'studies', 'elvanto'].every(function (k) { return done[k] !== false; });
+        H.render(); H.toast((all ? T('Their personal information has been deleted') : T('Not everything could be deleted')) + (care ? '.' + care : '')); byHand(p, done);
+        // The database answers later: what it refused is named too, while the window is still open
+        if (S.isLive()) S.whenSaved(15000).then(function () { return new Promise(function (r) { setTimeout(r, 300); }); }).then(function () {
+          var more = stillIn(p.id, done).filter(function (x) { return !has(done.left, x); }), open = document.getElementById('pv-hand');
+          if (more.length && open && open.dataset.id === p.id) { done.left = done.left.concat(more); byHand(p, done); }
+        });
       },
       newbreach: function () {
         H.modal(H.dialogHead(T('Record an incident'), T('What happened to whose information.')) + '<div class="dlg-body"><label class="field req">' + T('Date') + '<input type="date" id="br-d" value="' + H.today() + '"></label><label class="field req">' + T('What happened') + '<textarea id="br-w" rows="3" placeholder="' + esc(T('e.g. A printed roster with phone numbers was left at the coffee shop')) + '"></textarea></label>' +

@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "everyone"
+  ],
+  "app": "order",
+  "btn": [
+    "Messages",
+    "Service plan"
+  ],
+  "text": {
+    "en": "Serving on Sunday? A note under <b>Messages</b> tells you when the plan for your service is ready and what has changed since, and <b>Service plan</b> beside your scheduled position on your Me page opens it.",
+    "af": "Dien jy Sondag? ’n Nota by <b>Boodskappe</b> sê vir jou wanneer die plan vir jou diens gereed is en wat sedertdien verander het, en <b>Diensplan</b> langs jou diensbeurt op jou Ek-blad maak dit oop.",
+    "zu": "Uyakhonza ngeSonto? Inothi ku-<b>Imilayezo</b> likutshela uma uhlelo lwenkonzo yakho selulungile nokuthi yini eshintshile kusukela lapho, futhi u-<b>Uhlelo lwenkonzo</b> eduze kwendawo yakho yokukhonza ekhasini lakho elithi Mina uyaluvula.",
+    "xh": "Uyakhonza ngeCawa? Inqaku ku-<b>Imiyalezo</b> likuxelela xa isicwangciso senkonzo yakho silungile nento etshintshileyo ukususela ngoko, kwaye u-<b>Isicwangciso senkonzo</b> ecaleni kwendawo yakho yokukhonza kwiphepha lakho elithi Mna uyasivula.",
+    "st": "O sebeletsa ka Sontaha? Molaetsa ho <b>Melaetsa</b> o o bolella ha moralo wa tshebeletso ya hao o se o lokile le se fetohileng ho tloha moo, mme <b>Moralo wa tshebeletso</b> pela sebaka sa hao sa tshebeletso leqepheng la hao la Nna o a o bula."
+  }
+}

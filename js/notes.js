@@ -35,6 +35,10 @@
  *   - a notice on the Community board or a listing in the Marketplace that has ended (js/community.js): for its poster only, for 14 days or
  *     until it is put up again or taken down. js/community-ui.js hands over the reader's own ones (provide), and nothing while the part is off.
  *     Id ce_<part>_<notice>_<when it ended>_<reader>, so ending a second time makes a new note. Never stored;
+ *   - a service's plan (Service plan; js/order.js): for someone on the roster of that service, from 7 days before until it starts: that the plan is
+ *     ready (id os_<service>), what was told since, one note for each time (os_<service>_<when>), and for a reader who has the button
+ *     "I've practised it" and hasn't tapped it, 2 days before, one question (osr_<their scheduled position>). Nothing for a draft, a cancelled
+ *     service or someone who said no. js/mod-messages.js hands over the data (provide), and nothing while the part is off. Never stored;
  * Nothing is worked out for a record the phone does not hold, so nobody sees a note about a record they may not see.
  * Read or not, and hidden, are kept on the device by Store (js/store.js workedOut); a worked-out note cannot be deleted.
  * POPIA: nothing new is kept anywhere – these notes are made from records the reader may already see.
@@ -48,6 +52,8 @@ var Notes = (function () {
   function P() { return lib('Petty', './petty.js'); }
   function C() { return lib('Community', './community.js'); }
   function M() { return lib('Msg', './messages.js'); }
+  function O() { return lib('Order', './order.js'); }
+  function RC() { return lib('RosterCore', './roster.js'); }
   function fill(s, v) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return v && v[k] !== undefined ? v[k] : m; }); }
   function byId(list) { var m = {}; (list || []).forEach(function (x) { if (x && x.id) m[x.id] = x; }); return m; }
   /** A time as the app stores it: 'yyyy-mm-dd HH:MM' (UTC). */
@@ -186,6 +192,43 @@ var Notes = (function () {
       });
     };
     return make('board').concat(make('market'));
+  }
+  /* ---------- the plan of a service I am serving at (Service plan) ---------- */
+  var PLAN_DAYS = 7, READ_DAYS = 2;
+  function planId(serviceId, at) { return 'os_' + serviceId + (at ? '_' + at : ''); }
+  function readingId(turnId) { return 'osr_' + turnId; }
+  /**
+   * d = { me, turns (scheduled positions), services, positions, teams, publish, leads (js/order.js mayTick), remind (are reminders on: without them
+   * nobody is asked whether they practised), names: fn(service) → what Order.words asks for, T, fmtDate, offsetMin }.
+   * What was told in one go (Tell the people serving) is one note, a line for each change; not to the person who told it.
+   */
+  function order(d, now) {
+    var Od = O(), Rm = R(), Rc = RC(), T = d.T || fill, day = d.fmtDate || function (x) { return x; }, out = [], mine = {};
+    if (!d.me) return out;
+    (d.turns || []).forEach(function (a) { if (a && a.personId === d.me && a.status !== 'declined' && !Rc.isDraft(a)) (mine[a.serviceId] = mine[a.serviceId] || []).push(a); });
+    (d.services || []).forEach(function (s) {
+      if (!s || !Object.prototype.hasOwnProperty.call(mine, s.id) || Rc.isCancelled(s) || Od.state(s) !== 'ready') return;
+      var start = Rm.startOf(s, d.offsetMin); if (!start || now >= start) return;
+      var before = function (n) { return Rm.at(Rm.addDays(s.date, -n), '00:00', d.offsetMin); }, from = before(PLAN_DAYS), ask = before(READ_DAYS), sent = Rm.msOf(s.orderOk.at); if (now < from) return;
+      var v = { day: day(s.date), time: s.time || '' }, items = Od.clean(s.order);
+      var add = function (id, title, body, at) {
+        out.push(local({ id: id, kind: 'direct', groupId: '', audience: '', about: 'order', aboutId: s.id, title: title, body: body,
+          fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, Math.min(at, now)));
+      };
+      add(planId(s.id), T('Service plan'), T('The plan for {day} {time} is ready', v), Math.max(sent, from));
+      var told = {}, names = d.names && d.names(s);
+      (Array.isArray(s.orderLog) ? s.orderLog : []).forEach(function (c) {
+        var at = c && Rm.msOf(c.at), words = at && c.by !== d.me ? Od.words(c, items, names) : ''; if (!words) return;
+        (told[at] = told[at] || []).push(words);
+      });
+      Object.keys(told).forEach(function (at) { add(planId(s.id, at), T('The plan for {day} {time} has changed', v), told[at].join('\n'), Math.max(+at, from)); });
+      if (d.remind === false || now < ask) return;
+      mine[s.id].forEach(function (a) {
+        var refs = items.filter(function (x) { return Od.mayTick(a, x, s, d) && !Od.practised(a, x); }).map(function (x) { return x.ref; });
+        if (refs.length) add(readingId(a.id), T('Your reading on {day}', v), T('Have you practised {ref}?', { ref: refs.join(', ') }), Math.max(sent, ask));
+      });
+    });
+    return out;
   }
   /* ---------- answers to prayer (June and December) ---------- */
   function cardReviewId(round, me) { return 'pc_review_' + digits(round) + '_' + me; }
@@ -351,6 +394,7 @@ var Notes = (function () {
     var ov = d.over !== undefined ? d.over : providers.over ? providers.over(d, t) : null; take(over, ov);
     var lc = d.leaveCheck !== undefined ? d.leaveCheck : providers.leaveCheck ? providers.leaveCheck(d, t) : null; take(leaveCheck, lc);
     var en = d.ended !== undefined ? d.ended : providers.ended ? providers.ended(d, t) : null; take(ended, en);
+    var od = d.order !== undefined ? d.order : providers.order ? providers.order(d, t) : null; take(order, od);
     var seen = {}; out = out.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; });
     return { notes: out, lowSince: low };
   }
@@ -381,6 +425,6 @@ var Notes = (function () {
   }
 
   return { TOGETHER_LIVE: true, together: together, togetherId: togetherId, cantTell: cantTell, cantTellId: cantTellId, apartAsks: apartAsks, apartAskId: apartAskId,
-    SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, ended: ended, endedId: endedId, cardReview: cardReview, cardReviewId: cardReviewId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
+    SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, ended: ended, endedId: endedId, order: order, planId: planId, readingId: readingId, cardReview: cardReview, cardReviewId: cardReviewId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

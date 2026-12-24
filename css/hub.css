@@ -2260,6 +2260,12 @@ html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([
 .panel > .row:has(> h2.grow) { row-gap: 4px; }
 .panel > .row > h2.grow { flex: 1 0 auto; max-width: 100%; }
 .panel > .row > .locked { flex: 0 1 auto; min-width: 0; }
+/* On a person's page a lock label (who may see the section) always sits under its heading, never beside it */
+.person-cols .panel > .row:has(> .locked) > h2.grow { flex-basis: 100%; }
+/* A person's photo, for those who may change it: a picture dragged onto it (a computer; nothing changes on a phone) */
+.photo-drop { display: inline-flex; flex: 0 0 auto; border-radius: 50%; }
+.photo-drop.drag { outline: 3px dashed var(--accent); outline-offset: 4px; }
+.photo-drop.drag > .av { filter: brightness(1.12); }
 /* A title followed by an "i" help mark keeps the mark on the same line */
 .item b:has(+ .tip) { display: inline; }
 /* The Care card on a person's page: an even, calm gap between its words and its buttons */

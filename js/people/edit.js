@@ -137,8 +137,9 @@
     var t = on ? nk.querySelector('.nk-add') : inp; if (t) t.focus({ preventScroll: true });   // focus first, then one change (saving as you go puts the cursor back where it was)
     flag.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  function editDialog(p) {
-    var isNew = !p; p = p || { firstName: '', lastName: '', preferredName: '', email: '', mobile: '', birthDate: '', category: '', familyId: '', familyRole: '', appRole: Store.defaultRole() };
+  /** p = null: a new person; start may give their surname, household and home address to begin with (all can be changed). */
+  function editDialog(p, start) {
+    var isNew = !p; p = p || Object.assign({ firstName: '', lastName: '', preferredName: '', email: '', mobile: '', birthDate: '', category: '', familyId: '', familyRole: '', appRole: Store.defaultRole() }, start);
     var admin = H.can('*'), me = isMe(p);
     var fams = S.list('families');
     editSession = { id: p.id || '', audited: false, addr: HS.hasAddress(p) ? HS.addressKey(p.address) : '' };
@@ -377,6 +378,11 @@
 
   Object.assign(P.actions, {
     add: function () { editDialog(null); },
+    anotheryes: function (el) {   // “Add another person to this household?”: only the surname, household and home are copied
+      var p = S.get('people', el.dataset.id); P.state.another = ''; H.render();
+      if (p && canSeeAll()) editDialog(null, { lastName: p.lastName, familyId: p.familyId, address: p.address ? JSON.parse(JSON.stringify(p.address)) : undefined });
+    },
+    anotherno: function () { P.state.another = ''; H.render(); },
     /** Visitor cards or a welcome sheet: names (and any phone numbers and email addresses) read from a photo, or typed or said,
      *  checked one by one, then added as Attenders (js/name-scan.js). Names already in People are found and left out. */
     scan: function () {
@@ -570,7 +576,7 @@
         dups.forEach(function (m) { markNotSame(p.id, m.id); });
         if (quiet) { H.render(); H.toast(T('Saved')); return; }   // the page behind shows the change; the window stays open
         H.closeModal();
-        if (!id) { H.go('people/p/' + p.id); setTimeout(function () { consentDialog(p); }, 50); } else H.render();
+        if (!id) { H.go('people/p/' + p.id); P.state.another = p.familyId ? p.id : ''; setTimeout(function () { consentDialog(p); }, 50); } else H.render();
         H.toast(T(id ? 'Saved' : 'Added – now record their consent'));
         if (id && P.canCouples() && !dead) spouseAddressOffer(S.get('people', id), editSession.addr);
   }

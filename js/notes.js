@@ -19,9 +19,13 @@
  *     for 14 days after the decision; "wallet low" while the wallet is low, once (id petty_<wallet>_low_<person>, no step number).
  *   - scheduled positions that no longer match (step B1b): for the church office, one note for each person and position when someone stopped,
  *     dropped a service or took a break – how many draft places this device cleared (Store.clearDrafts keeps that count for 14 days) and how
- *     many published ones stay. Id um_<person>_<position>_<why>_<the last date>_<reader>; never stored. When the person themselves stopped (step 11b:
- *     Store's record of a stop) there is a line also with no places, for 14 days, and its id is the stop's own, so it stays one line, and stays
+ *     many published ones stay. "stopped" only with the person's own record of a stop, "was taken off" only with the office's own record of it
+ *     (byOffice), else "no longer serves". Id um_<person>_<position>_<why>_<the last date>_<reader>; never stored. When the person themselves stopped (step 11b:
+ *     Store's record of a stop) there is a line also with no places, for 30 days, and its id is the stop's own, so it stays one line, and stays
  *     deleted, however the counts change;
+ *   - someone who was made a department leader: on their own phone only, once for each appointment, from leadSince on the department (written
+ *     with the appointment, Store.setTeamLeaders); for 30 days, or until they lead it no more. Someone who led it before has no leadSince, so no
+ *     note. Id nl_<department>_<when they were chosen>_<reader>; never stored;
  *   - the Leave Manager check (robot/leave-check.js; js/leave-check.js): for Administrators and the Rector, one note while the robot's
  *     last result (from the last 3 days) has bookings that don't match – a count only, never a name, a date or a kind of leave.
  *     Id lc_<the day it ran>_<reader>; never stored (the robot writes no message).
@@ -45,7 +49,7 @@
  */
 var Notes = (function () {
   'use strict';
-  var DAY = 864e5, SHOW_DAYS = 14;
+  var DAY = 864e5, SHOW_DAYS = 14, LEAD_DAYS = 30;
   function lib(name, file) { return typeof window !== 'undefined' && window[name] ? window[name] : typeof globalThis !== 'undefined' && globalThis[name] ? globalThis[name] : require(file); }
   function R() { return lib('Remind', './remind.js'); }
   function E() { return lib('Events', './events.js'); }
@@ -245,7 +249,7 @@ var Notes = (function () {
   function unmatchedText(x, d) {
     var T = d.T || fill, TN = d.TN || function (one, many, n, v) { return fill(n === 1 ? one : many, v); };
     var v = { name: (d.nameOf && d.nameOf(x.personId)) || T('Someone'), position: (d.posName && d.posName(x.positionId)) || '', services: d.slotNames ? d.slotNames(x.slots || []).join(', ') : (x.slots || []).join(', ') };
-    var parts = [x.why === 'stopped' ? T('{name} stopped serving as {position}', v) : x.why === 'break' ? T('{name} is taking a break from {position}', v) : T('{name} no longer serves as {position} at {services}', v)];
+    var parts = [x.why === 'stopped' ? (!x.stop ? T('{name} no longer serves as {position}', v) : x.byOffice ? T('{name} was taken off {position}', v) : T('{name} stopped serving as {position}', v)) : x.why === 'break' ? T('{name} is taking a break from {position}', v) : T('{name} no longer serves as {position} at {services}', v)];
     if (x.cleared) parts.push(TN('{n} draft place cleared', '{n} draft places cleared', x.cleared, { n: x.cleared }));
     if (x.stay) parts.push(TN('{n} published place stays until they say they can’t make it', '{n} published places stay until they say they can’t make it', x.stay, { n: x.stay }));
     if (x.look) parts.push(TN('{n} draft place to look at', '{n} draft places to look at', x.look, { n: x.look }));
@@ -253,16 +257,31 @@ var Notes = (function () {
   }
   /**
    * For the church office: one note for each person and position whose coming scheduled positions no longer match, because they stopped,
-   * dropped a service or took a break. d = { me, items (Store.unmatched: { personId, positionId, why, slots, cleared, stay, look, at, last, stop }),
+   * dropped a service or took a break. d = { me, items (Store.unmatched: { personId, positionId, why, slots, cleared, stay, look, at, last, stop, byOffice }),
    * nameOf, posName, slotNames: fn(ids) → words, T, TN }. Worked out on the phone, never stored; at most 30. A note goes when its places do.
-   * Someone who stopped and has no places: about 'stopped', only that they did (Store.unmatched keeps it for 14 days).
+   * Someone who stopped and has no places: about 'stopped', only that they did (Store.unmatched keeps it for 30 days).
    */
   function unmatched(d, now) {
     var T = d.T || fill; if (!d.me) return [];
     return (d.items || []).slice(0, 30).map(function (x) {
-      var only = !!x.stop && !x.cleared && !x.stay && !x.look;
+      var only = !!x.stop && !x.byOffice && !x.cleared && !x.stay && !x.look;
       return local({ id: unmatchedId(x, d.me), kind: 'direct', groupId: '', audience: '', about: only ? 'stopped' : 'unmatched', aboutId: x.personId + '_' + x.positionId, title: only ? T('Someone stopped serving') : T('Places that no longer match'),
         body: unmatchedText(x, d), fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, x.at || now);
+    });
+  }
+  /* ---------- someone who was made a department leader ---------- */
+  function newLeaderId(team, at, me) { return 'nl_' + team.id + '_' + digits(at) + '_' + me; }
+  /** d = { me, teams (departments, with leadSince: { person id: when they were chosen }), T }. What a leader does is said from the department as it is now. */
+  function newLeader(d, now) {
+    var T = d.T || fill; if (!d.me) return [];
+    return (d.teams || []).filter(function (t) {
+      var at = t && (t.leaderIds || []).indexOf(d.me) >= 0 ? R().msOf((t.leadSince || {})[d.me]) : 0;
+      return !!at && now - at < LEAD_DAYS * DAY;
+    }).map(function (t) {
+      var v = { department: t.name || '' }, at = t.leadSince[d.me];
+      return local({ id: newLeaderId(t, at, d.me), kind: 'direct', groupId: '', audience: '', about: 'newLeader', aboutId: t.id, title: T('You are now a leader of {department}.', v),
+        body: t.rosteredBy === 'leaders' ? T('You make the {department} roster and mark it ready; the church office publishes it.', v) : T('The church office makes the {department} roster; you see who is serving, and answer people who ask to join.', v),
+        fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, Math.min(R().msOf(at), now));
     });
   }
   /* ---------- serving together, and private requests (serving-together-privacy-design.md 4.3, 5.1, 5.3) ---------- */
@@ -384,13 +403,13 @@ var Notes = (function () {
   }
 
   /* ---------- everything, and the one list ---------- */
-  /** All the notes this phone works out for its person: { notes, lowSince }. d = { roster, events, office, teams, unmatched, petty, together (serving together and
+  /** All the notes this phone works out for its person: { notes, lowSince }. d = { roster, events, office, teams, newLeader, unmatched, petty, together (serving together and
    *  private requests), cardReview (answers to prayer) } – each part's data
    *  as above, or missing when that part is off (or Messages is). */
   function work(d, now) {
     d = d || {}; var t = now === undefined ? Date.now() : now, out = [], low = {};
     var take = function (fn, part) { if (!part) return; try { var r = fn(part, t); out = out.concat(r.notes || r); if (r.lowSince) low = r.lowSince; } catch (e) { if (typeof console !== 'undefined') console.error('notes', e); } };
-    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(unmatched, d.unmatched); take(petty, d.petty); take(together, d.together); take(cantTell, d.together); take(apartAsks, d.together); take(cardReview, d.cardReview);
+    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(newLeader, d.newLeader); take(unmatched, d.unmatched); take(petty, d.petty); take(together, d.together); take(cantTell, d.together); take(apartAsks, d.together); take(cardReview, d.cardReview);
     var ov = d.over !== undefined ? d.over : providers.over ? providers.over(d, t) : null; take(over, ov);
     var lc = d.leaveCheck !== undefined ? d.leaveCheck : providers.leaveCheck ? providers.leaveCheck(d, t) : null; take(leaveCheck, lc);
     var en = d.ended !== undefined ? d.ended : providers.ended ? providers.ended(d, t) : null; take(ended, en);
@@ -425,6 +444,6 @@ var Notes = (function () {
   }
 
   return { TOGETHER_LIVE: true, together: together, togetherId: togetherId, cantTell: cantTell, cantTellId: cantTellId, apartAsks: apartAsks, apartAskId: apartAskId,
-    SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, ended: ended, endedId: endedId, order: order, planId: planId, readingId: readingId, cardReview: cardReview, cardReviewId: cardReviewId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
+    SHOW_DAYS: SHOW_DAYS, LEAD_DAYS: LEAD_DAYS, newLeader: newLeader, newLeaderId: newLeaderId, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, ended: ended, endedId: endedId, order: order, planId: planId, readingId: readingId, cardReview: cardReview, cardReviewId: cardReviewId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

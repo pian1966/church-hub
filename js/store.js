@@ -203,7 +203,7 @@ var Store = (function () {
     if (c === 'careGroups' && (obj.type === 'life' || (prev && prev.type === 'life')) && (isAdmin() || isPastor())) setTimeout(syncLifeList, 0);   // Find a Midweek Group
     return obj;
   }
-  function remove(c, id, auditText) {
+  function remove(c, id, auditText, off) {   // off: only from takeOff
     if (c === 'messages' && workedGet(id)) { if (!blocked()) noteHide(id); return; }   // a worked-out note isn't stored: hidden on this device
     if (blocked(real(c), get(c, id))) return;
     if (c === 'apart' || /^mail(Out|To|Roll)$/.test(c)) { tell('That didn’t work – please try again'); return; }
@@ -216,9 +216,10 @@ var Store = (function () {
     var was = prev && keepsHistory(c) ? lastSaved(c, id, prev) : null;
     db[c] = all(c).filter(function (x) { return x.id !== id; });
     if (was) { versioned(c, was, null); delete shadow[c + '/' + id]; }
-    if (LIVE && prev) Live.remove(c, prev);
+    if (LIVE && prev) Live.remove(c, prev, off);
     if (c === 'skills' && prev) takenOffByOffice(prev);
     if (c === 'people' && prev) mailGone(was || prev, null);
+    if (off) db.serveStops = all('serveStops').concat([off]);
     if (c === 'archive') delete demoFiles[id];
     if (c === 'messages' && prev && prev.roster === 'declined') {   // why they couldn't make it goes with the message
       db.declineNotes = all('declineNotes').filter(function (n) { return n.id !== id; });
@@ -670,19 +671,34 @@ var Store = (function () {
     return 0;
   }
   /** A team's leaders (person ids) and who makes its roster ('office' or 'leaders'): Administrators, Pastors and Roster coordinators. */
-  function setTeamLeaders(teamId, ids, rosteredBy) {
+  function setTeamLeaders(teamId, ids, rosteredBy, quiet) {
     if (blocked()) return false;
     var t = get('teams', teamId); if (!t || previewRole || !(rosterOffice() || isPastor())) return false;
-    t = copy(t); t.leaderIds = (ids || []).filter(function (x, i) { return x && ids.indexOf(x) === i; });
+    t = copy(t); var were = t.leaderIds || []; t.leaderIds = (ids || []).filter(function (x, i) { return x && ids.indexOf(x) === i; });
+    leadStamp(t, were, quiet);
     if (rosteredBy) t.rosteredBy = rosteredBy === 'leaders' ? 'leaders' : 'office';
     put('teams', t, 'Team ' + t.name + ': ' + t.leaderIds.length + ' leader(s), rostered by ' + (t.rosteredBy === 'leaders' ? 'its leaders' : 'the office'));
     return true;
   }
-  /** Someone left, died or was deleted: they lead no team any more. keepId: a duplicate's other record, which leads instead. */
+  /** Since when someone new leads this department (leadSince: { person id: time }), so their own phone can tell them once (js/notes.js newLeader):
+   *  part of the write that appoints them, and gone when they lead it no more, or at the next change of its leaders after 30 days. Never for
+   *  who led it already (nobody can tell since when), nor for quiet: a duplicate's other record, which leads on. A Pastor without the roster
+   *  tick may not write it (firestore.rules teams), so whoever they appoint gets no message. */
+  function leadStamp(t, were, quiet) {
+    if (!rosterOffice()) return;
+    var had = t.leadSince || {}, since = {}, at = now();
+    t.leaderIds.forEach(function (id) {
+      if (were.indexOf(id) < 0) { if (id !== quiet) since[id] = at; }
+      else if (had[id] && Date.now() - Remind.msOf(had[id]) < Notes.LEAD_DAYS * 864e5) since[id] = had[id];
+    });
+    if (Object.keys(since).length) t.leadSince = since; else delete t.leadSince;
+  }
+  /** Someone left, died or was deleted: they lead no team any more. keepId: a duplicate's other record, which leads instead.
+   *  Also a department they lead no more that still says since when they did (leadStamp: a Pastor without the roster tick couldn't take it out). */
   function dropTeamLeader(personId, keepId) {
     all('teams').slice().forEach(function (t) {
-      if ((t.leaderIds || []).indexOf(personId) < 0) return;
-      setTeamLeaders(t.id, t.leaderIds.map(function (x) { return x === personId ? keepId || '' : x; }));
+      if ((t.leaderIds || []).indexOf(personId) < 0 && !(rosterOffice() && (t.leadSince || {})[personId])) return;
+      setTeamLeaders(t.id, (t.leaderIds || []).map(function (x) { return x === personId ? keepId || '' : x; }), '', keepId);
     });
   }
   /** Yes to someone who offered to join a team (the roster team, or that team's leader): the skill and the end of the offer in one
@@ -734,8 +750,12 @@ var Store = (function () {
    * updatedAt } whose id starts with STOP_ID. The rules have always let a person write one, in their own name only; it is read by the person,
    * the roster team and the Rector, never by a department's leaders (it has no teamId). An older app's request to stop has an id of the old
    * kind ("so…") and is still a request. Kept apart from the requests as db.serveStops, so no screen takes one for a request. It goes when they
-   * serve there again, and after 14 days (tidyStops). */
-  var STOP_ID = 'stopped', STOP_DAYS = 14;
+   * serve there again, and after 30 days (tidyStops; the owner, 24 Dec 2026).
+   * The church office taking someone off leaves the same record with byOffice: true, in the write that takes them off (takeOff) – only when
+   * they still have coming places, as only then there is a line. A volunteer can't write byOffice (firestore.rules serveOffers okAsk). So the
+   * line knows which it was on every phone of the office, also one that was closed. No record (an older version, on either phone): it says
+   * only that they no longer serve there. */
+  var STOP_ID = 'stopped', STOP_DAYS = 30;
   function isStop(o) { return o.kind === 'stop' && String(o.id).indexOf(STOP_ID) === 0; }
   function stopsOf(personId, positionId) { return all('serveStops').filter(function (o) { return o.personId === personId && o.positionId === positionId; }); }
   /** These stops are over (only those this phone holds: the church office's, and the person's own). Quiet: one that stays behind goes with tidyStops. */
@@ -746,6 +766,18 @@ var Store = (function () {
   }
   /** The church office took someone off (k: their record): a stop from before they served there again says nothing about this. */
   function takenOffByOffice(k) { dropStops(stopsOf(k.personId, k.positionId).filter(function (o) { return (k.createdAt || '') >= (o.createdAt || ''); })); }
+  /** The church office takes someone off a position (a person's page → Edit volunteering): the record goes, and – when they still have coming
+   *  places there – the record that it was the office goes with it, in the same write (STOP_ID). False when nothing was done. */
+  function takeOff(personId, positionId, auditText) {
+    if (blocked()) return false;
+    var list = servingOf(personId, positionId); if (!list.length || !rosterOffice()) return false;
+    var left = RosterCore.staleParts({ skills: all('skills').filter(function (k) { return list.indexOf(k) < 0; }), services: all('services'),
+      assignments: all('assignments').filter(function (a) { return a.personId === personId && a.positionId === positionId; }) }, serveDay()), t = now();
+    var off = left.clear.length + left.stay.length + left.look.length ? { id: uid(STOP_ID), personId: personId, positionId: positionId, kind: 'stop', byOffice: true, status: 'waiting', createdAt: t, updatedAt: t } : null;
+    list.slice(1).forEach(function (k) { remove('skills', k.id); });
+    remove('skills', list[0].id, auditText, off);
+    return true;
+  }
   /** Refused by the database (someone else changed it meanwhile, or older rules) or no connection: said plainly, never in the database's words. */
   function serveFail(e) { console.warn('serving', e && (e.code || e.message)); return refuse(e && e.plain ? e.message : 'That didn’t work – please try again'); }
   /** The position, my record there and whether anyone may join it. */
@@ -1001,26 +1033,29 @@ var Store = (function () {
         gone.forEach(function (x) { var sv = get('services', x.serviceId); if (sv) slots[sv.slot || sv.time] = 1; });
         db.assignments = all('assignments').filter(function (a) { return ids.indexOf(a.id) < 0; });
         clearedKept({ p: g.p, q: g.q, why: g.why, s: Object.keys(slots), n: gone.length, at: Date.now() }); total += gone.length;
-        audit('Cleared ' + gone.length + ' draft place(s) of someone who ' + (g.why === 'stopped' ? 'stopped serving' : g.why === 'break' ? 'is taking a break' : 'no longer serves at that service') + ': ' + ((get('positions', g.q) || {}).name || g.q), 'people/' + g.p);
+        audit('Cleared ' + gone.length + ' draft place(s) of someone who ' + (g.why === 'stopped' ? 'no longer serves there' : g.why === 'break' ? 'is taking a break' : 'no longer serves at that service') + ': ' + ((get('positions', g.q) || {}).name || g.q), 'people/' + g.p);
       });
     }, Promise.resolve()).then(function () { clearing = false; if (total) { save(); changed(); } return total; }, function (e) { clearing = false; console.warn('Draft places not cleared', e && (e.code || e.message)); if (total) { save(); changed(); } return total; });
   }
-  /** Records of a stop from more than 14 days ago go (the church office's app; one delete each, nothing is read) – but not while places of theirs
-   *  still show in that same line, so a line someone deleted in Messages doesn't come back under another id. */
+  /** Records of a stop from more than 30 days ago go (the church office's app; one delete each, nothing is read) – but not while places of theirs
+   *  still show in that same line, so a line someone deleted in Messages doesn't come back under another id. One that says the office took them off
+   *  goes as soon as they serve there again: a department leader's yes can't delete it, and it must say nothing about the next time. */
   function tidyStops() {
+    dropStops(all('serveStops').filter(function (o) { return o.byOffice && servingOf(o.personId, o.positionId).some(function (k) { return (k.createdAt || '') >= (o.createdAt || ''); }); }));
     var old = all('serveStops').filter(function (o) { return Date.now() - Remind.msOf(o.createdAt) >= STOP_DAYS * 864e5; }); if (!old.length) return;
     var used = unmatched().map(function (x) { return x.stop; });
     dropStops(old.filter(function (o) { return used.indexOf(o.id) < 0; }));
   }
-  /** What the office should know, one for each person and position: [{ personId, positionId, why, slots, cleared, stay, look, at, last, stop }] –
-   *  stop: the record of their own stop (its id), if there is one; with no places it is the whole of it, for 14 days. Else '', as for someone the
-   *  office took off, who has a line only while there are places. Never while this app still holds their record there. –
+  /** What the office should know, one for each person and position: [{ personId, positionId, why, slots, cleared, stay, look, at, last, stop, byOffice }] –
+   *  stop: the record of how they stopped (its id), if there is one: their own, which with no places is the whole of it, for 30 days; or, with
+   *  byOffice, that the office took them off, which has a line only while there are places. Their own wins: they did stop. '' when nobody can
+   *  tell (an older version left no record). Never while this app still holds their record there. –
    *  cleared: draft places this device cleared; stay: published ones that stay until the person says they can't make it; look: drafts put
    *  there by hand before the person's record changed. Empty whenever this app can't be sure (staleSure). */
   function unmatched() {
     if (!user || previewRole || !staleSure()) return [];
     var by = {}, order = ['break', 'service', 'stopped'], at = function (p, q, why) {
-      var g = by[p + '|' + q] = by[p + '|' + q] || { personId: p, positionId: q, why: why, slots: [], cleared: 0, stay: 0, look: 0, at: 0, last: '', stop: '' };
+      var g = by[p + '|' + q] = by[p + '|' + q] || { personId: p, positionId: q, why: why, slots: [], cleared: 0, stay: 0, look: 0, at: 0, last: '', stop: '', byOffice: false };
       if (order.indexOf(why) > order.indexOf(g.why)) g.why = why; return g;
     }, slot = function (g, id) { if (id && g.slots.indexOf(id) < 0) g.slots.push(id); };
     var now2 = staleNow();
@@ -1035,12 +1070,17 @@ var Store = (function () {
       if (!get('people', x.p) || !get('positions', x.q) || (x.why === 'stopped' && servingOf(x.p, x.q).length)) return;   // …or they serve there again
       var g = at(x.p, x.q, x.why); g.cleared += x.n; (x.s || []).forEach(function (id) { slot(g, id); }); g.at = Math.max(g.at, x.at);
     });
-    var t = Date.now(), when = {};
-    all('serveStops').forEach(function (o) {
+    var t = Date.now(), when = {}, stops = all('serveStops');
+    stops.filter(function (o) { return !o.byOffice; }).forEach(function (o) {
       var key = o.personId + '|' + o.positionId, who = get('people', o.personId), ms = Math.min(Remind.msOf(o.createdAt), t);
-      if (servingOf(o.personId, o.positionId).length || ms < (when[key] || 0)) return;   // on it again, or this page hasn't heard yet that their record went (its next opening does)
+      if (servingOf(o.personId, o.positionId).length || ms < (when[key] || 0)) return;   // on it again, or this page hasn't heard yet that their record went (its note comes on its own, a moment before or after the stop: listenGone)
       if (!by[key] && (!who || Remind.gone(who) || !get('positions', o.positionId) || t - ms >= STOP_DAYS * 864e5)) return;
       var g = at(o.personId, o.positionId, 'stopped'); g.stop = o.id; g.at = when[key] = ms;   // one line about one stop, dated when it happened
+    });
+    stops.filter(function (o) { return o.byOffice; }).forEach(function (o) {
+      var key = o.personId + '|' + o.positionId, g = by[key], ms = Math.min(Remind.msOf(o.createdAt), t);
+      if (!g || g.why !== 'stopped' || (g.stop && !g.byOffice) || ms < (when[key] || 0)) return;
+      g.stop = o.id; g.byOffice = true; g.at = when[key] = ms;
     });
     return Object.keys(by).map(function (key) { return by[key]; }).sort(function (a, b) { return b.at - a.at || (a.personId + a.positionId < b.personId + b.positionId ? -1 : 1); });
   }
@@ -1669,6 +1709,7 @@ var Store = (function () {
     if (partOn('events')) d.events = { me: me, events: all('events'), signups: all('eventSignups'), T: T, fmtDate: fmt };
     if (isAdmin() || isPastor()) d.office = { me: me, manager: true, partnerApps: all('partnerApps'), lifeAsks: partOn('life') ? all('lifeAsks') : [], groups: list('lifeGroups'), nameOf: nameOf, T: T };
     if (all('serveOffers').some(function (o) { return o.kind === 'team'; })) d.teams = { me: me, ids: myIds(), office: rosterOffice(), teams: all('teams'), offers: all('serveOffers'), nameOf: nameOf, T: T };   // asking to join a team
+    if (partOn('rosters')) d.newLeader = { me: me, teams: all('teams'), T: T };   // someone who was made a department leader
     if (partOn('rosters')) d.unmatched = unmatchedData();   // the church office: scheduled positions that no longer match
     if (partOn('rosters') && Notes.TOGETHER_LIVE) d.together = { me: me, office: rosterOffice(), officeIds: rosterOfficeIds(), groups: all('groups').filter(function (g) { return g.kind === 'together'; }),
       waiting: apartAsks().map(function (x) { return { createdAt: x.createdAt }; }), personOf: function (id) { return get('people', id); }, nameOf: nameOf, T: T };   // serving together, and private requests (js/notes.js)
@@ -2466,14 +2507,18 @@ var Store = (function () {
     return m.set(at, rec).then(function () { step = 'file'; return mailAll((parts || []).map(function (p, i) { return m.set(at + '/file/' + i, { data: p }); })); })
       .then(function () { step = 'lists'; return mailAll(MailOut.lists(to).map(function (l, i) { return m.set(at + '/to/' + i, MailOut.listDoc(l)); })); })
       .then(function () { step = 'go'; return m.status(id, ['asked'], 'waiting'); })
-      .then(function (ok) { if (!ok) throw mailErr('stopped', 'This email was stopped.'); delete mailBusy[id]; return id; })
+      .then(function (r) { if (!r.ok) throw mailErr('stopped', 'This email was stopped.'); delete mailBusy[id]; return id; })
       .catch(function (e) {
         console.warn('Email to a group: ' + step, e && (e.code || e.message));
         if (step === 'send') { delete mailBusy[id]; throw mailErr('failed', 'This email wasn’t sent. Please try again.'); }
-        return m.status(id, ['asked', 'waiting'], 'stopped').then(function () { return office ? m.clear(id, (parts || []).length).then(function () { return m.update(at, { tidied: true }); }).catch(function () {}) : null; })
-          .then(function () { return true; }, function () { return false; }).then(function (back) {
+        // Taken back only when it surely is not on its way: this stopped it, or it is gone or stopped already. Found waiting, sending or done (the answer to
+        // the last step was lost, and the robot may have begun): nothing is touched, or some would never get it and others twice
+        return m.status(id, ['asked'], 'stopped').then(function (r) {
+          var off = r.ok || !r.was || r.was === 'stopped';
+          return off && office ? m.clear(id, (parts || []).length).then(function () { return m.update(at, { tidied: true }); }).catch(function () {}).then(function () { return true; }) : off;
+        }, function () { return false; }).then(function (back) {
             delete mailBusy[id];
-            if (e && e.code === 'stopped') throw e;
+            if (back && e && e.code === 'stopped') throw e;
             if (step === 'lists' && !office && e && e.code === 'permission-denied') throw mailErr('changed', 'The list of who may be emailed has just changed. Please send it again.');
             if (step === 'go' && !back) throw mailErr('unsure', 'We can’t tell if this email is on its way. Look under Sent before you send it again.');
             throw mailErr('failed', 'This email wasn’t sent. Please try again.');
@@ -2527,7 +2572,7 @@ var Store = (function () {
   /**
    * A Roster coordinator's email to people who serve. Nothing in it waits for another app: who serves there is this app's own roster (only the
    * group's kind and id are taken from the screen), who of them may be emailed is the office's list, read afresh, and just before sending each
-   * person's own Email line is opened once more (one read each; one that can't be read counts as withdrawn). send and fileParts as in mailQueue.
+   * person's own Email line is opened once more (one read each; one the database refuses counts as withdrawn). send and fileParts as in mailQueue.
    * → Promise { id, n, off } – off: how many that last look took out. Codes as in mailQueue, and 'group', 'no-list' and 'changed'.
    */
   function mailOwn(send, fileParts) {
@@ -2566,8 +2611,8 @@ var Store = (function () {
   function mailStop(id) {
     var no = mailNot(); if (no) return no;
     var office = mailRole() === 'office', x = get('mailOut', id); if (!x && !office) return Promise.reject(mailErr('not-yours', 'You can’t stop this email.'));
-    return mailDb().status(id, ['asked', 'waiting', 'sending'], 'stopped').then(function (ok) {
-      return (ok && office ? mailClear(id) : Promise.resolve()).then(function () { changed(); return ok; });
+    return mailDb().status(id, ['asked', 'waiting', 'sending'], 'stopped').then(function (r) {
+      var ok = r.ok; return (ok && office ? mailClear(id) : Promise.resolve()).then(function () { changed(); return ok; });
     }).catch(function (e) { console.warn('Email to a group: stop', e && (e.code || e.message)); throw mailErr('failed', 'That didn’t work. Please try again.'); });
   }
   /** What is still under a send that will not be sent any more: gone, and noted on it, so that no later visit looks again. */
@@ -2687,8 +2732,8 @@ var Store = (function () {
     else if (held('mailRoll', 'all')) setTimeout(function () { mailRollSync(); }, 0);
   }
   function mailLinesSoon() { if (!mailTimer2 && mailRole() === 'office') mailTimer2 = setTimeout(function () { mailTimer2 = null; mailLines(); }, 50); }
-  /** Live: people, their private details or the consent register have arrived or changed (js: Live.arrived, follow, whenLoaded). A few seconds later, once
-   *  it is quiet, what was withdrawn is dealt with and the list of who may be emailed kept right. */
+  /** Live: people, their private details or the consent register have arrived or changed (js: Live.arrived, follow, whenLoaded). A few seconds later (at
+   *  the opening, and after this app's own change, in a second), once it is quiet, what was withdrawn is dealt with and the list of who may be emailed kept right. */
   function mailSoon(quick) {
     if (!LIVE || typeof MailOut === 'undefined' || !(isAdmin() || isPastor()) || mailQuick) return;
     mailQuick = quick === true;
@@ -2737,7 +2782,7 @@ var Store = (function () {
         return ok();
       },
       update: function (path, fields) { var b = path.split('/'), x = held(b[0], b[1]); if (!x) return Promise.reject(mailErr('not-found', 'gone')); Object.assign(x, copy(fields)); return ok(); },
-      status: function (id, from, to) { var x = held('mailOut', id); if (!x || from.indexOf(x.status) < 0) return Promise.resolve(false); x.status = to; return ok(true); },
+      status: function (id, from, to) { var x = held('mailOut', id); var was = x ? x.status : ''; if (from.indexOf(was) < 0) return Promise.resolve({ ok: false, was: was }); x.status = to; return ok({ ok: true, was: was }); },
       clear: function (id) { drop('mailTo', function (x) { return x.send === id; }); Object.keys(demoFiles).forEach(function (k) { if (k.indexOf('mail:' + id + '/') === 0) delete demoFiles[k]; }); return ok(); },
       files: function (id) { Object.keys(demoFiles).forEach(function (k) { if (k.indexOf('mail:' + id + '/') === 0) delete demoFiles[k]; }); return ok(); },
       drop: function (id) { drop('mailOut', function (x) { return x.id === id; }); return ok(); },
@@ -3305,11 +3350,17 @@ var Store = (function () {
       return Object.keys(t).filter(function (id) { return (t[id].leaderIds || []).some(function (x) { return me.indexOf(x) >= 0; }) && (!openOnly || t[id].rosteredBy === 'leaders'); }).sort();
     }
 
+    /** Delete a record and write another in the same write, so neither is ever there without the other (Store.takeOff). */
+    function delWith(path, at, o) {
+      lastWrite = Date.now(); stats.writes++; var had = known(path) !== null; local[path] = null; local[at] = clean(o);
+      return delDoc(path, had, undefined, function (w) { w.set(doc(at), clean(o)); }).catch(function (e) { delete local[path]; delete local[at]; err(e, 'delete this'); });
+    }
     function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); var was = known(path), had = was !== null; local[path] = null; return delDoc(path, had, was).catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
     /** What the database holds for one document, as far as we know (our own unconfirmed writes count). */
     function known(path) {
       if (path in local) return local[path];
       var s = path.split('/'), from = { people: ['people'], details: ['details', 'detailsMe'], medical: ['medical'], directory: ['directory'], names: ['names'],
+        away: ['away', 'away:all'],   // the Rector holds everyone's in a list of its own: without it, taking back somebody's leave left no deletion note (del)
         assignments: ['assignments', 'assignments:own', 'assignments:pub', 'assignments:all'] }[s[0]] || [s[0]];
       var v;   // later collections win, as in merged(), but without copying every record just to read one
       from.forEach(function (k) { var m = raw[k]; if (m && m[s[1]] !== undefined) v = m[s[1]]; });
@@ -4124,6 +4175,8 @@ var Store = (function () {
     }
     /** Did this answer come only from this device's copy (not, or not yet, from the database)? */
     function fromCopy(snap) { return !!(snap && snap.metadata && snap.metadata.fromCache); }
+    /** Is it the database's own answer, with nothing of this device's still on its way? */
+    function settled(snap) { return !fromCopy(snap) && !(snap.metadata && snap.metadata.hasPendingWrites); }
     /** What a full answer from the database tells us: the newest change, how many records – unless some have no _at yet. full: when this load
      *  was first answered by the database. Never called for an answer from the device's copy (startFull): that tells nothing new.
      *  gone: a whole list from the database holds nothing that was deleted before it was asked for, so it needs none of the older notes (its
@@ -4210,6 +4263,7 @@ var Store = (function () {
         Object.keys(knows).forEach(moveMark);
         if (!me.ok) { me.ok = true; Object.keys(tried).forEach(function (k) { if (typeof tried[k] === 'function') tried[k](); }); }
         if (gone && ready) rebuildSoon(true);
+        if (dirDue) setTimeout(dirLook, 0);   // the directory's check may have been waiting for this place (dirSure)
       };
       unsubs.push(follow({ key: t }, fs.collection(t).where('_at', '>', fb.firestore.Timestamp.fromMillis(upToOf(t) - GONE_EARLIER)), function (snap) {
         if (gen !== subGen) return;
@@ -4287,7 +4341,7 @@ var Store = (function () {
       mailForget(); mailGave = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {}; apartSeen = {};
-      heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; ownDirDue = false;
+      heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; answered = {}; dirDue = null; dirOver = false;
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
@@ -4321,7 +4375,7 @@ var Store = (function () {
     /** One list has given its first answer (or failed): count it towards "loading…", and open Church & Trellis after the last. A list of
      *  extras() isn't waited for: it is shown when it comes. */
     function firstDone(total, s) {
-      if (s.later) { if (ready && s.key === 'directory' && ownDirDue) { rebuild(); ownDirectory(); } if (ready) rebuildSoon(true); return; }
+      if (s.later) { if (ready) rebuildSoon(true); return; }
       var loaded = total - pending;
       if (--pending === 0) whenLoaded();
       else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
@@ -4358,25 +4412,27 @@ var Store = (function () {
      *  sure (the whole lists): told of an answer from the database that changed no record – so what this device remembers of the list may be
      *  brought up to date. Without it a full load that found nothing new would never count as one, and every opening after it would be full.
      *  aside(answer): true while another listener still answers for this list (goOver): then nothing here says whether the list stands as the
-     *  database has it. */
+     *  database has it.
+     *  The lists the directory is worked out from (DIRS) are followed the same way, for `answered`: see dirSure. */
     var fromServer = {}, SURE = { skills: 1, services: 1, assignments: 1 }, MONTHS = { rosterPeriods: 1, rosterConfig: 1 };   // MONTHS: these too before a month is opened (Store.openDue)
     function follow(s, q, next, fail, sure, aside) {
       var leave = s.key === 'leaveRequests:all' || (s.key === 'leaveRequests' && is('admin'));
       var mails = !!MAILS[s.key] && !previewRole && is('admin', 'pastor');   // mailSure: who may be emailed
-      var judged = leave || mails || (!!(SURE[s.key] || MONTHS[s.key]) && rosterer());
-      if (!judged && !sure) return q.onSnapshot(next, fail);
+      var judged = leave || mails || (!!(SURE[s.key] || MONTHS[s.key]) && rosterer()), dir = !!DIRS[s.key];
+      if (!judged && !sure && !dir) return q.onSnapshot(next, fail);
       var told = false, last = '';
       return q.onSnapshot({ includeMetadataChanges: true }, function (snap) {
+        if (dir && !(aside && aside(snap))) { answered[s.key] = settled(snap); if (dirDue) setTimeout(dirLook, 0); }   // after what this answer changes (next)
         if (judged && !(aside && aside(snap))) {
           var was = rosterSure(), months = monthsSure(), had = fromServer[s.key]; fromServer[s.key] = !fromCopy(snap);
           if (leave && !had && fromServer[s.key]) leaveOpenSoon();
-          if (mails && !had && fromServer[s.key] && ready) mailSoon();
+          if (mails && !had && fromServer[s.key] && ready) mailSoon(true);
           if ((!was && rosterSure()) || (!months && monthsSure())) setTimeout(changed, 0);   // the last of them has just been confirmed: what waited for that may go on (clearDrafts, the office's lines, openDue)
         }
-        var one = typeof snap.docChanges !== 'function', is1 = one ? JSON.stringify((snap.exists && snap.data()) || null) : '';   // one record (rosterConfig/main) has no list of changes
+        var one = typeof snap.docChanges !== 'function', is1 = one ? canon((snap.exists && snap.data()) || null) : '';   // one record (rosterConfig/main) has no list of changes
         if (told && (one ? is1 === last : !snap.docChanges().length)) { if (sure && !fromCopy(snap)) sure(snap); return; }
         told = true; last = is1; next(snap);
-      }, function (e) { if (judged && !(aside && aside())) fromServer[s.key] = false; fail(e); });
+      }, function (e) { if (!(aside && aside())) { if (judged) fromServer[s.key] = false; if (dir) answered[s.key] = false; } fail(e); });
     }
     /** The whole list, listened to (as before 032): the first time, every 14 days, and whenever the copy can't be trusted. What the device
      *  remembers of the list stays until the database itself has answered (note): on a used-up day, or with the connection lost half-way, it is
@@ -4459,8 +4515,6 @@ var Store = (function () {
      *  question; then o.whole() lets go of the whole list – or says no (false), and everything stays as it was. */
     function listenSince(s, gen, total, o) {
       var rec = syncRecs[s.key], aside = !!o.whole, first = !aside, off = null, held = {};   // held: a record as it was before this device's own save, while that is on its way
-      // Is this the database's own answer, with nothing of this device's still on its way? Until then the whole list goes on
-      var settled = function (snap) { return !fromCopy(snap) && !(snap.metadata && snap.metadata.hasPendingWrites); };
       // An answer from the database itself: everything up to now is known, and (upTo) every deletion up to this opening
       var note = function () {
         if (past(s, gen)) return;
@@ -4473,7 +4527,7 @@ var Store = (function () {
         if (past(s, gen)) return;
         var over = false, same = true;
         if (aside) {
-          if (!settled(dsnap)) return;
+          if (!settled(dsnap)) return;   // until then the whole list goes on
           if (!o.whole()) { aside = null; off(); return; }
           aside = false; over = true; mode[s.key] = 'delta'; rec = syncRecs[s.key];
         }
@@ -4534,7 +4588,7 @@ var Store = (function () {
     function laterAgain(s) { if (extraSubs[s.key]) extraSubs[s.key](); delete extraSubs[s.key]; }
     /** Not followed any more, because the person may not have the list (now): nothing of it stays, neither on the page nor in what the device
      *  remembers – a mark that moved on without the list would hide a deletion from it. */
-    function laterDrop(k) { delete raw[k]; delete mode[k]; delete knows[k]; delete tried[k]; delete deltaIds[k]; delete syncRecs[k]; }
+    function laterDrop(k) { delete raw[k]; delete answered[k]; delete mode[k]; delete knows[k]; delete tried[k]; delete deltaIds[k]; delete syncRecs[k]; }
     /** Refused (an attendee whom Settings doesn't give the directory or the names: expected, and quiet), or failed. */
     function laterFailed(s, e) {
       console.warn('Could not load ' + s.key + ' (re-publish the database rules?)', e && e.code);
@@ -4583,10 +4637,10 @@ var Store = (function () {
     var careAllSub = null;
     function careAll(st) {
       var want = (is('rosters') || is('kids')) && !previewCare && ((st && st.seeCare) || []).indexOf(role()) >= 0;
-      if (!want && careAllSub) { try { careAllSub(); } catch (e) {} careAllSub = null; delete raw.careGroupsAll; if (ready) { rebuild(); remoteChanged(); } }
+      if (!want && careAllSub) { try { careAllSub(); } catch (e) {} careAllSub = null; delete raw.careGroupsAll; delete answered.careGroupsAll; if (ready) { rebuild(); remoteChanged(); } }
       if (!want || careAllSub) return;
       var firstC = true;
-      careAllSub = fs.collection('careGroups').onSnapshot(function (snap) {
+      careAllSub = follow({ key: 'careGroupsAll' }, fs.collection('careGroups'), function (snap) {
         var m = fromSnap('careGroupsAll', snap); raw.careGroupsAll = m; keyColl.careGroupsAll = 'careGroups'; counted('careGroupsAll', snap, firstC); firstC = false;
         if (ready) rebuildSoon(true);
       }, function (e) { console.warn('Could not load every care group (re-publish the database rules?)', e && e.code); careAllSub = null; });
@@ -4836,7 +4890,7 @@ var Store = (function () {
       });
     }
     function forget(coll) { Object.keys(local).forEach(function (k) { if (k.split('/')[0] === coll) delete local[k]; }); }
-    function stop() { if (session && ready) syncSave(); subGen++; unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; mailForget(); }
+    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; mailForget(); }
     function remoteChanged() {
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);
@@ -5046,8 +5100,7 @@ var Store = (function () {
       var careDir = careForMembers(db.settings) || Object.keys(raw.directory || {}).some(function (id) { return raw.directory[id].care; });
       if (!previewRole && !offlineNow() && (careDir || (dirMe && dirMe.care))) {
         // Administrators and Pastors: everyone's entry, in case a change was missed (e.g. saved before the rules allowed it)
-        if (is('admin', 'pastor')) setTimeout(function () { if (ready && session && !offlineNow()) resyncDirectory(); }, 1500);
-        else ownDirectory();
+        dirSoon(is('admin', 'pastor') ? '' : session.personId);
       }
       // Birthdays in the directory (0.115): filled in once for the entries written before them (Administrators and Pastors)
       if (!previewRole && !offlineNow() && is('admin', 'pastor') && !careDir && typeof Celebrate !== 'undefined') {
@@ -5056,16 +5109,16 @@ var Store = (function () {
           var want = Celebrate.forDirectory(Object.assign({}, dets[id] || {}, cardsNow[id] || {}), (dets[id] || {}).lateSpouseId ? { id: 1 } : null), got = raw.directory[id] || {};
           return (want.birthDay || '') !== (got.birthDay || '') || (want.weddingDay || '') !== (got.weddingDay || '');
         });
-        if (behind) setTimeout(function () { if (ready && session && !offlineNow()) resyncDirectory(); }, 1500);
+        if (behind) dirSoon();
       }
       // Church Partners' names for attendees (names/…): written with each directory entry; filled in once for a church
       // that had a directory before (Administrators and Pastors)
       if (!previewRole && !offlineNow() && is('admin', 'pastor') && !careDir && Object.keys(raw.directory || {}).length && !Object.keys(raw.names || {}).length)
-        setTimeout(function () { if (ready && session && !offlineNow()) resyncDirectory(); }, 1500);
+        dirSoon();
       // Midweek Group leaders: who they are, and every adult's name filled in once (Administrators and Pastors)
       if (!previewRole && !offlineNow() && is('admin', 'pastor')) setTimeout(function () {
         if (!ready || !session || previewRole || offlineNow() || !is('admin', 'pastor')) return;
-        syncLifeLeaders();
+        syncLifeLeaders(true);
       }, 1700);
       // Find a Midweek Group: the list rebuilt once a session, in case a leader switched a group on or off (Administrators and Pastors).
       // Only once every list has arrived (syncLifeList checks Live.loaded), never while viewing as someone else.
@@ -5078,8 +5131,9 @@ var Store = (function () {
         if (ready && session && !previewRole && !offlineNow() && Object.keys(raw).some(function (k) { return k.indexOf('lifeAsks:') === 0; })) lifeTidy();
       }, 4000);
       if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); syncPettyApprovers(); syncLeaveCard(); syncLeaveOpen(); } }, 2000);
-      onState({ stage: 'ready', person: meP, email: session.email, role: role() });
-      mailSoon();   // email to a group: who may be emailed, and what was withdrawn (Administrators and Pastors; after onState, which says who is signed in)
+      // What the app does the moment it is ready, nobody has asked for (js/app.js: the day of a first sign-in, upgrades, the Bin): byItself
+      byItself = true; try { onState({ stage: 'ready', person: meP, email: session.email, role: role() }); } finally { byItself = false; }
+      mailSoon(true);   // email to a group: who may be emailed, and what was withdrawn (Administrators and Pastors; after onState, which says who is signed in)
     }
     /** Administrators: the Leave Manager check robot's card (leaveCheck/card; js/leave-check.js card): the staff (id and email, to match
      *  Leave Manager's Staff tab) and who to tell (every Administrator and the Rector). Written only when it changed, and only while Leave is on. */
@@ -5162,6 +5216,7 @@ var Store = (function () {
       if (outbox.length) { var real = raw; raw = overlaid(real); try { rebuildAll(); } finally { raw = real; } }
       else rebuildAll();
       var ms = Date.now() - t0; stats.rebuilds++; stats.rebuildMs += ms; if (ms > stats.slowestRebuild) stats.slowestRebuild = ms;
+      if (dirDue) setTimeout(dirLook, 0);   // it was waiting for these records to be put together
     }
     function rebuildAll() {
       rev++;
@@ -5323,6 +5378,7 @@ var Store = (function () {
     // Basic access holds contacts; the lists come a moment after the rest), so that known() can't say there is anything to take out: outUnseen
     function syncDirectory(pid, no) {
       if (!(is('admin', 'pastor') || pid === session.personId)) return;
+      if (byItself) return dirSoon(pid);
       var p = get('people', pid), latest = dirCtx ? dirCtx.consent[pid] : find('consents', function (c) { return c.personId === pid && c.purpose === DIRECTORY && !c.withdrawnAt; })
         .sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
       var ok = p && p.familyRole !== 'child' && p.active !== false && latest && latest.given, see = (db.settings && db.settings.seeOthers) || {};
@@ -5363,17 +5419,52 @@ var Store = (function () {
         if ((home && may1('address')) || may1('spouse')) outUnseen('contacts/' + pid);
       }
     }
-    /** At an opening a phone only brings its owner's own entry up to date (their Care Groups): it never makes one. What it holds of their
-     *  consents may be older than a "no" given on another device, while the directory it holds already knows that the entry is gone (the
-     *  deletion notes are read first, from the database) – and it would put them back. So only when their entry is in the directory as this
-     *  phone holds it; when that list comes a moment after the rest (extras), then. Somebody whose phone isn't given the directory (an
-     *  attendee) is kept up to date by an Administrator's or a Pastor's app, at its next opening (resyncDirectory). */
-    var ownDirDue = false;
-    function ownDirectory() {
-      ownDirDue = !raw.directory;
-      if (ownDirDue || !session || previewRole || offlineNow() || quotaLoad || is('admin', 'pastor')) return;
-      if (raw.directory[session.personId]) syncDirectory(session.personId);
+    /* ---------- the directory at an opening: only what the database itself has just said (step directory-check-waits, 24 Dec 2026) ----------
+     * A list opened from this device's copy is put right in two steps: first what was deleted, a moment later what changed. In between, this
+     * device knows that someone's entry is gone and still holds their "yes" (or the other way round), and on a slow connection that lasts. So
+     * nothing that runs by itself at an opening saves or deletes an entry in directory, names, pickNames or contacts before every list
+     * syncDirectory works from (DIRS) stands as the database has it (dirSure); then it runs, once. No answer within a minute, the connection
+     * gone or the day's allowance used up: not in this opening. What a person does themselves never waits.
+     * answered: which of those lists' latest answer is the database's own, also when it says that nothing changed (follow).
+     * dirDue: what waits, { all, ids: only these people's, go: it may start, until }. dirOver: it has run, or it won't in this opening. */
+    var DIRS = { settings: 1, people: 1, details: 1, detailsMe: 1, families: 1, consents: 1, consentsMe: 1, careGroups: 1, careGroupsAll: 1, directory: 1, names: 1, pickNames: 1, contacts: 1 };
+    var DIR_OFFICE = ['settings', 'people', 'details', 'families', 'consents', 'careGroups', 'directory', 'names', 'pickNames', 'contacts'], DIR_OWN = ['settings', 'people', 'detailsMe', 'consentsMe', 'careGroups'];
+    var answered = {}, dirDue = null, dirOver = false, byItself = false, DIR_WAIT = 60000;
+    /** Do all of them stand as the database has them, with nothing of this device's own still to be sent? A list opened with only what changed
+     *  also needs every deletion since it was last open, from the database itself (knows) – and those since this opening asked for them: its
+     *  place's own listener must have answered (liveGone ok; the Architect's read, 24 Dec 2026). The places answer one after another: with
+     *  everyone's notes in and the staff's not yet, somebody deleted for good on another device in those seconds had no entry here and still a
+     *  record and a "yes", and was put back in the directory – for good, as the check only goes through the people there are. A person's own
+     *  phone: also those of the other lists it is given. */
+    function dirSure() {
+      var office = is('admin', 'pastor'), place = function (k) { var g = liveGone[GONE_TIER[listName(k)]]; return !!g && g.ok; };
+      var sure = function (k) { return answered[k] === true && (mode[k] !== 'delta' || (!!knows[k] && place(k))); };
+      return (office ? DIR_OFFICE : DIR_OWN).every(sure) && (office || ['directory', 'names', 'contacts', 'careGroupsAll'].every(function (k) { return !(inPlan[k] || extraSubs[k] || raw[k] || (k === 'careGroupsAll' && careAllSub)) || sure(k); }))
+        && !outbox.some(function (x) { return DIRS[Offline.collectionOf(x.path)]; });
     }
+    /** Look at the directory in this opening, once it can be sure: one person's entry, or everyone's (the office). */
+    function dirSoon(pid) {
+      if (dirOver || !session || previewRole || offlineNow() || quotaLoad) return;
+      if (!dirDue) {
+        var due = dirDue = { all: false, ids: {}, go: false, until: Date.now() + DIR_WAIT };
+        setTimeout(function () { if (dirDue === due) { due.go = true; dirLook(); } }, is('admin', 'pastor') ? 1800 : 0);   // everyone's takes a moment: not while the first screen is drawn, and after syncLifeLeaders has looked (1700), so that it is one run
+      }
+      if (pid) dirDue.ids[pid] = 1; else dirDue.all = true;
+    }
+    function dirLook() {
+      if (!dirDue || !dirDue.go) return;
+      var due = dirDue, no = !session || previewRole || offlineNow() || quotaLoad || Date.now() > due.until;
+      if (!no && (!ready || rebuildTimer || !dirSure())) return;   // asked again at the next answer, or when the records have been put together
+      dirDue = null; dirOver = true;
+      if (no) return;
+      if (!is('admin', 'pastor')) return ownDirectory();
+      if (due.all) resyncDirectory(); else Object.keys(due.ids).forEach(function (id) { syncDirectory(id); });
+    }
+    if (typeof window !== 'undefined') window.addEventListener('offline', function () { dirDue = null; dirOver = true; });
+    /** At an opening a phone only brings its owner's own entry up to date (their Care Groups): it never makes one. So only when their entry is in
+     *  the directory as this phone holds it. Somebody whose phone isn't given the directory (an attendee) is kept up to date by an
+     *  Administrator's or a Pastor's app, at its next opening (resyncDirectory). */
+    function ownDirectory() { if ((raw.directory || {})[session.personId]) syncDirectory(session.personId); }
     /** Take the person's own entry out of a list this device doesn't hold – with its deletion note, so that it leaves every other device's copy
      *  too, not only the database (delDoc; the rules let everyone delete their own). Quiet: there may have been nothing. */
     function outUnseen(path) {
@@ -5386,7 +5477,7 @@ var Store = (function () {
       return !!p && p.active !== false && p.familyRole !== 'child' && p.category !== 'Deceased' && !p.binnedAt && !p.mergedInto && p.firstName !== 'Deleted';
     }
     /** Administrators and Pastors: who leads a Midweek Group (lifeLeaders/all), so the rules let them read every adult's name. */
-    function syncLifeLeaders() {
+    function syncLifeLeaders(opening) {
       if (!is('admin', 'pastor') || previewRole) return;
       var ids = [];
       list('lifeGroups').forEach(function (g) { (g.leaderIds || []).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); }); });
@@ -5394,7 +5485,7 @@ var Store = (function () {
       var was = known('lifeLeaders/all');
       if (!same(ids, (was && was.ids) || [])) write('lifeLeaders/all', { ids: ids });
       // The first leader: everyone's name is filled in once (afterwards each change to a person keeps it in step)
-      if (ids.length && !Object.keys(raw.pickNames || {}).length && !Object.keys(local).some(function (k) { return k.indexOf('pickNames/') === 0; })) resyncDirectory();
+      if (ids.length && !Object.keys(raw.pickNames || {}).length && !Object.keys(local).some(function (k) { return k.indexOf('pickNames/') === 0; })) { if (opening) dirSoon(); else resyncDirectory(); }
     }
     /** Do Church Partners (Basic access) see anyone's care groups: all groups on the Care groups page, or a person's groups on
      *  their page in People? Then each directory entry carries the person's groups (names only). */
@@ -5421,6 +5512,7 @@ var Store = (function () {
      *  differ are written; one unusual record is skipped (and logged) rather than stopping the rest. */
     function resyncDirectory() {
       if (!is('admin', 'pastor') || previewRole) return 0;
+      if (byItself) { dirSoon(); return 0; }
       var n = 0, bad = 0;
       // Worked out once for everyone, not again for each person (with a thousand people that froze the phone for seconds)
       var ctx = { consent: {}, couple: {} };
@@ -5560,7 +5652,8 @@ var Store = (function () {
       if (c === 'leaderBodies') { syncCouncilPreviewMembers(((prev && prev.memberIds) || []).concat(obj.memberIds || [])); if (is('admin') && !previewRole) syncPettyApprovers(); }
       if (c === 'consents' && obj.purpose === DIRECTORY) syncDirectory(obj.personId, obj.given === false && !obj.withdrawnAt);
     }
-    function remove(c, prev) {
+    function remove(c, prev, off) {
+      if (off) return delWith(c + '/' + prev.id, 'serveOffers/' + off.id, off);
       if (c === 'careShare') return del('careGroups/' + prev.groupId + '/share/' + prev.personId);
       if (c === 'notes' || c === 'officeNotes') return putNotes(prev.personId, c);
       if (c === 'teams') return putTeam(prev.id, null) || del('teams/' + prev.id);
@@ -5880,11 +5973,13 @@ var Store = (function () {
       return {
         set: function (path, data) { wrote(); return doc(path).set(clean(data)); },
         update: function (path, fields) { wrote(); return doc(path).update(stamped(path, clean(fields))); },
-        /** The status, only if it still is one of `from` (one read). False: it isn't, or the send is gone. */
+        /** The status, only if it still is one of `from` (one read): { ok, was } – ok: this changed it; was: the status it found, '' when the send is gone. */
         status: function (id, from, to) {
           return fs.runTransaction(function (tx) {
-            return tx.get(ref(id)).then(function (s) { took('mailOut', 1); if (!s.exists || from.indexOf((s.data() || {}).status) < 0) return false; tx.update(ref(id), { status: to }); return true; });
-          }).then(function (ok) { if (ok) wrote(); return ok; });
+            return tx.get(ref(id)).then(function (s) { return s.exists ? (s.data() || {}).status || '' : ''; }, function (e) { if (e && e.code === 'permission-denied') return ''; throw e; }).then(function (was) {   // refused: a Roster coordinator's own that is gone
+              took('mailOut', 1); var ok = from.indexOf(was) >= 0; if (ok) tx.update(ref(id), { status: to }); return { ok: ok, was: was };
+            });
+          }).then(function (r) { if (r.ok) wrote(); return r; });
         },
         /** Everything under a send: its lists (one read each) and its file's parts, which are not read; all: also parts the send does not name. */
         clear: function (id, parts, all) {
@@ -5937,11 +6032,12 @@ var Store = (function () {
           };
           return Promise.resolve(step(0));
         },
-        /** These consent lines, opened one at a time, ten side by side: { number: the line }. One that can't be read is left out. */
+        /** These consent lines, opened one at a time, ten side by side: { number: the line }. One the database refuses
+         *  (it is gone) is left out; one that couldn't be reached makes the whole look fail: nobody is left out because a connection stumbled. */
         lines: function (ids) {
           var out = {}, i = 0, next = function () {
             if (i >= ids.length) return null; var id = ids[i++];
-            return doc('consents/' + id).get({ source: 'server' }).then(function (s) { if (s.exists) out[id] = s.data(); }, function () {}).then(function () { took('consents', 1); return next(); });
+            return doc('consents/' + id).get({ source: 'server' }).then(function (s) { if (s.exists) out[id] = s.data(); }, function (e) { if (!e || e.code !== 'permission-denied') throw e; }).then(function () { took('consents', 1); return next(); });
           };
           return Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(next)).then(function () { return out; });
         },
@@ -7835,8 +7931,12 @@ var Store = (function () {
     // Serving together, Keep apart and private requests (docs/architecture/handover/serving-together-privacy-screens-sonnet.md)
     groupMay: groupMay, leaveGroup: leaveGroup, askApart: askApart, apartAsks: apartAsks, answerApart: answerApart, rosterOfficeIds: rosterOfficeIds, seesApartAsk: seesApartAsk, moveApart: moveApart,
     // Email to a group (js/mailout.js decides who; docs/ARCHITECTURE.md "Group email"). list('mailOut') after need('mailOut'): the sends this person may see
-    mailData: mailData, mailWho: mailWho, mailDay: mailDay, mailQueue: mailQueue, mailOwn: mailOwn, mailStop: mailStop, mailLeft: mailLeft, mailTidy: mailTidy,
-    noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
+    mailData: mailData, mailWho: mailWho, mailDay: mailDay, mailOwn: mailOwn,
+    // mailQueue is not here yet: a page that finds it offers email at once (js/people/renewal.js), and no email may go before the page that its stop link
+    // opens is there. The step that builds the page Email a group puts mailQueue: mailQueue here instead of this line; until then only the tests switch it on
+    mailSwitchOn: function () { Store.mailQueue = mailQueue; },
+    mailStop: mailStop, mailLeft: mailLeft, mailTidy: mailTidy,
+    noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, takeOff: takeOff, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
     libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost, libraryLoanPurge: libraryLoanPurge, booksPatch: booksPatch, setCovers: setCovers, libraryOutSync: libraryOutSync,

@@ -4,6 +4,9 @@
 module.exports = async function (ctx) {
   const { PNG, PNG2, check, fillHome, finish, seedDocs, session, tour } = ctx;
   let docs, s, t;
+  // Changing the language draws nothing by itself (js/i18n.js set); the app's own picker draws the page straight after it (js/app.js useLang), and
+  // so does this. Sesotho is a file of its own, drawn when it arrives: the page's own language says when that is.
+  const speak = async lang => { await s.page.evaluate(l => { I18n.set(l); Hub.render(); }, lang); await s.page.waitForFunction(l => document.documentElement.lang === l, lang); };
   console.log('Pastor (Thandi):');
   s = await session('thandi.mokoena@example.com', seedDocs());
   await tour(s, 'pastor');
@@ -445,7 +448,7 @@ module.exports = async function (ctx) {
   const fits = () => s.page.evaluate(() => [document.documentElement.scrollWidth > window.innerWidth].concat([].filter.call(document.querySelectorAll('#modal button, main button'), e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim())).filter(Boolean));
   for (const lang of ['xh', 'st']) {
     await s.page.click('body', { position: { x: 1, y: 1 } }).catch(() => {});
-    await s.go('me/serve'); await s.page.evaluate(l => I18n.set(l), lang); await s.page.waitForFunction(() => !document.querySelector('main').textContent.includes('How I serve'));
+    await s.go('me/serve'); await speak(lang); await s.page.waitForFunction(() => !document.querySelector('main').textContent.includes('How I serve'));
     const bad = [], look = async what => { const f = await fits(); if (f.length) bad.push(what + ': ' + f.join(', ')); };
     await s.page.click('#me-more > summary'); await look('Me → Serving');
     await s.page.click('[data-act="me:change"][data-p="sound"]'); await look('Change');
@@ -527,6 +530,36 @@ module.exports = async function (ctx) {
   check(Object.values(docs).some(d => d.roster === 'welcome' && d.fromId === 'p14' && d.to[0] === 'p15') && (await s.text()).includes('Welcome sent'), 'the leader sends the welcome from the message');
   check(!!docs['skills/p15_tea'] && !!docs['messages/welcome_p15_tea'], '…about the place whose id is the person and the role');
   await finish(s);
+
+  console.log('A new department leader gets one message (step 13f):');
+  const nlSeed = seedDocs(); Object.keys(nlSeed).filter(k => k.startsWith('people/')).forEach(k => { nlSeed[k].appFirstSeen = '2026-12-01'; });
+  nlSeed['rosterConfig/main'] = Object.assign({}, nlSeed['rosterConfig/main'], { draftsOn: true });
+  nlSeed['teams/hosp'] = Object.assign({}, nlSeed['teams/hosp'], { leaderIds: ['p15'], rosteredBy: 'leaders' }); nlSeed['rosterConfig/leaders'] = { by: { hosp: 'p15' }, lastTeam: 'hosp' };
+  nlSeed['teamPools/hosp'] = { people: [], skills: [], away: [], groups: [] };   // kept by the roster team’s app
+  const nlOf = s => s.page.evaluate(() => Store.list('messages').filter(m => m.about === 'newLeader').map(m => m.title));
+  s = await session('sipho.dlamini@example.com', nlSeed);
+  await s.page.evaluate(() => Store.setTeamLeaders('hosp', ['p15', 'p14'], 'leaders')); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/hosp'].leaderIds.join() === 'p15,p14' && Object.keys(docs['teams/hosp'].leadSince).join() === 'p14' && docs['rosterConfig/leaders'].by.hosp === 'p15 p14', 'choosing a leader notes since when, for the new one only');
+  check(!(await nlOf(s)).length && !Object.keys(docs).some(k => k.startsWith('messages/') && docs[k].about === 'newLeader'), '…and nothing is written to Messages, nor shown to the one who chose'); await finish(s);
+  const nlDocs = JSON.parse(JSON.stringify(docs)), hospName = nlDocs['teams/hosp'].name;
+  s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(nlDocs)));   // his phone opens later
+  await s.go('messages'); await s.page.waitForSelector('.msg a[href="#/rosters/team/hosp"]');
+  const nlText = await s.page.textContent('.msg:has(a[href="#/rosters/team/hosp"])');
+  check((await nlOf(s)).length === 1 && nlText.includes('You are now a leader of ' + hospName + '.') && nlText.includes('You make the ' + hospName + ' roster and mark it ready; the church office publishes it.'), 'the new leader has one message, which says what a leader does');
+  await s.page.click('.msg a[href="#/rosters/team/hosp"]'); 
+  await s.page.waitForFunction(n => ((document.querySelector('.page-head h1') || {}).textContent || '').includes(n), hospName, { timeout: 10000 }).catch(() => {});   // Messages has a title too: wait for the page to change
+  check((await s.page.textContent('.page-head h1')).includes(hospName), '…and its button opens their department');
+  await s.page.evaluate(() => { const m = Store.list('messages').find(x => x.about === 'newLeader'); Store.remove('messages', m.id); }); await s.page.reload(); await s.page.waitForFunction(() => window.Hub && Hub.user());
+  check(!(await nlOf(s)).length, 'deleted: it stays away'); await finish(s);
+  s = await session('clare.jacobs@example.com', JSON.parse(JSON.stringify(nlDocs))); await s.go('messages');
+  check(!(await nlOf(s)).length, 'someone who led the department already gets none'); await finish(s);
+  nlDocs['roles/visitor@example.com'] = { role: 'member', personId: 'p10' };
+  s = await session('visitor@example.com', JSON.parse(JSON.stringify(nlDocs))); await s.go('messages');
+  check(!(await nlOf(s)).length, '…nor does a member'); await finish(s);
+  s = await session('sipho.dlamini@example.com', nlDocs); await s.page.evaluate(() => Store.setTeamLeaders('hosp', ['p15'])); await s.settle(); docs = await s.docsNow();
+  check(!('leadSince' in docs['teams/hosp']), 'taken off as a leader: nothing is kept about since when');
+  await s.page.evaluate(() => { Store.setTeamLeaders('hosp', ['p14', 'p15']); Store.dropTeamLeader('p14', 'p10'); }); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/hosp'].leaderIds.join() === 'p10,p15' && !('leadSince' in docs['teams/hosp']), 'two records of one person joined: the kept one leads on, and is told nothing new'); await finish(s);
 
   console.log('Visitor (Jason):');
   const visitorSeed = seedDocs();
@@ -739,7 +772,7 @@ module.exports = async function (ctx) {
   apartDocs = await s.docsNow(); await finish(s);
   s = await session('tim.jacobs@example.com', apartDocs); await s.page.setViewportSize({ width: 390, height: 844 });
   for (const lang of ['en', 'xh', 'st']) {
-    await s.page.evaluate(l => I18n.set(l), lang); await s.go('rosters/together'); await s.page.waitForTimeout(250); t = await s.text();
+    await speak(lang); await s.go('rosters/together'); await s.page.waitForTimeout(250); t = await s.text();
     check(!(await s.page.$('.note.warn')) && !!(await s.page.$('.note.info')) && !/Keep apart|Tim and Clare apart|Tim and David apart/.test(t) && !(await s.page.$('[data-id="' + apartId + '"], [data-kind="apart"]')),
       lang + ' at 390px: a volunteer in a Keep apart group sees no amber box, no row and no Edit for it');
     const over = await s.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

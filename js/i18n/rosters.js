@@ -25,6 +25,12 @@ I18n.rows([
     ['8 weeks', '8 weke', 'amaviki angu-8', 'iiveki ezi-8'],
     ['13 weeks', '13 weke', 'amaviki angu-13', 'iiveki ezi-13'],
     ['Add these services', 'Voeg hierdie dienste by', 'Engeza lezi zinkonzo', 'Yongeza ezi nkonzo'],
+    ['To the end of {months}', 'Tot die einde van {months}', 'Kuze kube sekupheleni kuka-{months}', 'Kude kube sekupheleni kuka-{months}'],   // needs a fluent speaker (zu, xh)
+    ['Adds {n} {service} service, on {first}.', 'Voeg {n} {service}-diens by, op {first}.', 'Kwengeza inkonzo engu-{n} ye-{service}, ngo-{first}.', 'Yongeza inkonzo e-{n} ye-{service}, ngo-{first}.'],   // needs a fluent speaker (zu, xh)
+    ['Adds {n} {service} services, from {first} to {last}.', 'Voeg {n} {service}-dienste by, van {first} tot {last}.', 'Kwengeza izinkonzo ezingu-{n} ze-{service}, kusukela ngo-{first} kuya ku-{last}.', 'Yongeza iinkonzo ezi-{n} ze-{service}, ukusukela ngo-{first} ukuya ku-{last}.'],   // needs a fluent speaker (zu, xh)
+    ['Every date is already there.', 'Elke datum is reeds daar.', 'Zonke izinsuku sezikhona.', 'Yonke imihla sele ikhona.'],   // needs a fluent speaker (zu, xh)
+    ['No services yet after {date}', 'Nog geen dienste na {date} nie', 'Azikabi bikho izinkonzo ngemva kuka-{date}', 'Akukabikho zinkonzo emva kuka-{date}'],   // needs a fluent speaker (zu, xh)
+    ['Dates until {date} only', 'Datums slegs tot {date}', 'Izinsuku kuze kube ngu-{date} kuphela', 'Imihla kude kube ngu-{date} kuphela'],   // needs a fluent speaker (zu, xh)
     ['A special service', '’n Spesiale diens', 'Inkonzo ekhethekile', 'Inkonzo ekhethekileyo'],
     ['E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.', 'Bv. Witdonderdag, Goeie Vrydag of Kersdag. Kies een van die voorstelle (die datum word ingevul) of tik jou eie.', 'Isb. uLwesine Olungcwele, uLwesihlanu Oluhle noma uSuku lukaKhisimusi. Khetha esinye seziphakamiso (usuku luyagcwaliswa) noma ubhale okwakho.', 'Umz. uLwesine oNgcwele, uLwesihlanu oLungileyo okanye uMhla weKrisimesi. Khetha esinye sezindululo (umhla uyazaliswa) okanye ubhale owakho.'],
     ['e.g. Good Friday', 'bv. Goeie Vrydag', 'isb. uLwesihlanu Oluhle', 'umz. uLwesihlanu oLungileyo'],
@@ -377,6 +383,12 @@ I18n.rows([
     ['as well', 'ook', 'futhi', 'kwakhona'],   // zu, xh: needs a fluent speaker
     ['Changed for {name}', 'Verander vir {name}', 'Kushintshiwe ku-{name}', 'Kutshintshiwe ku-{name}'],   // zu, xh: needs a fluent speaker
     ['{name} stopped serving as {position}', '{name} het opgehou dien as {position}', 'U-{name} uyekile ukukhonza njengo-{position}', 'U-{name} uyekile ukukhonza njengo-{position}'],   // zu, xh: needs a fluent speaker
+    ['{name} was taken off {position}', '{name} is van {position} afgehaal', 'U-{name} ususiwe ku-{position}', 'U-{name} ususiwe kwi-{position}'],   // zu, xh: needs a fluent speaker
+    ['{name} no longer serves as {position}', '{name} dien nie meer as {position} nie', 'U-{name} akasakhonzi njengo-{position}', 'U-{name} akasakhonzi njenge-{position}'],   // zu, xh: needs a fluent speaker
+    ['You are now a leader of {department}.', 'Jy is nou ’n leier van {department}.', 'Manje usungumholi we-{department}.', 'Ngoku uyinkokeli ye-{department}.'],   // zu, xh: needs a fluent speaker
+    ['You make the {department} roster and mark it ready; the church office publishes it.', 'Jy maak die {department}-rooster en merk dit gereed; die kerkkantoor publiseer dit.', 'Wenza uhlu lwe-{department} bese ulumaka njengolulungile; ihhovisi lebandla liyalushicilela.', 'Wenza uludwe lwe-{department} uze uluphawule njengolulungileyo; i-ofisi yecawa iyalupapasha.'],   // zu, xh: needs a fluent speaker
+    ['The church office makes the {department} roster; you see who is serving, and answer people who ask to join.', 'Die kerkkantoor maak die {department}-rooster; jy sien wie dien, en antwoord mense wat vra om aan te sluit.', 'Ihhovisi lebandla lenza uhlu lwe-{department}; wena ubona ukuthi obani abakhonzayo, uphendule nabacela ukujoyina.', 'I-ofisi yecawa yenza uludwe lwe-{department}; wena ubona ukuba ngoobani abakhonzayo, uphendule nabacela ukujoyina.'],   // zu, xh: needs a fluent speaker
+    ['Open your department', 'Maak jou departement oop', 'Vula umnyango wakho', 'Vula isebe lakho'],   // zu, xh: needs a fluent speaker
     ['{name} no longer serves as {position} at {services}', '{name} dien nie meer as {position} by {services} nie', 'U-{name} akasakhonzi njengo-{position} ku-{services}', 'U-{name} akasakhonzi njengo-{position} kwi-{services}'],   // zu, xh: needs a fluent speaker
     ['{n} draft place cleared', '{n} konsepplek uitgevee', 'Indawo eyi-{n} yohlaka isuliwe', 'Indawo eyi-{n} yoyilo icinyiwe'],   // zu, xh: needs a fluent speaker
     ['{n} draft places cleared', '{n} konsepplekke uitgevee', 'Izindawo ezingu-{n} zohlaka zisuliwe', 'Iindawo ezi-{n} zoyilo zicinyiwe'],   // zu, xh: needs a fluent speaker

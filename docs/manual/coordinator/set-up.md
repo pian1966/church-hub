@@ -24,7 +24,7 @@ Each department is rostered by the **Office** (the usual choice) or by its **Dep
 
 ![Choosing who will lead a department. Next is ringed.](img/co-leader-add.png)
 
-They must be able to sign in. To change it back, tap the other choice and read the window before you agree. The office can always step in.
+They must be able to sign in. To change it back, tap the other choice and read the window before you agree. The office can always step in. The new leader gets one message about it in **Messages**; nobody else is told.
 
 Under each department, **When someone can't make it** is **Tell my leader**, **Ask the next free person** or **Ask everyone in this position**. See [Changes after publishing](#/coordinator/after-publishing).
 

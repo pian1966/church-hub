@@ -27,9 +27,11 @@ function places(data) {
       { id: 'cz4', personId: 'pz8', purpose: 'Church directory', given: true, date: day(-90), method: 'Online form', recordedBy: 'Linda Pillay' }],
     notes: [{ id: 'nz1', personId: id, text: 'A made-up pastoral note.', by: 'Thandi Mokoena', at: day(-9) }],
     officeNotes: [{ id: 'oz1', personId: id, text: 'A made-up office note.', by: 'Linda Pillay', at: day(-9) }],
-    teams: [{ id: 'tz1', name: 'Made-up department', leaderIds: [id, 'p17'], rosteredBy: 'leaders' }],
+    teams: [{ id: 'tz1', name: 'Made-up department', leaderIds: [id, 'p17'], leadSince: { [id]: at }, rosteredBy: 'leaders' },
+      // A department they led for a while: a Pastor without the roster tick took them off it, and may not take the time out (js/store.js leadStamp)
+      { id: 'tz2', name: 'Made-up second department', leaderIds: ['p17'], leadSince: { [id]: at, p17: at }, rosteredBy: 'office' }],
     positions: 'positions and their department: nobody is on them',
-    skills: [{ id: id + '_door', personId: id, positionId: 'door', frequency: 'monthly', times: [] }],
+    skills: [{ id: id + '_door', personId: id, positionId: 'door', frequency: 'monthly', times: [] }, { id: id + '_poz1', personId: id, positionId: 'poz1', frequency: 'monthly', times: [] }],   // poz1: POSITION below
     // A service plan (js/order.js) names who leads an item by their id, and so does its list of changes
     services: [past, next].map(s => Object.assign({}, s, { order: [{ id: 'oz1', k: 'reading', t: 'Made-up reading', m: 5, who: id }, { id: 'oz2', k: 'sermon', t: '', m: 25, who: 'p14' }], orderOk: { at: Date.now(), by: 'p01' }, orderLog: [] })),
     assignments: [{ id: 'az1', serviceId: past.id, positionId: 'door', personId: id, status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: past.date.slice(0, 7) },
@@ -54,7 +56,8 @@ function places(data) {
     guardians: [{ id: 'guz1', childId: 'p12', adultId: id, relationship: 'Aunt', canConsent: false, primary: false, mayCollect: true, confirmed: true }],
     noCollect: [{ id: 'ncz1', childId: 'pz7', personId: id, name: '', note: 'made up' }, { id: 'ncz2', childId: id, personId: 'p15', name: '', note: 'made up' }],
     serveOffers: [{ id: 'soz1', personId: id, positionId: 'tea', teamId: 'hosp', kind: 'join', frequency: 'monthly', note: '', status: 'waiting', createdAt: at }],
-    serveStops: [{ id: 'stoppedz1', personId: id, positionId: 'tea', kind: 'stop', status: 'waiting', createdAt: at, updatedAt: at }],
+    serveStops: [{ id: 'stoppedz1', personId: id, positionId: 'tea', kind: 'stop', status: 'waiting', createdAt: at, updatedAt: at },
+      { id: 'stoppedz2', personId: id, positionId: 'door', kind: 'stop', byOffice: true, status: 'waiting', createdAt: at, updatedAt: at }],
     serveSwaps: [{ id: 'az2', fromId: id, fromName: known, toId: 'p14', toName: 'Tim Jacobs', serviceId: next.id, positionId: 'door', status: 'asked', turn: { id: 'az2', personId: id } },
       { id: 'az4', mode: 'next', fromId: 'p15', fromName: 'Clare Jacobs', toId: 'p14', toName: 'Tim Jacobs', toIds: [], nos: [], chain: ['p14', id, 'p16'], asked: ['p14'], before: [], untilMs: Date.now() + 36e5, teamId: 'hosp', serviceId: next.id, positionId: 'tea', status: 'asked', turn: { id: 'az4', personId: 'p15', cover: ['p14', id], coverNames: ['Tim Jacobs', known] } }],
     awayAsks: [{ id: 'aaz1', from: day(1), to: day(60), people: [id, 'p14'], free: [id], away: [], fromId: 'p02', fromName: 'Thandi Mokoena' },
@@ -131,8 +134,12 @@ function places(data) {
     leaveCheck: [{ id: 'card', staff: [{ id, email: WHO.email }], tell: [] }, { id: 'open', list: ['LZ1|' + id + '|annual|' + day(-40) + '|' + day(-38) + '|Approved|'] }]
   };
 }
+/** The made-up department's own position. With the person on it, the list its leaders roster from (teamPools/tz1) is one the church office's app
+ *  keeps with them in it, as in a real church; without it the app empties that list a moment after opening (js/mod-rosters.js syncPools). */
+const POSITION = { id: 'poz1', teamId: 'tz1', name: 'Made-up position' };
 /** Leave, the church's settings and what is kept beside the lists. */
 function beside(data) {
+  if (data.positions) data.positions.push(POSITION);
   data.leave.requests.push({ id: 'LZ1', staffId: WHO.id, type: 'ANN', start: day(-40), end: day(-38), half: 'None', status: 'Approved', reason: 'Made-up reason', requestedOn: day(-60), decidedBy: 'Linda Pillay', decidedOn: day(-59) },
     { id: 'LZ2', staffId: WHO.id, type: 'ANN', start: day(40), end: day(42), half: 'None', status: 'Approved', reason: 'Made-up reason', requestedOn: day(-6), decidedBy: 'Linda Pillay', decidedOn: day(-5) });
   data.leave.adjustments.push({ id: 'LA1', staffId: WHO.id, type: 'ANN', year: +day(0).slice(0, 4), days: 1, reason: 'Made up' });
@@ -159,6 +166,7 @@ function liveDocs(ctx, data) {
       else out[(c === 'serveStops' ? 'serveOffers' : c) + '/' + x.id] = strip(x);
     });
   });
+  out['positions/' + POSITION.id] = strip(POSITION);
   const lv = { requests: [], adjustments: [] }; beside({ leave: lv, settings: out['settings/church'] });
   lv.requests.forEach(r => { out['leaveRequests/' + r.id] = strip(r); out['away/' + r.id] = { personId: r.staffId, from: r.start, to: r.end }; });
   lv.adjustments.forEach(r => { out['leaveAdjustments/' + r.id] = strip(r); });
@@ -238,6 +246,8 @@ module.exports = async function (ctx) {
     check(!moved.length, where + ': other people’s records, petty cash, the Archive, messages, past leave and rosters are as they were' + (moved.length ? ' – changed: ' + moved.join(', ') : ''));
     const p = g('people/pz9'); check(p.firstName === 'Deleted' && p.lastName === 'person' && !p.email && !p.mobile && !p.familyId, where + ': their own record is “Deleted person”');
     check(!now['serveOffers/stoppedz1'] && !now['serveStops/stoppedz1'] && !now['serveOffers/soz1'], where + ': the record that they stopped serving goes, with their other requests');
+    check(!now['serveOffers/stoppedz2'] && !now['serveStops/stoppedz2'], where + ': … and the one that the church office took them off a position');
+    check(JSON.stringify(Object.keys(g('teams/tz2').leadSince || {})) === '["p17"]' && !g('teams/tz1').leadSince, where + ': … and since when they led a department, also one they lead no more; the other leader’s stays');
     // Groups: they are out, everyone else is still in, and the names go too
     const groups = ['careGroups/kz1', 'careGroups/kz2', 'leaderBodies/lbz', 'msgGroups/mgz', 'customGroups/cgz'];
     check(groups.every(k => now[k] && now[k].memberIds.length === was[k].memberIds.length - 1 && !JSON.stringify(now[k]).includes(WHO.id)), where + ': out of the Care Group, Midweek Group, leadership, message and church group – the others stay in');
@@ -267,11 +277,16 @@ module.exports = async function (ctx) {
   page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) errs.push(m.text()); });
   await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
   const read = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
+  // The church office's app puts things in order by itself 1.2 seconds after the last change it heard of (js/mod-rosters.js, onChange: who serves
+  // at each service, the leaders' lists, the next roster, with a line in the audit log), which on a busy computer can be long after the page
+  // opened. rest waits in the page until nothing has changed for longer than that: the app's own timer, set first and shorter, has then run.
+  const rest = (ms = 1700) => page.evaluate(n => new Promise(done => { let t; const again = () => { clearTimeout(t); t = setTimeout(done, n); }; Store.onChange(again); again(); }), ms);
   const enter = async (hash, seed) => {
-    await page.goto('about:blank'); await page.goto(BASE + '?demo');
-    if (seed) { await page.evaluate(([k, d]) => localStorage.setItem(k, d), [KEY, JSON.stringify(seed)]); await page.goto('about:blank'); await page.goto(BASE + '?demo'); }
+    await page.goto('about:blank');
+    if (seed) { await page.goto(new URL('css/hub.css', BASE).href); await page.evaluate(([k, d]) => localStorage.setItem(k, d), [KEY, JSON.stringify(seed)]); }   // from a page without the app, which could save its own copy over it
+    await page.goto(BASE + '?demo');
     if (await page.waitForSelector('#si-any', { timeout: 4000 }).catch(() => null)) { await page.selectOption('#si-any', 'p01'); await page.click('[data-act="hub:signinany"]'); }
-    await page.waitForSelector('.app'); await page.goto(BASE + '?demo#/' + hash); await page.waitForTimeout(1200);
+    await page.waitForSelector('.app'); await page.goto(BASE + '?demo#/' + hash); await rest();
   };
   await enter('home');
   const data = await read(), put = places(data);
@@ -281,12 +296,13 @@ module.exports = async function (ctx) {
   beside(data);
   const past = put.crews[0].id, next = put.crews[1].id;
   await enter('privacy/requests', data);
+  await page.waitForFunction(() => performance.now() > 10000, null, { timeout: 30000 }); await rest();   // the last one-off job of the app starts at 8 seconds (as in atRest, tests/app.test.js)
   const was = flat(await read()), start = holds(was, past);
   const missing = Object.keys(put).filter(c => Array.isArray(put[c]) && !Object.keys(was).some(k => k.startsWith((c === 'careShare' ? 'share' : c) + '/') && (k + JSON.stringify(was[k])).includes(WHO.id) || (c === 'marketPhotos' || c === 'elvantoFound')));
   check(Object.keys(start).length > 80 && !missing.length, 'the made-up person is in every list before (' + Object.keys(start).length + ' records)' + (missing.length ? ' – not in ' + missing.join(', ') : ''));
 
   // View as another role: nothing is saved, whoever calls it
-  await page.evaluate(id => { Store.preview('pastor'); PrivacyErase(Store.get('people', id)); Store.preview('admin'); }, WHO.id);
+  await page.evaluate(id => { Store.preview('pastor'); PrivacyErase(Store.get('people', id)); Store.preview('admin'); }, WHO.id); await rest();   // also nothing a moment later
   const looked = flat(await read());
   const touched = Object.keys(was).filter(k => !/^messages\//.test(k) && JSON.stringify(looked[k]) !== JSON.stringify(was[k]));
   check(!touched.length, 'View as: a deletion saves nothing' + (touched.length ? ' – changed: ' + touched.join(', ') : ''));
@@ -317,7 +333,7 @@ module.exports = async function (ctx) {
   check(/switched off, so they were not looked at: (?!.*Midweek Groups)/.test(hand) === (await page.evaluate(() => ['board', 'market', 'events'].some(x => Store.settings().modules[x] !== true))), '… and a part of the app that is switched off, only when one is');
   check(await fits(), '… and fits a phone (en)'); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/privacy-after.png' });
   check((await page.textContent('main [data-act="privacy:erase"][data-id="pz9"]')) === 'Run the deletion again' && !/Employment records/.test(await page.textContent('main')) && !!(await page.$('main [data-act="privacy:done"][data-id="dz1"]')), '… and the request, while it is open, offers to run the deletion again or to be marked as done');
-  await page.waitForTimeout(3000);
+  await rest(3000);
   check(await page.evaluate(() => { const b = document.getElementById('undo-bar'); return !History_peek() && (!b || b.hidden); function History_peek() { return (0, eval)('History').undoPeek(); } }), 'the deletion can’t be undone, and no Undo is offered');
   const now = flat(await read()); judge('demo', was, now, past, next, DEMO);
   check(!Object.keys(now).some(k => /^history\//.test(k) && now[k].c === 'people' && now[k].rid === WHO.id), 'no earlier version of their own record is kept – not even the one the deletion itself makes');
@@ -340,6 +356,7 @@ module.exports = async function (ctx) {
 
   // Stopped half-way: the window names what was left, and the same request finishes it – the household too
   await enter('privacy/requests', data); errs.length = 0;
+  const was3 = flat(await read());   // this church as it is now: opened afresh, the app has written lines of its own in its audit log, with new ids
   await page.evaluate(() => { window.__put = Store.put; window.__remove = Store.remove;
     Store.put = function (c) { if (c === 'careGroups' || c === 'loans' || c === 'leaderBodies' || c === 'msgGroups') throw new Error('made-up stop'); return window.__put.apply(Store, arguments); };
     Store.remove = function (c) { if (c === 'families') throw new Error('made-up stop'); return window.__remove.apply(Store, arguments); }; });
@@ -356,14 +373,14 @@ module.exports = async function (ctx) {
   await page.evaluate(() => { Store.put = window.__put; Store.remove = window.__remove; window.__put('families', { id: 'fz7', name: 'Empty family', custom: false }); });
   await page.click('#modal [data-act="privacy:erase"]'); await page.click('#modal [data-act="privacy:erase"]'); await page.waitForTimeout(300);
   check(/Their information has been deleted from/.test(await page.textContent('#modal')), 'run again from the window: now everything is done, and it says so');
-  await page.waitForTimeout(2800); const now3 = flat(await read()); judge('run again', was, now3, past, next, DEMO);
+  await rest(2800); const now3 = flat(await read()); judge('run again', was3, now3, past, next, DEMO);
   check(!!now3['families/fz7'], 'run again: an empty household that was never theirs stays');
   check(!errs.filter(e => !/deletion|made-up stop/.test(e)).length, 'no other errors after a stop'); errs.length = 0;
 
   // From the Bin (PrivacyErase): the same, only their review stays, without the name
   await enter('people/bin', Object.assign(JSON.parse(JSON.stringify(data)), { people: data.people.map(p => p.id === WHO.id ? Object.assign({}, p, { active: false, binnedAt: day(-1) }) : p) }));
   const was2 = flat(await read());
-  await page.click('[data-act="people:binforever"][data-id="pz9"]'); await page.click('[data-act="people:binforever"][data-id="pz9"]'); await page.waitForTimeout(3000);
+  await page.click('[data-act="people:binforever"][data-id="pz9"]'); await page.click('[data-act="people:binforever"][data-id="pz9"]'); await rest(3000);
   const now2 = flat(await read());
   judge('from the Bin', was2, now2, past, next, Object.assign({ 'bookReviews/pz9~bk1': 'id' }, DEMO));
   check((now2['bookReviews/pz9~bk1'] || {}).name === '' && !(await page.$('#pv-hand')), 'from the Bin: their library review stays without the name, and no window opens');

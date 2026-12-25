@@ -24,7 +24,7 @@
   function mine() { return !!H.user() && H.isOn('rosters') && (H.can('*') || role() === 'rosters') && !(S.quotaView && S.quotaView()); }
   function data() {
     return { today: H.today(), draftsOn: S.rosterConfig().draftsOn === true, admin: H.can('*'), services: S.list('services'), teams: S.list('teams'), positions: S.list('positions'),
-      skills: S.list('skills'), people: S.list('people'), assignments: S.list('assignments'), rosterPeriods: S.list('rosterPeriods'), awayAsks: S.list('awayAsks') };
+      skills: S.list('skills'), people: S.list('people'), assignments: S.list('assignments'), rosterPeriods: S.list('rosterPeriods'), awayAsks: S.list('awayAsks'), blockOf: S.rosterBlock };
   }
   function key() { return 'gettingStartedHidden:' + (H.user() || {}).id; }
   function hidden() { return S.pref(key()) === '1'; }
@@ -41,7 +41,7 @@
       return '<section class="panel gs-card" id="gs-card" aria-labelledby="gs-title">' +
         '<div class="gs-head"><h2 id="gs-title">' + T('Getting started with rosters') + '</h2><span class="gs-count">' + T('{n} of 7 done', { n: done }) + '</span></div>' +
         '<div class="gs-bar" aria-hidden="true"><i style="width:' + Math.round(done / G.TOTAL * 100) + '%"></i></div>' +
-        (next ? '<div class="gs-next" data-step="' + next.id + '"><p class="gs-eyebrow">' + T('Next step') + '</p><h3>' + esc(T(w[0])) + '</h3><p>' + esc(T(w[1])) + '</p>' + go(next, 'btn primary', esc(T(w[2]))) + '</div>' : '') +
+        (next ? '<div class="gs-next" data-step="' + next.id + '"><p class="gs-eyebrow">' + T('Next step') + '</p><h3>' + esc(T(w[0])) + '</h3><p>' + esc(T(w[1])) + '</p>' + (next.until ? '<p>' + esc(T('Dates until {date} only', { date: H.fmt(next.until, true) })) + '</p>' : '') + go(next, 'btn primary', esc(T(w[2]))) + '</div>' : '') +
         '<p class="gs-all"><a class="link" id="gs-all" href="#/rosters/make">' + T('See all steps') + '</a></p>' +
         (S.preview() ? '' : '<p class="gs-foot"><button type="button" class="link" data-gs="hide">' + T('Hide this card') + '</button></p>') + '</section>';
     } catch (e) { console.error('getting started', e); return ''; }

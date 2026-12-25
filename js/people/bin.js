@@ -10,10 +10,13 @@
   function binned() { return S.find('people', function (p) { return !!p.binnedAt && p.firstName !== 'Deleted'; }).sort(function (a, b) { return a.binnedAt < b.binnedAt ? 1 : -1; }); }
   function addDays(iso, n) { var d = LeaveCore.parse(iso); d.setDate(d.getDate() + n); return LeaveCore.iso(d); }
   function goneOn(p) { return addDays(p.binnedAt, DAYS); }
-  /** Served on a roster or took leave: their record is part of the church's history, so only their personal details go. */
+  /** Served on a roster or took leave: their record is part of the church's history, so only their personal details go. The one test for this: the
+   *  Bin page, "Delete forever" and the Bin emptying itself all ask it. Leave is not one of the Store's lists (S.find finds none): it is in Store.leave().
+   *  It goes by what this phone holds. An Administrator's and the Rector's hold everyone's leave; another Pastor who may use the Bin (the "people" tick)
+   *  holds only their own (with the "rosters" tick also the dates of approved leave), so leave alone doesn't count there: for the owner to decide. */
   function hasHistory(p) {
-    return !!p.staff || S.find('assignments', function (a) { return a.personId === p.id; }).length > 0 ||
-      S.find('leaveRequests', function (r) { return r.staffId === p.id; }).length > 0 || S.find('leaveAdjustments', function (r) { return r.staffId === p.id; }).length > 0;
+    var lv = S.leave() || {}, theirs = function (r) { return r.staffId === p.id; };
+    return !!p.staff || S.find('assignments', function (a) { return a.personId === p.id; }).length > 0 || (lv.requests || []).some(theirs) || (lv.adjustments || []).some(theirs);
   }
 
   function moveToBin(p) {
@@ -54,11 +57,39 @@
     S.remove('people', p.id, 'Deleted forever from the Bin (' + why + '): ' + name);
     S.reviewsUnname(p.id);   // their library reviews stay, as "A former member" (only a request to be deleted removes them: Privacy)
   }
-  /** On an Administrator's sign-in: people in the Bin for more than 30 days are deleted. */
+  /** On an Administrator's sign-in only (upgrades run there, js/app.js runUpgrades, and only there does the Store follow the rosters and everyone's leave for this: tracked; the Rector's
+   *  phone holds everyone's leave as well, another Pastor's as a rule only their own): people in the Bin for more than 30 days are deleted – for good, so never from what this device
+   *  happens to remember (step bin-cards-wait, 25 Dec 2026: somebody restored on another device was deleted by a phone that last looked before that).
+   *  It waits until the database itself has answered every list this is decided by (NEEDS) and then runs once. Just before each person their
+   *  own record is asked of the database (one read each): unless that still says they have been in the Bin for more than 30 days, they are left
+   *  alone. No answer within a minute, the connection gone, anything unsure: nobody (else) is deleted, and the next opening tries again. */
+  // What hasHistory reads and where the Bin's own boxes are (details: also whether they are staff); their household and Care Groups, which are saved again without them
+  var NEEDS = ['people', 'details', 'assignments', 'leaveRequests', 'leaveAdjustments', 'families', 'careGroups'];
+  var emptying = null;
+  /** active is on the other half of the record: true again means somebody restored them, whatever the boxes say. */
+  function isDue(p) { return !!p && p.active === false && p.firstName !== 'Deleted' && overdue(p); }
+  function overdue(p) { return !!p && !!p.binnedAt && goneOn(p) <= H.today(); }
   function emptyOld() {
-    if (!H.can('people.delete')) return;
-    var today = H.today();
-    binned().filter(function (p) { return goneOn(p) <= today; }).forEach(function (p) { deleteForever(p, 'after ' + DAYS + ' days'); });
+    if (emptying || !H.can('people.delete')) return emptying || Promise.resolve();
+    var step = function (ids) {
+      if (!ids.length) return;
+      return S.whenSure(NEEDS).then(function (sure) {   // again for each: what the last deletion saved must have reached the database first
+        if (!sure || !H.can('people.delete')) return;
+        if (!isDue(S.get('people', ids[0]))) return step(ids.slice(1));
+        return S.detailsNow(ids[0]).then(function (now) {
+          if (!overdue(now)) return;
+          return S.whenSure(NEEDS, 5000).then(function (still) {   // the lists may just be moving (an opening is busy): never decided in between
+            var p = S.get('people', ids[0]);
+            if (still && H.can('people.delete') && isDue(p)) S.byApp(function () { deleteForever(p, 'after ' + DAYS + ' days'); });
+          });
+        }).catch(function (e) { console.warn('Left in the Bin for now', e && (e.code || e.message)); })   // one record that can't be asked for or deleted never holds up the others
+        .then(function () { return step(ids.slice(1)); });
+      });
+    };
+    emptying = S.whenSure(NEEDS).then(function (sure) { return sure && H.can('people.delete') ? step(binned().filter(isDue).map(function (p) { return p.id; })) : null; })
+      .catch(function (e) { console.warn('The Bin was not emptied in this opening', e && (e.code || e.message)); })
+      .then(function () { emptying = null; });
+    return emptying;
   }
 
   function renderBin() {

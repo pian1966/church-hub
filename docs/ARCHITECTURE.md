@@ -584,9 +584,31 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   – and was put back for good, as the check only goes through the people there are (the Architect's read of this step).
   - `dirSoon` asks for the check (from `whenLoaded` and, at an opening, `syncLifeLeaders`), `dirLook` runs it once. No answer within a minute,
     the connection gone or the allowance used up: not in this opening.
-  - What `js/app.js` does the moment the app is ready (`byItself`: noting the day of a first sign-in, upgrades, emptying the Bin) saves the
+  - What `js/app.js` does the moment the app is ready (`byItself`: noting the day of a first sign-in, upgrades) saves the
     person's record as before; the directory entries that follow from it wait in the same way.
   - What people do themselves (`syncDirectory` from a save, Settings → Who can see what) never waits, also offline.
+- **Emptying the Bin and a person's own cards in their groups wait in the same way** (25 Dec 2026, `bin-cards-wait`; found by the Architect's read
+  of `directory-check-waits`). Both ran at an opening from the device's own copy: somebody restored from the Bin on another device was deleted
+  for good by an Administrator's phone that had last looked before that, and details a person had just said no to on one device were put back on
+  the card their Care Group or Midweek Group sees by another.
+  - What a screen may ask: `Store.isSure(lists)` – does each of these lists stand as the database itself has it in this opening, with nothing of
+    this device's still to be sent, and is that what the screens see (`stands`, the same meaning as in `dirSure`) – and `Store.whenSure(lists, ms)`,
+    a promise of that: true as soon as it is so; false after a minute, when the connection goes, on a day the allowance is used up, in "View as"
+    and after signing out. Once the connection has gone, `false` for the rest of that opening, also when it is back (`sureOver`): Firestore may take a moment
+    to notice, and until then its last answers still look current. `false` always means: not in this opening, never "do it from the copy". The names are the screens' own (`details`,
+    `consents`, `careShare`…); `sureKeys` finds this person's part of each. Another thing the app does by itself at an opening should ask this too.
+  - The cards of a group (`shares`), and for Administrators the scheduled positions and everyone's leave, are followed with metadata for it, as
+    the settings are (`tracked`). Nothing more is read and the screens get the same answers as before.
+  - **The Bin** (`js/people/bin.js` `emptyOld`; only an Administrator's app: upgrades run only there (`runUpgrades` in `js/app.js`), and only there are the rosters and
+    everyone's leave followed for it (`tracked`); the Rector's phone holds everyone's leave as well, another Pastor's as a rule only their own): waits for people, details (where the Bin's own boxes are, and whether they are staff), scheduled
+    positions, leave requests and adjustments, households and Care Groups (saved again without the person). Then one person after another: the
+    person's details are read from the database itself (`Store.detailsNow`, one read for each person deleted) and only somebody who by that is
+    still more than 30 days in the Bin, and by the lists is still not active, is deleted. Whoever can't be asked for or deleted is left for the
+    next opening and never holds up the others. The directory entries that follow are saved with it when the directory's lists stand too,
+    otherwise they wait for them (`Store.byApp`). **Delete forever** by hand never waits;
+    who keeps an anonymous record is one test for both ways (`hasHistory`: staff details, scheduled positions, `Store.leave()`), from what that phone holds.
+  - **The cards** (`syncAtOpening` in `js/mod-care.js` and `js/mod-life.js`): the settings, the person's own record, details and consents, their
+    groups and those groups' cards; asked once more when their photo has come. A save by the person or the office (`sync`) never waits.
 - **Photos** are asked for once for each version, as book covers are: the device notes which version of whose photo it holds
   (`church_hub_photos:<projectId>:<email>:<person>:<role>:<ticks>`; ids and versions only, wiped with the copy, never on a shared computer), and only for a
   photo the database itself gave. The copy is used only when the record that gives this person the right to the photo carries that version

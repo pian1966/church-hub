@@ -121,7 +121,8 @@ the **Roster** tab until your first roster is published. After that it is on **S
 no positions yet, the **Roster** tab sends you there.
 
 The steps are:
-- **Services**: add the services that are coming.
+- **Services**: add the services that are coming. While a roster is being made, this is ticked only when it has dates to its
+  end.
 - **Departments and positions**: each position says how people join, **Anyone can join** or **They ask first**. Tap a position
   to change it under **How people join**.
 - **People**: **Add** people to each position. For each person choose **Still learning** or **Signed off**. Someone still
@@ -503,8 +504,11 @@ To remove a special service, open it and tap **Remove this service**. A window s
 For: Roster coordinators, Pastors, Administrators, the church secretary
 Also asked: Christmas service. Add an extra service. Memorial service. Add next month's Sundays. Service dates.
 
-Open **Rosters → Service dates** and tap **Add services**. **Every week** adds a regular service for the next 4, 8 or 13
-weeks. **A special service** takes a name, date and time: choose from the suggestions (the dates of Easter-based services
+Open **Rosters → Service dates** and tap **Add services**. **Every week** adds a regular service for the next **4 weeks**,
+**8 weeks** or **13 weeks**, or **To the end of** the last month of the roster you are making (or of the next roster, when
+rosters cover more than a month). A line says what will be added before you tap **Add these services**; dates that are
+already there are skipped. When the roster being made has a week with no service at all, **Rosters** says **No services yet
+after** that date, with an **Add services** button. **A special service** takes a name, date and time: choose from the suggestions (the dates of Easter-based services
 are worked out for you) or type your own. **Departments like** says which positions it needs. For a special service
 with positions of its own, first add it under **Rosters → Set up → Services** (**Add a special service**) and choose them there.
 

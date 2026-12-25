@@ -26,7 +26,7 @@ module.exports = async function (ctx) {
   await s.go('rosters'); await s.page.waitForSelector('nav.seg a[href="#/rosters/dates"]');
   await open(s);
   check((await s.page.$$('.page-head .btn.primary')).length === 1 && !!(await row(s, 'dBusy', 'editdate')) && !!(await row(s, 'dBusy', 'cancelsvc')), 'Roster coordinator: the Service dates tab, one main button, change and cancel on each date');
-  await s.page.click('[data-act="rosters:adddates"]'); await s.page.selectOption('#sv-n', '4');
+  await s.page.click('[data-act="rosters:adddates"]'); await s.page.click('#sv-n [data-n="4"]');
   const slot = await s.page.$eval('#sv-slot', e => e.value);
   await s.page.click('#modal [data-act="rosters:addsvc"]'); await s.settle(); docs = await s.docsNow();
   check(added(docs, x => x.slot === slot).length === 4, 'Every week: four weekly services are added');
@@ -83,6 +83,39 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('#cx-tell')) && !!(await s.page.$('#cx-nobody')), '…and the cancel window says why no message can be sent');
   await s.page.click('[data-act="rosters:cancelsave"]'); await s.settle(); docs = await s.docsNow();
   check(docs['services/dBusy'].cancelled === true, '…cancelling still works');
+  await finish(s);
+
+  /* ---------- a quarter's roster, on 12 December: add dates to its end (step dates-to-roster-end) ---------- */
+  const quarter = d => {
+    d['settings/church'].serviceSlots = [{ id: '10:00', label: '10am', day: 0, time: '10:00', venue: '' }];
+    d['rosterConfig/main'] = { draftsOn: true, rosterEvery: 'quarter' };
+    ['2027-01', '2027-02', '2027-03'].forEach(m => { d['rosterPeriods/' + m] = { id: m, state: 'draft', teams: {} }; });
+    delete d['services/dBusy']; delete d['services/dEmpty']; delete d['assignments/aSam'];
+    ['2026-12-13', '2026-12-20', '2026-12-27', '2027-01-03', '2027-01-10'].forEach((date, i) => { d['services/q' + i] = { date, time: '10:00', slot: '10:00', name: '10am service' }; });
+  };
+  s = await session('sipho.dlamini@example.com', seed(quarter), { date: '2026-12-12T10:00:00+02:00' });
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  const line = () => s.page.$eval('.ro-sum [data-line="nodates"]', e => e.textContent).catch(() => '');
+  await s.go('rosters'); await s.page.waitForSelector('.ro-sum');
+  check(/No services yet after Sun 10 Jan/.test(await line()), 'Rosters: the summary says there are no services yet after 10 January');
+  await s.page.click('.ro-sum [data-line="nodates"] [data-act="rosters:adddates"]'); await s.page.waitForSelector('#sv-n');
+  const chips = () => s.page.$$eval('#sv-n .pchip', els => els.map(e => e.textContent + (e.getAttribute('aria-pressed') === 'true' ? ' *' : '')).join('|'));
+  const will = () => s.page.textContent('#sv-will');
+  check(await chips() === '4 weeks|8 weeks|13 weeks|To the end of March 2027 *' && !(await s.page.$('select#sv-n')), 'For the next: chips, and To the end of March 2027 already chosen');
+  check(await will() === 'Adds 11 Sunday 10am services, from Sun 17 Jan 2027 to Sun 28 Mar 2027.', '…with a line saying what will be added');
+  await s.page.click('#sv-n [data-n="4"]');
+  check(await will() === 'Every date is already there.' && /4 weeks \*/.test(await chips()), '…4 weeks: every date is already there');
+  await s.page.click('#sv-n [data-n="end"]');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/dates-to-end.png' });
+  await s.page.click('#modal [data-act="rosters:addsvc"]'); await s.settle(); docs = await s.docsNow();
+  const dates = () => added(docs, x => x.slot === '10:00').map(x => x.date).sort();
+  const sundays = []; for (let t = Date.UTC(2026, 11, 13); t <= Date.UTC(2027, 2, 28); t += 7 * 864e5) sundays.push(new Date(t).toISOString().slice(0, 10));
+  check(dates().join() === sundays.join(), '…the 10am service is on every Sunday to 28 March, once each');
+  check(!(await line()), '…and the summary line is gone');
+  await open(s); await s.page.click('[data-act="rosters:adddates"]');
+  check(await will() === 'Every date is already there.', 'a second go says every date is already there');
+  await s.page.click('#modal [data-act="rosters:addsvc"]'); await s.settle(); docs = await s.docsNow();
+  check(dates().length === sundays.length, '…and adds none');
   await finish(s);
 
   /* ---------- nobody else ---------- */

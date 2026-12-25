@@ -4,6 +4,9 @@
 module.exports = async function (ctx) {
   const { PNG, PNG2, check, fillHome, finish, seedDocs, session, tour } = ctx;
   let docs, s, t;
+  // Changing the language draws nothing by itself (js/i18n.js set); the app's own picker draws the page straight after it (js/app.js useLang), and
+  // so does this. Sesotho is a file of its own, drawn when it arrives: the page's own language says when that is.
+  const speak = async lang => { await s.page.evaluate(l => { I18n.set(l); Hub.render(); }, lang); await s.page.waitForFunction(l => document.documentElement.lang === l, lang); };
   console.log('Pastor (Thandi):');
   s = await session('thandi.mokoena@example.com', seedDocs());
   await tour(s, 'pastor');
@@ -445,7 +448,7 @@ module.exports = async function (ctx) {
   const fits = () => s.page.evaluate(() => [document.documentElement.scrollWidth > window.innerWidth].concat([].filter.call(document.querySelectorAll('#modal button, main button'), e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim())).filter(Boolean));
   for (const lang of ['xh', 'st']) {
     await s.page.click('body', { position: { x: 1, y: 1 } }).catch(() => {});
-    await s.go('me/serve'); await s.page.evaluate(l => I18n.set(l), lang); await s.page.waitForFunction(() => !document.querySelector('main').textContent.includes('How I serve'));
+    await s.go('me/serve'); await speak(lang); await s.page.waitForFunction(() => !document.querySelector('main').textContent.includes('How I serve'));
     const bad = [], look = async what => { const f = await fits(); if (f.length) bad.push(what + ': ' + f.join(', ')); };
     await s.page.click('#me-more > summary'); await look('Me → Serving');
     await s.page.click('[data-act="me:change"][data-p="sound"]'); await look('Change');
@@ -769,7 +772,7 @@ module.exports = async function (ctx) {
   apartDocs = await s.docsNow(); await finish(s);
   s = await session('tim.jacobs@example.com', apartDocs); await s.page.setViewportSize({ width: 390, height: 844 });
   for (const lang of ['en', 'xh', 'st']) {
-    await s.page.evaluate(l => I18n.set(l), lang); await s.go('rosters/together'); await s.page.waitForTimeout(250); t = await s.text();
+    await speak(lang); await s.go('rosters/together'); await s.page.waitForTimeout(250); t = await s.text();
     check(!(await s.page.$('.note.warn')) && !!(await s.page.$('.note.info')) && !/Keep apart|Tim and Clare apart|Tim and David apart/.test(t) && !(await s.page.$('[data-id="' + apartId + '"], [data-kind="apart"]')),
       lang + ' at 390px: a volunteer in a Keep apart group sees no amber box, no row and no Edit for it');
     const over = await s.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

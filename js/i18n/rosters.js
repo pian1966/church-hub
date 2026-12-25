@@ -25,6 +25,12 @@ I18n.rows([
     ['8 weeks', '8 weke', 'amaviki angu-8', 'iiveki ezi-8'],
     ['13 weeks', '13 weke', 'amaviki angu-13', 'iiveki ezi-13'],
     ['Add these services', 'Voeg hierdie dienste by', 'Engeza lezi zinkonzo', 'Yongeza ezi nkonzo'],
+    ['To the end of {months}', 'Tot die einde van {months}', 'Kuze kube sekupheleni kuka-{months}', 'Kude kube sekupheleni kuka-{months}'],   // needs a fluent speaker (zu, xh)
+    ['Adds {n} {service} service, on {first}.', 'Voeg {n} {service}-diens by, op {first}.', 'Kwengeza inkonzo engu-{n} ye-{service}, ngo-{first}.', 'Yongeza inkonzo e-{n} ye-{service}, ngo-{first}.'],   // needs a fluent speaker (zu, xh)
+    ['Adds {n} {service} services, from {first} to {last}.', 'Voeg {n} {service}-dienste by, van {first} tot {last}.', 'Kwengeza izinkonzo ezingu-{n} ze-{service}, kusukela ngo-{first} kuya ku-{last}.', 'Yongeza iinkonzo ezi-{n} ze-{service}, ukusukela ngo-{first} ukuya ku-{last}.'],   // needs a fluent speaker (zu, xh)
+    ['Every date is already there.', 'Elke datum is reeds daar.', 'Zonke izinsuku sezikhona.', 'Yonke imihla sele ikhona.'],   // needs a fluent speaker (zu, xh)
+    ['No services yet after {date}', 'Nog geen dienste na {date} nie', 'Azikabi bikho izinkonzo ngemva kuka-{date}', 'Akukabikho zinkonzo emva kuka-{date}'],   // needs a fluent speaker (zu, xh)
+    ['Dates until {date} only', 'Datums slegs tot {date}', 'Izinsuku kuze kube ngu-{date} kuphela', 'Imihla kude kube ngu-{date} kuphela'],   // needs a fluent speaker (zu, xh)
     ['A special service', '’n Spesiale diens', 'Inkonzo ekhethekile', 'Inkonzo ekhethekileyo'],
     ['E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.', 'Bv. Witdonderdag, Goeie Vrydag of Kersdag. Kies een van die voorstelle (die datum word ingevul) of tik jou eie.', 'Isb. uLwesine Olungcwele, uLwesihlanu Oluhle noma uSuku lukaKhisimusi. Khetha esinye seziphakamiso (usuku luyagcwaliswa) noma ubhale okwakho.', 'Umz. uLwesine oNgcwele, uLwesihlanu oLungileyo okanye uMhla weKrisimesi. Khetha esinye sezindululo (umhla uyazaliswa) okanye ubhale owakho.'],
     ['e.g. Good Friday', 'bv. Goeie Vrydag', 'isb. uLwesihlanu Oluhle', 'umz. uLwesihlanu oLungileyo'],

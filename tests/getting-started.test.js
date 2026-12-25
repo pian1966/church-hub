@@ -44,8 +44,28 @@ console.log('What comes next');
 const ready = Object.assign({ services: [soon], skills: [{ personId: 'a', positionId: 'p1' }] }, full);
 ok(nextId(data({ services: [soon] })) === 'departments' && nextId(data({ services: [soon], teams: [team], positions: [pos] })) === 'people', 'one step after another');
 ok(nextId(data(ready)) === 'fill', 'the optional steps are passed over');
-const filled = data(Object.assign({ assignments: [draft], rosterPeriods: [{ id: '2027-01', state: 'ready' }] }, ready));
+const january = ['03', '10', '17', '24', '31'].map((d, i) => ({ id: 's' + (i + 1), date: '2027-01-' + d }));   // every Sunday: the open roster has its dates
+const filled = data(Object.assign({}, ready, { services: january, assignments: [draft], rosterPeriods: [{ id: '2027-01', state: 'ready' }] }));
 ok(nextId(filled) === 'publish' && G.done(G.steps(filled)) === 4 && G.show(filled), 'then Check and publish: 4 of 7');
+
+console.log('Services: the open roster has dates to its end');
+const Q1 = ['2027-01', '2027-02', '2027-03'], blockOf = ym => Q1.indexOf(ym) >= 0 ? Q1 : [ym];
+const drafts = Q1.map(id => ({ id, state: 'draft' }));
+const sundays = (from, to) => { const out = []; for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 7 * 864e5) { const d = new Date(t).toISOString().slice(0, 10); out.push({ id: 's' + d, date: d }); } return out; };
+const quarter = services => data({ today: '2026-12-12', services, rosterPeriods: drafts, blockOf });
+const step = d => G.steps(d).filter(s => s.id === 'services')[0];
+const part = quarter(sundays('2026-12-13', '2027-03-07'));
+ok(step(part).state === 'todo' && step(part).until === '2027-03-07', 'a quarter with dates until 7 March only: not done, and says until when');
+ok(G.datesShort(part).from === '2027-01-01' && G.datesShort(part).to === '2027-03-31', '…from the roster’s first day to its last');
+const all = quarter(sundays('2026-12-13', '2027-03-28'));
+ok(step(all).state === 'done' && !step(all).until && !G.datesShort(all), 'every week to the end has a date: done');
+ok(step(quarter(sundays('2026-12-13', '2027-03-28').filter(s => s.date !== '2027-02-07'))).until === '2027-01-31', 'a week with none in the middle: until the date before it');
+ok(state(quarter(sundays('2026-12-13', '2027-03-28').map(s => Object.assign(s, { cancelled: s.date === '2027-02-07' }))), 'services') === 'done', '…a cancelled service is still a date');
+ok(state(quarter(sundays('2027-01-02', '2027-03-27').concat({ id: 'x', date: '2027-03-28' })), 'services') === 'done', 'a Saturday service is that week’s date');
+ok(step(quarter(sundays('2026-12-13', '2026-12-27'))).until === '2026-12-27', 'no dates in the roster at all: until the last one before it');
+ok(state(data({ today: '2026-12-12', services: sundays('2026-12-13', '2026-12-20'), rosterPeriods: [{ id: '2027-01', state: 'published' }], blockOf }), 'services') === 'done', 'no open roster: a coming date is enough');
+ok(state(data({ draftsOn: false, today: '2026-12-12', services: [soon], rosterPeriods: drafts, blockOf }), 'services') === 'done', '…as with drafts off');
+ok(state(data({ services: [soon], rosterPeriods: [{ id: '2026-11', state: 'draft' }] }), 'services') === 'done', 'a draft month already gone by doesn’t count');
 
 console.log('Published');
 const out = data(Object.assign({ assignments: [Object.assign({}, draft, { state: 'published' })], rosterPeriods: [{ id: '2027-01', state: 'published' }] }, ready));

@@ -1825,11 +1825,14 @@ var Store = (function () {
     var s = shadow[c + '/' + id]; return s ? JSON.parse(s) : prev;
   }
   function versioned(c, before, after) {
-    if (previewRole || !user) return;
+    if (previewRole || !user || erasing) return;
+    var gone = nameGone(c, before);
+    if (gone.length && !nameGone(c, after).length) return;   // a deleted person's name is just being taken out: no version keeps it (versionsWithout)
     var e = History.entry(c, before, after, { id: user.id, name: ((user.preferredName || user.firstName || '') + ' ' + (user.lastName || '')).trim() }, now(), uid('hv'));
     if (!e) return;
     if (restoring && e.kind === 'edit') e.kind = 'restore';
     var k = c + '/' + e.rid, kept = (e.kind === 'edit' && History.merge(lastVersion[k], e)) || e;   // saving as you type: one version
+    if (kept !== e && !gone.length && nameGone(c, kept.before).length) kept = e;   // … never one widened back to before a deletion
     lastVersion[k] = kept;
     if (LIVE) Live.historySave(kept);
     else {
@@ -1838,6 +1841,44 @@ var Store = (function () {
       var gone = History.prune(h, now()); if (gone.length) db.history = h.filter(function (x) { return gone.indexOf(x.id) < 0; });
     }
     versionListeners.forEach(function (fn) { try { fn(kept); } catch (x) { console.error(x); } });
+  }
+  /* What a deletion does about names kept inside other records' earlier versions and on sent messages (js/mod-privacy.js; POPIA "A request to be
+   * deleted"). GONE_NAME: as firestore.rules messages has it. */
+  var GONE_NAME = 'Deleted person', erasing = false, homesGone = {}, NAMED_IN = { careGroups: 1, groups: 1, leaderBodies: 1, events: 1, studies: 1 };
+  /** Does this record, as a version keeps it, carry the person's name (not only their record number, which reads "Deleted person")? */
+  function namesPerson(r, id) {
+    if (!r) return false;
+    return !!(r.names || {})[id] || (r.byId === id && !!r.byName && r.byName !== GONE_NAME) || (r.fromId === id && !!r.fromName && r.fromName !== GONE_NAME)
+      || ['past', 'certs', 'seats'].some(function (k) { return Array.isArray(r[k]) && r[k].some(function (x) { return !!x && (x.personId === id || x.id === id); }); });
+  }
+  /** The deleted people whose name is in this record. */
+  function nameGone(c, r) { return r && NAMED_IN[c] ? all('people').filter(function (p) { return p.category === 'Deleted' && namesPerson(r, p.id); }) : []; }
+  /** A deletion: run fn (it changes the records, and gives the ids of the households it deleted) without keeping a version of any of it; then
+   *  delete the earlier versions of other records that carry the person's name, and of those households. Versions that only hold their record number
+   *  stay. → Promise of how many; rejects when some could not be deleted. Reads: each such version (some twice), those of the groups they are in, those of
+   *  the leadership groups, and at least one for each of the 7 questions (one more for each household). Only an Administrator may delete versions. */
+  function versionsWithout(personId, fn) {
+    erasing = true;
+    try { homesGone[personId] = (homesGone[personId] || []).concat(fn() || []); } finally { erasing = false; }
+    var homes = homesGone[personId], hit = function (e) { return (e.c === 'families' && homes.indexOf(e.rid) >= 0) || (!!NAMED_IN[e.c] && (namesPerson(e.before, personId) || namesPerson(e.after, personId))); };
+    if (!isAdmin()) return Promise.reject(new Error('Administrators only'));
+    if (LIVE) return Live.whenSaved(15000).then(function () { return Live.versionsDrop(personId, homes, hit); });
+    var h = db.history || []; db.history = h.filter(function (e) { return !hit(e); }); save();
+    return Promise.resolve(h.length - db.history.length);
+  }
+  /** A deletion: the messages the person sent come from "Deleted person", and a title that holds their name (as the message has it) has those words
+   *  there instead. What the messages say stays. Call it after their own record is saved: the rules ask it. → Promise of how many; rejects
+   *  when some could not be changed. Reads: one for each message they sent (at least one). */
+  function messagesUnname(personId) {
+    if (!isAdmin()) return Promise.reject(new Error('Administrators only'));
+    var bare = function (m) {   // as firestore.rules: every place the name stands in the title
+      var title = String(m.title || ''); try { title = title.replace(new RegExp(m.fromName, 'g'), GONE_NAME); } catch (e) { /* a name with an odd bracket in it: the database refuses it, and the window says so */ }
+      return { fromName: GONE_NAME, title: title };
+    }, named = function (m) { return m.fromId === personId && !!m.fromName && m.fromName !== GONE_NAME; };
+    if (LIVE) return Live.whenSaved(15000).then(function () { return Live.messagesUnname(personId, named, bare); });
+    var l = all('messages').filter(named); l.forEach(function (m) { Object.assign(m, bare(m)); });
+    if (l.length) { save(); changed(); }
+    return Promise.resolve(l.length);
   }
   /** Who may see earlier versions: Administrators and Pastors (as firestore.rules). */
   function historyCan() { return !!user && (isAdmin() || isPastor()); }
@@ -5937,6 +5978,35 @@ var Store = (function () {
         snap.docs.forEach(function (d) { doc('history/' + d.id).delete().catch(function () {}); }); return snap.docs.length;
       }, function (x) { console.warn('history tidy', x && (x.code || x.message)); return 0; });
     }
+    /** All of these done, ten at a time: → how many; rejects at the end when some were refused (the others are done). */
+    function inTens(list, fn) {
+      var bad = null, n = 0, next = function (i) {
+        if (i >= list.length) return bad ? Promise.reject(bad) : Promise.resolve(n);
+        return Promise.all(list.slice(i, i + 10).map(function (x) { stats.writes++; return fn(x).then(function () { n++; }, function (e) { bad = e; }); })).then(function () { return next(i + 10); });
+      };
+      lastWrite = Date.now(); return next(0);
+    }
+    /** Store.versionsWithout: asked by who is in a version, never every version. A leadership group's lists ("served before", certificates) can't
+     *  be asked for by person: all versions of leadership groups (few; 90 days). */
+    function versionsDrop(pid, homes, hit) {
+      var h = fs.collection('history'), asks = [h.where('c', '==', 'leaderBodies')], found = {};
+      ['before', 'after'].forEach(function (k) { asks.push(h.where(k + '.memberIds', 'array-contains', pid), h.where(k + '.byId', '==', pid), h.where(k + '.fromId', '==', pid)); });
+      homes.forEach(function (f) { asks.push(h.where('c', '==', 'families').where('rid', '==', f)); });
+      return Promise.all(asks.map(function (q) { return q.get({ source: 'server' }); })).then(function (all) {
+        all.forEach(function (snap) { took('history', size(snap)); snap.docs.forEach(function (d) { if (hit(d.data() || {})) found[d.id] = 1; }); });
+        return inTens(Object.keys(found), function (id) { return doc('history/' + id).delete(); });
+      });
+    }
+    /** Store.messagesUnname: only those they sent. Each in a write of its own: one that is refused stops no other. */
+    function messagesUnname(pid, named, bare) {
+      return fs.collection('messages').where('fromId', '==', pid).get({ source: 'server' }).then(function (snap) {
+        took('messages', size(snap));
+        return inTens(snap.docs.filter(function (d) { return named(d.data() || {}); }), function (d) {
+          var path = 'messages/' + d.id, to = bare(d.data());
+          return doc(path).update(stamped(path, to)).then(function () { if (local[path]) local[path] = Object.assign({}, local[path], to); });
+        });
+      });
+    }
     function purge(pid) {
       ['medical', 'notes', 'directory', 'photos', 'officeNotes', 'idNumbers', 'appUse', 'remindPrefs', 'remindTo'].forEach(function (x) { if (is('admin') || ['medical', 'notes'].indexOf(x) >= 0) del(x + '/' + pid); });
       // Roster reminders: the notes of which reminders went to them (POPIA "Roster reminders")
@@ -6866,7 +6936,7 @@ var Store = (function () {
       put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
-      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost,
       libraryLoanPurge: libraryLoanPurge, booksWrite: booksWrite, outSet: outSet, pagesBuild: pagesBuild, pagesOff: pagesOff, pagesState: pagesState, catalogueCheck: catalogueCheck,
       reviewsFor: reviewsFor, reviewsWhere: reviewsWhere, reviewGet: reviewGet, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide, reviewUnname: reviewUnname, reviewDrop: reviewDrop,
@@ -8174,7 +8244,7 @@ var Store = (function () {
     isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and
      *  the signed-in person's own record. Both resolve quietly – null / false when they can't. */
-    onVersion: function (fn) { versionListeners.push(fn); }, versions: versions, historyCan: historyCan, asRestore: asRestore, historyTidy: historyTidy, doneToday: doneToday, markToday: markToday,
+    onVersion: function (fn) { versionListeners.push(fn); }, versions: versions, versionsWithout: versionsWithout, messagesUnname: messagesUnname, historyCan: historyCan, asRestore: asRestore, historyTidy: historyTidy, doneToday: doneToday, markToday: markToday,
     usageAll: function () { return LIVE && !offline() ? Live.useAll().catch(function () { return null; }) : Promise.resolve(null); },
     usageSave: function (pid, build) { return LIVE && !offline() ? Live.useSave(pid, build) : Promise.resolve(false); },
     /** No internet (live mode only): Church & Trellis shows the copy kept on this device. Stage 1's everyday changes may still be

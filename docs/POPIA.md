@@ -724,7 +724,9 @@ nobody connects a Google account, and what is in the meeting or the document sta
   the change, and only for records the rules let them change (roster coordinators: services, positions and teams; a member: their own
   record). Nobody else can read it.
 - **How long:** 90 days, and at most the newest 50 versions of one record; an Administrator's app clears out older ones once a day.
-  When someone asks to be deleted (purge), their versions are deleted too.
+  When someone's information is deleted, the versions of their own record go, and so do the versions of other records (groups, leadership groups, events,
+  Midweek Group links, their own household) that carry their name; the deletion keeps no version of what it changes. Other versions stay, also those that hold only their
+  record number ("Deleted person") and those of a change they made themselves, which say who made it, as the audit log does.
 - **Undo** works only on the device that made the change (the last 20 changes, for 30 minutes) and keeps nothing extra. A Service plan has no Undo. Putting a
   version back, and every Undo, is written in the audit log.
 
@@ -732,7 +734,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **What:** Me → My details → **My information** names the Information Officer (name, email and phone from Settings, shown to everyone who signs in) and lets an adult
   tap **Ask for my information to be deleted**. Purpose: to make the right in POPIA s24 easy to use; basis: the person asks.
 - **A request by itself deletes nothing.** The window says so, that the church office will contact them, within how many days the law wants an answer, and what the church
-  must keep (in short, the table below, and that messages they sent keep their name for now). An Administrator answers it and only an Administrator deletes.
+  must keep (in short, the table below). An Administrator answers it and only an Administrator deletes.
 - **What is kept:** a `detailChanges` record with the id `del_` + the person's record number: whose it is, a few words if they wrote any, Sent or Received (`waiting`,
   `checked`), and when. The id is the mark: it is never shown or counted among the changes to family details.
 - **Who sees it:** the person, anyone on their own sign-in, and those who check changes (Administrators, and Pastors with the tick for changes) – database rules. No other member can see who
@@ -758,7 +760,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
   the record number is left, which reads "Deleted person" everywhere.
 - **Before:** for someone on the staff the screen says that employment records must be kept for some years (check with whoever does the church's books), and how many
   library items are still out in their name. Warnings, never a block. **After:** it lists what is still to do by hand: their sign-in account, paper copies and downloads,
-  what only a keeper or an event organiser may remove here, a job in Settings that needs someone new, messages that keep their name, parts of the app that are switched
+  what only a keeper or an event organiser may remove here, a job in Settings that needs someone new, that messages they sent stay as from "Deleted person", parts of the app that are switched
   off and so were not looked at, and an instruction about collecting a child that stays. It says that everything is deleted only when no part was refused.
 
 | List | What happens | Why |
@@ -767,7 +769,9 @@ nobody connects a Google account, and what is in the meeting or the document sta
 | Directory entry, names lists, app access (the access list, unused sign-in codes) | Deleted; an email address someone else also signs in with keeps working for them. A husband's or wife's own entry loses the name at once | |
 | Consents, guardians and who may collect them, days away, how they serve, offers and requests, **the record that they stopped serving or were taken off a position**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use | Deleted | |
 | "Must not collect" on **someone else's child** that names them | **Stays, with the name** and the church's note, without their record number | It protects the child (the owner, 24 Dec 2026). Children's ministry removes it when it is no longer needed |
-| Earlier versions of their record (Version history) | Deleted, the one made by the deletion itself too | |
+| Earlier versions of their record (Version history) | Deleted, and the deletion makes none | |
+| Earlier versions of other records that carry their name (groups, leadership groups, serving groups, teams, events, Midweek Group links) and of the household that is deleted | Deleted; the deletion makes none. Versions without their name stay | A version can't be read or put back with their name in it |
+| Messages they sent | Stay, as from "Deleted person"; a subject that holds their name has those words there instead. What the message says stays | They went to other people too |
 | Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" and the Council's list of certificates still to give too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders (also since when they led) | They are taken out, with their name; the group goes on | The group belongs to the others |
 | A household nobody else is or was in | Deleted | It carries their surname |
 | Rosters: places from today on; what they were to lead in a coming service's plan | Deleted; the plan's item stays, with nobody named. "I've practised it" goes from past places too | |
@@ -790,9 +794,12 @@ nobody connects a Google account, and what is in the meeting or the document sta
 
 - **Who recorded something keeps their name there:** where the person, as staff, recorded a consent, decided leave or wrote a pastoral or office note about someone else,
   that record keeps their name as who did it, as the audit log does; it goes when that record goes.
-- **Not removed yet, known and on the list:** (1) *messages* – those they sent keep their name, and a message only to them names them as the one it went to: the database
-  lets nobody change a message once sent (an Administrator or Pastor can delete one); (2) *earlier versions of groups, households and events* that had their name in
-  them – Administrators and Pastors only, gone after 90 days; (3) *the communion round's list* (name and address), *"Someone is unwell" reports* that
+- **The name on messages:** the database lets nobody change a message once sent, with one exception: an Administrator's app may put "Deleted person" where the sender's name
+  stood (the name box, and the same words in the subject), and only when the sender's own record says it was deleted. It can't change what a message says, who sent it or who it
+  went to. The app asks for the messages that person sent, never for everyone's.
+- **Not removed yet, known and on the list:** (1) *what a message says* – words that name them, in their own or someone else's message, and a message only to them, which names
+  them as the one it went to: an Administrator or Pastor can delete one; (2) *a change they made themselves* to another record: its version says who made it, for at most 90 days,
+  to Administrators and Pastors only; (3) *the communion round's list* (name and address), *"Someone is unwell" reports* that
   name them, and, for a pastoral visitor, their own monthly returns (without the name); (4) a part of the app that is switched off (Community board, Marketplace, Events, Midweek Groups): its records
   aren't on the Administrator's device, so switch it on first, or switch it on and run the deletion again; the window names such parts.
 - **Outside Church & Trellis's reach:** the sign-in account in Firebase (Authentication → Users: an email address and a Google name) – an Administrator deletes it there;

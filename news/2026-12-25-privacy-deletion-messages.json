@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-25",
+  "who": ["admin"],
+  "app": "privacy",
+  "btn": ["Privacy", "Delete their information", "Deleted person", "Version history"],
+  "text": {
+    "en": "After <b>Delete their information</b> (under <b>Privacy</b>), messages the person sent come from <b>Deleted person</b>, and their name goes from <b>Version history</b> too.",
+    "af": "Ná <b>Skrap hul inligting</b> (onder <b>Privaatheid</b>) kom boodskappe wat die persoon gestuur het van <b>Geskrapte persoon</b>, en hul naam verdwyn ook uit <b>Weergawegeskiedenis</b>.",
+    "zu": "Ngemva kokuthi <b>Susa imininingwane yabo</b> (ngaphansi kokuthi <b>Ubumfihlo</b>), imilayezo umuntu ayithumelile ivela ku-<b>Umuntu osusiwe</b>, negama labo liyasuka naku-<b>Umlando wezinguqulo</b>.",
+    "xh": "Emva ko-<b>Cima ulwazi lwabo</b> (phantsi ko-<b>Ubumfihlo</b>), imiyalezo umntu ayithumeleyo ivela ku-<b>Umntu ocinyiweyo</b>, negama labo liyasuka naku-<b>Imbali yeenguqulelo</b>.",
+    "st": "Ka mor’a <b>Hlakola tlhahisoleseding ya bona</b> (tlasa <b>Lekunutu</b>), melaetsa eo motho a e rometseng e tswa ho <b>Motho ya hlakotsweng</b>, mme lebitso la bona le a tloha le ho <b>Nalane ea liphetolo</b>."
+  }
+}

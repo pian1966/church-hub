@@ -399,8 +399,8 @@ module.exports = async function (ctx) {
   check(await openSongs(s) === false && await titles(s) === all3 && await cost(s) === 0, 'without a connection: the songs opened before, and no reads');
   await again(s); await openSongs(s);
   const refusal = (s, fn, a) => s.page.evaluate(([f, a]) => (new Function('a', 'return ' + f))(a).then(() => 'saved', e => e.code), [fn, a]);
-  const sent = (await s.page.evaluate(() => window.__fake.writes)).filter(w => /songs\//.test(w.join())).length;
-  check(await refusal(s, 'Store.songSave({ t: "Mine" })') === 'not-yours' && await refusal(s, 'Store.songRemove("a1")') === 'not-yours' && !(await s.denied()).length && sent === 0, 'a member is refused before the database is asked');
+  const wrote = (await s.page.evaluate(() => window.__fake.writes)).filter(w => /songs\//.test(w.join())).length;
+  check(await refusal(s, 'Store.songSave({ t: "Mine" })') === 'not-yours' && await refusal(s, 'Store.songRemove("a1")') === 'not-yours' && !(await s.denied()).length && wrote === 0, 'a member is refused before the database is asked');
   await s.page.evaluate(() => Store.put('songs', { id: 'p0009', s: {} })); check(!(await s.docsNow())['songs/p0009'] && !(await s.page.evaluate(() => Store.list('songs').length)), 'nor is there a way round it');
   await s.page.evaluate(() => { Store.live.signOut(); }); await s.page.waitForSelector('.signin-card h1');
   check(!(await mark(s)) && !(await s.page.evaluate(() => Store.songs().length)) && await s.page.evaluate(() => window.__fake.wiped) > 0, 'signing out: the songs go with the device’s copy');

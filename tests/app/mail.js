@@ -272,6 +272,102 @@ module.exports = async function (ctx) {
   check(sends(await s.docsNow()).length === sends(many).length, 'and nothing is sent by itself');
   await finish(s);
 
+  /* ---------- This week's notices, Follow up a message, and past notices under Archives ---------- */
+  const APP = 'Weekly Church Notices (in Church & Trellis)', MAIL = 'Weekly Church Notices (via Email)';
+  const chose = (d, id, person, purpose) => { d['consents/' + id] = { personId: person, purpose, given: true, date: today, method: 'form' }; };
+  const who = email => Object.entries(seedDocs()).find(([k, v]) => k.startsWith('people/') && v.email === email)[0].split('/')[1];
+  const tim = who(MEMBER), jason = who(ATTENDER), grace = who(KIDS);
+  const weeklyChurch = () => {
+    const d = church();
+    d['people/p02'].email = 'made.up.two@example.com'; consent(d, 'cwtwo', 'p02');   // agreed to email: the one a follow-up reaches
+    Object.keys(d).filter(k => k.startsWith('consents/') && d[k].personId === grace && d[k].purpose === 'Email').forEach(k => delete d[k]);
+    chose(d, 'cwmail', 'p02', MAIL); chose(d, 'cwmail2', jason, MAIL);
+    chose(d, 'cwapp', tim, APP); chose(d, 'cwapp2', jason, APP);
+    d['people/' + jason].appRole = d['people/' + jason].appRole || 'member';
+    d['messages/mfollow'] = { kind: 'staff', groupId: '', audience: 'Staff', title: 'Made-up reminder', body: 'Please look.', fromId: 'p01', fromName: 'Linda Pillay', to: ['p01', 'p02', tim, grace], deliveredBy: ['p01'], readBy: ['p01', tim], createdAt: now };
+    d['messages/mold'] = Object.assign({}, d['messages/mfollow'], { title: 'Made-up, long ago', createdAt: '2026-01-05T08:00:00.000Z' });
+    return d;
+  };
+  // switched off: the new choice is not offered and saved notices are not shown
+  const offWeek = weeklyChurch();
+  offWeek['settings/church'].notices = [{ date: today, title: 'Made-up notices', text: 'Hello' }];
+  s = await open(OFFICE, offWeek);
+  await s.go('people/p/p02'); let t2 = await main(s);
+  await s.go('library/archives'); const offCard = await count(s, '.ar-notices');
+  check(!t2.includes(APP) && t2.includes('Would like to receive') && !offCard, 'email not switched on: the choice of notices as a Message is not offered, and Archives shows none');
+  await finish(s);
+
+  s = await open(OFFICE, weeklyChurch());
+  await s.page.waitForFunction(() => !!window.__fake.docs['mailRoll/all'], null, { timeout: 20000 });
+  await switchOn(s); await s.page.setViewportSize(PHONE);
+  await s.go('people/p/p02');
+  check((await main(s)).includes(APP), 'switched on: “Would like to receive” offers the weekly notices as a Message too');
+  await goMail(s, 'notices');
+  check(/2 get them by email, 2 as a Message/.test(await main(s)) && await count(s, '.em-item textarea') === 3, 'This week’s notices: the template’s three headings, and how many get them each way: ' + await s.page.textContent('#em-count'));
+  await tap(s, '[data-act="people:mailweek"]');
+  check(/Write something under at least one heading/.test(await main(s)) && !await count(s, '#modal [data-act="people:mailweekgo"]'), 'nothing written: not sent');
+  await s.page.fill('#em-item0', 'A made-up braai on Saturday'); await s.page.fill('#em-item2', 'A made-up fête');
+  await tap(s, '[data-act="people:mailweekpreview"]');
+  t2 = await s.page.textContent('#modal .dlg-body');
+  check(/A made-up braai/.test(t2) && /This week/.test(t2) && !/For prayer/.test(t2) && /weekly notices of Christ Church Howick by email/.test(t2), 'the preview: the headings with something under them, and the weekly last lines');
+  await tap(s, '#modal .dlg-foot [data-act="hub:close"]');
+  await tap(s, '[data-act="people:mailweek"]'); await s.page.waitForSelector('#modal [data-act="people:mailweekgo"]');
+  check(/2 get them by email, 2 as a Message/.test(await s.page.textContent('#modal .dlg-body')), 'the window says how many get each');
+  await tap(s, '#modal [data-act="people:mailweekgo"]');
+  await s.page.waitForFunction(() => location.hash === '#/people/mail/sent', null, { timeout: 15000 }); await s.settle();
+  docs = await s.docsNow(); key = sends(docs)[0]; rec = docs[key];
+  check(rec && rec.kind === 'weekly' && rec.status === 'waiting' && listed(docs, key).sort().join() === ['p02', jason].sort().join(), 'the email is of the weekly kind and goes only to those who chose email ' + (rec && listed(docs, key)));
+  const lines = Object.keys(docs).filter(k => k.startsWith(key + '/to/')).reduce((a, k) => a.concat(docs[k].list), []).reduce((a, x) => a.concat(x.k.split('~').map(k => k.split('.')[0])), []);
+  check(lines.length === 2 && lines.every(id => docs['consents/' + id].purpose === MAIL), 'its stop link is the weekly notices’ own line, so it stops those only');
+  const note = Object.entries(docs).filter(([k, v]) => k.startsWith('messages/') && /Weekly notices/.test(v.title || ''))[0];
+  check(note && note[1].kind === 'people' && note[1].to.slice().sort().join() === [tim, jason].sort().join() && /braai/.test(note[1].body) && !/##/.test(note[1].body), 'one Message, only to those who chose the app');
+  const saved = docs['settings/church'].notices;
+  check(saved.length === 1 && saved[0].date === today && /## This week/.test(saved[0].text) && saved[0].items.length === 2, 'and the notices are kept for Archives');
+  await goMail(s, 'notices');
+  check(await s.page.inputValue('#em-item0') === 'A made-up braai on Saturday' && /already sent today/.test(await main(s)), 'next time: last week’s words are there to keep or change');
+  await tap(s, '[data-act="people:mailclear"][data-i="0"]');
+  check(await s.page.inputValue('#em-item0') === '', 'Clear empties a heading');
+
+  // Follow up a message
+  await goMail(s, 'follow');
+  t2 = await main(s);
+  check(t2.includes('Made-up reminder') && !t2.includes('long ago') && /2 of 3 have not opened it/.test(t2), 'Follow up: my group messages of the last 14 days, with how many have not opened it');
+  await tap(s, '.em-card[data-id="mfollow"] [data-act="people:mailfollow"]'); await s.page.waitForSelector('#em-subject');
+  check(await s.page.inputValue('#em-subject') === 'Made-up reminder' && await s.page.inputValue('#em-text') === 'Please look.' && /2 people you chose/.test(await main(s)), 'Write opens with those people, the title and the words');
+  await send(s); docs = await s.docsNow();
+  key = sends(docs).filter(k => docs[k].subject === 'Made-up reminder')[0];
+  check(docs[key].kind === 'group' && !listed(docs, key).includes(tim) && !listed(docs, key).includes(grace) && listed(docs, key).join() === 'p02', 'it reaches only people who have not opened it and agreed to email ' + listed(docs, key));
+  const after = clone(docs);
+  await finish(s);
+
+  s = await open(ATTENDER, clone(after));
+  await switchOn(s); await s.page.setViewportSize(PHONE); await s.go('library/archives');
+  t2 = await main(s);
+  check(await count(s, '.ar-notices') === 1 && /A made-up braai on Saturday/.test(t2) && !/has not shared any documents/.test(t2), 'an attendee reads the past notices under Library → Archives');
+  for (const lang of ['en', 'xh', 'st']) {
+    await s.page.evaluate(l => { Store.pref('lang', l); I18n.set(l); Hub.render(); }, lang); await widen(s);
+    check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), lang + ': the notices fit a phone');
+  }
+  await finish(s);
+
+  s = await open(OFFICE, clone(after));
+  await switchOn(s); await s.page.setViewportSize(PHONE);
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
+    await s.page.evaluate(l => { Store.pref('lang', l); I18n.set(l); }, lang); await s.page.waitForFunction(l => I18n.get() === l, lang);
+    const bad = [];
+    for (const tab of ['notices', 'follow']) { await goMail(s, tab); await widen(s); const f = await fits(s); if (f) bad.push(tab + ': ' + f); }
+    await goMail(s, 'notices'); await s.page.fill('#em-item0', 'Made up'); await tap(s, '[data-act="people:mailweek"]'); await s.page.waitForSelector('#modal [data-act="people:mailweekgo"]'); await widen(s);
+    const f = await fits(s); if (f) bad.push('window: ' + f); await tap(s, '#modal .dlg-foot [data-act="hub:close"]');
+    check(!bad.length, lang + ': This week’s notices and Follow up fit a phone ' + bad.join('; '));
+  }
+  await finish(s);
+
+  s = await open(ROSTERS, clone(after));
+  await switchOn(s); await goMail(s);
+  const tabs = await s.page.textContent('.em-tabs'); await goMail(s, 'notices'); const n1 = await count(s, '.em-item, [data-act="people:mailweek"]'); await goMail(s, 'follow');
+  check(!/notices|Follow up/.test(tabs) && !n1 && !await count(s, '[data-act="people:mailfollow"]'), 'a Roster coordinator sees neither This week’s notices nor Follow up');
+  await finish(s);
+
   /* ---------- nobody else ---------- */
   for (const [email, who] of [[MEMBER, 'a member'], [KIDS, 'Children’s ministry'], [ATTENDER, 'an attendee']]) {
     const x = await open(email, clone(kept));

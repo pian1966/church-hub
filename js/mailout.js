@@ -522,7 +522,7 @@ var MailOut = (function () {
   /** The people a message in Messages went to who haven't opened it (ids; never its sender). */
   function notOpened(m) { return m ? M.readers(m).unread : []; }
 
-  return { PURPOSES: PURPOSES, LIST: LIST, WORDS: W, VOLUNTEER_KINDS: VOLUNTEER_KINDS, FILE_MAX: FILE_MAX, maySend: maySend, mayChoose: mayChoose, askOk: askOk, address: address,
+  return { plain: plain, PURPOSES: PURPOSES, LIST: LIST, WORDS: W, VOLUNTEER_KINDS: VOLUNTEER_KINDS, FILE_MAX: FILE_MAX, maySend: maySend, mayChoose: mayChoose, askOk: askOk, address: address,
     groups: groups, members: members, audience: audience, needKeys: needKeys, without: without, roll: roll, sameRoll: sameRoll, byRoll: byRoll, stillOn: stillOn, listDoc: listDoc, listPeople: listPeople, fileOk: fileOk, hers: hers, copy: copy,
     sendable: sendable, stopLink: stopLink, lastLines: lastLines,
     lists: lists, cap: cap, plan: plan, waiting: waiting, leftToday: leftToday, open: open, nextList: nextList, begun: begun, undone: undone, started: started, broken: broken, sentList: sentList, restList: restList, rests: rests, setAside: setAside,

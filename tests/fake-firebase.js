@@ -38,6 +38,9 @@
   /** What Pastors can do: Administrators always; Pastors with the tick on their access-list entry. */
   function may(c, x) { return is(c, ['admin']) || (is(c, ['pastor']) && c.can.indexOf(x) >= 0); }
   function rosterer(c) { return is(c, ['admin', 'rosters']) || may(c, 'rosters'); }
+  /** A send of someone on this sign-in who is of the church office (firestore.rules mailOut hers), and what the robot may note on a send. */
+  function mailHers(c, d) { return rosterer(c) && !!d && isMe(c, d.by); }
+  var MAIL_ROBOT = ['sent', 'fail', 'days', 'status', 'cur', '_at'];
   /* Drafts and team leaders (firestore.rules, "rosters": the same names there) */
   function rosterSwitch(x) { return (docs['rosterConfig/main'] || {})[x] === true; }
   function draftsOn() { return rosterSwitch('draftsOn'); }
@@ -1036,11 +1039,16 @@
         return ok && (may(c, 'idnumbers') || (op === 'create' && mine(c, id)));   // applying to become a Church Partner: their own, once
       } },
     families: { read: function (c) { return is(c, STAFF); }, write: function (c) { return is(c, ['admin', 'pastor']); } },
-    consents: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (!!d && mine(c, d.personId)) || (is(c, ['kids']) && !!d && KIDS_CONSENTS.indexOf(d.purpose) >= 0); },
+    // A Roster coordinator opens one Email line whose number they know (the look before sending), never a list of them; whoever holds a line's own
+    // key marks it withdrawn, once, signed in or not (the link at the end of a group email)
+    consents: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (!!d && mine(c, d.personId)) || (is(c, ['kids']) && !!d && KIDS_CONSENTS.indexOf(d.purpose) >= 0) || (rosterer(c) && !!d && d.purpose === 'Email'); },
+      list: function (c, f) { return is(c, ['admin', 'pastor']) || pcAsks(f, 'personId', '==', function (v) { return mine(c, v); }) || (is(c, ['kids']) && pcAsks(f, 'purpose', '==', function (v) { return KIDS_CONSENTS.indexOf(v) >= 0; })); },
       write: function (c, op, id, b, a) {
         if (op === 'delete') return may(c, 'people');
         if (is(c, ['admin', 'pastor'])) return true;
-        return op === 'create' ? mine(c, a.personId) && a.method === 'Changed in the app' : mine(c, b.personId) && onlyChanges(b, a, ['withdrawnAt', 'updatedAt']);
+        if (op === 'create') return mine(c, a.personId) && a.method === 'Changed in the app';
+        return (mine(c, b.personId) && onlyChanges(b, a, ['withdrawnAt', 'updatedAt'])) || (typeof b.k === 'string' && a.stopKey === b.k && b.k.length > 20 && (b.withdrawnAt === undefined || b.withdrawnAt === '')
+          && onlyChanges(b, a, ['withdrawnAt', 'stopKey']) && /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(a.withdrawnAt));
       } },
     services: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a) {
@@ -1372,6 +1380,25 @@
       } },
     msgGroups: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && !!d && meIn(c, (d.memberIds || []))); },
       write: function (c) { return is(c, ['admin', 'pastor']); } },
+    // Email to a group (firestore.rules mailOut, mailRoll; js/mailout.js)
+    mailOut: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || c.robot || mailHers(c, d); },
+      list: function (c, f) { return is(c, ['admin', 'pastor']) || c.robot || (rosterer(c) && pcAsks(f, 'by', '==', function (v) { return isMe(c, v); })); },
+      write: function (c, op, id, b, a) {
+        if (is(c, ['admin', 'pastor'])) return true;
+        if (op === 'delete') return c.robot;
+        if (op === 'create') return id === 'day' ? c.robot : mailHers(c, a) && a.rc === true && a.status === 'asked';
+        return (c.robot && onlyChanges(b, a, MAIL_ROBOT)) || (mailHers(c, b) && onlyChanges(b, a, ['status', '_at']) && ['waiting', 'stopped'].indexOf(a.status) >= 0);
+      } },
+    'mailOut/to': { read: function (c) { return is(c, ['admin', 'pastor']) || c.robot; },
+      write: function (c, op, n, b, a, id) {
+        if (is(c, ['admin', 'pastor'])) return true;
+        if (op === 'delete') return c.robot;
+        if (op === 'update') return c.robot && onlyChanges(b, a, MAIL_ROBOT);
+        var e = docs['mailRoll/all'].e; return mailHers(c, docs['mailOut/' + id]) && Array.isArray(a.e) && a.e.every(function (x) { return e.indexOf(x) >= 0; });   // no such list: refused
+      } },
+    'mailOut/file': { read: function (c) { return is(c, ['admin', 'pastor']) || c.robot; },
+      write: function (c, op, n, b, a) { return is(c, ['admin', 'pastor']) || (op === 'delete' ? c.robot : op === 'create' ? rosterer(c) : c.robot && onlyChanges(b, a, MAIL_ROBOT)); } },
+    mailRoll: { read: function (c) { return rosterer(c) || is(c, ['admin', 'pastor']); }, write: function (c) { return is(c, ['admin', 'pastor']); } },
     words: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (may(c, 'words') || checks(c, id)) && (op === 'delete' || (onlyKeys(a, ['words', 'updatedAt', 'createdAt', 'by']) && !!a.words && typeof a.words === 'object' && !Array.isArray(a.words))); } },
     wordIdeas: { read: function (c, id, d) { return may(c, 'words') || (!!d && (mine(c, d.personId) || checks(c, d.lang))); },
@@ -1721,7 +1748,8 @@
         if (refused) return rej(refused);
         F.writes.push(ops.map(function (o) { return (o.data ? '' : 'delete ') + o.path; }));   // each write (a batch, a transaction) as the records it touched
         if (F.afterApply) F.afterApply(ops);   // a test may change the database behind the app's back (e.g. a page that doesn't read back right)
-        res();
+        // a test: the write reached the database, but its answer didn't come back (F.loseAnswer(ops): true for that write)
+        if (F.loseAnswer && F.loseAnswer(ops)) rej(Object.assign(new Error('The connection went'), { code: 'unavailable' })); else res();
         listeners.forEach(function (l) { if (!l.off && !l.dead) deliver(l); });
       }, 0);
     });

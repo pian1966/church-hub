@@ -782,6 +782,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
 | Pastoral care about them | The entry, its timetable and small list record are deleted; a pastor's app removes the visits, notes and needs. **What a pastor holds for safeguarding stays** until a pastor releases it | Protecting others ("Pastoral care and visits") |
 | Visits they made to someone else | Stay without the name | The other person's care |
 | Archive documents that are about them or name them | Stay | The church's own records: decided by hand |
+| Emails to a group | Their address goes from every email that still waits, and from the list of who may be emailed. An email they sent themselves keeps their name, and one that could not reach them their record number, until it goes after 90 days | Who sent it; what the office must still put right ("Group email") |
 | The audit log | Stays | The record of who did what; it can't be edited |
 | The request itself | Stays without the name: the date, the kind, done | Proof that the church answered |
 | Someone else's record that points to them (a child's consent they gave, a spouse) and jobs in Settings (librarian, keeper…) | Stays without the name | It is about someone else; an Administrator chooses who has the job next |
@@ -827,7 +828,7 @@ Church & Trellis's privacy pages follow the church's country (Settings → Count
 This document describes POPIA; churches elsewhere should check the same points against their own law.
 
 ## Other POPIA points covered
-- **Direct marketing by email/SMS (s69):** only to people with consent for that channel; every message will include an opt-out (Phase 5).
+- **Direct marketing by email/SMS (s69):** only to people with consent for that channel. Every group email says who sent it and how to reach them, and ends with a link that stops the emails in one tap, without signing in ("Group email" below); reminders by SMS: "Roster reminders" below.
 - **Cross-border transfers (s72):** the church's data (Firestore) is stored in Johannesburg. **Sign-in accounts** (the email addresses of people given access, and their Google name) are kept by Firebase Authentication on Google's global servers – the privacy notice should say so. Any other overseas service (e.g. an SMS gateway) is also listed in the privacy notice.
 - **Recording consent for many people at once** (Advanced search → Change selected…, Administrators only): only for answers
   the church really has (e.g. a stack of connect cards). Each person gets their own consent record – the answer, today's date,
@@ -977,6 +978,41 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   a service. So nothing private belongs in a note; the box says so where it is typed, and so does Help.
 - **The notes in Messages** about a plan (that it is ready, what changed, "Have you practised …?") are worked out on the phone of the person who serves, from the
   roster and the service it already holds (`Notes.order`). Nothing is written, and nobody else hears that a reader was asked. They never repeat a note on an item.
+
+## Group email (Dec 2026; `js/mailout.js`, `js/store.js` "email to a group", `robot/mail-out.js`, `firestore.rules` mailOut, mailRoll and consents)
+Email from the church to a group of its people. (The records and rules are in place; nothing is sent until the page **Email a group** is built.)
+
+- **Purpose and basis.** Keeping in touch with people who asked for it. The basis is each person's own consent (s11(1)(a), s69): **Email**, or for the weekly
+  notices the choice "Weekly Church Notices (via Email)". It is checked again for every send, never once and for all.
+- **Who may send.** Administrators and Pastors to any group; Roster coordinators only to people who serve: everyone who serves, one department, one position or one team.
+- **What a Roster coordinator's app is told, so that it can work out who gets the email.** "Administrators' and Pastors' apps keep one list (`mailRoll/all`) of the
+  people who may be emailed: adults who agreed to Email, have not died or left, and have a working address. For each it holds the number of their line in the consent
+  register, that line's stop key, and their email address. It says nothing about anyone who is not on it, and never why. Roster coordinators' apps read it; they
+  already hold every person's name and email address. Members, Children's ministry and the robot cannot read it. It is made only at a church where someone has Roster
+  coordinator access without being an Administrator or a Pastor. Just before sending, a Roster coordinator's app also opens the Email line of each person it is about to
+  email, one at a time, to see that it has not been withdrawn; the database never gives it the list of lines, and no line for any other purpose." (The lawful ground is
+  the same consent, used by someone who acts for the church and under its authority, s20; kept to the least that does the job, s10.)
+- **What the database holds for a Roster coordinator's email.** Every address in it must be on that list, so it cannot reach anyone under 18, anyone who has not agreed, or
+  anyone outside the church. It does not hold that each person serves: that is their app's work. It is noticed in other ways: the church office's address gets a copy of every such
+  email before it goes, every Administrator and Pastor has it on their Sent list for 90 days, and it is in the audit log.
+- **Never to anyone under 18.** An Administrator or a Pastor may choose to write to their parents or guardians instead: those who may give consent for the child, and who agreed to
+  email themselves.
+- **The link that stops the emails.** Every email ends with one; an email that cannot carry it is not sent. The link holds the number of one line of the consent register and a random
+  key: no name and no address. The key is kept on that line, on the list above, and in a send while it waits. Who can read a key: Administrators and Pastors; a
+  Roster coordinator's app, for people on the list; the robot, while a send waits. A key can do one thing: withdraw that one agreement, once. It gives nothing to read, changes nothing
+  else and can never give consent; to get the emails again the person signs in, or tells the church office. The withdrawal is kept in the register with its date and the
+  note that it was by the link in an email (`stopKey`), and is in the audit log as "by the link in an email" once an Administrator's or a Pastor's app has seen it (`stopSeen`).
+- **When a withdrawal counts.** At once, for everything worked out afterwards. People whose consent is withdrawn, who died, left, were deleted or merged are also taken out of
+  emails that still wait, as soon as an Administrator's or a Pastor's app knows. An email already on its way may still arrive within two days, and the email says so.
+- **The stop page** keeps no record of who opened it.
+- **Who handles the addresses on the way.** The church's own Google account (Gmail), and GitHub, where the robot runs. Addresses are under a send only while it waits: each list of 25 is
+  deleted as it is sent, and the lists and the attachment of a send that is stopped are deleted (one that a Roster coordinator stopped: at the church office's next visit to the Email page). One exception: an email that Gmail would not accept is set aside, and its lists are
+  kept so that the church office can send it again to the people who were left – until it is sent again, or for 30 days (removed the next time an Administrator or a
+  Pastor opens the Email page; `MAIL_AWAY_KEEP` in `js/store.js`). People who withdraw, die, leave or are deleted meanwhile are taken out of those lists too. Its attachment is
+  deleted at that first visit. The rest of a send (its subject, text, group and numbers, and the record numbers of people it could not reach) is kept 90 days. The robot's public log shows counts only.
+- **Asked in any other way.** A request to stop that comes by a reply, or by a word to the office, is honoured the same day it is read: untick Email on the person's page.
+- When a church's last Roster coordinator loses that access, the list is deleted by the app that takes it away.
+- Not kept: versions of a send (Version history), or anything of it on a device after signing out.
 
 ## Rostering: drafts, decline reasons and leaders (0.138.2; `firestore.rules` "rosters", `js/roster.js`, `docs/ROSTERING-PLAN.md`)
 - **Drafts** (`assignments.state`, `rosterPeriods`): a roster being worked on is hidden from volunteers until it is published – by the database rules,

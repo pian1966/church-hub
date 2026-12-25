@@ -232,6 +232,26 @@ var Store = (function () {
       setTimeout(syncLifeList, 0); lifeAsksDrop(function (a) { return a.groupId !== id; });
     }
   }
+  /**
+   * Service plan (js/mod-order.js Save): only the plan's own boxes go onto the service – order (the items), orderLog, and orderOk when a plan that was
+   * sent is emptied; null takes a box away. So a time, a date or a cancellation someone else changed stays, and is never in the way, whether this
+   * device has heard of it or not. → Promise of true once the database has it; false when it could not be saved: then nothing here has changed
+   * either, and the page keeps the work.
+   */
+  function planSave(id, boxes, auditText) {
+    var cur = held('services', id), who = user && user.id; if (!cur || blocked('services')) return Promise.resolve(false);
+    var was = lastSaved('services', id, copy(cur)), put = { updatedAt: now() };
+    ['order', 'orderLog', 'orderOk'].forEach(function (k) { if (boxes[k] !== undefined) put[k] = copy(boxes[k]); });
+    var onto = function (rec) { rec = copy(rec); Object.keys(put).forEach(function (k) { if (put[k] === null) delete rec[k]; else rec[k] = copy(put[k]); }); return rec; };
+    var done = function () {
+      if ((user && user.id) !== who) return true;   // signed out meanwhile: it is saved, and nothing more is to be done here
+      db.services = all('services').map(function (x) { return x.id === id ? onto(x) : x; });
+      versioned('services', was, onto(was)); remember('services', held('services', id));
+      if (auditText) audit(auditText, 'services/' + id);
+      save(); changed(); return true;
+    };
+    return LIVE ? Live.planSave(id, put).then(done, function (e) { console.warn('Service plan not saved', e && e.code); return false; }) : Promise.resolve(done());
+  }
   /* ---------- rosters: drafts, publishing and team leaders (docs/ROSTERING-PLAN.md; rules: js/roster.js, js/access.js, firestore.rules) ----------
    * A turn (assignments) is a draft or published; a month (rosterPeriods/{yyyy-mm}) is draft, ready or published, and published when
    * it has no record. Nothing can be a draft until an Administrator has prepared the existing rosters once (backfillAssignmentState):
@@ -280,7 +300,7 @@ var Store = (function () {
   function whoSet(a, brandNew, office) {
     if (!user || previewRole || !(office || Access.leadsTeam(get('teams', a.teamId), myIds()))) return;
     if (!brandNew) {
-      var was = lastSaved('assignments', a.id, get('assignments', a.id)), skip = ['id', 'teamId', 'periodId', 'state', 'cover', 'coverNames', 'declinedAt', 'updatedBy', 'createdAt', 'updatedAt'];
+      var was = lastSaved('assignments', a.id, get('assignments', a.id)), skip = ['id', 'teamId', 'periodId', 'state', 'cover', 'coverNames', 'declinedAt', 'practised', 'updatedBy', 'createdAt', 'updatedAt'];
       // The demo holds no "before" for a record changed in place: then only its answer changed
       var did = !was || was === a ? ['status'] : Object.keys(Object.assign({}, was, a)).filter(function (k) { return skip.indexOf(k) < 0 && !same(was[k], a[k]); });
       var answer = did.every(function (k) { return k === 'status' || k === 'personId'; }) && a.status !== 'pending' && myIds().indexOf(a.personId) >= 0;
@@ -2884,6 +2904,12 @@ var Store = (function () {
     /** Change only some fields of a document (for someone allowed to change only those, e.g. the Senior Pastor choosing librarians). */
 
     function patch(path, data) { lastWrite = Date.now(); return doc(path).update(clean(data)).catch(function (e) { err(e, 'save this'); }); }
+    /** A service's plan only (Store.planSave): refused, the promise says so and the page tells the person. */
+    function planSave(id, boxes) {
+      var path = 'services/' + id, set = {}; lastWrite = Date.now(); stats.writes++;
+      Object.keys(boxes).forEach(function (k) { set[k] = boxes[k] === null ? fvDel() : boxes[k]; });
+      return doc(path).update(stamped(path, set)).then(function () { delete local[path]; }, function (e) { if (overQuota(e)) quotaTell(); throw e; });
+    }
     function syncCouncilPreviewMembers(ids) {
       if (!session || previewRole || !is('admin', 'pastor')) return Promise.resolve();
       var councilIds = {};
@@ -6584,7 +6610,7 @@ var Store = (function () {
       signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
-      put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
+      put: put, planSave: planSave, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
@@ -7864,7 +7890,7 @@ var Store = (function () {
     careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, careFollowed: careFollowed, visitVoid: visitVoid, visitUnvoid: visitUnvoid,
     needSave: needSave, needDone: needDone, referSend: referSend, referHandle: referHandle, flagDone: flagDone, careReturnSave: careReturnSave, careTeamSave: careTeamSave,
     roundMake: roundMake, roundTick: roundTick, careMonthCounts: careMonthCounts, careMonthSave: careMonthSave, careCouncilSave: careCouncilSave, careRecount: careRecount, careRecountSave: careRecountSave, careRecountUndo: careRecountUndo, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, lifeList: lifeList, syncLifeList: syncLifeList, lifeAsk: lifeAsk, lifeAskWithdraw: lifeAskWithdraw, lifeAnswer: lifeAnswer, lifeAsks: lifeAsks, lifeTidy: lifeTidy, careConcernSave: careConcernSave,
-    careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
+    careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, planSave: planSave, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders
     reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, openDue: openDue, mayOpenEarly: mayOpenEarly, openEarly: openEarly, startDrafts: startDrafts, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,

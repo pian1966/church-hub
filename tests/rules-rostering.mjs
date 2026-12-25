@@ -377,6 +377,20 @@ export default async function (x) {
     await can(rosters.doc('assignments/rpr1').update({ practised: 'Luke 2:1-14' })); for (const id of ['rpr1', 'rpr2', 'rpr3']) await can(rosters.doc('assignments/' + id).delete());
   });
 
+  await t('service plan: “I’ve practised it” where a department’s leaders make the roster – they still change who serves on a ticked place, and tick their own', async () => {
+    const at = { serviceId: 'rjun', periodId: '2027-06', state: 'published', status: 'accepted' }, tick = 'Luke 2:1-14 ~p51';
+    await seed({ 'services/rjun': { date: '2027-06-06', time: '10:00', name: 'Morning' }, 'rosterPeriods/2027-06': { state: 'published', teams: {} },   // (leaders may change a published month: switched on above)
+      'assignments/rpl1': turn(Object.assign({ practised: tick }, at)), 'assignments/rpl2': turn(Object.assign({}, at, { personId: 'p50', updatedBy: 'p05' })), 'assignments/rpl3': turn(Object.assign({ practised: tick }, at)) });
+    const other = turn(Object.assign({}, at, { practised: tick, personId: 'p54', status: 'pending', updatedBy: 'p50', updatedAt: 'x' }));
+    await cannot(lead2.doc('assignments/rpl1').set(Object.assign({}, other, { updatedBy: 'p52' }))); await cannot(vol.doc('assignments/rpl1').set(Object.assign({}, other, { updatedBy: 'p51' })));
+    await cannot(lead.doc('assignments/rpl1').set(Object.assign({}, other, { note: 'x' })));          // no other new box
+    await can(lead.doc('assignments/rpl1').set(other));                                              // the whole record, as the app sends it, the old tick still on it
+    await can(vol.doc('assignments/rpl3').update({ practised: 'Psalm 96 ~p51', updatedAt: 'x' }));     // the reader's own tick there
+    await can(lead.doc('assignments/rpl2').update({ practised: 'Luke 2:1-14 ~p50', updatedAt: 'x' }));   // the leader's own reading, put there by the office
+    await cannot(lead.doc('assignments/rpl3').update({ practised: 'Luke 2:1-14 ~p51', updatedAt: 'x' }));   // never for someone else
+    await can(rosters.doc('assignments/rpl1').delete()); await can(rosters.doc('assignments/rpl2').delete()); await can(rosters.doc('assignments/rpl3').delete());
+  });
+
   await t('rosters: “Let the people serving know” – a Pastor or the secretary tells only people on a published turn, and only what is true', async () => {
     const secretary = user('secretary@example.com'), helper = user('helper@example.com'), carer = user('carer@example.com'), desk = user('desk@example.com');
     const on = (o) => turn(Object.assign({ serviceId: 'roff', state: 'published', personId: 'p54', periodId: '2027-05' }, o));

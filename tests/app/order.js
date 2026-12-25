@@ -263,6 +263,30 @@ module.exports = async function (ctx) {
   await act(s, 'save'); await s.page.waitForSelector('[data-act="order:tell"]'); await act(s, 'tell'); await s.settle();
   x = await svc(s);
   check(x.order.some(i => i.key === 'E') && x.orderLog[0].by === 'p17' && x.orderOk.by === 'p02' && x.date === before.date && x.time === before.time && x.pattern === before.pattern, 'after sending, her change goes out as a change; the green light, date and time are as they were');
+  // Somebody moves the service to another time and this phone hasn't heard of it: her plan is saved all the same, and the new time stays
+  const quietly = (o) => s.page.evaluate(([k, o]) => { const F = window.__fake; F.docs[k] = Object.assign({}, F.docs[k], o); }, ['services/' + ID, o]);
+  await quietly({ time: '16:30', specialNote: 'made up' });
+  await edit(s, 'Amazing Grace'); await s.page.fill('#od-key', 'F'); await done(s); await act(s, 'save'); await act(s, 'quiet'); await s.settle();
+  x = await svc(s);
+  check(x.order.some(i => i.key === 'F') && x.time === '16:30' && x.specialNote === 'made up' && !(await s.page.$('[data-act="order:save"]')), 'a planner’s Save writes the plan only: a change to the service that this phone has not heard of stays, and is not in the way');
+  // Refused all the same (she is no planner any more, and this phone hasn't heard): her work stays on the page, which says so
+  await s.page.evaluate(() => { window.__fake.docs['settings/church'].keepers.order = []; });
+  await edit(s, 'Amazing Grace'); await s.page.fill('#od-key', 'Bb'); await done(s); await act(s, 'save'); await act(s, 'quiet'); await s.settle();
+  await s.page.waitForSelector('.od-failed');
+  check(/This plan was not saved/.test(await s.page.textContent('.od-failed')) && /Key: Bb/.test(await row(s, 'Amazing Grace').textContent()) && !!(await s.page.$('[data-act="order:save"]:not([disabled])')) && (await svc(s)).order.some(i => i.key === 'F'),
+    'a refused Save: nothing is saved, the unsaved plan stays on the page and the page says so');
+  await s.page.evaluate(() => { const F = window.__fake; F.docs['settings/church'].keepers.order = ['p17']; F.denied.length = 0; });
+  await act(s, 'save'); await act(s, 'quiet'); await s.settle();
+  check(!(await s.page.$('.od-failed')) && !(await s.page.$('[data-act="order:save"]')) && (await svc(s)).order.some(i => i.key === 'Bb'), '…and Save again saves it');
+  // The connection hangs: the button says so, and what she changes meanwhile is kept
+  await s.page.evaluate(id => { window.__fake.slowWrite = new RegExp('services/' + id); }, ID);
+  await edit(s, 'Amazing Grace'); await s.page.fill('#od-key', 'C'); await done(s); await act(s, 'save'); await act(s, 'quiet');
+  await s.page.waitForSelector('[data-act="order:save"][disabled]');
+  await edit(s, 'Amazing Grace'); await s.page.fill('#od-key', 'D'); await done(s);
+  await s.page.evaluate(() => window.__fake.letWrite()); await s.settle();
+  check((await svc(s)).order.some(i => i.key === 'C') && /Key: D/.test(await row(s, 'Amazing Grace').textContent()) && !!(await s.page.$('[data-act="order:save"]:not([disabled])')), 'what is changed while a Save is on its way stays, to be saved next');
+  await act(s, 'save'); await act(s, 'quiet'); await s.settle(); x = await svc(s);
+  check(x.order.some(i => i.key === 'D'), '…and is');
   while (await s.page.$('[data-act="order:drop"]')) await s.page.click('[data-act="order:drop"]');
   await act(s, 'save'); await s.page.waitForSelector('#modal .dlg-foot');
   check(/Only the pastors and the church office can empty a plan/.test(await s.page.textContent('#modal')) && (await svc(s)).order.length === x.order.length, 'she can’t empty a plan that was sent, and is told so');
@@ -324,13 +348,21 @@ module.exports = async function (ctx) {
   await s.page.click('#od-lead [data-v="pos"]'); await s.page.fill('#od-ref', 'Luke 2:1-20'); await done(s);
   check(!(await s.page.$('.od-done')), 'a changed passage is not ticked');
   await finish(s);
-  // His place is taken over, or his department is rostered by its leaders: no tick that isn't true, and none the database would trip over
+  // His place is taken over: no tick that isn't true
   const over = JSON.parse(JSON.stringify(ticked)); over['assignments/kRead'].personId = 'p20';
   s = await session('thandi.mokoena@example.com', over);
   await s.go('order/' + ID); await s.page.waitForSelector('.od-item'); check(!(await s.page.$('.od-done')), 'someone who takes the reading over starts without a tick');
   await finish(s);
   const led = JSON.parse(JSON.stringify(reads)); Object.assign(led['teams/word'], { rosteredBy: 'leaders', leaderIds: ['p20'] });
+  // His department makes its own roster: he ticks as anywhere else, and so does its leader on a reading the office gave them
+  s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(led)));
+  await s.go('order/' + ID); await s.page.waitForSelector(TICK); await s.page.click(TICK); await s.settle();
+  check((await s.docsNow())['assignments/kRead'].practised === 'Luke 2:1-14 ~p14', 'a department its leaders roster: he ticks his reading there too');
+  await finish(s);
+  led['teams/word'].leaderIds = ['p14']; led['rosterConfig/leaders'] = { by: { word: 'p14' } }; led['teamPools/word'] = { ids: ['p14'], people: [], groups: [] }; Object.assign(led['assignments/kRead'], { teamId: 'word', updatedBy: 'p01' });
   s = await session('tim.jacobs@example.com', led);
-  await s.go('order/' + ID); await s.page.waitForSelector('.od-item.mine'); check(!(await s.page.$(TICK)), 'no tick yet in a department its leaders roster');
+  await s.go('order/' + ID); await s.page.waitForSelector(TICK); await s.page.click(TICK); await s.settle();
+  turn = (await s.docsNow())['assignments/kRead'];
+  check(turn.practised === 'Luke 2:1-14 ~p14' && turn.updatedBy === 'p01', '…and a department’s leader their own, which leaves who made the roster as it was');
   await finish(s);
 };

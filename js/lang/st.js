@@ -7400,6 +7400,8 @@ I18n.add('st', {
     "Starts from the built-in plan.": "Ho qalwa ho moralo o kentsweng kahare.",   // needs a fluent speaker
     "Nothing is saved yet.": "Ha ho eso bolokwe letho.",   // needs a fluent speaker
     "You have changes that are not saved.": "O na le diphetoho tse sa bolokwang.",   // needs a fluent speaker
+    "This plan was not saved.": "Moralo ona ha o a bolokwa.",   // needs a fluent speaker
+    "Your changes are still here: try again.": "Diphetoho tsa hao di ntse di le mona: leka hape.",   // needs a fluent speaker
     "Sent to the people serving on {date}.": "O rometswe ho ba sebeletsang ka {date}.",   // needs a fluent speaker
     "A draft: only the planners see it.": "Taolo: ke bareri feela ba e bonang.",   // needs a fluent speaker
     "Nothing in this plan yet.": "Ha ho letho moralong ona hajwale.",   // needs a fluent speaker

@@ -243,7 +243,7 @@ console.log('The plan of a service (Service plan)');
   const two = items.concat([{ id: 'i4', k: 'reading', t: '', m: 5, pos: 'read', ref: 'Psalm 96' }]);
   ok(ask({ services: [svc({ order: two })] })[0].body === 'Have you practised Luke 2:1-14, Psalm 96?' && ask({ services: [svc({ order: two })], turns: [reader({ practised: 'Luke 2:1-14 ~p1' })] })[0].body === 'Have you practised Psalm 96?', 'two readings: one question, about what is not ticked');
   ok(!ask({ turns: [reader({ status: 'pending' })] }).length && !ask({ turns: [reader({ positionId: 'door' })] }).length, 'not before they said yes (no button yet), nor for someone who doesn’t read');
-  ok(!ask({ teams: [{ id: 'word', rosteredBy: 'leaders' }] }).length && !ask({ leads: () => true }).length, 'nobody without the button is asked: a department whose leaders make its roster, and its own leader');
+  ok(ask({ teams: [{ id: 'word', rosteredBy: 'leaders' }] }).length === 1 && ask({ leads: () => true }).length === 1, 'also asked in a department whose leaders make its roster, and its own leader');
   ok(!ask({ services: [svc({ cancelled: true })] }).length && !ask({ services: [svc({ orderOk: null })] }).length && !ask({ turns: [reader({ status: 'declined' })] }).length, 'a cancelled service, a draft, someone who said no: not asked');
   ok(!ask({ remind: false }).length && N.order(d({ remind: false }), FRI).length === 1, 'reminders switched off: not asked, but still told that the plan is ready');
   const off = { over: null, leaveCheck: null, ended: null };

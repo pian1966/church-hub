@@ -353,6 +353,10 @@ export default async function (x) {
     await cannot(write(reader, [['paths', 'libraryStats/ratings', [fp('b', 'bk1'), { s: 4, c: 1 }, 'last', 'fix~bk1']]]));   // the time left as it was: not this write's
     await can(fix(att, 'bk1', 0, 0)); await same('bk1', '0,0'); await same('bk2', '14,4');
     await can(fix(lib, 'bkNew', 4, 1)); await same('bkNew', '4,1');                                                  // an item with no score yet
+    // `last` is at most 100 characters (the app's own are about 35), and so is the item's name, which is part of it
+    const named = (who, bid) => write(reader, [['paths', 'libraryStats/ratings', [fp('b', bid), { s: 4, c: 1 }, 'last', who + '~' + bid, 'at', at()]]]);
+    await cannot(named('p70', 'k'.repeat(97))); await cannot(named('p'.repeat(97), 'bk1')); await can(named('p'.repeat(96), 'bk1'));   // 101, 101 and 100
+    await cannot(named('p70', 'k'.repeat(1000))); await same('bk1', '4,1'); await can(fix(reader, 'bkNew', 4, 1));   // …and an ordinary save goes on
     const got = await peek('libraryStats/ratings');
     if (got.last !== 'fix~bkNew' || Object.keys(got).sort().join() !== 'at,b,last') throw new Error('the record holds ' + JSON.stringify(got));
   });

@@ -12,6 +12,7 @@
  *   6. oldest note first: nudges each person who has a device, wants this kind (messages, or pastoral care: Push.kindOf) and whose app was not already
  *      open when the message came (Push.skipped). One nudge for each person in a run, however many messages. Then deletes the note, at once: after
  *      sending, never before. A run that breaks off between the two nudges that one note's people again: a second fixed sentence, never a lost one.
+ *      (Before the first nudge it writes a line in robotStatus/push: a database that takes no writes stops the run there.)
  *      A note stays for the next run only when nobody at all got its nudge and a notification service was busy;
  *   7. takes devices that no longer accept off their owner's record, and writes counts to robotStatus/push.
  * Runs never overlap (the workflow's concurrency group), so two that follow closely find the notes already gone.
@@ -97,6 +98,8 @@ async function main() {
     const phones = {}, told = {}, deliver = PushSend.sender(key, now), people = (n) => Array.from(new Set(Array.isArray(n.to) ? n.to : [])).filter(x => typeof x === 'string' && x);
     (await byIds('pushTo', [].concat(...fresh.map(people)), true)).forEach(d => { phones[d.id] = d; d.dead = PushSend.devices(d, now).drop; });   // not confirmed for 12 months: off, without a word
     c.kept = fresh.length;
+    // Before the first nudge: does the database take a write at all? If not, no note could be deleted either, and its people would be nudged again and again
+    if (Object.keys(phones).length) await commit([setFields('robotStatus/push', { state: 'sending' })]);
     for (const n of fresh) {
       if (Date.now() - started > MINUTES * 6e4) break;   // the rest waits for the next run
       const kind = Push.kindOf(n.id), from = seenFrom(n), hows = [], go = [];

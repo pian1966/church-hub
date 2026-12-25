@@ -216,11 +216,11 @@ jobs:
       matrix:
         include:
           - { name: A, parts: 'rostering,imports,leave-more,ask,health' }
-          - { name: B, parts: 'visits-screens,conflicts,community,history,place,changes' }
+          - { name: B, parts: 'conflicts,community,history,place,changes' }
           - { name: C, parts: 'records,partners,signin,serving,celebrate,currency-symbol,stop,mail' }
           - { name: D, parts: 'biolock,life,manual,offline,languages,profile-card-headers,getting-started' }
           - { name: E, parts: 'roles,care,conflicts-screens,usage,dates,menu-search,wallet-tooltips,privacy' }
-          - { name: F, parts: 'library-pages,people,visits,pastors,events,leave-settings-look,reading' }
+          - { name: F, parts: 'library-pages,people,visits,pastors,events,leave-settings-look,reading,visits-screens' }
           - { name: G, parts: 'support,people-details,petty,household,names,welcome,prayer,together,mail-store' }
           - { name: H, parts: 'teams,admin,messages,elvanto-leave,help,photo-adjust,order,songs,stand' }
     steps:

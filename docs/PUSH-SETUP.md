@@ -99,8 +99,10 @@ The free plan allows 50,000 reads a day. Counted with a made-up church of 500 pe
 | Roster reminders | every hour, 24 times a day | about 125 | about 770 (about 750 without notifications) |
 | **Both together** | | **about 200** | **about 1,000 – 2% of the free plan** |
 
-A message to 300 people, 120 of them with a phone, costs about 125 reads. The reminder robot would cost TENREADS reads a day if it ran every 10 minutes as well, and nobody would get a reminder that matters any
-sooner: that is why the timer starts it once an hour.
+A message to 300 people, 120 of them with a phone, costs about 125 reads. The reminder robot would cost about 2,700 reads a day if it ran every 10 minutes as well (8,500 on a Saturday before an early service), and
+hardly anyone would hear anything sooner: that is why the timer starts it once an hour.
+Two smaller things come on top: Google may count one more read for each question a robot asks (it looks up the robot's own permission), about 360 a day for both; and the pastoral care reminders, a second step
+of the hourly robot, read 1 record each time while they are off and about 3 while they are on.
 
 ## How to stop it
 - **For everyone:** switch it off in **Settings → Reminders**. Reminders go by email at their own time again. Or delete the secret `PUSH_KEY`: the same happens.

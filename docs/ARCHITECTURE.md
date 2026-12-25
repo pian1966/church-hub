@@ -1274,7 +1274,7 @@ administration: it makes sure every church is prayed for.
   `Coffee.reviewDue` says what is asked, `Store.cardReview` / `cardReviewSave` read and keep the answers with the card they belong to
   (`settings/prayerCards.cards[day].review`), `Store.cardReviewAsked` says who is asked. The history isn't on any phone, so `Store.reviewLook` reads it:
   one read a day at most, only on phones of people who may change the card, none once the round is done.
-- *Sharing an answer with the churches that prayed for it* (Dec 2026, step `prayer-cards-thanks-data`; the data only, no screens yet; off until
+- *Sharing an answer with the churches that prayed for it* (Dec 2026, steps `prayer-cards-thanks-data` and `prayer-cards-thanks-screens`; off until
   `Coffee.THANKS_LIVE` and `Coffee.CIRCLE_LIVE` are both true). The tick is `review.points[i].share`; the registered account's `Store.thanksSend` puts it in the
   office as `thanks/{projectId}_{card day}_{i}`; the owner checks it; on the first run of a week the office robot gives it to the churches whose
   weekly record (`rounds/{projectId}.log`: which card, of which date, hidden or not) shows they were given that request (`office/circle-rules.js` `thanks`), inside

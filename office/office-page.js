@@ -279,7 +279,10 @@
     });
   }
   function removeEntry(x) {
-    return ifSameEntry(x, function (tx) { KEPT.forEach(function (p) { tx.delete(db.doc(p + x.id)); }); }).then(function () { return null; });
+    // Still the one on the screen? Then its answers go first (deleteAnswers says why), and after them everything else
+    return ifSameEntry(x, function () {}).then(function () { return deleteAnswers(x.id); })
+      .then(function () { return ifSameEntry(x, function (tx) { KEPT.forEach(function (p) { tx.delete(db.doc(p + x.id)); }); }); })
+      .then(function () { loadThanks(); return null; });
   }
 
   function find(text) {
@@ -389,9 +392,11 @@
   function removeButton(id) {
     return twice('Remove this church’s card', 'Click again to remove its card, approval and what it was told', 'btn', function (b) {
       b.disabled = true; cardsSay('');
-      var batch = db.batch();
-      ['cards/', 'approved/', 'cardChecks/'].forEach(function (p) { batch.delete(db.doc(p + id)); });
-      batch.commit().then(loadCards, function () { b.disabled = false; cardsSay('That could not be removed. Please try again.'); });
+      deleteAnswers(id).then(function () {
+        var batch = db.batch();
+        ['cards/', 'approved/', 'cardChecks/'].forEach(function (p) { batch.delete(db.doc(p + id)); });
+        return batch.commit();
+      }).then(function () { loadThanks(); return loadCards(); }, function () { b.disabled = false; cardsSay('That could not be removed. Please try again.'); });
     });
   }
   /** Every church with a card, read only when the fold is opened: where a checked card is removed when a church asks. */
@@ -405,6 +410,113 @@
       if (!list.length) box.appendChild(el('p', 'muted', 'No church has sent a card yet.'));
       list.forEach(function (x) {
         var row = el('div', 'card-row'); row.appendChild(el('span', null, x.church ? x.church.name + ' · ' + x.church.country : x.id)); row.appendChild(removeButton(x.id)); box.appendChild(row);
+      });
+    }, function () { clear(box); box.appendChild(el('p', 'err', 'The list could not be loaded.')); });
+  }
+
+  /* ---------- Answers to check: answers to prayer a church wishes to share (docs/architecture/handover/prayer-cards-thanks-screens-sonnet.md) ----------
+   * Each waits here for the owner. What is on the screen is what goes out: the check reads thanks/{id} again inside a transaction and
+   * stops if the church has sent it again since. Everything from a church goes on the page as text. */
+  var ANSWER_CHANGED = 'This answer changed while you were looking. Look again.';
+  var FOUND = { email: 'an email address', phone: 'a phone number', link: 'a web link', handle: 'an @name', name: 'the church’s name' };
+  function thanksSay(text) { $('thanks-msg').textContent = text || ''; }
+  /** A church's answers. They go before its card does: left behind, the next account to hold the registration could read them. */
+  function deleteAnswers(pid) {
+    return db.collection('thanks').where('pid', '==', pid).get().then(function (q) {
+      var ids = []; q.forEach(function (d) { ids.push(d.id); });
+      if (!ids.length) return null;
+      var batch = db.batch(); ids.forEach(function (id) { batch.delete(db.doc('thanks/' + id)); });
+      return batch.commit();
+    });
+  }
+  /** The answer's record with its church, that church's card and the card going out now. */
+  function withChurch(list) {
+    return Promise.all(list.map(function (x) {
+      return Promise.all([docOf('churches/' + x.data.pid), docOf('cards/' + x.data.pid), docOf('approved/' + x.data.pid)])
+        .then(function (r) { x.church = r[0]; x.card = r[1]; x.approved = r[2]; return x; });
+    }));
+  }
+  function answersWhere(q) {
+    return q.get().then(function (got) { var list = []; got.forEach(function (d) { list.push({ id: d.id, data: d.data() }); }); return withChurch(list); });
+  }
+  function loadThanks() {
+    $('thanks').hidden = false; thanksSay('');
+    return answersWhere(db.collection('thanks').where('wait', '==', true)).then(function (list) {
+      var box = $('thanks-list'); clear(box);
+      if (!list.length) box.appendChild(el('p', 'muted', 'No answers to check.'));
+      list.forEach(function (x) { box.appendChild(answerBox(x)); });
+      if ($('thanks-all').open) loadCheckedAnswers();
+    }, function () { thanksSay('The answers could not be loaded. Please check your connection and reload the page.'); });
+  }
+  function hiddenChurch(x) { return !(x.card && x.card.card && x.card.card.discreet === false); }
+  /** What the church sent, as text: the same for an answer that waits and one already checked. */
+  function answerWords(box, x) {
+    var d = x.data, ch = x.church;
+    box.appendChild(el('h3', null, ch ? ch.name + ' · ' + ch.country : 'A church that is not registered'));
+    if (ch) box.appendChild(el('p', 'muted', 'Registered by ' + ch.ownerEmail + ' on ' + dayOf(ch.createdAt)));
+    if (hiddenChurch(x)) { var p = el('p'); p.appendChild(el('b', null, 'Hidden church')); box.appendChild(p); }
+    box.appendChild(el('p', null, d.point));
+    box.appendChild(el('p', 'muted', x.approved && x.approved.v === d.v ? 'on the card going out now' : 'from an earlier card'));
+    box.appendChild(el('p', null, d.state === 'part' ? 'Partly answered' : 'Answered'));
+    box.appendChild(el('p', null, d.thanks ? 'Thank-you line: ' + d.thanks : 'No thank-you line.'));
+  }
+  function answerBox(x) {
+    var box = el('div', 'card'), d = x.data, ch = x.church, yes = O.confirmed(ch);
+    answerWords(box, x);
+    var found = {}, names = hiddenChurch(x) && ch ? [ch.name] : [];
+    Coffee.screen(d.thanks, names).concat(Coffee.screen(d.point, [])).forEach(function (k) { found[k] = true; });
+    var bad = Object.keys(found);
+    if (bad.length) box.appendChild(el('p', 'warnline', 'Found in this answer: ' + bad.map(function (k) { return FOUND[k]; }).join(', ') + '. Send it back.'));
+    // The robot holds back a request that says it is on the card going out now and is not there word for word
+    var tidy = function (p) { return String(p || '').replace(/\s+/g, ' ').trim(); };
+    var off = !!(x.approved && x.approved.v === d.v && !((x.approved.card || {}).points || []).some(function (p) { return tidy(p) === tidy(d.point); }));
+    if (off) box.appendChild(el('p', 'warnline', 'This request is not word for word on the card going out now. Send it back.'));
+    if (ch && !yes) box.appendChild(el('p', 'warnline', 'Confirm this church first (Churches to confirm, above). Until then it can’t be sent out.'));
+    var lab = el('label', 'muted', 'Why it is sent back (the church will read this)'), ta = el('textarea'); ta.rows = 2; ta.maxLength = 300; lab.appendChild(ta); box.appendChild(lab);
+    var msg = el('p', 'err'); msg.setAttribute('role', 'alert'); box.appendChild(msg);
+    var act = el('div', 'actions'), buttons = [];
+    function run(ok, why) {
+      msg.textContent = ''; buttons.forEach(function (b) { b.disabled = true; });
+      check(x, ok, why).then(loadThanks, function (e) {
+        if (e && e.changed) { loadThanks().then(function () { thanksSay(ANSWER_CHANGED); }); return; }
+        buttons.forEach(function (b) { b.disabled = false; }); msg.textContent = 'That did not save. Please try again.';
+      });
+    }
+    if (yes && !bad.length && !off) buttons.push(button('Send it out', 'btn primary', function () { run(true, ''); }));
+    buttons.push(button('Send it back', 'btn', function () {
+      var why = ta.value.trim().slice(0, 300);
+      if (!why) { msg.textContent = 'Please write why first.'; ta.focus(); return; }
+      run(false, why);
+    }));
+    buttons.forEach(function (b) { act.appendChild(b); });
+    box.appendChild(act); return box;
+  }
+  /** One write to the same record, only if the church has not sent it again since it was read for the screen. */
+  function check(x, ok, why) {
+    var ref = db.doc('thanks/' + x.id);
+    return db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (now) {
+        if (!now.exists || millis(now.data().sentAt) !== millis(x.data.sentAt)) { var e = new Error(ANSWER_CHANGED); e.changed = true; throw e; }
+        tx.update(ref, { wait: false, ok: ok, why: why, okAt: stamp(), by: me.email, seen: now.data().sentAt });
+      });
+    });
+  }
+  /** Those already checked, read only when the fold is opened: where one is taken back. */
+  function loadCheckedAnswers() {
+    var box = $('thanks-all-list');
+    return answersWhere(db.collection('thanks').where('wait', '==', false)).then(function (list) {
+      clear(box);
+      list = list.filter(function (x) { return x.data.ok === true; });
+      if (!list.length) box.appendChild(el('p', 'muted', 'No answer has been sent out.'));
+      list.forEach(function (x) {
+        var c = el('div', 'card'); answerWords(c, x);
+        c.appendChild(el('p', 'muted', x.data.went ? 'Went out on ' + x.data.went : 'Goes out on Monday'));
+        var act = el('div', 'actions');
+        act.appendChild(twice('Take it back', 'Click again to take this answer back', 'btn', function (b) {
+          b.disabled = true; thanksSay('');
+          db.doc('thanks/' + x.id).delete().then(loadCheckedAnswers, function () { b.disabled = false; thanksSay('That could not be taken back. Please try again.'); });
+        }));
+        c.appendChild(act); box.appendChild(c);
       });
     }, function () { clear(box); box.appendChild(el('p', 'err', 'The list could not be loaded.')); });
   }
@@ -467,17 +579,19 @@
 
   function onUser(u) {
     me = u || null; $('who').hidden = true; $('cards').hidden = true; clear($('cards-list')); clear($('cards-all-list'));
+    $('thanks').hidden = true; thanksSay(''); clear($('thanks-list')); clear($('thanks-all-list'));
     $('confirm').hidden = true; confirmSay(''); clear($('confirm-list')); clear($('find-result')); waiting = {};
     if (!u) { OfficeData.sample = true; showSignIn(); return; }
     // The owner check comes first: nothing real is fetched until it passes.
     db.collection('owners').doc(u.email).get().then(function (snap) {
-      if (O.isOwner(snap.exists)) { showReal(); loadConfirm(); loadCards(); } else notOwner();
+      if (O.isOwner(snap.exists)) { showReal(); loadConfirm(); loadCards(); loadThanks(); } else notOwner();
     }, function () { notOwner(); });
   }
 
   function start() {
     $('download').addEventListener('click', download);
     $('cards-all').addEventListener('toggle', function () { if ($('cards-all').open && me) loadAllCards(); });
+    $('thanks-all').addEventListener('toggle', function () { if ($('thanks-all').open && me) loadCheckedAnswers(); });
     $('find-form').addEventListener('submit', function (ev) { ev.preventDefault(); if (me) find($('find-id').value); });
     $('signout').addEventListener('click', function () { if (auth) auth.signOut(); });
     if (!live) { showSample(); return; }

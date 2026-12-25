@@ -78,10 +78,14 @@ module.exports = async function (ctx) {
         const v662 = sessionStorage.getItem('__old') === '662'; sessionStorage.removeItem('__old');   // '662': from 23 Dec 2026, each list's deletions known only up to its own newest change
         Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).forEach(k => { const o = JSON.parse(localStorage.getItem(k)); Object.keys(o).forEach(l => { if (v662) { o[l].gone = o[l].at; return; } delete o[l].v; delete o[l].gone; }); localStorage.setItem(k, JSON.stringify(o)); });
       }
+      if (sessionStorage.getItem('__undead')) {   // records the test has put back by hand: this device has never heard of their deletion
+        sessionStorage.removeItem('__undead'); Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).forEach(k => { const o = JSON.parse(localStorage.getItem(k)); Object.keys(o).forEach(l => { o[l].dead = {}; }); localStorage.setItem(k, JSON.stringify(o)); });
+      }
       if (sessionStorage.getItem('__long')) Object.keys(localStorage).filter(k => k.indexOf('church_hub_last_live:') === 0).forEach(k => localStorage.removeItem(k));   // away for longer than Firebase remembers
       if (sessionStorage.getItem('__fresh')) Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).forEach(k => localStorage.removeItem(k));   // a device that remembers nothing: the first opening
       if (sessionStorage.getItem('__slow')) F.fromCache = new RegExp(sessionStorage.getItem('__slow'));   // these lists answer from the device's copy until the test says (F.confirm()): a slow connection
       if (sessionStorage.getItem('__hold')) F.hold = new RegExp(sessionStorage.getItem('__hold'));   // these lists or places don't answer at all until the test says (F.release()): theirs is the last answer to come
+      if (sessionStorage.getItem('__slowGet')) F.slowGet = new RegExp(sessionStorage.getItem('__slowGet'));   // these records, asked for one at a time, are answered when the test says (F.letGet())
       const skew = +sessionStorage.getItem('__skew') || 0, now = Date.now; if (skew) Date.now = () => now.call(Date) + skew;
       const mode = sessionStorage.getItem('__mode') || '', only = new RegExp(sessionStorage.getItem('__only') || '.');
       const Q = firebase.firestore().collection('x').constructor.prototype, D = firebase.firestore().doc('x/y').constructor.prototype;
@@ -108,13 +112,17 @@ module.exports = async function (ctx) {
           (window.__waiting = window.__waiting || []).push(no => { if (over) return; if (no === this.coll) return c(Object.assign(new Error('failed'), { code: 'internal' })); off = qOn.call(this, a, b, c); });
           return () => { over = true; if (off) off(); };
         }
+        // __part: the same for any list or part of a list (a person's own consents, everyone's leave): the copy first, as Firestore says it (fromCache), the database at __answer()
+        const part = sessionStorage.getItem('__part'); if (part && new RegExp(part).test(this.coll)) return copyFirst(() => copyOf(this), () => qOn.call(this, a, b, c), typeof a === 'function' ? a : b);
         if (!hit(this.coll)) return qOn.call(this, a, b, c);
         const next = typeof a === 'function' ? a : b, fail = typeof a === 'function' ? b : c;
         const refuse = () => { if (mode !== 'copy only') setTimeout(() => fail(no()), 0); };
         if (mode === 'refused') refuse(); else copyOf(this).then(r => { next(r); refuse(); });
         return () => {};
       };
+      const copyFirst = (copy, real, next) => { let off = null, over = false; copy().then(r => { if (!over) next(r); }); (window.__waiting = window.__waiting || []).push(() => { if (!over) off = real(); }); return () => { over = true; if (off) off(); }; };
       D.onSnapshot = function (a, b, c) {
+        const part = sessionStorage.getItem('__part'), doc = F.cache[this.path]; if (part && new RegExp(part).test(this.path)) return copyFirst(() => Promise.resolve({ id: this.id, exists: doc !== undefined, data: () => doc && JSON.parse(JSON.stringify(doc)), metadata: { fromCache: true, hasPendingWrites: false } }), () => dOn.call(this, a, b, c), typeof a === 'function' ? a : b);
         if (!hit(this.path) || mode === 'copy only') return dOn.call(this, a, b, c);
         const fail = typeof a === 'function' ? b : c; setTimeout(() => fail(no()), 0); return () => {};
       };
@@ -134,7 +142,7 @@ module.exports = async function (ctx) {
       }, [f.toString(), arg]),
       open: async o => {
         o = o || {};
-        await d.page.evaluate(x => { sessionStorage.setItem('__mode', x.mode || ''); sessionStorage.setItem('__only', x.only || ''); sessionStorage.setItem('__skew', String(x.skew || 0)); sessionStorage.setItem('__fresh', x.fresh ? '1' : ''); sessionStorage.setItem('__late', !x.late ? '' : x.late === 1 ? '1' : x.late); sessionStorage.setItem('__long', x.long ? '1' : ''); }, o);
+        await d.page.evaluate(x => { sessionStorage.setItem('__mode', x.mode || ''); sessionStorage.setItem('__only', x.only || ''); sessionStorage.setItem('__skew', String(x.skew || 0)); sessionStorage.setItem('__fresh', x.fresh ? '1' : ''); sessionStorage.setItem('__late', !x.late ? '' : x.late === 1 ? '1' : x.late); sessionStorage.setItem('__long', x.long ? '1' : ''); sessionStorage.setItem('__part', x.part || ''); }, o);
         await d.page.reload(); await d.page.waitForSelector('.app', { timeout: 15000 }); await d.settle(); await d.page.waitForTimeout(150);
       },
       asked: () => d.page.evaluate(() => window.__asked),
@@ -876,6 +884,148 @@ module.exports = async function (ctx) {
     await d.open({ mode: 'copy only', only: '^consents$' }); await d.page.waitForTimeout(500); await d.s.settle();
     check(!!(await d.s.docsNow())['people/p14'].appFirstSeen && !(await back(d)).length, 'the day of their first sign-in is noted from a phone that still holds their yes: they are not put back in the directory by that');
     await finish(d.s); }
+  /* ---------- the Bin and a person's own cards at an opening: only what the database itself has just said (step bin-cards-wait) ----------
+   * An Administrator's app empties the Bin by itself, a person's own app brings their cards in their groups up to date. Both used this device's
+   * copy: somebody restored on another device was deleted for good, and details somebody had just said no to went back on their card. */
+  console.log('Download only what changed – emptying the Bin waits for the database:');
+  { const ago = n => { const x = new Date(Date.now() - n * DAY); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    const BOX = ['binnedAt', 'binnedBy', 'binPrev'], old = () => ({ seconds: Date.now() / 1000 - 2 * HOUR });
+    /** Somebody in the Bin since so many days, stored as the app stores them: active on their card, the Bin's own boxes in the details. */
+    const bin = (x, id, days, more) => { x['people/' + id] = { firstName: id, lastName: 'Bin', familyRole: 'adult', category: 'Church Partner', active: false, appRole: 'member', _at: old() };
+      x['details/' + id] = Object.assign({ familyRole: 'adult', binnedAt: ago(days), binnedBy: 'Linda Pillay', binPrev: { active: true, category: 'Church Partner' }, _at: old() }, more); };
+    // pback: restored on another device. pold, pold2: still in the Bin. pnew: not 30 days yet. pserve: served, on a position this phone hasn't heard of
+    const binned = x => { bin(x, 'pback', 40); bin(x, 'pold', 40); bin(x, 'pold2', 41); bin(x, 'pnew', 29); bin(x, 'pserve', 40); };
+    const restore = (db, id, at) => { db['people/' + id].active = true; db['people/' + id]._at = at; ['binnedAt', 'binnedBy', 'binPrev'].forEach(k => delete db['details/' + id][k]); db['details/' + id]._at = at; };
+    const elsewhere = d => d.elsewhere((db, copy, src, at) => { (0, eval)('(' + src + ')')(db, 'pback', at(0)); const k = Object.keys(db).find(x => x.startsWith('assignments/')); db['assignments/served1'] = Object.assign({}, db[k], { personId: 'pserve', status: 'accepted', _at: at(0) }); }, restore.toString());
+    const there = async d => { const db = await d.s.docsNow(); return ['pback', 'pold', 'pold2', 'pnew', 'pserve'].filter(id => db['people/' + id] && db['people/' + id].firstName === id && db['details/' + id]).join(); };
+    const ALL = 'pback,pold,pold2,pnew,pserve', LEFT = 'pback,pnew';
+    /** Until nobody has been deleted for a second and a half: they go one after another, each once the last has reached the database. */
+    const wait = async d => { for (let was = '', same = 0; same < 3;) { await d.page.waitForTimeout(500); await d.s.settle(); const now = await there(d); same = now === was ? same + 1 : 0; was = now; } };
+    const opened = async (d, o) => { await d.open(o); await wait(d); };
+    const answer = async d => { await d.page.evaluate(() => { window.__answer(); window.__fake.confirm(); }); await d.s.settle(); await wait(d); };
+    const asks = (d, id) => d.page.evaluate(x => window.__fake.serverGets['details/' + x] || 0, id);
+    /** A phone whose copy has them all in the Bin: seeded there, because an opening would empty it. */
+    const phone = async () => { const d = await device(LINDA, church()); await d.leave(); await d.open(); await d.leave(); await again(d); return d; };
+    const again = d => d.elsewhere((db, copy, x) => { [db, copy].forEach(b => { Object.keys(b).filter(k => /(^|\/|~)(pback|pold2?|pnew|pserve)$/.test(k) || k === 'assignments/served1').forEach(k => delete b[k]); Object.assign(b, JSON.parse(JSON.stringify(x))); });
+      sessionStorage.setItem('__undead', '1'); }, (x => { binned(x); return x; })({}));
+
+    d = await phone(); await elsewhere(d); await opened(d, { late: 1 });
+    check(await d.page.evaluate(() => { const p = Store.get('people', 'pback'); return !!p && !!p.binnedAt && p.active === false; }) && await there(d) === ALL,
+      'somebody is restored from the Bin on another device, and this Administrator’s phone still has them in it: nobody is deleted before the database has answered (' + await there(d) + ')');
+    await answer(d);
+    { const db = await d.s.docsNow();
+      check(await there(d) === LEFT && db['people/pback'].active === true && !db['people/pold'] && !db['details/pold'] && !db['people/pold2'], '… the answers have come: who was restored stays, who is not 30 days in the Bin stays, and the others are deleted (left: ' + await there(d) + ')');
+      check((db['people/pserve'] || {}).firstName === 'Deleted' && !(db['details/pserve'] || {}).binnedAt && !!db['assignments/served1'], '… somebody whose scheduled position this phone had not heard of yet keeps an anonymous record: the rosters are waited for too');
+      check(await asks(d, 'pold') === 1 && await asks(d, 'pold2') === 1 && await asks(d, 'pserve') === 1 && await asks(d, 'pback') === 0 && await asks(d, 'pnew') === 0, '… with one read from the database for each person deleted, and none for the others'); }
+    await d.leave(); await d.open(); await wait(d); check(await there(d) === LEFT, '… and the next opening deletes nobody'); d.quiet();
+
+    // Each list it is decided by, late on its own (and the staff's deletion notes): nobody is deleted until that one has answered
+    for (const [what, o] of [['people', { late: '^people$' }], ['their details', { late: '^details$' }], ['the rosters', { part: '^assignments$' }], ['leave requests', { part: '^leaveRequests$' }], ['leave adjustments', { part: '^leaveAdjustments$' }], ['the households', { late: '^families$' }], ['the Care Groups', { part: '^careGroups$' }]]) {
+      await d.leave(); await again(d); await elsewhere(d); await opened(d, o); const before = await there(d); await answer(d);
+      check(before === ALL && await there(d) === LEFT, 'only ' + what + ' come late: nobody is deleted before, and the right people after (' + before + ' → ' + await there(d) + ')'); }
+    await d.leave(); await again(d); await elsewhere(d); await d.page.evaluate(() => sessionStorage.setItem('__hold', '^goneStaff$')); await opened(d); await d.page.evaluate(() => sessionStorage.removeItem('__hold'));
+    { const before = await there(d); await d.page.evaluate(() => window.__fake.release()); await d.s.settle(); await wait(d); check(before === ALL && await there(d) === LEFT, 'only the staff’s deletion notes come late: the same'); }
+    // Whoever has leave of any kind, or is on the staff, by an answer that came late: an anonymous record, never deleted whole
+    for (const [what, part, f] of [['a leave request', '^leaveRequests$', db => { db['leaveRequests/lr1'] = { staffId: 'pold', type: 'Annual', start: '2026-03-01', end: '2026-03-02', half: 'None', status: 'Approved', reason: '' }; }], ['a leave adjustment', '^leaveAdjustments$', db => { db['leaveAdjustments/la1'] = { staffId: 'pold', type: 'Annual', days: 1, date: '2026-03-01', reason: '' }; }], ['their staff details', '', db => { db['details/pold'].staff = { category: 'Part time', start: '2020-01-01' }; db['details/pold']._at = { seconds: Date.now() / 1000 }; }]]) {
+      await d.leave(); await again(d); await d.elsewhere(f); await opened(d, part ? { part } : { late: '^details$' }); await answer(d);
+      const db = await d.s.docsNow(); check((db['people/pold'] || {}).firstName === 'Deleted' && !db['people/pold2'], what + ' this phone had not heard of: an anonymous record is kept');
+      await d.leave(); await d.elsewhere((a, b) => { [a, b].forEach(x => { delete x['leaveRequests/lr1']; delete x['leaveAdjustments/la1']; }); }); await d.open(); }
+
+    // The last look, at the person's own record in the database: restored in the very moment between
+    await d.leave(); await again(d); await d.open({ late: 1 }); await d.page.evaluate(() => { window.__fake.slowGet = /^details\/pold$/; }); await answer(d);
+    await d.now((db, src, at) => (0, eval)('(' + src + ')')(db, 'pold', at(0)), restore.toString(), true);
+    { const mid = await d.s.docsNow(); await d.page.evaluate(() => window.__fake.letGet()); await d.s.settle(); await wait(d); const db = await d.s.docsNow();
+      check(!!mid['people/pold'] && !!db['people/pold'] && db['people/pold'].active === true && !!db['details/pold'] && !db['people/pback'], 'somebody is restored between the last answer and the deletion: their own record is asked for once more, and they stay; the others are deleted'); }
+    await d.leave(); await again(d); await d.open({ late: 1 }); await d.page.evaluate(() => { window.__fake.failGet = /^details\/p/; }); await answer(d);
+    check(await there(d) === ALL, 'that last look gets no answer: nobody is deleted in this opening'); await d.page.evaluate(() => { window.__fake.failGet = null; });
+    await d.leave(); await again(d); await elsewhere(d); await d.open({ late: 1 }); await d.page.evaluate(() => { window.__fake.failGet = /^details\/pold$/; }); await answer(d);
+    check(await there(d) === 'pback,pold,pnew', '… and when that is so for one person only, they stay and the others are still deleted (left: ' + await there(d) + ')'); await d.page.evaluate(() => { window.__fake.failGet = null; });
+    await d.leave(); await again(d); await d.elsewhere((db, copy, x, at) => { db['people/pold'].active = true; db['people/pold']._at = at(0); }); await opened(d);
+    { const db = await d.s.docsNow(); check(!!db['people/pold'] && !!db['details/pold'] && !db['people/pold2'], 'only half of a restore has reached the database (they are active again, the Bin’s boxes are still there): they stay'); }
+
+    // Not in this opening: no answer within a minute; the connection went; the allowance is used up. The next opening empties it
+    for (const [what, f] of [['no answer within a minute', () => { const n = Date.now; Date.now = () => n.call(Date) + 61000; }], ['the connection went meanwhile', () => { window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); }]]) {
+      await d.leave(); await again(d); await elsewhere(d); await opened(d, { late: 1 }); await d.page.evaluate(x => (0, eval)('(' + x + ')')(), f.toString()); await answer(d);
+      check(await there(d) === ALL, what + ': the Bin is not emptied in this opening');
+      await d.leave(); await opened(d); check(await there(d) === LEFT, '… and the next opening does it'); }
+    await d.leave(); await again(d); await elsewhere(d); await opened(d, { mode: 'refused', only: '^consents$' });
+    check(await there(d) === ALL && await d.page.evaluate(() => Store.quotaView()), 'a day the allowance is used up: the Bin is not emptied'); d.quiet();
+    await d.leave(); await opened(d); check(await there(d) === LEFT, '… and the next opening does it');
+    // By hand: at once, as always, also before the answers have come
+    await d.leave(); await again(d); await d.open({ late: 1 }); await d.s.go('people/bin');
+    await d.page.click('[data-act="people:binforever"][data-id="pnew"]'); await d.page.click('[data-act="people:binforever"][data-id="pnew"]'); await d.s.settle();
+    check(await there(d) === 'pback,pold,pold2,pserve', '“Delete forever” by hand is done at once, also before the answers have come');
+    await d.page.evaluate(() => window.__answer()); await finish(d.s);
+
+    // A shared or public computer (every list in full, no copy) and the first opening of all: the Bin is emptied there too
+    d = await phone(); await d.page.evaluate(() => localStorage.setItem('church_hub_shared_computer', '1')); await opened(d);
+    check(await there(d) === 'pnew', 'a shared or public computer: the Bin is emptied as well (left: ' + await there(d) + ')'); await finish(d.s);
+    d = await device(LINDA, church(binned)); await wait(d); check(await there(d) === 'pnew', 'a first opening, with nothing on the device yet: the same'); await finish(d.s);
+
+    // The directory entries that follow from it (a husband's or wife's, and their own names) wait for the directory's own lists, and are not forgotten
+    d = await phone(); await elsewhere(d); await d.elsewhere((db, copy) => { [db, copy].forEach(b => { b['names/pserve'] = { firstName: 'pserve', lastName: 'Bin', preferredName: '', _at: { seconds: Date.now() / 1000 - 7200 } }; }); });
+    await opened(d, { late: '^consents$' }); await wait(d);
+    { const a = await d.s.docsNow(); await answer(d); await wait(d); const b = await d.s.docsNow();
+      check((a['people/pserve'] || {}).firstName === 'Deleted' && !!a['names/pserve'] && !b['names/pserve'], 'the Bin is emptied while the consents have not answered: the names that follow from it wait for them, and are then put right'); }
+    await finish(d.s);
+  }
+
+  console.log('Download only what changed – a person’s own cards in their groups wait for the database:');
+  for (const [what, group, purpose] of [['Care Group', { name: 'Hilton', memberIds: ['p14', LISTED], leaderIds: [LISTED] }, 'Care group'], ['Midweek Group', { type: 'life', name: 'Tuesday', memberIds: ['p14', LISTED], leaderIds: [LISTED] }, 'Church directory']]) {
+    const CARD0 = 'careGroups/cgRead/share/p14', today = new Date().toISOString().slice(0, 10);
+    const card = async () => (await d.s.docsNow())[CARD0], saves = async () => (await d.page.evaluate(() => window.__fake.writes)).reduce((a, w) => a.concat(w), []).filter(x => /\/share\//.test(x)).length;
+    const wait = async ms => { await d.page.waitForTimeout(ms || 500); await d.s.settle(); };
+    const opened = async o => { await d.open(o); await wait(2300); };   // (signedIn comes 1.5 seconds after opening)
+    const answer = async () => { await d.page.evaluate(() => { window.__answer(); window.__fake.confirm(); }); await d.s.settle(); await wait(); };
+    const seed = own => church(x => { x['settings/church'].modules = Object.assign({}, x['settings/church'].modules, { life: true, care: true }); if (own) x['settings/church'].seeCareOwn = false;
+      x['careGroups/cgRead'] = JSON.parse(JSON.stringify(group)); x['people/p14'].mobile = '0821110000';
+      Object.keys(x).filter(k => k.startsWith('consents/') && x[k].personId === 'p14' && x[k].purpose === purpose).forEach(k => delete x[k]);
+      x['consents/yes14'] = { personId: 'p14', purpose, given: true, date: '2026-01-05', method: 'Form', recordedBy: '', guardianId: '', _at: { seconds: Date.now() / 1000 - HOUR } }; });
+    /** They say no on another device: the old yes withdrawn, a new answer, and their card without the details. */
+    const saysNo = () => d.elsewhere((db, copy, x, at) => { db['consents/yes14'].withdrawnAt = x[0]; db['consents/yes14']._at = at(0);
+      db['consents/no14'] = { personId: 'p14', purpose: x[1], given: false, date: x[0], method: 'Changed in the app', recordedBy: 'Tim Jacobs', guardianId: '', _at: at(0) };
+      const p = db['people/p14']; db[x[2]] = { firstName: p.firstName, lastName: p.lastName, preferredName: p.preferredName || '', ok: false, leader: false }; }, [today, purpose, CARD0]);
+    const saysYes = () => d.elsewhere((db, copy, c) => { [db, copy].forEach(b => { delete b['consents/no14']; delete b['consents/yes14'].withdrawnAt; }); copy[c] = db[c]; }, CARD0);
+    const bare = c => !!c && c.ok === false && !c.mobile && !c.email;
+
+    d = await device(TIM, seed()); await d.leave(); await opened();
+    check((await card() || {}).ok === true && (await card()).mobile === '0821110000' && await saves() === 1, what + ': a person’s own phone makes their card at an opening, once, with what they agreed to share');
+    await d.leave(); await opened(); check(await saves() === 0, '… and at the next opening there is nothing to save');
+    // The fault: the group's cards have answered, their own consents only from this device's copy
+    await d.leave(); await saysNo(); await opened({ mode: 'copy only', only: '^consents$' });
+    check(bare(await card()) && await saves() === 0, '… they said no on another device, and this phone still holds their yes: their mobile number and email are not put back on their card');
+    await d.leave(); await saysYes(); await saysNo(); await opened({ part: '^consents$' }); const early = await d.page.evaluate(x => Store.list('consents').some(c => c.personId === 'p14' && c.purpose === x && c.given && !c.withdrawnAt), purpose);
+    { const b = [bare(await card()), await saves()]; await answer(); check(early && b[0] && b[1] === 0 && bare(await card()) && await saves() === 0, '… nor when the database’s answer comes later'); }
+    // Their own number changed elsewhere, and each list late in turn: saved once, after the answers, with what the database holds
+    let n = 0; for (const list of ['^settings/church$', '^people/p14$', '^details/p14$', '^consents$', '^careGroups$', '^careGroups/cgRead/share$']) {
+      const num = '08299900' + (10 + n++); await d.leave(); await saysYes(); await d.elsewhere((db, copy, x, at) => { db['people/p14'].mobile = x; db['people/p14']._at = at(0); }, num); await opened({ part: list });
+      const b = await saves(); await answer(); check(b === 0 && (await card()).ok === true && (await card()).mobile === num && await saves() === 1, '… ' + list.replace(/[\^$]/g, '') + ' answers late: the card is saved after it, once, as the database has it'); }
+    // Not in this opening
+    for (const [why, f] of [['no answer within a minute', () => { const now = Date.now; Date.now = () => now.call(Date) + 61000; }], ['the connection went meanwhile', () => { window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); }]]) {
+      const num = '08277700' + (10 + n++); await d.leave(); await d.elsewhere((db, copy, x, at) => { db['people/p14'].mobile = x; db['people/p14']._at = at(0); }, num); await opened({ part: '^consents$' }); await d.page.evaluate(x => (0, eval)('(' + x + ')')(), f.toString()); await answer();
+      check(await saves() === 0 && (await card()).mobile !== num, '… ' + why + ': the card is left for the next opening'); await d.leave(); await opened(); check((await card()).mobile === num, '… which brings it up to date'); }
+    await d.leave(); await d.elsewhere((db, copy, x, at) => { db['people/p14'].mobile = '0821234500'; db['people/p14']._at = at(0); }); await opened({ mode: 'refused', only: '^messages$' });
+    check(await saves() === 0 && await d.page.evaluate(() => Store.quotaView()), '… a day the allowance is used up: nothing is saved'); d.quiet();
+    await finish(d.s);
+
+    // The photo on the card comes from the database a moment later: a no that arrives in between counts
+    d = await device(TIM, Object.assign(seed(), { 'photos/p14': { data: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', updatedAt: '2026-12-01 09:00' } })); await d.leave(); await d.elsewhere((db, copy) => { [db, copy].forEach(b => { b['people/p14'].photo = 'v1'; }); });
+    await d.page.evaluate(() => sessionStorage.setItem('__slowGet', '^photos/p14$')); await opened(); await d.page.evaluate(() => sessionStorage.removeItem('__slowGet'));
+    { const held = await d.page.evaluate(() => (window.__fake.slowGets || []).length);
+      await d.now((db, x, at) => { db['consents/yes14'].withdrawnAt = x[0]; db['consents/yes14']._at = at(0); const p = db['people/p14']; db[x[1]] = { firstName: p.firstName, lastName: p.lastName, preferredName: p.preferredName || '', ok: false, leader: false }; }, [today, CARD0]);
+      await d.page.evaluate(() => window.__fake.letGet()); await wait(); check(held > 0 && bare(await card()) && await saves() === 0, what + ': a no that comes while their photo is still on its way counts: nothing is put back'); }
+    await finish(d.s);
+
+    // Members don't see each other (Settings → Who can see what): only their own card and the leaders', one by one
+    d = await device(TIM, seed(true)); await d.leave(); await opened(); await d.leave(); await saysNo(); await d.page.evaluate(() => sessionStorage.setItem('__slow', '/share/p14$')); await opened(); await d.page.evaluate(() => sessionStorage.removeItem('__slow'));
+    { const b = await saves(); await d.page.evaluate(() => window.__fake.confirm()); await wait(); check(b === 0 && bare(await card()) && await saves() === 0, what + ', cards followed one by one: the same'); }
+    await d.leave(); await saysYes(); await d.page.evaluate(() => sessionStorage.setItem('__slow', '/share/' + 'p18$')); await opened(); await d.page.evaluate(() => sessionStorage.removeItem('__slow'));
+    { const b = await saves(); await d.page.evaluate(() => window.__fake.confirm()); await wait(); check(b === 0 && (await card()).ok === true && await saves() === 1, '… and each of them is waited for'); }
+    // What they do themselves never waits
+    await d.leave(); await d.open({ part: '^consents$' }); await d.page.evaluate(([x, day]) => { Store.put('consents', Object.assign(JSON.parse(JSON.stringify(Store.get('consents', 'yes14'))), { withdrawnAt: day })); return (x === 'Care group' ? CareUI : LifeUI).sync('p14'); }, [purpose, today]); await d.s.settle();
+    check(bare(await card()), what + ': a no they say on this phone is on their card at once, also before the answers have come');
+    await d.page.evaluate(() => window.__answer()); await finish(d.s);
+  }
   // "View as" and a shared computer
   d = await device(LINDA, church()); await d.leave(); await d.open();
   { const from = (await d.asked()).length; await d.page.evaluate(() => Store.preview('member')); await d.s.settle(); await d.page.waitForTimeout(300);

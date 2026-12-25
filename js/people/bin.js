@@ -15,6 +15,12 @@
     return !!p.staff || S.find('assignments', function (a) { return a.personId === p.id; }).length > 0 ||
       S.find('leaveRequests', function (r) { return r.staffId === p.id; }).length > 0 || S.find('leaveAdjustments', function (r) { return r.staffId === p.id; }).length > 0;
   }
+  /** Took leave, from where leave really is: the Store keeps it apart (Store.leave), so the two lists asked for in hasHistory are always empty.
+   *  Used when the Bin is emptied by itself; "Delete forever" by hand is as it was (step bin-cards-wait left that for the owner to decide). */
+  function tookLeave(p) {
+    var lv = S.leave() || {}, theirs = function (r) { return r.staffId === p.id; };
+    return (lv.requests || []).some(theirs) || (lv.adjustments || []).some(theirs);
+  }
 
   function moveToBin(p) {
     var x = JSON.parse(JSON.stringify(p));
@@ -28,10 +34,10 @@
     delete x.binnedAt; delete x.binnedBy; delete x.binPrev;
     S.put('people', x, 'Restored from the Bin: ' + H.name(p));
   }
-  /** Removed for good: everything about them, or – with roster or leave history – an anonymous record stays. */
-  function deleteForever(p, why) {
+  /** Removed for good: everything about them, or – with roster or leave history – an anonymous record stays. keep: there is more history. */
+  function deleteForever(p, why, keep) {
     var name = H.name(p);
-    if (hasHistory(p) && window.PrivacyErase) { window.PrivacyErase(p); S.audit('Emptied from the Bin (' + why + '): ' + name + ' – served or took leave, so an anonymous record is kept', 'people'); return; }
+    if ((keep || hasHistory(p)) && window.PrivacyErase) { window.PrivacyErase(p); S.audit('Emptied from the Bin (' + why + '): ' + name + ' – served or took leave, so an anonymous record is kept', 'people'); return; }
     S.purge(p.id);                                   // pastoral and medical notes, which even Administrators can't read
     ['guardians', 'noCollect'].forEach(function (c) { S.find(c, function (l) { return l.childId === p.id || l.adultId === p.id || l.personId === p.id; }).forEach(function (l) { S.remove(c, l.id); }); });
     S.dropTeamLeader(p.id);   // serving teams they led, and the reasons they gave for turns they couldn't make
@@ -73,10 +79,13 @@
         if (!sure || !H.can('people.delete')) return;
         if (!isDue(S.get('people', ids[0]))) return step(ids.slice(1));
         return S.detailsNow(ids[0]).then(function (now) {
-          var p = S.get('people', ids[0]);
-          if (overdue(now) && isDue(p) && S.isSure(NEEDS)) S.byApp(function () { deleteForever(p, 'after ' + DAYS + ' days'); });
-          return step(ids.slice(1));
-        });
+          if (!overdue(now)) return;
+          return S.whenSure(NEEDS, 5000).then(function (still) {   // the lists may just be moving (an opening is busy): never decided in between
+            var p = S.get('people', ids[0]);
+            if (still && H.can('people.delete') && isDue(p)) S.byApp(function () { deleteForever(p, 'after ' + DAYS + ' days', tookLeave(p)); });
+          });
+        }).catch(function (e) { console.warn('Left in the Bin for now', e && (e.code || e.message)); })   // one record that can't be asked for or deleted never holds up the others
+        .then(function () { return step(ids.slice(1)); });
       });
     };
     emptying = S.whenSure(NEEDS).then(function (sure) { return sure && H.can('people.delete') ? step(binned().filter(isDue).map(function (p) { return p.id; })) : null; })

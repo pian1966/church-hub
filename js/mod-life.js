@@ -32,9 +32,10 @@
     });
   }
   function sameCard(a, b) { return Care.FIELDS.every(function (k) { return k === 'updatedAt' || k === 'createdAt' || JSON.stringify(a[k] === undefined ? null : a[k]) === JSON.stringify(b[k] === undefined ? null : b[k]); }); }
-  /** Bring a person's cards up to date – one in each life group they are in (by an Administrator or Pastor, or the person themself).
-   *  opening: only from syncAtOpening – a promise of whether all this still holds, asked just before anything is saved. */
-  function sync(pid, opening) {
+  /** Bring a person's cards up to date – one in each life group they are in (by an Administrator or Pastor, or the person themself). */
+  function sync(pid) { return refresh(pid); }   // one argument only: also called as list.map(sync)
+  /** opening: only from syncAtOpening – a promise of whether all this still holds, asked just before anything is saved. */
+  function refresh(pid, opening) {
     var u = me(), p = S.get('people', pid); if (!p || !u || !(manager() || u.id === pid) || S.preview()) return Promise.resolve();
     var gs = mine(pid), ids = gs.map(function (g) { return g.id; });
     S.find('lifeShare', function (c) { return c.personId === pid && ids.indexOf(c.groupId) < 0; }).forEach(function (c) { S.careUnshare(c.groupId, pid); });   // groups they have left
@@ -58,7 +59,7 @@
     var facts = function () { return JSON.stringify([S.get('people', pid), consented(pid), mine(pid)]); };
     return S.whenSure(NEEDS).then(function (sure) {
       if (!sure || !may()) return;
-      var was = facts(); return sync(pid, function () { return S.whenSure(NEEDS).then(function (yes) { return yes && may() && facts() === was; }); });   // asked again when the photo has come
+      var was = facts(); return refresh(pid, function () { return S.whenSure(NEEDS).then(function (yes) { return yes && may() && facts() === was; }); });   // asked again when the photo has come
     });
   }
   /** Save changed groups, take away the cards in groups they left, write a line in the audit log. */

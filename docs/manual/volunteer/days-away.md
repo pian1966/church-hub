@@ -34,7 +34,7 @@ Some people are away on the same days again and again, or only from one service.
 
 ![More options, with every third Sunday from 8am chosen. The line that says it in words is ringed.](img/days-away-more.png)
 
-Read the line in words, then tap **Save**. It stays until you take it off with **Remove away dates**, which removes all of it. Once a year **Me** asks **Still right?** Tap **Yes** to keep it, or **Remove** (tap it twice).
+Read the line in words, then tap **Save**. It stays until you take it off with **Remove away dates**, which removes all of it. Once a year **Me** asks *Still right?* Tap **Yes** to keep it, or **Remove** (tap it twice).
 
 ## Take days away off
 

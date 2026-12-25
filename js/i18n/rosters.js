@@ -1382,4 +1382,26 @@ I18n.rows([
     ["A time away that comes every year must be shorter than a year.", "’n Tyd weg wat elke jaar kom, moet korter as ’n jaar wees.", "Isikhathi ongekho ngaso esibuya minyaka yonke kumele sibe sifushane kunonyaka.", "Ixesha ongekho ngalo elibuya minyaka le malibe lifutshane kunonyaka."],   // zu, xh: needs a fluent speaker
     ["Saved: {what}", "Gestoor: {what}", "Kulondoloziwe: {what}", "Kugciniwe: {what}"],   // zu, xh: needs a fluent speaker
     ["Still right? {what}", "Nog reg? {what}", "Kusalungile? {what}", "Kusalungile? {what}"],   // zu, xh: needs a fluent speaker
+    // Serving today (Rostering step 17, js/today-ui.js)
+    ["Serving today", "Dien vandag", "Abakhonza namuhla", "Abakhonza namhlanje"],   // zu, xh: needs a fluent speaker
+    ["Needs someone", "Iemand is nodig", "Kudingeka umuntu", "Kufuneka umntu"],   // zu, xh: needs a fluent speaker
+    ["Find someone", "Soek iemand", "Thola umuntu", "Fumana umntu"],   // zu, xh: needs a fluent speaker
+    ["Find someone for {position}", "Soek iemand vir {position}", "Thola umuntu ku-{position}", "Fumana umntu ku-{position}"],   // zu, xh: needs a fluent speaker
+    ["Not answered", "Nie geantwoord nie", "Akakaphenduli", "Akakaphenduli"],   // zu, xh: needs a fluent speaker
+    ["Not told yet", "Nog nie laat weet nie", "Akakatshelwa", "Akakaxelelwa"],   // zu, xh: needs a fluent speaker
+    ["Call", "Bel", "Shaya", "Fowunela"],   // zu, xh: needs a fluent speaker
+    ["Call {name}", "Bel {name}", "Shayela u-{name}", "Fowunela u-{name}"],   // zu, xh: needs a fluent speaker
+    ["Send {name} a WhatsApp", "Stuur {name} ’n WhatsApp", "Thumela u-{name} iWhatsApp", "Thumela u-{name} iWhatsApp"],   // zu, xh: needs a fluent speaker
+    ["Who is on, who said no and what is empty.", "Wie dien, wie nee gesê het en wat leeg is.", "Ubani okhona, ubani owenqabile nokuthi yini engenamuntu.", "Ngubani okhoyo, ngubani owalileyo nokuba yintoni engenamntu."],   // zu, xh: needs a fluent speaker
+    ["Your department with its answers; other departments as names only.", "Jou departement met sy antwoorde; ander departemente net as name.", "Umnyango wakho nezimpendulo zawo; eminye iminyango amagama kuphela.", "Isebe lakho neempendulo zalo; amanye amasebe ngamagama kuphela."],   // zu, xh: needs a fluent speaker
+    ["There’s no service today.", "Daar is nie vandag ’n diens nie.", "Ayikho inkonzo namuhla.", "Akukho nkonzo namhlanje."],   // zu, xh: needs a fluent speaker
+    ["The roster for this service hasn’t been published yet.", "Die rooster vir hierdie diens is nog nie gepubliseer nie.", "Uhlelo lwale nkonzo alukashicilelwa.", "Uludwe lwale nkonzo alukapapashwa."],   // zu, xh: needs a fluent speaker
+    ["Nobody is on the roster for this service yet.", "Niemand is nog op die rooster vir hierdie diens nie.", "Akekho okwamanje ohlelweni lwale nkonzo.", "Akukho mntu okwangoku kuludwe lwale nkonzo."],   // zu, xh: needs a fluent speaker
+    ["Someone you added hasn’t been told yet. Open the roster and use Send updates.", "Iemand wat jy bygevoeg het, is nog nie laat weet nie. Maak die rooster oop en gebruik Stuur opdaterings.", "Umuntu omfakile akakatshelwa. Vula uhlelo usebenzise inkinobho ethi Thumela izibuyekezo.", "Umntu omongezileyo akakaxelelwa. Vula uludwe usebenzise iqhosha elithi Thumela uhlaziyo."],   // zu, xh: needs a fluent speaker
+    ["Serving today: {n} place needs someone", "Dien vandag: {n} plek benodig iemand", "Abakhonza namuhla: indawo engu-{n} idinga umuntu", "Abakhonza namhlanje: indawo e-{n} idinga umntu"],   // zu, xh: needs a fluent speaker
+    ["Serving today: {n} places need someone", "Dien vandag: {n} plekke benodig iemand", "Abakhonza namuhla: izindawo ezingu-{n} zidinga umuntu", "Abakhonza namhlanje: iindawo ezi-{n} zidinga umntu"],   // zu, xh: needs a fluent speaker
+    ["Serving today: every place is filled", "Dien vandag: elke plek is gevul", "Abakhonza namuhla: zonke izindawo zinabantu", "Abakhonza namhlanje: zonke iindawo zinabantu"],   // zu, xh: needs a fluent speaker
+    ["Serving today: see who is serving", "Dien vandag: kyk wie dien", "Abakhonza namuhla: bona ukuthi ubani okhonzayo", "Abakhonza namhlanje: bona ukuba ngubani okhonzayo"],   // zu, xh: needs a fluent speaker
+    ["Hide for today", "Versteek vir vandag", "Fihla namuhla", "Fihla namhlanje"],   // zu, xh: needs a fluent speaker
+    ["Hidden until tomorrow.", "Versteek tot môre.", "Kufihliwe kuze kube kusasa.", "Kufihliwe kude kube ngomso."],   // zu, xh: needs a fluent speaker
 ]);

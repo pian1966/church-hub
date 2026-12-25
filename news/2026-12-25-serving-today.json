@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-25",
+  "who": ["admin", "rosters", "pastor", "deptlead"],
+  "app": "rosters",
+  "btn": ["Serving today"],
+  "text": {
+    "en": "On the day of a service, <b>Serving today</b> shows who is on, who said no and which places are empty.",
+    "af": "Op die dag van ’n diens wys <b>Dien vandag</b> wie dien, wie nee gesê het en watter plekke leeg is.",
+    "zu": "Ngosuku lwenkonzo, <b>Abakhonza namuhla</b> ikhombisa ubani okhona, ubani owenqabile nokuthi yiziphi izindawo ezingenamuntu.",
+    "xh": "Ngomhla wenkonzo, <b>Abakhonza namhlanje</b> ibonisa ngubani okhoyo, ngubani owalileyo nokuba zeziphi iindawo ezingenamntu.",
+    "st": "Ka letsatsi la tshebeletso, <b>Ba sebeletsang kajeno</b> e bontsha ke mang ya teng, ke mang ya itseng tjhe le hore ke dibaka dife tse se nang motho."
+  }
+}

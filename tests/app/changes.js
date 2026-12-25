@@ -959,6 +959,15 @@ module.exports = async function (ctx) {
     await d.leave(); await again(d); await d.open({ late: 1 }); await d.s.go('people/bin');
     await d.page.click('[data-act="people:binforever"][data-id="pnew"]'); await d.page.click('[data-act="people:binforever"][data-id="pnew"]'); await d.s.settle();
     check(await there(d) === 'pback,pold,pold2,pserve', '“Delete forever” by hand is done at once, also before the answers have come');
+    // … and whoever took leave but was never on a roster keeps an anonymous record, as the page says: the same test as when the Bin empties itself
+    await d.leave(); await again(d); await d.elsewhere((db, copy) => { [db, copy].forEach(b => {
+      b['leaveRequests/lr1'] = { staffId: 'pold', type: 'Annual', start: '2026-03-01', end: '2026-03-02', half: 'None', status: 'Approved', reason: '' }; b['leaveAdjustments/la1'] = { staffId: 'pold2', type: 'Annual', days: 1, date: '2026-03-01', reason: '' }; }); });
+    await d.open({ late: 1 }); await d.s.go('people/bin');
+    { const says = await d.page.$$eval('.list .item', a => a.filter(x => x.textContent.includes('an anonymous record will be kept')).map(x => x.querySelector('[data-act="people:binforever"]').dataset.id).sort().join());
+      for (const id of ['pold', 'pold2', 'pnew']) { await d.page.click('[data-act="people:binforever"][data-id="' + id + '"]'); await d.page.click('[data-act="people:binforever"][data-id="' + id + '"]'); await d.s.settle(); }
+      const db = await d.s.docsNow(), name = id => (db['people/' + id] || {}).firstName;
+      check(says === 'pold,pold2', 'the Bin page says an anonymous record will be kept for somebody with a leave request or a leave adjustment and no rosters (' + says + ')');
+      check(name('pold') === 'Deleted' && name('pold2') === 'Deleted' && !db['people/pnew'] && !!db['leaveRequests/lr1'] && !!db['leaveAdjustments/la1'], '… and “Delete forever” by hand keeps it, with their leave; somebody without either is removed whole (' + [name('pold'), name('pold2'), name('pnew')] + ')'); }
     await d.page.evaluate(() => window.__answer()); await finish(d.s);
 
     // A shared or public computer (every list in full, no copy) and the first opening of all: the Bin is emptied there too

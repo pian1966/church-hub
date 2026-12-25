@@ -10,16 +10,13 @@
   function binned() { return S.find('people', function (p) { return !!p.binnedAt && p.firstName !== 'Deleted'; }).sort(function (a, b) { return a.binnedAt < b.binnedAt ? 1 : -1; }); }
   function addDays(iso, n) { var d = LeaveCore.parse(iso); d.setDate(d.getDate() + n); return LeaveCore.iso(d); }
   function goneOn(p) { return addDays(p.binnedAt, DAYS); }
-  /** Served on a roster or took leave: their record is part of the church's history, so only their personal details go. */
+  /** Served on a roster or took leave: their record is part of the church's history, so only their personal details go. The one test for this: the
+   *  Bin page, "Delete forever" and the Bin emptying itself all ask it. Leave is not one of the Store's lists (S.find finds none): it is in Store.leave().
+   *  It goes by what this phone holds. An Administrator's and the Rector's hold everyone's leave; another Pastor who may use the Bin (the "people" tick)
+   *  holds only their own (with the "rosters" tick also the dates of approved leave), so leave alone doesn't count there: for the owner to decide. */
   function hasHistory(p) {
-    return !!p.staff || S.find('assignments', function (a) { return a.personId === p.id; }).length > 0 ||
-      S.find('leaveRequests', function (r) { return r.staffId === p.id; }).length > 0 || S.find('leaveAdjustments', function (r) { return r.staffId === p.id; }).length > 0;
-  }
-  /** Took leave, from where leave really is: the Store keeps it apart (Store.leave), so the two lists asked for in hasHistory are always empty.
-   *  Used when the Bin is emptied by itself; "Delete forever" by hand is as it was (step bin-cards-wait left that for the owner to decide). */
-  function tookLeave(p) {
     var lv = S.leave() || {}, theirs = function (r) { return r.staffId === p.id; };
-    return (lv.requests || []).some(theirs) || (lv.adjustments || []).some(theirs);
+    return !!p.staff || S.find('assignments', function (a) { return a.personId === p.id; }).length > 0 || (lv.requests || []).some(theirs) || (lv.adjustments || []).some(theirs);
   }
 
   function moveToBin(p) {
@@ -34,10 +31,10 @@
     delete x.binnedAt; delete x.binnedBy; delete x.binPrev;
     S.put('people', x, 'Restored from the Bin: ' + H.name(p));
   }
-  /** Removed for good: everything about them, or – with roster or leave history – an anonymous record stays. keep: there is more history. */
-  function deleteForever(p, why, keep) {
+  /** Removed for good: everything about them, or – with roster or leave history – an anonymous record stays. */
+  function deleteForever(p, why) {
     var name = H.name(p);
-    if ((keep || hasHistory(p)) && window.PrivacyErase) { window.PrivacyErase(p); S.audit('Emptied from the Bin (' + why + '): ' + name + ' – served or took leave, so an anonymous record is kept', 'people'); return; }
+    if (hasHistory(p) && window.PrivacyErase) { window.PrivacyErase(p); S.audit('Emptied from the Bin (' + why + '): ' + name + ' – served or took leave, so an anonymous record is kept', 'people'); return; }
     S.purge(p.id);                                   // pastoral and medical notes, which even Administrators can't read
     ['guardians', 'noCollect'].forEach(function (c) { S.find(c, function (l) { return l.childId === p.id || l.adultId === p.id || l.personId === p.id; }).forEach(function (l) { S.remove(c, l.id); }); });
     S.dropTeamLeader(p.id);   // serving teams they led, and the reasons they gave for turns they couldn't make
@@ -82,7 +79,7 @@
           if (!overdue(now)) return;
           return S.whenSure(NEEDS, 5000).then(function (still) {   // the lists may just be moving (an opening is busy): never decided in between
             var p = S.get('people', ids[0]);
-            if (still && H.can('people.delete') && isDue(p)) S.byApp(function () { deleteForever(p, 'after ' + DAYS + ' days', tookLeave(p)); });
+            if (still && H.can('people.delete') && isDue(p)) S.byApp(function () { deleteForever(p, 'after ' + DAYS + ' days'); });
           });
         }).catch(function (e) { console.warn('Left in the Bin for now', e && (e.code || e.message)); })   // one record that can't be asked for or deleted never holds up the others
         .then(function () { return step(ids.slice(1)); });

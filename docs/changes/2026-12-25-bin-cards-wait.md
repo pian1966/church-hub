@@ -4,4 +4,5 @@
   said their Care Group or Midweek Group may not see could go back on their card from their other phone. Now both wait until the database itself has
   answered every list they work from, and just before each deletion the person's own record is asked for once more. Without an answer within a
   minute, or without a connection, it is left for the next opening. Somebody with leave in their name now also keeps an anonymous record when the Bin
-  empties itself, as the page says (the check looked for leave in the wrong place). What people do themselves is unchanged. No rules or access change.
+  empties itself, as the page says (the check looked for leave in the wrong place). **Delete forever** by hand, on an Administrator's or the Rector's
+  phone, now keeps it too: both ways use the same test (the owner's yes, 25 Dec 2026). What people do themselves is otherwise unchanged. No rules or access change.

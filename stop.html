@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- Our own files only, and one address to write to: the database (js/stop-page.js) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://firestore.googleapis.com; base-uri 'none'; form-action 'none'">
+<title>Church &amp; Trellis</title>
+<meta name="theme-color" content="#14302B">
+<link rel="icon" href="assets/icons/favicon-48.png" sizes="48x48">
+<style>
+/* The page behind the link in every email to a group (js/stop-page.js). Outside the app: the app's colours, no font from elsewhere. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; background: #F6F4F1; color: #1D1B19; font: 17px/1.5 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+main { max-width: 520px; margin: 0 auto; padding: 32px 16px 48px; }
+.brand { margin: 0 0 16px; color: #1B463D; font-weight: 700; }
+.card { background: #fff; border: 1px solid #E7E1DA; border-radius: 14px; box-shadow: 0 4px 16px rgba(29,27,25,.05); padding: 24px 20px; overflow-wrap: anywhere; }
+h1 { margin: 0; font-size: 25px; line-height: 1.25; letter-spacing: -.01em; }
+h1:focus { outline: none; }
+p { margin: 12px 0 0; }
+.muted { color: #645B53; }
+button { display: block; width: 100%; min-height: 50px; margin-top: 22px; padding: 12px 16px; border: 0; border-radius: 12px; background: #24584D; color: #fff;
+  font: inherit; font-weight: 700; white-space: normal; cursor: pointer; }
+button:hover { background: #1B463D; }
+button:disabled { background: #645B53; cursor: default; }
+button:focus-visible { outline: 3px solid #2F6FB3; outline-offset: 3px; }
+.bad { background: #FDE2E2; color: #9B1C1C; border-radius: 10px; padding: 12px 14px; }
+</style>
+</head>
+<body>
+<main>
+<p class="brand">Church &amp; Trellis</p>
+<noscript><p class="card">This page needs JavaScript. Switch it on in your browser, or tell the church office.</p></noscript>
+<div class="card" id="card" hidden>
+<h1 id="title" tabindex="-1"></h1>
+<p id="line1"></p>
+<p id="line2" class="muted"></p>
+<p id="trouble" class="bad" role="alert" hidden></p>
+<button type="button" id="stop"></button>
+</div>
+</main>
+<script src="js/firebase-config.js"></script>
+<script src="js/stoplink.js"></script>
+<script src="js/stop-page.js"></script>
+<script src="js/i18n/mail.js"></script>
+<script src="js/i18n/stop.js"></script>
+</body>
+</html>

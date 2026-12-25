@@ -182,7 +182,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.skip != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30   # the step counts alone took 18 minutes on a slow machine (25 Dec 2026)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

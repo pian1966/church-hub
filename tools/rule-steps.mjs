@@ -34,9 +34,9 @@
  * (docs/architecture/handover/serving-together-privacy-design.md 6.4).
  * PL (a service planner's save) and VA (a volunteer's answer with a reading ticked), each the fourth person on one sign-in, were added by
  * order-planners (step 20.3: Service plan).
- * PA and PQ (an ordinary reply sent together with its queue note: the message, then the note), PS (a person saving five devices and their switches) and
- * PO (the note to the church office that someone switched the serving notifications off), each the fourth person on one sign-in, and PR (the robot
- * takes a dead device off) were added by push-data-opus (js/push.js).
+ * PA and PQ (an ordinary reply sent together with its queue note: the message, then the note) and PO (the note to the church office that someone
+ * switched the serving notifications off), each the fourth person on one sign-in, were added by push-data-opus (js/push.js). Measured once then and far
+ * from the limit, so not kept: a person saving five devices and their switches (281) and the robot taking one off (186).
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -148,8 +148,7 @@ const planned = n => ({ date: today, time: '10:00', slot: '10:00', name: 'Mornin
   orderLog: Array.from({ length: 30 * n }, (_, i) => ({ at: i, by: 'q4', id: 'o' + i, c: 'minutes', a: 5, b: 6 })) });
 const readerTurn = more => Object.assign({ serviceId: 'tsv', positionId: 'tp1', personId: 'q4', status: 'accepted', source: 'manual', state: 'published', periodId: ym, teamId: 'tdept', createdAt: today, updatedAt: today }, more);
 
-// Phone notifications (PA to PO): a made-up device, and a reply with its queue note
-const device = n => 'https://fcm.googleapis.com/fcm/send/made-up' + n + ':' + 'A'.repeat(150) + '|B' + 'k'.repeat(86) + '|' + 'a'.repeat(22) + '|android|2026-12';
+// Phone notifications (PA, PQ): a reply with its queue note
 const pushSeed = () => Object.assign(base(), { 'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q4'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } });
 const replyQueued = d => batch(d, [['set', 'messages/r1', { kind: 'direct', replyTo: 'm1', fromId: 'q4', fromName: 'Di Four', to: ['s1'], body: 'Thank you', title: '', groupId: '', audience: '', deliveredBy: ['q4'], readBy: ['q4'] }],
   ['set', 'pushQueue/r1', { to: ['s1'], due: 0, at: at() }]]);
@@ -308,12 +307,6 @@ const PATHS = [
     seed: () => pushSeed(), run: db => replyQueued(db('four@example.com')) },
   { id: 'PQ', what: 'the same write: its queue note', anchor: "      allow create: if anyone() && onlyKeys(['to', 'due', 'at'])",
     seed: () => pushSeed(), run: db => replyQueued(db('four@example.com')) },
-  { id: 'PS', what: 'the fourth person on one sign-in saves five devices and their three switches', anchor: '      allow create, update: if mine(pid) && okPush(',
-    seed: () => Object.assign(base(), { 'pushTo/q4': { subs: [device(1)], r: true, updatedAt: today } }),
-    run: db => db('four@example.com').doc('pushTo/q4').set({ subs: [1, 2, 3, 4, 5].map(device), r: false, m: false, c: false, seen: at(), updatedAt: today, _at: at() }) },
-  { id: 'PR', what: 'the robot takes one of five devices off', anchor: "      allow update: if robot() && changed().hasOnly(['subs'])",
-    seed: () => Object.assign(base(), { 'pushTo/q4': { subs: [1, 2, 3, 4, 5].map(device) } }),
-    run: db => db('robot@example.com').doc('pushTo/q4').update({ subs: [1, 2, 4, 5].map(device) }) },
   { id: 'PO', what: 'the note that the fourth person on one sign-in switched the serving notifications off', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { rosterTeam: ['c1', 's1'] }), 'pushTo/q4': { subs: [], r: false }, 'rosterConfig/main': { draftsOn: true },
       'services/tsv': { date: today, time: '23:59', name: 'Evening' }, 'assignments/po1': readerTurn() }),

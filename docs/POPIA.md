@@ -962,8 +962,10 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   roster and the service it already holds (`Notes.order`). Nothing is written, and nobody else hears that a reader was asked. They never repeat a note on an item.
 - **The key a singer sings a song in** (`songs/{page}`, a song's `keys`: a record number and a key such as "A"; `js/songs.js`). The only personal information in the song
   library. Purpose: the right key is offered when that person leads the song. Written by Administrators, Pastors, Roster coordinators and the service planners. The
-  database lets everyone signed in read the songs; the screens (still to come) show them only to the planners and the people who serve in music. Kept until someone takes it off
-  or the person is deleted (then it goes from every song: `Store.songKeysWithout`). No earlier versions are kept. A device that opened the songs keeps them in its own copy of the
+  database lets everyone signed in read the songs; the screens (Service plan → Songs) show them only to the planners and to whoever holds a position in a department the church
+  marks as music (Set up → Music departments), who see each singer’s name beside their key where their device may show that name. Kept until someone takes it off
+  or the person is deleted (then it goes from every song: `Store.songKeysWithout`). No earlier versions are kept. **Export their data** on a person’s
+  page lists each song that holds a key for them, by title and key. A device that opened the songs keeps them in its own copy of the
   database for use without a connection, and that copy goes at sign-out; on a shared or public computer nothing is kept.
 
 ## Group email (Dec 2026; `js/mailout.js`, `js/store.js` "email to a group", `robot/mail-out.js`, `firestore.rules` mailOut, mailRoll and consents)

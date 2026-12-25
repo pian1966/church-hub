@@ -447,6 +447,13 @@ service cloud.firestore {
         || (mineNew() && nd().method == 'Changed in the app')) && okAt();
       allow update: if (manager()
         || (mineOld() && onlyChanges(['withdrawnAt', 'updatedAt']))) && okAt();
+      // The link at the end of a group email (js/stoplink.js), for someone who is not signed in: whoever holds this one line's own key may mark
+      // it withdrawn, once, with a date. They can read nothing, change nothing else and never give consent.
+      allow update: if nd().stopKey == resource.data.k && nd().stopKey.size() > 20 && resource.data.get('withdrawnAt', '') == ''
+        && onlyChanges(['withdrawnAt', 'stopKey']) && textLike(nd().withdrawnAt, '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$');
+      // A Roster coordinator, just before sending: may open one Email line whose number they know, to see that it is not withdrawn. Never a
+      // list of them, and no line for any other purpose.
+      allow get: if rosterer() && resource.data.purpose == 'Email';
       allow delete: if may('people');
     }
 
@@ -1434,6 +1441,33 @@ service cloud.firestore {
     // Message groups (e.g. Worship team leaders): Administrators and Pastors set them up; members see the groups they are in.
     match /msgGroups/{gid} {
       allow read: if manager() || (listedIn('memberIds'));
+      allow write: if manager();
+    }
+    // Email to a group (js/mailout.js; POPIA "Group email"): a send, its lists of 25 people (to) and its attachment in parts (file). Administrators
+    // and Pastors keep them; the robot reads them, deletes what it has sent, and may change nothing but its own notes on the send.
+    match /mailOut/{id=**} {
+      allow read, delete: if manager() || robot();
+      allow create: if manager();
+      allow update: if manager() || (robot() && onlyChanges(['sent', 'fail', 'days', 'status', 'cur']));
+    }
+    // A Roster coordinator's own send: made in their own name and marked rc, then only set going or stopped; every address in its lists must be
+    // on the list of who may be emailed. mailOut/day, how many went on each day, is made by the robot alone.
+    match /mailOut/{id} {
+      function hers(d) { return rosterer() && isMe(d.by); }
+      allow read: if hers(resource.data);
+      allow create: if id == 'day' ? robot() : (hers(nd()) && nd().rc == true && nd().status == 'asked');
+      allow update: if hers(resource.data) && onlyChanges(['status']) && nd().status in ['waiting', 'stopped'];
+      match /file/{n} {
+        allow create: if rosterer();
+      }
+      match /to/{n} {
+        allow create: if hers(rec('mailOut', id)) && rec('mailRoll', 'all').e.hasAll(nd().e);
+      }
+    }
+    // Who may be emailed (mailRoll/all): adults who agreed to Email and have a working address, kept by Administrators' and Pastors' apps and
+    // read by Roster coordinators' to work out who gets their email. It never says why someone is not on it.
+    match /mailRoll/{id} {
+      allow read: if rosterer() || manager();
       allow write: if manager();
     }
     // Offers to serve: a person asks to join a position, change how often, or stop; the roster coordinator answers.

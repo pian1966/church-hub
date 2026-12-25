@@ -904,7 +904,8 @@ asked which of its own prayer points were answered. An answer is kept with the c
 prayer point "yes", "partly", "still praying" or left blank, a thank-you line of at most 160 characters, the day, and who answered. Purpose: giving
 thanks. It is about the church's prayer points, not a person; the page reminds people to pray for things, not people by name. **Who reads it:** the
 app gives it only to Administrators and Pastors with the "settings" tick, but, like all settings, the record itself could be read by anyone
-signed in to the church. Nothing is shared with other churches (`share` stays false). The reminder ("Answers to prayer") is worked out on the
+signed in to the church. Nothing is shared with other churches unless the church ticks it, which is not switched on yet ("Answers shared with the
+churches that prayed", below). The reminder ("Answers to prayer") is worked out on the
 phone of the one who wrote the card (else the Senior Pastor, else the Administrators), is never stored, and holds no prayer point and no name.
 The audit log says only that the church looked back. The phone keeps which round it looked at, when, whether it is done and the record number
 of who wrote the newest card – never a prayer point; never on a shared or public computer; wiped at sign-out with the other worked-out notes.
@@ -939,6 +940,36 @@ of who wrote the newest card – never a prayer point; never on a shared or publ
   well, the church writes to Church & Trellis; the owner deletes its `cards`, `approved` and `cardChecks` records. Copies in other
   churches' databases are replaced within the week.
 - **Who is responsible:** Church & Trellis's owner for what is in the office; each church for its own history.
+
+**Answers shared with the churches that prayed** (Dec 2026, built but switched off – `Coffee.THANKS_LIVE`, which also needs `Coffee.CIRCLE_LIVE`;
+`docs/architecture/handover/prayer-cards-thanks-design.md`)
+- **What is shared:** for an answer the church ticks – the prayer request as it stood on the card, whether it was answered or partly
+  answered, a thank-you line of at most 160 characters, and the days of the cards the request was on (those stay in the office). With the
+  church's name and town only for churches that had already seen them with that request; never for a hidden church. No photo, no map spot.
+  Nothing about a person: the screen says not to name anyone or to share one person's health or troubles in a way that shows who they are,
+  phone numbers, email addresses, links and @names are refused, and the owner reads every answer before it goes out.
+- **Purpose:** giving thanks together with those who prayed. **Basis:** the church's own choice, answer by answer – someone who may change
+  the card ticks it after seeing exactly what goes, and the church's registered account taps Send.
+- **Where and how long:** in the office, `thanks/` – while it waits and for five weeks after it went out (200 days at most if it never went
+  out), then deleted by the robot. In the robot's own record, `rounds/`: which card each church was shown each week (a circle id, the card's
+  date, hidden or not) for 80 weeks, and which answers it was given for 30 weeks – ids and dates, no words. In the receiving churches'
+  databases, `settings/circleThanks`: shown for four weeks, replaced by each new copy, never kept. In the church's own history: the answer, that it
+  was shared, when, by whom it was sent and with how many churches – for ever, like the history itself; which of its cards went to the office,
+  and which of those with its name (days only).
+- **On the device** of the one who sends: where each answer stood when the office was asked that day (a fingerprint, never a word of it, and not
+  the owner's reason) – never on a shared or public computer; wiped at sign-out with the other worked-out notes.
+- **Access:** only the Google account that registered the church sends an answer or takes it back; only Church & Trellis's owner checks it, and
+  he sees which church sent it. A receiving church gets answers only for requests it was given to pray for, inside its own weekly record
+  (fetched by its 32-character key), and no id of the sending church. Like all settings, its copy can be read by everyone signed in to that
+  church, which is meant. Members' phones never talk to the office. The robot's public log shows counts only, and the church's own audit log says
+  only that answers were shared or taken back.
+- **Taking it back:** untick the answer – it is gone from the office at once (on the registered account's device) and from other churches
+  within a day or so. Going hidden, taking the card out of the circle or having it removed takes the church's answers down at the robot's
+  next run, without waiting for anyone.
+- **Who is responsible:** Church & Trellis's owner for what is in the office; each church for its own history.
+- Health and other news about a person is special personal information. The rule "nobody who can be worked out" is what keeps an answer
+  from being that. *Not legal advice – one more question for the lawyer who reads the terms page (RISKS.md R8).*
+
 - South Africa's POPIA also protects information about organisations, so a church's card counts as information about the church.
   That is covered by the church's own consent and the removal route above. *Not legal advice – worth one question to the lawyer who
   reads the terms page (`docs/architecture/RISKS.md` R8).*
@@ -1148,6 +1179,8 @@ Email from the church to a group of its people. (The records, rules and pages ar
   - *The month's SMS count* (`smsUse/{month}`): a number, nothing about a person.
   - *When someone was asked* (`assignments.askedAt`): the time a turn was published to them, so the "you haven't answered" reminder (7 days before the
     service) goes only to someone who was asked before then.
+    Someone put on a published roster and not told yet carries a time that never comes, until the database has their message; it also decides who is asked when a
+    roster is published again.
 - **Who sees what.**
   - *The person*: their own choices, their own copy, and the notes of reminders sent to them.
   - *Administrators, Pastors and Roster coordinators*: everyone's choices (they see People already), to record an agreement someone gave them and to keep the

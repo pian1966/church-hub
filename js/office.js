@@ -7,7 +7,7 @@
  * never read or change the church's records, and the church's own sign-in is untouched. It is only made once the church's app
  * exists (js/store.js makes that at start), so firebase.apps never looks empty to the church's start-up. It keeps nothing on the
  * device apart from Google's own sign-in to the office (only for this browser tab on a shared or public computer).
- * Only js/store.js calls this (cardSend, cardOut, cardStatus, circleFetch, officeOut); screens go through the Store, which never
+ * Only js/store.js calls this (cardSend, cardOut, cardStatus, circleFetch, officeOut, thanksSend, thanksBack, thanksStatus); screens go through the Store, which never
  * makes the office's app while Coffee.CIRCLE_LIVE is false – not at sign-out either.
  *
  *   ready()              → is the office set up, and the church's Firebase app already running? (false in the demo)
@@ -23,7 +23,12 @@
  *   cardKey(pid)         → Promise { key, out }: the fetch key the office holds for this church, and whether its card is out of the circle;
  *                          { key: '', out: false } when the office has no card of ours. Rejects when it can't tell
  *   cardStatus(pid)      → Promise: cardChecks/{projectId} ({ v, state: 'ok'|'back', why, at }) or null
- *   fetchTurn(key)       → Promise: turns/{key} ({ weeks, need, count, madeAt, sig }) or null – needs no sign-in: the key is the permission
+ *   sendThanks(pid, d)   → Promise: thanks/{pid}_{v}_{i} = d (Coffee.thanksDoc) + { pid, wait: true, sentAt: the server's time } – always the whole record,
+ *                          so that an answer sent again, changed, waits to be checked again
+ *   thanksStatus(pid, v, i) → Promise: that record ({ …, wait, ok, why, went, n }, sentAt as a time in words) or null when it is not there. A refusal
+ *                          counts as not there: first make sure that the registered account is signed in (cardKey answers)
+ *   thanksBack(pid, v, i) → Promise: it is deleted (also when it was already gone)
+ *   fetchTurn(key)       → Promise: turns/{key} ({ weeks, need, count, madeAt, sig, [thanks, tsig] }) or null – needs no sign-in: the key is the permission
  *   newKey(n)            → n random characters (A–Z, a–z, 0–9, _ and -)
  *   smallPhoto(dataUrl)  → Promise: a copy at most 480 pixels on its longest side and 60,000 characters, or '' if it can't be made that small
  */
@@ -111,6 +116,18 @@ var OfficeLink = (function () {
   function setOut(pid, on) { return db().doc('cards/' + pid).update({ out: !!on, wait: true, sentAt: stamp() }); }
   function cardKey(pid) { return db().doc('cards/' + pid).get().then(function (s) { var d = (s.exists && s.data()) || {}; return { key: KEY_RE.test(d.key || '') ? d.key : '', out: d.out === true }; }); }
   function cardStatus(pid) { return db().doc('cardChecks/' + pid).get().then(function (s) { return s.exists ? s.data() : null; }); }
+  function thanksRef(pid, v, i) { return db().doc('thanks/' + pid + '_' + v + '_' + i); }
+  function sendThanks(pid, d) {
+    return thanksRef(pid, d.v, d.i).set({ pid: pid, v: d.v, i: d.i, state: d.state, point: d.point, thanks: d.thanks || '', on: d.on, wait: true, sentAt: stamp() });
+  }
+  function thanksStatus(pid, v, i) {
+    return thanksRef(pid, v, i).get().then(function (s) {
+      if (!s.exists) return null;
+      var d = s.data(), at = d.sentAt; d.sentAt = at && at.toDate ? at.toDate().toISOString() : String(at || '');
+      return d;
+    }, function (e) { if (e && e.code === 'permission-denied') return null; throw e; });
+  }
+  function thanksBack(pid, v, i) { return thanksRef(pid, v, i).delete(); }
   function fetchTurn(key) {
     if (!KEY_RE.test(key || '')) return Promise.reject(fail('office/bad-key'));
     return db().doc('turns/' + key).get().then(function (s) { return s.exists ? s.data() : null; });
@@ -140,5 +157,5 @@ var OfficeLink = (function () {
   }
 
   return { ready: ready, me: me, canSignIn: canSignIn, signIn: signIn, signOut: signOut, register: register, sendCard: sendCard, setOut: setOut,
-    cardKey: cardKey, cardStatus: cardStatus, fetchTurn: fetchTurn, newKey: newKey, smallPhoto: smallPhoto };
+    cardKey: cardKey, cardStatus: cardStatus, sendThanks: sendThanks, thanksStatus: thanksStatus, thanksBack: thanksBack, fetchTurn: fetchTurn, newKey: newKey, smallPhoto: smallPhoto };
 })();

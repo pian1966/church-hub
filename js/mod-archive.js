@@ -47,8 +47,17 @@
   function reads(r) { return !!r && A.sees(r, who()) && (canAccess() || r.access === 'church'); }
   /** Only an Administrator changes a whole-church document (a Council member can read it, nothing more). */
   function mayChange(r) { return keeper() && (r.access !== 'church' || administrator()); }
+  /** The weekly notices sent from People → Email a group (settings.notices, newest first): read by everyone who signs in. Only while email
+   *  to groups is on. */
+  function notices() { return window.MailOut && S.mailQueue ? (S.settings() || {}).notices || [] : []; }
+  function noticeBody(n) { return '<p class="muted">' + esc(H.fmt(n.date, true)) + '</p><div class="rich" data-own-words>' + RichText.html(n.text) + '</div>'; }
+  function noticesCard() {
+    var list = notices(); if (!list.length) return '';
+    return '<section class="panel ar-notices"><h2>' + T('Weekly notices') + '</h2><h3 data-own-words>' + esc(list[0].title) + '</h3>' + noticeBody(list[0]) +
+      list.slice(1).map(function (n) { return '<details class="sub"><summary data-own-words>' + esc(n.title) + '</summary>' + noticeBody(n) + '</details>'; }).join('') + '</section>';
+  }
   /** May this person open anything in the Archives? (js/archive.js; nothing is fetched to find out.) */
-  function mayOpenAny() { return A.mayOpenAny({ admin: canAccess() }, S.settings(), shared()); }
+  function mayOpenAny() { return notices().length > 0 || A.mayOpenAny({ admin: canAccess() }, S.settings(), shared()); }
   /** An Administrator's app writes down whether anything is shared with everyone (only Administrators can share). An empty list
    *  may only mean it hasn't arrived, so it counts only straight after this device saved or deleted a record (sure). */
   function noteShared(sure) {
@@ -60,7 +69,8 @@
   /** The shelf: for everyone who is not an Administrator or on the Council – the documents the church has shared, nothing to add or change. */
   function shelf(tabs) {
     var list = shared(), loading = S.needed && !S.needed('archive');
-    var head = '<div class="page-head"><div><h1>' + T('Archives') + '</h1><p class="lead">' + T('Documents the church has shared with everyone.') + '</p></div></div>' + tabs;
+    var head = '<div class="page-head"><div><h1>' + T('Archives') + '</h1><p class="lead">' + T('Documents the church has shared with everyone.') + '</p></div></div>' + tabs + noticesCard();
+    if (!list.length && notices().length) return head;
     if (!list.length) return head + '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + (loading ? T('Loading…') : T('The church has not shared any documents here yet.')) + '</p></div>';
     return head + '<div class="list ar-docs ar-shelf">' + list.map(function (r) { return item(r, false, true); }).join('') + '</div>';
   }
@@ -194,7 +204,7 @@
       if (f) more.splice(1, 0, '<button data-act="archive:folder" data-id="' + esc(f.id) + '">' + H.icon(PEN, 16) + T('Change this folder') + '</button>');
     }
     var html = '<div class="page-head"><div><h1>' + T('Archives') + '</h1><p class="lead">' + T('The church’s records, kept safely in one place. Each record says who can see it.') + '</p></div>' +
-      '<div class="btns">' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + H.menu(T('More'), more) + '</div></div>' + tabs;
+      '<div class="btns">' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + H.menu(T('More'), more) + '</div></div>' + tabs + (f ? '' : noticesCard());
     if (!all.length && !folderAdmin()) return html + '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('No records yet.') + '</p></div>';
     if (all.length) html += '<label class="search ar-search">' + H.icon(H.ICON.search, 18) + '<span class="sr">' + T('Search the archive') + '</span><input id="ar-q" type="search" placeholder="' + esc(T('Search the archive')) + '" value="' + esc(state.q) + '" autocomplete="off"></label>';
     html += '<div id="ar-browse">' + crumbs() + (!all.length && !f ? '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('No records yet.') + '</p>' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + '</div>' : '') + browse(all, edit) + '</div>';

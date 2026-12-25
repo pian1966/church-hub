@@ -31,7 +31,9 @@
  *   assignments:  [{ id, serviceId, positionId, personId, status, source, state, teamId, periodId }]  status: pending | accepted | declined;
  *                                                                  state: draft (hidden from volunteers) | published; none = published
  *   groups:       [{ id, name, kind: 'together'|'apart', strength: 'must'|'prefer', memberIds: [] }]
- *   away:         [{ personId, from, to, reason }]                 blockouts + approved leave
+ *   away:         [{ personId, from, to, reason }]                 blockouts + approved leave; a blockout may also be for one service
+ *                                                                  (slot) or repeat (every, nth, weekday, until): "days away" below
+ *   slotName:     function (slot)                                  optional: a regular service's name in words ("8am"), for "Away at 8am"
  */
 var RosterCore = (function () {
   'use strict';
@@ -62,10 +64,126 @@ var RosterCore = (function () {
     return !(t.length && k && t.indexOf(k) < 0);
   }
 
-  /** Is this person away (leave or blockout) on this date? Returns the reason or ''. */
-  function awayReason(data, personId, date) {
-    var hit = (data.away || []).filter(function (a) { return a.personId === personId && a.from <= date && (a.to || a.from) >= date; })[0];
-    return hit ? (hit.reason || 'Away') : '';
+  /* ---------- days away: whole days, one service only, and days that repeat (step away-patterns-data; for a screen:
+   * docs/architecture/handover/away-patterns-screens-sonnet.md) ----------
+   * An entry is a blockout: { personId, from, to, reason } and, only when it has them:
+   *   slot     one service (its slot id: slotOf); none = the whole day;
+   *   every    'month', with nth (1 to 5, or 'last') and weekday (0 = Sunday): "the 3rd Sunday"; or 'year': the days from..to, every year;
+   *   until    the last day a pattern applies; none = until it is removed.
+   * A pattern's own from and to are its first time (awayTidy), so an older copy of the app sees one plain entry; it never applies before
+   * them. An entry with none of these is read exactly as it always was, and so is one whose every isn't understood here.
+   * Nothing else works out what an entry means: every screen and js/store.js ask these. */
+  function lastOfMonth(y, m) { return new Date(y, m, 0, 12).getDate(); }   // m: 1 to 12
+  function ymd(y, m, d) { return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2); }
+  /** 'month', 'year', or '' for a plain entry. */
+  function awayRepeats(a) {
+    if (!a) return '';
+    if (a.every === 'month') return (a.nth === 'last' || [1, 2, 3, 4, 5].indexOf(a.nth) >= 0) && [0, 1, 2, 3, 4, 5, 6].indexOf(a.weekday) >= 0 ? 'month' : '';
+    return a.every === 'year' ? 'year' : '';
+  }
+  /** The nth (or last) of a weekday in a month, or '' when the month has none (a 5th Sunday). */
+  function nthDay(y, m, nth, dow) {
+    var last = lastOfMonth(y, m), d = nth === 'last' ? last - (new Date(y, m - 1, last, 12).getDay() - dow + 7) % 7 : 1 + (dow - new Date(y, m - 1, 1, 12).getDay() + 7) % 7 + (nth - 1) * 7;
+    return d <= last ? ymd(y, m, d) : '';
+  }
+  /** A yearly pattern's days in the year it starts in, y: { from, to }, or null when there are none (29 February on its own). 29 February in
+   *  a year without one: a stretch starts on 1 March, or ends on 28 February. Whole months to the end of February take the 29th too. */
+  function inYear(a, y) {
+    var y0 = +a.from.slice(0, 4), to = a.to || a.from, y1 = y + (+to.slice(0, 4) - y0), f = a.from.slice(4), t = to.slice(4);
+    if (f === '-02-29' && lastOfMonth(y, 2) < 29) f = '-03-01';
+    if (t === '-02-29' || (t === '-02-28' && a.from.slice(8) === '01' && lastOfMonth(+to.slice(0, 4), 2) === 28)) t = '-02-' + lastOfMonth(y1, 2);
+    return y + f <= y1 + t ? { from: y + f, to: y1 + t } : null;
+  }
+  /** The days an entry is about that touch the days from..to: [{ from, to }], in order. Each time is given whole, also when it began before
+   *  from or goes on after to (but never past until). A plain entry: its own dates, or []. Says nothing about slot. */
+  function awayTimes(a, from, to) {
+    var out = [], kind = awayRepeats(a), y;
+    var add = function (x) {
+      if (!x || !x.from || x.from < a.from || (kind && a.until && x.from > a.until)) return;
+      var end = kind && a.until && x.to > a.until ? a.until : x.to;
+      if (x.from <= to && end >= from) out.push({ from: x.from, to: end });
+    };
+    if (!a || !a.from) return out;
+    if (!kind) { add({ from: a.from, to: a.to || a.from }); return out; }
+    if (kind === 'year') { for (y = Math.max(+a.from.slice(0, 4), +from.slice(0, 4) - 1); y <= +to.slice(0, 4); y++) add(inYear(a, y)); return out; }
+    for (var ym = (a.from > from ? a.from : from).slice(0, 7); ym <= to.slice(0, 7); ym = ymAdd(ym, 1)) { var d = nthDay(+ym.slice(0, 4), +ym.slice(5), a.nth, a.weekday); add(d && { from: d, to: d }); }
+    return out;
+  }
+  /** Does an entry touch any of the days from..to at all (one service only counts too)? */
+  function awayTouches(a, from, to) { return awayTimes(a, from, to).length > 0; }
+  /** Is this entry about this service on this day? slot: the service's (slotOf). Without one it asks about the whole day: an entry for one
+   *  service only doesn't count then. */
+  function awayOn(a, date, slot) { return !!a && (!a.slot || a.slot === slot) && awayTouches(a, date, date); }
+  /** The time an entry is on now, or the next one: { from, to }; null when it is over. */
+  function awayNext(a, today) {
+    if (!a || !a.from) return null;
+    return awayTimes(a, today, awayRepeats(a) ? a.until || (Math.max(+today.slice(0, 4), +a.from.slice(0, 4)) + 9) + '-12-31' : '9999-12-31')[0] || null;   // 9 years: 29 February on its own
+  }
+  /** Is someone away the whole of every day from..to by this one entry already (so a new one would say nothing more)? */
+  function awayCovers(a, from, to) { return !!a && !a.slot && awayTimes(a, from, to).some(function (x) { return x.from <= from && x.to >= to; }); }
+  /** Whole days only, as plain dates, for the reminders (js/remind.js, which knows nothing of patterns): a plain entry as it is, a pattern as
+   *  its times that touch from..to, and one service only left out – a reminder for the other service is right. */
+  function awayWhole(list, from, to) {
+    return (list || []).reduce(function (out, a) { return !a || a.slot ? out : out.concat(awayRepeats(a) ? awayTimes(a, from, to) : [{ from: a.from, to: a.to || a.from }]); }, []);
+  }
+  /** The boxes a plain entry doesn't have, only those there are ({} for a plain one): for a list that is made again from the entries. */
+  function awayMore(a) {
+    var o = {}, kind = awayRepeats(a); if (!a) return o;
+    if (a.slot) o.slot = a.slot;
+    if (kind) { o.every = a.every; if (kind === 'month') { o.nth = a.nth; o.weekday = a.weekday; } if (a.until) o.until = a.until; }
+    return o;
+  }
+  /**
+   * An entry as it is saved, or null when it makes no sense (js/store.js put refuses it then). A plain one comes back as it is. One with
+   * slot, every or until: boxes that don't belong are left out, and a pattern's from and to become its first time – for 'month' the first
+   * such day on or after from; for 'year' from and to are that first time already (less than a year long).
+   */
+  function awayTidy(a) {
+    if (!a || !['slot', 'every', 'nth', 'weekday', 'until'].some(function (k) { return k in a; })) return a || null;
+    var o = Object.assign({}, a), day = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x || '') && addDays(x, 0) === x; };
+    if (!o.slot) delete o.slot;
+    if (!o.until) delete o.until;
+    if (!o.every) { delete o.every; delete o.until; }
+    if (o.every !== 'month') { delete o.nth; delete o.weekday; } else { if (o.nth !== 'last') o.nth = +o.nth; o.weekday = o.weekday === '' || o.weekday == null ? -1 : +o.weekday; o.to = o.from; }
+    o.to = o.to || o.from;
+    if (!day(o.from) || !day(o.to) || o.to < o.from || (o.every && !awayRepeats(o)) || ('until' in o && !day(o.until))) return null;
+    if (o.every === 'year' && o.to >= (+o.from.slice(0, 4) + 1) + o.from.slice(4)) return null;
+    if (o.every) {
+      var first = awayNext(Object.assign({}, o, { until: '' }), o.from);
+      if (!first || (o.until && first.from > o.until)) return null;
+      o.from = first.from; o.to = first.to;
+    }
+    return o;
+  }
+  /** An entry in plain words: "Not at 8am, June to August, every year", "The 3rd Sunday of every month, until 30 Jun 2028", or a plain entry's
+   *  dates. o: { slotName: fn(slot) → "8am", fmt: fn(date) → the date in words }. Never the reason. */
+  function awayText(a, o) {
+    if (!a) return '';
+    var fmt = (o || {}).fmt || function (d) { return d; }, name = (o || {}).slotName || function (s) { return s; }, kind = awayRepeats(a), to = a.to || a.from, when;
+    var month = function (d) { return [T('January'), T('February'), T('March'), T('April'), T('May'), T('June'), T('July'), T('August'), T('September'), T('October'), T('November'), T('December')][+d.slice(5, 7) - 1]; };
+    var dayOf = function (d) { return +d.slice(8) + ' ' + month(d); }, span = function (x, y) { return x === y ? x : T('{from} to {to}', { from: x, to: y }); };
+    if (kind === 'month') {
+      var v = { day: [T('Sunday'), T('Monday'), T('Tuesday'), T('Wednesday'), T('Thursday'), T('Friday'), T('Saturday')][a.weekday] };
+      when = a.nth === 1 ? T('the 1st {day} of every month', v) : a.nth === 2 ? T('the 2nd {day} of every month', v) : a.nth === 3 ? T('the 3rd {day} of every month', v) : a.nth === 4 ? T('the 4th {day} of every month', v)
+        : a.nth === 5 ? T('the 5th {day} of every month that has one', v) : T('the last {day} of every month', v);
+    } else if (kind === 'year') {
+      var whole = a.from.slice(8) === '01' && +to.slice(8) === lastOfMonth(+to.slice(0, 4), +to.slice(5, 7));
+      when = T('{when}, every year', { when: !whole ? span(dayOf(a.from), dayOf(to)) : a.from.slice(0, 7) === to.slice(0, 7) ? T('all of {month}', { month: month(to) }) : span(month(a.from), month(to)) });
+    } else when = span(fmt(a.from), fmt(to));
+    if (kind && a.until) when = T('{when}, until {date}', { when: when, date: fmt(a.until) });
+    return a.slot ? T('Not at {time}, {when}', { time: name(a.slot), when: when }) : when.charAt(0).toUpperCase() + when.slice(1);
+  }
+  /**
+   * Is this person away (leave or blockout) at this service? date: its day, slot: its regular service (slotOf(svc)); without a slot, only
+   * whole days away count. The one question everything that plans a roster asks. Returns the reason, or ''; with no reason to give (a
+   * department's leader never has one) "Away", or "Away at 8am" when it is that service only.
+   */
+  function awayReason(data, personId, date, slot) {
+    var hits = (data.away || []).filter(function (a) { return a.personId === personId && awayOn(a, date, slot); }), hit = hits.filter(function (a) { return !a.slot; })[0] || hits[0];
+    if (!hit) return '';
+    if (!hit.slot || (hit.reason && hit.reason !== 'Away')) return hit.reason || 'Away';
+    var svc = (data.services || []).filter(function (s) { return slotOf(s) === hit.slot; })[0];
+    return T('Away at {time}', { time: typeof data.slotName === 'function' ? data.slotName(hit.slot) : (svc && svc.time) || hit.slot });
   }
 
   /** Groups a person belongs to, by kind. */
@@ -239,7 +357,7 @@ var RosterCore = (function () {
       if (f === 'break') return T('taking a break');
       if (!team && f === 'emergency' && !opts.emergency) return T('only available in emergencies');
       if (!servesAt(sk, slot)) return T('serves at other services');
-      var away = awayReason(data, personId, svc.date); if (away) return away;
+      var away = awayReason(data, personId, svc.date, slot); if (away) return away;
       if (dbl) {
         if (k.all.some(function (a) { return a.serviceId === svc.id && a.personId === personId && a.positionId === positionId && live(a); })) return T('already in this position at this service');
         var fx = flex(personId), cf = conflictAt(svc, personId, positionId);
@@ -842,7 +960,7 @@ var RosterCore = (function () {
     (data.services || []).filter(function (s) { return serviceIds.indexOf(s.id) >= 0; }).forEach(function (svc) {
       var here = (data.assignments || []).filter(function (a) { return a.serviceId === svc.id && a.status !== 'declined'; });
       here.forEach(function (a) {
-        var away = awayReason(data, a.personId, svc.date);
+        var away = awayReason(data, a.personId, svc.date, slotOf(svc));
         if (away) out.push({ serviceId: svc.id, personId: a.personId, level: 'bad', text: T('{name} is away ({why}) but rostered for {position}.', { name: fullName(people[a.personId]), why: away, position: (pos[a.positionId] || {}).name }) });
       });
       here.forEach(function (a, i) {   // two positions that conflict, held by one person at this service
@@ -1070,7 +1188,7 @@ var RosterCore = (function () {
       var p = people[k.personId];
       if (k.positionId !== a.positionId || k.personId === a.personId || !p || p.active === false || freqAt(k, slotOf(svc), svc.date) === 'break' || k.trainee) return false;
       if (!servesAt(k, slotOf(svc))) return false;
-      if (awayReason(data, k.personId, svc.date) || at(k.personId)) return false;
+      if (awayReason(data, k.personId, svc.date, slotOf(svc)) || at(k.personId)) return false;
       return !groupsOf(data, k.personId, 'apart').some(function (g) { return g.memberIds.some(function (o) { return o !== k.personId && o !== a.personId && serving(o); }); });
     });
     var backup = function (k) { return freqAt(k, slotOf(svc), svc.date) === 'emergency' ? 1 : 0; };   // at this service
@@ -1350,7 +1468,8 @@ var RosterCore = (function () {
    *   people [{ id, n: short name }], ids [the same people's ids], skills [{ personId, positionId, frequency, times, trainee, at, pause }] for this team's roles
    *   (at and pause only when there are any: a break is only ever its last day, never a reason),
    *   away [{ personId, from, to }] from today on, as dates only: the days people blocked out themselves and (data.leave) approved
-   *   staff leave, put together so the two can't be told apart – never a reason or the kind of leave – and groups [{ id, kind, strength, how, name, memberIds }], only when two or more of the team are in one: together groups
+   *   staff leave, put together so the two can't be told apart – never a reason or the kind of leave – (a day away for one service, or one
+   *   that repeats, keeps those boxes: awayMore) and groups [{ id, kind, strength, how, name, memberIds }], only when two or more of the team are in one: together groups
    *   only, never a Keep apart group (the church office only).
    * Each person may carry three marks (roster-conflicts-design.md 3), only when true: s employed staff (data.staffIds – "staff: yes", nothing
    * about leave), d happy to cover (serveDouble), m several services a day (serveMany). A person with none is { id, n } as before, so a list
@@ -1379,9 +1498,10 @@ var RosterCore = (function () {
       }),
       ids: Object.keys(on).sort(),   // the same people as a plain list: firestore.rules lets a leader ask only these about days away (awayAsks)
       skills: skills,
-      away: (data.blockouts || []).concat(data.leave || []).filter(function (b) { return on[b.personId] && (b.to || b.from) >= today; }).map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from }; })
-        .sort(function (a, b) { var x = a.personId + a.from + a.to, y = b.personId + b.from + b.to; return x < y ? -1 : x > y ? 1 : 0; })
-        .filter(function (a, i, l) { var p = l[i - 1]; return !p || p.personId !== a.personId || p.from !== a.from || p.to !== a.to; }),
+      away: (data.blockouts || []).concat(data.leave || []).filter(function (b) { return on[b.personId] && awayNext(b, today); }).map(function (b) { return Object.assign({ personId: b.personId, from: b.from, to: b.to || b.from }, awayMore(b)); })
+        .map(function (a) { return { a: a, k: a.personId + a.from + a.to + JSON.stringify(awayMore(a)) }; })
+        .sort(function (x, y) { return x.k < y.k ? -1 : x.k > y.k ? 1 : 0; })
+        .filter(function (x, i, l) { return !i || l[i - 1].k !== x.k; }).map(function (x) { return x.a; }),
       groups: (data.groups || []).filter(function (g) { return g.kind === 'together'; }).map(function (g) {   // never a Keep apart group: the church office only (its check before publishing finds a clash); a leader reads their department's teams directly
         var o = { id: g.id, kind: g.kind, strength: g.strength || 'prefer', name: g.name || '', memberIds: (g.memberIds || []).filter(function (m) { return on[m]; }) };
         if (g.how) o.how = g.how;
@@ -1402,7 +1522,7 @@ var RosterCore = (function () {
       }),
       staffIds: (p.people || []).filter(function (x) { return x.s === true; }).map(function (x) { return x.id; }),
       skills: p.skills || [], groups: (p.groups || []).concat(((rest || {}).groups || []).filter(function (g) { return g.kind === 'lineup'; })),
-      away: (p.away || []).map(function (a) { return { personId: a.personId, from: a.from, to: a.to, reason: 'Away' }; })
+      away: (p.away || []).map(function (a) { return Object.assign({ personId: a.personId, from: a.from, to: a.to, reason: 'Away' }, awayMore(a)); })
     });
   }
 
@@ -1452,7 +1572,7 @@ var RosterCore = (function () {
       var p = people[k.personId]; if (!p || p.active === false) return;
       var pid = k.personId, c = { personId: pid, level: 'green', why: '', elsewhere: [], trainee: k.trainee === true, lineups: lineupIdsFor(pid) };
       var red = function (why) { c.level = 'red'; c.why = why; };
-      var freq = freqAt(k, slotOf(svc), svc.date), away = awayReason(data, pid, svc.date);
+      var freq = freqAt(k, slotOf(svc), svc.date), away = awayReason(data, pid, svc.date, slotOf(svc));
       if (freq === 'break') red(T('taking a break'));
       else if (freq === 'emergency' && !opts.emergency) red(T('only available in emergencies'));
       else if (!servesAt(k, slotOf(svc))) red(T('serves at other services'));
@@ -1531,7 +1651,7 @@ var RosterCore = (function () {
 
   return { draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
-    isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
+    isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,
     freqAt: freqAt, servesAt: servesAt, commitOf: commitOf, freqsOf: freqsOf, onBreak: onBreak, notRegular: notRegular, stale: stale, staleParts: staleParts, LINEUP_EVERY: LINEUP_EVERY, IF_AWAY: IF_AWAY, lineupWeek: lineupWeek, lineupDays: lineupDays, lineupsOf: lineupsOf, lineupLast: lineupLast,

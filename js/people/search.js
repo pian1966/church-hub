@@ -139,7 +139,7 @@
   }
   function awaySoon(pid) {
     var t = H.today(), end = LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(t), 56));
-    return S.find('blockouts', function (b) { return b.personId === pid && (b.to || b.from) >= t && b.from <= end; }).length > 0 ||
+    return S.find('blockouts', function (b) { return b.personId === pid && RosterCore.awayTouches(b, t, end); }).length > 0 ||
       ((S.leave() || {}).requests || []).some(function (r) { return r.staffId === pid && r.status === 'Approved' && r.end >= t && r.start <= end; });
   }
   function advShow(f, v) {

@@ -280,7 +280,7 @@
         rows.forEach(function (x, i) {
           var k = unKey(x, i); if (un.skip[k]) return;
           var pid = x.status === 'new' ? x.personId : (x.status === 'several' || x.status === 'nomatch') ? un.pick[k] : '';
-          if (pid && !S.find('blockouts', function (b) { return b.personId === pid && b.from === x.from && (b.to || b.from) === x.to; }).length) todo.push({ personId: pid, from: x.from, to: x.to });
+          if (pid && !S.find('blockouts', function (b) { return b.personId === pid && !b.slot && !b.every && b.from === x.from && (b.to || b.from) === x.to; }).length) todo.push({ personId: pid, from: x.from, to: x.to });
         });
         if (!todo.length) return;
         H.busy(TN('Adding {n} away date…', 'Adding {n} away dates…', todo.length), function () {

@@ -37,11 +37,11 @@
   }
   function myAway() {
     var u = me(), t = H.today(), all = window.RosterHelpers ? RosterHelpers.awayList() : [];
-    return all.filter(function (a) { return a.personId === u.id && a.to >= t; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+    return all.filter(function (a) { return a.personId === u.id && RosterCore.awayNext(a, t); }).sort(function (a, b) { return RosterCore.awayNext(a, t).from < RosterCore.awayNext(b, t).from ? -1 : 1; });
   }
   /** "Away: holiday" → the word Away in the chosen language; what people typed stays as typed. */
   function reasonText(r) { var m = /^(Away|On leave)(.*)$/.exec(r || ''); return m ? (m[1] === 'Away' ? T('Away') : T('On leave')) + m[2] : r; }
-  function dates(a) { return H.fmt(a.from, a.to === a.from) + (a.to !== a.from ? ' – ' + H.fmt(a.to, true) : ''); }
+  function dates(a) { return RosterHelpers.awayWords(a) || H.fmt(a.from, a.to === a.from) + (a.to !== a.from ? ' – ' + H.fmt(a.to, true) : ''); }
 
   function tabs(active) {
     var t = [['', T('My details')], ['consent', T('Consent')], ['away', T('Days away')], ['serve', T('Serving')], ['themes', T('Appearance')]];
@@ -127,8 +127,8 @@
   function renderAway() {
     var u = me(), list = myAway();
     var clashes = upcomingTurns().filter(function (a) {
-      var d = service(a.serviceId).date;
-      return a.status !== 'declined' && !RosterCore.isCancelled(service(a.serviceId)) && list.some(function (w) { return w.from <= d && w.to >= d; });
+      var s = service(a.serviceId);
+      return a.status !== 'declined' && !RosterCore.isCancelled(s) && list.some(function (w) { return RosterCore.awayOn(w, s.date, Serving.slotOf(s)); });
     });
     var html = head(T('Days away'), T('Days you can’t serve. You won’t be put on the roster on them.'),
       '<button class="btn primary" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>', 'away');
@@ -137,7 +137,8 @@
       return '<div class="item"><span class="grow"><b>' + esc(posName(a.positionId)) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time) + '</small></span><button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button></div>';
     }).join('') + '</div></div></div>';
     html += list.length ? '<div class="list">' + list.map(function (a) {
-      return '<div class="item"><span class="me-cal" aria-hidden="true"><b>' + LeaveCore.parse(a.from).getDate() + '</b>' + esc(H.mon()[LeaveCore.parse(a.from).getMonth()]) + '</span>' +
+      var first = LeaveCore.parse(a.every ? RosterCore.awayNext(a, H.today()).from : a.from);   // a day that repeats: the next time
+      return '<div class="item"><span class="me-cal" aria-hidden="true"><b>' + first.getDate() + '</b>' + esc(H.mon()[first.getMonth()]) + '</span>' +
         '<span class="grow"><b>' + esc(dates(a)) + '</b><small>' + esc(reasonText(a.reason)) + '</small></span>' +
         (a.kind === 'leave' ? '<span class="tag" style="--c:#E8590C">' + T('From Leave') + '</span>' :
           '<button class="icon-btn ghost" data-act="rosters:delaway" data-id="' + esc(a.id) + '" aria-label="' + T('Remove away dates') + ': ' + esc(dates(a)) + '">' + H.icon(H.ICON.trash, 18) + '</button>') + '</div>';

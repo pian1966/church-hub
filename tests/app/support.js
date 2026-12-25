@@ -780,7 +780,10 @@ module.exports = async function (ctx) {
   await open(olderCopy, officeA, null); await call('cardReview'); await s.settle();
   check((await call('thanksLook')).ok === false && !(await officeCalls()).length && !!(await officeDocs())[T(D2, 0)], 'nobody signed in to the office on this device: nothing is asked'); await finish(s);
   await open(olderCopy, officeA, 'someone.else@example.com'); await call('cardReview'); await call('thanksLook');
-  check(!(await sets()).length && (await call('thanksStatus')).ok.state === 'other-account', '… nor changed by another Google account; and where the answers stand says so'); await finish(s);
+  check(!(await sets()).length && !!(await officeDocs())[T(D2, 0)], '… nor changed by another Google account'); await finish(s);
+  const asksAgain = async () => { await open(carryA, officeA, 'someone.else@example.com'); await s.page.evaluate(() => Object.keys(localStorage).filter(k => /cardthanks/.test(k)).forEach(k => localStorage.removeItem(k))); };
+  await asksAgain(); const oth = (await call('thanksStatus')).ok, c3 = (await officeCalls()).length; await call('thanksStatus');
+  check(oth.state === 'other-account' && oth.items.every(x => x.state === '') && (await officeCalls()).length === c3, '… where the answers stand says so, and it is not asked again and again'); await finish(s);
 
   // Never a fourth
   await open(church(d => { const h = d['settings/prayerCards']; h.sent.v = D3; h.sent.vs = [D1, D2, D3]; }));

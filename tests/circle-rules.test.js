@@ -243,6 +243,9 @@ console.log('The weekly record (round.log): which card, of which date, with the 
   // A name that was in the record until this very run may have been on a phone already
   const nxt = mon.weeks['2027-01-11'].id, promised = { weeks: { '2027-01-04': mon.weeks['2027-01-04'], '2027-01-11': all.find(c => c.id === nxt) }, madeAt: '2027-01-04' };
   ok(C.turn({ self, round: mon.round, cards: all.map(c => hid(c)), week: '2027-01-11', prev: promised, dates }).round.log['2027-01-11'].h === false, 'a card that was promised with its name and went hidden just before its week counts as seen with its name');
+  // No run at all in the week of 11 January
+  const lone = C.turn({ self, round: mon.round, cards: all.map(c => hid(c)), week: '2027-01-18', prev: promised, dates }).round.log;
+  ok(JSON.stringify(lone['2027-01-11']) === JSON.stringify({ c: nxt, v: dates[nxt], h: false }) && !!lone['2027-01-18'], 'a week in which the robot did not run: the card the church had been promised is written down for it');
   // Replaced during the week
   const swap = C.turn({ self, round: read.round, cards: all.filter(c => c.id !== id), week: '2027-01-07', prev: { weeks: read.weeks, madeAt: '2027-01-04' }, dates }), e2 = swap.round.log['2027-01-04'];
   ok(e2.c === swap.weeks['2027-01-04'].id && e2.c !== id && e2.was.length === 1 && e2.was[0].c === id && e2.was[0].h === false, 'a card taken out during the week and replaced: the record keeps both – the name was seen');

@@ -219,6 +219,12 @@ var Circle = (function () {
       round.since = monday(s);
       round.seen[now.id] = w0; round.last = now.id; changed = true;
     }
+    // A week in which the robot did not run at all: the church's phones showed the card it had been promised, so that is written down too – with
+    // the card's date only when the words are still those of the card today (otherwise its date is not known here)
+    Object.keys(prev).forEach(function (k) {
+      var c = prev[k], t = c && by[c.id]; if (!c || !c.id || isNaN(weekNo(k)) || weekKey(k) !== k || k >= w0 || shownIn((round.log || {})[k]).length) return;
+      if (noteShown(round, k, c, t && JSON.stringify(t.points) === JSON.stringify(c.points || []) ? dateOf(t) : '', null)) changed = true;
+    });
     if (now && noteShown(round, w0, now, dateOf(now), prev[w0])) changed = true;
     if (!next) { var id2 = pick(self, round, list, w1); next = id2 ? by[id2] : null; }
     var weeks = {};

@@ -128,7 +128,7 @@
    * "shared or public computer" tick, the display choices (church_hub_pref_ via Store.pref) and the once-a-day update check
    * (the website's version, not a church's). The demo keeps today's names (js/store.js asks only in live mode). */
   var PER_CHURCH = ['church_hub_who:', 'church_hub_last_live:', 'church_hub_waiting:', 'church_hub_sync:', 'church_hub_late:',
-    'church_hub_notes:', 'church_hub_cleared:', 'church_hub_cardreview:', 'church_hub_remind:', 'church_hub_covers:', 'church_hub_photos:',
+    'church_hub_notes:', 'church_hub_cleared:', 'church_hub_cardreview:', 'church_hub_cardthanks:', 'church_hub_remind:', 'church_hub_covers:', 'church_hub_photos:',
     'church_hub_offline_owner', 'church_hub_reads_day', 'church_hub_stamps', 'church_hub_stamped_day', 'church_hub_gone_tidy',
     'church_hub_pref_historyTidy', 'church_hub_pref_declineTidy', 'church_hub_pref_apartHistory', 'church_hub_pref_libraryMove'];
   var OWNER = 'church_hub_keys_owner', BUILT_IN = '@built-in';

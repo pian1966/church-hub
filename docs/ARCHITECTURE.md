@@ -588,7 +588,8 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
     `consents`, `careShare`…); `sureKeys` finds this person's part of each. Another thing the app does by itself at an opening should ask this too.
   - The cards of a group (`shares`), and for Administrators the scheduled positions and everyone's leave, are followed with metadata for it, as
     the settings are (`tracked`). Nothing more is read and the screens get the same answers as before.
-  - **The Bin** (`js/people/bin.js` `emptyOld`; only an Administrator's app, as everyone's leave is on no Pastor's phone): waits for people, details (where the Bin's own boxes are, and whether they are staff), scheduled
+  - **The Bin** (`js/people/bin.js` `emptyOld`; only an Administrator's app: upgrades run only there (`runUpgrades` in `js/app.js`), and only there are the rosters and
+    everyone's leave followed for it (`tracked`); the Rector's phone holds everyone's leave as well, another Pastor's as a rule only their own): waits for people, details (where the Bin's own boxes are, and whether they are staff), scheduled
     positions, leave requests and adjustments, households and Care Groups (saved again without the person). Then one person after another: the
     person's details are read from the database itself (`Store.detailsNow`, one read for each person deleted) and only somebody who by that is
     still more than 30 days in the Bin, and by the lists is still not active, is deleted. Whoever can't be asked for or deleted is left for the

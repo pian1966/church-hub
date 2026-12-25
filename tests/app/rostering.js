@@ -526,6 +526,44 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', refusedDocs); await goJan(s); await backToDraft(s); await publishJan(s);
   check((await askedOf(s, 'dTim')) === 1, '…and publishing again from another device asks them, as nobody had'); await finish(s);
 
+  /* ---------- Don’t tell them: no message now, but reminded to answer as anyone who was asked (step 18.4b) ---------- */
+  const planOf = (s, id) => s.page.evaluate(id => { const t = Store.get('assignments', id), sv = Store.get('services', t.serviceId); return Remind.plan(t, { svc: sv, period: Store.get('rosterPeriods', '2031-01'), away: [], cfg: Store.rosterConfig() }, 0).map(x => x.kind).join(); }, id);
+  const quietNow = async s => { await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.page.waitForSelector('#modal [data-act="rosters:quietgo"]'); const w = (await s.page.textContent('#modal')).replace(/\s+/g, ' '); return w; };
+  for (const [first, second] of [['linda.pillay@example.com', 'sipho.dlamini@example.com'], ['sipho.dlamini@example.com', 'linda.pillay@example.com']]) {
+    let a = await session(first, drafts(d => { published(d); d['rosterConfig/main'].remindOn = true; })); await goJan(a);
+    const quiet = await addOne(a), count = Object.keys(await a.docsNow()).filter(k => k.startsWith('messages/')).length;
+    check((await planOf(a, quiet.id)) === 'first,last,day', 'still waiting under Send updates: no “you haven’t answered” reminder');
+    let w = await quietNow(a);
+    check(/They get no message now\. They are still reminded to answer before the day\./.test(w) && !/will not hear about it/.test(w), 'the window says they get no message now and are still reminded');
+    await a.page.click('#modal .dlg-foot [data-act="hub:close"]'); await a.settle();
+    check((await a.docsNow())['assignments/' + quiet.id].askedAt === 9999999999999, 'Cancel changes nothing: nobody has dealt with it yet');
+    // Offline the choice can't be kept, so the line stays
+    await a.page.context().setOffline(true); await a.page.waitForFunction(() => Store.offline());
+    await quietNow(a); await a.page.click('#modal [data-act="rosters:quietgo"]'); await a.page.waitForTimeout(200);
+    check(!!(await a.page.$('.ro-late')) && /offline/.test(await a.page.textContent('#toast')), '…offline the line stays, and it says why');
+    await a.page.context().setOffline(false); await a.page.waitForFunction(() => !Store.offline()); await a.settle();
+    await quietNow(a); await a.page.click('#modal [data-act="rosters:quietgo"]'); await a.settle();
+    let d = await a.docsNow(); const at = d['assignments/' + quiet.id].askedAt;
+    check(Math.abs(at - Date.now()) < 6e5 && d['assignments/' + quiet.id].status === 'pending' && !(await a.page.$('.ro-late')), 'Don’t tell them: the place carries the time of the choice');
+    check((await planOf(a, quiet.id)) === 'nudge,first,last,day', '…so the week-before reminder comes, as for anyone who was asked');
+    check(!(await askedOf(a, quiet.id)) && Object.keys(d).filter(k => k.startsWith('messages/')).length === count, '…and nobody is sent a message at that moment');
+    const waits = await addOne(a); d = await a.docsNow(); await finish(a);
+    const b = await session(second, d); await goJan(b); await backToDraft(b); const words = await publishJan(b);
+    check(!(await askedOf(b, quiet.id)) && (await askedOf(b, waits.id)) === 1 && /^1 person will be told/.test(words.said), 'published again on another device: not asked again, only the one still waiting is (' + words.said + ')');
+    await finish(b);
+  }
+  // The window in every language on a phone: the words fit, also with somebody taken off in the same list
+  s = await session('linda.pillay@example.com', drafts(d => { published(d); d['rosterConfig/main'].remindOn = true; d['messages/mTimAsk'].readBy.push('p05'); }));
+  await s.page.setViewportSize({ width: 390, height: 844 }); await goJan(s); await takeOff(s); await addOne(s);
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
+    await s.page.evaluate(async l => { await I18n.set(l); Hub.render(); }, lang); await s.settle(); const w = await quietNow(s);
+    check(await s.page.evaluate(() => { const m = document.querySelector('#modal .dialog'); return document.documentElement.scrollWidth <= innerWidth && m.scrollWidth <= m.clientWidth + 1; }), 'at 390px the window fits in ' + lang);
+    check((lang === 'en') === /Nobody here gets a message now\. Those asked to serve are still reminded to answer before the day\./.test(w), '…and says who is still reminded, in ' + lang);
+    if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/quiet-' + lang + '.png' });
+    await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  }
+  await finish(s);
+
   /* ---------- Send updates: a line goes only once the database has its message ---------- */
   const twoLines = async (who) => {
     const s = await session(who, drafts(d => { published(d); d['messages/mTimAsk'].readBy.push('p05'); })); await goJan(s);

@@ -217,8 +217,8 @@ who will hear what, with the month's name. Tap **Send updates** to tell only tho
 choose.
 
 **Don’t tell them** first opens a window that says how many people will not be told, with the same lines, and how many were asked to serve or were taken off
-after saying yes. Tap **Send updates instead** to tell them after all, **Don’t tell them** to go ahead (your changes stay, and nobody gets a message), or
-**Cancel**. One or two small corrections, where nobody was newly asked and nobody who had said yes was taken off, need one tap only. Where one person is
+after saying yes. Tap **Send updates instead** to tell them after all, **Don’t tell them** to go ahead (your changes stay, and nobody gets a message now), or
+**Cancel**. When reminders are switched on, someone you put on the roster this way is still reminded to answer before the day, so that they can say yes or no in the app. One or two small corrections, where nobody was newly asked and nobody who had said yes was taken off, need one tap only. Where one person is
 listed for two services on the same day, each line gives the time. The waiting changes are kept on the phone or computer you made them on, so you can close the page and come back later: they are at the top of
 **Rosters** until you choose. They are not on your other devices. A line goes only once its message has been saved. If it says someone could not be told, that
 person’s line stays, so tap **Send updates** again. Signing out forgets them (you are warned first), and on a **shared or public
@@ -228,8 +228,8 @@ computer** they are lost if you close the page. A change for a day that has pass
 For: Roster coordinators, Administrators
 Also asked: Publish a month a second time. We put the roster back to draft. Will people get two messages? Publish again.
 
-No. When a published roster was put back to draft and you publish it again, only people with a new place are asked, and anyone added later who was never told
-(for example after **Don’t tell them**). Someone who said yes keeps their yes and hears nothing. Someone who was asked and hasn’t answered isn’t asked again;
+No. When a published roster was put back to draft and you publish it again, only people with a new place are asked, and anyone added later who is still waiting for
+**Send updates** or **Don’t tell them**. Once you chose **Don’t tell them** for someone, publishing again doesn’t ask them either. Someone who said yes keeps their yes and hears nothing. Someone who was asked and hasn’t answered isn’t asked again;
 use **Remind them** for that. It makes no difference who publishes, or on which phone or computer.
 
 ## How do I take someone off a role?

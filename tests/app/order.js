@@ -222,6 +222,21 @@ module.exports = async function (ctx) {
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   check(/Megan Smith/.test(await s.page.textContent('.od-planners')), 'Set up names them');
 
+  // The slides: a link for each regular service, and Open the slides on the plan that is in the file now
+  const deck = n => 'https://docs.google.com/presentation/d/MadeUpFile' + n + '_abcdefghijklmnop/edit', own17 = '.od-slidesset [data-slot="17:00"]', own10 = '.od-slidesset [data-slot="10:00"]';
+  const links = async () => (await s.docsNow())['settings/church'].slides;
+  await s.page.fill(own17, 'https://docs.google.com/document/d/MadeUpFile1_abcdefghijklmnop/edit'); await act(s, 'slidessave');
+  check(/not a link to a Google Slides file/.test(await s.page.textContent('#od-slides-err')) && !(await links()), 'Slides: a link to something else is refused');
+  await s.page.fill(own17, deck(1) + '?usp=sharing'); await s.page.fill(own10, deck(1)); await act(s, 'slidessave');
+  check(/Two services have the same file/.test(await s.page.textContent('#od-slides-err')) && !(await links()), '…and one file for two services');
+  await s.page.fill(own10, ''); await act(s, 'slidessave'); await s.settle();
+  check(JSON.stringify(await links()) === JSON.stringify({ '17:00': deck(1) }) && await s.page.inputValue(own17) === deck(1), 'the link is kept, tidied');
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-slides');
+  check(await s.page.getAttribute('.od-slides a', 'href') === deck(1) && await s.page.getAttribute('.od-slides a', 'rel') === 'noopener', 'Open the slides on the plan that was sent');
+  await s.go('order/sv2'); await s.page.waitForSelector('.od-item');
+  check(!(await s.page.$('.od-slides')), '…not on a service without a file');
+  await s.go('order/setup'); await s.page.waitForSelector('.od-set');
+
   await s.page.setViewportSize({ width: 390, height: 844 });
   const fits = async what => {
     const w = await s.page.evaluate(() => {
@@ -241,6 +256,12 @@ module.exports = async function (ctx) {
     await act(s, 'planners'); await s.page.waitForSelector('#od-planner-list'); await fits(lang + ' planners window'); await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
     await s.go('home'); await s.page.waitForSelector('.od-home'); await fits(lang + ' Home');
   }
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {   // with letters a little wider, as on GitHub's computers
+    await s.page.evaluate(async v => { await I18n.set(v); document.body.style.letterSpacing = '0.03em'; }, lang);
+    await s.go('home'); await s.go('order/' + ID); await s.page.waitForSelector('.od-slides'); await fits(lang + ' the link to the slides');
+    await s.go('order/setup'); await s.page.waitForSelector('.od-slidesset'); await s.page.locator('.od-slidesset .btn').scrollIntoViewIfNeeded(); await fits(lang + ' the slides under Set up');
+  }
+  await s.page.evaluate(() => { document.body.style.letterSpacing = ''; });
   await s.page.evaluate(() => I18n.set('en'));
   const chosen = await carry(s);
   await finish(s);
@@ -263,6 +284,37 @@ module.exports = async function (ctx) {
   await act(s, 'save'); await s.page.waitForSelector('[data-act="order:tell"]'); await act(s, 'tell'); await s.settle();
   x = await svc(s);
   check(x.order.some(i => i.key === 'E') && x.orderLog[0].by === 'p17' && x.orderOk.by === 'p02' && x.date === before.date && x.time === before.time && x.pattern === before.pattern, 'after sending, her change goes out as a change; the green light, date and time are as they were');
+  // Somebody moves the service to another time and this phone hasn't heard of it: her plan is saved all the same, and the new time stays
+  const quietly = (o) => s.page.evaluate(([k, o]) => { const F = window.__fake; F.docs[k] = Object.assign({}, F.docs[k], o); }, ['services/' + ID, o]);
+  await quietly({ time: '16:30', specialNote: 'made up' });
+  await edit(s, 'Amazing Grace'); await s.page.fill('#od-key', 'F'); await done(s); await act(s, 'save'); await act(s, 'quiet'); await s.settle();
+  x = await svc(s);
+  check(x.order.some(i => i.key === 'F') && x.time === '16:30' && x.specialNote === 'made up' && !(await s.page.$('[data-act="order:save"]')), 'a planner’s Save writes the plan only: a change to the service that this phone has not heard of stays, and is not in the way');
+  // Refused all the same (she is no planner any more, and this phone hasn't heard): her work stays on the page, which says so
+  await s.page.evaluate(() => { window.__fake.docs['settings/church'].keepers.order = []; });
+  await edit(s, 'Amazing Grace'); await s.page.fill('#od-key', 'Bb'); await done(s); await act(s, 'save'); await act(s, 'quiet'); await s.settle();
+  await s.page.waitForSelector('.od-failed');
+  check(/This plan was not saved/.test(await s.page.textContent('.od-failed')) && /Key: Bb/.test(await row(s, 'Amazing Grace').textContent()) && !!(await s.page.$('[data-act="order:save"]:not([disabled])')) && (await svc(s)).order.some(i => i.key === 'F'),
+    'a refused Save: nothing is saved, the unsaved plan stays on the page and the page says so');
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {   // with letters a little wider, as on GitHub's computers
+    await s.page.evaluate(async v => { await I18n.set(v); document.body.style.letterSpacing = '0.03em'; Hub.render(); }, lang); await s.page.waitForTimeout(150);
+    check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390 && !!document.querySelector('.od-failed')), 'at 390px, a plan that was not saved fits (' + lang + ')');
+    if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/order-failed-' + lang + '.png', animations: 'disabled' });
+  }
+  await s.page.evaluate(async () => { await I18n.set('en'); document.body.style.letterSpacing = ''; Hub.render(); }); await s.page.setViewportSize({ width: 1280, height: 900 });
+  await s.page.evaluate(() => { const F = window.__fake; F.docs['settings/church'].keepers.order = ['p17']; F.denied.length = 0; });
+  await act(s, 'save'); await act(s, 'quiet'); await s.settle();
+  check(!(await s.page.$('.od-failed')) && !(await s.page.$('[data-act="order:save"]')) && (await svc(s)).order.some(i => i.key === 'Bb'), '…and Save again saves it');
+  // The connection hangs: the button says so, and what she changes meanwhile is kept
+  await s.page.evaluate(id => { window.__fake.slowWrite = new RegExp('services/' + id); }, ID);
+  await edit(s, 'Amazing Grace'); await s.page.fill('#od-key', 'C'); await done(s); await act(s, 'save'); await act(s, 'quiet');
+  await s.page.waitForSelector('[data-act="order:save"][disabled]');
+  await edit(s, 'Amazing Grace'); await s.page.fill('#od-key', 'D'); await done(s);
+  await s.page.evaluate(() => window.__fake.letWrite()); await s.settle();
+  check((await svc(s)).order.some(i => i.key === 'C') && /Key: D/.test(await row(s, 'Amazing Grace').textContent()) && !!(await s.page.$('[data-act="order:save"]:not([disabled])')), 'what is changed while a Save is on its way stays, to be saved next');
+  await act(s, 'save'); await act(s, 'quiet'); await s.settle(); x = await svc(s);
+  check(x.order.some(i => i.key === 'D'), '…and is');
   while (await s.page.$('[data-act="order:drop"]')) await s.page.click('[data-act="order:drop"]');
   await act(s, 'save'); await s.page.waitForSelector('#modal .dlg-foot');
   check(/Only the pastors and the church office can empty a plan/.test(await s.page.textContent('#modal')) && (await svc(s)).order.length === x.order.length, 'she can’t empty a plan that was sent, and is told so');
@@ -324,13 +376,122 @@ module.exports = async function (ctx) {
   await s.page.click('#od-lead [data-v="pos"]'); await s.page.fill('#od-ref', 'Luke 2:1-20'); await done(s);
   check(!(await s.page.$('.od-done')), 'a changed passage is not ticked');
   await finish(s);
-  // His place is taken over, or his department is rostered by its leaders: no tick that isn't true, and none the database would trip over
+  // His place is taken over: no tick that isn't true
   const over = JSON.parse(JSON.stringify(ticked)); over['assignments/kRead'].personId = 'p20';
   s = await session('thandi.mokoena@example.com', over);
   await s.go('order/' + ID); await s.page.waitForSelector('.od-item'); check(!(await s.page.$('.od-done')), 'someone who takes the reading over starts without a tick');
   await finish(s);
   const led = JSON.parse(JSON.stringify(reads)); Object.assign(led['teams/word'], { rosteredBy: 'leaders', leaderIds: ['p20'] });
-  s = await session('tim.jacobs@example.com', led);
-  await s.go('order/' + ID); await s.page.waitForSelector('.od-item.mine'); check(!(await s.page.$(TICK)), 'no tick yet in a department its leaders roster');
+  // His department makes its own roster: he ticks as anywhere else, and so does its leader on a reading the office gave them
+  s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(led)));
+  await s.go('order/' + ID); await s.page.waitForSelector(TICK); await s.page.click(TICK); await s.settle();
+  check((await s.docsNow())['assignments/kRead'].practised === 'Luke 2:1-14 ~p14', 'a department its leaders roster: he ticks his reading there too');
   await finish(s);
+  led['teams/word'].leaderIds = ['p14']; led['rosterConfig/leaders'] = { by: { word: 'p14' } }; led['teamPools/word'] = { ids: ['p14'], people: [], groups: [] }; Object.assign(led['assignments/kRead'], { teamId: 'word', updatedBy: 'p01' });
+  s = await session('tim.jacobs@example.com', led);
+  await s.go('order/' + ID); await s.page.waitForSelector(TICK); await s.page.click(TICK); await s.settle();
+  turn = (await s.docsNow())['assignments/kRead'];
+  check(turn.practised === 'Luke 2:1-14 ~p14' && turn.updatedBy === 'p01', '…and a department’s leader their own, which leaves who made the roster as it was');
+  await finish(s);
+  /* ---------- where songs are kept (js/store.js songsOpen, songSave…; the screens come next): the reads, the device's copy, one song at a time ---------- */
+  console.log('The song library’s data:');
+  const DAY = 864e5, sec = back => ({ seconds: Math.floor((Date.now() - back) / 1000) });
+  const songDocs = () => {
+    const d = switched(seedDocs()), st = d['settings/church']; st.keepers = Object.assign({}, st.keepers, { order: ['p17'] });
+    d['songs/p0001'] = { v: 1, s: { a1: { t: 'Amazing Grace', pd: true, key: 'G', keys: { p22: 'A' } }, a2: { t: 'Holy, Holy, Holy', pd: true, key: 'D' } }, _at: sec(5 * DAY) };
+    d['songs/p0002'] = { v: 1, s: { b1: { t: 'Be Thou My Vision', pd: true, key: 'D' } }, _at: sec(2 * DAY) };
+    return d;
+  };
+  const openSongs = s => s.page.evaluate(() => Store.songsOpen()), titles = s => s.page.evaluate(() => Store.songs().map(x => x.t).join('|')), cost = s => s.page.evaluate(() => Store.stats().reads.by.songs || 0);
+  const mark = s => s.page.evaluate(() => { const k = Object.keys(localStorage).filter(x => /church_hub_songs/.test(x)); return k.length ? JSON.parse(localStorage.getItem(k[0])) : null; });
+  const change = (s, id, o) => s.page.evaluate(([k, o]) => { const F = window.__fake; F.docs[k] = Object.assign({}, F.docs[k], o, { _at: { seconds: Date.now() / 1000 } }); }, ['songs/' + id, o]);
+  const later = (s, min) => s.page.evaluate(m => { const now = Date.now; Date.now = () => now.call(Date) + m * 60000; }, min);
+  const again = async s => { await s.page.reload(); await s.page.waitForSelector('.app'); await s.settle(); };
+  const all3 = 'Amazing Grace|Be Thou My Vision|Holy, Holy, Holy';
+
+  s = await session('tim.jacobs@example.com', songDocs());
+  check(await cost(s) === 0 && !(await s.page.evaluate(() => Store.songsReady())) && await titles(s) === '' && !(await mark(s)), 'nothing is asked for until a page needs the songs');
+  check(await openSongs(s) === true && await titles(s) === all3 && await cost(s) === 2, 'the first time: every page (2 reads for 2 pages)');
+  await openSongs(s); check(await cost(s) === 2, '…and nothing more within a few minutes');
+  await again(s);
+  check(await openSongs(s) === true && await titles(s) === all3 && await cost(s) === 1, 'the next visit: from the device’s copy, and only what changed since (1 read)');
+  await change(s, 'p0001', { s: { a1: { t: 'Amazing Grace', key: 'G' } } }); await later(s, 6);
+  await openSongs(s); check(await titles(s) === 'Amazing Grace|Be Thou My Vision' && await cost(s) === 3, 'a page someone changed is fetched, beside the newest one this device had (2 reads)');
+  await again(s); await s.page.evaluate(() => { const k = Object.keys(localStorage).filter(x => /church_hub_songs/.test(x))[0], m = JSON.parse(localStorage.getItem(k)); m.full -= 15 * 864e5; localStorage.setItem(k, JSON.stringify(m)); });
+  await openSongs(s); check(await cost(s) === 2 && Date.now() - (await mark(s)).full < 6e5, 'after 14 days: every page once more');
+  await again(s); await s.page.evaluate(() => { const F = window.__fake; F.freezeCache(); delete F.cache['songs/p0001']; });
+  await openSongs(s); check(await titles(s) === all3 && await cost(s) === 2, 'a copy with a page missing is not trusted: every page');
+  await again(s); await s.page.evaluate(() => { window.__fake.failList = /^songs$/; });
+  check(await openSongs(s) === false && await titles(s) === all3, 'the database can’t be reached: the device’s copy, and the answer says so');
+  await again(s); await s.page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); });
+  check(await openSongs(s) === false && await titles(s) === all3 && await cost(s) === 0, 'without a connection: the songs opened before, and no reads');
+  await again(s); await openSongs(s);
+  const refusal = (s, fn, a) => s.page.evaluate(([f, a]) => (new Function('a', 'return ' + f))(a).then(() => 'saved', e => e.code), [fn, a]);
+  const wrote = (await s.page.evaluate(() => window.__fake.writes)).filter(w => /songs\//.test(w.join())).length;
+  check(await refusal(s, 'Store.songSave({ t: "Mine" })') === 'not-yours' && await refusal(s, 'Store.songRemove("a1")') === 'not-yours' && !(await s.denied()).length && wrote === 0, 'a member is refused before the database is asked');
+  await s.page.evaluate(() => Store.put('songs', { id: 'p0009', s: {} })); check(!(await s.docsNow())['songs/p0009'] && !(await s.page.evaluate(() => Store.list('songs').length)), 'nor is there a way round it');
+  await s.page.evaluate(() => { Store.live.signOut(); }); await s.page.waitForSelector('.signin-card h1');
+  check(!(await mark(s)) && !(await s.page.evaluate(() => Store.songs().length)) && await s.page.evaluate(() => window.__fake.wiped) > 0, 'signing out: the songs go with the device’s copy');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', songDocs());
+  await s.page.evaluate(() => localStorage.setItem('church_hub_shared_computer', '1')); await again(s);
+  check(await openSongs(s) === true && await titles(s) === all3 && !(await mark(s)), 'a shared or public computer: they open, and nothing is remembered');
+  await s.page.evaluate(() => localStorage.removeItem('church_hub_shared_computer')); await finish(s);
+  // No connection to the database at the very first opening
+  s = await session('tim.jacobs@example.com', songDocs()); await s.page.evaluate(() => { const F = window.__fake; F.freezeCache(); Object.keys(F.cache).forEach(k => { if (/^songs\//.test(k)) delete F.cache[k]; }); F.failList = /^songs$/; });
+  check(await openSongs(s) === false && await titles(s) === '' && !(await s.page.evaluate(() => Store.songsReady())), 'nothing here and nothing to be had: not ready, and no error');
+  await finish(s);
+  s = await session('linda.pillay@example.com', songDocs()); await s.page.evaluate(() => { window.__fake.olderRules = true; });
+  check(await openSongs(s) === false && await s.page.evaluate(() => Store.songKeysWithout('p22')) === 0, 'the app is newer than the database’s rules: no songs yet, so nobody is named in one');
+  await s.page.evaluate(() => { window.__fake.olderRules = false; window.__fake.denied.length = 0; window.__fake.failList = /^songs$/; });
+  check(await refusal(s, 'Store.songKeysWithout("p22")') === 'failed', '…but when the database can’t be reached, that is said');
+  await s.page.evaluate(() => { window.__fake.failList = null; }); const reads0 = await cost(s);
+  check(await s.page.evaluate(() => Store.songKeysWithout('p22')) === 1 && !(await s.docsNow())['songs/p0001'].s.a1.keys.p22 && await cost(s) === reads0 + 2 && (await s.page.evaluate(() => window.__fake.writes)).filter(w => /songs/.test(w.join())).length === 1, 'a singer’s key goes off every song in one write; it reads each page once where this device never had them');
+  await finish(s);
+
+  /* Megan, a service planner, keeps songs */
+  s = await session('megan.smith@example.com', songDocs());
+  const songOf = async (s, page, id) => ((await s.docsNow())['songs/' + page] || { s: {} }).s[id];
+  const songWrites = async s => (await s.page.evaluate(() => window.__fake.writes)).filter(w => /songs\//.test(w.join())).map(w => w.join());
+  check(await refusal(s, 'Store.songSave({ t: "  " })') === 'no-title', 'a song needs a title');
+  // Someone else added a song to the page and this phone hasn't heard
+  await openSongs(s); await change(s, 'p0001', { s: { a1: { t: 'Amazing Grace', pd: true, key: 'G', keys: { p22: 'A', p14: 'E' }, bpm: 72 }, a2: { t: 'Holy, Holy, Holy', pd: true, key: 'D' }, a3: { t: 'Abide with Me' } } });
+  const made = await s.page.evaluate(() => Store.songSave({ t: 'Rock of Ages', key: 'Bb', colour: 'red' })); await s.settle();
+  let d1 = (await s.docsNow())['songs/p0001'];
+  check(d1.s[made].t === 'Rock of Ages' && !d1.s[made].colour && !d1.s[made].id && d1.s.a3 && d1._at.seconds > Date.now() / 1000 - 60 && (await songWrites(s)).join() === 'songs/p0001', 'a new song: one write, on a page with room; a song someone else added meanwhile stays');
+  await s.page.evaluate(() => { const x = Object.assign({}, Store.songs().find(y => y.id === 'a1')); x.key = 'F'; x.keys = { p22: 'A', p17: 'C' }; return Store.songSave(x, { id: 'a1', t: 'Amazing Grace', pd: true, key: 'G', keys: { p22: 'A' } }); }); await s.settle();
+  const a1 = await songOf(s, 'p0001', 'a1');
+  check(a1.key === 'F' && a1.bpm === 72 && a1.pd === true && a1.keys.p22 === 'A' && a1.keys.p14 === 'E' && a1.keys.p17 === 'C', 'a change writes only what was changed: someone else’s tempo and singer’s key in the same song stay');
+  await s.page.evaluate(() => { const x = Object.assign({}, Store.songs().find(y => y.id === 'a1')); delete x.keys; return Store.songSave(x); }); await s.settle();
+  check(!(await songOf(s, 'p0001', 'a1')).keys && (await songOf(s, 'p0001', 'a1')).t === 'Amazing Grace', 'taking out what the song had works too');
+  const before5 = (await songWrites(s)).length;
+  await s.page.evaluate(() => Promise.all([1, 2, 3, 4, 5].map(n => Store.songSave({ t: 'Imported ' + n })))); await s.settle();
+  check((await s.page.evaluate(() => Store.songs().filter(x => /^Imported/.test(x.t)).length)) === 5 && Object.values((await s.docsNow())['songs/p0001'].s).filter(x => /^Imported/.test(x.t)).length === 5 && (await songWrites(s)).length === before5 + 5, 'five saved at once: all five are there');
+  await s.page.waitForTimeout(1700); await s.settle();
+  check((await mark(s)).at > Date.now() - 60000 && await titles(s) === await s.page.evaluate(() => Songs.fromPages(Object.keys(window.__fake.docs).filter(k => /^songs\//.test(k)).map(k => Object.assign({ id: k.slice(6) }, window.__fake.docs[k]))).map(x => x.t).join('|')), '…and this device fetched the page once afterwards, for when there is no connection');
+  check(await s.page.evaluate(() => Store.songRemove('a2')) === true && !(await songOf(s, 'p0001', 'a2')) && !(await titles(s)).includes('Holy') && !!(await songOf(s, 'p0001', 'a3')), 'taken out: that song, and no other');
+  check(await s.page.evaluate(() => Store.songRemove('a2')) === false, '…and again: there was nothing left');
+  // Both pages turn out to be full: the next new page
+  await s.page.evaluate(() => { const F = window.__fake, full = n => Object.fromEntries(Array.from({ length: 40 }, (_, i) => ['f' + n + i, { t: 'Full ' + n + i }])); ['1', '2'].forEach(n => { F.docs['songs/p000' + n] = { v: 1, s: full(n), _at: { seconds: Date.now() / 1000 } }; }); });
+  const onNew = await s.page.evaluate(() => Store.songSave({ t: 'On a new page' })); await s.settle();
+  check((await songOf(s, 'p0003', onNew) || {}).t === 'On a new page' && Object.keys((await s.docsNow())['songs/p0001'].s).length === 40 && Object.keys((await s.docsNow())['songs/p0003']).sort().join() === '_at,s,v', 'pages that filled up meanwhile are left alone: the song goes on the next new page');
+  // Refused, or not reached: nothing is changed here either
+  await s.page.evaluate(() => { window.__fake.failWrite = /^songs\//; });
+  check(await refusal(s, 'Store.songSave({ t: "Not saved" })') === 'failed' && !(await titles(s)).includes('Not saved'), 'a save that fails says so, and nothing here pretends otherwise');
+  await s.page.evaluate(() => { window.__fake.failWrite = null; });
+  check(await s.page.evaluate(() => Store.songSave({ t: 'Saved after all' }).then(() => true)), '…and the next one is saved');
+  await s.page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); });
+  check(await refusal(s, 'Store.songSave({ t: "Offline" })') === 'not-now', 'without a connection nothing can be changed');
+  await finish(s);
+
+  /* The demo keeps them with its other made-up data */
+  {
+    const context = await ctx.browser.newContext({ serviceWorkers: 'block' }), p = await context.newPage();
+    await p.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
+    await p.goto(ctx.BASE + '?demo'); await p.selectOption('#si-any', 'p02'); await p.click('[data-act="hub:signinany"]'); await p.waitForSelector('.app');
+    const demo = await p.evaluate(async () => { const n = Store.songs().length, pd = Store.songs().every(x => x.pd === true), id = await Store.songSave({ t: 'A made-up song', keys: { p14: 'G' } }); const x = Object.assign({}, Store.songs().find(y => y.id === id)); x.key = 'D'; await Store.songSave(x);
+      const k = await Store.songKeysWithout('p14'); return { n, pd, k, ready: Store.songsReady(), open: await Store.songsOpen(), song: Store.songs().find(y => y.id === id), kept: JSON.parse(localStorage.getItem('church_hub_demo_v1')).songs.length, gone: await Store.songRemove(id), left: Store.songs().length }; });
+    check(demo.n === 6 && demo.pd && demo.ready && demo.open === true && demo.song.key === 'D' && !demo.song.keys && demo.k === 1 && demo.kept === 1 && demo.gone === true && demo.left === 6, 'the demo: six public-domain hymns; adding, changing and taking out work there too');
+    await context.close();
+  }
 };

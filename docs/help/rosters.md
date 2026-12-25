@@ -220,8 +220,17 @@ choose.
 after saying yes. Tap **Send updates instead** to tell them after all, **Don’t tell them** to go ahead (your changes stay, and nobody gets a message), or
 **Cancel**. One or two small corrections, where nobody was newly asked and nobody who had said yes was taken off, need one tap only. Where one person is
 listed for two services on the same day, each line gives the time. The waiting changes are kept on the phone or computer you made them on, so you can close the page and come back later: they are at the top of
-**Rosters** until you choose. They are not on your other devices. Signing out forgets them (you are warned first), and on a **shared or public
+**Rosters** until you choose. They are not on your other devices. A line goes only once its message has been saved. If it says someone could not be told, that
+person’s line stays, so tap **Send updates** again. Signing out forgets them (you are warned first), and on a **shared or public
 computer** they are lost if you close the page. A change for a day that has passed drops off the list.
+
+## If I publish a roster again, is everyone asked again?
+For: Roster coordinators, Administrators
+Also asked: Publish a month a second time. We put the roster back to draft. Will people get two messages? Publish again.
+
+No. When a published roster was put back to draft and you publish it again, only people with a new place are asked, and anyone added later who was never told
+(for example after **Don’t tell them**). Someone who said yes keeps their yes and hears nothing. Someone who was asked and hasn’t answered isn’t asked again;
+use **Remind them** for that. It makes no difference who publishes, or on which phone or computer.
 
 ## How do I take someone off a role?
 For: Roster coordinators, Administrators
@@ -366,7 +375,10 @@ Also asked: Add a department. Add a position. Create a new department. Where is 
 Open **Rosters → People and positions**. Each position shows its name, the services it is needed at, how many people can serve any week, once a month or as a backup, and **Add**.
 Its names fold away until you tap that line. Under each name is how often they serve, for example *10am monthly · 5pm weekly* or *On a break until Wed 31 Mar*, and **Still learning** where it applies.
 Under each department's name is one line, **Rostered by the office** or **Rostered by** its leaders; tap it to go to **Set up**, where that is chosen.
-- First time: **Use the starter departments** (or **Add them**) adds the church's departments and positions in one click. **Add the first department** starts from nothing.
+- First time: **Use the starter departments** (or **Add them**) adds a short set in one tap: **Welcome** (Welcoming & Service Assistant, Ushers),
+  **Music** (Singers, Piano, Sound Desk), **Children** (Children's Church Teacher, Children's Church Assistant, Creche Duty) and **Tea** (Tea Duty, Providing Eats).
+  The page lists what will be added before you tap. A department you already have gets no second one, and nothing of yours is removed or renamed.
+  **Undo** straight afterwards takes the whole set away again (a position someone is already on stays). Change the names as you like, or use **Add the first department** to start from nothing.
 - **New department** adds a department (e.g. *Music*); **Add the first position** or **Add a position** adds a position to it (e.g. *Camera*).
 - **Everything about one position** is in one window: tap the position's name (or the **☰** beside it) to open **Position settings**.
   Use **−** and **+** under **How many are needed?** for the number at each service (e.g. 2 on the sound desk). Under **A different number at one service** give one service its own number

@@ -25,6 +25,16 @@ var PeopleParts = { actions: {} };
     [TX('“Who is Jesus” (via WhatsApp)'), TX('A two minute WhatsApp message from Richard Sturdee, focussing on the person and work of our Lord Jesus Christ.')]
   ];
   var RECEIVE_P = RECEIVE.map(function (r) { return r[0]; });
+  // The weekly notices as a Message are offered only while email to groups is on (js/people/mail.js sends them), so it is put in or taken
+  // out here, in place: the other parts hold these two lists. The tests switch email on after loading, so look again at each new page.
+  var WEEKLY_APP = [TX('Weekly Church Notices (in Church & Trellis)'), TX('The weekly notices as a Message in Church & Trellis.')];
+  function receiveNow() {
+    var on = !!(window.MailOut && S.mailQueue), at = RECEIVE_P.indexOf(WEEKLY_APP[0]);
+    if (on && at < 0) { RECEIVE.splice(1, 0, WEEKLY_APP); RECEIVE_P.splice(1, 0, WEEKLY_APP[0]); }
+    else if (!on && at >= 0) { RECEIVE.splice(at, 1); RECEIVE_P.splice(at, 1); }
+  }
+  receiveNow();
+  if (typeof window !== 'undefined') window.addEventListener('hashchange', receiveNow);
   var MARITAL = [TX('Single'), TX('Engaged'), TX('Married'), TX('Partner'), TX('Separated'), TX('Divorced'), TX('Widowed'), TX('Not known')];
   var CARE_WEEKS = 8;                         // pastors see "care for the family" on their to-do list this long after a death
   function canRecordDeath() { return H.can('*') || H.can('people.edit'); }

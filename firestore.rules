@@ -447,6 +447,13 @@ service cloud.firestore {
         || (mineNew() && nd().method == 'Changed in the app')) && okAt();
       allow update: if (manager()
         || (mineOld() && onlyChanges(['withdrawnAt', 'updatedAt']))) && okAt();
+      // The link at the end of a group email (js/stoplink.js), for someone who is not signed in: whoever holds this one line's own key may mark
+      // it withdrawn, once, with a date. They can read nothing, change nothing else and never give consent.
+      allow update: if nd().stopKey == resource.data.k && nd().stopKey.size() > 20 && resource.data.get('withdrawnAt', '') == ''
+        && onlyChanges(['withdrawnAt', 'stopKey']) && textLike(nd().withdrawnAt, '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$');
+      // A Roster coordinator, just before sending: may open one Email line whose number they know, to see that it is not withdrawn. Never a
+      // list of them, and no line for any other purpose.
+      allow get: if rosterer() && resource.data.purpose == 'Email';
       allow delete: if may('people');
     }
 
@@ -709,7 +716,7 @@ service cloud.firestore {
       function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
       // updatedBy: who last set who serves on this turn. A leader's change always says which leader; a volunteer's answer leaves it
       function okLeaderTurn(d) {
-        return keysOnly(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'createdAt', 'updatedAt', '_at'])
+        return keysOnly(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'practised', 'createdAt', 'updatedAt', '_at'])
           && d.get('updatedBy', '') != '' && d.updatedBy in myIds() && d.get('askedAt', 0) is int
           && d.personId is string && d.personId != '' && d.status in ['pending', 'accepted', 'declined']
           && okStr(d, 'reason', 300) && okStr(d, 'lineupId', 40);
@@ -1466,6 +1473,33 @@ service cloud.firestore {
       allow read: if manager() || (listedIn('memberIds'));
       allow write: if manager();
     }
+    // Email to a group (js/mailout.js; POPIA "Group email"): a send, its lists of 25 people (to) and its attachment in parts (file). Administrators
+    // and Pastors keep them; the robot reads them, deletes what it has sent, and may change nothing but its own notes on the send.
+    match /mailOut/{id=**} {
+      allow read, delete: if manager() || robot();
+      allow create: if manager();
+      allow update: if manager() || (robot() && onlyChanges(['sent', 'fail', 'days', 'status', 'cur']));
+    }
+    // A Roster coordinator's own send: made in their own name and marked rc, then only set going or stopped; every address in its lists must be
+    // on the list of who may be emailed. mailOut/day, how many went on each day, is made by the robot alone.
+    match /mailOut/{id} {
+      function hers(d) { return rosterer() && isMe(d.by); }
+      allow read: if hers(resource.data);
+      allow create: if id == 'day' ? robot() : (hers(nd()) && nd().rc == true && nd().status == 'asked');
+      allow update: if hers(resource.data) && onlyChanges(['status']) && nd().status in ['waiting', 'stopped'];
+      match /file/{n} {
+        allow create: if rosterer();
+      }
+      match /to/{n} {
+        allow create: if hers(rec('mailOut', id)) && rec('mailRoll', 'all').e.hasAll(nd().e);
+      }
+    }
+    // Who may be emailed (mailRoll/all): adults who agreed to Email and have a working address, kept by Administrators' and Pastors' apps and
+    // read by Roster coordinators' to work out who gets their email. It never says why someone is not on it.
+    match /mailRoll/{id} {
+      allow read: if rosterer() || manager();
+      allow write: if manager();
+    }
     // Offers to serve: a person asks to join a position, change how often, or stop; the roster coordinator answers.
     match /serveOffers/{id} {
       // A leader of the offer's team (an offer to a team of its own)
@@ -1501,13 +1535,17 @@ service cloud.firestore {
     }
     // Applications to become a Church Partner, sent from the person's own page. Administrators and Pastors read and answer
     // them (how someone came to faith is religious information: special personal information, kept for the church's members).
+    // Until it is sent it is a draft (membership 4, 25 Dec 2026): the person changes their own only while it is one, and can send it
+    // (waiting) but never answer it or take it back. The screens show Administrators and Pastors only a draft's name and date.
     match /partnerApps/{id} {
-      allow read: if manager() || mineOld();
-      allow create: if manager()
-        || (mineNew() && nd().status == 'waiting'
+      function own() {
+        return nd().status in ['draft', 'waiting']
             && onlyKeys(['personId', 'spouse', 'anniversary', 'children', 'since', 'faith', 'story', 'otherChurch', 'otherWhich',
-              'classOk', 'study', 'questions', 'serve', 'declaration', 'loyalty', 'birthDate', 'directory', 'status', 'createdAt', 'updatedAt']));
-      allow update: if manager();
+              'classOk', 'study', 'questions', 'serve', 'declaration', 'loyalty', 'birthDate', 'directory', 'status', 'createdAt', 'updatedAt']);
+      }
+      allow read: if manager() || mineOld();
+      allow create: if manager() || (mineNew() && own());
+      allow update: if manager() || (mineOld() && mineNew() && resource.data.status == 'draft' && own());
       allow delete: if manager() || mineOld();
     }
     // Asking to join a Midweek Group (lifeAsks/{groupId_personId}, 16 Dec 2026): one request for each person and group, only for a group
@@ -1926,6 +1964,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------- Service plan: the songs on a few pages (js/songs.js, about 40 to a page: { v, s: { song id: song }, _at }) ----------
+    // Read by everyone signed in (the screens show them to the planners and the people who serve in music) and by the slides robot. Kept by
+    // Administrators, Pastors, Roster coordinators and the service planners (js/access.js order.songs). A page is never deleted.
+    match /songs/{page} {
+      allow read: if anyone() || robot();
+      allow create, update: if (isRole(['admin', 'pastor', 'rosters']) || anyone() && meIn(churchSettings().get('keepers', {}).get('order', [])))
+        && page.matches('^p[0-9]{4}$') && onlyKeys(['v', 's', '_at']) && nd().s is map && nd().s.size() <= 60 && nd()._at == request.time;
+    }
+
     // ---------- the Library: reviews (stars with a comment) and the scores (docs/architecture/handover/library-ratings-design.md) ----------
     // A review: bookReviews/{personId}~{bookId}, one per person per item, posted under the writer's own full name by an adult on the
     // active list. Everyone signed in reads the ones that are not hidden (attendees only where the church lets them see names); the
@@ -2019,7 +2066,7 @@ service cloud.firestore {
         let bid = nd().last.split('~')[1];
         let x = nd().b[bid];
         return nd().b.diff(resource == null ? {} : resource.data.b).affectedKeys().hasOnly([bid])
-          && x.size() == 2 && x.s is int && x.c is int;
+          && x.size() == 2 && x.s is int && x.c is int && nd().last.size() <= 100;
       }
       allow read: if anyone();
       allow delete: if false;

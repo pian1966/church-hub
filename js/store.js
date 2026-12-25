@@ -20,7 +20,9 @@ var Store = (function () {
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
     'groups', 'apart', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveStops', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs', 'lifeAsks',
-    'care', 'careIll', 'careDue', 'visits', 'visitNotes', 'careNeeds', 'careRefs', 'careFlags', 'careReturns', 'careTeam', 'careRounds', 'careMonth', 'careStats', 'visitPlaces', 'careTally', 'leaveCheck'];
+    'care', 'careIll', 'careDue', 'visits', 'visitNotes', 'careNeeds', 'careRefs', 'careFlags', 'careReturns', 'careTeam', 'careRounds', 'careMonth', 'careStats', 'visitPlaces', 'careTally', 'leaveCheck',
+    'songs',   // the song library's pages: the demo's only (live: asked for by songsOpen, kept in Live)
+    'mailOut', 'mailTo', 'mailRoll'];   // email to a group; mailTo and mailRoll: the demo's only (live: fetched when needed, never kept here)
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
@@ -111,6 +113,8 @@ var Store = (function () {
     if (c === 'messages') return messagesNow();   // with the notes this phone works out (workedOut)
     if (c === 'groups') return groupsNow();       // with the Keep apart groups, for the church office only
     if (c === 'apart') return rosterOffice() ? all(c) : [];
+    if (c === 'mailOut') return mailSends();      // a Roster coordinator: their own only
+    if (c === 'mailTo' || c === 'mailRoll' || c === 'songs') return [];   // songs: Store.songs()
     var k = KIND[c]; if (!k) return all(c);
     if (k[0] === 'careGroups') return all('careGroups').filter(function (g) { return isLife(g) === k[1]; });
     var life = lifeIds(); return all('careShare').filter(function (x) { return !!life[x.groupId] === k[1]; });
@@ -125,6 +129,7 @@ var Store = (function () {
     if (KIND[c]) return list(c).filter(function (x) { return x.id === id; })[0] || null;   // care / life groups: small lists, split by kind
     if (c === 'groups') return groupNow(id);
     if (c === 'apart' && !rosterOffice()) return null;
+    if (/^(mail(Out|To|Roll)|songs)$/.test(c)) return list(c).filter(function (x) { return x.id === id; })[0] || null;
     return held(c, id);
   }
   /** One record this device holds, whoever is asking. */
@@ -172,6 +177,7 @@ var Store = (function () {
   function quietNo() { return previewing() || offline() || (LIVE && Live.quotaView()); }
   function put(c, obj, auditText) {
     if (blocked(real(c), obj)) return obj;
+    if (/^(mail(Out|To|Roll)|songs)$/.test(c)) { tell('That didn’t work – please try again'); return obj; }   // an email to a group is saved with mailQueue or mailOwn, a song with songSave
     if (c === 'apart') { tell('That didn’t work – please try again'); return obj; }   // a Keep apart group is saved as groups, a request with askApart
     if (c === 'groups' && obj && obj.kind !== 'lineup') { if (obj.kind === 'apart' || (obj.id && held('apart', obj.id))) return putApart(obj); togetherReady(obj); }
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
@@ -192,6 +198,8 @@ var Store = (function () {
     if (c === 'skills') dropStops(stopsOf(obj.personId, obj.positionId));   // they serve there again
     save(); changed();
     remindAfter(c, obj, prev, was);
+    if (c === 'people') mailGone(was || prev, obj);   // died, left, in the Bin, merged: out of every email to a group that still waits
+    if (c === 'consents' && obj.withdrawnAt) mailLinesSoon();
     if (c === 'careGroups' && careOn() && (isAdmin() || isPastor()) && JSON.stringify((prev || {}).leaderIds || []) !== JSON.stringify(obj.leaderIds || [])) setTimeout(careLeadsSync, 0);   // every Care Group leader (Pastoral care)
     if (c === 'careGroups' && (obj.type === 'life' || (prev && prev.type === 'life')) && (isAdmin() || isPastor())) setTimeout(syncLifeList, 0);   // Find a Midweek Group
     return obj;
@@ -199,7 +207,7 @@ var Store = (function () {
   function remove(c, id, auditText, off) {   // off: only from takeOff
     if (c === 'messages' && workedGet(id)) { if (!blocked()) noteHide(id); return; }   // a worked-out note isn't stored: hidden on this device
     if (blocked(real(c), get(c, id))) return;
-    if (c === 'apart') { tell('That didn’t work – please try again'); return; }
+    if (c === 'apart' || /^(mail(Out|To|Roll)|songs)$/.test(c)) { tell('That didn’t work – please try again'); return; }
     if (c === 'groups') { var gr = held('groups', id); if (held('apart', id) || (gr && gr.kind === 'apart')) return removeApart(id); if (gr && gr.kind !== 'lineup' && !groupMay(id).remove) return groupNo(groupMay(id).why); }
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return; }
     var prev = get(c, id); c = real(c);
@@ -211,6 +219,7 @@ var Store = (function () {
     if (was) { versioned(c, was, null); delete shadow[c + '/' + id]; }
     if (LIVE && prev) Live.remove(c, prev, off);
     if (c === 'skills' && prev) takenOffByOffice(prev);
+    if (c === 'people' && prev) mailGone(was || prev, null);
     if (off) db.serveStops = all('serveStops').concat([off]);
     if (c === 'archive') delete demoFiles[id];
     if (c === 'messages' && prev && prev.roster === 'declined') {   // why they couldn't make it goes with the message
@@ -224,6 +233,26 @@ var Store = (function () {
     if (c === 'careGroups' && prev && prev.type === 'life' && (isAdmin() || isPastor())) {   // Find a Midweek Group: the list, and the group's requests go too
       setTimeout(syncLifeList, 0); lifeAsksDrop(function (a) { return a.groupId !== id; });
     }
+  }
+  /**
+   * Service plan (js/mod-order.js Save): only the plan's own boxes go onto the service – order (the items), orderLog, and orderOk when a plan that was
+   * sent is emptied; null takes a box away. So a time, a date or a cancellation someone else changed stays, and is never in the way, whether this
+   * device has heard of it or not. → Promise of true once the database has it; false when it could not be saved: then nothing here has changed
+   * either, and the page keeps the work.
+   */
+  function planSave(id, boxes, auditText) {
+    var cur = held('services', id), who = user && user.id; if (!cur || blocked('services')) return Promise.resolve(false);
+    var was = lastSaved('services', id, copy(cur)), put = { updatedAt: now() };
+    ['order', 'orderLog', 'orderOk'].forEach(function (k) { if (boxes[k] !== undefined) put[k] = copy(boxes[k]); });
+    var onto = function (rec) { rec = copy(rec); Object.keys(put).forEach(function (k) { if (put[k] === null) delete rec[k]; else rec[k] = copy(put[k]); }); return rec; };
+    var done = function () {
+      if ((user && user.id) !== who) return true;   // signed out meanwhile: it is saved, and nothing more is to be done here
+      db.services = all('services').map(function (x) { return x.id === id ? onto(x) : x; });
+      versioned('services', was, onto(was)); remember('services', held('services', id));
+      if (auditText) audit(auditText, 'services/' + id);
+      save(); changed(); return true;
+    };
+    return LIVE ? Live.planSave(id, put).then(done, function (e) { console.warn('Service plan not saved', e && e.code); return false; }) : Promise.resolve(done());
   }
   /* ---------- rosters: drafts, publishing and team leaders (docs/ROSTERING-PLAN.md; rules: js/roster.js, js/access.js, firestore.rules) ----------
    * A turn (assignments) is a draft or published; a month (rosterPeriods/{yyyy-mm}) is draft, ready or published, and published when
@@ -273,7 +302,7 @@ var Store = (function () {
   function whoSet(a, brandNew, office) {
     if (!user || previewRole || !(office || Access.leadsTeam(get('teams', a.teamId), myIds()))) return;
     if (!brandNew) {
-      var was = lastSaved('assignments', a.id, get('assignments', a.id)), skip = ['id', 'teamId', 'periodId', 'state', 'cover', 'coverNames', 'declinedAt', 'updatedBy', 'createdAt', 'updatedAt'];
+      var was = lastSaved('assignments', a.id, get('assignments', a.id)), skip = ['id', 'teamId', 'periodId', 'state', 'cover', 'coverNames', 'declinedAt', 'practised', 'updatedBy', 'createdAt', 'updatedAt'];
       // The demo holds no "before" for a record changed in place: then only its answer changed
       var did = !was || was === a ? ['status'] : Object.keys(Object.assign({}, was, a)).filter(function (k) { return skip.indexOf(k) < 0 && !same(was[k], a[k]); });
       var answer = did.every(function (k) { return k === 'status' || k === 'personId'; }) && a.status !== 'pending' && myIds().indexOf(a.personId) >= 0;
@@ -1817,7 +1846,7 @@ var Store = (function () {
    * viewing as someone else, or while Messages is off. Read or not, and "deleted" (hidden: a worked-out note can't be deleted), are
    * kept on this device for one sign-in and person – ids only – never on a shared or public computer (in memory only there), and
    * cleared with the device's other kept data at sign-out, a wipe, a purge and the shared-computer tick (noteWipe). */
-  var NOTE_KEY = here('church_hub_notes:'), REVIEW_KEY = here('church_hub_cardreview:'), noteHere = {}, workMemo = null;
+  var NOTE_KEY = here('church_hub_notes:'), REVIEW_KEY = here('church_hub_cardreview:'), THANKS_KEY = here('church_hub_cardthanks:'), noteHere = {}, workMemo = null;
   function noteKey() {
     if (!user || previewRole) return '';
     if (!LIVE) return NOTE_KEY + 'demo:' + user.id;
@@ -1837,7 +1866,7 @@ var Store = (function () {
   }
   /** Forget them: for one sign-in (email), one person (pid), or all of them. */
   function noteWipe(email, pid) {
-    var starts = [NOTE_KEY, CLEARED_KEY, REVIEW_KEY].map(function (x) { return x + (email ? email + ':' : ''); }), hit = function (k) { return starts.some(function (s) { return k.indexOf(s) === 0; }) && (!pid || k.slice(-pid.length - 1) === ':' + pid); };
+    var starts = [NOTE_KEY, CLEARED_KEY, REVIEW_KEY, THANKS_KEY].map(function (x) { return x + (email ? email + ':' : ''); }), hit = function (k) { return starts.some(function (s) { return k.indexOf(s) === 0; }) && (!pid || k.slice(-pid.length - 1) === ':' + pid); };
     Object.keys(noteHere).forEach(function (k) { if (hit(k)) delete noteHere[k]; });
     try { Object.keys(localStorage).forEach(function (k) { if (hit(k)) localStorage.removeItem(k); }); } catch (e) { /* private window */ }
     workMemo = null;
@@ -2484,6 +2513,82 @@ var Store = (function () {
     if (!LIVE) return Promise.resolve(all('bookReviews').filter(function (r) { return r.personId === pid; }).map(copy));
     return offline() ? Promise.resolve([]) : Live.reviewsWhere('personId', pid).catch(function () { return []; });
   }
+  /* ---------- the song library (songs/{p0001…}: about 40 songs to a page; js/songs.js says what a song may hold and which page it goes on) ----------
+   * Asked for only when songsOpen() is called (the Songs tab, choosing a song, the music stand), never at an opening of the app. Everyone signed in
+   * may read them (firestore.rules songs): which screens show them is the screens' own matter. Who keeps them: Hub.can('order.songs').
+   * Each refused promise is an Error with .code: 'not-now' (viewing as another role, offline, or the day's allowance used up: the person has been told
+   * why), 'not-yours', 'no-title', 'failed' (the database could not be reached or said no: nothing was saved). */
+  function songErr(code, msg) { return Object.assign(new Error(msg), { code: code }); }
+  function songPages() { return LIVE ? Live.songPages() : all('songs'); }
+  var songList = null, songFrom = null;
+  /** Every song this device has, by title, each with its id (js/songs.js fromPages). Shared: copy one before changing it. [] until songsOpen has an answer. */
+  function songs() {
+    var p = songPages(); if (songFrom !== p || !songList) { songFrom = p; songList = Songs.fromPages(p || []); }
+    return songList.slice();
+  }
+  /** Ask for the songs: call it each time a page that needs them opens. All pages the first time on a device and every 14 days; otherwise only the
+   *  pages changed since this device last looked, and nothing within 5 minutes. The page is drawn again when something new has come.
+   *  → Promise of true (the database has answered), or false (only what this device holds: offline, the day's allowance used up, or refused). Never rejects. */
+  function songsOpen() { return LIVE ? Live.songsLook() : Promise.resolve(true); }
+  /** Is there anything to show yet (also from this device's copy)? */
+  function songsReady() { return !!songPages(); }
+  function songNo() {
+    if (blocked()) return songErr('not-now', 'This can’t be saved now.');
+    return typeof Hub !== 'undefined' && Hub.can('order.songs') ? null : songErr('not-yours', 'You can’t change the songs.');
+  }
+  /** A change to one song laid on the song as the database holds it: only the boxes (and singers) that differ between `before` and `next`, so
+   *  what someone else changed in it meanwhile stays. */
+  function songOnto(had, before, next) {
+    if (!had || !before) return next;
+    var lay = function (h, b, n) {
+      var o = copy(h || {}); b = b || {}; n = n || {};
+      Object.keys(Object.assign({}, b, n)).forEach(function (k) { if (k === 'keys' || same(b[k], n[k])) return; if (n[k] === undefined) delete o[k]; else o[k] = copy(n[k]); });
+      return o;
+    };
+    var out = lay(had, before, next), keys = lay(had.keys, before.keys, next.keys);
+    if (Object.keys(keys).length) out.keys = keys; else delete out.keys;
+    return out;
+  }
+  function songAt(pages, id) { return Songs.fromPages(pages || []).filter(function (s) { return s.id === id; })[0] || null; }
+  /** The demo's one song, set on its page (null: taken out). */
+  function demoSong(id, song) {
+    var pid = Songs.pageFor(all('songs'), id), p = all('songs').filter(function (x) { return x.id === pid; })[0] || { id: pid, v: 1, s: {} };
+    p = copy(p); if (song) p.s[id] = song; else delete p.s[id];
+    db.songs = all('songs').filter(function (x) { return x.id !== pid; }).concat([p]);
+  }
+  /**
+   * Save one song: a new one (no id), or a change to one. Only that song's entry on its page is written, and of it only the boxes that changed. was: the
+   * song as the page had it when the person began (left out: as this device has it now). → Promise of its id. Many at once are saved one after another.
+   * Never with a chart whose capo question is still open (js/songs.js ask).
+   */
+  function songSave(song, was) {
+    var no = songNo(), next = Songs.clean(song), id = (song && song.id) || uid('so'); if (no) return Promise.reject(no);
+    if (!next.t) return Promise.reject(songErr('no-title', 'Give the song a title.'));
+    var before = song.id ? was || songAt(songPages(), id) : null, said = before ? 'Changed the song ' + next.t : 'Added the song ' + next.t;
+    if (before) before = Songs.clean(before);
+    var done = function () { audit(said, 'songs/' + id); save(); changed(); return id; };
+    if (LIVE) return Live.songPut(id, function (had) { return songOnto(had, before, next); }).then(done);
+    demoSong(id, songOnto(copy((all('songs').filter(function (p) { return p.s && p.s[id]; })[0] || { s: {} }).s[id]), before, next));
+    return Promise.resolve(done());
+  }
+  /** Take one song out of the library. Services that name it keep its title. → Promise of true (false: it was gone already). */
+  function songRemove(id) {
+    var no = songNo(), song = no ? null : songAt(songPages(), id); if (no) return Promise.reject(no);
+    var done = function (was) { if (was) audit('Took the song ' + ((song || {}).t || id) + ' out of the library', 'songs/' + id); save(); changed(); return was; };
+    if (LIVE) return Live.songPut(id, null).then(done);
+    if (song) demoSong(id, null);
+    return Promise.resolve(done(!!song));
+  }
+  /** A deleted person (js/mod-privacy.js): the key they sing in goes off every song. → Promise of how many songs named them; rejects when that could not
+   *  be done. Reads: one for each page changed since this device last looked, at least one (all pages on a device that has never opened the songs). */
+  function songKeysWithout(personId) {
+    var no = songNo(); if (no) return Promise.reject(no);
+    var end = function (n) { if (n) { save(); changed(); } return n; };
+    if (LIVE) return Live.songKeysWithout(personId).then(end);
+    var n = 0;
+    db.songs = all('songs').map(function (p) { p = copy(p); Object.keys(p.s || {}).forEach(function (id) { var k = p.s[id].keys; if (k && k[personId]) { n++; delete k[personId]; if (!Object.keys(k).length) delete p.s[id].keys; } }); return p; });
+    return Promise.resolve(end(n));
+  }
   function demoBorrows() { var st = get('libraryStats', 'borrows'); if (!st) { st = { id: 'borrows', n: {} }; all('libraryStats').push(st); } st.n = st.n || {}; return st; }
   /** One more time borrowed: a librarian lent an item (an approved request is counted by verifyLibraryLoan). Never for a request. */
   function borrowCount(bookId) {
@@ -2540,6 +2645,424 @@ var Store = (function () {
   }
   /** Role given to people added from now on: in the demo everyone can sign in; live, an Administrator gives access. */
   function defaultRole() { return LIVE ? 'none' : 'member'; }
+
+  /* ---------- email to a group (sending step 3; POPIA "Group email") ----------
+   * Who gets an email is only ever js/mailout.js's answer (MailOut), worked out here from this app's own lists, never from what a screen passes.
+   * Records: mailOut/{id} (a send), its lists of 25 (to/{n}) and its attachment in parts (file/{n}); mailOut/day (how many went each day: the
+   * robot's, only read here); mailRoll/all (who may be emailed). The robot (robot/mail-out.js) sends what is 'waiting', and leaves 'asked' alone:
+   * that is a send this app is still putting together. A list the robot has sent is gone, so a list is only ever changed where it still is
+   * (a transaction), never saved so that it could come back. `cur` is the robot's: '' in a new send, and never written here again.
+   * Two kinds of sender: 'office' – an Administrator or a Pastor – and 'rosters' – a Roster coordinator who is neither. Never in "View as", and
+   * nothing here ever waits offline. Not in version history, and no "gone" notes. The demo keeps the same records in this browser; nothing is sent. */
+  var MAIL_KEYS = 400, MAIL_WAIT = 5000, MAIL_PARTS = 40;   // keys given for the list at one opening; how long a change settles; the robot's PARTS_MAX
+  var MAIL_KEEP = 90, MAIL_AWAY_KEEP = 30;   // days: a send; the lists of one the robot set aside because Gmail turned it away (POPIA "Group email" says both)
+  var mailHad, mailHadAt = 0, mailKeysGiven = 0, mailDealt = {}, mailSaid = {}, mailShut = {}, mailBusy = {}, mailOff = [], mailOffRun = null, mailOffTries = 0, mailRun = null, mailTimer = null, mailTimer2 = null, mailQuick = false;
+  // mailHad: mailRoll/all as this app last read or saved it (undefined: not read in this visit; null: there is none)
+  function mailForget() {   // another sign-in, person or role: nothing of the last one stays
+    clearTimeout(mailTimer); clearTimeout(mailTimer2); mailTimer = mailTimer2 = null; mailQuick = false;
+    mailHad = undefined; mailHadAt = 0; mailKeysGiven = 0; mailDealt = {}; mailSaid = {}; mailShut = {}; mailOff = []; mailOffTries = 0; mailRun = null;
+  }
+  function mailRole() {
+    if (previewRole || !user) return '';
+    if (isAdmin() || isPastor()) return 'office';
+    return (LIVE ? (Live.session() || {}).role : user.appRole) === 'rosters' ? 'rosters' : '';
+  }
+  function mailErr(code, msg) { var e = new Error(msg); e.code = code; return e; }
+  /** Why this can't be done now, as a refused promise; null when it can. sure: only with this app's own lists as the database has them. */
+  function mailNot(role, sure) {
+    if (blocked()) return Promise.reject(mailErr('not-now', 'This can’t be done now.'));
+    if (role ? mailRole() !== role : !mailRole()) return Promise.reject(mailErr('not-yours', 'You can’t send this email.'));
+    if (sure && LIVE && !(role === 'office' ? Live.mailSure() : Live.rosterSure())) return Promise.reject(mailErr('loading', 'Church & Trellis is still loading. Please try again in a moment.'));
+    return null;
+  }
+  /** Is this still the same person, in the same role, as when it began? (Between two answers from the database they may have signed out.) */
+  function mailStill(me, role) { if (!user || user.id !== me || mailRole() !== role) throw mailErr('not-now', 'This can’t be done now.'); }
+  function mailSends() {
+    var r = mailRole(); if (!r) return [];
+    return r === 'office' ? all('mailOut') : all('mailOut').filter(function (x) { return myIds().indexOf(x.by) >= 0; });
+  }
+  /**
+   * What MailOut works from (its d), from this app's own lists. For an Administrator or a Pastor also what the consent register says:
+   * agreed(person, purpose), key(person, purpose), line(person, purpose). Their current answer is the latest line that isn't withdrawn, as
+   * everywhere (js/people/core.js) – but never one no newer than a line they stopped by the link in an email: someone whose two records were
+   * merged can have two, and the link withdraws the one it names.
+   */
+  function mailData() {
+    var d = { people: list('people'), skills: all('skills'), positions: all('positions'), teams: all('teams'), groups: all('groups').filter(function (g) { return g.kind === 'lineup'; }),
+      careGroups: list('careGroups'), lifeGroups: list('lifeGroups'), leaderBodies: all('leaderBodies'), msgGroups: all('msgGroups'), customGroups: all('customGroups'), guardians: all('guardians'),
+      rosterIds: all('people').filter(mailCoordinator).map(function (p) { return p.id; }), today: serveDay() };
+    if (mailRole() !== 'office') return d;
+    var cur = {}, stop = {}, newer = function (a, b) { return (a.date || '') !== (b.date || '') ? (a.date || '') > (b.date || '') : (a.createdAt || '') > (b.createdAt || ''); };
+    all('consents').forEach(function (c) {
+      if (MailOut.PURPOSES.indexOf(c.purpose) < 0) return;
+      var at = c.personId + '|' + c.purpose, was = cur[at];
+      if (c.withdrawnAt || mailShut[c.id]) { if ((c.stopKey || mailShut[c.id]) && (!stop[at] || newer(c, stop[at]))) stop[at] = c; }
+      else if (!was || !(c.date < was.date)) cur[at] = c;
+    });
+    d.line = function (id, purpose) { var at = id + '|' + purpose, c = cur[at]; return c && c.given === true && !(stop[at] && !newer(c, stop[at])) ? c : null; };
+    d.agreed = function (id, purpose) { return !!d.line(id, purpose); };
+    d.key = function (id, purpose) { var c = d.line(id, purpose); return c && c.k ? c.id + '.' + c.k : ''; };
+    return d;
+  }
+  function mailCoordinator(p) { return p.appRole === 'rosters' && p.active !== false; }
+  function mailPurpose(kind) { return MailOut.PURPOSES[kind === 'weekly' ? 1 : 0]; }
+  function mailUniq(ids) { return (ids || []).filter(function (x, i, a) { return !!x && a.indexOf(x) === i; }); }
+  function mailCount(to) { return to.reduce(function (n, x) { return n + 1 + (x.also || []).length; }, 0); }
+  /** The people in a group, by the office: those ticked or found (group.ids, or ids), or whoever is in it now. */
+  function mailIn(group, d, ids) { var l = ids || (group && (group.kind === 'ids' || group.kind === 'saved') ? group.ids || [] : null); return l ? mailUniq(l) : MailOut.members(group, d); }
+  /**
+   * For the screens: who would get an email to this group – { of (how many are in it), to, out, shared (as MailOut.audience), rollAt }.
+   * An Administrator or a Pastor: opts { purpose or kind: 'weekly', parents }; group may also be { kind: 'ids', ids } (people ticked or found) or
+   * { kind: 'saved', id, ids } (a saved search, already run). A Roster coordinator: only people who serve, by the office's list as last read
+   * (Store.need('mailOut')); rollAt is when that list was last saved, '' when there is none. Reads nothing.
+   */
+  function mailWho(group, opts) {
+    var r = mailRole(), o = opts || {}, none = { of: 0, to: [], out: { consent: [], address: [], gone: [], minor: [], bounced: [] }, shared: {}, rollAt: '' };
+    if (!r) return none;
+    var d = mailData(), ids;
+    if (r === 'office') {
+      ids = mailIn(group, d);
+      return Object.assign(none, { of: ids.length }, MailOut.audience(ids, d, { purpose: o.purpose || mailPurpose(o.kind), parents: o.parents === true, who: { manager: true } }));
+    }
+    var rl = LIVE ? mailHad : held('mailRoll', 'all');
+    if (!MailOut.mayChoose({ rosters: true }, group)) return Object.assign(none, { rollAt: (rl && rl.at) || '' });
+    ids = MailOut.members(group, d);
+    return Object.assign(none, { of: ids.length }, MailOut.byRoll(ids, d, rl), { rollAt: (rl && rl.at) || '' });
+  }
+  /** How many went on each day (mailOut/day), for MailOut.leftToday: Administrators and Pastors, once Store.need('mailOut') has answered. Null: nothing yet. */
+  function mailDay() { return mailRole() === 'office' ? copy(db.mailDay || null) : null; }
+  /** The attachment as it goes on the send: null when there is none; false when it can't be used. Its size is added up from the parts that were
+   *  given (base64, cut as Archive.split cuts), never taken from the screen. */
+  function mailFile(meta, parts) {
+    parts = parts || []; if (!meta && !parts.length) return null;
+    if (!meta || !parts.length || parts.length > MAIL_PARTS || !parts.every(function (p) { return typeof p === 'string' && p.length > 0 && p.length <= 1000000; })) return false;
+    var letters = parts.reduce(function (n, p) { return n + p.length; }, 0), pad = (/=*$/.exec(parts[parts.length - 1]) || [''])[0].length, size = Math.floor((letters - pad) * 3 / 4);
+    return size > 0 && size <= MailOut.FILE_MAX ? { name: String(meta.name || 'file').slice(0, 200), type: String(meta.type || '').slice(0, 100), size: size, parts: parts.length } : false;
+  }
+  var MAIL_WHY = { group: 'You can only email people who serve.', gone: 'This group is no longer there.', who: 'You can’t send this email.', text: 'Write a subject and a message. One of them may be too long.', file: 'This file can’t be sent. It may be bigger than 3 MB.' };
+  function mailRefuse(why) { return Promise.reject(mailErr(why, MAIL_WHY[why])); }
+  function mailNobody() { return mailErr('nobody', 'Nobody in this group can get an email now.'); }
+  /** A new send as it is saved, still 'asked'. */
+  function mailRecord(s, group, to, of, file, own) {
+    var rec = { kind: s.kind === 'weekly' && !own ? 'weekly' : 'group', subject: String(s.subject).trim(), text: String(s.text || ''), lang: String(s.lang || (typeof I18n !== 'undefined' && I18n.get ? I18n.get() : '') || 'en'),
+      group: { kind: group.kind, id: group.id || '', name: group.name || '' }, by: user.id, byName: personName(user.id), n: mailCount(to), of: of, file: file, status: 'asked', why: '', sent: 0, fail: [], days: {}, cur: '',
+      createdAt: new Date().toISOString() };
+    if (own) rec.rc = true;
+    return rec;
+  }
+  /** Every one of these answered, then the first refusal, if any (so that nothing is still on its way when what was written is taken back). */
+  function mailAll(jobs) {
+    var bad = null;
+    return Promise.all(jobs.map(function (p) { return p.catch(function (e) { bad = bad || e; }); })).then(function () { if (bad) throw bad; });
+  }
+  /** The send ('asked'), its file, its lists, and only then 'waiting', if it still is 'asked': the robot never sees half of one. Resolves its id.
+   *  Something refused: the send is stopped, and (the office) what was written under it deleted. */
+  function mailWrite(rec, to, parts) {
+    var m = mailDb(), id = uid('ml'), office = !rec.rc, at = 'mailOut/' + id, step = 'send';
+    mailBusy[id] = 1;
+    return m.set(at, rec).then(function () { step = 'file'; return mailAll((parts || []).map(function (p, i) { return m.set(at + '/file/' + i, { data: p }); })); })
+      .then(function () { step = 'lists'; return mailAll(MailOut.lists(to).map(function (l, i) { return m.set(at + '/to/' + i, MailOut.listDoc(l)); })); })
+      .then(function () { step = 'go'; return m.status(id, ['asked'], 'waiting'); })
+      .then(function (r) { if (!r.ok) throw mailErr('stopped', 'This email was stopped.'); delete mailBusy[id]; return id; })
+      .catch(function (e) {
+        console.warn('Email to a group: ' + step, e && (e.code || e.message));
+        if (step === 'send') { delete mailBusy[id]; throw mailErr('failed', 'This email wasn’t sent. Please try again.'); }
+        // Taken back only when it surely is not on its way: this stopped it, or it is gone or stopped already. Found waiting, sending or done (the answer to
+        // the last step was lost, and the robot may have begun): nothing is touched, or some would never get it and others twice
+        return m.status(id, ['asked'], 'stopped').then(function (r) {
+          var off = r.ok || !r.was || r.was === 'stopped';
+          return off && office ? m.clear(id, (parts || []).length).then(function () { return m.update(at, { tidied: true }); }).catch(function () {}).then(function () { return true; }) : off;
+        }, function () { return false; }).then(function (back) {
+            delete mailBusy[id];
+            if (back && e && e.code === 'stopped') throw e;
+            if (step === 'lists' && !office && e && e.code === 'permission-denied') throw mailErr('changed', 'The list of who may be emailed has just changed. Please send it again.');
+            if (step === 'go' && !back) throw mailErr('unsure', 'We can’t tell if this email is on its way. Look under Sent before you send it again.');
+            throw mailErr('failed', 'This email wasn’t sent. Please try again.');
+          });
+      });
+  }
+  /** A stop key: 16 random bytes from the device's own crypto, as 22 url-safe letters. */
+  function mailKey() {
+    var a = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(a);
+    return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  /** Gives each of these people's lines its stop key, where the database's own line has none. A line that turns out to be withdrawn or gone gets
+   *  none, and counts as withdrawn here until this app is told (mailShut). */
+  function mailGiveKeys(d, ids, purpose) {
+    var want = ids.map(function (id) { return d.line(id, purpose); }).filter(Boolean).map(function (c) { return { id: c.id, k: mailKey() }; });
+    if (!want.length) return Promise.resolve();
+    return mailDb().keys(want).then(function (got) {
+      want.forEach(function (w) { var c = held('consents', w.id); if (!got[w.id]) mailShut[w.id] = 1; else if (c) c.k = got[w.id]; });
+      if (!LIVE) save();
+    });
+  }
+  /**
+   * An Administrator's or a Pastor's email to a group. send: { kind ('weekly' or nothing), subject, text, lang, group: { kind, id, name }, parents,
+   * file: { name, type }, again }; ids: these people instead of the whole group (people ticked or found, or a second try); fileParts: the file in base64, cut
+   * with Archive.split. again: the id of a stopped send these people are left of – once this one is on its way, the lists that one kept go.
+   * → Promise { id, n }. Refused: an Error with .code ('not-now', 'not-yours', 'loading', 'gone', 'text', 'file', 'nobody', 'stopped', 'unsure', 'failed') and plain words.
+   */
+  function mailQueue(send, ids, fileParts) {
+    var no = mailNot('office', true); if (no) return no;
+    var s = send || {}, g = s.group || {}, me = user.id, d = mailData(), f = mailFile(s.file, fileParts), purpose = mailPurpose(s.kind), opts = { purpose: purpose, parents: s.parents === true, who: { manager: true } };
+    if (f === false) return mailRefuse('file');
+    var why = MailOut.askOk({ group: { kind: 'serving' }, by: me, subject: s.subject, text: s.text, file: f }, { rosterIds: [me] }).why; if (why) return mailRefuse(why);
+    var known = MailOut.groups(d).filter(function (x) { return x.kind === g.kind && x.id === (g.id || ''); })[0];
+    if (!known && !ids && !g.ids) return mailRefuse('gone');
+    var group = { kind: g.kind, id: g.id, name: known ? known.name : String(g.name || '').slice(0, 200) }, who = mailIn(g, d, ids);
+    return mailGiveKeys(d, MailOut.needKeys(who, d, opts), purpose).then(function () {
+      mailStill(me, 'office');
+      var to = MailOut.audience(who, mailData(), opts).to.filter(MailOut.sendable); if (!to.length) throw mailNobody();
+      return mailWrite(mailRecord(s, group, to, who.length, f, false), to, fileParts).then(function (id) {
+        audit('Emailed a group: “' + String(s.subject).trim() + '” to ' + (group.name || 'people chosen one by one') + ' (' + mailCount(to) + ')', 'mailOut/' + id);
+        if (s.again) mailClear(s.again).catch(function (e) { console.warn('Email to a group: tidy', e && e.code); });
+        changed(); return { id: id, n: mailCount(to) };
+      });
+    }).catch(mailPlain);
+  }
+  /** Every refusal in plain words: one of ours as it is, anything else as "try again". */
+  function mailPlain(e) {
+    if (e && /^(not-now|not-yours|loading|group|gone|who|text|file|no-list|nobody|changed|stopped|unsure|failed)$/.test(e.code || '')) throw e;
+    console.warn('Email to a group', e && (e.code || e.message)); throw mailErr('failed', 'This email wasn’t sent. Please try again.');
+  }
+  /**
+   * A Roster coordinator's email to people who serve. Nothing in it waits for another app: who serves there is this app's own roster (only the
+   * group's kind and id are taken from the screen), who of them may be emailed is the office's list, read afresh, and just before sending each
+   * person's own Email line is opened once more (one read each; one the database refuses counts as withdrawn). send and fileParts as in mailQueue.
+   * → Promise { id, n, off } – off: how many that last look took out. Codes as in mailQueue, and 'group', 'no-list' and 'changed'.
+   */
+  function mailOwn(send, fileParts) {
+    var no = mailNot('rosters', true); if (no) return no;
+    var s = send || {}, g = { kind: (s.group || {}).kind, id: (s.group || {}).id || '' }, me = user.id, f = mailFile(s.file, fileParts), m = mailDb();
+    if (!MailOut.mayChoose({ rosters: true }, g)) return mailRefuse('group');
+    if (f === false) return mailRefuse('file');
+    var why = MailOut.askOk({ group: g, by: me, subject: s.subject, text: s.text, file: f }, Object.assign(mailData(), { rosterIds: [me] })).why; if (why) return mailRefuse(why);
+    return mailRollRead().then(function (rl) {
+      mailStill(me, 'rosters');
+      if (!rl) throw mailErr('no-list', 'An Administrator or a Pastor needs to open Church & Trellis once before you can email the people who serve.');
+      var d = mailData(), who = MailOut.members(g, d), to = MailOut.byRoll(who, d, rl).to.filter(MailOut.sendable);
+      var lines = mailUniq(to.reduce(function (l, x) { return l.concat(x.k.split('~').map(mailLineOf)); }, []));
+      return m.lines(lines).then(function (read) {
+        mailStill(me, 'rosters');
+        var left = MailOut.stillOn(to, read, d); if (!left.to.length) throw mailNobody();
+        var known = MailOut.groups(d).filter(function (x) { return x.kind === g.kind && x.id === g.id; })[0] || {}, group = { kind: g.kind, id: g.id, name: known.name || '' };
+        return mailWrite(mailRecord(s, group, left.to, who.length, f, true), left.to, fileParts).then(function (id) {
+          audit('Emailed people who serve: “' + String(s.subject).trim() + '” to ' + group.name + ' (' + mailCount(left.to) + ')', 'mailOut/' + id);
+          changed(); return { id: id, n: mailCount(left.to), off: left.off.length };
+        });
+      });
+    }).catch(mailPlain);
+  }
+  /** The number of the consent line in a key ('recordId.k'). */
+  function mailLineOf(key) { return String(key || '').split('.')[0]; }
+  /** mailRoll/all afresh from the database (one read). */
+  function mailRollRead() { return mailDb().roll().then(function (r) { mailHad = r || null; mailHadAt = Date.now(); return mailHad; }); }
+  /** With Store.need('mailOut'), for a Roster coordinator: the list, when it was last read more than five minutes ago. Quiet: without it her page says there is none. */
+  function mailNeed() {
+    if (mailRole() !== 'rosters' || (LIVE && mailHadAt && Date.now() - mailHadAt < 300000)) return Promise.resolve();
+    return mailRollRead().then(function () {}, function (e) { console.warn('Who may be emailed: not read', e && e.code); });
+  }
+  /** Stop a send that hasn't finished: its status, and (Administrators and Pastors) its lists and file deleted. A Roster coordinator only sets the
+   *  status of their own; the office's app that next tidies deletes what it left. → Promise true, or false when it had finished or was stopped already. */
+  function mailStop(id) {
+    var no = mailNot(); if (no) return no;
+    var office = mailRole() === 'office', x = get('mailOut', id); if (!x && !office) return Promise.reject(mailErr('not-yours', 'You can’t stop this email.'));
+    return mailDb().status(id, ['asked', 'waiting', 'sending'], 'stopped').then(function (r) {
+      var ok = r.ok; return (ok && office ? mailClear(id) : Promise.resolve()).then(function () { changed(); return ok; });
+    }).catch(function (e) { console.warn('Email to a group: stop', e && (e.code || e.message)); throw mailErr('failed', 'That didn’t work. Please try again.'); });
+  }
+  /** What is still under a send that will not be sent any more: gone, and noted on it, so that no later visit looks again. */
+  function mailClear(id) {
+    var x = get('mailOut', id);   // not known here: its file is looked up instead of counted
+    return mailDb().clear(id, (((x || {}).file || {}).parts) || 0, !x).then(function () { return mailDb().update('mailOut/' + id, { tidied: true }); });
+  }
+  /** Administrators and Pastors: the people a send has not been tried for yet, from the lists it still has (one read for each list) –
+   *  → Promise [{ i, also, n }], an entry for each email, as in audience().to but with no address and no key. */
+  function mailLeft(id) {
+    var no = mailNot('office'); if (no) return no;
+    return Store.need('mailOut').then(function () { return mailDb().lists(id); }).then(function (ls) {   // the send itself says who was tried (MailOut.undone)
+      var x = get('mailOut', id) || {};
+      return ls.sort(function (a, b) { return a.id - b.id; }).reduce(function (out, l) { return out.concat(MailOut.undone(x, l.id, l.list || [])); }, [])
+        .map(function (e) { var o = { i: e.i, n: e.n }; if (e.also) o.also = e.also.slice(); return o; });
+    });
+  }
+  /** Did the robot set it aside ('!away' in fail), and does it still have its lists? Then they hold everyone who was left. */
+  function mailAway(x) { return x.status === 'stopped' && !x.tidied && Array.isArray(x.fail) && x.fail.indexOf('!away') >= 0; }
+  /** When a send was last alive, in milliseconds: the newer of when it was made and the last day the robot sent some of it. 0: it says neither. */
+  function mailWhen(x) {
+    return Object.keys(x.days || {}).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d); }).concat([x.createdAt]).reduce(function (t, d) { return Math.max(t, Date.parse(d) || 0); }, 0);
+  }
+  /**
+   * Once a visit to the Email page, quietly. Administrators and Pastors: sends older than 90 days go, with all that is under them; so does one still
+   * 'asked' after an hour; what a finished or stopped send left behind goes once – but a send the robot set aside (mailAway) loses only its file, and
+   * keeps its lists until it is sent again (mailQueue, again) or for 30 days, or nobody could tell who was left. A send that rests is still 'sending': left alone.
+   * A Roster coordinator: their own send still 'asked' after ten minutes is stopped. mailOut/day is no send (it is never in list('mailOut')).
+   */
+  function mailTidy() {
+    var r = mailRole(); if (!r || previewRole || (LIVE && (offline() || Live.quotaView()))) return Promise.resolve(0);
+    return Store.need('mailOut').then(function () {
+      if (mailRole() !== r) return 0;
+      var m = mailDb(), t = Date.now(), done = 0;
+      var jobs = mailSends().filter(function (x) { return !mailBusy[x.id]; }).map(function (x) {
+        var age = t - mailWhen(x), asked = x.status === 'asked', over = x.status === 'done' || x.status === 'stopped';
+        if (r === 'rosters') return asked && age > 6e5 ? function () { return m.status(x.id, ['asked'], 'stopped'); } : null;
+        if (age > MAIL_KEEP * 864e5 || (asked && age > 36e5)) return function () { return m.clear(x.id, (x.file || {}).parts || 0, true).then(function () { return m.drop(x.id); }); };
+        if (mailAway(x) && age <= MAIL_AWAY_KEEP * 864e5) return x.file && !x.fileGone ? function () { return m.files(x.id, x.file.parts || 0).then(function () { return m.update('mailOut/' + x.id, { fileGone: true }); }); } : null;
+        if (over && !x.tidied) return function () { return mailClear(x.id); };
+        return null;
+      }).filter(Boolean);
+      return jobs.reduce(function (p, job) { return p.then(job).then(function () { done++; }, function (e) { console.warn('Email to a group: tidy', e && e.code); }); }, Promise.resolve())
+        .then(function () { if (done) changed(); return done; });
+    });
+  }
+  /**
+   * Take people out of every email that still waits, and out of the lists kept of one the robot set aside (mailAway). who: person ids, or { i: person, line: a consent line's number } – then only where their
+   * entry rests on that line (its key names it), so that someone who stopped only the weekly notices, or has since agreed again, stays in what
+   * they agreed to. What is asked for in one moment goes together: two reads when nothing waits, however many people (two questions: the database can't
+   * be asked "waiting, or set aside" in one with the library the app uses), or one while the Email page is open. Tried again when it fails.
+   */
+  function mailDrop(who) {
+    if (mailRole() !== 'office' || !(who.length || mailOff.length)) return Promise.resolve(0);
+    mailOff = mailOff.concat(who.map(function (x) { return typeof x === 'string' ? { i: x } : x; }));
+    if (mailOffRun) return mailOffRun;
+    var run = mailOffRun = new Promise(function (r) { setTimeout(r, 50); }).then(function () {
+      var now = mailOff; mailOff = []; mailOffRun = null; if (!now.length) return 0;
+      return mailDropNow(now).then(function (n) { mailOffTries = 0; return n; }, function (e) {
+        console.warn('Email to a group: not taken out yet', e && (e.code || e.message));
+        if (mailRole() === 'office' && ++mailOffTries <= 5) { mailOff = now.concat(mailOff); setTimeout(function () { if (mailOff.length) mailDrop([]); }, 60000); }
+        throw e;
+      });
+    });
+    return run;
+  }
+  function mailDropNow(who) {
+    if (LIVE && offline()) return Promise.reject(mailErr('not-now', 'offline'));
+    var m = mailDb(), d = { people: list('people') }, n = 0;
+    var out = function (entries) {
+      return who.reduce(function (l, w) {
+        var hit = l.some(function (x) { var at = [x.i].concat(x.also || []).indexOf(w.i); return at >= 0 && (!w.line || mailLineOf(String(x.k || '').split('~')[at]) === w.line); });
+        return hit ? MailOut.without(l, w.i, d) : l;
+      }, entries);
+    };
+    return m.going().then(function (sends) {
+      return sends.filter(function (x) { return x.status !== 'stopped' || mailAway(x); }).reduce(function (p, x) {
+        return p.then(function () { return m.lists(x.id); }).then(function (ls) {
+          return Promise.all(ls.filter(function (l) { return !same(out(l.list || []), l.list || []); }).map(function (l) { return m.change(x.id, l.id, out).then(function (did) { if (did) n++; }); }));
+        });
+      }, Promise.resolve());
+    }).then(function () { return n; });
+  }
+  /** A person was saved (or deleted: now is null): if they could get an email before and never can now – died, left, in the Bin, merged, deleted, or
+   *  under 18 after all – they are taken out of what waits. A deletion looks always: they may have been in the Bin since before this was built. */
+  function mailGone(before, now) {
+    if (typeof MailOut === 'undefined' || !before || mailRole() !== 'office') return;
+    var may = function (p) { return !!p && MailOut.members({ kind: 'everyone' }, { people: [p], today: serveDay() }).length > 0; };
+    if ((may(before) && !may(now)) || !now || now.category === 'Deleted') { mailDrop([before.id]).catch(function () {}); mailNow(); }
+    if (mailCoordinator(before) && !(now && mailCoordinator(now))) mailNow();   // perhaps the last Roster coordinator: then the list goes (mailRollSync)
+  }
+  /**
+   * Lines of the consent register for Email or the weekly notices that were withdrawn in the last three days, or by the link in an email and not
+   * noted yet, each once a visit: whoever's email rests on one is taken out of what waits. By the link: someone who isn't signed in can't write to
+   * the log, so the first Administrator's or Pastor's app that sees it marks the line (stopSeen) and then writes it. No reads of its own.
+   */
+  function mailLines() {
+    if (typeof MailOut === 'undefined' || mailRole() !== 'office' || (LIVE && !Live.loaded())) return;
+    var since = new Date(Date.parse(serveDay()) - 3 * 864e5).toISOString().slice(0, 10), drop = [];
+    all('consents').forEach(function (c) {
+      if (MailOut.PURPOSES.indexOf(c.purpose) < 0) return;
+      if (!c.withdrawnAt) { delete mailDealt[c.id]; return; }
+      var link = !!c.stopKey && !c.stopSeen;
+      if (c.given === true && !mailDealt[c.id] && (link || String(c.withdrawnAt) >= since)) { mailDealt[c.id] = 1; drop.push({ i: c.personId, line: c.id }); }
+      if (!link || mailSaid[c.id] || (LIVE && !Live.mailSure())) return;
+      mailSaid[c.id] = 1;
+      mailDb().update('consents/' + c.id, { stopSeen: serveDay() }).then(function () {
+        audit('Consent withdrawn: ' + c.purpose + ' for ' + personName(c.personId) + ', by the link in an email', 'people/' + c.personId);
+      }, function (e) { delete mailSaid[c.id]; console.warn('Consent: not noted', e && e.code); });
+    });
+    if (drop.length) { mailDrop(drop).catch(function () {}); if (!LIVE) mailNow(); }
+  }
+  /** Something this app saved itself concerns the list of who may be emailed: in a second, whatever else arrives meanwhile. The demo: only a list
+   *  that is there already is kept right. */
+  function mailNow() {
+    if (LIVE) mailSoon(true);
+    else if (held('mailRoll', 'all')) setTimeout(function () { mailRollSync(); }, 0);
+  }
+  function mailLinesSoon() { if (!mailTimer2 && mailRole() === 'office') mailTimer2 = setTimeout(function () { mailTimer2 = null; mailLines(); }, 50); }
+  /** Live: people, their private details or the consent register have arrived or changed (js: Live.arrived, follow, whenLoaded). A few seconds later (at
+   *  the opening, and after this app's own change, in a second), once it is quiet, what was withdrawn is dealt with and the list of who may be emailed kept right. */
+  function mailSoon(quick) {
+    if (!LIVE || typeof MailOut === 'undefined' || !(isAdmin() || isPastor()) || mailQuick) return;
+    mailQuick = quick === true;
+    clearTimeout(mailTimer); mailTimer = setTimeout(function () { mailTimer = null; mailQuick = false; mailLines(); mailRollSync(); }, mailQuick ? 1000 : MAIL_WAIT);
+  }
+  /**
+   * The list of who may be emailed (mailRoll/all: MailOut.roll), which Roster coordinators' apps read. Kept by Administrators' and Pastors' apps, and
+   * only at a church where someone's card has Roster coordinator access (a card has one kind of access, so without Administrator or Pastor). Only from
+   * lists the database itself has confirmed, never from this device's older copy. First each adult who agreed gets their stop key, 400 at
+   * most at one opening. The stored list is read once at each opening, and written only when it says something else. Whoever is no longer
+   * on it is taken out of what waits. When the last Roster coordinator's access goes, so does the list: this app has read it in this visit, so it knows
+   * that there is one (no read for a church that never had it). Resolves true when it was written.
+   */
+  function mailRollSync() {
+    if (mailRole() !== 'office' || (LIVE && !Live.mailSure())) return Promise.resolve(false);
+    if (!all('people').some(mailCoordinator)) {
+      if (!(LIVE ? mailHad : held('mailRoll', 'all'))) return Promise.resolve(false);
+      return mailDb().unroll().then(function () { mailHad = null; return true; }, function (e) { console.warn('Who may be emailed: not deleted yet', e && e.code); return false; });
+    }
+    if (mailRun) return mailRun.then(function () { mailSoon(); return false; });
+    var me = user.id, d = mailData(), need = MailOut.needKeys(MailOut.members({ kind: 'everyone' }, d), d).slice(0, Math.max(0, MAIL_KEYS - mailKeysGiven));
+    mailKeysGiven += need.length;
+    var run = mailRun = mailGiveKeys(d, need, MailOut.PURPOSES[0]).then(function () { return mailHad === undefined || !LIVE ? mailRollRead() : mailHad; }).then(function (had) {
+      if (!user || user.id !== me || mailRole() !== 'office' || (LIVE && !Live.mailSure()) || !all('people').some(mailCoordinator)) return false;
+      var d2 = mailData(), now = MailOut.roll(d2); if (had && MailOut.sameRoll(had, now)) return false;
+      var rec = { k: now.k, e: now.e, at: new Date().toISOString(), by: me };
+      return mailDb().set('mailRoll/all', rec).then(function () {
+        mailHad = rec;
+        var off = Object.keys((had || {}).k || {}).filter(function (id) { return !now.k[id]; }), out = MailOut.audience(off, d2, { purpose: MailOut.PURPOSES[0] }).out;
+        var never = out.gone.concat(out.minor, out.address, out.bounced);   // for these no email at all; the others only stopped Email: what rests on that line
+        if (off.length) mailDrop(off.map(function (id) { return never.indexOf(id) >= 0 ? { i: id } : { i: id, line: mailLineOf(had.k[id]) }; })).catch(function () {});
+        return true;
+      });
+    }).catch(function (e) { console.warn('Who may be emailed: not brought up to date', e && (e.code || e.message)); return false; }).then(function (did) { if (mailRun === run) mailRun = null; return did; });
+    return run;
+  }
+  /** Where it is kept: live the database (Live.mail), in the demo this browser (a file only until the page is closed: demoFiles). */
+  function mailDb() { return LIVE ? Live.mail : mailDemo; }
+  var mailDemo = (function () {
+    var ok = function (x) { save(); changed(); return Promise.resolve(x); }, drop = function (c, fn) { db[c] = all(c).filter(function (x) { return !fn(x); }); };
+    var put1 = function (c, id, data) { drop(c, function (x) { return x.id === id; }); db[c].push(Object.assign({ id: id }, copy(data))); };
+    return {
+      set: function (path, data) {
+        var b = path.split('/');
+        if (b[2] === 'file') demoFiles['mail:' + b[1] + '/' + b[3]] = data.data; else if (b[2] === 'to') put1('mailTo', b[1] + '~' + b[3], Object.assign({ send: b[1], no: b[3] }, data)); else put1(b[0], b[1], data);
+        return ok();
+      },
+      update: function (path, fields) { var b = path.split('/'), x = held(b[0], b[1]); if (!x) return Promise.reject(mailErr('not-found', 'gone')); Object.assign(x, copy(fields)); return ok(); },
+      status: function (id, from, to) { var x = held('mailOut', id); var was = x ? x.status : ''; if (from.indexOf(was) < 0) return Promise.resolve({ ok: false, was: was }); x.status = to; return ok({ ok: true, was: was }); },
+      clear: function (id) { drop('mailTo', function (x) { return x.send === id; }); Object.keys(demoFiles).forEach(function (k) { if (k.indexOf('mail:' + id + '/') === 0) delete demoFiles[k]; }); return ok(); },
+      files: function (id) { Object.keys(demoFiles).forEach(function (k) { if (k.indexOf('mail:' + id + '/') === 0) delete demoFiles[k]; }); return ok(); },
+      drop: function (id) { drop('mailOut', function (x) { return x.id === id; }); return ok(); },
+      lists: function (id) { return Promise.resolve(all('mailTo').filter(function (x) { return x.send === id; }).map(function (x) { return { id: x.no, list: copy(x.list), e: copy(x.e) }; })); },
+      going: function () { return Promise.resolve(all('mailOut').filter(function (x) { return x.status === 'waiting' || x.status === 'sending' || mailAway(x); }).map(copy)); },
+      change: function (id, n, fn) { var x = held('mailTo', id + '~' + n); if (!x) return Promise.resolve(false); Object.assign(x, MailOut.listDoc(fn(copy(x.list)))); return ok(true); },
+      keys: function (want) { var got = {}; want.forEach(function (w) { var c = held('consents', w.id); got[w.id] = !c || c.withdrawnAt || c.given !== true ? '' : (c.k = c.k || w.k); }); return ok(got); },
+      lines: function (ids) { var o = {}; ids.forEach(function (id) { var c = held('consents', id); if (c) o[id] = copy(c); }); return Promise.resolve(o); },
+      unroll: function () { drop('mailRoll', function () { return true; }); return ok(); },
+      // One browser is the whole demo church: the list its office's app would have kept is made when a Roster coordinator asks for it
+      roll: function () {
+        if (mailRole() === 'rosters') {
+          var me = user; user = Object.assign({}, me, { appRole: 'admin' });
+          try {
+            var d = mailData(); MailOut.needKeys(MailOut.members({ kind: 'everyone' }, d), d).forEach(function (id) { var c = d.line(id, MailOut.PURPOSES[0]); if (c) c.k = mailKey(); });
+            var now = MailOut.roll(mailData()), had = held('mailRoll', 'all');
+            if (!had || !MailOut.sameRoll(had, now)) put1('mailRoll', 'all', { k: now.k, e: now.e, at: new Date().toISOString(), by: '' });
+          } finally { user = me; }
+          save();
+        }
+        return Promise.resolve(copy(held('mailRoll', 'all')));
+      }
+    };
+  })();
 
   /* ================= live mode: Firebase ================= */
   var Live = (function () {
@@ -2672,6 +3195,12 @@ var Store = (function () {
     /** Change only some fields of a document (for someone allowed to change only those, e.g. the Senior Pastor choosing librarians). */
 
     function patch(path, data) { lastWrite = Date.now(); return doc(path).update(clean(data)).catch(function (e) { err(e, 'save this'); }); }
+    /** A service's plan only (Store.planSave): refused, the promise says so and the page tells the person. */
+    function planSave(id, boxes) {
+      var path = 'services/' + id, set = {}; lastWrite = Date.now(); stats.writes++;
+      Object.keys(boxes).forEach(function (k) { set[k] = boxes[k] === null ? fvDel() : boxes[k]; });
+      return doc(path).update(stamped(path, set)).then(function () { delete local[path]; }, function (e) { if (overQuota(e)) quotaTell(); throw e; });
+    }
     function syncCouncilPreviewMembers(ids) {
       if (!session || previewRole || !is('admin', 'pastor')) return Promise.resolve();
       var councilIds = {};
@@ -3230,7 +3759,7 @@ var Store = (function () {
       officeOut(); pushForget();   // and this device gets no more notifications for whoever was here
       try { if (typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'wipe'); } catch (x) {}   // the fingerprint and face lock belongs to this sign-in (js/biolock.js)
       try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf(here('church_hub_covers:')) === 0 || k.indexOf(here('church_hub_remind:')) === 0) localStorage.removeItem(k); }); } catch (x) {}
-      coverSeen = null; photoForget(); noteWipe();   // read or hidden worked-out notes (noteSeen) go with the rest
+      coverSeen = null; photoForget(); songForget(); noteWipe();   // read or hidden worked-out notes (noteSeen) go with the rest
       syncForget();   // what this device remembers of each list ("download only what changed") is only true beside the copy
       if (!session) outClear();
       if (!fs || !fs.clearPersistence) return Promise.resolve();
@@ -3343,7 +3872,7 @@ var Store = (function () {
       try { if (on && typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'shared'); } catch (x) {}
       if (on) { if (session) pushLeave(); else pushForget(); }   // no notifications on a shared or public computer
       if (on) officeOut();   // the office's sign-in too: on a shared computer it is only ever for one browser tab (Store.officeSignIn)
-      if (on) { syncForget(); photoForget(); }   // …and what it remembers of each list ("download only what changed") and of the photos
+      if (on) { syncForget(); photoForget(); songForget(); }   // …and what it remembers of each list ("download only what changed"), of the photos and of the songs
       if (on) noteWipe();   // a shared or public computer keeps nothing about worked-out notes (noteSeen keeps them in memory there)   // never a fingerprint and face lock on a shared or public computer
       if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
       return on && !session ? wipe() : Promise.resolve();   // signed in already: nothing more is kept, and sign-out wipes the copy
@@ -3371,7 +3900,7 @@ var Store = (function () {
         auth.onAuthStateChanged(function (u) {
           authGen++;
           stop();
-          if (!u && session) { officeOut(); pushForget(); syncForget(); photoForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
+          if (!u && session) { officeOut(); pushForget(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
           if (u) startSession(u);
           else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
           else if (codeQuiet) codeQuiet = false;   // a sign-in code that didn't go ahead: its message stays on the screen
@@ -4119,6 +4648,7 @@ var Store = (function () {
     function subscribe() {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
       db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; local = {}; quotaLoad = false; sizes = {};
+      mailForget(); mailGave = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {}; apartSeen = {};
       heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; answered = {}; dirDue = null; dirOver = false;
@@ -4169,8 +4699,20 @@ var Store = (function () {
       linked(s.key);
       if (s.key === 'settings') { careAll(m.church); if (!is('admin', 'pastor') && raw.careGroups) shares(Object.keys(raw.careGroups)); }
       if (!snap.metadata || !snap.metadata.hasPendingWrites) forget(s.coll);
+      if (!first && ready && MAILS[s.key]) { if (s.key === 'consents') mailShut = {}; mailSoon(); }
       if (first) firstDone(total, s);
-      else if (ready) rebuildSoon(!(snap.metadata && snap.metadata.hasPendingWrites));
+      else if (ready) rebuildSoon(!(snap.metadata && snap.metadata.hasPendingWrites) && !mailOnly(s, snap));
+    }
+    /** Is this answer nothing but the stop keys this app has just given (mail.keys)? No screen shows them, so no page is drawn again for them:
+     *  the first time, a church gets hundreds. */
+    var mailGave = {};
+    function mailOnly(s, snap) {
+      if (s.key !== 'consents' || typeof snap.docChanges !== 'function') return false;
+      var l = snap.docChanges();
+      return l.length > 0 && l.every(function (c) {
+        var g = mailGave[c.doc.id], x = c.type === 'removed' || !g ? {} : c.doc.data() || {};
+        return !!g && x.k === g.k && !x.withdrawnAt && Date.now() - g.at < 5000;   // a moment only: a later change to the line is drawn as always
+      });
     }
     /** Which of the lists the church office's app judges by (SURE: Store.staleSure) stand as the database has them – false while an answer comes
      *  only from this device's copy. Firestore says so with "metadata" answers, which it sends only when asked; those that change no record
@@ -4185,7 +4727,8 @@ var Store = (function () {
     var fromServer = {}, SURE = { skills: 1, services: 1, assignments: 1 }, MONTHS = { rosterPeriods: 1, rosterConfig: 1 };   // MONTHS: these too before a month is opened (Store.openDue)
     function follow(s, q, next, fail, sure, aside) {
       var leave = s.key === 'leaveRequests:all' || (s.key === 'leaveRequests' && is('admin'));
-      var judged = leave || (!!(SURE[s.key] || MONTHS[s.key]) && rosterer()), dir = !!DIRS[s.key];
+      var mails = !!MAILS[s.key] && !previewRole && is('admin', 'pastor');   // mailSure: who may be emailed
+      var judged = leave || mails || (!!(SURE[s.key] || MONTHS[s.key]) && rosterer()), dir = !!DIRS[s.key];
       if (!judged && !sure && !dir) return q.onSnapshot(next, fail);
       var told = false, last = '';
       return q.onSnapshot({ includeMetadataChanges: true }, function (snap) {
@@ -4193,6 +4736,7 @@ var Store = (function () {
         if (judged && !(aside && aside(snap))) {
           var was = rosterSure(), months = monthsSure(), had = fromServer[s.key]; fromServer[s.key] = !fromCopy(snap);
           if (leave && !had && fromServer[s.key]) leaveOpenSoon();
+          if (mails && !had && fromServer[s.key] && ready) mailSoon(true);
           if ((!was && rosterSure()) || (!months && monthsSure())) setTimeout(changed, 0);   // the last of them has just been confirmed: what waited for that may go on (clearDrafts, the office's lines, openDue)
         }
         var one = typeof snap.docChanges !== 'function', is1 = one ? canon((snap.exists && snap.data()) || null) : '';   // one record (rosterConfig/main) has no list of changes
@@ -4656,7 +5200,7 @@ var Store = (function () {
       });
     }
     function forget(coll) { Object.keys(local).forEach(function (k) { if (k.split('/')[0] === coll) delete local[k]; }); }
-    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
+    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; mailForget(); }
     function remoteChanged() {
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);
@@ -4711,13 +5255,21 @@ var Store = (function () {
       // Midweek Groups page opens and not at every start. Cost: one read the first time the page opens in a visit (none for a device that
       // already has it and nothing changed), then one read each time it changes while the app stays open.
       if (c === 'lifeList' && me && (st.modules || {}).life === true) out.lifeList = fs.doc('settings/lifeList');
+      // Email to a group: the sends (never their lists or files), when the Email page opens. Administrators and Pastors all of them, with
+      // mailOut/day; a Roster coordinator only those of the people on their own sign-in, and the list of who may be emailed (need: mailNeed). Cost:
+      // one read for each send (they are kept 90 days), or one when there is none.
+      if (c === 'mailOut' && me && !previewRole) {
+        if (is('admin', 'pastor')) out.mailOut = fs.collection('mailOut');
+        else if (is('rosters')) myIds().forEach(function (id) { if (id) out['mailOut:' + id] = fs.collection('mailOut').where('by', '==', id); });
+      }
       return out;
     }
     function need(c) {
       if (!session || !fs) return Promise.resolve();
       if (c === 'books' && lazyWait.books) pagesRefresh();
+      if (c === 'mailOut' && lazyWait.mailOut) return lazyWait.mailOut.then(mailNeed);
       if (lazyWait[c]) return lazyWait[c];
-      var p = lazyWait[c] = (c === 'books' ? booksNeed() : listenLazy(c, lazyRefs(c))).then(function () {
+      var p = lazyWait[c] = (c === 'books' ? booksNeed() : c === 'mailOut' ? Promise.all([listenLazy(c, lazyRefs(c)), mailNeed()]) : listenLazy(c, lazyRefs(c))).then(function () {
         p.ready = true;
         if (ready) { rebuild(); clearTimeout(remoteTimer); remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }   // the page waiting for it is drawn at once
       });
@@ -4784,6 +5336,128 @@ var Store = (function () {
         return listenLazy('books', refs);
       }).then(function () { catSt.auto = false; setTimeout(libAuto, 1500); });
     }
+    /* ---------- the song library's pages (Store.songsOpen; js/songs.js) ----------
+     * Fetched with get(), never listened to. A device that has them asks only for the pages changed since it last looked: the pages themselves are in its
+     * copy of the database (wiped with it), and beside them it keeps one small mark for this sign-in: { at: the newest change seen, n: how many pages,
+     * full: when it last fetched them all }. No mark, one older than 14 days, or a copy that holds less than the mark says: all pages. Pages are never
+     * deleted (firestore.rules), so there are no deletions to hear about. Reads: one for each page the database gives, at least one for a question. */
+    var SONGS_KEY = here('church_hub_songs:'), SONGS_AGAIN = 5 * 60000, songSt = songNew(), songLine = Promise.resolve(), songSoon = null;
+    function songNew() { return { pages: null, seen: 0, mark: null, asking: null }; }   // pages: { page: { v, s } }; seen: when the database last answered
+    function songPages() { return songSt.pages; }
+    /** What this device remembers of them goes, wherever its copy of the database does (wipe, a shared computer, the end of a sign-in). */
+    function songForget() {
+      songSt = songNew(); clearTimeout(songSoon);
+      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SONGS_KEY) === 0) localStorage.removeItem(k); }); } catch (x) {}
+    }
+    function songMark(m) {
+      var keep = !!session && !sharedComputer() && !noCopy;
+      if (m) { songSt.mark = m; if (keep) try { localStorage.setItem(SONGS_KEY + session.email, JSON.stringify(m)); } catch (x) { /* full: all pages again next time */ } return m; }
+      if (!songSt.mark && keep) try { songSt.mark = JSON.parse(localStorage.getItem(SONGS_KEY + session.email) || 'null'); } catch (x) {}
+      m = songSt.mark; return m && m.at > 0 && Math.abs(Date.now() - m.full) < FULL_EVERY ? m : null;
+    }
+    /** An answer's pages → { pages, at: their newest change }. */
+    function songSnap(snap) {
+      var out = { pages: {}, at: 0 };
+      snap.docs.forEach(function (d) { var x = d.data() || {}; out.at = Math.max(out.at, atMs(x._at)); out.pages[d.id] = { v: x.v, s: x.s || {} }; });
+      return out;
+    }
+    function songShow(pages) {
+      var had = songSt.pages; if (had && same(had, pages)) return;
+      songSt.pages = pages; rev++;
+      if (ready) { clearTimeout(remoteTimer); remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }   // the page waiting for them is drawn at once
+    }
+    /** now_: whatever was asked a moment ago (after a save, before a deletion). → true when the database has answered, false when it hasn't. Never rejects. */
+    function songsLook(now_) {
+      var st = songSt, q; if (!session || !fs) return Promise.resolve(false);
+      if (st.asking) return now_ ? st.asking.then(function () { return st === songSt && songsLook(true); }) : st.asking;
+      if (!now_ && st.seen && Date.now() - st.seen < SONGS_AGAIN) return Promise.resolve(true);
+      q = fs.collection('songs');
+      var mine = function () { return st === songSt && !!session; };   // not after signing out or "View as" meanwhile
+      var kept = function () { return st.pages ? Promise.resolve(null) : q.get({ source: 'cache' }).then(songSnap, function () { return { pages: {}, at: 0 }; }); };
+      var whole = function () {
+        return q.get({ source: 'server' }).then(function (snap) {
+          took('songs', size(snap)); if (!mine()) return false;
+          var x = songSnap(snap); songMark({ at: x.at, n: snap.docs.length, full: Date.now() }); songShow(x.pages); return true;
+        });
+      };
+      var since = function (m) {
+        return q.where('_at', '>', fb.firestore.Timestamp.fromMillis(m.at - EARLIER)).get({ source: 'server' }).then(function (snap) {
+          took('songs', size(snap)); if (!mine()) return false;
+          var x = songSnap(snap), all_ = Object.assign({}, st.pages, x.pages);
+          songMark({ at: Math.max(m.at, x.at), n: Object.keys(all_).length, full: m.full }); songShow(all_); return true;
+        });
+      };
+      var ask = kept().then(function (copy_) {
+        if (!mine()) return false;
+        var m = songMark(), few = copy_ && (!m || Object.keys(copy_.pages).length < m.n || copy_.at < m.at);
+        if (offlineNow() || quotaLoad) { if (copy_ && Object.keys(copy_.pages).length) songShow(copy_.pages); return false; }
+        if (!m || few) return whole();
+        if (copy_) songShow(copy_.pages);
+        return since(m);
+      }).catch(function (e) {
+        console.warn('Songs not read', e && e.code); if (overQuota(e)) quotaTell();
+        if (!mine()) return false;
+        st.refused = !!e && e.code === 'permission-denied';   // the database still has the rules from before the songs
+        return kept().then(function (c) { if (mine() && c && Object.keys(c.pages).length) songShow(c.pages); return false; });
+      }).then(function (ok) { st.asking = null; if (ok) { st.seen = Date.now(); st.refused = false; } return ok; });
+      return (st.asking = ask);
+    }
+    /** Changes to the songs, one after another (two at once on one page would get in each other's way). */
+    function songNext(fn) {
+      var gen = subGen, p = songLine.then(function () { if (gen !== subGen) throw songErr('failed', 'signed out meanwhile'); return fn(); });   // never as the next person here
+      songLine = p.catch(function () {}); return p.catch(songFail);
+    }
+    function songFail(e) { console.warn('Songs not saved', e && (e.code || e.message)); if (overQuota(e)) quotaTell(); throw songErr('failed', 'This could not be saved. Please try again.'); }
+    /** One song: make(the song as the database holds it, or undefined) → what it becomes; make null: it is taken out. In one step that reads its page
+     *  first (one read; one more for each page that turned out to be full), so nothing anyone else saved on that page is lost. The page is fetched again
+     *  a moment later, once for a whole run of saves, so that this device's own copy has it too, for when there is no connection. */
+    function songPut(id, make) {
+      return songNext(function () {
+        return (songSt.pages && songSt.seen ? Promise.resolve(true) : songsLook(true)).then(function (ok) {
+          if (!ok) throw songErr('failed', 'not reached');
+          var st = songSt, pid = '', page = null, was = false, n = 0;
+          return fs.runTransaction(function (tx) {
+            var pages = Object.assign({}, st.pages), read = {};
+            var find_ = function () {
+              pid = Songs.pageFor(pages, id); if (read[pid]) return null;
+              return tx.get(doc('songs/' + pid)).then(function (s) { n++; read[pid] = s; var d = s.exists ? s.data() : {}; pages[pid] = { v: 1, s: d.s || {} }; return find_(); });
+            };
+            return Promise.resolve(find_()).then(function () {
+              var had = pages[pid].s[id], ref = doc('songs/' + pid); was = had !== undefined; page = copy(pages[pid]);
+              if (!make) { if (!was) return; delete page.s[id]; tx.update(ref, fpath('s', id), fvDel(), '_at', serverTime()); return; }
+              page.s[id] = make(had);
+              if (was && same(page.s[id], had)) return;   // as it is already
+              if (read[pid].exists) tx.update(ref, fpath('s', id), page.s[id], '_at', serverTime());
+              else { var s = {}; s[id] = page.s[id]; tx.set(ref, { v: 1, s: s, _at: serverTime() }); }
+            });
+          }).then(function () {
+            took('songs', n); lastWrite = Date.now(); stats.writes++;
+            if (st !== songSt) return was;
+            var set = {}; set[pid] = page; songSt.pages = Object.assign({}, songSt.pages, set);
+            clearTimeout(songSoon); songSoon = setTimeout(function () { if (st === songSt) songsLook(true); }, 1500);
+            return was;
+          });
+        });
+      });
+    }
+    /** Store.songKeysWithout: looked at now, then written in one go, only that person's box on each song. */
+    function songKeysWithout(pid) {
+      return songNext(function () {
+        return songsLook(true).then(function (ok) {
+          if (!ok) { if (songSt.refused) return 0; throw songErr('failed', 'not reached'); }   // refused: no such list at this church yet, so nobody is in it
+          var b = fs.batch(), pages = Object.assign({}, songSt.pages), n = 0;
+          Object.keys(pages).forEach(function (id) {
+            var hit = Object.keys(pages[id].s).filter(function (k) { return ((pages[id].s[k] || {}).keys || {})[pid] !== undefined; }); if (!hit.length) return;
+            var page = pages[id] = copy(pages[id]), set = [];
+            hit.forEach(function (k) { n++; delete page.s[k].keys[pid]; set.push(fpath('s', k, 'keys', pid), fvDel()); });
+            b.update.apply(b, [doc('songs/' + id)].concat(set, ['_at', serverTime()])); stats.writes++;
+          });
+          if (!n) return 0;
+          var st = songSt; lastWrite = Date.now();
+          return b.commit().then(function () { if (st === songSt) songSt.pages = pages; return n; });
+        });
+      });
+    }
     /** Listen to `books` again (the pages were switched off, or found switched off at a later opening). */
     function booksListen() {
       catSt.mode = 'books';
@@ -4812,10 +5486,11 @@ var Store = (function () {
     }
     /** Has a list asked for with need() arrived? (Lists that are always loaded: true.) */
     function needed(c) { return !LAZY_LISTS[c] || !!(lazyWait[c] && lazyWait[c].ready); }
-    var LAZY_LISTS = { books: 1, archive: 1, lifeList: 1 };
+    var LAZY_LISTS = { books: 1, archive: 1, lifeList: 1, mailOut: 1 };
     function stopLazy() {
       Object.keys(lazySubs).forEach(function (k) { try { lazySubs[k](); } catch (e) {} delete raw[k]; }); lazySubs = {}; lazyWait = {};
       delete raw.libraryCatalogue; catSt = { mode: '', at: 0, asking: null, ok: false, auto: false, checkedAt: catSt.checkedAt || 0 }; serverSeen = {};
+      songSt = songNew(); clearTimeout(songSoon);   // from this device's copy at the next opening of a page that needs them
     }
     function whenLoaded() {
       outLoad();
@@ -4891,6 +5566,7 @@ var Store = (function () {
       if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); syncPettyApprovers(); syncLeaveCard(); syncLeaveOpen(); } }, 2000);
       // What the app does the moment it is ready, nobody has asked for (js/app.js: the day of a first sign-in, upgrades, the Bin): byItself
       byItself = true; try { onState({ stage: 'ready', person: meP, email: session.email, role: role() }); } finally { byItself = false; }
+      mailSoon(true);   // email to a group: who may be emailed, and what was withdrawn (Administrators and Pastors; after onState, which says who is signed in)
     }
     /** Administrators: the Leave Manager check robot's card (leaveCheck/card; js/leave-check.js card): the staff (id and email, to match
      *  Leave Manager's Staff tab) and who to tell (every Administrator and the Rector). Written only when it changed, and only while Leave is on. */
@@ -5063,6 +5739,9 @@ var Store = (function () {
       });
       var msgs = merged('messages', 'messagesTo', 'messagesFrom');
       db.messages = Object.keys(msgs).map(function (id) { var o = copy(msgs[id]); o.id = id; return o; });
+      var sends = merged.apply(null, Object.keys(raw).filter(function (k) { return k === 'mailOut' || k.indexOf('mailOut:') === 0; }));   // email to a group, once its page has asked
+      db.mailDay = copy(sends.day) || null;   // how many went each day: a count, never a send
+      db.mailOut = Object.keys(sends).filter(function (id) { return id !== 'day'; }).map(function (id) { var o = copy(sends[id]); o.id = id; return o; });
       db.words = arr('words');
       var ideas = merged.apply(null, Object.keys(raw).filter(function (k) { return k.indexOf('wordIdeas') === 0; }));
       db.wordIdeas = Object.keys(ideas).map(function (id) { var o = copy(ideas[id]); o.id = id; return o; });
@@ -5723,6 +6402,91 @@ var Store = (function () {
       var server = function () { return doc(path).get().then(function (s) { took('settings', 1); return s.exists ? s.data() : null; }); };
       return doc(path).get({ source: 'cache' }).then(function (s) { var d = s.exists ? s.data() : null; return d && isNew(d) ? d : server(); }, server);
     }
+    /* ---------- email to a group (Store.mail…): the records of mailOut, mailRoll and the keys in the consent register ----------
+     * Straight to the database and only online: never write() or the waiting list, never kept in `local`. */
+    var mail = (function () {
+      var ref = function (id) { return doc('mailOut/' + id); }, wrote = function () { lastWrite = Date.now(); stats.writes++; };
+      var rows = function (q, c) { return q.get({ source: 'server' }).then(function (snap) { took(c || 'mailOut', size(snap)); return snap.docs.map(function (d) { var o = d.data() || {}; o.id = d.id; return o; }); }); };
+      var go = function (jobs) { return Promise.all(jobs); };
+      return {
+        set: function (path, data) { wrote(); return doc(path).set(clean(data)); },
+        update: function (path, fields) { wrote(); return doc(path).update(stamped(path, clean(fields))); },
+        /** The status, only if it still is one of `from` (one read): { ok, was } – ok: this changed it; was: the status it found, '' when the send is gone. */
+        status: function (id, from, to) {
+          return fs.runTransaction(function (tx) {
+            return tx.get(ref(id)).then(function (s) { return s.exists ? (s.data() || {}).status || '' : ''; }, function (e) { if (e && e.code === 'permission-denied') return ''; throw e; }).then(function (was) {   // refused: a Roster coordinator's own that is gone
+              took('mailOut', 1); var ok = from.indexOf(was) >= 0; if (ok) tx.update(ref(id), { status: to }); return { ok: ok, was: was };
+            });
+          }).then(function (r) { if (r.ok) wrote(); return r; });
+        },
+        /** Everything under a send: its lists (one read each) and its file's parts, which are not read; all: also parts the send does not name. */
+        clear: function (id, parts, all) {
+          return rows(fs.collection('mailOut/' + id + '/to')).then(function (ls) {
+            var paths = ls.map(function (l) { return 'to/' + l.id; }); for (var i = 0; i < Math.min(parts, MAIL_PARTS); i++) paths.push('file/' + i);
+            return go(paths.map(function (p) { wrote(); return doc('mailOut/' + id + '/' + p).delete(); }));
+          }).then(function () { return all ? rows(fs.collection('mailOut/' + id + '/file')).then(function (fsLeft) { return go(fsLeft.map(function (f) { wrote(); return doc('mailOut/' + id + '/file/' + f.id).delete(); })); }) : null; });
+        },
+        files: function (id, parts) { var jobs = []; for (var i = 0; i < Math.min(parts, MAIL_PARTS); i++) { wrote(); jobs.push(doc('mailOut/' + id + '/file/' + i).delete()); } return go(jobs); },
+        drop: function (id) { wrote(); return ref(id).delete(); },
+        lists: function (id) { return rows(fs.collection('mailOut/' + id + '/to')); },
+        /** The sends the robot still has work in, and those it set aside: one read for each question when there are none; the second isn't asked
+         *  while this app already follows every send (need('mailOut')). */
+        going: function () {
+          var c = fs.collection('mailOut');
+          return go([rows(c.where('status', 'in', ['waiting', 'sending'])), raw.mailOut && lazySubs.mailOut ? all('mailOut').filter(mailAway).map(copy) : rows(c.where('fail', 'array-contains', '!away'))])
+            .then(function (l) { return l[0].concat(l[1].filter(mailAway)); });
+        },
+        /** Change one waiting list, read again in the same step – and only if it is still there: the robot deletes a list as it sends it, and one
+         *  that came back would be sent twice. */
+        change: function (id, n, fn) {
+          var at = doc('mailOut/' + id + '/to/' + n);
+          return fs.runTransaction(function (tx) {
+            return tx.get(at).then(function (s) {
+              took('mailOut', 1); if (!s.exists) return false;
+              var was = (s.data() || {}).list || [], now = fn(was); if (same(now, was)) return false;
+              tx.update(at, clean(MailOut.listDoc(now))); return true;
+            });
+          }).then(function (ok) { if (ok) wrote(); return ok; });
+        },
+        /** Each line its stop key, 50 in one step: { line's number: its key, '' when it is withdrawn or gone }. Read first (one read each, once
+         *  for each line): another office app may have given one a moment ago, and a link already sent must keep working. */
+        keys: function (want) {
+          var got = {}, step = function (from) {
+            var part = want.slice(from, from + 50); if (!part.length) return got;
+            return fs.runTransaction(function (tx) {
+              return Promise.all(part.map(function (w) { return tx.get(doc('consents/' + w.id)); })).then(function (snaps) {
+                var now = {}; took('consents', part.length);
+                snaps.forEach(function (s, i) {
+                  var w = part[i], x = s.exists ? s.data() || {} : null, has = x && x.k && StopLink.key(w.id + '.' + x.k);
+                  now[w.id] = !x || x.withdrawnAt || x.given !== true ? '' : has ? x.k : w.k;
+                  if (now[w.id] && !has) { mailGave[w.id] = { k: w.k, at: Date.now() }; tx.update(doc('consents/' + w.id), stamped('consents/' + w.id, { k: w.k })); }
+                });
+                return now;
+              });
+            }).then(function (now) {
+              Object.keys(now).forEach(function (id) { got[id] = now[id]; if (now[id]) { stats.writes++; if (raw.consents && raw.consents[id]) raw.consents[id].k = now[id]; } });
+              lastWrite = Date.now(); return step(from + 50);
+            });
+          };
+          return Promise.resolve(step(0));
+        },
+        /** These consent lines, opened one at a time, ten side by side: { number: the line }. One the database refuses
+         *  (it is gone) is left out; one that couldn't be reached makes the whole look fail: nobody is left out because a connection stumbled. */
+        lines: function (ids) {
+          var out = {}, i = 0, next = function () {
+            if (i >= ids.length) return null; var id = ids[i++];
+            return doc('consents/' + id).get({ source: 'server' }).then(function (s) { if (s.exists) out[id] = s.data(); }, function (e) { if (!e || e.code !== 'permission-denied') throw e; }).then(function () { took('consents', 1); return next(); });
+          };
+          return Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(next)).then(function () { return out; });
+        },
+        unroll: function () { wrote(); return doc('mailRoll/all').delete(); },
+        roll: function () { return doc('mailRoll/all').get({ source: 'server' }).then(function (s) { took('mailRoll', 1); return s.exists ? s.data() : null; }); }
+      };
+    })();
+    /** Do people, their private details and the consent register stand as the database has them? (Administrators and Pastors: the list of who may
+     *  be emailed is never worked out from a copy on this device that may be days old.) */
+    var MAILS = { people: 1, details: 1, consents: 1 };
+    function mailSure() { return !!session && !previewRole && is('admin', 'pastor') && ready && !quotaLoad && !offlineNow() && Object.keys(MAILS).every(function (k) { return fromServer[k] === true; }); }
     function careGet(path, fresh) { return doc(path).get(fresh ? { source: 'server' } : undefined).then(function (s) { took('care', 1); if (!s.exists) return null; var o = s.data(); o.id = s.id; return o; }); }
     function careQuery(c, wheres, fresh) {   // a value { __ms } is a time; '__name__' is the record's id; fresh: the database itself, as careGet
       var q = fs.collection(c); (wheres || []).forEach(function (w) { q = q.where(w[0], w[1], w[2] && w[2].__ms !== undefined ? fb.firestore.Timestamp.fromMillis(w[2].__ms) : w[2]); });
@@ -5787,7 +6551,8 @@ var Store = (function () {
       var c = copy(conf); c.autoApprove = (c.types || []).filter(function (t) { return t.needsApproval === false; }).map(function (t) { return t.code; }); return c;
     }
 
-    /** First Administrator: create the church settings, leave rules, starter teams and their own person record. */
+    /** First Administrator: create the church settings, leave rules and their own person record.
+     *  No departments: the church adds the short starter set itself, in one tap (Rosters → People and positions). */
     function setup(info, sampleFactory) {
       var t = sampleFactory(), batch = fs.batch(), pid = session.personId || uid('pe');
       var set = function (path, data) { batch.set(doc(path), stamped(path, clean(data))); };
@@ -5800,8 +6565,6 @@ var Store = (function () {
         set('settings/church', st);
         var lv = leaveConfig(t.leave); lv.settings.CompanyName = info.churchName; lv.terms = [];
         set('leave/config', withAutoApprove(lv));
-        t.teams.forEach(function (x) { set('teams/' + x.id, x); });
-        t.positions.forEach(function (x) { set('positions/' + x.id, x); });
       }
       var person = { firstName: info.firstName, lastName: info.lastName, preferredName: '', familyId: '', familyRole: 'adult', category: 'Staff',
         email: session.email, mobile: '', active: true, appRole: 'admin', source: 'manual', createdAt: now(), updatedAt: now() };
@@ -6312,8 +7075,8 @@ var Store = (function () {
       signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       pushGet: pushGet, pushSet: pushSet, pushQueue: pushQueue, pushSeen: pushSeen, pushDelete: pushDelete,
-      careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
-      put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
+      mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
+      put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
@@ -6385,8 +7148,8 @@ var Store = (function () {
       if (c === 'settings') {
         if (id === 'careLeads') db.careLeads = o.how === 'delete' ? null : val(o.data);
         else if (id === 'lifeList') db.lifeList = o.how === 'delete' ? null : val(o.data);
-        // The prayer circle's two records (settings/prayerCards, settings/circle) are records of their own – never merged into the church's settings
-        else if (id === 'prayerCards' || id === 'circle') db[id] = o.how === 'delete' ? null : val(o.data, o.merge ? db[id] : null);
+        // The prayer circle's records (settings/prayerCards, settings/circle, settings/circleThanks) are records of their own – never merged into the church's settings
+        else if (id === 'prayerCards' || id === 'circle' || id === 'circleThanks') db[id] = o.how === 'delete' ? null : val(o.data, o.merge ? db[id] : null);
         else if (id === 'church') Object.assign(db.settings, val(o.data, db.settings));
         return;
       }
@@ -7139,11 +7902,14 @@ var Store = (function () {
    *   settings/prayerCards  { key: the fetch key (32 random characters, made once, never changed), ownerId: who first sent the card,
    *                           cards: { 'yyyy-mm-dd': { place, points, discreet, needsHelp, hadPhoto, by } } – the history, kept for ever:
    *                           an earlier entry is never changed (two saves on one day: the later one is that day's), no old photos (D2);
-   *                           by is '' when nobody knows who wrote the card (it was caught up); review (cardReviewSave: { at, by, points: [{ state, thanks, share }] }) stays when its day is saved again,
-   *                           sent: { v, sig, at, by, out } – the card last sent (sig: Coffee.cardSig), updatedAt }
-   *   settings/circle       { weeks, need, count, madeAt, sig, triedOn } – the church's copy of its record in the office (Coffee.circleCopy)
+   *                           by is '' when nobody knows who wrote the card (it was caught up); review (cardReviewSave: { at, by, points: [{ state, thanks, share, sent }] }) stays when its day is saved again,
+   *                           sent: { v, sig, at, by, out, vs, vn } – the card last sent (sig: Coffee.cardSig); vs: the day of every card ever sent, vn: of those
+   *                           that went with the church's name (the newest 40 of each), updatedAt }
+   *   settings/circle       { weeks, need, count, madeAt, sig, triedOn, tOn } – the church's copy of its record in the office (Coffee.circleCopy); tOn: the last day
+   *                           an app that knows about answers looked
+   *   settings/circleThanks { items, tsig, madeAt } – the answers to prayer other churches shared with this one (Coffee.thanksCopy); settings/church.thanksAt = its tsig
    *   settings/church.circleAt = the copy's stamp (Coffee.circleStamp: its date and its fingerprint) – everyone already has settings/church, so a phone reads settings/circle only when it moved.
-   * In the office (js/office.js, office/firestore.rules): churches/{projectId}, cards/{projectId}, cardChecks/{projectId}, turns/{key}.
+   * In the office (js/office.js, office/firestore.rules): churches/{projectId}, cards/{projectId}, cardChecks/{projectId}, turns/{key}, thanks/{projectId}_{day}_{i}.
    * Only the apps of Administrators and of Pastors who may send the card ever talk to the office; members' phones never do. */
   function circleOn() { return typeof Coffee !== 'undefined' && Coffee.CIRCLE_LIVE === true; }
   function pcDay() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -7165,8 +7931,9 @@ var Store = (function () {
    */
   function officeOut() { if (circleOn() && typeof OfficeLink !== 'undefined') OfficeLink.signOut(); }
   var pcHistory = null, pcGen = 0, pcSaves = 0, pcCaught = false, pcLine = Promise.resolve(), pcReads = 0, reviewTried = '', pcStatus = null, circleCopyNow = null, circleAsked = '', circleTried = '';
+  var thanksLine = Promise.resolve(), thanksLooking = null, thanksLooked = false, thanksFixed = false, thanksMem = {}, circleThanksNow = null, thanksAsked = '';
   /** A new sign-in or person: nothing of the last one's is kept. */
-  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; }
+  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; thanksLooking = null; thanksLooked = false; thanksFixed = false; thanksMem = {}; circleThanksNow = null; thanksAsked = ''; }
   function pcCountry() { var st = db.settings || {}; return typeof Countries !== 'undefined' ? Countries.church(st) : { code: st.country || '', name: '', continent: '' }; }
   /** The church's prayer card exactly as it would go to other churches (Coffee.publicCard) – what the page shows before Send. */
   function cardPublic() {
@@ -7354,27 +8121,46 @@ var Store = (function () {
     var gen = pcGen, was = !!cardReviewAsked();
     return reviewHistory().then(function () { if (gen === pcGen && !!cardReviewAsked() !== was) changed(); return true; }).catch(function (e) { console.warn('Prayer card review', e && (e.code || e.message)); return false; });
   }
-  function reviewShape(cards) {
-    var due = Coffee.reviewDue(cards, pcDay()); if (!due) return null;
+  /** h: the history as it is ({ cards, sent, ownerId }). The parts about sharing are only there while it is switched on (thanksOn). */
+  function reviewShape(h) {
+    var cards = h.cards || {}, due = Coffee.reviewDue(cards, pcDay()); if (!due) return null;
     due.items.forEach(function (x) { var a = Coffee.reviewAnswer(cards[x.day], x.i); x.answer = a ? { state: a.state, thanks: a.thanks } : null; });
+    if (!thanksOn()) return due;
+    var hidden = shareHidden(), jobs = thanksJobs(h);
+    due.items.forEach(function (x) {
+      var a = Coffee.reviewAnswer(cards[x.day], x.i) || {}, sent = a.sent || null, why = Coffee.shareWhy(cards, x.day, x.i, h.sent, hidden);
+      x.share = { ticked: a.share === true, may: !why, why: why, stand: thanksStand(cards, x.day, x.i), at: sent ? sent.at || '' : '', went: sent ? sent.went || '' : '', n: sent && typeof sent.n === 'number' ? sent.n : 0 };
+    });
+    due.share = { max: Coffee.SHARE_MAX, ticked: due.items.filter(function (x) { return x.share.ticked; }).length, hidden: hidden, names: hidden ? shareNames() : [], ownerId: h.ownerId || '',
+      toSend: jobs.send.length, toTakeBack: jobs.back.length };
     return due;
   }
   /**
    * What the church is asked to look back on now, for the page → Promise of null (nothing to ask, or this person may not change the card: then
    * nothing is read), or { round: 'yyyy-mm', done, items: [{ day, i, point, answer: null (not yet) | { state: 'yes' | 'part' | 'still' | '', thanks } }] }.
    * Newest card first. One read each time; without a connection, the copy this session has – and it rejects when there is none.
+   * While sharing is switched on (thanksOn), also: share: { max: 3, ticked: how many are ticked, hidden: is the church hidden now, names: what its
+   * thank-you lines may not hold (only when hidden), ownerId: who first sent the card (whom to ask to tap Send), toSend, toTakeBack: how much thanksSend would do },
+   * and on each item share: { ticked, may: may it be ticked, why: if not – Coffee.shareWhy's code, stand: thanksStand's code, at: the day it was sent,
+   * went, n: the Monday it went out and to how many churches }. It also has the office put right where it doesn't match (thanksMend).
    */
   function cardReview() {
     if (!cardMay()) return Promise.resolve(null);
     var gen = pcGen;
-    return reviewHistory().catch(function (e) { if (gen === pcGen && pcHistory) return copy(pcHistory); throw e; }).then(function (h) { return gen === pcGen ? reviewShape(h.cards || {}) : null; });
+    return reviewHistory().catch(function (e) { if (gen === pcGen && pcHistory) return copy(pcHistory); throw e; }).then(function (h) {
+      if (gen !== pcGen) return null;
+      thanksMend();
+      return reviewShape(h);
+    });
   }
   /**
    * Keeps the answers, in one write, and marks every point of the round as looked at. answers: [{ day, i, state: 'yes' | 'part' | 'still' | '',
-   * thanks: at most 160 characters }] – only what the person filled in: a point left out keeps the answer it has, or is kept as blank ('').
-   * Nothing is shared (share: false) and the words of the cards don't change. → Promise of what cardReview gives, now done.
+   * thanks: at most 160 characters, share: true | false }] – only what the person filled in: a point left out keeps the answer it has, or is kept as blank ('').
+   * share is only the church's wish (nothing leaves the church here: thanksSend does that), taken only while sharing is switched on; left out, it stays as
+   * it was. The words of the cards don't change. → Promise of what cardReview gives, now done.
    * Rejects, with nothing written: { code } 'review/not-allowed' | 'review/offline' | 'review/changed' (a point is no longer asked about – a new
-   * round began, or the cards changed: ask cardReview again) | 'review/unreachable' (try again).
+   * round began, or the cards changed: ask cardReview again) | 'review/unreachable' (try again) | 'review/share' (this answer may not be ticked: day, i, why) |
+   * 'review/share-words' (its thank-you line holds something that may not be shared: day, i, found = Coffee.screen's codes) | 'review/share-full' (more than three).
    */
   function cardReviewSave(answers) {
     if (!cardMay()) return pcFail('review/not-allowed');
@@ -7385,7 +8171,8 @@ var Store = (function () {
         if (gen !== pcGen) return pcFail('review/not-allowed');
         var cards = h.cards || {}, patch = Coffee.reviewPatch(cards, Coffee.reviewDue(cards, pcDay()), answers, pcDay(), careMe());
         if (!patch) return pcFail('review/changed');
-        return pcWrite(patch).then(function () { return reviewShape(pcMerge(cards, patch.cards)); });
+        var no = shareRefused(h, patch.cards, answers); if (no) return Promise.reject(no);
+        return pcWrite(patch).then(function () { return reviewShape(Object.assign({}, h, { cards: pcMerge(cards, patch.cards) })); });
       });
     }).then(function (r) {
       audit('Prayer card: looked back on the prayer points of the last six months', 'settings'); changed();
@@ -7412,7 +8199,7 @@ var Store = (function () {
     if (!cardMay()) return pcFail('office/not-allowed');
     if (offline() || blocked()) return pcFail('office/offline');
     if (!officeUp()) return pcFail('office/unreachable');
-    var pid = cfg.projectId || '', pub = cardPublic(), sig = Coffee.cardSig(pub), made = false, key = '', newKey = false, out = false, v = '', photo = 'none';
+    var pid = cfg.projectId || '', pub = cardPublic(), sig = Coffee.cardSig(pub), made = false, key = '', newKey = false, out = false, v = '', photo = 'none', before = {};
     if (!Coffee.officeCard(pub)) return pcFail('office/no-points');
     return OfficeLink.me().then(function (email) {
       if (!email) throw Object.assign(new Error('office/sign-in'), { code: 'office/sign-in' });
@@ -7424,7 +8211,7 @@ var Store = (function () {
       return h.key ? { h: h, held: null } : OfficeLink.cardKey(pid).then(function (held) { return { h: h, held: held }; });
     }).then(function (got) {
       var h = got.h, held = got.held || {}, cards = h.cards || {}, newest = pcNewest(cards), x = pcEntry((db.settings || {}).prayerCard), lost = pcLostDay(cards, x), patch = {};
-      key = h.key || held.key || '';
+      key = h.key || held.key || ''; before = h.sent || {};
       v = lost || newest;   // the card's date: its entry's (added now, by '', if it was never recorded)
       out = h.sent ? !!h.sent.out : !!held.out;
       if (!key) { key = OfficeLink.newKey(32); newKey = true; }
@@ -7451,7 +8238,9 @@ var Store = (function () {
       return send();
     }).then(function () {
       pcStatus = null;
-      return pcWrite({ sent: { v: v, sig: sig, at: now(), by: careMe(), out: out } });
+      var add = function (list, day) { return (list || []).concat(day || []).filter(function (d, i, l) { return l.indexOf(d) === i; }).sort().slice(-40); };
+      // Every card day ever sent, and those sent with the church's name: what may be shared later is decided by these (Coffee.shareWhy)
+      return pcWrite({ sent: { v: v, sig: sig, at: now(), by: careMe(), out: out, vs: add(before.vs, [before.v, v].filter(Boolean)), vn: add(before.vn, pub.discreet ? [] : [v]) } });
     }).then(function () {
       audit('Prayer circle: sent the church’s prayer card to Church & Trellis’s office' + (made ? ' (and registered the church)' : ''), 'settings');
       return { v: v, photo: photo, made: made };
@@ -7523,7 +8312,9 @@ var Store = (function () {
   /**
    * This week's card from the office, copied into settings/circle for everyone at the church. At most once a day per church (settings/circle
    * .triedOn), only by an Administrator's app, never offline, on a shared or public computer, while viewing as someone else, or before the
-   * church has sent its own card (it has no fetch key yet). Store starts it a few seconds after loading. → Promise { state }:
+   * church has sent its own card (it has no fetch key yet). Store starts it a few seconds after loading. While answers to prayer are shared (thanksOn),
+   * the same read brings those too (settings/circleThanks, settings/church.thanksAt); when the app that asked today was an older copy, which doesn't
+   * know them (settings/circle.tOn is not today), an up-to-date one asks once more. → Promise { state }:
    * 'skipped' | 'done-today' (another Administrator's app asked today) | 'no-key' | 'nothing' (the office has no record yet) |
    * 'same' (nothing new) | 'copied' | 'unreachable' (the office couldn't be reached; nothing changes on screen)
    */
@@ -7531,25 +8322,31 @@ var Store = (function () {
     var today = pcDay();
     if (!circleOn() || !LIVE || !isAdmin() || previewRole || offline() || Live.sharedComputer() || !Live.loaded() || circleTried === today || !officeUp()) return Promise.resolve({ state: 'skipped' });
     circleTried = today;
-    var have = {};
+    var have = {}, answers = thanksOn();
     var mend = function (t) {   // an older copy of the app saved settings/church without circleAt: put it back
       var at = (db.settings || {}).circleAt || '', stamp = Coffee.circleStamp(t);
       return stamp && at !== stamp ? careOps([{ how: 'update', path: 'settings/church', data: { circleAt: stamp } }]).catch(function () {}) : null;
     };
     return Live.careGet('settings/circle', true).then(function (got) {
       have = got || {};
-      if (have.triedOn === today) return Promise.resolve(mend(have)).then(function () { return { state: 'done-today' }; });
+      if (have.triedOn === today && (!answers || have.tOn === today)) return Promise.resolve(mend(have)).then(function () { return { state: 'done-today' }; });
       return cardHistoryGet().then(function (h) {
         if (!h.key) return { state: 'no-key' };
-        return careOps([{ how: 'set', merge: true, path: 'settings/circle', data: { triedOn: today } }]).then(function () {
+        var tried = { triedOn: today }; if (answers) tried.tOn = today;
+        return careOps([{ how: 'set', merge: true, path: 'settings/circle', data: tried }]).then(function () {
           return OfficeLink.fetchTurn(h.key).then(function (t) {
-            var c = Coffee.circleCopy(t, today);
-            if (!c) return { state: 'nothing' };
+            var c = Coffee.circleCopy(t, today), a = answers ? Coffee.thanksCopy(t) : null;
+            // The answers other churches shared: written only when they changed. None left: the last ones are not kept.
+            if (a && a.tsig !== ((db.settings || {}).thanksAt || '')) a.madeAt = today; else a = null;
+            var also = a ? [{ how: 'set', path: 'settings/circleThanks', data: a }] : [];
+            var took = function () { if (a) { circleThanksNow = a; thanksAsked = a.tsig; changed(); } };
+            var only = function (r) { return a ? careOps(also.concat([{ how: 'update', path: 'settings/church', data: { thanksAt: a.tsig } }])).then(function () { took(); return r; }) : r; };
+            if (!c) return only({ state: 'nothing' });
             var stamp = Coffee.circleStamp(c);   // not the date alone: a record changed twice on one day keeps its date
-            if (stamp === Coffee.circleStamp(have)) return Promise.resolve(mend(have)).then(function () { return { state: 'same' }; });
-            var docIn = Object.assign({}, c, { triedOn: today });
-            return careOps([{ how: 'set', path: 'settings/circle', data: docIn }, { how: 'update', path: 'settings/church', data: { circleAt: stamp } }]).then(function () {
-              circleCopyNow = docIn; circleAsked = stamp; changed();
+            if (stamp === Coffee.circleStamp(have)) return Promise.resolve(mend(have)).then(function () { return only({ state: 'same' }); });
+            var docIn = Object.assign({}, c, tried), marks = { circleAt: stamp }; if (a) marks.thanksAt = a.tsig;
+            return careOps([{ how: 'set', path: 'settings/circle', data: docIn }].concat(also, [{ how: 'update', path: 'settings/church', data: marks }])).then(function () {
+              circleCopyNow = docIn; circleAsked = stamp; took(); changed();
               return { state: 'copied' };
             });
           }, function () { return { state: 'unreachable' }; });
@@ -7580,12 +8377,276 @@ var Store = (function () {
     var card = Coffee.circleCard(circleCopyNow, today);
     return { card: card, next: later.length ? weeks[later[0]] : null, need: (circleCopyNow.need || []).slice(), count: circleCopyNow.count || 0, madeAt: circleCopyNow.madeAt };
   }
+  /* ---------- Answers to prayer, shared with the churches that prayed (docs/architecture/handover/prayer-cards-thanks-design.md; step
+   * prayer-cards-thanks-data, no screens yet – what they may call: docs/architecture/handover/prayer-cards-thanks-screens-sonnet.md) ----------
+   * The church ticks an answer (cardReviewSave: share). Nothing leaves the church until the Google account that registered it taps Send (thanksSend); then
+   * the owner reads it and the office robot gives it, on a Monday, to the churches that were given that request to pray for. What is in the office is
+   * written beside the answer: sent: { at: 'yyyy-mm-dd', by, sig: Coffee.thanksSig, [went: the Monday it went out, n: to how many churches] }.
+   * Nothing here talks to the office while Coffee.THANKS_LIVE or CIRCLE_LIVE is false. The log never holds a word of an answer. */
+  function thanksOn() { return circleOn() && Coffee.thanksOn(); }
+  function shareHidden() { return Coffee.isDiscreet((db.settings || {}).prayerCard, pcCountry().code); }
+  /** What a hidden church's thank-you line may not hold: the church's name, and its town as it stands on the card. */
+  function shareNames() { var st = db.settings || {}; return [st.churchName, (st.prayerCard || {}).place].filter(Boolean); }
+  /** Where an answer stands, as far as the church's own record knows: 'no' (not shared) | 'ready' (ticked, not sent yet) | 'changed' (other words than
+   *  were sent: send it again) | 'sent' (in the office: thanksStatus says how far) | 'shared' (gone out: went, n) | 'nobody' (no church had been
+   *  given this request) | 'back' (no longer ticked, but still in the office: taken back when the registered person opens the answers – thanksLook – or with the next Send). */
+  function thanksStand(cards, day, i) {
+    var a = Coffee.reviewAnswer(cards[day], i) || {}, s = a.sent;
+    if (!a.share) return s ? 'back' : 'no';
+    if (!s) return 'ready';
+    if (Coffee.thanksChanged(cards, day, i)) return 'changed';
+    return s.went ? (s.n ? 'shared' : 'nobody') : 'sent';
+  }
+  /** What a Send would do: send – ticked answers of this round that were not sent, or have changed; back – answers of any card that were sent and are no
+   *  longer ticked; held – ticked, but not allowed any more: { day, i, why } (Coffee.shareWhy's codes, or 'words'). */
+  function thanksJobs(h) {
+    var cards = h.cards || {}, due = Coffee.reviewDue(cards, pcDay()), hidden = shareHidden(), out = { send: [], back: [], held: [] };
+    Object.keys(cards).sort().forEach(function (day) { (((cards[day] || {}).review || {}).points || []).forEach(function (p, i) { if (thanksStand(cards, day, i) === 'back') out.back.push({ day: day, i: i }); }); });
+    ((due && due.items) || []).forEach(function (x) {
+      var stand = thanksStand(cards, x.day, x.i); if (stand !== 'ready' && stand !== 'changed') return;
+      var why = Coffee.shareWhy(cards, x.day, x.i, h.sent, hidden) || (Coffee.screen(Coffee.reviewAnswer(cards[x.day], x.i).thanks, hidden ? shareNames() : []).length ? 'words' : '');
+      if (why) out.held.push({ day: x.day, i: x.i, why: why }); else out.send.push({ day: x.day, i: x.i });
+    });
+    return out;
+  }
+  /** Why these answers can't be kept with their ticks – an error with a code – or null. A tick that was there already, with the same words, is left alone. */
+  function shareRefused(h, next, answers) {
+    if (!thanksOn()) return null;
+    var cards = h.cards || {}, hidden = shareHidden(), fail = function (code, x, more) { return Object.assign(new Error(code), { code: code, day: x.day, i: x.i }, more); }, no = null, fresh = false;
+    (answers || []).forEach(function (x) {
+      var a = Coffee.reviewAnswer(next[x.day], x.i), was = Coffee.reviewAnswer(cards[x.day], x.i) || {}; if (no || !a || !a.share) return;
+      var why = was.share ? '' : Coffee.shareWhy(cards, x.day, x.i, h.sent, hidden); if (why) { no = fail('review/share', x, { why: why }); return; }
+      var found = was.share && was.thanks === a.thanks ? [] : Coffee.screen(a.thanks, hidden ? shareNames() : []); if (found.length) { no = fail('review/share-words', x, { found: found }); return; }
+      if (!was.share) fresh = x;
+    });
+    if (no || !fresh) return no;
+    var n = Coffee.reviewDue(cards, pcDay()).items.filter(function (x) { var a = Coffee.reviewAnswer(next[x.day] || cards[x.day], x.i); return !!a && a.share; }).length;
+    return n > Coffee.SHARE_MAX ? fail('review/share-full', fresh) : null;
+  }
+  /** One job with the office's answers at a time (thanksSend, thanksBack, thanksStatus, thanksMend), in the order asked for. */
+  function thanksNext(job) { var p = thanksLine.then(job); thanksLine = p.catch(function () {}); return p; }
+  function officeError(e) {
+    if (e && /^office\//.test(e.code || '')) return e;
+    return Object.assign(new Error('office/unreachable'), { code: e && e.code === 'permission-denied' ? 'office/not-allowed' : 'office/unreachable', cause: e });
+  }
+  /** Before anything is sent or taken back: is it allowed, online, and is the account that registered the church signed in to the office?
+   *  → Promise of the history as it is now. Rejects { code } as cardSend, or 'office/not-sent' (the church has no card in the office). */
+  function thanksReady() {
+    if (!thanksOn()) return pcFail('office/off');
+    if (!LIVE) return pcFail('office/demo');
+    if (!cardMay()) return pcFail('office/not-allowed');
+    if (offline() || blocked()) return pcFail('office/offline');
+    if (!officeUp()) return pcFail('office/unreachable');
+    return OfficeLink.me().then(function (email) {
+      if (!email) return pcFail('office/sign-in');
+      return pcNext(function () { return cardHistoryGet(true); });
+    }).then(function (h) {
+      if (!h.sent) return pcFail('office/not-sent');
+      // Only the registered account may read the church's own card there: any other is told so here, once, and not answer by answer
+      return OfficeLink.cardKey(cfg.projectId || '').then(function (held) { return held.key ? h : pcFail('office/not-sent'); }, function (e) { return e && e.code === 'permission-denied' ? pcFail('office/taken') : Promise.reject(e); });
+    });
+  }
+  /** Writes what is in the office beside the answers, in the history as it is now: [{ day, i, sent: the new value, null (not there any more) or left out, share }]. */
+  function thanksKeep(list, gen) {
+    if (!list.length) return Promise.resolve();
+    return pcNext(function () {
+      if (gen !== pcGen) return pcFail('office/not-allowed');   // somebody else has signed in here meanwhile
+      return cardHistoryGet(true).then(function (h) {
+        var cards = h.cards || {}, patch = {};
+        list.forEach(function (x) {
+          var pts = patch[x.day] ? patch[x.day].review.points : copy((((cards[x.day] || {}).review || {}).points) || []), p = pts[x.i]; if (!p) return;
+          if (x.sent) p.sent = x.sent; else if (x.sent === null) delete p.sent;
+          if (typeof x.share === 'boolean') p.share = x.share;
+          patch[x.day] = { review: { points: pts } };
+        });
+        return Object.keys(patch).length && gen === pcGen ? pcWrite({ cards: patch }) : null;
+      });
+    });
+  }
+  function dayOf(iso) { var d = new Date(iso); return isNaN(d) ? pcDay() : d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function sameWords(there, d) { return !!there && there.state === d.state && there.point === d.point && (there.thanks || '') === d.thanks; }
+  /** What to write beside an answer that is in the office. there: the office's record, when it was there already. */
+  function sentOf(cards, x, there) {
+    var at = there ? dayOf(there.sentAt) : pcDay(), s = { at: at, by: careMe(), sig: Coffee.thanksSig(Coffee.thanksDoc(cards, x.day, x.i, at)) };
+    if (there && there.went) { s.went = there.went; s.n = +there.n || 0; }
+    return s;
+  }
+  /** Runs job on each of list in turn; what was done before a failure is kept (keep), then the failure is passed on. */
+  function inTurn(list, job, keep) {
+    return list.reduce(function (p, x) { return p.then(function () { return job(x); }); }, Promise.resolve()).then(function () { return keep(); }, function (e) { return keep().then(function () { throw e; }); });
+  }
+  /**
+   * Send: every ticked answer that was not sent, or has changed, goes to the office (it waits for the owner); every sent answer that is no longer
+   * ticked is taken back; then the church's own record says so. One that is in the office already with the same words (a Send that stopped half-way)
+   * is only marked, never sent again – it would wait twice. Needs the account that registered the church, signed in to the office (officeSignIn).
+   * → Promise { sent, back, held: [{ day, i, why }] – ticked, but not allowed any more (thanksJobs) }. Rejects { code }: 'office/off' | 'office/demo' |
+   * 'office/not-allowed' | 'office/offline' | 'office/unreachable' | 'office/sign-in' | 'office/taken' (another Google account registered the church) |
+   * 'office/not-sent' (no card of the church is in the office). What was done before a failure is kept; send again for the rest.
+   */
+  function thanksSend() {
+    return thanksNext(function () {
+      var gen = pcGen, pid = cfg.projectId || '', out = { sent: 0, back: 0, held: [] }, done = [];
+      return thanksReady().then(function (h) {
+        var cards = h.cards || {}, jobs = thanksJobs(h); out.held = jobs.held;
+        return inTurn(jobs.back.map(function (x) { return { x: x, back: true }; }).concat(jobs.send.map(function (x) { return { x: x }; })), function (j) {
+          var x = j.x, d;
+          if (gen !== pcGen) return pcFail('office/not-allowed');
+          if (j.back) return OfficeLink.thanksBack(pid, x.day, x.i).then(function () { out.back++; done.push({ day: x.day, i: x.i, sent: null }); });
+          d = Coffee.thanksDoc(cards, x.day, x.i);
+          return OfficeLink.thanksStatus(pid, x.day, x.i).then(function (there) {
+            if (sameWords(there, d)) { done.push({ day: x.day, i: x.i, sent: sentOf(cards, x, there) }); return null; }
+            return OfficeLink.sendThanks(pid, d).then(function () { out.sent++; done.push({ day: x.day, i: x.i, sent: sentOf(cards, x) }); });
+          });
+        }, function () { return thanksKeep(done, gen); });
+      }).then(function () { thanksLog(out); return out; }, function (e) { thanksLog(out); throw officeError(e); });
+    });
+  }
+  /** The log: that answers were shared or taken back, and how many – never their words. quiet: the page is not drawn again. */
+  function thanksLog(o, quiet) {
+    if (o.sent) audit('Prayer circle: shared ' + (o.sent === 1 ? 'an answer' : o.sent + ' answers') + ' to prayer with the churches that prayed', 'settings');
+    if (o.back) audit('Prayer circle: took back ' + (o.back === 1 ? 'an answer' : o.back + ' answers') + ' to prayer', 'settings');
+    if ((o.sent || o.back) && !quiet) changed();
+  }
+  /** Takes one answer back: it is no longer ticked, it is deleted from the office, and then the church's record says it is not there. A failure at the
+   *  office leaves it unticked, to go with the next Send. → Promise true; rejects as thanksSend. */
+  function thanksBack(day, i) {
+    return thanksNext(function () {
+      var gen = pcGen;
+      return thanksReady().then(function () { return thanksKeep([{ day: day, i: i, share: false }], gen); })
+        .then(function () { return OfficeLink.thanksBack(cfg.projectId || '', day, i); })
+        .then(function () { return thanksKeep([{ day: day, i: i, sent: null }], gen); })
+        .then(function () { thanksLog({ back: 1 }); return true; }, function (e) { throw officeError(e); });
+    });
+  }
+  /** What this device was told today: { day, s: { 'card day|i|sig': { state, went, n } } } – no prayer point, no name, no reason. */
+  function thanksKept(next) {
+    var k = LIVE && noteKey() ? THANKS_KEY + noteKey().slice(NOTE_KEY.length) : ''; if (!k) return {};
+    if (next) { noteHere[k] = { day: pcDay(), s: next }; if (lateOnDevice()) try { localStorage.setItem(k, JSON.stringify(noteHere[k])); } catch (e) { /* no room: this page keeps it */ } return next; }
+    var x = noteHere[k];
+    if (!x && lateOnDevice()) try { x = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { x = null; }
+    return x && x.day === pcDay() && x.s && typeof x.s === 'object' ? x.s : {};
+  }
+  /**
+   * How far the answers that were sent have come. The office is asked at most once a day about each answer, only on a device where the registered
+   * account is signed in, and not any more once an answer has gone out (went and n are then copied into the church's own record).
+   * → Promise { state: 'off' | 'none' (nothing was sent) | 'ok' | 'sign-in' (nobody signed in to the office here) | 'other-account' | 'unreachable', email,
+   *   items: [{ day, i, state: 'waiting' (to be checked) | 'checked' (goes out on Monday) | 'shared' (went, n) | 'nobody' (no church had been given this request) |
+   *   'sent-back' (why: the owner's reason) | 'gone' (not in the office any more) | '' (not known here), why, went, n }] }. It never rejects.
+   */
+  function thanksStatus() {
+    var r = { state: 'off', email: '', items: [] };
+    if (!thanksOn() || !LIVE || !cardMay()) return Promise.resolve(r);
+    var gen = pcGen, pid = cfg.projectId || '';
+    return thanksNext(function () {
+      return pcNext(function () { return cardHistoryGet(); }).then(function (h) {
+        var cards = h.cards || {}, due = Coffee.reviewDue(cards, pcDay()), kept = thanksKept(), mem = thanksMem[pcDay()] = thanksMem[pcDay()] || {}, ask = [], done = [];
+        ((due && due.items) || []).forEach(function (x) {
+          var stand = thanksStand(cards, x.day, x.i), sent = (Coffee.reviewAnswer(cards[x.day], x.i) || {}).sent; if (['sent', 'shared', 'nobody'].indexOf(stand) < 0) return;
+          var k = x.day + '|' + x.i + '|' + sent.sig, it = Object.assign({ day: x.day, i: x.i, state: '', why: '', went: '', n: 0 }, stand !== 'sent' ? { state: stand, went: sent.went, n: sent.n } : mem[k] || kept[k]);
+          r.items.push(it); if (!it.state) ask.push({ it: it, k: k, sent: sent });
+        });
+        r.state = r.items.length ? 'ok' : 'none';
+        if (!ask.length) return r;
+        if (!officeUp() || offline()) { r.state = 'unreachable'; return r; }
+        return OfficeLink.me().then(function (email) {
+          r.email = email;
+          if (!email) { r.state = 'sign-in'; return r; }
+          if (mem.not === email) { r.state = 'other-account'; return r; }
+          return OfficeLink.cardKey(pid).then(function () {
+            return inTurn(ask, function (q) {
+              return OfficeLink.thanksStatus(pid, q.it.day, q.it.i).then(function (d) {
+                var s = !d ? { state: 'gone' } : d.wait !== false ? { state: 'waiting' } : d.ok !== true ? { state: 'sent-back', why: String(d.why || '').slice(0, 300) } :
+                  d.went ? { state: d.n ? 'shared' : 'nobody', went: d.went, n: +d.n || 0 } : { state: 'checked' };
+                Object.assign(q.it, s); mem[q.k] = s;
+                if (s.went) done.push({ day: q.it.day, i: q.it.i, sent: Object.assign({}, q.sent, { went: s.went, n: s.n }) });
+                if (!s.why) { kept[q.k] = s; thanksKept(kept); }   // the reason stays off the device: asked again next time
+              });
+            }, function () { return gen === pcGen && !previewRole ? thanksKeep(done, gen).catch(function (e) { console.warn('Answers to prayer', e && e.code); }) : Promise.resolve(); }).then(function () { return r; });
+          }, function (e) { if (e && e.code === 'permission-denied') { mem.not = email; r.state = 'other-account'; return r; } throw e; });
+        });
+      });
+    }).catch(function (e) { console.warn('Answers to prayer', e && (e.code || e.message)); r.state = 'unreachable'; return r; });
+  }
+  /**
+   * The mending look (design sections 5.5 and 15): cardReview starts it, on the device where the registered account is signed in. It never sends anything.
+   * 1. Every answer that was sent and is no longer ticked (thanksJobs' back: another Administrator unticked it, say) is taken back – each time the answers
+   *    are opened, and without asking the office anything while there is none.
+   * 2. Once a visit, for each request of the round that the church's record says is not in the office, the office is asked. Found there but not ticked (an
+   *    older copy of the app saved over the tick): taken back. Found there, ticked, with the same words (a Send that stopped half-way): only marked as sent.
+   * → Promise true when this look put something right, else false; a finished look gives the same answer again, so a screen asks thanksLook, which says it
+   * once (thanksFixed: something was put right and no screen was told yet). It never rejects.
+   */
+  function thanksMend() {
+    if (!thanksOn() || !LIVE || !cardMay() || offline() || !officeUp()) return Promise.resolve(false);
+    if (thanksLooking && !(thanksLooked && thanksJobs(pcHistory || {}).back.length)) return thanksLooking;
+    var gen = pcGen, pid = cfg.projectId || '', out = { back: 0 }, done = [], again = thanksLooked;   // again: this visit the office was asked about the others already
+    var open = function (h) { return Coffee.reviewDue(h.cards || {}, pcDay()) || { items: [] }; }, un = function (h, x) { var a = Coffee.reviewAnswer((h.cards || {})[x.day], x.i) || {}; return !a.sent; };
+    thanksLooked = false;
+    var look = thanksLooking = thanksNext(function () {
+      return OfficeLink.me().then(function (email) {
+        if (!email) { if (thanksLooking === look) thanksLooking = null; return false; }   // nobody signed in to the office yet: look when somebody is
+        return pcNext(function () { return cardHistoryGet(); }).then(function (h) {
+          var list = h.sent && !again ? open(h).items.filter(function (x) { return un(h, x); }) : [], back = h.sent ? thanksJobs(h).back : [], found = [];
+          if (!list.length && !back.length) return false;
+          return OfficeLink.cardKey(pid).then(function () {   // refused for any other account than the registered one: then nothing is taken back
+            return inTurn(list, function (x) { return OfficeLink.thanksStatus(pid, x.day, x.i).then(function (d) { if (d) found.push({ x: x, d: d }); }); }, function () { return Promise.resolve(); });
+          }).then(function () {
+            if (!(found.length || back.length) || gen !== pcGen) return false;
+            return pcNext(function () { return cardHistoryGet(true); }).then(function (now1) {   // as it is now: it may have been ticked a moment ago
+              return inTurn(thanksJobs(now1).back.map(function (x) { return { x: x, was: true }; }).concat(found.filter(function (f) { return un(now1, f.x); })), function (f) {
+                var a = Coffee.reviewAnswer((now1.cards || {})[f.x.day], f.x.i) || {}, d = a.share ? Coffee.thanksDoc(now1.cards, f.x.day, f.x.i) : null;
+                if (d) { if (sameWords(f.d, d)) done.push({ day: f.x.day, i: f.x.i, sent: sentOf(now1.cards, f.x, f.d) }); return null; }   // other words: Send sends it again
+                if (gen !== pcGen) return null;
+                return OfficeLink.thanksBack(pid, f.x.day, f.x.i).then(function () { out.back++; if (f.was) done.push({ day: f.x.day, i: f.x.i, sent: null }); });
+              }, function () { return thanksKeep(done, gen); });
+            }).then(function () { thanksLog(out); if (done.length && !out.back) changed(); if (gen === pcGen && (done.length || out.back)) thanksFixed = true; return !!(done.length || out.back); });
+          });
+        });
+      }).then(function (r) { if (thanksLooking === look) thanksLooked = true; return r; });
+    }).catch(function (e) {   // the next visit, or the next time the answers are opened, looks again
+      console.warn('Answers to prayer', e && (e.code || e.message)); if (thanksLooking === look) thanksLooking = null;
+      if (gen === pcGen) thanksLog(out, true);   // what was taken back before it failed
+      return false;
+    });
+    return look;
+  }
+  /**
+   * For a screen: waits for the mending look (thanksMend; starts one when there is none) → Promise true when something was put right that no screen was told
+   * yet: then ask cardReview again and draw the page afresh, once. True comes once, to the first that asks; after that false, until another look puts
+   * something right – so a page that asks again when it is drawn never goes round and round. cardReview's own start doesn't use it up. It never rejects.
+   */
+  function thanksLook() {
+    var gen = pcGen;
+    return thanksMend().then(function () { var fixed = gen === pcGen && thanksFixed; if (fixed) thanksFixed = false; return fixed; });
+  }
+  /**
+   * The answers other churches shared with this one, for Home and Churches to pray for – every role. Read only when settings/church.thanksAt has moved since
+   * this device last had them (from the device's copy otherwise), and never while it is empty. Synchronous, like circleNow: null until they have
+   * arrived (the page is drawn again when they do), and null while sharing is switched off or in the demo.
+   * → { all: the answers of the last four Mondays, newest first; home: those that arrived this week – none at a church that turned the weekly card off }.
+   * Each: { id, discreet, title, place, region, point, state: 'yes' | 'part', thanks, week: the Monday this church was given the request, from: the Monday the answer came }.
+   */
+  function thanksNow() {
+    if (!thanksOn() || !LIVE || !db || !db.settings) return null;
+    var want = db.settings.thanksAt || '', today = pcDay();
+    if (!want) return null;
+    if ((circleThanksNow || {}).tsig !== want && thanksAsked !== want && Live.loaded()) {
+      thanksAsked = want;
+      Live.cacheFirst('settings/circleThanks', function (d) { return d.tsig === want; }).then(function (d) {
+        var c = Coffee.thanksCopy(d); if (thanksAsked === want && c.tsig) { circleThanksNow = c; changed(); }
+      }, function (e) { console.warn('Answers to prayer', e && e.code); });
+    }
+    if ((circleThanksNow || {}).tsig !== want) return null;   // never the ones before: one of them may have been taken back
+    var all = Coffee.thanksCopy(circleThanksNow).items.filter(function (x) { return Coffee.thanksShown(x, today); });
+    return { all: all, home: Coffee.showsCards(db.settings.support) ? all.filter(function (x) { return Coffee.thanksNew(x, today); }) : [] };
+  }
   function aiReady() { if (!LIVE || !cfg.appCheckKey || !db || offline() || previewRole) return false; var st = settings() || {}; return !!(st.ai && st.ai.on); }
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai,
     // The prayer circle through Church & Trellis's office (docs/architecture/handover/prayer-cards-office-screens-sonnet.md)
     cardPublic: cardPublic, cardRegistration: cardRegistration, cardSave: cardSave, cardCatchUp: cardCatchUp, cardHistory: cardHistory, cardReview: cardReview, cardReviewSave: cardReviewSave, cardReviewAsked: cardReviewAsked, cardSend: cardSend, cardOut: cardOut, cardStatus: cardStatus,
     circleFetch: circleFetch, circleNow: circleNow,
+    thanksSend: thanksSend, thanksBack: thanksBack, thanksStatus: thanksStatus, thanksLook: thanksLook, thanksNow: thanksNow,   // answers to prayer (prayer-cards-thanks-screens-sonnet.md)
     officeSignIn: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.signIn(Live.sharedComputer()) : pcFail('office/off'); },
     officeEmail: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.me() : Promise.resolve(''); },
     officeCanSignIn: function () { return typeof OfficeLink !== 'undefined' && OfficeLink.canSignIn(); },
@@ -7593,7 +8654,7 @@ var Store = (function () {
     careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, careFollowed: careFollowed, visitVoid: visitVoid, visitUnvoid: visitUnvoid,
     needSave: needSave, needDone: needDone, referSend: referSend, referHandle: referHandle, flagDone: flagDone, careReturnSave: careReturnSave, careTeamSave: careTeamSave,
     roundMake: roundMake, roundTick: roundTick, careMonthCounts: careMonthCounts, careMonthSave: careMonthSave, careCouncilSave: careCouncilSave, careRecount: careRecount, careRecountSave: careRecountSave, careRecountUndo: careRecountUndo, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, lifeList: lifeList, syncLifeList: syncLifeList, lifeAsk: lifeAsk, lifeAskWithdraw: lifeAskWithdraw, lifeAnswer: lifeAnswer, lifeAsks: lifeAsks, lifeTidy: lifeTidy, careConcernSave: careConcernSave,
-    careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
+    careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, planSave: planSave, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders
     reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, openDue: openDue, mayOpenEarly: mayOpenEarly, openEarly: openEarly, startDrafts: startDrafts, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
@@ -7607,6 +8668,12 @@ var Store = (function () {
     staffIds: staffIds, rosterExtras: rosterExtras, setConflict: setConflict, setServeMany: setServeMany, setServeDouble: setServeDouble, mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout,
     // Serving together, Keep apart and private requests (docs/architecture/handover/serving-together-privacy-screens-sonnet.md)
     groupMay: groupMay, leaveGroup: leaveGroup, askApart: askApart, apartAsks: apartAsks, answerApart: answerApart, rosterOfficeIds: rosterOfficeIds, seesApartAsk: seesApartAsk, moveApart: moveApart,
+    // Email to a group (js/mailout.js decides who; docs/ARCHITECTURE.md "Group email"). list('mailOut') after need('mailOut'): the sends this person may see
+    mailData: mailData, mailWho: mailWho, mailDay: mailDay, mailOwn: mailOwn,
+    // mailQueue is not here yet: a page that finds it offers email at once (js/people/renewal.js), and no email may go before the page that its stop link
+    // opens is there. The step that builds the page Email a group puts mailQueue: mailQueue here instead of this line; until then only the tests switch it on
+    mailSwitchOn: function () { Store.mailQueue = mailQueue; },
+    mailStop: mailStop, mailLeft: mailLeft, mailTidy: mailTidy,
     noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, takeOff: takeOff, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
@@ -7615,6 +8682,8 @@ var Store = (function () {
     libraryStats: libraryStats, isLibrarian: librarianNow, reviewAllowed: reviewAllowed, reviewsFor: reviewsFor, myReview: myReview, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide,
     reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, reviewsUnname: reviewsUnname, reviewsForget: reviewsForget, reviewsDropBook: reviewsDropBook, reviewsBy: reviewsBy,
     borrowCount: borrowCount, borrowsFix: borrowsFix, borrowsCheck: borrowsCheck,
+    // The song library (js/songs.js)
+    songsOpen: songsOpen, songsReady: songsReady, songs: songs, songSave: songSave, songRemove: songRemove, songKeysWithout: songKeysWithout,
     isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and
      *  the signed-in person's own record. Both resolve quietly – null / false when they can't. */
@@ -7639,7 +8708,7 @@ var Store = (function () {
     },
     /** A list that is only fetched when a page needs it (live: 'books' – the Library). need() asks for it (once a visit; resolves when
      *  it has arrived), needed() says whether it has. The demo has everything already. */
-    need: function (c) { return LIVE ? Live.need(c) : Promise.resolve(); },
+    need: function (c) { return LIVE ? Live.need(c) : c === 'mailOut' ? mailNeed() : Promise.resolve(); },
     needed: function (c) { return !LIVE || Live.needed(c); },
     /** Can changes wait on this device while offline? (Not on a shared or public computer, not in the demo.) */
     savesOffline: function () { return LIVE && !Live.sharedComputer(); },

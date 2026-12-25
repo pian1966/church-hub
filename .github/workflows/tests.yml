@@ -167,6 +167,8 @@ jobs:
         run: node tests/chordpro.test.js
       - name: Songs (the song library, the CCLI report, the set list, the slides, importing)
         run: node tests/songs.test.js
+      - name: The slides robot (which service, when a file is made again, what its public log says)
+        run: node tests/service-slides.test.js
       - name: Events (signing up, reminders 3 days and 1 day before), the email robot, and names from a photo of a sheet
         run: node tests/events.test.js && node tests/event-mail.test.js && node tests/name-list.test.js
       - name: Roster reminders (what is due when), the reminder robot and the pastoral care reminder robot
@@ -215,12 +217,12 @@ jobs:
         include:
           - { name: A, parts: 'rostering,imports,leave-more,ask,health' }
           - { name: B, parts: 'visits-screens,conflicts,community,history,place,changes' }
-          - { name: C, parts: 'records,partners,signin,serving,celebrate,currency-symbol' }
+          - { name: C, parts: 'records,partners,signin,serving,celebrate,currency-symbol,stop,mail' }
           - { name: D, parts: 'biolock,life,manual,offline,languages,profile-card-headers,getting-started' }
           - { name: E, parts: 'roles,care,conflicts-screens,usage,dates,menu-search,wallet-tooltips,privacy' }
           - { name: F, parts: 'library-pages,people,visits,pastors,events,leave-settings-look,reading,push' }
-          - { name: G, parts: 'support,people-details,petty,household,names,welcome,prayer,together' }
-          - { name: H, parts: 'teams,admin,messages,elvanto-leave,help,photo-adjust,order' }
+          - { name: G, parts: 'support,people-details,petty,household,names,welcome,prayer,together,mail-store' }
+          - { name: H, parts: 'teams,admin,messages,elvanto-leave,help,photo-adjust,order,songs,stand' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

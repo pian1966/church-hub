@@ -668,6 +668,242 @@ module.exports = async function (ctx) {
   check((await s.docsNow())['settings/church'].circleAt === carry['settings/church'].circleAt, 'its save of the whole of settings/church keeps circleAt');
   await finish(s);
 
+  /* ---------- Answers to prayer, shared with the churches that prayed (step prayer-cards-thanks-data: the data; no screens yet) ---------- */
+  console.log('Answers to prayer, shared with the churches that prayed:');
+  {
+  const C = require('../../js/coffee.js'), round = C.reviewRound(back(0)), plus = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), J = JSON.stringify;
+  const D1 = plus(round.from, 5), D2 = plus(round.from, 20), D3 = plus(round.from, 40), KEY = 'k'.repeat(32), T = (day, i) => 'thanks/' + PID + '_' + day + '_' + i;
+  const entry = (points, x) => Object.assign({ place: 'Howick', points, discreet: false, needsHelp: false, hadPhoto: false, by: '' }, x);
+  // The church's cards of the round: the roof on two of them, and five more requests; all were sent but the last card's
+  const church = change => {
+    const d = seedDocs(), st = d['settings/church'] = Object.assign({}, d['settings/church'], { prayerCard: cardOf(['Our harvest supper', 'New chairs'], D3) });
+    d['settings/prayerCards'] = { key: KEY, ownerId: d['roles/' + LINDA].personId, updatedAt: 'x', sent: { v: D2, sig: 'x', at: 'x', by: '', out: false, vs: [D1, D2] },
+      cards: { [D1]: entry(['A new roof', 'The camp']), [D2]: entry(['a new  Roof', 'Rain']), [D3]: entry(['Our harvest supper', 'New chairs']) } };
+    if (change) change(d, st); return d;
+  };
+  const office0 = x => Object.assign({ ['churches/' + PID]: { name: 'Christ Church Howick', country: 'South Africa', ownerEmail: LINDA, contactEmail: LINDA, createdAt: 'x', reg: 'r'.repeat(20) },
+    ['cards/' + PID]: { card: { discreet: false, title: 'Christ Church Howick', place: 'Howick', region: 'Southern Africa', points: ['a new  Roof', 'Rain'], needsHelp: false }, photo: '', v: D2, key: KEY, out: false, wait: false, sentAt: 'x' } }, x);
+  const bothOn = () => s.page.evaluate(() => { Coffee.CIRCLE_LIVE = true; Coffee.THANKS_LIVE = true; });
+  const putOffice = (o, who) => s.page.evaluate(([o, m]) => { Object.assign(window.__fake.office.docs, o); window.__fake.office.user = m ? { email: m, provider: 'google.com' } : null; }, [o, who === undefined ? LINDA : who]);
+  const open = async (docs, o, who, as) => { s = await session(as || LINDA, docs); await bothOn(); await putOffice(o || office0(), who); };
+  const points = async day => ((((await s.docsNow())['settings/prayerCards'].cards[day] || {}).review || {}).points) || [];
+  const roof = (x) => Object.assign({ day: D2, i: 0, state: 'yes', thanks: 'The roof is on!', share: true }, x);
+  const item = (r, day, i) => r.items.find(x => x.day === day && x.i === i);
+  const sets = async () => (await officeCalls()).filter(c => /^(set|update|delete) /.test(c));
+
+  // Switched off – by its own switch, or by the circle's: exactly as it was
+  for (const [name, on] of [['its own switch off', () => { Coffee.CIRCLE_LIVE = true; }], ['the prayer circle off', () => { Coffee.THANKS_LIVE = true; }]]) {
+    s = await session(LINDA, church()); await s.page.evaluate(on); await putOffice(office0({ [T(D2, 0)]: { pid: PID } }));
+    const c0 = (await officeCalls()).length, rev = (await call('cardReview')).ok, kept = (await call('cardReviewSave', [roof()])).ok;
+    check(!('share' in rev) && rev.items.every(x => Object.keys(x).sort().join() === 'answer,day,i,point') && !('share' in kept) && (await points(D2))[0].share === false && J(Object.keys((await points(D2))[0])) === '["state","thanks","share"]', name + ': nothing about sharing is offered, and a tick is not kept');
+    const st1 = await call('thanksStatus');
+    check((await call('thanksSend')).code === 'office/off' && (await call('thanksLook')).ok === false && st1.ok.state === 'off' && await s.page.evaluate(() => Store.thanksNow()) === null && (await officeCalls()).length === c0 && await s.page.evaluate(d => Store.thanksBack(d, 0).then(() => '', e => e.code), D2) === 'office/off', '… nothing is sent, taken back or asked');
+    await finish(s);
+  }
+
+  // Which may be ticked, and why not
+  await open(church());
+  let r = (await call('cardReview')).ok;
+  check(r.share.max === 3 && r.share.ticked === 0 && r.share.hidden === false && !r.share.names.length && r.share.ownerId && r.items.every(x => x.share.ticked === false && x.share.stand === 'no'), 'nothing is ever ticked for them; three at most');
+  check(item(r, D2, 0).share.may && item(r, D1, 1).share.may && item(r, D3, 0).share.may === false && item(r, D3, 0).share.why === 'not-sent', 'a request that went to the other churches may be shared; one that never did may not, and why');
+  const refused = async list => { const n = J((await s.docsNow())['settings/prayerCards']), e = await s.page.evaluate(l => Store.cardReviewSave(l).then(() => ({}), e => ({ code: e.code, day: e.day, i: e.i, why: e.why, found: e.found })), list); return Object.assign(e, { same: J((await s.docsNow())['settings/prayerCards']) === n }); };
+  let e = await refused([{ day: D3, i: 0, state: 'yes', thanks: '', share: true }]);
+  check(e.code === 'review/share' && e.why === 'not-sent' && e.day === D3 && e.i === 0 && e.same, 'ticking it all the same is refused, and nothing is written');
+  for (const [t, f] of [['Phone 082 555 0123', 'phone'], ['a@example.com', 'email'], ['www.example.com', 'link'], ['thanks @joe', 'handle']]) { e = await refused([roof({ thanks: t })]); check(e.code === 'review/share-words' && e.found.join() === f && e.same, 'a thank-you line with ' + f + ' in it can’t be shared'); }
+  check((await call('cardReviewSave', [roof({ thanks: 'Phone 082 555 0123', share: false })])).ok && (await points(D2))[0].share === false, '… but may be kept in the church’s own record, as before');
+  // Done keeps the tick; nothing has left the church
+  const before0 = (await officeCalls()).length;
+  r = (await call('cardReviewSave', [roof(), { day: D2, i: 1, state: 'part', thanks: '', share: true }, { day: D1, i: 1, state: 'still', thanks: '', share: true }])).ok;
+  check(item(r, D2, 0).share.stand === 'ready' && item(r, D2, 0).share.ticked && item(r, D1, 1).share.ticked === false && r.share.ticked === 2 && r.share.toSend === 2 && (await points(D2))[0].share === true, 'Done keeps the ticks (a line isn’t needed; still praying is never shared): two are ready to share');
+  check((await officeCalls()).slice(before0).every(c => /^get /.test(c)), '… and nothing has left the church');
+
+  // Send
+  const card0 = (await s.docsNow())['settings/prayerCards'].cards[D2].points;
+  await s.page.evaluate(() => { window.__fake.office.user = null; });
+  check((await call('thanksSend')).code === 'office/sign-in', 'Send without being signed in to the office: asked to sign in');
+  await putOffice({}, 'someone.else@example.com');
+  check((await call('thanksSend')).code === 'office/taken' && !(await sets()).length, 'signed in with another Google account than the one that registered the church: told so, and nothing is sent');
+  await putOffice({}, LINDA);
+  await s.page.evaluate(() => { window.__fake.failWrite = /settings\/prayerCards/; });
+  check((await call('thanksSend')).code === 'office/unreachable', 'the office has it, and then the church’s own record can’t be written: Send says it did not go through');
+  let od = await officeDocs();
+  check(J(Object.assign({}, od[T(D2, 0)], { sentAt: 0 })) === J({ pid: PID, v: D2, i: 0, state: 'yes', point: 'a new Roof', thanks: 'The roof is on!', on: D1 + ',' + D2, wait: true, sentAt: 0 }) && od[T(D2, 1)].state === 'part' && od[T(D2, 1)].thanks === '', 'what goes: the request, the state, the line, and the days of the cards that carried it – and it waits');
+  check(!('sent' in (await points(D2))[0]), '… the church’s record doesn’t know yet');
+  await s.page.evaluate(t => { window.__fake.failWrite = null; Object.assign(window.__fake.office.docs[t], { wait: false, ok: true, why: '' }); }, T(D2, 0));   // meanwhile the owner has read it
+  const n0 = (await sets()).length; r = await call('thanksSend');
+  check(r.ok.sent === 0 && r.ok.back === 0 && (await sets()).length === n0 && (await officeDocs())[T(D2, 0)].ok === true, 'sent again: found there with the same words, so it is not sent twice and does not wait twice');
+  let p = await points(D2);
+  check(p[0].sent.at === back(0) && p[0].sent.by && p[0].sent.sig && p[1].sent && p[0].share === true && p[0].thanks === 'The roof is on!' && J((await s.docsNow())['settings/prayerCards'].cards[D2].points) === J(card0), '… only marked as sent in the church’s own record');
+  check((await call('thanksSend')).ok.sent === 0 && (await sets()).length === n0, 'nothing new: Send does nothing');
+  // Where it stands
+  let st2 = (await call('thanksStatus')).ok; const c1 = (await officeCalls()).length;
+  check(st2.state === 'ok' && st2.items.find(x => x.i === 0).state === 'checked' && st2.items.find(x => x.i === 1).state === 'waiting', 'where they stand: one checked (goes out on Monday), one waiting');
+  await call('thanksStatus');
+  check((await officeCalls()).length === c1, '… the office is asked once');
+  const kept = await s.page.evaluate(() => Object.keys(localStorage).filter(k => /cardthanks/.test(k)).map(k => localStorage.getItem(k)).join());
+  check(/checked/.test(kept) && !/roof|Rain|howick/i.test(kept), 'the device keeps that it asked today – never a word of an answer');
+  const carryA = await s.docsNow(), officeA = await officeDocs();
+  // Changed: it is sent again, and waits again
+  r = (await call('cardReviewSave', [roof({ thanks: 'The roof is on, praise God!' })])).ok;
+  check(item(r, D2, 0).share.stand === 'changed' && r.share.toSend === 1, 'other words: it has to be sent again');
+  check((await call('thanksSend')).ok.sent === 1 && (await officeDocs())[T(D2, 0)].wait === true && !('ok' in (await officeDocs())[T(D2, 0)]), '… and then waits to be read again');
+  // Unticked: kept for Send, then deleted at the office
+  r = (await call('cardReviewSave', [roof({ thanks: 'The roof is on, praise God!', share: false })])).ok;
+  check(item(r, D2, 0).share.stand === 'back' && r.share.toTakeBack === 1 && !!(await officeDocs())[T(D2, 0)], 'unticked: still in the office until the registered account sends');
+  r = await call('thanksSend');
+  check(r.ok.back === 1 && !(await officeDocs())[T(D2, 0)] && !('sent' in (await points(D2))[0]) && !!(await officeDocs())[T(D2, 1)], '… then it is gone there, and the other answer stays');
+  check(await s.page.evaluate(d => Store.thanksBack(d, 1), D2) === true && !(await officeDocs())[T(D2, 1)] && (await points(D2))[1].share === false && !('sent' in (await points(D2))[1]) && (await points(D2))[1].state === 'part', 'taking back one answer: unticked, and gone from the office; the answer itself stays in the church’s record');
+  const log = Object.entries(await s.docsNow()).filter(([k]) => k !== 'settings/prayerCards').map(([, v]) => J(v)).join();
+  check(/shared an answer to prayer with the churches that prayed/.test(log) && /took back an answer to prayer/.test(log) && !/roof is on/i.test(log), 'the log says that answers were shared and taken back – never their words');
+  await finish(s);
+
+  // Opened again the same day: nothing is asked again. The office says it went out: that is copied into the church's record, and never asked again
+  await open(carryA, officeA); const day1 = (await officeCalls()).length; await s.page.evaluate(() => { const k = Object.keys(localStorage).filter(k => /cardthanks/.test(k)); k.forEach(x => localStorage.removeItem(x)); });
+  await s.page.evaluate(([a, b]) => { const o = window.__fake.office.docs; Object.assign(o[a], { went: '2027-06-07', n: 14, nm: true }); Object.assign(o[b], { wait: false, ok: false, why: 'Please leave out the street.' }); }, [T(D2, 0), T(D2, 1)]);
+  st2 = (await call('thanksStatus')).ok; p = await points(D2);
+  check(st2.items[0].state === 'shared' && st2.items[0].n === 14 && p[0].sent.went === '2027-06-07' && p[0].sent.n === 14 && p[0].sent.sig === carryA['settings/prayerCards'].cards[D2].review.points[0].sent.sig, 'gone out to 14 churches on 7 June: copied into the church’s own record, which keeps it');
+  check(st2.items[1].state === 'sent-back' && /street/.test(st2.items[1].why), 'sent back by the owner: the church reads why');
+  check(!(await s.page.evaluate(() => Object.keys(localStorage).map(k => localStorage.getItem(k)).join())).includes('leave out the street'), '… his words stay off the device');
+  await s.page.evaluate(k => { delete window.__fake.office.docs[k]; }, T(D2, 0));
+  r = (await call('cardReview')).ok;
+  check(day1 === 0 && item(r, D2, 0).share.stand === 'shared' && item(r, D2, 0).share.n === 14 && item(r, D2, 0).share.went === '2027-06-07', '… also when the office’s record has long been deleted');
+  await finish(s);
+
+  // The mending look: an older copy of the app saved over a tick; a Send that stopped half-way
+  const olderCopy = JSON.parse(J(carryA)); olderCopy['settings/prayerCards'].cards[D2].review.points[0] = { state: 'yes', thanks: 'The roof is on!', share: false }; delete olderCopy['settings/prayerCards'].cards[D2].review.points[1].sent;
+  await open(olderCopy, officeA); await call('cardReview');
+  check((await call('thanksLook')).ok === true && !(await officeDocs())[T(D2, 0)], 'an answer that is in the office but not ticked in the church is taken back when the registered person opens the answers');
+  p = await points(D2);
+  check(!!p[1].sent && (await officeCalls()).filter(c => /^set thanks/.test(c)).length === 0 && !!(await officeDocs())[T(D2, 1)], '… one that is ticked, with the same words, is only marked as sent – not sent again');
+  const c2 = (await officeCalls()).length; await call('cardReview'); await s.settle();
+  check((await officeCalls()).length === c2, '… once a visit'); await finish(s);
+  await open(olderCopy, officeA, null); await call('cardReview'); await s.settle();
+  check((await call('thanksLook')).ok === false && !(await officeCalls()).length && !!(await officeDocs())[T(D2, 0)], 'nobody signed in to the office on this device: nothing is asked'); await finish(s);
+  await open(olderCopy, officeA, 'someone.else@example.com'); await call('cardReview'); await call('thanksLook');
+  check(!(await sets()).length && !!(await officeDocs())[T(D2, 0)], '… nor changed by another Google account'); await finish(s);
+
+  // Unticked, but still in the office (by another Administrator, or on a device that isn't signed in there): taken back when the registered person opens the answers
+  await open(carryA, officeA, null);
+  r = (await call('cardReviewSave', [roof({ share: false }), { day: D1, i: 1, state: 'yes', thanks: '', share: true }])).ok; await call('cardReview'); await call('thanksLook');
+  check(item(r, D2, 0).share.stand === 'back' && item(r, D1, 1).share.stand === 'ready' && !(await officeCalls()).length && !!(await officeDocs())[T(D2, 0)], 'unticked where nobody is signed in to the office: it is still there, and another answer is ticked and ready');
+  const unticked = await s.docsNow(), tookBack = d => Object.values(d).filter(x => /took back an answer to prayer/.test(J(x))).length, logged = tookBack(unticked); await finish(s);
+  await open(unticked, officeA, 'someone.else@example.com'); await call('cardReview');
+  check((await call('thanksLook')).ok === false && !(await sets()).length && !!(await points(D2))[0].sent, '… another Google account can’t take it back'); await finish(s);
+  await open(unticked, officeA); await call('cardReview');
+  check((await call('thanksLook')).ok === true && !(await officeDocs())[T(D2, 0)] && !('sent' in (await points(D2))[0]) && (await points(D2))[0].thanks === 'The roof is on!', '… the registered person opens the answers: it is gone from the office, and the church’s record says so');
+  check((await sets()).join() === 'delete ' + T(D2, 0) && !(await officeDocs())[T(D1, 1)] && item((await call('cardReview')).ok, D1, 1).share.stand === 'ready', '… nothing is sent: the answer that is ticked and ready still waits for Send');
+  await s.settle(); check(tookBack(await s.docsNow()) === logged + 1 && !!(await officeDocs())[T(D2, 1)] && !!(await points(D2))[1].sent, '… the log says an answer was taken back, and the other one that was sent stays');
+  // … the page is told once: it draws itself again on true, and must not go round and round (each round reads the church's record)
+  const c4 = (await officeCalls()).length;
+  check((await call('thanksLook')).ok === false, '… and the page is told so once: asked again, nothing new');
+  await call('cardReview');
+  check((await call('thanksLook')).ok === false, '… also when the answers were read again first');
+  check((await officeCalls()).length === c4 && !(await officeDocs())[T(D2, 0)], '… and for that the office was asked nothing, and nothing was deleted again');
+  // … also when she opened them before on this visit, and somebody else has unticked one since
+  await s.page.evaluate(([d]) => { const F = window.__fake, h = JSON.parse(JSON.stringify(F.docs['settings/prayerCards'])); h.cards[d].review.points[1].share = false; F.docs['settings/prayerCards'] = h; }, [D2]);
+  const gets1 = (await officeCalls()).filter(c => /^get thanks/.test(c)).length; await call('cardReview');
+  check((await call('thanksLook')).ok === true && !(await officeDocs())[T(D2, 1)] && !('sent' in (await points(D2))[1]) && (await officeCalls()).filter(c => /^get thanks/.test(c)).length === gets1, '… also when somebody else unticks one later on the same visit: the next time she opens them – without asking about the others again');
+  await finish(s);
+  // … a page that draws itself again for as long as it hears true; and two that wait at the same time
+  await open(unticked, officeA);
+  const rounds = await s.page.evaluate(async () => { let n = 0, more = true; while (more && n < 6) { n++; await Store.cardReview(); more = await Store.thanksLook(); } return n; });
+  check(rounds === 2 && (await sets()).join() === 'delete ' + T(D2, 0) && !('sent' in (await points(D2))[0]), 'a page that draws itself again while it hears that something was put right: twice, then it is done'); await finish(s);
+  await open(unticked, officeA);
+  const both = await s.page.evaluate(async () => { await Store.cardReview(); await Store.cardReview(); return Promise.all([Store.thanksLook(), Store.thanksLook()]); });
+  check(both.join() === 'true,false' && (await sets()).join() === 'delete ' + T(D2, 0), '… reading the answers never uses it up, and of two that wait for the same look only the first is told'); await finish(s);
+  // … ticked again since this device read the church's record: the database is asked afresh before anything is taken back
+  await open(unticked, officeA, null); r = (await call('cardReview')).ok; await call('thanksLook');
+  await s.page.evaluate(d => { const F = window.__fake, h = JSON.parse(JSON.stringify(F.docs['settings/prayerCards'])); h.cards[d].review.points[0].share = true; F.docs['settings/prayerCards'] = h; }, D2);
+  await putOffice({}, LINDA); const again1 = (await call('thanksLook')).ok; await s.settle();
+  check(item(r, D2, 0).share.stand === 'back' && (await officeCalls()).includes('get cards/' + PID) && again1 === false && !(await sets()).length && !!(await officeDocs())[T(D2, 0)] && !!(await points(D2))[0].sent && (await points(D2))[0].share === true, 'ticked again on another device since this one read it: it stays in the office, and nothing is changed'); await finish(s);
+  // … and when no request is unsent, so that there is nothing to ask the office about
+  const allSent = JSON.parse(J(carryA)); allSent['settings/prayerCards'].cards = { [D2]: allSent['settings/prayerCards'].cards[D2] }; allSent['settings/prayerCards'].cards[D2].review.points[0].share = false;
+  // The card in use is that one, written the same way: any other would be added to the history when the answers are opened, with its requests unsent
+  allSent['settings/prayerCards'].cards[D2].points = ['a new Roof', 'Rain']; allSent['settings/church'].prayerCard = cardOf(['a new Roof', 'Rain'], D2);
+  await open(allSent, officeA); await call('cardReview');
+  check((await call('thanksLook')).ok === true && !(await officeCalls()).some(c => /^get thanks/.test(c)) && (await sets()).join() === 'delete ' + T(D2, 0) && !('sent' in (await points(D2))[0]) && !!(await points(D2))[1].sent, '… and when every request of the round was sent'); await finish(s);
+  // … a failure half-way: the next time she opens them puts it right
+  await open(allSent, officeA); await s.page.evaluate(() => { window.__fake.failWrite = /settings\/prayerCards/; }); await call('cardReview');
+  const half = (await call('thanksLook')).ok === false && !(await officeDocs())[T(D2, 0)] && !!(await points(D2))[0].sent;
+  await s.page.evaluate(() => { window.__fake.failWrite = null; }); await call('cardReview');
+  check(half && (await call('thanksLook')).ok === true && !('sent' in (await points(D2))[0]), '… gone from the office while the church’s own record couldn’t be written: put right the next time'); await finish(s);
+  const asksAgain = async () => { await open(carryA, officeA, 'someone.else@example.com'); await s.page.evaluate(() => Object.keys(localStorage).filter(k => /cardthanks/.test(k)).forEach(k => localStorage.removeItem(k))); };
+  await asksAgain(); const oth = (await call('thanksStatus')).ok, c3 = (await officeCalls()).length; await call('thanksStatus');
+  check(oth.state === 'other-account' && oth.items.every(x => x.state === '') && (await officeCalls()).length === c3, '… where the answers stand says so, and it is not asked again and again'); await finish(s);
+
+  // Never a fourth
+  await open(church(d => { const h = d['settings/prayerCards']; h.sent.v = D3; h.sent.vs = [D1, D2, D3]; }));
+  const four = [[D3, 0], [D3, 1], [D2, 1], [D1, 1]].map(([day, i]) => ({ day, i, state: 'yes', thanks: '', share: true }));
+  e = await refused(four); check(e.code === 'review/share-full' && e.same, 'four ticks: refused, nothing is written');
+  check((await call('cardReviewSave', four.slice(0, 3))).ok.share.ticked === 3 && (await refused(four.slice(3))).code === 'review/share-full', 'three are kept, a fourth later is refused');
+  check((await call('cardReviewSave', [Object.assign({}, four[0], { share: false }), four[3]])).ok.share.ticked === 3, '… one for another is fine'); await finish(s);
+
+  // A hidden church
+  const hide = (d, st) => { st.prayerCard.discreet = true; const h = d['settings/prayerCards']; [D2, D3].forEach(x => { h.cards[x].discreet = true; }); h.sent.v = D3; h.sent.vs = [D1, D2, D3]; };
+  await open(church(hide)); r = (await call('cardReview')).ok;
+  check(r.share.hidden && r.share.names.includes('Christ Church Howick') && item(r, D2, 0).share.why === 'named' && item(r, D2, 1).share.may && item(r, D3, 0).share.may, 'a hidden church: not a request that went out with its name on an earlier card; others may be shared');
+  check((await refused([roof()])).why === 'named', '… ticking it is refused');
+  for (const t of ['Christ Church Howick has a roof', 'Rain at last in HOWICK']) { e = await refused([{ day: D2, i: 1, state: 'yes', thanks: t, share: true }]); check(e.code === 'review/share-words' && e.found.join() === 'name', 'a hidden church’s thank-you line can’t hold its name or town'); }
+  await finish(s);
+  // … that went hidden later on the day it sent its card with its name: what was sent that day is remembered (sent.vn)
+  s = await session(LINDA, seedDocs()); await bothOn(); await putOffice({});
+  await s.page.evaluate(c => Store.cardSave(c), cardOf(['A new roof', 'Rain'], back(0))); await s.settle(); await call('cardSend');
+  let sentRec = (await s.docsNow())['settings/prayerCards'].sent;
+  check(J(sentRec.vs) === J([back(0)]) && J(sentRec.vn) === J([back(0)]), 'sending the card writes down its day, and that its name was on it');
+  await s.page.evaluate(c => Store.cardSave(c), cardOf(['A new roof', 'Rain'], back(0), { discreet: true })); await s.settle(); await call('cardSend'); sentRec = (await s.docsNow())['settings/prayerCards'].sent;
+  check(J(sentRec.vs) === J([back(0)]) && J(sentRec.vn) === J([back(0)]) && (await s.docsNow())['settings/prayerCards'].cards[back(0)].discreet === true, '… also after it went hidden the same day and that day’s card says hidden');
+  await finish(s);
+
+  // Taken out of the circle: nothing can be ticked, and what was ticked is not sent
+  await open(church(d => { d['settings/prayerCards'].sent.out = true; d['settings/prayerCards'].cards[D2].review = { at: back(0), by: '', points: [{ state: 'yes', thanks: '', share: true }, { state: '', thanks: '', share: false }] }; }));
+  r = (await call('cardReview')).ok; const outSend = (await call('thanksSend')).ok;
+  check(item(r, D1, 1).share.why === 'out' && outSend.sent === 0 && J(outSend.held) === J([{ day: D2, i: 0, why: 'out' }]) && !(await sets()).length, 'a church out of the circle: no tick is offered, and a tick from before is held back'); await finish(s);
+
+  // The answers of other churches
+  const wk = await (async () => { s = await session(LINDA, seedDocs()); const w = await weekCards(); await finish(s); return w; })();
+  const ans = (n, weeksAgo, x) => Object.assign({ id: ('0'.repeat(11) + n).slice(-12), discreet: false, title: 'Hope Church', place: 'Nairobi, Kenya', region: 'East Africa', point: 'Rain ' + n, state: 'yes', thanks: 'It rained', week: plus(wk.mon, -91), from: plus(wk.mon, -7 * weeksAgo) }, x);
+  const turnOf = (list, tsig) => Object.assign({}, wk.turn, list ? { thanks: list, tsig } : {}), T1 = 'aaaaaaaaaaaa', T2 = 'bbbbbbbbbbbb';
+  await open(church(), office0({ ['turns/' + KEY]: turnOf([ans(1, 0), ans(2, 3, { discreet: true, title: '', place: '', region: 'East Asia' }), ans(3, 4), ans(4, 0, { id: PID })], T1) }));
+  r = await call('circleFetch'); let docs2 = await s.docsNow();
+  check(r.ok.state === 'copied' && (await officeCalls()).filter(c => /^get turns/.test(c)).length === 1 && docs2['settings/church'].thanksAt === T1 && docs2['settings/circleThanks'].tsig === T1 && docs2['settings/circleThanks'].items.length === 3 && docs2['settings/circle'].tOn === wk.day && !('thanks' in docs2['settings/circle']), 'the week’s one fetch brings the answers too, into a record of their own; one without a proper id is left out');
+  check(!('items' in docs2['settings/church']) && !('tsig' in docs2['settings/church']), '… never merged into the church’s settings');
+  const nowT = () => s.page.evaluate(() => Store.thanksNow()), waitT = () => s.page.waitForFunction(() => !!Store.thanksNow(), null, { timeout: 5000 }).catch(() => {});
+  await waitT(); let tn = await nowT();
+  check(tn.all.map(x => x.point).join() === 'Rain 1,Rain 2' && tn.home.map(x => x.point).join() === 'Rain 1' && tn.all[1].discreet && tn.all[1].title === '', 'Store.thanksNow: those of the last four Mondays, and for Home only this week’s; one that is older is not shown although it is in the copy');
+  await s.page.evaluate(() => Store.setSettings({ support: { plan: 'month', cardsOff: true } })); await s.settle(); tn = await nowT();
+  check(tn.all.length === 2 && !tn.home.length, '… nothing for Home at a church that turned the weekly card off');
+  const carryT = await s.docsNow(); await finish(s);
+  // A member's phone
+  const asked = () => s.page.evaluate(() => Object.assign({}, window.__fake.serverGets, window.__fake.gets || {}));
+  await open(carryT, {}, null, 'grace.ndlovu@example.com'); await waitT(); await s.page.waitForTimeout(4500);
+  check((await nowT()).all.length === 2 && !(await officeCalls()).length && await s.page.evaluate(() => window.__fake.office.made === 0) && (await call('thanksSend')).code === 'office/not-allowed' && (await call('thanksStatus')).ok.state === 'off', 'a member’s phone shows them from the church’s own copy, and never calls the office');
+  // It moves, and is then empty: never the old ones
+  await s.page.evaluate(([t, it]) => { const F = window.__fake; F.docs['settings/circleThanks'] = { items: [it], tsig: t, madeAt: 'x' }; F.docs['settings/church'] = Object.assign({}, F.docs['settings/church'], { thanksAt: t }); F.redeliver(); }, [T2, ans(5, 0)]);
+  await s.page.waitForFunction(() => { const x = Store.thanksNow(); return x && x.all[0] && x.all[0].point === 'Rain 5'; }, null, { timeout: 5000 }).catch(() => {});
+  check(((await nowT()) || { all: [] }).all.map(x => x.point).join() === 'Rain 5', '… when settings/church.thanksAt moves, it reads them again');
+  await s.page.evaluate(() => { const F = window.__fake; F.docs['settings/church'] = Object.assign({}, F.docs['settings/church'], { thanksAt: '' }); F.redeliver(); }); await s.settle();
+  check(await nowT() === null, '… and with none left, there is nothing at once'); await finish(s);
+  const none = JSON.parse(J(carryT)); none['settings/church'].thanksAt = '';
+  await open(none, {}, null, 'grace.ndlovu@example.com'); await nowT(); await s.settle();
+  check(await nowT() === null && !Object.keys(await asked()).includes('settings/circleThanks'), 'while there are none, a phone doesn’t read the record at all'); await finish(s);
+  // The next day: taken back everywhere. The church keeps nothing
+  const tomorrow = JSON.parse(J(carryT)); Object.assign(tomorrow['settings/circle'], { triedOn: '2020-01-01', tOn: '2020-01-01' });
+  await open(tomorrow, office0({ ['turns/' + KEY]: turnOf(null) })); r = await call('circleFetch'); docs2 = await s.docsNow();
+  check(r.ok.state === 'same' && docs2['settings/church'].thanksAt === '' && J(docs2['settings/circleThanks'].items) === '[]' && await nowT() === null, 'the office has none any more: the church’s copy is emptied, though the week’s card is the same'); await finish(s);
+  await open(tomorrow, office0({ ['turns/' + KEY]: turnOf([ans(1, 0), ans(2, 3), ans(3, 4)], T1) })); await call('circleFetch');
+  const same2 = await s.docsNow(); check(J(same2['settings/circleThanks']) === J(tomorrow['settings/circleThanks']) && same2['settings/church'].thanksAt === T1, 'nothing changed: nothing is written again'); await finish(s);
+  // An older copy of the app fetched today (it knows neither tOn nor the answers): it left them alone, and an up-to-date one asks once more
+  const older = JSON.parse(J(carryT)); older['settings/circle'].triedOn = '2020-01-01'; delete older['settings/circle'].tOn;
+  s = await session(LINDA, older); await live(); await putOffice(office0({ ['turns/' + KEY]: Object.assign(turnOf([ans(5, 0)], T2), { sig: 'cccccccccccc' }) }));
+  r = await call('circleFetch'); await s.page.evaluate(() => Store.setSettings({ churchName: 'Christ Church Howick' }, 'test')); await s.settle(); docs2 = await s.docsNow();
+  check(r.ok.state === 'copied' && docs2['settings/circle'].sig === 'cccccccccccc' && !('tOn' in docs2['settings/circle']) && J(docs2['settings/circleThanks']) === J(older['settings/circleThanks']) && docs2['settings/church'].thanksAt === T1, 'an older copy fetches the week’s card: the answers and their mark stay as they were, also when it saves the settings');
+  const officeO = await officeDocs(); await finish(s);
+  await open(docs2, officeO); r = await call('circleFetch'); let docs3 = await s.docsNow();
+  check((await officeCalls()).filter(c => /^get turns/.test(c)).length === 1 && docs3['settings/church'].thanksAt === T2 && docs3['settings/circle'].tOn === wk.day, 'an up-to-date Administrator’s app the same day still fetches the answers'); await finish(s);
+  await open(docs3, officeO); r = await call('circleFetch');
+  check(r.ok.state === 'done-today' && !(await officeCalls()).some(c => /turns/.test(c)), '… once'); await finish(s);
+  }
+
   // The demo: the history is kept apart from the church's settings there too (js/store.js careLocal – the check near line 4666)
   {
     const context = await ctx.browser.newContext({ serviceWorkers: 'block' }), page = await context.newPage();

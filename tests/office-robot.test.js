@@ -97,6 +97,27 @@ const apprDoc = (k, extra) => Object.assign({ cid: CIDS[k], card: pcard(k), phot
   ok(!JSON.stringify(less.turns).includes(CIDS.b) && !JSON.stringify(less.turns).includes('Hope'), '… nor does its card go out to anyone, although it was approved');
   const none = R.circlePlan(approved, cards, [], rounds, TODAY);
   ok(none && !Object.keys(none.turns).length && !none.count && !none.missing.length, 'nobody confirmed: nothing for anyone');
+
+  // An answer's id at a church: made with a secret only the robot has. SECRET here is made up; the real one comes from OFFICE_KEY
+  const id = R.itemId, SECRET = 'made-up-secret-for-the-tests', A0 = PIDS.a + '_2026-10-13_0', A1 = PIDS.a + '_2026-10-13_1', B0 = PIDS.b + '_2026-10-13_0';
+  const ids = [KEYS.a, KEYS.b, KEYS.c].reduce((l, k) => l.concat([A0, A1, B0].map(a => id(SECRET, k, a))), []);
+  ok(ids.every(x => /^[0-9a-f]{12}$/.test(x)) && new Set(ids).size === 9 && id(SECRET, KEYS.a, A0) === ids[0] && id('another-secret', KEYS.a, A0) !== ids[0], 'an answer’s id: another at every church and for every answer, the same each time, and another with another secret');
+  ok([undefined, null, ''].every(x => { try { id(x, KEYS.a, A0); return false; } catch (e) { return true; } }), 'without the secret no id is made at all');
+  const ansA = { id: A0, pid: PIDS.a, v: '2026-10-13', i: 0, state: 'yes', point: 'A new roof', thanks: '', on: '2026-10-13', wait: false, ok: true, why: '', sentAt: '2026-11-25T08:00:00Z', seen: '2026-11-25T08:00:00Z' };
+  const prayed = () => { const x = JSON.parse(JSON.stringify(rounds)); x[PIDS.b] = { seen: {}, log: { '2026-10-19': { c: CIDS.a, v: '2026-10-13', h: false } } }; return x; };
+  const given = (secret) => R.circlePlan(approved, cards, [], prayed(), TODAY, ALL, [JSON.parse(JSON.stringify(ansA))], {}, secret).turns[KEYS.b].thanks;
+  ok(given(SECRET).length === 1 && given(SECRET)[0].id === id(SECRET, KEYS.b, A0) && given('another-secret')[0].id === id('another-secret', KEYS.b, A0), 'the plan makes them with the secret it is given, and nothing else in it depends on it');
+}
+/** Every id that could be made from these values alone: joined in every order with the usual signs between, hashed as they are or with one of them as the key. */
+function guesses(vals) {
+  const orders = (l) => l.length < 2 ? [l] : l.reduce((o, x, n) => o.concat(orders(l.filter((_, m) => m !== n)).map(r => [x].concat(r))), []);
+  const some = vals.reduce((o, v) => o.concat(o.map(l => l.concat([v]))), [[]]).filter(l => l.length), texts = new Set(), out = new Set();
+  some.forEach(l => orders(l).forEach(o => ['_', '\n', '', '|', ':', '/', ' '].forEach(j => texts.add(o.join(j)))));
+  const sha = (t) => crypto.createHash('sha256').update(t);
+  const answer = vals.slice(1).join('_'); [vals[0] + '\n' + answer, answer + '\n' + vals[0]].forEach(t => texts.add(t));
+  const keys = vals.concat([answer]).reduce((l, v) => l.concat([v, sha(v).digest(), sha(v).digest('hex')]), ['']);
+  texts.forEach(t => { out.add(sha(t).digest('hex').slice(0, 12)); keys.forEach(k => out.add(crypto.createHmac('sha256', k).update(t).digest('hex').slice(0, 12))); });
+  return out;
 }
 
 // ---- stand-in Google servers: the token server checks the robot's signed note with the made-up key's public half ----
@@ -106,8 +127,13 @@ const DB = {}, calls = [];
 // Records Google refuses to write, delete or read, by path; its message repeats what was sent, as Google's may
 let FAIL = {}, ODD = false, onlyWrites = false;
 let grants = 0;
+const ROBOT_SECRET = crypto.createHash('sha256').update(JSON.parse(KEY).private_key).digest('hex');   // what the robot makes the ids of answers with
 const enc = (v) => require('../robot/robot.js').toValue(v);
-const docJSON = (p) => ({ name: 'projects/demo-office/databases/(default)/documents/' + p, fields: enc(DB[p]).mapValue.fields, updateTime: 'x' });
+const docJSON = (p) => ({ name: 'projects/demo-office/databases/(default)/documents/' + p, fields: enc(DB[p]).mapValue.fields, updateTime: timeOf(p) });
+// When a record was last changed, as Google says it: another time whenever its contents are other than when it was last asked for
+const TIMES = {}; let tick = 0;
+function timeOf(p) { const now = JSON.stringify(DB[p]); if (!TIMES[p] || TIMES[p].is !== now) TIMES[p] = { is: now, at: 't' + (++tick) }; return TIMES[p].at; }
+let beforeWrite = null;   // a test changes something between the robot's reading and its writing
 function reset() {
   Object.keys(DB).forEach(k => delete DB[k]); calls.length = 0; FAIL = {}; ODD = false;
   DB['churches/grace-church-ab12'] = church('Grace Church', '2026-05-10T09:00:00Z');
@@ -146,6 +172,21 @@ const srv = http.createServer((req, res) => {
     }
     if (FAIL[p] && !(onlyWrites && req.method === 'GET')) return send(FAIL[p].code || 400, { error: { code: FAIL[p].code || 400, message: 'Invalid value at ' + p + ': ' + body, status: FAIL[p].status || 'INVALID_ARGUMENT' } });
     if (req.method === 'GET') return DB[p] ? send(200, docJSON(p)) : send(404, { error: { message: 'NOT_FOUND' } });   // one record
+    if (req.method !== 'GET') {   // Google's conditions: the record is there, or is still the one that was read
+      if (beforeWrite) beforeWrite(p, req.method);
+      const since = u.searchParams.get('currentDocument.updateTime');
+      if (u.searchParams.get('currentDocument.exists') === 'true' && !DB[p]) return send(404, { error: { code: 404, message: 'No document to update: ' + p, status: 'NOT_FOUND' } });
+      if (since && (!DB[p] || timeOf(p) !== since)) return send(400, { error: { code: 400, message: 'the stored version does not match: ' + p, status: 'FAILED_PRECONDITION' } });
+    }
+    const mask = u.searchParams.getAll('updateMask.fieldPaths');
+    if (req.method === 'PATCH' && mask.length) {   // only these fields; the rest of the record stays
+      const from = require('../robot/robot.js').fromValue({ mapValue: { fields: JSON.parse(body).fields } }), rec = DB[p] = JSON.parse(JSON.stringify(DB[p] || {}));
+      mask.forEach(m => {
+        const parts = m.match(/`[^`]+`|[^.`]+/g); if (parts.some(x => !/^(`[^`]+`|[A-Za-z_]\w*)$/.test(x))) throw new Error('a field path Google refuses');
+        const ks = parts.map(x => x.replace(/`/g, '')), last = ks.pop(); let a = rec, b = from; ks.forEach(k => { a = a[k] = a[k] || {}; b = b[k]; }); a[last] = b[last];
+      });
+      return send(200, docJSON(p));
+    }
     if (req.method === 'PATCH') { const f = JSON.parse(body).fields, o = {}; Object.keys(f).forEach(k => { o[k] = require('../robot/robot.js').fromValue(f[k]); }); DB[p] = o; return send(200, docJSON(p)); }
     if (req.method === 'DELETE') { delete DB[p]; return send(200, {}); }
     send(404, {});
@@ -300,6 +341,142 @@ srv.listen(0, '127.0.0.1', async () => {
     reset(); seedCircle(); onlyWrites = true; FAIL = { ['rounds/' + PIDS.a]: {} };
     r = await runRobot(); tn = turnsNow(); onlyWrites = false;
     ok(r.err && !tn[KEYS.a] && Object.keys(tn).length === 4 && !DB['rounds/' + PIDS.a], 'its true record refused only when written: still no new record for that church');
+
+    console.log('Answers to prayer: with none, nothing is new');
+    reset(); seedCircle(); r = await runRobot();
+    const sigs = Object.fromEntries(Object.keys(turnsNow()).map(k => [k, turnsNow()[k].sig]));
+    ok(Object.values(turnsNow()).every(t => Object.keys(t).sort().join() === 'count,madeAt,need,sig,weeks') && Object.values(DB).every(d => !d.got), 'with no answers, a church’s record holds exactly what it always did');
+    ok(Object.keys(PIDS).every(k => { const x = DB['rounds/' + PIDS[k]], e = (x.log || {})['2026-11-30'], c = turnsNow()[KEYS[k]].weeks['2026-11-30'];
+      return Object.keys(x).sort().join() === 'from,last,log,seen,since' && JSON.stringify(Object.keys(x.log)) === '["2026-11-30"]' && e.c === c.id && e.v === '2026-11-20' && e.h === c.discreet; }), '… and its true record gains only this week’s entry: which card, of which date, hidden or not');
+    ok(/Answers to prayer: waiting: 0 · sent back: 0 · held back: 0 · going out: 0 · given this run: 0 · taken down: 0 · marked: 0 · deleted: 0/.test(r.stdout), 'the log says so, in counts');
+    // Midweek: a hidden church shows its name – this week's entry is put right without reading the record
+    reset(); seedCircle(); DB['rounds/' + PIDS.b] = { seen: { [CIDS.a]: '2026-11-23', [CIDS.c]: '2026-11-16' }, last: CIDS.a, since: '2026-11-16', from: '2026-11-09' }; await runRobot();   // Quiet Church's card is the one Hope Church has not seen
+    DB['cards/' + PIDS.d] = sentDoc('d', { v: '2026-12-02' }); DB['approved/' + PIDS.d] = apprDoc('d', { v: '2026-12-02' });
+    const hasD = Object.keys(PIDS).filter(k => turnsNow()[KEYS[k]].weeks['2026-11-30'].id === CIDS.d), was = JSON.parse(JSON.stringify(DB));
+    calls.length = 0; r = await runRobot({ TODAY: '2026-12-02' });
+    ok(!r.err && hasD.length && !calls.some(c => c.method === 'GET' && /\/rounds\//.test(c.path)) && Object.keys(PIDS).every(k => {
+      const x = DB['rounds/' + PIDS[k]], y = JSON.parse(JSON.stringify(was['rounds/' + PIDS[k]]));
+      if (hasD.includes(k)) Object.assign(y.log['2026-11-30'], { h: false, v2: '2026-12-02' });
+      return JSON.stringify(enc(x)) === JSON.stringify(enc(y)); }), 'a hidden church’s name goes out on a Wednesday: this week’s entry says so at every church that holds its card, nothing else in the record changes, and no record is read');
+    calls.length = 0; r = await runRobot({ TODAY: '2026-12-02' });
+    ok(!r.err && !calls.some(c => c.method !== 'GET' && c.path !== '/token'), '… once');
+
+    console.log('Answers to prayer: from the church, through the robot, to the churches that prayed');
+    // Four churches' cards, each shown by hand: a church's true record says it was given Grace's card with this request in October
+    const AT = '2026-11-25T08:00:00Z', tid = (k, v, i) => PIDS[k] + '_' + (v || '2026-10-13') + '_' + (i || 0), TID = tid('a');
+    const thank = (k, x) => Object.assign({ pid: PIDS[k], v: '2026-10-13', i: 0, state: 'yes', point: 'A new roof for the hall', thanks: 'It is on!', on: '2026-10-13', wait: false, ok: true, why: '', okAt: '2026-11-26T08:00:00Z', by: 'owner@example.org', sentAt: AT, seen: AT }, x || {});
+    const oct = (k, h) => ({ '2026-10-19': { c: CIDS[k], v: '2026-10-13', h: !!h } });
+    const seedThanks = (list) => { reset(); seedCircle(); ['b', 'c', 'd'].forEach(k => { DB['rounds/' + PIDS[k]] = { seen: { [CIDS.a]: '2026-10-19' }, last: CIDS.a, since: '2026-10-19', from: '2026-10-12', log: oct('a', k === 'd') }; }); Object.assign(DB, list || { ['thanks/' + TID]: thank('a') }); };
+    const holding = () => Object.keys(KEYS).filter(k => ((DB['turns/' + KEYS[k]] || {}).thanks || []).length).join('');
+    const got = () => Object.keys(PIDS).filter(k => ((DB['rounds/' + PIDS[k]] || {}).got || {})[TID]).join('');
+    const quiet = (t) => ![].concat(Object.values(PIDS), Object.values(NAMES), Object.values(CIDS), Object.values(KEYS), ['Rain for', 'Durban', 'roof', 'It is on', '2026-', 'Invalid value', 'stored version']).some(x => t.includes(x));
+    seedThanks(); calls.length = 0; r = await runRobot();
+    ok(!r.err && holding() === 'bcd' && !turnsNow()[KEYS.e].thanks && got() === 'bcd', 'on the first run of the week a checked answer goes to the churches that prayed for it, and to no other');
+    const th = DB['thanks/' + TID], itB = DB['turns/' + KEYS.b].thanks[0], itD = DB['turns/' + KEYS.d].thanks[0];
+    ok(th.went === '2026-11-30' && th.n === 3 && th.nm === true && JSON.stringify(Object.assign({}, th, { went: undefined, n: undefined, nm: undefined })) === JSON.stringify(thank('a')), 'then went, n and nm are written on the answer – and nothing else of it changes');
+    const wrote = calls.filter(c => c.method === 'PATCH').map(c => c.path.replace(/.*documents\//, '').split('/')[0]).filter(c => ['rounds', 'turns', 'thanks'].includes(c));
+    ok(wrote.lastIndexOf('rounds') < wrote.indexOf('turns') && wrote.lastIndexOf('turns') < wrote.indexOf('thanks'), 'in that order: the true records, what the churches fetch, and last the answer');
+    ok(itB.title === 'Grace Church' && itB.week === '2026-10-19' && itB.from === '2026-11-30' && itB.id === R.itemId(ROBOT_SECRET, KEYS.b, TID) && itD.id === crypto.createHmac('sha256', ROBOT_SECRET).update(KEYS.d + '\n' + TID).digest('hex').slice(0, 12) && itD.discreet && itD.title === '' && itD.place === '' && itD.id !== itB.id, 'with the church’s name where it was seen, in hidden form where it was not; another id at each church');
+    const tries = guesses([KEYS.d, PIDS.a, '2026-10-13', '0']);
+    ok(crypto.createHmac('sha256', KEYS.d).update(TID).digest('hex').slice(0, 12) !== itD.id && tries.size > 1000 && tries.has(crypto.createHmac('sha256', KEYS.d).update(TID).digest('hex').slice(0, 12)) && !tries.has(itD.id),
+      'a church that has its own key and guesses who sent it, the card’s day and the point can’t make the id, so it can’t test the guess');
+    ok(![r.stdout, JSON.stringify(DB)].some(t => [ROBOT_SECRET, crypto.createHash('sha256').update(JSON.parse(KEY).private_key).digest('base64'), 'PRIVATE KEY'].some(x => t.includes(x))), 'the robot’s secret is in no record and not in the log');
+    ok(Object.values(turnsNow()).filter(t => t.thanks).every(t => /^[0-9a-f]{12}$/.test(t.tsig)) && Object.keys(sigs).every(k => /^[0-9a-f]{12}$/.test(turnsNow()[k].sig)), 'tsig, a fingerprint of the answers, beside sig');
+    ok(![TID, PIDS.a, CIDS.a, '2026-10-13', '2026-11-25', '2026-11-26'].some(x => JSON.stringify(Object.values(turnsNow()).map(t => t.thanks || [])).includes(x)), 'no project id, circle id or date of the card, and not when it was sent or checked, in what a church is given');
+    ok(/given this run: 3 · taken down: 0 · marked: 1 · deleted: 0/.test(r.stdout) && quiet(r.stdout), 'the log says how many, and no name, id, key, prayer point or thank-you line');
+    const plainRun = turnsNow(); seedThanks({}); await runRobot();
+    ok(Object.keys(plainRun).every(k => turnsNow()[k].sig === plainRun[k].sig && turnsNow()[k].madeAt === plainRun[k].madeAt), 'sig and madeAt are the same with answers and without: an older copy of the app notices nothing');
+    seedThanks(); await runRobot(); calls.length = 0; r = await runRobot();
+    ok(!r.err && !calls.some(c => c.method !== 'GET' && c.path !== '/token') && !calls.some(c => /\/rounds\//.test(c.path)), 'a second run writes nothing and reads no true record');
+    // A new service-account key: here the same key written another way, so that it still signs in. The ids change with it
+    const newKey = JSON.stringify(Object.assign(JSON.parse(KEY), { private_key: privateKey.export({ type: 'pkcs1', format: 'pem' }) })), idWas = DB['turns/' + KEYS.b].thanks[0].id;
+    r = await runRobot({ OFFICE_KEY: newKey, TODAY: '2026-12-01' }); const between = holding();
+    r = await runRobot({ OFFICE_KEY: newKey, TODAY: '2026-12-07' });
+    ok(!r.err && between === '' && holding() === 'bcd' && DB['turns/' + KEYS.b].thanks.length === 1 && DB['turns/' + KEYS.b].thanks[0].id !== idWas && DB['turns/' + KEYS.b].thanks[0].from === '2026-11-30' && DB['thanks/' + TID].went === '2026-11-30' && DB['thanks/' + TID].n === 3,
+      'a new service-account key: the answers leave the churches’ records until the next Monday’s full run, which puts them back – once, under a new id, as given on their own Monday');
+
+    console.log('Answers to prayer: what does not go out');
+    seedThanks({ ['thanks/' + TID]: thank('a', { wait: true }), ['thanks/' + tid('a', '', 1)]: thank('a', { i: 1, ok: false, why: 'No names, please' }), ['thanks/' + tid('b')]: thank('b', { sentAt: '2026-11-27T08:00:00Z' }), ['thanks/' + tid('c')]: thank('c', { thanks: 'Phone 031 555 01 23' }) });
+    r = await runRobot();
+    ok(!r.err && holding() === '' && !Object.keys(DB).some(k => /^thanks\//.test(k) && DB[k].went) && /waiting: 1 · sent back: 1 · held back: 2/.test(r.stdout), 'one that waits, one sent back, one changed since it was checked, one with a phone number');
+    seedThanks({}); await runRobot(); DB['thanks/' + TID] = thank('a'); r = await runRobot({ TODAY: '2026-12-01' });
+    ok(!r.err && holding() === '' && !DB['thanks/' + TID].went, 'checked after the week’s first run: not on a later day of that week');
+    r = await runRobot({ TODAY: '2026-12-07' });
+    ok(!r.err && holding() === 'bcd' && DB['thanks/' + TID].went === '2026-12-07', '… but on the next Monday');
+    seedThanks(); FAIL = { ['rounds/' + PIDS.e]: { code: 503, status: 'UNAVAILABLE' } }; r = await runRobot();
+    ok(r.err && holding() === '' && !DB['thanks/' + TID].went, 'when one church’s true record can’t be read, no new answer goes out that day');
+    FAIL = {}; await runRobot({ TODAY: '2026-12-01' }); r = await runRobot({ TODAY: '2026-12-07' });
+    ok(!r.err && holding() === 'bcd', '… and the next full run gives it');
+
+    console.log('Answers to prayer: a run that stops half-way');
+    const weekLater = async (msg) => {
+      FAIL = {}; onlyWrites = false; r = await runRobot({ TODAY: '2026-12-01' }); const tue = holding(); await runRobot({ TODAY: '2026-12-07' });
+      ok(holding() === 'bcd' && ['b', 'c', 'd'].every(k => { const t = DB['turns/' + KEYS[k]].thanks; return t.length === 1; }) && DB['thanks/' + TID].n === 3, msg);
+      return tue;
+    };
+    onlyWrites = true; seedThanks(); FAIL = Object.fromEntries(Object.values(KEYS).map(k => ['turns/' + k, { code: 503, status: 'UNAVAILABLE' }])); r = await runRobot(); FAIL['thanks/' + TID] = {};
+    // … as if it had stopped there: nothing after the true records
+    delete DB['thanks/' + TID].went; delete DB['thanks/' + TID].n; delete DB['thanks/' + TID].nm;
+    ok(r.err && got() === 'bcd' && holding() === '', 'stopped after the true records: no church has it yet');
+    ok(await weekLater('… the next runs give every receiver the answer, once') === 'bcd' && DB['turns/' + KEYS.b].thanks[0].from === '2026-11-30', '… the very next day already, dated the Monday it was given');
+    seedThanks(); onlyWrites = true; FAIL = { ['thanks/' + TID]: { code: 503, status: 'UNAVAILABLE' } }; r = await runRobot();
+    ok(r.err && holding() === 'bcd' && !DB['thanks/' + TID].went, 'stopped before the answer was marked: the churches have it');
+    ok(await weekLater('… it stays, is marked by the next full run, and nobody is given it twice') === 'bcd' && DB['rounds/' + PIDS.b].got[TID].w === '2026-11-30' && DB['thanks/' + TID].went === '2026-12-07', '… its own Monday stays the one it was given');
+    seedThanks(); onlyWrites = true; FAIL = { ['rounds/' + PIDS.b]: {} }; r = await runRobot();
+    ok(r.err && holding() === 'cd' && !DB['thanks/' + TID].went, 'one church’s true record could not be written: that church has nothing yet, and the answer is not marked');
+    await weekLater('… it is given it at the next full run');
+    FAIL = {}; onlyWrites = false;
+    // The church takes the answer back, or sends it again, while the robot is at work
+    seedThanks(); beforeWrite = (p) => { if (/^turns\//.test(p)) delete DB['thanks/' + TID]; }; r = await runRobot(); beforeWrite = null;
+    ok(!r.err && !DB['thanks/' + TID] && /marked: 0/.test(r.stdout), 'taken back while the robot is at work: the robot does not make the record again');
+    seedThanks(); beforeWrite = (p) => { if (/^turns\//.test(p)) DB['thanks/' + TID] = { pid: PIDS.a, v: '2026-10-13', i: 0, state: 'yes', point: 'A new roof for the hall', thanks: 'Changed', on: '2026-10-13', wait: true, sentAt: '2026-11-30T07:00:00Z' }; };
+    r = await runRobot(); beforeWrite = null;
+    ok(!r.err && !('went' in DB['thanks/' + TID]) && DB['thanks/' + TID].wait === true, '… sent again meanwhile: the new record is left alone and waits');
+    r = await runRobot({ TODAY: '2026-12-01' });
+    ok(!r.err && holding() === '', '… and the old words are gone the next day');
+
+    console.log('Answers to prayer: taking down never waits, and reads no true record');
+    const down = async (name, change, left) => {
+      seedThanks(); await runRobot(); change(); calls.length = 0; r = await runRobot({ TODAY: '2026-12-01' });
+      ok(!r.err && holding() === (left || '') && Object.values(turnsNow()).every(t => t.thanks || !('tsig' in t)) && quiet(r.stdout), name);
+      return calls.filter(c => c.method === 'GET' && /\/rounds\//.test(c.path)).length;
+    };
+    ok(await down('an answer taken back is gone from every church’s record the next day', () => { delete DB['thanks/' + TID]; }) === 0, '… without reading one true record');
+    ok(await down('a church gone hidden, whose name was out with the answer', () => { DB['cards/' + PIDS.a] = sentDoc('a', { card: pcard('a', { discreet: true, title: '', place: '', where: null }), photo: '', wait: true }); }) === 0, '… the same');
+    await down('a church out of the circle', () => { DB['cards/' + PIDS.a] = sentDoc('a', { out: true, wait: true }); });
+    ok(!!DB['thanks/' + TID], '… its answer stays in the office, not shown');
+    await down('a church no longer confirmed', () => { DB['churches/' + PIDS.a].verified = false; });
+    ok(!!DB['thanks/' + TID], '… the same');
+    await down('a church whose card was removed', () => { ['cards', 'approved', 'cardChecks'].forEach(c => { delete DB[c + '/' + PIDS.a]; }); });
+    ok(!DB['thanks/' + TID] && /deleted: 1/.test(r.stdout), '… and its answers are deleted from the office');
+    await down('all answers deleted by hand in the console', () => { Object.keys(DB).filter(k => /^thanks\//.test(k)).forEach(k => { delete DB[k]; }); });
+    seedThanks(); await runRobot(); delete DB['thanks/' + TID];
+    const given = DB['turns/' + KEYS.b].weeks, whose = Object.keys(CIDS).find(k => CIDS[k] === given['2026-11-30'].id);   // the card Hope Church has this week is taken out: another must be picked, so its true record is needed
+    DB['cards/' + PIDS[whose]] = sentDoc(whose, { out: true, wait: true }); FAIL = { ['rounds/' + PIDS.b]: { code: 503, status: 'UNAVAILABLE' } }; r = await runRobot({ TODAY: '2026-12-01' });
+    ok(r.err && holding() === '' && JSON.stringify(enc(DB['turns/' + KEYS.b].weeks)) === JSON.stringify(enc(given)) && !('id' in DB['turns/' + KEYS.b]), 'also at a church whose true record can’t be read that day, so that it gets no new record');
+    FAIL = {};
+    // The last church leaves: no card is approved any more, and an answer is still there
+    reset(); DB['thanks/' + TID] = thank('a'); r = await runRobot();
+    ok(!r.err && !DB['thanks/' + TID], 'no approved card left at all: an answer whose church has no card is still deleted');
+
+    console.log('Answers to prayer: how long');
+    seedThanks(); await runRobot();
+    for (const d of ['2026-12-07', '2026-12-14', '2026-12-21']) await runRobot({ TODAY: d });
+    ok(holding() === 'bcd' && DB['turns/' + KEYS.b].thanks[0].from === '2026-11-30', 'for four Mondays it is in the record');
+    await runRobot({ TODAY: '2026-12-28' });
+    ok(holding() === '' && !!DB['thanks/' + TID], 'on the fifth it is not; the office still has it');
+    await runRobot({ TODAY: '2027-01-03' }); const still = !!DB['thanks/' + TID]; await runRobot({ TODAY: '2027-01-04' });
+    ok(still && !DB['thanks/' + TID], 'five weeks after it went out it is deleted');
+    // … but not when the church sends it again between the robot's reading and its delete
+    seedThanks(); await runRobot(); const anew = thank('a', { thanks: 'Changed', wait: true, sentAt: '2027-01-04T07:00:00Z' }); ['ok', 'why', 'okAt', 'by', 'seen'].forEach(k => { delete anew[k]; }); let asked = 0;
+    beforeWrite = (p, method) => { if (p === 'thanks/' + TID && method === 'DELETE') { asked++; DB[p] = JSON.parse(JSON.stringify(anew)); } }; r = await runRobot({ TODAY: '2027-01-04' }); beforeWrite = null;
+    ok(!r.err && asked === 1 && JSON.stringify(DB['thanks/' + TID]) === JSON.stringify(anew) && /deleted: 0/.test(r.stdout), 'about to be deleted, and sent again by the church at that very moment: the new record is left alone');
+    seedThanks({ ['thanks/' + TID]: thank('a', { wait: true }) }); await runRobot({ TODAY: '2027-06-12' }); const waits = !!DB['thanks/' + TID]; await runRobot({ TODAY: '2027-06-13' });
+    ok(waits && !DB['thanks/' + TID], 'one that never went out: 200 days after it was sent');
+    // Two churches, one of them out of the circle: the other has no card to be given, but what it was shown still counts
+    reset(); ['a', 'b'].forEach(k => { DB['cards/' + PIDS[k]] = sentDoc(k); DB['approved/' + PIDS[k]] = apprDoc(k); DB['churches/' + PIDS[k]] = church(NAMES[k], '2026-05-10T09:00:00Z'); });
+    DB['cards/' + PIDS.b] = sentDoc('b', { out: true }); DB['rounds/' + PIDS.b] = { seen: {}, log: oct('a') }; DB['thanks/' + TID] = thank('a'); r = await runRobot();
+    ok(!r.err && holding() === 'b', 'a circle of two, one of them out: it is still given the answer to what it prayed for');
 
     console.log('When something is wrong');
     r = await runRobot({ OFFICE_KEY: '' });

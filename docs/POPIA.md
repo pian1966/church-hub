@@ -40,7 +40,7 @@ read are `site/terms.html`. *Not legal advice.*
 - **Gender** (Female / Male / not recorded): ordinary personal information, kept with the private details (Administrators, Pastors, the person; Children's ministry for children). Read from Elvanto's Gender column.
 - **Date accepted as Church Partner** and **Partnership last updated**: private details, Administrators and Pastors (and the person).
 - **Volunteering** is kept as their serving (Rosters positions, with the services they serve at), so rostering uses it; Administrators and roster coordinators change it.
-- **Would like to receive** (Weekly Church Notices by email; prayer needs and missionary updates by WhatsApp or email; "Who is Jesus" on WhatsApp) is in the **consent register**, so it records when and how each choice was made and can be withdrawn (POPIA s11, s69 for electronic messages). A choice never ticked isn't recorded as a "no". Members change their own under **Change my choices**.
+- **Would like to receive** (Weekly Church Notices by email; prayer needs and missionary updates by WhatsApp or email; "Who is Jesus" on WhatsApp) is in the **consent register**, so it records when and how each choice was made and can be withdrawn (POPIA s11, s69 for electronic messages). A choice never ticked isn't recorded as a "no". Members change their own under **Change my choices**. Once email to groups is switched on there is one more choice: **Weekly Church Notices (in Church & Trellis)**, to get the weekly notices as a Message; only those who ticked it, and can sign in, get it.
 
 ## Home address, middle name and maiden name
 - **Home address** (street, line 2, town, postcode, province, country), **middle name** and **maiden name** (a woman's surname before she married; the box appears for women who are or were married): private details – Administrators and Pastors, and the person themself (Children's ministry for children). Purpose: pastoral visits and keeping records correct. Brought across from Elvanto's Home Address columns (provinces tidied, e.g. KZN → KwaZulu-Natal); a province or country on its own isn't kept as an address. Elvanto's mailing address isn't used.
@@ -126,7 +126,19 @@ Only the person, Administrators and Pastors can read it (database rules); openin
 number** asked for (to confirm they are 18 or older) never goes into the application: it is saved in `idNumbers` (Administrators
 only; the person may give their own once, never change one already kept). On **Accept** they become a Church Partner from the
 date approved, and their Contact details consent (being in the church directory, which they ticked on the form) is recorded.
-The application is included in "export everything held about a person" and deleted with the person. While it waits there is no
+The application is included in "export everything held about a person" and deleted with the person.
+
+**The draft** (while they fill it in). Purpose: the person can take their time. The answers are saved as they go, in the same record, marked
+`draft`; never the **ID number**, the declaration or the agreement to be in the directory, which are asked and kept only when it is sent. Only
+the person can change it, and only while it is a draft; they can delete it themselves (Me → ☰ → **Delete my draft**), and it is deleted with
+the person. **Administrators and Pastors see that it exists: the name and the date it was started. The answers are not shown to them until it
+is sent**, it can't be opened, and it is in no to-do, message or count of theirs. The screens do this, not the database: their role may read
+the whole list of applications, so a draft's answers do reach their devices with it, as those of a sent one do. Two places still give them:
+an "export everything held about a person" made for that person (their right to a copy), and an office device whose app has not updated itself
+yet, which lists a draft as "Not accepted for now" and can open it. A draft has no end date of its own; one left behind after the person sent
+an application or became a Church Partner is removed by their own app the next time they sign in.
+
+While it waits there is no
 **Withdraw** button: the person asks the church office, which stops it with **Not now**. The application and its answers then stay
 until the person taps **OK** on their Me page, or until their information is deleted; the church office has no button that deletes an
 application.
@@ -771,6 +783,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
 | Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" and the Council's list of certificates still to give too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders (also since when they led) | They are taken out, with their name; the group goes on | The group belongs to the others |
 | A household nobody else is or was in | Deleted | It carries their surname |
 | Rosters: places from today on; what they were to lead in a coming service's plan | Deleted; the plan's item stays, with nobody named. "I've practised it" goes from past places too | |
+| Songs: the key they sing a song in | Taken off every song | It is about nobody else |
 | Rosters: past places and service plans, who served together, who could have taken a place | Past places stay without the name; they come off every list of who could take someone's place, or be asked next | Other people's rosters and the church's figures |
 | Leave and leave adjustments; leave already sent to Elvanto | Stay without the name, with the dates, the kind and the reason as recorded | Employment records |
 | Library loans | Stay without the name and number | The item's history, and what is still out |
@@ -782,6 +795,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
 | Pastoral care about them | The entry, its timetable and small list record are deleted; a pastor's app removes the visits, notes and needs. **What a pastor holds for safeguarding stays** until a pastor releases it | Protecting others ("Pastoral care and visits") |
 | Visits they made to someone else | Stay without the name | The other person's care |
 | Archive documents that are about them or name them | Stay | The church's own records: decided by hand |
+| Emails to a group | Their address goes from every email that still waits, and from the list of who may be emailed. An email they sent themselves keeps their name, and one that could not reach them their record number, until it goes after 90 days | Who sent it; what the office must still put right ("Group email") |
 | The audit log | Stays | The record of who did what; it can't be edited |
 | The request itself | Stays without the name: the date, the kind, done | Proof that the church answered |
 | Someone else's record that points to them (a child's consent they gave, a spouse) and jobs in Settings (librarian, keeper…) | Stays without the name | It is about someone else; an Administrator chooses who has the job next |
@@ -827,7 +841,7 @@ Church & Trellis's privacy pages follow the church's country (Settings → Count
 This document describes POPIA; churches elsewhere should check the same points against their own law.
 
 ## Other POPIA points covered
-- **Direct marketing by email/SMS (s69):** only to people with consent for that channel; every message will include an opt-out (Phase 5).
+- **Direct marketing by email/SMS (s69):** only to people with consent for that channel. Every group email says who sent it and how to reach them, and ends with a link that stops the emails in one tap, without signing in ("Group email" below); reminders by SMS: "Roster reminders" below.
 - **Cross-border transfers (s72):** the church's data (Firestore) is stored in Johannesburg. **Sign-in accounts** (the email addresses of people given access, and their Google name) are kept by Firebase Authentication on Google's global servers – the privacy notice should say so. Any other overseas service (e.g. an SMS gateway) is also listed in the privacy notice.
 - **Recording consent for many people at once** (Advanced search → Change selected…, Administrators only): only for answers
   the church really has (e.g. a stack of connect cards). Each person gets their own consent record – the answer, today's date,
@@ -890,7 +904,8 @@ asked which of its own prayer points were answered. An answer is kept with the c
 prayer point "yes", "partly", "still praying" or left blank, a thank-you line of at most 160 characters, the day, and who answered. Purpose: giving
 thanks. It is about the church's prayer points, not a person; the page reminds people to pray for things, not people by name. **Who reads it:** the
 app gives it only to Administrators and Pastors with the "settings" tick, but, like all settings, the record itself could be read by anyone
-signed in to the church. Nothing is shared with other churches (`share` stays false). The reminder ("Answers to prayer") is worked out on the
+signed in to the church. Nothing is shared with other churches unless the church ticks it, which is not switched on yet ("Answers shared with the
+churches that prayed", below). The reminder ("Answers to prayer") is worked out on the
 phone of the one who wrote the card (else the Senior Pastor, else the Administrators), is never stored, and holds no prayer point and no name.
 The audit log says only that the church looked back. The phone keeps which round it looked at, when, whether it is done and the record number
 of who wrote the newest card – never a prayer point; never on a shared or public computer; wiped at sign-out with the other worked-out notes.
@@ -925,6 +940,36 @@ of who wrote the newest card – never a prayer point; never on a shared or publ
   well, the church writes to Church & Trellis; the owner deletes its `cards`, `approved` and `cardChecks` records. Copies in other
   churches' databases are replaced within the week.
 - **Who is responsible:** Church & Trellis's owner for what is in the office; each church for its own history.
+
+**Answers shared with the churches that prayed** (Dec 2026, built but switched off – `Coffee.THANKS_LIVE`, which also needs `Coffee.CIRCLE_LIVE`;
+`docs/architecture/handover/prayer-cards-thanks-design.md`)
+- **What is shared:** for an answer the church ticks – the prayer request as it stood on the card, whether it was answered or partly
+  answered, a thank-you line of at most 160 characters, and the days of the cards the request was on (those stay in the office). With the
+  church's name and town only for churches that had already seen them with that request; never for a hidden church. No photo, no map spot.
+  Nothing about a person: the screen says not to name anyone or to share one person's health or troubles in a way that shows who they are,
+  phone numbers, email addresses, links and @names are refused, and the owner reads every answer before it goes out.
+- **Purpose:** giving thanks together with those who prayed. **Basis:** the church's own choice, answer by answer – someone who may change
+  the card ticks it after seeing exactly what goes, and the church's registered account taps Send.
+- **Where and how long:** in the office, `thanks/` – while it waits and for five weeks after it went out (200 days at most if it never went
+  out), then deleted by the robot. In the robot's own record, `rounds/`: which card each church was shown each week (a circle id, the card's
+  date, hidden or not) for 80 weeks, and which answers it was given for 30 weeks – ids and dates, no words. In the receiving churches'
+  databases, `settings/circleThanks`: shown for four weeks, replaced by each new copy, never kept. In the church's own history: the answer, that it
+  was shared, when, by whom it was sent and with how many churches – for ever, like the history itself; which of its cards went to the office,
+  and which of those with its name (days only).
+- **On the device** of the one who sends: where each answer stood when the office was asked that day (a fingerprint, never a word of it, and not
+  the owner's reason) – never on a shared or public computer; wiped at sign-out with the other worked-out notes.
+- **Access:** only the Google account that registered the church sends an answer or takes it back; only Church & Trellis's owner checks it, and
+  he sees which church sent it. A receiving church gets answers only for requests it was given to pray for, inside its own weekly record
+  (fetched by its 32-character key), and no id of the sending church. Like all settings, its copy can be read by everyone signed in to that
+  church, which is meant. Members' phones never talk to the office. The robot's public log shows counts only, and the church's own audit log says
+  only that answers were shared or taken back.
+- **Taking it back:** untick the answer – it is gone from the office at once (on the registered account's device) and from other churches
+  within a day or so. Going hidden, taking the card out of the circle or having it removed takes the church's answers down at the robot's
+  next run, without waiting for anyone.
+- **Who is responsible:** Church & Trellis's owner for what is in the office; each church for its own history.
+- Health and other news about a person is special personal information. The rule "nobody who can be worked out" is what keeps an answer
+  from being that. *Not legal advice – one more question for the lawyer who reads the terms page (RISKS.md R8).*
+
 - South Africa's POPIA also protects information about organisations, so a church's card counts as information about the church.
   That is covered by the church's own consent and the removal route above. *Not legal advice – worth one question to the lawyer who
   reads the terms page (`docs/architecture/RISKS.md` R8).*
@@ -946,6 +991,56 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   a service. So nothing private belongs in a note; the box says so where it is typed, and so does Help.
 - **The notes in Messages** about a plan (that it is ready, what changed, "Have you practised …?") are worked out on the phone of the person who serves, from the
   roster and the service it already holds (`Notes.order`). Nothing is written, and nobody else hears that a reader was asked. They never repeat a note on an item.
+- **The key a singer sings a song in** (`songs/{page}`, a song's `keys`: a record number and a key such as "A"; `js/songs.js`). The only personal information in the song
+  library. Purpose: the right key is offered when that person leads the song. Written by Administrators, Pastors, Roster coordinators and the service planners. The
+  database lets everyone signed in read the songs; the screens (Service plan → Songs) show them only to the planners and to whoever holds a position in a department the church
+  marks as music (Set up → Music departments), who see each singer’s name beside their key where their device may show that name. Kept until someone takes it off
+  or the person is deleted (then it goes from every song: `Store.songKeysWithout`). No earlier versions are kept. **Export their data** on a person’s
+  page lists each song that holds a key for them, by title and key. A device that opened the songs keeps them in its own copy of the
+  database for use without a connection, and that copy goes at sign-out; on a shared or public computer nothing is kept.
+- **The slides** (`robot/service-slides.js`, only when the church sets it up): the titles, song words and Bible references of a plan that was sent go into a Google Slides file in the
+  church's own Google account, whose sharing the church decides. Never a note, who leads, or an item for the team; a name only if someone typed it into an item's title. The robot's public log holds counts only.
+
+## Group email (Dec 2026; `js/mailout.js`, `js/store.js` "email to a group", `robot/mail-out.js`, `firestore.rules` mailOut, mailRoll and consents)
+Email from the church to a group of its people. (The records, rules and pages are in place; nothing is sent until email is switched on in the app.)
+
+- **Purpose and basis.** Keeping in touch with people who asked for it. The basis is each person's own consent (s11(1)(a), s69): **Email**, or for the weekly
+  notices the choice "Weekly Church Notices (via Email)". It is checked again for every send, never once and for all.
+- **The weekly notices.** An email to those who chose "Weekly Church Notices (via Email)", with a stop link of its own that stops the weekly notices only; a Message to those who chose them in the app. The last 8 are kept in the church's settings (`settings.notices`) and shown under Library → Archives to everyone who signs in: they hold the church's own words only, so no personal information is to be typed into them that everyone may not read.
+- **Follow up a message.** The sender of a group message may email it to those who have not opened it: worked out on their phone from the message's own "read by" list, and sent only to those who agreed to Email.
+- **Who may send.** Administrators and Pastors to any group; Roster coordinators only to people who serve: everyone who serves, one department, one position or one team.
+- **What a Roster coordinator's app is told, so that it can work out who gets the email.** "Administrators' and Pastors' apps keep one list (`mailRoll/all`) of the
+  people who may be emailed: adults who agreed to Email, have not died or left, and have a working address. For each it holds the number of their line in the consent
+  register, that line's stop key, and their email address. It says nothing about anyone who is not on it, and never why. Roster coordinators' apps read it; they
+  already hold every person's name and email address. Members, Children's ministry and the robot cannot read it. It is made only at a church where someone has Roster
+  coordinator access without being an Administrator or a Pastor. Just before sending, a Roster coordinator's app also opens the Email line of each person it is about to
+  email, one at a time, to see that it has not been withdrawn; the database never gives it the list of lines, and no line for any other purpose." (The lawful ground is
+  the same consent, used by someone who acts for the church and under its authority, s20; kept to the least that does the job, s10.)
+- **What the database holds for a Roster coordinator's email.** Every address in it must be on that list, so it cannot reach anyone under 18, anyone who has not agreed, or
+  anyone outside the church. It does not hold that each person serves: that is their app's work. It is noticed in other ways: the church office's address gets a copy of every such
+  email before it goes, every Administrator and Pastor has it on their Sent list for 90 days, and it is in the audit log.
+- **Never to anyone under 18.** An Administrator or a Pastor may choose to write to their parents or guardians instead: those who may give consent for the child, and who agreed to
+  email themselves.
+- **The link that stops the emails.** Every email ends with one; an email that cannot carry it is not sent. The link holds the number of one line of the consent register and a random
+  key: no name and no address. The key is kept on that line, on the list above, and in a send while it waits. Who can read a key: Administrators and Pastors; a
+  Roster coordinator's app, for people on the list; the robot, while a send waits. A key can do one thing: withdraw that one agreement, once. It gives nothing to read, changes nothing
+  else and can never give consent; to get the emails again the person signs in, or tells the church office. The withdrawal is kept in the register with its date and the
+  note that it was by the link in an email (`stopKey`), and is in the audit log as "by the link in an email" once an Administrator's or a Pastor's app has seen it (`stopSeen`).
+- **When a withdrawal counts.** At once, for everything worked out afterwards. People whose consent is withdrawn, who died, left, were deleted or merged are also taken out of
+  emails that still wait, as soon as an Administrator's or a Pastor's app knows. An email already on its way may still arrive within two days, and the email says so.
+- **The stop page** keeps no record of who opened it.
+- **Who handles the addresses on the way.** The church's own Google account (Gmail), and GitHub, where the robot runs. Addresses are under a send only while it waits: each list of 25 is
+  deleted as it is sent, and the lists and the attachment of a send that is stopped are deleted (one that a Roster coordinator stopped: at the church office's next visit to the Email page). One exception: an email that Gmail would not accept is set aside, and its lists are
+  kept so that the church office can send it again to the people who were left – until it is sent again, or for 30 days (removed the next time an Administrator or a
+  Pastor opens the Email page; `MAIL_AWAY_KEEP` in `js/store.js`). People who withdraw, die, leave or are deleted meanwhile are taken out of those lists too. Its attachment is
+  deleted at that first visit. The rest of a send (its subject, text, group and numbers, and the record numbers of people it could not reach) is kept 90 days. The robot's public log shows counts only.
+- **Asked in any other way.** A request to stop that comes by a reply, or by a word to the office, is honoured the same day it is read: untick Email on the person's page.
+- **An address that came back.** An Administrator or a Pastor may mark it on the person's page (**Email came back**): the address that failed is kept with the person's
+  private details (`emailBounced`), so that no more is sent to it and the office is reminded to ask for a working one (s16: information kept correct). It counts only
+  while it is still their address, is read by whoever reads those details, is in the audit log, and goes when the person's record does.
+- **An Archive record sent as an attachment.** Only an Administrator or a Pastor can copy one they may already open; for a restricted record the copy is in the audit log.
+- When a church's last Roster coordinator loses that access, the list is deleted by the app that takes it away.
+- Not kept: versions of a send (Version history), or anything of it on a device after signing out.
 
 ## Rostering: drafts, decline reasons and leaders (0.138.2; `firestore.rules` "rosters", `js/roster.js`, `docs/ROSTERING-PLAN.md`)
 - **Drafts** (`assignments.state`, `rosterPeriods`): a roster being worked on is hidden from volunteers until it is published – by the database rules,
@@ -1084,6 +1179,8 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   - *The month's SMS count* (`smsUse/{month}`): a number, nothing about a person.
   - *When someone was asked* (`assignments.askedAt`): the time a turn was published to them, so the "you haven't answered" reminder (7 days before the
     service) goes only to someone who was asked before then.
+    Someone put on a published roster and not told yet carries a time that never comes, until the database has their message; it also decides who is asked when a
+    roster is published again.
 - **Who sees what.**
   - *The person*: their own choices, their own copy, and the notes of reminders sent to them.
   - *Administrators, Pastors and Roster coordinators*: everyone's choices (they see People already), to record an agreement someone gave them and to keep the

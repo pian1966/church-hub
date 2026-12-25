@@ -38,6 +38,9 @@
   /** What Pastors can do: Administrators always; Pastors with the tick on their access-list entry. */
   function may(c, x) { return is(c, ['admin']) || (is(c, ['pastor']) && c.can.indexOf(x) >= 0); }
   function rosterer(c) { return is(c, ['admin', 'rosters']) || may(c, 'rosters'); }
+  /** A send of someone on this sign-in who is of the church office (firestore.rules mailOut hers), and what the robot may note on a send. */
+  function mailHers(c, d) { return rosterer(c) && !!d && isMe(c, d.by); }
+  var MAIL_ROBOT = ['sent', 'fail', 'days', 'status', 'cur', '_at'];
   /* Drafts and team leaders (firestore.rules, "rosters": the same names there) */
   function rosterSwitch(x) { return (docs['rosterConfig/main'] || {})[x] === true; }
   function draftsOn() { return rosterSwitch('draftsOn'); }
@@ -221,7 +224,7 @@
         : ['draft', 'ready'].indexOf(periodState(d.periodId)) >= 0 && d.state === 'draft' && d.status === 'pending');
   }
   function okLeaderTurn(c, d) {
-    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'createdAt', 'updatedAt'])
+    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'practised', 'createdAt', 'updatedAt'])
       && (d.lineupId === undefined || (typeof d.lineupId === 'string' && d.lineupId.length <= 40))
       && isMe(c, d.updatedBy) && (d.askedAt === undefined || Number.isInteger(d.askedAt))
       && typeof d.personId === 'string' && !!d.personId && ['pending', 'accepted', 'declined'].indexOf(d.status) >= 0 && (d.reason === undefined || (typeof d.reason === 'string' && d.reason.length <= 300));
@@ -372,10 +375,10 @@
   /* The Library's reviews (firestore.rules bookReviews: the same names) */
   function isMap(v) { return !!v && typeof v === 'object' && !Array.isArray(v) && !v.__serverTs; }
   function seesNames(c) { var on = (docs['settings/church'] || {}).attendeeCan; return !attendee(c) || (Array.isArray(on) ? on : ['names', 'write']).indexOf('names') >= 0; }
-  /** firestore.rules okStars: one item's score, the item named in `last` (personId~bookId), exactly s and c, two whole numbers. */
+  /** firestore.rules okStars: one item's score, the item named in `last` (personId~bookId), exactly s and c, two whole numbers; `last` at most 100 characters. */
   function okStars(b, a) {
     var bid = typeof a.last === 'string' ? a.last.split('~')[1] : undefined, x = bid !== undefined && isMap(a.b) ? a.b[bid] : null;
-    return isMap(x) && onlyChanges((b || {}).b || {}, a.b, [bid]) && Object.keys(x).length === 2 && Number.isInteger(x.s) && Number.isInteger(x.c);
+    return isMap(x) && onlyChanges((b || {}).b || {}, a.b, [bid]) && Object.keys(x).length === 2 && Number.isInteger(x.s) && Number.isInteger(x.c) && a.last.length <= 100;
   }
   function okWriter(pid, name) {
     var p = docs['people/' + pid], first = p.preferredName ? p.preferredName : (p.firstName || '');   // a missing person fails
@@ -1043,11 +1046,16 @@
         return ok && (may(c, 'idnumbers') || (op === 'create' && mine(c, id)));   // applying to become a Church Partner: their own, once
       } },
     families: { read: function (c) { return is(c, STAFF); }, write: function (c) { return is(c, ['admin', 'pastor']); } },
-    consents: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (!!d && mine(c, d.personId)) || (is(c, ['kids']) && !!d && KIDS_CONSENTS.indexOf(d.purpose) >= 0); },
+    // A Roster coordinator opens one Email line whose number they know (the look before sending), never a list of them; whoever holds a line's own
+    // key marks it withdrawn, once, signed in or not (the link at the end of a group email)
+    consents: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (!!d && mine(c, d.personId)) || (is(c, ['kids']) && !!d && KIDS_CONSENTS.indexOf(d.purpose) >= 0) || (rosterer(c) && !!d && d.purpose === 'Email'); },
+      list: function (c, f) { return is(c, ['admin', 'pastor']) || pcAsks(f, 'personId', '==', function (v) { return mine(c, v); }) || (is(c, ['kids']) && pcAsks(f, 'purpose', '==', function (v) { return KIDS_CONSENTS.indexOf(v) >= 0; })); },
       write: function (c, op, id, b, a) {
         if (op === 'delete') return may(c, 'people');
         if (is(c, ['admin', 'pastor'])) return true;
-        return op === 'create' ? mine(c, a.personId) && a.method === 'Changed in the app' : mine(c, b.personId) && onlyChanges(b, a, ['withdrawnAt', 'updatedAt']);
+        if (op === 'create') return mine(c, a.personId) && a.method === 'Changed in the app';
+        return (mine(c, b.personId) && onlyChanges(b, a, ['withdrawnAt', 'updatedAt'])) || (typeof b.k === 'string' && a.stopKey === b.k && b.k.length > 20 && (b.withdrawnAt === undefined || b.withdrawnAt === '')
+          && onlyChanges(b, a, ['withdrawnAt', 'stopKey']) && /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(a.withdrawnAt));
       } },
     services: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a) {
@@ -1224,7 +1232,7 @@
       write: function (c, op, id, b, a) {
         if (is(c, ['admin', 'pastor'])) return true;
         if (op === 'delete') return mine(c, b.personId);
-        return op === 'create' && mine(c, a.personId) && a.status === 'waiting'
+        return mine(c, a.personId) && (op === 'create' || (mine(c, b.personId) && b.status === 'draft')) && ['draft', 'waiting'].indexOf(a.status) >= 0   // their own, only while it is a draft
           && onlyKeys(a, ['personId', 'spouse', 'anniversary', 'children', 'since', 'faith', 'story', 'otherChurch', 'otherWhich', 'classOk', 'study', 'questions', 'serve', 'declaration', 'loyalty', 'birthDate', 'directory', 'status', 'createdAt', 'updatedAt']);
       } },
     blockouts: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },
@@ -1393,6 +1401,25 @@
       } },
     msgGroups: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && !!d && meIn(c, (d.memberIds || []))); },
       write: function (c) { return is(c, ['admin', 'pastor']); } },
+    // Email to a group (firestore.rules mailOut, mailRoll; js/mailout.js)
+    mailOut: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || c.robot || mailHers(c, d); },
+      list: function (c, f) { return is(c, ['admin', 'pastor']) || c.robot || (rosterer(c) && pcAsks(f, 'by', '==', function (v) { return isMe(c, v); })); },
+      write: function (c, op, id, b, a) {
+        if (is(c, ['admin', 'pastor'])) return true;
+        if (op === 'delete') return c.robot;
+        if (op === 'create') return id === 'day' ? c.robot : mailHers(c, a) && a.rc === true && a.status === 'asked';
+        return (c.robot && onlyChanges(b, a, MAIL_ROBOT)) || (mailHers(c, b) && onlyChanges(b, a, ['status', '_at']) && ['waiting', 'stopped'].indexOf(a.status) >= 0);
+      } },
+    'mailOut/to': { read: function (c) { return is(c, ['admin', 'pastor']) || c.robot; },
+      write: function (c, op, n, b, a, id) {
+        if (is(c, ['admin', 'pastor'])) return true;
+        if (op === 'delete') return c.robot;
+        if (op === 'update') return c.robot && onlyChanges(b, a, MAIL_ROBOT);
+        var e = docs['mailRoll/all'].e; return mailHers(c, docs['mailOut/' + id]) && Array.isArray(a.e) && a.e.every(function (x) { return e.indexOf(x) >= 0; });   // no such list: refused
+      } },
+    'mailOut/file': { read: function (c) { return is(c, ['admin', 'pastor']) || c.robot; },
+      write: function (c, op, n, b, a) { return is(c, ['admin', 'pastor']) || (op === 'delete' ? c.robot : op === 'create' ? rosterer(c) : c.robot && onlyChanges(b, a, MAIL_ROBOT)); } },
+    mailRoll: { read: function (c) { return rosterer(c) || is(c, ['admin', 'pastor']); }, write: function (c) { return is(c, ['admin', 'pastor']); } },
     words: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (may(c, 'words') || checks(c, id)) && (op === 'delete' || (onlyKeys(a, ['words', 'updatedAt', 'createdAt', 'by']) && !!a.words && typeof a.words === 'object' && !Array.isArray(a.words))); } },
     wordIdeas: { read: function (c, id, d) { return may(c, 'words') || (!!d && (mine(c, d.personId) || checks(c, d.lang))); },
@@ -1488,6 +1515,13 @@
         return op !== 'delete' && librarian(c) && /^p[0-9]{4}$/.test(id) && onlyKeys(a, ['v', 'b', 'off', '_at']) && a.v === 1
           && isMap(a.b) && Object.keys(a.b).length <= 250 && (a.off === undefined || typeof a.off === 'boolean') && !!a._at && a._at.__serverTs === true;
       } },
+    // The songs on a few pages (firestore.rules songs): everyone signed in and the robot read; Administrators, Pastors, Roster coordinators and
+    // the service planners keep them; nobody deletes a page
+    songs: { read: function (c) { return is(c, ANY) || c.robot; },
+      write: function (c, op, id, b, a) {
+        return op !== 'delete' && (is(c, ['admin', 'pastor', 'rosters']) || (is(c, ANY) && meIn(c, ((docs['settings/church'] || {}).keepers || {}).order)))
+          && /^p[0-9]{4}$/.test(id) && onlyKeys(a, ['v', 's', '_at']) && isMap(a.s) && Object.keys(a.s).length <= 60 && !!a._at && a._at.__serverTs === true;
+      } },
     libraryPolicy: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (librarian(c) || keeper(c)) && (op === 'delete' || (id === 'policy' && onlyKeys(a, ['text', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },
     // The Library's reviews and scores (firestore.rules bookReviews, libraryStats): who may post, change, hide, show, delete and read a
@@ -1571,7 +1605,7 @@
   // F.olderRules: the database still has the rules from before drafts (a new app arrives before its rules do)
   function canRead(path, data) {
     var s = path.split('/');
-    if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes'].indexOf(s[0]) >= 0) return false;
+    if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes', 'songs'].indexOf(s[0]) >= 0) return false;
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').read(ctx(), s[5], data, s[1], s[3]);
@@ -1742,7 +1776,8 @@
         if (refused) return rej(refused);
         F.writes.push(ops.map(function (o) { return (o.data ? '' : 'delete ') + o.path; }));   // each write (a batch, a transaction) as the records it touched
         if (F.afterApply) F.afterApply(ops);   // a test may change the database behind the app's back (e.g. a page that doesn't read back right)
-        res();
+        // a test: the write reached the database, but its answer didn't come back (F.loseAnswer(ops): true for that write)
+        if (F.loseAnswer && F.loseAnswer(ops)) rej(Object.assign(new Error('The connection went'), { code: 'unavailable' })); else res();
         listeners.forEach(function (l) { if (!l.off && !l.dead) deliver(l); });
       }, 0);
     });
@@ -1843,7 +1878,7 @@
   authFn.Auth = { Persistence: { LOCAL: 'local', SESSION: 'session', NONE: 'none' } };
 
   /* ---------- Church & Trellis's office (js/office.js): a second, named app with its own records and its own Google sign-in ----------
-   * A copy of the parts of office/firestore.rules that the app uses (churches, cards, cardChecks, turns), in JavaScript; the real rules
+   * A copy of the parts of office/firestore.rules that the app uses (churches, cards, cardChecks, turns, thanks), in JavaScript; the real rules
    * are tested by tests/office-rules.test.mjs. Every call is counted in F.office.calls, so a test can see a member's phone never calls it.
    * Like Google's own, a sign-in to the office is kept on the device and is still there after the page is loaded again – unless it was only
    * for this browser tab (persistence 'session').
@@ -1868,8 +1903,16 @@
       && (d.photo === '' || d.photo.indexOf('data:image/') === 0) && (!d.card.discreet || d.photo === '') && /^\d{4}-\d{2}-\d{2}$/.test(d.v)
       && /^[A-Za-z0-9_-]{32}$/.test(d.key) && typeof d.out === 'boolean' && d.wait === true && oStamp(d.sentAt);
   }
+  /** An answer to prayer the church shares: always the whole record, waiting to be checked (office/firestore.rules okThanks). */
+  function oThanks(id, d) {
+    var keys = ['pid', 'v', 'i', 'state', 'point', 'thanks', 'on', 'wait', 'sentAt'], day = '\\d{4}-\\d{2}-\\d{2}';
+    return onlyKeys(d, keys) && keys.every(function (k) { return k in d; }) && new RegExp('^' + day + '$').test(d.v) && (d.i === 0 || d.i === 1) && id === d.pid + '_' + d.v + '_' + d.i
+      && (d.state === 'yes' || d.state === 'part') && typeof d.point === 'string' && d.point.length >= 1 && d.point.length <= 160 && typeof d.thanks === 'string' && d.thanks.length <= 160
+      && typeof d.on === 'string' && new RegExp('^' + day + '(,' + day + '){0,11}$').test(d.on) && d.wait === true && oStamp(d.sentAt);
+  }
   function oCan(op, p, d, was) {
     var b = p.split('/'), c = b[0], id = b[1];
+    if (c === 'thanks') return op === 'set' ? oMine(d.pid) && oThanks(id, d) && !!O.docs['cards/' + d.pid] : oMine(id.split('_')[0]);   // get and delete: the church's own, there or not
     if (c === 'turns') return op === 'get';
     if (c === 'churches') {
       if (op === 'get') return oGoogle() && (!was || was.ownerEmail === O.user.email);
@@ -1903,6 +1946,12 @@
     var after = Object.assign(JSON.parse(JSON.stringify(O.docs[p])), d);
     if (!oCan('set', p, after, O.docs[p])) return oRefuse('update ' + p);
     oSave(p, after); return Promise.resolve();
+  };
+  ODoc.prototype.delete = function () {
+    var p = this.path; O.calls.push('delete ' + p);
+    if (O.down || (O.failSet && O.failSet.test(p))) return oDown();
+    if (p.indexOf('thanks/') !== 0 || !oCan('delete', p, null, O.docs[p])) return oRefuse('delete ' + p);
+    delete O.docs[p]; return Promise.resolve();
   };
   var officeFs = { doc: function (p) { return new ODoc(p); } };
   function oUser() { return O.user ? { email: O.user.email, emailVerified: O.user.emailVerified !== false, providerData: [{ providerId: O.user.provider || 'google.com' }] } : null; }

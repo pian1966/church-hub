@@ -377,7 +377,13 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
 - **Apply** (Me → Become a Church Partner, `#/people/apply`): adults who aren't Church Partners (nor have died). The church's
   form: about you (details from their record; ID number → `idNumbers`, given once by themselves), spouse, anniversary, children,
   since when; faith (yes/no and how they came to faith); other church; membership class, Bible study, questions, serving; the
-  declaration and Contact details (directory). Saved in `partnerApps` as `waiting`. A waiting
+  declaration and Contact details (directory). Saved in `partnerApps`: as `draft` while they fill it in (`saveDraft` in
+  `js/people/apply.js`: when a box or the page is left, one save every 4 seconds at most; nothing offline, but what was typed stays on the page
+  and is saved when back online; only ever for the person who typed it, also on a shared sign-in; never the ID number or the ticks), and as
+  `waiting` once sent. The person may change it only while it is a draft (`firestore.rules` partnerApps `own()`). `createdAt` is the day a
+  draft was started, and **from sending on the day it was sent**, so everything that counts days counts from there. `PeopleParts.myDraft()`
+  is their draft (Me, and a line under To do; People is then switched on for that line on Home for an attendee who may not open it, without a
+  menu entry). The office's list shows a draft as one line (`draftLine`), never its answers. A waiting
   application offers no Withdraw: the person asks the church office, which answers it with **Not now**.
 - **Review** (People → Partnership applications, `#/people/applications/<id>`, and a Home to-do): Administrators and Pastors.
   **Accept** (date approved, approved by, note) → category Church Partner, `partnerSince`, Contact details consent
@@ -898,6 +904,52 @@ The design is `docs/PASTORAL-VISITS-PLAN.md`; the handovers are `docs/architectu
   `js/store.js`), so an attendee never asks for what they may not read. "View as" → Attendee shows it.
 - Not yet: phone notifications when the app is closed, email/SMS fallback, a care group talking together (see ROADMAP Phase 5).
 
+## Group email (`js/mailout.js`, `js/store.js` "email to a group", `robot/mail-out.js`; POPIA "Group email")
+Who gets an email, who is left out and what the robot does next is only ever `MailOut`'s answer. The Store works from its own lists, never from what a screen passes; the
+rules hold what matters most; the robot sends. The page that uses it comes next (`js/people/mail.js`). Records:
+
+| Record | Holds | Who |
+|---|---|---|
+| `mailOut/{id}` | One send: `kind` ('group', 'weekly'), `subject`, `text`, `lang` (the sender's language, for the last lines and the stop page), `group` { kind, id, name }, `by`, `byName`, `rc` (true on a Roster coordinator's, on no other), `n` (people who get it), `of` (people in the group), `file` { name, type, size in its own bytes, parts } or null, `status`, `why`, `createdAt` (ISO, UTC), the robot's `sent` (emails), `fail`, `days`, `cur`, and the office's `tidied`, `fileGone` | Made by an app; Administrators and Pastors all; a Roster coordinator their own |
+| `mailOut/{id}/to/{n}` | 25 people at most, `MailOut.listDoc`: { list, e } | Administrators, Pastors, the robot. A Roster coordinator only makes one, with addresses that are in `mailRoll/all` |
+| `mailOut/{id}/file/{n}` | { data }: base64 cut as `Archive.split` does | The same |
+| `mailOut/day` | { days: { date: emails } } | Made and kept by the robot; never shown as a send, never tidied away |
+| `mailRoll/all` | `MailOut.roll`: { k: { person: 'line.key' }, e: [addresses], at, by } | Kept by Administrators' and Pastors' apps; read by Roster coordinators' |
+| `consents/{id}` | gains `k` (its stop key), `stopKey` (set by the stop page), `stopSeen` | |
+
+**Screens** (`js/people/mail.js`, `css/mail.css`; `#/people/mail` and `#/people/mail/sent`): shown only while `Store.mailQueue` exists – the menu entry on People, the button in
+Advanced search, **Email came back** on a person's page (`details/{id}.emailBounced`), the To do lines and the page itself. They work out nothing about who gets an email: that is
+`Store.mailWho`, and they save only through `mailQueue`, `mailOwn` and `mailStop`. `H.busy` does not give back what the work gives: the file's own `busy` does.
+
+**Status**: `asked` (the app is still putting it together; the robot leaves it) → `waiting` → `sending` → `done`; or `stopped`. The Store writes the send, then the file, then the lists,
+then `waiting` – in a transaction, and only if it still is `asked`. `cur` is '' in a new send and never written by an app again.
+
+**A list is changed only where it still is** (`Live.mail.change`, a transaction): the robot deletes a list as it sends it, and one that came back would be sent twice.
+
+**Keys** are given in a transaction that reads the line first (`Live.mail.keys`): never written over, because an email with the old one may have gone, and never by saving the whole line, which
+could undo a withdrawal that has just arrived.
+
+**`mailRoll/all`** is kept a few seconds after people, details or consents change, only while the database itself has confirmed all three lists (`Live.mailSure`), and only at a church where
+someone has Roster coordinator access (when the last one's access goes, the list is deleted). At most 400 keys at one opening.
+
+**Taking people out** (`mailDrop`): a person who died, left, was merged or deleted goes out of every email that waits, and out of the lists kept of one that was set aside (`'!away'`). Someone who withdrew goes out
+of the entries that rest on that line (the entry's key names it): withdrawing the weekly notices leaves them in an email that rests on Email.
+
+**The person's current answer** is their latest line that isn't withdrawn, as on their page; but a line no newer than one they stopped by the link never counts (`mailData`): two records that were
+merged can leave someone with two.
+
+**Reads** (records charged; a church of 500, 350 of whom agreed):
+
+| When | Reads |
+|---|---|
+| Every opening by an Administrator or a Pastor, at a church with a Roster coordinator | 1 (`mailRoll/all`); none elsewhere |
+| The first days there, once | about 2,100 with four office phones: one for each new key (350, 400 at most at one opening), and each office phone downloads those 350 lines again as they changed (each member's phone its own) |
+| The Email page opens | one for each send of the last 90 days (at least 1); a Roster coordinator only their own, and 1 for the list |
+| An Administrator or a Pastor sends | 1, and one for each person who had no key yet |
+| A Roster coordinator sends to 60 | 62: the list, one line for each person, and 1 |
+| Someone dies, leaves or withdraws | 2 when nothing waits (1 with the Email page open), however many people; otherwise also the sends, their lists, and each list that changes |
+| Stopping a send; tidying one that is finished | 1 and its lists |
+
 ## Leadership (Leadership page; `js/leaders.js`, `js/mod-leaders.js`)
 Off until switched on (Settings → Apps; `optIn`). A leadership group is one `leaderBodies` document (like a care group):
 `memberIds` + `names`, and for each member a seat – `role` (Chair, Secretary…), `title` (Churchwarden, Elder…),
@@ -1222,6 +1274,13 @@ administration: it makes sure every church is prayed for.
   `Coffee.reviewDue` says what is asked, `Store.cardReview` / `cardReviewSave` read and keep the answers with the card they belong to
   (`settings/prayerCards.cards[day].review`), `Store.cardReviewAsked` says who is asked. The history isn't on any phone, so `Store.reviewLook` reads it:
   one read a day at most, only on phones of people who may change the card, none once the round is done.
+- *Sharing an answer with the churches that prayed for it* (Dec 2026, step `prayer-cards-thanks-data`; the data only, no screens yet; off until
+  `Coffee.THANKS_LIVE` and `Coffee.CIRCLE_LIVE` are both true). The tick is `review.points[i].share`; the registered account's `Store.thanksSend` puts it in the
+  office as `thanks/{projectId}_{card day}_{i}`; the owner checks it; on the first run of a week the office robot gives it to the churches whose
+  weekly record (`rounds/{projectId}.log`: which card, of which date, hidden or not) shows they were given that request (`office/circle-rules.js` `thanks`), inside
+  `turns/{key}.thanks`; an Administrator's daily `Store.circleFetch` copies it to `settings/circleThanks` (stamp: `settings/church.thanksAt`), and every phone reads
+  that with `Store.thanksNow`. Four Mondays, then gone. Taking down never waits for a Monday. No rule of the churches' own changed.
+  Design: `docs/architecture/handover/prayer-cards-thanks-design.md`; what the screens may call: `prayer-cards-thanks-screens-sonnet.md`.
 - "We've prayed for them" is kept on the phone for the week (`pref prayedFor` = the week's Monday).
 
 Until the office exists the circle is the demo's made-up churches (`SampleChurches` in `js/sample.js`); live churches keep

@@ -125,6 +125,9 @@ ok(A.PARTS.find(p => p.id === 'order').optIn && ['admin', 'pastor', 'rosters', '
     'service planners: nobody until the church chooses');
   ok(A.allows('order.plan', w('partner', 'm')) && !A.allows('order.plan', w('partner', 's')) && !A.allows('order.plan', w('attendee', 'm')) && !A.allows('order.plan', w('partner', '')), '…then the people it chose, never an attendee');
   ok(A.teamAllows('rosters.dates', { kind: 'partner', ids: ['m'], extra: ['s'] }, []) === false && A.PARTS.find(p => p.id === 'order').settings.includes('keepers.order'), 'a service planner still can’t set service dates');
+  // Songs (js/songs.js): Administrators, Pastors and Roster coordinators keep them, and the service planners
+  ok(['admin', 'pastor', 'rosters'].every(k => A.allows('order.songs', who(k, 'z'))) && ['kids', 'partner', 'attendee'].every(k => !A.allows('order.songs', who(k, 'z'))) && A.allows('order.songs', w('partner', 'm')) && !A.allows('order.songs', w('attendee', 'm'))
+    && !A.allows('order.songs', w('partner', 's')), 'songs: Administrators, Pastors, Roster coordinators and the service planners');
   // The database and its copy: a planner changes these two boxes only (never orderOk, which sends the plan)
   const rules = fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8'), fake = fs.readFileSync(path.join(__dirname, 'fake-firebase.js'), 'utf8');
   ok(/get\('keepers', \{\}\)\.get\('order', \[\]\)\) && onlyChanges\(\['order', 'orderLog', 'updatedAt'\]\)/.test(rules) && /keepers \|\| \{\}\)\.order\) && onlyChanges\(b, a, \['order', 'orderLog', 'updatedAt', '_at'\]\)/.test(fake), 'firestore.rules and its copy: what a service planner may change');

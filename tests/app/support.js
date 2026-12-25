@@ -185,10 +185,11 @@ module.exports = async function (ctx) {
   check(await q(1).locator('[data-v="part"]').getAttribute('aria-pressed') === 'true', 'the choices work from the keyboard');
   await pick(1, 'still');
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll('.sp-choice')].every(e => e.getBoundingClientRect().right <= window.innerWidth && e.scrollWidth <= e.clientWidth + 1)), 'it fits a phone at 390px');
-  await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen'); await s.settle();
+  await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen-panel'); await s.settle();
   const hist = (await s.docsNow())['settings/prayerCards'].cards;
   check(JSON.stringify(hist['2027-03-05'].review.points.map(p => [p.state, p.thanks])) === '[["yes","It rained all week"],["still",""]]' && hist['2027-01-10'].review.points[0].state === '', 'Done saves what was chosen, and the blank one as blank');
-  check(/Thanks be to God/.test(await s.page.textContent('.sp-amen')), 'something answered: the thank-you gives thanks');
+  check(/Thanks be to God/.test(await s.page.textContent('.sp-amen-panel')), 'something answered: the thank-you gives thanks');
+  check(await s.page.evaluate(() => window.innerWidth === 390 && document.documentElement.scrollWidth <= 390 && [...document.querySelectorAll('.sp-amen-panel, .sp-amen-panel *')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= 390; })), '… the thank-you fits a phone, with nothing to scroll sideways');
   check(!(await s.page.locator('.sp-review').count()) && !/Answers to prayer/.test(await home()) && !(await notes()), 'the Home card and the note are gone');
   await s.go('support/card'); await s.settle(); await s.page.click('#sp-past > summary'); await s.settle(); await s.page.waitForSelector('.sp-old');
   const first = await s.page.textContent('.sp-old >> nth=0');
@@ -196,8 +197,8 @@ module.exports = async function (ctx) {
   // Back again in the same round: the answers are there to change; with nothing answered the thank-you is just as kind
   await s.go('support/answers'); await s.page.waitForSelector('.sp-q');
   check(await q(0).locator('textarea').inputValue() === 'It rained all week', 'opened again, the answers are there');
-  await pick(0, 'still'); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen'); await s.settle();
-  check(/Thank you for praying/.test(await s.page.textContent('.sp-amen')) && (await s.docsNow())['settings/prayerCards'].cards['2027-03-05'].review.points[0].thanks === '', 'nothing answered: a kind thank-you, and the old thank-you line goes');
+  await pick(0, 'still'); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen-panel'); await s.settle();
+  check(/Thank you for praying/.test(await s.page.textContent('.sp-amen-panel')) && (await s.docsNow())['settings/prayerCards'].cards['2027-03-05'].review.points[0].thanks === '', 'nothing answered: a kind thank-you, and the old thank-you line goes');
   await s.page.click('[data-act="support:ansagain"]');
   check(await q(0).locator('[data-v="still"]').getAttribute('aria-pressed') === 'true', 'Change an answer goes back to them');
   await finish(s);
@@ -1002,7 +1003,7 @@ module.exports = async function (ctx) {
   // … by somebody else: told whom to ask
   const thandiDocs = d => { const c = JSON.parse(J(d)); c['settings/church'].pastorCan = ['settings']; c['roles/' + THANDI].can = ['settings']; return c; };
   await open(thandiDocs(sentA), Object.assign({}, sentOfficeA), null, THANDI); await gotoAnswers();
-  await s.page.uncheck(tick(D2, 0)); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen'); await s.settle();
+  await s.page.uncheck(tick(D2, 0)); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen-panel'); await s.settle();
   check(await has(/Ask Linda [A-Za-z ]+ to open Answers to prayer: it is taken back when they do\./) && !!(await officeDocs())[T(D2, 0)], 'unticked by somebody else: “Ask {name} …: it is taken back when they do”');
   await s.page.click('[data-act="support:ansagain"]'); await choose(D1, 1, 'yes'); await s.page.check(tick(D1, 1)); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-send');
   check(await has(/Ask Linda [A-Za-z ]+ to open Answers to prayer and tap Send/) && !(await s.page.$('[data-act="support:thankssend"]')), '… and after a tick of their own: “Ask {name} to open Answers to prayer and tap Send”');
@@ -1059,6 +1060,11 @@ module.exports = async function (ctx) {
     await page.route(u => !u.href.startsWith('http://127.0.0.1'), x => x.abort());
     await page.goto(ctx.BASE + '?demo'); await page.selectOption('#si-any', 'p01'); await page.click('[data-act="hub:signinany"]'); await page.waitForSelector('.app');
     check(!(await page.$('.sp-answered')), 'the demo, sharing off: no answers on Home');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => { location.hash = '#/support/pray'; }); await page.click('[data-act="support:prayed"]'); await page.waitForSelector('p.sp-amen');
+    check(await page.$eval('p.sp-amen', e => { const c = getComputedStyle(e), ok = document.createElement('i'); ok.style.color = 'var(--ok)'; e.after(ok); const green = getComputedStyle(ok).color; ok.remove();
+      return c.color === green && c.paddingTop === '0px' && c.paddingLeft === '0px' && c.borderTopWidth === '0px' && c.backgroundImage === 'none' && document.documentElement.scrollWidth <= 390; }),
+      '“Amen – thank you for praying” is a small green line with no box around it');
     await page.evaluate(() => { Coffee.CIRCLE_LIVE = true; Coffee.THANKS_LIVE = true; location.hash = '#/support/pray'; }); await page.waitForSelector('.sp-answered');
     const two = await page.textContent('.sp-answered');
     check(await page.locator('.sp-answered .sp-answer').count() === 2 && /Hope Chapel gives thanks/.test(two) && /A church in East Asia gives thanks/.test(two), 'the demo, switched on: two made-up answers, one from a hidden church');

@@ -930,11 +930,12 @@ await t('messages: people mark what they opened as read, and change nothing else
   await can(db.pastor.doc('messages/ms1').delete());
 });
 await t('messages of a deleted person: an Administrator takes the sender’s name off, and changes nothing else', async () => {
-  const GONE = KEEP('Deleted person'), msg = (o) => Object.assign({ kind: 'people', groupId: '', audience: '', title: 'From Zazi Test-Person, and again Zazi Test-Person', body: 'Zazi Test-Person will bring the cake', fromId: 'pdel', fromName: 'Zazi Test-Person',
+  const GONE = KEEP('Deleted person'), msg = (o) => Object.assign({ kind: 'people', groupId: '', audience: '', title: 'From Zazi Test-Person, and again Zazi Test-Person', body: 'Zazi Test-Person will bring the cake', fromId: 'pdel', fromName: KEEP('Zazi Test-Person'),
     to: ['p14', 'p15'], deliveredBy: [], readBy: ['p15'], createdAt: 'x', updatedAt: 'x' }, o);
   const off = 'From Deleted person, and again Deleted person', bare = { fromName: GONE, title: off };
   await seedMore({ 'people/pdel': { firstName: 'Deleted', lastName: 'person', active: false, category: 'Deleted' }, 'people/pleft': { firstName: 'Zazi', lastName: 'Test-Person', active: false, category: 'Church Partner' },
     'messages/gone1': msg(), 'messages/gone2': msg({ title: 'Sunday' }), 'messages/gone3': msg(), 'messages/here1': msg({ fromId: 'pleft' }), 'messages/none1': msg({ fromId: 'pnobody' }), 'messages/mine1': msg({ fromId: 'p01', fromName: 'A p01', title: '' }) });
+  await can(read(db.admin, 'messages/gone1').then(s => { if (s.data().fromName !== 'Zazi Test-Person') throw new Error('the made-up message was saved under another name: ' + s.data().fromName); }));   // the name in the title is the sender's (KEEP), or this proves nothing
   // Nobody but an Administrator: not a Pastor, not a member it went to, not a stranger
   for (const who of ['pastor', 'rosters', 'kids', 'member', 'attendee']) await cannot(db[who].doc('messages/gone1').update(bare));
   await cannot(stranger.doc('messages/gone1').update(bare));

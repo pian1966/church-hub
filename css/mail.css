@@ -1,0 +1,21 @@
+/* Church & Trellis – Email a group and Email volunteers (js/people/mail.js) */
+#em-page .panel { margin-bottom: 14px; }
+/* group names and reasons can be long, above all in other languages: they wrap, never push the page sideways */
+#em-page .pchip { border-style: solid; white-space: normal; max-width: 100%; text-align: left; }
+#em-page .pchips + .pchips { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.em-count { margin: 14px 0 0; }
+.em-names { list-style: none; margin: 8px 0 0; padding: 0; max-height: 260px; overflow: auto; }
+.em-names li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 4px 0; overflow-wrap: anywhere; }
+#em-page textarea, #em-page input:not([type=file]) { width: 100%; }
+#em-page input[type=file] { max-width: 100%; }
+.em-file { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.em-pick { display: flex; flex-direction: column; gap: 8px; }
+/* buttons whose words can be long */
+#em-page .btn, .em-pick .btn, .btn[data-act="people:advmail"] { white-space: normal; max-width: 100%; height: auto; }
+.em-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.em-head h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.em-meta { margin: 4px 0 0; overflow-wrap: anywhere; }
+.em-card p { overflow-wrap: anywhere; }
+.em-preview { overflow-wrap: anywhere; }
+.em-last { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.em-last hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }

@@ -51,3 +51,5 @@ Under **Answers shared with the churches that prayed**, replace "built but switc
 ## Also worth knowing
 
 - Members can't open **Churches to pray for** (it sits under Subscription), so their Home has **Show the other {n}** instead of **See all**.
+- `docs/ARCHITECTURE.md`, under "Sharing an answer with the churches that prayed for it", still says "the data only, no screens yet": the screens step
+  left that file alone because another open pull request (742) was changing it. Put it right after 742 is merged.

@@ -164,10 +164,12 @@ module.exports = async function (ctx) {
   check((await s.page.$$eval('#pf-fam option', o => o.map(x => x.value)))[1] === '__new', '“+ New household…” is at the top of the list');
   await s.page.click('[data-act="hub:close"]');
   // Departments and positions, then volunteering
-  await s.go('rosters/teams'); await s.page.click('[data-act="rosters:setupdepts"]'); await s.settle(); docs = await s.docsNow();
+  // The full set of 8 departments and 30 positions, as the Elvanto import adds it (the button adds the short set: tests/app/rostering.js)
+  await s.page.evaluate(() => { const add = Serving.missing(Store.list('teams'), Store.list('positions')); add.teams.forEach(t => Store.put('teams', t)); add.positions.forEach(p => Store.put('positions', p)); });
+  await s.go('rosters/teams'); await s.settle(); docs = await s.docsNow();
   const posDocs = Object.keys(docs).filter(k => k.startsWith('positions/pos-'));
   check(docs['teams/dept-operational'] && docs['teams/dept-music'] && docs['teams/dept-creche'] && posDocs.length === 30 && docs['positions/pos-verger'] && docs['positions/pos-collection'] && docs['positions/pos-ushers'] && docs['positions/pos-recorded'] && docs['teams/dept-memorial'] && JSON.stringify(docs['positions/pos-creche'].times) === '["08:00"]' && docs['positions/pos-host'].times.length === 0,
-    'Rosters → Departments adds the church’s 8 departments and 30 positions, with Verger, Ushers, Collection Servers and Recorded Music (Creche Duty only at 8:00): ' + posDocs.length);
+    'The full starter set adds the church’s 8 departments and 30 positions, with Verger, Ushers, Collection Servers and Recorded Music (Creche Duty only at 8:00): ' + posDocs.length);
   await s.page.click('.pos-name[data-p="pos-sound"]');
   await s.page.click('#modal [data-act="rosters:needed"][data-p="pos-sound"]:not([data-s])[data-d="1"]'); await s.settle(); docs = await s.docsNow();
   check(docs['positions/pos-sound'].needed === 2 && /2 needed at each service/.test(await s.page.textContent('#modal')), 'Position settings: + makes it 2 on the Sound Desk');
@@ -180,7 +182,7 @@ module.exports = async function (ctx) {
   check(docs['positions/pos-sound'].needed === 1 && !docs['positions/pos-sound'].neededBy, '… − at the 10am goes back to the usual number and the special number is dropped');
   await s.page.click('#modal [data-act="rosters:posdone"]');
   check(docs['positions/pos-tea'].teamId === 'hosp' && !docs['teams/dept-hospitality'], 'an existing team with the same name (Hospitality) is used, not doubled');
-  check(!(await s.page.$('[data-act="rosters:setupdepts"]')) && await s.page.$$eval('.pos-row', rs => { const r = rs.find(x => x.querySelector('[data-p="pos-creche"]')); return !!r && [...r.querySelectorAll('.svc-chip')].map(c => c.textContent).join() === '8am'; }), 'once added, the offer goes, and 8am-only positions show only the 8am chip');
+  check(!(await s.page.$('[data-act="rosters:setupdepts"]')) && await s.page.$$eval('.pos-row', rs => { const r = rs.find(x => x.querySelector('[data-p="pos-creche"]')); return !!r && [...r.querySelectorAll('.svc-chip')].map(c => c.textContent).join() === '8am'; }), 'once added, no offer to add departments, and 8am-only positions show only the 8am chip');
   check(docs['teams/dept-operational'].name === 'Service Leading', 'the department for preaching, hosting, reading and prayer is called Service Leading');
   // The order of departments, and joining a second music department to the first
   let order = await s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));

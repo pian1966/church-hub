@@ -167,6 +167,8 @@ jobs:
         run: node tests/chordpro.test.js
       - name: Songs (the song library, the CCLI report, the set list, the slides, importing)
         run: node tests/songs.test.js
+      - name: The slides robot (which service, when a file is made again, what its public log says)
+        run: node tests/service-slides.test.js
       - name: Events (signing up, reminders 3 days and 1 day before), the email robot, and names from a photo of a sheet
         run: node tests/events.test.js && node tests/event-mail.test.js && node tests/name-list.test.js
       - name: Roster reminders (what is due when), the reminder robot and the pastoral care reminder robot

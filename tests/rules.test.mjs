@@ -484,6 +484,7 @@ await t('serving groups: members see and change only groups they are in', async 
 });
 await t('away dates: members add their own only', async () => {
   await can(db.member.doc('blockouts/b14').set({ personId: 'p14', from: '2027-02-01', to: '2027-02-01' }));
+  await can(db.member.doc('blockouts/b14').set({ personId: 'p14', from: '2027-01-17', to: '2027-01-17', every: 'month', nth: 3, weekday: 0, slot: '08:00', until: '2028-01-01' }));   // days away that repeat, or one service only: the rules look at who writes
   await cannot(db.member.doc('blockouts/b16').set({ personId: 'p15', from: '2027-02-01', to: '2027-02-01' }));
   await cannot(read(db.member, 'blockouts/b15'));
 });

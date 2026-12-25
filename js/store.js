@@ -182,6 +182,7 @@ var Store = (function () {
     if (c === 'groups' && obj && obj.kind !== 'lineup') { if (obj.kind === 'apart' || (obj.id && held('apart', obj.id))) return putApart(obj); togetherReady(obj); }
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
     if (c === 'archive' && !isAdmin() && (obj.access === 'church' || (obj.id && (get('archive', obj.id) || {}).access === 'church'))) { tell('Only Administrators can share a record with the whole church or change one that is.'); return obj; }
+    if (c === 'blockouts' && !awayReady(obj)) { tell('That didn’t work – please try again'); return obj; }
     var brandNew = !obj.id; if (brandNew) obj.id = (c === 'skills' && skillId(obj)) || uid(c.slice(0, 2));
     if (c === 'lifeGroups') obj.type = 'life';
     c = real(c);
@@ -651,11 +652,26 @@ var Store = (function () {
     // Someone who has left or died still on a roster: never a copy (Remind.copyFor gives none, so syncRemindCopy only ever deletes theirs)
     return Object.keys(who).filter(function (pid) { return myIds().indexOf(pid) < 0 && syncRemindCopy(pid); }).length;
   }
-  /** Their dates away, as dates only (never a reason), kept with their choices so the robot doesn't remind them while away. */
-  function syncAwayDates(pid) {
+  /** A day away about to be saved, made right where it stands (RosterCore.awayTidy: a pattern's from and to become its first time); false
+   *  when it makes no sense. A plain one is left exactly as it is. */
+  function awayReady(b) {
+    var t = RosterCore.awayTidy(b); if (!t || t === b) return !!t;
+    Object.keys(b).forEach(function (k) { if (!(k in t)) delete b[k]; }); Object.assign(b, t); return true;
+  }
+  /**
+   * Their dates away, as dates only (never a reason), kept with their choices so the robot doesn't remind them while away: whole days only
+   * (one service only is left out), with days that repeat worked out for the next 16 weeks – each time whole, so the list changes only when
+   * another time comes into those weeks. At most 40 stretches fit (Remind.AWAY_MAX, firestore.rules okPrefs): with more, the nearest 40.
+   * renew: the person's own app was opened (remindTick): only for someone with a day that repeats or a day for one service (an older copy
+   * of the app saves neither right here), and only when a time is missing or wrong – times that are over may stay until then, so nobody's app writes just because a day went by.
+   */
+  var AWAY_WEEKS = 16;
+  function syncAwayDates(pid, renew) {
     if (!user || previewRole || !pid || offline() || !(myIds().indexOf(pid) >= 0 || remindOffice())) return false;
-    var was = get('remindPrefs', pid) || {}, want = Remind.awayDates(all('blockouts').filter(function (b) { return b.personId === pid; }), RosterCore.churchDay(Date.now()));
-    if (Remind.sameAway(was.away || [], want) || (!was.id && !want.length)) return false;
+    var mine = all('blockouts').filter(function (b) { return b.personId === pid; }), today = RosterCore.churchDay(Date.now());
+    if (renew && !mine.some(function (b) { return b.slot || RosterCore.awayRepeats(b); })) return false;
+    var was = get('remindPrefs', pid) || {}, want = Remind.awayDates(RosterCore.awayWhole(mine, today, RosterCore.addDays(today, AWAY_WEEKS * 7)), today);
+    if (Remind.sameAway(renew ? Remind.awayDates(Remind.awayRanges(was.away), today) : was.away || [], want) || (!was.id && !want.length)) return false;
     localUpsert('remindPrefs', Object.assign({ id: pid }, copy(was), { away: want }));
     if (LIVE) Live.remindPrefs(pid, { away: want });
     save();
@@ -845,7 +861,7 @@ var Store = (function () {
     return Remind.dayText(label, items, I ? I.t : null);
   }
   /**
-   * Called by the app every so often (js/mod-rosters.js): this person's own copy for the robot, and – the roster team's app – the
+   * Called by the app every so often (js/mod-rosters.js): this person's own copy for the robot, their days away that repeat, and – the roster team's app – the
    * copies of everyone serving soon. lang: the language the app is in (for the robot's emails). Their own reminders and a leader's
    * "still to answer" are no longer written (one shape for notes, step 2a): this phone works them out from the scheduled positions it
    * holds and shows them in Messages (workedOut, js/notes.js). Returns how many messages it wrote: none. Nothing while reminders are
@@ -853,6 +869,7 @@ var Store = (function () {
    */
   function remindTick(lang) {
     if (!user || previewRole || offline() || (LIVE && Live.quotaView()) || !reminders().remindOn) return 0;
+    syncAwayDates(user.id, true);   // days away that repeat: the next 16 weeks
     syncRemindCopy(user.id, lang === undefined ? undefined : String(lang || '').slice(0, 10));
     syncRemindCopies();
     return 0;
@@ -1465,7 +1482,7 @@ var Store = (function () {
     var g = get('groups', lineupId), sv = get('services', serviceId); if (!g || g.kind !== 'lineup' || !sv) return refuse('That didn’t work – please try again');
     if (!rosterOffice() && !(mayLineups(g.teamId) && RosterCore.canLeaderEdit(get('teams', g.teamId), rosterConfig(), get('rosterPeriods', RosterCore.monthOf(sv.date)))))
       return refuse('Only the church office or this department’s leaders can change its roster.');
-    var d = data || { people: all('people'), positions: all('positions'), skills: all('skills'), services: all('services'), assignments: all('assignments'), groups: list('groups'), away: all('blockouts').map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from, reason: 'Away' }; }), specialSlots: [], noCommunion: [],
+    var d = data || { people: all('people'), positions: all('positions'), skills: all('skills'), services: all('services'), assignments: all('assignments'), groups: list('groups'), away: all('blockouts').map(function (b) { return Object.assign({ personId: b.personId, from: b.from, to: b.to || b.from, reason: 'Away' }, RosterCore.awayMore(b)); }), specialSlots: [], noCommunion: [],
       staffIds: rosterExtras().staffIds, rosterDouble: rosterExtras().rosterDouble };
     var plan = RosterCore.placeLineup(d, g, sv, { byHand: true });
     if (!plan.placed || !plan.add.length) return Promise.resolve({ added: [], plan: plan });
@@ -1889,9 +1906,10 @@ var Store = (function () {
     var fmt = typeof Hub !== 'undefined' && Hub.fmt ? function (x) { return Hub.fmt(x, true); } : null;
     var nameOf = function (id) { var p = get('people', id) || get('pickNames', id), n = get('pettyNames', id); return p ? Msg.nameOf(p) : n ? n.name || '' : ''; };
     if (reminders().remindOn) {
+      var day = RosterCore.churchDay(Date.now());   // days away that repeat, for 40 days each way: a reminder is due at most 28 days before its service
       var shown = all('assignments').filter(function (a) { return !RosterCore.isDraft(a); });
       d.roster = { me: me, ids: myIds(), name: name, turns: shown, services: all('services'), periods: all('rosterPeriods'), teams: all('teams'), positions: all('positions'),
-        away: all('blockouts').concat(all('away')).filter(function (b) { return b.personId === me; }), cfg: rosterConfig(), rosterTeam: rosterTeam(), dayWords: dayBeforeWords };
+        away: RosterCore.awayWhole(all('blockouts').concat(all('away')).filter(function (b) { return b.personId === me; }), RosterCore.addDays(day, -40), RosterCore.addDays(day, 40)), cfg: rosterConfig(), rosterTeam: rosterTeam(), dayWords: dayBeforeWords };
     }
     if (partOn('events')) d.events = { me: me, events: all('events'), signups: all('eventSignups'), T: T, fmtDate: fmt };
     if (isAdmin() || isPastor()) d.office = { me: me, manager: true, partnerApps: all('partnerApps'), lifeAsks: partOn('life') ? all('lifeAsks') : [], groups: list('lifeGroups'), nameOf: nameOf, T: T };

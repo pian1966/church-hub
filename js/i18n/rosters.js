@@ -1361,4 +1361,16 @@ I18n.rows([
     ["Some letters in this file could not be read. Check the words.", "Sommige letters in hierdie lêer kon nie gelees word nie. Gaan die woorde na.", "Ezinye izinhlamvu kuleli fayela azifundekanga. Hlola amazwi.", "Abanye oonobumba kule fayile abafundekanga. Khangela amazwi."],   // zu, xh: needs a fluent speaker
     ["The chords stand on lines of their own here, so they are read as words. Put each one inside the words, in square brackets, like [G].", "Die akkoorde staan hier op hul eie reëls, daarom word hulle as woorde gelees. Sit elkeen binne-in die woorde, in vierkantige hakies, soos [G].", "Amakhodi asemigqeni yawo lapha, ngakho afundwa njengamazwi. Faka ngalinye phakathi kwamazwi, kubakaki abayisikwele, njengokuthi [G].", "Iikhodi zikwimigca yazo apha, ngoko zifundwa njengamazwi. Faka nganye phakathi kwamazwi, kwizibiyeli ezisisikwere, njengo-[G]."],   // zu, xh: needs a fluent speaker
     ["The file does not say which key the song is in. It looks like {key}.", "Die lêer sê nie in watter toonsoort die lied is nie. Dit lyk soos {key}.", "Ifayela alisho ukuthi ingoma ikumuphi ukhiye. Kubukeka kungu-{key}.", "Ifayile ayitsho ukuba ingoma ikwesiphi isitshixo. Kukhangeleka ingu-{key}."],   // zu, xh: needs a fluent speaker
+    // Days away that repeat, or for one service only (js/roster.js awayText, awayReason). zu, xh: every line needs a fluent speaker
+    ["Away at {time}", "Weg om {time}", "Akekho ngo-{time}", "Akakho ngo-{time}"],   // zu, xh: needs a fluent speaker
+    ["Not at {time}, {when}", "Nie om {time} nie, {when}", "Hhayi ngo-{time}, {when}", "Hayi ngo-{time}, {when}"],   // zu, xh: needs a fluent speaker
+    ["{when}, every year", "{when}, elke jaar", "{when}, njalo ngonyaka", "{when}, rhoqo ngonyaka"],   // zu, xh: needs a fluent speaker
+    ["{when}, until {date}", "{when}, tot {date}", "{when}, kuze kube {date}", "{when}, de kube {date}"],   // zu, xh: needs a fluent speaker
+    ["all of {month}", "die hele {month}", "yonke inyanga ka-{month}", "inyanga yonke {month}"],   // zu, xh: needs a fluent speaker
+    ["the 1st {day} of every month", "die 1ste {day} van elke maand", "{day} lokuqala enyangeni ngayinye", "{day} yokuqala kwinyanga nganye"],   // zu, xh: needs a fluent speaker
+    ["the 2nd {day} of every month", "die 2de {day} van elke maand", "{day} lesi-2 enyangeni ngayinye", "{day} yesi-2 kwinyanga nganye"],   // zu, xh: needs a fluent speaker
+    ["the 3rd {day} of every month", "die 3de {day} van elke maand", "{day} lesi-3 enyangeni ngayinye", "{day} yesi-3 kwinyanga nganye"],   // zu, xh: needs a fluent speaker
+    ["the 4th {day} of every month", "die 4de {day} van elke maand", "{day} lesi-4 enyangeni ngayinye", "{day} yesi-4 kwinyanga nganye"],   // zu, xh: needs a fluent speaker
+    ["the 5th {day} of every month that has one", "die 5de {day} van elke maand wat een het", "{day} lesi-5 enyangeni ngayinye enalo", "{day} yesi-5 kwinyanga nganye enayo"],   // zu, xh: needs a fluent speaker
+    ["the last {day} of every month", "die laaste {day} van elke maand", "{day} lokugcina enyangeni ngayinye", "{day} yokugqibela kwinyanga nganye"],   // zu, xh: needs a fluent speaker
 ]);

@@ -204,10 +204,16 @@ function makeSampleData() {
     // next Sunday, partly filled
     A('sv2', 'keys', 'p15', 'accepted'), A('sv2', 'guitar', 'p03', 'pending'), A('sv2', 'vocals', 'p22', 'accepted'), A('sv2', 'sound', 'p08', 'accepted'), A('sv2', 'ss', 'p04', 'accepted'), A('sv2', 'greet', 'p25', 'declined')
   ];
+  var third = iso(new Date(yr, 0, 21 - new Date(yr, 0, 21, 12).getDay(), 12));   // January's 3rd Sunday
   var blockouts = [
     { id: 'b1', personId: 'p19', from: sundays[4], to: sundays[4], reason: 'Away: family wedding' },
     { id: 'b2', personId: 'p26', from: sundays[2], to: sundays[3], reason: 'Away: work travel' },
-    { id: 'b3', personId: 'p06', from: sundays[5], to: sundays[5], reason: 'Away: visiting family' }   // on one of Band B's Sundays
+    { id: 'b3', personId: 'p06', from: sundays[5], to: sundays[5], reason: 'Away: visiting family' },   // on one of Band B's Sundays
+    // Days away that repeat, and one service only (js/roster.js "days away"): the 3rd Sunday of every month, all of December, and not at the earlier
+    // service in winter. from and to are the first time
+    { id: 'b4', personId: 'p09', from: third, to: third, every: 'month', nth: 3, weekday: 0, reason: 'Away: visiting my parents' },
+    { id: 'b5', personId: 'p07', from: yr + '-12-01', to: yr + '-12-31', every: 'year', reason: 'Away: family holiday' },
+    { id: 'b6', personId: 'p27', from: yr + '-06-01', to: yr + '-08-31', every: 'year', slot: '10:00', reason: 'Away: children’s sport' }
   ];
   var notes = [{ id: 'n1', personId: 'p10', text: 'Moved from Durban in September. Looking for a home group near Howick.', by: 'Thandi Mokoena', at: off(-12) }];
 

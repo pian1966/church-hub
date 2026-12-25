@@ -135,6 +135,9 @@ post-publish edits message only the named people), `serving.test.js` (Serve card
 Each step ships alone: 1 part-day unavailability tied to real service ids; 2 repeating patterns (every 3rd Sunday, every December); 3 recurring
 exceptions (not 8:00 in winter); 4 household-away switch through the together/apart groups; 5 automatic away from event sign-ups. Availability replaces
 date-only blockouts but must keep working with `awayReason()`, `check()` and auto-fill, so old `blockouts` stay readable and are converted on read.
+**Steps 1 to 3: the data and the engine are built** (`away-patterns-data`, 25 Dec 2026; the screens are next). The same `blockouts` record with optional boxes: `slot` (one service), `every` 'month' (`nth`, `weekday`) or
+'year' (its two dates, every year), `until`; a pattern's `from` and `to` are its first time, so an older copy of the app sees one plain entry. What an entry means is worked out in one place (`js/roster.js` "days away"),
+and `awayReason(data, person, date, slot)` answers for a service. What screens may call: `docs/architecture/handover/away-patterns-screens-sonnet.md`.
 Also: a private `.ics` calendar link for published turns (prepared by the robot, not read live, to spare the daily reads); peer-to-peer swaps inside the
 same qualified position, validated by `check()` and `overcommitted()`, the leader told and nobody else; a reply-by date and "18 of 24 have answered".
 
@@ -319,7 +322,7 @@ week before each Sunday, never all at once (no "one nudge listing all Sundays").
 
 **Each person's choices** (`remindPrefs/{person}`; `Store.remindPrefs`, `setRemindPrefs`): `email` (missing = on), `sms`, `smsAt` (server time), `smsBy`, `smsHow`
 (`me` – then `smsBy` is the person themselves, even on a shared sign-in – `leader`, `office`), `smsTeam`/`smsPos` (a leader's: the team and the person's role in it), `smsOffAt`/`smsOffBy` (withdrawn; the agreement stays),
-`away` (their blockouts from today on, as dates only – kept by `Store` whenever a blockout is saved or deleted). Written by the person, by Administrators, Pastors
+`away` (their blockouts from today on, as dates only – kept by `Store` whenever a blockout is saved or deleted; whole days only, one that repeats worked out for the next 16 weeks and renewed by the person's own app, `syncAwayDates`). Written by the person, by Administrators, Pastors
 and Roster coordinators, and – the SMS agreement only, for someone who has that role on their team – by a team leader (`Hub.can('rosters.recordSms', teamId)`;
 rules `leaderFor`). Read by the same, the robot, and the leaders of the team an agreement was recorded through (the whole record: email on or off and dates
 away too). `away` is kept as text `yyyy-mm-dd~yyyy-mm-dd` (`Remind.awayDates`; `Remind.awayRanges` reads it back), which the rules check. Deleted only by an

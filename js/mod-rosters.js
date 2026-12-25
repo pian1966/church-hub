@@ -712,7 +712,7 @@
 
   /** Away = blockout dates + approved leave from the Leave app. */
   function awayList() {
-    var out = S.list('blockouts').map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from, reason: b.reason || 'Away', id: b.id, kind: 'blockout' }; });
+    var out = S.list('blockouts').map(function (b) { return Object.assign({ personId: b.personId, from: b.from, to: b.to || b.from, reason: b.reason || 'Away', id: b.id, kind: 'blockout' }, R.awayMore(b)); });   // awayMore: one service only, or a day that repeats
     var lv = S.leave();
     // Leave (decided 4 Dec 2026): someone else's leave is seen as leave only by Administrators and the Rector; the kind of leave
     // and its reason only by the person themselves and Administrators (reasons can be about health – POPIA). The people who
@@ -735,7 +735,7 @@
     var st = S.settings(), all = S.list('services'), svcs = all.filter(function (s) { return !R.isCancelled(s); }), off = {};
     all.forEach(function (s) { if (R.isCancelled(s)) off[s.id] = true; });
     return { people: S.list('people'), positions: orderedPositions().map(function (p) { return Object.assign({}, p, { communion: Serving.isCommunion(p) }); }), skills: S.list('skills'), services: svcs,
-      assignments: S.list('assignments').filter(function (a) { return !off[a.serviceId]; }).concat(extra || []), groups: S.list('groups'), away: awayList(), specialSlots: specialIds(),
+      assignments: S.list('assignments').filter(function (a) { return !off[a.serviceId]; }).concat(extra || []), groups: S.list('groups'), away: awayList(), slotName: slotName, specialSlots: specialIds(),
       noCommunion: svcs.filter(function (s) { return !Serving.hasCommunion(s, st); }).map(function (s) { return s.id; }),
       cancelled: all.filter(function (s) { return R.isCancelled(s); }),   // teams: a cancelled Sunday still counts as the turn of the team that was due (js/roster.js rota)
       staffIds: S.rosterExtras().staffIds, rosterDouble: S.rosterExtras().rosterDouble };   // employed staff and the church's switch (roster-conflicts-design.md)
@@ -1236,7 +1236,7 @@
     }
     if (draftsOn() && R.periodState(periods(), ym) === 'draft' && from <= to && !asks.some(function (x) { return x.from <= to && x.to >= from; })) {
       var given = {};
-      awayList().forEach(function (a) { if (a.from <= to && a.to >= from) given[a.personId] = true; });
+      awayList().forEach(function (a) { if (R.awayTouches(a, from, to)) given[a.personId] = true; });
       var n = askWho().use.filter(function (id) { return !given[id]; }).length;
       if (n) { offers = true; out += line('away', n, '', '<button class="btn small" data-act="rosters:awayask" data-f="' + from + '" data-t="' + to + '">' + H.icon(CAL_OFF, 16) + T('Ask who’s away') + '</button>'); }
     }
@@ -1572,7 +1572,7 @@
     var away = [], apart = [];
     plan.services.forEach(function (s) {
       var here = plan.live.filter(function (a) { return a.serviceId === s.id; });
-      here.forEach(function (a) { if (R.awayReason(ed, a.personId, s.date)) away.push(esc(nm(a.personId) + ' – ' + pn(a.positionId) + ' · ' + when(s.id))); });
+      here.forEach(function (a) { if (R.awayReason(ed, a.personId, s.date, Serving.slotOf(s))) away.push(esc(nm(a.personId) + ' – ' + pn(a.positionId) + ' · ' + when(s.id))); });
       (ed.groups || []).forEach(function (g) {
         if (g.kind !== 'apart') return;
         var both = g.memberIds.filter(function (m) { return here.some(function (a) { return a.personId === m; }); });
@@ -1858,10 +1858,10 @@
   /* ---------- matrix ---------- */
   /** Days away: the way to that page, with how many people are away on any of the dates shown. */
   function awayLink(svcs) {
-    var days = svcs.filter(function (s) { return !R.isCancelled(s); }).map(function (s) { return s.date; }), who = {};
-    awayList().forEach(function (a) { if (person(a.personId) && days.some(function (d) { return d >= a.from && d <= a.to; })) who[a.personId] = true; });
+    var held = svcs.filter(function (s) { return !R.isCancelled(s); }), who = {};
+    awayList().forEach(function (a) { if (person(a.personId) && held.some(function (s) { return R.awayOn(a, s.date, Serving.slotOf(s)); })) who[a.personId] = true; });
     var n = Object.keys(who).length;
-    return '<a class="ro-chip ro-away" href="#/rosters/away">' + H.icon(CAL_OFF, 16) + T('Days away') + (days.length ? '<span class="muted">· ' + TN('{n} person', '{n} people', n) + '</span>' : '') + '</a>';
+    return '<a class="ro-chip ro-away" href="#/rosters/away">' + H.icon(CAL_OFF, 16) + T('Days away') + (held.length ? '<span class="muted">· ' + TN('{n} person', '{n} people', n) + '</span>' : '') + '</a>';
   }
   function renderMatrix() {
     // No service dates, or no positions: an empty grid helps nobody, so the way to Make a roster instead
@@ -1961,7 +1961,7 @@
         var here = all.filter(function (a) { return a.serviceId === s.id && a.positionId === p.id; });
         var live = here.filter(function (a) { return a.status !== 'declined' && !a.trainee; }).length;   // a trainee never fills a place
         var cells = here.map(function (a) {
-          var who = person(a.personId), isAway = R.awayReason({ away: away }, a.personId, s.date);
+          var who = person(a.personId), isAway = R.awayReason({ away: away, slotName: slotName }, a.personId, s.date, Serving.slotOf(s));
           var cls = (a.source === 'auto' || a.source === 'emergency') && extra.indexOf(a) >= 0 ? 'auto' : held(a) ? 'draft' : isAway && a.status !== 'declined' ? 'away' : a.status;   // a draft: a plain grey name, never "said yes" or "said no"
           var tg = R.groupsOf(ed, a.personId, 'together').length ? H.icon(H.ICON.link, 14) : '';
           var flag = over[a.personId] || [];   // may be overcommitted: the name is marked, and flashes while suggestions are shown
@@ -2137,7 +2137,7 @@
     var rAttr = old ? ' data-r="' + esc(old.id) + '"' : '';
     var cl = {}; R.candidates(d, s, positionId, { emergency: !!emergency }).forEach(function (c) { cl[c.personId] = c; });   // the same list a leader sees: who else holds them
     var cands = S.find('skills', function (k) { return k.positionId === positionId; }).map(function (k) {
-      var p = person(k.personId), why = R.awayReason(d, k.personId, s.date), often = R.freqAt(k, Serving.slotOf(s), s.date);   // how often at this service (a break too)
+      var p = person(k.personId), why = R.awayReason(d, k.personId, s.date, Serving.slotOf(s)), often = R.freqAt(k, Serving.slotOf(s), s.date);   // how often at this service (a break too)
       if (!why && often === 'break') why = T('Taking a break');
       if (!why && often === 'emergency' && !emergency) why = T('Only available in emergencies');
       var held = d.assignments.filter(function (a) { return a.serviceId === serviceId && a.personId === k.personId && a.status !== 'declined'; });
@@ -2738,7 +2738,7 @@
       all.forEach(function (x) { if (R.isCancelled(x)) off[x.id] = true; });
       return R.fromPool(S.get('teamPools', t.id), { positions: orderedPositions().map(function (p) { return Object.assign({}, p, { communion: Serving.isCommunion(p) }); }), services: svcs,
         assignments: S.list('assignments').filter(function (a) { return !off[a.serviceId]; }), specialSlots: specialIds(), noCommunion: svcs.filter(function (x) { return !Serving.hasCommunion(x, st); }).map(function (x) { return x.id; }),
-        groups: S.list('groups'), cancelled: all.filter(function (x) { return R.isCancelled(x); }), rosterDouble: S.rosterExtras().rosterDouble });   // the teams of their department, which they read directly; staff and the two marks come from the list
+        groups: S.list('groups'), slotName: slotName, cancelled: all.filter(function (x) { return R.isCancelled(x); }), rosterDouble: S.rosterExtras().rosterDouble });   // the teams of their department, which they read directly; staff and the two marks come from the list
     })();
     return { full: base, own: Object.assign({}, base, { positions: base.positions.filter(function (p) { return p.teamId === t.id; }), allPositions: base.positions }) };   // allPositions: a conflict with a position elsewhere still counts
   }
@@ -2767,9 +2767,9 @@
   /** The places on this month's dates whose person is away that day: [{ id (the scheduled position), personId, date }]. From the dates this phone
    *  holds – the department's list for a leader, which never says why. */
   function leaderAway(d, mine, svcs) {
-    var date = {}; svcs.forEach(function (s) { date[s.id] = s.date; });
-    return mine.filter(function (a) { return a.status !== 'declined' && date[a.serviceId] && R.awayReason(d.full, a.personId, date[a.serviceId]); })
-      .map(function (a) { return { id: a.id, personId: a.personId, date: date[a.serviceId] }; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    var svc = {}; svcs.forEach(function (s) { svc[s.id] = s; });
+    return mine.filter(function (a) { var s = svc[a.serviceId]; return a.status !== 'declined' && s && R.awayReason(d.full, a.personId, s.date, Serving.slotOf(s)); })
+      .map(function (a) { return { id: a.id, personId: a.personId, date: svc[a.serviceId].date }; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   }
   /** One line for each person and day, above the dates; tapping it goes to the place. */
   function leaderAwayLines(t, list) {
@@ -3022,14 +3022,16 @@
   /* ---------- away dates ---------- */
   function renderAway() {
     var t = H.today(), me = H.user();
-    var list = awayList().filter(function (a) { return a.to >= t && (manager() || a.personId === me.id); }).sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+    var list = awayList().filter(function (a) { return (manager() || a.personId === me.id) && R.awayNext(a, t); }).sort(function (a, b) { return R.awayNext(a, t).from < R.awayNext(b, t).from ? -1 : 1; });
     return head(T('Away dates'), T('Dates people can’t serve. Approved leave from the Leave app is included automatically.'), '<button class="btn primary" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add away dates') + '</button>') + tabs('') +
       (list.length ? '<div class="list">' + list.map(function (a) {
         var p = person(a.personId);
-        return '<div class="item">' + H.avatar(p, 32) + '<span class="grow"><b>' + esc(H.name(p)) + '</b><small>' + esc(H.fmt(a.from) + (a.to !== a.from ? ' – ' + H.fmt(a.to, true) : '') + ' · ' + reasonText(a.reason)) + '</small></span>' +
+        return '<div class="item">' + H.avatar(p, 32) + '<span class="grow"><b>' + esc(H.name(p)) + '</b><small>' + esc((awayWords(a) || H.fmt(a.from) + (a.to !== a.from ? ' – ' + H.fmt(a.to, true) : '')) + ' · ' + reasonText(a.reason)) + '</small></span>' +
           (a.kind === 'leave' ? (a.hideLeave ? '' : '<span class="tag" style="--c:#E8590C">' + T('From Leave') + '</span>') : (manager() || a.personId === me.id ? '<button class="icon-btn ghost" data-act="rosters:delaway" data-id="' + a.id + '" aria-label="' + T('Remove away dates') + '">' + H.icon(H.ICON.trash, 18) + '</button>' : '')) + '</div>';
       }).join('') + '</div>' : '<p class="empty">' + T('No one is away soon.') + '</p>');
   }
+  /** An entry for one service only, or one that repeats, in words (R.awayText); '' for plain dates, which are shown as they always were. */
+  function awayWords(a) { return a.slot || a.every ? R.awayText(a, { slotName: slotName, fmt: function (d) { return H.fmt(d, true); } }) : ''; }
   /** "Away: holiday" → the word Away in the chosen language; what people typed stays as typed. */
   function reasonText(r) { var m = /^(Away|On leave)(.*)$/.exec(r || ''); return m ? T(m[1]) + m[2] : r; }
 
@@ -3669,7 +3671,7 @@
         if (!out.length) { err.textContent = T('Tick at least one day, or add a stretch.'); err.hidden = false; return; }
         var r = document.getElementById('aw-r').value.trim(), reason = 'Away' + (r ? ': ' + r : '');
         out.forEach(function (x) {
-          if (S.find('blockouts', function (b) { return b.personId === who && b.from <= x[0] && b.to >= x[1]; }).length) return;   // already covered
+          if (S.find('blockouts', function (b) { return b.personId === who && R.awayCovers(b, x[0], x[1]); }).length) return;   // already covered
           S.put('blockouts', { personId: who, from: x[0], to: x[1], reason: reason });
         });
         S.audit('Added ' + out.length + ' away date' + (out.length === 1 ? '' : 's') + ' for ' + H.name(person(who)), 'blockouts');
@@ -3850,5 +3852,5 @@
   TogetherUI.setHelpers({ openGroup: function (id) { var g = S.get('groups', id); if (g) groupDialog(g, g.kind); } });   // from the church office's note in Messages
   ConflictsUI.setData(function (deptId) { var t = deptId && team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });
   TeamsUI.setData(function (deptId) { var t = team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });   // what a team's card and window need from the roster engine (js/teams-ui.js)
-  window.RosterHelpers = { serveShort: serveShort,  crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, chainView: chainView, chainStop: chainStop, moveDue: moveDue, scheduleDue: scheduleDue, swapOf: swapOf, swapFor: swapFor, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote, lateCount: function () { return lateShown().length; } };
+  window.RosterHelpers = { awayWords: awayWords, serveShort: serveShort,  crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, chainView: chainView, chainStop: chainStop, moveDue: moveDue, scheduleDue: scheduleDue, swapOf: swapOf, swapFor: swapFor, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote, lateCount: function () { return lateShown().length; } };
 })();

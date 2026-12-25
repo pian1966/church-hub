@@ -101,7 +101,7 @@ var ElvantoImport = (function () {
       }
       if (ids.length === 1) {
         out.personId = ids[0];
-        out.status = (blockouts || []).some(function (b) { return b.personId === ids[0] && b.from === e.from && (b.to || b.from) === e.to; }) ? 'have' : 'new';
+        out.status = (blockouts || []).some(function (b) { return b.personId === ids[0] && !b.slot && !b.every && b.from === e.from && (b.to || b.from) === e.to; }) ? 'have' : 'new';
       } else if (ids.length > 1) { out.status = 'several'; out.choices = ids; }
       else { out.status = 'nomatch'; out.choices = (bySurname[n.split(' ').pop()] || []).slice(0, 20); }
       if (out.choices.length) {   // someone already chose who it is: an away date from Elvanto on those dates

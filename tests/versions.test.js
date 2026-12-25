@@ -43,9 +43,14 @@ ok(!byHand.length, 'index.html has no ?v= on its own files' + (byHand.length ? '
 const loaded = new Set(tags.map(m => m[1]));
 const appFiles = ['js', 'js/people', 'js/visits', 'js/i18n', 'css'].flatMap(dir => fs.readdirSync(path.join(root, dir))
   .filter(f => /\.(js|css)$/.test(f)).map(f => dir + '/' + f));
-const notLoaded = appFiles.filter(f => !loaded.has(f));
+// js/stop-page.js is the script of stop.html, a page outside the app: checked below.
+const notLoaded = appFiles.filter(f => !loaded.has(f) && f !== 'js/stop-page.js');
 ok(!notLoaded.length, 'index.html loads every file in js/, js/people/, js/visits/, js/i18n/ and css/' + (notLoaded.length ? ' – missing: ' +
   notLoaded.join(', ') + '. If a merge dropped them, put their <script>/<link> lines back (keep both sides of a conflict)' : ''));
+const stop = fs.readFileSync(path.join(root, 'stop.html'), 'utf8'), stopLoads = [...stop.matchAll(/<script[^>]*src="([^"]*)"/g)].map(m => m[1]);
+ok(stopLoads.join() === 'js/firebase-config.js,js/stoplink.js,js/stop-page.js,js/i18n/mail.js,js/i18n/stop.js' && stopLoads.every(f => fs.existsSync(path.join(root, f))) && !/<(link|script|img)[^>]*(src|href)="(https?:)?\/\//.test(stop),
+  'stop.html (the link in every email to a group) loads its own five files, and nothing from another website');
+ok(/name="robots" content="noindex/.test(stop) && /name="referrer" content="no-referrer"/.test(stop), 'and asks not to be listed, and says to nobody where a visitor came from');
 ok(/src="js\/file-versions\.js"[^]*src="js\/i18n\.js"/.test(html), 'index.html loads js/file-versions.js before js/i18n.js');
 const fv = fs.readFileSync(path.join(root, 'js/file-versions.js'), 'utf8'), table = src => new Function(src + '; return ChurchHubFiles;')();
 ok(/^var ChurchHubFiles = \{\};$/m.test(fv) && !Object.keys(table(fv)).length, 'js/file-versions.js is the empty table' +
@@ -96,7 +101,7 @@ async function publishing() {
     const langs = fs.readdirSync(path.join(root, 'js/lang')).filter(f => /\.js$/.test(f)).map(f => 'js/lang/' + f), codes = table(at(one.out, 'js/file-versions.js'));
     ok(langs.length > 20 && Object.keys(codes).length === langs.length && langs.every(f => codes[f] === P.code(one.out, f)), 'js/file-versions.js has every language file with its fingerprint');
     ok(at(one.out, 'js/news.js') === P.newsJs(P.newsList(root, '2027-01-01')), 'js/news.js is made from the files in news/');
-    ok(['CNAME', 'sw.js', 'manifest.webmanifest', 'brochure.html', 'docs/help/me.md', 'docs/manual/manual.json', 'manual/index.html', 'site/setup.html', 'site/terms.html', 'office.html', 'firestore.rules'].every(f => at(one.out, f) === fs.readFileSync(path.join(root, f), 'utf8')) &&
+    ok(['CNAME', 'sw.js', 'manifest.webmanifest', 'brochure.html', 'docs/help/me.md', 'docs/manual/manual.json', 'manual/index.html', 'site/setup.html', 'site/terms.html', 'office.html', 'stop.html', 'firestore.rules'].every(f => at(one.out, f) === fs.readFileSync(path.join(root, f), 'utf8')) &&
       !['.git', '.github', 'node_modules'].some(f => fs.existsSync(path.join(one.out, f))), 'the rest of the repository is there as it is, without .git, .github and node_modules');
     ok(at(one.out, '.well-known/assetlinks.json') === fs.readFileSync(path.join(root, '.well-known/assetlinks.json'), 'utf8') &&
       fs.readdirSync(one.out).filter(f => f[0] === '.').join() === '.well-known', 'the Android app’s link file is published, and no other name starting with a dot');

@@ -475,6 +475,89 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('.ro-late')) && (await asksFor(s, x)) === 1, 'someone who already has the message is not listed again');
   await finish(s);
 
+  /* ---------- published again after it was put back to draft: only new or changed places are asked about (step 18.4) ---------- */
+  {
+  const askedOf = async (s, id) => Object.values(await s.docsNow()).filter(m => (m.roster === 'ask' || m.roster === 'remind') && (m.turns || []).includes(id)).length;
+  const backToDraft = async s => { await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'ready')); await s.settle(); await goJan(s); };
+  const publishJan = async s => {
+    await s.page.click('[data-act="rosters:greenlight"]'); await s.page.waitForSelector('#modal [data-act="rosters:publishgo"]'); const said = await s.page.textContent('#modal .pub-big');
+    await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.page.waitForSelector('#modal .pub-next'); await s.settle(); const after = await s.page.textContent('#modal .pub-facts');
+    await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); return { said, after };
+  };
+  const place = (d, id, personId, positionId) => { d['assignments/' + id] = { serviceId: 'svJan', positionId, personId, status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' }; };
+  // Two devices and two people, each way round: a Roster coordinator can't see the messages the other one sent; an Administrator sees them all
+  for (const [first, second] of [['linda.pillay@example.com', 'sipho.dlamini@example.com'], ['sipho.dlamini@example.com', 'linda.pillay@example.com']]) {
+    const who = second.startsWith('sipho') ? 'a Roster coordinator' : 'an Administrator';
+    let a = await session(first, drafts(d => place(d, 'dSam', 'p19', 'sound')));
+    await goJan(a); await a.page.evaluate(() => Store.setRosterMonth('2031-01', 'ready')); await a.settle(); await goJan(a);
+    await publishJan(a);
+    check((await askedOf(a, 'dTim')) === 1 && (await askedOf(a, 'dSam')) === 1, 'published once: both are asked');
+    // After publishing: one more is added and told, another is added and not told yet
+    const told = await addOne(a); await a.page.click('.ro-late [data-act="rosters:sendupdates"]'); await a.settle();
+    const waits = await addOne(a);
+    check(told.id !== waits.id && (await askedOf(a, told.id)) === 1 && !(await askedOf(a, waits.id)), '…later one more is told, and another is still waiting for Send updates');
+    const plan = await a.page.evaluate(id => { const t = Store.get('assignments', id), s = Store.get('services', t.serviceId), cfg = Object.assign({}, Store.rosterConfig(), { remindOn: true }); return Remind.plan(t, { svc: s, period: Store.get('rosterPeriods', '2031-01'), away: [], cfg }, 0).map(x => x.kind); }, waits.id);
+    check(!plan.includes('nudge') && plan.includes('first'), '…who is never reminded that they haven’t answered, as nobody asked them; the reminder before the service stays');
+    await a.page.evaluate(() => { const t = JSON.parse(JSON.stringify(Store.get('assignments', 'dTim'))); t.status = 'accepted'; Store.put('assignments', t); }); await a.settle();
+    const now = await a.docsNow(); await finish(a);
+    // The other device: the database as it is now, and nothing of what the first device remembers
+    const b = await session(second, now); await goJan(b); await backToDraft(b);
+    const fresh = await b.page.evaluate(() => Store.put('assignments', { serviceId: 'svJan', positionId: 'sound', personId: 'p14', status: 'pending', source: 'manual' }).id); await b.settle(); await goJan(b);
+    const words = await publishJan(b), d = await b.docsNow();
+    check((await askedOf(b, 'dTim')) === 1 && d['assignments/dTim'].status === 'accepted', 'published again by ' + who + ' on another device: someone who said yes keeps it and hears nothing');
+    check((await askedOf(b, 'dSam')) === 1 && (await askedOf(b, told.id)) === 1, '…someone who was asked and hasn’t answered isn’t asked again, also when they were asked after publishing');
+    check((await askedOf(b, fresh)) === 1 && (await askedOf(b, waits.id)) === 1, '…only the new place, and the one nobody was told about, are asked');
+    check(/^2 people will be told/.test(words.said) && /2 people told in Messages/.test(words.after), '…and the window says so before and after (' + words.said + ')');
+    check(d['assignments/' + waits.id].askedAt <= Date.now() + 6e5, '…and the record says when they were asked');
+    await backToDraft(b); const third = await publishJan(b);
+    check((await askedOf(b, waits.id)) === 1 && (await askedOf(b, fresh)) === 1 && /Nobody will be told/.test(third.said), '…and a third time nobody is asked');
+    const later = await b.docsNow(); await finish(b);
+    // Back on the first device, which still remembers a line: the other one has asked them since
+    const c = await session(first, later);
+    await c.page.evaluate(x => { const t = Store.get('assignments', x); Store.rosterLate([{ id: x, kind: 'ask', at: t.askedAt - 60000, month: '2031-01', date: '2031-01-05', a: { id: x, serviceId: t.serviceId, positionId: t.positionId, personId: t.personId, status: 'pending', state: 'published' } }]); }, waits.id);
+    await goJan(c); check(!(await c.page.$('.ro-late')), '…the first device no longer lists them as waiting'); await finish(c);
+  }
+  // Publishing goes through but the database refuses a message: that person stays on the list, on any device
+  s = await session('sipho.dlamini@example.com', drafts()); await goJan(s); await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'ready')); await s.settle(); await goJan(s);
+  await s.page.evaluate(() => { window.__fake.failWrite = /^messages\//; });
+  let pubWords = await publishJan(s);
+  check(/1 person could not be told/.test(pubWords.after) && !/told in Messages/.test(pubWords.after) && /Tim Jacobs/.test(await s.page.textContent('.ro-late')), 'publishing: a message the database refuses is not counted, and the person waits under Send updates');
+  await s.page.evaluate(() => { window.__fake.failWrite = null; }); const refusedDocs = await s.docsNow(); await finish(s);
+  s = await session('linda.pillay@example.com', refusedDocs); await goJan(s); await backToDraft(s); await publishJan(s);
+  check((await askedOf(s, 'dTim')) === 1, '…and publishing again from another device asks them, as nobody had'); await finish(s);
+
+  /* ---------- Send updates: a line goes only once the database has its message ---------- */
+  const twoLines = async (who) => {
+    const s = await session(who, drafts(d => { published(d); d['messages/mTimAsk'].readBy.push('p05'); })); await goJan(s);
+    await takeOff(s); const x = await addOne(s); return { s, x };
+  };
+  let { s: u, x: put } = await twoLines('sipho.dlamini@example.com');
+  await u.page.evaluate(() => { window.__fake.failWrite = /^messages\//; });
+  await u.page.click('.ro-late [data-act="rosters:sendupdates"]'); await u.settle();
+  let line = (await u.page.$('.ro-late')) ? await u.page.textContent('.ro-late') : '', pop = await u.page.textContent('#toast');
+  check(/2 changes since publishing/.test(line) && /2 people could not be told/.test(pop) && !/told in Messages/.test(pop), 'Send updates: both messages refused – both lines stay, and it says so plainly (' + pop + ')');
+  await reload(u); await goJan(u);
+  check(/2 changes since publishing/.test((await u.page.$('.ro-late')) ? await u.page.textContent('.ro-late') : ''), '…also after a reload');
+  // One is refused, the other is not
+  await u.page.evaluate(() => { let n = 0; window.__fake.failWrite = { test: p => /^messages\//.test(p) && n++ === 0 }; });
+  await u.page.click('.ro-late [data-act="rosters:sendupdates"]'); await u.settle(); pop = await u.page.textContent('#toast');
+  check(/1 change since publishing/.test(await u.page.textContent('.ro-late')) && /1 person told in Messages/.test(pop) && /1 person could not be told/.test(pop), '…one refused: only that line stays, and one person is counted as told (' + pop + ')');
+  await u.page.evaluate(() => { window.__fake.failWrite = null; });
+  await u.page.click('.ro-late [data-act="rosters:sendupdates"]'); await u.settle();
+  check(!(await u.page.$('.ro-late')) && (await notes(u, 'off')).length === 1 && (await askedOf(u, put.id)) === 1 && !(await kept(u)), '…and trying again tells the last one: each heard once, and the list is empty');
+  await finish(u);
+  // Two quick taps, and an answer that takes its time
+  ({ s: u, x: put } = await twoLines('sipho.dlamini@example.com'));
+  await u.page.evaluate(() => { window.__fake.slowWrite = /^messages\//; const b = document.querySelector('.ro-late [data-act="rosters:sendupdates"]'); b.click(); b.click(); });
+  await u.page.waitForTimeout(150);
+  line = (await u.page.$('.ro-late')) ? await u.page.textContent('.ro-late') : '';
+  check(/2 changes since publishing/.test(line) && /Sending…/.test(line), 'while the database hasn’t answered the lines stay, and the button says Sending…');
+  await u.page.evaluate(() => { const b = document.querySelector('.ro-late [data-act="rosters:sendupdates"]'); if (b) b.click(); });
+  await u.page.evaluate(() => window.__fake.letWrite()); await u.settle();
+  check((await notes(u, 'off')).length === 1 && (await askedOf(u, put.id)) === 1 && !(await u.page.$('.ro-late')), 'two quick taps send once');
+  await finish(u);
+  }
+
   // Signing out warns, and forgets; a shared or public computer keeps nothing
   s = await session('linda.pillay@example.com', drafts(published));
   await goJan(s); await takeOff(s);

@@ -2068,6 +2068,26 @@ I18n.add('st', {
     "{firstName} becomes each person’s first name.": "{firstName} e fetoha lebitso la pele la motho ka mong.",   // needs a fluent speaker
     "You are offline. You can write, and send when you are online again.": "Ha o inthaneteng. O ka ngola, wa romela ha o se o kgutletse inthaneteng.",   // needs a fluent speaker
     "Look under Sent": "Sheba tlasa Tse rometsweng",   // needs a fluent speaker
+    "This week’s notices": "Ditsebiso tsa beke ena",   // needs a fluent speaker
+    "Follow up a message": "Latela molaetsa",   // needs a fluent speaker
+    "Notices were already sent today.": "Ditsebiso di se di romelletswe kajeno.",   // needs a fluent speaker
+    "Change the title, headings or standing words": "Fetola sehlooho, dihloohwana kapa mantswe a dulang a le teng",   // needs a fluent speaker
+    "{n} get them by email, {m} as a Message.": "{n} ba di fumana ka imeile, {m} e le Molaetsa.",   // needs a fluent speaker
+    "Send this week’s notices": "Romela ditsebiso tsa beke ena",   // needs a fluent speaker
+    "The whole notices are under Library → Archives.": "Ditsebiso kaofela di ka tlasa Laeborari → Polokelo ya ditokomane.",   // needs a fluent speaker
+    "Write something under at least one heading.": "Ngola ho hong ka tlasa sehloohwana bonyane se le seng.",   // needs a fluent speaker
+    "These notices are too long: {n} letters, and {max} at most.": "Ditsebiso tsena di telele haholo: ditlhaku tse {n}, mme boholo ke {max}.",   // needs a fluent speaker
+    "These notices are too long to go as a Message: {max} letters at most.": "Ditsebiso tsena di telele haholo ho ka tsamaya e le Molaetsa: ditlhaku tse {max} ka boholo.",   // needs a fluent speaker
+    "They are also kept under Library → Archives.": "Di boetse di bolokwa ka tlasa Laeborari → Polokelo ya ditokomane.",   // needs a fluent speaker
+    "They are long, so the Message holds the beginning and says where to read the rest.": "Di telele, ka hona Molaetsa o na le qalo mme o bolela moo ho balwang tse ding.",   // needs a fluent speaker
+    "The notices went out, but they could not be saved under Archives.": "Ditsebiso di tsamaile, empa ha di a kgona ho bolokwa ka tlasa Polokelo ya ditokomane.",   // needs a fluent speaker
+    "This week’s notices are sent.": "Ditsebiso tsa beke ena di rometswe.",   // needs a fluent speaker
+    "Messages you sent to a group in the last 14 days. People who can’t sign in yet count as not having opened it.": "Melaetsa eo o e rometseng sehlopha matsatsing a 14 a fetileng. Batho ba sa kgoneng ho kena ba balwa e le ba sa e bulang.",   // needs a fluent speaker
+    "No group messages in the last 14 days.": "Ha ho melaetsa ya dihlopha matsatsing a 14 a fetileng.",   // needs a fluent speaker
+    "{n} of {of} have not opened it": "{n} ho ba {of} ha ba so e bule",   // needs a fluent speaker
+    "Email them": "Ba romelle imeile",   // needs a fluent speaker
+    "Weekly Church Notices (in Church & Trellis)": "Ditsebiso tsa kereke tsa beke le beke (ho Church & Trellis)",   // needs a fluent speaker
+    "The weekly notices as a Message in Church & Trellis.": "Ditsebiso tsa beke le beke e le Molaetsa ho Church & Trellis.",   // needs a fluent speaker
     "{sent} of {n} sent": "Ho rometswe {sent} ho {n}",   // needs a fluent speaker
     "Being put together": "E ntse e hlophiswa",   // needs a fluent speaker
     "Waiting for the robot – usually within a few hours": "E emetse roboto – hangata nakong ya dihora tse mmalwa",   // needs a fluent speaker
@@ -5249,6 +5269,16 @@ I18n.add('st', {
     "To review": "Tsa ho hlahlojwa",
     "Sent on": "E rometswe ka",
     "Approved on {date} by {name}": "E amohetswe ka {date} ke {name}",
+    "Take your time. Your answers are saved as you go. Your application is only considered once you send it.": "Iphe nako. Dikarabo tsa hao di bolokwa ha o ntse o tswela pele. Kopo ya hao e tla hlahlojwa feela ha o se o e rometse.",   // needs a fluent speaker
+    "Not saved yet – you are offline": "Ha e so bolokwe – ha o a hokelwa inthaneteng",   // needs a fluent speaker
+    "Not saved yet": "Ha e so bolokwe",   // needs a fluent speaker
+    "Your application is not sent yet. It is only considered once you send it.": "Kopo ya hao ha e so romelwe. E tla hlahlojwa feela ha o se o e rometse.",   // needs a fluent speaker
+    "Delete my draft": "Hlakola moralo wa ka",   // needs a fluent speaker
+    "{name} started on {date}, not sent yet": "{name} o qadile ka {date}, ha a so romele",   // needs a fluent speaker
+    "When you are ready to send it": "Ha o se o loketse ho e romela",   // needs a fluent speaker
+    "Your ID number and the ticks below are only kept when you send your application.": "Nomoro ya hao ya ID le matshwao a ka tlase di bolokwa feela ha o romela kopo ya hao.",   // needs a fluent speaker
+    "Finish later": "Qeta hamorao",   // needs a fluent speaker
+    "Finish your application to become a Church Partner": "Qeta kopo ya hao ya ho ba Molekane wa Kereke",   // needs a fluent speaker
     "Sent on {date}. To change or stop it, speak to the church office.": "E rometswe ka {date}. Ho e fetola kapa ho e emisa, bua le ofisi ya kereke.",   // needs a fluent speaker
     "You were accepted as a Church Partner on {date}": "O amohetswe e le Molekane wa Kereke ka {date}",   // needs a fluent speaker
     "Your certificate of membership is still to be given to you.": "O ntse o tla fuwa setifikeiti sa hao sa botho.",   // needs a fluent speaker
@@ -6092,6 +6122,11 @@ I18n.add('st', {
     "{n} people were taken off after saying yes.": "Batho ba {n} ba ntshitswe ka mora ho dumela.",   // needs a fluent speaker
     "They will not hear about it.": "Ba ke ke ba utlwa ka hona.",   // needs a fluent speaker
     "Send updates instead": "Ho e-na le hoo, romela lintlafatso",   // needs a fluent speaker
+    "{n} person could not be told. They stay on the list, so you can try again.": "Motho a {n} ha a ka a tsebiswa. O dula lenaneng, kahoo o ka leka hape.",   // needs a fluent speaker
+    "{n} people could not be told. They stay on the list, so you can try again.": "Batho ba {n} ha ba ka ba tsebiswa. Ba dula lenaneng, kahoo o ka leka hape.",   // needs a fluent speaker
+    "Nobody has been told yet": "Ha ho motho ya seng a tsebisitswe",   // needs a fluent speaker
+    "You’re offline, so nobody has been told yet. Your changes stay on the list until you’re back online.": "Ha o inthaneteng, kahoo ha ho motho ya seng a tsebisitswe. Diphetoho tsa hao di dula lenaneng ho fihlela o kgutlela inthaneteng.",   // needs a fluent speaker
+    "Sending…": "E a romelwa…",   // needs a fluent speaker
     "Allow leaders to edit after publishing": "Lumella baetapele ho fetola ka mora ho phatlalatsa",
     "Leaders can still change their own department’s roster once a month is published. You choose when people are told, with Send updates.": "Baetapele ba ntse ba ka fetola lenane la lefapha la bona ha khoeli e se e phatlalalitsoe. Uena u khetha hore batho ba tsebisoa neng, ka Romela lintlafatso.",
     "Prepare existing rosters": "Lokisa mananeng a seng a ntse a le teng",

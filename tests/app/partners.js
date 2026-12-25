@@ -398,7 +398,7 @@ module.exports = async function (ctx) {
     const c0 = copy(base); c0['settings/church'].modules = Object.assign({}, c0['settings/church'].modules, { messages: true });
     const draft = (days, more) => Object.assign(copy(c0), { [PATH]: Object.assign({ personId: 'p10', status: 'draft', children: 'Anna', story: 'As a teenager', createdAt: saved(days + 5), updatedAt: saved(days) }, more) });
     const reminders = d => Object.keys(d).filter(k => /^messages\/draft_/.test(k)).map(k => d[k]), logged = d => Object.values(d).filter(v => v && /never sent/.test(v.action || '')).map(v => v.action);
-    // Store.draftEnd as js/store.js is to have it (docs/ARCHITECTURE.md), over the stand-in database. written: how many days ago the database says the
+    // A stand-in for Store.draftEnd (docs/ARCHITECTURE.md), over the stand-in database; the real one is tried below and in tests/rules.test.mjs. written: how many days ago the database says the
     // record was last written, by its own clock; whatever is written after that counts as now
     const open = async (who, docs, written, before, alone) => {
       const x = await session(who, docs);
@@ -419,9 +419,9 @@ module.exports = async function (ctx) {
     const end = async (who, docs, written, before) => { const x = await open(who, docs, written, before), d = await x.docsNow(); await finish(x); return d; };
     const reminded = (ago, more) => ({ remind: Object.assign({ changed: Date.now() - 90.1 * DAY, until: Date.now() - 0.1 * DAY, sent: true }, more), updatedAt: saved(ago) });
 
-    // Without Store.draftEnd (js/store.js) nothing happens and nothing is promised
+    // The demo has no Store.draftEnd: nothing happens and nothing is promised
     let x = await session(LINDA, draft(200)), d; await x.page.evaluate(() => { Store.draftEnd = null; }); await x.page.waitForTimeout(4500); d = await x.docsNow();
-    check(!!d[PATH] && !d[PATH].remind && !reminders(d).length, 'as long as the database’s time can’t be asked for: no reminder and nothing deleted'); await finish(x);
+    check(!!d[PATH] && !d[PATH].remind && !reminders(d).length, 'without the database’s own times (as in the demo): no reminder and nothing deleted'); await finish(x);
     x = await session(JASON, draft(10)); await x.page.evaluate(() => { Store.draftEnd = null; }); await x.go('people/apply'); await x.page.waitForSelector('#app-form');
     check(!(await x.page.isVisible('#ap-until')), '… and the form promises nothing'); await finish(x);
 
@@ -455,6 +455,20 @@ module.exports = async function (ctx) {
     // By itself, a moment after signing in
     x = await open(LINDA, draft(61), 61, null, true); check(reminders(await x.docsNow()).length === 1, 'the reminder goes by itself, a moment after an office phone opens'); await finish(x);
     x = await open(JASON, draft(90.1, reminded(90.1)), 30, null, true); check(!(await x.docsNow())[PATH], '… and so does the deletion, also on the person’s own phone'); await finish(x);
+
+    // The real Store.draftEnd, its plain requests answered here as the database answers them
+    x = await session(LINDA, draft(61)); const asked = [], T0 = Date.now(), at = ms => new Date(ms).toISOString().replace('Z', '123Z'), stamps = [at(T0 - 61 * DAY), at(T0), at(T0 + 1000)];
+    await x.page.route('https://firestore.googleapis.com/**', async r => {
+      const q = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type' }; if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
+      const b = q.postDataJSON(), name = q.url().split('/v1/')[1].replace(/:\w+$/, '') + '/partnerApps/d1'; asked.push({ url: q.url(), auth: q.headers().authorization, b });
+      const w = (b.writes || [])[0], ok = !w || w.currentDocument.updateTime === stamps[asked.length - 2];
+      return r.fulfill({ status: ok ? 200 : 400, headers: cors, contentType: 'application/json', body: JSON.stringify(!ok ? { error: { status: 'FAILED_PRECONDITION' } } : w ? { writeResults: [{ updateTime: stamps[asked.length - 1] }] } : [{ found: { name, fields: { status: { stringValue: 'draft' } }, updateTime: stamps[0] }, readTime: at(T0) }]) });
+    });
+    for (let i = 0; i < 60 && asked.length < 3; i++) await x.page.waitForTimeout(200);
+    await x.settle(); d = await x.docsNow();
+    const mark = i => ((((asked[i] || {}).b || {}).writes || [])[0] || {}), field = i => mark(i).update.fields.remind.mapValue.fields;
+    check(asked.length === 3 && asked.every(q => /^Bearer/.test(q.auth) && /\/projects\/demo-church-hub\/databases\/\(default\)\/documents:(batchGet|commit)$/.test(q.url)) && JSON.stringify(asked[0].b.documents) === '["projects/demo-church-hub/databases/(default)/documents/partnerApps/d1"]', 'the real requests: one look, then the mark, then “sent”');
+    check(asked.length === 3 && [1, 2].every(i => mark(i).updateMask.fieldPaths.join() === 'remind') && field(1).sent.booleanValue === false && field(2).sent.booleanValue === true && field(1).until.integerValue === String(T0 - 61 * DAY + 90 * DAY) && reminders(d).length === 1, '… each only if nothing was written since, only the mark, and one message in between'); await finish(x);
 
     // Offline and View as: nothing is even asked
     for (const [what, seed] of [['a reminder', draft(61)], ['a deletion', draft(90.1, reminded(90.1))]]) {

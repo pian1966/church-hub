@@ -286,7 +286,7 @@
    * the database for this one record, with the time it was last written and the time of the answer, and marks or deletes it only while it is still
    * exactly as it was then (stamp). So two phones never remind twice, and a change made at that very moment is never lost:
    *   look(id) → { data: { status, remind }, changed, now (ms), stamp } or null; mark(id, stamp, remind) → the new stamp, or '' ; drop(id, stamp) → true or false
-   * Until js/store.js has draftEnd, nobody is reminded, nothing is deleted and the form says nothing about it. */
+   * The demo has no draftEnd: there nobody is reminded, nothing is deleted and the form says nothing about it. */
   var DAY = 864e5, REMIND_AFTER = 60, KEEP_DAYS = 90, NOTICE_DAYS = 25, TRY_AGAIN = 36e5, lookedAt = {}, sweeping = false;
   function draftsEnd() { return !!S.draftEnd && S.isLive() && H.isOn('messages'); }   // no Messages: nobody can be reminded, so nothing is deleted
   /** When a record was last saved by the phone that saved it: good enough for a date on a screen and for whether to ask the database, never to delete. */

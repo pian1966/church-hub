@@ -2373,6 +2373,32 @@ await togetherRead(Object.assign({ del: () => firebase.firestore.FieldValue.dele
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 
+// A started application that is never sent (membership 5): the app's own code (js/store.js draftEnd) with its plain requests sent to the emulator, signed in.
+await t('a draft application: marked or deleted by a plain request only if nothing was written since the look, and only by those who may', async () => {
+  const vm = createRequire(import.meta.url)('node:vm'), src = readFileSync(new URL('../js/store.js', import.meta.url), 'utf8'), must = (ok, what) => { if (!ok) throw new Error(what); };
+  const from = src.indexOf('    function draftAsk('), to = src.indexOf('    /** At an opening a phone only brings', from); must(from > 0 && to > from, 'draftEnd not found in js/store.js');
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), P = 'demo-church-hub', sec = Math.floor(Date.now() / 1000);
+  const end = role => {
+    const email = USERS[role][0], uid = 'uid-' + role, token = b64({ alg: 'none', type: 'JWT' }) + '.' + b64({ iss: 'https://securetoken.google.com/' + P, aud: P, iat: sec, exp: sec + 3600, auth_time: sec, sub: uid, user_id: uid, email, email_verified: true, firebase: { sign_in_provider: 'custom', identities: {} } }) + '.';
+    const page = { AbortController, setTimeout, clearTimeout, Date, cfg: { projectId: P }, session: {}, previewRole: '', quotaLoad: false, offlineNow: () => false, took() {}, lastWrite: 0, stats: { writes: 0 }, auth: { currentUser: { getIdToken: async () => token } },
+      fetch: (url, o) => fetch(url.replace('https://firestore.googleapis.com', 'http://' + (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080')), { method: o.method, headers: o.headers, body: o.body, signal: o.signal }) };
+    vm.createContext(page); vm.runInContext(src.slice(from, to), page); return page.draftEnd;
+  };
+  const no = async (p, what) => { let ok = true; try { await p; } catch (e) { ok = false; must(/40[13]/.test(e.message) && !e.late, what + ': ' + e.message); } must(!ok, what + ' was let through'); };
+  const admin = end('admin'), member = end('member'), rosters = end('rosters'), ref = db.member.doc('partnerApps/end14'), draft = { personId: 'p14', story: 'Grew up', status: 'draft', createdAt: 'x', updatedAt: 'x' };
+  const now = async () => (await db.admin.doc('partnerApps/end14').get()).data();
+  await can(ref.set(draft));
+  const x = await admin.look('end14'), r = { changed: x.changed, until: x.changed + 90 * 864e5, sent: false };
+  must(x.data.status === 'draft' && !x.data.remind && !('story' in x.data) && x.now >= x.changed && Math.abs(x.now - Date.now()) < 60000, 'the look: ' + JSON.stringify(x));
+  await no(member.mark('end14', x.stamp, r), 'the person marking their own'); await no(rosters.look('end14'), 'a Roster coordinator’s look'); await no(rosters.drop('end14', x.stamp), 'a Roster coordinator’s deletion');
+  const s = await admin.mark('end14', x.stamp, r), d = await now(); must(s && s !== x.stamp && d.remind.until === r.until && d.remind.sent === false && d.story === 'Grew up', 'the mark: ' + s + ' ' + JSON.stringify(d));
+  must(await admin.mark('end14', x.stamp, r) === '', 'a second phone’s mark from the same look must be refused');
+  await can(ref.set(Object.assign({}, draft, { story: 'Changed since' }))); must(!(await now()).remind, 'the person’s save takes the mark off');
+  must(await admin.drop('end14', s) === false && await member.drop('end14', s) === false && (await now()).story === 'Changed since', 'changed since the look: it must stay');
+  must(await member.drop('end14', (await member.look('end14')).stamp) === true, 'not changed since: the person’s own app deletes it');
+  must(!(await now()) && await admin.look('end14') === null && await admin.drop('end14', s) === false, 'gone: nothing to look at or delete');
+});
+
 // The page behind the link in a group email (stop.html): js/stop-page.js itself, on a page of nothing but its boxes, with its plain request sent
 // to the emulator as it stands (no sign-in, no key of the church's). What it says is worked out from the emulator's real answers, printed here.
 await t('the stop page: its own request withdraws the line once, and a used link, a wrong key and a missing record are refused – and it says so', async () => {

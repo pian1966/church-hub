@@ -5730,6 +5730,45 @@ var Store = (function () {
     function detailsNow(pid) {
       return doc('details/' + pid).get({ source: 'server' }).then(function (s) { took('details', 1); if (!settled(s)) throw new Error('not the database’s own answer'); return s.exists ? s.data() : null; });
     }
+    /* An application that was started and never sent (js/people/apply.js, membership 5). Asked over plain requests, as only those give the
+     * database's own times: when the record was last written, and when it answered. A mark or a deletion is refused by the database when the
+     * record was written since that answer (stamp). One read for a look; the rules decide as always. */
+    function draftAsk(what, body) {
+      var me = auth && auth.currentUser; if (!me || !session || previewRole || offlineNow() || quotaLoad) return Promise.reject(new Error('not now'));
+      var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 15000), over = function (x) { clearTimeout(timer); return x; };
+      return me.getIdToken().then(function (t) {
+        return fetch('https://firestore.googleapis.com/v1/' + draftName('').replace(/\/partnerApps\/$/, '') + ':' + what, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body), cache: 'no-store', signal: ctl.signal });
+      }).then(function (r) {
+        return r.json().then(function (j) {
+          var bad = ((Array.isArray(j) ? j[0] : j) || {}).error; if (r.ok && !bad) return j;
+          var e = new Error('Database ' + ((bad && bad.code) || r.status)), st = (bad || {}).status;
+          e.late = st === 'FAILED_PRECONDITION' || st === 'NOT_FOUND' || st === 'ABORTED'; throw e;   // written or deleted since
+        });
+      }).then(over, function (e) { over(); throw e; });
+    }
+    function draftName(id) { return 'projects/' + cfg.projectId + '/databases/(default)/documents/partnerApps/' + id; }
+    function draftLate(e) { if (e.late) return null; throw e; }
+    var draftEnd = {
+      look: function (id) {
+        return draftAsk('batchGet', { documents: [draftName(id)], mask: { fieldPaths: ['status', 'remind'] } }).then(function (l) {
+          took('partnerApps', 1);
+          var a = (l || [])[0] || {}, d = a.found; if (!d) return null;
+          var f = d.fields || {}, m = f.remind && f.remind.mapValue && (f.remind.mapValue.fields || {}), n = function (v) { return v ? Number(v.integerValue !== undefined ? v.integerValue : v.doubleValue) : NaN; };
+          var x = { data: { status: (f.status || {}).stringValue || '' }, changed: Date.parse(d.updateTime), now: Date.parse(a.readTime), stamp: d.updateTime };
+          if (m) x.data.remind = { changed: n(m.changed), until: n(m.until), sent: !!(m.sent && m.sent.booleanValue === true) };
+          return x;
+        });
+      },
+      mark: function (id, stamp, remind) {
+        lastWrite = Date.now(); stats.writes++;
+        return draftAsk('commit', { writes: [{ update: { name: draftName(id), fields: { remind: { mapValue: { fields: { changed: { integerValue: String(remind.changed) }, until: { integerValue: String(remind.until) }, sent: { booleanValue: !!remind.sent } } } } } },
+          updateMask: { fieldPaths: ['remind'] }, currentDocument: { updateTime: stamp } }] }).then(function (j) { return j.writeResults[0].updateTime; }, draftLate).then(function (t) { return t || ''; });
+      },
+      drop: function (id, stamp) {
+        lastWrite = Date.now(); stats.writes++;
+        return draftAsk('commit', { writes: [{ 'delete': draftName(id), currentDocument: { updateTime: stamp } }] }).then(function () { return true; }, draftLate).then(function (y) { return !!y; });
+      }
+    };
     /** At an opening a phone only brings its owner's own entry up to date (their Care Groups): it never makes one. So only when their entry is in
      *  the directory as this phone holds it. Somebody whose phone isn't given the directory (an attendee) is kept up to date by an
      *  Administrator's or a Pastor's app, at its next opening (resyncDirectory). */
@@ -6917,7 +6956,7 @@ var Store = (function () {
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
       preview: function () { stop(); subscribe(); },
-      isSure: isSure, whenSure: whenSure, byApp: byApp, detailsNow: detailsNow,
+      isSure: isSure, whenSure: whenSure, byApp: byApp, detailsNow: detailsNow, draftEnd: draftEnd,
       whenSaved: function (ms) { return fs && !offlineNow() ? Promise.race([fs.waitForPendingWrites().catch(function () {}), new Promise(function (r) { setTimeout(r, ms || 60000); })]) : Promise.resolve(); },
       session: function () { return session; } };
   })();
@@ -8625,6 +8664,7 @@ var Store = (function () {
     isSure: function (lists) { return LIVE ? Live.isSure(lists) : !previewRole; },
     whenSure: function (lists, ms) { return LIVE ? Live.whenSure(lists, ms) : Promise.resolve(!previewRole); },
     byApp: function (fn) { return LIVE ? Live.byApp(fn) : fn(); },
+    draftEnd: LIVE ? Live.draftEnd : null,   // a started application that is never sent (js/people/apply.js); not in the demo
     detailsNow: function (pid) { return LIVE ? Live.detailsNow(pid) : Promise.resolve(get('people', pid)); },
     whenSaved: function (ms) { return LIVE ? Live.whenSaved(ms) : Promise.resolve(); },
     /** Photos are kept apart from the person (photos/{id}) and fetched only when shown; the person's card says which version there is. */

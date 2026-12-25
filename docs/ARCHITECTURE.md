@@ -389,9 +389,10 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
   office phone puts `remind` (`{ changed, until, sent }`) on the draft and sends one ordinary message (id `draft_<application>_<last change>`); `sent` is
   set once the message is saved. After 90 days, and 25 after `sent`, the draft is deleted, by the person's app or an office one. The
   person's next save takes `remind` off by itself (their app writes the whole record, and the rules allow them no such field), so the days start again.
-  It asks for one read per draft that is due, once a day per phone. **Off until `Store.draftEnd` exists**: `look(id)` → `{ data: { status, remind }, changed,
+  It asks for one read per draft that is due, once a day per phone. `Store.draftEnd` (live only, not in the demo): `look(id)` → `{ data: { status, remind }, changed,
   now, stamp }` or null (the database's own times, in ms), `mark(id, stamp, remind)` → the new stamp or `''`, `drop(id, stamp)` → true or false; the last two only
-  if the record was not written since that look. The Firebase library gives none of these times, so they need plain requests to the database.
+  if the record was not written since that look. The Firebase library gives none of these times, so `draftAsk` in
+  `js/store.js` sends plain requests to the database, as the signed-in person; the rules decide as always (`tests/rules.test.mjs`).
 - **Review** (People → Partnership applications, `#/people/applications/<id>`, and a Home to-do): Administrators and Pastors.
   **Accept** (date approved, approved by, note) → category Church Partner, `partnerSince`, Contact details consent
   (`PeopleParts.partnerAgrees`). **Not now** sends a short reply. **Print** gives a clean copy (`#print-only`, the rest hidden).

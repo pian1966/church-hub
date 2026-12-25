@@ -187,7 +187,8 @@ church office writes this, or links to a document), then tap **Apply to become a
 in from **My details** – correct anything there first.
 
 Take your time: your answers are saved as you go, and the form says **Saved**. Tap **Finish later** to stop; your Me page then says that your
-application is not sent yet, with **Carry on**, and Home reminds you under To do. To throw it away, tap ☰ there and **Delete my draft**. Until you
+application is not sent yet, with **Carry on**, and Home reminds you under To do. To throw it away, tap ☰ there and **Delete my draft**. If you change
+nothing for 60 days you get a message, and after 90 days what you filled in is deleted; the form says until when it is kept. Until you
 send it, the church office sees only your name and the date you started, not your answers. Your ID number and the ticks are only kept when you
 send it, so you fill those in last. Without a connection nothing is saved until you are back online.
 

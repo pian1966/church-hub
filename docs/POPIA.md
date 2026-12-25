@@ -139,12 +139,11 @@ somebody else leaves the answers out and says only that an application was start
 their answers on the form itself; when somebody who has the Privacy tick exports their own record, everything is in it. One left behind after the person sent
 an application or became a Church Partner is removed by their own app the next time they sign in.
 
-**How long a draft is kept.** Built, but not working yet: it waits for one part of `js/store.js` (`Store.draftEnd`), and until then a draft has
-no end date of its own. Then: 60 days after the person last changed it an Administrator's or Pastor's app sends them one message; after 90 days
+**How long a draft is kept.** 60 days after the person last changed it an Administrator's or Pastor's app sends them one message; after 90 days
 without a change, and at least 25 days after that message went out, it is deleted, by their own app or an office one. The days are counted by
 the database's clock, never a phone's, and a change made at the last moment wins. The audit log keeps one line: the name, the date it was started and
 that it was never sent, no answers. With Messages switched off, or for somebody who can no longer sign in, nobody can be reminded, so
-nothing is deleted.
+nothing is deleted. The form says until when the draft is kept.
 
 While it waits there is no
 **Withdraw** button: the person asks the church office, which stops it with **Not now**. The application and its answers then stay

@@ -377,7 +377,13 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
 - **Apply** (Me → Become a Church Partner, `#/people/apply`): adults who aren't Church Partners (nor have died). The church's
   form: about you (details from their record; ID number → `idNumbers`, given once by themselves), spouse, anniversary, children,
   since when; faith (yes/no and how they came to faith); other church; membership class, Bible study, questions, serving; the
-  declaration and Contact details (directory). Saved in `partnerApps` as `waiting`. A waiting
+  declaration and Contact details (directory). Saved in `partnerApps`: as `draft` while they fill it in (`saveDraft` in
+  `js/people/apply.js`: when a box or the page is left, one save every 4 seconds at most; nothing offline, but what was typed stays on the page
+  and is saved when back online; only ever for the person who typed it, also on a shared sign-in; never the ID number or the ticks), and as
+  `waiting` once sent. The person may change it only while it is a draft (`firestore.rules` partnerApps `own()`). `createdAt` is the day a
+  draft was started, and **from sending on the day it was sent**, so everything that counts days counts from there. `PeopleParts.myDraft()`
+  is their draft (Me, and a line under To do; People is then switched on for that line on Home for an attendee who may not open it, without a
+  menu entry). The office's list shows a draft as one line (`draftLine`), never its answers. A waiting
   application offers no Withdraw: the person asks the church office, which answers it with **Not now**.
 - **Review** (People → Partnership applications, `#/people/applications/<id>`, and a Home to-do): Administrators and Pastors.
   **Accept** (date approved, approved by, note) → category Church Partner, `partnerSince`, Contact details consent

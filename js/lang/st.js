@@ -5269,6 +5269,16 @@ I18n.add('st', {
     "To review": "Tsa ho hlahlojwa",
     "Sent on": "E rometswe ka",
     "Approved on {date} by {name}": "E amohetswe ka {date} ke {name}",
+    "Take your time. Your answers are saved as you go. Your application is only considered once you send it.": "Iphe nako. Dikarabo tsa hao di bolokwa ha o ntse o tswela pele. Kopo ya hao e tla hlahlojwa feela ha o se o e rometse.",   // needs a fluent speaker
+    "Not saved yet – you are offline": "Ha e so bolokwe – ha o a hokelwa inthaneteng",   // needs a fluent speaker
+    "Not saved yet": "Ha e so bolokwe",   // needs a fluent speaker
+    "Your application is not sent yet. It is only considered once you send it.": "Kopo ya hao ha e so romelwe. E tla hlahlojwa feela ha o se o e rometse.",   // needs a fluent speaker
+    "Delete my draft": "Hlakola moralo wa ka",   // needs a fluent speaker
+    "{name} started on {date}, not sent yet": "{name} o qadile ka {date}, ha a so romele",   // needs a fluent speaker
+    "When you are ready to send it": "Ha o se o loketse ho e romela",   // needs a fluent speaker
+    "Your ID number and the ticks below are only kept when you send your application.": "Nomoro ya hao ya ID le matshwao a ka tlase di bolokwa feela ha o romela kopo ya hao.",   // needs a fluent speaker
+    "Finish later": "Qeta hamorao",   // needs a fluent speaker
+    "Finish your application to become a Church Partner": "Qeta kopo ya hao ya ho ba Molekane wa Kereke",   // needs a fluent speaker
     "Sent on {date}. To change or stop it, speak to the church office.": "E rometswe ka {date}. Ho e fetola kapa ho e emisa, bua le ofisi ya kereke.",   // needs a fluent speaker
     "You were accepted as a Church Partner on {date}": "O amohetswe e le Molekane wa Kereke ka {date}",   // needs a fluent speaker
     "Your certificate of membership is still to be given to you.": "O ntse o tla fuwa setifikeiti sa hao sa botho.",   // needs a fluent speaker
@@ -7742,6 +7752,14 @@ I18n.add('st', {
     "Everyone with a position in these departments sees the Songs tab. The planners always do.": "Bohle ba nang le maemo mafapheng ana ba bona karolo ya Dipina. Bareri ba e bona ka dinako tsohle.",   // needs a fluent speaker
     "No departments yet. They come from Rosters.": "Ha ho mafapha hajwale. A tswa ho Manane a tshebeletso.",   // needs a fluent speaker
     "Save the song settings": "Boloka diseting tsa dipina",   // needs a fluent speaker
+    "Slides": "Dislaete",   // needs a fluent speaker
+    "For each regular service, the church’s own Google Slides file. A robot puts the words of the next plan that was sent into it. Everything in the file is replaced each time, so give each service a new, empty presentation.": "Tshebeletso ka nngwe ya kamehla e na le faele ya yona ya Google Slides ya kereke. Roboto e kenya mantswe a moralo o latelang o rometsweng ho yona. Tsohle tse faeleng di a fetolwa nako le nako, kahoo fa tshebeletso ka nngwe pontsho e ntjha, e se nang letho.",   // needs a fluent speaker
+    "How to set up the slides": "Mokgwa wa ho seta dislaete",   // needs a fluent speaker
+    "Save the links": "Boloka dihokelo",   // needs a fluent speaker
+    "This is not a link to a Google Slides file. Open the file in Google Slides and copy the whole address.": "Sena ha se sehokelo sa faele ya Google Slides. Bula faele ho Google Slides mme o kopitse aterese yohle.",   // needs a fluent speaker
+    "Two services have the same file. Each needs a file of its own.": "Ditshebeletso tse pedi di na le faele e tshwanang. E nngwe le e nngwe e hloka faele ya yona.",   // needs a fluent speaker
+    "Open the slides": "Bula dislaete",   // needs a fluent speaker
+    "A Google Slides file. After a change to the plan it can take some hours before the slides are made again.": "Faele ya Google Slides. Ka mora phetoho moralong ho ka nka dihora tse itseng pele dislaete di etswa hape.",   // needs a fluent speaker
     "Take {song} out of the library? Plans that have it keep its title.": "Ntsha {song} laeboraring? Meralo e nang le yona e boloka sehlooho sa yona.",   // needs a fluent speaker
     "Take it out": "E ntshe",   // needs a fluent speaker
     "Taken out": "E ntshitswe",   // needs a fluent speaker

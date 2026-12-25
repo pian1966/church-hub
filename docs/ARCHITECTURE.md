@@ -567,9 +567,28 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   – and was put back for good, as the check only goes through the people there are (the Architect's read of this step).
   - `dirSoon` asks for the check (from `whenLoaded` and, at an opening, `syncLifeLeaders`), `dirLook` runs it once. No answer within a minute,
     the connection gone or the allowance used up: not in this opening.
-  - What `js/app.js` does the moment the app is ready (`byItself`: noting the day of a first sign-in, upgrades, emptying the Bin) saves the
+  - What `js/app.js` does the moment the app is ready (`byItself`: noting the day of a first sign-in, upgrades) saves the
     person's record as before; the directory entries that follow from it wait in the same way.
   - What people do themselves (`syncDirectory` from a save, Settings → Who can see what) never waits, also offline.
+- **Emptying the Bin and a person's own cards in their groups wait in the same way** (25 Dec 2026, `bin-cards-wait`; found by the Architect's read
+  of `directory-check-waits`). Both ran at an opening from the device's own copy: somebody restored from the Bin on another device was deleted
+  for good by an Administrator's phone that had last looked before that, and details a person had just said no to on one device were put back on
+  the card their Care Group or Midweek Group sees by another.
+  - What a screen may ask: `Store.isSure(lists)` – does each of these lists stand as the database itself has it in this opening, with nothing of
+    this device's still to be sent, and is that what the screens see (`stands`, the same meaning as in `dirSure`) – and `Store.whenSure(lists, ms)`,
+    a promise of that: true as soon as it is so; false after a minute, when the connection goes, on a day the allowance is used up, in "View as"
+    and after signing out. `false` always means: not in this opening, never "do it from the copy". The names are the screens' own (`details`,
+    `consents`, `careShare`…); `sureKeys` finds this person's part of each. Another thing the app does by itself at an opening should ask this too.
+  - The cards of a group (`shares`), and for Administrators the scheduled positions and everyone's leave, are followed with metadata for it, as
+    the settings are (`tracked`). Nothing more is read and the screens get the same answers as before.
+  - **The Bin** (`js/people/bin.js` `emptyOld`): waits for people, details (where the Bin's own boxes are, and whether they are staff), scheduled
+    positions, leave requests and adjustments, households and Care Groups (saved again without the person). Then one person after another: the
+    person's details are read from the database itself (`Store.detailsNow`, one read for each person deleted) and only somebody who by that is
+    still more than 30 days in the Bin, and by the lists is still not active, is deleted. Whoever can't be asked for or deleted is left for the
+    next opening and never holds up the others. The directory entries that follow are saved with it when the directory's lists stand too,
+    otherwise they wait for them (`Store.byApp`). **Delete forever** by hand never waits.
+  - **The cards** (`syncAtOpening` in `js/mod-care.js` and `js/mod-life.js`): the settings, the person's own record, details and consents, their
+    groups and those groups' cards; asked once more when their photo has come. A save by the person or the office (`sync`) never waits.
 - **Photos** are asked for once for each version, as book covers are: the device notes which version of whose photo it holds
   (`church_hub_photos:<projectId>:<email>:<person>:<role>:<ticks>`; ids and versions only, wiped with the copy, never on a shared computer), and only for a
   photo the database itself gave. The copy is used only when the record that gives this person the right to the photo carries that version
@@ -897,6 +916,48 @@ The design is `docs/PASTORAL-VISITS-PLAN.md`; the handovers are `docs/architectu
   Basic access asks for `directory` / `names` only once its own record and the settings are known (`extras()` in
   `js/store.js`), so an attendee never asks for what they may not read. "View as" → Attendee shows it.
 - Not yet: phone notifications when the app is closed, email/SMS fallback, a care group talking together (see ROADMAP Phase 5).
+
+## Group email (`js/mailout.js`, `js/store.js` "email to a group", `robot/mail-out.js`; POPIA "Group email")
+Who gets an email, who is left out and what the robot does next is only ever `MailOut`'s answer. The Store works from its own lists, never from what a screen passes; the
+rules hold what matters most; the robot sends. The page that uses it comes next (`js/people/mail.js`). Records:
+
+| Record | Holds | Who |
+|---|---|---|
+| `mailOut/{id}` | One send: `kind` ('group', 'weekly'), `subject`, `text`, `lang` (the sender's language, for the last lines and the stop page), `group` { kind, id, name }, `by`, `byName`, `rc` (true on a Roster coordinator's, on no other), `n` (people who get it), `of` (people in the group), `file` { name, type, size in its own bytes, parts } or null, `status`, `why`, `createdAt` (ISO, UTC), the robot's `sent` (emails), `fail`, `days`, `cur`, and the office's `tidied`, `fileGone` | Made by an app; Administrators and Pastors all; a Roster coordinator their own |
+| `mailOut/{id}/to/{n}` | 25 people at most, `MailOut.listDoc`: { list, e } | Administrators, Pastors, the robot. A Roster coordinator only makes one, with addresses that are in `mailRoll/all` |
+| `mailOut/{id}/file/{n}` | { data }: base64 cut as `Archive.split` does | The same |
+| `mailOut/day` | { days: { date: emails } } | Made and kept by the robot; never shown as a send, never tidied away |
+| `mailRoll/all` | `MailOut.roll`: { k: { person: 'line.key' }, e: [addresses], at, by } | Kept by Administrators' and Pastors' apps; read by Roster coordinators' |
+| `consents/{id}` | gains `k` (its stop key), `stopKey` (set by the stop page), `stopSeen` | |
+
+**Status**: `asked` (the app is still putting it together; the robot leaves it) → `waiting` → `sending` → `done`; or `stopped`. The Store writes the send, then the file, then the lists,
+then `waiting` – in a transaction, and only if it still is `asked`. `cur` is '' in a new send and never written by an app again.
+
+**A list is changed only where it still is** (`Live.mail.change`, a transaction): the robot deletes a list as it sends it, and one that came back would be sent twice.
+
+**Keys** are given in a transaction that reads the line first (`Live.mail.keys`): never written over, because an email with the old one may have gone, and never by saving the whole line, which
+could undo a withdrawal that has just arrived.
+
+**`mailRoll/all`** is kept a few seconds after people, details or consents change, only while the database itself has confirmed all three lists (`Live.mailSure`), and only at a church where
+someone has Roster coordinator access (when the last one's access goes, the list is deleted). At most 400 keys at one opening.
+
+**Taking people out** (`mailDrop`): a person who died, left, was merged or deleted goes out of every email that waits, and out of the lists kept of one that was set aside (`'!away'`). Someone who withdrew goes out
+of the entries that rest on that line (the entry's key names it): withdrawing the weekly notices leaves them in an email that rests on Email.
+
+**The person's current answer** is their latest line that isn't withdrawn, as on their page; but a line no newer than one they stopped by the link never counts (`mailData`): two records that were
+merged can leave someone with two.
+
+**Reads** (records charged; a church of 500, 350 of whom agreed):
+
+| When | Reads |
+|---|---|
+| Every opening by an Administrator or a Pastor, at a church with a Roster coordinator | 1 (`mailRoll/all`); none elsewhere |
+| The first days there, once | about 2,100 with four office phones: one for each new key (350, 400 at most at one opening), and each office phone downloads those 350 lines again as they changed (each member's phone its own) |
+| The Email page opens | one for each send of the last 90 days (at least 1); a Roster coordinator only their own, and 1 for the list |
+| An Administrator or a Pastor sends | 1, and one for each person who had no key yet |
+| A Roster coordinator sends to 60 | 62: the list, one line for each person, and 1 |
+| Someone dies, leaves or withdraws | 2 when nothing waits (1 with the Email page open), however many people; otherwise also the sends, their lists, and each list that changes |
+| Stopping a send; tidying one that is finished | 1 and its lists |
 
 ## Leadership (Leadership page; `js/leaders.js`, `js/mod-leaders.js`)
 Off until switched on (Settings → Apps; `optIn`). A leadership group is one `leaderBodies` document (like a care group):

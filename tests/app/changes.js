@@ -997,7 +997,7 @@ module.exports = async function (ctx) {
     await d.leave(); await saysYes(); await saysNo(); await opened({ part: '^consents$' }); const early = await d.page.evaluate(x => Store.list('consents').some(c => c.personId === 'p14' && c.purpose === x && c.given && !c.withdrawnAt), purpose);
     { const b = [bare(await card()), await saves()]; await answer(); check(early && b[0] && b[1] === 0 && bare(await card()) && await saves() === 0, '… nor when the database’s answer comes later'); }
     // Their own number changed elsewhere, and each list late in turn: saved once, after the answers, with what the database holds
-    let n = 0; for (const list of ['^settings/church$', '^people/p14$', '^details/p14$', '^consents$', '^careGroups$', '^careGroups/cgRead/share$']) {
+    let n = 0; for (const list of ['^consents$', '^careGroups/cgRead/share$'].concat(group.type ? [] : ['^settings/church$', '^people/p14$', '^details/p14$', '^careGroups$'])) {   // (the waiting is the same for both kinds of group)
       const num = '08299900' + (10 + n++); await d.leave(); await saysYes(); await d.elsewhere((db, copy, x, at) => { db['people/p14'].mobile = x; db['people/p14']._at = at(0); }, num); await opened({ part: list });
       const b = await saves(); await answer(); check(b === 0 && (await card()).ok === true && (await card()).mobile === num && await saves() === 1, '… ' + list.replace(/[\^$]/g, '') + ' answers late: the card is saved after it, once, as the database has it'); }
     // Not in this opening

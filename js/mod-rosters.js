@@ -1676,7 +1676,7 @@
     },
     departments: function () {
       var tl = teams();
-      if (!tl.length) return mkP(T('No departments yet.')) + mkGo('<button type="button" class="btn primary small" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button>' +
+      if (!tl.length) return mkP(T('No departments yet.')) + starterList(starterSet()) + mkGo('<button type="button" class="btn primary small" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button>' +
         '<button type="button" class="btn small" data-act="rosters:newteam">' + T('Add the first department') + '</button>');
       return tl.map(function (t) {
         var ps = deptPositions(t);
@@ -2481,6 +2481,19 @@
     S.audit('Moved the department ' + (team(id) || {}).name, 'teams');
     H.render();
   } });
+  /* ---------- Use the starter departments: the short set (js/serving.js) ---------- */
+  function starterSet() { return Serving.starter(S.list('teams'), S.list('positions')); }
+  function starterCounts(add) { return { d: TN('{n} department', '{n} departments', add.teams.length), p: TN('{n} position', '{n} positions', add.positions.length) }; }
+  /** What the button will add, by name, under the department each position goes into. */
+  function starterList(add) {
+    if (!add.positions.length) return '';
+    var byTeam = {}, order = [];
+    add.positions.forEach(function (p) { if (!byTeam[p.teamId]) { byTeam[p.teamId] = []; order.push(p.teamId); } byTeam[p.teamId].push(p.name); });
+    return '<p>' + T(add.teams.length ? 'Adds {d} and {p} as a starter set:' : 'Adds {p} as a starter set:', starterCounts(add)) + '</p><ul class="starter-list">' + order.map(function (id) {
+      var t = add.teams.filter(function (x) { return x.id === id; })[0] || team(id);
+      return '<li><b>' + esc(t.name) + ':</b> ' + esc(byTeam[id].join(', ')) + '</li>';
+    }).join('') + '</ul>';
+  }
   function renderTeams() {
     var st = S.settings(), all = Serving.allSlots(st), slot = all.filter(function (x) { return x.id === state.teamSlot; })[0] || null;
     if (!slot) state.teamSlot = '';
@@ -2488,15 +2501,10 @@
     var html = head(T('People and positions'), T('Each position, the services it’s needed at, and who can fill it.'),
       manager() && tl.length ? '<button class="btn" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button>' : '') + tabs('teams');
     html += renderOffers();
-    if (!tl.length) return html + '<div class="empty"><p>' + T('No departments yet.') + '</p>' + (manager() ? '<div class="btns"><button class="btn primary" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button><button class="btn" data-act="rosters:newteam">' + T('Add the first department') + '</button></div>' : '') + '</div>';
-    var add = window.Serving ? Serving.missing(S.list('teams'), S.list('positions')) : { teams: [], positions: [] };
-    var ren = add.renames || [];
-    if ((add.positions.length || ren.length) && (H.can('*') || H.can('rosters.manage'))) html += '<div class="note info" style="margin-bottom:16px"><b>' + T('Set up the church’s departments.') + '</b> ' +
-      (add.teams.length ? T('Adds {d} and {p} as a starter set (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.', { d: TN('{n} department', '{n} departments', add.teams.length), p: TN('{n} position', '{n} positions', add.positions.length) }) + ' '
-        : add.positions.length ? T('Adds {p} as a starter set, each marked with the services it runs at.', { p: TN('{n} position', '{n} positions', add.positions.length) }) + ' ' : '') +
-      ren.map(function (r) { return T('{old} becomes {new}; its people and their scheduled positions stay.', { old: esc(r.from), new: esc(r.to) }) + ' '; }).join('') +
-      (ren.length ? T('Nothing is removed.') : T('Nothing here is changed or removed.')) + ' ' +
-      '<button class="btn small primary" data-act="rosters:setupdepts">' + T('Add them') + '</button></div>';
+    if (!tl.length) return html + '<div class="empty"><p>' + T('No departments yet.') + '</p>' + (manager() ? starterList(starterSet()) + '<div class="btns"><button class="btn primary" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button><button class="btn" data-act="rosters:newteam">' + T('Add the first department') + '</button></div>' : '') + '</div>';
+    var add = starterSet();
+    if (add.positions.length && (H.can('*') || H.can('rosters.manage'))) html += '<div class="note info" style="margin-bottom:16px"><b>' + T('Set up the church’s departments.') + '</b> ' +
+      starterList(add) + T('Nothing here is changed or removed.') + ' <button class="btn small primary" data-act="rosters:setupdepts">' + T('Add them') + '</button></div>';
     // Which service? All of them, or one at a time – so it is always clear which service a team is for
     var used = all.filter(function (x) { return S.list('positions').some(function (p) { return Serving.runsAtSlot(p, x); }); });
     var regular = used.filter(function (x) { return !x.special; }), specials = used.filter(function (x) { return x.special; });
@@ -3043,13 +3051,22 @@
     },
     actions: Object.assign({
       setupdepts: function () {
-        var add = Serving.missing(S.list('teams'), S.list('positions'));
+        var add = starterSet();
+        if (!manager() || !add.positions.length) return;
         H.busy(T('Adding the departments…'), function () {
-        add.teams.forEach(function (t) { S.put('teams', t); });
-        add.positions.forEach(function (p) { S.put('positions', p); });
-        (add.renames || []).forEach(function (r) { var p = S.get('positions', r.id); if (p) S.put('positions', Object.assign(JSON.parse(JSON.stringify(p)), { name: r.to }), 'Renamed the position ' + r.from + ' to ' + r.to); });
-        S.audit('Set up the church’s departments: ' + add.teams.length + ' departments and ' + add.positions.length + ' positions added' + ((add.renames || []).length ? ', ' + add.renames.length + ' renamed' : ''), 'teams');
-        H.render(); H.toast(T('Departments and positions added'));
+          var counts = starterCounts(add), line = T(add.teams.length ? '{d} and {p} added' : '{p} added', counts);
+          // One Undo for the whole set. A position someone is on by then stays, with its department.
+          HistoryUI.together(line, function () {
+            add.teams.forEach(function (t) { S.put('teams', t); });
+            add.positions.forEach(function (p) { S.put('positions', p); });
+          }, function (e) {
+            var mine = function (k) { return function (x) { return x[k] === e.rid; }; };
+            if (e.c === 'positions') return ['skills', 'assignments', 'serveOffers'].some(function (c) { return S.find(c, mine('positionId')).length > 0; });
+            var t = team(e.rid);
+            return S.find('positions', mine('teamId')).length > 0 || !!(t && (t.leaderIds || []).length);
+          });
+          S.audit('Set up the church’s departments: ' + add.teams.length + ' departments and ' + add.positions.length + ' positions added', 'teams');
+          H.render();
         });
       },
       move: function (el) { state.start += +el.dataset.d; movedGrid(); state.pin = ''; H.render(); },

@@ -49,7 +49,7 @@
     offMenu: function () { return !sees(); },
     stat: function () { return canBasic() ? TN('{n} person', '{n} people', S.find('people', function (p) { return p.active !== false; }).length) + ' · ' + TN('{n} household', '{n} households', S.list('families').length) : T('Church directory'); },
     /** Administrators' and Pastors' apps tell the Council of a new application (js/people/apply.js). */
-    signedIn: function () { P.applySoon(); setTimeout(P.tidyDrafts, 3000); },
+    signedIn: function () { P.applySoon(); },
     /** Administrators' Home: the Church health card (js/health-ui.js). */
     homeCard: function () { return window.HealthUI ? HealthUI.card() : ''; },
     todos: function (u) {

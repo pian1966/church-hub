@@ -26,7 +26,7 @@ Design: `docs/architecture/handover/prayer-cards-thanks-design.md` (sections 1, 
 | `Store.thanksSend()` | the Google account that registered the church, signed in to the office | Promise `{ sent, back, held: [{ day, i, why }] }`: how many were sent, how many taken back, and ticked ones that may not go any more (`why` as below, or `'words'`). It does all of it: call it after **Done** when `share.toSend` or `share.toTakeBack` is not 0. Safe to tap again after a failure. |
 | `Store.thanksBack(day, i)` | the same | Promise `true`: this one answer is unticked and gone from the office. For the row action on a past card. Same codes as `thanksSend`. |
 | `Store.thanksStatus()` | who may change the card | Promise `{ state, email, items: [{ day, i, state, why, went, n }] }`, only for answers that were sent. Never rejects. Asks the office at most once a day about each answer. |
-| `Store.thanksLook()` | the same | Promise `true` when the mending look put something right: then call `cardReview()` again and draw the page afresh (keep what is typed). `cardReview` has started it already; calling it only waits for the same look. Never rejects. |
+| `Store.thanksLook()` | the same | Promise `true` when the mending look put something right: then call `cardReview()` again and draw the page afresh (keep what is typed). **`true` comes once**, to the first call; every later call gives `false` until another look puts something right. So draw the page afresh once, and **do not ask again from that redraw**. `cardReview` has started the look already; calling this only waits for the same look. Never rejects. |
 | `Store.thanksNow()` | **every role** | `null` (off, the demo, none, or not here yet – the page is drawn again when they arrive) or `{ all, home }`: `all` for **Churches to pray for** (four weeks, newest first), `home` for Home (this week's only; empty where the weekly card is turned off). |
 | `Store.officeEmail()`, `officeSignIn()`, `officeCanSignIn()` | as for the card | The same sign-in as on the card page (`prayer-cards-office-screens-sonnet.md`). |
 | `Store.cardPublic()` | as for the card | The church as others see it: use `discreet`, `title`, `place` and `region` for the preview. Never show its `id`. |
@@ -59,7 +59,8 @@ On each item: `{ ticked, may, why, stand, at, went, n }`.
 - `stand`: `no` | `ready` (ticked, not sent) | `changed` (other words than were sent: send again) | `sent` (ask `thanksStatus`) | `shared` (`went`, `n`) | `nobody` | `back`
   (unticked, still in the office: "Ask {name} to open Answers to prayer: it is taken back when they do." when this isn't the registered person). The Store does this by
   itself: when the registered person, signed in to the office on that device, opens the page, `cardReview` starts the look that takes it back, and sends nothing. The
-  screen has nothing to call for it; it only waits for `thanksLook()` and draws the page afresh when that gives `true`. `thanksSend` takes it back too.
+  screen has nothing to call for it; it only waits for `thanksLook()` and draws the page afresh, once, when
+  that gives `true` (it comes once: do not ask again from that redraw). `thanksSend` takes it back too.
 
 ### `state` from `thanksStatus`
 

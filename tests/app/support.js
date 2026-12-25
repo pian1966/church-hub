@@ -793,15 +793,35 @@ module.exports = async function (ctx) {
   check((await call('thanksLook')).ok === true && !(await officeDocs())[T(D2, 0)] && !('sent' in (await points(D2))[0]) && (await points(D2))[0].thanks === 'The roof is on!', '… the registered person opens the answers: it is gone from the office, and the church’s record says so');
   check((await sets()).join() === 'delete ' + T(D2, 0) && !(await officeDocs())[T(D1, 1)] && item((await call('cardReview')).ok, D1, 1).share.stand === 'ready', '… nothing is sent: the answer that is ticked and ready still waits for Send');
   await s.settle(); check(tookBack(await s.docsNow()) === logged + 1 && !!(await officeDocs())[T(D2, 1)] && !!(await points(D2))[1].sent, '… the log says an answer was taken back, and the other one that was sent stays');
+  // … the page is told once: it draws itself again on true, and must not go round and round (each round reads the church's record)
+  const c4 = (await officeCalls()).length;
+  check((await call('thanksLook')).ok === false, '… and the page is told so once: asked again, nothing new');
+  await call('cardReview');
+  check((await call('thanksLook')).ok === false, '… also when the answers were read again first');
+  check((await officeCalls()).length === c4 && !(await officeDocs())[T(D2, 0)], '… and for that the office was asked nothing, and nothing was deleted again');
   // … also when she opened them before on this visit, and somebody else has unticked one since
   await s.page.evaluate(([d]) => { const F = window.__fake, h = JSON.parse(JSON.stringify(F.docs['settings/prayerCards'])); h.cards[d].review.points[1].share = false; F.docs['settings/prayerCards'] = h; }, [D2]);
   const gets1 = (await officeCalls()).filter(c => /^get thanks/.test(c)).length; await call('cardReview');
   check((await call('thanksLook')).ok === true && !(await officeDocs())[T(D2, 1)] && !('sent' in (await points(D2))[1]) && (await officeCalls()).filter(c => /^get thanks/.test(c)).length === gets1, '… also when somebody else unticks one later on the same visit: the next time she opens them – without asking about the others again');
   await finish(s);
+  // … a page that draws itself again for as long as it hears true; and two that wait at the same time
+  await open(unticked, officeA);
+  const rounds = await s.page.evaluate(async () => { let n = 0, more = true; while (more && n < 6) { n++; await Store.cardReview(); more = await Store.thanksLook(); } return n; });
+  check(rounds === 2 && (await sets()).join() === 'delete ' + T(D2, 0) && !('sent' in (await points(D2))[0]), 'a page that draws itself again while it hears that something was put right: twice, then it is done'); await finish(s);
+  await open(unticked, officeA);
+  const both = await s.page.evaluate(async () => { await Store.cardReview(); await Store.cardReview(); return Promise.all([Store.thanksLook(), Store.thanksLook()]); });
+  check(both.join() === 'true,false' && (await sets()).join() === 'delete ' + T(D2, 0), '… reading the answers never uses it up, and of two that wait for the same look only the first is told'); await finish(s);
+  // … ticked again since this device read the church's record: the database is asked afresh before anything is taken back
+  await open(unticked, officeA, null); r = (await call('cardReview')).ok; await call('thanksLook');
+  await s.page.evaluate(d => { const F = window.__fake, h = JSON.parse(JSON.stringify(F.docs['settings/prayerCards'])); h.cards[d].review.points[0].share = true; F.docs['settings/prayerCards'] = h; }, D2);
+  await putOffice({}, LINDA); const again1 = (await call('thanksLook')).ok; await s.settle();
+  check(item(r, D2, 0).share.stand === 'back' && (await officeCalls()).includes('get cards/' + PID) && again1 === false && !(await sets()).length && !!(await officeDocs())[T(D2, 0)] && !!(await points(D2))[0].sent && (await points(D2))[0].share === true, 'ticked again on another device since this one read it: it stays in the office, and nothing is changed'); await finish(s);
   // … and when no request is unsent, so that there is nothing to ask the office about
   const allSent = JSON.parse(J(carryA)); allSent['settings/prayerCards'].cards = { [D2]: allSent['settings/prayerCards'].cards[D2] }; allSent['settings/prayerCards'].cards[D2].review.points[0].share = false;
+  // The card in use is that one, written the same way: any other would be added to the history when the answers are opened, with its requests unsent
+  allSent['settings/prayerCards'].cards[D2].points = ['a new Roof', 'Rain']; allSent['settings/church'].prayerCard = cardOf(['a new Roof', 'Rain'], D2);
   await open(allSent, officeA); await call('cardReview');
-  check((await call('thanksLook')).ok === true && (await sets()).join() === 'delete ' + T(D2, 0) && !('sent' in (await points(D2))[0]) && !!(await points(D2))[1].sent, '… and when every request of the round was sent'); await finish(s);
+  check((await call('thanksLook')).ok === true && !(await officeCalls()).some(c => /^get thanks/.test(c)) && (await sets()).join() === 'delete ' + T(D2, 0) && !('sent' in (await points(D2))[0]) && !!(await points(D2))[1].sent, '… and when every request of the round was sent'); await finish(s);
   // … a failure half-way: the next time she opens them puts it right
   await open(allSent, officeA); await s.page.evaluate(() => { window.__fake.failWrite = /settings\/prayerCards/; }); await call('cardReview');
   const half = (await call('thanksLook')).ok === false && !(await officeDocs())[T(D2, 0)] && !!(await points(D2))[0].sent;

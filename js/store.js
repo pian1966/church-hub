@@ -7718,9 +7718,9 @@ var Store = (function () {
    */
   function officeOut() { if (circleOn() && typeof OfficeLink !== 'undefined') OfficeLink.signOut(); }
   var pcHistory = null, pcGen = 0, pcSaves = 0, pcCaught = false, pcLine = Promise.resolve(), pcReads = 0, reviewTried = '', pcStatus = null, circleCopyNow = null, circleAsked = '', circleTried = '';
-  var thanksLine = Promise.resolve(), thanksLooking = null, thanksLooked = false, thanksMem = {}, circleThanksNow = null, thanksAsked = '';
+  var thanksLine = Promise.resolve(), thanksLooking = null, thanksLooked = false, thanksFixed = false, thanksMem = {}, circleThanksNow = null, thanksAsked = '';
   /** A new sign-in or person: nothing of the last one's is kept. */
-  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; thanksLooking = null; thanksLooked = false; thanksMem = {}; circleThanksNow = null; thanksAsked = ''; }
+  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; thanksLooking = null; thanksLooked = false; thanksFixed = false; thanksMem = {}; circleThanksNow = null; thanksAsked = ''; }
   function pcCountry() { var st = db.settings || {}; return typeof Countries !== 'undefined' ? Countries.church(st) : { code: st.country || '', name: '', continent: '' }; }
   /** The church's prayer card exactly as it would go to other churches (Coffee.publicCard) – what the page shows before Send. */
   function cardPublic() {
@@ -7929,14 +7929,14 @@ var Store = (function () {
    * While sharing is switched on (thanksOn), also: share: { max: 3, ticked: how many are ticked, hidden: is the church hidden now, names: what its
    * thank-you lines may not hold (only when hidden), ownerId: who first sent the card (whom to ask to tap Send), toSend, toTakeBack: how much thanksSend would do },
    * and on each item share: { ticked, may: may it be ticked, why: if not – Coffee.shareWhy's code, stand: thanksStand's code, at: the day it was sent,
-   * went, n: the Monday it went out and to how many churches }. It also has the office put right where it doesn't match (thanksLook).
+   * went, n: the Monday it went out and to how many churches }. It also has the office put right where it doesn't match (thanksMend).
    */
   function cardReview() {
     if (!cardMay()) return Promise.resolve(null);
     var gen = pcGen;
     return reviewHistory().catch(function (e) { if (gen === pcGen && pcHistory) return copy(pcHistory); throw e; }).then(function (h) {
       if (gen !== pcGen) return null;
-      thanksLook();
+      thanksMend();
       return reviewShape(h);
     });
   }
@@ -8210,7 +8210,7 @@ var Store = (function () {
     var n = Coffee.reviewDue(cards, pcDay()).items.filter(function (x) { var a = Coffee.reviewAnswer(next[x.day] || cards[x.day], x.i); return !!a && a.share; }).length;
     return n > Coffee.SHARE_MAX ? fail('review/share-full', fresh) : null;
   }
-  /** One job with the office's answers at a time (thanksSend, thanksBack, thanksStatus, thanksLook), in the order asked for. */
+  /** One job with the office's answers at a time (thanksSend, thanksBack, thanksStatus, thanksMend), in the order asked for. */
   function thanksNext(job) { var p = thanksLine.then(job); thanksLine = p.catch(function () {}); return p; }
   function officeError(e) {
     if (e && /^office\//.test(e.code || '')) return e;
@@ -8360,9 +8360,10 @@ var Store = (function () {
    *    are opened, and without asking the office anything while there is none.
    * 2. Once a visit, for each request of the round that the church's record says is not in the office, the office is asked. Found there but not ticked (an
    *    older copy of the app saved over the tick): taken back. Found there, ticked, with the same words (a Send that stopped half-way): only marked as sent.
-   * → Promise true when something was put right (then ask cardReview again), else false. It never rejects.
+   * → Promise true when this look put something right, else false; a finished look gives the same answer again, so a screen asks thanksLook, which says it
+   * once (thanksFixed: something was put right and no screen was told yet). It never rejects.
    */
-  function thanksLook() {
+  function thanksMend() {
     if (!thanksOn() || !LIVE || !cardMay() || offline() || !officeUp()) return Promise.resolve(false);
     if (thanksLooking && !(thanksLooked && thanksJobs(pcHistory || {}).back.length)) return thanksLooking;
     var gen = pcGen, pid = cfg.projectId || '', out = { back: 0 }, done = [], again = thanksLooked;   // again: this visit the office was asked about the others already
@@ -8385,7 +8386,7 @@ var Store = (function () {
                 if (gen !== pcGen) return null;
                 return OfficeLink.thanksBack(pid, f.x.day, f.x.i).then(function () { out.back++; if (f.was) done.push({ day: f.x.day, i: f.x.i, sent: null }); });
               }, function () { return thanksKeep(done, gen); });
-            }).then(function () { thanksLog(out); if (done.length && !out.back) changed(); return !!(done.length || out.back); });
+            }).then(function () { thanksLog(out); if (done.length && !out.back) changed(); if (gen === pcGen && (done.length || out.back)) thanksFixed = true; return !!(done.length || out.back); });
           });
         });
       }).then(function (r) { if (thanksLooking === look) thanksLooked = true; return r; });
@@ -8395,6 +8396,15 @@ var Store = (function () {
       return false;
     });
     return look;
+  }
+  /**
+   * For a screen: waits for the mending look (thanksMend; starts one when there is none) → Promise true when something was put right that no screen was told
+   * yet: then ask cardReview again and draw the page afresh, once. True comes once, to the first that asks; after that false, until another look puts
+   * something right – so a page that asks again when it is drawn never goes round and round. cardReview's own start doesn't use it up. It never rejects.
+   */
+  function thanksLook() {
+    var gen = pcGen;
+    return thanksMend().then(function () { var fixed = gen === pcGen && thanksFixed; if (fixed) thanksFixed = false; return fixed; });
   }
   /**
    * The answers other churches shared with this one, for Home and Churches to pray for – every role. Read only when settings/church.thanksAt has moved since

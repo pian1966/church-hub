@@ -6152,6 +6152,10 @@ I18n.add('st', {
     "{n} people were asked to serve.": "Batho ba {n} ba kopilwe ho sebeletsa.",   // needs a fluent speaker
     "{n} person was taken off after saying yes.": "Motho e {n} o ntshitswe ka mora ho dumela.",   // needs a fluent speaker
     "{n} people were taken off after saying yes.": "Batho ba {n} ba ntshitswe ka mora ho dumela.",   // needs a fluent speaker
+    "They stay on the roster and can see it in the app.": "Ba dula lenaneng mme ba ka le bona ho app.",   // needs a fluent speaker
+    "They get no message now. They are still reminded to answer before the day.": "Ha ba fumane molaetsa hona jwale. Ba ntse ba tla hopotswa ho araba pele ho letsatsi leo.",   // needs a fluent speaker
+    "Your changes stay and show in the app. Nobody here gets a message now. Those asked to serve are still reminded to answer before the day.": "Diphetoho tsa hao di a dula mme di bonahala ho app. Ha ho motho mona ya fumanang molaetsa hona jwale. Ba kopilweng ho sebeletsa ba ntse ba tla hopotswa ho araba pele ho letsatsi leo.",   // needs a fluent speaker
+    "You’re offline, so nothing has changed yet. Your changes stay on the list until you’re back online.": "Ha o inthaneteng, kahoo ha ho letho le fetohileng hajwale. Diphetoho tsa hao di dula lenaneng ho fihlela o kgutlela inthaneteng.",   // needs a fluent speaker
     "They will not hear about it.": "Ba ke ke ba utlwa ka hona.",   // needs a fluent speaker
     "Send updates instead": "Ho e-na le hoo, romela lintlafatso",   // needs a fluent speaker
     "{n} person could not be told. They stay on the list, so you can try again.": "Motho a {n} ha a ka a tsebiswa. O dula lenaneng, kahoo o ka leka hape.",   // needs a fluent speaker

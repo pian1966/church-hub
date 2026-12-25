@@ -45,7 +45,8 @@
   function toldAlready(a) { return notesAbout(a, ['ask', 'remind']).length > 0; }
   /* Whether someone was asked is kept on the turn itself, as only an Administrator or a Pastor sees every message. askedAt is when they were asked;
    * publishing sets it (Store.publishRosterMonth). Someone put on a published roster and not told yet carries NOT_ASKED instead: a time that never
-   * comes, so they are also never reminded that they "haven't answered" (js/remind.js plan). It goes once the database has accepted their message. */
+   * comes, so they are also never reminded that they "haven't answered" (js/remind.js plan). It goes once the database has accepted their message,
+   * or once someone chooses Don’t tell them: no message now, but from then on reminded, and not asked again, as anyone who was asked. */
   var NOT_ASKED = 9999999999999;
   function markAsked(ids, yes) {
     ids.forEach(function (id) {
@@ -1396,21 +1397,27 @@
     var q = lateShown().filter(function (x) { return x.month === ym; });
     var asked = q.filter(function (x) { return x.kind === 'ask'; }), yes = q.filter(function (x) { return x.kind === 'off' && x.a.status === 'accepted'; });
     if (q.length <= 2 && !asked.length && !yes.length) return false;
-    var said = [];
+    var said = [], off = asked.length < q.length, r = S.reminders(), rem = !!asked.length && r.remindOn && (r.nudgeOn || r.firstOn || r.lastOn);   // rem: those asked are still reminded to answer
     if (asked.length) said.push(TN('{n} person was asked to serve.', '{n} people were asked to serve.', peopleIn(asked)));
     if (yes.length) said.push(TN('{n} person was taken off after saying yes.', '{n} people were taken off after saying yes.', peopleIn(yes)));
     var title = TN('Don’t tell {n} person?', 'Don’t tell {n} people?', peopleIn(q));
     H.modal(H.dialogHead(title, monthName(ym)) + '<div class="dlg-body"><div class="gl-sec"><ul>' + lateLines(q) + '</ul></div>' + lateCant(q) +
-      (said.length ? '<div class="note warn"><span>' + esc(said.concat(T('They will not hear about it.')).join(' ')) + '</span></div>' : '') +
-      '<p>' + esc(q.some(function (x) { return x.kind === 'off'; }) ? T('Your changes stay and show in the app, but these people get no message.')
-        : T('They stay on the roster and can see it in the app, but get no message.')) + '</p>' +
+      (said.length ? '<div class="note warn"><span>' + esc(said.concat(rem ? [] : T('They will not hear about it.')).join(' ')) + '</span></div>' : '') +
+      '<p>' + esc(rem ? (off ? T('Your changes stay and show in the app. Nobody here gets a message now. Those asked to serve are still reminded to answer before the day.')
+        : T('They stay on the roster and can see it in the app.') + ' ' + T('They get no message now. They are still reminded to answer before the day.'))
+        : off ? T('Your changes stay and show in the app, but these people get no message.') : T('They stay on the roster and can see it in the app, but get no message.')) + '</p>' +
       '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn" data-act="rosters:quietgo" data-m="' + esc(ym) + '">' + T('Don’t tell them') +
       '</button><button class="btn primary" data-act="rosters:sendupdates" data-m="' + esc(ym) + '">' + T('Send updates instead') + '</button></div>', title);
     fromTop();
     return true;
   }
-  /** Forget what is waiting for this month, so that nobody is told. */
+  /** Forget what is waiting for this month, so that nobody is told now. The places of those not asked yet get the time of this choice (markAsked):
+   *  they are reminded to answer as anyone who was asked, and publishing again doesn't ask them. That is a save, so it waits for a signal. */
   function quietDrop(ym) {
+    var asks = lateShown().filter(function (q) { return q.month === ym && q.kind === 'ask'; }).map(function (q) { return q.id; });
+    if (asks.length && S.quotaView()) { H.toast(T(S.QUOTA_MSG, { time: S.quotaReset() })); return; }
+    if (asks.length && S.offline()) { H.closeModal(); H.toast(T('You’re offline, so nothing has changed yet. Your changes stay on the list until you’re back online.')); return; }
+    markAsked(asks, true);
     lateDrop(lateList().filter(function (q) { return q.month === ym && (manager() || H.can('rosters.leaderEdit', lateTeam(q.a), ym)); }).map(function (q) { return q.id; }));
     H.closeModal(); H.render(); H.toast(T('Nobody was told'));
   }

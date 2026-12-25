@@ -501,6 +501,29 @@ await t('partnership applications: people apply themselves; Administrators and P
   await can(list(db.admin.collection('partnerApps')));
   await can(db.pastor.doc('partnerApps/a14').update({ status: 'accepted', approvedOn: '2026-11-10', approvedBy: 'Church Council', note: '' }));
   await can(db.member.doc('partnerApps/a14').delete());                                                // withdraw (or OK after "not now")
+  // A draft (membership 4): made, changed and sent by the person; once sent only the office changes it
+  const draft = { personId: 'p14', spouse: '', since: '2025-11', faith: 'yes', story: 'Grew up', status: 'draft', createdAt: 'x', updatedAt: 'x' };
+  await cannot(db.member.doc('partnerApps/d15').set(Object.assign({}, draft, { personId: 'p15' })));   // not for someone else
+  await cannot(db.member.doc('partnerApps/d14').set(Object.assign({}, draft, { idNumber: '8101015009086' })));   // nor with an ID number
+  await can(db.member.doc('partnerApps/d14').set(draft));
+  await can(db.member.doc('partnerApps/d14').set(Object.assign({}, draft, { story: 'Grew up in a Christian home' })));
+  await cannot(db.member.doc('partnerApps/d14').update({ idNumber: '8101015009086' }));
+  await cannot(db.member.doc('partnerApps/d14').update({ certDue: true }));
+  await cannot(db.member.doc('partnerApps/d14').update({ personId: 'p15' }));                           // can't be handed to someone else
+  await cannot(db.member.doc('partnerApps/d14').update({ status: 'accepted' }));
+  await cannot(db.member.doc('partnerApps/d14').update({ status: 'declined' }));
+  await cannot(read(db.rosters, 'partnerApps/d14')); await cannot(db.rosters.doc('partnerApps/d14').update({ story: 'x' }));
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('partnerApps/d15').set(Object.assign({}, draft, { personId: 'p15' })); });
+  await cannot(read(db.member, 'partnerApps/d15')); await cannot(db.member.doc('partnerApps/d15').set(app)); await cannot(db.member.doc('partnerApps/d15').update({ story: 'x' }));   // someone else's draft: not read, taken over or changed
+  await can(db.member.doc('partnerApps/d14').set(app));                                                 // sent
+  await cannot(db.member.doc('partnerApps/d14').update({ story: 'Something else' }));
+  await cannot(db.member.doc('partnerApps/d14').update({ status: 'draft' }));                           // not taken back
+  await cannot(db.member.doc('partnerApps/d14').set(draft));
+  await can(db.admin.doc('partnerApps/d14').update({ toldAt: 'x' }));
+  await can(db.admin.doc('partnerApps/d14').update({ status: 'accepted', certDue: true }));
+  await cannot(db.member.doc('partnerApps/d14').update({ status: 'waiting' })); await cannot(db.member.doc('partnerApps/d14').set(app));   // an answered one is not theirs to change
+  await can(db.member.doc('partnerApps/e14').set(draft)); await can(db.member.doc('partnerApps/e14').delete());   // Delete my draft
+  await can(db.admin.doc('partnerApps/d14').delete()); await can(db.admin.doc('partnerApps/d15').delete());
   // Their own ID number: given once on the form; never changed by them afterwards, and still only Administrators read it
   await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('idNumbers/p14').delete(); });
   await can(db.member.doc('idNumbers/p14').set({ value: '8101015009086', updatedAt: 'x' }));

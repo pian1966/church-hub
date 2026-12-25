@@ -241,6 +241,9 @@ Open the application from your to-do list on Home, or under **People → Partner
 short reply (also when someone asks you to stop their application). The Council and the church secretary have already had a message with
 the person's name, never their answers. **Accept** tells the person and the Council.
 
+A line such as "Jason Naidoo started on Thu 24 Dec, not sent yet" is someone still filling in the form. You see only the name and the date,
+and there is nothing to answer until they send it.
+
 Then the certificate: tap **Print certificate** on the application, and **Certificate given** once the person has it. Until then your to-do
 list counts the new Church Partners still to receive theirs. People accepted before this was added are not counted.
 

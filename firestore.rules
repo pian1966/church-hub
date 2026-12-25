@@ -1514,13 +1514,17 @@ service cloud.firestore {
     }
     // Applications to become a Church Partner, sent from the person's own page. Administrators and Pastors read and answer
     // them (how someone came to faith is religious information: special personal information, kept for the church's members).
+    // Until it is sent it is a draft (membership 4, 25 Dec 2026): the person changes their own only while it is one, and can send it
+    // (waiting) but never answer it or take it back. The screens show Administrators and Pastors only a draft's name and date.
     match /partnerApps/{id} {
-      allow read: if manager() || mineOld();
-      allow create: if manager()
-        || (mineNew() && nd().status == 'waiting'
+      function own() {
+        return nd().status in ['draft', 'waiting']
             && onlyKeys(['personId', 'spouse', 'anniversary', 'children', 'since', 'faith', 'story', 'otherChurch', 'otherWhich',
-              'classOk', 'study', 'questions', 'serve', 'declaration', 'loyalty', 'birthDate', 'directory', 'status', 'createdAt', 'updatedAt']));
-      allow update: if manager();
+              'classOk', 'study', 'questions', 'serve', 'declaration', 'loyalty', 'birthDate', 'directory', 'status', 'createdAt', 'updatedAt']);
+      }
+      allow read: if manager() || mineOld();
+      allow create: if manager() || (mineNew() && own());
+      allow update: if manager() || (mineOld() && mineNew() && resource.data.status == 'draft' && own());
       allow delete: if manager() || mineOld();
     }
     // Asking to join a Midweek Group (lifeAsks/{groupId_personId}, 16 Dec 2026): one request for each person and group, only for a group

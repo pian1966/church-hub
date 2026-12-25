@@ -40,7 +40,7 @@ read are `site/terms.html`. *Not legal advice.*
 - **Gender** (Female / Male / not recorded): ordinary personal information, kept with the private details (Administrators, Pastors, the person; Children's ministry for children). Read from Elvanto's Gender column.
 - **Date accepted as Church Partner** and **Partnership last updated**: private details, Administrators and Pastors (and the person).
 - **Volunteering** is kept as their serving (Rosters positions, with the services they serve at), so rostering uses it; Administrators and roster coordinators change it.
-- **Would like to receive** (Weekly Church Notices by email; prayer needs and missionary updates by WhatsApp or email; "Who is Jesus" on WhatsApp) is in the **consent register**, so it records when and how each choice was made and can be withdrawn (POPIA s11, s69 for electronic messages). A choice never ticked isn't recorded as a "no". Members change their own under **Change my choices**.
+- **Would like to receive** (Weekly Church Notices by email; prayer needs and missionary updates by WhatsApp or email; "Who is Jesus" on WhatsApp) is in the **consent register**, so it records when and how each choice was made and can be withdrawn (POPIA s11, s69 for electronic messages). A choice never ticked isn't recorded as a "no". Members change their own under **Change my choices**. Once email to groups is switched on there is one more choice: **Weekly Church Notices (in Church & Trellis)**, to get the weekly notices as a Message; only those who ticked it, and can sign in, get it.
 
 ## Home address, middle name and maiden name
 - **Home address** (street, line 2, town, postcode, province, country), **middle name** and **maiden name** (a woman's surname before she married; the box appears for women who are or were married): private details – Administrators and Pastors, and the person themself (Children's ministry for children). Purpose: pastoral visits and keeping records correct. Brought across from Elvanto's Home Address columns (provinces tidied, e.g. KZN → KwaZulu-Natal); a province or country on its own isn't kept as an address. Elvanto's mailing address isn't used.
@@ -126,7 +126,19 @@ Only the person, Administrators and Pastors can read it (database rules); openin
 number** asked for (to confirm they are 18 or older) never goes into the application: it is saved in `idNumbers` (Administrators
 only; the person may give their own once, never change one already kept). On **Accept** they become a Church Partner from the
 date approved, and their Contact details consent (being in the church directory, which they ticked on the form) is recorded.
-The application is included in "export everything held about a person" and deleted with the person. While it waits there is no
+The application is included in "export everything held about a person" and deleted with the person.
+
+**The draft** (while they fill it in). Purpose: the person can take their time. The answers are saved as they go, in the same record, marked
+`draft`; never the **ID number**, the declaration or the agreement to be in the directory, which are asked and kept only when it is sent. Only
+the person can change it, and only while it is a draft; they can delete it themselves (Me → ☰ → **Delete my draft**), and it is deleted with
+the person. **Administrators and Pastors see that it exists: the name and the date it was started. The answers are not shown to them until it
+is sent**, it can't be opened, and it is in no to-do, message or count of theirs. The screens do this, not the database: their role may read
+the whole list of applications, so a draft's answers do reach their devices with it, as those of a sent one do. Two places still give them:
+an "export everything held about a person" made for that person (their right to a copy), and an office device whose app has not updated itself
+yet, which lists a draft as "Not accepted for now" and can open it. A draft has no end date of its own; one left behind after the person sent
+an application or became a Church Partner is removed by their own app the next time they sign in.
+
+While it waits there is no
 **Withdraw** button: the person asks the church office, which stops it with **Not now**. The application and its answers then stay
 until the person taps **OK** on their Me page, or until their information is deleted; the church office has no button that deletes an
 application.
@@ -970,6 +982,8 @@ Email from the church to a group of its people. (The records, rules and pages ar
 
 - **Purpose and basis.** Keeping in touch with people who asked for it. The basis is each person's own consent (s11(1)(a), s69): **Email**, or for the weekly
   notices the choice "Weekly Church Notices (via Email)". It is checked again for every send, never once and for all.
+- **The weekly notices.** An email to those who chose "Weekly Church Notices (via Email)", with a stop link of its own that stops the weekly notices only; a Message to those who chose them in the app. The last 8 are kept in the church's settings (`settings.notices`) and shown under Library → Archives to everyone who signs in: they hold the church's own words only, so no personal information is to be typed into them that everyone may not read.
+- **Follow up a message.** The sender of a group message may email it to those who have not opened it: worked out on their phone from the message's own "read by" list, and sent only to those who agreed to Email.
 - **Who may send.** Administrators and Pastors to any group; Roster coordinators only to people who serve: everyone who serves, one department, one position or one team.
 - **What a Roster coordinator's app is told, so that it can work out who gets the email.** "Administrators' and Pastors' apps keep one list (`mailRoll/all`) of the
   people who may be emailed: adults who agreed to Email, have not died or left, and have a working address. For each it holds the number of their line in the consent

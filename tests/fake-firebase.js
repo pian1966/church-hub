@@ -99,12 +99,19 @@
       && before(or(d.nudgeBefore, 7), 28) && before(or(d.firstBefore, 4), 7) && before(or(d.lastBefore, 2), 7) && clock(or(d.nudgeAt, '10:00')) && clock(or(d.dayBeforeAt, '16:00'));
   }
   // Someone switched reminders off (firestore.rules offNote): their own published, undeclined turn; the roster team only; the change on the
-  // database already; the id ro_<email|sms>_<person>_<today, UTC>
+  // database already (push: the serving notifications off, or no device left); the id ro_<email|sms|push>_<person>_<today, UTC>
   function offNote(mid, m) {
-    var w = mid.split('_')[1], t = docs['assignments/' + m.turns[0]], rp = docs['remindPrefs/' + m.fromId], team = (docs['settings/church'] || {}).rosterTeam || [];
+    var w = mid.split('_')[1], t = docs['assignments/' + m.turns[0]], rp = docs[(w === 'push' ? 'pushTo/' : 'remindPrefs/') + m.fromId], team = (docs['settings/church'] || {}).rosterTeam || [];
     var today = new Date(nowMs()).toISOString().slice(0, 10);
-    return (w === 'email' || w === 'sms') && mid === 'ro_' + w + '_' + m.fromId + '_' + today && !!t && t.personId === m.fromId && shownTurn(t) && t.status !== 'declined'
-      && m.to.every(function (x) { return team.indexOf(x) >= 0; }) && m.to.indexOf(m.fromId) < 0 && !!rp && (w === 'email' ? rp.email === false : rp.sms === false);
+    return ['email', 'sms', 'push'].indexOf(w) >= 0 && mid === 'ro_' + w + '_' + m.fromId + '_' + today && !!t && t.personId === m.fromId && shownTurn(t) && t.status !== 'declined'
+      && m.to.every(function (x) { return team.indexOf(x) >= 0; }) && m.to.indexOf(m.fromId) < 0 && !!rp && (w === 'push' ? rp.r === false || rp.subs.length === 0 : w === 'email' ? rp.email === false : rp.sms === false);
+  }
+  /** A person's own devices and switches (firestore.rules pushTo okPush). */
+  function okPush(d, was) {
+    var all = Array.isArray(d.subs) ? d.subs.join(',') : null, bool = function (x) { return x === undefined || typeof x === 'boolean'; };
+    return onlyKeys(d, ['subs', 'r', 'm', 'c', 'seen', 'updatedAt', '_at']) && (d.updatedAt === undefined || (typeof d.updatedAt === 'string' && d.updatedAt.length <= 40))
+      && all !== null && d.subs.length <= 5 && all.length <= 4000 && /^(https:\/\/[A-Za-z0-9:\/._~%?&=+-]+([|][A-Za-z0-9_-]+){2}[|](android|ios|desk)[|][0-9]{4}-[0-9]{2},?){0,5}$/.test(all)
+      && bool(d.r) && bool(d.m) && bool(d.c) && (d._at === undefined || isTs(d._at)) && (d.seen === undefined || isTs(d.seen) || JSON.stringify(d.seen) === JSON.stringify(was.seen));
   }
   function robotNote(id, m) {
     var tn = m.turns, s = Array.isArray(tn) && docs['serveSwaps/' + tn[0]], hear;
@@ -1365,6 +1372,20 @@
         var lim = (docs['rosterConfig/main'] || {}).smsLimit; lim = lim === undefined ? 100 : lim;
         return c.robot && ym === thisMonth() && rosterSwitch('smsOn') && onlyKeys(a, ['sent', '_at']) && Number.isInteger(a.sent) && a.sent > ((b || {}).sent || 0) && a.sent <= lim;
       } },
+    // Phone notifications (firestore.rules pushTo, pushQueue; js/push.js; docs/POPIA.md "Phone notifications (push)")
+    pushTo: { read: function (c, pid) { return mine(c, pid) || c.robot; },
+      list: function (c, filters, lim) { return c.robot && lim > 0 && lim <= 30; },   // the robot, at most 30 at a time
+      write: function (c, op, pid, b, a) {
+        if (op === 'delete') return mine(c, pid) || may(c, 'people');
+        if (c.robot) return op === 'update' && onlyChanges(b, a, ['subs']) && Array.isArray(a.subs) && sameList(a.subs, b.subs.filter(function (x) { return a.subs.indexOf(x) >= 0; }));   // only takes out
+        return mine(c, pid) && okPush(a, b || {});
+      } },
+    pushQueue: { read: function (c) { return c.robot; },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete') return c.robot;
+        var m = (after || {})['messages/' + id];
+        return op === 'create' && is(c, ANY) && onlyKeys(a, ['to', 'due', 'at']) && isTs(a.at) && !!m && isMe(c, m.fromId) && Array.isArray(a.to) && sameList(a.to, m.to) && a.due === (m.showFrom || 0);
+      } },
     pettyNames: { read: function (c, id) { return is(c, ANY) && (isMe(c, id) || pettySeesAll(c)); },   // firestore.rules pettyNames
       write: function (c, op, id, b, a) {
         if (op === 'delete') return is(c, ['admin']);
@@ -1669,7 +1690,7 @@
     var docs = from || F.docs;
     var out = Object.keys(docs).filter(function (k) { return parentOf(k) === q.coll && matches(q, docs[k], k); });
     // Like Firestore, a query is refused if it could return anything the reader may not see.
-    var pol = POLICY[q.coll]; if (pol && pol.list && !pol.list(ctx(), q.filters)) throw denied('list ' + q.coll + ' ' + JSON.stringify(q.filters));
+    var pol = POLICY[q.coll]; if (pol && pol.list && !pol.list(ctx(), q.filters, q.lim)) throw denied('list ' + q.coll + ' ' + JSON.stringify(q.filters));
     var bad = out.filter(function (k) { return !canRead(k, docs[k]); });
     if (bad.length) throw denied('list ' + q.coll + ' ' + JSON.stringify(q.filters) + ' (e.g. ' + bad[0] + ')');
     if (q.order) out.sort(function (a, b) { var x = (docs[a][q.order[0]] || {}).seconds || 0, y = (docs[b][q.order[0]] || {}).seconds || 0; return q.order[1] === 'desc' ? y - x : x - y; });

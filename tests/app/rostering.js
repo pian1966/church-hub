@@ -2090,10 +2090,16 @@ module.exports = async function (ctx) {
     check(await until(s, () => location.hash === '#/rosters' && !!document.querySelector('.matrix')) && (await s.docsNow())['rosterPeriods/2031-01'].state === 'draft', '…and opens the Roster tab on it');
     check(!!(await s.page.$('.mk-link a[href="#/rosters/make"]')), 'until the first roster is published the Roster tab links to Make a roster');
     check(/No services yet after/.test(await s.page.textContent('.ro-sum [data-line="nodates"]')), 'the open January has one Sunday only: the summary says so');
-    await s.page.evaluate(() => ['12', '19', '26'].forEach(d => Store.put('services', { id: 'mk' + d, date: '2031-01-' + d, time: '09:30', name: 'Morning service' }))); await s.settle();   // …so it gets its Sundays
     await s.page.click('.mk-link a'); await s.page.waitForSelector('.mk-list'); await unfold(s, 'fill');
     check(await s.page.getAttribute(step('fill') + 'a.btn.primary', 'href') === '#/rosters/open/2031-01', 'with a draft open, Open the roster goes to it');
+    await s.page.evaluate(() => Store.list('rosterPeriods').filter(p => p.state !== 'published').forEach(p => {
+      for (let i = 1; i <= 31; i++) {   // every Sunday of every open month (the one started here, and any that opened by itself today)
+        const d = new Date(p.id + '-01T00:00:00Z'); d.setUTCDate(i); const iso = d.toISOString().slice(0, 10);
+        if (iso.slice(0, 7) === p.id && d.getUTCDay() === 0 && !Store.list('services').some(x => x.date === iso)) Store.put('services', { id: 'sun' + iso, date: iso, time: '09:00', name: 'Family service' });
+      }
+    })); await s.settle();   // …so it gets its Sundays
     await s.page.evaluate(() => Store.put('assignments', { serviceId: 'mk1', positionId: 'door', personId: 'p14', status: 'pending', source: 'manual' })); await s.settle();
+    await s.go('rosters');   // away and back: Make a roster forgets which steps were opened while Services was next
     await open(s); await s.page.waitForSelector('.mk-step.gs-done[data-step="fill"]').catch(() => {});   // drawn again once the name is in
     check((await steps(s)).find(x => x.id === 'fill').state === 'done' && (await steps(s)).filter(x => x.open).map(x => x.id).join() === 'publish', 'a name in the draft: Fill is ticked, Check and publish is next');
     await clickIn(s, 'publish', '[data-act="rosters:monthready"]'); await s.settle(); await unfold(s, 'publish');

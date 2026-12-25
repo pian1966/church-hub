@@ -40,12 +40,15 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => Store.put('skills', { personId: 'p14', positionId: 'gp' }));
   await s.settle(); c = await home(s, 'fill');
   check(c && c.next === 'fill' && c.count === '3 of 7 done' && c.button === 'Open the roster', 'someone in the position: Fill the roster is next (the two optional steps are passed over)');
-  // The month about to be a draft gets every Sunday: with weeks missing, Services would say "Dates until … only" and be next again
-  const ym = await s.page.evaluate(() => {
-    const m = Store.get('services', 'gs1').date.slice(0, 7);
-    for (let i = 1; i <= 31; i++) { const d = new Date(m + '-01T00:00:00Z'); d.setUTCDate(i); const iso = d.toISOString().slice(0, 10); if (iso.slice(0, 7) === m && d.getUTCDay() === 0) Store.put('services', { id: 'gs-sun' + i, date: iso, time: '09:00', name: 'Family service' }); }
-    Store.setRosterMonth(m, 'draft'); return m;
-  });
+  const ym = await s.page.evaluate(() => { const m = Store.get('services', 'gs1').date.slice(0, 7); Store.setRosterMonth(m, 'draft'); return m; });
+  await s.settle();
+  // Every open month gets its Sundays: with weeks missing, Services would say "Dates until … only" and be next again
+  await s.page.evaluate(() => Store.list('rosterPeriods').filter(p => p.state !== 'published').forEach(p => {
+    for (let i = 1; i <= 31; i++) {   // every Sunday of every open month (the one started here, and any that opened by itself today)
+      const d = new Date(p.id + '-01T00:00:00Z'); d.setUTCDate(i); const iso = d.toISOString().slice(0, 10);
+      if (iso.slice(0, 7) === p.id && d.getUTCDay() === 0 && !Store.list('services').some(x => x.date === iso)) Store.put('services', { id: 'sun' + iso, date: iso, time: '09:00', name: 'Family service' });
+    }
+  }));
   await s.settle();
   await s.page.evaluate(() => Store.put('assignments', { serviceId: 'gs1', positionId: 'gp', personId: 'p14', status: 'pending', source: 'manual' }));
   await s.settle(); c = await home(s, 'publish');

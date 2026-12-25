@@ -377,7 +377,6 @@ srv.listen(0, '127.0.0.1', async () => {
     const wrote = calls.filter(c => c.method === 'PATCH').map(c => c.path.replace(/.*documents\//, '').split('/')[0]).filter(c => ['rounds', 'turns', 'thanks'].includes(c));
     ok(wrote.lastIndexOf('rounds') < wrote.indexOf('turns') && wrote.lastIndexOf('turns') < wrote.indexOf('thanks'), 'in that order: the true records, what the churches fetch, and last the answer');
     ok(itB.title === 'Grace Church' && itB.week === '2026-10-19' && itB.from === '2026-11-30' && itB.id === R.itemId(ROBOT_SECRET, KEYS.b, TID) && itD.id === crypto.createHmac('sha256', ROBOT_SECRET).update(KEYS.d + '\n' + TID).digest('hex').slice(0, 12) && itD.discreet && itD.title === '' && itD.place === '' && itD.id !== itB.id, 'with the church’s name where it was seen, in hidden form where it was not; another id at each church');
-    // Everyone at a receiving church can know its fetch key; a hidden church's project id, a day and the number of a point can be guessed
     const tries = guesses([KEYS.d, PIDS.a, '2026-10-13', '0']);
     ok(crypto.createHmac('sha256', KEYS.d).update(TID).digest('hex').slice(0, 12) !== itD.id && tries.size > 1000 && tries.has(crypto.createHmac('sha256', KEYS.d).update(TID).digest('hex').slice(0, 12)) && !tries.has(itD.id),
       'a church that has its own key and guesses who sent it, the card’s day and the point can’t make the id, so it can’t test the guess');

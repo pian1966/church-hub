@@ -163,8 +163,7 @@ function canon(x) {
 const sigOf = (doc) => crypto.createHash('sha256').update(canon({ weeks: doc.weeks, need: doc.need, count: doc.count })).digest('hex').slice(0, 12);
 const tsigOf = (items) => crypto.createHash('sha256').update(canon(items)).digest('hex').slice(0, 12);
 /** An answer's id at one church, from that church's fetch key and the answer – another at every church and for every answer, the same at every run.
- *  secret: only the robot has it (signIn). A church knows its own fetch key and may guess a project id and a day, so without the secret a guess
- *  about who sent an answer could be tested; that is why no id is ever made without it. */
+ *  secret: only the robot has it (signIn). Nobody else can make an id, or test a guess about who sent an answer with one – so none is ever made without it. */
 function itemId(secret, key, id) {
   if (!secret) throw plainError('The ids of answers to prayer can’t be made without the robot’s own secret.');
   return crypto.createHmac('sha256', secret).update(key + '\n' + id).digest('hex').slice(0, 12);

@@ -781,6 +781,32 @@ module.exports = async function (ctx) {
   check((await call('thanksLook')).ok === false && !(await officeCalls()).length && !!(await officeDocs())[T(D2, 0)], 'nobody signed in to the office on this device: nothing is asked'); await finish(s);
   await open(olderCopy, officeA, 'someone.else@example.com'); await call('cardReview'); await call('thanksLook');
   check(!(await sets()).length && !!(await officeDocs())[T(D2, 0)], '… nor changed by another Google account'); await finish(s);
+
+  // Unticked, but still in the office (by another Administrator, or on a device that isn't signed in there): taken back when the registered person opens the answers
+  await open(carryA, officeA, null);
+  r = (await call('cardReviewSave', [roof({ share: false }), { day: D1, i: 1, state: 'yes', thanks: '', share: true }])).ok; await call('cardReview'); await call('thanksLook');
+  check(item(r, D2, 0).share.stand === 'back' && item(r, D1, 1).share.stand === 'ready' && !(await officeCalls()).length && !!(await officeDocs())[T(D2, 0)], 'unticked where nobody is signed in to the office: it is still there, and another answer is ticked and ready');
+  const unticked = await s.docsNow(), tookBack = d => Object.values(d).filter(x => /took back an answer to prayer/.test(J(x))).length, logged = tookBack(unticked); await finish(s);
+  await open(unticked, officeA, 'someone.else@example.com'); await call('cardReview');
+  check((await call('thanksLook')).ok === false && !(await sets()).length && !!(await points(D2))[0].sent, '… another Google account can’t take it back'); await finish(s);
+  await open(unticked, officeA); await call('cardReview');
+  check((await call('thanksLook')).ok === true && !(await officeDocs())[T(D2, 0)] && !('sent' in (await points(D2))[0]) && (await points(D2))[0].thanks === 'The roof is on!', '… the registered person opens the answers: it is gone from the office, and the church’s record says so');
+  check((await sets()).join() === 'delete ' + T(D2, 0) && !(await officeDocs())[T(D1, 1)] && item((await call('cardReview')).ok, D1, 1).share.stand === 'ready', '… nothing is sent: the answer that is ticked and ready still waits for Send');
+  await s.settle(); check(tookBack(await s.docsNow()) === logged + 1 && !!(await officeDocs())[T(D2, 1)] && !!(await points(D2))[1].sent, '… the log says an answer was taken back, and the other one that was sent stays');
+  // … also when she opened them before on this visit, and somebody else has unticked one since
+  await s.page.evaluate(([d]) => { const F = window.__fake, h = JSON.parse(JSON.stringify(F.docs['settings/prayerCards'])); h.cards[d].review.points[1].share = false; F.docs['settings/prayerCards'] = h; }, [D2]);
+  const gets1 = (await officeCalls()).filter(c => /^get thanks/.test(c)).length; await call('cardReview');
+  check((await call('thanksLook')).ok === true && !(await officeDocs())[T(D2, 1)] && !('sent' in (await points(D2))[1]) && (await officeCalls()).filter(c => /^get thanks/.test(c)).length === gets1, '… also when somebody else unticks one later on the same visit: the next time she opens them – without asking about the others again');
+  await finish(s);
+  // … and when no request is unsent, so that there is nothing to ask the office about
+  const allSent = JSON.parse(J(carryA)); allSent['settings/prayerCards'].cards = { [D2]: allSent['settings/prayerCards'].cards[D2] }; allSent['settings/prayerCards'].cards[D2].review.points[0].share = false;
+  await open(allSent, officeA); await call('cardReview');
+  check((await call('thanksLook')).ok === true && (await sets()).join() === 'delete ' + T(D2, 0) && !('sent' in (await points(D2))[0]) && !!(await points(D2))[1].sent, '… and when every request of the round was sent'); await finish(s);
+  // … a failure half-way: the next time she opens them puts it right
+  await open(allSent, officeA); await s.page.evaluate(() => { window.__fake.failWrite = /settings\/prayerCards/; }); await call('cardReview');
+  const half = (await call('thanksLook')).ok === false && !(await officeDocs())[T(D2, 0)] && !!(await points(D2))[0].sent;
+  await s.page.evaluate(() => { window.__fake.failWrite = null; }); await call('cardReview');
+  check(half && (await call('thanksLook')).ok === true && !('sent' in (await points(D2))[0]), '… gone from the office while the church’s own record couldn’t be written: put right the next time'); await finish(s);
   const asksAgain = async () => { await open(carryA, officeA, 'someone.else@example.com'); await s.page.evaluate(() => Object.keys(localStorage).filter(k => /cardthanks/.test(k)).forEach(k => localStorage.removeItem(k))); };
   await asksAgain(); const oth = (await call('thanksStatus')).ok, c3 = (await officeCalls()).length; await call('thanksStatus');
   check(oth.state === 'other-account' && oth.items.every(x => x.state === '') && (await officeCalls()).length === c3, '… where the answers stand says so, and it is not asked again and again'); await finish(s);

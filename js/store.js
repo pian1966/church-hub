@@ -7492,9 +7492,9 @@ var Store = (function () {
    */
   function officeOut() { if (circleOn() && typeof OfficeLink !== 'undefined') OfficeLink.signOut(); }
   var pcHistory = null, pcGen = 0, pcSaves = 0, pcCaught = false, pcLine = Promise.resolve(), pcReads = 0, reviewTried = '', pcStatus = null, circleCopyNow = null, circleAsked = '', circleTried = '';
-  var thanksLine = Promise.resolve(), thanksLooking = null, thanksMem = {}, circleThanksNow = null, thanksAsked = '';
+  var thanksLine = Promise.resolve(), thanksLooking = null, thanksLooked = false, thanksMem = {}, circleThanksNow = null, thanksAsked = '';
   /** A new sign-in or person: nothing of the last one's is kept. */
-  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; thanksLooking = null; thanksMem = {}; circleThanksNow = null; thanksAsked = ''; }
+  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; thanksLooking = null; thanksLooked = false; thanksMem = {}; circleThanksNow = null; thanksAsked = ''; }
   function pcCountry() { var st = db.settings || {}; return typeof Countries !== 'undefined' ? Countries.church(st) : { code: st.country || '', name: '', continent: '' }; }
   /** The church's prayer card exactly as it would go to other churches (Coffee.publicCard) – what the page shows before Send. */
   function cardPublic() {
@@ -7703,7 +7703,7 @@ var Store = (function () {
    * While sharing is switched on (thanksOn), also: share: { max: 3, ticked: how many are ticked, hidden: is the church hidden now, names: what its
    * thank-you lines may not hold (only when hidden), ownerId: who first sent the card (whom to ask to tap Send), toSend, toTakeBack: how much thanksSend would do },
    * and on each item share: { ticked, may: may it be ticked, why: if not – Coffee.shareWhy's code, stand: thanksStand's code, at: the day it was sent,
-   * went, n: the Monday it went out and to how many churches }. Once a visit it also has the office looked at for what doesn't match (thanksLook).
+   * went, n: the Monday it went out and to how many churches }. It also has the office put right where it doesn't match (thanksLook).
    */
   function cardReview() {
     if (!cardMay()) return Promise.resolve(null);
@@ -7950,7 +7950,7 @@ var Store = (function () {
   function shareNames() { var st = db.settings || {}; return [st.churchName, (st.prayerCard || {}).place].filter(Boolean); }
   /** Where an answer stands, as far as the church's own record knows: 'no' (not shared) | 'ready' (ticked, not sent yet) | 'changed' (other words than
    *  were sent: send it again) | 'sent' (in the office: thanksStatus says how far) | 'shared' (gone out: went, n) | 'nobody' (no church had been
-   *  given this request) | 'back' (no longer ticked, but still in the office: it goes with the next Send). */
+   *  given this request) | 'back' (no longer ticked, but still in the office: taken back when the registered person opens the answers – thanksLook – or with the next Send). */
   function thanksStand(cards, day, i) {
     var a = Coffee.reviewAnswer(cards[day], i) || {}, s = a.sent;
     if (!a.share) return s ? 'back' : 'no';
@@ -8062,11 +8062,11 @@ var Store = (function () {
       }).then(function () { thanksLog(out); return out; }, function (e) { thanksLog(out); throw officeError(e); });
     });
   }
-  /** The log: that answers were shared or taken back, and how many – never their words. */
-  function thanksLog(o) {
+  /** The log: that answers were shared or taken back, and how many – never their words. quiet: the page is not drawn again. */
+  function thanksLog(o, quiet) {
     if (o.sent) audit('Prayer circle: shared ' + (o.sent === 1 ? 'an answer' : o.sent + ' answers') + ' to prayer with the churches that prayed', 'settings');
     if (o.back) audit('Prayer circle: took back ' + (o.back === 1 ? 'an answer' : o.back + ' answers') + ' to prayer', 'settings');
-    if (o.sent || o.back) changed();
+    if ((o.sent || o.back) && !quiet) changed();
   }
   /** Takes one answer back: it is no longer ticked, it is deleted from the office, and then the church's record says it is not there. A failure at the
    *  office leaves it unticked, to go with the next Send. → Promise true; rejects as thanksSend. */
@@ -8129,37 +8129,45 @@ var Store = (function () {
     }).catch(function (e) { console.warn('Answers to prayer', e && (e.code || e.message)); r.state = 'unreachable'; return r; });
   }
   /**
-   * The mending look (design section 15): cardReview starts it, once a visit, on the device where the registered account is signed in. For each request of
-   * the round that the church's record says is not in the office, the office is asked. Found there but not ticked (an older copy of the app saved over
-   * the tick): taken back. Found there, ticked, with the same words (a Send that stopped half-way): only marked as sent. → Promise true when
-   * something was put right (then ask cardReview again), else false. It never rejects.
+   * The mending look (design sections 5.5 and 15): cardReview starts it, on the device where the registered account is signed in. It never sends anything.
+   * 1. Every answer that was sent and is no longer ticked (thanksJobs' back: another Administrator unticked it, say) is taken back – each time the answers
+   *    are opened, and without asking the office anything while there is none.
+   * 2. Once a visit, for each request of the round that the church's record says is not in the office, the office is asked. Found there but not ticked (an
+   *    older copy of the app saved over the tick): taken back. Found there, ticked, with the same words (a Send that stopped half-way): only marked as sent.
+   * → Promise true when something was put right (then ask cardReview again), else false. It never rejects.
    */
   function thanksLook() {
     if (!thanksOn() || !LIVE || !cardMay() || offline() || !officeUp()) return Promise.resolve(false);
-    if (thanksLooking) return thanksLooking;
-    var gen = pcGen, pid = cfg.projectId || '', out = { back: 0 }, done = [];
+    if (thanksLooking && !(thanksLooked && thanksJobs(pcHistory || {}).back.length)) return thanksLooking;
+    var gen = pcGen, pid = cfg.projectId || '', out = { back: 0 }, done = [], again = thanksLooked;   // again: this visit the office was asked about the others already
     var open = function (h) { return Coffee.reviewDue(h.cards || {}, pcDay()) || { items: [] }; }, un = function (h, x) { var a = Coffee.reviewAnswer((h.cards || {})[x.day], x.i) || {}; return !a.sent; };
+    thanksLooked = false;
     var look = thanksLooking = thanksNext(function () {
       return OfficeLink.me().then(function (email) {
         if (!email) { if (thanksLooking === look) thanksLooking = null; return false; }   // nobody signed in to the office yet: look when somebody is
         return pcNext(function () { return cardHistoryGet(); }).then(function (h) {
-          var list = h.sent ? open(h).items.filter(function (x) { return un(h, x); }) : [], found = []; if (!list.length) return false;
-          return OfficeLink.cardKey(pid).then(function () {
+          var list = h.sent && !again ? open(h).items.filter(function (x) { return un(h, x); }) : [], back = h.sent ? thanksJobs(h).back : [], found = [];
+          if (!list.length && !back.length) return false;
+          return OfficeLink.cardKey(pid).then(function () {   // refused for any other account than the registered one: then nothing is taken back
             return inTurn(list, function (x) { return OfficeLink.thanksStatus(pid, x.day, x.i).then(function (d) { if (d) found.push({ x: x, d: d }); }); }, function () { return Promise.resolve(); });
           }).then(function () {
-            if (!found.length || gen !== pcGen) return false;
+            if (!(found.length || back.length) || gen !== pcGen) return false;
             return pcNext(function () { return cardHistoryGet(true); }).then(function (now1) {   // as it is now: it may have been ticked a moment ago
-              return inTurn(found.filter(function (f) { return un(now1, f.x); }), function (f) {
+              return inTurn(thanksJobs(now1).back.map(function (x) { return { x: x, was: true }; }).concat(found.filter(function (f) { return un(now1, f.x); })), function (f) {
                 var a = Coffee.reviewAnswer((now1.cards || {})[f.x.day], f.x.i) || {}, d = a.share ? Coffee.thanksDoc(now1.cards, f.x.day, f.x.i) : null;
                 if (d) { if (sameWords(f.d, d)) done.push({ day: f.x.day, i: f.x.i, sent: sentOf(now1.cards, f.x, f.d) }); return null; }   // other words: Send sends it again
                 if (gen !== pcGen) return null;
-                return OfficeLink.thanksBack(pid, f.x.day, f.x.i).then(function () { out.back++; });
+                return OfficeLink.thanksBack(pid, f.x.day, f.x.i).then(function () { out.back++; if (f.was) done.push({ day: f.x.day, i: f.x.i, sent: null }); });
               }, function () { return thanksKeep(done, gen); });
             }).then(function () { thanksLog(out); if (done.length && !out.back) changed(); return !!(done.length || out.back); });
           });
         });
-      });
-    }).catch(function (e) { console.warn('Answers to prayer', e && (e.code || e.message)); if (thanksLooking === look) thanksLooking = null; return false; });   // the next visit looks again
+      }).then(function (r) { if (thanksLooking === look) thanksLooked = true; return r; });
+    }).catch(function (e) {   // the next visit, or the next time the answers are opened, looks again
+      console.warn('Answers to prayer', e && (e.code || e.message)); if (thanksLooking === look) thanksLooking = null;
+      if (gen === pcGen) thanksLog(out, true);   // what was taken back before it failed
+      return false;
+    });
     return look;
   }
   /**

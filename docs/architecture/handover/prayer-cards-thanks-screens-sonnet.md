@@ -57,7 +57,9 @@ On each item: `{ ticked, may, why, stand, at, went, n }`.
 | `request` | This request has a phone number, an email address, a link or an @name in it, so it can't be shared. |
 
 - `stand`: `no` | `ready` (ticked, not sent) | `changed` (other words than were sent: send again) | `sent` (ask `thanksStatus`) | `shared` (`went`, `n`) | `nobody` | `back`
-  (unticked, still in the office until the next Send: "Ask {name} to open Answers to prayer: it is taken back when they do." when this isn't the registered person).
+  (unticked, still in the office: "Ask {name} to open Answers to prayer: it is taken back when they do." when this isn't the registered person). The Store does this by
+  itself: when the registered person, signed in to the office on that device, opens the page, `cardReview` starts the look that takes it back, and sends nothing. The
+  screen has nothing to call for it; it only waits for `thanksLook()` and draws the page afresh when that gives `true`. `thanksSend` takes it back too.
 
 ### `state` from `thanksStatus`
 
@@ -83,7 +85,8 @@ to go out: the owner took it back or removed it, or it was never read, or nobody
   by: the owner's address, seen: the sentAt that was on the screen }`; `why` is `''` when `ok` is true, at most 300 characters otherwise. The rules refuse anything else.
 - **Take it back**: delete the record; the robot takes it down everywhere at its next run.
 - **Remove this church's card**, and removing a registration, must also delete `thanks` where `pid == {id}` **in the same go**: like the card, what is left could be read by
-  the next account to hold the registration. The robot does it too, but only at its next run.
+  the next account to hold the registration. The robot does it too, but only at its next run. Delete the church's `thanks` records **first**, then its `cards`, `approved`
+  and `cardChecks` records: while `thanks` outlive the card, an unconfirmed registration could be taken over and the new account could read them.
 - The robot also holds an answer back when a hidden church's own name stands in the thank-you line, and when the request isn't word for word on the card
   going out now although it says it is. It can't tell anyone but its log ("held back: 1"), so show the owner what `Coffee.screen` finds – with the church's name for a
   hidden one – and offer only **Send it back** for those.

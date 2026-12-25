@@ -1134,6 +1134,8 @@ Email from the church to a group of its people. (The records, rules and pages ar
   - *The month's SMS count* (`smsUse/{month}`): a number, nothing about a person.
   - *When someone was asked* (`assignments.askedAt`): the time a turn was published to them, so the "you haven't answered" reminder (7 days before the
     service) goes only to someone who was asked before then.
+    Someone put on a published roster and not told yet carries a time that never comes, until the database has their message; it also decides who is asked when a
+    roster is published again.
 - **Who sees what.**
   - *The person*: their own choices, their own copy, and the notes of reminders sent to them.
   - *Administrators, Pastors and Roster coordinators*: everyone's choices (they see People already), to record an agreement someone gave them and to keep the

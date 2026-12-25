@@ -274,8 +274,6 @@ I18n.rows([
     ["Instead of {name}. They’ll be told, and the new person is asked.", "In plaas van {name}. Hulle sal laat weet word, en die nuwe persoon word gevra.", "Esikhundleni sika-{name}. Bazokwaziswa, futhi umuntu omusha uzocelwa.", "Endaweni ka-{name}. Baya kwaziswa, kwaye umntu omtsha uyacelwa."],
     ["Taken off the roster", "Van die rooster afgehaal", "Kususiwe ohlelweni", "Kususiwe kuludwe"],
     ["Changed to {name} – waiting for their reply", "Verander na {name} – wag vir hul antwoord", "Kushintshelwe ku-{name} – kulindwe impendulo yakhe", "Kutshintshelwe ku-{name} – kulindelwe impendulo yakhe"],
-    ["{old} becomes {new}; its people and their scheduled positions stay.", "{old} word {new}; sy mense en hulle geroosterde plekke bly.", "U-{old} uba ngu-{new}; abantu bakhe nezikhundla zabo ezihleliwe ziyahlala.", "U-{old} uba ngu-{new}; abantu bayo nezikhundla zabo ezicwangcisiweyo ziyahlala."],
-    ["Nothing is removed.", "Niks word verwyder nie.", "Akukho okususwayo.", "Akukho nto isuswayo."],
     ["One fewer for {position}", "Een minder vir {position}", "Oyedwa ngaphansi ku-{position}", "Omnye ngaphantsi ku-{position}"],
     ["One more for {position}", "Een meer vir {position}", "Oyedwa ngaphezulu ku-{position}", "Omnye ngaphezulu ku-{position}"],
     ["Go to a date", "Gaan na ’n datum", "Iya osukwini", "Yiya kumhla"],
@@ -293,12 +291,15 @@ I18n.rows([
     ['Who can serve in each position, and how often they’d like to.', 'Wie in elke posisie kan dien, en hoe gereeld hulle wil.', 'Ukuthi ngubani ongakhonza esikhundleni ngasinye, nokuthi bafuna kangaki.', 'Ngubani onokukhonza kwisikhundla ngasinye, nokuba bafuna kangaphi.'],
     ['New department', 'Nuwe departement', 'Umnyango omusha', 'Isebe elitsha'],
     ['Set up the church’s departments.', 'Stel die kerk se departemente op.', 'Sungula iminyango yebandla.', 'Seka amasebe ecawe.'],
-    ['Adds {d} and {p} as a starter set (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.', 'Voeg {d} en {p} by as ’n beginstel (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), elkeen gemerk met die dienste waarby dit is.', 'Kwengeza {d} kanye no-{p} njengesethi yokuqala (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), ngayinye iphawulwe ngezinkonzo eyenzeka kuzo.', 'Yongeza {d} kunye no-{p} njengeseti yokuqala (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), nganye iphawulwe ngeenkonzo ekuzo.'],  // needs a fluent speaker
+    ['Adds {d} and {p} as a starter set:', 'Voeg {d} en {p} by as ’n beginstel:', 'Kwengeza {d} kanye no-{p} njengesethi yokuqala:', 'Yongeza {d} kunye no-{p} njengeseti yokuqala:'],   // zu, xh: needs a fluent speaker
+    ['Adds {p} as a starter set:', 'Voeg {p} by as ’n beginstel:', 'Kwengeza {p} njengesethi yokuqala:', 'Yongeza {p} njengeseti yokuqala:'],   // zu, xh: needs a fluent speaker
+    ['{d} and {p} added', '{d} en {p} bygevoeg', 'Kwengezwe {d} kanye no-{p}', 'Kongezwe {d} kunye no-{p}'],   // zu, xh: needs a fluent speaker
+    ['{p} added', '{p} bygevoeg', 'Kwengezwe {p}', 'Kongezwe {p}'],   // zu, xh: needs a fluent speaker
+    ['Undone. What people are already on stays.', 'Ontdoen. Waarop mense reeds is, bly.', 'Kubuyisiwe. Lokho abantu asebekukho kuyahlala.', 'Kubuyisiwe. Oko abantu sele bekuko kuyahlala.'],   // zu, xh: needs a fluent speaker
     ['{n} department', '{n} departement', 'Umnyango ongu-{n}', 'Isebe eli-{n}'],
     ['{n} departments', '{n} departemente', 'Iminyango engu-{n}', 'Amasebe ali-{n}'],
     ['{n} position', '{n} posisie', 'Isikhundla esingu-{n}', 'Isikhundla esi-{n}'],
     ['{n} positions', '{n} posisies', 'Izikhundla ezingu-{n}', 'Izikhundla ezi-{n}'],
-    ['Adds {p} as a starter set, each marked with the services it runs at.', 'Voeg {p} by as ’n beginstel, elkeen gemerk met die dienste waarby dit is.', 'Kwengeza {p} njengesethi yokuqala, ngasinye siphawulwe ngezinkonzo esenzeka kuzo.', 'Yongeza {p} njengeseti yokuqala, nganye iphawulwe ngeenkonzo ekuzo.'],  // needs a fluent speaker
     ['Nothing here is changed or removed.', 'Niks hier word verander of verwyder nie.', 'Akukho lapha okushintshwayo noma okususwayo.', 'Akukho nto apha itshintshwayo okanye isuswayo.'],
     ['Add them', 'Voeg hulle by', 'Bengeze', 'Bongeze'],
     ['{n} per service', '{n} per diens', '{n} enkonzweni ngayinye', '{n} kwinkonzo nganye'],
@@ -327,7 +328,6 @@ I18n.rows([
     ['Fill {n} gap on the roster for {date}', 'Vul {n} gaping op die rooster vir {date}', 'Gcwalisa isikhala esingu-{n} ohlelweni lwango-{date}', 'Zalisa isithuba esi-{n} kuludwe lwango-{date}'],
     ['Fill {n} gaps on the roster for {date}', 'Vul {n} gapings op die rooster vir {date}', 'Gcwalisa izikhala ezingu-{n} ohlelweni lwango-{date}', 'Zalisa izithuba ezi-{n} kuludwe lwango-{date}'],
     ['Adding the departments…', 'Voeg die departemente by…', 'Kwengezwa iminyango…', 'Kongezwa amasebe…'],
-    ['Departments and positions added', 'Departemente en posisies bygevoeg', 'Iminyango nezikhundla kwengeziwe', 'Amasebe nezikhundla zongeziwe'],
     ['{n} suggestion ready – check and keep it', '{n} voorstel gereed – kyk en hou dit', 'Isiphakamiso esingu-{n} silungile – sihlole bese usigcina', 'Isindululo esi-{n} silungile – sijonge uze usigcine'],
     ['{n} suggestions ready – check and keep them', '{n} voorstelle gereed – kyk en hou hulle', 'Iziphakamiso ezingu-{n} zilungile – zihlole bese uzigcina', 'Izindululo ezi-{n} zilungile – zijonge uze uzigcine'],
     ['Nothing more can be filled automatically', 'Niks meer kan outomaties gevul word nie', 'Akukho okunye okungagcwaliswa ngokuzenzakalela', 'Akukho nto yongezelelweyo inokuzaliswa ngokuzenzekelayo'],

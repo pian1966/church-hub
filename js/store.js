@@ -5528,7 +5528,8 @@ var Store = (function () {
       var c = copy(conf); c.autoApprove = (c.types || []).filter(function (t) { return t.needsApproval === false; }).map(function (t) { return t.code; }); return c;
     }
 
-    /** First Administrator: create the church settings, leave rules, starter teams and their own person record. */
+    /** First Administrator: create the church settings, leave rules and their own person record.
+     *  No departments: the church adds the short starter set itself, in one tap (Rosters → People and positions). */
     function setup(info, sampleFactory) {
       var t = sampleFactory(), batch = fs.batch(), pid = session.personId || uid('pe');
       var set = function (path, data) { batch.set(doc(path), stamped(path, clean(data))); };
@@ -5541,8 +5542,6 @@ var Store = (function () {
         set('settings/church', st);
         var lv = leaveConfig(t.leave); lv.settings.CompanyName = info.churchName; lv.terms = [];
         set('leave/config', withAutoApprove(lv));
-        t.teams.forEach(function (x) { set('teams/' + x.id, x); });
-        t.positions.forEach(function (x) { set('positions/' + x.id, x); });
       }
       var person = { firstName: info.firstName, lastName: info.lastName, preferredName: '', familyId: '', familyRole: 'adult', category: 'Staff',
         email: session.email, mobile: '', active: true, appRole: 'admin', source: 'manual', createdAt: now(), updatedAt: now() };

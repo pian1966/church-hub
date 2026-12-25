@@ -1212,6 +1212,39 @@ module.exports = async function (ctx) {
   const starterTxt = await s.page.evaluate(() => document.querySelector('[data-act="rosters:setupdepts"]').parentElement.textContent);
   check(/as a starter set/.test(starterTxt) && !/Elvanto/.test(starterTxt), 'Rosters → Teams: the starter set says “a starter set”, never “as in Elvanto”');
   await finish(s);
+  // The short starter set (13g): a church with no departments gets four of them and ten positions in one tap
+  const bare = more => drafts(d => { Object.keys(d).filter(k => /^(teams|positions|skills|assignments|serveOffers|teamPools|groups)\//.test(k)).forEach(k => delete d[k]); delete d['rosterConfig/leaders']; if (more) more(d); });
+  const SHORT = ['Welcoming & Service Assistant', 'Ushers', 'Singers', 'Piano', 'Sound Desk', 'Children’s Church Teacher', 'Children’s Church Assistant', 'Creche Duty', 'Tea Duty', 'Providing Eats'];
+  const setNow = async s => { const d = await s.docsNow(), of = c => Object.keys(d).filter(k => k.startsWith(c + '/')).map(k => d[k]); return { teams: of('teams').map(x => x.name).sort().join(), positions: of('positions').map(x => x.name).sort().join() }; };
+  const tapStarter = async s => { await s.page.click('[data-act="rosters:setupdepts"]'); await s.page.waitForSelector('#undo-bar:not([hidden]) [data-undo]', { timeout: 6000 }); await s.settle(); };
+  const undoBar = s => s.page.textContent('#undo-bar');
+  s = await session('linda.pillay@example.com', bare()); await s.go('rosters/teams'); await s.page.waitForSelector('[data-act="rosters:setupdepts"]');
+  const listed = await s.page.textContent('.empty');
+  check(SHORT.concat(['Welcome:', 'Music:', 'Children:', 'Tea:']).every(n => listed.includes(n)) && /4 departments and 10 positions/.test(listed) && !/Verger|Memorial/.test(listed), 'starter set: before the tap, the page names the four departments and ten positions');
+  await tapStarter(s);
+  let now = await setNow(s);
+  check(now.teams === 'Children,Music,Tea,Welcome' && now.positions === SHORT.slice().sort().join(), 'starter set: an empty church gets exactly this set – ' + now.teams + ' / ' + now.positions);
+  check(/4 departments and 10 positions added/.test(await undoBar(s)) && !/Added:/.test(await undoBar(s)), '…and the Undo line speaks of the whole set');
+  await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'rosters:setupdepts'; document.querySelector('main').appendChild(b); b.click(); });
+  await s.page.waitForTimeout(400); await s.settle();
+  check((await setNow(s)).positions === now.positions && (await setNow(s)).teams === now.teams && !(await s.page.$('.note [data-act="rosters:setupdepts"]')), '…a second tap adds nothing, and the offer is gone');
+  await s.page.click('#undo-bar [data-undo]'); await s.settle(); now = await setNow(s);
+  check(now.teams === '' && now.positions === '' && /Undone/.test(await undoBar(s)), '…one Undo takes the whole set away: ' + now.teams + ' / ' + now.positions);
+  // something from the set that is already in use stays
+  await tapStarter(s);
+  await s.page.evaluate(() => Store.put('skills', { id: 'kTea', personId: 'p14', positionId: 'pos-tea', frequency: 'monthly' }));
+  await s.page.click('#undo-bar [data-undo]'); await s.settle(); now = await setNow(s);
+  check(now.teams === 'Tea' && now.positions === 'Tea Duty' && /already on/.test(await undoBar(s)), '…but a position someone is already on stays, with its department, and the bar says so: ' + now.teams + ' / ' + now.positions);
+  await finish(s);
+  s = await session('linda.pillay@example.com', bare(d => { d['teams/mine'] = { name: 'Music' }; d['positions/mine1'] = { teamId: 'mine', name: 'Keys', needed: 1 }; }));
+  await s.go('rosters/teams'); await s.page.waitForSelector('[data-act="rosters:setupdepts"]');
+  check(/3 departments and 10 positions as a starter set/.test(await s.page.evaluate(() => document.querySelector('[data-act="rosters:setupdepts"]').parentElement.textContent)), 'a church with its own Music department is offered three departments');
+  await tapStarter(s); now = await setNow(s);
+  const mineNow = await s.docsNow();
+  check(now.teams === 'Children,Music,Tea,Welcome' && mineNow['teams/mine'].name === 'Music' && mineNow['positions/mine1'].name === 'Keys' && mineNow['positions/pos-piano'].teamId === 'mine', '…it keeps its own Music department and Keys, with no second Music');
+  await s.page.click('#undo-bar [data-undo]'); await s.settle(); now = await setNow(s);
+  check(now.teams === 'Music' && now.positions === 'Keys', '…and Undo leaves only what was there: ' + now.teams + ' / ' + now.positions);
+  await finish(s);
   s = await session('linda.pillay@example.com', starterSeed()); await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
   const inWindow = async (open, want) => { await s.page.click(open); const there = !!(await s.page.$('#modal ' + want)); await s.page.click('#modal [data-act="rosters:deptdone"], #modal [data-act="rosters:posdone"]'); return there; };
   check(await inWindow('.team-more[data-id="dept-music"]', '[data-act="rosters:rename"][data-kind="department"]') && await inWindow('.pos-more[data-p="pos-piano"]', '[data-act="rosters:rename"][data-kind="position"]') && !(await s.page.$('[data-act="rosters:setupdepts"]')), 'Rename… is in the settings of every department and position (an Administrator); the starter note is not shown');
@@ -2028,6 +2061,7 @@ module.exports = async function (ctx) {
     check(await s.page.getAttribute(step('services') + 'a[href="#/rosters/dates"]', 'href') === '#/rosters/dates', '…and links to Service dates');
     await unfold(s, 'departments');
     check(!!(await s.page.$(step('departments') + '[data-act="rosters:setupdepts"]')) && !!(await s.page.$(step('departments') + '[data-act="rosters:newteam"]')), 'no departments: the starter departments or the first one, as on People and positions');
+    check(/4 departments and 10 positions/.test(await s.page.textContent(step('departments'))) && /Providing Eats/.test(await s.page.textContent(step('departments'))), '…and lists what the starter departments will add');
     await unfold(s, 'fill');
     check(/Add your service dates first/.test(await s.page.textContent(step('fill'))), 'Fill the roster asks for service dates first (only the steps that need them wait)');
     await finish(s);

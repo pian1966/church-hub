@@ -58,7 +58,7 @@ To have it deleted you can also tap **Ask for my information to be deleted** the
 
 If it is deleted, your details go from every list. Some things stay, most of them without your name: past rosters, leave and library
 loans. The church must keep some records as they are: petty cash, the audit log, minutes and contracts, and what protects someone:
-what a pastor holds, or an instruction about who must not collect a child. Messages you sent stay too, for now with your name.
+what a pastor holds, or an instruction about who must not collect a child. Messages you sent stay too, without your name as the sender.
 
 ## Who gives consent for a child?
 For: Everyone, Children's ministry
@@ -109,8 +109,9 @@ before you mark it as done. It takes nothing of anyone else. Do the same if you 
 Their details, consents, days away, coming places on the roster, notices and listings go, and they are taken out of every group and
 off the lists of coming events. Past rosters, leave and library loans stay as **Deleted person**. Petty cash, the audit log, Archive
 documents and what a pastor holds for safeguarding stay as recorded. An instruction that they must
-not collect a child stays with their name; Children's ministry removes it on the child's page when it is no longer needed. Messages they sent stay with their name: delete one under
-**Messages** if needed.
+not collect a child stays with their name; Children's ministry removes it on the child's page when it is no longer needed. Messages they sent stay, as
+from **Deleted person**; what a message says is not changed, so delete one under **Messages** if it names them. Earlier versions of groups and
+events with their name in them go from **Version history** too.
 
 ## A printed list with phone numbers was lost. What do I do?
 For: Administrators

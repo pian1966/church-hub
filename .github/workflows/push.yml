@@ -1,0 +1,50 @@
+# Church & Trellis – phone notifications for messages (robot/push-queue.js; set up: docs/PUSH-SETUP.md).
+# Every 10 minutes from 07:00 to 20:00 church time it looks whether a message has just gone to people, and nudges those who switched notifications on: a
+# sealed signal of one letter; the phone itself has the sentence. (Nudges about serving are sent by the workflow Roster reminders.)
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   ROBOT_EMAIL, ROBOT_PASSWORD  – the robot's own Church & Trellis sign-in (the same as the other robots')
+#   PUSH_KEY                     – the private half of the church's key, as Settings shows it once. Without it the job says so and stops, having read nothing.
+# This repository is public: the log shows counts only.
+#
+# When: GitHub starts a job like this only a few times a day, so the church's small Google timer (tools/robot-timer.gs) starts it every 10 minutes; GitHub's own
+# timetable below stays as the safety net. The timer says by: timer, so its runs count as the timetable and not as a trial by hand.
+name: Phone notifications
+
+on:
+  schedule:
+    - cron: '7,17,27,37,47,57 5-17 * * *'   # 07:07 to 19:57 in South Africa (GitHub counts in UTC)
+  workflow_dispatch:
+    inputs:
+      by:
+        description: 'Leave this as it is (the Google timer fills in: timer)'
+        default: hand
+        required: false
+
+concurrency:
+  group: push
+  cancel-in-progress: false     # two runs never overlap: a second one waits, and finds the notes of the first already deleted
+
+permissions:
+  contents: read
+
+jobs:
+  nudge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10         # the robot starts on no new message after 7 minutes
+    env:
+      TZ: Africa/Johannesburg       # the church's time zone
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Nudge the people a message has just gone to
+        env:
+          ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
+          ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
+          PUSH_KEY: ${{ secrets.PUSH_KEY }}
+          STARTED_BY: ${{ inputs.by }}
+        run: node robot/push-queue.js

@@ -1,5 +1,5 @@
 /*
- * Church & Trellis – what the reminder robots share (robot/roster-reminders.js and robot/care-reminders.js): signing in with the robot's own
+ * Church & Trellis – what the reminder robots share (robot/roster-reminders.js, robot/care-reminders.js, robot/push-queue.js, robot/mail-out.js): signing in with the robot's own
  * account, the database over REST (one record, a list, a query, a write of several records as one), Gmail with an app password, and the
  * app's own words in each person's language. Moved here unchanged from robot/roster-reminders.js (pastoral care reminders, 0.159.0), so
  * both robots behave the same way and the roster robot's tests still hold.
@@ -10,6 +10,7 @@
  * Env: ROBOT_EMAIL, ROBOT_PASSWORD; GMAIL_USER, GMAIL_APP_PASSWORD; SITE_URL. For tests: AUTH_URL, FS_URL (stand-in servers),
  *      FIREBASE_CONFIG_FILE, FAKE_MAIL=<file> (write what would be sent there instead; FAKE_MAIL_SIGNIN=fail or down stands for a Gmail
  *      sign-in that is refused or doesn't answer).
+ *      GITHUB_EVENT_NAME (set by GitHub) and STARTED_BY (the workflow's box "by"): byHand.
  */
 'use strict';
 const fs = require('fs');
@@ -66,10 +67,10 @@ async function all(coll) {
   return out;
 }
 const fieldFilter = (field, op, value) => ({ fieldFilter: { field: { fieldPath: field }, op, value } });
-/** A query: the documents of coll matching every filter (Firestore charges one read per document, and one for none). */
-async function query(coll, filters) {
+/** A query: the documents of coll matching every filter, at most limit of them (Firestore charges one read per document, and one for none). */
+async function query(coll, filters, limit) {
   const where = filters.length === 1 ? filters[0] : { compositeFilter: { op: 'AND', filters } };
-  const j = await call(docsBase() + ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], where } }) });
+  const j = await call(docsBase() + ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: Object.assign({ from: [{ collectionId: coll }], where }, limit ? { limit } : {}) }) });
   const out = (Array.isArray(j) ? j : []).filter(r => r.document).map(r => fromDoc(r.document));
   READS += Math.max(1, out.length);
   return out;
@@ -82,11 +83,20 @@ async function queryIn(coll, field, values, more) {
   }
   return out;
 }
-/** Those of these records that are there, by id (as one question for 30: a record that isn't there costs nothing). */
-async function byIds(coll, ids) {
+/** How many documents match, without reading them (Firestore charges one read for every thousand). */
+async function count(coll, filters) {
+  const where = filters.length === 1 ? filters[0] : { compositeFilter: { op: 'AND', filters } };
+  const j = await call(docsBase() + ':runAggregationQuery', { method: 'POST', body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: coll }], where }, aggregations: [{ alias: 'n', count: {} }] } }) });
+  const r = (Array.isArray(j) ? j : []).filter(x => x.result)[0], n = r ? fromValue((r.result.aggregateFields || {}).n) || 0 : 0;
+  READS += Math.max(1, Math.ceil(n / 1000));
+  return n;
+}
+/** Those of these records that are there, by id (as one question for 30: a record that isn't there costs nothing). limited: the question says "at most
+ *  30" too (the rules want that for people's devices, pushTo). */
+async function byIds(coll, ids, limited) {
   const list = Array.from(new Set(ids.filter(Boolean))), out = [];
   for (let i = 0; i < list.length; i += 30) {
-    out.push(...await query(coll, [fieldFilter('__name__', 'IN', { arrayValue: { values: list.slice(i, i + 30).map(id => ({ referenceValue: docName(coll + '/' + id) })) } })]));
+    out.push(...await query(coll, [fieldFilter('__name__', 'IN', { arrayValue: { values: list.slice(i, i + 30).map(id => ({ referenceValue: docName(coll + '/' + id) })) } })], limited ? 30 : 0));
   }
   return out;
 }
@@ -151,8 +161,11 @@ async function mailSignIn() {
   } catch (e) { return mailCheck(e); }
 }
 
+/** Was this run started by hand (Run workflow)? The Google timer (docs/PUSH-SETUP.md) starts a workflow the same way, but says so: it counts as the timetable. */
+const byHand = () => process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.STARTED_BY !== 'timer';
+
 /** Nothing from an error that could name a person, a number or an address. */
 const safe = (e) => String((e && e.message) || e).replace(/[\w.+-]+@[\w.-]+/g, '<email>').replace(/\+?\d[\d\s-]{6,}\d/g, '<number>').slice(0, 200);
 
-module.exports = { SITE, reads, firebaseConfig, call, signIn, dbName, docsBase, fromDoc, fieldsOf, getDoc, all, fieldFilter, query, queryIn, byIds, commit, docName, setFields, refused,
+module.exports = { SITE, reads, firebaseConfig, call, signIn, dbName, docsBase, fromDoc, fieldsOf, getDoc, all, fieldFilter, query, queryIn, byIds, count, byHand, commit, docName, setFields, refused,
   language, words, shortDay, sendMail, mailCheck, mailSignIn, safe, toValue, fromValue, i18n: () => { language('en'); return I18n; } };

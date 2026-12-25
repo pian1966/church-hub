@@ -38,6 +38,8 @@ const keys = keysOf(src, src.indexOf('{', start));
 check(keys.length > 200 && ['list', 'put', 'setServeMany', 'setConflict', 'staffIds', 'rosterExtras', 'live'].every(k => keys.includes(k)), 'read its names (' + keys.length + ')');
 const twice = keys.filter((k, i) => keys.indexOf(k) !== i);
 check(!twice.length, 'Store gives back each name once' + (twice.length ? ': given twice – ' + twice.filter((k, i) => twice.indexOf(k) === i).join(', ') : ''));
+const mail = ['mailData', 'mailWho', 'mailDay', 'mailQueue', 'mailOwn', 'mailStop', 'mailLeft', 'mailTidy'];
+check(mail.every(k => keys.includes(k)), 'email to a group: the names the screens call are all there (' + mail.join(', ') + ')');
 check(keys.includes('setServeDouble') && keys.includes('setCover'), 'happy to cover is Store.setServeDouble; the Library keeps Store.setCover');
 
 // The reader itself: a made-up object with a name given twice is caught, and nested objects, strings and expressions don't confuse it

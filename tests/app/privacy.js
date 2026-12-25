@@ -23,6 +23,7 @@ function places(data) {
     families: [{ id: 'fz9', name: WHO.last + ' family', custom: false }, { id: 'fz8', name: 'Example family', custom: false, couples: ['pz8|' + id] }],
     consents: [{ id: 'cz1', personId: id, purpose: 'Church records', given: true, date: day(-90), method: 'Online form', recordedBy: 'Linda Pillay' },
       { id: 'cz2', personId: 'p12', purpose: 'Photos', given: true, date: day(-90), method: 'Paper form', recordedBy: 'Linda Pillay', guardianId: id },
+      { id: 'cz5', personId: id, purpose: 'Email', given: true, date: day(-90), method: 'Online form', recordedBy: 'Linda Pillay', k: 'madeupkeymadeupkeymade' },
       { id: 'cz4', personId: 'pz8', purpose: 'Church directory', given: true, date: day(-90), method: 'Online form', recordedBy: 'Linda Pillay' }],
     notes: [{ id: 'nz1', personId: id, text: 'A made-up pastoral note.', by: 'Thandi Mokoena', at: day(-9) }],
     officeNotes: [{ id: 'oz1', personId: id, text: 'A made-up office note.', by: 'Linda Pillay', at: day(-9) }],
@@ -122,6 +123,11 @@ function places(data) {
     careMonth: [{ id: ym, by: { [id]: 1 } }],
     careStats: 'numbers only', visitPlaces: 'hospitals and homes',
     careTally: [{ id: 'last', v: 'vz1', h: { [id]: day(-3) } }],
+    // Email to a group: one they sent themselves, and one that still waits, with them on its list and on the list of who may be emailed
+    mailOut: [{ id: 'moz1', kind: 'group', subject: 'Made up', text: 'Made up', lang: 'en', group: { kind: 'serving', id: '', name: 'Everyone who serves' }, by: id, byName: known, n: 1, of: 1, file: null, status: 'done', why: '', sent: 0, fail: [id], days: {}, cur: '', createdAt: new Date(Date.now() - 864e5).toISOString() },
+      { id: 'moz2', kind: 'group', subject: 'Made up', text: 'Made up', lang: 'en', group: { kind: 'everyone', id: '', name: 'Everyone' }, by: 'p01', byName: 'Linda Pillay', n: 2, of: 2, file: null, status: 'waiting', why: '', sent: 0, fail: [], days: {}, cur: '', createdAt: new Date(Date.now() - 864e5).toISOString() }],
+    mailTo: [{ id: 'moz2~0', send: 'moz2', no: '0', list: [{ i: 'p14', e: 'tim.made.up@example.com', n: 'Tim', k: 'cq1.madeupkeymadeupkeymade' }, { i: id, e: WHO.email, n: WHO.known, k: 'cz5.madeupkeymadeupkeymade' }], e: ['tim.made.up@example.com', WHO.email] }],
+    mailRoll: [{ id: 'all', k: { [id]: 'cz5.madeupkeymadeupkeymade' }, e: [WHO.email], at: new Date(Date.now() - 864e5).toISOString(), by: 'p01' }],
     leaveCheck: [{ id: 'card', staff: [{ id, email: WHO.email }], tell: [] }, { id: 'open', list: ['LZ1|' + id + '|annual|' + day(-40) + '|' + day(-38) + '|Approved|'] }]
   };
 }
@@ -153,6 +159,7 @@ function liveDocs(ctx, data) {
         out['pickNames/' + x.id] = nm; out['roles/' + x.email] = { role: 'member', personId: x.id, name: x.firstName + ' ' + x.lastName };
       } else if (c === 'notes' || c === 'officeNotes') { const e = JSON.parse(JSON.stringify(x)); delete e.personId; out[c + '/' + x.personId] = { entries: [e] }; }
       else if (c === 'careShare') { const e = strip(x); delete e.groupId; delete e.personId; out['careGroups/' + x.groupId + '/share/' + x.personId] = e; }
+      else if (c === 'mailTo') out['mailOut/' + x.send + '/to/' + x.no] = { list: x.list, e: x.e };   // under the send, a list of 25
       else out[(c === 'serveStops' ? 'serveOffers' : c) + '/' + x.id] = strip(x);
     });
   });
@@ -191,6 +198,7 @@ const STAYS = {
   'careRounds/YM': 'NAME', 'careRefs/p14_20260101_0': 'NAME',                     // not yet: needs js/store.js
   'elvantoFound/unavailable': 'NAME',                                             // the robot writes it again each night, from Elvanto
   'leaveCheck/card': 'NAME',                                                      // written again when an Administrator's app next starts
+  'mailOut/moz1': 'NAME',                                                         // an email to a group they sent themselves, as who sent it: gone after 90 days
   'history': 'NAME',                                                              // earlier versions of groups and events (never of the person): gone after 90 days
   'gone': 'id'                                                                    // "deleted" marks: a record number and a time, 90 days
 };

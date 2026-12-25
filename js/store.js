@@ -696,7 +696,7 @@ var Store = (function () {
   /** The serving notifications have stopped for someone with a scheduled position still to come: one note to the church office, as for email and SMS. */
   function pushTold(pid, was, now2) {
     try {
-      if (!user || previewRole || myIds().indexOf(pid) < 0) return;
+      if (!user || previewRole || myIds().indexOf(pid) < 0 || !pushSettings().on) return;   // switched off for the whole church: nothing stops for them
       var turns = Remind.comingTurns(pid, all('assignments').filter(function (a) { return !RosterCore.isDraft(a); }), all('services'), Date.now());
       if (Push.told(was, now2, turns)) remindOffNotes(pid, ['push']);
     } catch (e) { console.error('notifications', e); }
@@ -715,8 +715,12 @@ var Store = (function () {
     if (!e) return refuse('This device can’t be used for notifications.');
     if (at && at !== Push.addressOf(e)) c.drop = at;
     if (!pushKeep(Push.addressOf(e))) return refuse('This device can’t be used for notifications.');   // kept nowhere: it could never be taken off at sign-out
-    return pushEach(c).then(function () { if (!at) pushAudit('Notifications on a phone or computer: on'); return true; },
-      function (x) { if (!at) try { localStorage.removeItem(pushKey()); } catch (y) { /* private window */ } throw x; });
+    var saved = 0, bad = null;
+    return Promise.all(myIds().map(function (pid) { return pushChange(pid, c).then(function () { saved++; if (!at) pushAudit('Notifications on a phone or computer: on', [pid]); }, function (x) { bad = bad || x; }); })).then(function () {
+      if (!saved && !at) try { localStorage.removeItem(pushKey()); } catch (y) { /* private window */ }   // saved for nobody: nothing to take off later
+      if (bad) throw bad;
+      return true;
+    });
   }
   /** Take this device off, for everyone on the sign-in, and stop here at once. Resolves true when there was one. */
   function pushRemove() {

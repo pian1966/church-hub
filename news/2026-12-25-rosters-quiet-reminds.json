@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-25",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Don’t tell them"],
+  "text": {
+    "en": "Someone you put on a published roster with <b>Don’t tell them</b> gets no message now, but is still reminded to answer before the day.",
+    "af": "Iemand wat jy met <b>Moenie vir hulle sê nie</b> op ’n gepubliseerde rooster sit, kry nou geen boodskap nie, maar word steeds voor die dag herinner om te antwoord.",
+    "zu": "Umuntu omfaka erosta eshicilelwe nge-<b>Ungabatsheli</b> akatholi mlayezo manje, kodwa usazokhunjuzwa ukuthi aphendule ngaphambi kosuku.",
+    "xh": "Umntu omfaka kwirosta epapashiweyo nge-<b>Ungabaxeleli</b> akafumani myalezo ngoku, kodwa usaza kukhunjuzwa ukuba aphendule phambi kosuku.",
+    "st": "Motho eo o mo kenyang lenaneng le phatlaladitsweng ka <b>Se ba tsebise</b> ha a fumane molaetsa hona jwale, empa o ntse a tla hopotswa ho araba pele ho letsatsi leo."
+  }
+}

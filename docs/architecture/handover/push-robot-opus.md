@@ -13,7 +13,8 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
 - `Push.wants(record, 'r' | 'm' | 'c')`. For a queue note the kind is `Push.kindOf(message id)`: pastoral care's own (`pc_…`) are `c`, all others `m`, also messages about a roster.
 - Skip a message's nudge when `Push.skipped(max(at, due), seen)` for that person. Leave a note whose `due` is still to come in the queue. One nudge per person per run.
 - The log is public: counts only. Never an address, not even the service's name beside a person.
-- A message to the church office (`kind: 'office'`) lists nobody, so it has no queue note and brings no nudge yet. The owner, 25 Dec 2026: these are to nudge the office too – built in Round 10, nothing of it is here.
+- A message to the church office (`kind: 'office'`) lists nobody, so it brings no nudge yet. The owner, 25 Dec 2026: these are to nudge the office too. Since step push-leavers such a message leaves a note
+  with an empty `to` (the rules let no other message have one). Who the office is for the robot (`settings.officeReaders`) is not kept yet: the owner decides first whether every phone may hold that list.
 - A message can be taken back or deleted before the robot comes (taken off the roster, or Sent → Delete); its queue note stays, and the robot may not read the message to see that. The nudge then says a message is waiting when none is.
 
 **The order for one reminder: `Remind.robotWork(data, now)`** with `data.push = { on: { personId: true }, wait: Push.settings(st).wait }` – `on` holds who has a device and wants `r`.
@@ -30,11 +31,12 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
 - **Who has a device** is `record.subs.some(Push.ok)`, never the length of the list. The rules' pattern is matched against the joined list, so it also lets through an empty entry (`''`) and two whole
   entries glued into one string (with or without the comma). Neither is a device and `Push.read` gives null for both; nothing but address letters gets in, and never more than five addresses. Fill `data.push.on` from
   entries that `Push.read` accepts, or a person with such an entry would wait three hours for an email after a nudge that was never sent.
-- **Someone who has left or died must never be nudged.** Their `pushTo` goes when an Administrator, or a Pastor with the tick for people, marks them; marked by a Pastor **without** that tick it stays (the rules refuse
+- **Closed by step push-leavers (25 Dec 2026): someone who has left or died must never be nudged.** Any Pastor's app now deletes their `pushTo` in the moment it is recorded, as the owner answered; the rules allow it only while
+  the person's own record says so, and `Live.pushSet` never makes a new record for them from a phone that shares their sign-in. The robot needs no look-up of its own. As it was: their `pushTo` goes when an Administrator, or a Pastor with the tick for people, marks them; marked by a Pastor **without** that tick it stays (the rules refuse
   the deletion), while their email copy (`remindTo`) does go, because any Pastor may delete that. A death is often recorded by a Pastor. Before the robot sends: either let any Pastor's app delete `pushTo` as it may
   `remindTo` (no bytes more; the owner's yes is needed, because the plan says an Administrator), or have the robot leave out anyone with no `remindTo` copy and no published scheduled position of a person still active.
   Decide it in step 5's design; do not send before it is settled.
-- **A queue note can be written again** by the message's sender after the robot has deleted it, and for an old message at any time: another fixed sentence to the same people, with nothing new in Messages and
+- **Closed by step push-leavers: a queue note is made only in the write that makes its message** (`!exists` of the message in the rule; every way the Store saves a message does so). As it was: a queue note could be written again by the message's sender after the robot has deleted it, and for an old message at any time: another fixed sentence to the same people, with nothing new in Messages and
   nobody able to see who did it. `Live.setDoc` and `careBatch` only ever write the note in the same write as the message, so the rule's "or after it" is not needed: in step 5 add "the message is new in this write"
   (`!exists(pettyRef('messages', id))`, about 45 bytes and one look-up; measure PQ again) – or have the owner accept it.
 - **A note that outlives its message** (taken back, or deleted before `due`): one fixed sentence too many. Accept it, or let the sender's app delete the note in the write that deletes the message (a rule and a line in the

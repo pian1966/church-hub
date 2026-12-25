@@ -45,6 +45,9 @@ module.exports = async function (ctx) {
   // A message that waits for the database's answer (publishing a roster, Send updates: Store.noteOnce) takes its note with it too
   const once = await run(s, () => Store.noteOnce({ id: 'pum5', kind: 'roster', roster: 'ask', turns: ['puTim'], fromId: 'p01', fromName: 'Linda Pillay', to: ['p14'], title: '', body: 'Made-up words', audience: '', deliveredBy: ['p01'], readBy: ['p01'] })); await s.settle(); docs = await s.docsNow();
   check(once === true && (docs['pushQueue/pum5'] || { to: [] }).to.join() === 'p14' && (await writesOf(s, '^messages/pum5$')).join() === 'messages/pum5|pushQueue/pum5', '…and so does one that waits for the database’s answer, as when a roster is published');
+  // A message to the church office names nobody, and neither does its note (step push-leavers)
+  await send({ id: 'pum7', kind: 'office', to: [], audience: '' }); await s.settle(); docs = await s.docsNow();
+  check(!!docs['messages/pum7'] && !!docs['pushQueue/pum7'] && JSON.stringify(docs['pushQueue/pum7'].to) === '[]' && Object.keys(docs['pushQueue/pum7']).sort().join() === 'at,due,to' && (await writesOf(s, '^messages/pum7$')).join() === 'messages/pum7|pushQueue/pum7', 'a message to the church office: a note that names nobody, in the same write');
   // The note is refused (older rules): the message still goes
   await run(s, () => { window.__fake.docs['pushQueue/pum4'] = { to: [], due: 0 }; }); await send({ id: 'pum4' }); await s.settle(); docs = await s.docsNow();
   check(!!docs['messages/pum4'] && docs['pushQueue/pum4'].to.length === 0 && (await s.denied()).length === 1, 'a queue note the database refuses never holds the message up');
@@ -70,6 +73,48 @@ module.exports = async function (ctx) {
   Object.assign(byPastor['people/p14'], { active: false }); s = await session('thandi.mokoena@example.com', byPastor); await s.settle();
   await run(s, () => Store.purge('p14')); await s.settle(); docs = await s.docsNow();
   check(!docs['pushTo/p14'] && !(await run(s, () => window.__fake.serverGets['pushTo/p14'])), 'deleted for good by a Pastor with the tick for people: their devices go, unread'); await finish(s);
+
+  /* ---------- someone has left or died: their devices go at once, whoever records it (step push-leavers) ---------- */
+  // Thandi is a Pastor without the "people" tick. Nobody is told anything, nobody's app reads the devices, and nothing about them is logged
+  const THANDI = 'thandi.mokoena@example.com';
+  const church = (on, f) => {
+    const d = seed(on, { 'pushTo/p14': { subs: ['made up'], c: false }, 'pushTo/p21': { subs: ['made up'] }, 'pushTo/p15': { subs: ['made up'] } });
+    d['settings/church'].pastorCan = []; d['settings/church'].seniorCan = []; Object.keys(d).filter(k => k.startsWith('roles/')).forEach(k => { delete d[k].can; }); if (f) f(d); return d;
+  };
+  const open = async (who, d) => { const x = await session(who, d); await x.settle(); await run(x, () => { window.__told = []; Store.onError(m => window.__told.push(m)); }); return x; };
+  const quiet = async x => !(await run(x, () => window.__told.length || Object.keys(window.__fake.serverGets).some(k => /^pushTo/.test(k)) || window.__fake.listening().some(l => /pushTo/.test(l.doc || l.list)))) && !audits(await x.docsNow()).length;
+  const died = async x => { await x.go('people/p/p21'); await x.page.click('[data-act="people:death"]'); await x.page.click('[data-act="people:savedeath"]'); await x.settle(); return x.docsNow(); };
+  const pushWrites = x => run(x, () => window.__fake.writes.filter(w => w.some(p => /^(delete )?push/.test(p))).length);
+  for (const [who, name] of [[THANDI, 'a Pastor without the tick for people'], [LINDA, 'an Administrator']]) {
+    s = await open(who, church(true)); docs = await died(s);
+    check(docs['people/p21'].category === 'Deceased' && !docs['pushTo/p21'] && await quiet(s) && (await s.denied()).length === 0, name + ' records a death: that person’s devices go at once, unread, and nobody is told');
+    if (who === LINDA) { await s.go('people/p/p14'); await s.page.click('[data-act="people:edit"]'); await s.page.click('[data-act="people:archive"]'); await s.page.click('[data-act="people:archive"]'); }   // Mark as left
+    else await run(s, () => { const t = JSON.parse(JSON.stringify(Store.get('people', 'p14'))); t.category = 'Former member'; Store.put('people', t); });   // as Edit details does it
+    await s.settle(); docs = await s.docsNow();
+    check(docs['people/p14'].category === 'Former member' && !docs['pushTo/p14'] && !!docs['pushTo/p15'] && await quiet(s) && (await s.denied()).length === 0, name + ' marks someone as left: theirs go too, and nobody else’s');
+    await run(s, () => { const t = JSON.parse(JSON.stringify(Store.get('people', 'p15'))); t.mobile = '082 000 0000'; Store.put('people', t); }); await s.settle();
+    check(!!(await s.docsNow())['pushTo/p15'], '…any other change to somebody leaves their devices alone'); await finish(s);
+  }
+  // Rules older than this step (the app arrives first): the database refuses the Pastor. The death is saved, and nobody hears of it
+  s = await open(THANDI, church(true)); await run(s, () => { window.__fake.beforeLeavers = true; }); docs = await died(s);
+  check(docs['people/p21'].category === 'Deceased' && !!docs['pushTo/p21'] && await quiet(s) && (await s.denied()).join() === 'delete pushTo/p21', 'older rules: the death is recorded, the devices stay, and nobody is told');
+  await run(s, () => { window.__fake.beforeLeavers = false; window.__fake.denied.length = 0; const t = JSON.parse(JSON.stringify(Store.get('people', 'p21'))); t.category = 'Former member'; Store.put('people', t); }); await s.settle();
+  check(!(await s.docsNow())['pushTo/p21'], '…and go once the rules are there and it is recorded again another way'); await finish(s);
+  // A church that has never had notifications on: nothing is asked or written. One that switched them off again may still hold devices
+  s = await open(THANDI, church(true, d => { delete d['settings/church'].push; })); docs = await died(s);
+  check(!!docs['pushTo/p21'] && await pushWrites(s) === 0 && await quiet(s), 'a church that never switched notifications on: nothing about devices is read or written'); await finish(s);
+  s = await open(THANDI, church(false)); docs = await died(s);
+  check(!docs['pushTo/p21'] && await pushWrites(s) === 1 && await quiet(s), 'switched off again: the devices it still holds for that person go, with one write'); await finish(s);
+
+  // A message written offline waits without a note, and takes it along when it is sent (the rules accept a note only together with a new message)
+  s = await open(LINDA, church(true)); await s.page.context().setOffline(true);
+  await run(s, () => Store.put('messages', { id: 'pum8', kind: 'people', fromId: 'p01', fromName: 'Linda Pillay', to: ['p15'], title: '', body: 'Made-up words', audience: 'Anna', deliveredBy: ['p01'], readBy: ['p01'] }));
+  const waited = await run(s, () => Store.waiting().map(w => w.path).join()) === 'messages/pum8' && await pushWrites(s) === 0;
+  await s.page.context().setOffline(false); await s.page.waitForFunction(() => !Store.waiting().length, null, { timeout: 8000 }); await s.settle(); docs = await s.docsNow();
+  check(waited && !!docs['messages/pum8'] && (docs['pushQueue/pum8'] || { to: [] }).to.join() === 'p15' && (await writesOf(s, '^messages/pum8$')).join() === 'messages/pum8|pushQueue/pum8', 'a message that waited offline: its note goes with it, in one write');
+  // The robot has nudged and deleted the note. Opening the message, or sending it once more, makes no new one
+  await run(s, () => { delete window.__fake.docs['pushQueue/pum8']; Store.live.markRead('pum8'); }); await run(s, () => Store.put('messages', JSON.parse(JSON.stringify(Store.get('messages', 'pum8'))))); await s.settle();
+  check(!(await s.docsNow())['pushQueue/pum8'], '…and it is never made again'); await run(s, () => { window.__fake.denied.length = 0; }); await finish(s);
 
   /* ---------- a person's own device and switches ---------- */
   s = await session(TIM, seed(true)); await s.settle();
@@ -132,6 +177,12 @@ module.exports = async function (ctx) {
   s = await session(TIM, two); await run(s, () => { if (!Store.user && Store.live.household().length) Store.live.choose('p14'); }); await s.page.waitForSelector('.app'); await s.settle();
   await save(s, dev(6)); await s.settle(); docs = await s.docsNow();
   check(!!docs['pushTo/p14'] && !!docs['pushTo/p15'] && docs['pushTo/p15'].subs.join() === docs['pushTo/p14'].subs.join(), 'a shared sign-in: the device is saved for each of them');
+  // One of the two has died, and their sign-in is not taken apart yet: the other's phone, renewed next month, doesn't bring the devices back
+  await run(s, () => { const D = window.__fake.docs; D['people/p15'].active = false; D['people/p15'].category = 'Deceased'; delete D['pushTo/p15']; });
+  const again = await save(s, dev(7)); await s.settle(); docs = await s.docsNow();
+  check(again === 'yes' && !docs['pushTo/p15'] && /made-up7/.test(docs['pushTo/p14'].subs.join()), 'one of the two has died: the other’s phone is renewed for themselves only');
+  await run(s, () => { const D = window.__fake.docs; D['people/p15'].active = true; D['people/p15'].category = 'Church Partner'; }); await save(s, dev(8)); await s.settle();
+  check(!!(await s.docsNow())['pushTo/p15'], '…and for both again once that was a mistake');
   await run(s, () => Store.pushSwitch('c', false)); await run(s, () => Store.pushRemove()); await s.settle(); docs = await s.docsNow();
   check(docs['pushTo/p14'].c === false && docs['pushTo/p15'].c === undefined && docs['pushTo/p14'].subs.length + docs['pushTo/p15'].subs.length === 0, '…a switch is each person’s own, and taking the device off takes it off for both');
   await finish(s);

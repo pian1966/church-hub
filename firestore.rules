@@ -1004,7 +1004,7 @@ service cloud.firestore {
     // Phone notifications (step push-data-opus; js/push.js; docs/POPIA.md "Phone notifications (push)"). No words anywhere.
     // pushTo/{personId}: that person's devices and their three switches (r serving, m messages, c pastoral care: on unless false). Read by
     //   the person and the robot, nobody else - not an Administrator, a Pastor or a leader - so nobody can see from the switches who
-    //   receives pastoral care. An Administrator may delete it, without reading it. subs: at most 5 entries address|key|key|kind|yyyy-mm.
+    //   receives pastoral care. Deleted without being read, when someone is deleted for good, and when they left or died. subs: at most 5 entries address|key|key|kind|yyyy-mm.
     //   seen: when their open app last had a message arrive. The robot takes a dead device off, and changes nothing else.
     match /pushTo/{pid} {
       function okPush(d, was) {
@@ -1020,14 +1020,19 @@ service cloud.firestore {
       // What is left is the old list without what was taken out: nothing added, nothing changed, the same order
       allow update: if robot() && changed().hasOnly(['subs'])
         && nd().subs == resource.data.subs.removeAll(resource.data.subs.removeAll(nd().subs));
-      allow delete: if mine(pid) || may('people');
+      // Whoever may record that someone has left or died (match /people: manager()) takes their devices off with it (step push-leavers): only
+      // while the person's own record says so, in the same write or before it - the words of remindTo okCopy and Remind.gone
+      function left(p) { return p.get('active', true) == false || p.get('category', '') in ['Deceased', 'Former member']; }
+      allow delete: if mine(pid) || may('people') || (manager() && left(recAfter('people', pid)));
     }
-    // pushQueue/{messageId}: "a message has just gone to these people" - only from the message's own sender, in the same write or after it,
-    //   and only what the message itself says: its people (to) and when it is to be seen (due, its showFrom). The robot nudges and deletes it.
+    // pushQueue/{messageId}: "a message has just gone to these people" - only from the message's own sender, in the write that makes the message
+    //   (so never again once the robot has deleted it, nor for an old message), and only what the message itself says: its people (to: nobody for a message to the
+    //   church office, and only for that) and when it is to be seen (due, its showFrom). The robot nudges and deletes it.
     match /pushQueue/{id} {
       function ofMessage(m) { return isMe(m.fromId) && nd().to == m.to && nd().due == m.get('showFrom', 0); }
       allow read, delete: if robot();
-      allow create: if anyone() && onlyKeys(['to', 'due', 'at']) && nd().at == request.time && ofMessage(recAfter('messages', id));
+      allow create: if anyone() && onlyKeys(['to', 'due', 'at']) && nd().at == request.time
+        && !exists(pettyRef('messages', id)) && ofMessage(recAfter('messages', id));
     }
     // Serve together. The church office sets these up; a member asks for one they are in (byId), and only the asker changes it. Anyone in
     // it may take themselves out. Keep apart groups are not kept here any more (match /apart). Reading must stay exactly as it is: phones

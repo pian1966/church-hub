@@ -1,6 +1,6 @@
 /*
  * Church & Trellis – phone notifications: who may see and change a person's devices, who may queue a nudge, and the one note to the church
- * office (step push-data-opus; firestore.rules pushTo, pushQueue, and offNote's way "push"; docs/POPIA.md "Phone notifications (push)").
+ * office (steps push-data-opus and push-leavers; firestore.rules pushTo, pushQueue, and offNote's way "push"; docs/POPIA.md "Phone notifications (push)").
  * One list of checks, run twice: tests/rules.test.mjs (the real rules, on GitHub) and tests/rules-rostering.test.js (their copy).
  * x: as in tests/rules-rostering.mjs, and time(ms): a time that is not the server's. Made-up people and addresses only.
  */
@@ -65,24 +65,64 @@ export default async function (x) {
     await cannot(bot.doc('pushTo/n9').set({ subs: [] })); await cannot(bot.doc('pushTo/n1').delete());
   });
 
-  await t('notifications: a nudge is queued only by the message’s own sender, only for the people it went to, and only the robot reads it', async () => {
+  await t('notifications: a nudge is queued only by the message’s own sender, only for the people it went to, only with the message itself, and only the robot reads it', async () => {
     const msg = (o) => Object.assign({ kind: 'people', fromId: 'p01', fromName: keep('A p01'), to: ['n1', 'n2'], title: '', body: 'Hello', audience: '', deliveredBy: [], readBy: [] }, o);
     const q = o => Object.assign({ to: ['n1', 'n2'], due: 0, at: x.at() }, o);
     const both = (db, id, m, note) => { const b = db.batch(); b.set(db.doc('messages/' + id), m); b.set(db.doc('pushQueue/' + id), note); return b.commit(); };
     await cannot(admin.doc('pushQueue/nm0').set(q()));                                                            // no such message
     await can(both(admin, 'nm1', msg(), q()));                                                                    // in the same write
-    await can(admin.doc('messages/nm2').set(msg())); await can(admin.doc('pushQueue/nm2').set(q()));              // or after it
-    await cannot(admin.doc('pushQueue/nm2').set(q())); await cannot(admin.doc('pushQueue/nm2').update({ due: 5 }));   // never changed
-    await can(admin.doc('messages/nm3').set(msg({ showFrom: 1900000000000 }))); await cannot(admin.doc('pushQueue/nm3').set(q()));
-    for (const bad of [{ to: ['n1'] }, { to: ['n1', 'n2', 'n3'] }, { to: ['n2', 'n1'] }, { to: [] }, { to: 'n1' }, { due: 7 }, { due: 0 }, { at: x.time(Date.now() - 6e4) }, { body: 'Hello' }, { fromId: 'p01' }]) await cannot(admin.doc('pushQueue/nm3').set(q(Object.assign({ due: 1900000000000 }, bad))));
-    for (const db of [one, leader, pair, pastor, rosters]) await cannot(db.doc('pushQueue/nm3').set(q({ due: 1900000000000 })));   // someone it went to, or anyone else
-    await cannot(bot.doc('pushQueue/nm3').set(q({ due: 1900000000000 })));
-    await can(admin.doc('pushQueue/nm3').set(q({ due: 1900000000000 })));
+    await cannot(admin.doc('pushQueue/nm1').set(q())); await cannot(admin.doc('pushQueue/nm1').update({ due: 5 }));   // never written again, never changed
+    // Only in the write that makes the message (step push-leavers): not after it, and not for an old message
+    await can(admin.doc('messages/nm2').set(msg())); await cannot(admin.doc('pushQueue/nm2').set(q()));
+    await cannot(both(admin, 'nm2', msg(), q()));                                                                 // nor by sending an old one again
+    const later = { showFrom: 1900000000000 }, due = o => q(Object.assign({ due: 1900000000000 }, o));
+    for (const bad of [{ to: ['n1'] }, { to: ['n1', 'n2', 'n3'] }, { to: ['n2', 'n1'] }, { to: [] }, { to: 'n1' }, { due: 7 }, { due: 0 }, { at: x.time(Date.now() - 6e4) }, { body: 'Hello' }, { fromId: 'p01' }]) await cannot(both(admin, 'nm3', msg(later), due(bad)));
+    for (const db of [one, leader, pair, pastor, rosters]) await cannot(db.doc('pushQueue/nm2').set(q()));         // someone it went to, or anyone else
+    await cannot(bot.doc('pushQueue/nm2').set(q()));
+    await can(both(admin, 'nm3', msg(later), due()));
     for (const db of [admin, pastor, rosters, one, leader]) { await cannot(db.doc('pushQueue/nm1').get()); await cannot(db.collection('pushQueue').get()); await cannot(db.doc('pushQueue/nm1').delete()); }
     await can(bot.collection('pushQueue').get()); await can(bot.doc('pushQueue/nm1').get()); await can(bot.doc('pushQueue/nm1').delete());
+    await cannot(admin.doc('pushQueue/nm1').set(q())); await cannot(both(admin, 'nm1', msg(), q()));             // the robot has deleted it: gone for good
     // A volunteer's answer to a message that reached them
     await can(both(one, 'nr1', msg({ kind: 'direct', fromId: 'n1', fromName: keep('A n1'), to: ['p01'], replyTo: 'nm2' }), q({ to: ['p01'] })));
     await cannot(both(one, 'nr2', msg({ kind: 'people', fromId: 'n1', fromName: keep('A n1'), to: ['n2'] }), q({ to: ['n2'] })));   // a message they may not send takes no note with it
+  });
+
+  await t('notifications: a message to the church office leaves a note that names nobody, and no other message can', async () => {
+    const msg = (o) => Object.assign({ kind: 'office', fromId: 'n1', fromName: keep('A n1'), to: [], title: '', body: 'Hello', audience: '', deliveredBy: [], readBy: [] }, o);
+    const both = (db, id, m, to) => { const b = db.batch(); b.set(db.doc('messages/' + id), m); b.set(db.doc('pushQueue/' + id), { to, due: 0, at: x.at() }); return b.commit(); };
+    await can(both(one, 'nof1', msg(), []));
+    await cannot(both(one, 'nof2', msg(), ['p01'])); await cannot(both(one, 'nof2', msg(), ['n1']));               // it names nobody: no one can be added to it
+    await cannot(both(one, 'nof2', msg({ to: ['p01'] }), ['p01']));                                                // nor to such a message
+    await cannot(both(admin, 'nof3', msg({ kind: 'people', fromId: 'p01', fromName: keep('A p01') }), []));        // any other message to nobody is refused, note and all
+    await cannot(both(one, 'nof4', msg({ kind: 'direct', replyTo: 'nm3', to: ['p01'] }), []));                     // and one to somebody can't be passed off as the office's
+    await cannot(leader.doc('pushQueue/nof1').get()); await can(bot.doc('pushQueue/nof1').get());
+  });
+
+  await t('notifications: whoever records that someone has left or died takes their devices off with it, and nobody else’s (step push-leavers)', async () => {
+    const dev = id => ({ ['pushTo/' + id]: { subs: [e(1)], c: false } });
+    // This Pastor has no "people" tick. Someone still in the church: never
+    await seed(Object.assign(dev('n1'), dev('n2'), dev('n3'), dev('n4')));
+    for (const id of ['n1', 'n2', 'n3']) await cannot(pastor.doc('pushTo/' + id).delete());
+    // The death first and the devices after it, as the app sends them
+    await can(pastor.doc('people/n1').set(person('n1', { active: false, category: 'Deceased', appRole: 'none' })));
+    for (const db of [pastor, admin, rosters, kids, leader]) { await cannot(db.doc('pushTo/n1').get()); await cannot(db.collection('pushTo').get()); await cannot(db.collection('pushTo').where('__name__', 'in', ['n1']).limit(30).get()); }
+    for (const db of [rosters, kids, leader, pair]) await cannot(db.doc('pushTo/n1').delete());                   // a Roster coordinator, Children's ministry, a department's leader, a member
+    await cannot(pastor.doc('pushTo/n1').set({ subs: [] })); await cannot(pastor.doc('pushTo/n1').update({ subs: [] })); await cannot(pastor.doc('pushTo/n1').update({ r: false }));
+    await cannot(pastor.doc('pushTo/n2').delete());                                                              // one death opens nobody else's record
+    await can(pastor.doc('pushTo/n1').delete()); await can(pastor.doc('pushTo/n1').delete());                    // and once more, when there is nothing
+    // In one write with the person's record: as it is after the write
+    const together = (id, rec1) => { const b = pastor.batch(); b.set(pastor.doc('people/' + id), rec1); b.delete(pastor.doc('pushTo/' + id)); return b.commit(); };
+    await cannot(together('n3', person('n3', { mobile: '1' }))); await can(together('n3', person('n3', { active: false, category: 'Former member' })));
+    await cannot(together('n3', person('n3')));                                                                   // coming back is not leaving
+    // Left, by either sign of it (js/remind.js gone)
+    await can(pastor.doc('people/n4').set(person('n4', { category: 'Former member' }))); await can(pastor.doc('pushTo/n4').delete());
+    await can(pastor.doc('people/n4').set(person('n4', { active: false }))); await can(pastor.doc('pushTo/n4').delete());
+    await can(pastor.doc('people/n4').set(person('n4'))); await cannot(pastor.doc('pushTo/n4').delete());         // back in the church
+    await cannot(pastor.doc('pushTo/n99').delete());                                                             // nobody by that name
+    // As before: a person their own, an Administrator anybody's
+    await seed(dev('n3')); await can(leader.doc('pushTo/n2').delete()); await can(admin.doc('pushTo/n3').delete());
+    await seed({ 'people/n1': person('n1'), 'people/n3': person('n3'), 'people/n4': person('n4') });
   });
 
   await t('notifications: the church office is told once a day when the serving ones stop – never anything about the other switches', async () => {

@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Messages"
+  ],
+  "text": {
+    "en": "The line about someone who <b>stopped serving</b> now stays for 30 days, and says “was taken off” when the church office took them off.",
+    "af": "Die reël oor iemand wat <b>opgehou dien</b> het, bly nou 30 dae, en sê “afgehaal” wanneer die kerkkantoor hulle afgehaal het.",
+    "zu": "Umugqa ngomuntu <b>oyekile ukukhonza</b> manje uhlala izinsuku ezingu-30, futhi uthi “ususiwe” uma ihhovisi lebandla limsusile.",
+    "xh": "Umgca ngomntu <b>oyekileyo ukukhonza</b> ngoku uhlala iintsuku ezingama-30, kwaye uthi “ususiwe” xa i-ofisi yecawa imsusile.",
+    "st": "Mola o buang ka motho ya <b>emisitseng ho sebeletsa</b> jwale o dula matsatsi a 30, mme o re “o tlositswe” ha ofisi ya kereke e mo tlositse."
+  }
+}

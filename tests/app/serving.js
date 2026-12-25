@@ -189,11 +189,11 @@ module.exports = async function (ctx) {
   const gets = await s.page.evaluate(() => window.__fake.serverGets), read = Object.keys(gets).filter(k => /^(skills|assignments)\//.test(k)).sort();
   check(read.join() === 'assignments/a1,assignments/a2,assignments/b1,assignments/c1,skills/kp24tea,skills/kp27read,skills/p23_prayer' && read.every(k => gets[k] === 1), 'reads: one for each person’s record and one for each place cleared, once (' + read.length + ')');
   const lines = await s.page.evaluate(() => Store.unmatchedNotes().map(m => m.body));
-  check(lines.some(x => x === 'Johan van der Merwe stopped serving as Prayer · 2 draft places cleared · 1 published place stays until they say they can’t make it · 1 draft place to look at'), 'what the office is told about someone who stopped' + (lines.length ? '' : ' (nothing)'));
+  check(lines.some(x => x === 'Johan van der Merwe no longer serves as Prayer · 2 draft places cleared · 1 published place stays until they say they can’t make it · 1 draft place to look at'), 'what the office is told about someone whose record went, when nothing says who decided it (an older version): words that are true either way' + (lines.length ? '' : ' (nothing)'));
   check(lines.some(x => x === 'Ruth Daniels no longer serves as Reading at 5pm · 1 draft place cleared · 1 draft place to look at'), '…about a service dropped: the place put there by hand is listed only if her record changed after it was made');
   check(lines.some(x => x === 'Elsa van der Merwe is taking a break from Tea & coffee · 1 draft place cleared · 1 published place stays until they say they can’t make it') && lines.length === 3, '…and about a break; nobody else is named' + (lines.length === 3 ? '' : ': ' + lines.join(' | ')));
   await s.go('home'); await sleep(s, 200);
-  check((await s.text()).includes('Johan van der Merwe stopped serving as Prayer'), 'the line is in Home’s To do');
+  check((await s.text()).includes('Johan van der Merwe no longer serves as Prayer'), 'the line is in Home’s To do');
   await s.go('messages'); await sleep(s, 200);
   check((await s.page.textContent('main')).includes('Places that no longer match'), '…and in Messages');
   check(!Object.keys(docs).some(k => k.startsWith('messages/') && docs[k].about === 'unmatched'), '…worked out on the phone: nothing is written for it');
@@ -287,16 +287,24 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', went); await sleep(s, 1700); await s.settle();
   check(!(await said(s)).length && (await s.page.evaluate(() => Store.list('serveStops').length)) === 2, 'marked as left: no line'); await finish(s);
 
+  // Any other save of their record drops it too (Store.put; the Architect's read of step 11b, L3)
+  s = await session('sipho.dlamini@example.com', JSON.parse(j(after))); await sleep(s, 1700); await s.settle();
+  await s.page.evaluate(() => { Store.put('skills', { personId: 'p14', positionId: 'sound', frequency: 'monthly', times: [] }); }); await s.settle(); docs = await s.docsNow();
+  check(!!docs['skills/p14_sound'] && !docs[soundStop] && stopsIn(docs).length === 1 && !(await said(s)).includes(SOUND), 'their record saved by any screen (Store.put): the record of the stop goes, and only that one'); await finish(s);
+
   // They join again themselves, where anyone may join
   const open4 = JSON.parse(j(after)); open4['positions/sound'].signup = 'open';
   s = await session('tim.jacobs@example.com', open4); await call(s, 'joinServing', 'sound', {}); await s.settle(); docs = await s.docsNow();
   check(!!docs['skills/p14_sound'] && stopsIn(docs).length === 1 && docs[stopsIn(docs)[0]].positionId === 'prayer', 'joining again takes the record of the stop away'); await finish(s);
 
-  // 14 days: the line goes, and the office's app deletes the record – but not while a place of theirs still shows in the line
-  const old4 = JSON.parse(j(after)), ago = new Date(Date.now() - 15 * 864e5).toISOString().slice(0, 16).replace('T', ' ');
+  // 30 days: the line goes, and the office's app deletes the record – but not while a place of theirs still shows in the line
+  const daysAgo = n => { const d = JSON.parse(j(after)), at = new Date(Date.now() - n * 864e5).toISOString().slice(0, 16).replace('T', ' '); stopsIn(d).forEach(k => { d[k].createdAt = d[k].updatedAt = at; }); return d; };
+  s = await session('sipho.dlamini@example.com', daysAgo(29)); await sleep(s, 1700); await s.settle();
+  check((await said(s)).includes(SOUND) && stopsIn(await s.docsNow()).length === 2, 'a stop from 29 days ago still shows'); await finish(s);
+  const old4 = JSON.parse(j(after)), ago = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 16).replace('T', ' ');
   stopsIn(old4).forEach(k => { old4[k].createdAt = old4[k].updatedAt = ago; });
   s = await session('sipho.dlamini@example.com', old4); await sleep(s, 1700); await s.settle(); docs = await s.docsNow(); now4 = await said(s);
-  check(now4.length === 1 && now4[0].startsWith(PRAYER) && stopsIn(docs).length === 1 && docs[stopsIn(docs)[0]].positionId === 'prayer', 'after 14 days the line about someone with no places goes by itself, with the record; the one with a published place stays');
+  check(now4.length === 1 && now4[0].startsWith(PRAYER) && stopsIn(docs).length === 1 && docs[stopsIn(docs)[0]].positionId === 'prayer', 'after 31 days the line about someone with no places goes by itself, with the record; the one with a published place stays');
   await finish(s);
 
   // An Administrator's phone that was closed when it happened, and opens later from its own copy ("only what changed")
@@ -308,6 +316,46 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { Store.preview('admin'); }); await sleep(s, 1700); await s.settle(); now4 = await said(s);
   check(!first.length && now4.join() === SOUND && await s.page.evaluate(() => (Store.stats().reads.changedOnly || []).includes('skills') && !Store.get('skills', 'kp14guitar')), 'an office phone that opens later, from its own copy: the line about the stop, and none about someone the office took off' + (now4.length === 1 ? '' : ': ' + now4.join(' | ')));
   await finish(s);
+
+  /* ---------- 5. taken off by the church office, beside someone who stopped (step 13f) ---------- */
+  // Tim stopped in Prayer by himself; the office takes Johan off Prayer on his page (Edit volunteering), who has a draft and a published place, and off Tea, where he has none
+  const off5 = JSON.parse(j(after));
+  Object.keys(off5).filter(k => k.startsWith('assignments/') && off5[k].personId === 'p23').forEach(k => delete off5[k]);
+  Object.keys(off5).filter(k => k.startsWith('skills/') && off5[k].personId === 'p23').forEach(k => delete off5[k]);
+  Object.assign(off5, { 'skills/kp23prayer': { personId: 'p23', positionId: 'prayer', frequency: 'monthly', times: [], createdAt: '2026-01-01 09:00' }, 'skills/kp23tea': { personId: 'p23', positionId: 'tea', frequency: 'monthly', times: [], createdAt: '2026-01-01 09:00' } },
+    place('f1', 'p23', 'prayer', 'jA'), place('f2', 'p23', 'prayer', 'jC', { state: 'published' }));
+  const johan = s => s.page.evaluate(() => Store.unmatchedNotes().map(m => m.body).filter(x => x.startsWith('Johan ')).sort());
+  s = await session('linda.pillay@example.com', JSON.parse(j(off5))); await sleep(s, 1700); await s.settle();
+  await s.go('people/p/p23'); await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'people:volunteer'; b.dataset.id = 'p23'; document.querySelector('main').appendChild(b); b.click(); });
+  for (const p of ['prayer', 'tea']) { await s.page.click('#modal .vol-row[data-p="' + p + '"] [data-act="people:voloff"]'); await s.page.click('#modal [data-act="people:voloffgo"]'); await s.settle(); }
+  await sleep(s, 1700); await s.settle(); docs = await s.docsNow();
+  const offRec = stopsIn(docs).filter(k => docs[k].personId === 'p23'), offWrite = (await s.page.evaluate(() => window.__fake.writes)).filter(w => w.some(p => /serveOffers\/stopped/.test(p)));
+  check(!docs['skills/kp23prayer'] && !docs['skills/kp23tea'] && offRec.length === 1 && docs[offRec[0]].positionId === 'prayer' && docs[offRec[0]].byOffice === true && Object.keys(docs[offRec[0]]).sort().join() === 'byOffice,createdAt,kind,personId,positionId,status,updatedAt', 'taken off by the office: a record that it was the office, only where they still have coming places – no reason, and not who did it');
+  check(offWrite.length === 1 && offWrite[0].some(p => /^delete skills\/kp23prayer/.test(p)), '…in the one write that takes them off');
+  let johanSays = await johan(s);
+  check(johanSays.join() === 'Johan van der Merwe was taken off Prayer · 1 draft place cleared · 1 published place stays until they say they can’t make it', 'the line says “was taken off”, with the same counts; nothing about the position with no places (' + johanSays.join(' | ') + ')');
+  check((await said(s)).some(x => x.startsWith(PRAYER)), '…and beside it, someone who stopped by himself still “stopped serving”');
+  await finish(s);
+  const took = JSON.parse(j(docs));
+  // Another office phone, closed at the time
+  s = await session('sipho.dlamini@example.com', JSON.parse(j(took))); await sleep(s, 1700); await s.settle(); johanSays = await johan(s); now4 = await said(s);
+  check(johanSays.join() === 'Johan van der Merwe was taken off Prayer · 1 published place stays until they say they can’t make it' && now4.some(x => x.startsWith(PRAYER)) && now4.includes(SOUND), 'an office phone that opens later tells the two apart as well (' + johanSays.concat(now4).join(' | ') + ')');
+  await s.page.evaluate(() => { Store.remove('assignments', 'f2'); }); await s.settle();
+  check(!(await johan(s)).length, '…and when his places are gone, so is the line: the office knows it took him off');
+  await finish(s);
+  // An older version on the office’s phone, or on the volunteer’s: no record, and no guess
+  const older = JSON.parse(j(took)); delete older[offRec[0]]; Object.keys(older).filter(k => stopsIn(older).includes(k) && older[k].positionId === 'prayer').forEach(k => delete older[k]);
+  s = await session('sipho.dlamini@example.com', older); await sleep(s, 1700); await s.settle(); johanSays = await johan(s); now4 = await said(s);
+  check(johanSays.join().startsWith('Johan van der Merwe no longer serves as Prayer · ') && now4.some(x => x.startsWith('Tim Jacobs no longer serves as Prayer · ')), 'no record either way (an older version): “no longer serves as”, for both (' + johanSays.concat(now4).join(' | ') + ')');
+  await finish(s);
+  // Back on it by a department leader's yes, who can't delete the record: the office's app does, so it says nothing about the next time
+  const back5 = JSON.parse(j(took)); back5['skills/p23_prayer'] = { personId: 'p23', positionId: 'prayer', frequency: 'monthly', times: [], createdAt: '2099-01-01 09:00' };
+  s = await session('sipho.dlamini@example.com', back5); await sleep(s, 1700); await s.settle(); docs = await s.docsNow();
+  check(!docs[offRec[0]] && stopsIn(docs).length === 2 && !(await johan(s)).length, 'serving there again: the record that the office took him off goes'); await finish(s);
+  // Johan’s own phone gets no line and no request
+  took['roles/johan5@example.com'] = { role: 'member', personId: 'p23' };
+  s = await session('johan5@example.com', took); await s.go('me/serve');
+  check(!(await johan(s)).length && !(await s.page.$('[data-act="me:withdraw"]')) && !(await s.page.evaluate(() => Store.list('serveOffers').length)), 'his own phone shows no request and no line'); await finish(s);
 
   // A department's leader is told nothing new, and doesn't have the record
   const led = JSON.parse(j(before)); led['teams/tech'] = Object.assign({}, led['teams/tech'], { leaderIds: ['p14'], rosteredBy: 'leaders' }); led['rosterConfig/leaders'] = { by: { tech: 'p14' } };

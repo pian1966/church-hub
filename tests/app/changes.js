@@ -617,6 +617,32 @@ module.exports = async function (ctx) {
     await finish(d.s);
   }
 
+  // Rostering step 13f: the office's lines and a new leader's message on a page that is already open. The record of a stop and the note that the
+  // serving record went come on two different listeners
+  console.log('Download only what changed – someone stops, is taken off, or is made a leader while the page is open:');
+  {
+    const seed = seedDocs(); Object.keys(seed).filter(k => /^(assignments|skills)\//.test(k) && seed[k].personId === 'p23').forEach(k => delete seed[k]);
+    Object.assign(seed, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2031-01': { state: 'published', teams: {} }, 'services/jA': { date: '2031-01-05', time: '10:00', slot: '10:00', name: 'Morning service' },
+      'skills/kx': { personId: 'p23', positionId: 'prayer', frequency: 'monthly', times: [], createdAt: '2026-01-01 09:00' },
+      'assignments/f2': { serviceId: 'jA', positionId: 'prayer', personId: 'p23', status: 'pending', state: 'published', periodId: '2031-01', createdAt: '2026-01-01 09:00' } });
+    const wentAway = (db, x, at) => { delete db['skills/kx']; db['goneStaff/skills~kx'] = { c: 'skills', id: 'kx', _at: at(0) }; };
+    const leftRecord = (db, office) => { const t = new Date().toISOString().slice(0, 16).replace('T', ' '); db['serveOffers/stoppedz'] = Object.assign({ personId: 'p23', positionId: 'prayer', kind: 'stop', status: 'waiting', createdAt: t, updatedAt: t }, office ? { byOffice: true } : {}); };
+    for (const [how, o] of [['full', { fresh: 1 }], ['with only what changed', {}]]) for (const [what, office, first] of [['they stopped', false, wentAway], ['the office took them off', true, wentAway], ['they stopped, and the record comes first', false, leftRecord], ['the office took them off, and the record comes first', true, leftRecord]]) {
+      d = await device(LINDA, timed(JSON.parse(JSON.stringify(seed)))); await d.leave(); await d.open(o); await d.s.go('messages');
+      const lines = () => d.page.evaluate(() => Store.unmatchedNotes().map(m => m.body).filter(x => x.startsWith('Johan')).join('|')), before = await lines();
+      await d.now(first, office); await d.now(first === wentAway ? leftRecord : wentAway, office); await d.page.waitForTimeout(1500);   // …long enough for the office's own tidying up
+      const line = await lines(), kept = !!(await d.s.docsNow())['serveOffers/stoppedz'];
+      check(!before && kept && !line.includes('|') && line.includes(office ? 'was taken off Prayer' : 'stopped serving as Prayer') && line.includes('1 published place'), 'a page that opened ' + how + ', ' + what + ': one line, at once: ' + line);
+      check((await d.s.text()).includes(office ? 'was taken off Prayer' : 'stopped serving as Prayer'), '… and Messages, open all the while, shows it');
+      await finish(d.s);
+    }
+    d = await device('tim.jacobs@example.com', timed(seedDocs())); await d.leave(); await d.open({ fresh: 1 });
+    const mine = () => d.page.evaluate(() => Store.list('messages').filter(m => m.about === 'newLeader').length), none = await mine();
+    await d.now((db, x, at) => { db['teams/hosp'] = Object.assign({}, db['teams/hosp'], { leaderIds: ['p14'], leadSince: { p14: new Date().toISOString().slice(0, 16).replace('T', ' ') }, _at: at(0) }); db['rosterConfig/leaders'] = { by: { hosp: 'p14' }, lastTeam: 'hosp' }; });
+    check(none === 0 && await mine() === 1, 'someone who is made a department leader while their page is open: their message is there at once');
+    await finish(d.s);
+  }
+
   // Many records of one list saved together
   console.log('Download only what changed – 1,000 records saved within a minute:');
   d = await device(LINDA, timed(seedDocs())); await d.leave(); await d.open();

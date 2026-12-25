@@ -153,7 +153,7 @@ console.log('Places that no longer match (the church office; step B1b)');
   const at = Date.parse('2027-03-08T07:00:00Z'), base = { personId: 'p02', positionId: 'read', why: 'stopped', slots: ['10:00'], cleared: 2, stay: 1, look: 0, at, last: '2027-04-04' };
   const d = { me: 'p05', nameOf: id => ({ p02: 'Thandi Mokoena' })[id], posName: () => 'Reader', slotNames: ids => ids.map(x => ({ '10:00': '10am', '17:00': '5pm' })[x]) }, one = o => N.unmatched(Object.assign({}, d, { items: [Object.assign({}, base, o)] }), Date.now())[0];
   const n = one();
-  ok(n.body === 'Thandi Mokoena stopped serving as Reader · 2 draft places cleared · 1 published place stays until they say they can’t make it', 'the line: who stopped, what was cleared, what stays – without guessing he or she');
+  ok(n.body === 'Thandi Mokoena no longer serves as Reader · 2 draft places cleared · 1 published place stays until they say they can’t make it', 'the line: who, what was cleared, what stays – without guessing he or she, or who decided it when no record says so');
   ok(n.id === N.unmatchedId(base, 'p05') && n.id === 'um_p02_read_stopped_20270404_p05' && n.local === true && n.about === 'unmatched' && n.to.join() === 'p05' && n.fromId === 'robot' && n.createdAt === '2027-03-08 07:00', '…one note for the reader, from Church & Trellis, dated when it happened');
   ok(one({ why: 'service', slots: ['10:00', '17:00'], cleared: 1, stay: 0, look: 2 }).body === 'Thandi Mokoena no longer serves as Reader at 10am, 5pm · 1 draft place cleared · 2 draft places to look at' && one({ why: 'break', cleared: 0, stay: 3 }).body === 'Thandi Mokoena is taking a break from Reader · 3 published places stay until they say they can’t make it', '…a service dropped, and a break; only the parts that have something to say');
   ok(one({ last: '', stay: 0 }).id !== n.id && one({ why: 'break' }).id !== n.id && one({ cleared: 5 }).id === n.id, 'deleted once, it stays away – until something else happens');
@@ -161,8 +161,27 @@ console.log('Places that no longer match (the church office; step B1b)');
   // Step 11b: someone stopped by their own choice (stop: the record of it)
   const s1 = one({ stop: 'stoppedA', cleared: 0, stay: 0, last: '' }), s2 = one({ stop: 'stoppedA' });
   ok(s1.body === 'Thandi Mokoena stopped serving as Reader.' && s1.title === 'Someone stopped serving' && s1.about === 'stopped', 'stopped with no places: one short line');
-  ok(s2.body === n.body && s2.about === 'unmatched' && s2.title === n.title && s2.id === s1.id && one({ stop: 'stoppedB' }).id !== s1.id, '…with places the line is as it was; one stop has one id, whatever becomes of the places, and a second stop is a new line');
+  ok(s2.body === 'Thandi Mokoena stopped serving as Reader · 2 draft places cleared · 1 published place stays until they say they can’t make it' && s2.about === 'unmatched' && s2.title === n.title && s2.id === s1.id && one({ stop: 'stoppedB' }).id !== s1.id, '…with places it has the counts; one stop has one id, whatever becomes of the places, and a second stop is a new line');
+  // Step 13f: the church office took them off (byOffice)
+  const o1 = one({ stop: 'stoppedC', byOffice: true });
+  ok(o1.body === 'Thandi Mokoena was taken off Reader · 2 draft places cleared · 1 published place stays until they say they can’t make it' && o1.title === n.title && o1.about === 'unmatched', 'taken off by the office: “was taken off”, with the same counts');
+  ok(one({ stop: 'stoppedC', byOffice: true, cleared: 0 }).id === o1.id && o1.id !== s2.id, '…one line, whatever becomes of the places, and not the line about a stop');
   N.provide('over', () => null); ok(N.work({ unmatched: Object.assign({}, d, { items: [base] }) }, Date.now()).notes.some(m => m.about === 'unmatched') && !N.work({}, Date.now()).notes.length, 'Store hands it over only on the church office’s phones (noteData)');
+}
+
+console.log('Someone who was made a department leader (step 13f)');
+{
+  const DAY = 864e5, at = Date.parse('2027-03-08T07:00:00Z'), when = '2027-03-08 07:00';
+  const tech = o => Object.assign({ id: 'tech', name: 'Technical', rosteredBy: 'leaders', leaderIds: ['p14', 'p20'], leadSince: { p14: when } }, o), nl = (me, t, ms) => N.newLeader({ me, teams: [].concat(t) }, ms === undefined ? at + 60000 : ms);
+  const m = nl('p14', tech())[0];
+  ok(nl('p14', tech()).length === 1 && m.title === 'You are now a leader of Technical.' && m.body === 'You make the Technical roster and mark it ready; the church office publishes it.', 'one note, saying what a leader does where leaders make the roster');
+  ok(m.local && m.about === 'newLeader' && m.aboutId === 'tech' && m.to.join() === 'p14' && m.fromId === 'robot' && m.createdAt === when && m.id === 'nl_tech_202703080700_p14', '…to them only, from Church & Trellis, dated when they were chosen');
+  ok(nl('p14', tech({ rosteredBy: 'office' }))[0].body === 'The church office makes the Technical roster; you see who is serving, and answer people who ask to join.' && nl('p14', tech({ rosteredBy: 'office' }))[0].id === m.id, 'where the office makes it: what a leader does there; changing who makes it is no new note');
+  ok(!nl('p20', tech()).length && !nl('p15', tech()).length && !nl('', tech()).length, 'nothing for a leader from before (nobody can tell since when), a member, or nobody');
+  ok(!nl('p14', tech({ leaderIds: ['p20'] })).length && !nl('p14', tech({ leadSince: undefined })).length, 'no longer a leader: it goes');
+  ok(nl('p14', tech(), at + 29 * DAY).length === 1 && !nl('p14', tech(), at + 30 * DAY).length, 'for 30 days, also on a phone that opens later');
+  ok(nl('p14', tech({ leadSince: { p14: '2027-03-09 08:00' } }), at + 2 * DAY)[0].id !== m.id && nl('p14', [tech(), tech({ id: 'hosp', name: 'Hospitality' })]).length === 2, 'chosen again, or for another department: a note of its own');
+  ok(N.work({ newLeader: { me: 'p14', teams: [tech()] } }, at).notes.length === 1, 'Notes.work takes it in');
 }
 
 console.log('The Leave Manager check (Administrators and the Rector)');

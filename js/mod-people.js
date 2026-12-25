@@ -49,7 +49,7 @@
     offMenu: function () { return !sees(); },
     stat: function () { return canBasic() ? TN('{n} person', '{n} people', S.find('people', function (p) { return p.active !== false; }).length) + ' · ' + TN('{n} household', '{n} households', S.list('families').length) : T('Church directory'); },
     /** Administrators' and Pastors' apps tell the Council of a new application (js/people/apply.js). */
-    signedIn: function () { P.applySoon(); },
+    signedIn: function () { P.applySoon(); P.mailSoon(); },
     /** Administrators' Home: the Church health card (js/health-ui.js). */
     homeCard: function () { return window.HealthUI ? HealthUI.card() : ''; },
     todos: function (u) {
@@ -70,6 +70,7 @@
       if (badges.length) out.push({ text: TN('{n} name badge to print', '{n} name badges to print', badges.length), href: '#/people/badges' });
       if (P.welcomeTodo) out = out.concat(P.welcomeTodo());
       out = out.concat(P.renewalTodo());   // January: send the membership renewal reminder (js/people/renewal.js)
+      out = out.concat(P.mailTodo());   // email that came back, or is waiting (js/people/mail.js; nothing while email is off)
       var asked = P.changesToCheck();
       if (asked.length) out.push({ text: TN('{n} change to family details to check', '{n} changes to family details to check', asked.length), href: '#/people/changes' });
       var noMarital = all ? S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.maritalStatus; }) : [];
@@ -132,10 +133,12 @@
       if (p[0] === 'badges') return P.renderBadges(p[1]);
       if (p[0] === 'welcome') return P.renderWelcome();
       if (p[0] === 'renewal') return P.renderRenewal();
-      return P.renewalLink(renderList());
+      if (p[0] === 'mail' && P.mailOn()) return P.renderMail(p[1]);   // Email a group: only while email is switched on (js/people/mail.js)
+      return P.mailLink(P.renewalLink(renderList()));
     },
     after: function () {
       P.renewalAfter();   // Membership renewal: the dates go across to "Partnership last updated"
+      P.mailAfter();   // Email a group: its boxes, and the sends once a visit
       var fq = document.getElementById('fm-q');
       if (fq) fq.addEventListener('input', H.pause(function () { var f0 = document.getElementById('fm-q'); if (!f0) return; state.fq = f0.value; var pos = f0.selectionStart; H.render(); var n = document.getElementById('fm-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 350));
       var st = document.getElementById('pp-stats');

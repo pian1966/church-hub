@@ -969,7 +969,7 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   database for use without a connection, and that copy goes at sign-out; on a shared or public computer nothing is kept.
 
 ## Group email (Dec 2026; `js/mailout.js`, `js/store.js` "email to a group", `robot/mail-out.js`, `firestore.rules` mailOut, mailRoll and consents)
-Email from the church to a group of its people. (The records and rules are in place; nothing is sent until the page **Email a group** is built.)
+Email from the church to a group of its people. (The records, rules and pages are in place; nothing is sent until email is switched on in the app.)
 
 - **Purpose and basis.** Keeping in touch with people who asked for it. The basis is each person's own consent (s11(1)(a), s69): **Email**, or for the weekly
   notices the choice "Weekly Church Notices (via Email)". It is checked again for every send, never once and for all.
@@ -1000,6 +1000,10 @@ Email from the church to a group of its people. (The records and rules are in pl
   Pastor opens the Email page; `MAIL_AWAY_KEEP` in `js/store.js`). People who withdraw, die, leave or are deleted meanwhile are taken out of those lists too. Its attachment is
   deleted at that first visit. The rest of a send (its subject, text, group and numbers, and the record numbers of people it could not reach) is kept 90 days. The robot's public log shows counts only.
 - **Asked in any other way.** A request to stop that comes by a reply, or by a word to the office, is honoured the same day it is read: untick Email on the person's page.
+- **An address that came back.** An Administrator or a Pastor may mark it on the person's page (**Email came back**): the address that failed is kept with the person's
+  private details (`emailBounced`), so that no more is sent to it and the office is reminded to ask for a working one (s16: information kept correct). It counts only
+  while it is still their address, is read by whoever reads those details, is in the audit log, and goes when the person's record does.
+- **An Archive record sent as an attachment.** Only an Administrator or a Pastor can copy one they may already open; for a restricted record the copy is in the audit log.
 - When a church's last Roster coordinator loses that access, the list is deleted by the app that takes it away.
 - Not kept: versions of a send (Version history), or anything of it on a device after signing out.
 

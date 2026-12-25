@@ -34,6 +34,7 @@ var Polish = (function () {
     [/:(rwrite|rstar)$/, 'star'], [/:rhide$/, 'eyeoff'], [/:rshow$/, 'eye'], [/:(rpost|rhidego)$/, 'check'], [/:rmore$/, 'plus'],
     [/:cfpos$/, 'ban'], [/:cfunlist$/, 'x'], [/:cfokay$/, 'check'], [/:prepareask$/, 'check'],
     [/:declinego$/, 'chat'],
+    [/:mailstop(yes)?$/, 'stop'], [/:mailbounce$/, 'undo'], [/:mailworks$/, 'check'], [/:mailpreview$/, 'eye'], [/:mailarchive$/, 'folder'], [/:mailunfile$/, 'x'],
     [/:rename$/, 'pen'], [/:chainstop$/, 'undo'], [/:asknext$/, 'chat'],
     [/:(offerno|takeno|pendno|lateno)$/, 'x'], [/:(offeryes|takeyes|lateyes|yesall)$|:save|save$|done$/, 'check'],
     [/:(cancelsvc|cancel)$/, 'ban'], [/(restore|putback|reopen)/, 'undo'], [/:(close|ldiscard|discard)$|decline|:no$|reject/, 'x'],
@@ -52,7 +53,7 @@ var Polish = (function () {
     rosters: 'cal', dates: 'cal', teams: 'users', setup: 'gear', services: 'clock', together: 'heart', away: 'ban', mine: 'person', past: 'clock', waiting: 'clock',
     events: 'cal', archives: 'folder', borrowed: 'book', library: 'book', month: 'cal', reports: 'chart', tins: 'gear', petty: 'list',
     serve: 'heart', me: 'person', reading: 'book', progress: 'chart', plans: 'list', care: 'heart', life: 'book', leaders: 'users',
-    groups: 'users', referrals: 'chat', concerns: 'shield', visits: 'heart', team: 'users', group: 'users', ill: 'heart', round: 'cal', board: 'list', market: 'grid', messages: 'chat', sent: 'go', settings: 'gear', people: 'users', invitations: 'chat', help: 'info'
+    groups: 'users', referrals: 'chat', concerns: 'shield', visits: 'heart', team: 'users', group: 'users', ill: 'heart', round: 'cal', board: 'list', market: 'grid', messages: 'chat', mail: 'pen', sent: 'go', settings: 'gear', people: 'users', invitations: 'chat', help: 'info'
   };
   // A line saying what a button does, for the ones whose short name doesn't say it all
   var HINTS = {

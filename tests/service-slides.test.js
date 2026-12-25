@@ -35,13 +35,29 @@ ok(B.plan(settings, [], wed).none === 1 && B.plan(settings, list, { date: '2026-
 console.log('The fingerprint');
 const base = B.fingerprint(list[0], settings), order = (f) => B.fingerprint(svc('a', '2026-12-27', '10:00', { order: items.map(x => Object.assign({}, x, x.id === 'i2' ? f : {})) }), settings);
 ok(/^[0-9a-f]{32}$/.test(base) && base === order({}), 'the same plan, the same fingerprint');
-ok(new Set([base, order({ key: 'A' }), order({ song: 'own' }), order({ t: 'X' }), B.fingerprint(list[0], Object.assign({ ccli: { licence: '7' } }, settings)), B.fingerprint(list[0], Object.assign({ bible: { code: 'X', name: 'X Bible' } }, settings)), B.fingerprint(svc('a', '2026-12-27', '09:30'), settings)]).size === 7, 'another key, song, title, licence, translation or time changes it');
+ok(new Set([base, order({ song: 'own' }), order({ t: 'X' }), B.fingerprint(list[0], Object.assign({ ccli: { licence: '7' } }, settings)), B.fingerprint(list[0], Object.assign({ bible: { code: 'X', name: 'X Bible' } }, settings)), B.fingerprint(svc('a', '2026-12-27', '09:30'), settings)]).size === 6, 'another song, title, licence, translation or time changes it');
+ok(base === order({ key: 'A' }) && base === order({ key: '' }), 'another key of a song does not: no key is on the slides');
 ok(base === order({ note: 'n', m: 9, pos: 'x' }) && base === B.fingerprint(svc('a', '2026-12-27', '10:00', { order: items.slice(0, 4) }), settings), 'a note, who leads, the minutes and an item for the team do not');
+const only = (list, more) => B.fingerprint(svc('a', '2026-12-27', '10:00', { order: list }), Object.assign({}, settings, more)), read = { id: 'x', k: 'reading', t: 'Lesson', ref: 'John 1' }, pray = { id: 'y', k: 'prayer', t: 'Let us pray' };
+ok(only([read]) === only([Object.assign({}, read, { t: 'Second lesson' })]) && only([pray]) === only([Object.assign({}, pray, { ref: 'Ps 1', k: 'other' })]), 'nor a title or a passage that its slide doesn’t show, or another kind with the same title');
+ok(only([read]) === only([read], { ccli: { licence: '7' } }) && only([pray]) === only([pray], { bible: { code: 'X', name: 'X Bible' } }) && only([read]) !== only([read], { bible: { code: 'X', name: 'X Bible' } }), 'nor the licence without a song, or the translation without a passage');
+ok(base === B.fingerprint(svc('b', '2026-12-27', '10:00'), settings), 'nor the service’s record made anew with the same plan');
+const OLD = '3c36f69e3fb82a31aa5ae7d4ded7abdd';   // the same plan’s fingerprint as the robot made it before step 21.5b
 const d = B.describe('Our own words\nabout this file', 'abc1');
 ok(B.printIn(d) === 'abc1' && /^Our own words\nabout this file\n\n/.test(d) && B.describe(d, 'def2') === B.describe('Our own words\nabout this file', 'def2') && B.printIn(B.describe('', 'x9')) === 'x9' && !B.printIn('Our own') && !B.printIn(undefined), 'kept in the file’s description, beside what people wrote there');
 
-console.log('What goes to Google Slides');
+console.log('A file with one slide');
 const hole = (id, type) => ({ objectId: id, shape: { placeholder: { type } } });
+const typed = (id, type, content) => ({ objectId: id, shape: { placeholder: { type }, text: { textElements: [{}, { textRun: { content } }] } } });
+const GOOGLES = { objectId: 'p', pageElements: [hole('i0', 'CENTERED_TITLE'), hole('i1', 'SUBTITLE')] };
+ok(B.blank([]) && B.blank(undefined) && B.blank([{ objectId: 'p' }]) && B.blank([GOOGLES]) && B.blank([{ objectId: 'p', pageElements: [typed('i0', 'TITLE', '\n'), { objectId: 'i2', shape: { placeholder: { type: 'SLIDE_NUMBER' }, text: { textElements: [{ autoText: {} }] } } }] }]), 'none, an empty one, or the one Google makes for a new file');
+ok(B.blank([Object.assign({ pageProperties: { pageBackgroundFill: { propertyState: 'INHERIT', stretchedPictureFill: {} } }, slideProperties: { notesPage: { pageElements: [hole('n', 'BODY')] } } }, GOOGLES)]), 'also with the theme’s own picture behind it, and empty notes');
+const TAKEN = { 'a title': { pageElements: [typed('i0', 'CENTERED_TITLE', 'Easter tea\n')] }, 'a text box, still empty': { pageElements: [{ objectId: 'b', shape: {} }] }, 'a picture': { pageElements: [hole('i0', 'TITLE'), { objectId: 'pic' }] },
+  'speaker notes': { pageElements: [], slideProperties: { notesPage: { pageElements: [typed('n', 'BODY', 'Say hello')] } } }, 'a picture as its background': { pageProperties: { pageBackgroundFill: { stretchedPictureFill: { size: {} } } } } };
+Object.keys(TAKEN).forEach(k => ok(!B.blank([Object.assign({ objectId: 'p' }, TAKEN[k])]), 'somebody’s own: ' + k));
+ok(!B.blank([GOOGLES, GOOGLES]), 'two slides, though empty: refused as before');
+
+console.log('What goes to Google Slides');
 const LAYOUTS = [{ objectId: 'L0', layoutProperties: { name: 'TITLE' }, pageElements: [hole('L0a', 'CENTERED_TITLE'), hole('L0b', 'SUBTITLE'), hole('L0c', 'SLIDE_NUMBER')] },
   { objectId: 'L1', layoutProperties: { name: 'TITLE_AND_TWO_COLUMNS' }, pageElements: [hole('L1a', 'TITLE'), hole('L1b', 'BODY'), hole('L1c', 'BODY')] },
   { objectId: 'L2', layoutProperties: { name: 'TITLE_AND_BODY' }, pageElements: [hole('L2a', 'TITLE'), hole('L2b', 'BODY')] }, { objectId: 'L3', layoutProperties: { name: 'BLANK' } }];
@@ -60,7 +76,7 @@ const KEY = JSON.stringify({ client_email: 'slides-robot@made-up.example', priva
 const DB = {}, FILES = {}, calls = [];
 let broken = {};
 const doc = (p, o) => { const f = Object.assign({}, o); delete f.id; return { name: 'projects/demo/databases/(default)/documents/' + p, fields: R.toValue(f).mapValue.fields, updateTime: 'x' }; };
-const newFile = (over) => Object.assign({ mimeType: 'application/vnd.google-apps.presentation', trashed: false, description: 'Our words', capabilities: { canEdit: true }, slides: [{ objectId: 'first' }] }, over);
+const newFile = (over) => Object.assign({ mimeType: 'application/vnd.google-apps.presentation', trashed: false, description: 'Our words', capabilities: { canEdit: true }, slides: [Object.assign({}, GOOGLES, { objectId: 'first' })] }, over);
 function reset(over) {
   calls.length = 0; broken = {}; Object.keys(FILES).forEach(k => delete FILES[k]);
   Object.assign(DB, { settings: Object.assign({}, settings), services: [svc('a', '2026-12-27', '10:00')], songs: [Object.assign({ id: 'p0001' }, songPage)] }, over); FILES[F10] = newFile();
@@ -86,7 +102,7 @@ const srv = http.createServer((req, res) => {
     if (!f) return send(404, loud(id));
     if (broken[req.method + ' ' + m[1]]) return send(broken[req.method + ' ' + m[1]], loud(id));
     if (m[1] === 'drive/files') { if (req.method === 'PATCH') Object.assign(f, JSON.parse(body)); return send(200, f); }
-    if (!m[3]) return send(200, { slides: f.slides, layouts: f.layouts || LAYOUTS });
+    if (!m[3]) return send(200, { slides: /\bpageElements\(.*text.*\blayouts\(/.test(u.searchParams.get('fields')) ? f.slides : f.slides.map(s => ({ objectId: s.objectId })), layouts: f.layouts || LAYOUTS });   // what is on a slide only when it is asked for
     f.sent = JSON.parse(body).requests;
     f.sent.forEach(r => { if (r.createSlide) f.slides.push({ objectId: r.createSlide.objectId }); if (r.deleteObject) f.slides = f.slides.filter(s => s.objectId !== r.deleteObject.objectId); });
     send(200, { replies: [] });
@@ -98,6 +114,7 @@ const run = (extra) => new Promise(resolve => { calls.length = 0; execFile(proce
   NOW: String(Date.UTC(2026, 11, 23, 8)), AUTH_URL: base0 + '/auth', FS_URL: base0 + '/fs', TOKEN_URL: base0 + '/token', DRIVE_URL: base0 + '/drive', SLIDES_URL: base0 + '/slides', FIREBASE_CONFIG_FILE: cfg }, extra) },
   (err, out, errOut) => { logs.push(out + errOut); resolve({ code: err ? err.code : 0, out: out + errOut, calls: calls.slice() }); }); });
 const logs = [], did = (r, part) => r.calls.filter(c => c.includes(part)).length;
+const quiet = (r) => !/::/.test(r.out) && r.out.trim().split('\n').length === 1;   // one plain line
 const words = (id) => FILES[id].sent.filter(x => x.insertText).map(x => x.insertText.text).join('\n');
 
 srv.listen(0, '127.0.0.1', async () => {
@@ -106,7 +123,8 @@ srv.listen(0, '127.0.0.1', async () => {
   try {
     console.log('Whole runs');
     reset(); let r = await run({ SERVICE_SLIDES_KEY: '' });
-    ok(r.code === 0 && /::warning::.*SERVICE_SLIDES_KEY is missing/.test(r.out) && !r.calls.length, 'no key: a plain warning, and nothing is asked');
+    ok(r.code === 0 && quiet(r) && /SERVICE_SLIDES_KEY is missing/.test(r.out) && !r.calls.length, 'no key yet: one plain line, no warning, and nothing is asked');
+    r = await run({ ROBOT_PASSWORD: '' }); ok(r.code === 0 && quiet(r) && /ROBOT_EMAIL and ROBOT_PASSWORD/.test(r.out) && !r.calls.length, 'no sign-in yet: the same');
     reset({ services: [svc('a', '2026-12-27', '10:00', { orderOk: null })] }); r = await run();
     ok(r.code === 0 && !did(r, '/songs') && !did(r, '/token') && !did(r, '/drive') && /0 made again.*1 with no plan sent/.test(r.out), 'nothing sent: nothing built, no songs read, Google not even asked');
 
@@ -115,22 +133,39 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(/Praise line one\nPraise line two/.test(words(F10)) && /Owned Tune/.test(words(F10)) && !/Owned line/.test(words(F10)) && /1 songs show their title only/.test(r.out), 'no licence number: only the public-domain words; the other song shows its title');
     ok(/John 1:1-5/.test(words(F10)) && !/Hush|Vusi|Sound check/.test(words(F10)), 'never a note, a name or an item for the team');
     const first = FILES[F10].description;
-    ok(/^Our words\n\n\[Church & Trellis slides: [0-9a-f]{32}\]$/.test(first), 'the fingerprint is in the description');
+    ok(/^Our words\n\n\[Church & Trellis slides: [0-9a-f]{32}-[0-9a-f]{32}\]$/.test(first), 'the fingerprint is in the description');
     ok(!r.calls.some(c => /^(PATCH|PUT|DELETE|POST) \/fs/.test(c) && !c.endsWith(':runQuery')), 'nothing is written to the church’s database');
 
     r = await run();
     ok(/0 made again.*1 unchanged/.test(r.out) && !did(r, '/songs') && !did(r, '/slides/') && !did(r, 'PATCH') && /Database reads: about 2\./.test(r.out), 'the same fingerprint: no songs read, the file not touched; 2 reads');
-    DB.services = [svc('a', '2026-12-27', '10:00', { order: items.map(x => x.id === 'i2' ? Object.assign({}, x, { key: 'A' }) : x) })]; r = await run();
-    ok(/1 made again/.test(r.out) && FILES[F10].description !== first && FILES[F10].slides.length === 6 && /reads: about 3\./.test(r.out), 'a changed key: made again, the old slides gone');
+    const changed = (id, f) => { DB.services = DB.services.map(v => Object.assign({}, v, { order: v.order.map(x => x.id === id ? Object.assign({}, x, f) : x) })); };
+    changed('i2', { key: 'A' }); FILES[F10].slides.push({ objectId: 'by-hand' }); r = await run();
+    ok(/0 made again.*1 unchanged/.test(r.out) && FILES[F10].description === first && FILES[F10].slides.length === 7 && !did(r, '/songs'), 'only the key of a song changed: a change by hand is kept');
+    changed('i2', { t: 'Our own name for it' }); r = await run({ DRY_RUN: 'true' });
+    ok(/0 would be made again.*1 unchanged/.test(r.out) && !did(r, 'PATCH'), 'a title that the song’s own hides: a dry run says unchanged and writes nothing');
+    r = await run();
+    ok(/0 made again with 0 slides, 1 unchanged/.test(r.out) && !did(r, ':batchUpdate') && FILES[F10].slides.length === 7 && FILES[F10].description !== first, '…and a real one compares the slides themselves, keeps the file and notes the new plan');
+    r = await run(); ok(/1 unchanged/.test(r.out) && !did(r, '/songs') && !did(r, 'PATCH'), '…so that the next run reads no songs');
+    changed('i1', { t: 'Warm Hello all' }); r = await run();
+    ok(/1 made again/.test(r.out) && FILES[F10].slides.length === 6 && /reads: about 3\./.test(r.out), 'a title that is shown changed: made again, the old slides gone');
     DB.settings.ccli = { licence: '7654321' }; r = await run();
     ok(/1 made again with 7 slides/.test(r.out) && /Owned line one/.test(words(F10)) && /© 2020 Some Music\nCCLI Song # 1234567\nCCLI Licence # 7654321/.test(words(F10)), 'with a licence number: every song’s words, with its copyright and CCLI lines');
     r = await run({ REBUILD: 'true' }); ok(/1 made again/.test(r.out), 'Run workflow with the box ticked makes it again, although nothing changed');
     r = await run({ REBUILD: 'true', DRY_RUN: 'true' }); ok(/1 would be made again/.test(r.out) && !did(r, 'PATCH') && !did(r, ':batchUpdate'), 'a dry run writes nothing');
     r = await run({ REBUILD: 'true', NOW: String(Date.UTC(2026, 11, 27, 8, 30)) }); ok(/1 left alone during the service/.test(r.out) && !did(r, '/drive'), 'during the service its file is left alone');
 
+    console.log('A file from before the fingerprint changed (step 21.5b)');
+    reset(); const old = B.describe('Our words', OLD); FILES[F10] = newFile({ description: old, slides: [{ objectId: 'a' }, { objectId: 'b' }] });
+    r = await run({ DRY_RUN: 'true' }); ok(/0 would be made again.*1 unchanged/.test(r.out) && FILES[F10].description === old, 'a dry run: unchanged');
+    r = await run(); ok(/0 made again.*1 unchanged/.test(r.out) && !did(r, ':batchUpdate') && !did(r, '/songs') && FILES[F10].slides.length === 2 && FILES[F10].description !== old, 'the first run leaves its slides alone and only writes the new fingerprint');
+    changed('i2', { key: 'A' }); r = await run(); ok(/0 made again.*1 unchanged/.test(r.out) && !did(r, 'PATCH'), '…so that a changed key after that is left alone too');
+    changed('i1', { t: 'Hello' }); r = await run(); ok(/1 made again/.test(r.out) && FILES[F10].slides.length === 6, '…and a real change is still seen');
+
     console.log('What goes wrong');
     reset(); FILES[F10] = newFile({ slides: [{ objectId: 'a' }, { objectId: 'b' }] }); r = await run();
     ok(/::warning::.*slides of their own/.test(r.out) && FILES[F10].slides.length === 2 && FILES[F10].description === 'Our words', 'somebody’s own presentation is never emptied');
+    reset(); FILES[F10] = newFile({ slides: [{ objectId: 'mine', pageElements: [typed('i0', 'TITLE', 'Easter tea')] }] }); r = await run({ REBUILD: 'true' });
+    ok(/::warning::.*slides of their own/.test(r.out) && !FILES[F10].sent && FILES[F10].description === 'Our words', 'nor one with a single slide that has something on it');
     reset(); broken['POST slides/presentations'] = 400; r = await run();
     ok(r.code === 0 && /could not be made \(HTTP 400\)/.test(r.out) && FILES[F10].slides[0].objectId === 'first' && /slides: started\]/.test(FILES[F10].description), 'Google refuses: a warning with its number');
     broken = {}; FILES[F10].slides.push({ objectId: 'half' }); r = await run(); ok(/1 made again/.test(r.out), '…and the next run makes it after all');
@@ -145,7 +180,7 @@ srv.listen(0, '127.0.0.1', async () => {
     reset(); broken.signin = 1; r = await run(); ok(r.code === 1 && /could not sign in to Church & Trellis/.test(r.out), 'the robot’s own sign-in refused');
     reset(); r = await run({ DRIVE_URL: 'http://127.0.0.1:1' }); ok(r.code === 0 && /no answer/.test(r.out), 'no answer from Google: a warning');
     reset(); DB.settings.modules = {}; r = await run(); ok(/switched off/.test(r.out) && !did(r, 'runQuery'), 'Service plan switched off: it stops there');
-    reset(); DB.settings.slides = {}; r = await run(); ok(r.code === 0 && /::warning::.*no regular service has a link/.test(r.out) && !did(r, 'runQuery'), 'no link: a warning, one read');
+    reset(); DB.settings.slides = {}; r = await run(); ok(r.code === 0 && quiet(r) && /no regular service has a link/.test(r.out) && !did(r, 'runQuery'), 'no link: one plain line, one read');
 
     console.log('The public log');
     const said = logs.join('\n'), secret = [F8, F10, F17, 'docs.google.com', 'made-up.example', 'robot@example.com', 'secret-pass', 'SECRETPIECE', 'BEGIN', 'google-pass-1', 'TOKEN', 'St Example', 'Morning gathering', 'Warm Hello', 'Tune', 'Writer', 'Vusi', 'Hush', 'Praise', 'John 1', '1234567', '7654321', '2026', '10:00', '10am', 'Our words'].filter(x => said.includes(x));

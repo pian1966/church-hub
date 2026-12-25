@@ -2,10 +2,12 @@
  *
  * Applications (collection partnerApps, one per person at a time), sent from the person's own page (Me → Apply):
  *   { personId, spouse, anniversary, children, since, faith: yes|no, story, otherChurch: yes|no, otherWhich, classOk: yes|no,
- *     study, questions, serve, declaration (the words they agreed to), directory: true, status: waiting|accepted|declined,
- *     reply, approvedOn, approvedBy, note, createdAt,
+ *     study, questions, serve, declaration (the words they agreed to), directory: true, status: draft|waiting|accepted|declined,
+ *     reply, approvedOn, approvedBy, note, createdAt (of a draft: when it was started; from then on: when it was sent),
  *     toldAt (when the Council and the church secretary were told of it), certDue: true (accepted since certificates are followed),
  *     certOn, certBy (the certificate was given: the date, and who recorded it) }
+ *   A draft (membership 4) is saved as the person fills in the form and is theirs alone to change; Administrators and Pastors see only
+ *   that it was started, and when. The ID number and the ticks are asked and kept only when it is sent.
  *   The ID number goes to idNumbers (Administrators only), never into the application. Administrators and Pastors read
  *   applications (People → Partnership applications, and a to-do on Home); Accept makes them a Church Partner from the
  *   date approved, which also records their Contact details consent (PeopleParts.partnerAgrees). How they came to faith is
@@ -54,7 +56,13 @@
   function idCountry() { return window.Countries ? Countries.church(S.settings()).code : 'ZA'; }
 
   /* ---------- the person's own page: apply, and where it stands ---------- */
-  function mine() { var u = H.user(); return u ? S.find('partnerApps', function (a) { return a.personId === u.id; })[0] || null : null; }
+  /** The one that counts now: sent and waiting, else the draft, else the latest answered one. */
+  function mine() {
+    var u = H.user(), rank = { waiting: 0, draft: 1 }, r = function (a) { return a.status in rank ? rank[a.status] : 2; };
+    return u ? S.find('partnerApps', function (a) { return a.personId === u.id; }).sort(function (x, y) { return r(x) - r(y) || ((y.createdAt || '') < (x.createdAt || '') ? -1 : 1); })[0] || null : null;
+  }
+  /** The person's own draft, while they may still send it. */
+  function myDraft() { var u = H.user(), a = mine(); return a && a.status === 'draft' && mayApply(S.get('people', u.id)) ? a : null; }
   /** Their accepted application, while their own page shows it: until the certificate is given, and for 30 days after. */
   function mineAccepted() {
     var u = H.user(), since = daysAgo(30);
@@ -72,6 +80,9 @@
     if (a && a.status === 'waiting') body = '<p>' + sentWords(a) + '</p>';   // no Withdraw: the church office stops it (Not now)
     else if (a && a.status === 'declined') body = '<p><span class="tag grey">' + T('Not accepted for now') + '</span>' + (a.reply ? ' ' + esc(T('The church office says: “{text}”', { text: a.reply })) : '') + '</p>' +
       '<button class="btn small" data-act="people:appwithdraw">' + T('OK') + '</button>';
+    else if (a && a.status === 'draft') body = '<p>' + T('Your application is not sent yet. It is only considered once you send it.') + '</p>' +
+      '<div class="btns"><a class="btn primary" href="#/people/apply">' + T('Carry on') + '</a>' +
+      H.menu(T('More'), ['<button class="btn" data-act="people:appdraftdel">' + T('Delete my draft') + '</button>'], 'keep') + '</div>';
     else {
       loadReq();
       var church = (S.settings() || {}).churchName || T('this church');
@@ -168,14 +179,15 @@
     var u = H.user(), p = u && S.get('people', u.id), back = '<a class="crumb" href="#/me">' + H.icon(H.ICON.back, 16) + T('Me') + '</a>';
     if (!p || !mayApply(p)) return back + '<p class="empty">' + T('This is for adults who aren’t Church Partners yet.') + '</p>';
     if (mine() && mine().status === 'waiting') return back + '<p class="empty">' + sentWords(mine()) + '</p>';
+    keepTyped();
     var adr = P.addressLines(p).join(', '), wed = keyDate(p, WEDDING);
     var kv = '<dl class="kv"><dt>' + T('Name') + '</dt><dd>' + esc(H.name(p)) + '</dd><dt>' + T('Home address') + '</dt><dd>' + esc(adr || '–') + '</dd>' +
       '<dt>' + T('Mobile') + '</dt><dd>' + esc(p.mobile || '–') + '</dd><dt>' + T('Email') + '</dt><dd>' + esc(p.email || '–') + '</dd></dl>';
     return back + '<div class="page-head"><div><h1>' + T('Apply to become a Church Partner') + '</h1><p class="lead">' + T('You’ve been coming to the church for a while. As a Church Partner you join in its life more closely: you can vote at church meetings, and lead or teach.') + '</p></div></div>' +
-      '<form id="app-form" onsubmit="return false" data-noauto>' +
+      '<p class="note" id="ap-pace">' + T('Take your time. Your answers are saved as you go. Your application is only considered once you send it.') + '</p>' +
+      '<form id="app-form" onsubmit="return false" data-noauto data-pid="' + esc(p.id) + '">' +
       '<section class="panel"><h2>' + T('About you') + '</h2>' + kv + '<p class="hint">' + T('From your details. If anything is wrong, change it under My details first.') + '</p>' +
-        '<div class="two"><label class="field req">' + T('ID number') + '<input id="ap-id" inputmode="numeric" autocomplete="off" maxlength="20"><small>' + T('You need to be 18 or older. Only Administrators can see it.') + '</small></label>' +
-        (p.birthDate ? '' : '<label class="field req" id="ap-birth-f">' + T('Birthday') + '<input id="ap-birth" type="date" max="' + H.today() + '"><small id="ap-birth-n" aria-live="polite"></small></label>') + '</div>' +
+        (p.birthDate ? '' : '<div class="two"><label class="field req" id="ap-birth-f">' + T('Birthday') + '<input id="ap-birth" type="date" max="' + H.today() + '"><small id="ap-birth-n" aria-live="polite"></small></label></div>') +
         '<div class="two"><label class="field">' + T('Spouse’s name') + '<input id="ap-spouse" maxlength="80"></label><label class="field">' + T('Wedding anniversary') + '<input id="ap-wed" type="date" max="' + H.today() + '" value="' + esc(wed) + '"></label></div>' +
         '<label class="field">' + T('Children’s names') + '<input id="ap-kids" maxlength="300"></label>' +
         '<label class="field req">' + T('Coming to the church since') + '<input id="ap-since" type="month" max="' + H.today().slice(0, 7) + '"></label></section>' +
@@ -191,14 +203,80 @@
         (applicationDocuments().length ? applicationDocumentLinks() : '') +
         (readLinks().length ? '<ul class="ap-links">' + readLinks().map(function (l) {
           return '<li><a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">' + esc(l.label || l.url) + '</a></li>'; }).join('') + '</ul>' : '') + '</section>' : '') +
-      '<section class="panel"><h2>' + T('Declaration') + '</h2><blockquote class="decl" data-own-words>' + esc(declaration()) + '</blockquote>' +
+      '<section class="panel" id="ap-send"><h2>' + T('When you are ready to send it') + '</h2><p class="hint" style="margin:0 0 14px">' + T('Your ID number and the ticks below are only kept when you send your application.') + '</p>' +
+        '<label class="field req">' + T('ID number') + '<input id="ap-id" inputmode="numeric" autocomplete="off" maxlength="20"><small>' + T('You need to be 18 or older. Only Administrators can see it.') + '</small></label>' +
+        '<h3 class="ap-loy-h">' + T('Declaration') + '</h3><blockquote class="decl" data-own-words>' + esc(declaration()) + '</blockquote>' +
         '<label class="check"><input type="checkbox" id="ap-decl"><span>' + T('I agree with the declaration above.') + '</span></label>' +
         (loyalty() ? '<h3 class="ap-loy-h">' + T('Declaration of loyalty') + '</h3><blockquote class="decl" data-own-words>' + esc(loyalty()) + '</blockquote>' +
           '<label class="check"><input type="checkbox" id="ap-loyal"><span>' + T('I make this declaration.') + '</span></label>' : '') +
         '<label class="check"><input type="checkbox" id="ap-dir"><span>' + T('I agree to be in the church directory, so other members can see my contact details.') + '</span></label>' +
         '<p id="ap-err" class="note bad" role="alert" hidden></p>' +
-        '<div class="btns" style="margin-top:12px"><button class="btn primary" data-act="people:appsend">' + T('Send my application') + '</button><a class="btn" href="#/me">' + T('Cancel') + '</a></div></section></form>';
+        '<div class="btns" style="margin-top:12px"><button class="btn primary" data-act="people:appsend">' + T('Send my application') + '</button><a class="btn" href="#/me">' + T('Finish later') + '</a></div></section>' +
+      '<p id="ap-saved" class="muted small" role="status" style="position:sticky;bottom:calc(env(safe-area-inset-bottom, 0px) + 80px);width:fit-content;margin:8px auto 0 0;padding:4px 10px;border-radius:12px;background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.18)" hidden></p></form>';
   }
+
+  /* ---------- the draft: saved as the person fills in the form (membership 4) ----------
+   * work = the form that is open, and the person it belongs to: { pid, base (as last saved), vals (as typed), tick (the ID number and the
+   * ticks, never saved in a draft and forgotten when the page is left) }. Two people may share a sign-in: whatever was typed is only ever
+   * saved for the person who typed it. Offline nothing is saved; what was typed stays here until the phone is back online. */
+  var BOXES = { spouse: 'ap-spouse', anniversary: 'ap-wed', children: 'ap-kids', since: 'ap-since', story: 'ap-story', otherWhich: 'ap-which', study: 'ap-study', questions: 'ap-q', serve: 'ap-serve', birthDate: 'ap-birth' };
+  var YESNO = { faith: 'ap-faith', otherChurch: 'ap-other', classOk: 'ap-class' }, TICKS = ['ap-decl', 'ap-loyal', 'ap-dir'];
+  var SAVE_EVERY = 4000, work = null, saveTimer = null, savedAt = 0, sending = false;
+  function byId(id) { return document.getElementById(id); }
+  /** The answers as they stand on the form, in the application's own fields. */
+  function typed() {
+    var v = {};
+    Object.keys(BOXES).forEach(function (k) { var e = byId(BOXES[k]); if (e) v[k] = e.value.trim(); });
+    Object.keys(YESNO).forEach(function (k) { var e = document.querySelector('input[name="' + YESNO[k] + '"]:checked'); v[k] = e ? e.value : ''; });
+    return v;
+  }
+  function fillIn(v) {
+    Object.keys(BOXES).forEach(function (k) { var e = byId(BOXES[k]); if (e && v[k] !== undefined) e.value = v[k] || ''; });
+    Object.keys(YESNO).forEach(function (k) { [].forEach.call(document.getElementsByName(YESNO[k]), function (e) { if (v[k] !== undefined) e.checked = e.value === v[k]; }); });
+  }
+  function ticked() { var t = { id: byId('ap-id').value }; TICKS.forEach(function (k) { t[k] = !!(byId(k) && byId(k).checked); }); return t; }
+  function unsaved() { return !!work && JSON.stringify(work.vals) !== JSON.stringify(work.base); }
+  /** What is on the form now is remembered, before the page is drawn again or left. What someone else typed is dropped. */
+  function keepTyped() {
+    var u = H.user(), f = byId('app-form');
+    if (work && (!u || u.id !== work.pid)) { work = null; clearTimeout(saveTimer); saveTimer = null; }
+    if (work && f && f.dataset.pid === work.pid) { work.vals = typed(); work.tick = ticked(); }
+  }
+  function saidSaved(text) { var e = byId('ap-saved'); if (e) { e.textContent = text; e.hidden = !text; } }
+  /** now: the page is being left, so don't wait. Otherwise one save every few seconds at most. */
+  function saveDraft(now) {
+    keepTyped(); if (!work || sending || !unsaved()) return;
+    var p = S.get('people', work.pid), a = mine();
+    if (!mayApply(p) || (a && a.status === 'waiting')) return;   // sent already (perhaps on another phone), or a Church Partner by now
+    if (S.offline()) { saidSaved(T('Not saved yet – you are offline')); return; }
+    if (S.preview() || S.quotaView()) { saidSaved(T('Not saved yet')); return; }
+    var wait = savedAt + SAVE_EVERY - Date.now();
+    if (!now && wait > 0) { if (!saveTimer) saveTimer = setTimeout(function () { saveTimer = null; saveDraft(); }, wait); return; }
+    clearTimeout(saveTimer); saveTimer = null; savedAt = Date.now();
+    var d = Object.assign({ personId: p.id, status: 'draft' }, work.vals), was = myDraft();
+    if (!d.birthDate) delete d.birthDate;
+    if (was) { d.id = was.id; d.createdAt = was.createdAt; }
+    S.put('partnerApps', d);
+    work.base = work.vals; saidSaved(T('Saved'));
+    if (!byId('app-form')) forget();   // saved after the page was left (back online)
+  }
+  function forget() { work = null; clearTimeout(saveTimer); saveTimer = null; }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('hashchange', function () {   // before the next page is drawn (this file loads before the Hub starts)
+      if (!work || !byId('app-form') || /^#\/people\/apply(\/|$)/.test(location.hash)) return;
+      saveDraft(true); if (work) work.tick = null; if (!unsaved()) forget();
+    });
+    window.addEventListener('online', function () { saveDraft(true); });
+    window.addEventListener('offline', function () { saveDraft(); });
+    window.addEventListener('pagehide', function () { saveDraft(true); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) saveDraft(true); });
+  }
+  /** Drafts left behind on the person's own record: one was sent from an older copy of the app, or they are a Church Partner by now. */
+  function tidyDrafts() {
+    var u = H.user(), p = u && S.get('people', u.id), a = mine(); if (!p || S.offline() || S.preview() || S.quotaView()) return;
+    if ((a && a.status === 'waiting') || p.category === 'Church Partner') dropDrafts(p.id);
+  }
+  function dropDrafts(pid) { S.find('partnerApps', function (a) { return a.personId === pid && a.status === 'draft'; }).forEach(function (a) { S.remove('partnerApps', a.id, ''); }); }
   function readApplicationDocument(id) {
     var d = S.get('applicationDocuments', id);
     if (!d || !d.parts) return;
@@ -215,8 +293,17 @@
     }).catch(function (e) { console.error(e); H.toast(T('Couldn’t fetch the file. Please try again.'), true); });
   }
 
-  /** On the form: an ID number that carries a date of birth (South Africa) fills in the birthday. */
+  /** On the form: the draft is filled in and saved as they go, and an ID number that carries a date of birth (South Africa) fills in the birthday. */
   function formHook() {
+    var f = byId('app-form'), was = work, d = myDraft(), lost = unsaved();
+    if (d) fillIn(Object.assign({ birthDate: '' }, d));
+    work = { pid: f.dataset.pid, base: typed(), vals: null, tick: null };
+    if (was && lost) { fillIn(was.vals); work.base = was.base; }   // typed but not saved yet: the page was drawn again
+    if (was && was.tick) { byId('ap-id').value = was.tick.id; TICKS.forEach(function (k) { if (byId(k)) byId(k).checked = was.tick[k]; }); }
+    work.vals = typed(); work.tick = ticked();
+    f.addEventListener('change', function () { saveDraft(); });   // a box was left, or an answer chosen
+    f.addEventListener('input', function () { if (!S.offline()) saidSaved(''); });   // something new: “Saved” is no longer true of it
+    if (S.offline()) saidSaved(T('Not saved yet – you are offline')); else if (lost) saveDraft();
     var id = document.getElementById('ap-id'), b = document.getElementById('ap-birth'); if (!id || !b || !window.Countries) return;
     id.addEventListener('input', function () {
       var d = Countries.birthFromId(id.value, idCountry(), H.today()), n = document.getElementById('ap-birth-n');
@@ -226,6 +313,12 @@
   }
 
   /* ---------- Administrators and Pastors: People → Partnership applications ---------- */
+  /** One line for an application that was started and not sent: never an answer, and it can't be opened. */
+  function draftLine(a) {
+    var p = S.get('people', a.personId);
+    if (!mayApply(p) || S.find('partnerApps', function (x) { return x.personId === a.personId && x.status === 'waiting'; }).length) return '';
+    return '<section class="panel app-draft" style="margin-bottom:12px"><p style="margin:0">' + T('{name} started on {date}, not sent yet', { name: esc(H.name(p)), date: esc(H.fmt(String(a.createdAt || H.today()).slice(0, 10))) }) + '</p></section>';
+  }
   function waiting() { return canReview() ? S.find('partnerApps', function (a) { return a.status === 'waiting'; }) : []; }
   function answers(a) {
     var yn = function (v) { return v === 'yes' ? T('Yes') : v === 'no' ? T('No') : '–'; }, row = function (l, v) { return '<dt>' + esc(l) + '</dt><dd>' + (v ? esc(v).replace(/\n/g, '<br>') : '–') + '</dd>'; };
@@ -256,15 +349,15 @@
     var back = '<a class="crumb" href="#/people' + (id ? '/applications' : '') + '">' + H.icon(H.ICON.back, 16) + T(id ? 'Partnership applications' : 'People') + '</a>';
     if (!canReview()) return back + '<p class="empty">' + T('This is for Administrators and Pastors.') + '</p>';
     if (id) {
-      var a = S.get('partnerApps', id); if (!a) return back + '<p class="empty">' + T('No applications yet.') + '</p>';
+      var a = S.get('partnerApps', id); if (!a || a.status === 'draft') return back + '<p class="empty">' + T('No applications yet.') + '</p>';
       if (!auditedApp[id]) { auditedApp[id] = 1; S.audit('Opened the partnership application of ' + H.name(S.get('people', a.personId)), 'people/' + a.personId); }   // faith: special personal information
       return back + '<div class="page-head"><div><h1>' + T('Partnership application') + '</h1></div></div><div id="app-print">' + appCard(a, true) + '</div>';
     }
-    var rank = function (a) { return a.status === 'waiting' ? 0 : certOwed(a) ? 1 : 2; };   // to review first, then certificates still to give
+    var rank = function (a) { return a.status === 'waiting' ? 0 : certOwed(a) ? 1 : a.status === 'draft' ? 2 : 3; };   // to review first, then certificates still to give, then started and not sent
     var list = S.list('partnerApps').slice().sort(function (x, y) { return rank(x) !== rank(y) ? rank(x) - rank(y) : (y.createdAt || '') < (x.createdAt || '') ? -1 : 1; });
     return back + '<div class="page-head"><div><h1>' + T('Partnership applications') + '</h1><p class="lead">' + T('Sent from people’s own page. Accepting makes them a Church Partner.') + '</p></div></div>' +
       invitePanel() +
-      (list.length ? list.map(function (a) { return appCard(a, false); }).join('') : '<p class="empty">' + T('No applications yet.') + '</p>') +
+      (list.map(function (a) { return a.status === 'draft' ? draftLine(a) : appCard(a, false); }).join('') || '<p class="empty">' + T('No applications yet.') + '</p>') +
       (H.can('*') ? wordingPanel() + docsPanel() : '');
   }
   var auditedApp = {};
@@ -372,7 +465,7 @@
     councils().forEach(function (b) {
       var out = {};
       (b.certs || []).forEach(function (c) {
-        var p = S.get('people', c.personId), as = S.find('partnerApps', function (a) { return a.personId === c.personId; });
+        var p = S.get('people', c.personId), as = S.find('partnerApps', function (a) { return a.personId === c.personId && a.status !== 'draft'; });
         if ((p && !stillPartner(p)) || (as.length && !as.some(function (a) { return certOwed(a); }))) return;
         out[c.personId] = c;
       });
@@ -550,8 +643,7 @@
   /** On a person's page (Administrators and Pastors): invite them, or when they were invited. */
   function inviteLine(p) {
     if (!canReview() || !mayApply(p) || !window.QR) return '';
-    var a = S.find('partnerApps', function (x) { return x.personId === p.id; })[0];
-    if (a && a.status === 'waiting') return '';
+    if (S.find('partnerApps', function (x) { return x.personId === p.id && x.status === 'waiting'; }).length) return '';
     return '<p class="badge-line">' + (p.partnerInvited ? '<span class="muted small">' + T('Invited to become a Church Partner on {date}', { date: esc(H.fmt(p.partnerInvited, true)) }) + '</span> ' : '') +
       '<button class="btn small" data-act="people:invite" data-id="' + p.id + '">' + H.icon(MAIL_IC, 16) + T(p.partnerInvited ? 'Invite again' : 'Invite to become a Church Partner') + '</button></p>';
   }
@@ -607,6 +699,7 @@
       if (method === 'gmail') window.open(url, '_blank', 'noopener,noreferrer'); else location.href = url;
     },
     appsend: function () {
+      if (sending) return;
       var g = function (id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }, r = function (n) { var e = document.querySelector('input[name="' + n + '"]:checked'); return e ? e.value : ''; };
       var err = document.getElementById('ap-err'), u = H.user(), p = S.get('people', u.id), id = g('ap-id').replace(/\s+/g, '');
       var born = p.birthDate || g('ap-birth') || (window.Countries ? Countries.birthFromId(id, idCountry(), H.today()) : '');
@@ -617,16 +710,30 @@
         (!document.getElementById('ap-decl').checked && bad(T('Please tick that you agree with the declaration.'))) ||
         (!document.getElementById('ap-dir').checked && bad(T('Church Partners are in the church directory – please tick that you agree.'))) ||
         (document.getElementById('ap-loyal') && !document.getElementById('ap-loyal').checked && bad(T('Please tick that you make the declaration of loyalty.')))) return;
-      var a = { personId: p.id, spouse: g('ap-spouse'), anniversary: g('ap-wed'), children: g('ap-kids'), since: g('ap-since'), faith: r('ap-faith'), story: g('ap-story'), otherChurch: r('ap-other'), otherWhich: g('ap-which'),
-        classOk: r('ap-class'), study: g('ap-study'), questions: g('ap-q'), serve: g('ap-serve'), declaration: declaration(), directory: true, status: 'waiting' };
+      if (mine() && mine().status === 'waiting') { forget(); H.render(); return; }   // sent already, on another phone
+      var a = Object.assign({ personId: p.id }, typed(), { declaration: declaration(), directory: true, status: 'waiting' }), d = myDraft();
+      delete a.birthDate;
+      if (S.offline() || S.preview() || S.quotaView()) { S.put('partnerApps', a); return; }   // nothing can be sent now: the Store says why, and the form stays
+      if (d) a.id = d.id;
+      sending = true;
       if (!p.birthDate && born) a.birthDate = born;   // copied to their details when accepted
       if (loyalty()) a.loyalty = loyalty();
       S.idNumber(p.id).then(function (have) { return have ? null : S.setIdNumber(p.id, id, 'Gave their ID number when applying to become a Church Partner'); }).catch(function () { /* the church office can add it */ }).then(function () {
+        a.createdAt = S.now();   // the day it is sent, not the day the draft was started: every count of days goes by it
         S.put('partnerApps', a, 'Applied to become a Church Partner');
+        forget();
         // The Administrators and Pastors see it in Messages (the Office) and on Home's to-do: their phones work the note out from the
         // application (js/notes.js); nothing is written to Messages (one shape for notes, step 2b)
         H.go('me'); H.toast(T('Sent – a Pastor will be in touch'));
-      });
+      }).then(function () { sending = false; }, function (e) { sending = false; throw e; });
+    },
+    appdraftdel: function () {
+      H.modal(H.dialogHead(T('Delete my draft'), T('This can’t be undone')) + '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn danger" data-act="people:appdraftgone">' + T('Delete') + '</button></div>', T('Delete my draft'));
+    },
+    appdraftgone: function () {
+      var d = myDraft(); H.closeModal(); if (!d) { H.render(); return; }
+      if (S.offline() || S.preview() || S.quotaView()) { S.remove('partnerApps', d.id); return; }   // the Store says why
+      forget(); dropDrafts(d.personId); H.render(); H.toast(T('Deleted'));
     },
     appwithdraw: function () { var a = mine(); if (a && a.status === 'declined') S.remove('partnerApps', a.id, ''); H.render(); },   // OK on "Not accepted for now"
     certprint: function (el) { var a = S.get('partnerApps', el.dataset.id); if (a && canReview() && a.status === 'accepted') printCertificate(S.get('people', a.personId), a.approvedOn); },
@@ -679,6 +786,7 @@
       a = JSON.parse(JSON.stringify(a)); a.status = 'accepted'; a.approvedOn = d; a.approvedBy = document.getElementById('aa-by').value.trim().slice(0, 80); a.note = document.getElementById('aa-note').value.trim().slice(0, 300);
       a.certDue = true;   // their certificate is followed until it is given
       S.put('partnerApps', a);
+      dropDrafts(a.personId);   // one left behind by an older copy of the app
       syncCerts(a.id);
       S.put('people', p, 'Accepted as a Church Partner (application): ' + H.name(p));   // after the Council's list, so that Undo offers this change
       P.partnerAgrees(p, wasCat);   // Contact details: agreed on the form
@@ -737,5 +845,5 @@
     }
   });
 
-  Object.assign(P, { invite: invite, inviteLine: inviteLine, invitePanel: invitePanel, appFormHook: formHook, formSettings: function () { return (writesReq() ? reqPanel() : '') + (H.can('*') ? docsPanel() + wordingPanel() : ''); }, addBadges: addBadges, layoutChanged: layoutChanged, printBadges: printBadges, printOnly: printOnly, mayApply: mayApply, appsWaiting: waiting, certsDue: certsDue, applySoon: applySoon, isCouncil: isCouncil, applyMePanel: function () { return (P.renewalMePanel ? P.renewalMePanel() : '') + mePanel(); }, renderApplyForm: renderForm, renderApps: renderApps, renderBadges: renderBadges, badgesWaiting: badgesWaiting, badgeLine: badgeLine, setBadge: setBadge, badgeSheets: badgeSheets, DECL: DECL, templateOf: templateOf, certificateHtml: certificateHtml, printCertificate: printCertificate });
+  Object.assign(P, { invite: invite, inviteLine: inviteLine, invitePanel: invitePanel, appFormHook: formHook, formSettings: function () { return (writesReq() ? reqPanel() : '') + (H.can('*') ? docsPanel() + wordingPanel() : ''); }, addBadges: addBadges, layoutChanged: layoutChanged, printBadges: printBadges, printOnly: printOnly, mayApply: mayApply, myDraft: myDraft, appsWaiting: waiting, certsDue: certsDue, applySoon: function () { applySoon(); setTimeout(tidyDrafts, 3000); }, isCouncil: isCouncil, applyMePanel: function () { return (P.renewalMePanel ? P.renewalMePanel() : '') + mePanel(); }, renderApplyForm: renderForm, renderApps: renderApps, renderBadges: renderBadges, badgesWaiting: badgesWaiting, badgeLine: badgeLine, setBadge: setBadge, badgeSheets: badgeSheets, DECL: DECL, templateOf: templateOf, certificateHtml: certificateHtml, printCertificate: printCertificate });
 })(PeopleParts);

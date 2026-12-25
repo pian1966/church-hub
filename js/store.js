@@ -21,6 +21,7 @@ var Store = (function () {
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
     'groups', 'apart', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveStops', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs', 'lifeAsks',
     'care', 'careIll', 'careDue', 'visits', 'visitNotes', 'careNeeds', 'careRefs', 'careFlags', 'careReturns', 'careTeam', 'careRounds', 'careMonth', 'careStats', 'visitPlaces', 'careTally', 'leaveCheck',
+    'songs',   // the song library's pages: the demo's only (live: asked for by songsOpen, kept in Live)
     'mailOut', 'mailTo', 'mailRoll'];   // email to a group; mailTo and mailRoll: the demo's only (live: fetched when needed, never kept here)
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
@@ -113,7 +114,7 @@ var Store = (function () {
     if (c === 'groups') return groupsNow();       // with the Keep apart groups, for the church office only
     if (c === 'apart') return rosterOffice() ? all(c) : [];
     if (c === 'mailOut') return mailSends();      // a Roster coordinator: their own only
-    if (c === 'mailTo' || c === 'mailRoll') return [];
+    if (c === 'mailTo' || c === 'mailRoll' || c === 'songs') return [];   // songs: Store.songs()
     var k = KIND[c]; if (!k) return all(c);
     if (k[0] === 'careGroups') return all('careGroups').filter(function (g) { return isLife(g) === k[1]; });
     var life = lifeIds(); return all('careShare').filter(function (x) { return !!life[x.groupId] === k[1]; });
@@ -128,7 +129,7 @@ var Store = (function () {
     if (KIND[c]) return list(c).filter(function (x) { return x.id === id; })[0] || null;   // care / life groups: small lists, split by kind
     if (c === 'groups') return groupNow(id);
     if (c === 'apart' && !rosterOffice()) return null;
-    if (/^mail(Out|To|Roll)$/.test(c)) return list(c).filter(function (x) { return x.id === id; })[0] || null;
+    if (/^(mail(Out|To|Roll)|songs)$/.test(c)) return list(c).filter(function (x) { return x.id === id; })[0] || null;
     return held(c, id);
   }
   /** One record this device holds, whoever is asking. */
@@ -176,7 +177,7 @@ var Store = (function () {
   function quietNo() { return previewing() || offline() || (LIVE && Live.quotaView()); }
   function put(c, obj, auditText) {
     if (blocked(real(c), obj)) return obj;
-    if (/^mail(Out|To|Roll)$/.test(c)) { tell('That didn’t work – please try again'); return obj; }   // an email to a group is saved with mailQueue or mailOwn
+    if (/^(mail(Out|To|Roll)|songs)$/.test(c)) { tell('That didn’t work – please try again'); return obj; }   // an email to a group is saved with mailQueue or mailOwn, a song with songSave
     if (c === 'apart') { tell('That didn’t work – please try again'); return obj; }   // a Keep apart group is saved as groups, a request with askApart
     if (c === 'groups' && obj && obj.kind !== 'lineup') { if (obj.kind === 'apart' || (obj.id && held('apart', obj.id))) return putApart(obj); togetherReady(obj); }
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
@@ -206,7 +207,7 @@ var Store = (function () {
   function remove(c, id, auditText) {
     if (c === 'messages' && workedGet(id)) { if (!blocked()) noteHide(id); return; }   // a worked-out note isn't stored: hidden on this device
     if (blocked(real(c), get(c, id))) return;
-    if (c === 'apart' || /^mail(Out|To|Roll)$/.test(c)) { tell('That didn’t work – please try again'); return; }
+    if (c === 'apart' || /^(mail(Out|To|Roll)|songs)$/.test(c)) { tell('That didn’t work – please try again'); return; }
     if (c === 'groups') { var gr = held('groups', id); if (held('apart', id) || (gr && gr.kind === 'apart')) return removeApart(id); if (gr && gr.kind !== 'lineup' && !groupMay(id).remove) return groupNo(groupMay(id).why); }
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return; }
     var prev = get(c, id); c = real(c);
@@ -2312,6 +2313,82 @@ var Store = (function () {
     if (!LIVE) return Promise.resolve(all('bookReviews').filter(function (r) { return r.personId === pid; }).map(copy));
     return offline() ? Promise.resolve([]) : Live.reviewsWhere('personId', pid).catch(function () { return []; });
   }
+  /* ---------- the song library (songs/{p0001…}: about 40 songs to a page; js/songs.js says what a song may hold and which page it goes on) ----------
+   * Asked for only when songsOpen() is called (the Songs tab, choosing a song, the music stand), never at an opening of the app. Everyone signed in
+   * may read them (firestore.rules songs): which screens show them is the screens' own matter. Who keeps them: Hub.can('order.songs').
+   * Each refused promise is an Error with .code: 'not-now' (viewing as another role, offline, or the day's allowance used up: the person has been told
+   * why), 'not-yours', 'no-title', 'failed' (the database could not be reached or said no: nothing was saved). */
+  function songErr(code, msg) { return Object.assign(new Error(msg), { code: code }); }
+  function songPages() { return LIVE ? Live.songPages() : all('songs'); }
+  var songList = null, songFrom = null;
+  /** Every song this device has, by title, each with its id (js/songs.js fromPages). Shared: copy one before changing it. [] until songsOpen has an answer. */
+  function songs() {
+    var p = songPages(); if (songFrom !== p || !songList) { songFrom = p; songList = Songs.fromPages(p || []); }
+    return songList.slice();
+  }
+  /** Ask for the songs: call it each time a page that needs them opens. All pages the first time on a device and every 14 days; otherwise only the
+   *  pages changed since this device last looked, and nothing within 5 minutes. The page is drawn again when something new has come.
+   *  → Promise of true (the database has answered), or false (only what this device holds: offline, the day's allowance used up, or refused). Never rejects. */
+  function songsOpen() { return LIVE ? Live.songsLook() : Promise.resolve(true); }
+  /** Is there anything to show yet (also from this device's copy)? */
+  function songsReady() { return !!songPages(); }
+  function songNo() {
+    if (blocked()) return songErr('not-now', 'This can’t be saved now.');
+    return typeof Hub !== 'undefined' && Hub.can('order.songs') ? null : songErr('not-yours', 'You can’t change the songs.');
+  }
+  /** A change to one song laid on the song as the database holds it: only the boxes (and singers) that differ between `before` and `next`, so
+   *  what someone else changed in it meanwhile stays. */
+  function songOnto(had, before, next) {
+    if (!had || !before) return next;
+    var lay = function (h, b, n) {
+      var o = copy(h || {}); b = b || {}; n = n || {};
+      Object.keys(Object.assign({}, b, n)).forEach(function (k) { if (k === 'keys' || same(b[k], n[k])) return; if (n[k] === undefined) delete o[k]; else o[k] = copy(n[k]); });
+      return o;
+    };
+    var out = lay(had, before, next), keys = lay(had.keys, before.keys, next.keys);
+    if (Object.keys(keys).length) out.keys = keys; else delete out.keys;
+    return out;
+  }
+  function songAt(pages, id) { return Songs.fromPages(pages || []).filter(function (s) { return s.id === id; })[0] || null; }
+  /** The demo's one song, set on its page (null: taken out). */
+  function demoSong(id, song) {
+    var pid = Songs.pageFor(all('songs'), id), p = all('songs').filter(function (x) { return x.id === pid; })[0] || { id: pid, v: 1, s: {} };
+    p = copy(p); if (song) p.s[id] = song; else delete p.s[id];
+    db.songs = all('songs').filter(function (x) { return x.id !== pid; }).concat([p]);
+  }
+  /**
+   * Save one song: a new one (no id), or a change to one. Only that song's entry on its page is written, and of it only the boxes that changed. was: the
+   * song as the page had it when the person began (left out: as this device has it now). → Promise of its id. Many at once are saved one after another.
+   * Never with a chart whose capo question is still open (js/songs.js ask).
+   */
+  function songSave(song, was) {
+    var no = songNo(), next = Songs.clean(song), id = (song && song.id) || uid('so'); if (no) return Promise.reject(no);
+    if (!next.t) return Promise.reject(songErr('no-title', 'Give the song a title.'));
+    var before = song.id ? was || songAt(songPages(), id) : null, said = before ? 'Changed the song ' + next.t : 'Added the song ' + next.t;
+    if (before) before = Songs.clean(before);
+    var done = function () { audit(said, 'songs/' + id); save(); changed(); return id; };
+    if (LIVE) return Live.songPut(id, function (had) { return songOnto(had, before, next); }).then(done);
+    demoSong(id, songOnto(copy((all('songs').filter(function (p) { return p.s && p.s[id]; })[0] || { s: {} }).s[id]), before, next));
+    return Promise.resolve(done());
+  }
+  /** Take one song out of the library. Services that name it keep its title. → Promise of true (false: it was gone already). */
+  function songRemove(id) {
+    var no = songNo(), song = no ? null : songAt(songPages(), id); if (no) return Promise.reject(no);
+    var done = function (was) { if (was) audit('Took the song ' + ((song || {}).t || id) + ' out of the library', 'songs/' + id); save(); changed(); return was; };
+    if (LIVE) return Live.songPut(id, null).then(done);
+    if (song) demoSong(id, null);
+    return Promise.resolve(done(!!song));
+  }
+  /** A deleted person (js/mod-privacy.js): the key they sing in goes off every song. → Promise of how many songs named them; rejects when that could not
+   *  be done. Reads: one for each page changed since this device last looked, at least one (all pages on a device that has never opened the songs). */
+  function songKeysWithout(personId) {
+    var no = songNo(); if (no) return Promise.reject(no);
+    var end = function (n) { if (n) { save(); changed(); } return n; };
+    if (LIVE) return Live.songKeysWithout(personId).then(end);
+    var n = 0;
+    db.songs = all('songs').map(function (p) { p = copy(p); Object.keys(p.s || {}).forEach(function (id) { var k = p.s[id].keys; if (k && k[personId]) { n++; delete k[personId]; if (!Object.keys(k).length) delete p.s[id].keys; } }); return p; });
+    return Promise.resolve(end(n));
+  }
   function demoBorrows() { var st = get('libraryStats', 'borrows'); if (!st) { st = { id: 'borrows', n: {} }; all('libraryStats').push(st); } st.n = st.n || {}; return st; }
   /** One more time borrowed: a librarian lent an item (an approved request is counted by verifyLibraryLoan). Never for a request. */
   function borrowCount(bookId) {
@@ -3428,7 +3505,7 @@ var Store = (function () {
       officeOut();
       try { if (typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'wipe'); } catch (x) {}   // the fingerprint and face lock belongs to this sign-in (js/biolock.js)
       try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf(here('church_hub_covers:')) === 0 || k.indexOf(here('church_hub_remind:')) === 0) localStorage.removeItem(k); }); } catch (x) {}
-      coverSeen = null; photoForget(); noteWipe();   // read or hidden worked-out notes (noteSeen) go with the rest
+      coverSeen = null; photoForget(); songForget(); noteWipe();   // read or hidden worked-out notes (noteSeen) go with the rest
       syncForget();   // what this device remembers of each list ("download only what changed") is only true beside the copy
       if (!session) outClear();
       if (!fs || !fs.clearPersistence) return Promise.resolve();
@@ -3539,7 +3616,7 @@ var Store = (function () {
       try { if (on) localStorage.setItem(SHARED_KEY, '1'); else localStorage.removeItem(SHARED_KEY); } catch (x) {}
       try { if (on && typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'shared'); } catch (x) {}
       if (on) officeOut();   // the office's sign-in too: on a shared computer it is only ever for one browser tab (Store.officeSignIn)
-      if (on) { syncForget(); photoForget(); }   // …and what it remembers of each list ("download only what changed") and of the photos
+      if (on) { syncForget(); photoForget(); songForget(); }   // …and what it remembers of each list ("download only what changed"), of the photos and of the songs
       if (on) noteWipe();   // a shared or public computer keeps nothing about worked-out notes (noteSeen keeps them in memory there)   // never a fingerprint and face lock on a shared or public computer
       if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
       return on && !session ? wipe() : Promise.resolve();   // signed in already: nothing more is kept, and sign-out wipes the copy
@@ -3567,7 +3644,7 @@ var Store = (function () {
         auth.onAuthStateChanged(function (u) {
           authGen++;
           stop();
-          if (!u && session) { officeOut(); syncForget(); photoForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
+          if (!u && session) { officeOut(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
           if (u) startSession(u);
           else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
           else if (codeQuiet) codeQuiet = false;   // a sign-in code that didn't go ahead: its message stays on the screen
@@ -5002,6 +5079,128 @@ var Store = (function () {
         return listenLazy('books', refs);
       }).then(function () { catSt.auto = false; setTimeout(libAuto, 1500); });
     }
+    /* ---------- the song library's pages (Store.songsOpen; js/songs.js) ----------
+     * Fetched with get(), never listened to. A device that has them asks only for the pages changed since it last looked: the pages themselves are in its
+     * copy of the database (wiped with it), and beside them it keeps one small mark for this sign-in: { at: the newest change seen, n: how many pages,
+     * full: when it last fetched them all }. No mark, one older than 14 days, or a copy that holds less than the mark says: all pages. Pages are never
+     * deleted (firestore.rules), so there are no deletions to hear about. Reads: one for each page the database gives, at least one for a question. */
+    var SONGS_KEY = here('church_hub_songs:'), SONGS_AGAIN = 5 * 60000, songSt = songNew(), songLine = Promise.resolve(), songSoon = null;
+    function songNew() { return { pages: null, seen: 0, mark: null, asking: null }; }   // pages: { page: { v, s } }; seen: when the database last answered
+    function songPages() { return songSt.pages; }
+    /** What this device remembers of them goes, wherever its copy of the database does (wipe, a shared computer, the end of a sign-in). */
+    function songForget() {
+      songSt = songNew(); clearTimeout(songSoon);
+      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SONGS_KEY) === 0) localStorage.removeItem(k); }); } catch (x) {}
+    }
+    function songMark(m) {
+      var keep = !!session && !sharedComputer() && !noCopy;
+      if (m) { songSt.mark = m; if (keep) try { localStorage.setItem(SONGS_KEY + session.email, JSON.stringify(m)); } catch (x) { /* full: all pages again next time */ } return m; }
+      if (!songSt.mark && keep) try { songSt.mark = JSON.parse(localStorage.getItem(SONGS_KEY + session.email) || 'null'); } catch (x) {}
+      m = songSt.mark; return m && m.at > 0 && Math.abs(Date.now() - m.full) < FULL_EVERY ? m : null;
+    }
+    /** An answer's pages → { pages, at: their newest change }. */
+    function songSnap(snap) {
+      var out = { pages: {}, at: 0 };
+      snap.docs.forEach(function (d) { var x = d.data() || {}; out.at = Math.max(out.at, atMs(x._at)); out.pages[d.id] = { v: x.v, s: x.s || {} }; });
+      return out;
+    }
+    function songShow(pages) {
+      var had = songSt.pages; if (had && same(had, pages)) return;
+      songSt.pages = pages; rev++;
+      if (ready) { clearTimeout(remoteTimer); remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }   // the page waiting for them is drawn at once
+    }
+    /** now_: whatever was asked a moment ago (after a save, before a deletion). → true when the database has answered, false when it hasn't. Never rejects. */
+    function songsLook(now_) {
+      var st = songSt, q; if (!session || !fs) return Promise.resolve(false);
+      if (st.asking) return now_ ? st.asking.then(function () { return st === songSt && songsLook(true); }) : st.asking;
+      if (!now_ && st.seen && Date.now() - st.seen < SONGS_AGAIN) return Promise.resolve(true);
+      q = fs.collection('songs');
+      var mine = function () { return st === songSt && !!session; };   // not after signing out or "View as" meanwhile
+      var kept = function () { return st.pages ? Promise.resolve(null) : q.get({ source: 'cache' }).then(songSnap, function () { return { pages: {}, at: 0 }; }); };
+      var whole = function () {
+        return q.get({ source: 'server' }).then(function (snap) {
+          took('songs', size(snap)); if (!mine()) return false;
+          var x = songSnap(snap); songMark({ at: x.at, n: snap.docs.length, full: Date.now() }); songShow(x.pages); return true;
+        });
+      };
+      var since = function (m) {
+        return q.where('_at', '>', fb.firestore.Timestamp.fromMillis(m.at - EARLIER)).get({ source: 'server' }).then(function (snap) {
+          took('songs', size(snap)); if (!mine()) return false;
+          var x = songSnap(snap), all_ = Object.assign({}, st.pages, x.pages);
+          songMark({ at: Math.max(m.at, x.at), n: Object.keys(all_).length, full: m.full }); songShow(all_); return true;
+        });
+      };
+      var ask = kept().then(function (copy_) {
+        if (!mine()) return false;
+        var m = songMark(), few = copy_ && (!m || Object.keys(copy_.pages).length < m.n || copy_.at < m.at);
+        if (offlineNow() || quotaLoad) { if (copy_ && Object.keys(copy_.pages).length) songShow(copy_.pages); return false; }
+        if (!m || few) return whole();
+        if (copy_) songShow(copy_.pages);
+        return since(m);
+      }).catch(function (e) {
+        console.warn('Songs not read', e && e.code); if (overQuota(e)) quotaTell();
+        if (!mine()) return false;
+        st.refused = !!e && e.code === 'permission-denied';   // the database still has the rules from before the songs
+        return kept().then(function (c) { if (mine() && c && Object.keys(c.pages).length) songShow(c.pages); return false; });
+      }).then(function (ok) { st.asking = null; if (ok) { st.seen = Date.now(); st.refused = false; } return ok; });
+      return (st.asking = ask);
+    }
+    /** Changes to the songs, one after another (two at once on one page would get in each other's way). */
+    function songNext(fn) {
+      var gen = subGen, p = songLine.then(function () { if (gen !== subGen) throw songErr('failed', 'signed out meanwhile'); return fn(); });   // never as the next person here
+      songLine = p.catch(function () {}); return p.catch(songFail);
+    }
+    function songFail(e) { console.warn('Songs not saved', e && (e.code || e.message)); if (overQuota(e)) quotaTell(); throw songErr('failed', 'This could not be saved. Please try again.'); }
+    /** One song: make(the song as the database holds it, or undefined) → what it becomes; make null: it is taken out. In one step that reads its page
+     *  first (one read; one more for each page that turned out to be full), so nothing anyone else saved on that page is lost. The page is fetched again
+     *  a moment later, once for a whole run of saves, so that this device's own copy has it too, for when there is no connection. */
+    function songPut(id, make) {
+      return songNext(function () {
+        return (songSt.pages && songSt.seen ? Promise.resolve(true) : songsLook(true)).then(function (ok) {
+          if (!ok) throw songErr('failed', 'not reached');
+          var st = songSt, pid = '', page = null, was = false, n = 0;
+          return fs.runTransaction(function (tx) {
+            var pages = Object.assign({}, st.pages), read = {};
+            var find_ = function () {
+              pid = Songs.pageFor(pages, id); if (read[pid]) return null;
+              return tx.get(doc('songs/' + pid)).then(function (s) { n++; read[pid] = s; var d = s.exists ? s.data() : {}; pages[pid] = { v: 1, s: d.s || {} }; return find_(); });
+            };
+            return Promise.resolve(find_()).then(function () {
+              var had = pages[pid].s[id], ref = doc('songs/' + pid); was = had !== undefined; page = copy(pages[pid]);
+              if (!make) { if (!was) return; delete page.s[id]; tx.update(ref, fpath('s', id), fvDel(), '_at', serverTime()); return; }
+              page.s[id] = make(had);
+              if (was && same(page.s[id], had)) return;   // as it is already
+              if (read[pid].exists) tx.update(ref, fpath('s', id), page.s[id], '_at', serverTime());
+              else { var s = {}; s[id] = page.s[id]; tx.set(ref, { v: 1, s: s, _at: serverTime() }); }
+            });
+          }).then(function () {
+            took('songs', n); lastWrite = Date.now(); stats.writes++;
+            if (st !== songSt) return was;
+            var set = {}; set[pid] = page; songSt.pages = Object.assign({}, songSt.pages, set);
+            clearTimeout(songSoon); songSoon = setTimeout(function () { if (st === songSt) songsLook(true); }, 1500);
+            return was;
+          });
+        });
+      });
+    }
+    /** Store.songKeysWithout: looked at now, then written in one go, only that person's box on each song. */
+    function songKeysWithout(pid) {
+      return songNext(function () {
+        return songsLook(true).then(function (ok) {
+          if (!ok) { if (songSt.refused) return 0; throw songErr('failed', 'not reached'); }   // refused: no such list at this church yet, so nobody is in it
+          var b = fs.batch(), pages = Object.assign({}, songSt.pages), n = 0;
+          Object.keys(pages).forEach(function (id) {
+            var hit = Object.keys(pages[id].s).filter(function (k) { return ((pages[id].s[k] || {}).keys || {})[pid] !== undefined; }); if (!hit.length) return;
+            var page = pages[id] = copy(pages[id]), set = [];
+            hit.forEach(function (k) { n++; delete page.s[k].keys[pid]; set.push(fpath('s', k, 'keys', pid), fvDel()); });
+            b.update.apply(b, [doc('songs/' + id)].concat(set, ['_at', serverTime()])); stats.writes++;
+          });
+          if (!n) return 0;
+          var st = songSt; lastWrite = Date.now();
+          return b.commit().then(function () { if (st === songSt) songSt.pages = pages; return n; });
+        });
+      });
+    }
     /** Listen to `books` again (the pages were switched off, or found switched off at a later opening). */
     function booksListen() {
       catSt.mode = 'books';
@@ -5034,6 +5233,7 @@ var Store = (function () {
     function stopLazy() {
       Object.keys(lazySubs).forEach(function (k) { try { lazySubs[k](); } catch (e) {} delete raw[k]; }); lazySubs = {}; lazyWait = {};
       delete raw.libraryCatalogue; catSt = { mode: '', at: 0, asking: null, ok: false, auto: false, checkedAt: catSt.checkedAt || 0 }; serverSeen = {};
+      songSt = songNew(); clearTimeout(songSoon);   // from this device's copy at the next opening of a page that needs them
     }
     function whenLoaded() {
       outLoad();
@@ -6610,7 +6810,7 @@ var Store = (function () {
       signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
-      put: put, planSave: planSave, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
+      put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
@@ -7912,6 +8112,8 @@ var Store = (function () {
     libraryStats: libraryStats, isLibrarian: librarianNow, reviewAllowed: reviewAllowed, reviewsFor: reviewsFor, myReview: myReview, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide,
     reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, reviewsUnname: reviewsUnname, reviewsForget: reviewsForget, reviewsDropBook: reviewsDropBook, reviewsBy: reviewsBy,
     borrowCount: borrowCount, borrowsFix: borrowsFix, borrowsCheck: borrowsCheck,
+    // The song library (js/songs.js)
+    songsOpen: songsOpen, songsReady: songsReady, songs: songs, songSave: songSave, songRemove: songRemove, songKeysWithout: songKeysWithout,
     isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and
      *  the signed-in person's own record. Both resolve quietly – null / false when they can't. */

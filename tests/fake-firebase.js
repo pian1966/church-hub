@@ -1584,7 +1584,7 @@
   // F.olderRules: the database still has the rules from before drafts (a new app arrives before its rules do)
   function canRead(path, data) {
     var s = path.split('/');
-    if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes'].indexOf(s[0]) >= 0) return false;
+    if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes', 'songs'].indexOf(s[0]) >= 0) return false;
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').read(ctx(), s[5], data, s[1], s[3]);

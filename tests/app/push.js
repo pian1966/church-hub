@@ -272,6 +272,8 @@ module.exports = async function (ctx) {
   });
   const signal = (letter, windows) => w.evaluate(([l, win]) => { self.__windows = win; self.__seen.shown = []; self.__seen.badge = []; self.__seen.told = []; return self.__fire(new PushEvent('push', l === null ? {} : { data: l })).then(() => self.__seen); }, [letter, windows]);
   const church = (await s.docsNow())['settings/church'].churchName, says = {};
+  // The app writes the number whenever its Messages change: wait until it has nothing more to say, then a number of the test's own
+  await s.atRest(); const has = await unread(s); await until(async () => (await keptHere(s)).n === has); await s.page.waitForTimeout(400);
   await setKept(s, { n: 2 });
   for (const l of ['m', 'r', 'c', 'x', 'zz', null]) says[l] = (await signal(l, [])).shown;
   const line = l => says[l].length + '|' + says[l][0].title + '|' + says[l][0].body, PLAIN = '1|' + church + '|Something is waiting for you.';

@@ -238,7 +238,41 @@
     // Live, a church is not given the whole list (decision D5): only how many there are
     var count = circleLive() ? fromOffice().count || 0 : 0, others = circleLive() ? [] : circle().filter(function (c) { return !p || c.id !== p.id; });
     var rest = inCircle() && count > 1 ? '<p class="hint sp-count-all">' + esc(T('{n} churches pray for each other', { n: count })) + '</p>' : inCircle() && others.length ? '<details class="sp-all"><summary>' + esc(T('All the churches in the circle ({n})', { n: others.length })) + '</summary><div class="pcards">' + others.map(function (c) { return prayerCard(c); }).join('') + '</div></details>' : '';
-    return head('pray') + cardNudge() + top + body + '<div class="grid2 sp-pray-grid">' + promise + '<section class="panel"><h2>' + T('Prayer card for your church') + '</h2><p>' + T('This is what other churches in the circle see when they pray for you.') + '</p>' + prayerCard(mine) + '<div class="btns"><a class="btn" href="#/support/card">' + T('Change your prayer card') + '</a></div></section>' + onoff + '</div>' + rest;
+    return head('pray') + cardNudge() + top + body + receivedSection() + '<div class="grid2 sp-pray-grid">' + promise + '<section class="panel"><h2>' + T('Prayer card for your church') + '</h2><p>' + T('This is what other churches in the circle see when they pray for you.') + '</p>' + prayerCard(mine) + '<div class="btns"><a class="btn" href="#/support/card">' + T('Change your prayer card') + '</a></div></section>' + onoff + '</div>' + rest;
+  }
+  /* ---------- answers to prayer shared between churches (only while Coffee.thanksOn(); the Store does all the work –
+   * docs/architecture/handover/prayer-cards-thanks-screens-sonnet.md). The demo shows two made-up ones. ---------- */
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  /** → { all, home } as Store.thanksNow gives it, or null. */
+  function received() {
+    if (!C.thanksOn()) return null;
+    if (!st().demo) return S.thanksNow();
+    if (typeof SampleThanks === 'undefined') return null;
+    var ago = new Date(Date.parse(week() + 'T12:00:00Z') - 91 * 864e5).toISOString().slice(0, 10);
+    var all = SampleThanks.map(function (x) { return Object.assign({ week: C.weekKey(ago), from: week() }, x); });
+    return { all: all, home: inCircle() ? all : [] };
+  }
+  /** One answer as the churches that prayed see it: here (the preview), on Home and on Churches to pray for. */
+  function answerShown(x) {
+    var is = ANSWERS.filter(function (y) { return y[0] === x.state; })[0] || ANSWERS[0];
+    return '<article class="sp-answer">' +
+      '<h3>' + esc(x.discreet ? T('A church in {region} gives thanks', { region: T(x.region) }) : T('{church} gives thanks', { church: x.title || T('Your church') })) + '</h3>' +
+      (!x.discreet && x.place ? '<p class="pc-place">' + esc(x.place) + '</p>' : '') +
+      (x.week ? '<p class="sp-answer-when">' + esc(T('You prayed for them in {month}', { month: T(MONTHS[+x.week.slice(5, 7) - 1]) })) + '</p>' : '') +
+      '<p class="sp-answer-point">' + esc(x.point) + '</p>' +
+      '<span class="sp-got sp-is-' + is[0] + '">' + H.icon(is[2], 14) + T(is[1]) + '</span>' + (x.thanks ? '<q class="sp-got-thanks">' + esc(x.thanks) + '</q>' : '') + '</article>';
+  }
+  var homeAll = false;   // "Show the other …" tapped on Home, by someone who can't open Churches to pray for
+  function receivedHome() {
+    var got = received(), list = (got && got.home) || [];
+    if (!list.length) return '';
+    var page = H.can('support.manage'), more = list.length - 2, shown = !page && homeAll ? list : list.slice(0, 2);
+    return '<section class="panel sp-home sp-answered"><div class="sp-home-h">' + H.icon(PRAY, 18) + '<h2>' + T('Answered prayer') + '</h2></div>' + shown.map(answerShown).join('') +
+      (more > 0 ? '<div class="btns">' + (page ? '<a class="btn" href="#/support/pray">' + T('See all') + '</a>' : homeAll ? '' : '<button class="btn" data-act="support:thanksall">' + esc(T('Show the other {n}', { n: more })) + '</button>') + '</div>' : '') + '</section>';
+  }
+  function receivedSection() {
+    var got = received(), list = (got && got.all) || [];
+    return list.length ? '<section class="panel sp-answered"><h2>' + T('Answers to prayer') + '</h2><div class="sp-answers">' + list.map(answerShown).join('') + '</div></section>' : '';
   }
   /** Every church keeps a prayer card and checks it once a month: until it does, its Administrators are asked (Home, Pray page). */
   function cardNudge(home) {
@@ -310,6 +344,7 @@
     var v = past;
     if (!v || v.list || v.asking) return;
     v.asking = true; v.failed = false; paintPast();
+    if (C.thanksOn() && !st().demo) S.officeEmail().then(function (email) { v.email = email; }, function () {});   // for Take it back
     S.cardHistory().then(function (list) { v.asking = false; v.list = list; if (v === past) paintPast(); },
       function (e) { console.warn('Past prayer cards', e && (e.code || e.message)); v.asking = false; v.failed = true; if (v === past) paintPast(); });
   }
@@ -323,7 +358,16 @@
   function pastAnswer(x, i) {
     var a = C.reviewAnswer(x, i); if (!a || !a.state) return '';
     var is = ANSWERS.filter(function (y) { return y[0] === a.state; })[0];
-    return '<span class="sp-got sp-is-' + a.state + '">' + H.icon(is[2], 14) + T(is[1]) + '</span>' + (a.thanks && thankable(a.state) ? '<q class="sp-got-thanks">' + esc(a.thanks) + '</q>' : '');
+    return '<span class="sp-got sp-is-' + a.state + '">' + H.icon(is[2], 14) + T(is[1]) + '</span>' + (a.thanks && thankable(a.state) ? '<q class="sp-got-thanks">' + esc(a.thanks) + '</q>' : '') + pastShare(x, i, a);
+  }
+  /** Beside a past answer that was shared: with how many churches, and while it is still out, the way to take it back. */
+  function pastShare(x, i, a) {
+    var sent = a.sent; if (!C.thanksOn() || st().demo || !sent) return '';
+    var said = !a.share ? '' : sent.n ? (sent.n === 1 ? T('Shared with 1 church') : T('Shared with {n} churches', { n: sent.n })) : sent.went ? '' : T('Shared');
+    var out = !sent.went || (sent.n > 0 && Date.parse(H.today()) - Date.parse(sent.went) < 28 * 864e5);   // churches keep it for four weeks
+    if (!said && !out) return '';
+    return '<span class="sp-past-share">' + (said ? '<span class="hint">' + esc(said) + '</span>' : '') +
+      (out ? '<button class="btn small" data-act="support:thanksback" data-day="' + esc(x.day) + '" data-i="' + i + '">' + T('Take it back') + '</button>' : '') + '</span>';
   }
   function pastBody() {
     var v = past;
@@ -561,7 +605,9 @@
   function thankable(state) { return state === 'yes' || state === 'part'; }
   function ansVisit() {
     // A new visit (the page wasn't on the screen, or somebody else has signed in): asked for again
-    if (!ans || ans.who !== H.user().id || !document.getElementById('sp-ans')) ans = { who: H.user().id, asking: false, failed: false, saving: false, got: false, review: null, picks: {}, thanked: null };
+    if (!ans || ans.who !== H.user().id || !document.getElementById('sp-ans')) ans = { who: H.user().id, asking: false, failed: false, saving: false, got: false, review: null, picks: {}, thanked: null,
+      // sharing: who is signed in to the office here (null: not asked yet), another account than the church's, where the sent ones stand
+      email: null, other: false, status: null, looked: false, sending: false };
     return ans;
   }
   function renderAnswers() {
@@ -576,18 +622,188 @@
     v.asking = true; v.failed = false; paintAnswers();
     S.cardReview().then(function (r) {
       v.asking = false; v.got = true; v.review = r;
-      ((r && r.items) || []).forEach(function (x) {
-        var k = x.day + '|' + x.i;
-        if (!v.picks[k]) v.picks[k] = { state: x.answer ? x.answer.state : '', thanks: x.answer ? x.answer.thanks : '' };
-      });
-      if (v === ans) paintAnswers();
+      ((r && r.items) || []).forEach(function (x) { if (!v.picks[x.day + '|' + x.i]) v.picks[x.day + '|' + x.i] = pickOf(x); });
+      if (v === ans) { paintAnswers(); askShare(v); }
     }, function (e) { console.warn('Answers to prayer', e && (e.code || e.message)); v.asking = false; v.failed = true; if (v === ans) paintAnswers(); });
   }
   function warnText(text) {
     var found = C.screen(text, []);
     return found.length ? T('Take care: this has {what}', { what: found.map(function (k) { return T(WARN[k]); }).join(', ') }) : '';
   }
-  function answerCard(x, n) {
+  function pickOf(x) { return { state: x.answer ? x.answer.state : '', thanks: x.answer ? x.answer.thanks : '', share: !!(x.share && x.share.ticked) }; }
+  /* ---------- sharing an answer: the tick, Send, and where it stands. v.review.share is there only while sharing is switched on ---------- */
+  function sharing() { return !!(ans && ans.review && ans.review.share); }
+  function askShare(v) {
+    if (!v.review || !v.review.share) return;
+    var paint = function () { if (v === ans) paintShare(); };
+    if (!st().demo && S.officeCanSignIn()) S.officeEmail().then(function (email) { v.email = email; paint(); }, function () { v.email = ''; paint(); });
+    S.thanksStatus().then(function (x) { v.status = x; if (x.state === 'other-account') v.other = true; if (x.email) v.email = x.email; paint(); });
+    if (v.looked) return;   // the look tells a page once: never asked again from the redraw
+    v.looked = true;
+    S.thanksLook().then(function (fixed) { if (fixed && v === ans) return refresh(v); });
+  }
+  /** Ask the Store again and draw the page afresh, keeping what is typed. */
+  function refresh(v) {
+    return S.cardReview().then(function (r) {
+      if (!r || v !== ans) return;
+      v.review = r;
+      r.items.forEach(function (x) { if (!v.picks[x.day + '|' + x.i]) v.picks[x.day + '|' + x.i] = pickOf(x); });
+      var a = document.activeElement, k = a && a.matches && a.matches('#sp-ans textarea[data-k]') ? a.dataset.k : '', at = k ? a.selectionStart : 0;
+      paintAnswers();
+      if (k) { var t = document.querySelector('#sp-ans textarea[data-k="' + k + '"]'); if (t) { t.focus(); t.setSelectionRange(at, at); } }
+    }, function (e) { console.warn('Answers to prayer', e && (e.code || e.message)); });
+  }
+  var SHARE_WHY = {
+    'no-card': 'Send your prayer card to the prayer circle first.',
+    'out': 'Your card is out of the circle, so answers can’t be shared.',
+    'not-sent': 'This request was never sent to other churches.',
+    'named': 'This request went out with your church’s name, so its answer can’t be shared while your church is hidden.',
+    'request': 'This request has a phone number, an email address, a link or an @name in it, so it can’t be shared.'
+  };
+  function foundWords(found) { return found.map(function (k) { return T(WARN[k]); }).join(', '); }
+  /** Which ticks count as the screen stands: what was ticked before first, never more than three. → { 'day|i': { on, bad: [codes], full } } */
+  function ticks() {
+    var out = {}, sh = ans.review.share, n = 0;
+    var list = ans.review.items.slice().sort(function (a, b) { return (b.share.ticked ? 1 : 0) - (a.share.ticked ? 1 : 0); });
+    list.forEach(function (x) {
+      var k = x.day + '|' + x.i, p = ans.picks[k], bad = C.screen(p.thanks, sh.names);
+      var on = p.share && thankable(p.state) && !bad.length && (x.share.may || x.share.ticked) && n < sh.max;
+      if (on) n++;
+      out[k] = { on: !!on, bad: bad };
+    });
+    Object.keys(out).forEach(function (k) { out[k].full = !out[k].on && n >= sh.max; });
+    return out;
+  }
+  function shareBlock(x, id, t) {
+    var k = x.day + '|' + x.i, p = ans.picks[k], sh = ans.review.share, on = t[k].on, offer = x.share.may || x.share.ticked;
+    var why = t[k].bad.length ? T('An answer with {what} in it can’t be shared.', { what: foundWords(t[k].bad) })
+      : !x.share.may ? T(SHARE_WHY[x.share.why] || '') : t[k].full ? T('You can share three answers each time.') : '';
+    var html = offer ? '<label class="check"><input type="checkbox" id="' + id + 's" data-share="' + esc(k) + '"' + (on ? ' checked' : '') +
+      (!on && (t[k].bad.length || t[k].full) ? ' disabled' : '') + '><span>' + T('Share this answer with the churches that prayed for us') + '</span></label>' : '';
+    if (why) html += '<p class="hint sp-why">' + esc(why) + '</p>';
+    if (on) {
+      var c = S.cardPublic();
+      html += '<div class="sp-shared-as"><p class="hint">' + T('This is exactly what those churches will see') + '</p>' +
+        answerShown({ discreet: c.discreet, title: c.title, place: c.place, region: c.region, point: x.point, state: p.state, thanks: p.thanks.trim() }) +
+        '<p class="hint">' + T('Andy at Church & Trellis reads it before it goes out. Don’t name anyone, and don’t share one person’s health or troubles in a way that shows who they are. “A member is well again” is fine; “our pastor’s wife” is not.') + '</p>' +
+        (sh.hidden ? '<p class="hint">' + T('Your church stays hidden: no name, no town. Take care that the words themselves don’t say who or where you are.') + '</p>' : '') + '</div>';
+    }
+    return html;
+  }
+  /** The person to ask, when somebody else first sent the church's card ('' when it was this person, or nobody knows). */
+  function askName() {
+    var id = ans.review.share.ownerId, who = id && id !== H.user().id && S.get('people', id);
+    return who ? H.name(who) : '';
+  }
+  function sharedOn(n, went) {
+    var date = H.fmt(went, true);
+    return n === 1 ? T('Shared with 1 church on {date}', { date: date }) : T('Shared with {n} churches on {date}', { n: n, date: date });
+  }
+  /** Where a shared answer stands, under its request. */
+  function standLine(x) {
+    var s = x.share, k = x.day + '|' + x.i, said = '';
+    if (s.stand === 'changed') said = T('You have changed this answer since you sent it.');
+    else if (s.stand === 'back') said = askName() ? T('Ask {name} to open Answers to prayer: it is taken back when they do.', { name: askName() }) : '';
+    else if (s.stand === 'shared') said = sharedOn(s.n, s.went);
+    else if (s.stand === 'nobody') said = T('No church had been given this request, so there was nobody to tell');
+    else if (s.stand === 'sent') {
+      var it = ((ans.status && ans.status.items) || []).filter(function (y) { return y.day === x.day && y.i === x.i; })[0] || { state: '' };
+      if (it.state === 'sent-back') return '<p class="note warn">' + esc(T('Sent back: {why}', { why: it.why })) + '</p><div class="btns"><button class="btn small" data-act="support:thanksedit" data-k="' + esc(k) + '">' + T('Change this answer') + '</button></div>';
+      said = it.state === 'waiting' ? T('Waiting to be checked') : it.state === 'checked' ? T('Checked – goes out on Monday') : it.state === 'shared' ? sharedOn(it.n, it.went)
+        : it.state === 'nobody' ? T('No church had been given this request, so there was nobody to tell') : it.state === 'gone' ? T('Not in the prayer circle any more') : T('Shared');
+    }
+    return said ? '<p class="note info">' + esc(said) + '</p>' : '';
+  }
+  /** Send to the prayer circle: the answers ticked and not sent yet, and the sign-in they need. */
+  function sendPanel() {
+    var sh = ans.review.share, n = sh.toSend, demo = st().demo, can = !demo && S.officeCanSignIn(), name = askName(), email = ans.email;
+    var signIn = function (main) { return '<div class="btns"><button class="btn' + (main ? ' primary' : '') + '" data-act="support:thanksin">' + T('Sign in to send') + '</button></div>'; };
+    var ask = name ? '<p class="note info">' + esc(T('Ask {name} to open Answers to prayer and tap Send', { name: name })) + '</p>' : '';
+    var send = function () { return '<div class="btns"><button class="btn primary" data-act="support:thankssend"' + (ans.sending ? ' disabled' : '') + '>' + T('Send to the prayer circle') + '</button></div>'; };
+    var reach = ans.status && ans.status.state === 'unreachable' ? '<p class="note warn">' + T('Couldn’t reach the office – please try again later') + '</p>' : '';
+    var body = '';
+    if (n) {
+      if (demo) body = send();
+      else if (!can) body = ask + '<p class="note info">' + T('Send it from a browser – the Android app can’t send it yet.') + '</p>';
+      else if (ans.other) body = (ask || '<p class="note info">' + T('This church was registered with Church & Trellis’s office by another Google account. Write to Church & Trellis to change it.') + '</p>') + signedIn(email) + signIn();
+      else if (email === null) body = '<p class="hint">' + T('Loading…') + '</p>';
+      else if (!email) body = ask + signIn(!name);
+      else body = signedIn(email) + send();
+    } else if (can && email === '' && !name && (sh.toTakeBack || (ans.status && ans.status.state === 'sign-in'))) body = signIn();
+    if (!n && !body && !reach) return '';
+    return '<section class="panel sp-send">' + (n ? '<h2>' + esc(n === 1 ? T('1 answer is ready to share') : T('{n} answers are ready to share', { n: n })) + '</h2>' : '') + reach + body + '</section>';
+  }
+  /** Draw the ticks, where each answer stands and the Send panel again – never the boxes being typed in. */
+  function paintShare() {
+    if (!sharing()) return;
+    var box = document.getElementById('sp-ans'), a = document.activeElement, id = a && box && box.contains(a) ? a.id : '';
+    var t = ticks();
+    ans.review.items.forEach(function (x, n) {
+      var share = document.getElementById('sp-ans' + n + 'sh'), stand = document.getElementById('sp-ans' + n + 'st');
+      if (share) share.innerHTML = shareBlock(x, 'sp-ans' + n, t);
+      if (stand) stand.innerHTML = standLine(x);
+    });
+    var panel = document.getElementById('sp-send'); if (panel) panel.innerHTML = sendPanel();
+    if (id && document.getElementById(id)) document.getElementById(id).focus();
+  }
+  /** Is there anything on the screen that Done has not saved yet? */
+  function unsavedAnswers() { return !!(ans.review && changedAnswers().length); }
+  function changedAnswers() {
+    var list = [], t = sharing() ? ticks() : null;
+    ans.review.items.forEach(function (x) {
+      var k = x.day + '|' + x.i, p = ans.picks[k], was = x.answer || { state: '', thanks: '' }, thanks = thankable(p.state) ? p.thanks.trim() : '';
+      var tick = t && t[k].on !== x.share.ticked;
+      if (p.state === was.state && thanks === was.thanks && !tick) return;
+      var a = { day: x.day, i: x.i, state: p.state, thanks: thanks }; if (t) a.share = t[k].on;
+      list.push(a);
+    });
+    return list;
+  }
+  /** After Done: what is no longer ticked is deleted from the office at once, where the church's account is signed in. */
+  function takeBack(v) {
+    var list = v.review.items.filter(function (x) { return x.share.stand === 'back'; });
+    if (!list.length || st().demo || !S.officeCanSignIn()) return;
+    S.officeEmail().then(function (email) {
+      if (!email) return;
+      return list.reduce(function (p, x) { return p.then(function () { return S.thanksBack(x.day, x.i); }); }, Promise.resolve()).then(function () { return refresh(v); });
+    }).catch(function (e) {
+      if (e && e.code === 'office/taken') v.other = true; else H.toast(T('That didn’t go through. Please try again.'), true);
+      return refresh(v);
+    });
+  }
+  function sendThanks() {
+    var v = ans; if (!v || !sharing() || v.sending) return;
+    if (v.thanked === null && unsavedAnswers()) { H.toast(T('Save your changes first.'), true); return; }
+    if (st().demo) { H.toast(T('This is the demo: nothing is sent.')); return; }
+    v.sending = true; paintShare();
+    S.thanksSend().then(function (r) {
+      v.sending = false; v.status = null;
+      if (r.held.length) H.toast(T(SHARE_WHY[r.held[0].why] || 'That didn’t go through. Please try again.'), true);
+      else if (r.sent) H.toast(T('Sent – thank you. Andy will look at it soon.'));
+      return refresh(v).then(function () { askShare(v); });
+    }, function (e) {
+      v.sending = false;
+      var code = e && e.code;
+      if (code === 'office/taken') v.other = true;
+      else if (code === 'office/sign-in') v.email = '';
+      else H.toast(T(code === 'office/not-sent' ? SHARE_WHY['no-card'] : 'That didn’t go through. Please try again.'), true);
+      paintShare();
+    });
+  }
+  /** Take it back, on a past prayer card. */
+  function pastTakeBack(el) {
+    if (!admin() || !past || !H.confirmBtn(el, T('Click again to take it back'))) return;
+    var v = past, day = el.dataset.day, i = +el.dataset.i;
+    var go = function () { return S.thanksBack(day, i).then(function () { v.list = null; if (v === past) askPast(); }); };
+    var signIn = !v.email && S.officeCanSignIn() ? S.officeSignIn().then(function (email) { v.email = email; return go(); }) : go();
+    signIn.catch(function (e) {
+      var code = e && e.code, id = office && office.s && office.s.ownerId, who = id && id !== H.user().id && S.get('people', id);
+      if (who && (code === 'office/taken' || code === 'office/sign-in')) H.toast(T('Ask {name} to open Answers to prayer: it is taken back when they do.', { name: H.name(who) }), true);
+      else H.toast(T(SEND_FAILS[code] || 'That didn’t go through. Please try again.'), true);
+      if (v === past) paintPast();
+    });
+  }
+  function answerCard(x, n, t) {
     var k = x.day + '|' + x.i, p = ans.picks[k], id = 'sp-ans' + n, warn = warnText(p.thanks);
     return '<li class="sp-q"><p class="sp-q-day">' + esc(H.fmt(x.day, true)) + '</p><p class="sp-q-point" id="' + id + 'p">' + esc(x.point) + '</p>' +
       '<div class="sp-choices" role="group" aria-labelledby="' + id + 'p">' + ANSWERS.map(function (a) {
@@ -595,21 +811,26 @@
       }).join('') + '</div>' +
       '<div class="sp-thank"' + (thankable(p.state) ? '' : ' hidden') + '><label class="field"><span>' + T('Give thanks in a line, if you like') + '</span>' +
         '<textarea rows="2" maxlength="' + C.THANKS_MAX + '" data-k="' + esc(k) + '" aria-describedby="' + id + 'w sp-ans-hint"' + (warn ? ' class="sp-flag"' : '') + '>' + esc(p.thanks) + '</textarea>' +
-        '<small class="sp-count"><span class="sp-warn" id="' + id + 'w">' + esc(warn) + '</span><span class="sp-len">' + p.thanks.length + ' / ' + C.THANKS_MAX + '</span></small></label></div></li>';
+        '<small class="sp-count"><span class="sp-warn" id="' + id + 'w">' + esc(warn) + '</span><span class="sp-len">' + p.thanks.length + ' / ' + C.THANKS_MAX + '</span></small></label>' +
+        (t ? '<div class="sp-share" id="' + id + 'sh">' + shareBlock(x, id, t) + '</div>' : '') + '</div>' +
+      (t ? '<div class="sp-stand" id="' + id + 'st">' + standLine(x) + '</div>' : '') + '</li>';
   }
   function answersBody() {
     var v = ans;
     if (v.failed) return '<section class="panel"><p class="note warn">' + T('Couldn’t fetch your prayer points just now.') + '</p><div class="btns"><button class="btn" data-act="support:ansretry">' + T('Try again') + '</button></div></section>';
     if (!v.got) return '<p class="hint">' + T('Loading…') + '</p>';
-    if (v.thanked !== null) return '<section class="sp-amen"><span class="sp-amen-art">' + H.icon(PRAY, 44) + '</span>' +
+    var share = sharing(), ready = share && v.review.share.toSend > 0;
+    var panel = share ? '<div id="sp-send">' + sendPanel() + '</div>' : '';
+    if (v.thanked !== null) return '<section class="sp-amen-panel"><span class="sp-amen-art">' + H.icon(PRAY, 44) + '</span>' +
       '<h2 tabindex="-1" id="sp-amen">' + T(v.thanked ? 'Thanks be to God!' : 'Thank you for praying') + '</h2>' +
       '<p>' + T(v.thanked ? 'Thank you for looking back and giving thanks. May these answers encourage your church to keep praying.' : 'God hears every prayer, also those we are still waiting on. Thank you for looking back – keep on praying.') + '</p>' +
-      '<div class="btns"><a class="btn primary" href="#/home">' + T('Home') + '</a><button class="btn" data-act="support:ansagain">' + T('Change an answer') + '</button></div></section>';
+      '<div class="btns"><a class="btn' + (ready ? '' : ' primary') + '" href="#/home">' + T('Home') + '</a><button class="btn" data-act="support:ansagain">' + T('Change an answer') + '</button></div></section>' + panel +
+      (share ? '<ul class="sp-sent">' + v.review.items.filter(function (x) { return x.share.stand !== 'no' && x.share.stand !== 'ready'; }).map(function (x) { return '<li><p>' + esc(x.point) + '</p>' + standLine(x) + '</li>'; }).join('') + '</ul>' : '');
     if (!v.review) return '<section class="panel"><h2>' + T('Answers to prayer') + '</h2><p class="empty">' + T('There is nothing to look back on just now. We’ll ask again in June and December.') + '</p><div class="btns"><a class="btn" href="#/support/card">' + T('Prayer card for your church') + '</a></div></section>';
     return '<h2 class="sp-ans-h">' + T('Answers to prayer') + '</h2><p class="sp-ans-lead">' + T('Take a quiet moment to look back: which of these prayers has God answered?') + '</p>' +
-      '<ol class="sp-qs">' + v.review.items.map(answerCard).join('') + '</ol>' +
+      panel + '<ol class="sp-qs">' + (function (t) { return v.review.items.map(function (x, n) { return answerCard(x, n, t); }).join(''); })(share ? ticks() : null) + '</ol>' +
       '<p class="hint" id="sp-ans-hint">' + T('You may leave any of them blank.') + ' ' + T('Pray for things, not people by name. Don’t include phone numbers, email addresses or anything that could put someone at risk.') + '</p>' +
-      '<div class="btns"><button class="btn primary" data-act="support:ansdone"' + (v.saving ? ' disabled' : '') + '>' + T('Done') + '</button></div>';
+      '<div class="btns"><button class="btn' + (ready ? '' : ' primary') + '" data-act="support:ansdone"' + (v.saving ? ' disabled' : '') + '>' + T('Done') + '</button></div>';
   }
   function typeThanks(e) {
     var t = e.target; if (!ans || !t.matches('textarea[data-k]')) return;
@@ -618,28 +839,32 @@
     box.querySelector('.sp-warn').textContent = warn;
     box.querySelector('.sp-len').textContent = t.value.length + ' / ' + C.THANKS_MAX;
     t.classList.toggle('sp-flag', !!warn);
+    paintShare();
   }
   /** Done: only what was filled in or changed is sent; a point left out keeps the answer it has, or is kept as blank. */
   function saveAnswers() {
     var v = ans; if (!v || !v.review || v.saving) return;
-    var list = [];
-    v.review.items.forEach(function (x) {
-      var p = v.picks[x.day + '|' + x.i], was = x.answer || { state: '', thanks: '' }, thanks = thankable(p.state) ? p.thanks.trim() : '';
-      if (p.state !== was.state || thanks !== was.thanks) list.push({ day: x.day, i: x.i, state: p.state, thanks: thanks });
-    });
+    var list = changedAnswers();
     v.saving = true; paintAnswers();
     S.cardReviewSave(list).then(function (r) {
       v.saving = false; v.review = r; v.picks = {};
-      ((r && r.items) || []).forEach(function (x) { v.picks[x.day + '|' + x.i] = { state: x.answer ? x.answer.state : '', thanks: x.answer ? x.answer.thanks : '' }; });
+      ((r && r.items) || []).forEach(function (x) { v.picks[x.day + '|' + x.i] = pickOf(x); });
+      v.status = null;
       v.thanked = !!(r && r.items.some(function (x) { return x.answer && thankable(x.answer.state); }));
       if (v !== ans) return;
       paintAnswers();
       var h = document.getElementById('sp-amen'); if (h) { window.scrollTo(0, 0); h.focus(); }
+      if (sharing()) { askShare(v); takeBack(v); }
     }, function (e) {
       v.saving = false; if (v !== ans) return;
       if (e && e.code === 'review/changed') { v.got = false; H.toast(T('The prayer points have changed. Please check your answers and tap Done again.'), true); askAnswers(); return; }
+      var code = e && e.code;
+      if (code === 'review/share' || code === 'review/share-words' || code === 'review/share-full') {   // something changed since the page was drawn
+        H.toast(code === 'review/share' ? T(SHARE_WHY[e.why] || '') : code === 'review/share-full' ? T('You can share three answers each time.') : T('An answer with {what} in it can’t be shared.', { what: foundWords(e.found || []) }), true);
+        refresh(v); return;
+      }
       paintAnswers();
-      if (!e || e.code !== 'review/offline') H.toast(T('Couldn’t save just now. Please try again.'), true);   // offline: the app has said why
+      if (code !== 'review/offline') H.toast(T('Couldn’t save just now. Please try again.'), true);   // offline: the app has said why
     });
   }
   /** Home, for the one who is asked: the way to the page, and the monthly look at the card in the same card when that is due too. */
@@ -730,7 +955,14 @@
         return;
       }
       var qa = document.getElementById('sp-ans');
-      if (qa) { qa.addEventListener('input', typeThanks); askAnswers(); }
+      if (qa) {
+        qa.addEventListener('input', typeThanks);
+        qa.addEventListener('change', function (e) {
+          var k = e.target.dataset && e.target.dataset.share; if (!k || !ans) return;
+          ans.picks[k].share = e.target.checked; paintShare();
+        });
+        askAnswers();
+      }
       var cp = document.getElementById('sp-cup');
       if (cp) cp.addEventListener('input', H.pause(function () {
         var v = String(cp.value || '').replace(/[^\d.,]/g, ''); choice().price = v;
@@ -782,8 +1014,8 @@
       if (admin() && !S.preview() && (stt.state === 'soon' || stt.state === 'due' || stt.state === 'late')) due = statusPanel(true);
       due += reviewHome();
       if (!inCircle()) return due;
-      var p = partner(); if (!p) return due;
-      return due + '<section class="panel sp-home"><div class="sp-home-h">' + H.icon(PRAY, 18) + '<h2>' + T('This week we pray for') + '</h2></div>' + prayerCard(p) + '<div class="btns">' + prayedBtn() + '</div></section>';
+      var p = partner(), answered = receivedHome(); if (!p) return due + answered;
+      return due + '<section class="panel sp-home"><div class="sp-home-h">' + H.icon(PRAY, 18) + '<h2>' + T('This week we pray for') + '</h2></div>' + prayerCard(p) + '<div class="btns">' + prayedBtn() + '</div></section>' + answered;
     },
     actions: {
       kind: function (el) {
@@ -883,7 +1115,23 @@
         p.state = p.state === el.dataset.v ? '' : el.dataset.v;   // tapping the chosen one again leaves it blank
         el.parentNode.querySelectorAll('.sp-choice').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === p.state)); });
         el.closest('.sp-q').querySelector('.sp-thank').hidden = !thankable(p.state);
+        paintShare();
       },
+      thankssend: function () { sendThanks(); },
+      thanksin: function () {
+        var v = ans; if (!v) return;
+        S.officeSignIn().then(function (email) {
+          v.email = email || ''; v.other = false; v.status = null; v.looked = false;
+          return refresh(v).then(function () { askShare(v); });
+        }, function (e) { H.toast(T(SEND_FAILS[e && e.code] || 'That didn’t go through. Please try again.'), true); });
+      },
+      thanksedit: function (el) {
+        if (!ans) return;
+        if (ans.thanked !== null) { ans.thanked = null; paintAnswers(); }
+        var t = document.querySelector('#sp-ans textarea[data-k="' + el.dataset.k + '"]'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); }
+      },
+      thanksback: function (el) { pastTakeBack(el); },
+      thanksall: function () { homeAll = true; H.render(); },
       ansdone: function () { saveAnswers(); },
       ansagain: function () { if (ans) { ans.thanked = null; paintAnswers(); } },
       ansretry: function () { if (ans) { ans.got = false; ans.failed = false; askAnswers(); } },

@@ -75,6 +75,10 @@ details.row-menu { margin-top:0; font-size:inherit; }
 #find-id { font:inherit; padding:8px 12px; border:1px solid var(--line); border-radius:8px; flex:1 1 200px; min-width:0; max-width:340px; }
 #cards-list > .card { margin-bottom:14px; overflow-wrap:anywhere; }
 #cards img { display:block; max-width:100%; width:480px; border-radius:10px; margin:8px 0; }
+#thanks .card { margin-bottom:14px; overflow-wrap:anywhere; } #thanks .card p { margin:4px 0; }
+#thanks textarea { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; }
+#thanks .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
+#thanks .warnline { background:var(--sun-soft); border-radius:8px; padding:6px 10px; margin:6px 0; }
 #cards textarea { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; }
 #cards .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
 #cards .warnline { background:var(--sun-soft); border-radius:8px; padding:6px 10px; margin:6px 0; }
@@ -103,6 +107,13 @@ details.row-menu { margin-top:0; font-size:inherit; }
     <p class="err" id="cards-msg" role="alert"></p>
     <div id="cards-list"></div>
     <details id="cards-all"><summary>All churches with a card</summary><div id="cards-all-list"></div></details>
+  </section>
+  <section id="thanks" hidden>
+    <h2>Answers to check</h2>
+    <p>No person who can be worked out. For a hidden church nothing that says who or where – no town, no building, no event that was in the news. If in doubt, send it back.</p>
+    <p class="err" id="thanks-msg" role="alert"></p>
+    <div id="thanks-list"></div>
+    <details id="thanks-all"><summary>Answers already checked</summary><div id="thanks-all-list"></div></details>
   </section>
   <div id="dash">
   <h1>Church &amp; Trellis: the owner's dashboard</h1>
@@ -154,6 +165,7 @@ details.row-menu { margin-top:0; font-size:inherit; }
   </div>
 </main>
 <script src="js/office-config.js"></script>
+<script src="js/coffee.js"></script>
 <script src="office/office-rules.js"></script>
 <script src="office/sample.js"></script>
 <script src="office/office-page.js"></script>

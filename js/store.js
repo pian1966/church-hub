@@ -1826,13 +1826,12 @@ var Store = (function () {
   }
   function versioned(c, before, after) {
     if (previewRole || !user || erasing) return;
-    var gone = nameGone(c, before);
-    if (gone.length && !nameGone(c, after).length) return;   // a deleted person's name is just being taken out: no version keeps it (versionsWithout)
+    if (goneOut(c, before, after)) return;   // a deleted person is just being taken out: no version keeps them, and no Undo puts them back (versionsWithout)
     var e = History.entry(c, before, after, { id: user.id, name: ((user.preferredName || user.firstName || '') + ' ' + (user.lastName || '')).trim() }, now(), uid('hv'));
     if (!e) return;
     if (restoring && e.kind === 'edit') e.kind = 'restore';
     var k = c + '/' + e.rid, kept = (e.kind === 'edit' && History.merge(lastVersion[k], e)) || e;   // saving as you type: one version
-    if (kept !== e && !gone.length && nameGone(c, kept.before).length) kept = e;   // … never one widened back to before a deletion
+    if (kept !== e && goneOut(c, kept.before, e.before)) kept = e;   // … never one widened back to before a deletion
     lastVersion[k] = kept;
     if (LIVE) Live.historySave(kept);
     else {
@@ -1851,8 +1850,11 @@ var Store = (function () {
     return !!(r.names || {})[id] || (r.byId === id && !!r.byName && r.byName !== GONE_NAME) || (r.fromId === id && !!r.fromName && r.fromName !== GONE_NAME)
       || ['past', 'certs', 'seats'].some(function (k) { return Array.isArray(r[k]) && r[k].some(function (x) { return !!x && (x.personId === id || x.id === id); }); });
   }
-  /** The deleted people whose name is in this record. */
-  function nameGone(c, r) { return r && NAMED_IN[c] ? all('people').filter(function (p) { return p.category === 'Deleted' && namesPerson(r, p.id); }) : []; }
+  /** Is a deleted person in this record before (by name, or as a member) and not after? Also on another device that tidies up later (serveTidy, syncCerts). */
+  function goneOut(c, before, after) {
+    var holds = function (r, id) { return namesPerson(r, id) || ((r || {}).memberIds || []).indexOf(id) >= 0; };
+    return !!before && !!NAMED_IN[c] && all('people').some(function (p) { return p.category === 'Deleted' && holds(before, p.id) && !holds(after, p.id); });
+  }
   /** A deletion: run fn (it changes the records, and gives the ids of the households it deleted) without keeping a version of any of it; then
    *  delete the earlier versions of other records that carry the person's name, and of those households. Versions that only hold their record number
    *  stay. → Promise of how many; rejects when some could not be deleted. Reads: each such version (some twice), those of the groups they are in, those of

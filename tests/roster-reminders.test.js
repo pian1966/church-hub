@@ -38,7 +38,7 @@ const DB = {}, calls = [], commits = [], queries = [];
 let TIME = WED, stamp = 0, INDEX = true, REFUSE = {}, smsCalls = [], SMS_FAIL = false, SMS_AUTH = 200, smsChecks = [];
 // Database trouble on the n-th claim (a write of turnReminders) or the n-th pointer (remindTo): { claim | pointer: n, code, status };
 // after: true makes the write and then answers with the error (the answer lost); readBack: true also fails a get of one note
-let READS = 0, NO_STATUS = false, NO_SERVICE_IN = false;   // reads as Firestore charges them; the rule for robotStatus not published yet; the question by service refused
+let READS = 0, NO_STATUS = false, NO_SERVICE_IN = false, NO_THREE = false;   // reads as Firestore charges them; the rule for robotStatus not published yet; the question by service refused
 let TROUBLE = null, claimsSeen = 0, pointersSeen = 0, troubleAt = [], readBacks = [];
 // Phone notifications: what arrived at the stand-in for the browsers' services, what each address answers, whose devices were opened
 let pushes = [], ANSWER = {}, opened = [], PUSH_RULES = true, REQS = 0; const PHONES = {}, CH = Phone.church(), OTHER = Phone.church(), SVC = 'https://fcm.googleapis.com/fcm/send/';
@@ -117,6 +117,7 @@ const srv = http.createServer((req, res) => {
       if (coll === 'serveSwaps' && !filters.some(f => f.fieldFilter.field.fieldPath === 'mode')) return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]);
       if (coll === 'assignments' && filters.length > 1 && !INDEX) return send(400, [{ error: { status: 'FAILED_PRECONDITION', message: 'The query requires an index. You can create it here: https://console.firebase.google.com/...' } }]);
       if (coll === 'assignments' && NO_SERVICE_IN && filters.some(f => f.fieldFilter.field.fieldPath === 'serviceId')) return send(400, [{ error: { status: 'FAILED_PRECONDITION', message: 'The query requires an index.' } }]);
+      if (coll === 'assignments' && NO_THREE && filters.length > 2) return send(400, [{ error: { status: 'FAILED_PRECONDITION', message: 'The query requires an index.' } }]);
       const hits = Object.keys(DB).filter(k => k.startsWith(coll + '/') && k.split('/').length === 2 && filters.every(f => match(k, f)));
       READS += Math.max(1, hits.length);
       return send(200, hits.length ? hits.map(k => ({ document: docJSON(k) })) : [{ readTime: 'x' }]);
@@ -596,6 +597,7 @@ srv.listen(0, '127.0.0.1', async () => {
     r = await go(WED + 3 * HOUR); ok(!r.pushes.length && mailed(r) === 'dan' && item('tnDan') === 'pfirst:p4,first:p4', '13:30, the wait is over: the email to Dan, who still hasn’t answered; none to Anna, who had said yes');
     ok(r.reads < 25 && queries.find(q => q.coll === 'assignments').filters.indexOf('status EQUAL "pending"') >= 0, '…asking only for the turns nobody answered (' + r.reads + ' reads)');
     r = await go(WED + 4 * HOUR); ok(!r.pushes.length && !sent(r) && r.reads <= 5, '…once');
+    church(); await go(WED); NO_THREE = true; r = await go(WED + 3 * HOUR); NO_THREE = false; ok(mailed(r) === 'dan' && !queries.some(q => /periodId/.test(q.filters.join())), 'that question refused by the database: it asks for all the turns of those services, never for the whole month');
     church(); await go(WED); put('assignments/tnDan', turn('p4')); r = await go(WED + 3 * HOUR); ok(!sent(r) && !r.pushes.length, 'Dan says yes after the nudge: no email at all');
     r = await go(sast(2027, 3, 12, 10, 30)); ok(!sent(r) && !r.pushes.length, '…nor on Friday');
     church(); await go(WED); await go(WED + 3 * HOUR); r = await go(sast(2027, 3, 12, 10, 30)); ok(r.pushes.join() === 'dev-p4:r' && !sent(r), 'Friday, still no answer: the final reminder begins with a nudge again');

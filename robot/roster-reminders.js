@@ -178,6 +178,7 @@ async function publishedTurns(ctx, svcIds, thisMonth, unanswered) {
   const noIndex = (e) => { if (!(e.status === 400 && (e.index || e.code === 'FAILED_PRECONDITION'))) throw e; };
   // A turn from before drafts that was never prepared has no month: it was never reminded about, and still isn't
   try { return (await queryIn('assignments', 'serviceId', svcIds, more)).filter(t => t.periodId >= thisMonth); } catch (e) { noIndex(e); }
+  if (unanswered) return publishedTurns(ctx, svcIds, thisMonth);   // that question refused: all of these services' turns, before any dearer way
   ctx.byMonth = true;
   let turns;
   try { turns = await query('assignments', [published, fieldFilter('periodId', 'GREATER_THAN_OR_EQUAL', { stringValue: thisMonth })]); }

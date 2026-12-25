@@ -97,6 +97,27 @@ const apprDoc = (k, extra) => Object.assign({ cid: CIDS[k], card: pcard(k), phot
   ok(!JSON.stringify(less.turns).includes(CIDS.b) && !JSON.stringify(less.turns).includes('Hope'), '… nor does its card go out to anyone, although it was approved');
   const none = R.circlePlan(approved, cards, [], rounds, TODAY);
   ok(none && !Object.keys(none.turns).length && !none.count && !none.missing.length, 'nobody confirmed: nothing for anyone');
+
+  // An answer's id at a church: made with a secret only the robot has. SECRET here is made up; the real one comes from OFFICE_KEY
+  const id = R.itemId, SECRET = 'made-up-secret-for-the-tests', A0 = PIDS.a + '_2026-10-13_0', A1 = PIDS.a + '_2026-10-13_1', B0 = PIDS.b + '_2026-10-13_0';
+  const ids = [KEYS.a, KEYS.b, KEYS.c].reduce((l, k) => l.concat([A0, A1, B0].map(a => id(SECRET, k, a))), []);
+  ok(ids.every(x => /^[0-9a-f]{12}$/.test(x)) && new Set(ids).size === 9 && id(SECRET, KEYS.a, A0) === ids[0] && id('another-secret', KEYS.a, A0) !== ids[0], 'an answer’s id: another at every church and for every answer, the same each time, and another with another secret');
+  ok([undefined, null, ''].every(x => { try { id(x, KEYS.a, A0); return false; } catch (e) { return true; } }), 'without the secret no id is made at all');
+  const ansA = { id: A0, pid: PIDS.a, v: '2026-10-13', i: 0, state: 'yes', point: 'A new roof', thanks: '', on: '2026-10-13', wait: false, ok: true, why: '', sentAt: '2026-11-25T08:00:00Z', seen: '2026-11-25T08:00:00Z' };
+  const prayed = () => { const x = JSON.parse(JSON.stringify(rounds)); x[PIDS.b] = { seen: {}, log: { '2026-10-19': { c: CIDS.a, v: '2026-10-13', h: false } } }; return x; };
+  const given = (secret) => R.circlePlan(approved, cards, [], prayed(), TODAY, ALL, [JSON.parse(JSON.stringify(ansA))], {}, secret).turns[KEYS.b].thanks;
+  ok(given(SECRET).length === 1 && given(SECRET)[0].id === id(SECRET, KEYS.b, A0) && given('another-secret')[0].id === id('another-secret', KEYS.b, A0), 'the plan makes them with the secret it is given, and nothing else in it depends on it');
+}
+/** Every id that could be made from these values alone: joined in every order with the usual signs between, hashed as they are or with one of them as the key. */
+function guesses(vals) {
+  const orders = (l) => l.length < 2 ? [l] : l.reduce((o, x, n) => o.concat(orders(l.filter((_, m) => m !== n)).map(r => [x].concat(r))), []);
+  const some = vals.reduce((o, v) => o.concat(o.map(l => l.concat([v]))), [[]]).filter(l => l.length), texts = new Set(), out = new Set();
+  some.forEach(l => orders(l).forEach(o => ['_', '\n', '', '|', ':', '/', ' '].forEach(j => texts.add(o.join(j)))));
+  const sha = (t) => crypto.createHash('sha256').update(t);
+  const answer = vals.slice(1).join('_'); [vals[0] + '\n' + answer, answer + '\n' + vals[0]].forEach(t => texts.add(t));
+  const keys = vals.concat([answer]).reduce((l, v) => l.concat([v, sha(v).digest(), sha(v).digest('hex')]), ['']);
+  texts.forEach(t => { out.add(sha(t).digest('hex').slice(0, 12)); keys.forEach(k => out.add(crypto.createHmac('sha256', k).update(t).digest('hex').slice(0, 12))); });
+  return out;
 }
 
 // ---- stand-in Google servers: the token server checks the robot's signed note with the made-up key's public half ----
@@ -106,6 +127,7 @@ const DB = {}, calls = [];
 // Records Google refuses to write, delete or read, by path; its message repeats what was sent, as Google's may
 let FAIL = {}, ODD = false, onlyWrites = false;
 let grants = 0;
+const ROBOT_SECRET = crypto.createHash('sha256').update(JSON.parse(KEY).private_key).digest('hex');   // what the robot makes the ids of answers with
 const enc = (v) => require('../robot/robot.js').toValue(v);
 const docJSON = (p) => ({ name: 'projects/demo-office/databases/(default)/documents/' + p, fields: enc(DB[p]).mapValue.fields, updateTime: timeOf(p) });
 // When a record was last changed, as Google says it: another time whenever its contents are other than when it was last asked for
@@ -354,7 +376,12 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(th.went === '2026-11-30' && th.n === 3 && th.nm === true && JSON.stringify(Object.assign({}, th, { went: undefined, n: undefined, nm: undefined })) === JSON.stringify(thank('a')), 'then went, n and nm are written on the answer – and nothing else of it changes');
     const wrote = calls.filter(c => c.method === 'PATCH').map(c => c.path.replace(/.*documents\//, '').split('/')[0]).filter(c => ['rounds', 'turns', 'thanks'].includes(c));
     ok(wrote.lastIndexOf('rounds') < wrote.indexOf('turns') && wrote.lastIndexOf('turns') < wrote.indexOf('thanks'), 'in that order: the true records, what the churches fetch, and last the answer');
-    ok(itB.title === 'Grace Church' && itB.week === '2026-10-19' && itB.from === '2026-11-30' && itB.id === R.itemId(KEYS.b, TID) && itD.discreet && itD.title === '' && itD.place === '' && itD.id !== itB.id, 'with the church’s name where it was seen, in hidden form where it was not; another id at each church');
+    ok(itB.title === 'Grace Church' && itB.week === '2026-10-19' && itB.from === '2026-11-30' && itB.id === R.itemId(ROBOT_SECRET, KEYS.b, TID) && itD.id === crypto.createHmac('sha256', ROBOT_SECRET).update(KEYS.d + '\n' + TID).digest('hex').slice(0, 12) && itD.discreet && itD.title === '' && itD.place === '' && itD.id !== itB.id, 'with the church’s name where it was seen, in hidden form where it was not; another id at each church');
+    // Everyone at a receiving church can know its fetch key; a hidden church's project id, a day and the number of a point can be guessed
+    const tries = guesses([KEYS.d, PIDS.a, '2026-10-13', '0']);
+    ok(crypto.createHmac('sha256', KEYS.d).update(TID).digest('hex').slice(0, 12) !== itD.id && tries.size > 1000 && tries.has(crypto.createHmac('sha256', KEYS.d).update(TID).digest('hex').slice(0, 12)) && !tries.has(itD.id),
+      'a church that has its own key and guesses who sent it, the card’s day and the point can’t make the id, so it can’t test the guess');
+    ok(![r.stdout, JSON.stringify(DB)].some(t => [ROBOT_SECRET, crypto.createHash('sha256').update(JSON.parse(KEY).private_key).digest('base64'), 'PRIVATE KEY'].some(x => t.includes(x))), 'the robot’s secret is in no record and not in the log');
     ok(Object.values(turnsNow()).filter(t => t.thanks).every(t => /^[0-9a-f]{12}$/.test(t.tsig)) && Object.keys(sigs).every(k => /^[0-9a-f]{12}$/.test(turnsNow()[k].sig)), 'tsig, a fingerprint of the answers, beside sig');
     ok(![TID, PIDS.a, CIDS.a, '2026-10-13', '2026-11-25', '2026-11-26'].some(x => JSON.stringify(Object.values(turnsNow()).map(t => t.thanks || [])).includes(x)), 'no project id, circle id or date of the card, and not when it was sent or checked, in what a church is given');
     ok(/given this run: 3 · taken down: 0 · marked: 1 · deleted: 0/.test(r.stdout) && quiet(r.stdout), 'the log says how many, and no name, id, key, prayer point or thank-you line');
@@ -362,6 +389,12 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(Object.keys(plainRun).every(k => turnsNow()[k].sig === plainRun[k].sig && turnsNow()[k].madeAt === plainRun[k].madeAt), 'sig and madeAt are the same with answers and without: an older copy of the app notices nothing');
     seedThanks(); await runRobot(); calls.length = 0; r = await runRobot();
     ok(!r.err && !calls.some(c => c.method !== 'GET' && c.path !== '/token') && !calls.some(c => /\/rounds\//.test(c.path)), 'a second run writes nothing and reads no true record');
+    // A new service-account key: here the same key written another way, so that it still signs in. The ids change with it
+    const newKey = JSON.stringify(Object.assign(JSON.parse(KEY), { private_key: privateKey.export({ type: 'pkcs1', format: 'pem' }) })), idWas = DB['turns/' + KEYS.b].thanks[0].id;
+    r = await runRobot({ OFFICE_KEY: newKey, TODAY: '2026-12-01' }); const between = holding();
+    r = await runRobot({ OFFICE_KEY: newKey, TODAY: '2026-12-07' });
+    ok(!r.err && between === '' && holding() === 'bcd' && DB['turns/' + KEYS.b].thanks.length === 1 && DB['turns/' + KEYS.b].thanks[0].id !== idWas && DB['turns/' + KEYS.b].thanks[0].from === '2026-11-30' && DB['thanks/' + TID].went === '2026-11-30' && DB['thanks/' + TID].n === 3,
+      'a new service-account key: the answers leave the churches’ records until the next Monday’s full run, which puts them back – once, under a new id, as given on their own Monday');
 
     console.log('Answers to prayer: what does not go out');
     seedThanks({ ['thanks/' + TID]: thank('a', { wait: true }), ['thanks/' + tid('a', '', 1)]: thank('a', { i: 1, ok: false, why: 'No names, please' }), ['thanks/' + tid('b')]: thank('b', { sentAt: '2026-11-27T08:00:00Z' }), ['thanks/' + tid('c')]: thank('c', { thanks: 'Phone 031 555 01 23' }) });
@@ -435,6 +468,10 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(holding() === '' && !!DB['thanks/' + TID], 'on the fifth it is not; the office still has it');
     await runRobot({ TODAY: '2027-01-03' }); const still = !!DB['thanks/' + TID]; await runRobot({ TODAY: '2027-01-04' });
     ok(still && !DB['thanks/' + TID], 'five weeks after it went out it is deleted');
+    // … but not when the church sends it again between the robot's reading and its delete
+    seedThanks(); await runRobot(); const anew = thank('a', { thanks: 'Changed', wait: true, sentAt: '2027-01-04T07:00:00Z' }); ['ok', 'why', 'okAt', 'by', 'seen'].forEach(k => { delete anew[k]; }); let asked = 0;
+    beforeWrite = (p, method) => { if (p === 'thanks/' + TID && method === 'DELETE') { asked++; DB[p] = JSON.parse(JSON.stringify(anew)); } }; r = await runRobot({ TODAY: '2027-01-04' }); beforeWrite = null;
+    ok(!r.err && asked === 1 && JSON.stringify(DB['thanks/' + TID]) === JSON.stringify(anew) && /deleted: 0/.test(r.stdout), 'about to be deleted, and sent again by the church at that very moment: the new record is left alone');
     seedThanks({ ['thanks/' + TID]: thank('a', { wait: true }) }); await runRobot({ TODAY: '2027-06-12' }); const waits = !!DB['thanks/' + TID]; await runRobot({ TODAY: '2027-06-13' });
     ok(waits && !DB['thanks/' + TID], 'one that never went out: 200 days after it was sent');
     // Two churches, one of them out of the circle: the other has no card to be given, but what it was shown still counts

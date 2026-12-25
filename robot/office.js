@@ -15,6 +15,9 @@
  * Answers to prayer (thanks/; prayer-cards-thanks-design.md): on the first run of a week it gives each answer the owner checked to the churches
  * that prayed for that request, inside their turns record; every day it takes down what must go, and it deletes old answers. Who is given
  * what is decided in office/circle-rules.js thanks. rounds/ keeps, for each week, which card each church was shown (ids and dates only).
+ * The small id an answer carries at a church is made with a secret only this robot has, worked out from the private key in OFFICE_KEY. So a new
+ * service-account key changes those ids: the answers leave the churches' records at the next run, and the next Monday's full run puts them back
+ * from rounds.got (each still for what is left of its four Mondays).
  * One record that cannot be read or written never stops the rest: it is counted, the run carries on and ends red (exit code 1).
  * Still to come (needs tasks 011 and 061): checking registrations against the church's public card, and trial and grant licences.
  *
@@ -159,16 +162,21 @@ function canon(x) {
  *  in the afternoon) keeps the same date, and this is how the churches' apps see that it changed (js/coffee.js circleStamp). */
 const sigOf = (doc) => crypto.createHash('sha256').update(canon({ weeks: doc.weeks, need: doc.need, count: doc.count })).digest('hex').slice(0, 12);
 const tsigOf = (items) => crypto.createHash('sha256').update(canon(items)).digest('hex').slice(0, 12);
-/** An answer's id at one church: from that church's fetch key and the answer – another at every church, and nothing can be read back out of it. */
-const itemId = (key, id) => crypto.createHmac('sha256', String(key)).update(String(id)).digest('hex').slice(0, 12);
+/** An answer's id at one church, from that church's fetch key and the answer – another at every church and for every answer, the same at every run.
+ *  secret: only the robot has it (signIn). A church knows its own fetch key and may guess a project id and a day, so without the secret a guess
+ *  about who sent an answer could be tested; that is why no id is ever made without it. */
+function itemId(secret, key, id) {
+  if (!secret) throw plainError('The ids of answers to prayer can’t be made without the robot’s own secret.');
+  return crypto.createHmac('sha256', secret).update(key + '\n' + id).digest('hex').slice(0, 12);
+}
 /** A church's turns record with these answers in it. Without any it is exactly the record as it was before there were answers. */
 function withThanks(doc, items) {
   const d = Object.assign({}, doc); delete d.thanks; delete d.tsig;
   if (items && items.length) { d.thanks = items; d.tsig = tsigOf(items); }
   return d;
 }
-/** answers: every thanks/ record (with its id); names: { project id: the church's name, as it registered }. */
-function circlePlan(approved, cards, turns, rounds, today, confirmed, answers, names) {
+/** answers: every thanks/ record (with its id); names: { project id: the church's name, as it registered }; secret: for the answers' ids (itemId). */
+function circlePlan(approved, cards, turns, rounds, today, confirmed, answers, names, secret) {
   answers = answers || []; names = names || {};
   if (!(approved || []).length && !answers.length) return null;
   const known = new Set(confirmed || []), has = {};
@@ -210,7 +218,7 @@ function circlePlan(approved, cards, turns, rounds, today, confirmed, answers, n
     const rest = rows.filter(r => r.doc && !r.round);
     if (rest.every(r => !Object.keys(r.doc.weeks).length)) rest.forEach(r => out.missing.push(r.id));
   }
-  const T = Circle.thanks({ answers, going, has, names: called, week: today, churches: rows, itemId });
+  const T = Circle.thanks({ answers, going, has, names: called, week: today, churches: rows, itemId: (key, id) => itemId(secret, key, id) });
   rows.forEach(r => {
     const items = T.items[r.id], had = new Set(r.items.map(x => x.id));
     // What this church may still have when its record can't be written afresh (its round could not be read or written): only less, never more
@@ -224,7 +232,7 @@ function circlePlan(approved, cards, turns, rounds, today, confirmed, answers, n
 
 /* ------------------------------ the office (Firestore over HTTPS, as a service account) ------------------------------ */
 const FS_URL = process.env.FS_URL || 'https://firestore.googleapis.com/v1';
-let TOKEN = '', PROJECT = '';
+let TOKEN = '', PROJECT = '', SECRET = '';   // SECRET: for the ids of answers to prayer (itemId). Never logged, never written anywhere
 const b64url = (b) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 
 /** Service-account sign-in: a short signed note (JWT) swapped for a one-hour access token. The key never leaves this machine. */
@@ -233,6 +241,7 @@ async function signIn() {
   try { key = JSON.parse(process.env.OFFICE_KEY || ''); } catch (e) { key = null; }
   if (!key || !key.client_email || !key.private_key || !key.project_id) throw plainError('OFFICE_KEY is missing or is not a service-account key (docs/OFFICE-SETUP.md, step 8).');
   PROJECT = key.project_id;
+  SECRET = crypto.createHash('sha256').update(key.private_key).digest('hex');
   const tokenUrl = process.env.TOKEN_URL || key.token_uri || 'https://oauth2.googleapis.com/token';
   const now = Math.floor(Date.now() / 1000);
   const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
@@ -352,12 +361,12 @@ async function circle(today, churches) {
   if (!approved.length && !answers.length) { log('Prayer circle: no cards approved yet – nothing to do.'); return n.failed; }
   const [cards, turns] = await Promise.all([list('cards', n), list('turns', n)]);
   const rounds = {};
-  let p = circlePlan(approved, cards, turns, rounds, today, ids, answers, names);
+  let p = circlePlan(approved, cards, turns, rounds, today, ids, answers, names, SECRET);
   const read = p.missing.length;
   if (read) {
     // A round that cannot be read stays "missing": that church keeps the record it has
     for (const id of p.missing) await each(n, async () => { const r = await getOne('rounds/' + encodeURIComponent(id)); rounds[id] = r ? strip(r) : {}; });
-    p = circlePlan(approved, cards, turns, rounds, today, ids, answers, names);
+    p = circlePlan(approved, cards, turns, rounds, today, ids, answers, names, SECRET);
   }
   // The true record first, then what the churches fetch: a run stopped half-way gives the same cards again next time (Circle.turn
   // takes the card the round already records for this week). A church whose true record could not be written gets no new record.

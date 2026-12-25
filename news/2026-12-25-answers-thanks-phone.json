@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-25",
+  "who": ["admin", "pastor"],
+  "app": "support",
+  "btn": ["Subscription", "Done"],
+  "text": {
+    "en": "Under <b>Subscription</b>, the thank-you after you tap <b>Done</b> on Answers to prayer now fits on a phone screen.",
+    "af": "Onder <b>Intekening</b> pas die dankie-boodskap nadat jy op <b>Klaar</b> by Antwoorde op gebed tik nou op ’n foonskerm.",
+    "zu": "Ngaphansi kuka-<b>Ukubhalisa</b>, umyalezo wokubonga ovela ngemva kokuthepha u-<b>Kwenziwe</b> ezimpendulweni zomthandazo usulingana esikrinini sefoni.",
+    "xh": "Phantsi kwe-<b>Umrhumo</b>, umyalezo wombulelo ovela emva kokucofa u-<b>Kwenziwe</b> kwiimpendulo zomthandazo ngoku uyangena kwiskrini sefowuni.",
+    "st": "Tlasa <b>Peeletso</b>, molaetsa wa teboho kamora ho tobetsa <b>E entswe</b> dikarabong tsa thapelo jwale o lekana skrineng sa founu."
+  }
+}

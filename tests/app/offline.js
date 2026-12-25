@@ -218,7 +218,7 @@ async function twoTabs(ctx) {
   const sees = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 10000, polling: 50 }).then(() => true, () => false);
   const kept = (page, email) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), KEY + email);
   const bar = (page, words) => sees(page, w => ((document.querySelector('.offline-bar') || {}).textContent || '').includes(w), words);
-  const offline = async (s, on, pages) => { await s.page.context().setOffline(on); for (const p of pages) await sees(p, o => !!document.querySelector('.offline-bar') === o || !o, on); };
+  const offline = async (s, on, pages) => { if (on) for (const p of pages) await p.waitForLoadState('networkidle'); await s.page.context().setOffline(on); for (const p of pages) await sees(p, o => !!document.querySelector('.offline-bar') === o || !o, on); };
   const wrote = (page, re) => page.evaluate(r => window.__fake.writes.filter(w => w.some(p => new RegExp(r).test(p))).length, re);
   const sum = async (pages, re) => { let n = 0; for (const p of pages) n += await wrote(p, re); return n; };
   const away = (page, id, note, from) => page.evaluate(([i, n, f]) => Store.put('blockouts', { id: i, personId: 'p14', from: f || '2034-01-01', to: '2034-12-31', note: n }), [id, note, from]);

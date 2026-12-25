@@ -26,6 +26,8 @@
   function key(a) { return a.kind === 'direct' ? 'direct/' + a.personId + (a.groupId ? '/' + a.groupId : '') : a.kind + (a.groupId ? '/' + a.groupId : ''); }
   /** The audience's name as shown: Staff and Church Partners in the chosen language, groups as they are called. */
   function audName(kind, name) { return kind === 'direct' ? name || T('Someone') : kind === 'office' ? T('Office') : kind === 'library' ? T('Librarians') : kind === 'staff' ? T('Staff') : kind === 'partners' ? T('Church Partners') : kind === 'people' ? name || T('Chosen people') : name || ''; }
+  /** The sender's name, as shown. After a deletion a message comes from "Deleted person" (js/store.js messagesUnname): in the reader's language. */
+  function sender(m) { return m.fromName === 'Deleted person' ? T('Deleted person') : m.fromName || T('Someone'); }
   /** Who it went to, as shown: "Care group · Hilton", "Staff · 3 people" (only some of them), "Thandi Mokoena", "4 people". */
   function audLong(m) {
     var n = (m.to || []).length;
@@ -75,7 +77,7 @@
   }
   /** Reply privately to a message's sender: a small window with the message and a box to write in. */
   function replyDialog(m) {
-    H.modal(H.dialogHead(T('Reply to {name}', { name: esc(m.fromName || T('Someone')) }), T('Only {name} will see your reply.', { name: esc(m.fromName || T('Someone')) })) +
+    H.modal(H.dialogHead(T('Reply to {name}', { name: esc(sender(m)) }), T('Only {name} will see your reply.', { name: esc(sender(m)) })) +
       '<div class="dlg-body"><blockquote class="msg-quote">' + (m.title ? '<b>' + esc(m.title) + '</b><br>' : '') + bodyHtml(String(m.body || '').slice(0, 400)) + (String(m.body || '').length > 400 ? '…' : '') + '</blockquote>' +
       '<label class="field req">' + T('Your reply') + '<textarea id="ms-reply" rows="5" maxlength="' + Msg.MAX_BODY + '"></textarea></label>' +
       '<p id="ms-rerr" class="note bad" hidden></p>' +
@@ -100,7 +102,7 @@
       var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'lifeAsk' ? lifeAskPart(m) : m.about === 'teamAsk' && window.TeamsUI ? TeamsUI.askNote(m) : m.about === 'overcommitted' && window.ConflictsUI ? ConflictsUI.overNote(m) : (m.about === 'together' || m.about === 'togetherTell' || m.about === 'apartAsk') && window.TogetherUI ? TogetherUI.note(m) : m.about === 'unmatched' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>' : m.about === 'newLeader' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small primary" href="#/rosters/team/' + encodeURIComponent(m.aboutId) + '">' + T('Open your department') + '</a></p>' : m.about === 'leaveCheck' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/leave/check">' + T('See which') + '</a></p>' : (m.about === 'boardEnded' || m.about === 'marketEnded') && window.CommunityUI ? CommunityUI.endedNote(m) : m.about === 'cardReview' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/support/answers">' + T('Look back') + '</a></p>' : m.about === 'order' ? orderPart(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
         : pc ? '<p class="msg-body">' + bodyHtml(pc.body) + '</p><p style="margin:8px 0 0">' + pc.open + '</p>' : '';
       return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : m.about === 'lifeAsk' ? T('Asking to join a group') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
-        '<div class="msg-who">' + (m.kind === 'visits' ? T('From {name}', { name: 'Church & Trellis' }) : T('From {name}', { name: esc(m.fromId === 'robot' ? 'Church & Trellis' : m.fromName || T('Someone')) }) + ' · ' + T('To {who}', { who: audLong(m) })) + '</div>' +
+        '<div class="msg-who">' + (m.kind === 'visits' ? T('From {name}', { name: 'Church & Trellis' }) : T('From {name}', { name: esc(m.fromId === 'robot' ? 'Church & Trellis' : sender(m)) }) + ' · ' + T('To {who}', { who: audLong(m) })) + '</div>' +
         replyContext(m) + (roster || '<p class="msg-body">' + bodyHtml(m.body) + '</p>') + '<div class="msg-foot">' + reply + '<span class="msg-time">' + esc(when(m.createdAt)) + '</span></div></article>';
     }).join('') + '</section>';
   }
@@ -142,13 +144,13 @@
   /** Someone applied to become a Church Partner (sent to the Office from Me → Apply: Administrators and Pastors read it).
    *  Shown in the reader's language, with the way to the application. */
   function appPart(m) {
-    return '<p class="msg-body">' + esc(T('{name} has applied to become a Church Partner.', { name: m.fromName || T('Someone') })) + '</p>' +
+    return '<p class="msg-body">' + esc(T('{name} has applied to become a Church Partner.', { name: sender(m) })) + '</p>' +
       '<p style="margin:8px 0 0"><a class="btn small" href="#/people/applications">' + T('Open the applications') + '</a></p>';
   }
   /** Someone asked to join a Midweek Group (sent to the Office by their own app, Store.lifeAsk): in the reader's language, with the way to the
    *  "Asking to join" list. The note carries no group, so there is no link to one. */
   function lifeAskPart(m) {
-    return '<p class="msg-body">' + esc(T('{name} asked to join a group.', { name: m.fromName || T('Someone') })) + '</p>' +
+    return '<p class="msg-body">' + esc(T('{name} asked to join a group.', { name: sender(m) })) + '</p>' +
       '<p style="margin:8px 0 0"><a class="btn small" href="#/life">' + T('Open the requests') + '</a></p>';
   }
   /* ---------- Roster messages (sent by Rosters: js/mod-rosters.js) ---------- */
@@ -168,7 +170,7 @@
     if (m.roster === 'cover') { var cs = window.RosterHelpers && RosterHelpers.swapOf((m.turns || [])[0]); if (cs && cs.mode === 'next') return T('Can you take {name}’s place?', { name: cs.fromName || T('Someone') }); }
     if (m.roster === 'cover' || m.roster === 'covered') return m.title || T('Serving');
     if (m.roster === 'cancelled' || m.roster === 'back') { var w = window.RosterHelpers && RosterHelpers.cancelNote(m, me()); return w ? w.title : m.title; }   // in the reader's own language
-    return m.roster === 'off' ? T('No longer needed') : m.roster === 'remind' ? T('Reminder: please reply about serving') : m.roster === 'declined' ? T('{name} can’t make it', { name: m.fromName || T('Someone') }) : T('Can you serve?');
+    return m.roster === 'off' ? T('No longer needed') : m.roster === 'remind' ? T('Reminder: please reply about serving') : m.roster === 'declined' ? T('{name} can’t make it', { name: sender(m) }) : T('Can you serve?');
   }
   /** Someone joined an open role (turns: the skill, the position): its leader or the roster team can send the welcome. */
   function joinedPart(m) {
@@ -206,7 +208,7 @@
     if (m.roster === 'tomorrow' && window.TeamsUI) return TeamsUI.dayNote(m);   // the day-before words, with "with {team}" where a turn is a team's ('' otherwise: the message's own words say it)
     if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome' || m.roster === 'needed' || m.roster === 'tomorrow') return '';   // the message's own words say it
     if (m.roster === 'remindoff') {   // in the reader's language: who, and which way (from the id: ro_<way>_…) – never a reason
-      var by = String(m.id || '').split('_')[1] === 'sms' ? T('{name} has switched off reminders by SMS.', { name: m.fromName || T('Someone') }) : T('{name} has switched off reminders by email.', { name: m.fromName || T('Someone') });
+      var by = String(m.id || '').split('_')[1] === 'sms' ? T('{name} has switched off reminders by SMS.', { name: sender(m) }) : T('{name} has switched off reminders by email.', { name: sender(m) });
       return '<p class="msg-body">' + esc(by) + ' ' + esc(T('You may want to phone them before they serve.')) + '</p>';
     }
     var RH = window.RosterHelpers;
@@ -226,7 +228,7 @@
       return '<div class="item">' + line + act + '</div>';
     }).filter(Boolean);
     if (!rows.length) return '';
-    var lead = team ? T('{name} can’t serve:', { name: m.fromName || T('Someone') }) : m.roster === 'remind' ? T('You haven’t answered yet. Please answer Yes or I can’t make it:') : m.roster === 'soon' ? T('You are serving soon. Please say if you can:') : T('Please answer Yes or I can’t make it for each one:');
+    var lead = team ? T('{name} can’t serve:', { name: sender(m) }) : m.roster === 'remind' ? T('You haven’t answered yet. Please answer Yes or I can’t make it:') : m.roster === 'soon' ? T('You are serving soon. Please say if you can:') : T('Please answer Yes or I can’t make it for each one:');
     var why = team && S.get('declineNotes', m.id);   // the reason, if they gave one: only the people the message went to can read it
     return '<p class="msg-body">' + esc(lead) + '</p><div class="list msg-turns">' + rows.join('') + '</div>' +
       (why && why.text ? '<p class="msg-body decline-why"><b>' + T('They wrote:') + '</b> ' + esc(why.text) + '</p>' : '') +
@@ -525,7 +527,7 @@
       // Your own messages are bubbles on the right with ticks by the time; others' (Administrators and Pastors see all) on the left
       return '<article class="msg ' + (mine ? 'out' : 'in') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.title || audName(m.kind, m.audience)) + '</b>' +
         (Msg.mayDelete(m, who()) ? H.menu('⋯', ['<button class="menu-danger" data-act="messages:del" data-id="' + esc(m.id) + '">' + H.icon(H.ICON.trash, 16) + T('Delete the message') + '</button>'], 'row-menu', T('Delete the message')) : '') + '</div>' +
-        '<div class="msg-who">' + (mine ? '' : T('From {name}', { name: esc(m.fromName || T('Someone')) }) + ' · ') + T('To {who}', { who: audLong(m) }) + '</div>' +
+        '<div class="msg-who">' + (mine ? '' : T('From {name}', { name: esc(sender(m)) }) + ' · ') + T('To {who}', { who: audLong(m) }) + '</div>' +
         '<p class="msg-body">' + bodyHtml(m.body) + '</p>' +
         '<div class="msg-foot"><span class="grow">' + (m.showFrom && m.showFrom > Date.now() ? '<span class="tag grey">' + esc(T('Goes out {when}', { when: H.fmt(LeaveCore.iso(new Date(m.showFrom))) + ' ' + new Date(m.showFrom).toTimeString().slice(0, 5) })) + '</span>' : m.kind === 'office' ? '' : readBy(m, s)) + '</span><span class="msg-time">' + esc(when(m.createdAt)) + (mine ? statusMark(m) : '') + '</span></div></article>';
     }).join('') + '</section>';

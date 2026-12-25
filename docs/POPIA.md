@@ -954,6 +954,8 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   marks as music (Set up → Music departments), who see each singer’s name beside their key where their device may show that name. Kept until someone takes it off
   or the person is deleted (then it goes from every song: `Store.songKeysWithout`). No earlier versions are kept. A device that opened the songs keeps them in its own copy of the
   database for use without a connection, and that copy goes at sign-out; on a shared or public computer nothing is kept.
+- **The slides** (`robot/service-slides.js`, only when the church sets it up): the titles, song words and Bible references of a plan that was sent go into a Google Slides file in the
+  church's own Google account, whose sharing the church decides. Never a note, who leads, or an item for the team; a name only if someone typed it into an item's title. The robot's public log holds counts only.
 
 ## Group email (Dec 2026; `js/mailout.js`, `js/store.js` "email to a group", `robot/mail-out.js`, `firestore.rules` mailOut, mailRoll and consents)
 Email from the church to a group of its people. (The records and rules are in place; nothing is sent until the page **Email a group** is built.)

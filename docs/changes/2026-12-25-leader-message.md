@@ -1,0 +1,2 @@
+- ✅ **Signing out or choosing another person cancels a redraw that was still waiting** (25 Dec 2026, branch and thread `leader-message`, Opus 5.6, effort high): when the app stops following the database
+  (`stop()` in `js/store.js`), the short wait before a page is drawn again (`remoteTimer`) is cancelled too, so no page is drawn from lists that were just emptied (found by `steady-tests-2`). Nothing shows. No rules or access change.

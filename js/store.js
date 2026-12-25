@@ -5283,7 +5283,7 @@ var Store = (function () {
       });
     }
     function forget(coll) { Object.keys(local).forEach(function (k) { if (k.split('/')[0] === coll) delete local[k]; }); }
-    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; sureEnd(); unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; mailForget(); }
+    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; sureEnd(); unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; clearTimeout(remoteTimer); mailForget(); }
     function remoteChanged() {
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);

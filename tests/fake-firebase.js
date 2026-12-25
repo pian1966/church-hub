@@ -1494,6 +1494,13 @@
         return op !== 'delete' && librarian(c) && /^p[0-9]{4}$/.test(id) && onlyKeys(a, ['v', 'b', 'off', '_at']) && a.v === 1
           && isMap(a.b) && Object.keys(a.b).length <= 250 && (a.off === undefined || typeof a.off === 'boolean') && !!a._at && a._at.__serverTs === true;
       } },
+    // The songs on a few pages (firestore.rules songs): everyone signed in and the robot read; Administrators, Pastors, Roster coordinators and
+    // the service planners keep them; nobody deletes a page
+    songs: { read: function (c) { return is(c, ANY) || c.robot; },
+      write: function (c, op, id, b, a) {
+        return op !== 'delete' && (is(c, ['admin', 'pastor', 'rosters']) || (is(c, ANY) && meIn(c, ((docs['settings/church'] || {}).keepers || {}).order)))
+          && /^p[0-9]{4}$/.test(id) && onlyKeys(a, ['v', 's', '_at']) && isMap(a.s) && Object.keys(a.s).length <= 60 && !!a._at && a._at.__serverTs === true;
+      } },
     libraryPolicy: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (librarian(c) || keeper(c)) && (op === 'delete' || (id === 'policy' && onlyKeys(a, ['text', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },
     // The Library's reviews and scores (firestore.rules bookReviews, libraryStats): who may post, change, hide, show, delete and read a

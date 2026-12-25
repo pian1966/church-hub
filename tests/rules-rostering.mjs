@@ -360,6 +360,24 @@ export default async function (x) {
     await seed({ 'settings/church': church }); await cannot(mate.doc('services/rpl').update(plan));   // taken off the list again
   });
 
+  await t('songs: everyone signed in and the robot read them; Administrators, Pastors, Roster coordinators and service planners keep them, a page as it should be', async () => {
+    const stranger = user('stranger@example.com');
+    await seed({ 'settings/church': Object.assign({}, church, { keepers: { board: ['p51'], order: ['p54', 'p57'] } }), 'roles/songbot@example.com': { role: 'robot', uid: 'uid-songbot@example.com' } });
+    const robot = user('songbot@example.com'), page = (o) => Object.assign({ v: 1, s: { sg1: { t: 'Amazing Grace', pd: true, keys: { p51: 'G' } } }, _at: x.at() }, o), many = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['sg' + i, { t: 'Song ' + i }]));
+    await can(pastor.doc('songs/p0001').set(page())); await can(admin.doc('songs/p0002').set(page())); await can(rosters.doc('songs/p0003').set(page())); await can(mate.doc('songs/p0004').set(page()));   // mate: a planner
+    await can(home.doc('songs/p0004').update({ s: many(2), _at: x.at() }));                            // the third person on a shared sign-in is a planner
+    for (const db of [vol, kids, visitor, lead2, stranger, robot]) { await cannot(db.doc('songs/p0005').set(page())); await cannot(db.doc('songs/p0001').update({ s: {}, _at: x.at() })); }
+    for (const db of [vol, kids, visitor, lead2, mate, pastor, robot]) { await can(db.collection('songs').get()); await can(db.doc('songs/p0001').get()); }
+    await cannot(stranger.collection('songs').get()); await cannot(stranger.doc('songs/p0001').get());
+    for (const id of ['x', 'p1', 'p00001', 'P0001', 'p000a', 'xp0001']) await cannot(mate.doc('songs/' + id).set(page()));   // a page's name
+    await cannot(mate.doc('songs/p0001').set(page({ by: 'p54' }))); await cannot(mate.doc('songs/p0001').update({ note: 'x', _at: x.at() }));   // a fourth field
+    await can(mate.doc('songs/p0001').set(page({ s: many(60) }))); await cannot(mate.doc('songs/p0001').set(page({ s: many(61) })));
+    for (const s of ['text', ['a'], 7]) await cannot(mate.doc('songs/p0001').set(page({ s })));       // not songs by their id
+    const untimed = page(); delete untimed._at; await cannot(mate.doc('songs/p0001').set(untimed)); await cannot(mate.doc('songs/p0001').set(page({ _at: new Date(0) }))); await cannot(mate.doc('songs/p0001').update({ s: {} }));   // always the server's own time
+    for (const db of [admin, pastor, rosters, mate]) await cannot(db.doc('songs/p0001').delete());    // a page is never deleted, only emptied
+    await seed({ 'settings/church': church }); await cannot(mate.doc('songs/p0001').set(page())); await can(mate.doc('songs/p0001').get());   // taken off the list again
+  });
+
   await t('service plan: “I’ve practised it” – a reader ticks their own scheduled position, nobody else’s', async () => {
     const pr = (o) => turn(Object.assign({ state: 'published', status: 'accepted' }, o));
     await seed({ 'assignments/rpr1': pr(), 'assignments/rpr2': pr({ status: 'pending' }), 'assignments/rpr3': pr({ state: 'draft' }) });

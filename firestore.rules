@@ -1930,6 +1930,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------- Service plan: the songs on a few pages (js/songs.js, about 40 to a page: { v, s: { song id: song }, _at }) ----------
+    // Read by everyone signed in (the screens show them to the planners and the people who serve in music) and by the slides robot. Kept by
+    // Administrators, Pastors, Roster coordinators and the service planners (js/access.js order.songs). A page is never deleted.
+    match /songs/{page} {
+      allow read: if anyone() || robot();
+      allow create, update: if (isRole(['admin', 'pastor', 'rosters']) || anyone() && meIn(churchSettings().get('keepers', {}).get('order', [])))
+        && page.matches('^p[0-9]{4}$') && onlyKeys(['v', 's', '_at']) && nd().s is map && nd().s.size() <= 60 && nd()._at == request.time;
+    }
+
     // ---------- the Library: reviews (stars with a comment) and the scores (docs/architecture/handover/library-ratings-design.md) ----------
     // A review: bookReviews/{personId}~{bookId}, one per person per item, posted under the writer's own full name by an adult on the
     // active list. Everyone signed in reads the ones that are not hidden (attendees only where the church lets them see names); the

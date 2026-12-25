@@ -150,6 +150,8 @@ var I18n = (function () {
     /** A language chosen from MORE has arrived (to redraw the screen). */ onLoad: function (fn) { onLoad.push(fn); },
     /** Drafted by Claude (AI) and not yet checked by fluent speakers (all of MORE). */ isDraft: function (code) { return !!more(code || lang); },
     mon: function () { return DATES[lang].mon; }, dow: function () { return DATES[lang].dow; },
+    /** A month (0–11) for a narrow column of twelve: one line, or two for a name written in full (June in Sesotho: Phup / jane). */
+    monLines: function (i) { var m = DATES[lang].mon[i]; return m.length > 5 ? [m.slice(0, Math.ceil(m.length / 2)), m.slice(Math.ceil(m.length / 2))] : [m]; },
     /** Every English text in the app (the first column above). */ english: function () { return ROWS.map(function (r) { return r[0]; }); },
     /** A language's name as people know it ('zu' → isiZulu; MORE also gives the English name). */
     name: function (code) { var l = LANGS.filter(function (x) { return x[0] === code; })[0] || more(code); return l ? l[1] : code; },

@@ -210,9 +210,10 @@
     function slice(n, colour) { return n ? '<span style="display:block;height:' + Math.max(3, n / max * 160) + 'px;background:' + colour + '"></span>' : ''; }
     var cols = months.map(function (x, i) {
       var words = T('{month}: {n} lent, {out} still out, {lost} lost', { month: monthName(x.month), n: lentIn(x), out: x.out.length, lost: x.lost.length });
+      var name = I18n.monLines(+x.month.slice(5) - 1).map(esc), year = i === 0 || x.month.slice(5) === '01' ? x.month.slice(0, 4) : '';
       return '<button type="button" class="lib-month" data-act="library:month" data-k="' + x.month + '" aria-pressed="false" aria-label="' + esc(words) + '" title="' + esc(words) + '">' +
         '<span class="lib-bar"><small>' + lentIn(x) + '</small><span class="lib-stack">' + slice(x.returned, 'var(--line-strong)') + slice(x.lost.length, LOST_COLOUR) + slice(x.out.length, OUT_COLOUR) + '</span></span>' +
-        '<small class="muted lib-mname">' + esc(I18n.mon()[+x.month.slice(5) - 1]) + '<br>' + (i === 0 || x.month.slice(5) === '01' ? x.month.slice(0, 4) : '&nbsp;') + '</small>' +
+        '<small class="muted lib-mname">' + name.concat(year || (name[1] ? [] : '&nbsp;')).join('<br>') + '</small>' +
         '<small style="color:var(--ink)">' + (x.out.length || '–') + '</small><small style="color:var(--ink)">' + (x.lost.length || '–') + '</small></button>';
     }).join('');
     function key(colour, label) { return '<span><i style="background:' + colour + '"></i>' + T(label) + '</span>'; }

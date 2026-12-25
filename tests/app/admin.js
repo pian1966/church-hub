@@ -187,6 +187,7 @@ module.exports = async function (ctx) {
   // The order of departments, and joining a second music department to the first
   let order = await s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
   check(order.indexOf('Welcome') === 0 && order.indexOf('Hospitality') < order.indexOf('Music') && order.indexOf('Creche') < order.indexOf('Children') && order.indexOf('Teens') < order.indexOf('Technical'), 'departments follow a service: Welcome, Service Leading, Extra Slot, Hospitality, Music, Creche, Children, Teens, Technical – ' + order.join(', '));
+  await s.atRest();   // a page drawn afresh between the focus and the key would lose the key
   await s.page.focus('.drag-grip[data-id="tech"]'); await s.page.keyboard.press('ArrowUp'); await s.settle(); docs = await s.docsNow();
   order = await s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
   check(order.indexOf('Technical') < order.indexOf('Teens') && typeof docs['teams/tech'].order === 'number', 'the ↑ key on its handle moves Technical above Teens, and the order is saved');

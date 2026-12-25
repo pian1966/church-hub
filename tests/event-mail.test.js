@@ -44,7 +44,7 @@ const srv = http.createServer((req, res) => {
     send(404, {});
   });
 });
-const mailFile = path.join(os.tmpdir(), 'event-mail-' + Date.now() + '.jsonl'), cfgPath = path.join(os.tmpdir(), 'event-mail-config.js');
+const mailFile = path.join(os.tmpdir(), 'event-mail-' + process.pid + '.jsonl'), cfgPath = path.join(os.tmpdir(), 'event-mail-config-' + process.pid + '.js');
 function run(now, extraEnv) {
   try { fs.unlinkSync(mailFile); } catch (e) {}
   return new Promise(resolve => execFile(process.execPath, [path.join(__dirname, '..', 'robot', 'event-mail.js')], {

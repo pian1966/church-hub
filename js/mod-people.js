@@ -97,7 +97,7 @@
      *  dates of death that were typed in front of a name in Elvanto ("2024-08-22-Mike") moved to the date they died,
      *  and (from before version 2) children linked to their household's adults, to confirm. */
     upgrade: function () {
-      P.emptyBin();   // people in the Bin for more than 30 days are deleted
+      P.emptyBin();   // people in the Bin for more than 30 days are deleted, once the database itself has answered (js/people/bin.js)
       var st = S.settings(), v = st ? st.dataVersion || 1 : 5; if (v >= 5) return;
       var say = [], linked = 0;
       if (v < 4) {

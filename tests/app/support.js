@@ -185,10 +185,11 @@ module.exports = async function (ctx) {
   check(await q(1).locator('[data-v="part"]').getAttribute('aria-pressed') === 'true', 'the choices work from the keyboard');
   await pick(1, 'still');
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll('.sp-choice')].every(e => e.getBoundingClientRect().right <= window.innerWidth && e.scrollWidth <= e.clientWidth + 1)), 'it fits a phone at 390px');
-  await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen'); await s.settle();
+  await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen-panel'); await s.settle();
   const hist = (await s.docsNow())['settings/prayerCards'].cards;
   check(JSON.stringify(hist['2027-03-05'].review.points.map(p => [p.state, p.thanks])) === '[["yes","It rained all week"],["still",""]]' && hist['2027-01-10'].review.points[0].state === '', 'Done saves what was chosen, and the blank one as blank');
-  check(/Thanks be to God/.test(await s.page.textContent('.sp-amen')), 'something answered: the thank-you gives thanks');
+  check(/Thanks be to God/.test(await s.page.textContent('.sp-amen-panel')), 'something answered: the thank-you gives thanks');
+  check(await s.page.evaluate(() => window.innerWidth === 390 && document.documentElement.scrollWidth <= 390 && [...document.querySelectorAll('.sp-amen-panel, .sp-amen-panel *')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= 390; })), '… the thank-you fits a phone, with nothing to scroll sideways');
   check(!(await s.page.locator('.sp-review').count()) && !/Answers to prayer/.test(await home()) && !(await notes()), 'the Home card and the note are gone');
   await s.go('support/card'); await s.settle(); await s.page.click('#sp-past > summary'); await s.settle(); await s.page.waitForSelector('.sp-old');
   const first = await s.page.textContent('.sp-old >> nth=0');
@@ -196,8 +197,8 @@ module.exports = async function (ctx) {
   // Back again in the same round: the answers are there to change; with nothing answered the thank-you is just as kind
   await s.go('support/answers'); await s.page.waitForSelector('.sp-q');
   check(await q(0).locator('textarea').inputValue() === 'It rained all week', 'opened again, the answers are there');
-  await pick(0, 'still'); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen'); await s.settle();
-  check(/Thank you for praying/.test(await s.page.textContent('.sp-amen')) && (await s.docsNow())['settings/prayerCards'].cards['2027-03-05'].review.points[0].thanks === '', 'nothing answered: a kind thank-you, and the old thank-you line goes');
+  await pick(0, 'still'); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen-panel'); await s.settle();
+  check(/Thank you for praying/.test(await s.page.textContent('.sp-amen-panel')) && (await s.docsNow())['settings/prayerCards'].cards['2027-03-05'].review.points[0].thanks === '', 'nothing answered: a kind thank-you, and the old thank-you line goes');
   await s.page.click('[data-act="support:ansagain"]');
   check(await q(0).locator('[data-v="still"]').getAttribute('aria-pressed') === 'true', 'Change an answer goes back to them');
   await finish(s);
@@ -902,6 +903,178 @@ module.exports = async function (ctx) {
   check((await officeCalls()).filter(c => /^get turns/.test(c)).length === 1 && docs3['settings/church'].thanksAt === T2 && docs3['settings/circle'].tOn === wk.day, 'an up-to-date Administrator’s app the same day still fetches the answers'); await finish(s);
   await open(docs3, officeO); r = await call('circleFetch');
   check(r.ok.state === 'done-today' && !(await officeCalls()).some(c => /turns/.test(c)), '… once'); await finish(s);
+  // Two things the Architect's third read asked for (its Low 2 and Low 3)
+  {
+    const family = JSON.parse(J(unticked)), role = family['roles/' + LINDA];
+    Object.assign(role, { also: ['p14'], people: { [role.personId]: { name: 'Linda', role: 'admin' }, p14: { name: 'Tim', role: 'member' } }, roles: ['admin', 'member'] });
+    s = await session(LINDA, family); await s.page.evaluate(id => Store.live.choose(id), role.personId); await s.page.waitForSelector('.app'); await bothOn(); await putOffice(officeA);
+    await call('cardReview'); await s.page.waitForFunction(t => !window.__fake.office.docs[t], T(D2, 0)); await s.settle();
+    await s.page.evaluate(() => Store.live.choose('p14')); await s.page.waitForSelector('.app'); await s.page.waitForFunction(() => Hub.user() && Hub.user().id === 'p14'); await s.settle();
+    check((await call('thanksLook')).ok === false, 'a look put something right, then another person chose their name on a shared sign-in: they are told nothing of it'); await finish(s);
+  }
+  const onlyMark = JSON.parse(J(carryA)); delete onlyMark['settings/prayerCards'].cards[D2].review.points[1].sent;
+  await open(onlyMark, officeA); await call('cardReview');
+  check((await call('thanksLook')).ok === true && !!(await points(D2))[1].sent && !(await sets()).length, 'a look that only marks an answer as sent says so too: true'); await finish(s);
+
+  /* ---------- the screens (step prayer-cards-thanks-screens) ---------- */
+  console.log('Answers to prayer, shared: the screens:');
+  const main = () => s.page.evaluate(() => document.querySelector('main').textContent);
+  const has = re => s.page.waitForFunction(src => new RegExp(src).test(document.querySelector('main').textContent), re.source, { timeout: 8000 }).then(() => true, () => false);
+  const tick = (day, i) => '[data-share="' + day + '|' + i + '"]';
+  const choose = (day, i, v) => s.page.click('[data-act="support:answer"][data-k="' + day + '|' + i + '"][data-v="' + v + '"]');
+  const line = (day, i) => 'textarea[data-k="' + day + '|' + i + '"]';
+  const qa = (day, i) => s.page.locator('.sp-q').filter({ has: s.page.locator(line(day, i)) });
+  const narrow = async what => { await s.page.setViewportSize({ width: 390, height: 844 }); check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390), what + ' fits a phone (390px)'); await s.page.setViewportSize({ width: 1280, height: 800 }); };
+  const gotoAnswers = async () => { await s.go('support/answers'); await s.page.waitForSelector('.sp-qs'); await s.settle(); };
+  const mondayNow = C.weekKey(back(0)), thanksAt = 'aaaaaaaaaaaa';
+  const got = (n, x) => Object.assign({ id: ('0'.repeat(11) + n).slice(-12), discreet: false, title: 'Hope Church', place: 'Nairobi, Kenya', region: 'East Africa', point: 'Rain ' + n, state: 'yes', thanks: 'It rained', week: plus(mondayNow, -91), from: mondayNow }, x);
+  const received = (d, items) => { d['settings/circleThanks'] = { items, tsig: thanksAt, madeAt: back(0) }; d['settings/church'] = Object.assign({}, d['settings/church'], { thanksAt }); return d; };
+  const three = [got(1), got(2, { discreet: true, title: '', place: '', region: 'East Asia', state: 'part' }), got(3), got(4, { from: plus(mondayNow, -14) })];
+
+  // Switched off (as merged): the screens are as they were, although everything is there to be shown
+  s = await session(LINDA, received(JSON.parse(J(carryA)), three)); await s.page.evaluate(() => { Coffee.CIRCLE_LIVE = true; }); await putOffice(officeA);
+  await gotoAnswers();
+  check(!(await s.page.$('.sp-share, .sp-stand, #sp-send, [data-share]')) && !/churches that prayed/.test(await main()), 'screens, sharing off: no tick, no panel, nothing about where an answer stands');
+  await s.go('home'); await s.settle();
+  check(!(await s.page.$('.sp-answered')) && !/Answered prayer/.test(await main()), '… nothing on Home');
+  await s.go('support/pray'); await s.settle(); check(!(await s.page.$('.sp-answered')), '… nothing on Churches to pray for');
+  await s.go('support/card'); await s.page.click('#sp-past summary'); await s.page.waitForSelector('.sp-old'); await s.settle();
+  check(!(await s.page.$('.sp-past-share')), '… nothing beside the past cards');
+  check(!(await officeCalls()).some(c => /thanks/.test(c)) && !(await s.page.evaluate(() => Object.keys(Object.assign({}, window.__fake.serverGets, window.__fake.gets)).includes('settings/circleThanks'))), '… and no answer is read, at the office or from the church’s copy');
+  await finish(s);
+
+  // The tick, the preview, Send
+  await open(church(), office0(), null); await gotoAnswers();
+  check(!(await s.page.$('[data-share]:checked')) && !(await s.page.isVisible(tick(D2, 0))), 'screens: nothing is ticked, and no tick before an answer is chosen');
+  await choose(D2, 0, 'yes');
+  check(await s.page.isVisible(tick(D2, 0)) && !(await s.page.isChecked(tick(D2, 0))) && !/This is exactly what those churches will see/.test(await main()), 'Answered: the tick is offered, not set');
+  await choose(D3, 0, 'yes');
+  check(/This request was never sent to other churches\./.test(await qa(D3, 0).textContent()) && !(await s.page.$(tick(D3, 0))), 'a request never sent: one line that says why, and no tick');
+  await choose(D3, 0, 'yes');
+  await s.page.fill(line(D2, 0), 'The roof is on!'); await s.page.check(tick(D2, 0));
+  let shown = await qa(D2, 0).locator('.sp-shared-as').textContent();
+  check(/This is exactly what those churches will see/.test(shown) && /Christ Church Howick gives thanks/.test(shown) && /a new {1,2}Roof/i.test(shown) && /Answered.*The roof is on!/.test(shown) && /reads it before it goes out\. Don’t name anyone/.test(shown) && !/stays hidden/.test(shown), 'ticked: at once what those churches will see, and who reads it');
+  await s.page.fill(line(D2, 0), 'Phone 082 555 0123');
+  check(await s.page.isDisabled(tick(D2, 0)) && !(await s.page.isChecked(tick(D2, 0))) && /An answer with a phone number in it can’t be shared\./.test(await qa(D2, 0).textContent()) && await s.page.evaluate(k => document.activeElement.dataset.k === k, D2 + '|0'), 'a phone number in the line: it can’t be ticked, said beside the box, and the typing goes on');
+  await s.page.fill(line(D2, 0), 'The roof is on!');
+  check(await s.page.isChecked(tick(D2, 0)), '… taken out again: their tick is back');
+  await narrow('the answers page, with the preview,');
+  await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-send'); await s.settle();
+  await narrow('after Done, with the Send panel,');
+  check(/1 answer is ready to share/.test(await main()) && !!(await s.page.$('.sp-send [data-act="support:thanksin"].primary')) && await s.page.locator('main .btn.primary').count() === 1 && !(await officeDocs())[T(D2, 0)], 'Done: the tick is kept, “1 answer is ready to share”, sign in first; nothing has left the church');
+  await s.page.evaluate(m => { window.__fake.office.nextUser = { email: m, provider: 'google.com' }; }, LINDA);
+  await s.page.click('[data-act="support:thanksin"]'); await s.page.waitForSelector('[data-act="support:thankssend"]');
+  await s.page.click('[data-act="support:thankssend"]');
+  check(await has(/Waiting to be checked/) && !!(await officeDocs())[T(D2, 0)] && !(await s.page.$('.sp-send [data-act="support:thankssend"]')), 'Send to the prayer circle: the office has it, and it says waiting to be checked');
+  const sentA = await s.docsNow(), sentOfficeA = await officeDocs();
+  await finish(s);
+
+  // At most three
+  await open(church(d => { const h = d['settings/prayerCards']; h.sent.v = D3; h.sent.vs = [D1, D2, D3]; }), office0(), null); await gotoAnswers();
+  for (const [day, i] of [[D3, 0], [D3, 1], [D2, 1]]) { await choose(day, i, 'yes'); await s.page.check(tick(day, i)); }
+  await choose(D1, 1, 'yes');
+  check(await s.page.isDisabled(tick(D1, 1)) && /You can share three answers each time\./.test(await qa(D1, 1).textContent()), 'a fourth can’t be ticked, and why');
+  await s.page.uncheck(tick(D3, 0));
+  check(!(await s.page.isDisabled(tick(D1, 1))), '… one unticked: the fourth is offered'); await finish(s);
+
+  // Where each one stands
+  const stands = async (change, o, expect, what) => {
+    await open(sentA, Object.assign({}, sentOfficeA), LINDA); await s.page.evaluate(([t, x]) => { if (x) Object.assign(window.__fake.office.docs[t], x); else delete window.__fake.office.docs[t]; }, [T(D2, 0), change]);
+    await gotoAnswers(); check(await has(expect), what); if (o) await o(); await finish(s);
+  };
+  await stands({ wait: false, ok: true }, null, /Checked – goes out on Monday/, 'checked: goes out on Monday');
+  await stands({ wait: false, ok: true, went: '2027-06-07', n: 14 }, null, /Shared with 14 churches on Mon 7 Jun 2027/, 'gone out: with how many churches, and when');
+  await stands({ wait: false, ok: true, went: '2027-06-07', n: 1 }, null, /Shared with 1 church on /, '… one church');
+  await stands({ wait: false, ok: true, went: '2027-06-07', n: 0 }, null, /No church had been given this request, so there was nobody to tell/, 'nobody had been given the request');
+  await stands(null, null, /Not in the prayer circle any more/, 'gone from the office without going out');
+  await stands({ wait: false, ok: false, why: 'Please leave out the street.' }, async () => {
+    await s.page.click('[data-act="support:thanksedit"]');
+    check(await s.page.evaluate(k => document.activeElement.dataset.k === k, D2 + '|0'), '… “Change this answer” goes to its line');
+    await s.page.fill(line(D2, 0), 'The roof is on, praise God!'); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('[data-act="support:thankssend"]');
+    await s.page.click('[data-act="support:thankssend"]');
+    check(await has(/Waiting to be checked/) && (await officeDocs())[T(D2, 0)].thanks === 'The roof is on, praise God!', '… changed and sent again: it waits again');
+  }, /Sent back: Please leave out the street\./, 'sent back: the reason');
+
+  // Untick and Done takes it back
+  await open(sentA, Object.assign({}, sentOfficeA), LINDA); await gotoAnswers(); await has(/Waiting to be checked/);
+  await s.page.uncheck(tick(D2, 0)); await s.page.click('[data-act="support:ansdone"]');
+  check(await s.page.waitForFunction(t => !window.__fake.office.docs[t], T(D2, 0), { timeout: 8000 }).then(() => true, () => false) && !(await s.page.$('[data-act="support:thankssend"]')), 'unticked and Done, on the church’s account: gone from the office, with no Send');
+  await finish(s);
+  // … by somebody else: told whom to ask
+  const thandiDocs = d => { const c = JSON.parse(J(d)); c['settings/church'].pastorCan = ['settings']; c['roles/' + THANDI].can = ['settings']; return c; };
+  await open(thandiDocs(sentA), Object.assign({}, sentOfficeA), null, THANDI); await gotoAnswers();
+  await s.page.uncheck(tick(D2, 0)); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-amen-panel'); await s.settle();
+  check(await has(/Ask Linda [A-Za-z ]+ to open Answers to prayer: it is taken back when they do\./) && !!(await officeDocs())[T(D2, 0)], 'unticked by somebody else: “Ask {name} …: it is taken back when they do”');
+  await s.page.click('[data-act="support:ansagain"]'); await choose(D1, 1, 'yes'); await s.page.check(tick(D1, 1)); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-send');
+  check(await has(/Ask Linda [A-Za-z ]+ to open Answers to prayer and tap Send/) && !(await s.page.$('[data-act="support:thankssend"]')), '… and after a tick of their own: “Ask {name} to open Answers to prayer and tap Send”');
+  await finish(s);
+  // Another account; the Android app
+  await open(church(), office0(), 'someone.else@example.com'); await gotoAnswers(); await choose(D2, 0, 'yes'); await s.page.check(tick(D2, 0)); await s.page.click('[data-act="support:ansdone"]');
+  await s.page.click('[data-act="support:thankssend"]');
+  check(await has(/registered with Church & Trellis’s office by another Google account/) && !(await s.page.$('[data-act="support:thankssend"]')) && !(await officeDocs())[T(D2, 0)], 'another Google account: told so, and nothing is sent');
+  await finish(s);
+  s = await session(LINDA, church(), { app: {} }); await bothOn(); await putOffice(office0(), null); await gotoAnswers(); await choose(D2, 0, 'yes'); await s.page.check(tick(D2, 0)); await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-send');
+  check(/Send it from a browser/.test(await main()) && !(await s.page.$('[data-act="support:thankssend"], [data-act="support:thanksin"]')), 'in the Android app: send it from a browser');
+  await finish(s);
+  // A hidden church
+  await open(church((d, st) => { st.prayerCard.discreet = true; const h = d['settings/prayerCards']; [D2, D3].forEach(x => { h.cards[x].discreet = true; }); }), office0(), null); await gotoAnswers();
+  await choose(D2, 0, 'yes'); await choose(D2, 1, 'yes');
+  check(/went out with your church’s name/.test(await qa(D2, 0).textContent()), 'a hidden church: not a request that went out with its name');
+  await s.page.check(tick(D2, 1)); shown = await qa(D2, 1).locator('.sp-shared-as').textContent();
+  check(/A church in Southern Africa gives thanks/.test(shown) && !/Howick/.test(shown) && /Your church stays hidden: no name, no town/.test(shown), '… the preview has no name and no town, and says to take care');
+  await s.page.fill(line(D2, 1), 'Rain at last in Howick');
+  check(await s.page.isDisabled(tick(D2, 1)) && /your church’s name or town/.test(await qa(D2, 1).textContent()), '… and a line with its town can’t be shared');
+  await finish(s);
+
+  // Our past prayer cards
+  const out = JSON.parse(J(sentA)); Object.assign(out['settings/prayerCards'].cards[D2].review.points[0].sent, { went: mondayNow, n: 14 });
+  await open(out, Object.assign({}, sentOfficeA), LINDA); await s.go('support/card'); await s.page.click('#sp-past summary'); await s.page.waitForSelector('.sp-past-share'); await s.settle();
+  check(/Shared with 14 churches/.test(await s.page.textContent('.sp-past-share')), 'a past card: “Shared with 14 churches” beside the answer');
+  await s.page.click('[data-act="support:thanksback"]'); check(!!(await officeDocs())[T(D2, 0)], '… Take it back asks once more');
+  await s.page.click('[data-act="support:thanksback"]');
+  check(await s.page.waitForFunction(t => !window.__fake.office.docs[t], T(D2, 0), { timeout: 8000 }).then(() => true, () => false) && await s.page.waitForFunction(() => !document.querySelector('[data-act="support:thanksback"]'), null, { timeout: 8000 }).then(() => true, () => false), '… and then it is gone from the office');
+  await finish(s);
+
+  // What a church receives: a member's Home, an Administrator's Home, Churches to pray for
+  await open(received(church(), three), {}, null, 'grace.ndlovu@example.com'); await s.go('help'); await s.go('home');
+  check(await has(/Answered prayer/) && await s.page.locator('.sp-answered .sp-answer').count() === 2, 'a member’s Home: two of this week’s answers');
+  const home1 = await s.page.textContent('.sp-answered');
+  check(/Hope Church gives thanks.*You prayed for them in [A-Z][a-z]+.*Rain 1.*Answered.*It rained/.test(home1) && /A church in East Asia gives thanks/.test(home1) && /Partly answered/.test(home1), '… who gives thanks, when they prayed, the request and the answer');
+  check(!(await s.page.$('.sp-answered a[href="#/support/pray"]')), '… a member can’t open Churches to pray for, so no link there');
+  await s.page.click('[data-act="support:thanksall"]');
+  check(await s.page.locator('.sp-answered .sp-answer').count() === 3 && !(await officeCalls()).length, '… the other one is shown on Home instead, and the office is never called');
+  await narrow('Home with the answers');
+  await finish(s);
+  await open(received(church(), three), {}, null); await s.go('help'); await s.go('home'); await has(/Answered prayer/);
+  check(!!(await s.page.$('.sp-answered a[href="#/support/pray"]')), 'an Administrator’s Home: “See all”');
+  await s.go('support/pray'); await s.page.waitForSelector('.sp-answered');
+  check(await s.page.locator('.sp-answered .sp-answer').count() === 4, 'Churches to pray for: all of the last four weeks');
+  await narrow('Churches to pray for with the answers');
+  await s.page.evaluate(() => Store.setSettings({ support: { plan: 'month', cardsOff: true } })); await s.settle(); await s.go('home');
+  check(!(await s.page.$('.sp-answered')), 'the weekly card turned off: nothing on Home'); await finish(s);
+  await open(church(), {}, null); await s.go('support/pray'); await s.settle();
+  check(!(await s.page.$('.sp-answered')), 'no answers: no empty section'); await finish(s);
+  {
+    const context = await ctx.browser.newContext({ serviceWorkers: 'block' }), page = await context.newPage(), errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    await page.route(u => !u.href.startsWith('http://127.0.0.1'), x => x.abort());
+    await page.goto(ctx.BASE + '?demo'); await page.selectOption('#si-any', 'p01'); await page.click('[data-act="hub:signinany"]'); await page.waitForSelector('.app');
+    check(!(await page.$('.sp-answered')), 'the demo, sharing off: no answers on Home');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => { location.hash = '#/support/pray'; }); await page.click('[data-act="support:prayed"]'); await page.waitForSelector('p.sp-amen');
+    check(await page.$eval('p.sp-amen', e => { const c = getComputedStyle(e), ok = document.createElement('i'); ok.style.color = 'var(--ok)'; e.after(ok); const green = getComputedStyle(ok).color; ok.remove();
+      return c.color === green && c.paddingTop === '0px' && c.paddingLeft === '0px' && c.borderTopWidth === '0px' && c.backgroundImage === 'none' && document.documentElement.scrollWidth <= 390; }),
+      '“Amen – thank you for praying” is a small green line with no box around it');
+    await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForFunction(() => !document.querySelector('.sp-pray-grid'));   // away again, so that the next line opens the page afresh
+    await page.evaluate(() => { Coffee.CIRCLE_LIVE = true; Coffee.THANKS_LIVE = true; location.hash = '#/support/pray'; }); await page.waitForSelector('.sp-answered');
+    const two = await page.textContent('.sp-answered');
+    check(await page.locator('.sp-answered .sp-answer').count() === 2 && /Hope Chapel gives thanks/.test(two) && /A church in East Asia gives thanks/.test(two), 'the demo, switched on: two made-up answers, one from a hidden church');
+    await page.evaluate(() => { location.hash = '#/support/answers'; }); await page.waitForSelector('.sp-qs');
+    await page.click('[data-act="support:answer"][data-v="yes"]'); await page.check('[data-share]'); await page.click('[data-act="support:ansdone"]');
+    await page.click('[data-act="support:thankssend"]');
+    check(await page.waitForFunction(() => /This is the demo: nothing is sent\./.test(document.querySelector('#toast').textContent)).then(() => true, () => false) && !errs.length, '… an answer can be ticked, and Send says that nothing is sent' + errs.join(' '));
+    await context.close();
+  }
   }
 
   // The demo: the history is kept apart from the church's settings there too (js/store.js careLocal – the check near line 4666)
@@ -1140,11 +1313,12 @@ module.exports = async function (ctx) {
         'cards/aaa-church': card('First Church'), 'cards/bbb-church': card('Second Church', { photo: 'data:image/gif;base64,AAAA' }),
         'cards/new-church-cd34': card('New Church', { photo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }) };
       const snap = p => ({ id: p.split('/')[1], exists: p in D, data: () => JSON.parse(JSON.stringify(D[p])) });
-      const ref = p => ({ path: p, get: () => Promise.resolve(snap(p)) });
+      window.__deleted = [];
+      const ref = p => ({ path: p, get: () => Promise.resolve(snap(p)), delete: () => { delete D[p]; return Promise.resolve(); } });
       const query = (name, only) => ({ get: () => Promise.resolve({ forEach: f => Object.keys(D).filter(p => p.startsWith(name + '/') && (!only || D[p][only[0]] === only[1])).forEach(p => f(snap(p))) }),
         orderBy: (k, way) => ({ limit: n => ({ get: () => { window.__asked.push([name, k, way, n].join(' ')); return Promise.resolve({ forEach: f => Object.keys(D).filter(p => p.startsWith(name + '/')).sort((a, b) => D[b][k] - D[a][k]).slice(0, n).forEach(p => f(snap(p))) }); } }) }) });
       window.__asked = []; window.__names = [];
-      const write = { set: (r, d) => { D[r.path] = d; }, update: (r, d) => { Object.assign(D[r.path], d); }, delete: r => { delete D[r.path]; } };
+      const write = { set: (r, d) => { D[r.path] = d; }, update: (r, d) => { Object.assign(D[r.path], d); }, delete: r => { window.__deleted.push(r.path); delete D[r.path]; } };
       const db = { doc: ref, collection: n => Object.assign(query(n), { doc: id => ref(n + '/' + id), where: (f, op, v) => query(n, [f, v]) }),
         runTransaction: fn => Promise.resolve(fn(Object.assign({ get: r => r.get() }, write))), batch: () => Object.assign({ commit: () => Promise.resolve() }, write) };
       const auth = { onAuthStateChanged: cb => setTimeout(() => cb({ email: 'andy@example.com' }), 0), signOut: () => {} };
@@ -1212,6 +1386,64 @@ module.exports = async function (ctx) {
     check(await page.evaluate(() => !window.__D['approved/aaa-church'] && !window.__D['cardChecks/aaa-church']), 'Remove takes all three records, after a second click');
     await page.setViewportSize({ width: 390, height: 844 });
     check(await page.evaluate(() => document.documentElement.scrollWidth <= 390) && errs.length === 0, 'the owner’s page fits a phone, with no errors' + errs.join(' '));
+    /* Answers to check (step prayer-cards-thanks-screens) */
+    await page.setViewportSize({ width: 1280, height: 800 });
+    check(/No answers to check\./.test(await page.textContent('#thanks-list')), 'Answers to check: none waiting, and it says so');
+    const ans = (pid, x) => Object.assign({ pid, v: '2026-12-21', i: 0, state: 'yes', point: '<b>Rain</b>', thanks: '<i>It rained</i>', on: '2026-12-21', wait: true, sentAt: 500 }, x);
+    const first = 'thanks/aaa-church_2026-12-21_0', hid = 'thanks/hid-church_2026-11-02_1';
+    const extra = {
+      'churches/hid-church': { name: 'Lamp Church', country: 'China', ownerEmail: 'h@example.com', contactEmail: 'h@example.com', createdAt: 3, verified: true },
+      'approved/aaa-church': { cid: 'c'.repeat(16), v: '2026-12-21', card: { discreet: false, points: ['<b>Rain</b>'] } },
+      'cards/hid-church': { card: { discreet: true, region: 'East Asia', points: ['Courage'] }, v: '2026-12-21', wait: false, sentAt: 1 },
+      [first]: ans('aaa-church'),
+      [hid]: ans('hid-church', { v: '2026-11-02', i: 1, state: 'part', point: 'Courage', thanks: 'Lamp Church says: write to a@example.com' })
+    };
+    await page.addInitScript(() => { const x = sessionStorage.getItem('__extra'); if (x) Object.assign(window.__D, JSON.parse(x)); });
+    await page.evaluate(x => sessionStorage.setItem('__extra', x), JSON.stringify(extra));
+    const again = async () => { await page.reload(); await page.waitForSelector('#thanks-list .card'); };
+    await again();
+    const answer = name => page.locator('#thanks-list .card').filter({ hasText: name });
+    const one = await answer('First Church').textContent(), two = await answer('Lamp Church').first().textContent();
+    check(/First Church · South Africa.*Registered by a@example\.com.*<b>Rain<\/b>.*on the card going out now.*Answered.*Thank-you line: <i>It rained<\/i>/.test(one) && !/Hidden church/.test(one), 'an answer waiting: the church and its registering address, the request, where it is from, the answer – all as plain text');
+    check(/Hidden church/.test(two) && await answer('Lamp Church').locator('b').textContent() === 'Hidden church' && /from an earlier card.*Partly answered/.test(two), 'a hidden church says so in bold');
+    check(/Found in this answer: an email address, the church’s name\. Send it back\./.test(two) && await answer('Lamp Church').getByRole('button', { name: 'Send it out' }).count() === 0, 'an address and the hidden church’s name are pointed out, and it can only be sent back');
+    check(/No person who can be worked out/.test(await page.textContent('#thanks')), 'the reminder is above the list');
+    await page.setViewportSize({ width: 390, height: 844 });
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= 390), '… and it fits a phone');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    // Changed while looking
+    await page.evaluate(k => { window.__D[k].sentAt = 501; }, first);
+    await answer('First Church').getByRole('button', { name: 'Send it out' }).click();
+    await page.waitForFunction(() => /This answer changed while you were looking\. Look again\./.test(document.querySelector('#thanks-msg').textContent));
+    check(await page.evaluate(k => window.__D[k].wait === true && !('ok' in window.__D[k]), first), 'an answer sent again while being looked at is not checked');
+    await answer('First Church').getByRole('button', { name: 'Send it out' }).click();
+    await page.waitForFunction(k => window.__D[k].wait === false, first);
+    let rec = await page.evaluate(k => window.__D[k], first);
+    check(JSON.stringify([rec.ok, rec.why, rec.okAt, rec.by, rec.seen]) === JSON.stringify([true, '', 'now', 'andy@example.com', 501]) && rec.point === '<b>Rain</b>' && rec.sentAt === 501, 'Send it out: only the check is written, with the time that was seen');
+    await page.waitForFunction(() => !/First Church/.test(document.querySelector('#thanks-list').textContent));
+    await answer('Lamp Church').getByRole('button', { name: 'Send it back' }).click();
+    check(/Please write why first/.test(await answer('Lamp Church').textContent()), 'Send it back needs a reason');
+    await answer('Lamp Church').locator('textarea').fill('Please leave out the address.');
+    await answer('Lamp Church').getByRole('button', { name: 'Send it back' }).click();
+    await page.waitForFunction(k => window.__D[k].wait === false, hid);
+    rec = await page.evaluate(k => window.__D[k], hid);
+    check(rec.ok === false && rec.why === 'Please leave out the address.' && rec.seen === 500, '… and writes it for the church to read');
+    // Taking one back
+    await page.evaluate(([k, v]) => sessionStorage.setItem('__extra', JSON.stringify(Object.assign(JSON.parse(sessionStorage.getItem('__extra')), { [k]: v }))), [first, ans('aaa-church', { wait: false, ok: true })]);
+    await page.reload(); await page.waitForSelector('#thanks-list');
+    await page.click('#thanks-all summary'); await page.waitForSelector('#thanks-all-list .card');
+    await page.getByRole('button', { name: 'Take it back' }).click();
+    check(await page.evaluate(k => !!window.__D[k], first), 'Take it back asks again first');
+    await page.getByRole('button', { name: 'Click again to take this answer back' }).click();
+    check(await page.waitForFunction(k => !window.__D[k], first).then(() => true, () => false), '… then the answer is deleted');
+    // Removing a church’s card: its answers go first
+    await again();
+    await page.click('#cards-all summary'); await page.waitForSelector('#cards-all-list .card-row');
+    const cardRow = page.locator('#cards-all-list .card-row').filter({ hasText: 'Lamp Church' });
+    await page.evaluate(() => { window.__watch = () => ['thanks/hid-church_2026-11-02_1', 'cards/hid-church'].filter(k => k in window.__D); });
+    await cardRow.getByRole('button', { name: 'Remove this church’s card' }).click(); await cardRow.getByRole('button', { name: /Click again/ }).click();
+    check(await page.waitForFunction(() => !window.__watch().length).then(() => true, () => false) && await page.evaluate(() => window.__deleted.indexOf('thanks/hid-church_2026-11-02_1') >= 0 && window.__deleted.indexOf('thanks/hid-church_2026-11-02_1') < window.__deleted.indexOf('cards/hid-church')), 'Remove this church’s card deletes its answers too, and first');
+    check(errs.length === 0, 'the owner’s page: no errors' + errs.join(' '));
     await context.close();
   }
 };

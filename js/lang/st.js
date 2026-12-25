@@ -1269,6 +1269,38 @@ I18n.add('st', {
     "Waiting to be checked – other churches still see your last card": "E emetse ho hlahlojwa – dikereke tse ding di ntse di bona karete ya lona ya ho qetela",
     "Checked – other churches see this card": "E hlahlobilwe – dikereke tse ding di bona karete ena",
     "Sent back: {why}": "E kgutlisitswe: {why}",
+    "A church in {region} gives thanks": "Kereke e nngwe ya {region} e a leboha",
+    "{church} gives thanks": "{church} e a leboha",
+    "You prayed for them in {month}": "Le ile la ba rapella ka {month}",
+    "Answered prayer": "Thapelo e arabilweng",
+    "Shared with 1 church": "E arolelanwe le kereke e 1",
+    "Shared with {n} churches": "E arolelanwe le dikereke tse {n}",
+    "Take it back": "E kgutlise",
+    "Send your prayer card to the prayer circle first.": "Romelang karete ya lona ya thapelo sedikadikweng sa thapelo pele.",
+    "Your card is out of the circle, so answers can’t be shared.": "Karete ya lona e tswile sedikadikweng, kahoo dikarabo di ke ke tsa arolelanwa.",
+    "This request was never sent to other churches.": "Kopo ena ha e a ka ya romelwa dikerekeng tse ding.",
+    "This request went out with your church’s name, so its answer can’t be shared while your church is hidden.": "Kopo ena e tswile e na le lebitso la kereke ya lona, kahoo karabo ya yona e ke ke ya arolelanwa ha kereke ya lona e patilwe.",
+    "This request has a phone number, an email address, a link or an @name in it, so it can’t be shared.": "Kopo ena e na le nomoro ya mohala, aterese ya imeile, sehokedi kapa @lebitso, kahoo e ke ke ya arolelanwa.",
+    "An answer with {what} in it can’t be shared.": "Karabo e nang le {what} e ke ke ya arolelanwa.",
+    "You can share three answers each time.": "Le ka arolelana dikarabo tse tharo nako ka nngwe.",
+    "Share this answer with the churches that prayed for us": "Arolelana karabo ena le dikereke tse re rapelletseng",
+    "This is exactly what those churches will see": "Sena ke sona hantle seo dikereke tseo di tla se bona",
+    "Andy at Church & Trellis reads it before it goes out. Don’t name anyone, and don’t share one person’s health or troubles in a way that shows who they are. “A member is well again” is fine; “our pastor’s wife” is not.": "Andy wa Church & Trellis o a e bala pele e etswa. Le se ke la bolela lebitso la motho, mme le se ke la arolelana bophelo kapa mathata a motho a le mong ka tsela e bontshang hore ke mang. “Setho se fodile” ho lokile; “mosadi wa moruti wa rona” ha ho a loka.",
+    "Your church stays hidden: no name, no town. Take care that the words themselves don’t say who or where you are.": "Kereke ya lona e dula e patilwe: ha ho lebitso, ha ho toropo. Hlokomelang hore mantswe ka bowona a se ke a bolela hore le bomang kapa le hokae.",
+    "Shared with 1 church on {date}": "E arolelanwe le kereke e 1 ka {date}",
+    "Shared with {n} churches on {date}": "E arolelanwe le dikereke tse {n} ka {date}",
+    "You have changed this answer since you sent it.": "Le fetotse karabo ena ho tloha ha le e romela.",
+    "Ask {name} to open Answers to prayer: it is taken back when they do.": "Kopa {name} ho bula Dikarabo tsa dithapelo: e tla kgutliswa ha a etsa jwalo.",
+    "No church had been given this request, so there was nobody to tell": "Ha ho kereke e kileng ya fuwa kopo ena, kahoo ho ne ho se motho ya ka bolellwang",
+    "Change this answer": "Fetolang karabo ena",
+    "Checked – goes out on Monday": "E hlahlobilwe – e tswa ka Mantaha",
+    "Not in the prayer circle any more": "Ha e sa le sedikadikweng sa thapelo",
+    "Ask {name} to open Answers to prayer and tap Send": "Kopa {name} ho bula Dikarabo tsa dithapelo mme a tobetse Romela",
+    "Send to the prayer circle": "Romela sedikadikweng sa thapelo",
+    "1 answer is ready to share": "Karabo e 1 e loketse ho arolelanwa",
+    "{n} answers are ready to share": "Dikarabo tse {n} di loketse ho arolelanwa",
+    "This is the demo: nothing is sent.": "Ena ke demo: ha ho letho le romelwang.",
+    "Click again to take it back": "Tlanya hape ho e kgutlisa",
     "Couldn’t reach the office – please try again later": "Ha rea kgona ho fihla ofising – ka kopo lekang hape hamorao",
     "Save your changes first.": "Bolokang liphetoho tsa lona pele.",
     "Your card has changed since you last sent it.": "Karete ya lona e fetohile ho tloha ha le qetela ho e romela.",
@@ -1566,6 +1598,7 @@ I18n.add('st', {
     "Moved to the Bin {date} by {name} · deleted on {gone}": "Ho isitswe Moqomong {date} ke {name} · ho hlakolwa ka {gone}",
     "Served on a roster or took leave: an anonymous record will be kept": "O sebeditse lenaneong la tshebeletso kapa o nkile phomolo: rekoto e se nang lebitso e tla bolokwa",
     "Restore": "Kgutlisa",
+    "“Delete forever” keeps an anonymous record, in case they took leave": "“Hlakola ka ho sa feleng” e boloka rekoto e se nang lebitso, haeba ho ka etsahala hore ba kile ba nka phomolo",
     "Delete forever": "Hlakola ka ho sa feleng",
     "The Bin is empty.": "Moqomo ha o na letho.",
     "You can’t move yourself to the Bin": "O ke ke wa ikisa Moqomong",
@@ -6085,6 +6118,9 @@ I18n.add('st', {
     "Reminders switched off": "Dikgopotso di tjhitswe",
     "{name} has switched off reminders by email.": "{name} o tjhitse dikgopotso ka imeile.",
     "{name} has switched off reminders by SMS.": "{name} o tjhitse dikgopotso ka SMS.",
+    "{name} has switched off phone notifications about serving.": "{name} o tjhitse ditsebiso tsa founo mabapi le ho sebeletsa.",   // needs a fluent speaker
+    "Email still reaches them.": "Imeile e ntse e ba fihlela.",   // needs a fluent speaker
+    "Email doesn’t reach them.": "Imeile ha e ba fihlele.",   // needs a fluent speaker
     "You may want to phone them before they serve.": "O ka nna wa batla ho ba letsetsa pele ba sebeletsa.",
     "Tomorrow, {day}, you are serving at {time} as {role}.": "Hosane, {day}, o sebeletsa ka {time}: {role}.",
     "Tomorrow, {day}, you are serving:": "Hosane, {day}, o sebeletsa:",
@@ -6120,6 +6156,10 @@ I18n.add('st', {
     "{n} people were asked to serve.": "Batho ba {n} ba kopilwe ho sebeletsa.",   // needs a fluent speaker
     "{n} person was taken off after saying yes.": "Motho e {n} o ntshitswe ka mora ho dumela.",   // needs a fluent speaker
     "{n} people were taken off after saying yes.": "Batho ba {n} ba ntshitswe ka mora ho dumela.",   // needs a fluent speaker
+    "They stay on the roster and can see it in the app.": "Ba dula lenaneng mme ba ka le bona ho app.",   // needs a fluent speaker
+    "They get no message now. They are still reminded to answer before the day.": "Ha ba fumane molaetsa hona jwale. Ba ntse ba tla hopotswa ho araba pele ho letsatsi leo.",   // needs a fluent speaker
+    "Your changes stay and show in the app. Nobody here gets a message now. Those asked to serve are still reminded to answer before the day.": "Diphetoho tsa hao di a dula mme di bonahala ho app. Ha ho motho mona ya fumanang molaetsa hona jwale. Ba kopilweng ho sebeletsa ba ntse ba tla hopotswa ho araba pele ho letsatsi leo.",   // needs a fluent speaker
+    "You’re offline, so nothing has changed yet. Your changes stay on the list until you’re back online.": "Ha o inthaneteng, kahoo ha ho letho le fetohileng hajwale. Diphetoho tsa hao di dula lenaneng ho fihlela o kgutlela inthaneteng.",   // needs a fluent speaker
     "They will not hear about it.": "Ba ke ke ba utlwa ka hona.",   // needs a fluent speaker
     "Send updates instead": "Ho e-na le hoo, romela lintlafatso",   // needs a fluent speaker
     "{n} person could not be told. They stay on the list, so you can try again.": "Motho a {n} ha a ka a tsebiswa. O dula lenaneng, kahoo o ka leka hape.",   // needs a fluent speaker

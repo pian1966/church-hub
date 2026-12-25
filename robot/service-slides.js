@@ -6,14 +6,15 @@
  *   2. asks for the services from today to a week ahead, and takes for each regular service with a link the next one that was sent and is not
  *      cancelled (nextFor). Nothing sent: it stops there;
  *   3. looks at each file in Google Drive. Its description holds the fingerprint of the plan it was last made from; the same one = the file
- *      is left alone. The song pages are read only when a file has to be made again;
- *   4. a changed one: Songs.slides (js/songs.js) says what is on the slides, and one request to Google Slides puts the new slides in and takes
+ *      is left alone. The song pages are read only when it differs;
+ *   4. a changed one: Songs.slides (js/songs.js) says what is on the slides. When that is what the file was made with, the file is left alone
+ *      too and only the new fingerprint is kept; else one request to Google Slides puts the new slides in and takes
  *      the old ones out – all or nothing – with the file's own layouts, so the church's theme stays. Then the new fingerprint is kept.
  * Nothing is ever written to the church's database.
  *
  * Two things keep a file safe:
- *   - a file the robot never made, with more than one slide in it, is left alone: a wrong link must not empty somebody's presentation. So the
- *     robot marks a file as its own before it first writes in it;
+ *   - a file the robot never made is left alone when it has more than one slide, or one with anything on it (blank): a wrong link must not empty
+ *     somebody's presentation. So the robot marks a file as its own before it first writes in it;
  *   - while a service is under way its file is left alone.
  *
  * THE REPOSITORY AND THIS LOG ARE PUBLIC. A line in the log is made of fixed words and counts only: never a title, a name, a date, a link, a
@@ -80,19 +81,40 @@ function plan(settings, services, now) {
   });
   return out;
 }
-/** Changes when something the slides are made from changes: the service, its items for the congregation, the licence, the translation. Not a
- *  note, who leads or how long an item takes, so that a change by hand in the file isn't lost over one of those. */
+const hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 32);
+/** What people see of slides that Songs.slides gave, and nothing else. */
+const visible = (slides) => slides.map(s => [s.kind, s.title, s.lines, s.foot]);
+/**
+ * Changes when the plan changes something on the slides, told without the song pages: the slides as they would be with no song in the library,
+ * which songs, and, with a song, the licence. So never a song's key, a note, who leads or how long an item takes: a change by hand in the file
+ * isn't lost over one of those (the owner's answer).
+ */
 function fingerprint(service, settings) {
+  const songs = Order.forAll(service).filter(x => x.k === 'song').map(x => x.song || '');
+  return hash([MADE, visible(Songs.slides(service, [], {}, settings)), songs, songs.some(Boolean) ? String((settings.ccli || {}).licence || '').trim() : '']);
+}
+/** The fingerprint of the slides themselves, songs and all: only the song pages can tell whether a song's title in the plan, or the licence, shows. */
+function shown(slides) { return hash([MADE, visible(slides)]); }
+/** The fingerprint as it was before step 21.5b (a song's key in it): only to know the files made until then, so that they aren't made again. */
+function earlier(service, settings) {
   const items = Order.clean(service.order).filter(x => !x.team).map(x => [x.k, x.t, x.song || '', x.key || '', x.ref || '']);
-  const from = [MADE, service.id, service.name || '', service.date, service.time || '', items, String((settings.ccli || {}).licence || '').trim(), Order.bibleFor(service, settings).name];
-  return createHash('sha256').update(JSON.stringify(from)).digest('hex').slice(0, 32);
+  return hash([MADE, service.id, service.name || '', service.date, service.time || '', items, String((settings.ccli || {}).licence || '').trim(), Order.bibleFor(service, settings).name]);
 }
 
-const MARK = /\s*\[Church & Trellis slides: ([0-9a-z]+)\]/g;
-/** The fingerprint kept in a file's description; '' when the robot never had this file. */
+const MARK = /\s*\[Church & Trellis slides: ([0-9a-z-]+)\]/g;
+/** What is kept in a file's description, the plan's fingerprint and the slides' own (plan-slides), or 'started'; '' when the robot never had this file. */
 function printIn(description) { const m = [...String(description || '').matchAll(MARK)].pop(); return m ? m[1] : ''; }
 /** The description with this fingerprint in it; whatever else people wrote there stays. */
 function describe(description, print) { return (String(description || '').replace(MARK, '').trimEnd() + '\n\n[Church & Trellis slides: ' + print + ']').trimStart(); }
+
+/** Is there nothing of anybody's in a file: no slide, or one with only empty boxes of its layout, as Google makes it for a new file? Speaker
+ *  notes and a picture of its own as the background count as something. */
+function blank(slides) {
+  const typed = (e) => ((e.shape && e.shape.text && e.shape.text.textElements) || []).some(t => t.textRun && String(t.textRun.content || '').trim());
+  const s = (slides || [])[0]; if (!s) return true;
+  const back = (s.pageProperties || {}).pageBackgroundFill || {}, notes = ((s.slideProperties || {}).notesPage || {}).pageElements || [];
+  return slides.length === 1 && (s.pageElements || []).every(e => e.shape && e.shape.placeholder && !typed(e)) && !notes.some(typed) && !(back.stretchedPictureFill && back.propertyState !== 'INHERIT');
+}
 
 const holes = (layout) => (layout.pageElements || []).filter(e => e.shape && e.shape.placeholder).map(e => ({ id: e.objectId, type: e.shape.placeholder.type }));
 /**
@@ -159,6 +181,9 @@ async function google(pass, url, method, body) {
   return res.json();
 }
 
+// What blank() looks at, asked for only when the robot never had the file
+const TEXT = 'text.textElements.textRun.content';
+const ON_IT = 'slides(objectId,pageProperties.pageBackgroundFill(propertyState,stretchedPictureFill.size),slideProperties.notesPage.pageElements.shape.' + TEXT + ',pageElements(objectId,shape(placeholder.type,' + TEXT + ')))';
 /**
  * One file → 'same', 'made', or why it was left alone: 'closed' (the robot can't open it), 'view' (it may only look), 'other' (not a Slides
  * file, or in the bin), 'full' (slides of its own, never the robot's), 'theme' (no layouts to use), 'would' (a dry run). tally: counts for the log.
@@ -169,18 +194,21 @@ async function one(job, pass, settings, songs, how, tally) {
   try { file = await google(pass, drive + 'mimeType,trashed,description,capabilities/canEdit'); } catch (e) { if (e.status === 404 || e.status === 403) return 'closed'; throw e; }
   if (file.mimeType !== 'application/vnd.google-apps.presentation' || file.trashed) return 'other';
   if (!(file.capabilities || {}).canEdit) return 'view';
-  const was = printIn(file.description);
-  if (was === job.print && !how.rebuild) return 'same';
-  const deck = await google(pass, deckUrl + '?fields=slides.objectId,layouts(objectId,layoutProperties.name,pageElements(objectId,shape.placeholder))');
-  if (!was && (deck.slides || []).length > 1) return 'full';
+  const keep = (print) => google(pass, drive + 'id', 'PATCH', { description: describe(file.description, print) });
+  const was = printIn(file.description), [wasPlan, wasShown] = was.split('-');
+  if (wasPlan === job.print && !how.rebuild) return 'same';
+  if (was && was === earlier(job.service, settings) && !how.rebuild) { if (!how.dry) await keep(job.print); return 'same'; }
+  const deck = await google(pass, deckUrl + '?fields=' + (was ? 'slides.objectId' : ON_IT) + ',layouts(objectId,layoutProperties.name,pageElements(objectId,shape.placeholder))');
+  if (!was && !blank(deck.slides)) return 'full';
   if (!layouts(deck)) return 'theme';
-  const slides = Songs.slides(job.service, await songs(), settings.ccli, settings), reqs = requests(slides, deck, randomBytes(4).toString('hex'));
+  const slides = Songs.slides(job.service, await songs(), settings.ccli, settings), print = job.print + '-' + shown(slides);
+  if (wasShown && wasShown === shown(slides) && !how.rebuild) { if (!how.dry) await keep(print); return 'same'; }
+  const reqs = requests(slides, deck, randomBytes(4).toString('hex'));
   tally.slides += slides.length; tally.bare += slides.filter(s => s.why).length;
   if (how.dry) return 'would';
-  const keep = (print) => google(pass, drive + 'id', 'PATCH', { description: describe(file.description, print) });
   if (!was) await keep('started');   // the robot's own from here on: if this run breaks off, the next one makes it again
   await google(pass, deckUrl + ':batchUpdate', 'POST', { requests: reqs });
-  await keep(job.print);
+  await keep(print);
   return 'made';
 }
 
@@ -197,13 +225,13 @@ const warn = (s) => log('::warning::Service slides: ' + s + ' (docs/SERVICE-SLID
 
 async function main() {
   const env = process.env, how = { rebuild: env.REBUILD === 'true', dry: env.DRY_RUN === 'true' };
-  if (!env.SERVICE_SLIDES_KEY) { warn('not set up yet, the secret SERVICE_SLIDES_KEY is missing. Nothing to do'); return; }
-  if (!env.ROBOT_EMAIL || !env.ROBOT_PASSWORD) { warn('the robot has no Church & Trellis sign-in yet, the secrets ROBOT_EMAIL and ROBOT_PASSWORD. Nothing to do'); return; }
+  if (!env.SERVICE_SLIDES_KEY) { log('Service slides: not set up yet, the secret SERVICE_SLIDES_KEY is missing. Nothing to do.'); return; }
+  if (!env.ROBOT_EMAIL || !env.ROBOT_PASSWORD) { log('Service slides: not set up yet, the robot has no Church & Trellis sign-in (the secrets ROBOT_EMAIL and ROBOT_PASSWORD). Nothing to do.'); return; }
   const now = Remind.local(env.NOW ? +env.NOW : Date.now());
   try { await kit.signIn(); } catch (e) { throw new Plain('The robot could not sign in to Church & Trellis (check ROBOT_EMAIL and ROBOT_PASSWORD).'); }
   const settings = (await kit.getDoc('settings/church')) || {};
   if ((settings.modules || {}).order !== true) { log('Service plan is switched off in Church & Trellis: nothing to do.'); return; }
-  if (!Object.values(settings.slides || {}).some(Boolean)) { warn('no regular service has a link to a Google Slides file yet: Service plan → Set up. Nothing to do'); return; }
+  if (!Object.values(settings.slides || {}).some(Boolean)) { log('Service slides: no regular service has a link to a Google Slides file: Service plan → Set up. Nothing to do.'); return; }
   const services = await kit.query('services', [kit.fieldFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: now.date }), kit.fieldFilter('date', 'LESS_THAN_OR_EQUAL', { stringValue: RosterCore.addDays(now.date, DAYS) })]);
 
   const p = plan(settings, services, now), n = {}, tally = { slides: 0, bare: 0 }, failed = new Set();
@@ -224,4 +252,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { log('::error::Service slides: ' + why(e)); process.exitCode = 1; });
-module.exports = { fileId, nextFor, underWay, plan, fingerprint, printIn, describe, layouts, requests, why, Plain };
+module.exports = { fileId, nextFor, underWay, plan, fingerprint, shown, earlier, blank, printIn, describe, layouts, requests, why, Plain };

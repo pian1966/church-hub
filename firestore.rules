@@ -872,7 +872,8 @@ service cloud.firestore {
     //   only after it has written down which turn it is about (forTurn, in the last 10 minutes), only while that turn is theirs, published,
     //   not declined and coming up (or a replacement chain is asking them to take it now), and only while the copy still matches People and
     //   their choices.
-    // turnReminders/{turnId}: which reminders went by email or SMS, to whom ('first:p51'), written by the robot before it sends; the lists
+    // turnReminders/{turnId}: which reminders went by email or SMS, to whom ('first:p51'; a phone notification 'pfirst:p51', in mail too,
+    //   so it never clashes with the email's entry), written by the robot before it sends; the lists
     //   only grow, never share an entry, and v goes up by one each time, so the same reminder can't be claimed twice (nor once each way).
     //   Deleted 30 days after the service.
     // smsUse/{yyyy-mm}: SMS sent this month (the server's month). Never past the church's monthly limit, only while SMS is on, and every SMS
@@ -999,6 +1000,34 @@ service cloud.firestore {
         && nd().sent is int && nd().sent > (resource == null ? 0 : resource.data.get('sent', 0))
         && nd().sent <= smsLimit();
       allow delete: if admin();
+    }
+    // Phone notifications (step push-data-opus; js/push.js; docs/POPIA.md "Phone notifications (push)"). No words anywhere.
+    // pushTo/{personId}: that person's devices and their three switches (r serving, m messages, c pastoral care: on unless false). Read by
+    //   the person and the robot, nobody else - not an Administrator, a Pastor or a leader - so nobody can see from the switches who
+    //   receives pastoral care. An Administrator may delete it, without reading it. subs: at most 5 entries address|key|key|kind|yyyy-mm.
+    //   seen: when their open app last had a message arrive. The robot takes a dead device off, and changes nothing else.
+    match /pushTo/{pid} {
+      function okPush(d, was) {
+        return onlyKeys(['subs', 'r', 'm', 'c', 'seen', 'updatedAt', '_at']) && okAt() && okNewStr('updatedAt', 40)
+          && listUpTo(d.subs, 5) && okLen(d.subs.join(','), 4000)
+          && d.subs.join(',').matches('(https://[A-Za-z0-9:/._~%?&=+-]+([|][A-Za-z0-9_-]+){2}[|](android|ios|desk)[|][0-9]{4}-[0-9]{2},?){0,5}')
+          && d.get('r', true) is bool && d.get('m', true) is bool && d.get('c', true) is bool
+          && d.get('seen', request.time) in [request.time, was.get('seen', request.time)];
+      }
+      allow get: if mine(pid) || robot();
+      allow list: if robot() && request.query.limit <= 30;
+      allow create, update: if mine(pid) && okPush(nd(), resource == null ? {} : resource.data);
+      // What is left is the old list without what was taken out: nothing added, nothing changed, the same order
+      allow update: if robot() && changed().hasOnly(['subs'])
+        && nd().subs == resource.data.subs.removeAll(resource.data.subs.removeAll(nd().subs));
+      allow delete: if mine(pid) || may('people');
+    }
+    // pushQueue/{messageId}: "a message has just gone to these people" - only from the message's own sender, in the same write or after it,
+    //   and only what the message itself says: its people (to) and when it is to be seen (due, its showFrom). The robot nudges and deletes it.
+    match /pushQueue/{id} {
+      function ofMessage(m) { return isMe(m.fromId) && nd().to == m.to && nd().due == m.get('showFrom', 0); }
+      allow read, delete: if robot();
+      allow create: if anyone() && onlyKeys(['to', 'due', 'at']) && nd().at == request.time && ofMessage(recAfter('messages', id));
     }
     // Serve together. The church office sets these up; a member asks for one they are in (byId), and only the asker changes it. Anyone in
     // it may take themselves out. Keep apart groups are not kept here any more (match /apart). Reading must stay exactly as it is: phones
@@ -1221,8 +1250,9 @@ service cloud.firestore {
         return tn.size() == 1 && q.get('teamId', '') is string && q.get('teamId', '') != '' && rostersTeam(q.teamId) && m.to.hasOnly(q.get('people', []));
       }
       // Someone switched reminders off (remindoff; decided 10 Dec 2026): from the person, about a published scheduled position of their own
-      // they haven't declined, to the roster team only, once the database has the change (email off, or an SMS agreement withdrawn). Its id
-      // is what it is about - ro_<email or sms>_<person>_<today, UTC> - so it is never sent twice a day and nobody can take it first. No reason.
+      // they haven't declined, to the roster team only, once the database has the change (email off, an SMS agreement withdrawn, or push:
+      // the serving notifications off or no device left - never anything about the other two switches). Its id
+      // is what it is about - ro_<email, sms or push>_<person>_<today, UTC> - so it is never sent twice a day and nobody can take it first. No reason.
       // Today's month and day after the year y, as text (YYYY-MM-DD), by the database's clock (UTC): dayOf(request.time.year()) is today
       function dayOf(y) {
         let t = request.time;
@@ -1231,11 +1261,11 @@ service cloud.firestore {
       function offNote(m, mid) {
         let w = mid.split('_')[1];
         let t = turnData(m.turns[0]);
-        let rp = get(pettyRef('remindPrefs', m.fromId)).data;
-        return w in ['email', 'sms'] && mid == 'ro_' + w + '_' + m.fromId + '_' + dayOf(request.time.year())
+        let rp = get(pettyRef(w == 'push' ? 'pushTo' : 'remindPrefs', m.fromId)).data;
+        return w in ['email', 'sms', 'push'] && mid == 'ro_' + w + '_' + m.fromId + '_' + dayOf(request.time.year())
           && t.personId == m.fromId && shownTurn(t) && t.get('status', '') != 'declined'
           && m.to.hasOnly(churchSettings().get('rosterTeam', [])) && !(m.fromId in m.to)
-          && (w == 'email' ? rp.get('email', true) == false : rp.get('sms', true) == false);
+          && (w == 'push' ? rp.get('r', true) == false || rp.subs == [] : (w == 'email' ? rp.get('email', true) == false : rp.get('sms', true) == false));
       }
       // "Can't make it" (declined) is about the sender's own turn, and a published one (nobody is told they are on a draft); "taking
       // their place" (covered) comes from whoever said yes

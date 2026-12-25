@@ -10,7 +10,7 @@ After a month is published, your changes wait instead of going out at once.
 
 ![Changes waiting after publishing. Send updates is ringed.](img/co-changes.png)
 
-**Don’t tell them** first opens a window that says who will not be told. You see the same lines again, and a note when someone was asked to serve or was taken off after saying yes. Tap **Send updates instead** to tell them after all, **Don’t tell them** to go ahead, or **Cancel** to leave the changes waiting. One or two small corrections, where nobody was newly asked and nobody who had said yes was taken off, need one tap only.
+**Don’t tell them** first opens a window that says who will not be told. You see the same lines again, and a note when someone was asked to serve or was taken off after saying yes. Tap **Send updates instead** to tell them after all, **Don’t tell them** to go ahead, or **Cancel** to leave the changes waiting. When reminders are switched on, someone you put on the roster this way gets no message now, but is still reminded to answer before the day. One or two small corrections, where nobody was newly asked and nobody who had said yes was taken off, need one tap only.
 
 ![The window that asks first. Send updates instead is ringed.](img/co-quiet.png)
 
@@ -20,7 +20,7 @@ A line goes from the list only once its message has been saved. If someone could
 
 ## Publish the same roster again
 
-If a published roster was put back to draft and you publish it again, only new places are asked about, and anyone added later who was never told. People who said yes keep their yes and hear nothing.
+If a published roster was put back to draft and you publish it again, only new places are asked about, and anyone added later who is still waiting for **Send updates** or **Don’t tell them**. People who said yes keep their yes and hear nothing.
 
 ## When someone can't make it
 

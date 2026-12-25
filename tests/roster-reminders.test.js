@@ -558,6 +558,10 @@ srv.listen(0, '127.0.0.1', async () => {
     reset(); NO_SERVICE_IN = true; r = await run(WED); ok(!r.err && r.mails.length === 3 && r.sms.length === 2 && /read by month/.test(r.stdout), 'the question by service refused: it asks by month as before, and says so');
     await settle(); r = await run(WED + HOUR, { GITHUB_EVENT_NAME: 'workflow_dispatch' }); ok(fullAt() === WED + HOUR, 'a run started by hand reads fully');
 
+    // Phone notifications: the data is there (step push-data-opus), the robot doesn't send them yet (step 5)
+    reset(); put('settings/church', Object.assign({}, DB['settings/church'].data, { push: { on: true, key: 'B' + 'x'.repeat(86), wait: 3 } })); put('pushTo/p1', { subs: ['made up'] }); calls.length = 0;
+    r = await run(WED); ok(!r.err && r.mails.length === 3 && r.sms.length === 2 && !queries.some(q => /^push/.test(q.coll)) && !calls.some(c => /push(To|Queue)/.test(c.path)) && !/"p(nudge|first|last|ask):/.test(JSON.stringify(r.wrote)), 'with phone notifications switched on: the same emails and SMS as before, and no one’s devices are looked at');
+
     console.log('A church of 500: 250 serving, three services a week, a quarter published');
     big(); for (let h = 15; h <= 19; h++) r = await run(sast(2027, 3, 9, h, 17));
     let total = 0, most = 0, fulls = 0, told = 0; const start = sast(2027, 3, 10, 0, 17);

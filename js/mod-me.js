@@ -273,13 +273,33 @@
         var sv = service(x.serviceId), p = pos(x.positionId);
         return '<div class="item svc-tint turn passed" style="' + RosterServices.svcStyle(sv) + '"><span class="grow"><b>' + esc(p ? p.name : '') + '</b><small>' + esc(H.fmt(sv.date, true)) + '</small><small class="me-offer">' + esc(RH.swapLine(x)) + '</small></span><span class="tag ok">' + T('Someone else is serving') + '</span></div>';
       }).join('') + '</div>' : '<p class="empty">' + esc(why) + '</p>') + '</section>';
-    html += daysAway() + howIServe(sk, skillPos) + TeamsUI.meCards();
+    html += calendarBit(turns, passed) + daysAway() + howIServe(sk, skillPos) + TeamsUI.meCards();
     // More options: by service, reminders, serving with family, more than one service a day, happy to cover
     var more = ConflictsUI.meBlocks((sk.length || turns.length ? remindCard() : '') + TogetherUI.meBlock());   // js/conflicts-ui.js, js/together-ui.js
     html += '<details class="me-more" id="me-more"' + (moreOpen ? ' open' : '') + '><summary>' + T('More options') + '</summary>' + more + '</details>';
     if (H.can('serve.view')) html += '<section class="panel serve-link"><p style="margin-top:0">' + T('Would you like to help somewhere new?') + '</p><a class="btn" href="#/serve">' + T('See where you could help') + '</a></section>';
     return html;
   }
+  /* ----- Add to my calendar ----- */
+  /** What goes in the calendar: my published scheduled positions from today, and, as said no to, those someone else took from me. */
+  function calendarTurns(turns, passed) {
+    return turns.concat(passed.map(function (x) { return { id: x.id, serviceId: x.serviceId, positionId: x.positionId, status: 'declined' }; }));
+  }
+  /** The button under Coming up. Not when an Administrator views as someone else: a calendar is the person's own. */
+  function calendarBit(turns, passed) {
+    if (S.preview() || !calendarTurns(turns, passed).length) return '';
+    return '<div class="block" id="me-calendar"><button class="btn" data-act="me:calendar">' + H.icon('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', 16) + ' ' + T('Add to my calendar') + '</button>' +
+      '<p class="hint">' + T('Your calendar does not update by itself. Tap again after a new roster.') + '</p></div>';
+  }
+  /** The file is made here, from what the phone already holds, and handed to it (a download in the calendar's own file type). */
+  function addToCalendar() {
+    var u = me(), t = H.today(); if (!u || S.preview()) return;
+    var passed = S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return x.fromId === u.id && x.status === 'taken' && sv && sv.date >= t; });
+    var text = Ics.file({ turns: calendarTurns(upcomingTurns(), passed), services: S.list('services'), positions: S.list('positions'),
+      church: (S.settings() || {}).churchName, cancelled: T('Cancelled'), now: Date.now() });
+    if (text) H.download('serving.ics', text, 'text/calendar');
+  }
+
   var moreOpen = false;   // stays open while the page is drawn again (a reminder switched off, say)
   document.addEventListener('toggle', function (ev) { if (ev.target && ev.target.id === 'me-more') moreOpen = ev.target.open; }, true);
 
@@ -656,6 +676,7 @@
         run(el, S.endBreak(pid, el.dataset.s === '*' ? '' : el.dataset.s));
       },
       backgo: function (el) { if (back && record(back.pid)) run(el, S.endBreak(back.pid, '', back.f)); },
+      calendar: addToCalendar,
       yesall: function () {
         var list = cardTurns(); if (!list.length) return;
         list.forEach(function (a) { var c = JSON.parse(JSON.stringify(a)); c.status = 'accepted'; S.put('assignments', c, 'Accepted a serving turn'); });

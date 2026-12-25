@@ -96,6 +96,9 @@ export default async function (x) {
     await cannot(both(one, 'nof2', msg({ to: ['p01'] }), ['p01']));                                                // nor to such a message
     await cannot(both(admin, 'nof3', msg({ kind: 'people', fromId: 'p01', fromName: keep('A p01') }), []));        // any other message to nobody is refused, note and all
     await cannot(both(one, 'nof4', msg({ kind: 'direct', replyTo: 'nm3', to: ['p01'] }), []));                     // and one to somebody can't be passed off as the office's
+    // Whom the robot may nudge for it (settings.officeReaders, js/store.js officeReadersNow): exactly those who may read it, Administrators and Pastors
+    for (const db of [admin, pastor, one]) await can(db.doc('messages/nof1').get());                              // (and its sender)
+    for (const db of [rosters, kids, leader, pair]) await cannot(db.doc('messages/nof1').get());
     await cannot(leader.doc('pushQueue/nof1').get()); await can(bot.doc('pushQueue/nof1').get());
   });
 

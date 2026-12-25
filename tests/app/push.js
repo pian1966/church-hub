@@ -36,6 +36,13 @@ module.exports = async function (ctx) {
   await run(s, k => Store.setPush({ on: true, key: k }), KEY); await run(s, () => Store.setPush({ wait: 5 })); await s.settle(); docs = await s.docsNow();
   check(JSON.stringify(docs['settings/church'].push) === JSON.stringify({ on: true, key: KEY, wait: 5 }) && Object.keys(docs).filter(k => k.startsWith('audit/')).some(k => /^Notifications on phones on, an email after 5 hours$/.test(docs[k].action)), 'an Administrator switches it on and sets the wait; both are logged');
 
+  // Who the robot nudges for a message to the church office (settings.officeReaders): there with the switch, gone with it, in the same write
+  const readersOf = d => Object.keys(d).filter(k => k.startsWith('roles/') && ['admin', 'pastor'].includes(d[k].role)).map(k => d[k].personId).sort().join();   // whom firestore.rules lets read one: manager()
+  const listed = d => { const l = d['settings/church'].officeReaders; return l === undefined ? 'none' : l.join(); };
+  const onList = listed(docs); await run(s, () => Store.setPush({ on: false })); await s.settle(); docs = await s.docsNow();
+  check(onList === readersOf(docs) && listed(docs) === 'none' && docs['settings/church'].push.on === false, 'the list of who reads the church office’s messages comes with the switch and goes with it');
+  await run(s, () => Store.setPush({ on: true })); await s.settle();
+
   /* ---------- a message takes its queue note with it, in one write ---------- */
   const send = o => run(s, x => Store.put('messages', Object.assign({ kind: 'people', fromId: 'p01', fromName: 'Linda Pillay', to: ['p14', 'p15'], title: '', body: 'Made-up words', audience: 'Tim and Anna', deliveredBy: ['p01'], readBy: ['p01'] }, x)).id, o);
   const m1 = await send({ id: 'pum1' }), m2 = await send({ id: 'pum2', showFrom: 1900000000000 }), m3 = await send({ id: 'pum3', to: ['p01'] }); await s.settle(); docs = await s.docsNow();
@@ -105,6 +112,33 @@ module.exports = async function (ctx) {
   check(!!docs['pushTo/p21'] && await pushWrites(s) === 0 && await quiet(s), 'a church that never switched notifications on: nothing about devices is read or written'); await finish(s);
   s = await open(THANDI, church(false)); docs = await died(s);
   check(!docs['pushTo/p21'] && await pushWrites(s) === 1 && await quiet(s), 'switched off again: the devices it still holds for that person go, with one write'); await finish(s);
+
+  // The list of who reads the church office's messages (settings.officeReaders), kept in step by an Administrator's app
+  const settingsWrites = x => run(x, () => window.__fake.writes.filter(w => w.includes('settings/church')).length);
+  const change = (x, id, o) => run(x, a => { const t = JSON.parse(JSON.stringify(Store.get('people', a.id))); Object.assign(t, a.o); Store.put('people', t); }, { id, o }).then(() => x.settle()).then(() => x.docsNow());
+  s = await open(LINDA, church(true)); await s.page.waitForFunction(() => !!window.__fake.docs['settings/church'].officeReaders, null, { timeout: 8000 }); docs = await s.docsNow();
+  const roster = Object.keys(docs).filter(k => k.startsWith('people/') && docs[k].appRole === 'rosters').map(k => k.slice(7)), full = listed(docs);
+  check(full === readersOf(docs) && full.split(',').includes('p02') && roster.length > 0 && !roster.some(x => full.split(',').includes(x)), 'exactly the Administrators and Pastors whom the rules let read one; no Roster coordinator');
+  const w0 = await settingsWrites(s); await change(s, 'p15', { mobile: '082 000 0001' });
+  check(await settingsWrites(s) === w0, '…and nothing is written when nothing changed');
+  const third = full.split(',').filter(x => x !== 'p01' && x !== 'p02')[0];
+  docs = await change(s, 'p15', { appRole: 'pastor' }); const more = listed(docs); docs = await change(s, 'p15', { appRole: 'rosters' }); const less = listed(docs);
+  check(more.split(',').includes('p15') && less === full && less === readersOf(docs), 'someone becomes a Pastor, and stops being one: the list follows');
+  docs = await change(s, 'p02', { active: false, category: 'Former member' }); const left2 = listed(docs);
+  docs = third ? await change(s, third, { active: false, category: 'Deceased', deceasedAt: today, appRole: 'none' }) : docs;
+  check(!left2.split(',').includes('p02') && !listed(docs).split(',').includes(third) && listed(docs).split(',').includes('p01'), '…and when one of them leaves or dies'); await finish(s);
+  // Opened again: right already, so nothing is written. A Pastor took somebody off: the next Administrator's app puts the list right
+  s = await open(LINDA, church(true, d => { d['settings/church'].officeReaders = full.split(','); })); await s.page.waitForTimeout(3000); await s.settle();
+  check(await settingsWrites(s) === 0, 'opening the app writes nothing while the list is right'); await finish(s);
+  s = await open(LINDA, church(true, d => { d['settings/church'].officeReaders = full.split(',').concat('p99'); })); await s.page.waitForFunction(n => window.__fake.docs['settings/church'].officeReaders.length === n, full.split(',').length, { timeout: 8000 });
+  check(listed(await s.docsNow()) === full && await settingsWrites(s) === 1, '…and puts right one that isn’t'); await finish(s);
+  // Off, but the list is still there (an older copy of the settings was saved over it): taken away. Never on: never made. A Pastor's app never writes it
+  s = await open(LINDA, church(false, d => { d['settings/church'].officeReaders = ['p01']; })); await s.page.waitForFunction(() => window.__fake.docs['settings/church'].officeReaders === undefined, null, { timeout: 8000 });
+  check(await settingsWrites(s) === 1, 'switched off: a list that is still there is taken away'); await finish(s);
+  s = await open(LINDA, church(true, d => { delete d['settings/church'].push; })); await s.page.waitForTimeout(3000); await s.settle();
+  check(listed(await s.docsNow()) === 'none' && await settingsWrites(s) === 0, 'never switched on: no list'); await finish(s);
+  s = await open(THANDI, church(true)); await s.page.waitForTimeout(3000); await s.settle();
+  check(listed(await s.docsNow()) === 'none', 'a Pastor’s app doesn’t keep it'); await finish(s);
 
   // A message written offline waits without a note, and takes it along when it is sent (the rules accept a note only together with a new message)
   s = await open(LINDA, church(true)); await s.page.context().setOffline(true);

@@ -13,8 +13,9 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
 - `Push.wants(record, 'r' | 'm' | 'c')`. For a queue note the kind is `Push.kindOf(message id)`: pastoral care's own (`pc_…`) are `c`, all others `m`, also messages about a roster.
 - Skip a message's nudge when `Push.skipped(max(at, due), seen)` for that person. Leave a note whose `due` is still to come in the queue. One nudge per person per run.
 - The log is public: counts only. Never an address, not even the service's name beside a person.
-- A message to the church office (`kind: 'office'`) lists nobody, so it brings no nudge yet. The owner, 25 Dec 2026: these are to nudge the office too. Since step push-leavers such a message leaves a note
-  with an empty `to` (the rules let no other message have one). Who the office is for the robot (`settings.officeReaders`) is not kept yet: the owner decides first whether every phone may hold that list.
+- A message to the church office (`kind: 'office'`) lists nobody. The owner, 25 Dec 2026: these are to nudge the office too. Since step push-leavers such a message leaves a note
+  with an empty `to` (the rules let no other message have one): its people are `settings.officeReaders`, exactly the Administrators and Pastors who can sign in, kept by Administrators' apps only while notifications are on. No list: nobody.
+  The note doesn't say who sent it, so an Administrator or Pastor who writes to the office is nudged too.
 - A message can be taken back or deleted before the robot comes (taken off the roster, or Sent → Delete); its queue note stays, and the robot may not read the message to see that. The nudge then says a message is waiting when none is.
 
 **The order for one reminder: `Remind.robotWork(data, now)`** with `data.push = { on: { personId: true }, wait: Push.settings(st).wait }` – `on` holds who has a device and wants `r`.

@@ -695,7 +695,7 @@ var Store = (function () {
     ['on', 'key', 'wait'].forEach(function (k) { if (x[k] !== undefined) p[k] = x[k]; });
     var ok = Push.settings({ push: p });
     if (typeof p.on !== 'boolean' || (p.key !== '' && !Push.okKey(p.key)) || (p.on && !p.key) || ok.wait !== p.wait) return refuse('That isn’t something Church & Trellis can use.');
-    return setSettings({ push: { on: p.on, key: p.key, wait: p.wait } }, 'Notifications on phones ' + (p.on ? 'on' : 'off') + ', an email after ' + p.wait + (p.wait === 1 ? ' hour' : ' hours') + (x.key !== undefined ? ', with a new key' : ''));
+    return setSettings({ push: { on: p.on, key: p.key, wait: p.wait }, officeReaders: p.on ? officeReadersNow() : undefined }, 'Notifications on phones ' + (p.on ? 'on' : 'off') + ', an email after ' + p.wait + (p.wait === 1 ? ' hour' : ' hours') + (x.key !== undefined ? ', with a new key' : ''));
   }
   /** Why notifications can't be offered here: '' (they can), 'demo', 'signedOut', 'viewAs', 'shared' (computer) or 'off' (the church's switch). */
   function pushWhy() { return !LIVE ? 'demo' : !user || !Live.session() ? 'signedOut' : previewRole ? 'viewAs' : Live.sharedComputer() ? 'shared' : pushSettings().on ? '' : 'off'; }
@@ -1708,6 +1708,12 @@ var Store = (function () {
     return all('people').filter(function (p) {
       return p.active !== false && !p.binnedAt && !p.mergedInto && (p.appRole === 'admin' || p.appRole === 'rosters' || (p.appRole === 'pastor' && Access.pastorTicks(st, p.id).indexOf('rosters') >= 0));
     }).map(function (p) { return p.id; }).sort();
+  }
+  /** Who may read a message to the church office (firestore.rules manager()): the Administrators and the Pastors who can sign in, for the robot that
+   *  nudges phones about one, as such a message names nobody (settings.officeReaders, ids only). Kept by Administrators' apps and only while the church
+   *  has notifications on; gone with the switch (setPush). Roster coordinators are not in it. */
+  function officeReadersNow() {
+    return all('people').filter(function (p) { return !Remind.gone(p) && !p.binnedAt && !p.mergedInto && !!(p.email || '').trim() && (p.appRole === 'admin' || p.appRole === 'pastor'); }).map(function (p) { return p.id; }).sort();
   }
   /** Who only shares a sign-in with someone in the church office (a couple with one email address): that sign-in has the access of everyone on
    *  it, so they could read a private request too. Who shares one is Live.signers' to say: the access list, and so the rules, are made from it.
@@ -5693,11 +5699,15 @@ var Store = (function () {
     }
     /** Administrators: who hears about roster replies (settings.rosterTeam), so volunteers may tell them – and who is the church office
      *  (settings.rosterOffice) and who shares a sign-in with them (settings.rosterOfficeShares), so a volunteer's phone knows who would read a
-     *  private request (seesApartAsk). One write, only when one of them changed; an empty list is kept too, as "nobody" is an answer. */
+     *  private request (seesApartAsk). While notifications are on also who reads a message to the church office (settings.officeReaders),
+     *  and that list is taken away once they are off. One write, only when one of them changed; an empty list is kept too, as "nobody" is an answer. */
     function syncRosterTeam() {
       if (!db.settings || ((raw.settings || {}).church || {}).brochures) return;
       var st = db.settings, want = { rosterTeam: rosterTeamNow(st), rosterOffice: rosterOfficeNow(st), rosterOfficeShares: rosterSharesNow(st) }, set = {};
       Object.keys(want).forEach(function (k) { if (JSON.stringify(want[k]) !== JSON.stringify(st[k] || (k === 'rosterTeam' ? [] : null))) set[k] = want[k]; });
+      var readers = typeof Push === 'undefined' ? null : Push.settings(st).on ? officeReadersNow() : undefined;   // null: js/push.js not loaded, so leave it as it is
+      if (readers && canon(readers) !== canon(st.officeReaders)) set.officeReaders = readers;
+      if (readers === undefined && st.officeReaders !== undefined) { delete st.officeReaders; lastWrite = Date.now(); doc('settings/church').update({ officeReaders: fvDel() }).catch(function (e) { console.warn('settings', e && e.code); }); }
       if (!Object.keys(set).length) return;
       Object.assign(st, set); patch('settings/church', set);
     }

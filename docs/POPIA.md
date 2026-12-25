@@ -1239,6 +1239,11 @@ Email from the church to a group of its people. (The records, rules and pages ar
 - **Who sees it.** Only the person (and whoever shares their sign-in) and the reminder robot. **Not** Administrators, Pastors or leaders. An Administrator, or a Pastor with
   the tick for people, may delete it without reading it; any other Pastor only when that person's own record says that they have left or died. So nobody can see that someone switched the pastoral care notifications off, from which it could be guessed who receives
   pastoral care. For the same reason an export made by the church office doesn't have it: the person sees their own on their Me page.
+- **Who reads a message to the church office (`settings.officeReaders`).** Such a message names nobody, so the robot has to know whom to tell: the record numbers of exactly the
+  Administrators and Pastors who can sign in, who alone (with its sender) can read it. No names, no contact details, and Roster coordinators are not in it. **Who can see it:** everyone signed in can read
+  the church's settings, so somebody who looked into the app's data could work out who the Administrators and Pastors are. That is not private within the church (as for Petty cash's second approvers), and
+  the owner agreed to it on 25 Dec 2026; no screen shows the list. Administrators' apps keep it in step when somebody becomes or stops being one, leaves or dies (when a Pastor records that, at the next opening by an
+  Administrator; the person's devices are gone by then). It is kept **only while notifications are on** and is taken away when they are switched off.
 - **What a notification says.** One of three fixed sentences already on the device, with the church's name: a message is waiting, a reminder about serving is waiting, or
   something is waiting (always this one for pastoral care). Never a name, initials, date, position, care level, place or reason.
 - **Who delivers it.** The device's own notification service: Google (Android, Chrome), Apple (iPhone, Safari), Mozilla (Firefox) or Microsoft (Windows), on servers outside South

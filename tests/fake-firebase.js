@@ -1862,7 +1862,7 @@
   authFn.Auth = { Persistence: { LOCAL: 'local', SESSION: 'session', NONE: 'none' } };
 
   /* ---------- Church & Trellis's office (js/office.js): a second, named app with its own records and its own Google sign-in ----------
-   * A copy of the parts of office/firestore.rules that the app uses (churches, cards, cardChecks, turns), in JavaScript; the real rules
+   * A copy of the parts of office/firestore.rules that the app uses (churches, cards, cardChecks, turns, thanks), in JavaScript; the real rules
    * are tested by tests/office-rules.test.mjs. Every call is counted in F.office.calls, so a test can see a member's phone never calls it.
    * Like Google's own, a sign-in to the office is kept on the device and is still there after the page is loaded again – unless it was only
    * for this browser tab (persistence 'session').
@@ -1887,8 +1887,16 @@
       && (d.photo === '' || d.photo.indexOf('data:image/') === 0) && (!d.card.discreet || d.photo === '') && /^\d{4}-\d{2}-\d{2}$/.test(d.v)
       && /^[A-Za-z0-9_-]{32}$/.test(d.key) && typeof d.out === 'boolean' && d.wait === true && oStamp(d.sentAt);
   }
+  /** An answer to prayer the church shares: always the whole record, waiting to be checked (office/firestore.rules okThanks). */
+  function oThanks(id, d) {
+    var keys = ['pid', 'v', 'i', 'state', 'point', 'thanks', 'on', 'wait', 'sentAt'], day = '\\d{4}-\\d{2}-\\d{2}';
+    return onlyKeys(d, keys) && keys.every(function (k) { return k in d; }) && new RegExp('^' + day + '$').test(d.v) && (d.i === 0 || d.i === 1) && id === d.pid + '_' + d.v + '_' + d.i
+      && (d.state === 'yes' || d.state === 'part') && typeof d.point === 'string' && d.point.length >= 1 && d.point.length <= 160 && typeof d.thanks === 'string' && d.thanks.length <= 160
+      && typeof d.on === 'string' && new RegExp('^' + day + '(,' + day + '){0,11}$').test(d.on) && d.wait === true && oStamp(d.sentAt);
+  }
   function oCan(op, p, d, was) {
     var b = p.split('/'), c = b[0], id = b[1];
+    if (c === 'thanks') return op === 'set' ? oMine(d.pid) && oThanks(id, d) && !!O.docs['cards/' + d.pid] : oMine(id.split('_')[0]);   // get and delete: the church's own, there or not
     if (c === 'turns') return op === 'get';
     if (c === 'churches') {
       if (op === 'get') return oGoogle() && (!was || was.ownerEmail === O.user.email);
@@ -1922,6 +1930,12 @@
     var after = Object.assign(JSON.parse(JSON.stringify(O.docs[p])), d);
     if (!oCan('set', p, after, O.docs[p])) return oRefuse('update ' + p);
     oSave(p, after); return Promise.resolve();
+  };
+  ODoc.prototype.delete = function () {
+    var p = this.path; O.calls.push('delete ' + p);
+    if (O.down || (O.failSet && O.failSet.test(p))) return oDown();
+    if (p.indexOf('thanks/') !== 0 || !oCan('delete', p, null, O.docs[p])) return oRefuse('delete ' + p);
+    delete O.docs[p]; return Promise.resolve();
   };
   var officeFs = { doc: function (p) { return new ODoc(p); } };
   function oUser() { return O.user ? { email: O.user.email, emailVerified: O.user.emailVerified !== false, providerData: [{ providerId: O.user.provider || 'google.com' }] } : null; }

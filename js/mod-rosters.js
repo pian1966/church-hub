@@ -43,13 +43,28 @@
   /** Administrators and Pastors see every roster message; a Roster coordinator or a team leader only those they sent or were sent. */
   function seesAllNotes() { var u = H.user(); return H.can('*') || (!!u && u.appRole === 'pastor'); }
   function toldAlready(a) { return notesAbout(a, ['ask', 'remind']).length > 0; }
+  /* Whether someone was asked is kept on the turn itself, as only an Administrator or a Pastor sees every message. askedAt is when they were asked;
+   * publishing sets it (Store.publishRosterMonth). Someone put on a published roster and not told yet carries NOT_ASKED instead: a time that never
+   * comes, so they are also never reminded that they "haven't answered" (js/remind.js plan). It goes once the database has accepted their message. */
+  var NOT_ASKED = 9999999999999;
+  function markAsked(ids, yes) {
+    ids.forEach(function (id) {
+      var a = S.get('assignments', id); if (!a || R.isDraft(a) || (yes ? a.askedAt !== NOT_ASKED : a.askedAt === NOT_ASKED || a.status !== 'pending')) return;
+      a = JSON.parse(JSON.stringify(a)); a.askedAt = yes ? Date.now() : NOT_ASKED; S.put('assignments', a);
+    });
+  }
+  /** Who publishing still has to ask: a new place (a draft), or one added later whose person was never told. Read from the turn, so it is the same
+   *  for every person and device; a place that was published before, answered or not, is not asked about again. */
+  function needsAsking(a) { return (R.isDraft(a) || (a.status === 'pending' && a.askedAt === NOT_ASKED)) && !toldAlready(a); }
+  /** Has the person of this 'ask' line been asked since it was put on the list (q.at), here or by someone else on another device? */
+  function askedSince(q, a) { return toldAlready(a) || (!!q.at && a.askedAt !== NOT_ASKED && a.askedAt > q.at); }
   /** Is there still something to tell? Not once the day has passed, nor an 'ask' they were told about or answered, or whose turn or
    *  service is gone, nor an 'off' when they are back on the turn, already have that note, or were never sent anything about it (only
    *  Administrators and Pastors see every message, so only they can know that; someone who can't sign in stays listed, to be reached). */
   function lateDue(q) {
     if (q.date && q.date < H.today()) return false;
     var cur = S.get('assignments', q.id), same = !!cur && cur.personId === q.a.personId, s = S.get('services', q.a.serviceId);
-    if (q.kind === 'ask') return same && cur.status === 'pending' && !!s && !R.isCancelled(s) && !toldAlready(cur);
+    if (q.kind === 'ask') return same && cur.status === 'pending' && !!s && !R.isCancelled(s) && !askedSince(q, cur);
     if ((same && cur.status !== 'declined') || notesAbout(q.a, ['off']).length) return false;
     return !seesAllNotes() || !signsIn(q.a.personId) || toldAlready(q.a);
   }
@@ -60,7 +75,7 @@
       return lateDue(q) && R.periodState(periods(), q.month) === 'published' && (manager() || H.can('rosters.leaderEdit', lateTeam(q.a), q.month));
     });
   }
-  function lateWaiting(a) { return lateList().some(function (q) { return q.kind === 'ask' && q.id === a.id; }) && !toldAlready(a); }
+  function lateWaiting(a) { return lateList().some(function (q) { return q.kind === 'ask' && q.id === a.id && !askedSince(q, a); }); }
   function lateDrop(ids) {
     if (!ids.length) return;
     S.rosterLate(lateList().filter(function (q) { return ids.indexOf(q.id) < 0 && !(q.date && q.date < H.today()); }));
@@ -72,10 +87,10 @@
     var rest = list.filter(function (q) { return q.id !== a.id; });
     if (was && was.kind === kind) return true;
     // Added and taken off before anyone heard: nothing to say
-    if (was && was.kind === 'ask' && !toldAlready(a)) { S.rosterLate(rest); return false; }
+    if (was && was.kind === 'ask' && !askedSince(was, a)) { S.rosterLate(rest); return false; }
     var s = S.get('services', a.serviceId), keep = {};
     ['id', 'serviceId', 'positionId', 'personId', 'teamId', 'status', 'state'].forEach(function (k) { if (a[k] !== undefined) keep[k] = a[k]; });
-    S.rosterLate(rest.concat([{ id: a.id, kind: kind, month: monthOfTurn(a), date: s ? s.date : '', a: keep }]));
+    S.rosterLate(rest.concat([{ id: a.id, kind: kind, at: Date.now(), month: monthOfTurn(a), date: s ? s.date : '', a: keep }]));
     return true;
   }
   function lateName(q) {
@@ -83,24 +98,32 @@
     var pl = S.get('teamPools', lateTeam(q.a)), x = pl && (pl.people || []).filter(function (y) { return y.id === q.a.personId; })[0];
     return x ? x.n : '';
   }
-  /** Send updates, for one month: one message per person (a leader's are one per turn), then forget what was dealt with. */
+  /** Send updates, for one month: one message per person (a leader's are one per turn). Each line goes only once the database has accepted its
+   *  message; a refused one stays, to try again. sending: whose updates are on their way, so a second tap sends nothing. */
+  var sending = '';
   function lateSend(ym) {
-    var me = H.user(); if (!me) return;
-    // Messages may wait on the device while offline; where they may not, keep everything for later
+    var me = H.user(); if (!me || sending === me.id) return;
     if (S.quotaView()) { H.toast(T(S.QUOTA_MSG, { time: S.quotaReset() })); return; }
-    if (S.offline() && !S.savesOffline()) { H.toast(T('You’re offline – Church & Trellis is view-only until you’re back online.')); return; }
+    if (S.offline()) { H.closeModal(); H.toast(T('You’re offline, so nobody has been told yet. Your changes stay on the list until you’re back online.')); return; }
     var q = lateShown().filter(function (x) { return x.month === ym; }); if (!q.length) return;
-    var asks = q.filter(function (x) { return x.kind === 'ask'; }), r = tell(asks.map(function (x) { return S.get('assignments', x.id); }), 'ask', true);
-    lateDrop(asks.map(function (x) { return x.id; }));
-    var away = {};   // can't sign in: counted so they are reached another way
+    sending = me.id;
+    var r = askAll(q.filter(function (x) { return x.kind === 'ask'; }).map(function (x) { return S.get('assignments', x.id); })), away = {}, jobs = [r.done];   // away: can't sign in, counted so they are reached another way
     q.filter(function (x) { return x.kind === 'off'; }).forEach(function (x) {
       if (!signsIn(x.a.personId) && !away[x.a.personId]) { away[x.a.personId] = 1; r.missed++; }
-      var snap = JSON.parse(JSON.stringify(x.a)); snap.__now = true; if (untell(snap) === 'told') r.sent++;
-      lateDrop([x.id]);
+      var o = offPlan(x.a); if (!o || !o.note) { if (o) o.back(); lateDrop([x.id]); return; }
+      jobs.push(deliver(o.note, OFF_SAID).then(function (ok) {
+        if (!still(me)) return;
+        if (ok) { o.back(); lateDrop([x.id]); }
+        r.count(x.a.personId, ok);
+      }));
     });
     H.closeModal(); H.render();
-    H.toast(toldText(r) || T('Nobody needed telling'));
+    Promise.all(jobs).then(function () {
+      if (sending === me.id) sending = ''; if (!still(me)) return;
+      H.render(); H.toast(toldText(r) || T('Nobody needed telling'), r.failed > 0);
+    });
   }
+  function still(me) { return (H.user() || {}).id === me.id; }   // not signed out, or someone else, while the database was answering
 
   /* ---------- telling people (Messages, js/messages.js kind 'roster') ---------- */
   /** One turn, as it is written in a message: "Reading · Sun 6 Dec, 10:00 · Morning service". */
@@ -114,18 +137,28 @@
   /** Only the staff have people's sign-in details. A team leader on Basic access can't know, so their messages are simply sent. */
   function knowsSignIns() { return H.can('*') || H.can('people.view') || H.can('people.basic'); }
   /** Send each person one message about their turns: note 'ask' (just put on the roster) or 'remind' (still waiting
-   *  for their reply). Returns { sent, missed } – missed: people who can't sign in to Church & Trellis yet. */
-  function tell(list, note, now) {
-    var me = H.user(), out = { sent: 0, missed: 0, held: 0, queued: 0 }, ed = null;
+   *  for their reply). A change to a published month waits for Send updates instead. Returns { sent, missed } – missed: people who can't sign in to Church & Trellis yet. */
+  function tell(list, note) {
+    var me = H.user(), out = { sent: 0, missed: 0, held: 0, queued: 0 };
     if (!me || !H.isOn('messages')) return out;
     list = (list || []).filter(function (a) {
       if (held(a)) { out.held++; return false; }   // a draft, or a month not published: nobody is told
-      if (!now && note === 'ask' && lateMode(a) && a.personId !== me.id) { if (lateAdd('ask', a)) out.queued++; return false; }   // a published month: wait for Send updates
+      if (note === 'ask' && lateMode(a) && a.personId !== me.id) { if (lateAdd('ask', a)) { out.queued++; markAsked([a.id], false); } return false; }   // a published month: wait for Send updates
       return true;
     });
+    out.missed = askNotes(list, note, function (m, ids) {
+      S.put('messages', m, askSaid(note, ids)); out.sent++;
+      markAsked(ids, true);
+    }).length;
+    return out;
+  }
+  function askSaid(note, ids) { return (note === 'remind' ? 'Reminded someone to reply about ' : 'Told someone about ') + ids.length + (ids.length === 1 ? ' serving turn' : ' serving turns'); }
+  /** The messages about these turns, one at a time to send(message, turn ids, person). Returns the turns of people who can't sign in: [{ personId, ids }]. */
+  function askNotes(list, note, send) {
+    var me = H.user(), ed = null, missed = [];
     R.byPerson(list, S.list('services')).forEach(function (x) {
       if (x.personId === me.id) return;
-      if (!signsIn(x.personId)) { out.missed++; return; }
+      if (!signsIn(x.personId)) { missed.push(x); return; }
       ed = ed || (manager() ? engineData() : null); if (ed) x.ids.forEach(function (id) { setCover(S.get('assignments', id), ed); });
       // A team leader's message is about one turn and one person (firestore.rules leaderNote); the roster team's is about all of a person's turns
       (manager() ? [x.ids] : x.ids.map(function (id) { return [id]; })).forEach(function (ids) {
@@ -133,12 +166,35 @@
         var title = note === 'remind' ? T('Reminder: please reply about serving') : T('Can you serve?');
         var body = (note === 'remind' ? T('You haven’t answered yet. Please answer Yes or I can’t make it:') : T('Please answer Yes or I can’t make it for each one:')) + '\n\n' + lines.join('\n');
         var m = Msg.rosterNote(note, [x.personId], ids, me, title, body);
-        if (m.error) return;
-        S.put('messages', m, (note === 'remind' ? 'Reminded someone to reply about ' : 'Told someone about ') + ids.length + (ids.length === 1 ? ' serving turn' : ' serving turns'));
-        out.sent++;
+        if (!m.error) send(m, ids, x.personId);
       });
     });
-    return out;
+    return missed;
+  }
+  /** Send one message and wait for the database's answer: true once it has it, false when it refused (or this device is offline). */
+  function deliver(m, said) {
+    m.id = 'me' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    return S.noteOnce(m, said).then(function (ok) { return ok === true; }, function () { return false; });
+  }
+  /** Ask the people of these turns now (Send updates, publishing). Each turn is on the waiting list until the database has accepted its message, so
+   *  one that is refused, or a page closed too soon, forgets nobody. → { sent, failed: people, missed, count(person, ok), done: a promise }. */
+  function askAll(list) {
+    var me = H.user(), told = {}, not = {}, jobs = [], r = { sent: 0, failed: 0, missed: 0, held: 0, queued: 0, done: Promise.resolve() };
+    r.count = function (pid, ok) { (ok ? told : not)[pid] = 1; r.sent = Object.keys(told).length; r.failed = Object.keys(not).length; };
+    if (!me || !H.isOn('messages')) return r;
+    list = list.filter(function (a) { return a && !held(a); });
+    var missed = askNotes(list, 'ask', function (m, ids, pid) {
+      ids.forEach(function (id) { lateAdd('ask', S.get('assignments', id)); });
+      jobs.push(deliver(m, askSaid('ask', ids)).then(function (ok) {
+        if (!still(me)) return;
+        markAsked(ids, ok); if (ok) lateDrop(ids);
+        r.count(pid, ok);
+      }));
+    });
+    r.missed = missed.length;   // to be reached another way: dealt with here
+    missed.forEach(function (x) { markAsked(x.ids, true); lateDrop(x.ids); });
+    r.done = Promise.all(jobs);
+    return r;
   }
   /** Someone is taken off a turn (a mistake, or changed for someone else). A "You're on the roster" message they haven't
    *  opened yet is taken back quietly (if it is about other turns too, this one just drops out of it); if they have read it,
@@ -148,21 +204,30 @@
    *  Call before the turn is removed. Returns 'back', 'told' or ''. */
   function untell(a) {
     var me = H.user(); if (!me || !H.isOn('messages') || !a || a.status === 'declined' || a.personId === me.id || held(a)) return '';   // a draft: nobody was told
-    if (lateMode(a) && !a.__now) return lateAdd('off', a) ? 'queued' : '';
+    if (lateMode(a)) return lateAdd('off', a) ? 'queued' : '';
+    var o = offPlan(a); if (!o) return '';
+    o.back(); if (!o.note) return 'back';
+    S.put('messages', o.note, OFF_SAID);
+    return 'told';
+  }
+  var OFF_SAID = 'Told someone they are no longer needed for a serving turn';
+  /** What taking someone off this turn asks for: null (nothing: they were never told), or { note: the message to send, or null, back(): takes
+   *  back what they haven't opened }. */
+  function offPlan(a) {
+    var me = H.user(), take = []; if (a.status === 'declined' || a.personId === me.id) return null;
     var asks = S.find('messages', function (m) { return m.kind === 'roster' && (m.roster === 'ask' || m.roster === 'remind') && (m.turns || []).indexOf(a.id) >= 0 && (m.to || []).indexOf(a.personId) >= 0; });
     var mgr = seesAllNotes(), seen = !mgr && signsIn(a.personId) && !asks.some(function (m) { return m.roster === 'ask'; });
-    if (!asks.length && !seen) return '';   // never told (they can't sign in to Church & Trellis, or the message was already deleted)
+    if (!asks.length && !seen) return null;   // never told (they can't sign in to Church & Trellis, or the message was already deleted)
     asks.forEach(function (m) {
       if ((m.readBy || []).indexOf(a.personId) >= 0) { seen = true; return; }
       if ((m.turns || []).some(function (id) { return id !== a.id && S.get('assignments', id); })) return;   // still about other turns
-      if ((m.fromId === me.id || mgr) && (m.to || []).length === 1) S.remove('messages', m.id, 'Took back a roster message (taken off the roster)');
+      if ((m.fromId === me.id || mgr) && (m.to || []).length === 1) take.push(m.id);
       else seen = true;
     });
-    if (!seen) return 'back';
+    var back = function () { take.forEach(function (id) { S.remove('messages', id, 'Took back a roster message (taken off the roster)'); }); };
+    if (!seen) return { note: null, back: back };
     var m = Msg.rosterNote('off', [a.personId], [a.id], me, T('No longer needed'), T('Sorry – you’re no longer needed for this:') + '\n\n' + turnText(a));
-    if (m.error) return '';
-    S.put('messages', m, 'Told someone they are no longer needed for a serving turn');
-    return 'told';
+    return m.error ? null : { note: m, back: back };
   }
   /** The end of a toast after someone was taken off: what happened to the message they had been sent. */
   function untoldText(r, p) {
@@ -172,11 +237,13 @@
   /** "3 people told in Messages" (and how many can't sign in yet). */
   function toldText(r) {
     var t = r.sent ? TN('{n} person told in Messages', '{n} people told in Messages', r.sent) : '';
+    if (r.failed) t += (t ? ' · ' : '') + failedText(r.failed);
     if (r.missed) t += (t ? ' · ' : '') + TN('{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', '{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', r.missed);
     if (r.queued) t += (t ? ' · ' : '') + TN('{n} change waiting – use Send updates to tell them', '{n} changes waiting – use Send updates to tell them', r.queued);
     if (r.held && !r.sent) t += (t ? ' · ' : '') + T('Nobody is told until this month’s roster is published');
     return t;
   }
+  function failedText(n) { return TN('{n} person could not be told. They stay on the list, so you can try again.', '{n} people could not be told. They stay on the list, so you can try again.', n); }
   /* ---------- after Fill the gaps: the headline, what keeping would do, and saying so ---------- */
   function filled(list) { return list.filter(function (a) { return !a.trainee; }).length; }   // a trainee never fills a place
   /** How many people keeping these suggestions would tell now: the same tests as tell(). */
@@ -1146,8 +1213,8 @@
   /** People with a request they haven't answered on a coming, published roster (never me, and never someone still waiting for Send updates). */
   function unanswered() {
     var waiting = {}, me = (H.user() || {}).id;
-    lateList().forEach(function (q) { if (q.kind === 'ask') waiting[q.id] = true; });
-    var list = S.find('assignments', function (a) { return a.status === 'pending' && !held(a) && !(waiting[a.id] && !toldAlready(a)); });
+    lateList().forEach(function (q) { if (q.kind === 'ask') waiting[q.id] = q; });
+    var list = S.find('assignments', function (a) { return a.status === 'pending' && !held(a) && !(waiting[a.id] && !askedSince(waiting[a.id], a)); });
     var svcs = S.list('services').filter(function (x) { return !R.isCancelled(x); });
     return R.byPerson(list, svcs, { waiting: true, today: H.today(), serviceIds: upcoming().map(function (x) { return x.id; }) }).filter(function (x) { return x.personId !== me; });
   }
@@ -1349,12 +1416,12 @@
   }
   /** Changes made after publishing, a bar for each month that has some: exactly who will be told, and two choices. */
   function lateBar() {
-    var shown = lateShown();
+    var shown = lateShown(), off = sending && sending === (H.user() || {}).id ? ' disabled' : '';   // on their way: wait for the answer
     return shown.map(function (q) { return q.month; }).filter(function (m, i, l) { return l.indexOf(m) === i; }).sort().map(function (ym) {
       var q = shown.filter(function (x) { return x.month === ym; });
       return '<div class="note info ro-late" data-m="' + esc(ym) + '"><b>' + esc(monthName(ym)) + ' · ' + TN('{n} change since publishing', '{n} changes since publishing', q.length) + '</b> ' + T('Nobody has been told yet. These people will hear from you:') + '<ul>' + lateLines(q) + '</ul>' + lateCant(q) +
         '<p class="small">' + (S.rosterLateKept() ? T('These changes are waiting on this device.') : T('This is a shared or public computer, so choose before you close this page.')) + '</p>' +
-        '<div class="btns"><button class="btn primary small" data-act="rosters:sendupdates" data-m="' + esc(ym) + '">' + T('Send updates') + '</button><button class="btn small" data-act="rosters:keepquiet" data-m="' + esc(ym) + '">' + T('Don’t tell them') + '</button></div></div>';
+        '<div class="btns"><button class="btn primary small" data-act="rosters:sendupdates" data-m="' + esc(ym) + '"' + off + '>' + (off ? T('Sending…') : T('Send updates')) + '</button><button class="btn small" data-act="rosters:keepquiet" data-m="' + esc(ym) + '"' + off + '>' + T('Don’t tell them') + '</button></div></div>';
     }).join('');
   }
 
@@ -1462,7 +1529,7 @@
     var today = H.today(), services = S.list('services').filter(function (s) { return months.indexOf(R.monthOf(s.date)) >= 0 && s.date >= today && !R.isCancelled(s); }).sort(Serving.byWhen);
     var ids = services.map(function (s) { return s.id; });
     var live = S.list('assignments').filter(function (a) { return ids.indexOf(a.serviceId) >= 0 && a.status !== 'declined'; });
-    var turns = live.filter(function (a) { return !toldAlready(a); }), me = H.user(), told = [], missed = [];
+    var turns = live.filter(needsAsking), me = H.user(), told = [], missed = [];
     R.byPerson(turns, services).forEach(function (x) {
       if (me && x.personId === me.id) return;
       if (!signsIn(x.personId)) missed.push(x.personId); else if (H.isOn('messages')) told.push(x.personId);
@@ -1547,7 +1614,7 @@
     return null;
   }
   /** After publishing: what was written, who is still to be reached, and the next useful steps. "Told" is a message written, not read. */
-  function publishedDialog(months, sent, missed) {
+  function publishedDialog(months, sent, missed, failed) {
     var msgs = H.isOn('messages'), wait = msgs ? unanswered() : [], next = nextRosterAfter(months), rows = '';
     var row = function (kind, attrs, title, sub) { return goLine(kind, attrs, '<b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '')); };
     var say = function (kind, text) { return '<li class="ro-line" data-line="' + kind + '"><span class="grow">' + esc(text) + '</span></li>'; };
@@ -1564,7 +1631,8 @@
     }
     var title = T('{month} is published', { month: blockName(months) });
     H.modal(H.dialogHead(title) + '<div class="dlg-body"><div class="pub-facts">' +
-      '<p class="pub-big">' + esc(!msgs ? T('Messages are switched off (Settings → Apps), so nobody is told in the app.') : sent ? TN('{n} person told in Messages', '{n} people told in Messages', sent) : T('Nobody needed telling')) + '</p>' +
+      '<p class="pub-big">' + esc(!msgs ? T('Messages are switched off (Settings → Apps), so nobody is told in the app.') : sent ? TN('{n} person told in Messages', '{n} people told in Messages', sent) : failed ? T('Nobody has been told yet') : T('Nobody needed telling')) + '</p>' +
+      (failed ? '<p class="pub-missed">' + esc(failedText(failed)) + '</p>' : '') +
       (sent ? '<p class="muted small">' + esc(T('A message is waiting for them. That doesn’t mean they have read it.')) + '</p>' : '') +
       (missed.length ? '<p class="pub-missed">' + esc(TN('{n} person couldn’t be reached in the app. Reach them by email, WhatsApp or SMS.', '{n} people couldn’t be reached in the app. Reach them by email, WhatsApp or SMS.', missed.length)) + '</p>' +
         '<details class="pos-names"><summary>' + esc(T('Who are they?')) + '</summary><p class="small">' + missed.map(function (id) { return esc(person(id) ? H.name(person(id)) : T('Someone')); }).sort().join(', ') + '</p></details>' : '') +
@@ -3259,12 +3327,19 @@
         // The months the card and the window name – never another month of the same quarter that is at its own stage
         var months = openTogether(el.dataset.m), plan = publishPlan(months), ids = plan.turns.map(function (a) { return a.id; });
         months.reduce(function (p, m) { return p.then(function () { return S.publishRosterMonth(m); }); }, Promise.resolve()).then(function () {   // every month, then one message for each person (tell groups by person)
-          var turns = ids.map(function (id) { return S.get('assignments', id); }).filter(function (a) { return a && !toldAlready(a); });
-          var r = tell(turns, 'ask', true);
-          lateDrop(lateList().filter(function (q) { return q.kind === 'ask' && ids.indexOf(q.id) >= 0; }).map(function (q) { return q.id; }));
-          state.pin = ''; state.week = null; state.preview = null; if (document.getElementById('ro-wrap')) state.moved = true;   // the grid stays on what was just published
-          H.render(); publishedDialog(months, r.sent, plan.missed);
-        }, function (e) { el.disabled = false; refusedToast(e); });
+          var turns = ids.map(function (id) { return S.get('assignments', id); }).filter(function (a) { return a && !toldAlready(a); }), me = H.user(), r = askAll(turns), late = false;
+          // The window waits for the database's answers, but not for ever: whoever has no answer by then stays on the list until it comes
+          return Promise.race([r.done, new Promise(function (go) { setTimeout(function () { late = true; go(); }, 20000); })]).then(function () {
+            if (!me || !still(me)) return;
+            state.pin = ''; state.week = null; state.preview = null; if (document.getElementById('ro-wrap')) state.moved = true;   // the grid stays on what was just published
+            H.render(); publishedDialog(months, r.sent, plan.missed, r.failed);
+            if (late) r.done.then(function () { H.render(); });
+          });
+        }, function (e) {   // stopped half-way: places that did go out have asked nobody yet, and say so for whoever publishes next
+          markAsked(ids, false);
+          ids.forEach(function (id) { var a = S.get('assignments', id); if (a && a.status === 'pending' && !held(a) && H.isOn('messages')) lateAdd('ask', a); });
+          el.disabled = false; refusedToast(e);
+        });
       },
       /** After publishing: to the roster just published, at the first place someone has said no to (if anyone has). */
       pubcant: function (el) {

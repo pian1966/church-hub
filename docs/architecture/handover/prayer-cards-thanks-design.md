@@ -130,8 +130,11 @@ got: { '<projectId>_<v>_<i>': { w: '2027-06-07', h: false }, … }      // the a
 **`turns/{key}`** – two additions:
 
 ```
-thanks: [ { id: '<12 hex characters>',     // made by the robot from this church's fetch key and the answer: different at every church,
-                                           // and nothing to do with the sending church's circle id or project id
+thanks: [ { id: '<12 hex characters>',     // made by the robot from this church's fetch key and the answer, with a secret only the robot
+                                           // holds (worked out from its service-account key): different at every church and for every
+                                           // answer, the same from run to run, and nobody without the secret can make it or test a
+                                           // guess with it (8.1). A new service-account key changes the ids: the answers then leave the
+                                           // churches' records until the next Monday's full run puts them back from `got`
             discreet, title, place, region,     // from the sending church's card as it may go out today; title and place '' in hidden form
             point, state: 'yes' | 'part', thanks,
             week: '2027-03-08',            // the Monday THIS church was shown that request (its own fact)
@@ -325,7 +328,7 @@ of the circle):
 | hidden | – and no church at all saw A's name with it | the answer in hidden form |
 | hidden | – but some church did | **nobody gets it** (`n: 0`) |
 
-- `week` is the latest such Monday in B's log. `id` is made from B's fetch key and the answer.
+- `week` is the latest such Monday in B's log. `id` is made from B's fetch key and the answer, with the robot's secret (4.1).
 - The form a church is given is kept (`got`, and `discreet` on the item) and never becomes "more named" later.
 
 ### 6.4 When, and for how long
@@ -413,7 +416,7 @@ Notes for whoever writes the real rules:
 | `thanks` | **New words: the one place a church can give itself away** (8.3). |
 | `week` | The Monday the *receiving* church was shown the request. Its own history. |
 | `from` | The Monday the answer reached the *receiving* church. All answers arrive on Mondays, in June–July and December–January for nearly every church. |
-| `id` | Made from the receiving church's own secret key and the answer. Different at every church; cannot be turned back into anything. |
+| `id` | Made from the receiving church's fetch key and the answer **with a secret only the robot holds**. Different at every church and for every answer. Without that secret nobody can make it, so nobody can test a guess about who sent the answer. (Corrected after the Architect's read, 25 Dec 2026: the secret was not in the first design, and without it a guess could have been tested. Nothing had gone out yet.) |
 | `discreet: true`, `title: ''`, `place: ''` | Empty. |
 
 And what it does **not** get: the project id, the circle id, the card's date (`v`), the days in `on`, when the church looked back,
@@ -713,7 +716,8 @@ first answer is shared. It costs nothing while the circle is off (the robot does
   mending look** cures it: when the registered person opens **Answers to prayer**, the app asks the office, once a visit, about
   each request of the round for which it holds no `sent` (a handful of reads). An answer found there that is not ticked is taken
   back – the safe direction; one found there that *is* ticked, with the same words, only has its `sent` written. The same look
-  mends a Send that failed half-way. This can only happen with a copy older than step 6a still in use after sharing is switched
+  mends a Send that failed half-way, and takes back every answer that was sent and is no longer ticked (5.5) – that part each time the
+  page is opened, without asking the office anything while there is none. The rest can only happen with a copy older than step 6a still in use after sharing is switched
   on, which comes weeks later;
 - an Administrator on an older copy may be the one whose app fetches the week's card that day. So an up-to-date Administrator's
   app fetches once more that day when `settings/circle.tOn` is not today: one extra office read a day, only while a church still

@@ -1441,7 +1441,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', stopped()); await goJan(s);
   await s.page.waitForFunction(() => /draft place cleared/.test((document.querySelector('.ro-sum [data-line="stale"]') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
   const lineSays = (await line(s, 'stale')) ? await lineText(s, 'stale') : '';
-  check(/Sam Peters stopped serving/.test(lineSays) && /1 draft place cleared/.test(lineSays) && /1 published place stays/.test(lineSays) && !(await s.docsNow())['assignments/dGone'], 'a stopped volunteer: the draft place is cleared and the line says so, with the published one that stays (' + lineSays + ')');
+  check(/Sam Peters no longer serves as/.test(lineSays) && /1 draft place cleared/.test(lineSays) && /1 published place stays/.test(lineSays) && !(await s.docsNow())['assignments/dGone'], 'a stopped volunteer: the draft place is cleared and the line says so, with the published one that stays (' + lineSays + ')');
   await s.page.click('.ro-sum [data-line="stale"] .ro-go'); at = await found(s);
   check(!!at && at.id === 'dStay', '…and it goes to the published place');
   // A change arriving while the place is marked draws the grid afresh: the person must not lose the place they asked for
@@ -1510,7 +1510,7 @@ module.exports = async function (ctx) {
   // A draft place of theirs that no longer matches, and a month that is out
   const left = () => { const d = drafts(x => { x['assignments/dLeft'] = { serviceId: 'svJan', positionId: 'sound', personId: 'p20', status: 'pending', state: 'draft', teamId: 'tech', periodId: '2031-01' }; }); Object.keys(d).filter(k => k.startsWith('skills/') && d[k].personId === 'p20').forEach(k => delete d[k]); d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }], ids: ['p20'], skills: [], away: [], groups: [] }; return d; };
   s = await session('tim.jacobs@example.com', left()); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month [data-line="stale"]');
-  check(/Kavi G\. stopped serving/.test(await s.page.textContent('.ro-month [data-line="stale"]')) && !!(await s.page.$('.lsvc .chip.stale[data-id="dLeft"]')), 'a leader sees their own draft place that no longer matches, flagged and listed');
+  check(/Kavi G\. no longer serves as/.test(await s.page.textContent('.ro-month [data-line="stale"]')) && !!(await s.page.$('.lsvc .chip.stale[data-id="dLeft"]')), 'a leader sees their own draft place that no longer matches, flagged and listed');
   await s.settle();
   // noted as it happens: the page may be drawn again a moment later (slower machines), which drops the focus
   await s.page.evaluate(() => document.addEventListener('focusin', e => { window.__went = window.__went || e.target.dataset.id; }));

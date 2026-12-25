@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-24",
+  "who": [
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Messages"
+  ],
+  "text": {
+    "en": "Someone you choose as a department leader now gets one message in <b>Messages</b>, with a button to their department.",
+    "af": "Iemand wat jy as departementsleier kies, kry nou een boodskap in <b>Boodskappe</b>, met ’n knoppie na hulle departement.",
+    "zu": "Umuntu omkhetha njengomholi womnyango manje uthola umlayezo owodwa ku-<b>Imilayezo</b>, onenkinobho eya emnyangweni wakhe.",
+    "xh": "Umntu omkhetha njengenkokeli yesebe ngoku ufumana umyalezo omnye ku-<b>Imiyalezo</b>, oneqhosha eliya kwisebe lakhe.",
+    "st": "Motho eo o mo kgethang e le moetapele wa lefapha jwale o fumana molaetsa o le mong ho <b>Melaetsa</b>, o nang le konopo e yang lefapheng la hae."
+  }
+}

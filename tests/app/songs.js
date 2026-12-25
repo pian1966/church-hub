@@ -35,6 +35,12 @@ module.exports = async function (ctx) {
   const chords = s => s.page.$$eval('.sg-chartbox .sg-chord', l => l.map(x => x.textContent.trim()).filter(Boolean).join(' '));
   const titles = s => s.page.$$eval('.sg-card:not([hidden]) .sg-name b', l => l.map(x => x.textContent));
   const tabs = s => s.page.$$eval('.seg a', l => l.map(x => x.getAttribute('href')));
+  // People → a person → Export their data: what the downloaded file says about songs
+  const exported = async (s, id) => {
+    await s.go('people/p/' + id); await s.page.waitForSelector('[data-act="people:export"]', { state: 'attached' });
+    const [file] = await Promise.all([s.page.waitForEvent('download', { timeout: 15000 }), s.page.$eval('[data-act="people:export"]', b => b.click())]);
+    return JSON.parse(fs.readFileSync(await file.path(), 'utf8')).songKeys;
+  };
   const catchPrint = s => s.page.evaluate(() => { window.__printed = ''; window.print = () => { window.__printed = document.getElementById('print-only').textContent; window.dispatchEvent(new Event('afterprint')); }; });
   const openList = async s => { await s.go('home'); await s.go('order/songs'); await s.page.waitForSelector('.sg-card'); };
   const openSong = async (s, id) => { await s.go('home'); await s.go('order/songs/' + id); await s.page.waitForSelector('.sg-chartbox'); };
@@ -94,9 +100,22 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { const F = window.__fake, k = 'songs/p0001', d = JSON.parse(JSON.stringify(F.docs[k])); d.s.a2.tags = ['Evening', 'Made up']; d._at = { seconds: Date.now() / 1000 }; F.docs[k] = d; });
   await s.page.fill('#sg-form [data-f="by"]', 'Another made-up writer');
   await s.page.click('#sg-form [data-act="order:song-pd"]'); await s.page.click('#sg-form [data-act="order:song-pd"]');
+  // …also when this device has fetched that newer song before the form is saved: the form keeps the song as it was opened
+  await s.page.evaluate(async () => { const now = Date.now; Date.now = () => now.call(Date) + 6 * 60000; await Store.songsOpen(); Date.now = now; });
+  check(await s.page.evaluate(() => Store.songs().filter(x => x.id === 'a2')[0].tags.join() === 'Evening,Made up'), 'the newer song has reached this device while the form is open');
   await act(s, 'song-save'); await s.settle();
   x = await songCalled(s, 'Lanterns on the Water');
   check(x.by === 'Another made-up writer' && x.tags.join() === 'Evening,Made up', 'Change saves what was changed, and only that');
+
+  // While the capo question is open nothing is saved
+  await openSong(s, 'a2'); await s.page.click('.sg-head a.btn.primary'); await s.page.waitForSelector('#sg-form');
+  await s.page.fill('#sg-form [data-f="cp"]', '{capo: 2}\n' + await s.page.inputValue('#sg-form [data-f="cp"]'));
+  await act(s, 'song-save'); await s.page.waitForSelector('#modal .sg-answer'); await s.settle();
+  check(!/capo/.test((await songCalled(s, 'Lanterns on the Water')).cp), 'a changed chart with a capo: nothing is saved while the question is open');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await s.page.click('.sg-back a'); await act(s, 'song-leave'); await s.page.waitForSelector('.sg-chartbox');
+  check(!/capo/.test((await songCalled(s, 'Lanterns on the Water')).cp), '…nor after closing it and leaving');
+  await s.go('home'); await s.go('order/songs'); await s.page.waitForSelector('.sg-card');
 
   // Leaving a half-typed song asks first
   await s.go('home'); await s.go('order/songs/new'); await s.page.waitForSelector('#sg-form');
@@ -201,6 +220,57 @@ module.exports = async function (ctx) {
   check((await tabs(s)).indexOf('#/order/songs') < 0, 'a member without music sees no Songs tab');
   await s.go('order/songs'); await s.page.waitForTimeout(200);
   check(!(await s.page.$('.sg-card')) && !!(await s.page.$('.od-card')) && !(await s.page.evaluate(() => Store.songsReady())), '…nothing by its address either, and no songs are read');
+  await finish(s);
+
+  /* ---------- a song that reached the library with no title, and an empty keys box ---------- */
+  const untitled = JSON.parse(JSON.stringify(made));
+  untitled['songs/p0001'].s.a9 = { t: '', keys: {}, cp: '{key: C}\n[C]A made-up line with no name' };
+  untitled['songs/p0001'].s.b1 = { t: '', keys: { p22: 'Bb' } };
+  Object.keys(untitled).filter(k => /^services\/sv0$/.test(k)).forEach(k => untitled[k].order.push({ id: 'h9', k: 'song', t: '', song: 'a9', m: 5 }));
+  s = await session('linda.pillay@example.com', untitled);
+  // The download of everything held about a person lists the songs that hold a key for them (before the songs were ever opened here)
+  check(JSON.stringify(await exported(s, 'p22')) === '[{"song":"(no title)","key":"Bb"},{"song":"Amazing Grace","key":"A"},{"song":"River Stones","key":"E"}]', 'Export their data lists the songs a singer has a key for, by title and key');
+  check(JSON.stringify(await exported(s, 'p02')) === '[]', '…and none for someone with no key');
+  await openList(s);
+  check((await titles(s))[0] === '(no title)', 'a song without a title is in the list as “(no title)”');
+  await s.go('order/ccli'); await s.page.waitForSelector('.sg-table');
+  check(/\(no title\)/.test(await s.page.textContent('.sg-missing')), '…and in the CCLI report');
+  await openSong(s, 'a9');
+  check((await s.page.textContent('.sg-head h2')) === '(no title)' && !(await s.page.$('.sg-singers')), '…its page says so, and an empty keys box is no singers’ keys');
+  await s.page.evaluate(async () => { await I18n.set('af'); }); await openList(s);
+  check((await titles(s))[0] === '(geen titel)', '…in the reader’s language');
+  await s.page.evaluate(async () => { await I18n.set('en'); });
+  await openSong(s, 'a9'); await s.page.click('.sg-head details.menu summary'); await act(s, 'song-remove');
+  check(/Take \(no title\) out of the library\?/.test(await s.page.textContent('#modal')), '…it is asked about by that name');
+  await act(s, 'song-removeyes'); await s.settle();
+  check(!(await songs(s)).some(y => y.id === 'a9'), '…and can be taken out');
+
+  // A SongSelect file’s last lines (made up here), and a problem said in the reader’s language
+  await s.go('home'); await s.go('order/songs/import'); await s.page.waitForSelector('#sg-pastebox');
+  await s.page.fill('#sg-pastebox', ['{title: Footer Test}', '{key: G}', '', '[G]A made-up line to [D]sing', '', 'Ann Example | Ben Example', 'CCLI Song # 1234567', '© 1901 Example Music',
+    'For use solely with the SongSelect® Terms of Use. All rights reserved. www.ccli.com', 'CCLI License # 7654321'].join('\n'));
+  await act(s, 'song-paste'); await s.page.waitForSelector('.sg-imp'); await act(s, 'song-saveall'); await s.settle();
+  const foot = await songCalled(s, 'Footer Test');
+  check(foot && foot.ccli === '1234567' && foot.c === '© 1901 Example Music' && foot.by === 'Ann Example, Ben Example' && !/CCLI|7654321|Terms of Use|Example/.test(foot.cp), 'SongSelect’s last lines: the song number, copyright line and writers are kept apart, never as words');
+  await s.page.evaluate(async () => { await I18n.set('af'); });
+  await s.go('home'); await s.go('order/songs/import'); await s.page.waitForSelector('#sg-pastebox');
+  await s.page.fill('#sg-pastebox', '{title: Half a chord}\n{key: G}\n[G]A made-up line [D that will not close');
+  await act(s, 'song-paste'); await s.page.waitForSelector('.sg-imp .sg-problems');
+  check(/Vierkantige hakie \[ of \] het geen maat nie\./.test(await s.page.textContent('.sg-imp .sg-problems')), 'a file’s problem is said in the reader’s language');
+  await s.page.evaluate(async () => { await I18n.set('en'); });
+  await finish(s);
+
+  /* ---------- nothing here and nothing to be had: say so, don't spin ---------- */
+  s = await session('linda.pillay@example.com', JSON.parse(JSON.stringify(made)));
+  await s.page.evaluate(() => { window.__fake.cache = {}; window.__fake.failList = /^songs$/; });   // an empty copy on the device, and no database
+  for (const at of ['order/songs', 'order/songs/a1', 'order/songs/new', 'order/songs/import', 'order/ccli']) {
+    await s.go('home'); await s.go(at);
+    await s.page.waitForFunction(() => /The songs could not be loaded\./.test(document.querySelector('main').textContent), null, { timeout: 8000 }).catch(() => {});
+    const t = await page(s);
+    check(/The songs could not be loaded\. Open this page once with a connection\./.test(t) && !/Loading…/.test(t), 'no songs on this device and none to be had: ' + at + ' says so');
+  }
+  check(/could not be fetched/.test(await exported(s, 'p22')), '…and the download says the songs’ keys are missing from it, instead of listing none');
+  s.errs.length = 0;
   await finish(s);
 
   /* ---------- a phone, in five languages ---------- */

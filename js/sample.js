@@ -175,12 +175,27 @@ function makeSampleData() {
   // Service plan (switched on in Settings → Apps): next Sunday 10:00 is planned and sent, and is the usual one; the Sunday after is a draft
   var I = function (id, k, m, more) { return Object.assign({ id: id, k: k, t: '', m: m }, more); };
   Object.assign(services[2], { pattern: true, orderOk: { at: C.addDays(day0, -1).getTime(), by: 'p02' }, orderLog: [], order: [
-    I('d1', 'welcome', 5, { who: 'p03' }), I('d2', 'song', 5, { t: 'Be Thou My Vision', pos: 'vocals', key: 'D', note: 'Please ask everyone to stand.' }),
-    I('d3', 'prayer', 5, { pos: 'prayer' }), I('d4', 'song', 5, { t: 'Amazing Grace', pos: 'vocals', key: 'G' }), I('d5', 'notices', 5, { who: 'p05' }),
+    I('d1', 'welcome', 5, { who: 'p03' }), I('d2', 'song', 5, { t: 'Be Thou My Vision', song: 'sg2', pos: 'vocals', key: 'D', note: 'Please ask everyone to stand.' }),
+    I('d3', 'prayer', 5, { pos: 'prayer' }), I('d4', 'song', 5, { t: 'Amazing Grace', song: 'sg1', pos: 'vocals', key: 'G' }), I('d5', 'notices', 5, { who: 'p05' }),
     I('d6', 'offering', 5), I('d7', 'reading', 5, { pos: 'read', ref: 'John 3:1-17' }), I('d8', 'sermon', 25, { who: 'p02', ref: 'John 3:16' }),
-    I('d9', 'song', 5, { t: 'Holy, Holy, Holy', pos: 'vocals', key: 'D' }), I('d10', 'other', 0, { t: 'Count the offering', team: true })] });
-  services[3].order = [I('e1', 'welcome', 5, { who: 'p03' }), I('e2', 'song', 5, { t: 'O God, Our Help in Ages Past', pos: 'vocals' }), I('e3', 'reading', 5, { pos: 'read', ref: 'Psalm 23' }),
+    I('d9', 'song', 5, { t: 'Holy, Holy, Holy', song: 'sg3', pos: 'vocals', key: 'D' }), I('d10', 'other', 0, { t: 'Count the offering', team: true })] });
+  services[3].order = [I('e1', 'welcome', 5, { who: 'p03' }), I('e2', 'song', 5, { t: 'O God, Our Help in Ages Past', song: 'sg4', pos: 'vocals' }), I('e3', 'reading', 5, { pos: 'read', ref: 'Psalm 23' }),
     I('e4', 'sermon', 25, { who: 'p02' }), I('e5', 'song', 5, { pos: 'vocals' })];
+  // The song library (js/songs.js: about 40 songs to a page): six hymns, all in the public domain. The charts are simple ones made for the demo;
+  // five of them hold the chords only.
+  var bars = function (key, verses, lines) {
+    return '{key: ' + key + '}\n' + Array.apply(null, Array(verses)).map(function (_, i) { return '{start_of_verse: Verse ' + (i + 1) + '}\n' + lines + '\n{end_of_verse}'; }).join('\n\n');
+  };
+  var hymn = function (t, by, key, bpm, time, tags, cp, keys) { return Object.assign({ t: t, by: by, c: 'Public domain', pd: true, key: key, bpm: bpm, time: time, cp: '{title: ' + t + '}\n' + cp, tags: tags, lang: 'en' }, keys ? { keys: keys } : {}); };
+  var songs = [{ id: 'p0001', v: 1, s: {
+    sg1: hymn('Amazing Grace', 'John Newton', 'G', 72, '3/4', ['Grace'],
+      '{artist: Traditional}\n{lyricist: John Newton}\n{copyright: Public domain}\n{ccli: 0000000}\n{key: G}\n{tempo: 72}\n{time: 3/4}\n# A test chart. The words are in the public domain (John Newton, 1779); the chords are made up for the test.\n{x_church_note: piano starts}\n\n{start_of_part: Intro}\n[G] [C] [G/D] [D7]\n{end_of_part}\n\n{start_of_verse: Verse 1}\nA[G]mazing [G/B]grace, how [C]sweet the [G]sound\nThat [G]saved a [Em]wretch like [D]me\nI [G]once was [G/B]lost, but [C]now am [G]found\nWas [Em]blind, but [D7]now I [G]see\n{end_of_verse}\n\n{start_of_chorus}\n[C]Praise, praise, [G]praise [*softly]\n[Am7]Sing it a[D7sus4]gain [D7]\n{end_of_chorus}\n\n{start_of_verse: Verse 2}\n’Twas [G]grace that [G/B]taught my [C]heart to [G]fear\nAnd [G]grace my [Em]fears re[D]lieved [N.C.]\n{end_of_verse}\n\n{chorus}\n\n{start_of_bridge}\n[Em]Through [B7]many [Em]dangers [F#dim]\n{end_of_bridge}\n\n{start_of_tab}\ne|---1---3---|\nB|---1---1---|\n{end_of_tab}', { p22: 'A' }),
+    sg2: hymn('Be Thou My Vision', 'Irish, 8th century; English words by Mary Byrne and Eleanor Hull', 'D', 100, '3/4', ['Prayer'], bars('D', 4, '[D] [D] [G] [D]\n[A] [A] [G] [A]\n[G] [D] [Bm] [G]\n[D] [A] [G] [D]'), { p22: 'C' }),
+    sg3: hymn('Holy, Holy, Holy', 'Reginald Heber; tune by John B. Dykes', 'D', 92, '4/4', ['Praise', 'Trinity'], bars('D', 4, '[D] [Bm] [A] [D]\n[G] [D] [Em] [A]\n[D] [Bm] [A] [D]\n[Bm] [G] [A] [D]')),
+    sg4: hymn('O God, Our Help in Ages Past', 'Isaac Watts; tune by William Croft', 'C', 84, '4/4', ['Psalm 90', 'New Year'], bars('C', 6, '[C] [F] [G] [C]\n[Am] [D] [G]\n[C] [F] [Dm] [E]\n[Am] [G] [C]')),
+    sg5: hymn('When I Survey the Wondrous Cross', 'Isaac Watts; tune by Edward Miller', 'E', 80, '3/4', ['Good Friday', 'Communion'], bars('E', 4, '[E] [B] [E] [A]\n[E] [C#m] [F#m] [B]\n[E] [A] [E] [B]\n[E] [A] [B] [E]')),
+    sg6: hymn('Abide with Me', 'Henry F. Lyte; tune by William H. Monk', 'Eb', 72, '4/4', ['Evening', 'Funeral'], bars('Eb', 5, '[Eb] [Bb] [Cm] [Eb]\n[Ab] [Eb] [Fm] [Bb]\n[Eb] [Bb] [Cm] [G]\n[Ab] [Eb] [Bb] [Eb]'))
+  } }];
   var A = function (sv, pos, person, status) { return { id: 'as' + sv + pos + person, serviceId: sv, positionId: pos, personId: person, status: status, source: 'manual' }; };
   var assignments = [
     // two past Sundays, so fair turns have history
@@ -252,7 +267,7 @@ function makeSampleData() {
       privacyNotice: 'Christ Church Howick collects your personal information to keep church records, care for you, organise serving rosters and keep in touch. We only use it for these purposes, keep it secure, and store it in South Africa. We do not sell your information or pass it on, and it is handled only by the services the church uses. You may ask to see, correct or delete your information at any time by contacting our Information Officer.'
     },
     people: people, families: fam, consents: consents, notes: notes, teams: teams, positions: positions, skills: skills,
-    services: services, assignments: assignments, groups: groups, apart: apart, blockouts: blockouts, serveOffers: serveOffers, guardians: guardians, noCollect: noCollect,
+    services: services, songs: songs, assignments: assignments, groups: groups, apart: apart, blockouts: blockouts, serveOffers: serveOffers, guardians: guardians, noCollect: noCollect,
     dsr: [{ id: 'd1', personId: 'p23', kind: 'Access', received: off(-6), due: off(24), status: 'Open', notes: 'Asked for a copy of everything we hold.' }],
     breaches: [], audit: [], leave: leave,
     // Draft rosters (docs/ROSTERING-PLAN.md): switched on in the demo, so Rosters shows the month steps. Every turn above has no state, which counts as published.

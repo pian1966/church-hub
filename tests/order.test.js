@@ -134,16 +134,13 @@ console.log('Who has the button “I’ve practised it”');
 {
   const item = { id: 'r1', k: 'reading', t: '', m: 5, pos: 'read', ref: 'Luke 2:1-14' }, svc = { id: 's1', order: [item], orderOk: { at: 1, by: 'p02' } };
   const turn = { id: 'a1', serviceId: 's1', positionId: 'read', personId: 'p05', status: 'accepted' };
-  const d = o => Object.assign({ me: 'p05', positions: [{ id: 'read', teamId: 'word' }], teams: [{ id: 'word', rosteredBy: 'office' }], publish: false, leads: () => false }, o);
-  const may = (t, x, s, o) => O.mayTick(Object.assign({}, turn, t), Object.assign({}, item, x), Object.assign({}, svc, s), d(o));
-  ok(may() && may({ teamId: 'word' }) && may({}, {}, {}, { positions: [], teams: [] }), 'their own reading in a sent plan, once they said yes');
+  const may = (t, x, s) => O.mayTick(Object.assign({}, turn, t), Object.assign({}, item, x), Object.assign({}, svc, s));
+  ok(may() && may({ teamId: 'word' }), 'their own reading in a sent plan, once they said yes');
   ok(!may({ status: 'pending' }) && !may({ status: 'declined' }) && !may({ state: 'draft' }) && !may({ serviceId: 's2' }) && !may({ positionId: 'door' }), 'not before a yes, on a draft roster, or for another service or position');
   ok(!may({}, { k: 'sermon' }) && !may({}, { ref: '' }) && !may({}, { pos: '', who: 'p05' }), 'only a reading, with a passage, from the roster');
   ok(!may({}, {}, { orderOk: null }) && !may({}, {}, { cancelled: true }) && !may({}, {}, { order: [] }), 'not for a draft plan, a cancelled service or an empty plan');
-  ok(!may({}, {}, {}, { teams: [{ id: 'word', rosteredBy: 'leaders' }] }), 'not in a department whose leaders make its roster');
-  const leads = { leads: id => id === 'word' };
-  ok(!may({}, {}, {}, leads) && may({ updatedBy: 'p05' }, {}, {}, leads) && may({}, {}, {}, Object.assign({ publish: true }, leads)), 'nor for its leader, unless they put themselves on it or may publish rosters');
-  ok(!O.mayTick(null, item, svc, d()) && !O.mayTick(turn, null, svc, d()) && !O.mayTick(turn, item, null, d()) && O.mayTick(turn, item, svc), 'nothing given: no button, no error');
+  ok(O.mayTick(Object.assign({ updatedBy: 'p01' }, turn), item, svc, { me: 'p05', positions: [{ id: 'read', teamId: 'word' }], teams: [{ id: 'word', rosteredBy: 'leaders' }], publish: false, leads: () => true }), 'also in a department whose leaders make its roster, and for its leader');
+  ok(!O.mayTick(null, item, svc) && !O.mayTick(turn, null, svc) && !O.mayTick(turn, item, null), 'nothing given: no button, no error');
 }
 
 if (fails) { console.log('\n' + fails + ' order-of-service test(s) FAILED'); process.exit(1); }

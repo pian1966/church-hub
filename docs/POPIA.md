@@ -1240,8 +1240,8 @@ Email from the church to a group of its people. (The records, rules and pages ar
   sign out on it), the office gets one note in Messages, as for email and SMS: that they stopped, and whether email still reaches them. Never a reason, and never anything
   about the other two switches. A phone that is lost or no longer accepts notifications is taken off without a note.
 - **How long.** A device: until the person switches it off or signs out on it, the computer is marked as shared or public, the device stops accepting (the robot then
-  removes it), or after 12 months without the device confirming. The switches stay with the record. All of it is deleted when they ask for their information to be deleted, and when
-  they are marked as having left or their death is recorded by an Administrator or a Pastor with the tick for people. (Marked by a Pastor without that tick, the rules
+  removes it), or after 12 months without the device confirming. The switches stay with the record. All of it is deleted when they ask for their information to be deleted, when
+  they are deleted for good from the Bin, and when they are marked as having left or their death is recorded by an Administrator or a Pastor with the tick for people. (Marked by a Pastor without that tick, the rules
   refuse the deletion: the devices then stop when that person's access ends and their app closes, or after 12 months.) A queue note: until the robot has read it.
 - **Never** on a shared or public computer, in the demo, or while an Administrator views the app as someone else.
 - **Logged.** Switching on or off, and that someone changed which notifications they get – **not which one** (see "Who sees it") – in the audit log. Never a device address.

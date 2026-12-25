@@ -42,6 +42,9 @@ module.exports = async function (ctx) {
   const q = docs['pushQueue/' + m1];
   check(!!docs['messages/' + m1] && !!q && q.to.join() === 'p14,p15' && q.due === 0 && Object.keys(q).sort().join() === 'at,due,to' && docs['pushQueue/' + m2].due === 1900000000000, 'a message to others: its note says who and when, and nothing else');
   check((await writesOf(s, '^messages/pum1$')).join() === 'messages/pum1|pushQueue/pum1' && !!docs['messages/' + m3] && !docs['pushQueue/' + m3], '…in the same write; none for a note to oneself');
+  // A message that waits for the database's answer (publishing a roster, Send updates: Store.noteOnce) takes its note with it too
+  const once = await run(s, () => Store.noteOnce({ id: 'pum5', kind: 'roster', roster: 'ask', turns: ['puTim'], fromId: 'p01', fromName: 'Linda Pillay', to: ['p14'], title: '', body: 'Made-up words', audience: '', deliveredBy: ['p01'], readBy: ['p01'] })); await s.settle(); docs = await s.docsNow();
+  check(once === true && (docs['pushQueue/pum5'] || { to: [] }).to.join() === 'p14' && (await writesOf(s, '^messages/pum5$')).join() === 'messages/pum5|pushQueue/pum5', '…and so does one that waits for the database’s answer, as when a roster is published');
   // The note is refused (older rules): the message still goes
   await run(s, () => { window.__fake.docs['pushQueue/pum4'] = { to: [], due: 0 }; }); await send({ id: 'pum4' }); await s.settle(); docs = await s.docsNow();
   check(!!docs['messages/pum4'] && docs['pushQueue/pum4'].to.length === 0 && (await s.denied()).length === 1, 'a queue note the database refuses never holds the message up');
@@ -53,6 +56,13 @@ module.exports = async function (ctx) {
   await run(s, () => Store.preview('member')); await s.page.waitForTimeout(300);
   check(await run(s, () => Store.pushWhy()) === 'viewAs' && await save(s, dev(1)) === 'viewAs', 'nothing while viewing as someone else');
   await run(s, () => Store.preview('')); await s.page.waitForTimeout(300); await finish(s);
+
+  // Deleted for good by a Pastor who may use the Bin: their devices go too, also when an earlier attempt (a Pastor without the tick) had left them
+  const byPastor = seed(true, { 'pushTo/p14': { subs: ['made up'] } }); byPastor['settings/church'].pastorCan = ['people']; byPastor['settings/church'].seniorPastorId = '';
+  Object.keys(byPastor).filter(k => k.startsWith('roles/') && byPastor[k].role === 'pastor').forEach(k => { byPastor[k].can = ['people']; });
+  Object.assign(byPastor['people/p14'], { active: false }); s = await session('thandi.mokoena@example.com', byPastor); await s.settle();
+  await run(s, () => Store.purge('p14')); await s.settle(); docs = await s.docsNow();
+  check(!docs['pushTo/p14'] && !(await run(s, () => window.__fake.serverGets['pushTo/p14'])), 'deleted for good by a Pastor with the tick for people: their devices go, unread'); await finish(s);
 
   /* ---------- a person's own device and switches ---------- */
   s = await session(TIM, seed(true)); await s.settle();

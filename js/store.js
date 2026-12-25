@@ -1957,6 +1957,7 @@ var Store = (function () {
     var p = get('people', personId); if (p) delete p.medical;
     if (db.history) db.history = db.history.filter(function (e) { return !(e.c === 'people' && e.rid === personId); });   // their earlier versions too
     if (LIVE) Live.purge(personId);
+    if (!isAdmin()) pushGone(personId);   // a Pastor who may use the Bin: Live.purge takes their devices only for an Administrator
     lifeAsksDrop(function (a) { return a.personId !== personId; });   // their requests to join a Midweek Group
     dropStops(all('serveStops').filter(function (o) { return o.personId === personId; }));
     noteWipe('', personId);   // what this device kept about their worked-out notes

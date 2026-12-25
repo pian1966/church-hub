@@ -206,7 +206,7 @@ async function twoTabs(ctx) {
   const tab = async (s, email, docs) => {   // another tab of the same browser
     const page = await s.page.context().newPage();
     page.on('pageerror', e => s.errs.push('second tab: ' + e.message));
-    page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED') && !m.text().includes('it is full')) s.errs.push('second tab: ' + m.text()); });
+    page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) s.errs.push('second tab: ' + m.text()); });
     await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
     await page.addInitScript(([src, seed, mail]) => {
       window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test', googleWebClientId: '' };
@@ -338,14 +338,10 @@ async function twoTabs(ctx) {
   await offline(s, true, [a, b]);
   await away(a, 'boBye', 'lost at sign-out');
   check(await bar(b, '1 change waiting to send'), 'a change waits, both tabs say so');
-  // …and one the device has no room for (pretended), which only the other tab holds
-  await b.evaluate(() => { const real = Storage.prototype.setItem; window.__room = () => { Storage.prototype.setItem = real; }; Storage.prototype.setItem = function (k, v) { if (/church_hub_waiting:/.test(k)) throw new Error('full'); return real.call(this, k, v); }; });
-  await away(b, 'boFull', 'no room for it');
-  check(await bar(b, '2 changes waiting to send') && (await kept(b, TIM)).length === 1, 'a change the device has no room for waits in its own tab');
   await a.evaluate(() => { window.__out = Store.live.signOut(); });
   check(await empty(b, TIM) && await sees(b, () => !Store.waiting().length && !Store.list('blockouts').some(x => x.id === 'boBye')), 'signed out in one tab: nothing is left on the device, nor in the other tab');
-  await b.evaluate(() => window.__room()); await offline(s, false, [b]); await b.waitForTimeout(2500);
-  check(await sum([a, b], '^blockouts/bo(Bye|Full)$') === 0 && !(await kept(b, TIM)).length, '…and nothing is sent or put back afterwards');
+  await offline(s, false, [b]); await b.waitForTimeout(2500);
+  check(await sum([a, b], '^blockouts/boBye$') === 0 && !(await kept(b, TIM)).length, '…and nothing is sent or put back afterwards');
   await finishTwo();
 
   console.log('Two tabs: a petty cash spend and a visit are sent once (Thandi – pastor)');

@@ -3656,9 +3656,7 @@ var Store = (function () {
       outLoose = {}; outDone = {}; outKeep([]); outTell();
     }
     if (typeof window !== 'undefined') window.addEventListener('storage', function (e) {   // another tab changed something on this device (key null: everything was cleared)
-      if (!session || outFor !== session || (e.key !== null && e.key !== outKey())) return;
-      if (e.key === null || e.newValue === null) outLoose = {};   // the list was removed (signed out there): what only this tab held goes too
-      outChange();
+      if (session && outFor === session && (e.key === null || e.key === outKey())) outChange();
     });
     function queue(path, data) {
       var mine = data === null ? null : clean(data);

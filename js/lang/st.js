@@ -1,7 +1,7 @@
 /* Church & Trellis – Sesotho. Drafted by Claude (AI); please have a fluent speaker check it. To correct a line, change the
  * translation (the part after the colon); keep every {…} part as it is. Loaded only when someone chooses this language. */
 I18n.add('st', {
-  mon: ["Phe", "Kol", "Ube", "Mme", "Mot", "Jan", "Upu", "Phat", "Lwe", "Dip", "Ngw", "Tsh"],
+  mon: ["Phe", "Kol", "Ube", "Mme", "Mot", "Phupjane", "Upu", "Phat", "Lwe", "Dip", "Ngw", "Tsh"],
   dow: ["Son", "Mma", "Bed", "Rar", "Ne", "Hla", "Moq"],
   words: {
     "Documents the church shares with everyone are under Library → Archives, open to anyone who signs in.": "Ditokomane tseo kereke e di arolelaneng le bohle di tlas'a Library → Archives, di bulehetse mang kapa mang ya kenang.",

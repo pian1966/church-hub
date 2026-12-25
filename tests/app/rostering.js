@@ -1761,6 +1761,7 @@ module.exports = async function (ctx) {
   await s.page.waitForFunction(() => /draft place cleared/.test((document.querySelector('.ro-sum [data-line="stale"]') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
   const lineSays = (await line(s, 'stale')) ? await lineText(s, 'stale') : '';
   check(/Sam Peters no longer serves as/.test(lineSays) && /1 draft place cleared/.test(lineSays) && /1 published place stays/.test(lineSays) && !(await s.docsNow())['assignments/dGone'], 'a stopped volunteer: the draft place is cleared and the line says so, with the published one that stays (' + lineSays + ')');
+  await s.atRest();   // clearing the draft place draws the page again a moment later: a tap just then would land on a line that has gone
   await s.page.click('.ro-sum [data-line="stale"] .ro-go'); at = await found(s);
   check(!!at && at.id === 'dStay', '…and it goes to the published place');
   // A change arriving while the place is marked draws the grid afresh: the person must not lose the place they asked for

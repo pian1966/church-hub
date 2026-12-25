@@ -11,7 +11,7 @@ var VisitsGraphs = (function () {
     var o = {}; GROUPS.forEach(function (g) { o[g[0]] = g[1].reduce(function (a, k) { return a + ((n || {})[k] || 0); }, 0); });
     return o;
   }
-  function monthLabel(ym) { try { return new Date(ym + '-01T00:00:00Z').toLocaleDateString(I18n.get(), { month: 'short', timeZone: 'UTC' }); } catch (x) { return ym.slice(5); } }
+  function monthLabel(ym) { try { return I18n.mon()[+ym.slice(5) - 1] || ym.slice(5); } catch (x) { return ym.slice(5); } }   // the app's own month names: a phone's own Sesotho list calls June "Jan"
   /** Visits for each month, by kind: stacked columns. months: [{ ym, n: { kind: count } }] (oldest first). */
   function monthly(months) {
     var rows = (months || []).map(function (m) { var g = groupOf(m.n); return { ym: m.ym, g: g, total: g.visits + g.calls + g.prayer }; });
@@ -23,7 +23,7 @@ var VisitsGraphs = (function () {
         var h = r.g[g[0]] / max * (base - top);
         if (h > 0) { y -= h; svg += '<rect class="vg-' + g[0] + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3"/>'; }
       });
-      svg += '<text class="vg-val" x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="middle">' + (r.total || '') + '</text><text class="vg-lab" x="' + (x + bw / 2).toFixed(1) + '" y="' + (base + 16) + '" text-anchor="middle">' + esc(monthLabel(r.ym)) + '</text>';
+      svg += '<text class="vg-val" x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="middle">' + (r.total || '') + '</text><text class="vg-lab" x="' + (x + bw / 2).toFixed(1) + '" y="' + (base + 16) + '" text-anchor="middle">' + I18n.monLines(+r.ym.slice(5) - 1).map(function (x2, n) { return n ? '<tspan x="' + (x + bw / 2).toFixed(1) + '" dy="11">' + esc(x2) + '</tspan>' : esc(x2); }).join('') + '</text>';
     });
     svg += '</svg>';
     var legend = '<p class="vg-legend">' + GROUPS.map(function (g) { return '<span class="vg-' + g[0] + '">' + esc(groupWord(g[0])) + '</span>'; }).join('') + '</p>';

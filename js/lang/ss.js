@@ -1,7 +1,7 @@
 /* Church & Trellis – siSwati. Drafted by Claude (AI); please have a fluent speaker check it. To correct a line, change the
  * translation (the part after the colon); keep every {…} part as it is. Loaded only when someone chooses this language. */
 I18n.add('ss', {
-  mon: ["Bhi", "Inh", "Kol", "Inc", "Mab", "Kho", "Kht", "Ing", "Inh", "Imp", "Lwe", "Ing"],
+  mon: ["Bhi", "Van", "Vol", "Mab", "Nkh", "Nhl", "Kho", "Ngc", "Nyo", "Mph", "Lwe", "Ngo"],
   dow: ["Son", "Mso", "Bil", "Tsa", "Ne", "Hla", "Mgc"],
   words: {
     "Made in South Africa": "Kwentelwe eNingizimu Afrika",

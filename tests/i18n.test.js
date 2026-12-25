@@ -82,6 +82,25 @@ for (const [code, name, , , from] of I18n.MORE) {
   if (process.env.RELEASE || EVERY_TIME.indexOf(code) >= 0) check(!missingHere.length, name + ': every text in the app is translated' + (missingHere.length ? ':\n      ' + missingHere.slice(0, process.env.ALL ? 9999 : 10).join('\n      ') : ''));
   else if (missingHere.length) waitingLines = Math.max(waitingLines, missingHere.length);
 }
+
+console.log('The short names of the months');
+{
+  const S = require('../js/sesotho.js'), D = require('../js/datebox.js'), packs = {};
+  I18n.LANGS.forEach(l => { I18n.set(l[0]); packs[l[0]] = { name: l[1], mon: I18n.mon() }; }); I18n.set('en');
+  I18n.MORE.forEach(m => vm.runInNewContext(fs.readFileSync(path.join(langDir, (m[4] || m[0]) + '.js'), 'utf8'), { I18n: { add: (c, p) => { packs[m[0]] = { name: m[1], mon: (m[4] ? S.pack(p) : p).mon }; } } }));
+  const plain = x => x.toLowerCase().replace(/\.$/, ''), en = packs.en.mon.map(plain), twice = [], other = [], back = [];
+  Object.keys(packs).forEach(c => packs[c].mon.forEach((n, i) => {
+    const at = packs[c].mon.map(plain).indexOf(plain(n)), e = en.indexOf(plain(n)), iso = '2026-' + String(i + 1).padStart(2, '0') + '-05';
+    if (at !== i) twice.push(packs[c].name + ' ' + n);
+    if (e >= 0 && e !== i) other.push(packs[c].name + ' ' + n);
+    const read = D.parse('5 ' + n + ' 2026', { months: packs[c].mon }); if (read !== iso) back.push(packs[c].name + ' ' + n + ' → ' + read);
+  }));
+  check(Object.keys(packs).length === I18n.LANGS.length + I18n.MORE.length && !twice.length, 'no two months of a language have the same short name' + (twice.length ? ': ' + twice.join(', ') : ''));
+  check(!other.length, 'no language’s short name for a month is another month’s in English (June in Sesotho was “Jan”)' + (other.length ? ': ' + other.join(', ') : ''));
+  check(!back.length, 'a date box reads its own text back as the same day, in every language' + (back.length ? ': ' + back.join(', ') : ''));
+}
+I18n.set('af'); check([0, 5].every(i => I18n.monLines(i).join() === I18n.mon()[i]), 'a short month is one line in a narrow column');
+I18n.add('xx', { mon: ['Phe', 'Phupjane'], words: {} }); I18n.set('xx'); check(I18n.monLines(1).join('|') === 'Phup|jane' && I18n.monLines(0).join('|') === 'Phe', '… a name written in full is two'); I18n.set('en');
 if (waitingLines) console.log('  · up to ' + waitingLines + ' text(s) still in English in the extra languages – translated before release (RELEASE=1 checks them)');
 
 if (fails) { console.log('\n' + fails + ' language test(s) FAILED'); process.exit(1); }

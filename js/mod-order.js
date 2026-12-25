@@ -10,7 +10,9 @@
  *
  * Two doors for later parts, used only when they are there:
  *   window.SongsUI = { render(parts) → html: the Songs tab (#/order/songs); allowed() → may this person have it (else planners);
- *                      pick(item, done): choose a song for a song item, then done({ song, key, t }) }
+ *                      pick(item, done): choose a song for a song item, then done({ song, key, t }); linked(id): which song an item is;
+ *                      report(): the CCLI report (#/order/ccli, planners); setup(): the song settings under Set up;
+ *                      setList(service, 'print' | 'csv'); actions: its buttons, registered here as order:song-… }   (js/songs-ui.js)
  *   window.Stand   = { render(serviceId) → html }: #/order/stand/<service>, "Music stand" on a sent order (a draft: planners). */
 (function () {
   'use strict';
@@ -178,6 +180,10 @@
     var more = [];
     if (items.length) more.push('<button class="btn ghost" data-act="order:print" data-id="' + esc(s.id) + '">' + T('Print for the congregation') + '</button>');
     if (items.length && all) more.push('<button class="btn ghost" data-act="order:runsheet" data-id="' + esc(s.id) + '">' + T('Print the run sheet') + '</button>');
+    if (window.SongsUI && (all || songsAllowed()) && items.some(function (x) { return x.k === 'song'; })) {
+      more.push('<button class="btn ghost" data-act="order:setprint" data-id="' + esc(s.id) + '">' + T('Print the set list') + '</button>');
+      more.push('<button class="btn ghost" data-act="order:setcsv" data-id="' + esc(s.id) + '">' + T('Download the set list') + '</button>');
+    }
     if (sender() && V.slotOf(s) && !s.special && st !== 'none' && !d.dirty) more.push('<button class="btn ghost" data-act="order:usual" data-id="' + esc(s.id) + '">' + (s.pattern ? T('Stop using as our usual plan') : T('Use as our usual plan')) + '</button>');
     if (can) more.push('<button class="btn ghost" data-act="order:startfrom">' + T('Start from…') + '</button>');
     var stand = window.Stand && items.length && !(can && d.dirty) && (st === 'ready' || can) ? '<a class="btn" href="#/order/stand/' + esc(s.id) + '">' + T('Music stand') + '</a>' : '';
@@ -294,7 +300,8 @@
     dialog(isNew ? T('Add an item') : T('Change the item'),
       '<div id="od-kind">' + choices(T('Kind'), kinds, x.k) + '</div>' +
       '<label class="field">' + T('Title') + '<input id="od-t" maxlength="80" value="' + esc(x.t || '') + '" placeholder="' + esc(placeholder(x.k)) + '"></label>' +
-      (window.SongsUI && window.SongsUI.pick ? '<button type="button" class="btn od-song" data-act="order:picksong"' + (x.k === 'song' ? '' : ' hidden') + '>' + T('Choose a song') + '</button>' : '') +
+      (window.SongsUI && window.SongsUI.pick ? '<button type="button" class="btn od-song" data-act="order:picksong"' + (x.k === 'song' ? '' : ' hidden') + '>' + T('Choose a song') + '</button>' +
+        '<div class="od-song"' + (x.k === 'song' ? '' : ' hidden') + '>' + window.SongsUI.linked(x.song) + '</div>' : '') +
       '<div class="two"><label class="field">' + T('Minutes') + '<input id="od-m" type="number" inputmode="numeric" min="0" max="180" value="' + (x.m || '') + '"></label>' +
       '<label class="field od-song"' + (x.k === 'song' ? '' : ' hidden') + '>' + T('Key') + '<input id="od-key" maxlength="10" value="' + esc(x.key || '') + '"></label></div>' +
       '<label class="field od-reading"' + (x.k === 'reading' || x.k === 'sermon' || x.ref ? '' : ' hidden') + '>' + T('Bible passage') + '<input id="od-ref" maxlength="60" value="' + esc(x.ref || '') + '"></label>' +
@@ -394,7 +401,7 @@
       '<h2>' + T('A different one for a service') + '</h2>' + V.slots(st).map(function (slot) {
         var own = at[slot.id] || null;
         return '<details class="od-slot"><summary>' + esc(V.slotLabel(slot.id, st) + ' · ' + (own ? own.name || own.code : T('Same as the church'))) + '</summary>' + bibleChoice(slot.id, own, true) + '</details>';
-      }).join('') + '<p class="note bad" id="od-err" hidden></p><button class="btn primary" data-act="order:setsave">' + T('Save') + '</button></section>' + plannersPanel();
+      }).join('') + '<p class="note bad" id="od-err" hidden></p><button class="btn primary" data-act="order:setsave">' + T('Save') + '</button></section>' + plannersPanel() + (window.SongsUI ? window.SongsUI.setup() : '');
   }
 
   /* ---------- Set up: the service planners (as the keepers of the Community board: js/community-ui.js) ---------- */
@@ -445,6 +452,7 @@
     if (draft && !draft.dirty && draft.id !== p) draft = null;
     if (p === 'setup' && H.can('settings.manage')) return setupPage();
     if (p === 'songs' && songsAllowed()) return head('songs') + window.SongsUI.render(parts.slice(1));
+    if (p === 'ccli' && songsAllowed() && planner()) return head('songs') + window.SongsUI.report();
     var s = service(p === 'stand' ? parts[1] : p);
     if (s && (planner() || O.state(s) === 'ready')) return p === 'stand' && window.Stand ? window.Stand.render(s.id) : servicePage(s);
     return listPage();
@@ -464,13 +472,20 @@
     changed(ids.map(function (id) { return by[id]; }).filter(Boolean));
   } });
 
+  /** The band's list of a service's songs, printed or as a file (js/songs-ui.js). */
+  function setList(el, how) {
+    var s = service(el.dataset.id);
+    if (s && (full(s) || songsAllowed())) window.SongsUI.setList(copy(s, { order: shownItems(s) }), how);
+  }
+
   H.register({
     id: 'order', name: 'Service plan', desc: 'Plan each service, send it to the people serving, and print it', tint: '#6A4C93', optIn: true, roles: [], perm: 'order.view',   // roles: [] – only who js/access.js allows
     icon: ICON,
     stat: function () { return T('Plan each service, send it to the people serving, and print it'); },
     homeCard: card,
     render: render,
-    actions: {
+    // The last ones are the Songs screens' own buttons (js/songs-ui.js): order:song-…
+    actions: Object.assign({
       all: function () { showAll = true; H.render(); },
       add: function () { if (draft) itemDialog({ k: 'song', m: 5 }, true); },
       edit: function (el) { var x = draft && draft.items.filter(function (y) { return y.id === el.dataset.id; })[0]; if (x) itemDialog(x, false); },
@@ -563,7 +578,10 @@
         var box = document.querySelector('.od-set'); if (box) box.removeAttribute('data-keep');
         if (document.activeElement) document.activeElement.blur();
         H.render(); if (JSON.stringify(settings().bible) === JSON.stringify(bible)) H.toast(T('Saved'));
-      }
-    }
+      },
+      unlink: function (el) { if (editing) editing.song = ''; var p = el.closest('.sg-linked'); if (p) p.remove(); },
+      setprint: function (el) { setList(el, 'print'); },
+      setcsv: function (el) { setList(el, 'csv'); }
+    }, window.SongsUI ? window.SongsUI.actions : null)
   });
 })();

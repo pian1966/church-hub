@@ -57,7 +57,8 @@
     S.remove('people', p.id, 'Deleted forever from the Bin (' + why + '): ' + name);
     S.reviewsUnname(p.id);   // their library reviews stay, as "A former member" (only a request to be deleted removes them: Privacy)
   }
-  /** On an Administrator's sign-in (never a Pastor's: only an Administrator's phone holds everyone's leave): people in the Bin for more than 30 days are deleted – for good, so never from what this device
+  /** On an Administrator's sign-in only (upgrades run there, js/app.js runUpgrades, and only there does the Store follow the rosters and everyone's leave for this: tracked; the Rector's
+   *  phone holds everyone's leave as well, another Pastor's as a rule only their own): people in the Bin for more than 30 days are deleted – for good, so never from what this device
    *  happens to remember (step bin-cards-wait, 25 Dec 2026: somebody restored on another device was deleted by a phone that last looked before that).
    *  It waits until the database itself has answered every list this is decided by (NEEDS) and then runs once. Just before each person their
    *  own record is asked of the database (one read each): unless that still says they have been in the Bin for more than 30 days, they are left

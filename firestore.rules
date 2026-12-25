@@ -706,11 +706,12 @@ service cloud.firestore {
         return shownTurn(was) && onlyChanges(['status', 'declinedAt', 'practised', 'updatedAt']) && now.status in ['accepted', 'declined']
           && okStr(now, 'declinedAt', 40) && okStr(now, 'practised', 60);   // practised: the reading they practised (js/order.js ticked)
       }
-      // A leader changes who serves, never which role or service the turn is for - and never answers for them: someone new on a turn
+      // A leader changes who serves, never which role or service the turn is for, never the reader's own "I've practised it" (it stays as it
+      // is on the turn; their own they tick as a reader: answersTurn) - and never answers for them: someone new on a turn
       // is always asked (pending), and an answer already given stays as it is or is asked for again
       function leaderChanges(was, now) {
         return rostersTeam(was.teamId) && okLeaderTurn(now)
-          && !now.diff(was).affectedKeys().hasAny(['serviceId', 'positionId', 'teamId', 'periodId', 'state'])
+          && !now.diff(was).affectedKeys().hasAny(['serviceId', 'positionId', 'teamId', 'periodId', 'state', 'practised'])
           && (now.status == 'pending' || (now.status == was.status && now.personId == was.personId)) && leaderTurn(was);
       }
       function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
@@ -871,7 +872,8 @@ service cloud.firestore {
     //   only after it has written down which turn it is about (forTurn, in the last 10 minutes), only while that turn is theirs, published,
     //   not declined and coming up (or a replacement chain is asking them to take it now), and only while the copy still matches People and
     //   their choices.
-    // turnReminders/{turnId}: which reminders went by email or SMS, to whom ('first:p51'), written by the robot before it sends; the lists
+    // turnReminders/{turnId}: which reminders went by email or SMS, to whom ('first:p51'; a phone notification 'pfirst:p51', in mail too,
+    //   so it never clashes with the email's entry), written by the robot before it sends; the lists
     //   only grow, never share an entry, and v goes up by one each time, so the same reminder can't be claimed twice (nor once each way).
     //   Deleted 30 days after the service.
     // smsUse/{yyyy-mm}: SMS sent this month (the server's month). Never past the church's monthly limit, only while SMS is on, and every SMS
@@ -999,6 +1001,34 @@ service cloud.firestore {
         && nd().sent <= smsLimit();
       allow delete: if admin();
     }
+    // Phone notifications (step push-data-opus; js/push.js; docs/POPIA.md "Phone notifications (push)"). No words anywhere.
+    // pushTo/{personId}: that person's devices and their three switches (r serving, m messages, c pastoral care: on unless false). Read by
+    //   the person and the robot, nobody else - not an Administrator, a Pastor or a leader - so nobody can see from the switches who
+    //   receives pastoral care. An Administrator may delete it, without reading it. subs: at most 5 entries address|key|key|kind|yyyy-mm.
+    //   seen: when their open app last had a message arrive. The robot takes a dead device off, and changes nothing else.
+    match /pushTo/{pid} {
+      function okPush(d, was) {
+        return onlyKeys(['subs', 'r', 'm', 'c', 'seen', 'updatedAt', '_at']) && okAt() && okNewStr('updatedAt', 40)
+          && listUpTo(d.subs, 5) && okLen(d.subs.join(','), 4000)
+          && d.subs.join(',').matches('(https://[A-Za-z0-9:/._~%?&=+-]+([|][A-Za-z0-9_-]+){2}[|](android|ios|desk)[|][0-9]{4}-[0-9]{2},?){0,5}')
+          && d.get('r', true) is bool && d.get('m', true) is bool && d.get('c', true) is bool
+          && d.get('seen', request.time) in [request.time, was.get('seen', request.time)];
+      }
+      allow get: if mine(pid) || robot();
+      allow list: if robot() && request.query.limit <= 30;
+      allow create, update: if mine(pid) && okPush(nd(), resource == null ? {} : resource.data);
+      // What is left is the old list without what was taken out: nothing added, nothing changed, the same order
+      allow update: if robot() && changed().hasOnly(['subs'])
+        && nd().subs == resource.data.subs.removeAll(resource.data.subs.removeAll(nd().subs));
+      allow delete: if mine(pid) || may('people');
+    }
+    // pushQueue/{messageId}: "a message has just gone to these people" - only from the message's own sender, in the same write or after it,
+    //   and only what the message itself says: its people (to) and when it is to be seen (due, its showFrom). The robot nudges and deletes it.
+    match /pushQueue/{id} {
+      function ofMessage(m) { return isMe(m.fromId) && nd().to == m.to && nd().due == m.get('showFrom', 0); }
+      allow read, delete: if robot();
+      allow create: if anyone() && onlyKeys(['to', 'due', 'at']) && nd().at == request.time && ofMessage(recAfter('messages', id));
+    }
     // Serve together. The church office sets these up; a member asks for one they are in (byId), and only the asker changes it. Anyone in
     // it may take themselves out. Keep apart groups are not kept here any more (match /apart). Reading must stay exactly as it is: phones
     // ask for "every group I am in", staff for every group, and Firestore refuses a whole question that could return a refused record.
@@ -1104,7 +1134,7 @@ service cloud.firestore {
       // it, or only some of its people (to is checked).
       // Read by the people it went to, its sender, Administrators and Pastors. Recipients can add themselves to
       // deliveredBy and readBy; Administrators and Pastors can add their own status to Office messages.
-      // The sender, Administrators and Pastors may delete it.
+      // The sender, Administrators and Pastors may delete it. After a deletion an Administrator takes the sender's name off (last update).
       function mayTrackMessage(m) { return meIn(m.get('to', [])) || (m.kind == 'office' && manager() && !isMe(m.fromId)); }
       function minister(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'pastor'; }
       function msgRef(id) { return /databases/$(database)/documents/messages/$(id); }
@@ -1220,8 +1250,9 @@ service cloud.firestore {
         return tn.size() == 1 && q.get('teamId', '') is string && q.get('teamId', '') != '' && rostersTeam(q.teamId) && m.to.hasOnly(q.get('people', []));
       }
       // Someone switched reminders off (remindoff; decided 10 Dec 2026): from the person, about a published scheduled position of their own
-      // they haven't declined, to the roster team only, once the database has the change (email off, or an SMS agreement withdrawn). Its id
-      // is what it is about - ro_<email or sms>_<person>_<today, UTC> - so it is never sent twice a day and nobody can take it first. No reason.
+      // they haven't declined, to the roster team only, once the database has the change (email off, an SMS agreement withdrawn, or push:
+      // the serving notifications off or no device left - never anything about the other two switches). Its id
+      // is what it is about - ro_<email, sms or push>_<person>_<today, UTC> - so it is never sent twice a day and nobody can take it first. No reason.
       // Today's month and day after the year y, as text (YYYY-MM-DD), by the database's clock (UTC): dayOf(request.time.year()) is today
       function dayOf(y) {
         let t = request.time;
@@ -1230,11 +1261,11 @@ service cloud.firestore {
       function offNote(m, mid) {
         let w = mid.split('_')[1];
         let t = turnData(m.turns[0]);
-        let rp = get(pettyRef('remindPrefs', m.fromId)).data;
-        return w in ['email', 'sms'] && mid == 'ro_' + w + '_' + m.fromId + '_' + dayOf(request.time.year())
+        let rp = get(pettyRef(w == 'push' ? 'pushTo' : 'remindPrefs', m.fromId)).data;
+        return w in ['email', 'sms', 'push'] && mid == 'ro_' + w + '_' + m.fromId + '_' + dayOf(request.time.year())
           && t.personId == m.fromId && shownTurn(t) && t.get('status', '') != 'declined'
           && m.to.hasOnly(churchSettings().get('rosterTeam', [])) && !(m.fromId in m.to)
-          && (w == 'email' ? rp.get('email', true) == false : rp.get('sms', true) == false);
+          && (w == 'push' ? rp.get('r', true) == false || rp.subs == [] : (w == 'email' ? rp.get('email', true) == false : rp.get('sms', true) == false));
       }
       // "Can't make it" (declined) is about the sender's own turn, and a published one (nobody is told they are on a draft); "taking
       // their place" (covered) comes from whoever said yes
@@ -1397,6 +1428,13 @@ service cloud.firestore {
         && request.resource.data.get('readBy', []) is list
         && request.resource.data.readBy.hasAll(resource.data.get('readBy', []))
         && request.resource.data.readBy.removeAll(resource.data.get('readBy', [])).hasOnly(myIds());
+      // After a deletion (js/mod-privacy.js): an Administrator takes the sender's name off, only when the sender's own record says it was
+      // deleted. fromName becomes these words and nothing else, and the title is the title as it was with that name replaced by them: so
+      // nobody can use this to change what a message says, who sent it or who it went to. Last, so that no other change pays for it (nd and
+      // rec cost a step each: this path is far from the limit).
+      allow update: if admin() && onlyChanges(['fromName', 'title']) && nd().fromName == 'Deleted person'
+        && nd().title == resource.data.title.replace(resource.data.fromName, nd().fromName)
+        && rec('people', resource.data.fromId).category == 'Deleted';
       // The sender may delete their own message, except a welcome to a team: it is sent once (its id says for whom), and deleting it
       // would let them send another
       allow delete: if manager() || (anyone() && isMe(resource.data.get('fromId', '')) && resource.data.get('roster', '') != 'welcome');
@@ -1497,9 +1535,10 @@ service cloud.firestore {
     // Nothing changes until an Administrator checks the request and makes the changes.
     match /detailChanges/{id} {
       allow read: if may('people') || mineOld();
-      allow create: if may('people')
+      // Asking to be deleted (js/my-privacy.js): the id is del_ and the person's own id, so nobody makes one that is about somebody else
+      allow create: if id.matches('del_.*') == (id == 'del_' + nd().personId) && (may('people')
         || (mineNew() && nd().status == 'waiting'
-            && onlyKeys(['personId', 'maritalStatus', 'anniversary', 'spouse', 'children', 'note', 'status', 'createdAt', 'updatedAt']));
+            && onlyKeys(['personId', 'maritalStatus', 'anniversary', 'spouse', 'children', 'note', 'status', 'createdAt', 'updatedAt'])));
       allow update: if may('people');
       allow delete: if may('people') || mineOld();
     }
@@ -2560,11 +2599,8 @@ service cloud.firestore {
     // them; Administrators delete them (clearing out old ones, and with the person when someone asks to be deleted).
     // The writer may widen their own version (several small saves within a few minutes become one); nobody else changes it.
     match /history/{id} {
-      function histKinds() { return ['edit', 'add', 'remove', 'restore']; }
       function histRosters() { return ['services', 'positions', 'teams']; }
-      function histStaff() { return ['people', 'families', 'careGroups', 'groups', 'customGroups', 'leaderBodies', 'events', 'books', 'studies']; }
-      function histPrivate() { return ['medical', 'photo', 'idNumber', 'pin', 'pinHash']; }
-      function histClean(v) { return v == null || (v is map && !v.keys().hasAny(histPrivate())); }
+      function histClean(v) { return v == null || (v is map && !v.keys().hasAny(['medical', 'photo', 'idNumber', 'pin', 'pinHash'])); }
       function histMayWrite(d) {
         return manager()
           || (d.c in histRosters() && rosterer())
@@ -2575,19 +2611,18 @@ service cloud.firestore {
         return keysOnly(d, ['id', 'c', 'rid', 'at', 'by', 'byName', 'kind', 'before', 'after', 'fields'])
           && d.keys().hasAll(['id', 'c', 'rid', 'at', 'by', 'kind', 'fields'])
           && d.id == id
-          && (d.c in histStaff() || d.c in histRosters())
+          && (d.c in ['people', 'families', 'careGroups', 'groups', 'customGroups', 'leaderBodies', 'events', 'books', 'studies'] || d.c in histRosters())
           && okReqStr(d.rid, 100)
           && textLike(d.at, '^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9] [0-2][0-9]:[0-5][0-9]$')
-          && d.kind in histKinds()
+          && d.kind in ['edit', 'add', 'remove', 'restore']
           && listUpTo(d.fields, 200)
           && okStr(d, 'byName', 120)
           && histClean(d.get('before', null)) && histClean(d.get('after', null))
           && isMe(d.by);
       }
       allow read: if manager();
-      allow create: if anyone() && okHist(id, nd()) && histMayWrite(nd());
-      allow update: if anyone() && okHist(id, nd()) && histMayWrite(nd())
-        && resource.data.by == nd().by && resource.data.c == nd().c && resource.data.rid == nd().rid;
+      allow create, update: if anyone() && okHist(id, nd()) && histMayWrite(nd())
+        && (resource == null || (kept('by', '') && kept('c', '') && kept('rid', '')));
       allow delete: if admin();
     }
 

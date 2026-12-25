@@ -375,6 +375,11 @@ a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/ros
 The words of the emails and SMS are in `js/i18n/rosters.js` (English, Afrikaans, isiZulu, isiXhosa; Sesotho to add, `reminders-words.md`). Each says the church's
 name, the role, the day and time, and asks the person to open Church & Trellis to answer or change – never a reason, never anyone else.
 
+**Phone notifications (step push-data-opus, 25 Dec 2026: the order is worked out, the robot doesn't send them yet).** Someone with a device and the serving switch on gets a nudge at the
+reminder's own time, and the email (or SMS) `settings.push.wait` hours later (3), only if they still haven't answered; someone who has said yes gets the nudge only; the day before is a nudge only.
+Quiet hours, days away and "never back to an earlier one" as above. With no device nothing changes. A nudge is claimed in the turn's `mail` list as `pnudge`, `pfirst`, `plast`, `pday` or `pask`, so
+its claim and the email's both stand (`Remind.robotWork` and `askWork` with `data.push`). Handover: `docs/architecture/handover/push-robot-opus.md`.
+
 **Built 0.148.0 (step 7): the screens** – Me → Serving (the choice), a person's page and a team leader's list (the SMS agreement), Settings → Reminders (the `rosterConfig/main` fields above, "days before", never weekdays; SMS for Administrators), the Messages words, and the Church health lines. Two things they could not do without a rules or store change are in `docs/architecture/handover/reminders-leader-opus.md` (a leader sending Remind them; a leader's list knowing who already agreed).
 **Not built yet.** A message to team leaders on the prompt date (the Home card does it; it would need a rule like `robotNote`). Push notifications and the number on the app icon are a
 separate later step (Fable plans it first).

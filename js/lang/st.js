@@ -1598,6 +1598,7 @@ I18n.add('st', {
     "Moved to the Bin {date} by {name} · deleted on {gone}": "Ho isitswe Moqomong {date} ke {name} · ho hlakolwa ka {gone}",
     "Served on a roster or took leave: an anonymous record will be kept": "O sebeditse lenaneong la tshebeletso kapa o nkile phomolo: rekoto e se nang lebitso e tla bolokwa",
     "Restore": "Kgutlisa",
+    "“Delete forever” keeps an anonymous record, in case they took leave": "“Hlakola ka ho sa feleng” e boloka rekoto e se nang lebitso, haeba ho ka etsahala hore ba kile ba nka phomolo",
     "Delete forever": "Hlakola ka ho sa feleng",
     "The Bin is empty.": "Moqomo ha o na letho.",
     "You can’t move yourself to the Bin": "O ke ke wa ikisa Moqomong",
@@ -2697,7 +2698,7 @@ I18n.add('st', {
     "Minutes and other church documents that name you, and the log of who did what": "Metsotso le ditokomane tse ding tsa kereke tse bolelang lebitso la hao, le rekoto ya hore na ke mang ya entseng eng",  // needs a fluent speaker
     "What is needed to protect someone else, such as a child": "Se hlokehang ho sireletsa motho e mong, jwalo ka ngwana",  // needs a fluent speaker
     "If you are or were on the staff: your kind of post and the date you started": "Haeba o mosebeletsi kapa o kile wa eba yena: mofuta wa mosebetsi wa hao le letsatsi leo o qadileng ka lona",  // needs a fluent speaker
-    "Messages you sent: for now they keep your name": "Melaetsa eo o e rometseng: hajwale e ntse e boloka lebitso la hao",  // needs a fluent speaker
+    "Messages you sent, without your name as the sender": "Melaetsa eo o e rometseng, ntle le lebitso la hao e le moromedi",  // needs a fluent speaker
     "That you asked, and when it was done": "Hore o kopile, le hore na e entswe neng",  // needs a fluent speaker
     "Anything you want to tell the church office?": "Na ho na le seo o batlang ho se bolella ofisi ya kereke?",  // needs a fluent speaker
     "Sent – the church office will contact you": "E rometswe – ofisi ya kereke e tla ikopanya le wena",  // needs a fluent speaker
@@ -4835,7 +4836,7 @@ I18n.add('st', {
     "A link they posted for a Midweek Group keeps their name until a year after its date.": "Lehokela leo ba le kentseng bakeng sa Sehlopha sa bophelo le boloka lebitso la bona ho fihlela selemo se feta ka mora letsatsi la lona.",  // needs a fluent speaker
     "Leave that still has to go to Elvanto keeps their name until it has been sent and the deletion is run again.": "Phomolo e ntseng e lokela ho ya ho Elvanto e boloka lebitso la bona ho fihlela e rometswe mme ho hlakola ho phetwa.",  // needs a fluent speaker
     "Choose someone else under Settings for the job they had: {list}.": "Kgetha motho e mong tlasa Disetting bakeng sa mosebetsi oo ba neng ba o tshwere: {list}.",  // needs a fluent speaker
-    "Messages they sent keep their name for now. An Administrator or Pastor can delete one under Messages.": "Melaetsa eo ba e rometseng e ntse e boloka lebitso la bona hajwale. Motsamaisi kapa Moruti a ka hlakola o mong tlasa Melaetsa.",  // needs a fluent speaker
+    "Messages they sent stay, as from “Deleted person”. What a message says stays too, also where it names them: an Administrator or Pastor can delete one under Messages.": "Melaetsa eo ba e rometseng e a sala, e le e tswang ho “Motho ya hlakotsweng”. Seo molaetsa o se buang le sona se a sala, le moo o ba bitsang ka lebitso: Motsamaisi kapa Moruti a ka hlakola o mong tlasa Melaetsa.",  // needs a fluent speaker
     "These parts of the app are switched off, so they were not looked at: {list}. If the church used one, switch it on under Settings → Apps and look there too.": "Dikarolo tsena tsa app di timilwe, kahoo ha di a hlahlojwa: {list}. Haeba kereke e ne e sebedisa e nngwe, e bulele tlasa Disetting → Dikarolo mme o shebe le moo.",  // needs a fluent speaker
     "The instruction that they must not collect a child stays, with their name, to protect the child. Children’s ministry removes it when it is no longer needed.": "Taelo ya hore ha ba a dumellwa ho nka ngwana e a sala, le lebitso la bona, ho sireletsa ngwana. Tshebeletso ya bana e a e tlosa ha e se e sa hlokahale.",  // needs a fluent speaker
     "Delete them in Elvanto too, or an import may bring them back.": "Ba hlakole le ho Elvanto, ho seng jwalo ho kenya dintlha ho ka ba kgutlisa.",  // needs a fluent speaker
@@ -6117,6 +6118,9 @@ I18n.add('st', {
     "Reminders switched off": "Dikgopotso di tjhitswe",
     "{name} has switched off reminders by email.": "{name} o tjhitse dikgopotso ka imeile.",
     "{name} has switched off reminders by SMS.": "{name} o tjhitse dikgopotso ka SMS.",
+    "{name} has switched off phone notifications about serving.": "{name} o tjhitse ditsebiso tsa founo mabapi le ho sebeletsa.",   // needs a fluent speaker
+    "Email still reaches them.": "Imeile e ntse e ba fihlela.",   // needs a fluent speaker
+    "Email doesn’t reach them.": "Imeile ha e ba fihlele.",   // needs a fluent speaker
     "You may want to phone them before they serve.": "O ka nna wa batla ho ba letsetsa pele ba sebeletsa.",
     "Tomorrow, {day}, you are serving at {time} as {role}.": "Hosane, {day}, o sebeletsa ka {time}: {role}.",
     "Tomorrow, {day}, you are serving:": "Hosane, {day}, o sebeletsa:",
@@ -6152,6 +6156,10 @@ I18n.add('st', {
     "{n} people were asked to serve.": "Batho ba {n} ba kopilwe ho sebeletsa.",   // needs a fluent speaker
     "{n} person was taken off after saying yes.": "Motho e {n} o ntshitswe ka mora ho dumela.",   // needs a fluent speaker
     "{n} people were taken off after saying yes.": "Batho ba {n} ba ntshitswe ka mora ho dumela.",   // needs a fluent speaker
+    "They stay on the roster and can see it in the app.": "Ba dula lenaneng mme ba ka le bona ho app.",   // needs a fluent speaker
+    "They get no message now. They are still reminded to answer before the day.": "Ha ba fumane molaetsa hona jwale. Ba ntse ba tla hopotswa ho araba pele ho letsatsi leo.",   // needs a fluent speaker
+    "Your changes stay and show in the app. Nobody here gets a message now. Those asked to serve are still reminded to answer before the day.": "Diphetoho tsa hao di a dula mme di bonahala ho app. Ha ho motho mona ya fumanang molaetsa hona jwale. Ba kopilweng ho sebeletsa ba ntse ba tla hopotswa ho araba pele ho letsatsi leo.",   // needs a fluent speaker
+    "You’re offline, so nothing has changed yet. Your changes stay on the list until you’re back online.": "Ha o inthaneteng, kahoo ha ho letho le fetohileng hajwale. Diphetoho tsa hao di dula lenaneng ho fihlela o kgutlela inthaneteng.",   // needs a fluent speaker
     "They will not hear about it.": "Ba ke ke ba utlwa ka hona.",   // needs a fluent speaker
     "Send updates instead": "Ho e-na le hoo, romela lintlafatso",   // needs a fluent speaker
     "{n} person could not be told. They stay on the list, so you can try again.": "Motho a {n} ha a ka a tsebiswa. O dula lenaneng, kahoo o ka leka hape.",   // needs a fluent speaker

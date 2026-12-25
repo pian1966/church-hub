@@ -736,7 +736,9 @@ nobody connects a Google account, and what is in the meeting or the document sta
   the change, and only for records the rules let them change (roster coordinators: services, positions and teams; a member: their own
   record). Nobody else can read it.
 - **How long:** 90 days, and at most the newest 50 versions of one record; an Administrator's app clears out older ones once a day.
-  When someone asks to be deleted (purge), their versions are deleted too.
+  When someone's information is deleted, the versions of their own record go, and so do the versions of other records (groups, leadership groups, events,
+  Midweek Group links, their own household) that carry their name; the deletion keeps no version of what it changes. Other versions stay, also those that hold only their
+  record number ("Deleted person") and those of a change they made themselves, which say who made it, as the audit log does.
 - **Undo** works only on the device that made the change (the last 20 changes, for 30 minutes) and keeps nothing extra. A Service plan has no Undo. Putting a
   version back, and every Undo, is written in the audit log.
 
@@ -744,7 +746,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **What:** Me → My details → **My information** names the Information Officer (name, email and phone from Settings, shown to everyone who signs in) and lets an adult
   tap **Ask for my information to be deleted**. Purpose: to make the right in POPIA s24 easy to use; basis: the person asks.
 - **A request by itself deletes nothing.** The window says so, that the church office will contact them, within how many days the law wants an answer, and what the church
-  must keep (in short, the table below, and that messages they sent keep their name for now). An Administrator answers it and only an Administrator deletes.
+  must keep (in short, the table below). An Administrator answers it and only an Administrator deletes.
 - **What is kept:** a `detailChanges` record with the id `del_` + the person's record number: whose it is, a few words if they wrote any, Sent or Received (`waiting`,
   `checked`), and when. The id is the mark: it is never shown or counted among the changes to family details.
 - **Who sees it:** the person, anyone on their own sign-in, and those who check changes (Administrators, and Pastors with the tick for changes) – database rules. No other member can see who
@@ -758,7 +760,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
 
 ## A request to be deleted: what goes and what stays (`js/mod-privacy.js` `erase`; `tests/app/privacy.js`)
 - **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin for someone who served or took
-  leave. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
+  leave. In the Bin, the phone of a Pastor who isn't the Senior Pastor isn't given other people's leave and can't tell: **Delete forever** there always keeps the "Deleted person"
+  record, and the page says so (the owner, 25 Dec 2026). Nobody sees anything more by it. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
   as done, and reads that an Administrator deletes. The Bin: who may empty it. It can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
   device) and no earlier version of their own record is kept.
 - **Run again:** should a part of it stop, the other parts still run, the window afterwards names what was left, and **Run the deletion again** is offered there and on the
@@ -770,16 +773,18 @@ nobody connects a Google account, and what is in the meeting or the document sta
   the record number is left, which reads "Deleted person" everywhere.
 - **Before:** for someone on the staff the screen says that employment records must be kept for some years (check with whoever does the church's books), and how many
   library items are still out in their name. Warnings, never a block. **After:** it lists what is still to do by hand: their sign-in account, paper copies and downloads,
-  what only a keeper or an event organiser may remove here, a job in Settings that needs someone new, messages that keep their name, parts of the app that are switched
+  what only a keeper or an event organiser may remove here, a job in Settings that needs someone new, that messages they sent stay as from "Deleted person", parts of the app that are switched
   off and so were not looked at, and an instruction about collecting a child that stays. It says that everything is deleted only when no part was refused.
 
 | List | What happens | Why |
 |---|---|---|
 | Name, contact details, birthday, address, photo, ID number, medical notes, office notes, pastoral notes | Deleted. Their record becomes "Deleted person"; of the staff details only the category and start date stay | Nothing else is needed for the church's figures |
 | Directory entry, names lists, app access (the access list, unused sign-in codes) | Deleted; an email address someone else also signs in with keeps working for them. A husband's or wife's own entry loses the name at once | |
-| Consents, guardians and who may collect them, days away, how they serve, offers and requests, **the record that they stopped serving or were taken off a position**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use | Deleted | |
+| Consents, guardians and who may collect them, days away, how they serve, offers and requests, **the record that they stopped serving or were taken off a position**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use, **the phones and computers they switched notifications on for** (and those three switches) | Deleted | |
 | "Must not collect" on **someone else's child** that names them | **Stays, with the name** and the church's note, without their record number | It protects the child (the owner, 24 Dec 2026). Children's ministry removes it when it is no longer needed |
-| Earlier versions of their record (Version history) | Deleted, the one made by the deletion itself too | |
+| Earlier versions of their record (Version history) | Deleted, and the deletion makes none | |
+| Earlier versions of other records that carry their name (groups, leadership groups, serving groups, teams, events, Midweek Group links) and of the household that is deleted | Deleted; the deletion makes none. Versions without their name stay | A version can't be read or put back with their name in it |
+| Messages they sent | Stay, as from "Deleted person"; a subject that holds their name has those words there instead. What the message says stays | They went to other people too |
 | Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" and the Council's list of certificates still to give too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders (also since when they led) | They are taken out, with their name; the group goes on | The group belongs to the others |
 | A household nobody else is or was in | Deleted | It carries their surname |
 | Rosters: places from today on; what they were to lead in a coming service's plan | Deleted; the plan's item stays, with nobody named. "I've practised it" goes from past places too | |
@@ -802,9 +807,12 @@ nobody connects a Google account, and what is in the meeting or the document sta
 
 - **Who recorded something keeps their name there:** where the person, as staff, recorded a consent, decided leave or wrote a pastoral or office note about someone else,
   that record keeps their name as who did it, as the audit log does; it goes when that record goes.
-- **Not removed yet, known and on the list:** (1) *messages* – those they sent keep their name, and a message only to them names them as the one it went to: the database
-  lets nobody change a message once sent (an Administrator or Pastor can delete one); (2) *earlier versions of groups, households and events* that had their name in
-  them – Administrators and Pastors only, gone after 90 days; (3) *the communion round's list* (name and address), *"Someone is unwell" reports* that
+- **The name on messages:** the database lets nobody change a message once sent, with one exception: an Administrator's app may put "Deleted person" where the sender's name
+  stood (the name box, and the same words in the subject), and only when the sender's own record says it was deleted. It can't change what a message says, who sent it or who it
+  went to. The app asks for the messages that person sent, never for everyone's.
+- **Not removed yet, known and on the list:** (1) *what a message says* – words that name them, in their own or someone else's message, and a message only to them, which names
+  them as the one it went to: an Administrator or Pastor can delete one; (2) *a change they made themselves* to another record: its version says who made it, for at most 90 days,
+  to Administrators and Pastors only; (3) *the communion round's list* (name and address), *"Someone is unwell" reports* that
   name them, and, for a pastoral visitor, their own monthly returns (without the name); (4) a part of the app that is switched off (Community board, Marketplace, Events, Midweek Groups): its records
   aren't on the Administrator's device, so switch it on first, or switch it on and run the deletion again; the window names such parts.
 - **Outside Church & Trellis's reach:** the sign-in account in Firebase (Authentication → Users: an email address and a Google name) – an Administrator deletes it there;
@@ -1218,6 +1226,36 @@ Email from the church to a group of its people. (The records, rules and pages ar
   for a deletion request. A new agreement after a withdrawal replaces the earlier agreement's date; the full history is in the audit log.
 - **Logged.** A change to the church's reminder or SMS settings, and every change to someone's choices (email on or off, SMS agreed or withdrawn, and how), in
   the audit log – never an address or number.
+
+## Phone notifications (push) (step push-data-opus, 25 Dec 2026: the data and the rules; nothing is offered or sent until the later steps; `js/push.js`, `firestore.rules` pushTo and pushQueue)
+- **Purpose.** To tell a person, on a phone or computer they chose, that a message or reminder is waiting, so they need not open the app to find out. Nothing else.
+- **Lawful basis.** The person's **consent**, given on each device: they switch it on and the device itself asks. Withdrawn at any time on their Me page, in the
+  device's settings, or by signing out.
+- **What is kept.** For each person (`pushTo/{person}`): up to five devices, each as the notification address the browser gave, two keys for sealing, the kind of
+  device and the month it was last confirmed; three switches (serving, messages, pastoral care), all on until switched off; and when their open app last had a
+  message arrive (a time, at most every five minutes, only for someone with a device), so no notification is sent for what they have in front of them. For a message just sent
+  (`pushQueue`): who it went to, as record numbers, and from when it may be seen, until the robot has sent the notifications. No words anywhere: a device's entry may hold only
+  address letters, and a queue note only what its message itself says of who and when. On a sign-in two people share, the device is kept for each of them. The device itself remembers its own address, so that it can be taken off at sign-out.
+- **Who sees it.** Only the person (and whoever shares their sign-in) and the reminder robot. **Not** Administrators, Pastors or leaders. An Administrator, or a Pastor with
+  the tick for people, may delete it without reading it. So nobody can see that someone switched the pastoral care notifications off, from which it could be guessed who receives
+  pastoral care. For the same reason an export made by the church office doesn't have it: the person sees their own on their Me page.
+- **What a notification says.** One of three fixed sentences already on the device, with the church's name: a message is waiting, a reminder about serving is waiting, or
+  something is waiting (always this one for pastoral care). Never a name, initials, date, position, care level, place or reason.
+- **Who delivers it.** The device's own notification service: Google (Android, Chrome), Apple (iPhone, Safari), Mozilla (Firefox) or Microsoft (Windows), on servers outside South
+  Africa (s72). They receive a sealed signal of a few bytes for that device. They receive no name, address, number or words, and cannot read the signal. The robot runs on
+  GitHub's computers.
+- **When the church office is told.** If someone with a scheduled position still to come switches the serving notifications off, or their last device goes (they take it off, or
+  sign out on it), the office gets one note in Messages, as for email and SMS: that they stopped, and whether email still reaches them. Never a reason, and never anything
+  about the other two switches. A phone that is lost or no longer accepts notifications is taken off without a note.
+- **How long.** A device: until the person switches it off or signs out on it, the computer is marked as shared or public, the device stops accepting (the robot then
+  removes it), or after 12 months without the device confirming. The switches stay with the record. All of it is deleted when they ask for their information to be deleted, when
+  they are deleted for good from the Bin, and when they are marked as having left or their death is recorded by an Administrator or a Pastor with the tick for people. (Marked by a Pastor without that tick, the rules
+  refuse the deletion: the devices then stop when that person's access ends and their app closes, or after 12 months.) A queue note: until the robot has read it.
+- **Never** on a shared or public computer, in the demo, or while an Administrator views the app as someone else.
+- **Logged.** Switching on or off, and that someone changed which notifications they get – **not which one** (see "Who sees it") – in the audit log. Never a device address.
+- **For the privacy notice, once the church switches it on:** "If you switch on notifications on a phone or computer, Church & Trellis keeps that device's notification address so
+  it can tell you that something is waiting. The notification never says what it is about. It is carried by your device's own notification service (such as Google or Apple), which
+  may be outside South Africa. You can switch it off at any time on your Me page."
 
 ## Pastoral care and visits (step 2: rules and data, 0.146.9, fixed 0.147.1; the Seriously ill list's small record 0.156.3; `js/visits.js`, `firestore.rules` "Pastoral care and visits", `docs/PASTORAL-VISITS-PLAN.md`)
 The screens come in later steps; this section says what the data layer keeps and who may read it. It must stay true to the code.

@@ -104,7 +104,19 @@ function places(data) {
       { id: 'evz2_' + id, eventId: 'evz2', by: id, people: [id], names: [known], guests: 0, email: '', lang: 'en', mailed: [], createdAt: at, updatedAt: at }],
     appUse: [{ id, days: {} }],
     history: [{ id: 'hvz1', c: 'people', rid: id, at, by: 'p01', byName: 'Linda Pillay', kind: 'edit', before: { id, firstName: WHO.first, lastName: WHO.last, mobile: '1' }, after: { id, firstName: WHO.first, lastName: WHO.last, mobile: '2' }, fields: ['mobile'] },
-      { id: 'hvz2', c: 'leaderBodies', rid: 'lbz', at, by: 'p01', byName: 'Linda Pillay', kind: 'edit', before: { id: 'lbz', name: 'Leaders', names: { [id]: known } }, after: { id: 'lbz', name: 'Made-up leaders', names: { [id]: known } }, fields: ['name'] }],
+      { id: 'hvz2', c: 'leaderBodies', rid: 'lbz', at, by: 'p01', byName: 'Linda Pillay', kind: 'edit', before: { id: 'lbz', name: 'Leaders', names: { [id]: known } }, after: { id: 'lbz', name: 'Made-up leaders', names: { [id]: known } }, fields: ['name'] },
+      // Other records' versions that carry the person's name, each in its own way; the record itself may name them no more
+      ...[['hvz3', 'careGroups', 'kz1', { memberIds: [id, 'p14'], leaderIds: [], names: { [id]: known, p14: 'Tim Jacobs' } }, { memberIds: ['p14'], leaderIds: [], names: { p14: 'Tim Jacobs' } }],
+        ['hvz4', 'groups', 'gz2', { kind: 'lineup', memberIds: ['p14'], seats: [] }, { kind: 'lineup', memberIds: [id, 'p14'], seats: [{ p: 'door', id, n: 'Zazi T.' }] }],
+        ['hvz5', 'groups', 'gz1', { kind: 'together', memberIds: ['p14', 'p15'], byId: id, byName: known }, { kind: 'together', memberIds: ['p14', 'p15', 'p16'], byId: id, byName: known }],
+        ['hvz6', 'events', 'evz1', { title: 'Old title', byId: id, byName: known }, { title: 'Made-up event', byId: id, byName: known }],
+        ['hvz7', 'studies', 'syz1', { topic: 'x', fromId: id, fromName: known }, null], ['hvz8', 'families', 'fz9', { name: 'Old ' + WHO.last }, { name: WHO.last + ' family' }],
+        ['hvz9', 'leaderBodies', 'lbz2', { memberIds: ['p03'], names: { p03: 'Pieter van Wyk' }, past: [{ personId: id, name: known }] }, { memberIds: ['p03'], names: { p03: 'Pieter van Wyk' }, past: [] }],
+        // These stay: only their record number; nobody but others; and a change they made themselves, which says who made it
+        ['hvzA', 'customGroups', 'cgz', { name: 'Old', memberIds: [id, 'p14'] }, { name: 'Made-up church group', memberIds: [id, 'p14'] }],
+        ['hvzB', 'careGroups', 'kz1', { name: 'Old', memberIds: ['p14'], names: { p14: 'Tim Jacobs' } }, { name: 'Made-up Care Group', memberIds: ['p14'], names: { p14: 'Tim Jacobs' } }],
+        ['hvzC', 'families', 'fz8', { name: 'Old' }, { name: 'Example family' }], ['hvzD', 'families', 'fz8', { name: 'Older' }, { name: 'Old' }, id, known]
+      ].map(v => ({ id: v[0], c: v[1], rid: v[2], at, by: v[5] || 'p01', byName: v[6] || 'Linda Pillay', kind: v[4] ? 'edit' : 'remove', before: Object.assign({ id: v[2] }, v[3]), after: v[4] && Object.assign({ id: v[2] }, v[4]), fields: v[4] ? ['name'] : [] }))],
     pettyTins: [{ id: 'ptz1', name: 'Made-up wallet', kind: 'personal', users: [id], float: 10000, low: 1000, colour: '#2F7D6B', active: true, cash: 5000, steps: 1, lastEntry: 'pez1', by: 'p05' }],
     pettyEntries: [{ id: 'pez1', tin: 'ptz1', type: 'spend', kind: 'cash', amount: 5000, taken: 5000, what: 'Made up', category: 'Other', date: day(-20), by: id, status: 'approved', keeperOk: 'p05', secondOk: '', note: '', step: 1, createdAt: at }],
     pettyMonths: [{ id: 'ptz1_2020-01', tin: 'ptz1', month: '2020-01', expected: 0, counted: 0, difference: 0, closedBy: id, closedAt: at, note: '' }],
@@ -177,7 +189,7 @@ function liveDocs(ctx, data) {
   // The husband's own entries carry the person's name as text (where the church lets people see each other's spouse)
   Object.assign(out, { 'directory/pz8': { firstName: 'Bheki', lastName: 'Example', preferredName: '', shareSpouse: WHO.known + ' ' + WHO.last }, 'contacts/pz8': { shareSpouse: WHO.known + ' ' + WHO.last } });
   Object.assign(out, { ['directory/' + WHO.id]: Object.assign({ birthDay: '05-05' }, nm), ['names/' + WHO.id]: nm, ['contacts/' + WHO.id]: { shareAddress: WHO.street }, ['photos/' + WHO.id]: { data: 'data:image/jpeg;base64,AAAA' },
-    ['idNumbers/' + WHO.id]: { value: 'made up' }, ['medical/' + WHO.id]: { notes: 'made up' }, ['remindTo/' + WHO.id]: { email: WHO.email }, 'turnReminders/trz1': { personId: WHO.id, kind: 'first', at },
+    ['idNumbers/' + WHO.id]: { value: 'made up' }, ['medical/' + WHO.id]: { notes: 'made up' }, ['remindTo/' + WHO.id]: { email: WHO.email }, ['pushTo/' + WHO.id]: { subs: ['made up'] }, 'turnReminders/trz1': { personId: WHO.id, kind: 'first', at },
     'consents/cz3': { personId: WHO.id, purpose: 'Church directory', given: true, date: day(-90), method: 'Online form', recordedBy: 'Linda Pillay' }, 'books/bk1': { title: 'Made-up book', copies: 3, out: 1 },
     'libraryStats/ratings': { b: { bk1: { s: 4, c: 1 } }, last: 'p14~bk1' } });
   return out;
@@ -199,12 +211,12 @@ const STAYS = {
   'visits/vz1': 'id', 'visitNotes/vz1': 'id', 'careNeeds/nez1': 'id',             // a pastor's app removes these
   'care/pz8': 'id', 'visits/vz2': 'id',                                           // care for someone else
   'careReturns/YM_pz9': 'id', 'careMonth/YM': 'id', 'careTally/last': 'id',
-  'messages/mz1': 'NAME', 'messages/mz2': 'NAME', 'messages/mz3': 'id', 'messages/mz4': 'NAME',   // not yet: the rules let nobody change a message
+  'messages/mz1': 'id', 'messages/mz2': 'id', 'messages/mz3': 'id', 'messages/mz4': 'NAME',   // what they sent, without the name; one only to them says whom it went to
   'careRounds/YM': 'NAME', 'careRefs/p14_20260101_0': 'NAME',                     // not yet: needs js/store.js
   'elvantoFound/unavailable': 'NAME',                                             // the robot writes it again each night, from Elvanto
   'leaveCheck/card': 'NAME',                                                      // written again when an Administrator's app next starts
   'mailOut/moz1': 'NAME',                                                         // an email to a group they sent themselves, as who sent it: gone after 90 days
-  'history': 'NAME',                                                              // earlier versions of groups and events (never of the person): gone after 90 days
+  'history/hvzA': 'id', 'history/hvzD': 'NAME',                                   // earlier versions of other records: only the number, or a change they made themselves; gone after 90 days
   'gone': 'id'                                                                    // "deleted" marks: a record number and a time, 90 days
 };
 // Only in the demo, whose copy never leaves the browser: what Store.purge removes in the live database only
@@ -227,7 +239,7 @@ module.exports = async function (ctx) {
     const out = {};
     Object.keys(recs).forEach(k => {
       const text = k + JSON.stringify(recs[k]); if (!text.includes(WHO.id) && !NAMED.test(text)) return;
-      const c = k.split('/')[0], short = ['history', 'audit', 'settings'].includes(c) ? c : /^gone/.test(c) ? 'gone' : k === c + '/' + past ? c + '/PAST' : k.replace(ym, 'YM');
+      const c = k.split('/')[0], short = ['audit', 'settings'].includes(c) ? c : /^gone/.test(c) ? 'gone' : k === c + '/' + past ? c + '/PAST' : k.replace(ym, 'YM');
       if (out[short] !== 'NAME') out[short] = NAMED.test(text) ? 'NAME' : 'id';
     });
     return out;
@@ -242,14 +254,21 @@ module.exports = async function (ctx) {
     check(kept.every(k => left[k]), where + ': … and what must stay is still there' + (kept.every(k => left[k]) ? '' : ' – missing: ' + kept.filter(k => !left[k]).join(', ')));
     const g = k => now[k] || {}, gone = Object.keys(was).filter(k => !now[k] && !(k + JSON.stringify(was[k])).includes(WHO.id) && !NAMED.test(k + JSON.stringify(was[k])));
     check(!gone.filter(k => k !== 'marketPhotos/mkz1').length, where + ': no record that didn’t name them is deleted' + (gone.filter(k => k !== 'marketPhotos/mkz1').length ? ': ' + gone.join(', ') : ''));
-    const same = ['people/pz8', 'care/pz8', 'visits/vz2', 'consents/cz2', 'families/fz8', 'pettyEntries/pez1', 'pettyNames/pz9', 'archive/arz1', 'messages/mz1', 'messages/mz3', 'leaveRequests/LZ1', 'assignments/az1', 'dsr/dz1', 'board/bnz2'];
+    const same = ['people/pz8', 'care/pz8', 'visits/vz2', 'consents/cz2', 'families/fz8', 'pettyEntries/pez1', 'pettyNames/pz9', 'archive/arz1', 'messages/mz3', 'messages/mz4', 'history/hvzA', 'history/hvzB', 'history/hvzC', 'history/hvzD', 'leaveRequests/LZ1', 'assignments/az1', 'dsr/dz1', 'board/bnz2'];
     const still = x => JSON.stringify(Object.assign({}, x, { deliveredBy: 0, readBy: 0, _at: 0 }));   // a message is marked as delivered or read meanwhile
     const moved = same.filter(k => still(was[k]) !== still(now[k]));
-    check(!moved.length, where + ': other people’s records, petty cash, the Archive, messages, past leave and rosters are as they were' + (moved.length ? ' – changed: ' + moved.join(', ') : ''));
+    check(!moved.length, where + ': other people’s records, petty cash, the Archive, other people’s messages and versions, past leave and rosters are as they were' + (moved.length ? ' – changed: ' + moved.join(', ') : ''));
     const p = g('people/pz9'); check(p.firstName === 'Deleted' && p.lastName === 'person' && !p.email && !p.mobile && !p.familyId, where + ': their own record is “Deleted person”');
     check(!now['serveOffers/stoppedz1'] && !now['serveStops/stoppedz1'] && !now['serveOffers/soz1'], where + ': the record that they stopped serving goes, with their other requests');
     check(!now['serveOffers/stoppedz2'] && !now['serveStops/stoppedz2'], where + ': … and the one that the church office took them off a position');
     check(JSON.stringify(Object.keys(g('teams/tz2').leadSince || {})) === '["p17"]' && !g('teams/tz1').leadSince, where + ': … and since when they led a department, also one they lead no more; the other leader’s stays');
+    // Messages they sent: from "Deleted person", also in a title; what they say, who sent them and who they went to stay
+    const said = k => { const m = Object.assign({}, now[k]); ['fromName', 'title', 'deliveredBy', 'readBy', '_at', 'updatedAt'].forEach(x => delete m[x]); return JSON.stringify(m); }, was1 = k => { const m = Object.assign({}, was[k]); ['fromName', 'title', 'deliveredBy', 'readBy', '_at', 'updatedAt'].forEach(x => delete m[x]); return JSON.stringify(m); };
+    check(['mz1', 'mz2'].every(k => g('messages/' + k).fromName === 'Deleted person' && said('messages/' + k) === was1('messages/' + k)) && g('messages/mz1').title === 'Made up' && g('messages/mz2').title === 'Deleted person can’t make it',
+      where + ': messages they sent come from “Deleted person”, the name is off a title, and nothing else in them changes');
+    const vers = Object.keys(now).filter(k => /^history\//.test(k) && now[k].rid !== 'fz7'),   // fz7: made by this test itself
+       goneV = ['hvz1', 'hvz2', 'hvz3', 'hvz4', 'hvz5', 'hvz6', 'hvz7', 'hvz8', 'hvz9'].filter(x => now['history/' + x]);
+    check(!goneV.length && !vers.some(k => !was[k]), where + ': earlier versions of other records that carry their name go, and the deletion makes no new one' + (goneV.length ? ' – still: ' + goneV.join(', ') : '') + vers.filter(k => !was[k]).map(k => ' – new: ' + now[k].c + '/' + now[k].rid).join(''));
     // Groups: they are out, everyone else is still in, and the names go too
     const groups = ['careGroups/kz1', 'careGroups/kz2', 'leaderBodies/lbz', 'msgGroups/mgz', 'customGroups/cgz'];
     check(groups.every(k => now[k] && now[k].memberIds.length === was[k].memberIds.length - 1 && !JSON.stringify(now[k]).includes(WHO.id)), where + ': out of the Care Group, Midweek Group, leadership, message and church group – the others stay in');
@@ -331,7 +350,7 @@ module.exports = async function (ctx) {
   await page.waitForSelector('#pv-hand');
   const hand = await page.textContent('#modal');
   check(/Authentication → Users/.test(hand) && hand.includes(WHO.email) && /Destroy paper copies/.test(hand) && /Their information has been deleted from/.test(hand) && !(await page.$('#modal [data-act="privacy:erase"]')) && !/Ask a keeper|event organiser/.test(hand), 'after: the window lists what is still to do by hand, with the address of the sign-in account');
-  check(/Messages they sent keep their name for now/.test(hand) && /for the job they had: ([^.]*, )?Librarian\./.test(hand) && (/Service planner/.test(hand) || !(await page.evaluate(() => !!Access.JOBS.planners))) && /must not collect a child stays, with their name/.test(hand), '… that messages keep the name, that the Library needs a new librarian, and that the instruction about a child stays');
+  check(/Messages they sent stay, as from “Deleted person”/.test(hand) && /for the job they had: ([^.]*, )?Librarian\./.test(hand) && (/Service planner/.test(hand) || !(await page.evaluate(() => !!Access.JOBS.planners))) && /must not collect a child stays, with their name/.test(hand), '… that messages stay as from “Deleted person”, that the Library needs a new librarian, and that the instruction about a child stays');
   check(/switched off, so they were not looked at: (?!.*Midweek Groups)/.test(hand) === (await page.evaluate(() => ['board', 'market', 'events'].some(x => Store.settings().modules[x] !== true))), '… and a part of the app that is switched off, only when one is');
   check(await fits(), '… and fits a phone (en)'); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/privacy-after.png' });
   check((await page.textContent('main [data-act="privacy:erase"][data-id="pz9"]')) === 'Run the deletion again' && !/Employment records/.test(await page.textContent('main')) && !!(await page.$('main [data-act="privacy:done"][data-id="dz1"]')), '… and the request, while it is open, offers to run the deletion again or to be marked as done');
@@ -393,10 +412,24 @@ module.exports = async function (ctx) {
   const seed = liveDocs(ctx, data);
   let s = await session('linda.pillay@example.com', seed); await s.atRest();
   const askDelete = async () => { await s.go('privacy/requests'); await s.page.click('[data-act="privacy:erase"][data-id="pz9"]'); await s.page.click('[data-act="privacy:erase"][data-id="pz9"]'); await s.page.waitForSelector('#pv-hand'); await s.atRest(); };
-  const before = JSON.parse(JSON.stringify(await s.docsNow())); await askDelete();
+  // The Administrator changed the Care Group a moment ago: saving again within 10 minutes widens that version, but never back to before a deletion
+  await s.page.evaluate(() => Store.put('careGroups', Object.assign(JSON.parse(JSON.stringify(Store.get('careGroups', 'kz1'))), { note: 'before' }))); await s.atRest();
+  const before = JSON.parse(JSON.stringify(await s.docsNow())), own1 = Object.keys(before).filter(k => /^history\//.test(k) && before[k].rid === 'kz1' && before[k].fields.join() === 'note');
+  const reads0 = await s.page.evaluate(() => JSON.parse(JSON.stringify(Store.stats().reads.by || {}))); await askDelete();
+  const reads1 = await s.page.evaluate(() => JSON.parse(JSON.stringify(Store.stats().reads.by || {})));
   let docs = await s.docsNow(); judge('live', before, docs, past, next, {});
+  check(own1.length === 1 && !docs[own1[0]] && (reads1.history || 0) - (reads0.history || 0) <= 40, 'live: a version made just before the deletion goes too; reads of Version history: ' + ((reads1.history || 0) - (reads0.history || 0)));
+  await s.page.evaluate(() => Store.put('careGroups', Object.assign(JSON.parse(JSON.stringify(Store.get('careGroups', 'kz1'))), { note: 'after' }))); await s.atRest();
+  const later = await s.docsNow(), newer = Object.keys(later).filter(k => /^history\//.test(k) && !docs[k]).map(k => later[k]);
+  check(newer.length === 1 && newer[0].rid === 'kz1' && newer[0].before.note === 'before' && !NAMED.test(JSON.stringify(newer[0])), 'live: a change to the group afterwards keeps its version, without the name');
+  // How the message reads for someone it went to, in the reader's language
+  await s.go('messages'); for (const [l, w] of [['af', 'Geskrapte persoon'], ['en', 'Deleted person']]) {
+    await s.page.evaluate(x => new Promise(r => { const f = () => { Hub.closeModal(); Hub.render(); setTimeout(r, 300); }; const y = I18n.set(x); if (y && y.then) y.then(f, f); else f(); }), l);
+    const t1 = await s.page.textContent('.msg[data-id="mz1"]'), t2 = await s.page.textContent('.msg[data-id="mz2"] .msg-top');
+    check(t1.includes(w) && /A made-up message\./.test(t1) && t2.includes(w) && !NAMED.test(t1 + t2), 'live: the message reads as from “' + w + '” (' + l + ')');
+  }
   check(before['directory/pz8'].shareSpouse && docs['directory/pz8'] && docs['directory/pz8'].firstName === 'Bheki' && !docs['directory/pz8'].shareSpouse && !docs['contacts/pz8'], 'live: the husband’s directory entry and contacts lose the name at once; the rest of his entry stays');
-  const private_ = ['directory', 'names', 'pickNames', 'contacts', 'photos', 'idNumbers', 'medical', 'notes', 'officeNotes', 'remindPrefs', 'remindTo', 'appUse', 'care', 'careIll', 'careDue', 'careTeam'].map(c => c + '/pz9').concat(['turnReminders/trz1', 'roles/' + WHO.email, 'bookReviews/pz9~bk1']);
+  const private_ = ['directory', 'names', 'pickNames', 'contacts', 'photos', 'idNumbers', 'medical', 'notes', 'officeNotes', 'remindPrefs', 'remindTo', 'pushTo', 'appUse', 'care', 'careIll', 'careDue', 'careTeam'].map(c => c + '/pz9').concat(['turnReminders/trz1', 'roles/' + WHO.email, 'bookReviews/pz9~bk1']);
   check(private_.every(k => before[k] && !docs[k]), 'live: the directory, photo, ID number, notes, care entry, reminders, review and sign-in go' + private_.filter(k => !before[k] || docs[k]).map(k => ' – ' + k).join(''));
   check(!Object.keys(docs).some(k => /^history\//.test(k) && docs[k].c === 'people' && docs[k].rid === WHO.id), 'live: no earlier version of their own record is kept');
   await finishQuiet(s, 'live', /^delete careIll\/pz9 \(deletion request\)$/);   // as in finish(): taken out without reading, and there was nothing left
@@ -419,14 +452,17 @@ module.exports = async function (ctx) {
   seed2['care/pz9'].hold = true;
   s = await session('linda.pillay@example.com', seed2); await s.atRest();
   // … and the database refuses one change (a made-up refusal of the message group): the window, already open, names that too
-  await s.page.evaluate(() => { const f = firebase.firestore(), d = f.doc; f.doc = p => { const x = d(p); if (p === 'msgGroups/mgz') x.set = () => Promise.reject(Object.assign(new Error('made-up refusal'), { code: 'permission-denied' })); return x; }; });
+  await s.page.evaluate(() => { const f = firebase.firestore(), d = f.doc; f.doc = p => { const x = d(p); if (window.__no && (p === 'messages/mz1' || p === 'history/hvz3')) x.update = x.delete = () => Promise.reject(Object.assign(new Error('made-up refusal'), { code: 'permission-denied' })); if (p === 'msgGroups/mgz') x.set = () => Promise.reject(Object.assign(new Error('made-up refusal'), { code: 'permission-denied' })); return x; }; window.__no = true; });
   await askDelete(); await s.page.waitForFunction(() => /still be named in: Groups/.test(document.getElementById('modal').textContent), null, { timeout: 20000 }).catch(() => {});
-  check(/still be named in: Groups\. Run the deletion again/.test(await s.page.textContent('#modal')) && s.errs.every(e => /save this/.test(e)), 'a change the database refuses is named in the open window'); s.errs.length = 0;
+  check(/still be named in: Groups, (Version history, Messages|Messages, Version history)\. Run the deletion again/.test(await s.page.textContent('#modal')) && s.errs.every(e => /save this/.test(e)), 'a change the database refuses is named in the open window, a message and an earlier version too'); s.errs.length = 0;
   docs = await s.docsNow(); const say = await s.page.textContent('#modal');
   check(/Ask a keeper to delete/.test(say) && /Ask an event organiser/.test(say) && /safeguarding/.test(say), 'where others are the keepers and organisers, the window says to ask them');
   check(/Not everything could be deleted/.test(say) && !/Their information has been deleted from/.test(say), '… and never that everything is deleted');
   check(!!docs['care/pz9'] && !!docs['visits/vz1'] && !!docs['visitNotes/vz1'], 'what a pastor holds for safeguarding stays');
   check(!!docs['board/bnz1'] && docs['eventSignups/evz1_pz9'].people.includes(WHO.id) && docs['people/pz9'].firstName === 'Deleted', '… and their notice and sign-ups wait for those people, the rest is deleted');
+  check(docs['messages/mz1'].fromName !== 'Deleted person' && docs['messages/mz2'].fromName === 'Deleted person' && !!docs['history/hvz3'] && !docs['history/hvz4'] && !/Messages they sent stay/.test(say), '… one message or version that is refused stops no other, and the window doesn’t say that the name is off');
+  await s.page.evaluate(() => { window.__no = false; }); await s.page.click('#modal [data-act="privacy:erase"]'); await s.page.click('#modal [data-act="privacy:erase"]'); await s.atRest(); await s.page.waitForTimeout(500);
+  docs = await s.docsNow(); check(docs['messages/mz1'].fromName === 'Deleted person' && !docs['history/hvz3'] && !/named in: [^.]*(Messages|Version history)/.test(await s.page.textContent('#modal')), '… run again: that message and that version are done too'); s.errs.length = 0;
   await finishQuiet(s, 'live, with other keepers', /^delete care(Ill)?\/pz9/);
 
   /* ---------- asking for it on Me (js/my-privacy.js) ---------- */
@@ -450,7 +486,7 @@ module.exports = async function (ctx) {
   check(await s.page.$eval('[data-act="people:privask"]', b => b.textContent === 'Ask for my information to be deleted' && !b.classList.contains('primary')), 'one quiet button, never the main one');
   await fits3(s, 'the card on Me'); await fits3(s, 'the window', '[data-act="people:privask"]');
   const win = await s.page.textContent('#modal');
-  check(/Nothing is deleted now/.test(win) && /will contact you first\. By law they must answer within 30 days/.test(win) && /What the church must keep/.test(win) && /Messages you sent: for now they keep your name/.test(win), 'the window: nothing is deleted now, who contacts them, the days the law gives, what stays');
+  check(/Nothing is deleted now/.test(win) && /will contact you first\. By law they must answer within 30 days/.test(win) && /What the church must keep/.test(win) && /Messages you sent, without your name as the sender/.test(win), 'the window: nothing is deleted now, who contacts them, the days the law gives, what stays');
   await s.page.fill('#dl-note', 'We are <b>moving</b> away'); await s.page.click('[data-act="people:privsend"]'); await s.atRest();
   docs = await s.docsNow(); const req = docs['detailChanges/del_p14'] || {};
   check(own(docs).join() === 'detailChanges/del_p14' && JSON.stringify(Object.keys(req).sort()) === KEYS && req.personId === 'p14' && req.status === 'waiting' && req.note === 'We are <b>moving</b> away', 'Send: one request, with only the five boxes the rules know');

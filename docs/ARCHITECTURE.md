@@ -508,6 +508,8 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   tab that holds the claim, which lets go when it has been hidden for a minute. An entry that comes back because another tab wrote an older list
   a few milliseconds late is known by its claim and taken out again (`outGhost`). A device that is full: the change stays in that tab only,
   while it is open (`outLoose`), and the person is told.
+  A message takes its queue note (`pushQueue`) with it in the one write of the tab that sends it (`setDoc`), so a message sent once has one note, and one
+  refused or thrown away has none. A notification switch or device waits as the change itself (an entry with `push`, no `mine`: `pushQueue()`, `pushSend()`).
 - **View-only** otherwise: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every other save as it does
   for "View as", with one message every few seconds. Audit entries and "read" marks are still queued and sent later.
   `js/app.js` shows the notice (`.offline-bar`) and redraws when the connection changes.
@@ -606,7 +608,8 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
     still more than 30 days in the Bin, and by the lists is still not active, is deleted. Whoever can't be asked for or deleted is left for the
     next opening and never holds up the others. The directory entries that follow are saved with it when the directory's lists stand too,
     otherwise they wait for them (`Store.byApp`). **Delete forever** by hand never waits;
-    who keeps an anonymous record is one test for both ways (`hasHistory`: staff details, scheduled positions, `Store.leave()`), from what that phone holds.
+    who keeps an anonymous record is one test for both ways (`hasHistory`: staff details, scheduled positions, `Store.leave()`), from what that phone holds. A phone that isn't given everyone's
+    leave (neither `Store.isAdmin()` nor `Store.isRector()`: another Pastor's, also with the "rosters" tick) can't know, so there the record is always kept.
   - **The cards** (`syncAtOpening` in `js/mod-care.js` and `js/mod-life.js`): the settings, the person's own record, details and consents, their
     groups and those groups' cards; asked once more when their photo has come. A save by the person or the office (`sync`) never waits.
 - **Photos** are asked for once for each version, as book covers are: the device notes which version of whose photo it holds

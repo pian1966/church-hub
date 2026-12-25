@@ -19,6 +19,7 @@ import employedRead from './rules-employed-read.mjs';
 import servingRead from './rules-serving-read.mjs';
 import opensRead from './rules-opens-read.mjs';
 import togetherRead from './rules-together-read.mjs';
+import push from './rules-push.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
@@ -180,6 +181,9 @@ const db = { admin: as('admin'), pastor: as('pastor'), kids: as('kids'), rosters
 const standardMember = env.authenticatedContext('uid-nomvula', { email: 'nomvula@example.com', email_verified: true }).firestore();
 const settingsPastor = env.authenticatedContext('uid-settings-pastor', { email: 'andile@example.com', email_verified: true }).firestore();
 const stranger = env.authenticatedContext('uid-x', { email: 'stranger@example.com', email_verified: true }).firestore();
+// More made-up records and people, for one test (without the rules)
+const seedMore = docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); });
+const userOf = email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore();
 const unverified = env.authenticatedContext('uid-u', { email: 'tim@example.com', email_verified: false }).firestore();
 const nobody = env.unauthenticatedContext().firestore();
 // The robot signs in with a password, so its email isn't verified; its access entry names its account ID
@@ -552,6 +556,11 @@ await t('asking to be deleted (del_…): a person makes, reads and withdraws the
   await can(read(db.member, 'detailChanges/del_p14'));
   await can(list(db.member.collection('detailChanges').where('personId', '==', 'p14')));
   await cannot(db.member.doc('detailChanges/del_p15').set(Object.assign({}, ask, { personId: 'p15' })));   // not for somebody else
+  // The id says whom it is about: a record under one person's id never carries another's number – not from a shared sign-in, not from an Administrator
+  await seedMore({ 'roles/two@example.com': { role: 'member', personId: 'p14', also: ['p16'] } }); const two = userOf('two@example.com');
+  await cannot(two.doc('detailChanges/del_p16').set(ask)); await cannot(db.admin.doc('detailChanges/del_p15').set(ask));
+  await can(two.doc('detailChanges/del_p16').set(Object.assign({}, ask, { personId: 'p16' }))); await can(two.doc('detailChanges/del_p16').delete());   // each their own
+  await can(db.admin.doc('detailChanges/del_p15').set(Object.assign({}, ask, { personId: 'p15' }))); await can(db.admin.doc('detailChanges/del_p15').delete());
   await cannot(db.member.doc('detailChanges/del_p14').update({ status: 'checked' }));                      // never "Received" by their own hand
   for (const who of ['attendee', 'pastor', 'rosters', 'kids']) {
     await cannot(read(db[who], 'detailChanges/del_p14')); await cannot(list(db[who].collection('detailChanges')));   // nobody else sees who asked
@@ -920,6 +929,33 @@ await t('messages: people mark what they opened as read, and change nothing else
   await cannot(db.member.doc('messages/ms1').delete());
   await can(db.member.doc('messages/n8').delete());   // their own
   await can(db.pastor.doc('messages/ms1').delete());
+});
+await t('messages of a deleted person: an Administrator takes the sender’s name off, and changes nothing else', async () => {
+  const GONE = KEEP('Deleted person'), msg = (o) => Object.assign({ kind: 'people', groupId: '', audience: '', title: 'From Zazi Test-Person, and again Zazi Test-Person', body: 'Zazi Test-Person will bring the cake', fromId: 'pdel', fromName: KEEP('Zazi Test-Person'),
+    to: ['p14', 'p15'], deliveredBy: [], readBy: ['p15'], createdAt: 'x', updatedAt: 'x' }, o);
+  const off = 'From Deleted person, and again Deleted person', bare = { fromName: GONE, title: off };
+  await seedMore({ 'people/pdel': { firstName: 'Deleted', lastName: 'person', active: false, category: 'Deleted' }, 'people/pleft': { firstName: 'Zazi', lastName: 'Test-Person', active: false, category: 'Church Partner' },
+    'messages/gone1': msg(), 'messages/gone2': msg({ title: 'Sunday' }), 'messages/gone3': msg(), 'messages/here1': msg({ fromId: 'pleft' }), 'messages/none1': msg({ fromId: 'pnobody' }), 'messages/mine1': msg({ fromId: 'p01', fromName: 'A p01', title: '' }) });
+  await can(read(db.admin, 'messages/gone1').then(s => { if (s.data().fromName !== 'Zazi Test-Person') throw new Error('the made-up message was saved under another name: ' + s.data().fromName); }));   // the name in the title is the sender's (KEEP), or this proves nothing
+  // Nobody but an Administrator: not a Pastor, not a member it went to, not a stranger
+  for (const who of ['pastor', 'rosters', 'kids', 'member', 'attendee']) await cannot(db[who].doc('messages/gone1').update(bare));
+  await cannot(stranger.doc('messages/gone1').update(bare));
+  // Only of someone whose own record says it was deleted: not someone in the church or who left, not where there is no record, not the Administrator's own
+  await cannot(db.admin.doc('messages/here1').update(bare)); await cannot(db.admin.doc('messages/none1').update(bare)); await cannot(db.admin.doc('messages/mine1').update({ fromName: GONE }));
+  // Only these words, and the title only as it was with the name replaced
+  for (const x of [{ fromName: KEEP('') }, { fromName: KEEP('A p01') }, { fromName: KEEP('Deleted Person') }]) await cannot(db.admin.doc('messages/gone1').update(Object.assign({}, bare, x)));
+  for (const title of ['', 'Something else', 'From Deleted person', off + '!', 'From Zazi Test-Person, and again Deleted person']) await cannot(db.admin.doc('messages/gone1').update({ fromName: GONE, title }));
+  await cannot(db.admin.doc('messages/gone1').update({ fromName: GONE }));                                  // the name left in the title
+  await cannot(db.admin.doc('messages/gone2').update({ fromName: GONE, title: 'Monday' })); await cannot(db.admin.doc('messages/gone2').update({ title: 'Monday' }));
+  // Nothing else goes with it
+  for (const x of [{ body: 'Deleted person will bring the cake' }, { fromId: 'p01' }, { to: ['p14'] }, { audience: 'x' }, { kind: 'office' }, { readBy: [] }, { deliveredBy: ['p01'] }, { createdAt: 'y' }, { updatedAt: 'y' }, { showFrom: 1 }, { aboutId: 'x' }])
+    await cannot(db.admin.doc('messages/gone1').update(Object.assign({}, bare, x)));
+  await cannot(db.admin.doc('messages/gone1').update({ body: 'x' }));
+  // What the app sends; and once more (the deletion run again) changes nothing
+  await can(db.admin.doc('messages/gone1').update(bare)); await can(db.admin.doc('messages/gone1').update(bare)); await can(db.admin.doc('messages/gone2').update({ fromName: GONE, title: 'Sunday' }));
+  await cannot(db.admin.doc('messages/gone1').update({ fromName: KEEP('Zazi Test-Person') })); await cannot(db.admin.doc('messages/gone1').update({ title: 'Something else' }));   // no way back, no other title
+  await can(db.member.doc('messages/gone1').update({ readBy: firebase.firestore.FieldValue.arrayUnion('p14') }));   // read as before
+  await cannot(db.admin.doc('messages/new1').set(msg({ fromId: 'p01', fromName: GONE })));                 // and nobody sends under that name
 });
 await t('message groups: Administrators and Pastors set them up; members see their own', async () => {
   await can(read(db.member, 'msgGroups/mg1')); await cannot(read(db.member, 'msgGroups/mg2'));
@@ -1752,6 +1788,7 @@ await t('version history (history): written by whoever made the change; Administ
   await can(db.pastor.doc('history/h2').set(v('h2', { by: 'p02', c: 'families', rid: 'f1' })));
   await can(db.admin.doc('history/h1').set(v('h1', { at: '2026-11-26 08:05', after: { id: 'p15', firstName: 'Clarice' } })));   // widening your own version
   await cannot(db.pastor.doc('history/h1').set(v('h1', { by: 'p02' })));                         // not someone else's
+  await cannot(db.admin.doc('history/h1').set(v('h1', { rid: 'p16' }))); await cannot(db.admin.doc('history/h1').set(v('h1', { c: 'families' })));   // nor for another record
   await cannot(db.admin.doc('history/h3').set(v('h3', { by: 'p02' })));                          // only as yourself
   // Only for records you may change: a member their own person record; roster coordinators services, positions and teams
   await can(db.member.doc('history/h4').set(v('h4', { by: 'p14', rid: 'p14' })));
@@ -2359,7 +2396,7 @@ await life({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), ros
 
 // Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
 // Last, as they switch drafts on for the whole test church, which can't be undone.
-const rosteringX = { t, can, cannot, at: stampNow, del: () => firebase.firestore.FieldValue.delete(), keep: KEEP, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+const rosteringX = { t, can, cannot, at: stampNow, time: ms => firebase.firestore.Timestamp.fromMillis(ms), del: () => firebase.firestore.FieldValue.delete(), keep: KEEP, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) };
 await rostering(rosteringX);
@@ -2370,6 +2407,7 @@ await employedRead(Object.assign({ del: () => firebase.firestore.FieldValue.dele
 await servingRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // serving less at once: the Architect's own requests (the read of step B1b), with its own made-up people
 await opensRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // a month opened early, the roster opening itself: the Architect's own requests (the read of step B1c), with its own made-up people
 await togetherRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // Keep apart, a private request, leaving a serving group: the Architect's own requests (the read of step S2), with its own made-up people; it runs last
+await push(rosteringX);   // phone notifications (step push-data-opus): pushTo, pushQueue and the note to the church office, with its own made-up people
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 

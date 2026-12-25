@@ -35,6 +35,12 @@
  * (turnReminders/{turnId}: lists mail, sms and fail of 'kind:personId') before sending, and never writes a reminder in Messages. One
  * write claims SMS for one person only (one SMS may cover several of their turns): each note is checked against the month's count on its own.
  *
+ * Phone notifications (step push-data-opus, js/push.js; the robot sends them from step 5): someone with a device and the serving switch on gets a
+ * nudge at the reminder's time, noted in the turn's mail list under a kind of its own (pnudge, pfirst, plast, pday, pask: 'pfirst:p51'), and
+ * the email or SMS only when they still haven't answered some hours later (settings.push.wait, 3). Someone who has said yes gets nothing more. The
+ * day before is a nudge only. A nudge that couldn't be delivered is noted in fail ('pfirst:p51:push'): then the email goes as if there were no
+ * device. Without a device everything is exactly as above.
+ *
  * Switching reminders off: someone with a coming scheduled position who switches email off, or withdraws their SMS agreement, on their own
  * Me page – the roster team gets one note in Messages (offNote: who, and which way; never a reason), once a day for each way, so they can phone.
  */
@@ -46,6 +52,8 @@ var Remind = (function () {
   var KINDS = ['nudge', 'first', 'last', 'day'], MAIL_KINDS = ['nudge', 'first', 'last'];
   /** Each kind's settings: its switch, how many days before the service (day: always 1), and its time. */
   var KEYS = { nudge: ['nudgeOn', 'nudgeBefore', 'nudgeAt'], first: ['firstOn', 'firstBefore', 'firstAt'], last: ['lastOn', 'lastBefore', 'lastAt'], day: ['dayBeforeOn', '', 'dayBeforeAt'] };
+  /** A nudge's entry in the mail list: its own kind, so it never clashes with the email's entry for the same reminder. */
+  var PUSH_KINDS = { nudge: 'pnudge', first: 'pfirst', last: 'plast', day: 'pday', ask: 'pask' }, PUSH_WAIT = 3;
   /** The most days before a service each may be: the robot may open someone's address only within 8 days of a turn they said yes to. */
   var BEFORE_MAX = { nudgeBefore: 28, firstBefore: 7, lastBefore: 7 };
   var SMS_MAX = 5000, NUDGE_MAX = 28, AWAY_MAX = 40, NOTE_MAX = 30;
@@ -263,12 +271,25 @@ var Remind = (function () {
   /* ---------- email and SMS: what the robot does (step 6) ---------- */
   /** An entry in a turn's note: which reminder went to whom ('first:p51'), or a request to cover ('ask:p54'). */
   function noteItem(kind, pid) { return kind + ':' + pid; }
-  /** The kinds already sent to this person about this turn by email or SMS (either counts: one reminder, one way). */
+  /** The kinds already sent to this person about this turn: by email or SMS (either counts: one reminder, one way) under their own names, and by
+   *  phone notification as pnudge, pfirst, plast, pday – which never count as the email. */
   function sentBy(note, pid) {
-    var n = note || {}, out = [];
-    (n.mail || []).concat(n.sms || []).forEach(function (x) { var p = String(x).split(':'); if (p[1] === pid && KINDS.indexOf(p[0]) >= 0 && out.indexOf(p[0]) < 0) out.push(p[0]); });
+    var n = note || {}, out = [], known = KINDS.concat(KINDS.map(function (k) { return PUSH_KINDS[k]; }));
+    (n.mail || []).concat(n.sms || []).forEach(function (x) { var p = String(x).split(':'); if (p[1] === pid && known.indexOf(p[0]) >= 0 && out.indexOf(p[0]) < 0) out.push(p[0]); });
     return out;
   }
+  /** The reminders a nudge was tried for, and those it reached the phone's service for (no 'pfirst:p51:push' in fail): { tried, got }, plain kinds. */
+  function nudged(note, pid) {
+    var sent = sentBy(note, pid), fail = (note || {}).fail || [], tried = KINDS.filter(function (k) { return sent.indexOf(PUSH_KINDS[k]) >= 0; });
+    return { tried: tried, got: tried.filter(function (k) { return fail.indexOf(noteItem(PUSH_KINDS[k], pid) + ':push') < 0; }) };
+  }
+  /** When the email may follow a nudge: the wait after the reminder's time – after the nudge itself when that went much later (the robot had missed
+   *  its runs). note: with the database's own time of its last change (_updateTime), as the robot's records carry it. */
+  function emailAfter(at, note, wait) {
+    var went = msOf((note || {})._updateTime);
+    return (went - at > LATE ? went : at) + waitMs(wait);
+  }
+  function waitMs(wait) { return (typeof wait === 'number' ? wait : PUSH_WAIT) * 60 * MIN; }
   /** May email or SMS go to this person at all, from their choices (remindPrefs)? (Their address is only known once the copy is opened.) */
   function anyWay(prefs, cfg) { var p = prefs || {}, s = settings(cfg); return p.email !== false || (p.sms === true && s.smsOn); }
   /**
@@ -276,27 +297,47 @@ var Remind = (function () {
    * yet sent either way. data = { turns, services, periods, prefs: { personId: remindPrefs }, away: { personId: [ranges] }, notes:
    * { turnId: turnReminders }, cfg, offsetMin }. Nothing while reminders are off, or inside quiet hours. Only nudge, first and last: the
    * day-before message is in Messages only. Two turns of one person the same day come as two items: the robot sends them in one email or SMS.
+   * Phone notifications: data.push = { on: { personId: true } – a device, and the serving switch on – , wait: hours }. Then an item may
+   * carry push: true: a nudge, to be claimed as PUSH_KINDS[kind] (also for the day before); one for each turn at a time, the nudge
+   * before the email. Without data.push, and for everyone not in it, nothing is different.
    */
   function robotWork(data, now) {
     var d = data || {}, s = settings(d.cfg); if (!s.remindOn || quiet(now, s, d.offsetMin)) return [];
-    var svcs = byId(d.services), months = byId(d.periods), prefs = d.prefs || {}, away = d.away || {}, notes = d.notes || {};
+    var svcs = byId(d.services), months = byId(d.periods), prefs = d.prefs || {}, away = d.away || {}, notes = d.notes || {}, push = d.push || {}, phones = push.on || {};
     return (d.turns || []).map(function (t) {
-      if (!t || !anyWay(prefs[t.personId], d.cfg)) return null;
-      var pp = prefs[t.personId] || {}, ranges = (away[t.personId] || []).concat(awayRanges(pp.away));
-      var k = due(t, { svc: svcs[t.serviceId], period: months[t.periodId], away: ranges, cfg: d.cfg, offsetMin: d.offsetMin }, now, sentBy(notes[t.id], t.personId), MAIL_KINDS);
-      return k ? { turnId: t.id, personId: t.personId, kind: k } : null;
+      if (!t) return null;
+      var pid = t.personId, phone = phones[pid] === true, mayMail = anyWay(prefs[pid], d.cfg); if (!phone && !mayMail) return null;
+      var pp = prefs[pid] || {}, ranges = (away[pid] || []).concat(awayRanges(pp.away)), note = notes[t.id], sent = sentBy(note, pid), n = nudged(note, pid);
+      var ctx = { svc: svcs[t.serviceId], period: months[t.periodId], away: ranges, cfg: d.cfg, offsetMin: d.offsetMin };
+      var p = phone ? due(t, ctx, now, sent.concat(n.tried)) : '';
+      if (p) return { turnId: t.id, personId: pid, kind: p, push: true };
+      var k = mayMail ? due(t, ctx, now, sent, MAIL_KINDS) : ''; if (!k) return null;
+      // A nudge for this reminder, or a later one, reached their phone: the email only if they still haven't answered when the wait is over
+      if (n.got.some(function (x) { return KINDS.indexOf(x) >= KINDS.indexOf(k); })) {
+        var at0 = plan(t, ctx, now).filter(function (x) { return x.kind === k; })[0].at;
+        if (t.status === 'accepted' || now < emailAfter(at0, note, push.wait)) return null;
+      }
+      return { turnId: t.id, personId: pid, kind: k };
     }).filter(Boolean);
   }
   /**
    * "Can you take their place?" by email or SMS too, for the person a replacement chain is asking now (serveSwaps mode next):
-   * [{ turnId, personId, kind: 'ask' }] not yet noted. data = { swaps, prefs, notes, cfg, offsetMin }.
+   * [{ turnId, personId, kind: 'ask' }] not yet noted. data = { swaps, prefs, notes, cfg, offsetMin }. With data.push (as robotWork): push: true
+   * is the nudge (pask), and the email follows after the wait, but never later than half-way to when their time to answer runs out.
    */
   function askWork(data, now) {
     var d = data || {}, s = settings(d.cfg); if (!s.remindOn || quiet(now, s, d.offsetMin)) return [];
-    var prefs = d.prefs || {}, notes = d.notes || {};
+    var prefs = d.prefs || {}, notes = d.notes || {}, push = d.push || {}, phones = push.on || {};
     return (d.swaps || []).filter(function (w) { return w && w.mode === 'next' && w.status === 'asked' && w.toId && typeof w.untilMs === 'number' && now < w.untilMs; }).map(function (w) {
       var n = notes[w.id] || {}, item = noteItem('ask', w.toId);
-      if (!anyWay(prefs[w.toId], d.cfg) || (n.mail || []).concat(n.sms || []).indexOf(item) >= 0) return null;
+      if ((n.mail || []).concat(n.sms || []).indexOf(item) >= 0) return null;
+      var nudge = noteItem(PUSH_KINDS.ask, w.toId), tried = (n.mail || []).indexOf(nudge) >= 0;
+      if (phones[w.toId] === true && !tried) return { turnId: w.id, personId: w.toId, kind: 'ask', push: true };
+      if (!anyWay(prefs[w.toId], d.cfg)) return null;
+      if (tried && (n.fail || []).indexOf(nudge + ':push') < 0) {
+        var went = msOf(n._updateTime);
+        if (went && now < Math.min(went + waitMs(push.wait), went + (w.untilMs - went) / 2)) return null;
+      }
       return { turnId: w.id, personId: w.toId, kind: 'ask' };
     }).filter(Boolean);
   }
@@ -304,14 +345,17 @@ var Remind = (function () {
   /** Longer than an hourly run is ever late (GitHub starts them a little late), so a reading planned this long before a service still counts. */
   var LATE = 90 * MIN;
   /** Every day's reading moments in (from, to]: each reminder time that is on, the morning after a day away (firstAt) and the end of quiet
-   *  hours, each moved out of quiet hours. In order. */
-  function readings(cfg, from, to, o) {
+   *  hours, each moved out of quiet hours. In order. wait (hours; only once the robot sends phone notifications): the day before's time too, and
+   *  each time again when the wait is over, for the email that follows a nudge. */
+  function readings(cfg, from, to, o, wait) {
     var s = settings(cfg), times = [s.firstAt], out = [];
     if (s.nudgeOn) times.push(s.nudgeAt);
     if (s.lastOn) times.push(s.lastAt);
     if (s.quietFrom !== s.quietTo) times.push(s.quietTo);
+    if (wait !== undefined && s.dayBeforeOn) times.push(s.dayBeforeAt);
+    var add = function (x) { if (x > from && x <= to && out.indexOf(x) < 0) out.push(x); };
     for (var day = addDays(local(from, o).date, -1), end = local(to, o).date; day <= end; day = addDays(day, 1)) {
-      times.forEach(function (t) { var x = outOfQuiet(at(day, t, o), s, o); if (x > from && x <= to && out.indexOf(x) < 0) out.push(x); });
+      times.forEach(function (t) { var x = outOfQuiet(at(day, t, o), s, o); add(x); if (wait !== undefined) add(outOfQuiet(x + waitMs(wait), s, o)); });
     }
     return out.sort(function (a, b) { return a - b; });
   }
@@ -322,7 +366,7 @@ var Remind = (function () {
    * since), 'again' (after 'first', 'settings' or 'month' some copies of an address weren't there yet: two more hourly tries). Always '' while
    * reminders are off or in quiet hours: nothing could be sent.
    * x = { cfg, last: the last full reading (ms), key and lastKey: the settings now and then, as text, months: rosterPeriods published lately, seen:
-   *   those the last full reading knew (publishedId), again: tries left, byHand, offsetMin }.
+   *   those the last full reading knew (publishedId), again: tries left, byHand, offsetMin, wait: as readings }.
    */
   function fullDue(x, now) {
     var d = x || {}, s = settings(d.cfg), last = typeof d.last === 'number' ? d.last : 0, seen = d.seen || [];
@@ -331,7 +375,7 @@ var Remind = (function () {
     if (!(last > 0) || last > now) return 'first';
     if ((d.key || '') !== (d.lastKey || '')) return 'settings';
     if (now - last >= DAY) return 'day';
-    if (readings(s, last, now, d.offsetMin).length) return 'time';
+    if (readings(s, last, now, d.offsetMin, d.wait).length) return 'time';
     var month = local(now, d.offsetMin).date.slice(0, 7);
     if ((d.months || []).some(function (m) { return m && m.state === 'published' && m.id >= month && seen.indexOf(publishedId(m)) < 0; })) return 'month';
     return d.again > 0 ? 'again' : '';
@@ -345,7 +389,7 @@ var Remind = (function () {
    */
   function nearDay(x, now) {
     var d = x || {}, s = settings(d.cfg); if (!s.remindOn || quiet(now, s, d.offsetMin)) return '';
-    var next = readings(s, now, now + 2 * DAY, d.offsetMin)[0];
+    var next = readings(s, now, now + 2 * DAY, d.offsetMin, d.wait)[0];
     var hit = (d.starts || []).filter(function (t) { return typeof t === 'number' && t > now && t <= next + LATE; });
     return hit.length ? local(Math.max.apply(null, hit), d.offsetMin).date : '';
   }
@@ -357,12 +401,13 @@ var Remind = (function () {
   }
   /**
    * The kinds that could be due for this turn by now, before days away, choices and what was sent are known: none means it needn't be
-   * looked at. Days away and quiet hours only ever move a reminder later, so nothing robotWork finds is missing here.
+   * looked at. Days away and quiet hours only ever move a reminder later, so nothing robotWork finds is missing here. kinds: MAIL_KINDS, or KINDS
+   * once the robot sends phone notifications (the day before is a nudge only).
    */
-  function mayBeDue(turn, svc, cfg, now, o) {
+  function mayBeDue(turn, svc, cfg, now, o, kinds) {
     if (!live(turn, svc, now, o)) return [];
     var s = settings(cfg), m = moments(svc, s, o);
-    return MAIL_KINDS.filter(function (k) { return s[KEYS[k][0]] && (k === 'first' || turn.status !== 'accepted') && m[k] <= now; });
+    return (kinds || MAIL_KINDS).filter(function (k) { return s[KEYS[k][0]] && (k === 'first' || k === 'day' || turn.status !== 'accepted') && m[k] <= now; });
   }
   /** Has the last of these kinds, or a later one, been sent already (sent: sentBy)? Then nothing is due, whatever the days away. */
   function settled(kinds, sent) {
@@ -452,7 +497,7 @@ var Remind = (function () {
    */
   function offNote(way, pid, fromName, turnIds, rosterTeam, ms, body) {
     var to = (rosterTeam || []).filter(function (x, i, l) { return x && x !== pid && l.indexOf(x) === i; });
-    if ((way !== 'email' && way !== 'sms') || !pid || !to.length || !(turnIds || []).length) return null;
+    if (['email', 'sms', 'push'].indexOf(way) < 0 || !pid || !to.length || !(turnIds || []).length) return null;
     return { id: offNoteId(way, pid, ms), kind: 'roster', roster: 'remindoff', turns: turnIds.slice(0, 100), fromId: pid, fromName: String(fromName || '').slice(0, 120),
       to: to, title: '', audience: '', body: String(body || '-').slice(0, 4000), readBy: [], deliveredBy: [] };
   }
@@ -466,7 +511,7 @@ var Remind = (function () {
     messageId: messageId, messaged: messaged, toWrite: toWrite, message: message, dayText: dayText,
     switchedOff: switchedOff, comingTurns: comingTurns, offNoteId: offNoteId, offNote: offNote,
     toldAbout: toldAbout, leaderNotices: leaderNotices, noticeId: noticeId, notice: notice,
-    noteItem: noteItem, sentBy: sentBy, anyWay: anyWay, robotWork: robotWork, askWork: askWork,
+    PUSH_KINDS: PUSH_KINDS, noteItem: noteItem, sentBy: sentBy, nudged: nudged, anyWay: anyWay, robotWork: robotWork, askWork: askWork,
     readings: readings, fullDue: fullDue, publishedId: publishedId, nearDay: nearDay, lastDay: lastDay, mayBeDue: mayBeDue, settled: settled, pickWay: pickWay, smsLeft: smsLeft,
     copyFor: copyFor, gone: gone, sameCopy: sameCopy, awayDates: awayDates, awayRanges: awayRanges, sameAway: sameAway
   };

@@ -369,6 +369,75 @@ async function twoTabs(ctx) {
   check(!spend && !(await failed(a)) && !(await failed(b)), 'neither tab says "couldn’t be sent"');
   await finishTwo();
 
+  // Phone notifications on: a message takes its queue note with it (js/store.js setDoc), and a switch or device waits as the change itself (pushQueue)
+  console.log('Two tabs: a message with its queue note, and the notification switches (Linda – administrator)');
+  const LI = 'linda.pillay@example.com', on = seedDocs(), PK = 'church_hub_push:demo-church-hub:' + LI;
+  on['settings/church'].push = { on: true, key: 'B' + 'x'.repeat(86), wait: 3 };
+  s = await session(LI, on); a = s.page; b = await tab(s, LI, on);
+  const all = async re => (await Promise.all([a, b].map(p => p.evaluate(r => window.__fake.writes.filter(w => w.some(x => new RegExp(r).test(x))).map(w => w.join('|')), re)))).flat().join();
+  const say = (page, id, more) => page.evaluate(([i, m]) => { Store.put('messages', Object.assign({ id: i, kind: 'people', fromId: 'p01', fromName: 'Linda Pillay', to: ['p14', 'p15'], title: '', body: 'Made-up words', audience: 'Tim and Anna', deliveredBy: ['p01'], readBy: ['p01'], createdAt: '2026-12-25 09:00' }, m)); }, [id, more || {}]);
+  const swi = (page, k, v) => page.evaluate(([x, y]) => Store.pushSwitch(x, y).then(() => 'yes', e => e.message), [k, v]);
+  await offline(s, true, [a, b]);
+  await say(a, 'msNote'); await say(a, 'msGone'); await bar(b, '2 changes waiting to send');
+  await b.evaluate(() => Store.dropWaiting('messages/msGone'));
+  await bar(a, '1 change waiting to send');
+  await offline(s, false, [a, b]);
+  check(await empty(a, LI), 'a message to others waited, two tabs open: it is sent');
+  await a.waitForTimeout(2500);
+  check(await all('^(messages|pushQueue)/msNote$') === 'messages/msNote|pushQueue/msNote', '…its queue note went with it, in the same write, once across both tabs: ' + await all('msNote'));
+  check(await all('msGone') === '', 'a message thrown away in the other tab: neither it nor a queue note is sent');
+
+  // Marked as read while it is on its way: that is no new message, and brings no second note
+  for (const p of [a, b]) await p.evaluate(() => { window.__fake.slowWrite = /^messages\/msSlow$/; });
+  await offline(s, true, [a, b]); await say(a, 'msSlow', { to: ['p01', 'p14'], readBy: [] }); await bar(b, '1 change waiting to send'); await offline(s, false, [a, b]);
+  const s1 = await senderOf(), s2 = s1 === a ? b : a;
+  await offline(s, true, [a, b]); await say(s2, 'msSlow', { to: ['p01', 'p14'], readBy: ['p01'] });
+  await s2.evaluate(() => { window.__fake.slowWrite = null; }); await s1.evaluate(() => window.__fake.letWrite());
+  await sees(s1, k => { const x = JSON.parse(localStorage.getItem(k) || '[]')[0]; return !!x && !!x.before && !x.tab; }, KEY + LI);
+  const gone = await s1.evaluate(() => { const m = window.__fake.docs['messages/msSlow']; delete window.__fake.docs['pushQueue/msSlow']; return m; });   // the robot has read the note, and deleted it
+  await s2.evaluate(m => { window.__fake.docs['messages/msSlow'] = m; }, gone);
+  await offline(s, false, [a, b]); await empty(a, LI); await a.waitForTimeout(500);
+  check(!(await kept(a, LI)).length && await all('^pushQueue/msSlow$') === 'messages/msSlow|pushQueue/msSlow', 'marked as read in the other tab while it was on its way: one queue note, no second: ' + await all('msSlow'));
+
+  // The database refuses a message: no queue note goes without it
+  await offline(s, true, [a, b]); await say(a, 'msNo', { fromId: 'p14' }); await offline(s, false, [a, b]);
+  check(await sees(b, () => Store.waiting().some(x => x.path === 'messages/msNo' && x.error)) && await all('/msNo$') === '', 'a message the database refuses: no queue note is sent either, and both tabs say it couldn’t be sent');
+  await b.evaluate(() => Store.dropWaiting('messages/msNo')); await empty(a, LI);
+  for (const p of [a, b]) await p.evaluate(() => { window.__fake.denied.length = 0; });
+
+  // The switches: one in each tab, one entry that holds both, laid on the record once
+  await a.evaluate(() => Store.pushMine()); await b.evaluate(() => Store.pushMine());
+  await offline(s, true, [a, b]);
+  await swi(a, 'm', false); await bar(b, '1 change waiting to send');
+  check(await b.evaluate(() => Store.pushMine().then(r => r.m)) === false, 'a switch changed offline in one tab shows in the other');
+  await swi(b, 'c', false);
+  await sees(a, k => { const l = JSON.parse(localStorage.getItem(k) || '[]'); return l.length === 1 && !!l[0].push && l[0].push.c === false; }, KEY + LI);
+  check(JSON.stringify((await kept(a, LI)).map(x => [x.path, x.push])) === JSON.stringify([['pushTo/p01', { m: false, c: false }]]), 'a switch changed in each tab: one entry holds both');
+  await offline(s, false, [a, b]); await empty(a, LI); await a.waitForTimeout(2500);
+  const rec = (await Promise.all([a, b].map(p => p.evaluate(() => window.__fake.docs['pushTo/p01'])))).filter(Boolean);
+  check(await all('^pushTo/') === 'pushTo/p01' && rec.length === 1 && rec[0].m === false && rec[0].c === false && !(await failed(a)), '…sent by one tab, once');
+
+  // Another switch while the first is on its way
+  for (const p of [a, b]) await p.evaluate(x => { window.__fake.docs['pushTo/p01'] = x; window.__fake.slowWrite = /^pushTo\//; }, rec[0]);
+  await offline(s, true, [a, b]); await swi(a, 'm', true); await bar(b, '1 change waiting to send'); await offline(s, false, [a, b]);
+  const p1 = await senderOf(), p2 = p1 === a ? b : a;
+  await offline(s, true, [a, b]); await swi(p2, 'c', true); await sees(p1, k => JSON.parse(localStorage.getItem(k) || '[]').some(x => x.push && x.push.c === true), KEY + LI);
+  await p2.evaluate(() => { window.__fake.slowWrite = null; }); await p1.evaluate(() => window.__fake.letWrite());
+  await p2.evaluate(x => { window.__fake.docs['pushTo/p01'] = x; }, await p1.evaluate(() => window.__fake.docs['pushTo/p01']));
+  await offline(s, false, [a, b]); await empty(a, LI); await a.waitForTimeout(500);
+  check((await Promise.all([a, b].map(p => p.evaluate(() => { const d = window.__fake.docs['pushTo/p01']; return d.m === true && d.c === true; })))).includes(true) && !(await failed(a)), 'another switch changed in the other tab while the first is on its way: both reach the record');
+
+  // Signing out in one tab, with a device saved and a switch waiting
+  await a.evaluate(() => Store.pushSave({ address: 'https://fcm.googleapis.com/fcm/send/made-up1', p256dh: 'B' + 'k'.repeat(86), auth: 'a'.repeat(22), kind: 'desk' }));
+  await offline(s, true, [a, b]); await swi(a, 'm', false); await say(a, 'msBye'); await bar(b, '2 changes waiting to send');
+  const sofar = await sum([a, b], '^pushTo/');
+  check(!!(await a.evaluate(k => localStorage.getItem(k), PK)), 'a device is saved, a switch and a message wait');
+  await a.evaluate(() => { window.__out = Store.live.signOut(); });
+  check(await empty(b, LI) && await sees(b, () => !Store.waiting().length) && !(await b.evaluate(k => localStorage.getItem(k), PK)), 'signed out in one tab: the waiting message, the switch and the device’s own address are gone from the device');
+  await offline(s, false, [b]); await b.waitForTimeout(2500);
+  check(await all('msBye') === '' && await sum([a, b], '^pushTo/') === sofar && !(await kept(b, LI)).length, '…and none of them is sent or put back afterwards');
+  await finishTwo();
+
   /** The tab whose write is on its way (F.slowWrite holds its answer back). */
   async function senderOf() {
     const sending = p => p.evaluate(() => (window.__fake.slowWrites || []).length > 0);

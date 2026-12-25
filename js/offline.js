@@ -23,13 +23,14 @@ var Offline = (function () {
     eventSignups: 'any',   // signing up for an event
     people: 'own', details: 'own', directory: 'own', contacts: 'own',   // Me: a person's own details (and what follows from them)
     pettyEntries: 'spend', // a petty cash spend of one's own: filling it in, cash taken, sending it with its slip (it waits as a whole)
+    pushTo: 'own',         // phone notifications: a person's own devices and switches (the change itself waits, not the record; Store pushChange)
     visits: 'any'          // recording a pastoral visit (it waits whole, with its note; Store.visitSave)
   };
   /** The petty cash statuses a spender may leave a spend in while offline (approving, paying back and voiding need a connection). */
   var PETTY_OWN = ['draft', 'cash-out', 'waiting', 'sent-back'];
   /** What a waiting change is about, for the person to read (translated where shown). */
   var WHAT = { assignments: TX('A scheduled position'), blockouts: TX('Away dates'), messages: TX('A message'), declineNotes: TX('A message'), leaveRequests: TX('A leave request'), away: TX('Away dates'),
-    eventSignups: TX('An event sign-up'), pettyEntries: TX('A petty cash spend'), visits: TX('A visit'), people: TX('Your details'), details: TX('Your details'), directory: TX('Your details'), contacts: TX('Your details') };
+    eventSignups: TX('An event sign-up'), pettyEntries: TX('A petty cash spend'), visits: TX('A visit'), people: TX('Your details'), details: TX('Your details'), directory: TX('Your details'), contacts: TX('Your details'), pushTo: TX('Your details') };
   /** Boxes never shown or compared (worked out again on each phone, or only bookkeeping). */
   var SKIP = ['updatedAt', 'createdAt', 'inDirectory', 'nameOnly', 'deliveredBy', 'readBy'];
 
@@ -38,7 +39,7 @@ var Offline = (function () {
     var how = WAIT[c]; if (!how) return false;
     if (how === 'any') return true;
     if (how === 'spend') return !!obj && obj.type === 'spend' && PETTY_OWN.indexOf(obj.status) >= 0 && [].concat(me || []).indexOf(obj.by) >= 0;
-    var ids = [].concat(me || []).filter(Boolean), id = obj && (c === 'people' || c === 'details' || c === 'directory' || c === 'contacts') ? obj.id : obj && obj.personId;
+    var ids = [].concat(me || []).filter(Boolean), id = obj && (c === 'people' || c === 'details' || c === 'directory' || c === 'contacts' || c === 'pushTo') ? obj.id : obj && obj.personId;
     return !!id && ids.indexOf(id) >= 0;
   }
   /** The collection of a database path ('people/p14' → 'people'). */
@@ -118,7 +119,7 @@ var Offline = (function () {
   function swap(list, was, x) { return list.map(function (o) { return o === was ? x : o; }); }
   /** Do two entries hold the same change (whatever their claim, error or `before`)? */
   function sameWait(a, b) {
-    return ['mine', 'slip', 'hadSlip', 'ops'].every(function (k) { return a[k] === b[k] || canon(a[k]) === canon(b[k]); });
+    return ['mine', 'slip', 'hadSlip', 'ops', 'push'].every(function (k) { return a[k] === b[k] || canon(a[k]) === canon(b[k]); });
   }
   function add(list, path, before, mine, at) {
     var out = (list || []).slice(), i = -1;
@@ -146,7 +147,7 @@ var Offline = (function () {
     var x = find(list, path); if (!x) return list;
     if (!sent || sameWait(x, sent)) return list.filter(function (o) { return o !== x; });
     var o = without(x, ['tab', 'until', 'error', 'reason', 'clash']);
-    if (!x.ops) o.before = copy(sent.mine === undefined ? null : sent.mine);
+    if (!x.ops && !x.push) o.before = copy(sent.mine === undefined ? null : sent.mine);
     return swap(list, x, o);
   }
   /**

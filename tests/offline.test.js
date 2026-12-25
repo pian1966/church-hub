@@ -139,6 +139,13 @@ console.log('One list for every open tab: each change is one operation on the li
   ok(Offline.takeOut(l, 'pettyEntries/e1', spend).length === 1, 'a slip photo added while the spend is sent: it still waits');
   ok(Offline.takeOut(ops[3]([]), 'visits/v1', ops[3]([])[0]).length === 0, 'a visit, sent: it leaves the list');
 
+  // A notification switch or device waits as the change itself (js/store.js pushQueue): push, and no mine
+  l = Offline.claim([{ path: 'pushTo/p1', push: { m: false }, at, tries: 0 }], 'pushTo/p1', 'A', T).list; const swi = copy(l[0]);
+  l = Offline.replace(l, { path: 'pushTo/p1', push: { m: false, c: false }, at, tries: 0 });
+  ok(l[0].tab === 'A' && !Offline.sameWait(l[0], swi), 'a second switch while the first is sent: another change, under the same claim');
+  ok(JSON.stringify(Offline.takeOut(l, 'pushTo/p1', swi)) === JSON.stringify([{ path: 'pushTo/p1', push: { m: false, c: false }, at, tries: 0 }]), '…it still waits, as it was made');
+  ok(Offline.takeOut([swi], 'pushTo/p1', swi).length === 0 && Offline.mark(l, 'pushTo/p1', { error: 'failed' }, swi) === l, 'sent: it leaves the list; a refusal of the first says nothing about the second');
+
   // Marks
   l = ops[0]([]);
   ok(Offline.mark(l, 'blockouts/b1', { error: 'failed', reason: 'Why', tries: 1 }, l[0])[0].reason === 'Why', 'refused: marked, with the reason');

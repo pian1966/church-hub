@@ -6121,6 +6121,9 @@ I18n.add('st', {
     "{name} has switched off phone notifications about serving.": "{name} o tjhitse ditsebiso tsa founo mabapi le ho sebeletsa.",   // needs a fluent speaker
     "Email still reaches them.": "Imeile e ntse e ba fihlela.",   // needs a fluent speaker
     "Email doesn’t reach them.": "Imeile ha e ba fihlele.",   // needs a fluent speaker
+    "A message is waiting for you.": "Ho na le molaetsa o o emetseng.",   // needs a fluent speaker
+    "A reminder about serving is waiting for you.": "Ho na le kgopotso mabapi le ho sebeletsa e o emetseng.",   // needs a fluent speaker
+    "Something is waiting for you.": "Ho na le ntho e o emetseng.",   // needs a fluent speaker
     "You may want to phone them before they serve.": "O ka nna wa batla ho ba letsetsa pele ba sebeletsa.",
     "Tomorrow, {day}, you are serving at {time} as {role}.": "Hosane, {day}, o sebeletsa ka {time}: {role}.",
     "Tomorrow, {day}, you are serving:": "Hosane, {day}, o sebeletsa:",

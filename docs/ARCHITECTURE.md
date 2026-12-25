@@ -640,6 +640,19 @@ on Me and signs in by pasting the email link. `prompts()` adds to Home and My de
 adults without a photo; Not now → `Store.pref('selfieLater')`, 30 days) and, in an iPhone browser, how to add Church & Trellis to
 the home screen (60 days).
 
+## Phone notifications on the device (`js/push-device.js`, `sw.js`; tested by `tests/app/push.js`)
+The data and who may read it: `js/push.js`, `js/store.js` "phone notifications", `docs/POPIA.md` "Phone notifications (push)". What the screens may call: `docs/architecture/handover/push-device-opus.md`. No screen offers it yet.
+- **The signal** is one letter: `m` a message, `r` a reminder about serving, anything else (pastoral care too) the plain sentence. `sw.js` shows something for every signal, whatever goes wrong: an iPhone
+  takes the permission away from an app that stays silent. One of each kind waits on the screen at most (`tag`).
+- **What `sw.js` knows** comes from one small record in IndexedDB (`church-hub-push`), because a service worker can read neither `Store` nor `localStorage`: the shape is at the top of `js/push-device.js`. The page
+  writes it after each redraw or change, only when something is different; `sw.js` only adds one to the number. It is there only while notifications are on here and never holds a person, a message or an address.
+- **The number on the icon** is the signed-in person's unread Messages, the same as on the menu. The app closed: one more for each signal. In front: the app keeps it. Open behind other windows: `sw.js` counts one
+  and tells the page (`nudged`), which puts the true number back. Android shows a dot of its own, not a number.
+- **A tap** brings the open window forward and tells it to go to Messages (`open`), or opens a new one there. The demo, a brochure and the manual are not the app.
+- **Kept fresh**, at most one look a day and without the database unless there is something to save: a new month, another address, a new church key (subscribed again), permission taken away in the phone's settings
+  (taken off the record). A device is for one church: switched on for a second church, it is taken off at the first when that one is next opened.
+- The browser's subscription ends wherever `Store.onPushForget` says so.
+
 ## Approved leave in Elvanto (Unavailable Volunteers)
 As in Leave Manager: `Store.saveLeave` tells `onLeaveChange` listeners which requests changed; the Leave module asks
 `ElvantoSync.job()` whether Elvanto needs updating and writes `elvantoSync/{requestId}` = { personId, name, start, end,

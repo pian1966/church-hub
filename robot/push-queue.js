@@ -8,7 +8,8 @@
  *   2. asks for one note that may be seen now. None (nearly always): one read, and it is done;
  *   3. reads the church's settings and quiet hours. Notifications off, quiet hours, or a key that isn't the church's: the notes stay where they are;
  *   4. reads the notes (at most 200; the rest is the next run's). One more than a day old is deleted, and nobody is nudged for it;
- *   5. opens the devices (pushTo) of the people those notes name, 30 a question;
+ *   5. opens the devices (pushTo) of the people those notes name, 30 a question. A note that names nobody is a message to the church office: its people are
+ *      settings.officeReaders, the Administrators and Pastors, who alone may read it (toWhom); already read in step 3, so no read more;
  *   6. oldest note first: nudges each person who has a device, wants this kind (messages, or pastoral care: Push.kindOf) and whose app was not already
  *      open when the message came (Push.skipped). One nudge for each person in a run, however many messages. Then deletes the note, at once: after
  *      sending, never before. A run that breaks off between the two nudges that one note's people again: a second fixed sentence, never a lost one.
@@ -38,6 +39,14 @@ const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
 
 /** When a note's message could first be seen. */
 const seenFrom = (n) => Math.max(Remind.msOf(n.at), typeof n.due === 'number' ? n.due : 0);
+
+/** The record numbers a note is for. A note with nobody in it is a message to the church office (the rules allow no other message an empty list): then those who
+ *  may read such a message, the Administrators and Pastors as their apps keep them in Settings (readers: settings.officeReaders); no such list, nobody. A list with
+ *  people in it is never added to. Anything that is no record number is left out: one would make the database refuse the whole question. */
+function toWhom(note, readers) {
+  const to = Array.isArray(note.to) ? note.to : null, list = to && !to.length ? readers : to;
+  return Array.from(new Set(Array.isArray(list) ? list : [])).filter(x => typeof x === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(x));
+}
 
 /** Delete a note, trying up to three times: one that stays is nudged for again. */
 async function drop(id) {
@@ -95,7 +104,7 @@ async function main() {
     list.sort((a, b) => seenFrom(a) - seenFrom(b));
     const fresh = [];
     for (const n of list) { if (now - seenFrom(n) > DAY) { await drop(n.id); c.old++; } else fresh.push(n); }
-    const phones = {}, told = {}, deliver = PushSend.sender(key, now), people = (n) => Array.from(new Set(Array.isArray(n.to) ? n.to : [])).filter(x => typeof x === 'string' && x);
+    const phones = {}, told = {}, deliver = PushSend.sender(key, now), people = (n) => toWhom(n, st.officeReaders);
     (await byIds('pushTo', [].concat(...fresh.map(people)), true)).forEach(d => { phones[d.id] = d; d.dead = PushSend.devices(d, now).drop; });   // not confirmed for 12 months: off, without a word
     c.kept = fresh.length;
     // Before the first nudge: does the database take a write at all? If not, no note could be deleted either, and its people would be nudged again and again
@@ -127,4 +136,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.log('Robot error: ' + safe(e)); process.exit(1); });
-module.exports = { seenFrom };
+module.exports = { seenFrom, toWhom };

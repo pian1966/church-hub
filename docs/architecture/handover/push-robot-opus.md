@@ -13,7 +13,7 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
 - `Push.wants(record, 'r' | 'm' | 'c')`. For a queue note the kind is `Push.kindOf(message id)`: pastoral care's own (`pc_…`) are `c`, all others `m`, also messages about a roster.
 - Skip a message's nudge when `Push.skipped(max(at, due), seen)` for that person. Leave a note whose `due` is still to come in the queue. One nudge per person per run.
 - The log is public: counts only. Never an address, not even the service's name beside a person.
-- A message to the church office (`kind: 'office'`) lists nobody, so it has no queue note and brings no nudge yet. The owner, 25 Dec 2026: these are to nudge the office too – built in Round 10, nothing of it is here.
+- A message to the church office (`kind: 'office'`) lists nobody, so it has no queue note and brings no nudge yet. The owner, 25 Dec 2026: these are to nudge the office too. The robot's half is built (last section); the rest is step push-leavers.
 - A message can be taken back or deleted before the robot comes (taken off the roster, or Sent → Delete); its queue note stays, and the robot may not read the message to see that. The nudge then says a message is waiting when none is.
 
 **The order for one reminder: `Remind.robotWork(data, now)`** with `data.push = { on: { personId: true }, wait: Push.settings(st).wait }` – `on` holds who has a device and wants `r`.
@@ -54,7 +54,7 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
   `tooOld`. `robotStatus/reminders.push` is `on`, `off`, `missing`, `unreadable`, `other` (a key that isn't the church's) or `refused` (rules not published).
 - Runs started by the Google timer (`tools/robot-timer.gs`) set the workflow's box `by` to `timer`: `Kit.byHand()` is false for them.
 - **Still open before anything is sent to people:** (1) someone who has left or died, marked by a Pastor without the "people" tick, keeps their devices: step push-leavers (the owner's yes, 25 Dec); nothing the robots may read says it. (2) a queue note can be
-  written again by the message's sender (the rule above). (3) **messages to the church office** bring no nudge: `Push.queueNote` gives null when `to` is empty. The rules already accept a note with an empty `to` beside an office message, and only such a message has
-  one; what is missing is `queueNote` returning `{ to: [], due }` for `kind: 'office'`, and a list the robot may read of who reads office messages (the rules' `manager()`: Administrators and Pastors). `settings.ministers` has the Pastors, but the
-  Administrators' ids are kept only while Petty cash is on (`settings.pettyApprovers.admins`), so `syncRosterTeam` in `js/store.js` should keep one more list. Not `rosterTeam` or `rosterOffice`: Roster coordinators are in them and can't read office messages.
+  written again by the message's sender (the rule above). (3) **messages to the church office** leave no note yet: `Push.queueNote` gives null when `to` is empty.
+  The robot is ready for one: a note with an empty `to` (the rules accept it beside an office message, and only such a message may have one) goes to `settings.officeReaders`, person ids of exactly the Administrators and Pastors the rules let read it (`manager()`);
+  no such list, nobody. Step push-leavers makes `queueNote` return `{ to: [], due }` for `kind: 'office'` and has the Administrators' apps keep the list. Not `rosterTeam` or `rosterOffice`: Roster coordinators are in them and can't read office messages.
 - Someone asked to take a place by the app itself (the first of a chain) gets the message's own nudge and, at the reminder robot's next run, the ask's (`pask`): two for one request, within the hour.

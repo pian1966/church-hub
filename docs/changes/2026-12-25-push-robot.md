@@ -5,5 +5,5 @@
   costs about 20 reads a day more for reminders and about 200 for messages. No rules change, no screen.
 
 Roadmap:
-- add under Phase 5 – Communication and calendar: ⬜ Phone notifications: a message to the church office nudges the Administrators and Pastors (needs one line in `js/push.js` and a list kept by `js/store.js`; `docs/architecture/handover/push-robot-opus.md`, last section)
+- add under Phase 5 – Communication and calendar: ⬜ Phone notifications: a message to the church office nudges the Administrators and Pastors (the robot is ready for it; step push-leavers adds the line in `js/push.js` and the list `settings.officeReaders`)
 - add under Phase 5 – Communication and calendar: ⬜ Phone notifications: before they are switched on, any Pastor who records a death or a leaver takes that person's phones off (step push-leavers)

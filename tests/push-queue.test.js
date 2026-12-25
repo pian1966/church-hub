@@ -116,6 +116,23 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(r.pushes.join() === 'dev-p2:m' && !notes().length && status().tooOld === 1 && asked.indexOf('p1') < 0, 'a note more than a day old: deleted, nobody nudged, no device opened');
     reset(); device('p2', {}, 'dev-p1'); note('m1', ['p1', 'p2']); r = await run(TUE); ok(r.pushes.length === 1 && !notes().length, 'a couple with one phone: one signal');
 
+    console.log('A message to the church office: its note names nobody');
+    const readers = (x) => { DB['settings/church'].data.officeReaders = x; };
+    reset(); readers(['p1', 'p3', 'p5', 'p1']); note('o1', []); r = await run(TUE); logs += r.out;
+    same(r.pushes, ['dev-p1:m', 'dev-p3:m'], 'it nudges those in settings.officeReaders who have a device, each once');
+    ok(!notes().length && asked.filter(x => /^p\d$/.test(x)).sort().join() === 'p1,p3,p5' && r.reads === 6, 'opens only their devices, for no read more than any other message (' + r.reads + '); the note is done');
+    reset(); readers(['p1', 'p2', 'p3']); device('p1', { m: false }); device('p2', { seen: TUE }); note('o1', []); note('m1', ['p3'], { at: TUE - 6 * MIN }); r = await run(TUE); logs += r.out;
+    same(r.pushes, ['dev-p3:m'], 'messages switched off, the app already open, or nudged for another message in this run: as for every message');
+    for (const [x, what] of [[undefined, 'no such list'], ['p1', 'a word instead of a list'], [{ p1: true }, 'no list'], [[], 'an empty list']]) {
+      reset(); if (x !== undefined) readers(x); note('o1', []); r = await run(TUE); logs += r.out;
+      ok(!r.pushes.length && !notes().length && asked.indexOf('pushTo') < 0 && /1 note done/.test(r.out) && r.code === 0, what + ': nobody, no device opened, and the note is done and counted');
+    }
+    reset(); readers([null, 7, '', 'p1/x', '../p2', { id: 'p2' }, ['p3'], 'p 4', 'x'.repeat(200), 'p1']); note('o1', []); r = await run(TUE); logs += r.out;
+    ok(r.pushes.join() === 'dev-p1:m' && !notes().length && r.code === 0, 'junk in the list is left out, the person beside it is nudged');
+    reset(); readers(['p5', 'p6']); note('o1', []); r = await run(TUE); logs += r.out; ok(!r.pushes.length && !notes().length && status().nudged === 0, 'nobody on it has a phone: nothing sent, the note is done');
+    reset(); readers(['p1', 'p2']); note('m1', ['p3']); note('m2', ['p5']); note('m3', ['p 4']); DB['pushQueue/m4'] = { data: { due: 0, at: TUE - MIN }, updateTime: 'x' }; r = await run(TUE); logs += r.out;
+    ok(r.pushes.join() === 'dev-p3:m' && !notes().length && asked.indexOf('p1') < 0 && asked.indexOf('p2') < 0, 'a note with people in it never uses the list – not when they have no phone, nor when what it holds is no record number; nor does a note without any list');
+
     console.log('When a phone or a service says no');
     reset(); const dead = device('p1'), alive = G + 'dev-p1b'; PH[alive] = phone(); DB['pushTo/p1'].data.subs.push(entry(alive, PH[alive])); ANSWER[dead] = 410; note('m1', ['p1']); r = await run(TUE); logs += r.out;
     ok(DB['pushTo/p1'].data.subs.length === 1 && DB['pushTo/p1'].data.subs[0].startsWith(alive) && status().devicesOff === 1 && status().nudged === 1, 'a device that no longer accepts is taken off; the other got it');

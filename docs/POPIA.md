@@ -1244,7 +1244,8 @@ Email from the church to a group of its people. (The records, rules and pages ar
 - **Who delivers it.** The device's own notification service: Google (Android, Chrome), Apple (iPhone, Safari), Mozilla (Firefox) or Microsoft (Windows), on servers outside South
   Africa (s72). They receive a sealed signal of a few bytes for that device. They receive no name, address, number or words, and cannot read the signal: every signal has the same
   length and the same headers, whatever it is about. What they can see is that a device was sent something, when, and the public half of the church's key. The robot runs on
-  GitHub's computers, opens the devices only of the people a reminder is due for or a message has just gone to, and its public log holds counts only.
+  GitHub's computers, opens the devices only of the people a reminder is due for or a message has just gone to (for a message to the church
+  office: the Administrators and Pastors, who alone can read it), and its public log holds counts only.
 - **When the church office is told.** If someone with a scheduled position still to come switches the serving notifications off, or their last device goes (they take it off, or
   sign out on it), the office gets one note in Messages, as for email and SMS: that they stopped, and whether email still reaches them. Never a reason, and never anything
   about the other two switches. A phone that is lost or no longer accepts notifications is taken off without a note.

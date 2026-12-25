@@ -364,6 +364,24 @@ export default async function (x) {
     await seed({ 'settings/church': church }); await cannot(mate.doc('services/rpl').update(plan));   // taken off the list again
   });
 
+  await t('songs: everyone signed in and the robot read them; Administrators, Pastors, Roster coordinators and service planners keep them, a page as it should be', async () => {
+    const stranger = user('stranger@example.com');
+    await seed({ 'settings/church': Object.assign({}, church, { keepers: { board: ['p51'], order: ['p54', 'p57'] } }), 'roles/songbot@example.com': { role: 'robot', uid: 'uid-songbot@example.com' } });
+    const robot = user('songbot@example.com'), page = (o) => Object.assign({ v: 1, s: { sg1: { t: 'Amazing Grace', pd: true, keys: { p51: 'G' } } }, _at: x.at() }, o), many = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['sg' + i, { t: 'Song ' + i }]));
+    await can(pastor.doc('songs/p0001').set(page())); await can(admin.doc('songs/p0002').set(page())); await can(rosters.doc('songs/p0003').set(page())); await can(mate.doc('songs/p0004').set(page()));   // mate: a planner
+    await can(home.doc('songs/p0004').update({ s: many(2), _at: x.at() }));                            // the third person on a shared sign-in is a planner
+    for (const db of [vol, kids, visitor, lead2, stranger, robot]) { await cannot(db.doc('songs/p0005').set(page())); await cannot(db.doc('songs/p0001').update({ s: {}, _at: x.at() })); }
+    for (const db of [vol, kids, visitor, lead2, mate, pastor, robot]) { await can(db.collection('songs').get()); await can(db.doc('songs/p0001').get()); }
+    await cannot(stranger.collection('songs').get()); await cannot(stranger.doc('songs/p0001').get());
+    for (const id of ['x', 'p1', 'p00001', 'P0001', 'p000a', 'xp0001']) await cannot(mate.doc('songs/' + id).set(page()));   // a page's name
+    await cannot(mate.doc('songs/p0001').set(page({ by: 'p54' }))); await cannot(mate.doc('songs/p0001').update({ note: 'x', _at: x.at() }));   // a fourth field
+    await can(mate.doc('songs/p0001').set(page({ s: many(60) }))); await cannot(mate.doc('songs/p0001').set(page({ s: many(61) })));
+    for (const s of ['text', ['a'], 7]) await cannot(mate.doc('songs/p0001').set(page({ s })));       // not songs by their id
+    const untimed = page(); delete untimed._at; await cannot(mate.doc('songs/p0001').set(untimed)); await cannot(mate.doc('songs/p0001').set(page({ _at: new Date(0) }))); await cannot(mate.doc('songs/p0001').update({ s: {} }));   // always the server's own time
+    for (const db of [admin, pastor, rosters, mate]) await cannot(db.doc('songs/p0001').delete());    // a page is never deleted, only emptied
+    await seed({ 'settings/church': church }); await cannot(mate.doc('songs/p0001').set(page())); await can(mate.doc('songs/p0001').get());   // taken off the list again
+  });
+
   await t('service plan: “I’ve practised it” – a reader ticks their own scheduled position, nobody else’s', async () => {
     const pr = (o) => turn(Object.assign({ state: 'published', status: 'accepted' }, o));
     await seed({ 'assignments/rpr1': pr(), 'assignments/rpr2': pr({ status: 'pending' }), 'assignments/rpr3': pr({ state: 'draft' }) });
@@ -379,6 +397,20 @@ export default async function (x) {
     await can(vol.doc('assignments/rpr1').update({ status: 'declined', declinedAt: '2027-01-08 10:00', updatedAt: 'y' }));   // a ticked one is answered as before
     const back = pr({ updatedAt: 'z' }); await can(vol.doc('assignments/rpr1').set(back));             // the tick taken back (the box gone), as the app sends it
     await can(rosters.doc('assignments/rpr1').update({ practised: 'Luke 2:1-14' })); for (const id of ['rpr1', 'rpr2', 'rpr3']) await can(rosters.doc('assignments/' + id).delete());
+  });
+
+  await t('service plan: “I’ve practised it” where a department’s leaders make the roster – they still change who serves on a ticked place, and tick their own', async () => {
+    const at = { serviceId: 'rjun', periodId: '2027-06', state: 'published', status: 'accepted' }, tick = 'Luke 2:1-14 ~p51';
+    await seed({ 'services/rjun': { date: '2027-06-06', time: '10:00', name: 'Morning' }, 'rosterPeriods/2027-06': { state: 'published', teams: {} },   // (leaders may change a published month: switched on above)
+      'assignments/rpl1': turn(Object.assign({ practised: tick }, at)), 'assignments/rpl2': turn(Object.assign({}, at, { personId: 'p50', updatedBy: 'p05' })), 'assignments/rpl3': turn(Object.assign({ practised: tick }, at)) });
+    const other = turn(Object.assign({}, at, { practised: tick, personId: 'p54', status: 'pending', updatedBy: 'p50', updatedAt: 'x' }));
+    await cannot(lead2.doc('assignments/rpl1').set(Object.assign({}, other, { updatedBy: 'p52' }))); await cannot(vol.doc('assignments/rpl1').set(Object.assign({}, other, { updatedBy: 'p51' })));
+    await cannot(lead.doc('assignments/rpl1').set(Object.assign({}, other, { note: 'x' })));          // no other new box
+    await can(lead.doc('assignments/rpl1').set(other));                                              // the whole record, as the app sends it, the old tick still on it
+    await can(vol.doc('assignments/rpl3').update({ practised: 'Psalm 96 ~p51', updatedAt: 'x' }));     // the reader's own tick there
+    await can(lead.doc('assignments/rpl2').update({ practised: 'Luke 2:1-14 ~p50', updatedAt: 'x' }));   // the leader's own reading, put there by the office
+    await cannot(lead.doc('assignments/rpl3').update({ practised: 'Luke 2:1-14 ~p51', updatedAt: 'x' }));   // never for someone else
+    await can(rosters.doc('assignments/rpl1').delete()); await can(rosters.doc('assignments/rpl2').delete()); await can(rosters.doc('assignments/rpl3').delete());
   });
 
   await t('rosters: “Let the people serving know” – a Pastor or the secretary tells only people on a published turn, and only what is true', async () => {

@@ -217,7 +217,7 @@
         : ['draft', 'ready'].indexOf(periodState(d.periodId)) >= 0 && d.state === 'draft' && d.status === 'pending');
   }
   function okLeaderTurn(c, d) {
-    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'createdAt', 'updatedAt'])
+    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'practised', 'createdAt', 'updatedAt'])
       && (d.lineupId === undefined || (typeof d.lineupId === 'string' && d.lineupId.length <= 40))
       && isMe(c, d.updatedBy) && (d.askedAt === undefined || Number.isInteger(d.askedAt))
       && typeof d.personId === 'string' && !!d.personId && ['pending', 'accepted', 'declined'].indexOf(d.status) >= 0 && (d.reason === undefined || (typeof d.reason === 'string' && d.reason.length <= 300));
@@ -368,10 +368,10 @@
   /* The Library's reviews (firestore.rules bookReviews: the same names) */
   function isMap(v) { return !!v && typeof v === 'object' && !Array.isArray(v) && !v.__serverTs; }
   function seesNames(c) { var on = (docs['settings/church'] || {}).attendeeCan; return !attendee(c) || (Array.isArray(on) ? on : ['names', 'write']).indexOf('names') >= 0; }
-  /** firestore.rules okStars: one item's score, the item named in `last` (personId~bookId), exactly s and c, two whole numbers. */
+  /** firestore.rules okStars: one item's score, the item named in `last` (personId~bookId), exactly s and c, two whole numbers; `last` at most 100 characters. */
   function okStars(b, a) {
     var bid = typeof a.last === 'string' ? a.last.split('~')[1] : undefined, x = bid !== undefined && isMap(a.b) ? a.b[bid] : null;
-    return isMap(x) && onlyChanges((b || {}).b || {}, a.b, [bid]) && Object.keys(x).length === 2 && Number.isInteger(x.s) && Number.isInteger(x.c);
+    return isMap(x) && onlyChanges((b || {}).b || {}, a.b, [bid]) && Object.keys(x).length === 2 && Number.isInteger(x.s) && Number.isInteger(x.c) && a.last.length <= 100;
   }
   function okWriter(pid, name) {
     var p = docs['people/' + pid], first = p.preferredName ? p.preferredName : (p.firstName || '');   // a missing person fails
@@ -1494,6 +1494,13 @@
         return op !== 'delete' && librarian(c) && /^p[0-9]{4}$/.test(id) && onlyKeys(a, ['v', 'b', 'off', '_at']) && a.v === 1
           && isMap(a.b) && Object.keys(a.b).length <= 250 && (a.off === undefined || typeof a.off === 'boolean') && !!a._at && a._at.__serverTs === true;
       } },
+    // The songs on a few pages (firestore.rules songs): everyone signed in and the robot read; Administrators, Pastors, Roster coordinators and
+    // the service planners keep them; nobody deletes a page
+    songs: { read: function (c) { return is(c, ANY) || c.robot; },
+      write: function (c, op, id, b, a) {
+        return op !== 'delete' && (is(c, ['admin', 'pastor', 'rosters']) || (is(c, ANY) && meIn(c, ((docs['settings/church'] || {}).keepers || {}).order)))
+          && /^p[0-9]{4}$/.test(id) && onlyKeys(a, ['v', 's', '_at']) && isMap(a.s) && Object.keys(a.s).length <= 60 && !!a._at && a._at.__serverTs === true;
+      } },
     libraryPolicy: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (librarian(c) || keeper(c)) && (op === 'delete' || (id === 'policy' && onlyKeys(a, ['text', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },
     // The Library's reviews and scores (firestore.rules bookReviews, libraryStats): who may post, change, hide, show, delete and read a
@@ -1577,7 +1584,7 @@
   // F.olderRules: the database still has the rules from before drafts (a new app arrives before its rules do)
   function canRead(path, data) {
     var s = path.split('/');
-    if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes'].indexOf(s[0]) >= 0) return false;
+    if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes', 'songs'].indexOf(s[0]) >= 0) return false;
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').read(ctx(), s[5], data, s[1], s[3]);

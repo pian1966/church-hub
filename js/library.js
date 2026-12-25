@@ -563,7 +563,7 @@ var Library = (function () {
   /** The recount: every item whose score differs from its reviews, in the record or not: { bookId: { s, c } }, {} when all is well.
    *  reviews: every review that isn't hidden, of all items. */
   function scoreFixes(stats, reviews) {
-    var by = {}, out = {};
+    var by = Object.create(null), out = {};   // no words of the language's own in it: an item may be called anything
     (reviews || []).forEach(function (r) { if (r && r.bookId) (by[r.bookId] = by[r.bookId] || []).push(r); });
     Object.keys((stats || {}).b || {}).concat(Object.keys(by)).forEach(function (id) { var w = scoreWant(stats, id, by[id]); if (w) out[id] = w; });
     return out;

@@ -27,6 +27,8 @@ I18n.rows([
     ['Starts from the built-in plan.', 'Begin met die ingeboude plan.', 'Kuqalwa ohlelweni olwakhelwe ngaphakathi.', 'Kuqalwa kwisicwangciso esakhelwe ngaphakathi.'],   // needs a fluent speaker,
     ['Nothing is saved yet.', 'Niks is nog gestoor nie.', 'Akukagcinwa lutho.', 'Akukagcinwa nto.'],   // needs a fluent speaker,
     ['You have changes that are not saved.', 'Jy het veranderinge wat nie gestoor is nie.', 'Unezinguquko ezingagcinwanga.', 'Unotshintsho olungagcinwanga.'],   // needs a fluent speaker,
+    ['This plan was not saved.', 'Hierdie plan is nie gestoor nie.', 'Lolu hlelo alugcinwanga.', 'Esi sicwangciso asigcinwanga.'],   // needs a fluent speaker
+    ['Your changes are still here: try again.', 'Jou veranderinge is nog hier: probeer weer.', 'Izinguquko zakho zisekhona lapha: zama futhi.', 'Utshintsho lwakho lusekhona apha: zama kwakhona.'],   // needs a fluent speaker
     ['Sent to the people serving on {date}.', 'Op {date} aan die mense wat dien gestuur.', 'Ithunyelwe kwabakhonzayo ngo-{date}.', 'Ithunyelwe kwabakhonzayo ngo-{date}.'],   // needs a fluent speaker,
     ['A draft: only the planners see it.', '’n Konsep: net die beplanners sien dit.', 'Okungaqediwe: kubonwa abahleli kuphela.', 'Okungagqitywanga: kubonwa ngabacwangcisi kuphela.'],   // needs a fluent speaker,
     ['Nothing in this plan yet.', 'Daar is nog niks in hierdie plan nie.', 'Alukho lutho kulolu hlelo okwamanje.', 'Akukho nto kwesi sicwangciso okwangoku.'],   // needs a fluent speaker,

@@ -307,6 +307,9 @@
     });
     // Then wherever else they are or their name is kept – last, so that nothing in someone else's record can hold up what is above
     part('Rosters', function () { leaveRosters(p.id); });
+    part('Service plan', function () {   // the key they sing in, on the songs (js/songs.js). It is asked of the database first, so what stops it is said a moment later
+      S.songKeysWithout(p.id).catch(function (e) { console.warn('deletion', e && e.code); H.toast(T('Something stopped before it was finished, so they may still be named in: {list}. Run the deletion again.', { list: T('Service plan') }), true); });
+    });
     part('Groups', function () { leaveGroups(p.id); });
     part('Events', function () { done.events = leaveEvents(p.id); });
     part('Community board', function () { done.board = leaveBoards(p.id); });

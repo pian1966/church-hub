@@ -577,11 +577,12 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   - What a screen may ask: `Store.isSure(lists)` – does each of these lists stand as the database itself has it in this opening, with nothing of
     this device's still to be sent, and is that what the screens see (`stands`, the same meaning as in `dirSure`) – and `Store.whenSure(lists, ms)`,
     a promise of that: true as soon as it is so; false after a minute, when the connection goes, on a day the allowance is used up, in "View as"
-    and after signing out. `false` always means: not in this opening, never "do it from the copy". The names are the screens' own (`details`,
+    and after signing out. Once the connection has gone, `false` for the rest of that opening, also when it is back (`sureOver`): Firestore may take a moment
+    to notice, and until then its last answers still look current. `false` always means: not in this opening, never "do it from the copy". The names are the screens' own (`details`,
     `consents`, `careShare`…); `sureKeys` finds this person's part of each. Another thing the app does by itself at an opening should ask this too.
   - The cards of a group (`shares`), and for Administrators the scheduled positions and everyone's leave, are followed with metadata for it, as
     the settings are (`tracked`). Nothing more is read and the screens get the same answers as before.
-  - **The Bin** (`js/people/bin.js` `emptyOld`): waits for people, details (where the Bin's own boxes are, and whether they are staff), scheduled
+  - **The Bin** (`js/people/bin.js` `emptyOld`; only an Administrator's app, as everyone's leave is on no Pastor's phone): waits for people, details (where the Bin's own boxes are, and whether they are staff), scheduled
     positions, leave requests and adjustments, households and Care Groups (saved again without the person). Then one person after another: the
     person's details are read from the database itself (`Store.detailsNow`, one read for each person deleted) and only somebody who by that is
     still more than 30 days in the Bin, and by the lists is still not active, is deleted. Whoever can't be asked for or deleted is left for the

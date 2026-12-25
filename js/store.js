@@ -4444,7 +4444,7 @@ var Store = (function () {
       mailForget(); mailGave = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {}; apartSeen = {};
-      heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; answered = {}; dirDue = null; dirOver = false; sureEnd();
+      heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; answered = {}; dirDue = null; dirOver = false; sureEnd(); sureOver = false;
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
@@ -5688,7 +5688,7 @@ var Store = (function () {
       if (!is('admin', 'pastor')) return ownDirectory();
       if (due.all) resyncDirectory(); else Object.keys(due.ids).forEach(function (id) { syncDirectory(id); });
     }
-    if (typeof window !== 'undefined') window.addEventListener('offline', function () { dirDue = null; dirOver = true; sureEnd(); });
+    if (typeof window !== 'undefined') window.addEventListener('offline', function () { dirDue = null; dirOver = true; sureOver = true; sureEnd(); });
     /** An answer has come, or the records have been put together: may what waits for the database go on now? */
     function lookSoon() { if (dirDue || sureAsks.length) setTimeout(function () { dirLook(); sureLook(); }, 0); }
     /* ---------- the same waiting for what the screens do by themselves at an opening (step bin-cards-wait, 25 Dec 2026) ----------
@@ -5697,8 +5697,9 @@ var Store = (function () {
      * isSure(lists): does each stand as the database itself has it in this opening (stands), with nothing of this device's still to be sent, and
      * is it what the screens see (rebuildTimer)? whenSure(lists, ms): wait for that – a promise of true, or of false: after a minute (ms), when
      * the connection goes, on a day the allowance is used up, in "View as", after signing out. Then it is left for the next opening, never
-     * done from the copy. lists: names as the screens know them; the person's own part of a list counts for it (sureKeys). Nothing more is read. */
-    var sureAsks = [], BIN = { assignments: 1, leaveRequests: 1, leaveAdjustments: 1 };   // BIN: what the Bin asks about besides DIRS (an Administrator's app only)
+     * done from the copy. sureOver: the connection went in this opening, so nothing is sure any more, also when it is back: Firestore may take
+     * a moment to notice, and until then the last answers still look like the database's own. lists: names as the screens know them; the person's own part of a list counts for it (sureKeys). Nothing more is read. */
+    var sureAsks = [], sureOver = false, BIN = { assignments: 1, leaveRequests: 1, leaveAdjustments: 1 };   // BIN: what the Bin asks about besides DIRS (an Administrator's app only)
     function tracked(k) { return !!DIRS[k] || k.indexOf('share:') === 0 || (!!BIN[k] && is('admin')); }
     function sureKeys(c) {
       if ((c === 'details' || c === 'consents') && !is('admin', 'pastor')) return [c + 'Me'];
@@ -5706,7 +5707,7 @@ var Store = (function () {
       if (c !== 'careShare') return [c];
       return Object.keys(raw.careGroups || {}).reduce(function (a, g) { return a.concat(!shareKeys[g] || shareKeys[g] === '*' ? ['share:' + g] : shareKeys[g].split(',').map(function (pid) { return 'share:' + g + '/' + pid; })); }, []);
     }
-    function sureNever() { return !session || previewRole || offlineNow() || quotaLoad; }
+    function sureNever() { return !session || previewRole || sureOver || offlineNow() || quotaLoad; }
     function isSure(lists) {
       return !sureNever() && ready && !rebuildTimer && lists.every(function (c) { return sureKeys(c).every(stands); })
         && !outbox.some(function (x) { return lists.indexOf(Offline.collectionOf(x.path)) >= 0; });

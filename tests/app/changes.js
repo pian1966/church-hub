@@ -936,6 +936,10 @@ module.exports = async function (ctx) {
     await d.now((db, src, at) => (0, eval)('(' + src + ')')(db, 'pold', at(0)), restore.toString(), true);
     { const mid = await d.s.docsNow(); await d.page.evaluate(() => window.__fake.letGet()); await d.s.settle(); await wait(d); const db = await d.s.docsNow();
       check(!!mid['people/pold'] && !!db['people/pold'] && db['people/pold'].active === true && !!db['details/pold'] && !db['people/pback'], 'somebody is restored between the last answer and the deletion: their own record is asked for once more, and they stay; the others are deleted'); }
+    // The connection goes and comes back during that last look: the lists' last answers are from before it, so nobody is deleted any more
+    await d.leave(); await again(d); await elsewhere(d); await d.open({ late: 1 }); await d.page.evaluate(() => { window.__fake.slowGet = /^details\/p/; }); await answer(d);
+    { const held = await d.page.evaluate(() => (window.__fake.slowGets || []).length); await d.page.evaluate(() => { window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); window.__fake.letGet(); }); await wait(d);
+      check(held === 1 && await there(d) === ALL, 'the connection goes and comes back during that last look: nobody is deleted in this opening (' + held + ', left: ' + await there(d) + ')'); }
     await d.leave(); await again(d); await d.open({ late: 1 }); await d.page.evaluate(() => { window.__fake.failGet = /^details\/p/; }); await answer(d);
     check(await there(d) === ALL, 'that last look gets no answer: nobody is deleted in this opening'); await d.page.evaluate(() => { window.__fake.failGet = null; });
     await d.leave(); await again(d); await elsewhere(d); await d.open({ late: 1 }); await d.page.evaluate(() => { window.__fake.failGet = /^details\/pold$/; }); await answer(d);

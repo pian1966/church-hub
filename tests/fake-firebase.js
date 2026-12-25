@@ -1119,7 +1119,7 @@
         if (sw && ((sw.toIds || []).length ? meIn(c, sw.toIds) : isMe(c, sw.toId)) && isMe(c, a.personId) && (a.personId === sw.toId || (sw.toIds || []).indexOf(a.personId) >= 0)
           && ['asked', 'taken'].indexOf(sw.status) >= 0 && b.personId === sw.fromId && a.status === 'accepted' && shownTurn(b)
           && onlyChanges(b, a, ['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt'])) return true;
-        return hasTeam(b) && okLeaderTurn(c, a) && ['serviceId', 'positionId', 'teamId', 'periodId', 'state'].every(function (k) { return a[k] === b[k]; })
+        return hasTeam(b) && okLeaderTurn(c, a) && ['serviceId', 'positionId', 'teamId', 'periodId', 'state', 'practised'].every(function (k) { return a[k] === b[k]; })
           && leaderTurn(c, b) && (a.status === 'pending' || (a.status === b.status && a.personId === b.personId));
       } },
     declineNotes: { read: function (c, id, d) { return is(c, ['admin']) || (is(c, ANY) && !!d && (meIn(c, d.to) || isMe(c, d.fromId))); },
@@ -1213,6 +1213,7 @@
       } },
     detailChanges: { read: function (c, id, d) { return may(c, 'people') || (!!d && mine(c, d.personId)); },
       write: function (c, op, id, b, a) {
+        if (op === 'create' && /^del_/.test(id) && id !== 'del_' + a.personId) return false;   // asking to be deleted: only about the person in its id
         if (may(c, 'people')) return true;
         if (op === 'delete') return mine(c, b.personId);
         return op === 'create' && mine(c, a.personId) && a.status === 'waiting'
@@ -1285,6 +1286,9 @@
         if (op === 'create' && /^(chain|needed|rr|rl|ro|pc|petty)_/.test(id) && !(a.kind === 'roster' && a.roster === 'remindoff')) return false;   // ids kept for the robot, for the notes phones work out (rr, rl, petty) and "switched off" notes
         if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId) && b.roster !== 'welcome');   // a welcome is sent once
         if (op === 'update') {
+          // The name off a deleted person's messages (firestore.rules, the last update of messages)
+          if (is(c, ['admin']) && onlyChanges(b, a, ['fromName', 'title', '_at']) && a.fromName === 'Deleted person' && typeof b.fromName === 'string' && typeof b.title === 'string'
+            && a.title === b.title.replace(new RegExp(b.fromName, 'g'), 'Deleted person') && (docs['people/' + b.fromId] || {}).category === 'Deleted') return true;
           if (!is(c, ANY) || !(meIn(c, (b.to || [])) || (b.kind === 'office' && mgr && !isMe(c, b.fromId))) || !onlyChanges(b, a, ['readBy', 'deliveredBy'])) return false;
           return ['readBy', 'deliveredBy'].every(function (field) {
             var was = b[field] || [], now = a[field] || [];
@@ -1719,7 +1723,8 @@
   F.confirm = function () { F.fromCache = null; listeners.forEach(function (l) { if (l.meta && !l.off && !l.dead) deliver(l, true); }); };
   function matches(q, d, k) {
     var num = function (x) { return x && typeof x === 'object' && 'seconds' in x ? x.seconds : x; };   // a timestamp compares by its time
-    return q.filters.every(function (f) { var v = f[0] === '__name__' ? lastId(k) : d[f[0]]; return f[1] === '==' ? v === f[2] : f[1] === '<' ? v !== undefined && num(v) < num(f[2]) : f[1] === '<=' ? v !== undefined && num(v) <= num(f[2]) : f[1] === '>' ? v !== undefined && num(v) > num(f[2]) : f[1] === '>=' ? v !== undefined && num(v) >= num(f[2]) : f[1] === 'array-contains' ? Array.isArray(v) && v.indexOf(f[2]) >= 0 : f[1] === 'in' ? f[2].indexOf(v) >= 0 : f[1] === 'array-contains-any' ? Array.isArray(v) && v.some(function (x) { return f[2].indexOf(x) >= 0; }) : false; });
+    return q.filters.every(function (f) { var v = f[0] === '__name__' ? lastId(k) : typeof f[0] !== 'string' || f[0].indexOf('.') < 0 ? d[f[0]] : f[0].split('.').reduce(function (o, x) { return o === undefined || o === null ? undefined : o[x]; }, d);   // 'before.byId': a box inside a box
+      return f[1] === '==' ? v === f[2] : f[1] === '<' ? v !== undefined && num(v) < num(f[2]) : f[1] === '<=' ? v !== undefined && num(v) <= num(f[2]) : f[1] === '>' ? v !== undefined && num(v) > num(f[2]) : f[1] === '>=' ? v !== undefined && num(v) >= num(f[2]) : f[1] === 'array-contains' ? Array.isArray(v) && v.indexOf(f[2]) >= 0 : f[1] === 'in' ? f[2].indexOf(v) >= 0 : f[1] === 'array-contains-any' ? Array.isArray(v) && v.some(function (x) { return f[2].indexOf(x) >= 0; }) : false; });
   }
   // F.unsent (a record's path): this device's own save of it hasn't been answered yet, as Firestore says of a record and of its list
   function run(q, from) {

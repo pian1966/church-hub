@@ -49,6 +49,13 @@ module.exports = async function (ctx) {
   await run(s, () => { window.__fake.docs['pushQueue/pum4'] = { to: [], due: 0 }; }); await send({ id: 'pum4' }); await s.settle(); docs = await s.docsNow();
   check(!!docs['messages/pum4'] && docs['pushQueue/pum4'].to.length === 0 && (await s.denied()).length === 1, 'a queue note the database refuses never holds the message up');
   await run(s, () => { window.__fake.denied.length = 0; });
+  // The rules from before notifications altogether (the app arrives before its rules do): a message goes alone, and an Administrator who deletes
+  // someone for good is told nothing about devices – there are none, and the refusal is no news (the Architect's read, 25 Dec 2026)
+  await run(s, () => { window.__fake.beforePush = true; window.__told = []; Store.onError(m => window.__told.push(m)); }); await send({ id: 'pum6' }); await s.settle();
+  await run(s, () => Store.purge('p27')); await s.settle(); docs = await s.docsNow();
+  check(!!docs['messages/pum6'] && !docs['pushQueue/pum6'] && (await s.denied()).some(x => /pushTo\/p27/.test(x)) && (await run(s, () => window.__told.join(' | '))) === '',
+    'the rules from before notifications: the message goes alone, and deleting someone for good tells the Administrator nothing about devices' + (await run(s, () => window.__told.length ? ': ' + window.__told.join(' | ') : '')));
+  await run(s, () => { window.__fake.beforePush = false; window.__fake.denied.length = 0; });
   // Someone is marked as left: their devices go, without being read
   await run(s, x => window.__fake.seed({ 'pushTo/p14': { subs: [x] } }), 'made up'); await run(s, () => { const t = JSON.parse(JSON.stringify(Store.get('people', 'p14'))); t.active = false; Store.put('people', t); }); await s.settle(); docs = await s.docsNow();
   check(!docs['pushTo/p14'] && !(await run(s, () => window.__fake.serverGets['pushTo/p14'])), 'marked as left: their devices are deleted at once, and nobody’s app read them');

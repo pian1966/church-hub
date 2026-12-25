@@ -25,3 +25,20 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
   email isn't due stays unsettled, which costs its person's `remindPrefs` and `pushTo` at each full reading – count it, and decide with the person's answer (`accepted` and nudged: done).
   An email that waits after a **late** nudge can fall between two readings; the full reading once a day catches it. Keep its time in `robotStatus/reminders` if that is too slow.
 - Order in one run: chains, then nudges, then emails and SMS.
+
+**From the Architect's read (25 Dec 2026): to settle in step 5, before the robot sends anything**
+- **Who has a device** is `record.subs.some(Push.ok)`, never the length of the list. The rules' pattern is matched against the joined list, so it also lets through an empty entry (`''`) and two whole
+  entries glued into one string (with or without the comma). Neither is a device and `Push.read` gives null for both; nothing but address letters gets in, and never more than five addresses. Fill `data.push.on` from
+  entries that `Push.read` accepts, or a person with such an entry would wait three hours for an email after a nudge that was never sent.
+- **Someone who has left or died must never be nudged.** Their `pushTo` goes when an Administrator, or a Pastor with the tick for people, marks them; marked by a Pastor **without** that tick it stays (the rules refuse
+  the deletion), while their email copy (`remindTo`) does go, because any Pastor may delete that. A death is often recorded by a Pastor. Before the robot sends: either let any Pastor's app delete `pushTo` as it may
+  `remindTo` (no bytes more; the owner's yes is needed, because the plan says an Administrator), or have the robot leave out anyone with no `remindTo` copy and no published scheduled position of a person still active.
+  Decide it in step 5's design; do not send before it is settled.
+- **A queue note can be written again** by the message's sender after the robot has deleted it, and for an old message at any time: another fixed sentence to the same people, with nothing new in Messages and
+  nobody able to see who did it. `Live.setDoc` and `careBatch` only ever write the note in the same write as the message, so the rule's "or after it" is not needed: in step 5 add "the message is new in this write"
+  (`!exists(pettyRef('messages', id))`, about 45 bytes and one look-up; measure PQ again) – or have the owner accept it.
+- **A note that outlives its message** (taken back, or deleted before `due`): one fixed sentence too many. Accept it, or let the sender's app delete the note in the write that deletes the message (a rule and a line in the
+  Store). A note whose `due` is days away is the likelier case.
+- **Nothing deletes a queue note but the robot.** A church that switches notifications on while the robot is not running (no `PUSH_KEY` secret yet, or the robot stopped) collects one note for every message. The
+  robot's first run must not nudge for old ones: delete a note more than a day past `max(at, due)` without sending, and give Church health a count of what is waiting.
+- **No queue note, no nudge:** where the note was refused (a church whose rules are older than its app) the message went alone and is never nudged. That is the intended order: the message first.

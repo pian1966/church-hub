@@ -1606,6 +1606,7 @@
   function canRead(path, data) {
     var s = path.split('/');
     if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes', 'songs'].indexOf(s[0]) >= 0) return false;
+    if (F.beforePush && (s[0] === 'pushTo' || s[0] === 'pushQueue')) return false;   // F.beforePush: the rules from before phone notifications – neither list is known
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').read(ctx(), s[5], data, s[1], s[3]);
@@ -1614,6 +1615,7 @@
   }
   function canWrite(op, path, before, after, afterDocs) {
     var s = path.split('/');
+    if (F.beforePush && (s[0] === 'pushTo' || s[0] === 'pushQueue')) return false;   // the rules from before phone notifications (see canRead)
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').write(ctx(), op, s[5], before, after, s[1], s[3]);

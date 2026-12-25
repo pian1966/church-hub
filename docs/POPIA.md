@@ -1226,8 +1226,8 @@ Email from the church to a group of its people. (The records, rules and pages ar
 - **What is kept.** For each person (`pushTo/{person}`): up to five devices, each as the notification address the browser gave, two keys for sealing, the kind of
   device and the month it was last confirmed; three switches (serving, messages, pastoral care), all on until switched off; and when their open app last had a
   message arrive (a time, at most every five minutes, only for someone with a device), so no notification is sent for what they have in front of them. For a message just sent
-  (`pushQueue`): who it went to, as record numbers, and from when it may be seen, until the robot has sent the notifications. No words anywhere: the rules accept only
-  address letters. On a sign-in two people share, the device is kept for each of them. The device itself remembers its own address, so that it can be taken off at sign-out.
+  (`pushQueue`): who it went to, as record numbers, and from when it may be seen, until the robot has sent the notifications. No words anywhere: a device's entry may hold only
+  address letters, and a queue note only what its message itself says of who and when. On a sign-in two people share, the device is kept for each of them. The device itself remembers its own address, so that it can be taken off at sign-out.
 - **Who sees it.** Only the person (and whoever shares their sign-in) and the reminder robot. **Not** Administrators, Pastors or leaders. An Administrator, or a Pastor with
   the tick for people, may delete it without reading it. So nobody can see that someone switched the pastoral care notifications off, from which it could be guessed who receives
   pastoral care. For the same reason an export made by the church office doesn't have it: the person sees their own on their Me page.

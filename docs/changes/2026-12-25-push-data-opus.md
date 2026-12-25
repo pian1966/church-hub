@@ -3,6 +3,8 @@
   same write (`pushQueue`), only while the church has notifications on; and `js/remind.js` knows the order for a reminder: a nudge, then the email three hours later only for someone who hasn't answered. The church office
   is told when the serving notifications of someone with a coming scheduled position stop, never about the other switches. New `js/push.js`; `docs/POPIA.md` "Phone notifications (push)"; three handovers for the next steps.
   Rules change: `pushTo`, `pushQueue`, and the way `push` in the "switched off" note.
+  The Architect's read (Fable 5.2) added two safeguards in the Store: at a church whose rules are older than its app, an Administrator who deletes someone for good is told nothing about devices (there are none to
+  delete), and a message is saved as it always was when `js/push.js` has not loaded.
 
 Roadmap:
 - add under Phase 5 – Communication and calendar: ⬜ Phone notifications: the phone's part, the robot and the screens (steps 4, 5 and 7; `docs/architecture/handover/push-device-opus.md`, `push-robot-opus.md`, `push-sonnet.md`)

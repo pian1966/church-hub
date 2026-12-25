@@ -3184,7 +3184,7 @@ var Store = (function () {
       var b = fs.batch(); b.set(doc(path), stamped(path, d)); queueIn(b, path, q); stats.writes++;
       return b.commit().catch(function (e) { if (e && e.code === 'permission-denied') return alone(); throw e; });
     }
-    function queueOf(path, d) { return /^messages\/[^/]+$/.test(path) && d ? Push.queueNote(d, settings()) : null; }
+    function queueOf(path, d) { return /^messages\/[^/]+$/.test(path) && d && typeof Push !== 'undefined' ? Push.queueNote(d, settings()) : null; }   // js/push.js not loaded (an older page with this file): the message goes as it always did
     function queueIn(b, path, q) { b.set(doc('pushQueue/' + path.split('/')[1]), { to: q.to, due: q.due, at: serverTime() }); }
     /** A write that may be refused without anyone being told (a Petty cash message already sent, a name already there): it is
      *  only kept on this device once the database has it. Never waits offline. */
@@ -6189,7 +6189,10 @@ var Store = (function () {
       }, function (x) { console.warn('history tidy', x && (x.code || x.message)); return 0; });
     }
     function purge(pid) {
-      ['medical', 'notes', 'directory', 'photos', 'officeNotes', 'idNumbers', 'appUse', 'remindPrefs', 'remindTo', 'pushTo'].forEach(function (x) { if (is('admin') || ['medical', 'notes'].indexOf(x) >= 0) del(x + '/' + pid); });
+      ['medical', 'notes', 'directory', 'photos', 'officeNotes', 'idNumbers', 'appUse', 'remindPrefs', 'remindTo'].forEach(function (x) { if (is('admin') || ['medical', 'notes'].indexOf(x) >= 0) del(x + '/' + pid); });
+      // Their devices and switches (pushTo), without reading them and without a word: where the database still has the rules from before phone
+      // notifications it refuses this, and there is nothing to delete – the Administrator must not be told that something could not be deleted
+      if (is('admin')) pushDelete(pid);
       // Roster reminders: the notes of which reminders went to them (POPIA "Roster reminders")
       if (is('admin')) fs.collection('turnReminders').where('personId', '==', pid).get().then(function (snap) { snap.docs.forEach(function (d) { doc('turnReminders/' + d.id).delete().catch(function () {}); }); }, function () {});
       if (is('admin')) historyFor('people', pid).then(function (l) { l.forEach(function (e) { doc('history/' + e.id).delete().catch(function () {}); }); }, function () {});   // their earlier versions

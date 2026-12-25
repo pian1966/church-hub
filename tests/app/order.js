@@ -275,6 +275,13 @@ module.exports = async function (ctx) {
   await s.page.waitForSelector('.od-failed');
   check(/This plan was not saved/.test(await s.page.textContent('.od-failed')) && /Key: Bb/.test(await row(s, 'Amazing Grace').textContent()) && !!(await s.page.$('[data-act="order:save"]:not([disabled])')) && (await svc(s)).order.some(i => i.key === 'F'),
     'a refused Save: nothing is saved, the unsaved plan stays on the page and the page says so');
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {   // with letters a little wider, as on GitHub's computers
+    await s.page.evaluate(async v => { await I18n.set(v); document.body.style.letterSpacing = '0.03em'; Hub.render(); }, lang); await s.page.waitForTimeout(150);
+    check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390 && !!document.querySelector('.od-failed')), 'at 390px, a plan that was not saved fits (' + lang + ')');
+    if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/order-failed-' + lang + '.png', animations: 'disabled' });
+  }
+  await s.page.evaluate(async () => { await I18n.set('en'); document.body.style.letterSpacing = ''; Hub.render(); }); await s.page.setViewportSize({ width: 1280, height: 900 });
   await s.page.evaluate(() => { const F = window.__fake; F.docs['settings/church'].keepers.order = ['p17']; F.denied.length = 0; });
   await act(s, 'save'); await act(s, 'quiet'); await s.settle();
   check(!(await s.page.$('.od-failed')) && !(await s.page.$('[data-act="order:save"]')) && (await svc(s)).order.some(i => i.key === 'Bb'), '…and Save again saves it');

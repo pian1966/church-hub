@@ -317,6 +317,99 @@ await allowed('… and still sends its card', zed.doc('cards/hidden-church-mn78'
 await allowed('the owner deletes the church’s card', owner.doc('cards/hidden-church-mn78').delete());
 await allowed('… and then its registration can be taken over again, as before', hiddenChurch(ben).set(entry('ben@example.com')));
 
+console.log('Answers to prayer, shared with the churches that prayed (thanks)');
+{
+  const OTHER = 'other-church-cd34', LINK = 'link-church-kl56', V = '2026-12-01', tid = (pid, v, i) => 'thanks/' + pid + '_' + (v || V) + '_' + (i === undefined ? 0 : i);
+  const at = (who, pid, v, i) => who.doc(tid(pid || OTHER, v, i));
+  const ans = (extra) => Object.assign({ pid: OTHER, v: V, i: 0, state: 'yes', point: 'Rain', thanks: 'It rained!', on: '2026-11-03,2026-12-01', wait: true, sentAt: ts() }, extra || {});
+  const without = (k, extra) => { const o = ans(extra); delete o[k]; return o; };
+  // Seeded: two churches of Zed's – one registered with no card in the office, one with a card and an answer – and one signed in to by email link
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await db.doc('churches/nocard-church-pq12').set({ name: 'No Card Church', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: new Date(), reg: REG });
+    await db.doc('churches/third-church-rs34').set({ name: 'Third Church', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: new Date(), reg: REG });
+    await db.doc('cards/third-church-rs34').set({ card: pc(), photo: '', v: V, key: 'R'.repeat(32), out: false, wait: false, sentAt: new Date() });
+    await db.doc('cards/' + LINK).set({ card: pc(), photo: '', v: V, key: 'L'.repeat(32), out: false, wait: false, sentAt: new Date() });
+    await db.doc(tid('third-church-rs34')).set({ pid: 'third-church-rs34', v: V, i: 0, state: 'part', point: 'Jobs', thanks: '', on: V, wait: true, sentAt: new Date() });
+  });
+  // Who may send
+  await allowed('the account that registered the church shares an answer', at(ben).set(ans()));
+  await allowed('… and its second prayer point (i: 1), partly answered, with no thank-you line', at(ben, OTHER, V, 1).set(ans({ i: 1, state: 'part', thanks: '', on: V })));
+  await denied('another Google account → refused', at(amy).set(ans()));
+  await denied('… also when it says the answer is its own church’s (the id names another church)', at(amy).set(ans({ pid: 'grace-church-ab12' })));
+  await denied('signed out → refused', at(nobody).set(ans()));
+  await denied('an email Google has not checked → refused', at(google('ben@example.com', { email_verified: false })).set(ans()));
+  await denied('the registering address, but signed in with an email link (not Google) → refused', at(passwordUser, LINK).set(ans({ pid: LINK })));
+  await denied('a church that is not registered → refused', at(ben, 'not-registered-1').set(ans({ pid: 'not-registered-1' })));
+  await denied('a registered church with no card in the office → refused', at(zed, 'nocard-church-pq12').set(ans({ pid: 'nocard-church-pq12' })));
+  // The id says whose it is, which card and which point
+  await denied('an id with another day than v → refused', at(ben, OTHER, '2026-11-03').set(ans()));
+  await denied('an id with another point than i → refused', at(ben, OTHER, V, 1).set(ans()));
+  await denied('an id with something after it → refused', ben.doc(tid(OTHER) + '_x').set(ans()));
+  await denied('an id that is the project id alone → refused', ben.doc('thanks/' + OTHER).set(ans()));
+  await denied('i of 2 → refused', at(ben, OTHER, V, 2).set(ans({ i: 2 })));
+  await denied('i as a word → refused', at(ben).set(ans({ i: '0' })));
+  // What it may hold
+  await denied('still praying is not an answer to share → refused', at(ben).set(ans({ state: 'still' })));
+  await allowed('a prayer point and a thank-you line of exactly 160 characters', at(ben).set(ans({ point: 'x'.repeat(160), thanks: 'y'.repeat(160) })));
+  await denied('a prayer point of 161 characters → refused', at(ben).set(ans({ point: 'x'.repeat(161) })));
+  await denied('no prayer point → refused', at(ben).set(ans({ point: '' })));
+  await denied('a thank-you line of 161 characters → refused', at(ben).set(ans({ thanks: 'x'.repeat(161) })));
+  await denied('a thank-you line that is not text → refused', at(ben).set(ans({ thanks: ['x'] })));
+  const days = (n) => Array.from({ length: n }, (_, k) => '2026-10-' + String(k + 1).padStart(2, '0')).join(',');
+  await allowed('the days of 12 cards', at(ben).set(ans({ on: days(12) })));
+  await denied('the days of 13 cards → refused', at(ben).set(ans({ on: days(13) })));
+  for (const on of ['', '2026-11-03,', '2026-11-03, 2026-12-01', 'last March', '2026-11-3']) await denied('days written as “' + on + '” → refused', at(ben).set(ans({ on })));
+  await denied('days as a list → refused', at(ben).set(ans({ on: [V] })));
+  await denied('an extra field (a name, say) → refused', at(ben).set(ans({ who: 'Someone' })));
+  await denied('sent as already checked (wait: false) → refused', at(ben).set(ans({ wait: false })));
+  await denied('… or with ok: true → refused', at(ben).set(ans({ ok: true })));
+  await denied('… or as already gone out → refused', at(ben).set(ans({ went: '2026-12-07', n: 3, nm: true })));
+  await denied('sentAt must be the server’s time', at(ben).set(ans({ sentAt: new Date('2026-01-01') })));
+  for (const k of ['v', 'state', 'thanks', 'on', 'wait', 'sentAt']) await denied('without ' + k + ' → refused', at(ben).set(without(k)));
+  // Reading: its own only
+  await allowed('the church reads its own answer', at(ben).get());
+  await allowed('… and asks about one that is not there (told so, not refused)', at(ben, OTHER, '2026-01-01').get());
+  await denied('a church cannot read another church’s answer', at(ben, 'third-church-rs34').get());
+  await denied('… nor ask whether it has one', at(amy, 'third-church-rs34', '2026-01-01').get());
+  await denied('signed out → cannot read one', at(nobody).get());
+  await denied('a church cannot list answers', ben.collection('thanks').get());
+  await denied('… not even by asking for its own only (rules are not filters)', ben.collection('thanks').where('pid', '==', OTHER).get());
+  await allowed('the owner reads the answers waiting to be checked', owner.collection('thanks').where('wait', '==', true).get());
+  await allowed('… and one church’s, to remove them with its card', owner.collection('thanks').where('pid', '==', OTHER).get());
+  // The owner's check
+  await at(ben).set(ans());
+  let seen = (await at(owner).get()).data().sentAt;
+  const checked = (extra) => Object.assign({ wait: false, ok: true, why: '', okAt: ts(), by: 'owner@example.org', seen }, extra || {});
+  await denied('a church cannot mark its own answer as checked', at(ben).update(checked({ by: 'ben@example.com' })));
+  await denied('… nor can another account', at(amy).update(checked({ by: 'amy@example.com' })));
+  for (const [k, v] of [['point', 'Other words'], ['thanks', 'Other words'], ['state', 'part'], ['on', V], ['sentAt', ts()], ['went', '2026-12-07'], ['n', 3], ['nm', false]]) await denied('the owner checking an answer cannot change ' + k, at(owner).update(checked({ [k]: v })));
+  await denied('… nor check it in someone else’s name', at(owner).update(checked({ by: 'ben@example.com' })));
+  await denied('… nor with another time than the server’s', at(owner).update(checked({ okAt: new Date('2026-01-01') })));
+  await denied('… nor say it goes out with a reason beside it', at(owner).update(checked({ why: 'Hm' })));
+  await denied('… nor leave it waiting', at(owner).update(checked({ wait: true })));
+  await denied('… nor without saying which record he was looking at', (() => { const o = checked(); delete o.seen; return at(owner).update(o); })());
+  await denied('sent back with a reason over 300 characters → refused', at(owner).update(checked({ ok: false, why: 'x'.repeat(301) })));
+  await allowed('the owner checks it', at(owner).update(checked()));
+  await allowed('… and may still send it back, with a reason', at(owner).update(checked({ ok: false, why: 'Please leave out the name of the street.' })));
+  await allowed('the church reads why', at(ben).get());
+  // Sent again: the whole record is new, so it waits again
+  await allowed('the robot has marked it as gone out', env.withSecurityRulesDisabled(ctx => ctx.firestore().doc(tid(OTHER)).update({ ok: true, why: '', went: '2026-12-07', n: 14, nm: true })));
+  await denied('a church cannot change only its words and keep the check', at(ben).update({ thanks: 'Other words', sentAt: ts() }));
+  await allowed('the church sends it again, changed', at(ben).set(ans({ thanks: 'Two inches of rain!' })));
+  const now = (await at(owner).get()).data();
+  await check('… the check, the Monday and the counts are gone, and it waits', now.wait === true && !['ok', 'why', 'okAt', 'by', 'seen', 'went', 'n', 'nm'].some(k => k in now) ? Promise.resolve() : Promise.reject(new Error(JSON.stringify(Object.keys(now)))));
+  await denied('the owner cannot check it as the record he saw before (seen is the old sentAt)', at(owner).update(checked()));
+  seen = now.sentAt;
+  await allowed('… only as it is now', at(owner).update(checked()));
+  // Taking back
+  await denied('a church cannot delete another church’s answer', at(ben, 'third-church-rs34').delete());
+  await denied('… nor can someone signed out', at(nobody).delete());
+  await allowed('the church takes its own answer back', at(ben).delete());
+  await allowed('… and again, when it is already gone', at(ben).delete());
+  await allowed('the owner deletes an answer', at(owner, 'third-church-rs34').delete());
+}
+
 console.log('Anything else');
 await denied('a collection not in the rules → denied', owner.doc('people/p1').get());
 

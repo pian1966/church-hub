@@ -391,10 +391,20 @@ module.exports = async function (ctx) {
   }
   const half = flat(await read());
   check(half['people/pz9'].firstName === 'Deleted' && !!half['families/fz9'] && !half['board/bnz1'] && !half['consents/cz1'], '… and the other parts were finished all the same');
+  // The way back when that window is closed: under Retention (a deletion may have been started there, without any request)
+  await page.evaluate(() => Hub.closeModal()); await page.goto(BASE + '?demo#/privacy/retention'); await page.waitForTimeout(300);
+  for (const lang of ['xh', 'st', 'en']) {
+    await page.evaluate(l => new Promise(r => { const f = () => { Hub.render(); setTimeout(r, 300); }; const x = I18n.set(l); if (x && x.then) x.then(f, f); else f(); }), lang);
+    const t = await page.textContent('#pv-unfinished').catch(() => ''); check(!!t && !NAMED.test(t) && await fits() && (lang === 'en') === /Deletions that are not finished.*a part that stopped/.test(t), 'stopped, and the window closed: Retention lists it, without a name, and fits a phone (' + lang + ')');
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/retention-' + lang + '.png' });
+  }
+  await page.click('#pv-unfinished [data-act="privacy:erase"]'); await page.click('#pv-unfinished [data-act="privacy:erase"]'); await page.waitForTimeout(300);
+  check(/still be named in: Households, Groups, Library\. Run the deletion again/.test(await page.textContent('#modal')), '… its button runs it again, and the window says what is left');
   await page.evaluate(() => { Store.put = window.__put; Store.remove = window.__remove; window.__put('families', { id: 'fz7', name: 'Empty family', custom: false }); });
   await page.click('#modal [data-act="privacy:erase"]'); await page.click('#modal [data-act="privacy:erase"]'); await page.waitForTimeout(300);
   check(/Their information has been deleted from/.test(await page.textContent('#modal')), 'run again from the window: now everything is done, and it says so');
   await rest(2800); const now3 = flat(await read()); judge('run again', was3, now3, past, next, DEMO);
+  check(!now3['people/pz9'].erasure && !(await page.$('#pv-unfinished')), '… and Retention lists it no more');
   check(!!now3['families/fz7'], 'run again: an empty household that was never theirs stays');
   check(!errs.filter(e => !/deletion|made-up stop/.test(e)).length, 'no other errors after a stop'); errs.length = 0;
 
@@ -405,6 +415,11 @@ module.exports = async function (ctx) {
   const now2 = flat(await read());
   judge('from the Bin', was2, now2, past, next, Object.assign({ 'bookReviews/pz9~bk1': 'id' }, DEMO));
   check((now2['bookReviews/pz9~bk1'] || {}).name === '' && !(await page.$('#pv-hand')), 'from the Bin: their library review stays without the name, and no window opens');
+  // A name with the signs of a pattern in it is a name, never a pattern
+  const odd = await page.evaluate(() => { const add = (id, fromName, title) => Store.put('messages', { id, kind: 'people', title, body: 'x', fromId: 'pz9', fromName, to: ['p01'], deliveredBy: [], readBy: [] });
+    add('od1', '(Zee)', 'Zee sings'); add('od2', '(a+)+$', 'aaaa'); add('od3', 'Z[ee', 'Z[ee sings'); add('od4', 'J.P. Test', 'J.P. Test sings');
+    return Store.messagesUnname('pz9').then(() => ['od1', 'od2', 'od3', 'od4'].map(id => { const m = Store.get('messages', id); return m.fromName + ': ' + m.title; }).join(' | ')); });
+  check(odd === 'Deleted person: Zee sings | Deleted person: aaaa | Deleted person: Z[ee sings | Deleted person: Deleted person sings', 'a name with the signs of a pattern in it is never used as one: ' + odd);
   check(!errs.length, 'no errors in the demo' + (errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''));
   await context.close();
 
@@ -428,6 +443,7 @@ module.exports = async function (ctx) {
     const t1 = await s.page.textContent('.msg[data-id="mz1"]'), t2 = await s.page.textContent('.msg[data-id="mz2"] .msg-top');
     check(t1.includes(w) && /A made-up message\./.test(t1) && t2.includes(w) && !NAMED.test(t1 + t2), 'live: the message reads as from “' + w + '” (' + l + ')');
   }
+  await s.go('messages'); check(!(await s.page.$('.msg[data-id="mz1"] [data-act="messages:reply"]')), 'live: no Reply on a deleted person’s message');
   check(before['directory/pz8'].shareSpouse && docs['directory/pz8'] && docs['directory/pz8'].firstName === 'Bheki' && !docs['directory/pz8'].shareSpouse && !docs['contacts/pz8'], 'live: the husband’s directory entry and contacts lose the name at once; the rest of his entry stays');
   const private_ = ['directory', 'names', 'pickNames', 'contacts', 'photos', 'idNumbers', 'medical', 'notes', 'officeNotes', 'remindPrefs', 'remindTo', 'appUse', 'care', 'careIll', 'careDue', 'careTeam'].map(c => c + '/pz9').concat(['turnReminders/trz1', 'roles/' + WHO.email, 'bookReviews/pz9~bk1']);
   check(private_.every(k => before[k] && !docs[k]), 'live: the directory, photo, ID number, notes, care entry, reminders, review and sign-in go' + private_.filter(k => !before[k] || docs[k]).map(k => ' – ' + k).join(''));
@@ -464,6 +480,72 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { window.__no = false; }); await s.page.click('#modal [data-act="privacy:erase"]'); await s.page.click('#modal [data-act="privacy:erase"]'); await s.atRest(); await s.page.waitForTimeout(500);
   docs = await s.docsNow(); check(docs['messages/mz1'].fromName === 'Deleted person' && !docs['history/hvz3'] && !/named in: [^.]*(Messages|Version history)/.test(await s.page.textContent('#modal')), '… run again: that message and that version are done too'); s.errs.length = 0;
   await finishQuiet(s, 'live, with other keepers', /^delete care(Ill)?\/pz9/);
+
+  /* ---------- the Bin (js/people/bin.js) follows the same rules ---------- */
+  console.log('The Bin: Delete forever:');
+  // Never on a roster, no leave: in the end nothing of theirs is left but the messages, without the name. In the Bin since today
+  const seedB = (days, more) => { const d = JSON.parse(JSON.stringify(seed));
+    d['people/pnv'] = { firstName: 'Nevlin', lastName: 'Binned', familyRole: 'adult', category: 'Attender', active: false, appRole: 'none', familyId: 'fnv', email: 'nevlin@example.com' };
+    d['details/pnv'] = { familyRole: 'adult', binnedAt: day(-days), binnedBy: 'Linda Pillay', binPrev: { active: true, category: 'Attender' }, address: { street: '9 Nevlin Lane' } };
+    d['families/fnv'] = { name: 'Binned family' };
+    d['noCollect/ncv'] = { childId: 'pz7', personId: 'pnv', name: '', note: 'made up' };
+    d['messages/nv1'] = { kind: 'people', groupId: '', audience: '', title: 'Nevlin Binned can’t make it', body: 'A made-up message.', fromId: 'pnv', fromName: 'Nevlin Binned', to: ['p01', 'p14'], deliveredBy: [], readBy: [], createdAt: day(-3) + ' 09:00', updatedAt: day(-3) + ' 09:00' };
+    d['history/nvh'] = { id: 'nvh', c: 'people', rid: 'pnv', at: day(-3) + ' 09:00', by: 'p01', byName: 'Linda Pillay', kind: 'edit', before: { id: 'pnv', firstName: 'Nevlin', mobile: '1' }, after: { id: 'pnv', firstName: 'Nevlin', mobile: '2' }, fields: ['mobile'] };
+    return Object.assign(d, more); };
+  const NEV = /Nevlin|Binned family|nevlin@/, names = d => Object.keys(d).filter(k => !/^audit\//.test(k) && NEV.test(k + JSON.stringify(d[k]))).sort().join();
+  const forever = async (x, id) => { await x.page.click('[data-act="people:binforever"][data-id="' + id + '"]'); await x.page.click('[data-act="people:binforever"][data-id="' + id + '"]'); };
+  const refuse = x => x.page.evaluate(() => { const f = firebase.firestore(), d = f.doc; f.doc = p => { const y = d(p); if (window.__no && p === 'messages/nv1') y.update = () => Promise.reject(Object.assign(new Error('made-up refusal'), { code: 'permission-denied' })); return y; }; window.__no = true; });
+  s = await session('linda.pillay@example.com', seedB(0)); await s.atRest(); await s.go('people/bin');
+  check(!(await s.page.$('#bin-who')) && !(await s.page.$('.pv-many')), 'an Administrator: the buttons as they were, no extra line');
+  await forever(s, 'pnv'); await s.atRest(); docs = await s.docsNow();
+  check(!docs['people/pnv'] && !docs['details/pnv'] && names(docs) === 'noCollect/ncv', 'never served or took leave: everything goes, their own household and every earlier version too (left: ' + names(docs) + ')');
+  check(docs['messages/nv1'].fromName === 'Deleted person' && docs['messages/nv1'].title === 'Deleted person can’t make it' && docs['messages/nv1'].body === 'A made-up message.', '… messages they sent come from “Deleted person”: their record goes only after that');
+  check(JSON.stringify([docs['noCollect/ncv'].name, docs['noCollect/ncv'].personId, docs['noCollect/ncv'].note]) === '["Nevlin Binned","","made up"]', '… and the instruction that they must not collect someone else’s child stays, with the name');
+  check(!(await s.page.$('#pv-hand')) && await s.page.evaluate(() => { const b = document.getElementById('undo-bar'); return !(0, eval)('History').undoPeek() && (!b || b.hidden); }), '… no window when nothing is left, and no Undo');
+  await finishQuiet(s, 'the Bin, by hand', /^delete care(Ill)?\/pnv/);
+
+  // The database refuses one message: the window names it, their record stays until it is done, and the next sign-in finishes it without a word
+  s = await session('linda.pillay@example.com', seedB(0)); await s.atRest(); await refuse(s); await s.go('people/bin');
+  await forever(s, 'pnv'); await s.page.waitForFunction(() => /still be named in: Messages/.test(document.getElementById('modal').textContent), null, { timeout: 20000 }).catch(() => {});
+  check(/still be named in: Messages\. Run the deletion again/.test(await s.page.textContent('#modal')) && !!(await s.page.$('#modal [data-act="privacy:erase"]')), 'something is left after Delete forever: the same window as in Privacy names it');
+  await s.atRest(); docs = JSON.parse(JSON.stringify(await s.docsNow()));
+  check((docs['people/pnv'] || {}).firstName === 'Deleted' && docs['messages/nv1'].fromName === 'Nevlin Binned' && names(docs) === 'messages/nv1,noCollect/ncv', '… their record stays, as “Deleted person”, until that is done (left: ' + names(docs) + ')');
+  await s.page.evaluate(() => Hub.closeModal()); await s.go('privacy/retention'); check(!!(await s.page.$('#pv-unfinished [data-act="privacy:erase"][data-id="pnv"]')), '… and Retention has the way back'); await s.close();
+  s = await session('linda.pillay@example.com', docs); await s.atRest(); docs = await s.docsNow();
+  check(!docs['people/pnv'] && !docs['details/pnv'] && docs['messages/nv1'].fromName === 'Deleted person' && names(docs) === 'noCollect/ncv' && !(await s.page.$('#pv-hand')), 'the next sign-in finishes it, and shows nothing');
+  await finishQuiet(s, 'finished at the next sign-in', /^delete care(Ill)?\/pnv/);
+
+  // 30 days: the Bin empties itself. What stops shows nothing, and the next time it is tried again
+  s = await session('linda.pillay@example.com', seedB(0)); await s.atRest(); await refuse(s);
+  const empty = () => s.page.evaluate(() => PeopleParts.emptyBin().then(() => !!document.getElementById('modal').firstChild || /Something stopped|Not everything/.test(document.getElementById('toast').textContent)));
+  await s.page.evaluate(d => { const p = JSON.parse(JSON.stringify(Store.get('people', 'pnv'))); p.binnedAt = d; Store.put('people', p); }, day(-40)); await s.settle();
+  let shown = await empty(); await s.atRest(); docs = await s.docsNow();
+  check(!shown && (docs['people/pnv'] || {}).firstName === 'Deleted' && docs['messages/nv1'].fromName === 'Nevlin Binned', 'emptied after 30 days, and one message is refused: nothing is shown');
+  await s.page.evaluate(() => { window.__no = false; }); shown = await empty(); await s.atRest(); docs = await s.docsNow();
+  check(!shown && !docs['people/pnv'] && docs['messages/nv1'].fromName === 'Deleted person', '… tried again: done, and still nothing is shown'); await finishQuiet(s, 'the Bin emptying itself', /^delete care(Ill)?\/pnv/);
+
+  // Many messages to many people: one line before, on the Bin and on Privacy; not for fewer
+  const many = n => ({ 'messages/nv2': { kind: 'people', groupId: '', audience: '', title: 'Many', body: 'x', fromId: 'pnv', fromName: 'Nevlin Binned', to: Array.from({ length: n }, (x, i) => 'q' + i), deliveredBy: [], readBy: [], createdAt: day(-3) + ' 09:00', updatedAt: day(-3) + ' 09:00' } });
+  for (const [n, yes] of [[9999, true], [9998, false]]) {   // and the two the other message went to
+    s = await session('linda.pillay@example.com', seedB(0, many(n))); await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('people/bin');
+    check(/Many phones will download these messages again\. Best done in the evening/.test(await s.text()) === yes, (yes ? 'above' : 'up to') + ' 10,000 messages times people: ' + (yes ? 'a line before the deletion' : 'no line'));
+    if (yes) for (const lang of ['xh', 'st', 'en']) { await s.page.evaluate(l => new Promise(r => { const f = () => { Hub.render(); setTimeout(r, 300); }; const y = I18n.set(l); if (y && y.then) y.then(f, f); else f(); }), lang);
+      check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390 && Array.from(document.querySelectorAll('main *')).every(e => e.getBoundingClientRect().right <= 391)), '… and the page fits a phone (' + lang + ')'); if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/bin-many-' + lang + '.png' }); }
+    if (yes) { await s.page.click('[data-act="people:binrestore"][data-id="pnv"]'); await s.settle(); await s.page.evaluate(() => { const p = JSON.parse(JSON.stringify(Store.get('people', 'pnv'))); p.active = false; Store.put('people', p); }); await s.settle(); await s.go('privacy/retention');
+      check(/Many phones will download/.test(await s.page.textContent('main .item:has([data-act="privacy:erase"][data-id="pnv"])')), '… the same line on Privacy'); }
+    await s.close();
+  }
+
+  // A Pastor with every tick: sees the Bin and restores; nothing deletes for good, also not the Bin emptying itself
+  const seedBP = seedB(40); seedBP['settings/church'].pastorCan = ticks; Object.keys(seedBP).filter(k => /^roles\//.test(k) && seedBP[k].role === 'pastor').forEach(k => { seedBP[k].can = ticks.slice().sort(); });
+  s = await session('thandi.mokoena@example.com', seedBP); await s.atRest(); await s.go('people/bin'); await s.page.setViewportSize({ width: 390, height: 844 });
+  check(/Nevlin Binned/.test(await s.text()) && /Only an Administrator can delete them for good/.test(await s.page.textContent('#bin-who').catch(() => '')) && !(await s.page.$('[data-act="people:binforever"]')) && !!(await s.page.$('[data-act="people:binrestore"][data-id="pnv"]')), 'a Pastor who may use the Bin: Restore, and one line that an Administrator deletes for good');
+  for (const lang of ['xh', 'st', 'en']) { await s.page.evaluate(l => new Promise(r => { const f = () => { Hub.render(); setTimeout(r, 300); }; const y = I18n.set(l); if (y && y.then) y.then(f, f); else f(); }), lang);
+    check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390 && Array.from(document.querySelectorAll('main *')).every(e => e.getBoundingClientRect().right <= 391)), '… and it fits a phone (' + lang + ')'); if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/bin-pastor-' + lang + '.png' }); }
+  await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'people:binforever'; b.dataset.id = 'pnv'; document.querySelector('main').appendChild(b); b.click(); b.click(); PrivacyErase(Store.get('people', 'pnv')); return PeopleParts.emptyBin(); }); await s.atRest(); docs = await s.docsNow();
+  check(docs['people/pnv'].firstName === 'Nevlin' && docs['details/pnv'].binnedAt === day(-40) && docs['messages/nv1'].fromName === 'Nevlin Binned', '… no other road deletes them, and the Bin doesn’t empty itself there');
+  await s.go('people/bin'); await s.page.click('[data-act="people:binrestore"][data-id="pnv"]'); await s.atRest(); docs = await s.docsNow();
+  check(docs['people/pnv'].active === true && docs['people/pnv'].category === 'Attender' && !docs['details/pnv'].binnedAt, '… and Restore works'); await finishQuiet(s, 'a Pastor and the Bin');
 
   /* ---------- asking for it on Me (js/my-privacy.js) ---------- */
   console.log('Me → My information: asking to be deleted:');

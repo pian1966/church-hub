@@ -965,6 +965,8 @@ module.exports = async function (ctx) {
     await d.open({ late: 1 }); await d.s.go('people/bin');
     { const says = await d.page.$$eval('.list .item', a => a.filter(x => x.textContent.includes('an anonymous record will be kept')).map(x => x.querySelector('[data-act="people:binforever"]').dataset.id).sort().join());
       for (const id of ['pold', 'pold2', 'pnew']) { await d.page.click('[data-act="people:binforever"][data-id="' + id + '"]'); await d.page.click('[data-act="people:binforever"][data-id="' + id + '"]'); await d.s.settle(); }
+      const now = await d.s.docsNow(); check(await there(d) === 'pback,pserve' && ['pold', 'pold2', 'pnew'].every(id => !(now['people/' + id] || {}).email && !(now['details/' + id] || {}).binnedAt) && !(await d.page.$('#pv-hand')), '“Delete forever” before the answers have come: their information goes at once, and nothing is said to be left');
+      await answer(d);   // the record itself goes last, when the database has answered (step bin-deletion-rules)
       const db = await d.s.docsNow(), name = id => (db['people/' + id] || {}).firstName;
       check(says === 'pold,pold2', 'the Bin page says an anonymous record will be kept for somebody with a leave request or a leave adjustment and no rosters (' + says + ')');
       check(name('pold') === 'Deleted' && name('pold2') === 'Deleted' && !db['people/pnew'] && !!db['leaveRequests/lr1'] && !!db['leaveAdjustments/la1'], '… and “Delete forever” by hand keeps it, with their leave; somebody without either is removed whole (' + [name('pold'), name('pold2'), name('pnew')] + ')'); }

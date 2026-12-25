@@ -78,6 +78,7 @@ I18n.rows([
     ["Served on a roster or took leave: an anonymous record will be kept", "Het op ’n diensrooster gedien of verlof geneem: ’n anonieme rekord word gehou", "Ubesebenza ohlwini lomsebenzi noma uthathe ikhefu: kuzogcinwa irekhodi elingenagama", "Ebesebenza kuluhlu lomsebenzi okanye ethathe ikhefu: kuza kugcinwa irekhodi elingenagama"],
     ["Restore", "Herstel", "Buyisa", "Buyisela"],
     ["Delete forever", "Skrap vir altyd", "Susa unomphela", "Cima ngonaphakade"],
+    ["You can restore people here. Only an Administrator can delete them for good.", "Jy kan mense hier herstel. Slegs ’n Administrateur kan hulle vir altyd skrap.", "Ungabuyisela abantu lapha. Umphathi kuphela ongabasusa unomphela.", "Ungababuyisela abantu apha. NguMlawuli kuphela onokubacima ngonaphakade."],  // needs a fluent speaker
     ["The Bin is empty.", "Die Asblik is leeg.", "UMgqomo awunalutho.", "UMgqomo awunanto."],
     ["You can’t move yourself to the Bin", "Jy kan nie jouself in die Asblik skuif nie", "Awukwazi ukuzifaka eMgqonyeni", "Awunakuzifaka eMgqomeni"],
     ["Click again: move to the Bin", "Klik weer: skuif na die Asblik", "Chofoza futhi: faka eMgqonyeni", "Cofa kwakhona: faka eMgqomeni"],

@@ -147,12 +147,13 @@ var Msg = (function () {
     if (kind === 'leaders') return onBody(byId((d || {}).leaderBodies, groupId), who.id);
     return false;
   }
-  /** May this person reply to this message (privately, to its sender)? Not to their own, not to one that has no sender;
+  /** May this person reply to this message (privately, to its sender)? Not to their own, not to one that has no sender or whose sender's
+   *  information was deleted (fromName then says so: Store.messagesUnname);
    *  it must have come to them (or, for Administrators and Pastors, to the Office); not to a note the reader's phone worked out
    *  (local: js/notes.js – the database rules read the message a reply answers). Attendees: only with Settings' 'reply',
    *  or to a minister when they may write. */
   function mayReply(m, who, d) {
-    if (!m || !m.fromId || m.fromId === who.id || m.local) return false;   // a note the phone worked out (js/notes.js) isn't stored: nothing to answer
+    if (!m || !m.fromId || m.fromId === who.id || m.fromName === 'Deleted person' || m.local) return false;   // a note the phone worked out (js/notes.js) isn't stored: nothing to answer
     var got = (m.to || []).indexOf(who.id) >= 0 || (!!who.manager && m.kind === 'office');
     if (!got) return false;
     if (who.manager || mayReplyAll(who) || m.kind === 'library') return true;   // a librarian answers a message to the librarians

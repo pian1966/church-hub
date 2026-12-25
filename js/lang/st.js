@@ -4821,6 +4821,10 @@ I18n.add('st', {
     "Destroy paper copies and downloads that name them: printed lists and rosters, spreadsheets, exported files.": "Senya dikhopi tsa pampiri le tse jarollotsweng tse nang le lebitso la bona: manane a mabitso le a tshebeletso a hatisitsweng, dispredshiti, difaele tse ntshitsweng.",  // needs a fluent speaker
     "Ask a keeper to delete their notices and listings (Community board, Marketplace).": "Kopa mohlokomedi hore a hlakole ditsebiso le dipapatso tsa bona (Boto ya setjhaba, Mmaraka).",  // needs a fluent speaker
     "Ask an event organiser to take them off the lists of events.": "Kopa mohlophisi wa ketsahalo hore a ba tlose mananeng a diketsahalo.",  // needs a fluent speaker
+    "You can restore people here. Only an Administrator can delete them for good.": "O ka kgutlisa batho mona. Ke Motsamaisi feela ya ka ba hlakolang ka ho sa feleng.",  // needs a fluent speaker
+    "Deletions that are not finished": "Ho hlakola ho so kang ho phethelwa",  // needs a fluent speaker
+    "Something may still name them: a part that stopped, notices or events that somebody else must delete first, or leave that still has to go to Elvanto. Run the deletion again: the window then says what is left.": "Lebitso la bona le ka nna la ba teng: karolo e emeng, ditsebiso kapa diketsahalo tseo motho e mong a lokelang ho di hlakola pele, kapa phomolo e ntseng e lokela ho ya ho Elvanto. Pheta ho hlakola: fensetere e tla bolela se setseng.",  // needs a fluent speaker
+    "They sent many messages. Many phones will download these messages again. Best done in the evening.": "Ba rometse melaetsa e mengata. Difouno tse ngata di tla kopitsa melaetsa ena hape. Ho molemo ho etswa mantsiboya.",  // needs a fluent speaker
     "Run the deletion again": "Pheta ho hlakola",  // needs a fluent speaker
     "Asked in the app": "E kopilwe ka hara app",  // needs a fluent speaker
     "They asked for their information to be deleted. Nothing has been deleted. Log the request, then speak to them.": "Ba kopile hore tlhahisoleseding ya bona e hlakolwe. Ha ho letho le hlakotsweng. Ngola kopo, ebe o bua le bona.",  // needs a fluent speaker

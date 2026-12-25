@@ -1874,7 +1874,9 @@ var Store = (function () {
   function messagesUnname(personId) {
     if (!isAdmin()) return Promise.reject(new Error('Administrators only'));
     var bare = function (m) {   // as firestore.rules: every place the name stands in the title
-      var title = String(m.title || ''); try { title = title.replace(new RegExp(m.fromName, 'g'), GONE_NAME); } catch (e) { /* a name with an odd bracket in it: the database refuses it, and the window says so */ }
+      // A name with a sign of a pattern in it is never used as one (it could keep the browser busy for ever): the title goes as it is. Where the
+      // rules, which do read it as a pattern, want another title, the database refuses it and the window says so. A dot ("J.P.") is harmless
+      var title = String(m.title || ''); if (!/[\\^$*+?()[\]{}|]/.test(m.fromName)) title = title.replace(new RegExp(m.fromName, 'g'), GONE_NAME);
       return { fromName: GONE_NAME, title: title };
     }, named = function (m) { return m.fromId === personId && !!m.fromName && m.fromName !== GONE_NAME; };
     if (LIVE) return Live.whenSaved(15000).then(function () { return Live.messagesUnname(personId, named, bare); });

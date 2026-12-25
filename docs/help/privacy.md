@@ -98,13 +98,15 @@ Only an Administrator can do this. A Pastor who may open Privacy can log the req
    withdrawn it, don't delete anything and tap **Mark done**.
 2. Read any line under their name. For someone on the staff: employment records must be kept for some years, so check with whoever does
    the church's books first. If library items are still out in their name, ask for them back first.
+   If they sent many messages to many people, the phones download those again, so rather do it in the evening.
 3. Tap **Delete their information** twice. This can't be undone. It also clears your Undo list, so a change you made just before can't be undone either.
 4. Do what the **Still to do by hand** window lists, then tap **Mark done**. Usually: remove their sign-in account in Firebase
    (Authentication → Users), and destroy paper copies and downloads. If other people are the keepers or event organisers, ask them to
    remove the person's notices and sign-ups. If the person had a job in Settings (keeper, librarian, event organiser), choose someone else.
 
 If the window says **Not everything could be deleted**, it names what is left. Tap **Run the deletion again**, there or on the request
-before you mark it as done. It takes nothing of anyone else. Do the same if you switched on a part of the app that was off.
+before you mark it as done. If you closed the window and there is no request, look under **Privacy → Retention**: **Deletions that are not
+finished** has the same button. It takes nothing of anyone else. Do the same if you switched on a part of the app that was off.
 
 Their details, consents, days away, coming places on the roster, notices and listings go, and they are taken out of every group and
 off the lists of coming events. Past rosters, leave and library loans stay as **Deleted person**. Petty cash, the audit log, Archive

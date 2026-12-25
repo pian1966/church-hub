@@ -84,8 +84,17 @@
     var row = function (p, why) { return '<div class="item" style="flex-wrap:wrap">' + H.avatar(p, 32) + '<span class="grow">' + '<a class="name-chip" href="#/people/p/' + esc(p.id) + '">' + esc(H.name(p)) + '</a>' + '<small>' + esc(why) + '</small></span>' + (S.isAdmin() ? eraseBtn(p) + thinkFirst(p) : '') + '</div>'; };
     return head() + tabs('retention') + '<p class="muted">' + T('{law} says information should not be kept longer than needed. Review these people: delete their information, or keep them if they’re still connected.', { law: esc(law().short) }) + '</p>' +
       (S.isAdmin() ? '' : '<p class="note pv-who">' + esc(adminDeletes()) + '</p>') +
+      unfinishedBlock() +
       '<section class="block"><h2>' + T('People who have left or died') + '</h2>' + (left.length ? '<div class="list">' + left.slice().sort(H.byName).map(function (p) { return row(p, p.deceasedAt ? T('Died {date}', { date: H.fmt(p.deceasedAt, true) }) : T('Marked as left {date}', { date: p.archivedAt ? H.fmt(p.archivedAt, true) : '' }).trim()); }).join('') + '</div>' : '<p class="empty">' + T('No one has been marked as left.') + '</p>') + '</section>' +
       '<section class="block"><h2>' + T('No activity for {n} months', { n: months }) + '</h2>' + (stale.length ? '<div class="list">' + stale.slice().sort(H.byName).map(function (p) { return row(p, T('Last updated {date}', { date: (p.updatedAt || '').slice(0, 10) })); }).join('') + '</div>' : '<p class="empty">' + T('No one is overdue for review.') + '</p>') + '</section>';
+  }
+
+  /** Deletions that are not finished (erasure on the record, see erase): the way back once their window is closed. Not one that is running now. */
+  function unfinishedBlock() {
+    if (!S.isAdmin()) return '';
+    var list = S.find('people', function (p) { return p.category === 'Deleted' && !!p.erasure && !running[p.id]; });
+    return !list.length ? '' : '<section class="block" id="pv-unfinished"><h2>' + T('Deletions that are not finished') + '</h2><p class="muted">' + T('Something may still name them: a part that stopped, notices or events that somebody else must delete first, or leave that still has to go to Elvanto. Run the deletion again: the window then says what is left.') + '</p><div class="list">' +
+      list.map(function (p) { return '<div class="item" style="flex-wrap:wrap"><span class="grow"><b>' + esc(T('Deleted person')) + '</b><small>' + esc(H.fmt(p.deletedAt, true)) + '</small></span>' + eraseBtn(p) + '</div>'; }).join('') + '</div></section>';
   }
 
   function renderBreaches() {
@@ -112,7 +121,11 @@
   /** Delete someone's personal information, keeping only anonymous numbers (e.g. how many served). What goes and what stays, list by list:
    *  docs/POPIA.md "A request to be deleted: what goes and what stays"; tests/app/privacy.js puts a person in every list and checks it.
    *  Everything People → Bin does to the lists is done here too, so the Bin can call this alone. */
-  window.PrivacyErase = function (p) { return erase(p); };   // also used by People → Bin
+  // For People → Bin. how: { goes – they never served or took leave, so in the end the record itself goes too; quiet – the Bin emptying itself }
+  window.PrivacyErase = function (p, how) { return erase(p, false, Object.assign({ bin: true }, how)); };
+  /** After a deletion from the Bin by hand: the window, only when something is left. */
+  window.PrivacyLeft = function (p, done) { tellLeft(p, done, false); };
+  window.PrivacyManyMessages = function (p) { return manyMessages(p); };
   /** For an Administrator, when Pastoral care is on: what a deletion leaves alone. Said every time, whether or not the person was on the care list, so that its absence tells nothing (js/visits.js). */
   window.PrivacyCareNote = function () { return H.can('privacy.manage') && ((S.settings() || {}).modules || {}).visits === true ? ' ' + T('Anything a pastor has kept for safeguarding in Pastoral care stays until a pastor releases it.') : ''; };
   var NOBODY = 'Deleted person';   // the name on a record that stays: as their own record says it (firstName, lastName)
@@ -262,21 +275,60 @@
   // { board, events } – false where someone else must; { studies, elvanto } – false where the name stays for now; left – the parts of the
   // app where something stopped it; collect – how many "must not collect" instructions stay. Null when nothing can be saved now.
   // later – a promise of the parts that the database refused or that stopped, once it has answered (messages, earlier versions).
+  // ended – a promise of what else turned out to be left once the database has answered everything (done.left has it then too).
   // Safe to run again: everything is found by the person's id.
-  function erase(p, forget) {
+  // how: see PrivacyErase. Until everything is done their record says so: erasure = { again: something stopped, or the app was closed too early;
+  // others: only waits for a keeper, an organiser or Elvanto; bin: started from the Bin; goes: the record goes too, at the very end – the rules
+  // for messages ask it }. Retention lists those, and the Bin tries its own again at the next sign-in (js/people/bin.js).
+  var running = {};
+  function erase(p, forget, how) {
+    if (!S.isAdmin() && !S.preview()) return null;   // whatever road led here: only an Administrator deletes for good
+    how = Object.assign({}, how, p.category === 'Deleted' ? p.erasure : null); if (how.bin) forget = false;
     if (S.preview() || S.offline() || S.quotaView()) { S.put('people', p); return null; }   // nothing is saved now, and the Store says why. Asked here once: not every part below asks by itself
     var name = H.name(p), again = p.category === 'Deleted', done = { left: [] }, homes = [], gone = [], waits = [];
     p = copy(p);   // as it was: S.purge and S.put change the record itself
+    done.how = { bin: how.bin ? true : undefined, goes: how.goes ? true : undefined };
     done.collect = keepCollect(p);   // first, and not in a part: should it stop, nothing is deleted yet and the name is not lost
     /** One part of the deletion: should it stop half-way, the others still run, and the window names it. */
     var part = function (title, fn) { try { fn(); } catch (e) { console.error('deletion', e); if (!has(done.left, title)) done.left.push(title); } };
     /** A part that asks the database first: what stops it is known a moment later (done.later). */
     var wait = function (title, promise) { waits.push(promise.then(function () { return ''; }, function (e) { console.warn('deletion', title, e && (e.code || e.message)); return title; })); };
     // No version of a group, event, household… is kept of what the deletion does to it, and the earlier ones with their name go (js/store.js)
-    wait('Version history', S.versionsWithout(p.id, function () { eraseParts(p, forget, { name: name, again: again, done: done, part: part, wait: wait, homes: homes, gone: gone }); return gone; }));
+    wait('Version history', S.versionsWithout(p.id, function () { eraseParts(p, forget, { name: name, again: again, quiet: !!how.quiet, done: done, part: part, wait: wait, homes: homes, gone: gone }); return gone; }));
     done.later = Promise.all(waits).then(function (l) { return l.filter(Boolean); });
+    running[p.id] = (running[p.id] || 0) + 1;
+    done.ended = ended(p.id, done).catch(function (e) { console.error('deletion', e); return []; }).then(function (more) {
+      if (!--running[p.id]) delete running[p.id];
+      if (/^#\/privacy\/retention/.test(location.hash)) H.render();
+      return more;
+    });
     noUndo();
     return done;
+  }
+  /** Once the database has answered: what it refused is added to done.left, and their record says what is still to do, or nothing more, or goes. */
+  function ended(id, done) {
+    var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    // whenSaved also answers when its time is up: only an answer before that counts
+    var saved = function () { return Promise.race([S.whenSaved(20000).then(function () { return !S.offline(); }), pause(15000).then(function () { return false; })]); };
+    // A page just opened may still show its own older copy of these lists, with the person in it: judged once the database has answered them. No answer
+    // in a minute, or the connection went: by what the page holds
+    var lists = ['people', 'details', 'consents', 'assignments', 'families', 'careGroups'];
+    return saved().then(function () { return S.whenSure(lists); }).then(function () { return pause(S.isLive() ? 300 : 0); }).then(function () { return done.later; }).then(function (later) {
+      if (done.how.goes && !S.get('people', id)) { done.left = []; return []; }   // another Administrator's app has finished it meanwhile
+      var more = (S.isLive() ? stillIn(id, done) : []).concat(later).filter(function (x, i, all) { return !has(done.left, x) && all.indexOf(x) === i; });
+      done.left = done.left.concat(more);
+      if (done.left.length) return more;   // their record says: again
+      return saved().then(function (sure) {
+        var rec = S.get('people', id), others = ['board', 'events', 'elvanto'].some(function (k) { return done[k] === false; });
+        if (!sure || !rec || rec.category !== 'Deleted' || !S.isAdmin() || S.offline() || S.quotaView()) return more;
+        // In versionsWithout, so that no earlier version is kept of this either. PeopleParts.hasHistory: a roster or leave may have arrived since
+        return S.versionsWithout(id, function () {
+          if (done.how.goes && !others && !PeopleParts.hasHistory(rec)) return S.remove('people', id);
+          rec = copy(rec); if (others) rec.erasure = Object.assign({ others: true }, done.how); else delete rec.erasure;
+          S.put('people', rec);
+        }).then(function () { return more; }, function (e) { console.warn('deletion', e && (e.code || e.message)); return more; });
+      });
+    });
   }
   /** erase's parts, in their order. */
   function eraseParts(p, forget, x) {
@@ -305,8 +357,8 @@
     });
     part('Households', function () { homes = leaveHomes(p, x.gone); if (homes.length) done.left.push('Households'); });   // before their record is saved without its household
     part('People', function () {
-      S.put('people', { id: p.id, firstName: 'Deleted', lastName: 'person', active: false, appRole: 'member', familyRole: p.familyRole, category: 'Deleted', deletedAt: p.deletedAt || H.today(), householdIds: homes.length ? homes : undefined, staff: p.staff ? { category: p.staff.category, start: p.staff.start } : undefined },
-        again ? 'Ran the deletion of a deleted person’s information again' : 'Deleted the personal information of ' + name + ' (kept anonymous serving and leave statistics)');
+      S.put('people', { id: p.id, firstName: 'Deleted', lastName: 'person', active: false, appRole: 'member', familyRole: p.familyRole, category: 'Deleted', deletedAt: p.deletedAt || H.today(), householdIds: homes.length ? homes : undefined, erasure: Object.assign({ again: true }, done.how), staff: p.staff ? { category: p.staff.category, start: p.staff.start } : undefined },
+        x.quiet || done.how.goes ? '' : again ? 'Ran the deletion of a deleted person’s information again' : 'Deleted the personal information of ' + name + ' (kept anonymous serving and leave statistics)');
       // Medical and pastoral notes, even though Administrators can't read them, and their earlier versions. After their record is saved: saving
       // it keeps a version too, with everything they had in it, and that one must go with the others.
       S.purge(p.id);
@@ -320,7 +372,7 @@
     // Then wherever else they are or their name is kept – last, so that nothing in someone else's record can hold up what is above
     part('Rosters', function () { leaveRosters(p.id); });
     part('Service plan', function () {   // the key they sing in, on the songs (js/songs.js). It is asked of the database first, so what stops it is said a moment later
-      S.songKeysWithout(p.id).catch(function (e) { console.warn('deletion', e && e.code); H.toast(T('Something stopped before it was finished, so they may still be named in: {list}. Run the deletion again.', { list: T('Service plan') }), true); });
+      x.wait('Service plan', S.songKeysWithout(p.id));
     });
     part('Groups', function () { leaveGroups(p.id); });
     part('Events', function () { done.events = leaveEvents(p.id); });
@@ -330,13 +382,24 @@
     part('Leave', function () { done.elvanto = namelessLeave(p.id); });
     part('Messages', function () { x.wait('Messages', S.messagesUnname(p.id)); });   // the name off those they sent
   }
+  /** Every message they sent is read once more by every phone it went to, and the free allowance is 50,000 a day: said above MANY. An
+   *  Administrator's phone holds every message, so nothing is asked of the database. Counted once for a whole page. */
+  var MANY = 10000, sentTo = null;
+  function manyMessages(p) {
+    if (!S.isAdmin() || p.category === 'Deleted') return '';
+    if (!sentTo) {
+      sentTo = {}; setTimeout(function () { sentTo = null; }, 0);
+      S.list('messages').forEach(function (m) { if (!m.local && m.fromId) sentTo[m.fromId] = (sentTo[m.fromId] || 0) + (m.to || []).length; });
+    }
+    return (sentTo[p.id] || 0) > MANY ? '<p class="small pv-first pv-many" style="flex-basis:100%;margin:0;color:var(--warn)">' + esc(T('They sent many messages. Many phones will download these messages again. Best done in the evening.')) + '</p>' : '';
+  }
   /** Under their name, before anything is deleted: what to think of first. A warning, never a block. */
   function thinkFirst(p) {
     if (p.category === 'Deleted') return '';
     var out = [], n = S.find('loans', function (l) { return l.personId === p.id && Library.isOut(l) && !Library.isPending(l); }).length;
     if (p.staff) out.push(T('They are or were on the staff. Employment records must be kept for some years after someone leaves: check with whoever does the church’s books before you delete.'));
     if (n) out.push(TN('{n} library item is still out in their name. Ask for it back first: deleting takes their name and number off the loan.', '{n} library items are still out in their name. Ask for them back first: deleting takes their name and number off the loans.', n));
-    return out.map(function (t) { return '<p class="small pv-first" style="flex-basis:100%;margin:0;color:var(--warn)">' + esc(t) + '</p>'; }).join('');
+    return manyMessages(p) + out.map(function (t) { return '<p class="small pv-first" style="flex-basis:100%;margin:0;color:var(--warn)">' + esc(t) + '</p>'; }).join('');
   }
   /** The jobs in Settings they still hold, as recorded there (an id in a list): someone new must be chosen. */
   function jobsOf(id) {
@@ -380,6 +443,20 @@
     H.modal(H.dialogHead(T('Still to do by hand'), left.length ? T('Not everything could be deleted. What is left comes first:') : T('Their information has been deleted from Church & Trellis. These it can’t do for you:')) + '<div class="dlg-body"><ul id="pv-hand" data-id="' + esc(p.id) + '">' +
       list.map(function (t) { return '<li style="margin:0 0 10px;overflow-wrap:anywhere">' + esc(t) + '</li>'; }).join('') + '</ul>' + (care ? '<p class="hint">' + esc(care) + '</p>' : '') + '</div>' +
       '<div class="dlg-foot">' + (done.left.length ? '<button class="btn" data-act="privacy:erase" data-id="' + esc(p.id) + '">' + T('Run the deletion again') + '</button>' : '') + '<button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Still to do by hand'));
+  }
+
+  /** After a deletion: the window, now and again when the database has answered. always: also when nothing is left (Privacy, where someone asked). */
+  function tellLeft(p, done, always) {
+    var all = function () { return !done.left.length && ['board', 'events', 'studies', 'elvanto'].every(function (k) { return done[k] !== false; }); }, care = window.PrivacyCareNote();
+    H.toast((!all() ? T('Not everything could be deleted') : always ? T('Their personal information has been deleted') : T('Deleted forever')) + (care ? '.' + care : ''));
+    if (always || !all()) byHand(p, done);
+    // The database answers later: what it refused is named too, while the window is still open
+    done.ended.then(function (more) {
+      var open = document.getElementById('pv-hand'), free = !document.getElementById('modal').firstChild;
+      if (!more.length) return;
+      if ((open && open.dataset.id === p.id) || (!always && free)) byHand(p, done);
+      else H.toast(T('Something stopped before it was finished, so they may still be named in: {list}. Run the deletion again.', { list: more.map(function (x) { return T(x); }).join(', ') }), true);   // the window was closed meanwhile
+    });
   }
 
   H.register({
@@ -446,15 +523,8 @@
         if (!S.isAdmin()) { H.toast(adminDeletes(), true); return; }   // whatever brought them here
         if (!H.confirmBtn(el, T('Click again: delete permanently'))) return;
         var p = S.get('people', el.dataset.id); if (!p) return;
-        p = copy(p); var done = erase(p, true), care = window.PrivacyCareNote(); if (!done) return;
-        var all = !done.left.length && ['board', 'events', 'studies', 'elvanto'].every(function (k) { return done[k] !== false; });
-        H.render(); H.toast((all ? T('Their personal information has been deleted') : T('Not everything could be deleted')) + (care ? '.' + care : '')); byHand(p, done);
-        // The database answers later: what it refused is named too, while the window is still open
-        S.whenSaved(15000).then(function () { return new Promise(function (r) { setTimeout(r, S.isLive() ? 300 : 0); }); }).then(function () { return done.later; }).then(function (later) {
-          var more = (S.isLive() ? stillIn(p.id, done) : []).concat(later).filter(function (x) { return !has(done.left, x); }), open = document.getElementById('pv-hand');
-          if (more.length && open && open.dataset.id === p.id) { done.left = done.left.concat(more); byHand(p, done); }
-          else if (later.length) H.toast(T('Something stopped before it was finished, so they may still be named in: {list}. Run the deletion again.', { list: later.map(function (x) { return T(x); }).join(', ') }), true);   // the window was closed meanwhile
-        });
+        p = copy(p); var done = erase(p, true); if (!done) return;
+        H.render(); tellLeft(p, done, true);
       },
       newbreach: function () {
         H.modal(H.dialogHead(T('Record an incident'), T('What happened to whose information.')) + '<div class="dlg-body"><label class="field req">' + T('Date') + '<input type="date" id="br-d" value="' + H.today() + '"></label><label class="field req">' + T('What happened') + '<textarea id="br-w" rows="3" placeholder="' + esc(T('e.g. A printed roster with phone numbers was left at the coffee shop')) + '"></textarea></label>' +

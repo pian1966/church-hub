@@ -277,6 +277,19 @@ For: Administrators, Pastors
 Open them → **Edit details** → **Mark as left** (at the top; tap again to confirm). They're hidden from lists, and their history is
 kept. For a test person or someone added by mistake, use **Move to Bin** instead – they can be restored for 30 days.
 
+## How do I restore someone from the Bin, or delete them for good?
+For: Administrators, Pastors
+Also asked: Delete forever. Empty the Bin. Who can delete someone for good? I moved the wrong person to the Bin.
+
+Open **People → Bin**. The button is there when somebody is in the Bin. Tap **Restore** to bring them back.
+
+Only an Administrator can delete someone for good: tap **Delete forever** twice. It can't be undone. After 30 days the Bin does this by itself,
+when an Administrator opens Church & Trellis. A Pastor who may use the Bin can restore people, but has no **Delete forever** button.
+- If they served on a roster or took leave, an anonymous record stays. Otherwise the record goes too.
+- Messages they sent stay, as from **Deleted person**. An instruction that they must not collect someone else's child stays, with their name.
+- If something could not be deleted, a window says what is left: see
+  [privacy.md](privacy.md), "How do I delete someone's information, and what stays?".
+
 ## Where are pastoral notes?
 For: Pastors
 

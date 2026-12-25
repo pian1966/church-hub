@@ -759,13 +759,21 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **Online only:** without a connection the button is off and says why. In "View as" nothing is sent.
 
 ## A request to be deleted: what goes and what stays (`js/mod-privacy.js` `erase`; `tests/app/privacy.js`)
-- **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin for someone who served or took
-  leave. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
-  as done, and reads that an Administrator deletes. The Bin: who may empty it. It can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
+- **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin
+  (**Delete forever**, and the Bin emptying itself after 30 days). **Only an Administrator** may start it, on every road (the owner, 24 and 25 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
+  as done, and reads that an Administrator deletes. A Pastor who may use the Bin moves people to it and restores
+  them, and reads the same. It can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
   device) and no earlier version of their own record is kept.
 - **Run again:** should a part of it stop, the other parts still run, the window afterwards names what was left, and **Run the deletion again** is offered there and on the
   request while it is open. It finds everything by the person's record number, so it takes nothing of anyone else. A household that could not be deleted stays on their
   record until then.
+- **From the Bin:** the same deletion. For someone who never served or took leave their record itself goes too, as the very last step: the database takes the name off their
+  messages only while that record says it was deleted. When something is left, the window opens as on the Privacy page; the Bin emptying itself shows nothing and tries again
+  at an Administrator's next sign-in.
+- **Not finished:** until everything is done, the "Deleted person" record carries a mark (`erasure`: that something stopped or waits for somebody else, and whether it came
+  from the Bin; nothing about the person). Privacy → Retention lists those records with **Run the deletion again**, also when there was no request. The mark goes when all is done.
+- **Many messages:** when messages sent times people they went to is above 10,000, a line before the deletion says that many phones will download them again, so that it is
+  best done in the evening. Counted on the Administrator's own device.
 - **Basis:** a person may ask for their information to be deleted (POPIA s24; other countries' laws alike). What stays, stays because another law needs it,
   because it is about someone else, or without the name. **This table is made from a test** that puts one made-up person into every list the app
   keeps, deletes them, and looks for their record number, name, email, number and address: a change to one changes the other. *Without the name* means that only

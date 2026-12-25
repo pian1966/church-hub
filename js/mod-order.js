@@ -4,7 +4,8 @@
  * Off until an Administrator switches it on (Settings → Apps; js/access.js PARTS 'order').
  * Routes: #/order (the coming services), #/order/<service> (one service), #/order/setup (the Bible translation, the service planners).
  * The rules: js/order.js (pure); the look and the two printed sheets: css/order.css.
- * The order is kept on the service's own record and saved with Store.put('services', …), one write for a whole editing session.
+ * The order is kept on the service's own record. Save writes only the plan's own boxes (Store.planSave), one write for a whole editing session;
+ * sending it and "our usual plan" go through Store.put('services', …).
  * Notes, items for the team only and drafts are hidden by these screens, not by the database (everyone signed in reads services).
  *
  * Two doors for later parts, used only when they are there:
@@ -23,7 +24,7 @@
   var BIBLES = [['NIV', 'New International Version'], ['ESV', 'English Standard Version'], ['NLT', 'New Living Translation'], ['NKJV', 'New King James Version'],
     ['GNT', 'Good News Translation'], ['CEV', 'Contemporary English Version'], ['KJV', 'King James Version']];
 
-  var draft = null;     // what a planner is working on: { id, userId, base, items, fresh, from, dirty }
+  var draft = null;     // what a planner is working on: { id, userId, base, items, fresh, from, dirty, saving (on its way), failed (it was not saved) }
   var editing = null;   // the item open in the dialog: { id, song }
   var showAll = false;
 
@@ -86,8 +87,8 @@
   /** My own scheduled position for this reading, once I said yes to it: only then may I tick it (js/order.js mayTick says where the button is). */
   function myReading(x, s) {
     if (s.date < H.today()) return null;
-    var ids = myIds(), d = { me: H.user().id, positions: S.list('positions'), teams: S.list('teams'), publish: H.can('rosters.publish'), leads: function (id) { return H.can('rosters.lead', id); } };
-    return S.find('assignments', function (a) { return ids.indexOf(a.personId) >= 0 && O.mayTick(a, x, s, d); })[0] || null;
+    var ids = myIds();
+    return S.find('assignments', function (a) { return ids.indexOf(a.personId) >= 0 && O.mayTick(a, x, s); })[0] || null;
   }
   /** The reader's button; for the planners, who has practised it. */
   function tickHtml(x, s, can) {
@@ -172,7 +173,7 @@
     var mine = {}; myItems(s, items).forEach(function (x) { mine[x.id] = 1; });
     var off = R.isCancelled(s), upcoming = s.date >= H.today();
 
-    var main = !can ? '' : d.dirty || d.fresh ? '<button class="btn primary" data-act="order:save">' + T('Save') + '</button>' :
+    var main = !can ? '' : d.dirty || d.fresh ? '<button class="btn primary" data-act="order:save"' + (d.saving ? ' disabled>' + T('Saving…') : '>' + T('Save')) + '</button>' :
       st === 'draft' && !off && upcoming && sender() ? '<button class="btn primary" data-act="order:send">' + T('Send to the people serving') + '</button>' : '';
     var more = [];
     if (items.length) more.push('<button class="btn ghost" data-act="order:print" data-id="' + esc(s.id) + '">' + T('Print for the congregation') + '</button>');
@@ -180,7 +181,7 @@
     if (sender() && V.slotOf(s) && !s.special && st !== 'none' && !d.dirty) more.push('<button class="btn ghost" data-act="order:usual" data-id="' + esc(s.id) + '">' + (s.pattern ? T('Stop using as our usual plan') : T('Use as our usual plan')) + '</button>');
     if (can) more.push('<button class="btn ghost" data-act="order:startfrom">' + T('Start from…') + '</button>');
     var stand = window.Stand && items.length && !(can && d.dirty) && (st === 'ready' || can) ? '<a class="btn" href="#/order/stand/' + esc(s.id) + '">' + T('Music stand') + '</a>' : '';
-    var btns = main + (can && d.dirty ? '<button class="btn ghost" data-act="order:discard">' + T('Discard changes') + '</button>' : '') + stand + (more.length ? H.menu(T('More'), more, 'keep') : '');
+    var btns = main + (can && d.dirty && !d.saving ? '<button class="btn ghost" data-act="order:discard">' + T('Discard changes') + '</button>' : '') + stand + (more.length ? H.menu(T('More'), more, 'keep') : '');
 
     var status = '';
     if (can) {
@@ -193,6 +194,7 @@
       '<div class="page-head"><div><h1>' + esc(longDate(s.date)) + '</h1><p class="lead">' + esc(s.time + ' · ' + s.name) + '</p></div>' +
       (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>' +
       (off ? '<p class="note bad">' + T('Cancelled') + (s.cancelReason ? ': ' + esc(s.cancelReason) : '') + '</p>' : '') +
+      (d && d.failed ? '<p class="note bad od-failed" role="alert">' + T('This plan was not saved.') + ' ' + T('Your changes are still here: try again.') + '</p>' : '') +
       (status ? '<p class="od-status">' + chip(s) + ' <span>' + esc(status) + '</span></p>' : '') +
       (all && st === 'ready' ? logHtml(s) : '') +
       '<section class="panel od-list">' + (items.length ? '<ol class="od-items">' + items.map(function (x, i) { return row(x, s, items, at[x.id] || '', !!mine[x.id], can, i); }).join('') + '</ol>' :
@@ -206,20 +208,28 @@
   var cancelBtn = function () { return '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button>'; };
   function when(s) { return longDate(s.date) + ' · ' + s.time + ' · ' + s.name; }
 
-  /** Onto the service as the Store holds it now, so a date or a cancellation changed meanwhile is never undone. */
+  /** Only the plan's own boxes are written, so a date, a time or a cancellation changed meanwhile stays, whether this phone has heard of it or not.
+   *  The work stays on the page until the database has it: refused, or no answer yet, nothing of it is lost. */
   function write(tell) {
-    var cur = draft && service(draft.id); if (!cur || !planner()) return;
-    var items = O.clean(draft.items), x = copy(cur, { order: items });
-    if (!items.length && O.state(cur) === 'ready' && !sender()) return;   // save() said why
-    if (O.state(cur) === 'ready' && tell) x.orderLog = O.logAfter(cur.orderLog, O.diff(cur.order, items), H.user().id, Date.now());
-    if (!items.length && sender()) { delete x.orderOk; delete x.orderLog; }   // emptied: not sent any more, so what is added later is a draft
-    S.put('services', x, 'Saved the service plan for ' + cur.name + ' on ' + cur.date);
-    H.closeModal();
-    if (JSON.stringify(O.clean(service(cur.id).order)) !== JSON.stringify(items)) return;   // not saved (no connection…): the work stays
-    draft = null; H.render(); H.toast(T('Saved'));
+    var mine = draft, cur = mine && service(mine.id); if (!cur || !planner() || mine.saving) return;
+    var items = O.clean(mine.items), sent = O.state(cur) === 'ready', boxes = { order: items };
+    if (!items.length && sent && !sender()) return;   // save() said why
+    if (sent && tell) boxes.orderLog = O.logAfter(cur.orderLog, O.diff(cur.order, items), H.user().id, Date.now());
+    if (!items.length && sender()) boxes.orderOk = boxes.orderLog = null;   // emptied: not sent any more, so what is added later is a draft
+    mine.saving = true; mine.failed = false;
+    H.closeModal(); H.render();
+    S.planSave(cur.id, boxes, 'Saved the service plan for ' + cur.name + ' on ' + cur.date).then(function (ok) {
+      mine.saving = false; mine.failed = !ok;
+      if (ok && draft === mine) {
+        mine.base = JSON.stringify(items); mine.fresh = false; mine.dirty = JSON.stringify(mine.items) !== mine.base;   // changed again while it was on its way: that is still to save
+        if (!mine.dirty) draft = null;
+      }
+      if (/^#\/order(\/|$)/.test(location.hash)) H.render();
+      if (ok) H.toast(T('Saved')); else if (draft !== mine) H.toast(T('This plan was not saved.'), true);   // they left the page without it
+    });
   }
   function save() {
-    var cur = draft && service(draft.id); if (!cur) return;
+    var cur = draft && service(draft.id); if (!cur || draft.saving) return;
     if (JSON.stringify(O.clean(cur.order)) !== draft.base) {
       dialog(T('Someone else changed this plan'), '<p>' + T('It changed while you were working on it. Which should be kept?') + '</p>',
         '<button class="btn" data-act="order:theirs">' + T('Show theirs') + '</button><button class="btn primary" data-act="order:minewins">' + T('Save mine') + '</button>');

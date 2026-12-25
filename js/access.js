@@ -317,7 +317,8 @@ var Access = (function () {
     { id: 'order', name: TX('Service plan'), desc: TX('Plan each service, send it to the people serving, and print it'), optIn: true,
       perms: {
         'order.view': { kinds: EVERYONE },
-        'order.plan': { kinds: [], job: 'planners' }
+        'order.plan': { kinds: [], job: 'planners' },
+        'order.songs': { kinds: ['admin', 'pastor', 'rosters'], job: 'planners' }   // add, change and take out songs (firestore.rules songs)
       },
       settings: ['bible', 'bibleAt', 'keepers.order'] },
     { id: 'reading', name: TX('Bible reading'), desc: TX('A daily Bible reading plan: where to read, a tick for each reading, and how the year is going'), optIn: true,

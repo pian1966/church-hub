@@ -33,8 +33,7 @@ Open **Service plan** and tap the service. Beside your own reading, tap **I’ve
 who plan the service then see a ✓ beside the reading. If the passage changes, the tick goes, so you can look at the new one and tick again.
 
 The button is there once the plan was sent and you have said yes to your scheduled position. Only a reader who comes from the roster can
-tick; someone named in the plan by hand can't. In a department whose own leaders make its roster, and for a
-department's leader on their own reading, the button isn't there yet.
+tick; someone named in the plan by hand can't.
 
 Two days before the service, if you have the button and haven't tapped it, a note in **Messages** asks whether you have practised.
 It goes when you tap **I’ve practised it**. There is no such note while the church's reminders are switched off.

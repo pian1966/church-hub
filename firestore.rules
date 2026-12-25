@@ -716,7 +716,7 @@ service cloud.firestore {
       function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
       // updatedBy: who last set who serves on this turn. A leader's change always says which leader; a volunteer's answer leaves it
       function okLeaderTurn(d) {
-        return keysOnly(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'createdAt', 'updatedAt', '_at'])
+        return keysOnly(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'practised', 'createdAt', 'updatedAt', '_at'])
           && d.get('updatedBy', '') != '' && d.updatedBy in myIds() && d.get('askedAt', 0) is int
           && d.personId is string && d.personId != '' && d.status in ['pending', 'accepted', 'declined']
           && okStr(d, 'reason', 300) && okStr(d, 'lineupId', 40);
@@ -1930,6 +1930,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------- Service plan: the songs on a few pages (js/songs.js, about 40 to a page: { v, s: { song id: song }, _at }) ----------
+    // Read by everyone signed in (the screens show them to the planners and the people who serve in music) and by the slides robot. Kept by
+    // Administrators, Pastors, Roster coordinators and the service planners (js/access.js order.songs). A page is never deleted.
+    match /songs/{page} {
+      allow read: if anyone() || robot();
+      allow create, update: if (isRole(['admin', 'pastor', 'rosters']) || anyone() && meIn(churchSettings().get('keepers', {}).get('order', [])))
+        && page.matches('^p[0-9]{4}$') && onlyKeys(['v', 's', '_at']) && nd().s is map && nd().s.size() <= 60 && nd()._at == request.time;
+    }
+
     // ---------- the Library: reviews (stars with a comment) and the scores (docs/architecture/handover/library-ratings-design.md) ----------
     // A review: bookReviews/{personId}~{bookId}, one per person per item, posted under the writer's own full name by an adult on the
     // active list. Everyone signed in reads the ones that are not hidden (attendees only where the church lets them see names); the
@@ -2023,7 +2032,7 @@ service cloud.firestore {
         let bid = nd().last.split('~')[1];
         let x = nd().b[bid];
         return nd().b.diff(resource == null ? {} : resource.data.b).affectedKeys().hasOnly([bid])
-          && x.size() == 2 && x.s is int && x.c is int;
+          && x.size() == 2 && x.s is int && x.c is int && nd().last.size() <= 100;
       }
       allow read: if anyone();
       allow delete: if false;

@@ -126,6 +126,8 @@ function places(data) {
     careMonth: [{ id: ym, by: { [id]: 1 } }],
     careStats: 'numbers only', visitPlaces: 'hospitals and homes',
     careTally: [{ id: 'last', v: 'vz1', h: { [id]: day(-3) } }],
+    // The song library (js/songs.js): the key each singer sings a song in, on a page of songs
+    songs: [{ id: 'p0001', v: 1, s: { sgz1: { t: 'Made-up song', key: 'D', keys: { [id]: 'A', p14: 'G' } }, sgz2: { t: 'Another made-up song', keys: { [id]: 'C' } } } }],
     // Email to a group: one they sent themselves, and one that still waits, with them on its list and on the list of who may be emailed
     mailOut: [{ id: 'moz1', kind: 'group', subject: 'Made up', text: 'Made up', lang: 'en', group: { kind: 'serving', id: '', name: 'Everyone who serves' }, by: id, byName: known, n: 1, of: 1, file: null, status: 'done', why: '', sent: 0, fail: [id], days: {}, cur: '', createdAt: new Date(Date.now() - 864e5).toISOString() },
       { id: 'moz2', kind: 'group', subject: 'Made up', text: 'Made up', lang: 'en', group: { kind: 'everyone', id: '', name: 'Everyone' }, by: 'p01', byName: 'Linda Pillay', n: 2, of: 2, file: null, status: 'waiting', why: '', sent: 0, fail: [], days: {}, cur: '', createdAt: new Date(Date.now() - 864e5).toISOString() }],

@@ -771,6 +771,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
 | Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" and the Council's list of certificates still to give too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders (also since when they led) | They are taken out, with their name; the group goes on | The group belongs to the others |
 | A household nobody else is or was in | Deleted | It carries their surname |
 | Rosters: places from today on; what they were to lead in a coming service's plan | Deleted; the plan's item stays, with nobody named. "I've practised it" goes from past places too | |
+| Songs: the key they sing a song in | Taken off every song | It is about nobody else |
 | Rosters: past places and service plans, who served together, who could have taken a place | Past places stay without the name; they come off every list of who could take someone's place, or be asked next | Other people's rosters and the church's figures |
 | Leave and leave adjustments; leave already sent to Elvanto | Stay without the name, with the dates, the kind and the reason as recorded | Employment records |
 | Library loans | Stay without the name and number | The item's history, and what is still out |
@@ -947,6 +948,11 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   a service. So nothing private belongs in a note; the box says so where it is typed, and so does Help.
 - **The notes in Messages** about a plan (that it is ready, what changed, "Have you practised …?") are worked out on the phone of the person who serves, from the
   roster and the service it already holds (`Notes.order`). Nothing is written, and nobody else hears that a reader was asked. They never repeat a note on an item.
+- **The key a singer sings a song in** (`songs/{page}`, a song's `keys`: a record number and a key such as "A"; `js/songs.js`). The only personal information in the song
+  library. Purpose: the right key is offered when that person leads the song. Written by Administrators, Pastors, Roster coordinators and the service planners. The
+  database lets everyone signed in read the songs; the screens (still to come) show them only to the planners and the people who serve in music. Kept until someone takes it off
+  or the person is deleted (then it goes from every song: `Store.songKeysWithout`). No earlier versions are kept. A device that opened the songs keeps them in its own copy of the
+  database for use without a connection, and that copy goes at sign-out; on a shared or public computer nothing is kept.
 
 ## Group email (Dec 2026; `js/mailout.js`, `js/store.js` "email to a group", `robot/mail-out.js`, `firestore.rules` mailOut, mailRoll and consents)
 Email from the church to a group of its people. (The records, rules and pages are in place; nothing is sent until email is switched on in the app.)

@@ -6092,6 +6092,11 @@ I18n.add('st', {
     "{n} people were taken off after saying yes.": "Batho ba {n} ba ntshitswe ka mora ho dumela.",   // needs a fluent speaker
     "They will not hear about it.": "Ba ke ke ba utlwa ka hona.",   // needs a fluent speaker
     "Send updates instead": "Ho e-na le hoo, romela lintlafatso",   // needs a fluent speaker
+    "{n} person could not be told. They stay on the list, so you can try again.": "Motho a {n} ha a ka a tsebiswa. O dula lenaneng, kahoo o ka leka hape.",   // needs a fluent speaker
+    "{n} people could not be told. They stay on the list, so you can try again.": "Batho ba {n} ha ba ka ba tsebiswa. Ba dula lenaneng, kahoo o ka leka hape.",   // needs a fluent speaker
+    "Nobody has been told yet": "Ha ho motho ya seng a tsebisitswe",   // needs a fluent speaker
+    "You’re offline, so nobody has been told yet. Your changes stay on the list until you’re back online.": "Ha o inthaneteng, kahoo ha ho motho ya seng a tsebisitswe. Diphetoho tsa hao di dula lenaneng ho fihlela o kgutlela inthaneteng.",   // needs a fluent speaker
+    "Sending…": "E a romelwa…",   // needs a fluent speaker
     "Allow leaders to edit after publishing": "Lumella baetapele ho fetola ka mora ho phatlalatsa",
     "Leaders can still change their own department’s roster once a month is published. You choose when people are told, with Send updates.": "Baetapele ba ntse ba ka fetola lenane la lefapha la bona ha khoeli e se e phatlalalitsoe. Uena u khetha hore batho ba tsebisoa neng, ka Romela lintlafatso.",
     "Prepare existing rosters": "Lokisa mananeng a seng a ntse a le teng",

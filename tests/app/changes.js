@@ -967,6 +967,13 @@ module.exports = async function (ctx) {
     await opened(d, { late: '^consents$' }); await wait(d);
     { const a = await d.s.docsNow(); await answer(d); await wait(d); const b = await d.s.docsNow();
       check((a['people/pserve'] || {}).firstName === 'Deleted' && !!a['names/pserve'] && !b['names/pserve'], 'the Bin is emptied while the consents have not answered: the names that follow from it wait for them, and are then put right'); }
+    // … also when the check of this opening has already run: it looks once more, for what the Bin left
+    await d.leave(); await again(d); await elsewhere(d); await d.elsewhere((db, copy) => { [db, copy].forEach(b => { delete b['names/pserve']; b['settings/church'].seeCare = ['member']; }); });
+    await opened(d, { part: '^leaveRequests$' }); await d.page.waitForTimeout(1000); await d.s.settle();
+    await d.now(db => { db['names/pserve'] = { firstName: 'pserve', lastName: 'Bin', preferredName: '', _at: { seconds: Date.now() / 1000 } }; });
+    await d.page.evaluate(() => { window.__fake.fromCache = /^consents$/; window.__fake.redeliver(); window.__answer(); }); await wait(d);
+    { const a = await d.s.docsNow(); await d.page.evaluate(() => window.__fake.confirm()); await d.page.waitForTimeout(2000); await d.s.settle(); const b = await d.s.docsNow();
+      check((a['people/pserve'] || {}).firstName === 'Deleted' && !!a['names/pserve'] && !b['names/pserve'], '… also when this opening’s check of the directory had already run'); }
     await finish(d.s);
   }
 

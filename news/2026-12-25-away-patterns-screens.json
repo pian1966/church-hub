@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-25",
+  "who": [
+    "everyone"
+  ],
+  "app": "me",
+  "btn": [
+    "Add days away",
+    "More options"
+  ],
+  "text": {
+    "en": "Away every month or every year, or only from one service? Tap <b>Add days away</b>, then <b>More options</b>.",
+    "af": "Elke maand of elke jaar weg, of net van een diens af? Tik <b>Voeg dae weg by</b> en dan <b>Meer keuses</b>.",
+    "zu": "Ungekho njalo ngenyanga noma ngonyaka, noma enkonzweni eyodwa kuphela? Thepha <b>Engeza izinsuku ongekho</b>, bese uthi <b>Okunye ongakukhetha</b>.",
+    "xh": "Ungekho rhoqo ngenyanga okanye ngonyaka, okanye kwinkonzo enye kuphela? Cofa <b>Yongeza iintsuku ongekho</b>, uze ucofe <b>Ezinye izinto onokuzikhetha</b>.",
+    "st": "Na ha o yo kgwedi le kgwedi kapa selemo le selemo, kapa tshebeletsong e le nngwe feela? Tobetsa <b>Kenya matsatsi a ho ba siyo</b>, ebe o tobetsa <b>Dikgetho tse ding</b>."
+  }
+}

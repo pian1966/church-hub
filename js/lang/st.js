@@ -6350,6 +6350,14 @@ I18n.add('st', {
     "the 4th {day} of every month": "{day} ya bone ya kgwedi ka nngwe",   // needs a fluent speaker
     "the 5th {day} of every month that has one": "{day} ya bohlano ya kgwedi ka nngwe e nang le yona",   // needs a fluent speaker
     "the last {day} of every month": "{day} ya ho qetela ya kgwedi ka nngwe",   // needs a fluent speaker
+    "Just once": "Hang feela",   // needs a fluent speaker
+    "Only one service": "Tshebeletso e le nngwe feela",   // needs a fluent speaker
+    "The whole day": "Letsatsi lohle",   // needs a fluent speaker
+    "Which day": "Letsatsi lefe",   // needs a fluent speaker
+    "Tap which one: 1st to last.": "Tobetsa hore ke lefe: la pele ho isa ho la ho qetela.",   // needs a fluent speaker
+    "A time away that comes every year must be shorter than a year.": "Nako ya ho ba siyo e tlang selemo le selemo e tlameha ho ba kgutshwanyane ho selemo.",   // needs a fluent speaker
+    "Saved: {what}": "E bolokilwe: {what}",   // needs a fluent speaker
+    "Still right? {what}": "E ntse e nepahetse? {what}",   // needs a fluent speaker
     "Someone for a department": "Motho bakeng sa lefapha",
     "They have already been welcomed": "Ba se ba amohetswe",
     "{n} scheduled positions prepared": "Dibaka tse {n} di lokisitsoe",

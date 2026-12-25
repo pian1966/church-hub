@@ -230,6 +230,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="rosters:saveaway"]'); await s.settle();
   docs = await s.docsNow(); const myAway = Object.keys(docs).filter(k => k.startsWith('blockouts/') && docs[k].personId === 'p14');
   check(myAway.length === 3 && myAway.some(k => docs[k].from === '2027-07-01' && docs[k].to === '2027-07-14'), 'can add several away dates at once (2 service days + a holiday)');
+  check(myAway.every(k => Object.keys(docs[k]).every(f => !['slot', 'every', 'nth', 'weekday', 'until'].includes(f))), '…and ordinary days away are saved as before, with none of the boxes of a repeat');
   await s.go('me/serve'); await s.page.click('[data-act="rosters:reply"][data-s="accepted"]'); await s.settle();
   docs = await s.docsNow(); check(docs['assignments/kTim'].status === 'accepted', 'can accept a serving turn');
   // Any volunteer prints or downloads the whole roster (names only), not just their own turns

@@ -65,7 +65,7 @@
     var html = '<div class="me-who">' + H.avatar(p, 56) + '<div><h1>' + esc(H.name(p)) + '</h1>' + (chips ? '<div class="row me-chips">' + chips + '</div>' : '') +
       '<p class="lead">' + T('Keep your details up to date, so the church can reach you.') + '</p></div></div>' + tabs('') +
       (window.CelebrateUI ? CelebrateUI.card(p) : '');
-    var top = (window.LifeUI ? LifeUI.answers() : '') + (H.isOn('rosters') ? serveTop() + soon() : ''), answering = H.isOn('rosters') && pending().length;   // an answer to asking to join a Midweek Group comes first
+    var top = (window.LifeUI ? LifeUI.answers() : '') + (H.isOn('rosters') ? serveTop() + stillRight() + soon() : ''), answering = H.isOn('rosters') && pending().length;   // an answer to asking to join a Midweek Group comes first
     html += top + '<div class="grid2">';
     // Contact details: the person can change these themselves (security rules allow name, email and mobile)
     html += '<section class="panel"><h2>' + T('Contact details') + '</h2><dl class="kv">' +
@@ -210,6 +210,22 @@
     var RH = window.RosterHelpers, swaps = asksMe();
     return answerCard() + (swaps.length && RH ? '<div class="list" style="margin-bottom:14px">' + swaps.map(RH.swapCard).join('') + '</div>' : '') +
       declinedCard() + (RH ? RH.myAsks().slice(0, 1).map(RH.askCard).join('') : '');
+  }
+  /* ---------- "Still right?" once a year for days away that repeat ----------
+   * A year after it was saved, or after this person last said Yes on this device (Store.pref: nothing new is kept in the database). One at a time. */
+  function stillKey(b) { return 'awayStill_' + b.id; }
+  function stillDue(b, today) {
+    var since = [String(b.updatedAt || b.createdAt || b.from).slice(0, 10), S.pref(stillKey(b))].sort()[1];
+    return today >= (+since.slice(0, 4) + 1) + since.slice(4);
+  }
+  function stillRight() {
+    var u = me(), today = H.today();
+    var b = S.find('blockouts', function (x) { return x.personId === u.id && RosterCore.awayRepeats(x) && RosterCore.awayNext(x, today) && stillDue(x, today); })[0];
+    if (!b) return '';
+    var what = RosterCore.awayText(b, { slotName: slotName, fmt: fmtDay });
+    return '<div class="note info aw-still"><p class="grow">' + esc(T('Still right? {what}', { what: what })) + '</p><span class="btns">' +
+      '<button class="btn small ok" data-act="me:stillyes" data-id="' + esc(b.id) + '">' + T('Yes') + '</button>' +
+      '<button class="btn small" data-act="me:stillremove" data-id="' + esc(b.id) + '">' + T('Remove') + '</button></span></div>';
   }
   /** Under Coming up on Me: all of my serving, days away, and somewhere new to help – each one tap away. */
   function soonLinks() {
@@ -646,6 +662,8 @@
         H.render(); H.toast(T('Thank you!'));
       },
       withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.closeModal(); H.render(); },
+      stillyes: function (el) { var b = S.get('blockouts', el.dataset.id); if (b) S.pref(stillKey(b), H.today()); H.render(); H.toast(T('Saved')); },
+      stillremove: function (el) { if (!H.confirmBtn(el, T('Click again to remove'))) return; S.remove('blockouts', el.dataset.id, 'Removed away dates'); H.render(); },
       remindemail: function (el) { remindSave({ email: el.dataset.v === 'on' }); },
       remindsms: function (el) { remindSave({ sms: el.dataset.v === 'on' }); }
     }

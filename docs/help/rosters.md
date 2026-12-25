@@ -158,6 +158,23 @@ One card names the roster and its stage, such as **January 2027 · Draft**, with
 
 A month with no record of its own that already has names on it says **Published**: volunteers can see it. When a department's leader marks the department ready, the roster team also gets a **To do** line on **Home**, **{department} is ready to check**.
 
+## Where do I see who is serving today?
+For: Roster coordinators, Administrators, Pastors, Children's ministry, department leaders
+Also asked: Serving today. Who is on today? Who said no today? Which places are empty today? Someone has not arrived. Phone a volunteer on Sunday.
+Go: rosters
+
+On the day of a service, **Home** shows a card such as *Serving today: 2 places need someone*. Tap it, or open **Rosters** and tap **Serving today**.
+
+The page shows each of today’s services, each department and position, and who is on. Beside each name is their answer: **Yes**, **Not answered** or **Said no**. Empty places, and places someone said no to, are in amber. It never says why. Only published rosters are shown, and a cancelled service is left out. Looking at the page tells nobody anything.
+
+**Find someone** opens the same window as on the roster, for that place. In a month that is already published, the person you add is told when you choose **Send updates** on the roster; until then the page says **Not told yet**.
+
+Administrators, Roster coordinators, Pastors and Children’s ministry also see **Call** and **WhatsApp** beside a name, where a cellphone number is recorded. They use your phone’s own apps.
+
+A **Department leader** sees their own department with the answers, and the other departments as names only. There are no phone buttons. **Find someone** shows for their own department only while they may change that month’s roster.
+
+**Hide for today** takes the card off **Home** until tomorrow.
+
 ## What do Draft, Ready and Published mean?
 For: Everyone
 Also asked: Draft roster. Is the roster published? Why can't I see next month? When do volunteers hear? Roster stages.

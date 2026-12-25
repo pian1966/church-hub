@@ -11,6 +11,8 @@
     "volunteer4": "p20"
   },
   "sourceOnly": {
+    "Not told yet": "shows only after someone is added to a published roster and not told yet, which the demo does not have",
+    "Not answered": "shows only while a request for today’s service waits for an answer, which the demo does not have on its Sunday",
     "Manage rosters, teams and services": "a tick on Settings → Access and roles, which only an Administrator sees",
     "Add the first position": "shows only in a department with no positions, which the demo does not have",
     "See all steps": "on the Getting started card, which shows only until the first roster is published; the demo's is already out",
@@ -771,6 +773,32 @@
     {"id": "co-quiet", "file": "co-quiet.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"css": ".chip.accepted"}}, {"click": {"text": "Take off the roster"}}, {"click": {"text": "Click again to remove"}, "wait": 1500}, {"wait": 6500}, {"click": {"text": "Don’t tell them", "exact": true}, "wait": 600}], "ring": {"text": "Send updates instead"}, "mustShow": ["get no message"]},
     {"id": "co-leader-early", "file": "co-leader-early.png", "who": "leader", "route": "rosters", "steps": [], "ring": {"text": "Start January 2027 early for Technical"}, "mustShow": ["Not open yet"], "leads": "tech"},
     {"id": "co-leader", "file": "co-leader.png", "who": "leader", "route": "rosters", "steps": [{"click": {"text": "Start January 2027 early for Technical"}, "wait": 1200}, {"wait": 6500}], "ring": {"text": "Mark my department ready"}, "mustShow": ["Draft"], "leads": "tech"},
+    {
+      "id": "co-today-home",
+      "file": "co-today-home.png",
+      "who": "coordinator",
+      "route": "home",
+      "ring": {
+        "text": "Hide for today"
+      },
+      "mustShow": [
+        "Serving today"
+      ]
+    },
+    {
+      "id": "co-today",
+      "file": "co-today.png",
+      "who": "coordinator",
+      "route": "rosters/today",
+      "ring": {
+        "text": "Find someone",
+        "exact": true
+      },
+      "mustShow": [
+        "Serving today",
+        "Morning service"
+      ]
+    },
     {"id": "co-dates", "file": "co-dates.png", "who": "coordinator", "route": "rosters/dates", "ring": {"text": "Add services"}},
     {"id": "co-why", "file": "co-why.png", "who": "coordinator", "route": "rosters", "steps": [{"click": {"text": "Fill the gaps for me"}, "wait": 800}, {"wait": 6500}], "ring": {"text": "Add a person to this position"}, "mustShow": ["Why some slots are still empty"]}
   ]

@@ -7865,6 +7865,27 @@ I18n.add('st', {
     "Choices": "Dikgetho",   // needs a fluent speaker
     "Songs in this service": "Dipina tshebeletsong ena",   // needs a fluent speaker
     "Song {n} of {m} · page {p} of {q}": "Pina {n} ho tse {m} · leqephe {p} ho a {q}",   // needs a fluent speaker
+    "Serving today": "Ba sebeletsang kajeno",   // needs a fluent speaker
+    "Needs someone": "Ho hlokahala motho",   // needs a fluent speaker
+    "Find someone": "Batla motho",   // needs a fluent speaker
+    "Find someone for {position}": "Batla motho bakeng sa {position}",   // needs a fluent speaker
+    "Not answered": "Ha a so arabe",   // needs a fluent speaker
+    "Not told yet": "Ha a so bolellwe",   // needs a fluent speaker
+    "Call": "Letsetsa",   // needs a fluent speaker
+    "Call {name}": "Letsetsa {name}",   // needs a fluent speaker
+    "Send {name} a WhatsApp": "Romella {name} WhatsApp",   // needs a fluent speaker
+    "Who is on, who said no and what is empty.": "Ke mang ya teng, ke mang ya itseng tjhe le se senang motho.",   // needs a fluent speaker
+    "Your department with its answers; other departments as names only.": "Lefapha la hao le dikarabo tsa lona; mafapha a mang ka mabitso feela.",   // needs a fluent speaker
+    "There’s no service today.": "Ha ho tshebeletso kajeno.",   // needs a fluent speaker
+    "The roster for this service hasn’t been published yet.": "Lenane la tshebeletso ena ha le so phatlalatswe.",   // needs a fluent speaker
+    "Nobody is on the roster for this service yet.": "Ha ho motho lenaneng la tshebeletso ena ha jwale.",   // needs a fluent speaker
+    "Someone you added hasn’t been told yet. Open the roster and use Send updates.": "Motho eo o mo eketsitseng ha a so bolellwe. Bula lenane o sebedise Romela lintlafatso.",   // needs a fluent speaker
+    "Serving today: {n} place needs someone": "Ba sebeletsang kajeno: sebaka se {n} se hloka motho",   // needs a fluent speaker
+    "Serving today: {n} places need someone": "Ba sebeletsang kajeno: dibaka tse {n} di hloka motho",   // needs a fluent speaker
+    "Serving today: every place is filled": "Ba sebeletsang kajeno: dibaka tsohle di na le batho",   // needs a fluent speaker
+    "Serving today: see who is serving": "Ba sebeletsang kajeno: bona hore ke mang ya sebeletsang",   // needs a fluent speaker
+    "Hide for today": "Pata bakeng sa kajeno",   // needs a fluent speaker
+    "Hidden until tomorrow.": "Ho patilwe ho fihlela hosane.",   // needs a fluent speaker
 },
 
 });

@@ -3956,6 +3956,7 @@
       }
     }, serviceActions, TeamsUI.actions, ConflictsUI.actions, TogetherUI.actions)
   });
+  if (window.TodayUI) TodayUI.join(MOD);   // Serving today (js/today-ui.js): its page, the link to it and its card on Home
   TeamsUI.setHelpers({ tell: tell, untell: untell, toldText: toldText, held: held, lateMode: lateMode });   // putting a team on a date tells people exactly as one person does
   ConflictsUI.setHelpers({ monthName: monthName });
   TogetherUI.setHelpers({ openGroup: function (id) { var g = S.get('groups', id); if (g) groupDialog(g, g.kind); } });   // from the church office's note in Messages

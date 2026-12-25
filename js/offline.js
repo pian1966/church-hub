@@ -109,15 +109,70 @@ var Offline = (function () {
   /* ---------- the list of waiting changes ---------- */
   // [{ path, before, mine, at, tries, error }] – one per record: a second change to a waiting record replaces `mine`, keeping the
   // first `before` (what the database had when the person first changed it offline).
+  // The list on the device is shared by every open tab of this sign-in: each change to it is one of the small operations below, made on
+  // the list as the device holds it at that moment (js/store.js outChange). Each returns a new list, or the very same one when there was
+  // nothing to do. While a tab sends an entry, the entry carries that tab's claim: `tab` (which) and `until` (when it runs out, in ms).
+  var CLAIM_MS = 60000;
+  function find(list, path) { return (list || []).filter(function (x) { return x.path === path; })[0] || null; }
+  function without(x, keys) { var o = Object.assign({}, x); keys.forEach(function (k) { delete o[k]; }); return o; }
+  function swap(list, was, x) { return list.map(function (o) { return o === was ? x : o; }); }
+  /** Do two entries hold the same change (whatever their claim, error or `before`)? */
+  function sameWait(a, b) {
+    return ['mine', 'slip', 'hadSlip', 'ops'].every(function (k) { return a[k] === b[k] || canon(a[k]) === canon(b[k]); });
+  }
   function add(list, path, before, mine, at) {
     var out = (list || []).slice(), i = -1;
     out.forEach(function (x, n) { if (x.path === path) i = n; });
     if (i >= 0) {
       var was = out[i];
-      if (was.before === null && mine === null) { out.splice(i, 1); return out; }   // made and thrown away offline: nothing to send
-      out[i] = { path: path, before: was.before, mine: copy(mine), at: was.at, tries: 0 };
+      // Made and thrown away offline: nothing to send – unless a tab is sending it just now: then it stays, so that it is deleted again (takeOut)
+      if (was.before === null && mine === null && !was.tab) { out.splice(i, 1); return out; }
+      out[i] = claimOf(was, { path: path, before: was.before, mine: copy(mine), at: was.at, tries: 0 });
     } else out.push({ path: path, before: copy(before === undefined ? null : before), mine: copy(mine), at: at || '', tries: 0 });
     return out;
+  }
+  /** x with the claim that `was` carries (the tab that is sending the older version still is). */
+  function claimOf(was, x) { if (was && was.tab) { x.tab = was.tab; x.until = was.until; } return x; }
+  /** A whole entry (a petty cash spend, a pastoral visit) in place of the one for the same record, at the end of the list. */
+  function replace(list, item) {
+    return (list || []).filter(function (x) { return x.path !== item.path; }).concat([claimOf(find(list, item.path), Object.assign({}, item))]);
+  }
+  /**
+   * Take an entry out. sent: the entry as it was sent (left out: whatever it holds, for "Throw away"). When the person changed the record
+   * again meanwhile, in any tab, the entry stays with the newer change, and what was just sent becomes its `before`: the person's own
+   * version, not the merged record, so that somebody else's boxes, which the person never saw, don't look like changes of theirs.
+   */
+  function takeOut(list, path, sent) {
+    var x = find(list, path); if (!x) return list;
+    if (!sent || sameWait(x, sent)) return list.filter(function (o) { return o !== x; });
+    var o = without(x, ['tab', 'until', 'error', 'reason', 'clash']);
+    if (!x.ops) o.before = copy(sent.mine === undefined ? null : sent.mine);
+    return swap(list, x, o);
+  }
+  /**
+   * Note something on an entry: { error, reason, clash, tries } (a pastoral visit: ops and alt too, for its next Care Group). sent: the
+   * entry this is about; when the person changed the record again meanwhile, it isn't about the newer change, which is left to be sent.
+   * Refused, and new and thrown away meanwhile: it never reached the database, so there is nothing left to do.
+   */
+  function mark(list, path, boxes, sent) {
+    var x = find(list, path); if (!x || (sent && !sameWait(x, sent))) return list;
+    if (boxes.error && x.before === null && x.mine === null) return list.filter(function (o) { return o !== x; });
+    return swap(list, x, Object.assign({}, x, copy(boxes)));
+  }
+  /** Is this entry claimed, now? (One that ends more than a minute from now was made before the device's clock was put back: run out.) */
+  function claimed(x, now) { return !!x && !!x.tab && x.until > now && x.until - now <= CLAIM_MS; }
+  function holds(x, tab, now) { return claimed(x, now) && x.tab === tab; }
+  function taken(x, tab, now) { return claimed(x, now) && x.tab !== tab; }
+  /** A tab claims an entry for a minute, or renews its claim → { list, ok }. ok false: not yours (another tab's claim is alive, or it is gone). */
+  function claim(list, path, tab, now) {
+    var x = find(list, path);
+    if (!x || taken(x, tab, now)) return { list: list, ok: false };
+    return { list: swap(list, x, Object.assign({}, x, { tab: tab, until: now + CLAIM_MS })), ok: true };
+  }
+  /** Let go of an entry – only by the tab whose claim it carries. */
+  function release(list, path, tab) {
+    var x = find(list, path);
+    return x && x.tab === tab ? swap(list, x, without(x, ['tab', 'until'])) : list;
   }
   /** How long the oldest change has waited, in days (for Home's reminder after 7). */
   function oldestDays(list, today) {
@@ -153,6 +208,7 @@ var Offline = (function () {
   }
 
   return { WAIT: WAIT, WHAT: WHAT, SKIP: SKIP, mayWait: mayWait, collectionOf: collectionOf, what: what,
-    same: same, changes: changes, merge: merge, resolve: resolve, add: add, oldestDays: oldestDays, cost: cost };
+    same: same, changes: changes, merge: merge, resolve: resolve, add: add, replace: replace, takeOut: takeOut, mark: mark, claim: claim, release: release,
+    find: find, sameWait: sameWait, holds: holds, taken: taken, CLAIM_MS: CLAIM_MS, oldestDays: oldestDays, cost: cost };
 })();
 if (typeof module !== 'undefined') module.exports = Offline;

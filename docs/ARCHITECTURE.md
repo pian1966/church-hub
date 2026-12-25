@@ -497,6 +497,17 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   (`Store.onClash`; closing it keeps theirs); a refusal stays on the list ("couldn't be sent", `Store.dropWaiting`). Signing out
   clears the list (the app warns). **Shared or public computer** (`Store.setSharedComputer`, the tick box at sign-in, remembered on
   the device): no `enablePersistence`, sign-in kept for the browser session only, no list – view-only offline, as before.
+- **Several tabs, one list** (step O1, 25 Dec 2026): every open tab of a sign-in shares the list, and the list on the device is the only true
+  one; a tab's `outbox` is a copy for the screens. Every change is one small operation from `js/offline.js` (`add`, `replace`, `takeOut`, `mark`,
+  `claim`, `release`) made through `outChange()` in `js/store.js`, which reads the list afresh, applies it and writes it back with nothing awaited
+  in between: never write the list, or set `outbox`, anywhere else. A tab hears of another's change by the browser's `storage` event
+  (`outHear`): new changes are laid over its screens, changes that have left are let go of. **Only one tab sends an entry**: the one whose claim
+  it carries (`tab`, `until`: a minute, renewed every 20 seconds while sending; checked again after 50 to 150 ms, as two tabs can claim at the same
+  moment). An entry another tab holds is skipped, and looked at again when the claim would have run out, so a closed tab holds nothing back for
+  much more than a minute. A record changed again while it is being sent stays on the list, starting from what was sent. A clash is asked in the
+  tab that holds the claim, which lets go when it has been hidden for a minute. An entry that comes back because another tab wrote an older list
+  a few milliseconds late is known by its claim and taken out again (`outGhost`). A device that is full: the change stays in that tab only,
+  while it is open (`outLoose`), and the person is told.
 - **View-only** otherwise: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every other save as it does
   for "View as", with one message every few seconds. Audit entries and "read" marks are still queued and sent later.
   `js/app.js` shows the notice (`.offline-bar`) and redraws when the connection changes.

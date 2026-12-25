@@ -75,6 +75,78 @@ list = Offline.add(list, 'messages/m1', { body: 'Hi' }, null, '2026-12-02 10:05'
 ok(list.length === 1, 'written and thrown away offline: nothing left to send');
 ok(Offline.oldestDays(list, '2026-12-09') === 8 && Offline.oldestDays([], '2026-12-09') === 0, 'how long the oldest has waited (Home reminds after 7 days)');
 
+console.log('One list for every open tab: each change is one operation on the list as the device holds it');
+{
+  const T = 1e12, MIN = Offline.CLAIM_MS, at = '2026-12-25 08:00', find = Offline.find, copy = x => JSON.parse(JSON.stringify(x));
+  // Two tabs: each operation is done on what the device holds then, whatever the tab itself remembers
+  const ops = [
+    l => Offline.add(l, 'blockouts/b1', null, { from: '2030-01-01' }, at),
+    l => Offline.add(l, 'messages/m1', null, { body: 'Hi' }, at),
+    l => Offline.replace(l, { path: 'pettyEntries/e1', petty: true, before: null, mine: { what: 'Milk' }, slip: '', at, tries: 0 }),
+    l => Offline.replace(l, { path: 'visits/v1', care: true, ops: [{ how: 'set', path: 'visits/v1', data: { pid: 'p1' } }], alt: [], at, tries: 0 }),
+  ];
+  const orders = a => a.length < 2 ? [a] : a.flatMap((x, i) => orders([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]));
+  ok(orders(ops).every(o => { let l = []; o.forEach(f => { l = copy(f(l)); }); return ['blockouts/b1', 'messages/m1', 'pettyEntries/e1', 'visits/v1'].every(p => find(l, p)) && l.length === 4; }),
+    'four changes made in different tabs, in any order: none is lost');
+  // …and none is lost while another tab claims, sends, marks and lets go of its own
+  const more = [
+    l => Offline.add(l, 'blockouts/b2', null, { from: '2031-01-01' }, at),
+    l => Offline.claim(l, 'messages/m1', 'A', T).list,
+    l => Offline.takeOut(l, 'messages/m1', { mine: { body: 'Hi' } }),
+    l => Offline.mark(l, 'blockouts/b1', { error: 'failed' }),
+    l => Offline.release(l, 'messages/m1', 'A'),
+  ], start = ops.reduce((l, f) => f(l), []);
+  ok(orders(more).every(o => { let l = copy(start); o.forEach(f => { l = copy(f(l)); }); return !!find(l, 'blockouts/b1').error && !!find(l, 'blockouts/b2') && !find(l, 'messages/m1') && l.length === 4; }),
+    'one tab adds while another claims, sends and marks, in any order: only what was sent leaves');
+
+  // Claims
+  let l = ops[1]([]), r = Offline.claim(l, 'messages/m1', 'A', T);
+  ok(r.ok && find(r.list, 'messages/m1').until === T + MIN && MIN === 60000 && !find(l, 'messages/m1').tab, 'a tab claims an entry for a minute');
+  l = r.list;
+  ok(!Offline.claim(l, 'messages/m1', 'B', T + 1000).ok && Offline.claim(l, 'messages/m1', 'B', T + 1000).list === l, 'another tab is told "not yours", and nothing changes');
+  ok(Offline.taken(find(l, 'messages/m1'), 'B', T + 1000) && Offline.holds(find(l, 'messages/m1'), 'A', T + 1000), 'taken for the one, held by the other');
+  r = Offline.claim(l, 'messages/m1', 'A', T + 20000);
+  ok(r.ok && find(r.list, 'messages/m1').until === T + 20000 + MIN, 'renewed while sending');
+  r = Offline.claim(l, 'messages/m1', 'B', T + MIN);
+  ok(r.ok && find(r.list, 'messages/m1').tab === 'B' && !Offline.holds(find(l, 'messages/m1'), 'A', T + MIN), 'run out (a tab that was closed): taken over');
+  ok(!Offline.claim(r.list, 'messages/m1', 'A', T + MIN + 1).ok, '…and the first tab, waking up, no longer has it');
+  ok(Offline.claim(l, 'messages/m1', 'B', T - 864e5).ok, 'the device’s clock was put back a day: the old claim doesn’t hold the change for a day');
+  ok(Offline.release(l, 'messages/m1', 'B') === l && !find(Offline.release(l, 'messages/m1', 'A'), 'messages/m1').tab, 'only the tab that has it lets go');
+  ok(!Offline.claim(l, 'messages/gone', 'A', T).ok, 'an entry that has left can’t be claimed');
+
+  // Taking out after sending
+  const was = { mobile: '1', lastName: 'Jacobs' };
+  l = Offline.claim(Offline.add([], 'people/p1', was, { ...was, mobile: '2' }, at), 'people/p1', 'A', T).list;
+  const sent = copy(l[0]);
+  ok(Offline.takeOut(l, 'people/p1', sent).length === 0, 'sent: it leaves the list');
+  let l2 = Offline.add(l, 'people/p1', null, { ...was, mobile: '3' }, at);
+  ok(l2[0].tab === 'A', 'changed again while it is being sent: the claim stays, so no other tab sends beside it');
+  l2 = Offline.takeOut(l2, 'people/p1', sent);
+  ok(l2.length === 1 && l2[0].mine.mobile === '3' && l2[0].before.mobile === '2' && !l2[0].tab, 'then the newer change stays, and starts from what was just sent');
+  const m = Offline.merge(l2[0].before, l2[0].mine, { mobile: '2', lastName: 'Jacobs-Smith' });
+  ok(!m.clashes.length && m.doc.mobile === '3' && m.doc.lastName === 'Jacobs-Smith', '…so a box someone else changed meanwhile is not put back');
+  ok(Offline.takeOut(l2, 'people/p1').length === 0 && Offline.takeOut(l2, 'people/zz') === l2, '"Throw away" takes out whatever it holds; one that isn’t there changes nothing');
+  // A new record thrown away while a tab is sending it
+  l = Offline.claim(ops[1]([]), 'messages/m1', 'A', T).list; const msg = copy(l[0]);
+  l = Offline.add(l, 'messages/m1', null, null, at);
+  ok(l.length === 1 && l[0].mine === null, 'a new message thrown away while it is being sent stays on the list');
+  const sentIt = Offline.takeOut(l, 'messages/m1', msg);
+  ok(sentIt.length === 1 && Offline.merge(sentIt[0].before, sentIt[0].mine, { body: 'Hi' }).doc === null, '…it was sent: so it is deleted again');
+  ok(Offline.mark(l, 'messages/m1', { error: 'failed' }).length === 0, '…it was refused: nothing left to do');
+  // A spend: its slip photo counts as part of the change
+  l = ops[2]([]); const spend = copy(l[0]);
+  l = Offline.replace(l, { ...spend, slip: 'data:image/png;base64,AA' });
+  ok(Offline.takeOut(l, 'pettyEntries/e1', spend).length === 1, 'a slip photo added while the spend is sent: it still waits');
+  ok(Offline.takeOut(ops[3]([]), 'visits/v1', ops[3]([])[0]).length === 0, 'a visit, sent: it leaves the list');
+
+  // Marks
+  l = ops[0]([]);
+  ok(Offline.mark(l, 'blockouts/b1', { error: 'failed', reason: 'Why', tries: 1 }, l[0])[0].reason === 'Why', 'refused: marked, with the reason');
+  const newer = Offline.add(l, 'blockouts/b1', null, { from: '2032-01-01' }, at);
+  ok(Offline.mark(newer, 'blockouts/b1', { error: 'failed' }, l[0]) === newer, 'changed again meanwhile: the refusal was about the older change');
+  ok(!Offline.add(Offline.mark(l, 'blockouts/b1', { error: 'failed' }), 'blockouts/b1', null, { from: '2033-01-01' }, at)[0].error, 'a refused change made again is tried again');
+}
+
 console.log('Speed check: reads charged per list (Offline.cost)');
 {
   const ch = (n, mine = 0) => Array(n).fill(false).concat(Array(mine).fill(true));

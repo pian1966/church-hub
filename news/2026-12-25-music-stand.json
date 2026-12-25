@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-25",
+  "who": ["everyone"],
+  "app": "order",
+  "btn": ["Music stand", "Service plan"],
+  "text": {
+    "en": "Serving in music? Open a service under Service plan and tap Music stand: the songs fill the screen, and a foot pedal can turn the pages.",
+    "af": "Dien jy met musiek? Maak ’n diens onder Diensplan oop en tik Musiekstaander: die liedere vul die skerm, en ’n voetpedaal kan die bladsye omblaai.",
+    "zu": "Usiza kwezomculo? Vula inkonzo ngaphansi kokuthi Uhlelo lwenkonzo bese uthepha Isitendi somculo: izingoma zigcwala isikrini, futhi ipedali yonyawo ingaphendula amakhasi.",
+    "xh": "Ukhonza kumculo? Vula inkonzo phantsi kwethi Isicwangciso senkonzo uze ucofe Isitendi somculo: iingoma zizalisa isikrini, kwaye ipedali yonyawo ingawatyhila amaphepha.",
+    "st": "Na o sebeletsa ka mmino? Bula tshebeletso tlasa Moralo wa tshebeletso ebe o tobetsa Setematlana sa mmino: dipina di tlala sekirini, mme pedale ya leoto e ka phetla maqephe."
+  }
+}

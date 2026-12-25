@@ -5310,6 +5310,9 @@ I18n.add('st', {
     "When you are ready to send it": "Ha o se o loketse ho e romela",   // needs a fluent speaker
     "Your ID number and the ticks below are only kept when you send your application.": "Nomoro ya hao ya ID le matshwao a ka tlase di bolokwa feela ha o romela kopo ya hao.",   // needs a fluent speaker
     "Finish later": "Qeta hamorao",   // needs a fluent speaker
+    "Kept until {date}, unless you change it.": "E bolokwa ho fihlela ka {date}, ntle le ha o e fetola.",   // needs a fluent speaker
+    "Your application": "Kopo ya hao",   // needs a fluent speaker
+    "You started the form to become a Church Partner on {date} and haven’t sent it. Carry on, or it will be deleted on {until}.": "O qadile foromo ya ho ba Molekane wa Kereke ka {date} mme ha o so e romele. Tswela pele, ho seng jwalo e tla hlakolwa ka {until}.",   // needs a fluent speaker
     "Finish your application to become a Church Partner": "Qeta kopo ya hao ya ho ba Molekane wa Kereke",   // needs a fluent speaker
     "Sent on {date}. To change or stop it, speak to the church office.": "E rometswe ka {date}. Ho e fetola kapa ho e emisa, bua le ofisi ya kereke.",   // needs a fluent speaker
     "You were accepted as a Church Partner on {date}": "O amohetswe e le Molekane wa Kereke ka {date}",   // needs a fluent speaker

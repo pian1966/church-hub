@@ -8,6 +8,8 @@
  *     certOn, certBy (the certificate was given: the date, and who recorded it) }
  *   A draft (membership 4) is saved as the person fills in the form and is theirs alone to change; Administrators and Pastors see only
  *   that it was started, and when. The ID number and the ticks are asked and kept only when it is sent.
+ *   remind (membership 5; a draft only, put there by an office phone and gone with the person's next save): { changed (their last change),
+ *     until (kept at least until then; both are times of the database, in ms), sent: true once the reminder is in the database }
  *   The ID number goes to idNumbers (Administrators only), never into the application. Administrators and Pastors read
  *   applications (People → Partnership applications, and a to-do on Home); Accept makes them a Church Partner from the
  *   date approved, which also records their Contact details consent (PeopleParts.partnerAgrees). How they came to faith is
@@ -185,6 +187,7 @@
       '<dt>' + T('Mobile') + '</dt><dd>' + esc(p.mobile || '–') + '</dd><dt>' + T('Email') + '</dt><dd>' + esc(p.email || '–') + '</dd></dl>';
     return back + '<div class="page-head"><div><h1>' + T('Apply to become a Church Partner') + '</h1><p class="lead">' + T('You’ve been coming to the church for a while. As a Church Partner you join in its life more closely: you can vote at church meetings, and lead or teach.') + '</p></div></div>' +
       '<p class="note" id="ap-pace">' + T('Take your time. Your answers are saved as you go. Your application is only considered once you send it.') + '</p>' +
+      '<p class="hint" id="ap-until"' + (keptWords() ? '' : ' hidden') + '>' + keptWords() + '</p>' +
       '<form id="app-form" onsubmit="return false" data-noauto data-pid="' + esc(p.id) + '">' +
       '<section class="panel"><h2>' + T('About you') + '</h2>' + kv + '<p class="hint">' + T('From your details. If anything is wrong, change it under My details first.') + '</p>' +
         (p.birthDate ? '' : '<div class="two"><label class="field req" id="ap-birth-f">' + T('Birthday') + '<input id="ap-birth" type="date" max="' + H.today() + '"><small id="ap-birth-n" aria-live="polite"></small></label></div>') +
@@ -257,7 +260,7 @@
     if (!d.birthDate) delete d.birthDate;
     if (was) { d.id = was.id; d.createdAt = was.createdAt; }
     S.put('partnerApps', d);
-    work.base = work.vals; saidSaved(T('Saved'));
+    work.base = work.vals; saidSaved(T('Saved')); keptShow();
     if (!byId('app-form')) forget();   // saved after the page was left (back online)
   }
   function forget() { work = null; clearTimeout(saveTimer); saveTimer = null; }
@@ -277,6 +280,73 @@
     if ((a && a.status === 'waiting') || p.category === 'Church Partner') dropDrafts(p.id);
   }
   function dropDrafts(pid) { S.find('partnerApps', function (a) { return a.personId === pid && a.status === 'draft'; }).forEach(function (a) { S.remove('partnerApps', a.id, ''); }); }
+  /* ---------- a draft that is never sent (membership 5; POPIA "The draft") ----------
+   * 60 days after the person's last change an office phone sends them one reminder; after 90 days, and at least 25 days after that reminder, the
+   * draft is deleted, by their own app or an office phone. Every day is counted by the database's clock, never a phone's: Store.draftEnd asks
+   * the database for this one record, with the time it was last written and the time of the answer, and marks or deletes it only while it is still
+   * exactly as it was then (stamp). So two phones never remind twice, and a change made at that very moment is never lost:
+   *   look(id) → { data: { status, remind }, changed, now (ms), stamp } or null; mark(id, stamp, remind) → the new stamp, or '' ; drop(id, stamp) → true or false
+   * Until js/store.js has draftEnd, nobody is reminded, nothing is deleted and the form says nothing about it. */
+  var DAY = 864e5, REMIND_AFTER = 60, KEEP_DAYS = 90, NOTICE_DAYS = 25, TRY_AGAIN = 36e5, lookedAt = {}, sweeping = false;
+  function draftsEnd() { return !!S.draftEnd && S.isLive() && H.isOn('messages'); }   // no Messages: nobody can be reminded, so nothing is deleted
+  /** When a record was last saved by the phone that saved it: good enough for a date on a screen and for whether to ask the database, never to delete. */
+  function savedMs(a) { return Date.parse(String(a.updatedAt || a.createdAt || '').replace(' ', 'T') + 'Z') || 0; }
+  function dayOf(ms) { return LeaveCore.iso(new Date(ms)); }
+  function keptWords() {
+    var d = draftsEnd() && myDraft(); if (!d) return '';
+    var until = d.remind ? d.remind.until : Math.max((savedMs(d) || Date.now()) + KEEP_DAYS * DAY, Date.now() + NOTICE_DAYS * DAY);
+    return T('Kept until {date}, unless you change it.', { date: esc(H.fmt(dayOf(until), true)) });
+  }
+  function keptShow() { var e = byId('ap-until'), w = keptWords(); if (e) { e.innerHTML = w; e.hidden = !w; } }
+  /** What the database's own answer allows: 'remind', 'again' (marked, but the phone was closed before the message went), 'delete' or ''. */
+  function draftStep(x) {
+    if (!x || !x.data || x.data.status !== 'draft') return '';
+    var r = x.data.remind, since = x.now - x.changed;   // changed: the person's last save, or the mark's when there is one
+    if (!r) return since >= REMIND_AFTER * DAY ? 'remind' : '';
+    if (!r.sent) return since >= TRY_AGAIN ? 'again' : '';
+    return x.now >= r.until && x.now - r.changed >= KEEP_DAYS * DAY && since >= NOTICE_DAYS * DAY ? 'delete' : '';
+  }
+  /** Is it worth one read? By this phone's own clock and copy. */
+  function worthAsking(a) {
+    var p = S.get('people', a.personId), r = a.remind, me = S.myIds ? S.myIds() : [];
+    if (a.status !== 'draft' || !mayApply(p) || lookedAt[a.id] === H.today() || (work && work.pid === a.personId)) return false;   // work: they have the form open here
+    if (S.find('partnerApps', function (x) { return x.personId === a.personId && x.status === 'waiting'; }).length) return false;   // sent from an older copy: tidyDrafts
+    if (r && r.sent) return (canReview() || a.personId === H.user().id) && Date.now() >= r.until - DAY;
+    if (!canReview() || !p.appRole || p.appRole === 'none' || me.indexOf(a.personId) >= 0) return false;   // nobody reminds themselves: another office phone does
+    return !!r || Math.abs(Date.now() - savedMs(a)) >= (REMIND_AFTER - 1) * DAY;   // abs: saved by a phone whose clock was ahead
+  }
+  function draftsSweep() {
+    var db = S.draftEnd, u = H.user();
+    var may = function () { return draftsEnd() && !!H.user() && !!u && H.user().id === u.id && !S.preview() && !S.offline() && !S.quotaView(); };
+    if (sweeping || !may()) return Promise.resolve();
+    sweeping = true;
+    return S.find('partnerApps', worthAsking).reduce(function (before, a) {
+      return before.then(function () {
+        if (!may() || !worthAsking(a)) return;
+        lookedAt[a.id] = H.today();
+        return db.look(a.id).then(function (x) {
+          var step = draftStep(x); if (!step || !may() || (work && work.pid === a.personId)) return;
+          return step === 'delete' ? endDraft(db, a, x) : canReview() ? remindDraft(db, a, x, may) : null;
+        });
+      }).catch(function (e) { console.warn('A draft application was left as it is for now', e && (e.code || e.message)); });   // one that can't be asked for never holds up the others
+    }, Promise.resolve()).then(function () { sweeping = false; });
+  }
+  function remindDraft(db, a, x, may) {
+    var had = x.data.remind, changed = had ? had.changed : x.changed, id = 'draft_' + a.id + '_' + changed;
+    if (had && S.get('messages', id)) return db.mark(a.id, x.stamp, Object.assign({}, had, { sent: true }));   // it did go
+    var r = { changed: changed, until: Math.max(changed + KEEP_DAYS * DAY, x.now + NOTICE_DAYS * DAY), sent: false };
+    return db.mark(a.id, x.stamp, r).then(function (stamp) {
+      if (!stamp || !may()) return;   // another phone was first, or the person changed it just now
+      tellPeople([a.personId], T('Your application'), T('You started the form to become a Church Partner on {date} and haven’t sent it. Carry on, or it will be deleted on {until}.',
+        { date: H.fmt(String(a.createdAt || dayOf(changed)).slice(0, 10), true), until: H.fmt(dayOf(r.until), true) }) + '\n\n' + applyLink(), id);
+      return S.whenSaved().then(function () { if (may() && S.get('messages', id)) return db.mark(a.id, stamp, Object.assign({}, r, { sent: true })); });
+    });
+  }
+  function endDraft(db, a, x) {
+    return db.drop(a.id, x.stamp).then(function (gone) {
+      if (gone) S.audit('Deleted an application to become a Church Partner that was started on ' + String(a.createdAt || '').slice(0, 10) + ' and never sent (reminded, and not changed for ' + KEEP_DAYS + ' days): ' + H.name(S.get('people', a.personId)), 'people/' + a.personId);
+    });
+  }
   function readApplicationDocument(id) {
     var d = S.get('applicationDocuments', id);
     if (!d || !d.parts) return;
@@ -489,6 +559,7 @@
       if (quiet()) return;
       if (H.isOn('messages')) S.find('partnerApps', untold).forEach(tellCouncil);
       syncCerts();
+      draftsSweep();
     }, 3000);
   }
   S.onChange(applySoon);
@@ -845,5 +916,5 @@
     }
   });
 
-  Object.assign(P, { invite: invite, inviteLine: inviteLine, invitePanel: invitePanel, appFormHook: formHook, formSettings: function () { return (writesReq() ? reqPanel() : '') + (H.can('*') ? docsPanel() + wordingPanel() : ''); }, addBadges: addBadges, layoutChanged: layoutChanged, printBadges: printBadges, printOnly: printOnly, mayApply: mayApply, myDraft: myDraft, appsWaiting: waiting, certsDue: certsDue, applySoon: function () { applySoon(); setTimeout(tidyDrafts, 3000); }, isCouncil: isCouncil, applyMePanel: function () { return (P.renewalMePanel ? P.renewalMePanel() : '') + mePanel(); }, renderApplyForm: renderForm, renderApps: renderApps, renderBadges: renderBadges, badgesWaiting: badgesWaiting, badgeLine: badgeLine, setBadge: setBadge, badgeSheets: badgeSheets, DECL: DECL, templateOf: templateOf, certificateHtml: certificateHtml, printCertificate: printCertificate });
+  Object.assign(P, { invite: invite, inviteLine: inviteLine, invitePanel: invitePanel, appFormHook: formHook, formSettings: function () { return (writesReq() ? reqPanel() : '') + (H.can('*') ? docsPanel() + wordingPanel() : ''); }, addBadges: addBadges, layoutChanged: layoutChanged, printBadges: printBadges, printOnly: printOnly, mayApply: mayApply, myDraft: myDraft, appsWaiting: waiting, certsDue: certsDue, applySoon: function () { applySoon(); setTimeout(function () { tidyDrafts(); draftsSweep(); }, 3000); }, draftsSweep: draftsSweep, isCouncil: isCouncil, applyMePanel: function () { return (P.renewalMePanel ? P.renewalMePanel() : '') + mePanel(); }, renderApplyForm: renderForm, renderApps: renderApps, renderBadges: renderBadges, badgesWaiting: badgesWaiting, badgeLine: badgeLine, setBadge: setBadge, badgeSheets: badgeSheets, DECL: DECL, templateOf: templateOf, certificateHtml: certificateHtml, printCertificate: printCertificate });
 })(PeopleParts);

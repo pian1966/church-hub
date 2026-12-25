@@ -134,6 +134,7 @@ module.exports = async function (ctx) {
   await s.close();
 
   await atTheirOwnPace(seedForm);
+  await neverSent(seedForm);
 
   /* Membership step 2: the Council and the church secretary are told, the person is told when accepted, and the certificate is followed */
   async function toldAndCertificate(base, id) {
@@ -387,6 +388,103 @@ module.exports = async function (ctx) {
       await x.go('me');
     }
     await finish(x);
+  }
+
+  /* Membership step 5: a started application that is never sent – one reminder after 60 days, deleted after 90 */
+  async function neverSent(base) {
+    console.log('An application that is started and never sent:');
+    const JASON = 'jason.naidoo@example.com', LINDA = 'linda.pillay@example.com', PIETER = 'pieter.vanwyk@example.com', DAY = 864e5, PATH = 'partnerApps/d1', copy = x => JSON.parse(JSON.stringify(x));
+    const saved = days => new Date(Date.now() - days * DAY).toISOString().slice(0, 16).replace('T', ' ');
+    const c0 = copy(base); c0['settings/church'].modules = Object.assign({}, c0['settings/church'].modules, { messages: true });
+    const draft = (days, more) => Object.assign(copy(c0), { [PATH]: Object.assign({ personId: 'p10', status: 'draft', children: 'Anna', story: 'As a teenager', createdAt: saved(days + 5), updatedAt: saved(days) }, more) });
+    const reminders = d => Object.keys(d).filter(k => /^messages\/draft_/.test(k)).map(k => d[k]), logged = d => Object.values(d).filter(v => v && /never sent/.test(v.action || '')).map(v => v.action);
+    // Store.draftEnd as js/store.js is to have it (docs/ARCHITECTURE.md), over the stand-in database. written: how many days ago the database says the
+    // record was last written, by its own clock; whatever is written after that counts as now
+    const open = async (who, docs, written, before, alone) => {
+      const x = await session(who, docs);
+      await x.page.evaluate(([path, written, DAY]) => {
+        const f = window.__fake, db = window.__db = { ahead: 0, looks: 0, seen: JSON.stringify(f.docs[path]) }; db.now = () => Date.now() + db.ahead; db.at = db.now() - written * DAY;
+        const stamp = () => { const t = JSON.stringify(f.docs[path]); if (t !== db.seen) { db.seen = t; db.at = db.now(); } return db.at + '|' + t; };
+        Store.draftEnd = {
+          look: () => { db.looks++; if (db.fail) return Promise.reject(new Error('unavailable')); const s = stamp(), d = f.docs[path], r = d ? { data: JSON.parse(JSON.stringify({ status: d.status, remind: d.remind })), changed: db.at, now: db.now(), stamp: s } : null; return Promise.resolve(db.between && db.between()).then(() => r); },
+          mark: (id, s, remind) => stamp() !== s ? Promise.resolve('') : firebase.firestore().doc('partnerApps/' + id).update({ remind }).then(stamp),
+          drop: (id, s) => stamp() !== s ? Promise.resolve(false) : firebase.firestore().doc('partnerApps/' + id).delete().then(() => true)
+        };
+      }, [PATH, written, DAY]);
+      if (before) await x.page.evaluate(before);
+      if (alone) await x.page.waitForFunction(() => !window.__fake.docs['partnerApps/d1'] || Object.keys(window.__fake.docs).some(k => /^messages\/draft_/.test(k)), null, { timeout: 15000 }).catch(() => {});
+      else await x.page.evaluate(() => PeopleParts.draftsSweep());
+      await x.settle(); return x;
+    };
+    const end = async (who, docs, written, before) => { const x = await open(who, docs, written, before), d = await x.docsNow(); await finish(x); return d; };
+    const reminded = (ago, more) => ({ remind: Object.assign({ changed: Date.now() - 90.1 * DAY, until: Date.now() - 0.1 * DAY, sent: true }, more), updatedAt: saved(ago) });
+
+    // Without Store.draftEnd (js/store.js) nothing happens and nothing is promised
+    let x = await session(LINDA, draft(200)), d; await x.page.evaluate(() => { Store.draftEnd = null; }); await x.page.waitForTimeout(4500); d = await x.docsNow();
+    check(!!d[PATH] && !d[PATH].remind && !reminders(d).length, 'as long as the database’s time can’t be asked for: no reminder and nothing deleted'); await finish(x);
+    x = await session(JASON, draft(10)); await x.page.evaluate(() => { Store.draftEnd = null; }); await x.go('people/apply'); await x.page.waitForSelector('#app-form');
+    check(!(await x.page.isVisible('#ap-until')), '… and the form promises nothing'); await finish(x);
+
+    d = await end(LINDA, draft(59.9), 59.9); check(!d[PATH].remind && !reminders(d).length, '59 days: no reminder');
+    d = await end(LINDA, draft(60.1), 60.1); let m = reminders(d)[0];
+    check(reminders(d).length === 1 && m.kind === 'people' && m.to.join() === 'p10' && /^You started the form to become a Church Partner on .+ and haven’t sent it\. Carry on, or it will be deleted on .+\.\n\nhttp\S+#\/people\/apply$/.test(m.body) && !/Anna|teenager/.test(JSON.stringify(m)), '60 days: one message to the person, with the way to the form and no answer');
+    check(d[PATH].remind.sent === true && Math.abs(d[PATH].remind.until - Date.now() - 29.9 * DAY) < DAY / 10 && d[PATH].story === 'As a teenager', '… marked on the record, to be kept until 90 days after the last change; the answers untouched');
+    const once = copy(d);
+    d = await end(PIETER, copy(once), 0); check(reminders(d).length === 1, 'another office phone opened afterwards sends nothing more');
+    d = await end(LINDA, draft(100), 100); check(!!d[PATH] && reminders(d).length === 1 && Math.abs(d[PATH].remind.until - Date.now() - 25 * DAY) < DAY / 10, 'not looked at until day 100: the reminder goes first, and the draft is kept 25 days more');
+    d = await end(LINDA, draft(61), 1); check(!d[PATH].remind && !reminders(d).length, 'a phone’s wrong clock wrote an old date: the database says yesterday, so no reminder');
+    d = await end(LINDA, draft(-400), 61); check(reminders(d).length === 1, '… and one that wrote a date in the future is still reminded');
+    x = await open(LINDA, draft(61), 61, () => { window.__db.between = () => { window.__db.between = null; const o = JSON.parse(JSON.stringify(window.__fake.docs['partnerApps/d1'])); o.remind = { changed: 1, until: 2, sent: false, other: true }; return firebase.firestore().doc('partnerApps/d1').set(o); }; });
+    d = await x.docsNow(); check(d[PATH].remind.other === true && !reminders(d).length, 'two office phones at the same moment: only the one whose mark is there first sends the message'); await finish(x);
+    d = await end(LINDA, draft(61, { remind: { changed: Date.now() - 61 * DAY, until: Date.now() + 29 * DAY, sent: false } }), 0.01); check(!reminders(d).length, 'marked a moment ago by another phone: left to that phone');
+    d = await end(LINDA, draft(61, { remind: { changed: Date.now() - 61 * DAY, until: Date.now() + 29 * DAY, sent: false } }), 1); check(reminders(d).length === 1 && d[PATH].remind.sent === true, '… which was closed before the message went: a day later another phone sends it');
+
+    for (const [who, name] of [[LINDA, 'an office phone'], [JASON, 'the person’s own app']]) {
+      d = await end(who, draft(89.9, reminded(89.9, { until: Date.now() + 0.1 * DAY, changed: Date.now() - 89.9 * DAY })), 29.9); check(!!d[PATH], '89 days: kept (' + name + ')');
+      d = await end(who, draft(90.1, reminded(90.1)), 30); check(!d[PATH] && logged(d).length === 1 && /Jason Naidoo/.test(logged(d)[0]) && !/Anna|teenager/.test(logged(d)[0]), '90 days: deleted, with one audit line and no answer in it (' + name + ')');
+      d = await end(who, draft(200, reminded(200)), 24.9); check(!!d[PATH], 'reminded less than 25 days ago: kept');
+      d = await end(who, draft(200, reminded(200, { sent: false })), 0.01); check(!!d[PATH], 'the reminder never went out: kept, however old');
+    }
+    d = await end(JASON, draft(200), 200); check(!!d[PATH] && !reminders(d).length, 'the person’s own app never deletes a draft nobody was reminded of');
+    x = await open(JASON, draft(200, reminded(200)), 30, () => { window.__db.ahead = -40 * 864e5; window.__db.at -= 20 * 864e5; }); check(!!(await x.docsNow())[PATH], 'a phone whose clock is 40 days ahead: the database’s time decides, and the draft is kept'); await finish(x);
+    x = await open(LINDA, draft(90.1, reminded(90.1)), 30, () => { window.__db.between = () => { window.__db.between = null; const o = JSON.parse(JSON.stringify(window.__fake.docs['partnerApps/d1'])); delete o.remind; o.status = 'waiting'; return firebase.firestore().doc('partnerApps/d1').set(o); }; });
+    d = await x.docsNow(); check(d[PATH] && d[PATH].status === 'waiting' && !logged(d).length, 'sent on another device at that very moment: it stays, and nothing is logged'); await finish(x);
+    x = await open(LINDA, draft(90.1, reminded(90.1)), 30, () => { window.__fake.docs['partnerApps/d1'].status = 'waiting'; }); check(!!(await x.docsNow())[PATH], 'sent, but this phone has not heard of it yet: the database says so, and it stays'); await finish(x);
+    x = await open(LINDA, draft(90.1, reminded(90.1)), 30, () => { window.__db.fail = true; }); check(!!(await x.docsNow())[PATH], 'the database can’t be asked: nothing is deleted'); await finish(x);
+
+    // By itself, a moment after signing in
+    x = await open(LINDA, draft(61), 61, null, true); check(reminders(await x.docsNow()).length === 1, 'the reminder goes by itself, a moment after an office phone opens'); await finish(x);
+    x = await open(JASON, draft(90.1, reminded(90.1)), 30, null, true); check(!(await x.docsNow())[PATH], '… and so does the deletion, also on the person’s own phone'); await finish(x);
+
+    // Offline and View as: nothing is even asked
+    for (const [what, seed] of [['a reminder', draft(61)], ['a deletion', draft(90.1, reminded(90.1))]]) {
+      x = await session(LINDA, copy(seed)); await x.page.context().setOffline(true); await x.page.waitForTimeout(200);
+      let n = await x.page.evaluate(() => { let n = 0; Store.draftEnd = { look: () => { n++; return Promise.resolve(null); } }; return PeopleParts.draftsSweep().then(() => n); });
+      check(n === 0, 'offline: ' + what + ' that is due waits'); await x.page.context().setOffline(false);
+      await x.page.evaluate(() => { Store.draftEnd = null; Store.preview('pastor'); }); await x.page.waitForFunction(() => Store.preview() === 'pastor' && !!Store.get('partnerApps', 'd1'), null, { timeout: 8000 }); await x.settle();
+      n = await x.page.evaluate(() => { let n = 0; Store.draftEnd = { look: () => { n++; return Promise.resolve(null); } }; return PeopleParts.draftsSweep().then(() => n); });
+      check(n === 0, 'View as: ' + what + ' that is due waits'); await x.close();
+    }
+
+    // Changed on day 80: the mark goes with the save, and the days start again. The form says until when, at 390px in five languages
+    x = await open(JASON, draft(80, { remind: { changed: Date.now() - 80 * DAY, until: Date.now() + 10 * DAY, sent: true } }), 20); await x.page.setViewportSize({ width: 390, height: 800 });
+    const said = n => x.page.evaluate(n => T18('Kept until {date}, unless you change it.', { date: Hub.fmt(LeaveCore.iso(new Date(Date.now() + n * 864e5)), true) }).replace(/&nbsp;/g, ' ') === document.getElementById('ap-until').textContent, n);
+    await x.page.evaluate(() => { window.T18 = (s, v) => I18n.t(s, v); });
+    await x.go('people/apply'); await x.page.waitForSelector('#app-form'); check(await said(10), 'the form says “Kept until …”: the date in the reminder');
+    await x.page.fill('#ap-serve', 'Tea'); await x.page.focus('#ap-kids'); await x.settle(); d = await x.docsNow();
+    check(d[PATH].serve === 'Tea' && !d[PATH].remind && await said(90), 'changed on day 80: the days start again, on the record and on the form');
+    for (const lang of ['af', 'zu', 'xh', 'st', 'en']) {
+      await x.page.evaluate(l => I18n.set(l), lang); await x.page.waitForTimeout(300); await x.go('me'); await x.go('people/apply'); await x.page.waitForSelector('#ap-until');
+      await x.page.addStyleTag({ content: '#ap-until { letter-spacing: .03em; }' });
+      check(await said(90) && await x.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '… the line fits a phone in ' + lang);
+    }
+    await finish(x);
+    d = await end(LINDA, copy(d), 10); check(!!d[PATH] && !d[PATH].remind && !reminders(d).length, '… and 10 days later nothing is sent or deleted');
+
+    // Export their data: somebody else's without the answers, one's own with everything
+    const exported = async who => { const x = await session(who, draft(10)); const t = await x.page.evaluate(() => new Promise(ok => { Hub.download = (n, t) => ok(t); PeopleHelpers.exportPerson(Store.get('people', 'p10')); })); await x.close(); return JSON.parse(t).partnershipApplications; };
+    let e = await exported(LINDA); check(e.length === 1 && /^An application was started on .+ and not sent$/.test(e[0].note) && !/Anna|teenager/.test(JSON.stringify(e)), 'an Administrator’s export for somebody else: only that an application was started, and when');
+    e = await exported(JASON); check(e.length === 1 && e[0].story === 'As a teenager' && e[0].children === 'Anna', '… the person’s own download has everything');
   }
 
   console.log('Name badges:');

@@ -385,6 +385,13 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
   is their draft (Me, and a line under To do; People is then switched on for that line on Home for an attendee who may not open it, without a
   menu entry). The office's list shows a draft as one line (`draftLine`), never its answers. A waiting
   application offers no Withdraw: the person asks the church office, which answers it with **Not now**.
+- **A draft that is never sent** (membership 5; `draftsSweep` in `js/people/apply.js`, a moment after signing in): 60 days after the last change an
+  office phone puts `remind` (`{ changed, until, sent }`) on the draft and sends one ordinary message (id `draft_<application>_<last change>`); `sent` is
+  set once the message is saved. After 90 days, and 25 after `sent`, the draft is deleted, by the person's app or an office one. The
+  person's next save takes `remind` off by itself (their app writes the whole record, and the rules allow them no such field), so the days start again.
+  It asks for one read per draft that is due, once a day per phone. **Off until `Store.draftEnd` exists**: `look(id)` → `{ data: { status, remind }, changed,
+  now, stamp }` or null (the database's own times, in ms), `mark(id, stamp, remind)` → the new stamp or `''`, `drop(id, stamp)` → true or false; the last two only
+  if the record was not written since that look. The Firebase library gives none of these times, so they need plain requests to the database.
 - **Review** (People → Partnership applications, `#/people/applications/<id>`, and a Home to-do): Administrators and Pastors.
   **Accept** (date approved, approved by, note) → category Church Partner, `partnerSince`, Contact details consent
   (`PeopleParts.partnerAgrees`). **Not now** sends a short reply. **Print** gives a clean copy (`#print-only`, the rest hidden).

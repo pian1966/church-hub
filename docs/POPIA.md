@@ -126,17 +126,25 @@ Only the person, Administrators and Pastors can read it (database rules); openin
 number** asked for (to confirm they are 18 or older) never goes into the application: it is saved in `idNumbers` (Administrators
 only; the person may give their own once, never change one already kept). On **Accept** they become a Church Partner from the
 date approved, and their Contact details consent (being in the church directory, which they ticked on the form) is recorded.
-The application is included in "export everything held about a person" and deleted with the person.
+The application is included in "export everything held about a person" and deleted with the person (one that is not sent yet: see "The draft").
 
 **The draft** (while they fill it in). Purpose: the person can take their time. The answers are saved as they go, in the same record, marked
 `draft`; never the **ID number**, the declaration or the agreement to be in the directory, which are asked and kept only when it is sent. Only
 the person can change it, and only while it is a draft; they can delete it themselves (Me → ☰ → **Delete my draft**), and it is deleted with
 the person. **Administrators and Pastors see that it exists: the name and the date it was started. The answers are not shown to them until it
 is sent**, it can't be opened, and it is in no to-do, message or count of theirs. The screens do this, not the database: their role may read
-the whole list of applications, so a draft's answers do reach their devices with it, as those of a sent one do. Two places still give them:
-an "export everything held about a person" made for that person (their right to a copy), and an office device whose app has not updated itself
-yet, which lists a draft as "Not accepted for now" and can open it. A draft has no end date of its own; one left behind after the person sent
+the whole list of applications, so a draft's answers do reach their devices with it, as those of a sent one do. One place still gives them: an office device whose app has not updated itself
+yet, which lists a draft as "Not accepted for now" and can open it. An "export everything held about a person" that an Administrator makes for
+somebody else leaves the answers out and says only that an application was started, on which date, and not sent. The person sees
+their answers on the form itself; when somebody who has the Privacy tick exports their own record, everything is in it. One left behind after the person sent
 an application or became a Church Partner is removed by their own app the next time they sign in.
+
+**How long a draft is kept.** Built, but not working yet: it waits for one part of `js/store.js` (`Store.draftEnd`), and until then a draft has
+no end date of its own. Then: 60 days after the person last changed it an Administrator's or Pastor's app sends them one message; after 90 days
+without a change, and at least 25 days after that message went out, it is deleted, by their own app or an office one. The days are counted by
+the database's clock, never a phone's, and a change made at the last moment wins. The audit log keeps one line: the name, the date it was started and
+that it was never sent, no answers. With Messages switched off, or for somebody who can no longer sign in, nobody can be reminded, so
+nothing is deleted.
 
 While it waits there is no
 **Withdraw** button: the person asks the church office, which stops it with **Not now**. The application and its answers then stay

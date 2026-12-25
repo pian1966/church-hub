@@ -1598,6 +1598,7 @@ I18n.add('st', {
     "Moved to the Bin {date} by {name} · deleted on {gone}": "Ho isitswe Moqomong {date} ke {name} · ho hlakolwa ka {gone}",
     "Served on a roster or took leave: an anonymous record will be kept": "O sebeditse lenaneong la tshebeletso kapa o nkile phomolo: rekoto e se nang lebitso e tla bolokwa",
     "Restore": "Kgutlisa",
+    "“Delete forever” keeps an anonymous record, in case they took leave": "“Hlakola ka ho sa feleng” e boloka rekoto e se nang lebitso, haeba ho ka etsahala hore ba kile ba nka phomolo",
     "Delete forever": "Hlakola ka ho sa feleng",
     "The Bin is empty.": "Moqomo ha o na letho.",
     "You can’t move yourself to the Bin": "O ke ke wa ikisa Moqomong",

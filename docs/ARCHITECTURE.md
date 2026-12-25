@@ -595,7 +595,8 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
     still more than 30 days in the Bin, and by the lists is still not active, is deleted. Whoever can't be asked for or deleted is left for the
     next opening and never holds up the others. The directory entries that follow are saved with it when the directory's lists stand too,
     otherwise they wait for them (`Store.byApp`). **Delete forever** by hand never waits;
-    who keeps an anonymous record is one test for both ways (`hasHistory`: staff details, scheduled positions, `Store.leave()`), from what that phone holds.
+    who keeps an anonymous record is one test for both ways (`hasHistory`: staff details, scheduled positions, `Store.leave()`), from what that phone holds. A phone that isn't given everyone's
+    leave (neither `Store.isAdmin()` nor `Store.isRector()`: another Pastor's, also with the "rosters" tick) can't know, so there the record is always kept.
   - **The cards** (`syncAtOpening` in `js/mod-care.js` and `js/mod-life.js`): the settings, the person's own record, details and consents, their
     groups and those groups' cards; asked once more when their photo has come. A save by the person or the office (`sync`) never waits.
 - **Photos** are asked for once for each version, as book covers are: the device notes which version of whose photo it holds

@@ -758,7 +758,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
 
 ## A request to be deleted: what goes and what stays (`js/mod-privacy.js` `erase`; `tests/app/privacy.js`)
 - **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin for someone who served or took
-  leave. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
+  leave. In the Bin, the phone of a Pastor who isn't the Senior Pastor isn't given other people's leave and can't tell: **Delete forever** there always keeps the "Deleted person"
+  record, and the page says so (the owner, 25 Dec 2026). Nobody sees anything more by it. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
   as done, and reads that an Administrator deletes. The Bin: who may empty it. It can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
   device) and no earlier version of their own record is kept.
 - **Run again:** should a part of it stop, the other parts still run, the window afterwards names what was left, and **Run the deletion again** is offered there and on the

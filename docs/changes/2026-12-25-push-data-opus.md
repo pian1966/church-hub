@@ -5,4 +5,4 @@
   Rules change: `pushTo`, `pushQueue`, and the way `push` in the "switched off" note.
 
 Roadmap:
-- add under Phase 3 – Rosters: ⬜ Phone notifications: the phone's part, the robot and the screens (steps 4, 5 and 7; `docs/architecture/handover/push-device-opus.md`, `push-robot-opus.md`, `push-sonnet.md`)
+- add under Phase 5 – Communication and calendar: ⬜ Phone notifications: the phone's part, the robot and the screens (steps 4, 5 and 7; `docs/architecture/handover/push-device-opus.md`, `push-robot-opus.md`, `push-sonnet.md`)

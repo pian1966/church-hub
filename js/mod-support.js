@@ -821,7 +821,7 @@
     if (!v.got) return '<p class="hint">' + T('Loading…') + '</p>';
     var share = sharing(), ready = share && v.review.share.toSend > 0;
     var panel = share ? '<div id="sp-send">' + sendPanel() + '</div>' : '';
-    if (v.thanked !== null) return '<section class="sp-amen' + (share ? ' sp-amen-shared' : '') + '"><span class="sp-amen-art">' + H.icon(PRAY, 44) + '</span>' +
+    if (v.thanked !== null) return '<section class="sp-amen-panel"><span class="sp-amen-art">' + H.icon(PRAY, 44) + '</span>' +
       '<h2 tabindex="-1" id="sp-amen">' + T(v.thanked ? 'Thanks be to God!' : 'Thank you for praying') + '</h2>' +
       '<p>' + T(v.thanked ? 'Thank you for looking back and giving thanks. May these answers encourage your church to keep praying.' : 'God hears every prayer, also those we are still waiting on. Thank you for looking back – keep on praying.') + '</p>' +
       '<div class="btns"><a class="btn' + (ready ? '' : ' primary') + '" href="#/home">' + T('Home') + '</a><button class="btn" data-act="support:ansagain">' + T('Change an answer') + '</button></div></section>' + panel +

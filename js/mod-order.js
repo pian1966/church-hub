@@ -186,7 +186,8 @@
     }
     if (sender() && V.slotOf(s) && !s.special && st !== 'none' && !d.dirty) more.push('<button class="btn ghost" data-act="order:usual" data-id="' + esc(s.id) + '">' + (s.pattern ? T('Stop using as our usual plan') : T('Use as our usual plan')) + '</button>');
     if (can) more.push('<button class="btn ghost" data-act="order:startfrom">' + T('Start from…') + '</button>');
-    var stand = window.Stand && items.length && !(can && d.dirty) && (st === 'ready' || can) ? '<a class="btn" href="#/order/stand/' + esc(s.id) + '">' + T('Music stand') + '</a>' : '';
+    // The words are for the planners, the people serving and the music team (js/stand.js asks the same)
+    var stand = window.Stand && items.some(function (x) { return x.k === 'song'; }) && !(can && d.dirty) && st !== 'none' && (all || (st === 'ready' && songsAllowed())) ? '<a class="btn" href="#/order/stand/' + esc(s.id) + '">' + T('Music stand') + '</a>' : '';
     var btns = main + (can && d.dirty && !d.saving ? '<button class="btn ghost" data-act="order:discard">' + T('Discard changes') + '</button>' : '') + stand + (more.length ? H.menu(T('More'), more, 'keep') : '');
 
     var status = '';

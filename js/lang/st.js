@@ -7727,6 +7727,14 @@ I18n.add('st', {
     "Everyone with a position in these departments sees the Songs tab. The planners always do.": "Bohle ba nang le maemo mafapheng ana ba bona karolo ya Dipina. Bareri ba e bona ka dinako tsohle.",   // needs a fluent speaker
     "No departments yet. They come from Rosters.": "Ha ho mafapha hajwale. A tswa ho Manane a tshebeletso.",   // needs a fluent speaker
     "Save the song settings": "Boloka diseting tsa dipina",   // needs a fluent speaker
+    "Slides": "Dislaete",   // needs a fluent speaker
+    "For each regular service, the church’s own Google Slides file. A robot puts the words of the next plan that was sent into it. Everything in the file is replaced each time, so give each service a new, empty presentation.": "Tshebeletso ka nngwe ya kamehla e na le faele ya yona ya Google Slides ya kereke. Roboto e kenya mantswe a moralo o latelang o rometsweng ho yona. Tsohle tse faeleng di a fetolwa nako le nako, kahoo fa tshebeletso ka nngwe pontsho e ntjha, e se nang letho.",   // needs a fluent speaker
+    "How to set up the slides": "Mokgwa wa ho seta dislaete",   // needs a fluent speaker
+    "Save the links": "Boloka dihokelo",   // needs a fluent speaker
+    "This is not a link to a Google Slides file. Open the file in Google Slides and copy the whole address.": "Sena ha se sehokelo sa faele ya Google Slides. Bula faele ho Google Slides mme o kopitse aterese yohle.",   // needs a fluent speaker
+    "Two services have the same file. Each needs a file of its own.": "Ditshebeletso tse pedi di na le faele e tshwanang. E nngwe le e nngwe e hloka faele ya yona.",   // needs a fluent speaker
+    "Open the slides": "Bula dislaete",   // needs a fluent speaker
+    "A Google Slides file. After a change to the plan it can take some hours before the slides are made again.": "Faele ya Google Slides. Ka mora phetoho moralong ho ka nka dihora tse itseng pele dislaete di etswa hape.",   // needs a fluent speaker
     "Take {song} out of the library? Plans that have it keep its title.": "Ntsha {song} laeboraring? Meralo e nang le yona e boloka sehlooho sa yona.",   // needs a fluent speaker
     "Take it out": "E ntshe",   // needs a fluent speaker
     "Taken out": "E ntshitswe",   // needs a fluent speaker
@@ -7748,6 +7756,26 @@ I18n.add('st', {
     "The capo must be a number from 0 to 11.": "Capo e tlameha ho ba nomoro ho tloha ho 0 ho isa ho 11.",   // needs a fluent speaker
     "The tempo should be a number.": "Lebelo le lokela ho ba nomoro.",   // needs a fluent speaker
     "This is not a key. Use a letter like G, Bb or F#m.": "Hona ha se senotlolo. Sebedisa tlhaku e kang G, Bb kapa F#m.",   // needs a fluent speaker
+    "Ready offline: {n} of {m} songs": "Di lokile ntle le inthanete: {n} ho tse {m} tsa dipina",   // needs a fluent speaker
+    "Not on this device yet: {songs}. Open this page once with a connection.": "Ha di eso be sesebedisweng sena: {songs}. Bula leqephe lena hang o na le inthanete.",   // needs a fluent speaker
+    "No longer in the song library: {songs}": "Ha di sa le laeboraring ya dipina: {songs}",   // needs a fluent speaker
+    "Only as a PDF, which opens from Google Drive: {songs}": "Di teng feela e le PDF, e bulwang ho Google Drive: {songs}",   // needs a fluent speaker
+    "No words or chords kept: {songs}": "Ha ho mantswe kapa dikhoto tse bolokilweng: {songs}",   // needs a fluent speaker
+    "This is a shared computer: the songs are not kept on it once this page is closed.": "Ena ke khomphutha e arolelanwang: dipina ha di bolokwe ho yona ha leqephe lena le kwalwa.",   // needs a fluent speaker
+    "The screen can’t be kept awake here. Set this device’s screen lock to a longer time for the service.": "Sekirini se ke ke sa bolokwa se tsohile mona. Beha senotlolo sa sekirini sa sesebediswa sena nako e telele bakeng sa tshebeletso.",   // needs a fluent speaker
+    "This song was typed into the plan: it has no words or chords here.": "Pina ena e tlanyeditswe moralong: ha e na mantswe kapa dikhoto mona.",   // needs a fluent speaker
+    "This song is not on this device yet. Open this page once with a connection.": "Pina ena ha e eso be sesebedisweng sena. Bula leqephe lena hang o na le inthanete.",   // needs a fluent speaker
+    "Text size": "Boholo ba mongolo",   // needs a fluent speaker
+    "Smaller text": "Mongolo o monyenyane",   // needs a fluent speaker
+    "Bigger text": "Mongolo o moholo",   // needs a fluent speaker
+    "Half-page turns": "Phetla halofo ya leqephe",   // needs a fluent speaker
+    "Dark stage": "Sethala se lefifi",   // needs a fluent speaker
+    "Tap the right side to go on, the left side to go back. A foot pedal works too.": "Tobetsa lehlakoreng le letona ho ya pele, le letshehadi ho kgutlela morao. Pedale ya leoto le yona ea sebetsa.",   // needs a fluent speaker
+    "The music stand is for the people serving at this service and for the music team.": "Setematlana sa mmino ke sa batho ba sebeletsang tshebeletsong ena le sehlopha sa mmino.",   // needs a fluent speaker
+    "There are no songs in this plan yet.": "Ha ho so be le dipina moralong ona.",   // needs a fluent speaker
+    "Choices": "Dikgetho",   // needs a fluent speaker
+    "Songs in this service": "Dipina tshebeletsong ena",   // needs a fluent speaker
+    "Song {n} of {m} · page {p} of {q}": "Pina {n} ho tse {m} · leqephe {p} ho a {q}",   // needs a fluent speaker
 },
 
 });

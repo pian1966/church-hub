@@ -467,6 +467,14 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .field .check input, .check input[type=checkbox], .check input[type=radio] { width: 20px; height: 20px; min-height: 0; padding: 0; margin-top: 2px; }
 .aw-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 10px; max-height: 240px; overflow: auto; }
 .aw-day { margin: 0; padding: 6px 0; }
+.aw-more { margin: 12px 0 0; border-top: 1px solid var(--line); }
+.aw-more > summary { cursor: pointer; font-weight: 700; padding: 11px 0; }
+.aw-more .aw-h { margin: 6px 0 0; font-weight: 600; font-size: 13.5px; }
+.aw-more .pchips { margin: 6px 0 8px; }
+.aw-more .pchip { border-style: solid; }
+.aw-more .aw-wd { margin: 0 0 6px; max-width: 240px; }
+.aw-say { display: block; margin: 8px 0 0; font-weight: 600; }
+.aw-say[hidden] { display: none; }
 .daybox { display: inline-flex; flex-wrap: wrap; gap: 3px; margin: 4px 0; }
 .daybox label { position: relative; cursor: pointer; }
 .daybox input { position: absolute; opacity: 0; inset: 0; }
@@ -2315,3 +2323,5 @@ html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([
 /* what "Use the starter departments" will add (Rosters → People and positions, Make a roster) */
 .starter-list { text-align: left; margin: 0 0 10px; padding-left: 18px; }
 .empty .starter-list { display: table; margin: 0 auto 12px; }
+.aw-still { align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.aw-still p { margin: 0; flex: 1 1 200px; }

@@ -1280,16 +1280,108 @@
     var left = ids.filter(function (id) { var a = S.get('assignments', id); return a && (a.status === 'pending' || a.status === 'accepted'); });
     if (left.length) onRosterDialog(left); else H.closeModal();
   }
-  /** Add days away: the tag "on the roster" on each day the chosen person already has a published place. */
+  /** Add days away: the tag "on the roster" on each day the chosen person already has a published place (only at the chosen service, if one is). */
   function markRostered() {
-    var who = (document.getElementById('aw-p') || {}).value, mine = S.myIds ? S.myIds() : [(H.user() || {}).id];
-    var days = rosteredOn(mine.indexOf(who) >= 0 ? mine : [who]).map(function (a) { return S.get('services', a.serviceId).date; });
+    var who = (document.getElementById('aw-p') || {}).value, mine = S.myIds ? S.myIds() : [(H.user() || {}).id], slot = awPick('slot');
+    var days = rosteredOn(mine.indexOf(who) >= 0 ? mine : [who]).map(function (a) { return S.get('services', a.serviceId); })
+      .filter(function (sv) { return !slot || Serving.slotOf(sv) === slot; }).map(function (sv) { return sv.date; });
     document.querySelectorAll('.aw-day').forEach(function (l) {
       var old = l.querySelector('.tag'); if (old) old.remove();
       if (days.indexOf(l.querySelector('.aw-d').value) < 0) return;
       var tag = document.createElement('span'); tag.className = 'tag warn'; tag.textContent = T('on the roster');
       l.lastElementChild.append(' ', tag);
     });
+  }
+  /* ---------- Add days away → More options: one service only, every month, every year (docs/architecture/handover/away-patterns-screens-sonnet.md).
+   * The window holds the choices; what they mean, and the line that says them, come from the engine (R.awayTidy, R.awayText, R.awayNext). */
+  /** The chosen chip of one row ('slot', 'every' or 'nth'), '' for none. */
+  function awPick(row) { var b = document.querySelector('#aw-more .pchip.on[data-k="' + row + '"]'); return b ? b.dataset.v : ''; }
+  function awChip(row, value, on, words) {
+    return '<button type="button" class="pchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="rosters:awopt" data-k="' + row + '" data-v="' + esc(value) + '">' + esc(words) + '</button>';
+  }
+  function awChips(label, chips) { return '<p class="aw-h">' + esc(label) + '</p><div class="pchips" role="group" aria-label="' + esc(label) + '">' + chips + '</div>'; }
+  /** The services this person serves at, in the church's order; none when there is only one to choose from. */
+  function awSlots(who) {
+    var st = S.settings(), on = {};
+    S.find('skills', function (k) { return k.personId === who; }).forEach(function (k) { Serving.skillSlots(k, pos(k.positionId), st).forEach(function (x) { on[x.id] = true; }); });
+    var ids = Serving.allSlots(st).map(function (x) { return x.id; }).filter(function (id) { return on[id]; });
+    return ids.length > 1 ? ids : [];
+  }
+  /** Draw "Only one service" for the chosen person (again when the church office picks someone else). */
+  function awSlotRow() {
+    var box = document.getElementById('aw-svcs'); if (!box) return;
+    var ids = awSlots(document.getElementById('aw-p').value), was = awPick('slot'), slot = ids.indexOf(was) >= 0 ? was : '';
+    box.innerHTML = ids.length ? awChips(T('Only one service'), awChip('slot', '', !slot, T('The whole day')) + ids.map(function (id) { return awChip('slot', id, slot === id, slotName(id)); }).join('')) : '';
+  }
+  function awMore() {
+    var days = [T('Sunday'), T('Monday'), T('Tuesday'), T('Wednesday'), T('Thursday'), T('Friday'), T('Saturday')];
+    return '<details class="aw-more" id="aw-more"><summary>' + T('More options') + '</summary><div id="aw-svcs"></div>' +
+      awChips(T('How often'), awChip('every', '', true, T('Just once')) + awChip('every', 'month', false, T('Every month')) + awChip('every', 'year', false, T('Every year'))) +
+      '<div id="aw-month" hidden>' + awChips(T('Which one'), [['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th'], ['last', 'Last']].map(function (n) { return awChip('nth', n[0], false, T(n[1])); }).join('')) +
+      '<label class="field aw-wd">' + T('Which day') + '<select id="aw-wd" data-plain>' + days.map(function (d, i) { return '<option value="' + i + '">' + esc(d) + '</option>'; }).join('') + '</select></label></div>' +
+      '<div id="aw-year" class="two" hidden><label class="field">' + T('From') + '<input type="date" id="aw-yf"></label><label class="field">' + T('To') + '<input type="date" id="aw-yt"></label></div></details>';
+  }
+  /** Every month and every year have their own boxes, so the ticks and the longer times are put away while one of them is chosen. */
+  function awShow() {
+    var every = awPick('every');
+    document.getElementById('aw-once').hidden = !!every;
+    document.getElementById('aw-month').hidden = every !== 'month';
+    document.getElementById('aw-year').hidden = every !== 'year';
+    // Shaded as boxes to fill in only while they are asked for, so the plain window has nothing about them
+    document.querySelectorAll('#aw-year .field').forEach(function (l) { l.classList.toggle('req', every === 'year'); });
+  }
+  /** What the window would save for who: { list: the entries as the Store will keep them (without the reason), err: why not, in words }. */
+  function awEntries(who) {
+    var every = awPick('every'), slot = awPick('slot'), today = H.today(), list = [], err = '';
+    var make = function (o) { var e = Object.assign({ personId: who }, o); if (slot) e.slot = slot; return R.awayTidy(e); };
+    if (every === 'month') {
+      var nth = awPick('nth');
+      if (!nth) err = T('Tap which one: 1st to last.');
+      else list.push(make({ from: today, every: 'month', nth: nth, weekday: document.getElementById('aw-wd').value }));
+    } else if (every === 'year') {
+      var yf = document.getElementById('aw-yf').value, yt = document.getElementById('aw-yt').value;
+      if (!yf || !yt || yt < yf) err = T('Each stretch needs a first day, and the last day can’t be before it.');
+      else {
+        var y = make({ from: yf, to: yt, every: 'year' });
+        if (!y) err = T('A time away that comes every year must be shorter than a year.');
+        else {
+          // Dates that are over are meant for the next time they come round
+          if (y.to < today) { var next = R.awayNext(y, today); if (next) y = make({ from: next.from, to: next.to, every: 'year' }); }
+          list.push(y);
+        }
+      }
+    } else {
+      var bad = false, add = function (f, t) { list.push(make({ from: f, to: t })); };
+      document.querySelectorAll('.aw-d:checked').forEach(function (b) { add(b.value, b.value); });
+      document.querySelectorAll('.aw-range').forEach(function (r) {
+        var f = r.querySelector('.aw-f').value, t = r.querySelector('.aw-t').value || f;
+        if (!f && !r.querySelector('.aw-t').value) return;            // empty row: ignore
+        if (!f || t < f) bad = true; else add(f, t);
+      });
+      if (bad || list.indexOf(null) >= 0) { err = T('Each stretch needs a first day, and the last day can’t be before it.'); list = []; }
+      else if (!list.length) err = T('Tick at least one day, or add a stretch.');
+    }
+    return { list: err ? [] : list, err: err };
+  }
+  function awText(e) { return R.awayText(e, { slotName: slotName, fmt: function (d) { return H.fmt(d, true); } }); }
+  /** The line in words under More options. Nothing for plain days away: the ticks and dates above already say them. */
+  function awSay() {
+    var box = document.getElementById('aw-say'); if (!box) return;
+    var special = awPick('every') || awPick('slot'), r = special ? awEntries(document.getElementById('aw-p').value) : null;
+    var words = !r ? '' : r.err || awText(r.list[0]) + (r.list.length > 1 ? ' · ' + TN('and {n} more', 'and {n} more', r.list.length - 1) : '');
+    box.hidden = !words; if (box.textContent !== words) box.textContent = words;
+    var bad = document.getElementById('aw-err'); if (bad) bad.hidden = true;
+  }
+  /** Is there already an entry that says this (so a second one would add nothing)? */
+  function awHave(who, e) {
+    return S.find('blockouts', function (b) {
+      if (b.personId !== who) return false;
+      if (R.awayCovers(b, e.from, e.to) && !R.awayRepeats(e)) return true;   // away the whole of those days already
+      if ((b.slot || '') !== (e.slot || '') || R.awayRepeats(b) !== R.awayRepeats(e) || b.until) return false;
+      if (R.awayRepeats(e) === 'month') return b.nth === e.nth && b.weekday === e.weekday && b.from <= e.from;
+      if (R.awayRepeats(e) === 'year') return b.from <= e.from && b.from.slice(5) === e.from.slice(5) && b.to.slice(5) === e.to.slice(5);
+      return !!b.slot && b.from <= e.from && (b.to || b.from) >= e.to;
+    }).length > 0;
   }
   /** "Please check": away but rostered, two positions that conflict, kept apart, a team with someone missing (RosterCore.check). */
   function checkLine(problems) {
@@ -2138,6 +2230,7 @@
     var cl = {}; R.candidates(d, s, positionId, { emergency: !!emergency }).forEach(function (c) { cl[c.personId] = c; });   // the same list a leader sees: who else holds them
     var cands = S.find('skills', function (k) { return k.positionId === positionId; }).map(function (k) {
       var p = person(k.personId), why = R.awayReason(d, k.personId, s.date, Serving.slotOf(s)), often = R.freqAt(k, Serving.slotOf(s), s.date);   // how often at this service (a break too)
+      var only = why ? onlyAt(d, k.personId, s) : ''; if (only && /^Away:/.test(why)) why = atService(only, why);
       if (!why && often === 'break') why = T('Taking a break');
       if (!why && often === 'emergency' && !emergency) why = T('Only available in emergencies');
       var held = d.assignments.filter(function (a) { return a.serviceId === serviceId && a.personId === k.personId && a.status !== 'declined'; });
@@ -2769,12 +2862,13 @@
   function leaderAway(d, mine, svcs) {
     var svc = {}; svcs.forEach(function (s) { svc[s.id] = s; });
     return mine.filter(function (a) { var s = svc[a.serviceId]; return a.status !== 'declined' && s && R.awayReason(d.full, a.personId, s.date, Serving.slotOf(s)); })
-      .map(function (a) { return { id: a.id, personId: a.personId, date: svc[a.serviceId].date }; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      .map(function (a) { return { id: a.id, personId: a.personId, date: svc[a.serviceId].date, slot: onlyAt(d.full, a.personId, svc[a.serviceId]) }; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   }
   /** One line for each person and day, above the dates; tapping it goes to the place. */
   function leaderAwayLines(t, list) {
-    var seen = {}, lines = list.filter(function (x) { var k = x.personId + '|' + x.date; return !seen[k] && (seen[k] = true); });
-    return lines.length ? '<ul class="ro-lines">' + lines.map(function (x) { return goLine('away', 'data-act="rosters:lstale" data-id="' + esc(x.id) + '"', esc(T('{name} is away on {date}', { name: poolName(t, x.personId) || T('Someone'), date: H.fmt(x.date, true) }))); }).join('') + '</ul>' : '';
+    var seen = {}, lines = list.filter(function (x) { var k = x.personId + '|' + x.date + '|' + x.slot; return !seen[k] && (seen[k] = true); });
+    return lines.length ? '<ul class="ro-lines">' + lines.map(function (x) { return goLine('away', 'data-act="rosters:lstale" data-id="' + esc(x.id) + '"', esc(x.slot ? (poolName(t, x.personId) || T('Someone')) + ': ' + T('Away at {time}', { time: slotName(x.slot) }) + ', ' + H.fmt(x.date, true)
+      : T('{name} is away on {date}', { name: poolName(t, x.personId) || T('Someone'), date: H.fmt(x.date, true) }))); }).join('') + '</ul>' : '';
   }
   /** Who is rostering a person at a service in another team, in words ("Music is rostering them"). */
   function whoElse(c) {
@@ -2794,7 +2888,7 @@
     var stale = leaderStale(t, d), isStale = {}, theirs = t.rosteredBy === 'leaders';
     stale.forEach(function (x) { isStale[x.id] = true; });
     var away = leaderAway(d, mine, svcs), isAway = {};
-    away.forEach(function (x) { isAway[x.id] = true; });
+    away.forEach(function (x) { isAway[x.id] = x; });
     var many = leaderTeams().length > 1;
     var html = head(t.name, T('Who is serving in {team} each Sunday. You can only change your own department.', { team: t.name }),
       (can && !state.lpreview ? '<button class="btn primary" data-act="rosters:lfill">' + H.icon(H.ICON.sparkle, 18) + T('Fill the gaps for me') + '</button>' : '') +
@@ -2838,7 +2932,7 @@
         var here = mine.filter(function (a) { return a.serviceId === sv.id && a.positionId === p.id; }), extra = preview.filter(function (a) { return a.serviceId === sv.id && a.positionId === p.id; });
         var live = here.filter(function (a) { return a.status !== 'declined' && !a.trainee; }).length + extra.filter(function (a) { return !a.trainee; }).length, cells = here.map(function (a) {
           var cls = (held(a) ? 'draft' : a.status) + (isStale[a.id] ? ' stale' : '') + (isAway[a.id] ? ' drafted' : '');
-          return '<button class="chip ' + cls + '" data-act="rosters:lslot" data-id="' + esc(a.id) + '">' + (isStale[a.id] ? '<span aria-hidden="true">⚠ </span><span class="sr">' + esc(T('No longer matches')) + ' </span>' : '') + esc(poolName(t, a.personId) || T('Someone')) + (a.trainee ? ' · ' + esc(T('learning')) : '') + (isAway[a.id] ? '<small class="dnote"><span aria-hidden="true">⚠ </span>' + esc(T('Away')) + '</small>' : '') + '</button>';
+          return '<button class="chip ' + cls + '" data-act="rosters:lslot" data-id="' + esc(a.id) + '">' + (isStale[a.id] ? '<span aria-hidden="true">⚠ </span><span class="sr">' + esc(T('No longer matches')) + ' </span>' : '') + esc(poolName(t, a.personId) || T('Someone')) + (a.trainee ? ' · ' + esc(T('learning')) : '') + (isAway[a.id] ? '<small class="dnote"><span aria-hidden="true">⚠ </span>' + esc(isAway[a.id].slot ? T('Away at {time}', { time: slotName(isAway[a.id].slot) }) : T('Away')) + '</small>' : '') + '</button>';
         }).join('') + extra.map(function (a) { var dm = suggestMark(d.full, a, t.id); return '<span class="chip auto' + (dm ? ' drafted' : '') + '"' + (dm ? ' title="' + esc('⚠ ' + dm.note) + '"' : '') + '>' + esc(poolName(t, a.personId)) + (a.trainee ? ' · ' + esc(T('learning')) : '') + (dm ? '<small class="dnote">⚠ ' + esc(dm.note) + '</small>' : '') + '</span>'; }).join('');
         for (var i = live; can && i < R.neededFor(p, sv); i++) cells += '<button class="chip gap" data-act="rosters:lassign" data-s="' + esc(sv.id) + '" data-p="' + esc(p.id) + '">+ ' + T('Add someone') + '</button>';
         return '<div class="lrow"><span class="lpos">' + esc(p.name) + '</span><span class="slot">' + (cells || '<span class="muted small">–</span>') + '</span></div>';
@@ -3026,12 +3120,17 @@
     return head(T('Away dates'), T('Dates people can’t serve. Approved leave from the Leave app is included automatically.'), '<button class="btn primary" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add away dates') + '</button>') + tabs('') +
       (list.length ? '<div class="list">' + list.map(function (a) {
         var p = person(a.personId);
-        return '<div class="item">' + H.avatar(p, 32) + '<span class="grow"><b>' + esc(H.name(p)) + '</b><small>' + esc((awayWords(a) || H.fmt(a.from) + (a.to !== a.from ? ' – ' + H.fmt(a.to, true) : '')) + ' · ' + reasonText(a.reason)) + '</small></span>' +
+        var once = a.slot && !R.awayRepeats(a);   // one service only, and not a repeat: the dates, then "Away at 8am"
+        return '<div class="item">' + H.avatar(p, 32) + '<span class="grow"><b>' + esc(H.name(p)) + '</b><small>' + esc((!once && awayWords(a) || H.fmt(a.from) + (a.to !== a.from ? ' – ' + H.fmt(a.to, true) : '')) + ' · ' + (once ? atService(a.slot, a.reason) : reasonText(a.reason))) + '</small></span>' +
           (a.kind === 'leave' ? (a.hideLeave ? '' : '<span class="tag" style="--c:#E8590C">' + T('From Leave') + '</span>') : (manager() || a.personId === me.id ? '<button class="icon-btn ghost" data-act="rosters:delaway" data-id="' + a.id + '" aria-label="' + T('Remove away dates') + '">' + H.icon(H.ICON.trash, 18) + '</button>' : '')) + '</div>';
       }).join('') + '</div>' : '<p class="empty">' + T('No one is away soon.') + '</p>');
   }
   /** An entry for one service only, or one that repeats, in words (R.awayText); '' for plain dates, which are shown as they always were. */
   function awayWords(a) { return a.slot || a.every ? R.awayText(a, { slotName: slotName, fmt: function (d) { return H.fmt(d, true); } }) : ''; }
+  /** "Away at 8am", with what they typed after it: an entry for one service only. */
+  function atService(slot, reason) { return T('Away at {time}', { time: slotName(slot) }) + String(reason || '').replace(/^Away( at [^:]*)?/, ''); }
+  /** The one service someone is away from that day, '' when the whole day is (the engine, asked without a service, counts whole days only). */
+  function onlyAt(d, pid, svc) { var slot = Serving.slotOf(svc); return R.awayReason(d, pid, svc.date, slot) && !R.awayReason(d, pid, svc.date) ? slot : ''; }
   /** "Away: holiday" → the word Away in the chosen language; what people typed stays as typed. */
   function reasonText(r) { var m = /^(Away|On leave)(.*)$/.exec(r || ''); return m ? T(m[1]) + m[2] : r; }
 
@@ -3640,15 +3739,30 @@
         var awHead = manager() ? T('Add away dates') : T('Add days away');
         H.modal(H.dialogHead(awHead, T('Tick the days you can’t serve. For a longer time away, such as a holiday, add the dates. You won’t be put on the roster on those days.')) + '<div class="dlg-body">' +
           (manager() ? '<label class="field req">' + T('Who') + '<select class="findable" id="aw-p">' + people.map(function (p) { return '<option value="' + p.id + '"' + (p.id === me.id ? ' selected' : '') + '>' + esc(H.name(p)) + '</option>'; }).join('') + '</select></label>' : '<input type="hidden" id="aw-p" value="' + me.id + '">') +
-          (days.length ? '<fieldset class="field" style="border:0;padding:0;margin:0 0 12px"><legend style="margin-bottom:6px">' + T('Days you can’t serve') + '</legend><div class="aw-days">' +
+          '<div id="aw-once">' + (days.length ? '<fieldset class="field" style="border:0;padding:0;margin:0 0 12px"><legend style="margin-bottom:6px">' + T('Days you can’t serve') + '</legend><div class="aw-days">' +
             days.map(function (d) { return '<label class="check aw-day"><input type="checkbox" class="aw-d" value="' + d + '"><span>' + esc(H.fmt(d, LeaveCore.parse(d).getFullYear() !== new Date().getFullYear())) + '</span></label>'; }).join('') + '</div></fieldset>' : '') +
           '<p style="margin:4px 0 6px"><b>' + T('Longer time away') + '</b> <small class="muted">' + T('(e.g. a holiday)') + '</small></p><div id="aw-ranges"></div>' +
-          '<button class="btn small" type="button" data-act="rosters:awayrange">' + H.icon(H.ICON.plus, 16) + T('Add dates') + '</button>' +
+          '<button class="btn small" type="button" data-act="rosters:awayrange">' + H.icon(H.ICON.plus, 16) + T('Add dates') + '</button></div>' +
+          awMore() + '<p id="aw-say" class="note info aw-say" aria-live="polite" hidden></p>' +
           '<label class="field" style="margin-top:12px">' + T('Reason') + '<input id="aw-r" placeholder="' + T('e.g. holiday') + '"><small>' + T('Only the church office sees it.') + '</small></label><p id="aw-err" class="note bad" hidden></p></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="rosters:saveaway">' + T('Save') + '</button></div>', awHead);
         if (!days.length) MOD.actions.awayrange();
+        awSlotRow();
         markRostered();
-        var whoBox = document.getElementById('aw-p'); if (whoBox.tagName === 'SELECT') whoBox.addEventListener('change', markRostered);
+        var body = document.querySelector('#aw-once').parentNode; body.addEventListener('input', awSay); body.addEventListener('change', awSay);
+        var whoBox = document.getElementById('aw-p'); if (whoBox.tagName === 'SELECT') whoBox.addEventListener('change', function () { awSlotRow(); markRostered(); awSay(); });
+      },
+      awopt: function (el) {
+        var k = el.dataset.k;
+        el.parentNode.querySelectorAll('.pchip').forEach(function (b) { var on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+        if (k === 'every') {
+          // Dates already typed above come along to the yearly boxes
+          var f = document.querySelector('.aw-f'), t = document.querySelector('.aw-t'), yf = document.getElementById('aw-yf');
+          if (el.dataset.v === 'year' && !yf.value && f && f.value) { yf.value = f.value; document.getElementById('aw-yt').value = t.value || f.value; }
+          awShow();
+        }
+        if (k === 'slot') markRostered();
+        awSay();
       },
       awayrange: function () {
         var box = document.getElementById('aw-ranges'), row = document.createElement('div');
@@ -3660,26 +3774,21 @@
         f.focus();
       },
       saveaway: function () {
-        var err = document.getElementById('aw-err'), who = document.getElementById('aw-p').value, out = [], bad = false;
-        document.querySelectorAll('.aw-d:checked').forEach(function (b) { out.push([b.value, b.value]); });
-        document.querySelectorAll('.aw-range').forEach(function (r) {
-          var f = r.querySelector('.aw-f').value, t = r.querySelector('.aw-t').value || f;
-          if (!f && !r.querySelector('.aw-t').value) return;            // empty row: ignore
-          if (!f || t < f) bad = true; else out.push([f, t]);
-        });
-        if (bad) { err.textContent = T('Each stretch needs a first day, and the last day can’t be before it.'); err.hidden = false; return; }
-        if (!out.length) { err.textContent = T('Tick at least one day, or add a stretch.'); err.hidden = false; return; }
-        var r = document.getElementById('aw-r').value.trim(), reason = 'Away' + (r ? ': ' + r : '');
-        out.forEach(function (x) {
-          if (S.find('blockouts', function (b) { return b.personId === who && R.awayCovers(b, x[0], x[1]); }).length) return;   // already covered
-          S.put('blockouts', { personId: who, from: x[0], to: x[1], reason: reason });
+        var err = document.getElementById('aw-err'), who = document.getElementById('aw-p').value, r = awEntries(who);
+        if (r.err) { err.textContent = r.err; err.hidden = false; return; }
+        var why = document.getElementById('aw-r').value.trim(), reason = 'Away' + (why ? ': ' + why : ''), out = r.list;
+        var special = !!(awPick('every') || awPick('slot')), said = awText(out[0]) + (out.length > 1 ? ' · ' + TN('and {n} more', 'and {n} more', out.length - 1) : '');
+        out.forEach(function (e) {
+          if (awHave(who, e)) return;   // already covered
+          S.put('blockouts', Object.assign({ reason: reason }, e));
         });
         S.audit('Added ' + out.length + ' away date' + (out.length === 1 ? '' : 's') + ' for ' + H.name(person(who)), 'blockouts');
         markAsks(who, 'away');   // answers "Are you away?" for that person
         var mine = S.myIds ? S.myIds() : [(H.user() || {}).id], self = mine.indexOf(who) >= 0;
-        var held = self ? rosteredOn(mine).filter(function (a) { var d = S.get('services', a.serviceId).date; return out.some(function (x) { return x[0] <= d && x[1] >= d; }); }) : [];
+        var held = self ? rosteredOn(mine).filter(function (a) { var sv = S.get('services', a.serviceId); return out.some(function (e) { return R.awayOn(e, sv.date, Serving.slotOf(sv)); }); }) : [];
         H.closeModal(); H.render();
         if (held.length) onRosterDialog(held.map(function (a) { return a.id; }));
+        else if (special) H.toast(T('Saved: {what}', { what: said }));
         else if (self) H.toast(TN('{n} away date saved – you won’t be asked on those days', '{n} away dates saved – you won’t be asked on those days', out.length));
         else H.toast(TN('{n} away date saved – they won’t be asked on those days', '{n} away dates saved – they won’t be asked on those days', out.length));
       },

@@ -37,11 +37,22 @@ For: Everyone
 Also asked: Block out dates. I'm on holiday. Unavailable dates. Mark myself unavailable.
 
 Open **Me → Days away** and tap **Add days away**. Tick the days you can't serve and, for a longer time away such as a holiday, tap **Add dates**. Add a reason if you like
-(**Only the church office sees it**; a department's leader sees only that you are away). You won't be put on the roster on those days. To take them off, use **Remove away
+(**Only the church office sees it**; a department's leader sees only that you are away, and for which service if it is one). You won't be put on the roster on those days. To take them off, use **Remove away
 dates**. A day you are already on the roster for has the tag *on the roster*. Days away stop new requests; a place you already have stays until you answer. So after **Save**, a window says you are
 already on the roster: tap **I can't make it** for that scheduled position, or **I'll still come** to keep it.
 You can also tap **Add days away** under **Coming up** on **Me**.
 Staff: approved leave is added here automatically (**From Leave**).
+
+## Can I be away every month or every year, or from one service only?
+For: Everyone
+Also asked: The third Sunday of every month. Every December. Every winter. Not at 8am. Away from the morning service only. Repeating days away. Part of the day.
+
+Yes. Tap **Add days away**, then open **More options**.
+- **Only one service**: tap 8am, 10am or another service you serve at. You can still be asked for the others. **The whole day** takes it off again.
+- **Every month**: tap **1st**, **2nd**, **3rd**, **4th** or **Last**, and choose **Which day**, such as Sunday.
+- **Every year**: type the **From** and **To** dates. They come round every year.
+A line under **More options** says in words what you chose, such as **Not at 8am, June to August, every year**. Tap **Save**. It stays until you take it off with
+**Remove away dates**, which removes all of it. Once a year **Me** asks **Still right?**: tap **Yes** to keep it, or **Remove** (tap it twice).
 
 ## Where do I see when I'm serving?
 For: Everyone

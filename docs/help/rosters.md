@@ -500,7 +500,7 @@ Also asked: Unavailable volunteers. Blockout dates.
 
 Open **Rosters** and tap **Days away** above the roster; the number beside it says how many people are away on the dates shown. The **Away dates** page lists the dates people can't serve. Approved staff leave is included automatically:
 Administrators and the Senior Pastor see it marked **From Leave**; everyone else who makes rosters sees only **Away**, never
-that it is leave or why. You can **Add away dates** for someone who told you in person; a day they are already on the roster for has the tag *on the roster*, and their place stays until it is changed. On **Rosters**, **Please check** names the date and time of each place where someone is away but rostered.
+that it is leave or why. You can **Add away dates** for someone who told you in person; a day they are already on the roster for has the tag *on the roster*, and their place stays until it is changed. In the same window, **More options** has **Only one service**, **Every month** and **Every year**. Someone away from one service only shows as **Away at 8am** (or that service's time) on **Away dates**, when you choose who serves, and on a department leader's page; a leader never sees why. A repeating day away is listed in words, such as **The 3rd Sunday of every month**, and removing it removes every time. On **Rosters**, **Please check** names the date and time of each place where someone is away but rostered.
 
 ## How do I change which positions run at each service?
 For: Roster coordinators, Administrators

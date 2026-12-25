@@ -507,7 +507,7 @@ var SetupKit = (function () {
     { id: 'service-dates', group: 'serving', optional: true, title: 'Choose who sets service dates', mods: ['rosters'], since: '0.142',
       what: 'Upcoming Sundays and special services are added, changed and cancelled under Rosters → Service dates. Administrators, Roster coordinators and Pastors can do this already; add the church secretary if she is not one of them.',
       how: function (c) { return ol([open(c.app('settings/services'), 'Open Settings → Church Services') + ' and, under ' + ui('Who hears about roster replies') + ', add the church secretary. Everyone added there can also set service dates and hears when a volunteer can’t serve.',
-        open(c.app('rosters/dates'), 'Open Rosters → Service dates') + ' to add the coming weeks.']); } },
+        open(c.app('rosters/dates'), 'Open Rosters → Service dates') + ' to add the coming weeks, or every date to the end of the roster.']); } },
     { id: 'teams', group: 'serving', optional: true, title: 'Serving departments and positions', mods: ['rosters'], since: '0.1',
       what: 'Departments and positions – one click sets up a starter set you can change.',
       how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → People and positions') + ' and tap ' + ui('Use the starter departments') + ', or ' + ui('Add the first department') + ' to make your own.', 'Put the departments in the order of your service: drag a department by the dots beside its name (the roster follows that order).']); } },

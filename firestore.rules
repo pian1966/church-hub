@@ -1021,8 +1021,8 @@ service cloud.firestore {
       allow update: if robot() && changed().hasOnly(['subs'])
         && nd().subs == resource.data.subs.removeAll(resource.data.subs.removeAll(nd().subs));
       // Whoever may record that someone has left or died (match /people: manager()) takes their devices off with it (step push-leavers): only
-      // while the person's own record says so, in the same write or before it - the words of remindTo okCopy and Remind.gone
-      function left(p) { return p.get('active', true) == false || p.get('category', '') in ['Deceased', 'Former member']; }
+      // while the person's own record says so, in the same write or before it - as remindTo okCopy and Remind.gone say it
+      function left(p) { return p.active == false || p.category in ['Deceased', 'Former member']; }
       allow delete: if mine(pid) || may('people') || (manager() && left(recAfter('people', pid)));
     }
     // pushQueue/{messageId}: "a message has just gone to these people" - only from the message's own sender, in the write that makes the message

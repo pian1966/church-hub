@@ -580,14 +580,21 @@ var Store = (function () {
     try {
       if (!(ways || []).length || !reminders().remindOn || ((db.settings || {}).modules || {}).messages === false) return 0;   // nothing to miss while reminders are off
       var turns = Remind.comingTurns(pid, all('assignments').filter(function (a) { return !RosterCore.isDraft(a); }), all('services'), Date.now());
-      var name = personName(pid), T = typeof I18n !== 'undefined' ? I18n.t : null, n = 0;
+      var name = personName(pid), T = typeof I18n !== 'undefined' ? I18n.t : function (x, v) { return x.replace('{name}', (v || {}).name); }, n = 0;
       ways.forEach(function (w) {
-        var say = w === 'email' ? '{name} has switched off reminders by email.' : '{name} has switched off reminders by SMS.';
-        var m = Remind.offNote(w, pid, name, turns, rosterTeam(), Date.now(), T ? T(say, { name: name }) : say.replace('{name}', name));
+        var words = w === 'push' ? T('{name} has switched off phone notifications about serving.', { name: name }) + mailToo(pid, T)
+          : T(w === 'email' ? '{name} has switched off reminders by email.' : '{name} has switched off reminders by SMS.', { name: name });
+        var m = Remind.offNote(w, pid, name, turns, rosterTeam(), Date.now(), words);
         if (m && !getRaw('messages', m.id)) { put('messages', m); n++; }
       });
       return n;
     } catch (e) { console.error('reminders', e); return 0; }
+  }
+  /** Whether email still reaches them, for the church office's note about phone notifications (the owner's answer 8). Nothing about someone
+   *  else on a shared sign-in whose choices this phone doesn't hold. */
+  function mailToo(pid, T) {
+    if (pid !== user.id && !remindOffice()) return '';
+    return ' ' + ((get('people', pid) || {}).email && remindPrefs(pid).email !== false ? T('Email still reaches them.') : T('Email doesn’t reach them.'));
   }
   function personName(pid) { var p = get('people', pid); return p ? ((p.preferredName || p.firstName || '') + ' ' + (p.lastName || '')).trim() : pid; }
   /**
@@ -654,6 +661,158 @@ var Store = (function () {
     save();
     return true;
   }
+  /* ---------- phone notifications (step push-data-opus; the rules of it: js/push.js; firestore.rules pushTo, pushQueue; docs/POPIA.md "Phone
+   * notifications (push)"; what a screen or the phone's part may call: docs/architecture/handover/push-device-opus.md) ----------
+   * Each person's own record (pushTo/{person}): fetched once when it is asked for, never listened to and never kept with the church's records.
+   * This device remembers the address it saved (PUSH_KEY, per church and sign-in), so that it can be taken off when they sign out. Nothing at
+   * all in the demo, while viewing as someone else, or on a shared or public computer. A device address never goes in the audit log, and
+   * neither does which of the three switches was changed: nobody may learn that someone switched the pastoral care ones off. */
+  var PUSH_KEY = here('church_hub_push:'), pushRecs = {}, pushAsking = {}, pushGen = 0, pushTimer = null, pushOuts = [], pushHad = { who: '', ids: {} };
+  /** The church's settings: { on, key (the public half of the church's key), wait (hours before the email) }. */
+  function pushSettings() { return Push.settings(settings()); }
+  /** Administrators only: { on, key, wait } – those given are changed. A new key makes every device saved with the old one useless. */
+  function setPush(o) {
+    if (!LIVE) return refuse('Notifications aren’t part of the demo.');
+    if (blocked()) return refuse('view only');
+    if (!isAdmin()) return refuse('Only an Administrator can change this.');
+    var x = o || {}, p = Object.assign({ on: false, key: '', wait: Push.WAIT }, (settings() || {}).push);
+    ['on', 'key', 'wait'].forEach(function (k) { if (x[k] !== undefined) p[k] = x[k]; });
+    var ok = Push.settings({ push: p });
+    if (typeof p.on !== 'boolean' || (p.key !== '' && !Push.okKey(p.key)) || (p.on && !p.key) || ok.wait !== p.wait) return refuse('That isn’t something Church & Trellis can use.');
+    return setSettings({ push: { on: p.on, key: p.key, wait: p.wait } }, 'Notifications on phones ' + (p.on ? 'on' : 'off') + ', an email after ' + p.wait + (p.wait === 1 ? ' hour' : ' hours') + (x.key !== undefined ? ', with a new key' : ''));
+  }
+  /** Why notifications can't be offered here: '' (they can), 'demo', 'signedOut', 'viewAs', 'shared' (computer) or 'off' (the church's switch). */
+  function pushWhy() { return !LIVE ? 'demo' : !user || !Live.session() ? 'signedOut' : previewRole ? 'viewAs' : Live.sharedComputer() ? 'shared' : pushSettings().on ? '' : 'off'; }
+  function pushKey() { return LIVE && Live.session() ? PUSH_KEY + Live.session().email : ''; }
+  /** The address this device is saved under ('' when it isn't): only this device knows it. */
+  function pushHere() { try { return (pushKey() && localStorage.getItem(pushKey())) || ''; } catch (e) { return ''; } }
+  function pushKeep(address) { try { localStorage.setItem(pushKey(), address); return true; } catch (e) { return false; } }
+  /** fn() is called when this device must stop at once: the phone's part ends the browser's own subscription, so nothing can arrive here even
+   *  when the record can't be reached any more (offline, or signed out already). */
+  function onPushForget(fn) { pushOuts.push(fn); }
+  /** This device forgets its address (every sign-in's, as in a wipe) and stops. */
+  function pushForget() {
+    var had = false;
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(PUSH_KEY) === 0) { had = true; localStorage.removeItem(k); } }); } catch (e) { /* private window */ }
+    pushRecs = {}; pushAsking = {}; pushHad = { who: '', ids: {} }; pushGen++; clearTimeout(pushTimer); pushTimer = null;
+    if (had) pushOuts.forEach(function (fn) { try { fn(); } catch (e) { console.error('notifications', e); } });
+  }
+  /** One person's record on this sign-in: asked for once (one read), then as this device last saw or saved it. */
+  function pushRec(pid, fresh) {
+    if (!fresh && pushRecs[pid]) return Promise.resolve(pushRecs[pid]);
+    if (pushAsking[pid]) return pushAsking[pid];
+    var gen = pushGen;
+    return (pushAsking[pid] = Live.pushGet(pid).then(function (r) { r = r || { subs: [] }; if (gen === pushGen) { delete pushAsking[pid]; pushRecs[pid] = r; } return r; },
+      function (e) { if (gen === pushGen) delete pushAsking[pid]; throw e; }));
+  }
+  /** The signed-in person's own, for a screen: { r, m, c: true or false, devices: [{ kind, month, here }] } – never an address. fresh: ask again. */
+  function pushMine(fresh) {
+    var why = pushWhy(); if (why && why !== 'off') return refuse(why);
+    return pushRec(user.id, fresh).then(function (r) {
+      var at = pushHere();
+      return { r: Push.wants(r, 'r'), m: Push.wants(r, 'm'), c: Push.wants(r, 'c'),
+        devices: (r.subs || []).map(Push.read).filter(Boolean).map(function (d) { return { kind: d.kind, month: d.month, here: !!at && d.address === at }; }) };
+    });
+  }
+  /** One change to one person's record (Push.change), at once or, offline, when the signal is back. Then the church office is told, if it is that kind. */
+  function pushChange(pid, c) {
+    if (offline()) {
+      var kept = pushRecs[pid], next = kept && Push.change(kept, c); if (next) pushRecs[pid] = Object.assign({}, kept, next);
+      return Live.pushQueue(pid, c);
+    }
+    var gen = pushGen;
+    return Live.pushSet(pid, c).then(function (x) { if (gen === pushGen) pushRecs[pid] = x.now; pushTold(pid, x.was, x.now); return x; });
+  }
+  /** The serving notifications have stopped for someone with a scheduled position still to come: one note to the church office, as for email and SMS. */
+  function pushTold(pid, was, now2) {
+    try {
+      if (!user || previewRole || myIds().indexOf(pid) < 0 || !pushSettings().on) return;   // switched off for the whole church: nothing stops for them
+      var turns = Remind.comingTurns(pid, all('assignments').filter(function (a) { return !RosterCore.isDraft(a); }), all('services'), Date.now());
+      if (Push.told(was, now2, turns)) remindOffNotes(pid, ['push']);
+    } catch (e) { console.error('notifications', e); }
+  }
+  /** Everyone on this sign-in: a device is theirs together (a couple who share an email address), so each has it in their own record. */
+  function pushEach(c) { return Promise.all(myIds().map(function (pid) { return pushChange(pid, c); })); }
+  function pushAudit(words, ids) { (ids || myIds()).forEach(function (pid) { audit(words, 'pushTo/' + pid); }); }
+  /**
+   * Save this device, once the phone itself has said yes: d = { address, p256dh, auth, kind: 'android', 'ios' or 'desk' }. Called again about once
+   * a month it only renews the month; with another address (the browser changed it) it takes the old one's place. Resolves true.
+   */
+  function pushSave(d) {
+    var why = pushWhy(); if (why) return refuse(why);
+    if (blocked('pushTo', { id: user.id })) return refuse('view only');
+    var e = Push.make(d, Date.now()), at = pushHere(), c = { add: e };
+    if (!e) return refuse('This device can’t be used for notifications.');
+    if (at && at !== Push.addressOf(e)) c.drop = at;
+    if (!pushKeep(Push.addressOf(e))) return refuse('This device can’t be used for notifications.');   // kept nowhere: it could never be taken off at sign-out
+    var saved = 0, bad = null;
+    return Promise.all(myIds().map(function (pid) { return pushChange(pid, c).then(function () { saved++; if (!at) pushAudit('Notifications on a phone or computer: on', [pid]); }, function (x) { bad = bad || x; }); })).then(function () {
+      if (!saved && !at) try { localStorage.removeItem(pushKey()); } catch (y) { /* private window */ }   // saved for nobody: nothing to take off later
+      if (bad) throw bad;
+      return true;
+    });
+  }
+  /** Take this device off, for everyone on the sign-in, and stop here at once. Resolves true when there was one. */
+  function pushRemove() {
+    var at = pushHere(); if (!at) return Promise.resolve(false);
+    if (blocked('pushTo', { id: user && user.id })) return refuse('view only');
+    pushAudit('Notifications on a phone or computer: off');
+    var done = pushEach({ drop: at }); pushForget();
+    return done.then(function () { return true; });
+  }
+  /** One of the signed-in person's three switches: kind 'r' (serving), 'm' (messages) or 'c' (pastoral care). */
+  function pushSwitch(kind, on) {
+    var why = pushWhy(); if (why && why !== 'off') return refuse(why);
+    if (Push.KINDS.indexOf(kind) < 0) return refuse('No such switch');
+    if (blocked('pushTo', { id: user.id })) return refuse('view only');
+    var c = {}; c[kind] = !!on;
+    return pushChange(user.id, c).then(function (x) { if (!x || x.wrote) pushAudit('Changed which notifications they get', [user.id]); return true; });
+  }
+  /** This session ends here (signing out, the shared-computer tick): the device goes from the record while it still can, and stops in any case.
+   *  Never an error: what stays behind is taken off by the robot, once the browser's subscription has ended (onPushForget). */
+  function pushLeave() {
+    var at = pushHere(); if (!at) return Promise.resolve();
+    var can = !!user && !previewRole && !quietNo(), done = can ? myIds().map(function (pid) { return pushChange(pid, { drop: at }).catch(function () {}); }) : [];
+    if (can) pushAudit('Notifications on a phone or computer: off');
+    pushForget();
+    return Promise.all(done);
+  }
+  /**
+   * A message has arrived while the app is open in front of them: their record says so (seen, the server's time), so that the robot sends no
+   * nudge for it. At most once every 5 minutes; one that arrives sooner is noted when the 5 minutes are over, if the app is still in
+   * front of them. Only for someone with a device: that costs one read, once, the first time a message arrives after the app is opened.
+   */
+  function pushSeen(pid) {
+    if (pushWhy() || quietNo() || pid !== user.id || pushTimer || hiddenNow()) return;
+    var gen = pushGen;
+    pushRec(pid).then(function (r) {
+      if (gen !== pushGen || !Push.hasDevice(r) || pushTimer) return;
+      var go = function () {
+        pushTimer = null;
+        if (pushWhy() || quietNo() || !user || user.id !== pid || hiddenNow()) return;
+        r = pushRecs[pid] || r; r.seenMs = Date.now(); Live.pushSeen(pid);
+      };
+      var left = Push.SEEN_EVERY - (Date.now() - (r.seenMs || 0));
+      if (left <= 0) go(); else pushTimer = setTimeout(go, left);
+    }, function () { /* no connection: a nudge too many at most */ });
+  }
+  /** After anything arrived from the database: is there a message for this person that this page hadn't yet? When the page opens: one that no
+   *  device of theirs has noted as received. Looks only at what the page holds already. */
+  function pushArrived() {
+    if (pushWhy()) return;
+    var first = pushHad.who !== user.id, had = first ? {} : pushHad.ids, next = {}, any = false;
+    all('messages').forEach(function (m) {
+      if ((m.to || []).indexOf(user.id) < 0 || m.fromId === user.id) return;
+      next[m.id] = 1;
+      if (!had[m.id] && (first ? (m.deliveredBy || []).indexOf(user.id) < 0 && (m.readBy || []).indexOf(user.id) < 0 : true)) any = true;
+    });
+    pushHad = { who: user.id, ids: next };
+    if (any) pushSeen(user.id);
+  }
+  if (LIVE) remoteListeners.push(function () { try { pushArrived(); } catch (e) { console.error('notifications', e); } });
+  function hiddenNow() { return typeof document !== 'undefined' && document.hidden === true; }
+  /** Someone has left or died: their devices go, without being read (firestore.rules: an Administrator, or a Pastor with the "people" tick). */
+  function pushGone(pid) { if (LIVE && !previewRole && (settings() || {}).push && Live.mayPeople()) Live.pushDelete(pid); }
   /** After any save: someone has left or died (their copy goes at once), a person's address or name changed (their copy), or someone's
    *  days away (theirs, as dates). was: the record as the database held it before (Live.saved – "Mark as left" changes the screen's
    *  copy in place, so prev already says active false). */
@@ -661,7 +820,7 @@ var Store = (function () {
     if (!obj || previewRole) return;
     try {
       if (c === 'people' && Remind.gone(obj)) {   // left or died: deleted when it changes to that (an import of former members writes nothing)
-        var before = was || prev; if (before && !Remind.gone(before)) dropRemindCopy(obj.id);
+        var before = was || prev; if (before && !Remind.gone(before)) { dropRemindCopy(obj.id); pushGone(obj.id); }
         return;
       }
       if (c === 'people' && (!prev || ['email', 'mobile', 'firstName', 'preferredName'].some(function (k) { return (prev[k] || '') !== (obj[k] || ''); })) && (reminders().remindOn || (settings() || {}).careRemindOn === true)) syncRemindCopy(obj.id);
@@ -1798,11 +1957,12 @@ var Store = (function () {
     var p = get('people', personId); if (p) delete p.medical;
     if (db.history) db.history = db.history.filter(function (e) { return !(e.c === 'people' && e.rid === personId); });   // their earlier versions too
     if (LIVE) Live.purge(personId);
+    if (!isAdmin()) pushGone(personId);   // a Pastor who may use the Bin: Live.purge takes their devices only for an Administrator
     lifeAsksDrop(function (a) { return a.personId !== personId; });   // their requests to join a Midweek Group
     dropStops(all('serveStops').filter(function (o) { return o.personId === personId; }));
     noteWipe('', personId);   // what this device kept about their worked-out notes
     var own = !!user && (user.id === personId || (LIVE && !!Live.session() && Live.session().household.some(function (h) { return h.personId === personId; })));
-    if (own) officeOut();
+    if (own) { officeOut(); pushForget(); }
     try { if (own && typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'purge'); } catch (x) {}   // their own deletion: nothing of theirs stays on this device
     save();
   }
@@ -3060,13 +3220,23 @@ var Store = (function () {
     function clean(o) { var c = copy(o); if (c) delete c.id; return c; }
     function doc(path) { return fs.doc(path); }
     /** answer: true – the promise is refused too when the database refuses (Store.setSettings); otherwise the person is told and it is kept. */
-    function write(path, data, answer) { if (offlineNow() && outboxOn()) return queue(path, data); lastWrite = Date.now(); local[path] = clean(data); return doc(path).set(stamped(path, clean(data))).catch(function (e) { delete local[path]; err(e, 'save this'); if (answer === true) throw e; }); }
+    function write(path, data, answer) { if (offlineNow() && outboxOn()) return queue(path, data); lastWrite = Date.now(); local[path] = clean(data); return setDoc(path, clean(data)).catch(function (e) { delete local[path]; err(e, 'save this'); if (answer === true) throw e; }); }
+    /** Save one record. A message for other people takes its queue note with it (pushQueue/{its id}: who it went to, no words; js/push.js queueNote), in the same
+     *  write, while the church has notifications on – so the robot hears of a message exactly when it is in the database, also one that waited
+     *  offline. A note the database refuses (older rules) never holds the message up: then the message goes alone. */
+    function setDoc(path, d) {
+      var alone = function () { return doc(path).set(stamped(path, d)); }, q = queueOf(path, d); if (!q) return alone();
+      var b = fs.batch(); b.set(doc(path), stamped(path, d)); queueIn(b, path, q); stats.writes++;
+      return b.commit().catch(function (e) { if (e && e.code === 'permission-denied') return alone(); throw e; });
+    }
+    function queueOf(path, d) { return /^messages\/[^/]+$/.test(path) && d && typeof Push !== 'undefined' ? Push.queueNote(d, settings()) : null; }   // js/push.js not loaded (an older page with this file): the message goes as it always did
+    function queueIn(b, path, q) { b.set(doc('pushQueue/' + path.split('/')[1]), { to: q.to, due: q.due, at: serverTime() }); }
     /** A write that may be refused without anyone being told (a Petty cash message already sent, a name already there): it is
      *  only kept on this device once the database has it. Never waits offline. */
     function quietWrite(path, data) {
       if (offlineNow()) return Promise.resolve(false);
       lastWrite = Date.now(); stats.writes++;
-      return doc(path).set(stamped(path, clean(data))).then(function () { local[path] = clean(data); return true; }, function (e) { console.warn('Not sent: ' + path.split('/')[0], e && e.code); return false; });
+      return setDoc(path, clean(data)).then(function () { local[path] = clean(data); return true; }, function (e) { console.warn('Not sent: ' + path.split('/')[0], e && e.code); return false; });
     }
     /** Change only some fields of a document (for someone allowed to change only those, e.g. the Senior Pastor choosing librarians). */
 
@@ -3173,6 +3343,41 @@ var Store = (function () {
       var ref = doc('remindTo/' + pid);
       return (fields ? ref.set(fields, { merge: true }) : ref.delete()).catch(function (e) { console.warn('reminder copy', e && (e.code || e.message)); throw e; });
     }
+    /* ---------- phone notifications (see the shared part: pushMine, pushSave…; js/push.js) ---------- */
+    /** A person's own record: one read. seenMs: when their app last noted a message arriving. */
+    function pushGet(pid) {
+      return doc('pushTo/' + pid).get().then(function (s) { took('pushTo', 1); var d = s.exists ? s.data() : null; if (d) d.seenMs = Remind.msOf(d.seen); return d; });
+    }
+    /** One change, laid on the record as the database has it now (two devices of one person don't undo each other): one read, and one write when
+     *  something is different. Resolves { was, now, wrote }. */
+    function pushSet(pid, c) {
+      var ref = doc('pushTo/' + pid), out = null; lastWrite = Date.now();
+      return fs.runTransaction(function (tx) {
+        return tx.get(ref).then(function (s) {
+          var was = s.exists ? s.data() : { subs: [] }, up = Push.change(was, c); was.seenMs = Remind.msOf(was.seen);
+          out = { was: was, now: up ? Object.assign({}, was, up) : was, wrote: !!up };
+          if (up) tx.set(ref, Object.assign({}, up, { updatedAt: now(), _at: serverTime() }), { merge: true });
+        });
+      }).then(function () { took('pushTo', 1); if (out.wrote) stats.writes++; return out; });
+    }
+    /** Offline: the change itself waits (never the record), and is laid on the record as it is then. */
+    function pushQueue(pid, c) {
+      var path = 'pushTo/' + pid, had = outbox.filter(function (x) { return x.path === path; })[0];
+      outbox = outbox.filter(function (x) { return x.path !== path; }).concat([{ path: path, push: Push.join(had && had.push, c), at: (had && had.at) || now(), tries: 0 }]);
+      outSave();
+      return Promise.resolve(null);
+    }
+    function pushSend(x) {
+      return pushSet(x.path.split('/')[1], x.push).then(function (o) {
+        outbox = outbox.filter(function (y) { return y !== x; }); outSave();
+        pushTold(x.path.split('/')[1], o.was, o.now);
+      }, function (e) { return refused(x, e); });
+    }
+    function pushSeen(pid) {
+      stats.writes++;
+      return doc('pushTo/' + pid).update({ seen: serverTime(), _at: serverTime() }).catch(function (e) { console.warn('seen', e && e.code); });
+    }
+    function pushDelete(pid) { stats.writes++; return doc('pushTo/' + pid).delete().catch(function (e) { console.warn('notifications', e && e.code); }); }
     /** Create each of these months unless the database has a record for it already (Store.makeMonths): this version of the Firebase library
      *  can't say "only if it isn't there" in a plain write, so a transaction looks first – one read a month. Resolves the ids made. */
     function openMonths(list) {
@@ -3597,7 +3802,7 @@ var Store = (function () {
       if (fs.enablePersistence) fs.enablePersistence({ synchronizeTabs: true }).then(function () { stats.marks.copyOpen = Math.round(performance.now()); }, function (e) { noCopy = true; console.warn('No offline copy on this device', e && e.code); });
     }
     function wipe() {
-      officeOut();
+      officeOut(); pushForget();   // and this device gets no more notifications for whoever was here
       try { if (typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'wipe'); } catch (x) {}   // the fingerprint and face lock belongs to this sign-in (js/biolock.js)
       try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf(here('church_hub_covers:')) === 0 || k.indexOf(here('church_hub_remind:')) === 0) localStorage.removeItem(k); }); } catch (x) {}
       coverSeen = null; photoForget(); songForget(); noteWipe();   // read or hidden worked-out notes (noteSeen) go with the rest
@@ -3680,6 +3885,7 @@ var Store = (function () {
     function sendOne(x) {
       if (x.petty) return pettySend(x);
       if (x.care) return careSend(x);
+      if (x.push) return pushSend(x);
       var fresh = x.before === null && x.mine !== null ? Promise.resolve(null)   // a new record: nothing to compare with
         : doc(x.path).get({ source: 'server' }).then(function (snap) { return snap.exists ? plain('', snap.id, snap.data()) : null; });
       return fresh.then(function (nowDoc) {
@@ -3697,7 +3903,7 @@ var Store = (function () {
       if (d === undefined) { done(); return Promise.resolve(); }
       lastWrite = Date.now(); stats.writes++;
       local[x.path] = d === null ? null : d;
-      return (d === null ? delDoc(x.path, !!x.existed, x.before) : doc(x.path).set(stamped(x.path, d))).then(done, function (e) { return refused(x, e); });
+      return (d === null ? delDoc(x.path, !!x.existed, x.before) : setDoc(x.path, d)).then(done, function (e) { return refused(x, e); });
     }
     function refused(x, e) {
       if (offlineNow() || (e && e.code === 'unavailable')) throw e;   // the signal went again: stop, and try again later
@@ -3710,6 +3916,7 @@ var Store = (function () {
     function setShared(on) {
       try { if (on) localStorage.setItem(SHARED_KEY, '1'); else localStorage.removeItem(SHARED_KEY); } catch (x) {}
       try { if (on && typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'shared'); } catch (x) {}
+      if (on) { if (session) pushLeave(); else pushForget(); }   // no notifications on a shared or public computer
       if (on) officeOut();   // the office's sign-in too: on a shared computer it is only ever for one browser tab (Store.officeSignIn)
       if (on) { syncForget(); photoForget(); songForget(); }   // …and what it remembers of each list ("download only what changed"), of the photos and of the songs
       if (on) noteWipe();   // a shared or public computer keeps nothing about worked-out notes (noteSeen keeps them in memory there)   // never a fingerprint and face lock on a shared or public computer
@@ -3739,7 +3946,7 @@ var Store = (function () {
         auth.onAuthStateChanged(function (u) {
           authGen++;
           stop();
-          if (!u && session) { officeOut(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
+          if (!u && session) { officeOut(); pushForget(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
           if (u) startSession(u);
           else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
           else if (codeQuiet) codeQuiet = false;   // a sign-in code that didn't go ahead: its message stays on the screen
@@ -3796,10 +4003,11 @@ var Store = (function () {
     }
     function signOut() {
       authGen++;
+      var left = pushLeave();   // this device goes from their notifications while it still can (and the church office may have to be told)
       stop();
       officeOut();   // first of all: it needs no connection, and must not wait for the last saves below
       // Let the last saves (e.g. the "Signed out" audit entry) reach the database first – but don't wait forever offline.
-      var flushed = fs ? Promise.race([fs.waitForPendingWrites().catch(function () {}), new Promise(function (r) { setTimeout(r, 3000); })]) : Promise.resolve();
+      var flushed = fs ? Promise.race([left.then(function () { return fs.waitForPendingWrites(); }).catch(function () {}), new Promise(function (r) { setTimeout(r, 3000); })]) : Promise.resolve();
       // A shared sign-in: the next person signing in on this device chooses again
       try { if (session && session.household.length) localStorage.removeItem(WHO_KEY + session.email); } catch (x) {}
       outClear(session && session.email);   // changes still waiting are lost (the screens warn first)
@@ -6056,6 +6264,9 @@ var Store = (function () {
     }
     function purge(pid) {
       ['medical', 'notes', 'directory', 'photos', 'officeNotes', 'idNumbers', 'appUse', 'remindPrefs', 'remindTo'].forEach(function (x) { if (is('admin') || ['medical', 'notes'].indexOf(x) >= 0) del(x + '/' + pid); });
+      // Their devices and switches (pushTo), without reading them and without a word: where the database still has the rules from before phone
+      // notifications it refuses this, and there is nothing to delete – the Administrator must not be told that something could not be deleted
+      if (is('admin')) pushDelete(pid);
       // Roster reminders: the notes of which reminders went to them (POPIA "Roster reminders")
       if (is('admin')) fs.collection('turnReminders').where('personId', '==', pid).get().then(function (snap) { snap.docs.forEach(function (d) { doc('turnReminders/' + d.id).delete().catch(function () {}); }); }, function () {});
       if (is('admin')) historyFor('people', pid).then(function (l) { l.forEach(function (e) { doc('history/' + e.id).delete().catch(function () {}); }); }, function () {});   // their earlier versions
@@ -6291,12 +6502,17 @@ var Store = (function () {
     function careBatch(ops) {
       if (!fs) return Promise.reject(new Error('not signed in'));
       lastWrite = Date.now(); stats.writes += ops.length;
-      var b = fs.batch();
-      ops.forEach(function (o) {
-        var r = doc(o.path);
-        if (o.how === 'delete') b.delete(r); else if (o.how === 'update') b.update(r, careData(o.data)); else b.set(r, careData(o.data), o.merge ? { merge: true } : undefined);
-      });
-      return b.commit();
+      var told = ops.map(function (o) { return o.how === 'set' && !o.merge ? { path: o.path, q: queueOf(o.path, o.data) } : {}; }).filter(function (x) { return x.q; });   // its messages' queue notes, as setDoc
+      var send = function (notes) {
+        var b = fs.batch();
+        ops.forEach(function (o) {
+          var r = doc(o.path);
+          if (o.how === 'delete') b.delete(r); else if (o.how === 'update') b.update(r, careData(o.data)); else b.set(r, careData(o.data), o.merge ? { merge: true } : undefined);
+        });
+        notes.forEach(function (x) { queueIn(b, x.path, x.q); stats.writes++; });
+        return b.commit();
+      };
+      return send(told).catch(function (e) { if (told.length && e && e.code === 'permission-denied') return send([]); throw e; });
     }
     /** One record, or a list asked for exactly as the rules can prove it (rules are not filters). wheres: [[field, op, value]…] */
     // fresh: ask the database itself, never this device's copy (a deciding look: "is there an entry?" must not be answered from an old copy,
@@ -6979,6 +7195,7 @@ var Store = (function () {
       aiAsk: aiAsk,
       signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
+      pushGet: pushGet, pushSet: pushSet, pushQueue: pushQueue, pushSeen: pushSeen, pushDelete: pushDelete,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
@@ -8564,6 +8781,8 @@ var Store = (function () {
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders
     reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, openDue: openDue, mayOpenEarly: mayOpenEarly, openEarly: openEarly, startDrafts: startDrafts, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
     acceptJoin: acceptJoin, removeServices: removeServices,
+    // Phone notifications (js/push.js): docs/architecture/handover/push-device-opus.md
+    pushSettings: pushSettings, setPush: setPush, pushWhy: pushWhy, pushHere: pushHere, pushMine: pushMine, pushSave: pushSave, pushRemove: pushRemove, pushSwitch: pushSwitch, onPushForget: onPushForget,
     // How someone serves (docs/architecture/handover/per-service-frequency-screens-sonnet.md): a screen never writes skills itself
     servePlan: servePlan, serveChange: serveChange, takeBreak: takeBreak, endBreak: endBreak, stopServing: stopServing, joinServing: joinServing, answerServing: answerServing, addServing: addServing, setServing: setServing, setLearning: setLearning,
     clearDrafts: clearDrafts, unmatched: unmatched, unmatchedNotes: unmatchedNotes,

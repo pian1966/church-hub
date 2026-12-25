@@ -189,7 +189,7 @@ function liveDocs(ctx, data) {
   // The husband's own entries carry the person's name as text (where the church lets people see each other's spouse)
   Object.assign(out, { 'directory/pz8': { firstName: 'Bheki', lastName: 'Example', preferredName: '', shareSpouse: WHO.known + ' ' + WHO.last }, 'contacts/pz8': { shareSpouse: WHO.known + ' ' + WHO.last } });
   Object.assign(out, { ['directory/' + WHO.id]: Object.assign({ birthDay: '05-05' }, nm), ['names/' + WHO.id]: nm, ['contacts/' + WHO.id]: { shareAddress: WHO.street }, ['photos/' + WHO.id]: { data: 'data:image/jpeg;base64,AAAA' },
-    ['idNumbers/' + WHO.id]: { value: 'made up' }, ['medical/' + WHO.id]: { notes: 'made up' }, ['remindTo/' + WHO.id]: { email: WHO.email }, 'turnReminders/trz1': { personId: WHO.id, kind: 'first', at },
+    ['idNumbers/' + WHO.id]: { value: 'made up' }, ['medical/' + WHO.id]: { notes: 'made up' }, ['remindTo/' + WHO.id]: { email: WHO.email }, ['pushTo/' + WHO.id]: { subs: ['made up'] }, 'turnReminders/trz1': { personId: WHO.id, kind: 'first', at },
     'consents/cz3': { personId: WHO.id, purpose: 'Church directory', given: true, date: day(-90), method: 'Online form', recordedBy: 'Linda Pillay' }, 'books/bk1': { title: 'Made-up book', copies: 3, out: 1 },
     'libraryStats/ratings': { b: { bk1: { s: 4, c: 1 } }, last: 'p14~bk1' } });
   return out;
@@ -445,7 +445,7 @@ module.exports = async function (ctx) {
   }
   await s.go('messages'); check(!(await s.page.$('.msg[data-id="mz1"] [data-act="messages:reply"]')), 'live: no Reply on a deleted person’s message');
   check(before['directory/pz8'].shareSpouse && docs['directory/pz8'] && docs['directory/pz8'].firstName === 'Bheki' && !docs['directory/pz8'].shareSpouse && !docs['contacts/pz8'], 'live: the husband’s directory entry and contacts lose the name at once; the rest of his entry stays');
-  const private_ = ['directory', 'names', 'pickNames', 'contacts', 'photos', 'idNumbers', 'medical', 'notes', 'officeNotes', 'remindPrefs', 'remindTo', 'appUse', 'care', 'careIll', 'careDue', 'careTeam'].map(c => c + '/pz9').concat(['turnReminders/trz1', 'roles/' + WHO.email, 'bookReviews/pz9~bk1']);
+  const private_ = ['directory', 'names', 'pickNames', 'contacts', 'photos', 'idNumbers', 'medical', 'notes', 'officeNotes', 'remindPrefs', 'remindTo', 'pushTo', 'appUse', 'care', 'careIll', 'careDue', 'careTeam'].map(c => c + '/pz9').concat(['turnReminders/trz1', 'roles/' + WHO.email, 'bookReviews/pz9~bk1']);
   check(private_.every(k => before[k] && !docs[k]), 'live: the directory, photo, ID number, notes, care entry, reminders, review and sign-in go' + private_.filter(k => !before[k] || docs[k]).map(k => ' – ' + k).join(''));
   check(!Object.keys(docs).some(k => /^history\//.test(k) && docs[k].c === 'people' && docs[k].rid === WHO.id), 'live: no earlier version of their own record is kept');
   await finishQuiet(s, 'live', /^delete careIll\/pz9 \(deletion request\)$/);   // as in finish(): taken out without reading, and there was nothing left

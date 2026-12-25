@@ -276,6 +276,8 @@ For: Administrators, Pastors
 
 Open them → **Edit details** → **Mark as left** (at the top; tap again to confirm). They're hidden from lists, and their history is
 kept. For a test person or someone added by mistake, use **Move to Bin** instead – they can be restored for 30 days.
+In the Bin, an Administrator's **Delete forever** removes them at once. If they served on a roster or took leave, an anonymous **Deleted person** record stays, so that
+old rosters and leave still add up.
 
 ## How do I restore someone from the Bin, or delete them for good?
 For: Administrators, Pastors

@@ -1,7 +1,8 @@
 /* Church & Trellis – People: the Bin. An Administrator moves a person to the Bin (a test person, someone added by mistake);
  * they disappear from every list and lose app access, but can be restored for 30 days. After that – or when an Administrator taps
  * "Delete forever" – they are removed: completely if they never served on a roster or took leave, otherwise their personal
- * information is deleted and an anonymous record is kept so past rosters and leave still add up (as Privacy → Retention does). */
+ * information is deleted and an anonymous record is kept so past rosters and leave still add up (as Privacy → Retention does).
+ * Only an Administrator's app deletes, and it is given everyone's leave; a phone that isn't would always keep the anonymous record (hasHistory). */
 (function (P) {
   'use strict';
   var H = Hub, esc = H.esc, S = Store, T = I18n.t, TN = I18n.tn;
@@ -10,14 +11,17 @@
   function binned() { return S.find('people', function (p) { return !!p.binnedAt && p.firstName !== 'Deleted'; }).sort(function (a, b) { return a.binnedAt < b.binnedAt ? 1 : -1; }); }
   function addDays(iso, n) { var d = LeaveCore.parse(iso); d.setDate(d.getDate() + n); return LeaveCore.iso(d); }
   function goneOn(p) { return addDays(p.binnedAt, DAYS); }
-  /** Served on a roster or took leave: their record is part of the church's history, so only their personal details go. The one test for this: the
-   *  Bin page, "Delete forever" and the Bin emptying itself all ask it. Leave is not one of the Store's lists (S.find finds none): it is in Store.leave().
-   *  It goes by what this phone holds: an Administrator's, the only one that deletes, holds everyone's leave. (A Pastor's page may not say "an anonymous
-   *  record will be kept" for leave alone: it holds only their own.) */
-  function hasHistory(p) {
+  /** Served on a roster or took leave, by what this phone holds. Leave is not one of the Store's lists (S.find finds none): it is in Store.leave(). */
+  function served(p) {
     var lv = S.leave() || {}, theirs = function (r) { return r.staffId === p.id; };
     return !!p.staff || S.find('assignments', function (a) { return a.personId === p.id; }).length > 0 || (lv.requests || []).some(theirs) || (lv.adjustments || []).some(theirs);
   }
+  /** Only an Administrator's and the Rector's phone is given everyone's leave (decided 4 Dec 2026; js/store.js plan(), firestore.rules leaveAll). Another
+   *  Pastor's holds their own, and with the "rosters" tick the dates of approved leave: it can't know that somebody took none. Neither can "View as". */
+  function holdsLeave() { return S.isAdmin() || S.isRector(); }
+  /** Their record is, or may be, part of the church's history, so only their personal details go and an anonymous record stays. The one test for this:
+   *  the Bin page, "Delete forever" and the Bin emptying itself all ask it. A phone that can't know always keeps the record (the owner, 25 Dec 2026). */
+  function hasHistory(p) { return served(p) || !holdsLeave(); }
 
   function moveToBin(p) {
     var x = JSON.parse(JSON.stringify(p));
@@ -38,8 +42,8 @@
    *  with roster or leave history an anonymous record stays, otherwise the record itself goes too, once everything else is done. The
    *  deletion says what is left (its done), or null when nothing can be saved now. */
   function deleteForever(p, why, quiet) {
-    var name = H.name(p), hist = hasHistory(p), done = window.PrivacyErase(p, { goes: !hist, quiet: quiet });
-    if (done) S.audit(hist ? 'Emptied from the Bin (' + why + '): ' + name + ' – served or took leave, so an anonymous record is kept' : 'Deleted forever from the Bin (' + why + '): ' + name, 'people');
+    var name = H.name(p), known = served(p), hist = hasHistory(p), done = window.PrivacyErase(p, { goes: !hist, quiet: quiet });
+    if (done) S.audit(hist ? 'Emptied from the Bin (' + why + '): ' + name + (known ? ' – served or took leave, so an anonymous record is kept' : ' – an anonymous record is kept, in case they took leave') : 'Deleted forever from the Bin (' + why + '): ' + name, 'people');
     return done;
   }
   /** Deleted from the Bin, and something stopped or the app was closed before it was finished: once more, quietly, at the next sign-in. */
@@ -101,10 +105,11 @@
       '<p class="lead">' + T('People moved to the Bin are hidden everywhere and can’t sign in. Restore them within {n} days; after that they are deleted for good.', { n: DAYS }) + '</p></div></div>' +
       (may ? '' : '<p class="note" id="bin-who">' + T('You can restore people here. Only an Administrator can delete them for good.') + '</p>') +
       (list.length ? '<div class="list">' + list.map(function (p) {
-        var hist = hasHistory(p);
+        // What this phone knows. Not where it can't know (a Pastor's): an Administrator's app, which deletes, does
+        var kept = served(p) ? T('Served on a roster or took leave: an anonymous record will be kept') : '';
         return '<div class="item" style="flex-wrap:wrap">' + H.avatar(p) + '<span class="grow" style="min-width:220px"><b>' + esc(H.name(p)) + '</b><small>' +
           esc(T('Moved to the Bin {date} by {name} · deleted on {gone}', { date: H.fmt(p.binnedAt, true), name: p.binnedBy || '—', gone: H.fmt(goneOn(p), true) })) +
-          (hist ? ' · ' + esc(T('Served on a roster or took leave: an anonymous record will be kept')) : '') + '</small></span>' +
+          (kept ? ' · ' + esc(kept) : '') + '</small></span>' +
           '<button class="btn small" data-act="people:binrestore" data-id="' + p.id + '">' + T('Restore') + '</button>' +
           (may ? '<button class="btn small" data-act="people:binforever" data-id="' + p.id + '">' + T('Delete forever') + '</button>' + window.PrivacyManyMessages(p) : '') + '</div>';
       }).join('') + '</div>' : '<p class="empty">' + T('The Bin is empty.') + '</p>');

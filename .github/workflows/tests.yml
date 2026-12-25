@@ -172,7 +172,7 @@ jobs:
       - name: Events (signing up, reminders 3 days and 1 day before), the email robot, and names from a photo of a sheet
         run: node tests/events.test.js && node tests/event-mail.test.js && node tests/name-list.test.js
       - name: Roster reminders (what is due when), the reminder robot and the pastoral care reminder robot
-        run: node tests/remind.test.js && node tests/roster-reminders.test.js && node tests/care-reminders.test.js
+        run: node tests/remind.test.js && node tests/push.test.js && node tests/roster-reminders.test.js && node tests/care-reminders.test.js
       - name: Notes a phone works out for itself (one shape for notes, step 2a)
         run: node tests/notes.test.js
       - name: Who can see what (js/access.js), the rules' lists and size guard, and the draft-roster checks against the rules' copy
@@ -184,7 +184,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.skip != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30   # the step counts alone took 18 minutes on a slow machine (25 Dec 2026)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -220,7 +220,7 @@ jobs:
           - { name: C, parts: 'records,partners,signin,serving,celebrate,currency-symbol,stop,mail' }
           - { name: D, parts: 'biolock,life,manual,offline,languages,profile-card-headers,getting-started' }
           - { name: E, parts: 'roles,care,conflicts-screens,usage,dates,menu-search,wallet-tooltips,privacy' }
-          - { name: F, parts: 'library-pages,people,visits,pastors,events,leave-settings-look,reading,visits-screens' }
+          - { name: F, parts: 'library-pages,people,visits,pastors,events,leave-settings-look,reading,visits-screens,push' }
           - { name: G, parts: 'support,people-details,petty,household,names,welcome,prayer,together,mail-store' }
           - { name: H, parts: 'teams,admin,messages,elvanto-leave,help,photo-adjust,order,songs,stand' }
     steps:

@@ -1022,7 +1022,7 @@ service cloud.firestore {
         && nd().subs == resource.data.subs.removeAll(resource.data.subs.removeAll(nd().subs));
       // Whoever may record that someone has left or died (match /people: manager()) takes their devices off with it (step push-leavers): only
       // while the person's own record says so, in the same write or before it - as remindTo okCopy and Remind.gone say it
-      function left(p) { return p.active == false || p.category in ['Deceased', 'Former member']; }
+      function left(p) { return !p.active || p.category in ['Deceased', 'Former member']; }
       allow delete: if mine(pid) || may('people') || (manager() && left(recAfter('people', pid)));
     }
     // pushQueue/{messageId}: "a message has just gone to these people" - only from the message's own sender, in the write that makes the message

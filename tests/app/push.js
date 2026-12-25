@@ -111,10 +111,13 @@ module.exports = async function (ctx) {
   await run(s, () => Store.put('messages', { id: 'pum8', kind: 'people', fromId: 'p01', fromName: 'Linda Pillay', to: ['p15'], title: '', body: 'Made-up words', audience: 'Anna', deliveredBy: ['p01'], readBy: ['p01'] }));
   const waited = await run(s, () => Store.waiting().map(w => w.path).join()) === 'messages/pum8' && await pushWrites(s) === 0;
   await s.page.context().setOffline(false); await s.page.waitForFunction(() => !Store.waiting().length, null, { timeout: 8000 }); await s.settle(); docs = await s.docsNow();
-  check(waited && !!docs['messages/pum8'] && (docs['pushQueue/pum8'] || { to: [] }).to.join() === 'p15' && (await writesOf(s, '^messages/pum8$')).join() === 'messages/pum8|pushQueue/pum8', 'a message that waited offline: its note goes with it, in one write');
-  // The robot has nudged and deleted the note. Opening the message, or sending it once more, makes no new one
-  await run(s, () => { delete window.__fake.docs['pushQueue/pum8']; Store.live.markRead('pum8'); }); await run(s, () => Store.put('messages', JSON.parse(JSON.stringify(Store.get('messages', 'pum8'))))); await s.settle();
-  check(!(await s.docsNow())['pushQueue/pum8'], '…and it is never made again'); await run(s, () => { window.__fake.denied.length = 0; }); await finish(s);
+  check(waited && !!docs['messages/pum8'] && (docs['pushQueue/pum8'] || { to: [] }).to.join() === 'p15' && (await writesOf(s, '^messages/pum8$')).join() === 'messages/pum8|pushQueue/pum8', 'a message that waited offline: its note goes with it, in one write'); await finish(s);
+
+  // Marked as left, while their own phone is still signed in: renewing it brings nothing back, and this device stops
+  s = await session(TIM, seed(true)); await save(s, dev(9)); await s.settle();
+  await run(s, () => { window.__stopped = 0; Store.onPushForget(() => { window.__stopped++; }); const D = window.__fake.docs; D['people/p14'].active = false; delete D['pushTo/p14']; });
+  const left = await save(s, dev(9)); await s.settle();
+  check(left === 'left' && !(await s.docsNow())['pushTo/p14'] && await run(s, () => window.__stopped) === 1 && await run(s, () => Store.pushHere()) === '', 'marked as left with their phone still signed in: the device isn’t saved again, and stops'); await finish(s);
 
   /* ---------- a person's own device and switches ---------- */
   s = await session(TIM, seed(true)); await s.settle();

@@ -1225,7 +1225,7 @@
       write: function (c, op, id, b, a) {
         if (is(c, ['admin', 'pastor'])) return true;
         if (op === 'delete') return mine(c, b.personId);
-        return op === 'create' && mine(c, a.personId) && a.status === 'waiting'
+        return mine(c, a.personId) && (op === 'create' || (mine(c, b.personId) && b.status === 'draft')) && ['draft', 'waiting'].indexOf(a.status) >= 0   // their own, only while it is a draft
           && onlyKeys(a, ['personId', 'spouse', 'anniversary', 'children', 'since', 'faith', 'story', 'otherChurch', 'otherWhich', 'classOk', 'study', 'questions', 'serve', 'declaration', 'loyalty', 'birthDate', 'directory', 'status', 'createdAt', 'updatedAt']);
       } },
     blockouts: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },

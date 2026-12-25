@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-25",
+  "who": [
+    "attendee"
+  ],
+  "app": "me",
+  "btn": [
+    "Me"
+  ],
+  "text": {
+    "en": "Applying to become a Church Partner? The form under <b>Me</b> now saves your answers as you go, so you can finish it later and send it when you are ready.",
+    "af": "Doen jy aansoek om ’n Kerkvennoot te word? Die vorm onder <b>Ek</b> stoor nou jou antwoorde soos jy gaan, sodat jy dit later kan klaarmaak en stuur wanneer jy gereed is.",
+    "zu": "Ufaka isicelo sokuba iLungu Lebandla? Ifomu engaphansi kokuthi <b>Mina</b> manje igcina izimpendulo zakho njengoba uqhubeka, ukuze uyiqede kamuva futhi uyithumele uma usukulungele.",
+    "xh": "Ufaka isicelo sokuba liLungu leBandla? Ifomu ephantsi kwe-<b>Mna</b> ngoku igcina iimpendulo zakho njengoko uqhubeka, ukuze uyigqibe kamva uze uyithumele xa sele ulungile.",
+    "st": "O etsa kopo ya ho ba Molekane wa Kereke? Foromo e tlasa <b>Nna</b> jwale e boloka dikarabo tsa hao ha o ntse o tswela pele, hore o e qete hamorao mme o e romele ha o se o loketse."
+  }
+}

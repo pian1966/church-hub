@@ -180,11 +180,18 @@ and [midweek-groups.md](midweek-groups.md).
 
 ## How do I become a Church Partner?
 For: Adults who aren't Church Partners yet
-Also asked: Join the church. Become a member. Membership. Vote at church meetings.
+Also asked: Join the church. Become a member. Membership. Vote at church meetings. Finish my application. Save my application and go on later. Delete my draft application.
 
 On your **Me** page, under **Become a Church Partner**, read what the church asks of its Church Partners (the Rector or
 church office writes this, or links to a document), then tap **Apply to become a Church Partner**. Your details are filled
-in from **My details** – correct anything there first. The church office gets a message, and your Me page shows when you
+in from **My details** – correct anything there first.
+
+Take your time: your answers are saved as you go, and the form says **Saved**. Tap **Finish later** to stop; your Me page then says that your
+application is not sent yet, with **Carry on**, and Home reminds you under To do. To throw it away, tap ☰ there and **Delete my draft**. Until you
+send it, the church office sees only your name and the date you started, not your answers. Your ID number and the ticks are only kept when you
+send it, so you fill those in last. Without a connection nothing is saved until you are back online.
+
+Tap **Send my application** when you are ready. The church office gets a message, and your Me page shows when you
 sent it. The Council and the church secretary are told your name and that you applied, never your answers. To change or stop
 your application, speak to the church office. When you are accepted you get a message, and your Me page says so until you have
 received your certificate and for 30 days after. You need to be 18 or older. Becoming a Church Partner means agreeing to be in the

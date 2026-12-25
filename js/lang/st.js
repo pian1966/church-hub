@@ -5150,6 +5150,16 @@ I18n.add('st', {
     "To review": "Tsa ho hlahlojwa",
     "Sent on": "E rometswe ka",
     "Approved on {date} by {name}": "E amohetswe ka {date} ke {name}",
+    "Take your time. Your answers are saved as you go. Your application is only considered once you send it.": "Iphe nako. Dikarabo tsa hao di bolokwa ha o ntse o tswela pele. Kopo ya hao e tla hlahlojwa feela ha o se o e rometse.",   // needs a fluent speaker
+    "Not saved yet – you are offline": "Ha e so bolokwe – ha o a hokelwa inthaneteng",   // needs a fluent speaker
+    "Not saved yet": "Ha e so bolokwe",   // needs a fluent speaker
+    "Your application is not sent yet. It is only considered once you send it.": "Kopo ya hao ha e so romelwe. E tla hlahlojwa feela ha o se o e rometse.",   // needs a fluent speaker
+    "Delete my draft": "Hlakola moralo wa ka",   // needs a fluent speaker
+    "{name} started on {date}, not sent yet": "{name} o qadile ka {date}, ha a so romele",   // needs a fluent speaker
+    "When you are ready to send it": "Ha o se o loketse ho e romela",   // needs a fluent speaker
+    "Your ID number and the ticks below are only kept when you send your application.": "Nomoro ya hao ya ID le matshwao a ka tlase di bolokwa feela ha o romela kopo ya hao.",   // needs a fluent speaker
+    "Finish later": "Qeta hamorao",   // needs a fluent speaker
+    "Finish your application to become a Church Partner": "Qeta kopo ya hao ya ho ba Molekane wa Kereke",   // needs a fluent speaker
     "Sent on {date}. To change or stop it, speak to the church office.": "E rometswe ka {date}. Ho e fetola kapa ho e emisa, bua le ofisi ya kereke.",   // needs a fluent speaker
     "You were accepted as a Church Partner on {date}": "O amohetswe e le Molekane wa Kereke ka {date}",   // needs a fluent speaker
     "Your certificate of membership is still to be given to you.": "O ntse o tla fuwa setifikeiti sa hao sa botho.",   // needs a fluent speaker

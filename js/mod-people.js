@@ -39,20 +39,24 @@
   state.adv = emptyAdv();
 
   var fieldDocHooked = false;
+  function sees() { return !H.attendee() || H.attendeeCan('names') || H.attendeeCan('directory'); }
 
   H.register({
     id: 'people', name: 'People', desc: 'Directory, households and consent', icon: H.ICON.people, tint: '#7C3AED',
     // Attendees: only if Settings → Attendees lets them see names or the directory (the application form always opens)
-    show: function () { return !H.attendee() || H.attendeeCan('names') || H.attendeeCan('directory') || (typeof location !== 'undefined' && /^#\/people\/apply/.test(location.hash)); },
+    // …and on Home, without a menu entry, when their own application still has to be sent: the line under To do is this module's
+    show: function () { return sees() || (typeof location !== 'undefined' && (/^#\/people\/apply/.test(location.hash) || (/^(#\/?(home)?)?$/.test(location.hash) && !!P.myDraft()))); },
+    offMenu: function () { return !sees(); },
     stat: function () { return canBasic() ? TN('{n} person', '{n} people', S.find('people', function (p) { return p.active !== false; }).length) + ' · ' + TN('{n} household', '{n} households', S.list('families').length) : T('Church directory'); },
     /** Administrators' and Pastors' apps tell the Council of a new application (js/people/apply.js). */
-    signedIn: function () { P.applySoon(); },
+    signedIn: function () { P.applySoon(); setTimeout(P.tidyDrafts, 3000); },
     /** Administrators' Home: the Church health card (js/health-ui.js). */
     homeCard: function () { return window.HealthUI ? HealthUI.card() : ''; },
     todos: function (u) {
-      if (!H.can('*') && !H.can('people.view') && !canChildren()) return [];
+      var mineToo = P.myDraft() ? [{ text: T('Finish your application to become a Church Partner'), href: '#/people/apply', tag: 'Me' }] : [];
+      if (!H.can('*') && !H.can('people.view') && !canChildren()) return mineToo;
       var all = H.can('*') || H.can('people.view');
-      var out = [], missing = all ? S.find('people', function (p) { return p.active !== false && !hasConsent(p.id, 'Church records'); }) : [];
+      var out = mineToo, missing = all ? S.find('people', function (p) { return p.active !== false && !hasConsent(p.id, 'Church records'); }) : [];
       if (missing.length) out.push({ text: TN('{n} person has no recorded consent', '{n} people have no recorded consent', missing.length), href: '#/people/p/' + missing[0].id, tag: PrivacyLaw.forChurch(S.settings()).short });
       if (canChildren()) {
         var nd = HS.needs(S.list('people'), S.list('guardians'));

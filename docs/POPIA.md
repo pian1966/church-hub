@@ -126,7 +126,19 @@ Only the person, Administrators and Pastors can read it (database rules); openin
 number** asked for (to confirm they are 18 or older) never goes into the application: it is saved in `idNumbers` (Administrators
 only; the person may give their own once, never change one already kept). On **Accept** they become a Church Partner from the
 date approved, and their Contact details consent (being in the church directory, which they ticked on the form) is recorded.
-The application is included in "export everything held about a person" and deleted with the person. While it waits there is no
+The application is included in "export everything held about a person" and deleted with the person.
+
+**The draft** (while they fill it in). Purpose: the person can take their time. The answers are saved as they go, in the same record, marked
+`draft`; never the **ID number**, the declaration or the agreement to be in the directory, which are asked and kept only when it is sent. Only
+the person can change it, and only while it is a draft; they can delete it themselves (Me → ☰ → **Delete my draft**), and it is deleted with
+the person. **Administrators and Pastors see that it exists: the name and the date it was started. The answers are not shown to them until it
+is sent**, it can't be opened, and it is in no to-do, message or count of theirs. The screens do this, not the database: their role may read
+the whole list of applications, so a draft's answers do reach their devices with it, as those of a sent one do. Two places still give them:
+an "export everything held about a person" made for that person (their right to a copy), and an office device whose app has not updated itself
+yet, which lists a draft as "Not accepted for now" and can open it. A draft has no end date of its own; one left behind after the person sent
+an application or became a Church Partner is removed by their own app the next time they sign in.
+
+While it waits there is no
 **Withdraw** button: the person asks the church office, which stops it with **Not now**. The application and its answers then stay
 until the person taps **OK** on their Me page, or until their information is deleted; the church office has no button that deletes an
 application.

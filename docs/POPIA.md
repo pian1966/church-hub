@@ -969,7 +969,7 @@ Email from the church to a group of its people. (The records and rules are in pl
   emails that still wait, as soon as an Administrator's or a Pastor's app knows. An email already on its way may still arrive within two days, and the email says so.
 - **The stop page** keeps no record of who opened it.
 - **Who handles the addresses on the way.** The church's own Google account (Gmail), and GitHub, where the robot runs. Addresses are under a send only while it waits: each list of 25 is
-  deleted as it is sent, and the lists and the attachment of a send that is stopped are deleted. One exception: an email that Gmail would not accept is set aside, and its lists are
+  deleted as it is sent, and the lists and the attachment of a send that is stopped are deleted (one that a Roster coordinator stopped: at the church office's next visit to the Email page). One exception: an email that Gmail would not accept is set aside, and its lists are
   kept so that the church office can send it again to the people who were left – until it is sent again, or for 30 days (removed the next time an Administrator or a
   Pastor opens the Email page; `MAIL_AWAY_KEEP` in `js/store.js`). People who withdraw, die, leave or are deleted meanwhile are taken out of those lists too. Its attachment is
   deleted at that first visit. The rest of a send (its subject, text, group and numbers, and the record numbers of people it could not reach) is kept 90 days. The robot's public log shows counts only.

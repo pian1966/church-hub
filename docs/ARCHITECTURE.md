@@ -933,7 +933,7 @@ merged can leave someone with two.
 | When | Reads |
 |---|---|
 | Every opening by an Administrator or a Pastor, at a church with a Roster coordinator | 1 (`mailRoll/all`); none elsewhere |
-| The first opening there | one for each new key (350, 400 at most at one opening), once |
+| The first days there, once | about 2,100 with four office phones: one for each new key (350, 400 at most at one opening), and each office phone downloads those 350 lines again as they changed (each member's phone its own) |
 | The Email page opens | one for each send of the last 90 days (at least 1); a Roster coordinator only their own, and 1 for the list |
 | An Administrator or a Pastor sends | 1, and one for each person who had no key yet |
 | A Roster coordinator sends to 60 | 62: the list, one line for each person, and 1 |

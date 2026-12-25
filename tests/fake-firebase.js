@@ -1748,7 +1748,8 @@
         if (refused) return rej(refused);
         F.writes.push(ops.map(function (o) { return (o.data ? '' : 'delete ') + o.path; }));   // each write (a batch, a transaction) as the records it touched
         if (F.afterApply) F.afterApply(ops);   // a test may change the database behind the app's back (e.g. a page that doesn't read back right)
-        res();
+        // a test: the write reached the database, but its answer didn't come back (F.loseAnswer(ops): true for that write)
+        if (F.loseAnswer && F.loseAnswer(ops)) rej(Object.assign(new Error('The connection went'), { code: 'unavailable' })); else res();
         listeners.forEach(function (l) { if (!l.off && !l.dead) deliver(l); });
       }, 0);
     });

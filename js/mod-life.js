@@ -32,18 +32,33 @@
     });
   }
   function sameCard(a, b) { return Care.FIELDS.every(function (k) { return k === 'updatedAt' || k === 'createdAt' || JSON.stringify(a[k] === undefined ? null : a[k]) === JSON.stringify(b[k] === undefined ? null : b[k]); }); }
-  /** Bring a person's cards up to date – one in each life group they are in (by an Administrator or Pastor, or the person themself). */
-  function sync(pid) {
+  /** Bring a person's cards up to date – one in each life group they are in (by an Administrator or Pastor, or the person themself).
+   *  opening: only from syncAtOpening – a promise of whether all this still holds, asked just before anything is saved. */
+  function sync(pid, opening) {
     var u = me(), p = S.get('people', pid); if (!p || !u || !(manager() || u.id === pid) || S.preview()) return Promise.resolve();
     var gs = mine(pid), ids = gs.map(function (g) { return g.id; });
     S.find('lifeShare', function (c) { return c.personId === pid && ids.indexOf(c.groupId) < 0; }).forEach(function (c) { S.careUnshare(c.groupId, pid); });   // groups they have left
     if (!gs.length) return Promise.resolve();
     var ok = consented(pid);
-    return (ok && p.photo ? S.photo(pid).then(thumb, function () { return ''; }) : Promise.resolve('')).then(function (ph) {
+    var save = function (ph) {
       gs.forEach(function (g) {
         var card = Object.assign({ id: g.id + ':' + pid, personId: pid, groupId: g.id }, Care.card(p, ok, Care.isLeader(g, pid), ph)), old = S.get('lifeShare', card.id);
         if (!old || !sameCard(old, card)) S.put('lifeShare', card);
       });
+    };
+    return (ok && p.photo ? S.photo(pid).then(thumb, function () { return ''; }) : Promise.resolve('')).then(function (ph) {
+      return opening ? opening().then(function (still) { if (still) save(ph); }) : save(ph);
+    });
+  }
+  /** At an opening (signedIn), by itself: only from what the database itself has just said (step bin-cards-wait, 25 Dec 2026). From this device's older
+   *  copy it put back details they had just said no to on another device. No answer within a minute, or the connection gone: at the next opening. */
+  var NEEDS = ['settings', 'people', 'details', 'consents', 'careGroups', 'careShare'];
+  function syncAtOpening(pid) {
+    var may = function () { var u = me(); return !!u && u.id === pid && on() && !manager() && mine(pid).length > 0; };
+    var facts = function () { return JSON.stringify([S.get('people', pid), consented(pid), mine(pid)]); };
+    return S.whenSure(NEEDS).then(function (sure) {
+      if (!sure || !may()) return;
+      var was = facts(); return sync(pid, function () { return S.whenSure(NEEDS).then(function (yes) { return yes && may() && facts() === was; }); });   // asked again when the photo has come
     });
   }
   /** Save changed groups, take away the cards in groups they left, write a line in the audit log. */
@@ -471,7 +486,7 @@
     render: function () { return manager() ? managerPage() : memberPage(); },
     stat: function () { var u = me(); return manager() ? TN('{n} group', '{n} groups', S.list('lifeGroups').length) : u ? TN('{n} group', '{n} groups', mine(u.id).length) : ''; },
     /** After signing in: keep my own cards in my life groups up to date (leaders may have added me). */
-    signedIn: function (u) { if (u && on() && !manager() && mine(u.id).length) sync(u.id); },
+    signedIn: function (u) { if (u && !manager()) syncAtOpening(u.id); },
     homeCard: homeCard,
     todos: askTodos, badge: askBadge,   // the people asking to join: a line under To do on Home, a badge
     after: function (p) {   // #/life/<group>: the To do line opens that group

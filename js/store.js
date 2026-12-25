@@ -3837,7 +3837,7 @@ var Store = (function () {
         Object.keys(knows).forEach(moveMark);
         if (!me.ok) { me.ok = true; Object.keys(tried).forEach(function (k) { if (typeof tried[k] === 'function') tried[k](); }); }
         if (gone && ready) rebuildSoon(true);
-        if (dirDue) setTimeout(dirLook, 0);   // the directory's check may have been waiting for this place (dirSure)
+        lookSoon();   // the directory's check, or a screen, may have been waiting for this place (stands)
       };
       unsubs.push(follow({ key: t }, fs.collection(t).where('_at', '>', fb.firestore.Timestamp.fromMillis(upToOf(t) - GONE_EARLIER)), function (snap) {
         if (gen !== subGen) return;
@@ -3914,7 +3914,7 @@ var Store = (function () {
       db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; local = {}; quotaLoad = false; sizes = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {}; apartSeen = {};
-      heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; answered = {}; dirDue = null; dirOver = false;
+      heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; answered = {}; dirDue = null; dirOver = false; sureEnd();
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
@@ -3974,15 +3974,15 @@ var Store = (function () {
      *  brought up to date. Without it a full load that found nothing new would never count as one, and every opening after it would be full.
      *  aside(answer): true while another listener still answers for this list (goOver): then nothing here says whether the list stands as the
      *  database has it.
-     *  The lists the directory is worked out from (DIRS) are followed the same way, for `answered`: see dirSure. */
+     *  The lists the directory is worked out from (DIRS), and those whenSure is asked about, are followed the same way, for `answered`: see stands. */
     var fromServer = {}, SURE = { skills: 1, services: 1, assignments: 1 }, MONTHS = { rosterPeriods: 1, rosterConfig: 1 };   // MONTHS: these too before a month is opened (Store.openDue)
     function follow(s, q, next, fail, sure, aside) {
       var leave = s.key === 'leaveRequests:all' || (s.key === 'leaveRequests' && is('admin'));
-      var judged = leave || (!!(SURE[s.key] || MONTHS[s.key]) && rosterer()), dir = !!DIRS[s.key];
+      var judged = leave || (!!(SURE[s.key] || MONTHS[s.key]) && rosterer()), dir = tracked(s.key);
       if (!judged && !sure && !dir) return q.onSnapshot(next, fail);
       var told = false, last = '';
       return q.onSnapshot({ includeMetadataChanges: true }, function (snap) {
-        if (dir && !(aside && aside(snap))) { answered[s.key] = settled(snap); if (dirDue) setTimeout(dirLook, 0); }   // after what this answer changes (next)
+        if (dir && !(aside && aside(snap))) { answered[s.key] = settled(snap); lookSoon(); }   // after what this answer changes (next)
         if (judged && !(aside && aside(snap))) {
           var was = rosterSure(), months = monthsSure(), had = fromServer[s.key]; fromServer[s.key] = !fromCopy(snap);
           if (leave && !had && fromServer[s.key]) leaveOpenSoon();
@@ -4155,7 +4155,8 @@ var Store = (function () {
       if (!e || e.code !== 'permission-denied') { delete knows[s.key]; return; }
       var had = !!raw[s.key]; laterDrop(s.key); if (had && ready) rebuildSoon(true);
     }
-    /** The cards of the people in my care group(s): careGroups/{id}/share, followed as my groups change. */
+    /** The cards of the people in my care group(s): careGroups/{id}/share, followed as my groups change – with metadata (follow), so that
+     *  whenSure can say whether they stand as the database has them; each card on its own is noted under its own name (sureKeys). */
     var shareSubs = {};
     /** Settings → Who can see what → "See who else is in their own care group" switched off (settings.seeCareOwn false):
      *  someone who isn't a carer of the group loads only the carers' cards and their own (one document each). */
@@ -4166,7 +4167,8 @@ var Store = (function () {
       return leaders.concat([session.personId]).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort();
     }
     function shares(gids) {
-      var stopOne = function (g) { try { shareSubs[g](); } catch (e) {} delete shareSubs[g]; delete shareKeys[g]; delete raw['share:' + g]; };
+      var stopOne = function (g) { try { shareSubs[g](); } catch (e) {} delete shareSubs[g]; delete shareKeys[g]; delete raw['share:' + g];
+        Object.keys(answered).forEach(function (k) { if (k === 'share:' + g || k.indexOf('share:' + g + '/') === 0) delete answered[k]; }); };
       Object.keys(shareSubs).forEach(function (g) { if (gids.indexOf(g) < 0) stopOne(g); });
       gids.forEach(function (g) {
         var ids = shareIds(g), k = ids ? ids.join() : '*';
@@ -4176,14 +4178,14 @@ var Store = (function () {
         var changed = function () { if (ready) rebuildSoon(true); };
         if (!ids) {
           var firstS = true;
-          shareSubs[g] = fs.collection('careGroups/' + g + '/share').onSnapshot(function (snap) {
+          shareSubs[g] = follow({ key: 'share:' + g }, fs.collection('careGroups/' + g + '/share'), function (snap) {
             var m = fromSnap('share:' + g, snap); raw['share:' + g] = m; counted('share:' + g, snap, firstS); firstS = false; changed();
           }, function (e) { console.error('Could not load care group ' + g, e); });
           return;
         }
         raw['share:' + g] = {};
         var offs = ids.map(function (pid) {
-          return doc('careGroups/' + g + '/share/' + pid).onSnapshot(function (snap) {
+          return follow({ key: 'share:' + g + '/' + pid }, doc('careGroups/' + g + '/share/' + pid), function (snap) {
             var m = Object.assign({}, raw['share:' + g] || {}); if (snap.exists) m[pid] = plain('share:' + g, pid, snap.data()); else delete m[pid];
             raw['share:' + g] = m; took('share:' + g, 1); changed();
           }, function (e) { console.error('Could not load a card in care group ' + g, e); });
@@ -4449,7 +4451,7 @@ var Store = (function () {
       });
     }
     function forget(coll) { Object.keys(local).forEach(function (k) { if (k.split('/')[0] === coll) delete local[k]; }); }
-    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
+    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; sureEnd(); unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
     function remoteChanged() {
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);
@@ -4766,7 +4768,7 @@ var Store = (function () {
       if (outbox.length) { var real = raw; raw = overlaid(real); try { rebuildAll(); } finally { raw = real; } }
       else rebuildAll();
       var ms = Date.now() - t0; stats.rebuilds++; stats.rebuildMs += ms; if (ms > stats.slowestRebuild) stats.slowestRebuild = ms;
-      if (dirDue) setTimeout(dirLook, 0);   // it was waiting for these records to be put together
+      lookSoon();   // the directory's check, or a screen, was waiting for these records to be put together
     }
     function rebuildAll() {
       rev++;
@@ -4982,11 +4984,11 @@ var Store = (function () {
      *  place's own listener must have answered (liveGone ok; the Architect's read, 24 Dec 2026). The places answer one after another: with
      *  everyone's notes in and the staff's not yet, somebody deleted for good on another device in those seconds had no entry here and still a
      *  record and a "yes", and was put back in the directory – for good, as the check only goes through the people there are. A person's own
-     *  phone: also those of the other lists it is given. */
+     *  phone: also those of the other lists it is given. stands: one of them. */
+    function stands(k) { var g = liveGone[GONE_TIER[listName(k)]]; return answered[k] === true && (mode[k] !== 'delta' || (!!knows[k] && !!g && g.ok)); }
     function dirSure() {
-      var office = is('admin', 'pastor'), place = function (k) { var g = liveGone[GONE_TIER[listName(k)]]; return !!g && g.ok; };
-      var sure = function (k) { return answered[k] === true && (mode[k] !== 'delta' || (!!knows[k] && place(k))); };
-      return (office ? DIR_OFFICE : DIR_OWN).every(sure) && (office || ['directory', 'names', 'contacts', 'careGroupsAll'].every(function (k) { return !(inPlan[k] || extraSubs[k] || raw[k] || (k === 'careGroupsAll' && careAllSub)) || sure(k); }))
+      var office = is('admin', 'pastor');
+      return (office ? DIR_OFFICE : DIR_OWN).every(stands) && (office || ['directory', 'names', 'contacts', 'careGroupsAll'].every(function (k) { return !(inPlan[k] || extraSubs[k] || raw[k] || (k === 'careGroupsAll' && careAllSub)) || stands(k); }))
         && !outbox.some(function (x) { return DIRS[Offline.collectionOf(x.path)]; });
     }
     /** Look at the directory in this opening, once it can be sure: one person's entry, or everyone's (the office). */
@@ -5007,7 +5009,47 @@ var Store = (function () {
       if (!is('admin', 'pastor')) return ownDirectory();
       if (due.all) resyncDirectory(); else Object.keys(due.ids).forEach(function (id) { syncDirectory(id); });
     }
-    if (typeof window !== 'undefined') window.addEventListener('offline', function () { dirDue = null; dirOver = true; });
+    if (typeof window !== 'undefined') window.addEventListener('offline', function () { dirDue = null; dirOver = true; sureEnd(); });
+    /** An answer has come, or the records have been put together: may what waits for the database go on now? */
+    function lookSoon() { if (dirDue || sureAsks.length) setTimeout(function () { dirLook(); sureLook(); }, 0); }
+    /* ---------- the same waiting for what the screens do by themselves at an opening (step bin-cards-wait, 25 Dec 2026) ----------
+     * Emptying the Bin (js/people/bin.js) and a person's own cards in their groups (js/mod-care.js, js/mod-life.js) also worked from this
+     * device's copy: somebody restored on another device was deleted for good, and details somebody had just said no to went back on their card.
+     * isSure(lists): does each stand as the database itself has it in this opening (stands), with nothing of this device's still to be sent, and
+     * is it what the screens see (rebuildTimer)? whenSure(lists, ms): wait for that – a promise of true, or of false: after a minute (ms), when
+     * the connection goes, on a day the allowance is used up, in "View as", after signing out. Then it is left for the next opening, never
+     * done from the copy. lists: names as the screens know them; the person's own part of a list counts for it (sureKeys). Nothing more is read. */
+    var sureAsks = [], BIN = { assignments: 1, leaveRequests: 1, leaveAdjustments: 1 };   // BIN: what the Bin asks about besides DIRS (an Administrator's app only)
+    function tracked(k) { return !!DIRS[k] || k.indexOf('share:') === 0 || (!!BIN[k] && is('admin')); }
+    function sureKeys(c) {
+      if ((c === 'details' || c === 'consents') && !is('admin', 'pastor')) return [c + 'Me'];
+      if (c === 'careGroups' && careAllSub) return ['careGroups', 'careGroupsAll'];
+      if (c !== 'careShare') return [c];
+      return Object.keys(raw.careGroups || {}).reduce(function (a, g) { return a.concat(!shareKeys[g] || shareKeys[g] === '*' ? ['share:' + g] : shareKeys[g].split(',').map(function (pid) { return 'share:' + g + '/' + pid; })); }, []);
+    }
+    function sureNever() { return !session || previewRole || offlineNow() || quotaLoad; }
+    function isSure(lists) {
+      return !sureNever() && ready && !rebuildTimer && lists.every(function (c) { return sureKeys(c).every(stands); })
+        && !outbox.some(function (x) { return lists.indexOf(Offline.collectionOf(x.path)) >= 0; });
+    }
+    function whenSure(lists, ms) {
+      return new Promise(function (done) {
+        var ask = { lists: lists, done: done, until: Date.now() + (ms || DIR_WAIT) };
+        ask.timer = setTimeout(function () { sureDone(ask, false); }, ms || DIR_WAIT);
+        sureAsks.push(ask); sureLook();
+      });
+    }
+    function sureDone(ask, yes) { sureAsks = sureAsks.filter(function (a) { return a !== ask; }); clearTimeout(ask.timer); ask.done(yes); }
+    function sureLook() { sureAsks.slice().forEach(function (a) { if (sureNever() || Date.now() > a.until) sureDone(a, false); else if (isSure(a.lists)) sureDone(a, true); }); }
+    function sureEnd() { sureAsks.slice().forEach(function (a) { sureDone(a, false); }); }
+    /** Something the app does by itself after such a wait (emptying the Bin). The directory entries that follow from it are saved with it when
+     *  every list of the directory's stands too; otherwise they wait for that (dirSoon), also when the check of this opening has already run. */
+    function byApp(fn) { byItself = !dirSure(); if (byItself) dirOver = false; try { return fn(); } finally { byItself = false; } }
+    /** The private part of someone's record (split: where the Bin's boxes are) as the database itself has it now – one read, never this
+     *  device's copy. null: there is none. Fails when the database can't be asked, or a save of this device's own is still on its way. */
+    function detailsNow(pid) {
+      return doc('details/' + pid).get({ source: 'server' }).then(function (s) { took('details', 1); if (!settled(s)) throw new Error('not the database’s own answer'); return s.exists ? s.data() : null; });
+    }
     /** At an opening a phone only brings its owner's own entry up to date (their Care Groups): it never makes one. So only when their entry is in
      *  the directory as this phone holds it. Somebody whose phone isn't given the directory (an attendee) is kept up to date by an
      *  Administrator's or a Pastor's app, at its next opening (resyncDirectory). */
@@ -6111,6 +6153,7 @@ var Store = (function () {
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
       preview: function () { stop(); subscribe(); },
+      isSure: isSure, whenSure: whenSure, byApp: byApp, detailsNow: detailsNow,
       whenSaved: function (ms) { return fs && !offlineNow() ? Promise.race([fs.waitForPendingWrites().catch(function () {}), new Promise(function (r) { setTimeout(r, ms || 60000); })]) : Promise.resolve(); },
       session: function () { return session; } };
   })();
@@ -7508,6 +7551,11 @@ var Store = (function () {
     /** "View as" a librarian: true while an Administrator looks at Church & Trellis as a librarian (a Church Partner named in
      *  settings.librarianIds) would – every loan, Librarian tools, the Library checks card. Read-only like every preview. */
     previewLibrarian: function () { return previewLib; },
+    // What a screen does by itself at an opening waits for the database (Live.whenSure); the demo's records are all here
+    isSure: function (lists) { return LIVE ? Live.isSure(lists) : !previewRole; },
+    whenSure: function (lists, ms) { return LIVE ? Live.whenSure(lists, ms) : Promise.resolve(!previewRole); },
+    byApp: function (fn) { return LIVE ? Live.byApp(fn) : fn(); },
+    detailsNow: function (pid) { return LIVE ? Live.detailsNow(pid) : Promise.resolve(get('people', pid)); },
     whenSaved: function (ms) { return LIVE ? Live.whenSaved(ms) : Promise.resolve(); },
     /** Photos are kept apart from the person (photos/{id}) and fetched only when shown; the person's card says which version there is. */
     photo: function (pid) {

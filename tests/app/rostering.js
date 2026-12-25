@@ -1164,6 +1164,143 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', plainSeed); await s.page.evaluate(() => Store.remindTick('en')); await s.settle();
   check(await prefWrites() === 0, 'someone with plain days away only: opening the app writes nothing, as before');
   await finish(s);
+  /* ---------- Days away that repeat, and for one service only: the screens (step away-patterns-screens) ----------
+   * The clock is fixed on a Friday (25 Dec 2026), so "the first time" of each choice is a known date. */
+  const NOW9 = '2026-12-25T10:00:00+02:00', today9 = '2026-12-25';
+  const screen9 = more => {
+    const d = seedDocs(); Object.keys(d).filter(k => k.startsWith('blockouts/') && d[k].personId === 'p14').forEach(k => { delete d[k]; });
+    d['blockouts/bOld'] = { personId: 'p14', from: '2027-03-07', to: '2027-03-07', reason: 'Away: holiday' };
+    if (more) more(d); return d;
+  };
+  const mine9 = async s => Object.entries(await s.docsNow()).filter(([k, v]) => k.startsWith('blockouts/') && v.personId === 'p14' && k !== 'blockouts/bOld').map(([k, v]) => Object.assign({ id: k.slice(10) }, v));
+  const said9 = s => s.page.evaluate(() => { const x = document.getElementById('aw-say'); return x.hidden ? '' : x.textContent; });
+  const chip9 = (k, v) => '#modal .pchip[data-k="' + k + '"][data-v="' + v + '"]';
+  const rows9 = s => s.page.$$eval('main .list .item', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+  const openAway9 = async s => { await s.page.click('main .page-head [data-act="rosters:addaway"]'); await s.page.waitForSelector('#modal #aw-more'); };
+  s = await session('tim.jacobs@example.com', screen9(), { date: NOW9 });
+  await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('me/away');
+  const before9 = await rows9(s);
+  check(before9.length === 1 && /7 Mar 2027/.test(before9[0]) && /Away: holiday/.test(before9[0]), 'an old plain entry looks as it did: its date and reason');
+  await openAway9(s);
+  check(!(await s.page.$('#modal .req-key')) && !(await s.page.$eval('#aw-more', e => e.open)) && !(await s.page.isVisible('#modal .pchip')) && await said9(s) === '',
+    'the plain window shows nothing of patterns until More options is opened');
+  await s.page.click('#aw-more > summary');
+  check((await s.page.$$eval('#aw-svcs .pchip', els => els.map(e => e.textContent))).join() === 'The whole day,8am,10am,5pm', 'Only one service: a chip for each service they serve at');
+  await s.page.click(chip9('every', 'month'));
+  check(!(await s.page.isVisible('#aw-once')) && await said9(s) === 'Tap which one: 1st to last.', 'Every month: the ticks and dates are put away, and it asks which one');
+  await s.page.click('#modal [data-act="rosters:saveaway"]'); await s.settle();
+  check((await mine9(s)).length === 0 && await s.page.isVisible('#aw-err'), '…nothing is saved without it');
+  await s.page.click(chip9('nth', '3'));
+  check(await said9(s) === 'The 3rd Sunday of every month', 'the line says what is chosen, in the engine’s words');
+  await s.page.click(chip9('slot', '08:00'));
+  check(await said9(s) === 'Not at 8am, the 3rd Sunday of every month', '…and with one service');
+  await s.page.click('#modal [data-act="rosters:saveaway"]'); await s.settle();
+  let got = await mine9(s);
+  check(got.length === 1 && got[0].every === 'month' && got[0].nth === 3 && got[0].weekday === 0 && got[0].slot === '08:00' && got[0].from === '2027-01-17' && got[0].to === '2027-01-17' && got[0].reason === 'Away' && !('until' in got[0]),
+    'saved: every month, from the first such day on or after today');
+  if (await s.page.$('#modal .aw-on')) await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  check((await rows9(s)).some(t => /Not at 8am, the 3rd Sunday of every month/.test(t)) && !!(await s.page.$('main [data-act="rosters:delaway"][data-id="' + got[0].id + '"]')), 'the list shows it as its plain line, with Remove');
+  // Every year: dates that are over mean the next time
+  await openAway9(s); await s.page.click('#aw-more > summary'); await s.page.click(chip9('every', 'year'));
+  await s.page.fill('#aw-yf', '2026-01-01'); await s.page.fill('#aw-yt', '2027-01-01'); await s.page.dispatchEvent('#aw-yt', 'change');
+  check(await said9(s) === 'A time away that comes every year must be shorter than a year.', 'a year or longer can’t come every year, and the line says so');
+  await s.page.click('#modal [data-act="rosters:saveaway"]'); await s.settle();
+  check((await mine9(s)).length === 1, '…and it isn’t saved');
+  await s.page.fill('#aw-yf', '2026-06-01'); await s.page.fill('#aw-yt', '2026-08-31'); await s.page.dispatchEvent('#aw-yt', 'change');
+  check(await said9(s) === 'June to August, every year', 'Every year, in words');
+  await s.page.click('#modal [data-act="rosters:saveaway"]'); await s.settle();
+  const year9 = (await mine9(s)).find(b => b.every === 'year');
+  check(!!year9 && year9.from === '2027-06-01' && year9.to === '2027-08-31' && !year9.slot, 'June to August chosen in December is saved as next winter');
+  if (await s.page.$('#modal .aw-on')) await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  // One service only, once
+  await openAway9(s); await s.page.locator('#modal .aw-d').first().check(); await s.page.click('#aw-more > summary'); await s.page.click(chip9('slot', '10:00'));
+  const day9 = await s.page.locator('#modal .aw-d').first().getAttribute('value');
+  check(/^Not at 10am, .*27 Dec/.test(await said9(s)), 'one service, once: the line names the service and the day');
+  await s.page.click('#modal [data-act="rosters:saveaway"]'); await s.settle();
+  const once9 = (await mine9(s)).find(b => !b.every);
+  check(!!once9 && once9.slot === '10:00' && once9.from === day9 && once9.to === day9 && !('nth' in once9), 'saved for that service only');
+  if (await s.page.$('#modal .aw-on')) await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  check((await rows9(s)).some(t => /Not at 10am, /.test(t)), '…and listed in words');
+  // Remove: a pattern goes as a whole
+  for (const b of await mine9(s)) { await s.page.click('main [data-act="rosters:delaway"][data-id="' + b.id + '"]'); await s.settle(); }
+  check((await mine9(s)).length === 0 && JSON.stringify(await rows9(s)) === JSON.stringify(before9), 'each one removed again, all of it; the old entry is as it was');
+  await finish(s);
+
+  // Once a year: "Still right?" on Me, kept on this device only
+  const old9 = d => {
+    d['blockouts/bDue'] = { personId: 'p14', from: '2026-06-01', to: '2026-08-31', every: 'year', slot: '08:00', reason: 'Away', updatedAt: '2025-12-20 10:00' };
+    d['blockouts/bNew'] = { personId: 'p14', from: '2027-01-03', to: '2027-01-03', every: 'month', nth: 1, weekday: 0, reason: 'Away', updatedAt: '2026-12-01 10:00' };
+  };
+  s = await session('tim.jacobs@example.com', screen9(old9), { date: NOW9 });
+  await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('me'); await s.page.waitForSelector('.aw-still');
+  check((await s.page.$$('.aw-still')).length === 1 && (await s.page.textContent('.aw-still p')) === 'Still right? Not at 8am, June to August, every year', 'a year after it was saved: one line on Me asks if it is still right (not for one saved this month)');
+  await s.page.click('.aw-still [data-act="me:stillyes"]'); await s.settle();
+  check(!(await s.page.$('.aw-still')) && await s.page.evaluate(() => Store.pref('awayStill_bDue')) === today9 && (await s.docsNow())['blockouts/bDue'].updatedAt === '2025-12-20 10:00',
+    'Yes: remembered on this device; the entry is not written again');
+  await s.go('home'); await s.go('me'); await s.page.waitForSelector('main h1');
+  check(!(await s.page.$('.aw-still')), '…and it isn’t asked again');
+  await s.page.evaluate(() => { Store.pref('awayStill_bDue', '2025-12-24'); Hub.render(); });
+  check(!!(await s.page.$('.aw-still')), 'a year after that Yes it asks again');
+  await s.page.click('.aw-still [data-act="me:stillremove"]');
+  check(!!(await s.docsNow())['blockouts/bDue'], 'Remove asks for a second tap');
+  await s.page.click('.aw-still [data-act="me:stillremove"]'); await s.settle();
+  check(!(await s.docsNow())['blockouts/bDue'] && !!(await s.docsNow())['blockouts/bNew'] && !(await s.page.$('.aw-still')), '…and then the whole pattern is gone');
+  await finish(s);
+
+  // The church office: the Away dates page and the picker say "Away at 8am"; choosing another person redraws their services
+  const office9 = d => {
+    d['services/svAway'] = { date: '2027-01-10', time: '08:00', name: 'Early service' };
+    d['blockouts/bRun'] = { personId: 'p14', from: '2027-01-10', to: '2027-01-10', slot: '08:00', reason: 'Away: a run' };
+  };
+  s = await session('linda.pillay@example.com', screen9(office9), { date: NOW9 });
+  await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('rosters/away');
+  const off9 = await rows9(s);
+  check(off9.some(t => /10 Jan · Away at 8am: a run/.test(t)) && off9.some(t => /7 Mar · Away: holiday/.test(t)), 'Away dates: one service says “Away at 8am”; a plain entry reads as before');
+  const why9 = await s.page.evaluate(() => { const k = Store.list('skills').find(x => x.personId === 'p14'); window.__pos = k.positionId; return k.positionId; });
+  await s.go('rosters'); await s.page.waitForSelector('#ro-wrap');
+  await s.page.evaluate(p => { const b = document.createElement('button'); b.dataset.act = 'rosters:assign'; b.dataset.s = 'svAway'; b.dataset.p = p; document.querySelector('main').appendChild(b); b.click(); }, why9);
+  await s.page.waitForSelector('#modal .item[data-person="p14"]');
+  check(/Away at 8am: a run/.test(await s.page.textContent('#modal .item[data-person="p14"]')), 'the picker says “Away at 8am” for that service');
+  await s.page.click('#modal .dlg-foot button[data-act="hub:close"]');
+  await s.go('rosters/away'); await openAway9(s); await s.page.click('#aw-more > summary');
+  await s.page.selectOption('#aw-p', 'p14');
+  const three9 = await s.page.$$eval('#aw-svcs .pchip', els => els.map(e => e.textContent));
+  await s.page.click(chip9('slot', '08:00'));
+  const nobody9 = await s.page.evaluate(() => Store.list('people').find(p => p.active !== false && p.familyRole !== 'child' && !Store.list('skills').some(k => k.personId === p.id)).id);
+  await s.page.selectOption('#aw-p', nobody9);
+  check(three9.length === 4 && !(await s.page.$('#aw-svcs .pchip')) && await said9(s) === '', 'the office choosing someone else gets that person’s services, and none where there is nothing to choose');
+  await finish(s);
+
+  // A department's leader: the same words, never a reason
+  const lead9 = () => drafts(d => {
+    d['services/svJan'] = { date: '2031-01-05', time: '08:00', name: 'Early service' };
+    d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }], ids: ['p20'], skills: [{ personId: 'p20', positionId: 'sound', frequency: 'monthly', times: [] }], away: [{ personId: 'p20', from: '2031-01-05', to: '2031-01-05', slot: '08:00' }], groups: [] };
+    d['blockouts/bKavi'] = { personId: 'p20', from: '2031-01-05', to: '2031-01-05', slot: '08:00', reason: 'Away: SECRET' };
+    d['assignments/dKavi'] = { serviceId: 'svJan', positionId: 'sound', personId: 'p20', status: 'pending', state: 'draft', teamId: 'tech', periodId: '2031-01' };
+  });
+  s = await session('tim.jacobs@example.com', lead9()); await s.page.setViewportSize({ width: 390, height: 844 });
+  await has(s, 'dKavi', true); await s.go('rosters/team'); await s.page.waitForSelector('.chip[data-id="dKavi"]');
+  const chipText = await s.page.textContent('.chip[data-id="dKavi"]'), lines9 = await s.page.textContent('main .ro-lines');
+  check(/Away at 8am/.test(chipText) && /Kavi G\.: Away at 8am, /.test(lines9), 'a leader’s page: “Away at 8am” on the name and on the line above');
+  check(!/SECRET/.test(await s.page.evaluate(() => document.body.innerHTML + JSON.stringify(Store.list('blockouts')))), '…and never the reason');
+  await finish(s);
+
+  /* 390px: the window with More options, in English, isiXhosa and Sesotho */
+  for (const lang of ['en', 'xh', 'st']) {
+    s = await session('tim.jacobs@example.com', screen9(old9), { date: NOW9 });
+    await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang); await s.go('me/away');
+    const wide = sel => s.page.evaluate(q => Math.max(0, document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll(q)].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))), sel);
+    let over = await wide('main .list *');
+    await openAway9(s); await s.page.click('#aw-more > summary'); await s.page.click(chip9('slot', '08:00')); await s.page.click(chip9('every', 'month')); await s.page.click(chip9('nth', 'last'));
+    over = Math.max(over, await wide('#modal .dialog, #modal .dialog *'));
+    await s.page.click(chip9('every', 'year')); await s.page.fill('#aw-yf', '2027-12-15'); await s.page.fill('#aw-yt', '2028-01-10'); await s.page.dispatchEvent('#aw-yt', 'change');
+    over = Math.max(over, await wide('#modal .dialog, #modal .dialog *'));
+    await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.go('me'); await s.page.waitForSelector('.aw-still');
+    over = Math.max(over, await wide('.aw-still, .aw-still *'));
+    check(over <= 1, lang + ' at 390px: the list, the window and “Still right?” fit' + (over > 1 ? ' (+' + over + ')' : ''));
+    await finish(s);
+  }
+
   s = await session('linda.pillay@example.com', remindSeed(true));
   await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
   const copies = Object.keys(docs).filter(k => k.startsWith('remindTo/'));

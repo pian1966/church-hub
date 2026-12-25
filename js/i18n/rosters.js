@@ -1373,4 +1373,13 @@ I18n.rows([
     ["the 4th {day} of every month", "die 4de {day} van elke maand", "{day} lesi-4 enyangeni ngayinye", "{day} yesi-4 kwinyanga nganye"],   // zu, xh: needs a fluent speaker
     ["the 5th {day} of every month that has one", "die 5de {day} van elke maand wat een het", "{day} lesi-5 enyangeni ngayinye enalo", "{day} yesi-5 kwinyanga nganye enayo"],   // zu, xh: needs a fluent speaker
     ["the last {day} of every month", "die laaste {day} van elke maand", "{day} lokugcina enyangeni ngayinye", "{day} yokugqibela kwinyanga nganye"],   // zu, xh: needs a fluent speaker
+    // Days away that repeat, the screens (away-patterns-screens). zu, xh: every line needs a fluent speaker
+    ["Just once", "Net een keer", "Kanye nje", "Kanye kuphela"],   // zu, xh: needs a fluent speaker
+    ["Only one service", "Net een diens", "Inkonzo eyodwa kuphela", "Inkonzo enye kuphela"],   // zu, xh: needs a fluent speaker
+    ["The whole day", "Die hele dag", "Usuku lonke", "Imini yonke"],   // zu, xh: needs a fluent speaker
+    ["Which day", "Watter dag", "Yiluphi usuku", "Loluphi usuku"],   // zu, xh: needs a fluent speaker
+    ["Tap which one: 1st to last.", "Tik watter een: 1ste tot laaste.", "Thepha ukuthi yikuphi: owoku-1 kuya kowokugcina.", "Cofa ukuba yeyiphi: eyoku-1 ukuya kweyokugqibela."],   // zu, xh: needs a fluent speaker
+    ["A time away that comes every year must be shorter than a year.", "’n Tyd weg wat elke jaar kom, moet korter as ’n jaar wees.", "Isikhathi ongekho ngaso esibuya minyaka yonke kumele sibe sifushane kunonyaka.", "Ixesha ongekho ngalo elibuya minyaka le malibe lifutshane kunonyaka."],   // zu, xh: needs a fluent speaker
+    ["Saved: {what}", "Gestoor: {what}", "Kulondoloziwe: {what}", "Kugciniwe: {what}"],   // zu, xh: needs a fluent speaker
+    ["Still right? {what}", "Nog reg? {what}", "Kusalungile? {what}", "Kusalungile? {what}"],   // zu, xh: needs a fluent speaker
 ]);

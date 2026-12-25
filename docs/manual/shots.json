@@ -538,6 +538,55 @@
       ]
     },
     {
+      "id": "days-away-more",
+      "file": "days-away-more.png",
+      "who": "volunteer",
+      "route": "me",
+      "steps": [
+        {
+          "click": {
+            "text": "Days away",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "text": "Add days away"
+          }
+        },
+        {
+          "click": {
+            "text": "More options",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "css": "#modal .pchip[data-v=\"08:00\"]"
+          }
+        },
+        {
+          "click": {
+            "text": "Every month",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "text": "3rd",
+            "exact": true
+          }
+        }
+      ],
+      "ring": {
+        "css": "#aw-say"
+      },
+      "mustShow": [
+        "Only one service",
+        "Which day"
+      ]
+    },
+    {
       "id": "days-away-saved",
       "file": "days-away-saved.png",
       "who": "volunteer",

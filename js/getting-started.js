@@ -5,8 +5,9 @@
  * A step's state is 'done' only when the records say so, 'todo' when they say it isn't, and 'confirm' when the app can't tell:
  * never a tick for something it only hopes.
  *
- * data: { today: 'yyyy-mm-dd', draftsOn, admin, services, teams, positions, skills, people, assignments, rosterPeriods, awayAsks }
- * steps(data) → [{ id, n, state, optional, to, act }]
+ * data: { today: 'yyyy-mm-dd', draftsOn, admin, services, teams, positions, skills, people, assignments, rosterPeriods, awayAsks,
+ *         blockOf (a month 'yyyy-mm' → the months of its roster: Store.rosterBlock; without it, that month alone) }
+ * steps(data) → [{ id, n, state, optional, to, act }], and until on 'services' when the open roster's dates stop before its end
  *   n: 1 to 7; 0 for 'prepare', which is there only for an Administrator of a church that has scheduled positions and no drafts.
  *   to: the screen that does it ('rosters/dates' → #/rosters/dates), or ''; act: the button that does it (a data-act), or ''.
  *
@@ -36,12 +37,44 @@ var GettingStarted = (function () {
    *  drafts only needs Prepare existing rosters, which is an Administrator's. */
   function show(d) { return !released(d) && !(beforeDrafts(d) && !d.admin); }
 
+  var DAY = 864e5;
+  function ms(iso) { return Date.parse(iso + 'T00:00:00Z'); }
+  function day(t) { return new Date(t).toISOString().slice(0, 10); }
+  /** The first week of from..to (a week ends on a Sunday) with no service at all, cancelled ones counting as dates: the date the services
+   *  run to before it, or '' when every week has one. */
+  function runsTo(services, today, from, to) {
+    var dates = list(services).map(function (s) { return s.date; }).sort(), sunday = ms(from);
+    while (new Date(sunday).getUTCDay() !== 0) sunday += DAY;
+    for (; sunday <= ms(to); sunday += 7 * DAY) {
+      var mon = day(sunday - 6 * DAY), sun = day(sunday);
+      if (dates.some(function (x) { return x >= mon && x <= sun; })) continue;
+      return dates.filter(function (x) { return x < mon; }).pop() || today;
+    }
+    return '';
+  }
+  /** The rosters that are open (a month from this one on is a draft or ready), soonest first: [{ from, to, until }] – from today or
+   *  the roster's first day, to its last day; until: '' when it has dates to its end. */
+  function openRosters(d) {
+    if (!d.draftsOn) return [];
+    var seen = {};
+    return list(d.rosterPeriods).filter(function (p) { return (p.state === 'draft' || p.state === 'ready') && p.id >= d.today.slice(0, 7); })
+      .map(function (p) { return p.id; }).sort().reduce(function (out, ym) {
+        var block = list(d.blockOf && d.blockOf(ym)); if (!block.length) block = [ym];
+        if (seen[block[0]]) return out;
+        seen[block[0]] = true;
+        var last = block[block.length - 1], first = block[0] + '-01', from = first > d.today ? first : d.today, to = day(Date.UTC(+last.slice(0, 4), +last.slice(5, 7), 0));
+        return out.concat({ from: from, to: to, until: runsTo(d.services, d.today, from, to) });
+      }, []);
+  }
+  /** The first open roster whose dates stop before its end, or null. */
+  function datesShort(d) { return openRosters(d).filter(function (r) { return !!r.until; })[0] || null; }
+
   function steps(d) {
-    var out = released(d), soon = coming(d), pos = positions(d), people = byId(d.people);
+    var out = released(d), soon = coming(d), pos = positions(d), people = byId(d.people), short = datesShort(d);
     function step(n, id, state, more) { return Object.assign({ id: id, n: n, state: state, optional: false, to: '', act: '' }, more); }
     function yes(x) { return x ? 'done' : 'todo'; }
     var all = [
-      step(1, 'services', yes(Object.keys(soon).length), { to: 'rosters/dates' }),
+      step(1, 'services', yes(Object.keys(soon).length && !short), Object.assign({ to: 'rosters/dates' }, short && Object.keys(soon).length ? { until: short.until } : {})),
       step(2, 'departments', yes(Object.keys(pos).length), { to: 'rosters/teams' }),
       step(3, 'people', yes(list(d.skills).some(function (k) { var p = people[k.personId]; return !!pos[k.positionId] && !!p && p.active !== false; })), { to: 'rosters/teams' }),
       // Leaving every roster to the office is a choice the app can't see being made
@@ -58,6 +91,6 @@ var GettingStarted = (function () {
   /** How many of the seven are done. */
   function done(rows) { return list(rows).filter(function (s) { return s.n > 0 && s.state === 'done'; }).length; }
 
-  return { TOTAL: TOTAL, steps: steps, next: next, done: done, show: show, released: released };
+  return { TOTAL: TOTAL, steps: steps, next: next, done: done, show: show, released: released, openRosters: openRosters, datesShort: datesShort };
 })();
 if (typeof module !== 'undefined') module.exports = GettingStarted;

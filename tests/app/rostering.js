@@ -1394,7 +1394,7 @@ module.exports = async function (ctx) {
   await s.page.click('.ro-sum [data-act="rosters:showmonth"]'); await s.settle();
   check(!!(await s.page.$('.matrix thead th[data-s="svJan"]')) && !(await s.page.$('.ro-below')) && /January 2031/.test(await s.page.textContent('.ro-sum h2')), 'Show January moves the grid to that roster');
   let have = await lines(s);
-  check(have === 'empty away depts', 'a new draft: empty places, people who haven’t given days away, departments – and nothing else (' + have + ')');
+  check(have === 'nodates empty away depts', 'a new draft: weeks with no service yet, empty places, people who haven’t given days away, departments – and nothing else (' + have + ')');
   check(/\d+ positions? (has|have) nobody yet/.test(await lineText(s, 'empty')) && /\d+ (person hasn’t|people haven’t) given days away/.test(await lineText(s, 'away')) && /1 department still in draft/.test(await lineText(s, 'depts')), '…each with its count');
   check(!(await s.page.$('.page-head [data-act="rosters:awayask"]')), '…and Ask who’s away has moved from ☰ to its line');
   await s.page.click('.ro-sum [data-line="empty"] .ro-go'); let at = await found(s);
@@ -2089,9 +2089,17 @@ module.exports = async function (ctx) {
     await s.page.click(step('fill') + '.btn.primary'); await s.settle();
     check(await until(s, () => location.hash === '#/rosters' && !!document.querySelector('.matrix')) && (await s.docsNow())['rosterPeriods/2031-01'].state === 'draft', '…and opens the Roster tab on it');
     check(!!(await s.page.$('.mk-link a[href="#/rosters/make"]')), 'until the first roster is published the Roster tab links to Make a roster');
+    check(/No services yet after/.test(await s.page.textContent('.ro-sum [data-line="nodates"]')), 'the open January has one Sunday only: the summary says so');
     await s.page.click('.mk-link a'); await s.page.waitForSelector('.mk-list'); await unfold(s, 'fill');
     check(await s.page.getAttribute(step('fill') + 'a.btn.primary', 'href') === '#/rosters/open/2031-01', 'with a draft open, Open the roster goes to it');
+    await s.page.evaluate(() => Store.list('rosterPeriods').filter(p => p.state !== 'published').forEach(p => {
+      for (let i = 1; i <= 31; i++) {   // every Sunday of every open month (the one started here, and any that opened by itself today)
+        const d = new Date(p.id + '-01T00:00:00Z'); d.setUTCDate(i); const iso = d.toISOString().slice(0, 10);
+        if (iso.slice(0, 7) === p.id && d.getUTCDay() === 0 && !Store.list('services').some(x => x.date === iso)) Store.put('services', { id: 'sun' + iso, date: iso, time: '09:00', name: 'Family service' });
+      }
+    })); await s.settle();   // …so it gets its Sundays
     await s.page.evaluate(() => Store.put('assignments', { serviceId: 'mk1', positionId: 'door', personId: 'p14', status: 'pending', source: 'manual' })); await s.settle();
+    await s.go('rosters');   // away and back: Make a roster forgets which steps were opened while Services was next
     await open(s); await s.page.waitForSelector('.mk-step.gs-done[data-step="fill"]').catch(() => {});   // drawn again once the name is in
     check((await steps(s)).find(x => x.id === 'fill').state === 'done' && (await steps(s)).filter(x => x.open).map(x => x.id).join() === 'publish', 'a name in the draft: Fill is ticked, Check and publish is next');
     await clickIn(s, 'publish', '[data-act="rosters:monthready"]'); await s.settle(); await unfold(s, 'publish');

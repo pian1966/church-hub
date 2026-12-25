@@ -2032,6 +2032,105 @@ I18n.add('st', {
     "Sent by {church}.": "E rometswe ke {church}.",   // needs a fluent speaker
     "To stop these emails, open this link and tap the button:": "Ho emisa diimeile tsena, bula lehokela lena mme o tobetse konopo:",   // needs a fluent speaker
     "Stop these emails": "Emisa diimeile tsena",   // needs a fluent speaker
+    "Volunteers": "Baithaopi",   // needs a fluent speaker
+    "Did not agree to email": "Ha ba a dumella imeile",   // needs a fluent speaker
+    "No working email address": "Ha ho aterese ya imeile e sebetsang",   // needs a fluent speaker
+    "Email came back": "Imeile e kgutlile",   // needs a fluent speaker
+    "Under 18": "Ba ka tlase ho 18",   // needs a fluent speaker
+    "Died or left": "Ba hlokahetseng kapa ba tsamaileng",   // needs a fluent speaker
+    "A Roster coordinator may only email people who serve.": "Mohokahanyi wa lenane a ka romella feela batho ba sebeletsang imeile.",   // needs a fluent speaker
+    "It was sent by someone who is not a Roster coordinator now.": "E rometswe ke motho eo jwale e seng Mohokahanyi wa lenane.",   // needs a fluent speaker
+    "The subject or the message is missing or too long.": "Sehlooho kapa molaetsa ha o yo kapa o molelele haholo.",   // needs a fluent speaker
+    "The attachment is too big.": "Faele e kgomareditsweng e kgolo haholo.",   // needs a fluent speaker
+    "It goes to more people than serve there now.": "E ya ho batho ba bangata ho feta ba sebeletsang moo jwale.",   // needs a fluent speaker
+    "Email a group": "Romella sehlopha imeile",   // needs a fluent speaker
+    "Email volunteers": "Romella baithaopi imeile",   // needs a fluent speaker
+    "This email is waiting. The church office has no email address in Settings yet, and it gets a copy of every email you send. Ask an Administrator to fill it in.": "Imeile ena e emetse. Ofisi ya kereke ha e eso be le aterese ya imeile ho Disetting, mme e fumana khopi ya imeile ka nngwe eo o e romelang. Kopa Motsamaisi a e tlatse.",   // needs a fluent speaker
+    "1 email by a Roster coordinator is waiting for the church office’s email address. Fill it in under Settings → Templates → Church email address.": "Imeile e 1 ya Mohokahanyi wa lenane e emetse aterese ya imeile ya ofisi ya kereke. E tlatse tlasa Disetting → Dithempleiti → Aterese ya imeile ya kereke.",   // needs a fluent speaker
+    "People chosen one by one": "Batho ba kgethilweng ka bonngwe",   // needs a fluent speaker
+    "{n} people you chose": "Batho ba {n} bao o ba kgethileng",   // needs a fluent speaker
+    "Who gets it": "Ke mang ya e fumanang",   // needs a fluent speaker
+    "Choose who gets it.": "Kgetha hore na ke mang ya e fumanang.",   // needs a fluent speaker
+    "{n} will get it": "Ba {n} ba tla e fumana",   // needs a fluent speaker
+    "{n} left out": "Ba {n} ba siilwe",   // needs a fluent speaker
+    "Left out": "Ba siilweng",   // needs a fluent speaker
+    "Send to their parents instead": "Romella batswadi ba bona ho ena le bona",   // needs a fluent speaker
+    "{n} will get this email": "Ba {n} ba tla fumana imeile ena",   // needs a fluent speaker
+    "Only people who are 18 or older, agreed to email and have a working address get it. For someone under 18, ask the church office: it can email their parents instead.": "E fumanwa feela ke batho ba dilemo di 18 kapa ho feta, ba dumetseng imeile mme ba na le aterese e sebetsang. Bakeng sa ya ka tlase ho 18, kopa ofisi ya kereke: e ka romella batswadi ba hae.",   // needs a fluent speaker
+    "Attach a file": "Kgomaretsa faele",   // needs a fluent speaker
+    "From the Archive": "Ho tswa Polokelong",   // needs a fluent speaker
+    "One file, 3 MB at most.": "Faele e le nngwe, e sa feteng 3 MB.",   // needs a fluent speaker
+    "That didn’t work. Please try again.": "Seo ha se a sebetsa. Ka kopo leka hape.",   // needs a fluent speaker
+    "An Administrator or a Pastor needs to open Church & Trellis once before you can email the people who serve.": "Motsamaisi kapa Moruti o hloka ho bula Church & Trellis hang pele o ka romella batho ba sebeletsang imeile.",   // needs a fluent speaker
+    "This goes only to those the last one did not reach.": "Ena e ya feela ho bao ya ho qetela e sa fihlang ho bona.",   // needs a fluent speaker
+    "Attach the file again.": "Kgomaretsa faele hape.",   // needs a fluent speaker
+    "The list of who may be emailed was last brought up to date on {date}. Someone who agreed since then is missed until an Administrator or a Pastor opens Church & Trellis.": "Lenane la ba ka romellwang imeile le ntlafaditswe la ho qetela ka {date}. Ya dumetseng ho tloha ka nako eo o a tlolwa ho fihlela Motsamaisi kapa Moruti a bula Church & Trellis.",   // needs a fluent speaker
+    "{firstName} becomes each person’s first name.": "{firstName} e fetoha lebitso la pele la motho ka mong.",   // needs a fluent speaker
+    "You are offline. You can write, and send when you are online again.": "Ha o inthaneteng. O ka ngola, wa romela ha o se o kgutletse inthaneteng.",   // needs a fluent speaker
+    "Look under Sent": "Sheba tlasa Tse rometsweng",   // needs a fluent speaker
+    "{sent} of {n} sent": "Ho rometswe {sent} ho {n}",   // needs a fluent speaker
+    "Being put together": "E ntse e hlophiswa",   // needs a fluent speaker
+    "Waiting for the robot – usually within a few hours": "E emetse roboto – hangata nakong ya dihora tse mmalwa",   // needs a fluent speaker
+    "Gmail is turning this one away. The robot tries again later. You can stop it.": "Gmail e hana ena. Roboto e tla leka hape hamorao. O ka e emisa.",   // needs a fluent speaker
+    "Gmail stopped the robot part of the way. It carries on with its next run.": "Gmail e emisitse roboto bohareng. E tla tswela pele ha e sebetsa hape.",   // needs a fluent speaker
+    "Not sent: its file could not be used": "Ha e a romelwa: faele ya yona e hlolehile ho sebediswa",   // needs a fluent speaker
+    "Stopped: Gmail did not accept this email. Often it is the attachment, or a link in the text. Write it again without it.": "E emisitswe: Gmail ha e a amohela imeile ena. Hangata ke faele e kgomareditsweng, kapa lehokela mongolong. E ngole hape ntle le seo.",   // needs a fluent speaker
+    "The church office can send it to those who are left.": "Ofisi ya kereke e ka e romella ba setseng.",   // needs a fluent speaker
+    "Stopped": "E emisitswe",   // needs a fluent speaker
+    "may not have received it": "mohlomong ha a e fumana",   // needs a fluent speaker
+    "Open their page": "Bula leqephe la motho eo",   // needs a fluent speaker
+    "Stop sending": "Emisa ho romela",   // needs a fluent speaker
+    "{of} serve here · {n} will get it": "Ba sebeletsang mona: {of} · ba tla e fumana: {n}",   // needs a fluent speaker
+    "{n} people · {of} serve there": "Batho: {n} · ba sebeletsang moo: {of}",   // needs a fluent speaker
+    "Check this one": "Hlahloba ena",   // needs a fluent speaker
+    "Send to these again": "Romella bana hape",   // needs a fluent speaker
+    "No emails to a group yet.": "Ha ho eso be le diimeile tsa sehlopha.",   // needs a fluent speaker
+    "You haven’t emailed the people who serve yet.": "Ha o eso romelle batho ba sebeletsang imeile.",   // needs a fluent speaker
+    "Write an email": "Ngola imeile",   // needs a fluent speaker
+    "This page is for Administrators, Pastors and Roster coordinators.": "Leqephe lena ke la Batsamaisi, Baruti le Bahokahanyi ba manane.",   // needs a fluent speaker
+    "One email to each person in a group who agreed to email.": "Imeile e le nngwe ho motho ka mong sehlopheng ya dumetseng imeile.",   // needs a fluent speaker
+    "One email to each person who serves and agreed to email.": "Imeile e le nngwe ho motho ka mong ya sebeletsang mme a dumetse imeile.",   // needs a fluent speaker
+    "This file is too big. It may be 3 MB at most.": "Faele ena e kgolo haholo. Ha ea lokela ho feta 3 MB.",   // needs a fluent speaker
+    "That file couldn’t be read.": "Faele eo e hlolehile ho balwa.",   // needs a fluent speaker
+    "A copy goes with the email.": "Khopi e tsamaya le imeile.",   // needs a fluent speaker
+    "[Stop these emails – each person gets their own link here]": "[Emisa diimeile tsena – motho ka mong o fumana lehokela la hae mona]",   // needs a fluent speaker
+    "As you would receive it.": "Jwaloka ha o ka e fumana.",   // needs a fluent speaker
+    "Send this email?": "Romela imeile ena?",   // needs a fluent speaker
+    "Write a subject and a message.": "Ngola sehlooho le molaetsa.",   // needs a fluent speaker
+    "It goes with the robot’s next run, usually within a few hours. The church office gets a copy. Send?": "E tsamaya ha roboto e sebetsa hape, hangata nakong ya dihora tse mmalwa. Ofisi ya kereke e fumana khopi. Romela?",   // needs a fluent speaker
+    "{n} today": "{n} kajeno",   // needs a fluent speaker
+    "{n} tomorrow": "{n} hosane",   // needs a fluent speaker
+    "{n} on later days": "{n} matsatsing a latelang",   // needs a fluent speaker
+    "Send?": "Romela?",   // needs a fluent speaker
+    "Checking who still wants email…": "Re hlahloba hore na ke mang ya ntseng a batla imeile…",   // needs a fluent speaker
+    "Your email is waiting for the robot.": "Imeile ya hao e emetse roboto.",   // needs a fluent speaker
+    "This email wasn’t sent. Please try again.": "Imeile ena ha e a romelwa. Ka kopo leka hape.",   // needs a fluent speaker
+    "Nobody is left to send to.": "Ha ho sa setse motho ya ka romellwang.",   // needs a fluent speaker
+    "Stop sending?": "Emisa ho romela?",   // needs a fluent speaker
+    "Emails already sent cannot be taken back.": "Diimeile tse seng di rometswe di ke ke tsa kgutliswa.",   // needs a fluent speaker
+    "It had already finished.": "E ne e se e qetile.",   // needs a fluent speaker
+    "Email these people": "Romella batho bana imeile",   // needs a fluent speaker
+    "Email is working again": "Imeile e sebetsa hape",   // needs a fluent speaker
+    "{n} person serves here": "Motho ya {n} o sebeletsa mona",   // needs a fluent speaker
+    "{n} people serve here": "Batho ba {n} ba sebeletsa mona",   // needs a fluent speaker
+    "Send to {n} person": "Romella motho ya {n}",   // needs a fluent speaker
+    "Send to {n} people": "Romella batho ba {n}",   // needs a fluent speaker
+    "{n} email was not sent": "Imeile e {n} ha e a romelwa",   // needs a fluent speaker
+    "{n} emails were not sent": "Diimeile tse {n} ha di a romelwa",   // needs a fluent speaker
+    "{n} email address came back": "Aterese ya imeile e {n} e kgutlile",   // needs a fluent speaker
+    "{n} email addresses came back": "Diaterese tsa imeile tse {n} di kgutlile",   // needs a fluent speaker
+    "This can’t be done now.": "Sena se ke ke sa etswa jwale.",   // needs a fluent speaker
+    "You can’t send this email.": "O ke ke wa romela imeile ena.",   // needs a fluent speaker
+    "Church & Trellis is still loading. Please try again in a moment.": "Church & Trellis e sa ntse e jarolla. Ka kopo leka hape ka mora motsotswana.",   // needs a fluent speaker
+    "Nobody in this group can get an email now.": "Ha ho motho sehlopheng sena ya ka fumanang imeile jwale.",   // needs a fluent speaker
+    "This email was stopped.": "Imeile ena e emisitswe.",   // needs a fluent speaker
+    "The list of who may be emailed has just changed. Please send it again.": "Lenane la ba ka romellwang imeile le sa tswa fetoha. Ka kopo e romele hape.",   // needs a fluent speaker
+    "We can’t tell if this email is on its way. Look under Sent before you send it again.": "Re ke ke ra tseba hore na imeile ena e tseleng. Sheba tlasa Tse rometsweng pele o e romela hape.",   // needs a fluent speaker
+    "You can’t stop this email.": "O ke ke wa emisa imeile ena.",   // needs a fluent speaker
+    "You can only email people who serve.": "O ka romella feela batho ba sebeletsang imeile.",   // needs a fluent speaker
+    "This group is no longer there.": "Sehlopha sena ha se sa le teng.",   // needs a fluent speaker
+    "Write a subject and a message. One of them may be too long.": "Ngola sehlooho le molaetsa. Se seng sa tsona se ka ba selelele haholo.",   // needs a fluent speaker
+    "This file can’t be sent. It may be bigger than 3 MB.": "Faele ena e ke ke ya romelwa. E ka ba e kgolo ho feta 3 MB.",   // needs a fluent speaker
     "Stop emails from your church?": "Emisa diimeile tse tswang kerekeng ya hao?",   // needs a fluent speaker
     "You will get no more emails that your church sends to groups. The weekly notices have their own link.": "O ke ke wa hlola o fumana diimeile tseo kereke ya hao e di romellang dihlopha. Ditsebiso tsa beke di na le lehokela la tsona.",   // needs a fluent speaker
     "Stop the weekly notices by email?": "Emisa ditsebiso tsa beke ka imeile?",   // needs a fluent speaker

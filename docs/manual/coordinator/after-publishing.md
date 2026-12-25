@@ -16,6 +16,12 @@ After a month is published, your changes wait instead of going out at once.
 
 The waiting changes are kept on the phone or computer you made them on. They are not on your other devices. Signing out forgets them, and you are warned first.
 
+A line goes from the list only once its message has been saved. If someone could not be told, the app says so and their line stays. Tap **Send updates** again.
+
+## Publish the same roster again
+
+If a published roster was put back to draft and you publish it again, only new places are asked about, and anyone added later who was never told. People who said yes keep their yes and hear nothing.
+
 ## When someone can't make it
 
 They tap **I can't make it**. You and the department's leaders are told. What happens next is the department's choice under **Set up**:

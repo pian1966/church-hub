@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-25",
+  "who": [
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Send updates"
+  ],
+  "text": {
+    "en": "Publishing a roster again now asks only people with a new place, and <b>Send updates</b> keeps anyone it could not tell on the list.",
+    "af": "As jy ’n rooster weer publiseer, word net mense met ’n nuwe plek gevra, en <b>Stuur opdaterings</b> hou enigiemand wat nie ingelig kon word nie op die lys.",
+    "zu": "Uma ushicilela irosta futhi, manje kubuzwa kuphela abantu abanendawo entsha, futhi i-<b>Thumela izibuyekezo</b> igcina ohlwini noma ubani ongakwazanga ukwaziswa.",
+    "xh": "Xa upapasha irosta kwakhona, ngoku kubuzwa kuphela abantu abanendawo entsha, kwaye i-<b>Thumela uhlaziyo</b> igcina eluhlwini nabani na ongakwazanga ukwaziswa.",
+    "st": "Ha o phatlalatsa lenane hape, jwale ho botswa feela batho ba nang le sebaka se setjha, mme <b>Romela lintlafatso</b> e boloka lenaneng mang kapa mang ya sa kang a tsebiswa."
+  }
+}

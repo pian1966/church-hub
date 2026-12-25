@@ -215,6 +215,16 @@ var Serving = (function () {
     ['dept-creche', 'Creche', [['pos-creche', 'Creche Duty', 1, EIGHT]]],
     ['dept-memorial', 'Memorial Service', [['pos-memorial-teas', 'Memorial Teas', 2, MEMORIAL]]]
   ];
+  /* The short set behind "Use the starter departments": what nearly every small church has, so a new one doesn't meet a grid
+   * full of gaps. Positions are picked from DEPARTMENTS by id (same name and number needed), at every Sunday service: the
+   * services and communion ticks there are Christ Church Howick's own. The full set is still what the Elvanto import adds. */
+  var STARTER = [['dept-welcome', 'Welcome', ['pos-welcoming', 'pos-ushers']], ['dept-music', 'Music', ['pos-singers', 'pos-piano', 'pos-sound']],
+    ['dept-children', 'Children', ['pos-children-teacher', 'pos-children-assistant', 'pos-creche']], ['dept-tea', 'Tea', ['pos-tea', 'pos-eats']]];
+  function starterSet() {
+    var by = {};
+    DEPARTMENTS.forEach(function (d) { d[2].forEach(function (p) { by[p[0]] = p; }); });
+    return STARTER.map(function (d) { return [d[0], d[1], d[2].map(function (id) { return [id, by[id][1], by[id][2]]; })]; });
+  }
   // Elvanto's names that differ from Church & Trellis's
   // Departments with another name earlier (Church & Trellis) or in Elvanto: their positions go in the same team
   var DEPT_ALIASES = { operational: 'service leading', service: 'service leading' };
@@ -229,15 +239,16 @@ var Serving = (function () {
    * a team that already has the department's name is used for it. Nothing is removed; a position in RENAMED is renamed.
    * → { teams: [new teams], positions: [new positions], renames: [{ id, from, to }] }
    */
-  function missing(teams, positions) {
+  function missing(teams, positions, set) {
     var out = { teams: [], positions: [], renames: [] };
-    DEPARTMENTS.forEach(function (d) {
+    (set || DEPARTMENTS).forEach(function (d) {
       // present when a record has the starter's id, or its name, or (once renamed) its name in aka – the id and the name first
       var sameDept = function (n) { return (DEPT_ALIASES[n] || n) === norm(d[1]); };
       var t = (teams || []).filter(function (x) { return x.id === d[0]; })[0]
         || (teams || []).filter(function (x) { return sameDept(norm(x.name)); })[0]
         || (teams || []).filter(function (x) { return akaOf(x).some(function (a) { return sameDept(norm(a)); }); })[0];
-      if (!t) { t = { id: d[0], name: d[1] }; out.teams.push(t); }
+      var fresh = !t, had = out.positions.length;
+      if (fresh) t = { id: d[0], name: d[1] };
       d[2].forEach(function (p) {
         var mine = (positions || []).filter(function (x) { return x.teamId === t.id; });
         var have = (positions || []).some(function (x) { return x.id === p[0]; })   // never offer a record whose id exists, wherever it sits now
@@ -246,9 +257,12 @@ var Serving = (function () {
         if (old) { out.renames.push({ id: old.id, from: old.name, to: p[1] }); return; }
         if (!have) out.positions.push(Object.assign({ id: p[0], teamId: t.id, name: p[1], needed: p[2], times: (p[3] || []).slice() }, p[4] ? { communion: true } : {}));   // [] = every service
       });
+      if (fresh && out.positions.length > had) out.teams.push(t);   // never an empty department
     });
     return out;
   }
+  /** As missing(), for the short starter set. */
+  function starter(teams, positions) { return missing(teams, positions, starterSet()); }
   function timeLabel(t, settings) { return slotLabel(t, settings); }
   /** A position by name as Elvanto writes it ("Guitarists", "Communion - Leading") among Church & Trellis's positions. */
   function findPosition(name, positions) {
@@ -743,7 +757,7 @@ var Serving = (function () {
     freqShort: freqShort, freqKind: freqKind, positionSlots: positionSlots, skillSlots: skillSlots, placePeople: placePeople, servesAt: servesAt, fillCount: fillCount,
     orderTeams: orderTeams, moveTeam: moveTeam, arrangeTeams: arrangeTeams, mergeTeam: mergeTeam, TIMES: TIMES, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_SPECIALS: DEFAULT_SPECIALS, THEMES: THEMES, MOODS: MOODS, savedSlots: savedSlots, allSlots: allSlots,
     specialSlots: specialSlots, addSpecialSlot: addSpecialSlot, removeSlot: removeSlot, findSpecial: findSpecial, themeOf: themeOf, moodsOf: moodsOf,
-    runsAtSlot: runsAtSlot, toggleTimes: toggleTimes, structure: structure, updateSlot: updateSlot, DEPARTMENTS: DEPARTMENTS, missing: missing, timeLabel: timeLabel, findPosition: findPosition, rename: rename, NAME_MAX: NAME_MAX, teamRank: teamRank,
+    runsAtSlot: runsAtSlot, toggleTimes: toggleTimes, structure: structure, updateSlot: updateSlot, DEPARTMENTS: DEPARTMENTS, missing: missing, starter: starter, timeLabel: timeLabel, findPosition: findPosition, rename: rename, NAME_MAX: NAME_MAX, teamRank: teamRank,
     isCommunion: isCommunion, communionWeeks: communionWeeks, toggleCommunionWeek: toggleCommunionWeek, communionOnDate: communionOnDate, hasCommunion: hasCommunion,
     usualCommunion: usualCommunion, nextCommunions: nextCommunions,
     slots: slots, slotLabel: slotLabel, newSlotId: newSlotId, slotOf: slotOf, byWhen: byWhen, themeOfService: themeOfService, easter: function (y) { return ymd(easter(y)); }, specials: specials, specialDate: specialDate };

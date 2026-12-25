@@ -112,6 +112,17 @@ ok(c10.all === 3 && c10.weekly === 2 && c10.backup === 1 && c10.monthly === 0, '
 console.log('Renaming a department or a position (departments-design.md section 5.2, tests 1–11)');
 const starter = S.missing([], []);
 ok(S.missing(starter.teams, starter.positions).teams.length === 0 && S.missing(starter.teams, starter.positions).positions.length === 0, 'with every starter record present, nothing is missing');
+/* the short starter set a new church gets in one tap (13g): four departments, ten positions; the full set stays for the Elvanto import */
+const short = S.starter([], []);
+ok(short.teams.map(t => t.name).join() === 'Welcome,Music,Children,Tea' && short.positions.length === 10 && !short.renames.length, 'starter: an empty church gets four departments and ten positions');
+ok(short.positions.map(p => p.name + ' ' + p.needed).join(', ') === 'Welcoming & Service Assistant 2, Ushers 2, Singers 2, Piano 1, Sound Desk 1, Children’s Church Teacher 1, Children’s Church Assistant 1, Creche Duty 1, Tea Duty 2, Providing Eats 1', 'starter: their names and numbers as in the full set');
+ok(short.positions.every(p => p.times.length === 0 && !p.communion), 'starter: every Sunday service (not Christ Church’s 8am or 10am)');
+ok(S.starter(short.teams, short.positions).teams.length === 0 && S.starter(short.teams, short.positions).positions.length === 0, 'starter: a second time adds nothing');
+ok(S.starter(starter.teams, starter.positions).teams.length === 0 && S.starter(starter.teams, starter.positions).positions.length === 0, 'starter: a church with the full set is offered nothing');
+const own = S.starter([{ id: 'mine', name: 'music' }], [{ id: 'keys', teamId: 'mine', name: 'Keys' }]);
+ok(!own.teams.some(t => /music/i.test(t.name)) && own.positions.filter(p => p.teamId === 'mine').length === 3, 'starter: a church’s own Music department is used, never a second one');
+const later = S.missing(short.teams, short.positions);
+ok(later.teams.every(t => later.positions.some(p => p.teamId === t.id)) && later.positions.length === 20, 'the full set on top of the starter: the other 20 positions, and no empty department');
 const noPiano = r => starter.positions.map(p => p.id === 'pos-piano' ? Object.assign({}, p, { name: 'Piano/Keyboard', aka: ['Piano'] }) : p);
 const mP = S.missing(starter.teams, noPiano());
 ok(mP.positions.length === 0 && mP.renames.length === 0 && mP.teams.length === 0, 'after Piano becomes Piano/Keyboard, Piano is not offered again');

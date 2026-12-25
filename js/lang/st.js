@@ -3499,8 +3499,6 @@ I18n.add('st', {
     "Instead of {name}. They’ll be told, and the new person is asked.": "Sebakeng sa {name}. Ba tla tsebiswa, mme motho e motjha o a kopuwa.",
     "Taken off the roster": "O tlositswe lenaneng",
     "Changed to {name} – waiting for their reply": "Ho fetotswe ho {name} – ho emetswe karabo ya hae",
-    "{old} becomes {new}; its people and their scheduled positions stay.": "{old} e fetoha {new}; batho ba yona le dibaka tsa bona tse lenaneng di sala.",
-    "Nothing is removed.": "Ha ho letho le tloswang.",
     "{name} has applied to become a Church Partner.": "{name} o kentse kopo ya ho ba Molekane wa Kereke.",
     "Told the church office": "Ho boleletswe ofisi ya kereke",   // needs a fluent speaker
     "To renew, open Me in Church & Trellis: check your details, then tap My details are right – renew. If you don’t use Church & Trellis, tell the church office.": "Ho nchafatsa, bula Nna ho Church & Trellis: hlahloba dintlha tsa hao, ebe o tobetsa Dintlha tsa ka di nepahetse – nchafatsa. Haeba o sa sebedise Church & Trellis, bolella ofisi ya kereke.",   // needs a fluent speaker
@@ -3553,12 +3551,16 @@ I18n.add('st', {
     "Who can serve in each position, and how often they’d like to.": "Hore na ke mang ya ka sebeletsang boemong bo bong le bo bong, le hore ba batla kgafetsa hakae.",
     "New department": "Lefapha le lecha",
     "Set up the church’s departments.": "Theha mafapha a kereke.",
-    "Adds {d} and {p} as a starter set (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "E eketsa {d} le {p} jwalo ka sete ea ho qala (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), le leng le le leng le tshwailwe ka ditshebeletso tseo le sebetsang ho tsona.",
+    "Adds {d} and {p} as a starter set:": "E eketsa {d} le {p} e le sete ea ho qala:",   // needs a fluent speaker
+    "Adds {p} as a starter set:": "E eketsa {p} e le sete ea ho qala:",   // needs a fluent speaker
+    "{d} and {p} added": "Ho ekelitsoe {d} le {p}",   // needs a fluent speaker
+    "{p} added": "Ho ekelitsoe {p}",   // needs a fluent speaker
+    "Undone. What people are already on stays.": "Ho nkiloe morao. Seo batho ba seng ba le ho sona se sala.",   // needs a fluent speaker
+    "You are the first Administrator. This creates the church’s settings and the leave rules (you can change them all later).": "O Motsamaisi wa pele. Sena se theha litlhophiso tsa kereke le melao ea phomolo (o ka li fetola kaofela hamorao).",   // needs a fluent speaker
     "{n} department": "Lefapha le {n}",
     "{n} departments": "Mafapha a {n}",
     "{n} position": "Boemo bo {n}",
     "{n} positions": "Maemo a {n}",
-    "Adds {p} as a starter set, each marked with the services it runs at.": "E eketsa {p} jwalo ka sete ea ho qala, bo bong le bo bong bo tshwailwe ka ditshebeletso tseo bo sebetsang ho tsona.",
     "Nothing here is changed or removed.": "Ha ho letho le fetolwang kapa le tloswang mona.",
     "Add them": "Di eketse",
     "{n} per service": "{n} tshebeletsong e nngwe le e nngwe",
@@ -3589,7 +3591,6 @@ I18n.add('st', {
     "Fill {n} gap on the roster for {date}": "Tlatsa sekgeo se {n} lenaneng la {date}",
     "Fill {n} gaps on the roster for {date}": "Tlatsa dikgeo tse {n} lenaneng la {date}",
     "Adding the departments…": "Ho eketswa mafapha…",
-    "Departments and positions added": "Mafapha le maemo di eketsitswe",
     "{n} suggestion ready – check and keep it": "Tlhahiso e {n} e lokile – e hlahlobe mme o e boloke",
     "{n} suggestions ready – check and keep them": "Ditlhahiso tse {n} di lokile – di hlahlobe mme o di boloke",
     "May be overcommitted": "E ka ba le mesebetsi e mengata haholo",
@@ -4311,7 +4312,6 @@ I18n.add('st', {
     "Back online – you can make changes again.": "O hokahane hape – o ka fetola dintho hape.",
     "Set up Church & Trellis": "Hlophisa Church & Trellis",
     "Welcome": "Rea o amohela",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "O Motsamaisi wa pele. Sena se theha disetting tsa kereke, melao ya phomolo le mafapha a mang a pele a tshebeletso (o ka a fetola kaofela hamorao).",
     "Please add your name to finish setting up your access.": "Ka kopo kenya lebitso la hao ho qeta ho hlophisa phihlello ya hao.",
     "Church name": "Lebitso la kereke",
     "Your first name": "Lebitso la hao la pele",

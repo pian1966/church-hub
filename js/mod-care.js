@@ -42,17 +42,33 @@
   }
   function sameCard(a, b) { return Care.FIELDS.every(function (k) { return k === 'updatedAt' || k === 'createdAt' || JSON.stringify(a[k] === undefined ? null : a[k]) === JSON.stringify(b[k] === undefined ? null : b[k]); }); }
   /** Bring a person's cards up to date – one in each care group they are in (by an Administrator or Pastor, or the person themself). */
-  function sync(pid) {
+  function sync(pid) { return refresh(pid); }   // one argument only: also called as list.map(sync)
+  /** opening: only from syncAtOpening – a promise of whether all this still holds, asked just before anything is saved. */
+  function refresh(pid, opening) {
     var u = me(), p = S.get('people', pid); if (!p || !u || !(manager() || u.id === pid) || S.preview()) return Promise.resolve();
     var gs = Care.groupsOf(S.list('careGroups'), pid), ids = gs.map(function (g) { return g.id; });
     S.find('careShare', function (c) { return c.personId === pid && ids.indexOf(c.groupId) < 0; }).forEach(function (c) { S.careUnshare(c.groupId, pid); });   // groups they have left
     if (!gs.length) return Promise.resolve();
     var ok = consented(pid);
-    return (ok && p.photo ? S.photo(pid).then(thumb, function () { return ''; }) : Promise.resolve('')).then(function (ph) {
+    var save = function (ph) {
       gs.forEach(function (g) {
         var card = Object.assign({ id: g.id + ':' + pid, personId: pid, groupId: g.id }, Care.card(p, ok, Care.isLeader(g, pid), ph)), old = S.get('careShare', card.id);
         if (!old || !sameCard(old, card)) S.put('careShare', card);
       });
+    };
+    return (ok && p.photo ? S.photo(pid).then(thumb, function () { return ''; }) : Promise.resolve('')).then(function (ph) {
+      return opening ? opening().then(function (still) { if (still) save(ph); }) : save(ph);
+    });
+  }
+  /** At an opening (signedIn), by itself: only from what the database itself has just said (step bin-cards-wait, 25 Dec 2026). From this device's older
+   *  copy it put back details they had just said no to on another device. No answer within a minute, or the connection gone: at the next opening. */
+  var NEEDS = ['settings', 'people', 'details', 'consents', 'careGroups', 'careShare'];
+  function syncAtOpening(pid) {
+    var may = function () { var u = me(); return !!u && u.id === pid && !manager() && Care.groupsOf(S.list('careGroups'), pid).length > 0; };
+    var facts = function () { return JSON.stringify([S.get('people', pid), consented(pid), Care.groupsOf(S.list('careGroups'), pid)]); };
+    return S.whenSure(NEEDS).then(function (sure) {
+      if (!sure || !may()) return;
+      var was = facts(); return refresh(pid, function () { return S.whenSure(NEEDS).then(function (yes) { return yes && may() && facts() === was; }); });   // asked again when the photo has come
     });
   }
   /** Save changed groups, take away the cards in groups they left, write a line in the audit log. */
@@ -391,7 +407,7 @@
     after: function () { applySearch(); },
     stat: function () { return manager() || viewer() ? TN('{n} group', '{n} groups', S.list('careGroups').length) : ''; },
     /** After signing in: keep my own card in my care group up to date (carers may have added me). */
-    signedIn: function (u) { if (u && !manager() && Care.groupsOf(S.list('careGroups'), u.id).length) sync(u.id); },
+    signedIn: function (u) { if (u && !manager()) syncAtOpening(u.id); },
     actions: {
       addgroup: function () {
         var n = document.getElementById('cg-new').value.trim(); if (!n) { H.toast(T('Give the group a name'), true); return; }

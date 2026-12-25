@@ -36,7 +36,7 @@ var Voice = (function () {
   function done() {
     if (!now) return;
     if (now.was !== undefined) window.churchHubHeard = now.was;
-    now.btn.classList.remove('listening'); now.btn.setAttribute('aria-pressed', 'false'); now = null;
+    now.btn.classList.remove('listening'); now.btn.removeAttribute('data-keep'); now.btn.setAttribute('aria-pressed', 'false'); now = null;
   }
   function put(box, text) {
     box.value = text;
@@ -59,7 +59,7 @@ var Voice = (function () {
         if (row && last && row.last) { put(box, row.first); put(last, row.last); } else put(box, text);
       } else put(box, heard(text));
     };
-    btn.classList.add('listening'); btn.setAttribute('aria-pressed', 'true');
+    btn.classList.add('listening'); btn.setAttribute('aria-pressed', 'true'); btn.setAttribute('data-keep', '1');   // while listening, a change from elsewhere doesn't redraw the box away (js/app.js)
     if (!R) {   // the Android app
       now = { rec: null, btn: btn, was: window.churchHubHeard };
       window.churchHubHeard = function (text) {

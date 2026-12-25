@@ -1979,7 +1979,7 @@ var Hub = (function () {
     if (Store.isLive()) {
       // Someone else changed something: refresh the screen, unless this person is typing or has a dialog open.
       Store.onRemoteChange(function () {
-        if (!user) return;
+        if (!user || (live && live.stage !== 'ready') || !Store.settings()) return;   // choosing who is here, or signing out: nothing to draw from yet (or any more)
         user = Store.get('people', user.id) || user;
         var a = document.activeElement;
         // Not while a dialog is open, someone is typing, or a "click again to confirm" button is waiting for its second click

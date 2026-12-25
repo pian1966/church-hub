@@ -218,8 +218,9 @@ function big() {
   }
 }
 
-const mailFile = path.join(os.tmpdir(), 'roster-mail-' + Date.now() + '.jsonl'), smsFile = path.join(os.tmpdir(), 'roster-sms-' + Date.now() + '.jsonl');
-const cfgPath = path.join(os.tmpdir(), 'roster-reminders-config.js');
+// Files of this run only (its process number): with shared names a second run on the same computer lost its settings when the first one ended
+const mailFile = path.join(os.tmpdir(), 'roster-mail-' + process.pid + '.jsonl'), smsFile = path.join(os.tmpdir(), 'roster-sms-' + process.pid + '.jsonl');
+const cfgPath = path.join(os.tmpdir(), 'roster-reminders-config-' + process.pid + '.js');
 const lines = f => { try { return fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch (e) { return []; } };
 function run(now, extraEnv) {
   TIME = now; READS = 0; queries.length = 0;

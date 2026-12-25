@@ -147,7 +147,7 @@ function reset(o) {
   put('careSent/2026-12', { sent: { old: 1 } }); put('careSent/2027-01', { sent: { older: 1 } }); put('careSent/2027-02', { sent: {} });
 }
 
-const mailFile = path.join(os.tmpdir(), 'care-mail-' + Date.now() + '.jsonl'), cfgPath = path.join(os.tmpdir(), 'care-reminders-config.js');
+const mailFile = path.join(os.tmpdir(), 'care-mail-' + process.pid + '.jsonl'), cfgPath = path.join(os.tmpdir(), 'care-reminders-config-' + process.pid + '.js');
 const lines = f => { try { return fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch (e) { return []; } };
 function run(now, extraEnv) {
   TIME = now; try { fs.unlinkSync(mailFile); } catch (e) {}

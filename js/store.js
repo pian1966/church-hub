@@ -1687,7 +1687,7 @@ var Store = (function () {
    * viewing as someone else, or while Messages is off. Read or not, and "deleted" (hidden: a worked-out note can't be deleted), are
    * kept on this device for one sign-in and person – ids only – never on a shared or public computer (in memory only there), and
    * cleared with the device's other kept data at sign-out, a wipe, a purge and the shared-computer tick (noteWipe). */
-  var NOTE_KEY = here('church_hub_notes:'), REVIEW_KEY = here('church_hub_cardreview:'), noteHere = {}, workMemo = null;
+  var NOTE_KEY = here('church_hub_notes:'), REVIEW_KEY = here('church_hub_cardreview:'), THANKS_KEY = here('church_hub_cardthanks:'), noteHere = {}, workMemo = null;
   function noteKey() {
     if (!user || previewRole) return '';
     if (!LIVE) return NOTE_KEY + 'demo:' + user.id;
@@ -1707,7 +1707,7 @@ var Store = (function () {
   }
   /** Forget them: for one sign-in (email), one person (pid), or all of them. */
   function noteWipe(email, pid) {
-    var starts = [NOTE_KEY, CLEARED_KEY, REVIEW_KEY].map(function (x) { return x + (email ? email + ':' : ''); }), hit = function (k) { return starts.some(function (s) { return k.indexOf(s) === 0; }) && (!pid || k.slice(-pid.length - 1) === ':' + pid); };
+    var starts = [NOTE_KEY, CLEARED_KEY, REVIEW_KEY, THANKS_KEY].map(function (x) { return x + (email ? email + ':' : ''); }), hit = function (k) { return starts.some(function (s) { return k.indexOf(s) === 0; }) && (!pid || k.slice(-pid.length - 1) === ':' + pid); };
     Object.keys(noteHere).forEach(function (k) { if (hit(k)) delete noteHere[k]; });
     try { Object.keys(localStorage).forEach(function (k) { if (hit(k)) localStorage.removeItem(k); }); } catch (e) { /* private window */ }
     workMemo = null;
@@ -6935,8 +6935,8 @@ var Store = (function () {
       if (c === 'settings') {
         if (id === 'careLeads') db.careLeads = o.how === 'delete' ? null : val(o.data);
         else if (id === 'lifeList') db.lifeList = o.how === 'delete' ? null : val(o.data);
-        // The prayer circle's two records (settings/prayerCards, settings/circle) are records of their own – never merged into the church's settings
-        else if (id === 'prayerCards' || id === 'circle') db[id] = o.how === 'delete' ? null : val(o.data, o.merge ? db[id] : null);
+        // The prayer circle's records (settings/prayerCards, settings/circle, settings/circleThanks) are records of their own – never merged into the church's settings
+        else if (id === 'prayerCards' || id === 'circle' || id === 'circleThanks') db[id] = o.how === 'delete' ? null : val(o.data, o.merge ? db[id] : null);
         else if (id === 'church') Object.assign(db.settings, val(o.data, db.settings));
         return;
       }
@@ -7689,11 +7689,14 @@ var Store = (function () {
    *   settings/prayerCards  { key: the fetch key (32 random characters, made once, never changed), ownerId: who first sent the card,
    *                           cards: { 'yyyy-mm-dd': { place, points, discreet, needsHelp, hadPhoto, by } } – the history, kept for ever:
    *                           an earlier entry is never changed (two saves on one day: the later one is that day's), no old photos (D2);
-   *                           by is '' when nobody knows who wrote the card (it was caught up); review (cardReviewSave: { at, by, points: [{ state, thanks, share }] }) stays when its day is saved again,
-   *                           sent: { v, sig, at, by, out } – the card last sent (sig: Coffee.cardSig), updatedAt }
-   *   settings/circle       { weeks, need, count, madeAt, sig, triedOn } – the church's copy of its record in the office (Coffee.circleCopy)
+   *                           by is '' when nobody knows who wrote the card (it was caught up); review (cardReviewSave: { at, by, points: [{ state, thanks, share, sent }] }) stays when its day is saved again,
+   *                           sent: { v, sig, at, by, out, vs, vn } – the card last sent (sig: Coffee.cardSig); vs: the day of every card ever sent, vn: of those
+   *                           that went with the church's name (the newest 40 of each), updatedAt }
+   *   settings/circle       { weeks, need, count, madeAt, sig, triedOn, tOn } – the church's copy of its record in the office (Coffee.circleCopy); tOn: the last day
+   *                           an app that knows about answers looked
+   *   settings/circleThanks { items, tsig, madeAt } – the answers to prayer other churches shared with this one (Coffee.thanksCopy); settings/church.thanksAt = its tsig
    *   settings/church.circleAt = the copy's stamp (Coffee.circleStamp: its date and its fingerprint) – everyone already has settings/church, so a phone reads settings/circle only when it moved.
-   * In the office (js/office.js, office/firestore.rules): churches/{projectId}, cards/{projectId}, cardChecks/{projectId}, turns/{key}.
+   * In the office (js/office.js, office/firestore.rules): churches/{projectId}, cards/{projectId}, cardChecks/{projectId}, turns/{key}, thanks/{projectId}_{day}_{i}.
    * Only the apps of Administrators and of Pastors who may send the card ever talk to the office; members' phones never do. */
   function circleOn() { return typeof Coffee !== 'undefined' && Coffee.CIRCLE_LIVE === true; }
   function pcDay() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -7715,8 +7718,9 @@ var Store = (function () {
    */
   function officeOut() { if (circleOn() && typeof OfficeLink !== 'undefined') OfficeLink.signOut(); }
   var pcHistory = null, pcGen = 0, pcSaves = 0, pcCaught = false, pcLine = Promise.resolve(), pcReads = 0, reviewTried = '', pcStatus = null, circleCopyNow = null, circleAsked = '', circleTried = '';
+  var thanksLine = Promise.resolve(), thanksLooking = null, thanksLooked = false, thanksFixed = false, thanksMem = {}, circleThanksNow = null, thanksAsked = '';
   /** A new sign-in or person: nothing of the last one's is kept. */
-  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; }
+  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; thanksLooking = null; thanksLooked = false; thanksFixed = false; thanksMem = {}; circleThanksNow = null; thanksAsked = ''; }
   function pcCountry() { var st = db.settings || {}; return typeof Countries !== 'undefined' ? Countries.church(st) : { code: st.country || '', name: '', continent: '' }; }
   /** The church's prayer card exactly as it would go to other churches (Coffee.publicCard) – what the page shows before Send. */
   function cardPublic() {
@@ -7904,27 +7908,46 @@ var Store = (function () {
     var gen = pcGen, was = !!cardReviewAsked();
     return reviewHistory().then(function () { if (gen === pcGen && !!cardReviewAsked() !== was) changed(); return true; }).catch(function (e) { console.warn('Prayer card review', e && (e.code || e.message)); return false; });
   }
-  function reviewShape(cards) {
-    var due = Coffee.reviewDue(cards, pcDay()); if (!due) return null;
+  /** h: the history as it is ({ cards, sent, ownerId }). The parts about sharing are only there while it is switched on (thanksOn). */
+  function reviewShape(h) {
+    var cards = h.cards || {}, due = Coffee.reviewDue(cards, pcDay()); if (!due) return null;
     due.items.forEach(function (x) { var a = Coffee.reviewAnswer(cards[x.day], x.i); x.answer = a ? { state: a.state, thanks: a.thanks } : null; });
+    if (!thanksOn()) return due;
+    var hidden = shareHidden(), jobs = thanksJobs(h);
+    due.items.forEach(function (x) {
+      var a = Coffee.reviewAnswer(cards[x.day], x.i) || {}, sent = a.sent || null, why = Coffee.shareWhy(cards, x.day, x.i, h.sent, hidden);
+      x.share = { ticked: a.share === true, may: !why, why: why, stand: thanksStand(cards, x.day, x.i), at: sent ? sent.at || '' : '', went: sent ? sent.went || '' : '', n: sent && typeof sent.n === 'number' ? sent.n : 0 };
+    });
+    due.share = { max: Coffee.SHARE_MAX, ticked: due.items.filter(function (x) { return x.share.ticked; }).length, hidden: hidden, names: hidden ? shareNames() : [], ownerId: h.ownerId || '',
+      toSend: jobs.send.length, toTakeBack: jobs.back.length };
     return due;
   }
   /**
    * What the church is asked to look back on now, for the page → Promise of null (nothing to ask, or this person may not change the card: then
    * nothing is read), or { round: 'yyyy-mm', done, items: [{ day, i, point, answer: null (not yet) | { state: 'yes' | 'part' | 'still' | '', thanks } }] }.
    * Newest card first. One read each time; without a connection, the copy this session has – and it rejects when there is none.
+   * While sharing is switched on (thanksOn), also: share: { max: 3, ticked: how many are ticked, hidden: is the church hidden now, names: what its
+   * thank-you lines may not hold (only when hidden), ownerId: who first sent the card (whom to ask to tap Send), toSend, toTakeBack: how much thanksSend would do },
+   * and on each item share: { ticked, may: may it be ticked, why: if not – Coffee.shareWhy's code, stand: thanksStand's code, at: the day it was sent,
+   * went, n: the Monday it went out and to how many churches }. It also has the office put right where it doesn't match (thanksMend).
    */
   function cardReview() {
     if (!cardMay()) return Promise.resolve(null);
     var gen = pcGen;
-    return reviewHistory().catch(function (e) { if (gen === pcGen && pcHistory) return copy(pcHistory); throw e; }).then(function (h) { return gen === pcGen ? reviewShape(h.cards || {}) : null; });
+    return reviewHistory().catch(function (e) { if (gen === pcGen && pcHistory) return copy(pcHistory); throw e; }).then(function (h) {
+      if (gen !== pcGen) return null;
+      thanksMend();
+      return reviewShape(h);
+    });
   }
   /**
    * Keeps the answers, in one write, and marks every point of the round as looked at. answers: [{ day, i, state: 'yes' | 'part' | 'still' | '',
-   * thanks: at most 160 characters }] – only what the person filled in: a point left out keeps the answer it has, or is kept as blank ('').
-   * Nothing is shared (share: false) and the words of the cards don't change. → Promise of what cardReview gives, now done.
+   * thanks: at most 160 characters, share: true | false }] – only what the person filled in: a point left out keeps the answer it has, or is kept as blank ('').
+   * share is only the church's wish (nothing leaves the church here: thanksSend does that), taken only while sharing is switched on; left out, it stays as
+   * it was. The words of the cards don't change. → Promise of what cardReview gives, now done.
    * Rejects, with nothing written: { code } 'review/not-allowed' | 'review/offline' | 'review/changed' (a point is no longer asked about – a new
-   * round began, or the cards changed: ask cardReview again) | 'review/unreachable' (try again).
+   * round began, or the cards changed: ask cardReview again) | 'review/unreachable' (try again) | 'review/share' (this answer may not be ticked: day, i, why) |
+   * 'review/share-words' (its thank-you line holds something that may not be shared: day, i, found = Coffee.screen's codes) | 'review/share-full' (more than three).
    */
   function cardReviewSave(answers) {
     if (!cardMay()) return pcFail('review/not-allowed');
@@ -7935,7 +7958,8 @@ var Store = (function () {
         if (gen !== pcGen) return pcFail('review/not-allowed');
         var cards = h.cards || {}, patch = Coffee.reviewPatch(cards, Coffee.reviewDue(cards, pcDay()), answers, pcDay(), careMe());
         if (!patch) return pcFail('review/changed');
-        return pcWrite(patch).then(function () { return reviewShape(pcMerge(cards, patch.cards)); });
+        var no = shareRefused(h, patch.cards, answers); if (no) return Promise.reject(no);
+        return pcWrite(patch).then(function () { return reviewShape(Object.assign({}, h, { cards: pcMerge(cards, patch.cards) })); });
       });
     }).then(function (r) {
       audit('Prayer card: looked back on the prayer points of the last six months', 'settings'); changed();
@@ -7962,7 +7986,7 @@ var Store = (function () {
     if (!cardMay()) return pcFail('office/not-allowed');
     if (offline() || blocked()) return pcFail('office/offline');
     if (!officeUp()) return pcFail('office/unreachable');
-    var pid = cfg.projectId || '', pub = cardPublic(), sig = Coffee.cardSig(pub), made = false, key = '', newKey = false, out = false, v = '', photo = 'none';
+    var pid = cfg.projectId || '', pub = cardPublic(), sig = Coffee.cardSig(pub), made = false, key = '', newKey = false, out = false, v = '', photo = 'none', before = {};
     if (!Coffee.officeCard(pub)) return pcFail('office/no-points');
     return OfficeLink.me().then(function (email) {
       if (!email) throw Object.assign(new Error('office/sign-in'), { code: 'office/sign-in' });
@@ -7974,7 +7998,7 @@ var Store = (function () {
       return h.key ? { h: h, held: null } : OfficeLink.cardKey(pid).then(function (held) { return { h: h, held: held }; });
     }).then(function (got) {
       var h = got.h, held = got.held || {}, cards = h.cards || {}, newest = pcNewest(cards), x = pcEntry((db.settings || {}).prayerCard), lost = pcLostDay(cards, x), patch = {};
-      key = h.key || held.key || '';
+      key = h.key || held.key || ''; before = h.sent || {};
       v = lost || newest;   // the card's date: its entry's (added now, by '', if it was never recorded)
       out = h.sent ? !!h.sent.out : !!held.out;
       if (!key) { key = OfficeLink.newKey(32); newKey = true; }
@@ -8001,7 +8025,9 @@ var Store = (function () {
       return send();
     }).then(function () {
       pcStatus = null;
-      return pcWrite({ sent: { v: v, sig: sig, at: now(), by: careMe(), out: out } });
+      var add = function (list, day) { return (list || []).concat(day || []).filter(function (d, i, l) { return l.indexOf(d) === i; }).sort().slice(-40); };
+      // Every card day ever sent, and those sent with the church's name: what may be shared later is decided by these (Coffee.shareWhy)
+      return pcWrite({ sent: { v: v, sig: sig, at: now(), by: careMe(), out: out, vs: add(before.vs, [before.v, v].filter(Boolean)), vn: add(before.vn, pub.discreet ? [] : [v]) } });
     }).then(function () {
       audit('Prayer circle: sent the church’s prayer card to Church & Trellis’s office' + (made ? ' (and registered the church)' : ''), 'settings');
       return { v: v, photo: photo, made: made };
@@ -8073,7 +8099,9 @@ var Store = (function () {
   /**
    * This week's card from the office, copied into settings/circle for everyone at the church. At most once a day per church (settings/circle
    * .triedOn), only by an Administrator's app, never offline, on a shared or public computer, while viewing as someone else, or before the
-   * church has sent its own card (it has no fetch key yet). Store starts it a few seconds after loading. → Promise { state }:
+   * church has sent its own card (it has no fetch key yet). Store starts it a few seconds after loading. While answers to prayer are shared (thanksOn),
+   * the same read brings those too (settings/circleThanks, settings/church.thanksAt); when the app that asked today was an older copy, which doesn't
+   * know them (settings/circle.tOn is not today), an up-to-date one asks once more. → Promise { state }:
    * 'skipped' | 'done-today' (another Administrator's app asked today) | 'no-key' | 'nothing' (the office has no record yet) |
    * 'same' (nothing new) | 'copied' | 'unreachable' (the office couldn't be reached; nothing changes on screen)
    */
@@ -8081,25 +8109,31 @@ var Store = (function () {
     var today = pcDay();
     if (!circleOn() || !LIVE || !isAdmin() || previewRole || offline() || Live.sharedComputer() || !Live.loaded() || circleTried === today || !officeUp()) return Promise.resolve({ state: 'skipped' });
     circleTried = today;
-    var have = {};
+    var have = {}, answers = thanksOn();
     var mend = function (t) {   // an older copy of the app saved settings/church without circleAt: put it back
       var at = (db.settings || {}).circleAt || '', stamp = Coffee.circleStamp(t);
       return stamp && at !== stamp ? careOps([{ how: 'update', path: 'settings/church', data: { circleAt: stamp } }]).catch(function () {}) : null;
     };
     return Live.careGet('settings/circle', true).then(function (got) {
       have = got || {};
-      if (have.triedOn === today) return Promise.resolve(mend(have)).then(function () { return { state: 'done-today' }; });
+      if (have.triedOn === today && (!answers || have.tOn === today)) return Promise.resolve(mend(have)).then(function () { return { state: 'done-today' }; });
       return cardHistoryGet().then(function (h) {
         if (!h.key) return { state: 'no-key' };
-        return careOps([{ how: 'set', merge: true, path: 'settings/circle', data: { triedOn: today } }]).then(function () {
+        var tried = { triedOn: today }; if (answers) tried.tOn = today;
+        return careOps([{ how: 'set', merge: true, path: 'settings/circle', data: tried }]).then(function () {
           return OfficeLink.fetchTurn(h.key).then(function (t) {
-            var c = Coffee.circleCopy(t, today);
-            if (!c) return { state: 'nothing' };
+            var c = Coffee.circleCopy(t, today), a = answers ? Coffee.thanksCopy(t) : null;
+            // The answers other churches shared: written only when they changed. None left: the last ones are not kept.
+            if (a && a.tsig !== ((db.settings || {}).thanksAt || '')) a.madeAt = today; else a = null;
+            var also = a ? [{ how: 'set', path: 'settings/circleThanks', data: a }] : [];
+            var took = function () { if (a) { circleThanksNow = a; thanksAsked = a.tsig; changed(); } };
+            var only = function (r) { return a ? careOps(also.concat([{ how: 'update', path: 'settings/church', data: { thanksAt: a.tsig } }])).then(function () { took(); return r; }) : r; };
+            if (!c) return only({ state: 'nothing' });
             var stamp = Coffee.circleStamp(c);   // not the date alone: a record changed twice on one day keeps its date
-            if (stamp === Coffee.circleStamp(have)) return Promise.resolve(mend(have)).then(function () { return { state: 'same' }; });
-            var docIn = Object.assign({}, c, { triedOn: today });
-            return careOps([{ how: 'set', path: 'settings/circle', data: docIn }, { how: 'update', path: 'settings/church', data: { circleAt: stamp } }]).then(function () {
-              circleCopyNow = docIn; circleAsked = stamp; changed();
+            if (stamp === Coffee.circleStamp(have)) return Promise.resolve(mend(have)).then(function () { return only({ state: 'same' }); });
+            var docIn = Object.assign({}, c, tried), marks = { circleAt: stamp }; if (a) marks.thanksAt = a.tsig;
+            return careOps([{ how: 'set', path: 'settings/circle', data: docIn }].concat(also, [{ how: 'update', path: 'settings/church', data: marks }])).then(function () {
+              circleCopyNow = docIn; circleAsked = stamp; took(); changed();
               return { state: 'copied' };
             });
           }, function () { return { state: 'unreachable' }; });
@@ -8130,12 +8164,276 @@ var Store = (function () {
     var card = Coffee.circleCard(circleCopyNow, today);
     return { card: card, next: later.length ? weeks[later[0]] : null, need: (circleCopyNow.need || []).slice(), count: circleCopyNow.count || 0, madeAt: circleCopyNow.madeAt };
   }
+  /* ---------- Answers to prayer, shared with the churches that prayed (docs/architecture/handover/prayer-cards-thanks-design.md; step
+   * prayer-cards-thanks-data, no screens yet – what they may call: docs/architecture/handover/prayer-cards-thanks-screens-sonnet.md) ----------
+   * The church ticks an answer (cardReviewSave: share). Nothing leaves the church until the Google account that registered it taps Send (thanksSend); then
+   * the owner reads it and the office robot gives it, on a Monday, to the churches that were given that request to pray for. What is in the office is
+   * written beside the answer: sent: { at: 'yyyy-mm-dd', by, sig: Coffee.thanksSig, [went: the Monday it went out, n: to how many churches] }.
+   * Nothing here talks to the office while Coffee.THANKS_LIVE or CIRCLE_LIVE is false. The log never holds a word of an answer. */
+  function thanksOn() { return circleOn() && Coffee.thanksOn(); }
+  function shareHidden() { return Coffee.isDiscreet((db.settings || {}).prayerCard, pcCountry().code); }
+  /** What a hidden church's thank-you line may not hold: the church's name, and its town as it stands on the card. */
+  function shareNames() { var st = db.settings || {}; return [st.churchName, (st.prayerCard || {}).place].filter(Boolean); }
+  /** Where an answer stands, as far as the church's own record knows: 'no' (not shared) | 'ready' (ticked, not sent yet) | 'changed' (other words than
+   *  were sent: send it again) | 'sent' (in the office: thanksStatus says how far) | 'shared' (gone out: went, n) | 'nobody' (no church had been
+   *  given this request) | 'back' (no longer ticked, but still in the office: taken back when the registered person opens the answers – thanksLook – or with the next Send). */
+  function thanksStand(cards, day, i) {
+    var a = Coffee.reviewAnswer(cards[day], i) || {}, s = a.sent;
+    if (!a.share) return s ? 'back' : 'no';
+    if (!s) return 'ready';
+    if (Coffee.thanksChanged(cards, day, i)) return 'changed';
+    return s.went ? (s.n ? 'shared' : 'nobody') : 'sent';
+  }
+  /** What a Send would do: send – ticked answers of this round that were not sent, or have changed; back – answers of any card that were sent and are no
+   *  longer ticked; held – ticked, but not allowed any more: { day, i, why } (Coffee.shareWhy's codes, or 'words'). */
+  function thanksJobs(h) {
+    var cards = h.cards || {}, due = Coffee.reviewDue(cards, pcDay()), hidden = shareHidden(), out = { send: [], back: [], held: [] };
+    Object.keys(cards).sort().forEach(function (day) { (((cards[day] || {}).review || {}).points || []).forEach(function (p, i) { if (thanksStand(cards, day, i) === 'back') out.back.push({ day: day, i: i }); }); });
+    ((due && due.items) || []).forEach(function (x) {
+      var stand = thanksStand(cards, x.day, x.i); if (stand !== 'ready' && stand !== 'changed') return;
+      var why = Coffee.shareWhy(cards, x.day, x.i, h.sent, hidden) || (Coffee.screen(Coffee.reviewAnswer(cards[x.day], x.i).thanks, hidden ? shareNames() : []).length ? 'words' : '');
+      if (why) out.held.push({ day: x.day, i: x.i, why: why }); else out.send.push({ day: x.day, i: x.i });
+    });
+    return out;
+  }
+  /** Why these answers can't be kept with their ticks – an error with a code – or null. A tick that was there already, with the same words, is left alone. */
+  function shareRefused(h, next, answers) {
+    if (!thanksOn()) return null;
+    var cards = h.cards || {}, hidden = shareHidden(), fail = function (code, x, more) { return Object.assign(new Error(code), { code: code, day: x.day, i: x.i }, more); }, no = null, fresh = false;
+    (answers || []).forEach(function (x) {
+      var a = Coffee.reviewAnswer(next[x.day], x.i), was = Coffee.reviewAnswer(cards[x.day], x.i) || {}; if (no || !a || !a.share) return;
+      var why = was.share ? '' : Coffee.shareWhy(cards, x.day, x.i, h.sent, hidden); if (why) { no = fail('review/share', x, { why: why }); return; }
+      var found = was.share && was.thanks === a.thanks ? [] : Coffee.screen(a.thanks, hidden ? shareNames() : []); if (found.length) { no = fail('review/share-words', x, { found: found }); return; }
+      if (!was.share) fresh = x;
+    });
+    if (no || !fresh) return no;
+    var n = Coffee.reviewDue(cards, pcDay()).items.filter(function (x) { var a = Coffee.reviewAnswer(next[x.day] || cards[x.day], x.i); return !!a && a.share; }).length;
+    return n > Coffee.SHARE_MAX ? fail('review/share-full', fresh) : null;
+  }
+  /** One job with the office's answers at a time (thanksSend, thanksBack, thanksStatus, thanksMend), in the order asked for. */
+  function thanksNext(job) { var p = thanksLine.then(job); thanksLine = p.catch(function () {}); return p; }
+  function officeError(e) {
+    if (e && /^office\//.test(e.code || '')) return e;
+    return Object.assign(new Error('office/unreachable'), { code: e && e.code === 'permission-denied' ? 'office/not-allowed' : 'office/unreachable', cause: e });
+  }
+  /** Before anything is sent or taken back: is it allowed, online, and is the account that registered the church signed in to the office?
+   *  → Promise of the history as it is now. Rejects { code } as cardSend, or 'office/not-sent' (the church has no card in the office). */
+  function thanksReady() {
+    if (!thanksOn()) return pcFail('office/off');
+    if (!LIVE) return pcFail('office/demo');
+    if (!cardMay()) return pcFail('office/not-allowed');
+    if (offline() || blocked()) return pcFail('office/offline');
+    if (!officeUp()) return pcFail('office/unreachable');
+    return OfficeLink.me().then(function (email) {
+      if (!email) return pcFail('office/sign-in');
+      return pcNext(function () { return cardHistoryGet(true); });
+    }).then(function (h) {
+      if (!h.sent) return pcFail('office/not-sent');
+      // Only the registered account may read the church's own card there: any other is told so here, once, and not answer by answer
+      return OfficeLink.cardKey(cfg.projectId || '').then(function (held) { return held.key ? h : pcFail('office/not-sent'); }, function (e) { return e && e.code === 'permission-denied' ? pcFail('office/taken') : Promise.reject(e); });
+    });
+  }
+  /** Writes what is in the office beside the answers, in the history as it is now: [{ day, i, sent: the new value, null (not there any more) or left out, share }]. */
+  function thanksKeep(list, gen) {
+    if (!list.length) return Promise.resolve();
+    return pcNext(function () {
+      if (gen !== pcGen) return pcFail('office/not-allowed');   // somebody else has signed in here meanwhile
+      return cardHistoryGet(true).then(function (h) {
+        var cards = h.cards || {}, patch = {};
+        list.forEach(function (x) {
+          var pts = patch[x.day] ? patch[x.day].review.points : copy((((cards[x.day] || {}).review || {}).points) || []), p = pts[x.i]; if (!p) return;
+          if (x.sent) p.sent = x.sent; else if (x.sent === null) delete p.sent;
+          if (typeof x.share === 'boolean') p.share = x.share;
+          patch[x.day] = { review: { points: pts } };
+        });
+        return Object.keys(patch).length && gen === pcGen ? pcWrite({ cards: patch }) : null;
+      });
+    });
+  }
+  function dayOf(iso) { var d = new Date(iso); return isNaN(d) ? pcDay() : d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function sameWords(there, d) { return !!there && there.state === d.state && there.point === d.point && (there.thanks || '') === d.thanks; }
+  /** What to write beside an answer that is in the office. there: the office's record, when it was there already. */
+  function sentOf(cards, x, there) {
+    var at = there ? dayOf(there.sentAt) : pcDay(), s = { at: at, by: careMe(), sig: Coffee.thanksSig(Coffee.thanksDoc(cards, x.day, x.i, at)) };
+    if (there && there.went) { s.went = there.went; s.n = +there.n || 0; }
+    return s;
+  }
+  /** Runs job on each of list in turn; what was done before a failure is kept (keep), then the failure is passed on. */
+  function inTurn(list, job, keep) {
+    return list.reduce(function (p, x) { return p.then(function () { return job(x); }); }, Promise.resolve()).then(function () { return keep(); }, function (e) { return keep().then(function () { throw e; }); });
+  }
+  /**
+   * Send: every ticked answer that was not sent, or has changed, goes to the office (it waits for the owner); every sent answer that is no longer
+   * ticked is taken back; then the church's own record says so. One that is in the office already with the same words (a Send that stopped half-way)
+   * is only marked, never sent again – it would wait twice. Needs the account that registered the church, signed in to the office (officeSignIn).
+   * → Promise { sent, back, held: [{ day, i, why }] – ticked, but not allowed any more (thanksJobs) }. Rejects { code }: 'office/off' | 'office/demo' |
+   * 'office/not-allowed' | 'office/offline' | 'office/unreachable' | 'office/sign-in' | 'office/taken' (another Google account registered the church) |
+   * 'office/not-sent' (no card of the church is in the office). What was done before a failure is kept; send again for the rest.
+   */
+  function thanksSend() {
+    return thanksNext(function () {
+      var gen = pcGen, pid = cfg.projectId || '', out = { sent: 0, back: 0, held: [] }, done = [];
+      return thanksReady().then(function (h) {
+        var cards = h.cards || {}, jobs = thanksJobs(h); out.held = jobs.held;
+        return inTurn(jobs.back.map(function (x) { return { x: x, back: true }; }).concat(jobs.send.map(function (x) { return { x: x }; })), function (j) {
+          var x = j.x, d;
+          if (gen !== pcGen) return pcFail('office/not-allowed');
+          if (j.back) return OfficeLink.thanksBack(pid, x.day, x.i).then(function () { out.back++; done.push({ day: x.day, i: x.i, sent: null }); });
+          d = Coffee.thanksDoc(cards, x.day, x.i);
+          return OfficeLink.thanksStatus(pid, x.day, x.i).then(function (there) {
+            if (sameWords(there, d)) { done.push({ day: x.day, i: x.i, sent: sentOf(cards, x, there) }); return null; }
+            return OfficeLink.sendThanks(pid, d).then(function () { out.sent++; done.push({ day: x.day, i: x.i, sent: sentOf(cards, x) }); });
+          });
+        }, function () { return thanksKeep(done, gen); });
+      }).then(function () { thanksLog(out); return out; }, function (e) { thanksLog(out); throw officeError(e); });
+    });
+  }
+  /** The log: that answers were shared or taken back, and how many – never their words. quiet: the page is not drawn again. */
+  function thanksLog(o, quiet) {
+    if (o.sent) audit('Prayer circle: shared ' + (o.sent === 1 ? 'an answer' : o.sent + ' answers') + ' to prayer with the churches that prayed', 'settings');
+    if (o.back) audit('Prayer circle: took back ' + (o.back === 1 ? 'an answer' : o.back + ' answers') + ' to prayer', 'settings');
+    if ((o.sent || o.back) && !quiet) changed();
+  }
+  /** Takes one answer back: it is no longer ticked, it is deleted from the office, and then the church's record says it is not there. A failure at the
+   *  office leaves it unticked, to go with the next Send. → Promise true; rejects as thanksSend. */
+  function thanksBack(day, i) {
+    return thanksNext(function () {
+      var gen = pcGen;
+      return thanksReady().then(function () { return thanksKeep([{ day: day, i: i, share: false }], gen); })
+        .then(function () { return OfficeLink.thanksBack(cfg.projectId || '', day, i); })
+        .then(function () { return thanksKeep([{ day: day, i: i, sent: null }], gen); })
+        .then(function () { thanksLog({ back: 1 }); return true; }, function (e) { throw officeError(e); });
+    });
+  }
+  /** What this device was told today: { day, s: { 'card day|i|sig': { state, went, n } } } – no prayer point, no name, no reason. */
+  function thanksKept(next) {
+    var k = LIVE && noteKey() ? THANKS_KEY + noteKey().slice(NOTE_KEY.length) : ''; if (!k) return {};
+    if (next) { noteHere[k] = { day: pcDay(), s: next }; if (lateOnDevice()) try { localStorage.setItem(k, JSON.stringify(noteHere[k])); } catch (e) { /* no room: this page keeps it */ } return next; }
+    var x = noteHere[k];
+    if (!x && lateOnDevice()) try { x = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { x = null; }
+    return x && x.day === pcDay() && x.s && typeof x.s === 'object' ? x.s : {};
+  }
+  /**
+   * How far the answers that were sent have come. The office is asked at most once a day about each answer, only on a device where the registered
+   * account is signed in, and not any more once an answer has gone out (went and n are then copied into the church's own record).
+   * → Promise { state: 'off' | 'none' (nothing was sent) | 'ok' | 'sign-in' (nobody signed in to the office here) | 'other-account' | 'unreachable', email,
+   *   items: [{ day, i, state: 'waiting' (to be checked) | 'checked' (goes out on Monday) | 'shared' (went, n) | 'nobody' (no church had been given this request) |
+   *   'sent-back' (why: the owner's reason) | 'gone' (not in the office any more) | '' (not known here), why, went, n }] }. It never rejects.
+   */
+  function thanksStatus() {
+    var r = { state: 'off', email: '', items: [] };
+    if (!thanksOn() || !LIVE || !cardMay()) return Promise.resolve(r);
+    var gen = pcGen, pid = cfg.projectId || '';
+    return thanksNext(function () {
+      return pcNext(function () { return cardHistoryGet(); }).then(function (h) {
+        var cards = h.cards || {}, due = Coffee.reviewDue(cards, pcDay()), kept = thanksKept(), mem = thanksMem[pcDay()] = thanksMem[pcDay()] || {}, ask = [], done = [];
+        ((due && due.items) || []).forEach(function (x) {
+          var stand = thanksStand(cards, x.day, x.i), sent = (Coffee.reviewAnswer(cards[x.day], x.i) || {}).sent; if (['sent', 'shared', 'nobody'].indexOf(stand) < 0) return;
+          var k = x.day + '|' + x.i + '|' + sent.sig, it = Object.assign({ day: x.day, i: x.i, state: '', why: '', went: '', n: 0 }, stand !== 'sent' ? { state: stand, went: sent.went, n: sent.n } : mem[k] || kept[k]);
+          r.items.push(it); if (!it.state) ask.push({ it: it, k: k, sent: sent });
+        });
+        r.state = r.items.length ? 'ok' : 'none';
+        if (!ask.length) return r;
+        if (!officeUp() || offline()) { r.state = 'unreachable'; return r; }
+        return OfficeLink.me().then(function (email) {
+          r.email = email;
+          if (!email) { r.state = 'sign-in'; return r; }
+          if (mem.not === email) { r.state = 'other-account'; return r; }
+          return OfficeLink.cardKey(pid).then(function () {
+            return inTurn(ask, function (q) {
+              return OfficeLink.thanksStatus(pid, q.it.day, q.it.i).then(function (d) {
+                var s = !d ? { state: 'gone' } : d.wait !== false ? { state: 'waiting' } : d.ok !== true ? { state: 'sent-back', why: String(d.why || '').slice(0, 300) } :
+                  d.went ? { state: d.n ? 'shared' : 'nobody', went: d.went, n: +d.n || 0 } : { state: 'checked' };
+                Object.assign(q.it, s); mem[q.k] = s;
+                if (s.went) done.push({ day: q.it.day, i: q.it.i, sent: Object.assign({}, q.sent, { went: s.went, n: s.n }) });
+                if (!s.why) { kept[q.k] = s; thanksKept(kept); }   // the reason stays off the device: asked again next time
+              });
+            }, function () { return gen === pcGen && !previewRole ? thanksKeep(done, gen).catch(function (e) { console.warn('Answers to prayer', e && e.code); }) : Promise.resolve(); }).then(function () { return r; });
+          }, function (e) { if (e && e.code === 'permission-denied') { mem.not = email; r.state = 'other-account'; return r; } throw e; });
+        });
+      });
+    }).catch(function (e) { console.warn('Answers to prayer', e && (e.code || e.message)); r.state = 'unreachable'; return r; });
+  }
+  /**
+   * The mending look (design sections 5.5 and 15): cardReview starts it, on the device where the registered account is signed in. It never sends anything.
+   * 1. Every answer that was sent and is no longer ticked (thanksJobs' back: another Administrator unticked it, say) is taken back – each time the answers
+   *    are opened, and without asking the office anything while there is none.
+   * 2. Once a visit, for each request of the round that the church's record says is not in the office, the office is asked. Found there but not ticked (an
+   *    older copy of the app saved over the tick): taken back. Found there, ticked, with the same words (a Send that stopped half-way): only marked as sent.
+   * → Promise true when this look put something right, else false; a finished look gives the same answer again, so a screen asks thanksLook, which says it
+   * once (thanksFixed: something was put right and no screen was told yet). It never rejects.
+   */
+  function thanksMend() {
+    if (!thanksOn() || !LIVE || !cardMay() || offline() || !officeUp()) return Promise.resolve(false);
+    if (thanksLooking && !(thanksLooked && thanksJobs(pcHistory || {}).back.length)) return thanksLooking;
+    var gen = pcGen, pid = cfg.projectId || '', out = { back: 0 }, done = [], again = thanksLooked;   // again: this visit the office was asked about the others already
+    var open = function (h) { return Coffee.reviewDue(h.cards || {}, pcDay()) || { items: [] }; }, un = function (h, x) { var a = Coffee.reviewAnswer((h.cards || {})[x.day], x.i) || {}; return !a.sent; };
+    thanksLooked = false;
+    var look = thanksLooking = thanksNext(function () {
+      return OfficeLink.me().then(function (email) {
+        if (!email) { if (thanksLooking === look) thanksLooking = null; return false; }   // nobody signed in to the office yet: look when somebody is
+        return pcNext(function () { return cardHistoryGet(); }).then(function (h) {
+          var list = h.sent && !again ? open(h).items.filter(function (x) { return un(h, x); }) : [], back = h.sent ? thanksJobs(h).back : [], found = [];
+          if (!list.length && !back.length) return false;
+          return OfficeLink.cardKey(pid).then(function () {   // refused for any other account than the registered one: then nothing is taken back
+            return inTurn(list, function (x) { return OfficeLink.thanksStatus(pid, x.day, x.i).then(function (d) { if (d) found.push({ x: x, d: d }); }); }, function () { return Promise.resolve(); });
+          }).then(function () {
+            if (!(found.length || back.length) || gen !== pcGen) return false;
+            return pcNext(function () { return cardHistoryGet(true); }).then(function (now1) {   // as it is now: it may have been ticked a moment ago
+              return inTurn(thanksJobs(now1).back.map(function (x) { return { x: x, was: true }; }).concat(found.filter(function (f) { return un(now1, f.x); })), function (f) {
+                var a = Coffee.reviewAnswer((now1.cards || {})[f.x.day], f.x.i) || {}, d = a.share ? Coffee.thanksDoc(now1.cards, f.x.day, f.x.i) : null;
+                if (d) { if (sameWords(f.d, d)) done.push({ day: f.x.day, i: f.x.i, sent: sentOf(now1.cards, f.x, f.d) }); return null; }   // other words: Send sends it again
+                if (gen !== pcGen) return null;
+                return OfficeLink.thanksBack(pid, f.x.day, f.x.i).then(function () { out.back++; if (f.was) done.push({ day: f.x.day, i: f.x.i, sent: null }); });
+              }, function () { return thanksKeep(done, gen); });
+            }).then(function () { thanksLog(out); if (done.length && !out.back) changed(); if (gen === pcGen && (done.length || out.back)) thanksFixed = true; return !!(done.length || out.back); });
+          });
+        });
+      }).then(function (r) { if (thanksLooking === look) thanksLooked = true; return r; });
+    }).catch(function (e) {   // the next visit, or the next time the answers are opened, looks again
+      console.warn('Answers to prayer', e && (e.code || e.message)); if (thanksLooking === look) thanksLooking = null;
+      if (gen === pcGen) thanksLog(out, true);   // what was taken back before it failed
+      return false;
+    });
+    return look;
+  }
+  /**
+   * For a screen: waits for the mending look (thanksMend; starts one when there is none) → Promise true when something was put right that no screen was told
+   * yet: then ask cardReview again and draw the page afresh, once. True comes once, to the first that asks; after that false, until another look puts
+   * something right – so a page that asks again when it is drawn never goes round and round. cardReview's own start doesn't use it up. It never rejects.
+   */
+  function thanksLook() {
+    var gen = pcGen;
+    return thanksMend().then(function () { var fixed = gen === pcGen && thanksFixed; if (fixed) thanksFixed = false; return fixed; });
+  }
+  /**
+   * The answers other churches shared with this one, for Home and Churches to pray for – every role. Read only when settings/church.thanksAt has moved since
+   * this device last had them (from the device's copy otherwise), and never while it is empty. Synchronous, like circleNow: null until they have
+   * arrived (the page is drawn again when they do), and null while sharing is switched off or in the demo.
+   * → { all: the answers of the last four Mondays, newest first; home: those that arrived this week – none at a church that turned the weekly card off }.
+   * Each: { id, discreet, title, place, region, point, state: 'yes' | 'part', thanks, week: the Monday this church was given the request, from: the Monday the answer came }.
+   */
+  function thanksNow() {
+    if (!thanksOn() || !LIVE || !db || !db.settings) return null;
+    var want = db.settings.thanksAt || '', today = pcDay();
+    if (!want) return null;
+    if ((circleThanksNow || {}).tsig !== want && thanksAsked !== want && Live.loaded()) {
+      thanksAsked = want;
+      Live.cacheFirst('settings/circleThanks', function (d) { return d.tsig === want; }).then(function (d) {
+        var c = Coffee.thanksCopy(d); if (thanksAsked === want && c.tsig) { circleThanksNow = c; changed(); }
+      }, function (e) { console.warn('Answers to prayer', e && e.code); });
+    }
+    if ((circleThanksNow || {}).tsig !== want) return null;   // never the ones before: one of them may have been taken back
+    var all = Coffee.thanksCopy(circleThanksNow).items.filter(function (x) { return Coffee.thanksShown(x, today); });
+    return { all: all, home: Coffee.showsCards(db.settings.support) ? all.filter(function (x) { return Coffee.thanksNew(x, today); }) : [] };
+  }
   function aiReady() { if (!LIVE || !cfg.appCheckKey || !db || offline() || previewRole) return false; var st = settings() || {}; return !!(st.ai && st.ai.on); }
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai,
     // The prayer circle through Church & Trellis's office (docs/architecture/handover/prayer-cards-office-screens-sonnet.md)
     cardPublic: cardPublic, cardRegistration: cardRegistration, cardSave: cardSave, cardCatchUp: cardCatchUp, cardHistory: cardHistory, cardReview: cardReview, cardReviewSave: cardReviewSave, cardReviewAsked: cardReviewAsked, cardSend: cardSend, cardOut: cardOut, cardStatus: cardStatus,
     circleFetch: circleFetch, circleNow: circleNow,
+    thanksSend: thanksSend, thanksBack: thanksBack, thanksStatus: thanksStatus, thanksLook: thanksLook, thanksNow: thanksNow,   // answers to prayer (prayer-cards-thanks-screens-sonnet.md)
     officeSignIn: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.signIn(Live.sharedComputer()) : pcFail('office/off'); },
     officeEmail: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.me() : Promise.resolve(''); },
     officeCanSignIn: function () { return typeof OfficeLink !== 'undefined' && OfficeLink.canSignIn(); },

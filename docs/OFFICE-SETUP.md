@@ -11,7 +11,8 @@ point**, and the one file marked *secret* (step 8) goes only into GitHub.
 
 What the pieces are, so the steps make sense:
 - `office/firestore.rules` – the office's security rules: a church may add only its own entry; nobody can list the churches
-  except you; only you can confirm a church or remove a registration; payments are the robot's alone.
+  except you; only you can confirm a church or remove a registration; payments are the robot's alone. A church's prayer card (`cards/`) and the
+  answers to prayer it shares (`thanks/`) wait there until you have read them.
 - `js/office-config.js` – the office's public settings (like a street address: not secret).
 - `robot/office.js` – the office robot. Once a day GitHub runs it; it turns what each church you have confirmed sends into your
   dashboard's rows.
@@ -54,6 +55,8 @@ What the pieces are, so the steps make sense:
 3. Do this again whenever a pull request changes `office/firestore.rules` (Claude will say so).
    **The rules changed on 24 December 2026 (you confirm each church; you can remove a registration), so they must be published
    again.** Then run the Office robot once (step 10).
+   **They changed again with "answers to prayer" (`thanks/`, December 2026): publish them once more after that is merged, before the
+   prayer circle is switched on.**
 
 ### 7. Make yourself the owner
 1. **Firestore Database → Data → Start collection**. Collection ID: **owners** → **Next**.

@@ -7931,7 +7931,11 @@ var Store = (function () {
     // Serving together, Keep apart and private requests (docs/architecture/handover/serving-together-privacy-screens-sonnet.md)
     groupMay: groupMay, leaveGroup: leaveGroup, askApart: askApart, apartAsks: apartAsks, answerApart: answerApart, rosterOfficeIds: rosterOfficeIds, seesApartAsk: seesApartAsk, moveApart: moveApart,
     // Email to a group (js/mailout.js decides who; docs/ARCHITECTURE.md "Group email"). list('mailOut') after need('mailOut'): the sends this person may see
-    mailData: mailData, mailWho: mailWho, mailDay: mailDay, mailQueue: mailQueue, mailOwn: mailOwn, mailStop: mailStop, mailLeft: mailLeft, mailTidy: mailTidy,
+    mailData: mailData, mailWho: mailWho, mailDay: mailDay, mailOwn: mailOwn,
+    // mailQueue is not here yet: a page that finds it offers email at once (js/people/renewal.js), and no email may go before the page that its stop link
+    // opens is there. The step that builds the page Email a group puts mailQueue: mailQueue here instead of this line; until then only the tests switch it on
+    mailSwitchOn: function () { Store.mailQueue = mailQueue; },
+    mailStop: mailStop, mailLeft: mailLeft, mailTidy: mailTidy,
     noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, takeOff: takeOff, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)

@@ -6,7 +6,7 @@ module.exports = async function (ctx) {
   const { check, finish, seedDocs, session } = ctx;
   console.log('Email to a group: when the connection stumbles:');
   const OFFICE = 'linda.pillay@example.com', ROSTERS = 'sipho.dlamini@example.com';
-  const call = (s, what, send) => s.page.evaluate(([w, x]) => Store[w](x).then(r => ({ ok: r }), e => ({ code: e.code })), [what, send]);
+  const call = (s, what, send) => s.page.evaluate(([w, x]) => { Store.mailSwitchOn(); return Store[w](x).then(r => ({ ok: r }), e => ({ code: e.code })); }, [what, send]);
   const sends = d => Object.keys(d).filter(k => /^mailOut\//.test(k));
   let s = await session(OFFICE, seedDocs());
   await s.page.waitForFunction(() => !!window.__fake.docs['mailRoll/all'], null, { timeout: 20000 }); await s.settle();

@@ -212,6 +212,161 @@ console.log('need: churches asking for help');
   ok(n.every((c, i) => !i || e.find(x => x.card.id === n[i - 1].id).v <= e.find(x => x.card.id === c.id).v), 'longest waiting first');
 }
 
+console.log('The weekly record (round.log): which card, of which date, with the name or hidden');
+{
+  const self = { seed: 'grace-church-ab12', cid: cid(1) }, all = cards(1, 9), dates = {}; all.forEach((c, i) => { dates[c.id] = '2026-12-0' + (i + 1); });
+  let round = {}, plain = {}, prev = null, prevPlain = null, same = true, sizes = [];
+  for (let i = 0; i < 90; i++) {
+    const d = day(START, i, 2), t = C.turn({ self, round, cards: all, week: d, prev, dates }), p = C.turn({ self, round: plain, cards: all, week: d, prev: prevPlain });
+    if (JSON.stringify(t.weeks) !== JSON.stringify(p.weeks)) same = false;
+    const wk = C.weekKey(d), e = t.round.log[wk], c = t.weeks[wk];
+    if (JSON.stringify(e) !== JSON.stringify({ c: c.id, v: dates[c.id], h: false })) same = false;
+    round = t.round; prev = { weeks: t.weeks, madeAt: d }; delete p.round.log; plain = p.round; prevPlain = { weeks: p.weeks, madeAt: d }; sizes.push(Object.keys(round.log).length);
+  }
+  ok(same, 'every week: { c: the circle id, v: the card’s date, h: hidden or not } of the card given – and the record changes no pick, with it or without it');
+  ok(sizes[0] === 1 && sizes[79] === 80 && sizes[89] === 81 && !round.log[START] && round.log[C.weekKey(day(START, 9))], 'one entry a week; entries older than 80 weeks go');
+  // Changes during the week, on a day the round is not read
+  const hid = (c, x) => Object.assign({}, c, { discreet: true, title: '', place: '' }, x);
+  const mon = C.turn({ self, round: {}, cards: all.map(c => hid(c)), week: '2027-01-04', prev: null, dates }), id = mon.weeks['2027-01-04'].id, was = { weeks: mon.weeks, madeAt: '2027-01-04' };
+  ok(mon.round.log['2027-01-04'].h === true, 'a hidden card is written down as hidden');
+  const later = (change, d2, before) => C.turn({ self, round: null, cards: all.map(c => c.id === id ? change(c) : hid(c)), week: '2027-01-06', prev: before || was, dates: Object.assign({}, dates, d2) });
+  let w = later(c => hid(c));
+  ok(!w.needsRound && w.fix === null, 'nothing changed: nothing to put right');
+  w = later(c => c, { [id]: '2027-01-05' });
+  ok(!w.needsRound && JSON.stringify(w.fix) === JSON.stringify({ week: '2027-01-04', set: { c: id, v2: '2027-01-05', h: false } }), 'its name goes out on a Wednesday: this week’s entry says “saw the name” from that day – and no round was read for it');
+  w = later(c => hid(c, { points: ['A newer point'] }), { [id]: '2027-01-05' });
+  ok(JSON.stringify(w.fix) === JSON.stringify({ week: '2027-01-04', set: { c: id, v2: '2027-01-05' } }), 'a newer version checked during the week: its date is added (v2), still hidden');
+  const named = { weeks: Object.assign({}, mon.weeks, { '2027-01-04': all.find(c => c.id === id) }), madeAt: '2027-01-04' };
+  ok(later(c => hid(c), {}, named).fix === null, 'gone hidden during the week: the entry keeps saying the name was out');
+  const read = C.turn({ self, round: mon.round, cards: all, week: '2027-01-06', prev: was, dates: Object.assign({}, dates, { [id]: '2027-01-05' }) });
+  ok(read.roundChanged && read.fix === null && JSON.stringify(read.round.log['2027-01-04']) === JSON.stringify({ c: id, v: dates[id], h: false, v2: '2027-01-05' }), 'the same when the round happens to be read');
+  // A name that was in the record until this very run may have been on a phone already
+  const nxt = mon.weeks['2027-01-11'].id, promised = { weeks: { '2027-01-04': mon.weeks['2027-01-04'], '2027-01-11': all.find(c => c.id === nxt) }, madeAt: '2027-01-04' };
+  ok(C.turn({ self, round: mon.round, cards: all.map(c => hid(c)), week: '2027-01-11', prev: promised, dates }).round.log['2027-01-11'].h === false, 'a card that was promised with its name and went hidden just before its week counts as seen with its name');
+  // No run at all in the week of 11 January
+  const lone = C.turn({ self, round: mon.round, cards: all.map(c => hid(c)), week: '2027-01-18', prev: promised, dates }).round.log;
+  ok(JSON.stringify(lone['2027-01-11']) === JSON.stringify({ c: nxt, v: dates[nxt], h: false }) && !!lone['2027-01-18'], 'a week in which the robot did not run: the card the church had been promised is written down for it');
+  // Replaced during the week
+  const swap = C.turn({ self, round: read.round, cards: all.filter(c => c.id !== id), week: '2027-01-07', prev: { weeks: read.weeks, madeAt: '2027-01-04' }, dates }), e2 = swap.round.log['2027-01-04'];
+  ok(e2.c === swap.weeks['2027-01-04'].id && e2.c !== id && e2.was.length === 1 && e2.was[0].c === id && e2.was[0].h === false, 'a card taken out during the week and replaced: the record keeps both – the name was seen');
+}
+
+console.log('Answers to prayer: who is given which answer (thanks)');
+{
+  const crypto = require('crypto'), itemId = (k, id) => crypto.createHmac('sha256', k).update(id).digest('hex').slice(0, 12), J = JSON.stringify;
+  const REGIONS = C.REGIONS, MON = '2027-06-07', AT = '2027-06-03T09:00:00Z', A = 'saint-mark-ab12', V = '2027-03-02', CA = cid(1);
+  const shown = (x) => Object.assign(card(1), { title: 'St Mark’s', place: 'Harbin, China', region: 'East Asia', points: ['A roof before the rains'] }, x);
+  const hidden = (x) => shown(Object.assign({ discreet: true, title: '', place: '' }, x));
+  const ans = (x) => { const o = Object.assign({ pid: A, v: V, i: 0, state: 'yes', point: 'A roof before the rains', thanks: 'The roof is on.', on: '2027-02-02,2027-03-02', wait: false, ok: true, why: '', sentAt: AT, seen: AT }, x); return Object.assign({ id: o.pid + '_' + o.v + '_' + o.i }, o, x && x.id ? { id: x.id } : {}); };
+  const saw = (log, got) => Object.assign({ seen: {}, log: log || {} }, got ? { got } : {});
+  const KEYS = {}, church = (id, round, items) => ({ id, key: KEYS[id] = KEYS[id] || (id + 'k'.repeat(32)).slice(0, 32), round, items: items || [] });
+  const run = (o) => C.thanks(Object.assign({ answers: [ans()], going: { [A]: { card: shown(), v: '2027-05-04' } }, has: { [A]: true }, names: { [A]: ['St Mark’s Church', 'St Mark’s', 'Harbin'] }, week: MON, churches: [], itemId }, o));
+  const NAMED = { '2027-03-08': { c: CA, v: V, h: false } }, HID = { '2027-03-08': { c: CA, v: V, h: true } }, MAY = { '2027-05-24': { c: CA, v: '2027-05-04', h: false } };
+  const ID = ans().id;
+
+  // The roof request (design 6.1)
+  let r = run({ churches: [church('church-b', saw(Object.assign({}, NAMED, MAY))), church('church-c', saw(MAY)), church('church-d', saw({ '2027-03-08': { c: cid(9), v: V, h: false } })), church(A, saw(NAMED))] });
+  ok(r.items['church-b'].length === 1 && r.items['church-b'][0].week === '2027-03-08', 'B, shown the card with the roof request in March and a newer one in May, is given the answer – “you prayed for them in March”');
+  ok(!r.items['church-c'].length, 'C, shown only the newer card, is not');
+  ok(!r.items['church-d'].length && !r.items[A].length, 'a church never shown that card is given nothing, nor the church its own answer');
+  ok(J(Object.keys(r.items['church-b'][0])) === J(['id', 'discreet', 'title', 'place', 'region', 'point', 'state', 'thanks', 'week', 'from']) && r.items['church-b'][0].from === MON, 'exactly the fields the screens draw');
+  ok(J(r.marks) === J([{ id: ID, went: MON, n: 1, nm: true, to: ['church-b'] }]) && r.count.given === 1 && r.count.out === 1, 'the sending church is told: gone out on Monday, to 1 church');
+  ok(r.gave['church-b'] && !r.gave['church-c'], 'and B’s true record (got) says so');
+  ok(run({ churches: [church('church-b', saw({ '2027-03-08': { c: CA, v: '2027-02-28', h: false, v2: V } }))] }).items['church-b'].length === 1, 'a version that came during the week (v2) counts');
+  ok(run({ churches: [church('church-b', saw({ '2027-03-08': { c: cid(5), v: '2027-01-01', h: false, was: [{ c: CA, v: V, h: false }] } }))] }).items['church-b'].length === 1, '… and a card that was replaced during the week');
+
+  // The four rows of the table in 6.3
+  const four = (going, log) => run({ going: { [A]: { card: going, v: '2027-05-04' } }, churches: [church('church-b', saw(log)), church('church-c', saw(HID))] });
+  r = four(shown(), NAMED);
+  ok(r.items['church-b'][0].discreet === false && r.items['church-b'][0].title === 'St Mark’s' && r.items['church-b'][0].place === 'Harbin, China' && r.marks[0].nm === true, 'shown today, and B saw the name with this request: with name and town (nm: true)');
+  ok(r.items['church-c'][0].discreet === true && r.items['church-c'][0].title === '' && r.items['church-c'][0].place === '' && !J(r.items['church-c']).includes('Mark'), 'shown today, but hidden when C prayed: C is given it in hidden form');
+  r = four(hidden(), HID);
+  ok(r.items['church-b'][0].discreet === true && r.items['church-c'].length === 1 && r.marks[0].nm === false && r.marks[0].n === 2, 'hidden today, and nobody saw the name with it: in hidden form (nm: false)');
+  r = four(hidden(), NAMED);
+  ok(!r.items['church-b'].length && !r.items['church-c'].length && r.marks[0].n === 0 && r.marks[0].nm === true, 'hidden today, but one church saw the name with this request: nobody is given it (n: 0)');
+  ok(!four(hidden(), { '2027-03-08': { c: CA, v: V } }).count.given, '… and an entry that does not plainly say “hidden” counts as seen with the name');
+  ok(four(shown({ region: 'Harbin' }), NAMED).items['church-c'][0].region === 'the world', 'in hidden form the region is only ever one of the wide ones');
+
+  // A hidden church gives nothing away
+  const many = Array.from({ length: 6 }, (_, i) => church('church-h' + i, saw({ ['2027-03-' + ['01', '08', '15', '22', '29'][i % 5]]: { c: CA, v: V, h: true } })));
+  r = run({ going: { [A]: { card: hidden({ region: 'East Asia' }), v: '2027-05-04' } }, churches: many });
+  const items = [].concat(...Object.values(r.items)), all = J(items);
+  ok(items.length === 6 && ![A, CA, ID, V, '2027-02-02', '2027-05-04', '2027-06-03', 'Mark', 'Harbin', 'China', 'pid', '"v"', '"on"', '"n"', 'sentAt', 'photo', 'where'].some(x => all.includes(x)) && items.every(x => x.discreet && x.title === '' && x.place === '' && REGIONS.includes(x.region)),
+    'nothing a church is given in hidden form holds a project id, a circle id, the card’s date, a day from the list of days, a name or a place – only a wide region');
+  ok(new Set(items.map(x => x.id)).size === 6 && items.every(x => /^[0-9a-f]{12}$/.test(x.id)), 'the same answer has another id at every church');
+  ok(run({ going: { [A]: { card: hidden(), v: '2027-05-04' } }, answers: [ans({ thanks: 'St Mark’s Church has a roof' })], churches: many }).count.held === 1 && !run({ going: { [A]: { card: hidden(), v: '2027-05-04' } }, answers: [ans({ thanks: 'Rejoice in HARBIN' })], churches: many }).count.given, 'a hidden church’s thank-you line with its name or town is held back');
+  r = run({ answers: [ans({ thanks: 'St Mark’s has a roof' })], churches: [church('church-b', saw(NAMED)), church('church-c', saw(HID))] });
+  ok(r.items['church-b'].length === 1 && !r.items['church-c'].length && r.marks[0].n === 1, '… and a church that prayed for it while it was hidden is not given a line that names it now');
+
+  // From one run to the next
+  const B = (round, its) => [church('church-b', round, its)], first = run({ churches: B(saw(NAMED)) }), round1 = saw(NAMED, { [ID]: { w: MON, h: false } }), done = ans({ went: MON, n: 1, nm: true });
+  for (const [d, name, n] of [['2027-06-10', 'later that week', 1], ['2027-06-14', 'the second Monday', 1], ['2027-06-28', 'the fourth Monday', 1], ['2027-07-05', 'the fifth Monday', 0]]) {
+    const read = run({ week: d, answers: [done], churches: B(saw(NAMED, { [ID]: { w: MON, h: false } }), first.items['church-b']) }), not = run({ week: d, answers: [done], churches: B(null, first.items['church-b']) });
+    ok(read.items['church-b'].length === n && not.items['church-b'].length === n && !read.count.given && !read.marks.length && (!n || (J(read.items) === J(first.items) && J(not.items) === J(first.items))), name + ': ' + (n ? 'still there, the same' : 'gone') + ' – with the round read or not');
+  }
+  ok(!run({ week: '2027-06-09', churches: B(null) }).count.given && !run({ week: '2027-06-09', churches: [church('church-b', saw(NAMED)), church('church-c', null)] }).marks.length, 'new answers are given out only when every church’s round was read');
+  ok(run({ week: '2027-06-14', answers: [done], churches: [church('church-b', round1, first.items['church-b']), church('church-e', saw({ '2027-06-14': { c: CA, v: V, h: false } }))] }).items['church-e'].length === 0, 'an answer that has gone out goes to nobody new');
+  // Changed and checked again
+  const again = (d, x) => ans(Object.assign({ thanks: 'The roof is on, and the walls too.', sentAt: d, seen: d }, x));
+  r = run({ week: '2027-06-21', answers: [again('2027-06-15T08:00:00Z')], churches: B(saw(NAMED, { [ID]: { w: MON, h: false } })) });
+  ok(r.items['church-b'][0].from === MON && /walls/.test(r.items['church-b'][0].thanks) && !r.count.given && r.marks[0].n === 1, 'changed and checked again within its four weeks: the new words, for what is left of them');
+  r = run({ week: '2027-08-16', answers: [again('2027-08-12T08:00:00Z')], churches: B(saw(NAMED, { [ID]: { w: MON, h: false } })) });
+  ok(!r.items['church-b'].length && !r.count.given, '… ten weeks later: not given a second time to a church that had it');
+  let turnWeeks = {}, rr = { seen: {}, log: {}, got: { [ID]: { w: MON, h: false } } };
+  for (let i = 0; i < 31; i++) { const t = C.turn({ self: { seed: 'x', cid: cid(7) }, round: rr, cards: cards(1, 5), week: day(MON, i), prev: null }); rr = t.round; turnWeeks[i] = !!(rr.got || {})[ID]; }
+  ok(turnWeeks[30] && !(C.turn({ self: { seed: 'x', cid: cid(7) }, round: rr, cards: cards(1, 5), week: day(MON, 31), prev: null }).round.got || {})[ID], 'what a church was given is remembered for 30 weeks');
+
+  // What is taken down, without reading a round
+  const held = first.items['church-b'], day2 = (o) => run(Object.assign({ week: '2027-06-09', answers: [done], churches: B(null, held) }, o));
+  ok(day2({}).items['church-b'].length === 1 && day2({}).count.down === 0, 'a day later it is still there');
+  for (const [name, o] of [['taken back (its record is gone)', { answers: [] }], ['changed, and waiting again', { answers: [ans({ wait: true, ok: undefined, seen: undefined })] }], ['sent back by the owner', { answers: [ans({ ok: false, why: 'No names, please' })] }],
+    ['sent again since it was checked', { answers: [Object.assign({}, done, { sentAt: '2027-06-08T09:00:00Z' })] }], ['the church’s card is out of the circle', { going: {} }], ['the church’s card was removed from the office', { going: {}, has: {} }],
+    ['the church has gone hidden, and its name was out with the answer', { going: { [A]: { card: hidden(), v: '2027-05-04' } } }], ['… also when it is not known yet whether it was', { going: { [A]: { card: hidden(), v: '2027-05-04' } }, answers: [ans()] }]])
+    ok(!day2(o).items['church-b'].length && day2(o).count.down === 1, name + ': taken down that day');
+  const hidItems = four(hidden(), HID).items['church-c'], hidDone = ans({ went: MON, n: 1, nm: false });
+  ok(C.thanks({ answers: [hidDone], going: { [A]: { card: hidden(), v: '2027-05-04' } }, has: { [A]: true }, week: '2027-06-09', churches: [church('church-c', null, hidItems)], itemId }).items['church-c'].length === 1, 'an answer that only ever went out in hidden form stays when the church is hidden');
+  r = C.thanks({ answers: [hidDone], going: { [A]: { card: shown(), v: '2027-05-04' } }, has: { [A]: true }, week: '2027-06-09', churches: [church('church-c', null, hidItems)], itemId });
+  ok(r.items['church-c'][0].discreet && !J(r.items).includes('Mark'), 'a hidden church that shows its name: what was given in hidden form stays hidden');
+  r = run({ week: '2027-06-14', answers: [hidDone], churches: [church('church-c', saw(HID, { [ID]: { w: MON, h: true } }), hidItems), church('church-b', saw({ '2027-06-14': { c: CA, v: V, h: false } }))] });
+  ok(r.items['church-c'][0].discreet && J(r.marks) === J([{ id: ID, went: MON, n: 1, nm: true, to: [] }]), '… and when a church has now seen the name with that request, the answer’s record says so (nm)');
+
+  // Held back; at most 30 a church; at most 3 of one church
+  const heldBack = (x, g) => { const q = run(Object.assign({ answers: [ans(x)], churches: B(saw(NAMED)) }, g ? { going: { [A]: { card: shown(g), v: V } } } : {})); return q.count.held === 1 && !q.count.given && !q.marks.length; };
+  ok(['Call 031 555 01 23', 'write to a@example.com', 'see www.example.com', 'thanks to @someone'].every(t => heldBack({ thanks: t }) && heldBack({ point: t })), 'a phone number, an email address, a link or an @name – in the thank-you line or in the request – is held back');
+  ok(heldBack({}, { points: ['Another request'] }) && !heldBack({}, { points: ['A roof before the rains'] }), 'a request that is not on the card going out now, although it says so (v is that card’s date), is held back');
+  ok(heldBack({ state: 'still' }) && heldBack({ i: 1, id: ID }) && heldBack({ on: '' }) && heldBack({ point: '' }), 'a record that is not as it should be is held back');
+  r = run({ answers: [ans({ point: 'p'.repeat(159) + '\u{1F54A}', thanks: 't'.repeat(200) })], churches: B(saw(NAMED)) });
+  ok(r.items['church-b'][0].point === 'p'.repeat(159) && r.items['church-b'][0].thanks.length === 160, 'texts longer than 160 characters are cut, never through an emoji');
+  const five = [0, 1].flatMap(i => ['2027-03-02', '2027-02-02', '2027-01-05'].map((v, k) => ans({ v, i, on: V, sentAt: '2027-06-0' + (k + 1) + 'T0' + i + ':00:00Z', seen: '2027-06-0' + (k + 1) + 'T0' + i + ':00:00Z' })));
+  r = run({ answers: five, churches: B(saw(NAMED)) });
+  ok(r.items['church-b'].length === 3 && r.marks.length === 3 && J(r.marks.map(m => m.id).sort()) === J([five[0], five[1], five[3]].map(a => a.id).sort()), 'at most 3 answers of one church are out at a time – those sent first; the others wait');
+  const next = five.map(a => r.marks.some(m => m.id === a.id) ? Object.assign({}, a, { went: MON, n: 1, nm: true }) : a);
+  ok(!run({ week: '2027-06-14', answers: next, churches: B(saw(NAMED)) }).count.given && run({ week: '2027-07-05', answers: next, churches: B(saw(NAMED)) }).count.given === 3, '… until those have been out for four weeks');
+  const lots = { answers: [], going: {}, has: {}, names: {}, log: {} };
+  for (let i = 1; i <= 35; i++) { const pid = 'many-church-' + String(i).padStart(2, '0'), c = card(100 + i); lots.going[pid] = { card: c, v: '2027-05-04' }; lots.has[pid] = true; lots.answers.push(ans({ pid })); lots.log[day('2026-09-07', i)] = { c: c.id, v: V, h: false }; }
+  const old = {}; lots.answers.slice(0, 10).forEach(a => { Object.assign(a, { went: '2027-05-31', n: 1, nm: true }); old[a.id] = { w: '2027-05-31', h: false }; });
+  r = run({ answers: lots.answers, going: lots.going, has: lots.has, churches: B(saw(lots.log, old)) });
+  ok(r.items['church-b'].length === 30 && r.items['church-b'].slice(0, 25).every(x => x.from === MON) && r.items['church-b'].slice(25).every(x => x.from === '2027-05-31') && r.count.given === 25, 'at most 30 answers in one church’s record, newest first: the oldest go first');
+
+  // Deleting the office's record
+  const gone = (d, x, o) => run(Object.assign({ week: d, answers: [ans(x)], churches: B(saw({})) }, o)).remove.length === 1;
+  ok(!gone('2027-07-11', { went: MON, n: 1, nm: true }) && gone('2027-07-12', { went: MON, n: 1, nm: true }), 'the record is deleted five weeks after it went out');
+  ok(!gone('2027-12-19', { ok: false, why: 'x' }) && gone('2027-12-20', { ok: false, why: 'x' }) && gone('2027-12-20', { wait: true }) && gone('2027-12-20', {}, { going: {} }), '… 200 days after it was sent, if it never went out');
+  ok(gone('2027-06-08', {}, { going: {}, has: {} }) && !gone('2027-06-08', {}, { going: {} }), '… and at once when the church has no card in the office any more (out of the circle is not that)');
+  r = run({ answers: [ans({ wait: true }), ans({ i: 1, ok: false })], churches: B(saw(NAMED)) });
+  ok(r.count.waiting === 1 && r.count.back === 1 && !r.count.given, 'an answer that waits, or was sent back, does not go out');
+}
+
+console.log('One list of what may not be in an answer: this file and the app (Coffee.screen)');
+{
+  const Coffee = require('../js/coffee.js'), src = require('fs').readFileSync(__dirname + '/../js/coffee.js', 'utf8');
+  const body = src.slice(src.indexOf('function screen(text, names)'), src.indexOf('/** Tidy prayer points'));
+  ok(Object.keys(C.CONTACT).sort().join() === 'email,handle,link,phone' && Object.keys(C.CONTACT).every(k => body.includes('if (' + C.CONTACT[k] + ".test(s)) out.push('" + k + "')")) && (body.match(/out\.push/g) || []).length === 5,
+    'the four patterns are, letter for letter, those of Coffee.screen (and it has no other but the names)');
+  const texts = ['Rain', 'a@b.co', 'A @ B', '082 555 0123', '+27 (31) 555-0123', '12 people', '2027-03-08', 'http://x.y', 'www.example.org', 'WWW.x', '@me', 'x@me', 'hi @joe', '1 Peter 1:3-9', ''];
+  ok(texts.every(t => Object.keys(C.CONTACT).filter(k => C.CONTACT[k].test(t)).sort().join() === Coffee.screen(t, []).sort().join()), '… and they find the same things');
+}
+
 console.log('Weeks');
 ok(C.weekKey('2026-12-24') === '2026-12-21' && C.nextWeek('2026-12-24') === '2026-12-28' && C.weekKey('nonsense') === '', 'Mondays');
 

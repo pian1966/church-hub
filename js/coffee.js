@@ -343,7 +343,8 @@ var Coffee = (function () {
   }
   /* ---------- Answers to prayer: twice a year the church looks back on its own prayer points ----------
    * (decided 21 Dec 2026; docs/architecture/handover/prayer-cards-office-design.md section 11). Fixed months for every church. The answers
-   * are kept with the card they belong to, in the church's own history of cards (settings/prayerCards.cards[day].review), and go nowhere else.
+   * are kept with the card they belong to, in the church's own history of cards (settings/prayerCards.cards[day].review). Only an answer the church
+   * ticks goes further, and only while THANKS_LIVE is on (below).
    * REVIEW_LIVE: the one switch for the reminder (the page is #/support/answers). While false nobody is reminded and no phone reads the
    * history for it. Read each time as Coffee.REVIEW_LIVE, so a test can switch it. */
   var REVIEW_MONTHS = [6, 12], REVIEW_LIVE = true, THANKS_MAX = 160, REVIEW_STATES = ['yes', 'part', 'still'];
@@ -358,11 +359,16 @@ var Coffee = (function () {
     var opens = y + '-' + ('0' + mo).slice(-2) + '-01';
     return { round: opens.slice(0, 7), opens: opens, from: addMonths(opens, -6), to: new Date(utc(opens) - 864e5).toISOString().slice(0, 10) };
   }
-  /** One point's answer as it is kept: { state: 'yes' | 'part' | 'still' | '' (not answered), thanks, share } – or null when there is none. */
+  /** One point's answer as it is kept: { state: 'yes' | 'part' | 'still' | '' (not answered), thanks, share, [sent: when it was sent to the office] } – or null when there is none. */
   function reviewAnswer(card, i) {
     var a = (((card || {}).review || {}).points || [])[i];
-    return a && typeof a === 'object' ? { state: REVIEW_STATES.indexOf(a.state) >= 0 ? a.state : '', thanks: String(a.thanks || '').slice(0, THANKS_MAX), share: a.share === true } : null;
+    if (!a || typeof a !== 'object') return null;
+    var o = { state: REVIEW_STATES.indexOf(a.state) >= 0 ? a.state : '', thanks: String(a.thanks || '').slice(0, THANKS_MAX), share: a.share === true };
+    if (a.sent && typeof a.sent === 'object') o.sent = a.sent;
+    return o;
   }
+  /** Two prayer points are the same request when only capitals and spaces differ. */
+  function pointKey(p) { return String(p || '').toLowerCase().replace(/\s+/g, ''); }
   /**
    * What the church is asked about now: null (nothing to ask), or { round: 'yyyy-mm', items: [{ day, i, point }], done }.
    * cards: settings/prayerCards.cards. The cards of the round's six months, and the card in use when they began, even if it is older –
@@ -377,7 +383,7 @@ var Coffee = (function () {
     if (before) { var rv = cards[before].review; if (!rv || String(rv.at || '') >= r.opens) use.unshift(before); }
     use.reverse().forEach(function (d) {
       (cards[d].points || []).forEach(function (p, i) {
-        var key = String(p || '').toLowerCase().replace(/\s+/g, ''); if (!key || seen[key]) return;
+        var key = pointKey(p); if (!key || seen[key]) return;
         seen[key] = 1; items.push({ day: d, i: i, point: String(p) });
       });
     });
@@ -386,7 +392,8 @@ var Coffee = (function () {
   /**
    * The answers as they are written to the history: { cards: { day: { review: { at, by, points } } } }, one answer for each point of each card
    * asked about – what was given now, else what was there already, else blank. The cards' own words are never in it.
-   * answers: [{ day, i, state, thanks }]. null when one of them isn't being asked now (the round or the cards changed meanwhile), so that
+   * answers: [{ day, i, state, thanks, share }]. share (the church's wish to share it) is taken only while sharing is switched on (thanksOn),
+   * and only with yes or partly; an answer that doesn't give it keeps the wish it had. sent is always kept: it says what is in the office. null when one of them isn't being asked now (the round or the cards changed meanwhile), so that
    * nothing anyone typed is dropped without a word.
    */
   function reviewPatch(cards, due, answers, today, by) {
@@ -397,7 +404,11 @@ var Coffee = (function () {
       if (out[x.day]) return;
       out[x.day] = { review: { at: today, by: by || '', points: (cards[x.day].points || []).map(function (p, i) {
         var a = given[x.day + '|' + i], was = reviewAnswer(cards[x.day], i) || { state: '', thanks: '', share: false };
-        return a ? { state: REVIEW_STATES.indexOf(a.state) >= 0 ? a.state : '', thanks: String(a.thanks || '').replace(/\s+/g, ' ').trim().slice(0, THANKS_MAX), share: false } : was;
+        if (!a) return was;
+        var o = { state: REVIEW_STATES.indexOf(a.state) >= 0 ? a.state : '', thanks: String(a.thanks || '').replace(/\s+/g, ' ').trim().slice(0, THANKS_MAX) };
+        o.share = shareable(o.state) && (thanksOn() && typeof a.share === 'boolean' ? a.share : was.share);
+        if (was.sent) o.sent = was.sent;
+        return o;
       }) } };
     });
     return { cards: out };
@@ -407,6 +418,74 @@ var Coffee = (function () {
    * may: fn(id) → is this person still here, and may they change the card? by '' = not known.
    */
   function reviewWho(by, seniorId, may) { return by && may(by) ? by : seniorId && may(seniorId) ? seniorId : 'admins'; }
+
+  /* ---------- sharing an answer with the churches that prayed for it (docs/architecture/handover/prayer-cards-thanks-design.md) ----------
+   * An answer the church ticked goes to the office (thanks/), the owner reads it, and on a Monday the office robot gives it to the churches that
+   * were given that request to pray for (office/circle-rules.js thanks); each church keeps a copy (settings/circleThanks) for four weeks.
+   * THANKS_LIVE: the switch. While false – or while CIRCLE_LIVE is – nothing is ticked, sent, fetched or shown. Read each time as
+   * Coffee.THANKS_LIVE, so a test can switch it. */
+  var THANKS_LIVE = false, SHARE_MAX = 3, ON_MAX = 12, SHOW_WEEKS = 4, ITEMS_MAX = 30;
+  function thanksOn() { return Coffee.THANKS_LIVE === true && Coffee.CIRCLE_LIVE === true; }
+  function shareable(state) { return state === 'yes' || state === 'part'; }
+  /** The days of the cards that carry this point, oldest first. */
+  function pointDays(cards, point) {
+    var key = pointKey(point); if (!key) return [];
+    return Object.keys(cards || {}).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d) && ((cards[d] || {}).points || []).some(function (p) { return pointKey(p) === key; }); }).sort();
+  }
+  /**
+   * An answer as it goes to the office: { v, i, state, point, thanks, on } – or null when there is nothing to share (no such point, or not
+   * answered). on: the days of the cards that carried the point, the newest 12, v always one of them; upTo: only the cards up to that day.
+   */
+  function thanksDoc(cards, day, i, upTo) {
+    var c = (cards || {})[day], a = reviewAnswer(c, i), point = String(((c || {}).points || [])[i] || '').replace(/\s+/g, ' ').trim().slice(0, POINT_MAX);
+    if (!a || !shareable(a.state) || !point) return null;
+    var days = pointDays(cards, point).filter(function (d) { return !upTo || d <= upTo; }), on = days.slice(-ON_MAX);
+    if (on.indexOf(day) < 0) on = [day].concat(on.slice(-(ON_MAX - 1))).sort();
+    return { v: day, i: i, state: a.state, point: point, thanks: a.thanks.replace(/\s+/g, ' ').trim(), on: on.join(',') };
+  }
+  /** The fingerprint of an answer as sent (its words, its state and the days). */
+  function thanksSig(d) { var s = canonJSON([d.point, d.state, d.thanks, d.on]); return (hash(s).toString(36) + hash('~' + s).toString(36) + s.length.toString(36)).slice(0, 24); }
+  /** Do the words the church has now differ from what it sent? A card made after that, with the same point on it, changes nothing. */
+  function thanksChanged(cards, day, i) {
+    var a = reviewAnswer((cards || {})[day], i), d = a && a.sent ? thanksDoc(cards, day, i, a.sent.at) : null;
+    return !d || thanksSig(d) !== a.sent.sig;
+  }
+  /**
+   * May this answer be ticked (design 5.1)? '' = yes, else why not: 'no-card' (the church never sent its prayer card) | 'out' (it took its card out) |
+   * 'not-sent' (no card with this request went to the office) | 'named' (the church is hidden now, and the request went out with its name) |
+   * 'request' (the request itself holds a phone number, an email address, a link or an @name: it would be held back).
+   * sent: settings/prayerCards.sent ({ v, out, vs: every card day sent, vn: those sent with the church's name }); hidden: is the church hidden now?
+   * (Three at most is not decided here: that depends on the others.)
+   */
+  function shareWhy(cards, day, i, sent, hidden) {
+    if (!sent || !sent.v) return 'no-card';
+    if (sent.out) return 'out';
+    var point = (((cards || {})[day] || {}).points || [])[i], vs = (sent.vs || []).concat([sent.v]), vn = sent.vn || [];
+    var days = pointDays(cards, point).filter(function (d) { return vs.indexOf(d) >= 0; });
+    if (!days.length) return 'not-sent';
+    if (hidden && days.some(function (d) { return vn.indexOf(d) >= 0 || cards[d].discreet !== true; })) return 'named';
+    return screen(point, []).length ? 'request' : '';
+  }
+  /**
+   * What a church keeps of the answers in its record in the office (turns/{key}: thanks, tsig → settings/circleThanks: items, tsig), checked
+   * again on the way in – also when its own copy is read. → { items: [{ id, discreet, title, place, region, point, state, thanks, week, from }], tsig }
+   * (tsig '' when there are none). At most 30; anything that is not such an answer is left out.
+   */
+  function thanksCopy(t) {
+    t = t || {};
+    var day = function (v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && weekKey(v) === v; };
+    var items = (Array.isArray(t.thanks) ? t.thanks : Array.isArray(t.items) ? t.items : []).map(function (x) {
+      if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !/^[0-9a-f]{12}$/.test(x.id) || !shareable(x.state) || typeof x.point !== 'string' || !cut(x.point, POINT_MAX) || !day(x.from)) return null;
+      var hidden = x.discreet !== false;
+      return { id: x.id, discreet: hidden, title: hidden ? '' : cut(x.title, TEXT_MAX), place: hidden ? '' : cut(x.place, TEXT_MAX), region: cut(x.region, REGION_MAX) || 'the world',
+        point: cut(x.point, POINT_MAX), state: x.state, thanks: cut(x.thanks, THANKS_MAX), week: day(x.week) ? x.week : x.from, from: x.from };
+    }).filter(Boolean).slice(0, ITEMS_MAX), tsig = typeof t.tsig === 'string' && /^[0-9a-f]{12}$/.test(t.tsig) ? t.tsig : '';
+    return items.length && tsig ? { items: items, tsig: tsig } : { items: [], tsig: '' };
+  }
+  /** Is this answer still to be shown – the week it arrived and the three after it (four Mondays), even if the copy is old? */
+  function thanksShown(item, today) { var n = weekNo(today) - weekNo((item || {}).from); return n >= 0 && n < SHOW_WEEKS; }
+  /** Did it arrive this week? (Home shows only those.) */
+  function thanksNew(item, today) { return weekNo(today) === weekNo((item || {}).from); }
 
   /** May this church turn off the weekly prayer card? Yes if it pays; no while it prays instead of paying. */
   function mayHideCards(sub) { return (sub || {}).plan !== 'pray'; }
@@ -509,6 +588,7 @@ var Coffee = (function () {
     reference: reference, HOLIDAY_FROM: HOLIDAY_FROM, addMonths: addMonths, status: status, holidayAllowed: holidayAllowed, takeHoliday: takeHoliday, switchToMonthly: switchToMonthly, recordPayment: recordPayment, nextAmount: nextAmount, kind: kind, example: example, cupOf: cupOf, parse: parse, currency: currency, currencyFor: currencyFor, allCurrencies: allCurrencies, confirmed: confirmed, money: money, quote: quote, giftOf: giftOf, payLink: payLink,
     takeCare: takeCare, region: region, isDiscreet: isDiscreet, screen: screen, points: points, publicCard: publicCard, monthKey: monthKey, weekNo: weekNo, weekKey: weekKey, cardForWeek: cardForWeek, partnerFor: partnerFor, cardCheck: cardCheck, mayHideCards: mayHideCards, showsCards: showsCards, needing: needing,
     REVIEW_MONTHS: REVIEW_MONTHS, REVIEW_LIVE: REVIEW_LIVE, THANKS_MAX: THANKS_MAX, reviewRound: reviewRound, reviewDue: reviewDue, reviewAnswer: reviewAnswer, reviewPatch: reviewPatch, reviewWho: reviewWho,
+    THANKS_LIVE: THANKS_LIVE, SHARE_MAX: SHARE_MAX, thanksOn: thanksOn, pointDays: pointDays, thanksDoc: thanksDoc, thanksSig: thanksSig, thanksChanged: thanksChanged, shareWhy: shareWhy, thanksCopy: thanksCopy, thanksShown: thanksShown, thanksNew: thanksNew,
     CIRCLE_LIVE: CIRCLE_LIVE, PHOTO_MAX: PHOTO_MAX, PHOTO_SIDE: PHOTO_SIDE, officeCard: officeCard, cardSig: cardSig, photoSize: photoSize, circleCard: circleCard, circleCopy: circleCopy, circleStamp: circleStamp, officePhoto: officePhoto };
 })();
 if (typeof module !== 'undefined') module.exports = Coffee;

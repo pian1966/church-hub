@@ -26,7 +26,9 @@ function places(data) {
       { id: 'cz4', personId: 'pz8', purpose: 'Church directory', given: true, date: day(-90), method: 'Online form', recordedBy: 'Linda Pillay' }],
     notes: [{ id: 'nz1', personId: id, text: 'A made-up pastoral note.', by: 'Thandi Mokoena', at: day(-9) }],
     officeNotes: [{ id: 'oz1', personId: id, text: 'A made-up office note.', by: 'Linda Pillay', at: day(-9) }],
-    teams: [{ id: 'tz1', name: 'Made-up department', leaderIds: [id, 'p17'], rosteredBy: 'leaders' }],
+    teams: [{ id: 'tz1', name: 'Made-up department', leaderIds: [id, 'p17'], leadSince: { [id]: at }, rosteredBy: 'leaders' },
+      // A department they led for a while: a Pastor without the roster tick took them off it, and may not take the time out (js/store.js leadStamp)
+      { id: 'tz2', name: 'Made-up second department', leaderIds: ['p17'], leadSince: { [id]: at, p17: at }, rosteredBy: 'office' }],
     positions: 'positions and their department: nobody is on them',
     skills: [{ id: id + '_door', personId: id, positionId: 'door', frequency: 'monthly', times: [] }, { id: id + '_poz1', personId: id, positionId: 'poz1', frequency: 'monthly', times: [] }],   // poz1: POSITION below
     // A service plan (js/order.js) names who leads an item by their id, and so does its list of changes
@@ -53,7 +55,8 @@ function places(data) {
     guardians: [{ id: 'guz1', childId: 'p12', adultId: id, relationship: 'Aunt', canConsent: false, primary: false, mayCollect: true, confirmed: true }],
     noCollect: [{ id: 'ncz1', childId: 'pz7', personId: id, name: '', note: 'made up' }, { id: 'ncz2', childId: id, personId: 'p15', name: '', note: 'made up' }],
     serveOffers: [{ id: 'soz1', personId: id, positionId: 'tea', teamId: 'hosp', kind: 'join', frequency: 'monthly', note: '', status: 'waiting', createdAt: at }],
-    serveStops: [{ id: 'stoppedz1', personId: id, positionId: 'tea', kind: 'stop', status: 'waiting', createdAt: at, updatedAt: at }],
+    serveStops: [{ id: 'stoppedz1', personId: id, positionId: 'tea', kind: 'stop', status: 'waiting', createdAt: at, updatedAt: at },
+      { id: 'stoppedz2', personId: id, positionId: 'door', kind: 'stop', byOffice: true, status: 'waiting', createdAt: at, updatedAt: at }],
     serveSwaps: [{ id: 'az2', fromId: id, fromName: known, toId: 'p14', toName: 'Tim Jacobs', serviceId: next.id, positionId: 'door', status: 'asked', turn: { id: 'az2', personId: id } },
       { id: 'az4', mode: 'next', fromId: 'p15', fromName: 'Clare Jacobs', toId: 'p14', toName: 'Tim Jacobs', toIds: [], nos: [], chain: ['p14', id, 'p16'], asked: ['p14'], before: [], untilMs: Date.now() + 36e5, teamId: 'hosp', serviceId: next.id, positionId: 'tea', status: 'asked', turn: { id: 'az4', personId: 'p15', cover: ['p14', id], coverNames: ['Tim Jacobs', known] } }],
     awayAsks: [{ id: 'aaz1', from: day(1), to: day(60), people: [id, 'p14'], free: [id], away: [], fromId: 'p02', fromName: 'Thandi Mokoena' },
@@ -235,6 +238,8 @@ module.exports = async function (ctx) {
     check(!moved.length, where + ': other people’s records, petty cash, the Archive, messages, past leave and rosters are as they were' + (moved.length ? ' – changed: ' + moved.join(', ') : ''));
     const p = g('people/pz9'); check(p.firstName === 'Deleted' && p.lastName === 'person' && !p.email && !p.mobile && !p.familyId, where + ': their own record is “Deleted person”');
     check(!now['serveOffers/stoppedz1'] && !now['serveStops/stoppedz1'] && !now['serveOffers/soz1'], where + ': the record that they stopped serving goes, with their other requests');
+    check(!now['serveOffers/stoppedz2'] && !now['serveStops/stoppedz2'], where + ': … and the one that the church office took them off a position');
+    check(JSON.stringify(Object.keys(g('teams/tz2').leadSince || {})) === '["p17"]' && !g('teams/tz1').leadSince, where + ': … and since when they led a department, also one they lead no more; the other leader’s stays');
     // Groups: they are out, everyone else is still in, and the names go too
     const groups = ['careGroups/kz1', 'careGroups/kz2', 'leaderBodies/lbz', 'msgGroups/mgz', 'customGroups/cgz'];
     check(groups.every(k => now[k] && now[k].memberIds.length === was[k].memberIds.length - 1 && !JSON.stringify(now[k]).includes(WHO.id)), where + ': out of the Care Group, Midweek Group, leadership, message and church group – the others stay in');

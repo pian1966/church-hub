@@ -4207,6 +4207,12 @@ I18n.add('st', {
     "as well": "hape",   // needs a fluent speaker
     "Changed for {name}": "Ho fetotswe bakeng sa {name}",   // needs a fluent speaker
     "{name} stopped serving as {position}": "{name} o emisitse ho sebeletsa e le {position}",   // needs a fluent speaker
+    "{name} was taken off {position}": "{name} o tlositswe ho {position}",   // needs a fluent speaker
+    "{name} no longer serves as {position}": "{name} ha a sa sebeletsa e le {position}",   // needs a fluent speaker
+    "You are now a leader of {department}.": "Jwale o moetapele wa {department}.",   // needs a fluent speaker
+    "You make the {department} roster and mark it ready; the church office publishes it.": "O etsa lenane la {department} mme o le tshwaya hore le lokile; ofisi ya kereke e a le phatlalatsa.",   // needs a fluent speaker
+    "The church office makes the {department} roster; you see who is serving, and answer people who ask to join.": "Ofisi ya kereke e etsa lenane la {department}; wena o bona hore na ke bomang ba sebeletsang, mme o araba ba kopang ho kena.",   // needs a fluent speaker
+    "Open your department": "Bula lefapha la hao",   // needs a fluent speaker
     "{name} no longer serves as {position} at {services}": "{name} ha a sa sebeletsa e le {position} ho {services}",   // needs a fluent speaker
     "{n} draft place cleared": "Sebaka se {n} sa moralo se hlakotswe",   // needs a fluent speaker
     "{n} draft places cleared": "Dibaka tse {n} tsa moralo di hlakotswe",   // needs a fluent speaker

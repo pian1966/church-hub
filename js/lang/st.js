@@ -7732,6 +7732,14 @@ I18n.add('st', {
     "Everyone with a position in these departments sees the Songs tab. The planners always do.": "Bohle ba nang le maemo mafapheng ana ba bona karolo ya Dipina. Bareri ba e bona ka dinako tsohle.",   // needs a fluent speaker
     "No departments yet. They come from Rosters.": "Ha ho mafapha hajwale. A tswa ho Manane a tshebeletso.",   // needs a fluent speaker
     "Save the song settings": "Boloka diseting tsa dipina",   // needs a fluent speaker
+    "Slides": "Dislaete",   // needs a fluent speaker
+    "For each regular service, the church’s own Google Slides file. A robot puts the words of the next plan that was sent into it. Everything in the file is replaced each time, so give each service a new, empty presentation.": "Tshebeletso ka nngwe ya kamehla e na le faele ya yona ya Google Slides ya kereke. Roboto e kenya mantswe a moralo o latelang o rometsweng ho yona. Tsohle tse faeleng di a fetolwa nako le nako, kahoo fa tshebeletso ka nngwe pontsho e ntjha, e se nang letho.",   // needs a fluent speaker
+    "How to set up the slides": "Mokgwa wa ho seta dislaete",   // needs a fluent speaker
+    "Save the links": "Boloka dihokelo",   // needs a fluent speaker
+    "This is not a link to a Google Slides file. Open the file in Google Slides and copy the whole address.": "Sena ha se sehokelo sa faele ya Google Slides. Bula faele ho Google Slides mme o kopitse aterese yohle.",   // needs a fluent speaker
+    "Two services have the same file. Each needs a file of its own.": "Ditshebeletso tse pedi di na le faele e tshwanang. E nngwe le e nngwe e hloka faele ya yona.",   // needs a fluent speaker
+    "Open the slides": "Bula dislaete",   // needs a fluent speaker
+    "A Google Slides file. After a change to the plan it can take some hours before the slides are made again.": "Faele ya Google Slides. Ka mora phetoho moralong ho ka nka dihora tse itseng pele dislaete di etswa hape.",   // needs a fluent speaker
     "Take {song} out of the library? Plans that have it keep its title.": "Ntsha {song} laeboraring? Meralo e nang le yona e boloka sehlooho sa yona.",   // needs a fluent speaker
     "Take it out": "E ntshe",   // needs a fluent speaker
     "Taken out": "E ntshitswe",   // needs a fluent speaker

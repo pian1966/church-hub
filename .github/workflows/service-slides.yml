@@ -1,0 +1,45 @@
+# Church & Trellis – the slides robot (robot/service-slides.js; for the church: docs/SERVICE-SLIDES.md).
+# Puts the words of each regular service's next plan into the church's own Google Slides file for that service. Asked for every 2 hours; GitHub
+# really starts it only 3 to 5 times a day. Run workflow starts it at once, and its box makes every file again, also when no plan changed.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   ROBOT_EMAIL, ROBOT_PASSWORD – the robot's own Church & Trellis sign-in (the same as the reminder robots')
+#   SERVICE_SLIDES_KEY          – the .json key of the Google service account that the Slides files are shared with (and nothing else)
+# Until they are set, the job says so and stops. This repository is public: the log shows counts only.
+name: Service slides
+
+on:
+  schedule:
+    - cron: '47 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: 'Make every file again, also when no plan changed (after correcting a song’s words)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: service-slides
+  cancel-in-progress: false     # two runs never write in the same file at once
+
+permissions:
+  contents: read
+
+jobs:
+  slides:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Put the coming services into their Slides files
+        env:
+          ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
+          ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
+          SERVICE_SLIDES_KEY: ${{ secrets.SERVICE_SLIDES_KEY }}
+          REBUILD: ${{ inputs.rebuild }}
+        run: node robot/service-slides.js

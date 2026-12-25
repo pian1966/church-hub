@@ -222,6 +222,21 @@ module.exports = async function (ctx) {
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   check(/Megan Smith/.test(await s.page.textContent('.od-planners')), 'Set up names them');
 
+  // The slides: a link for each regular service, and Open the slides on the plan that is in the file now
+  const deck = n => 'https://docs.google.com/presentation/d/MadeUpFile' + n + '_abcdefghijklmnop/edit', own17 = '.od-slidesset [data-slot="17:00"]', own10 = '.od-slidesset [data-slot="10:00"]';
+  const links = async () => (await s.docsNow())['settings/church'].slides;
+  await s.page.fill(own17, 'https://docs.google.com/document/d/MadeUpFile1_abcdefghijklmnop/edit'); await act(s, 'slidessave');
+  check(/not a link to a Google Slides file/.test(await s.page.textContent('#od-slides-err')) && !(await links()), 'Slides: a link to something else is refused');
+  await s.page.fill(own17, deck(1) + '?usp=sharing'); await s.page.fill(own10, deck(1)); await act(s, 'slidessave');
+  check(/Two services have the same file/.test(await s.page.textContent('#od-slides-err')) && !(await links()), '…and one file for two services');
+  await s.page.fill(own10, ''); await act(s, 'slidessave'); await s.settle();
+  check(JSON.stringify(await links()) === JSON.stringify({ '17:00': deck(1) }) && await s.page.inputValue(own17) === deck(1), 'the link is kept, tidied');
+  await s.go('order/' + ID); await s.page.waitForSelector('.od-slides');
+  check(await s.page.getAttribute('.od-slides a', 'href') === deck(1) && await s.page.getAttribute('.od-slides a', 'rel') === 'noopener', 'Open the slides on the plan that was sent');
+  await s.go('order/sv2'); await s.page.waitForSelector('.od-item');
+  check(!(await s.page.$('.od-slides')), '…not on a service without a file');
+  await s.go('order/setup'); await s.page.waitForSelector('.od-set');
+
   await s.page.setViewportSize({ width: 390, height: 844 });
   const fits = async what => {
     const w = await s.page.evaluate(() => {
@@ -241,6 +256,12 @@ module.exports = async function (ctx) {
     await act(s, 'planners'); await s.page.waitForSelector('#od-planner-list'); await fits(lang + ' planners window'); await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
     await s.go('home'); await s.page.waitForSelector('.od-home'); await fits(lang + ' Home');
   }
+  for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {   // with letters a little wider, as on GitHub's computers
+    await s.page.evaluate(async v => { await I18n.set(v); document.body.style.letterSpacing = '0.03em'; }, lang);
+    await s.go('home'); await s.go('order/' + ID); await s.page.waitForSelector('.od-slides'); await fits(lang + ' the link to the slides');
+    await s.go('order/setup'); await s.page.waitForSelector('.od-slidesset'); await s.page.locator('.od-slidesset .btn').scrollIntoViewIfNeeded(); await fits(lang + ' the slides under Set up');
+  }
+  await s.page.evaluate(() => { document.body.style.letterSpacing = ''; });
   await s.page.evaluate(() => I18n.set('en'));
   const chosen = await carry(s);
   await finish(s);

@@ -2,7 +2,7 @@
  * may set service dates (rosters.dates), who also send it to the people serving, and the service planners the church chose (order.plan), who
  * never send it. The people serving see their own part, the congregation sees This Sunday on Home.
  * Off until an Administrator switches it on (Settings → Apps; js/access.js PARTS 'order').
- * Routes: #/order (the coming services), #/order/<service> (one service), #/order/setup (the Bible translation, the service planners).
+ * Routes: #/order (the coming services), #/order/<service> (one service), #/order/setup (the Bible translation, the service planners, the slides).
  * The rules: js/order.js (pure); the look and the two printed sheets: css/order.css.
  * The order is kept on the service's own record. Save writes only the plan's own boxes (Store.planSave), one write for a whole editing session;
  * sending it and "our usual plan" go through Store.put('services', …).
@@ -104,6 +104,21 @@
     return btn + '<span class="tag od-sent od-done">✓ ' + (turns.length > 1 && who ? esc(T('Practised: {names}', { names: who })) : T('Practised')) + '</span> ';
   }
 
+  /* ---------- the service's Google Slides file (settings.slides: { regular service: link }), made by robot/service-slides.js ---------- */
+  /** The file's id in a Google Slides link; '' for anything else (robot/service-slides.js fileId is the same). */
+  function slidesFile(link) { var m = /^https:\/\/docs\.google\.com\/presentation\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{20,100})(?:[/?#]|$)/.exec(String(link || '').trim()); return m ? m[1] : ''; }
+  function slidesUrl(id) { return 'https://docs.google.com/presentation/d/' + id + '/edit'; }
+  /** The link on a plan that was sent, for the planners and the people serving – only on the service whose slides are in that file now: the
+   *  next one sent of its regular service, within a week (robot/service-slides.js nextFor). */
+  function slidesLink(s) {
+    var slot = V.slotOf(s), id = slidesFile((settings().slides || {})[slot]), today = H.today(), last = R.addDays(today, 7);
+    if (!id || !full(s) || !V.slots(settings()).some(function (x) { return x.id === slot; })) return '';
+    var next = services().filter(function (x) { return x.date >= today && x.date <= last && !x.special && V.slotOf(x) === slot && !R.isCancelled(x) && O.state(x) === 'ready'; }).sort(V.byWhen)[0];
+    if (!next || next.id !== s.id) return '';
+    return '<p class="od-slides"><a class="od-ref" href="' + esc(slidesUrl(id)) + '" target="_blank" rel="noopener">' + T('Open the slides') + '</a> <span class="muted small">' +
+      T('A Google Slides file. After a change to the plan it can take some hours before the slides are made again.') + '</span></p>';
+  }
+
   /* ---------- the pages' heads ---------- */
   function songsAllowed() { var x = window.SongsUI; return !!x && (x.allowed ? !!x.allowed() : planner()); }
   function tabs(on) {
@@ -203,6 +218,7 @@
       (off ? '<p class="note bad">' + T('Cancelled') + (s.cancelReason ? ': ' + esc(s.cancelReason) : '') + '</p>' : '') +
       (d && d.failed ? '<p class="note bad od-failed" role="alert">' + T('This plan was not saved.') + ' ' + T('Your changes are still here: try again.') + '</p>' : '') +
       (status ? '<p class="od-status">' + chip(s) + ' <span>' + esc(status) + '</span></p>' : '') +
+      slidesLink(s) +
       (all && st === 'ready' ? logHtml(s) : '') +
       '<section class="panel od-list">' + (items.length ? '<ol class="od-items">' + items.map(function (x, i) { return row(x, s, items, at[x.id] || '', !!mine[x.id], can, i); }).join('') + '</ol>' :
         '<p class="empty">' + T('Nothing in this plan yet.') + '</p>') +
@@ -402,7 +418,17 @@
       '<h2>' + T('A different one for a service') + '</h2>' + V.slots(st).map(function (slot) {
         var own = at[slot.id] || null;
         return '<details class="od-slot"><summary>' + esc(V.slotLabel(slot.id, st) + ' · ' + (own ? own.name || own.code : T('Same as the church'))) + '</summary>' + bibleChoice(slot.id, own, true) + '</details>';
-      }).join('') + '<p class="note bad" id="od-err" hidden></p><button class="btn primary" data-act="order:setsave">' + T('Save') + '</button></section>' + plannersPanel() + (window.SongsUI ? window.SongsUI.setup() : '');
+      }).join('') + '<p class="note bad" id="od-err" hidden></p><button class="btn primary" data-act="order:setsave">' + T('Save') + '</button></section>' + plannersPanel() + (window.SongsUI ? window.SongsUI.setup() : '') + slidesPanel();
+  }
+
+  /* ---------- Set up: the slides ---------- */
+  function slidesPanel() {
+    var st = settings(), links = st.slides || {};
+    return '<section class="panel od-slidesset"><h2>' + T('Slides') + '</h2><p class="hint">' + T('For each regular service, the church’s own Google Slides file. A robot puts the words of the next plan that was sent into it. Everything in the file is replaced each time, so give each service a new, empty presentation.') + '</p>' +
+      '<p><a href="https://github.com/' + esc(ChurchHubVersion.repo) + '/blob/main/docs/SERVICE-SLIDES.md" target="_blank" rel="noopener">' + T('How to set up the slides') + '</a></p>' +
+      V.slots(st).map(function (slot) {
+        return '<label class="field">' + esc(V.slotLabel(slot.id, st)) + '<input data-slot="' + esc(slot.id) + '" type="url" inputmode="url" maxlength="500" placeholder="https://docs.google.com/presentation/d/…" value="' + esc(links[slot.id] || '') + '"></label>';
+      }).join('') + '<p class="note bad" id="od-slides-err" role="alert" hidden></p><button class="btn" data-act="order:slidessave">' + T('Save the links') + '</button></section>';
   }
 
   /* ---------- Set up: the service planners (as the keepers of the Community board: js/community-ui.js) ---------- */
@@ -441,6 +467,9 @@
     var x = { code: f('code'), name: f('name'), link: f('link') };
     return x.code && x.name && /^https:\/\/[^\s/]+\.[^\s]+$/i.test(x.link) && x.link.indexOf('{passage}') >= 0 ? x : false;
   }
+  if (typeof document !== 'undefined') document.addEventListener('input', function (ev) {
+    var box = ev.target.closest && ev.target.closest('.od-slidesset'); if (box) box.setAttribute('data-keep', '1');
+  });
   if (typeof document !== 'undefined') document.addEventListener('change', function (ev) {
     var el = ev.target.closest && ev.target.closest('.od-tr'); if (!el) return;
     el.closest('.od-set').setAttribute('data-keep', '1');   // half-filled: a change from elsewhere doesn't redraw over it
@@ -579,6 +608,22 @@
         var box = document.querySelector('.od-set'); if (box) box.removeAttribute('data-keep');
         if (document.activeElement) document.activeElement.blur();
         H.render(); if (JSON.stringify(settings().bible) === JSON.stringify(bible)) H.toast(T('Saved'));
+      },
+      slidessave: function () {
+        if (S.preview() || !H.can('settings.manage')) return;
+        var box = document.querySelector('.od-slidesset'), err = document.getElementById('od-slides-err'), out = copy(settings().slides), used = {}, bad = '';
+        [].forEach.call(box.querySelectorAll('[data-slot]'), function (el) {
+          var v = el.value.trim(), id = slidesFile(v);
+          if (!v) { delete out[el.dataset.slot]; return; }
+          if (!id) bad = bad || T('This is not a link to a Google Slides file. Open the file in Google Slides and copy the whole address.');
+          else if (used[id]) bad = bad || T('Two services have the same file. Each needs a file of its own.');
+          used[id] = 1; out[el.dataset.slot] = slidesUrl(id);
+        });
+        err.textContent = bad; err.hidden = !bad; if (bad) return;
+        S.setSettings({ slides: out }, 'Changed the links to the slides').then(function () {
+          box.removeAttribute('data-keep'); if (document.activeElement) document.activeElement.blur();
+          H.toast(T('Saved')); if (location.hash === '#/order/setup') H.render();
+        }, function () {});   // refused: the person has been told, and what they typed stays
       },
       unlink: function (el) { if (editing) editing.song = ''; var p = el.closest('.sg-linked'); if (p) p.remove(); },
       setprint: function (el) { setList(el, 'print'); },

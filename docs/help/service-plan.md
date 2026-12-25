@@ -85,3 +85,24 @@ Open **Service plan**, tap **Set up**, and choose the translation under **Bible 
 the passage; it never shows Bible text. For Afrikaans, isiZulu, isiXhosa or Sesotho choose **Other** and fill in a short name,
 the full name and a web link from a Bible website, starting with https and with {passage} where the reference goes. **A different one for a service**
 gives one regular service its own translation. Then tap **Save**.
+
+## Where are the slides for the service?
+For: Everyone
+Also asked: PowerPoint. Words on the screen. Projector. Google Slides. Lyrics for the screen.
+
+If your church set it up, a robot puts each plan that was sent into a Google Slides file: the songs with their words, the readings and the
+other items. Open the service in **Service plan** and tap **Open the slides**. You see the link if you plan services or serve at that service, on
+the next service only, from a week before. Google may ask you to sign in with an address the church shared the file with.
+
+After a change to the plan it can take some hours before the slides are made again, and that replaces everything in the file. To keep a Sunday's slides, make a copy
+of the file in Google Slides.
+
+## How do I set up the slides?
+For: Administrators
+Also asked: Connect Google Slides. Song words are missing on the slides. The slides did not change. Link to the presentation.
+
+Open **Service plan**, tap **Set up**, and paste the address of a Google Slides file beside each regular service under **Slides**. Then tap
+**Save the links**. Each service needs a new, empty file of its own. The robot needs a key first: **How to set up the slides** opens the steps.
+
+Without a **CCLI licence number** only songs in the public domain get their words; the others show their title. If you corrected a
+song's words, the slides follow when the plan changes, or when someone starts the robot by hand; the steps say how.

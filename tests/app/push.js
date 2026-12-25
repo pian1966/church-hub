@@ -19,7 +19,8 @@ module.exports = async function (ctx) {
   };
   const run = (s, fn, arg) => s.page.evaluate(fn, arg), why = p => p.then(() => 'yes', e => String(e.message));
   // A device is only ever saved after the phone said yes: without that, js/push-device.js takes it off again when the app is opened
-  const save = async (s, d) => { await s.page.context().grantPermissions(['notifications']); return run(s, x => Store.pushSave(x).then(() => 'yes', e => e.message), d); };
+  // (said here by the test: the browser on GitHub answers "denied" whatever it is told)
+  const save = (s, d) => run(s, x => { window.Notification = { permission: 'granted' }; return Store.pushSave(x).then(() => 'yes', e => e.message); }, d);
   const audits = d => Object.keys(d).filter(k => k.startsWith('audit/') && /^pushTo\//.test(d[k].target)).map(k => d[k]);
   const writesOf = (s, re) => run(s, r => window.__fake.writes.filter(w => w.some(x => new RegExp(r).test(x))).map(w => w.join('|')), re);
 

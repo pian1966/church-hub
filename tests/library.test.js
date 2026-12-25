@@ -275,6 +275,7 @@ console.log('Reviews, scores and times borrowed:');
   const all = rs.concat([{ bookId: 'b2', stars: 4, hidden: false }, { bookId: 'b3', stars: 1, hidden: false }]);
   ok(JSON.stringify(L.scoreFixes({ b: { b1: { s: 9, c: 2 }, b2: { s: 4, c: 1 }, b9: { s: 3, c: 1 }, b8: { s: 0, c: 0 } } }, all)) === '{"b1":{"s":7,"c":2},"b9":{"s":0,"c":0},"b3":{"s":1,"c":1}}', 'the recount: every item whose score differs, in the record or only in the reviews');
   ok(JSON.stringify(L.scoreFixes({ b: { b1: { s: 7, c: 2 }, b2: { s: 4, c: 1 }, b3: { s: 1, c: 1 } } }, all)) === '{}' && JSON.stringify(L.scoreFixes(null, null)) === '{}', '…and nothing when all is well');
+  ok(JSON.stringify(L.scoreFixes({ b: { constructor: { s: 3, c: 1 }, toString: { s: 0, c: 0 }, b1: { s: 9, c: 2 } } }, all)) === '{"constructor":{"s":0,"c":0},"b1":{"s":7,"c":2},"b2":{"s":4,"c":1},"b3":{"s":1,"c":1}}', '…also when an item is called by a word the language itself uses');
   const T0 = 1796000000000;
   ok(L.scoreStill(T0, T0, T0 + 120000) && !L.scoreStill(T0, T0, T0 + 119999) && !L.scoreStill(T0, T0 + 1, T0 + 999999) && !L.scoreStill(NaN, T0, T0 + 999999) && !L.scoreStill(T0, undefined, T0 + 999999), 'a score is put right only when its record is as it was and has been left alone for 2 minutes');
   ok(L.borrowed({ n: { b1: 4 } }, 'b1') === 4 && L.borrowed({ n: {} }, 'b1') === 0 && L.borrowed(null, 'b1') === 0, 'times borrowed, 0 when never');

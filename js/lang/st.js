@@ -2032,6 +2032,21 @@ I18n.add('st', {
     "Sent by {church}.": "E rometswe ke {church}.",   // needs a fluent speaker
     "To stop these emails, open this link and tap the button:": "Ho emisa diimeile tsena, bula lehokela lena mme o tobetse konopo:",   // needs a fluent speaker
     "Stop these emails": "Emisa diimeile tsena",   // needs a fluent speaker
+    "Stop emails from your church?": "Emisa diimeile tse tswang kerekeng ya hao?",   // needs a fluent speaker
+    "You will get no more emails that your church sends to groups. The weekly notices have their own link.": "O ke ke wa hlola o fumana diimeile tseo kereke ya hao e di romellang dihlopha. Ditsebiso tsa beke di na le lehokela la tsona.",   // needs a fluent speaker
+    "Stop the weekly notices by email?": "Emisa ditsebiso tsa beke ka imeile?",   // needs a fluent speaker
+    "You will get no more weekly notices by email. Other emails from your church have their own link.": "O ke ke wa hlola o fumana ditsebiso tsa beke ka imeile. Diimeile tse ding tse tswang kerekeng ya hao di na le lehokela la tsona.",   // needs a fluent speaker
+    "This stops them for everyone who uses this email address.": "Sena se di emisetsa bohle ba sebedisang aterese ena ya imeile.",   // needs a fluent speaker
+    "Stopping…": "E a emisa…",   // needs a fluent speaker
+    "Done. You will get no more of these emails.": "Ho phethilwe. O ke ke wa hlola o fumana diimeile tsena.",   // needs a fluent speaker
+    "If one was already on its way, it may still arrive in the next two days.": "Haeba e nngwe e ne e se e le tseleng, e ntse e ka fihla matsatsing a mabedi a tlang.",   // needs a fluent speaker
+    "Changed your mind? Sign in to Church & Trellis, open Me and tap Change my choices, or tell the church office.": "O fetotse maikutlo? Kena ho Church & Trellis, bula Nna mme o tobetse Fetola dikgetho tsa ka, kapa o bolelle ofisi ya kereke.",   // needs a fluent speaker
+    "This link has already been used, or it is too old.": "Lehokela lena le se le sebedisitswe, kapa le tsofetse haholo.",   // needs a fluent speaker
+    "If emails still come, use the link in the newest one, or tell the church office.": "Haeba diimeile di ntse di fihla, sebedisa lehokela le ho e ntjha ka ho fetisisa, kapa o bolelle ofisi ya kereke.",   // needs a fluent speaker
+    "This link is not complete.": "Lehokela lena ha le a fella.",   // needs a fluent speaker
+    "Open it again from the email.": "Le bule hape ho tswa imeileng.",   // needs a fluent speaker
+    "There is no internet connection, or it is too weak. Check it and tap the button again.": "Ha ho na kgokahano ya inthanete, kapa e fokola haholo. E hlahlobe mme o tobetse konopo hape.",   // needs a fluent speaker
+    "This page could not reach the church this link belongs to, so the emails have not been stopped. Try again later, or tell the church office.": "Leqephe lena ha le a kgona ho fihlella kereke eo lehokela lena e leng la yona, kahoo diimeile ha di so emiswe. Leka hape hamorao, kapa o bolelle ofisi ya kereke.",   // needs a fluent speaker
     "It stops them for everyone who uses this email address.": "E di emisetsa bohle ba sebedisang aterese ena ya imeile.",   // needs a fluent speaker
     "If you use Church & Trellis, you can also open Me and tap Change my choices.": "Haeba o sebedisa Church & Trellis, o ka boela wa bula Nna mme wa tobetsa Fetola dikgetho tsa ka.",   // needs a fluent speaker
     "If an email was already on its way, one more may still reach you in the next two days.": "Haeba imeile e ne e se e le tseleng, e nngwe e ntse e ka o fihlela matsatsing a mabedi a tlang.",   // needs a fluent speaker
@@ -7406,6 +7421,8 @@ I18n.add('st', {
     "Starts from the built-in plan.": "Ho qalwa ho moralo o kentsweng kahare.",   // needs a fluent speaker
     "Nothing is saved yet.": "Ha ho eso bolokwe letho.",   // needs a fluent speaker
     "You have changes that are not saved.": "O na le diphetoho tse sa bolokwang.",   // needs a fluent speaker
+    "This plan was not saved.": "Moralo ona ha o a bolokwa.",   // needs a fluent speaker
+    "Your changes are still here: try again.": "Diphetoho tsa hao di ntse di le mona: leka hape.",   // needs a fluent speaker
     "Sent to the people serving on {date}.": "O rometswe ho ba sebeletsang ka {date}.",   // needs a fluent speaker
     "A draft: only the planners see it.": "Taolo: ke bareri feela ba e bonang.",   // needs a fluent speaker
     "Nothing in this plan yet.": "Ha ho letho moralong ona hajwale.",   // needs a fluent speaker

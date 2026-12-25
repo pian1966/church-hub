@@ -1220,7 +1220,7 @@ Email from the church to a group of its people. (The records, rules and pages ar
 - **Logged.** A change to the church's reminder or SMS settings, and every change to someone's choices (email on or off, SMS agreed or withdrawn, and how), in
   the audit log – never an address or number.
 
-## Phone notifications (push) (step push-data-opus, 25 Dec 2026: the data and the rules; nothing is offered or sent until the later steps; `js/push.js`, `firestore.rules` pushTo and pushQueue)
+## Phone notifications (push) (steps push-data-opus and push-robot, 25 Dec 2026: the data, the rules and the robot; nothing is offered to anyone until the screens come, and nothing is sent until a church switches it on and gives the robot its key; `js/push.js`, `firestore.rules` pushTo and pushQueue, `robot/push-send.js`, `robot/push-queue.js`)
 - **Purpose.** To tell a person, on a phone or computer they chose, that a message or reminder is waiting, so they need not open the app to find out. Nothing else.
 - **Lawful basis.** The person's **consent**, given on each device: they switch it on and the device itself asks. Withdrawn at any time on their Me page, in the
   device's settings, or by signing out.
@@ -1235,15 +1235,17 @@ Email from the church to a group of its people. (The records, rules and pages ar
 - **What a notification says.** One of three fixed sentences already on the device, with the church's name: a message is waiting, a reminder about serving is waiting, or
   something is waiting (always this one for pastoral care). Never a name, initials, date, position, care level, place or reason.
 - **Who delivers it.** The device's own notification service: Google (Android, Chrome), Apple (iPhone, Safari), Mozilla (Firefox) or Microsoft (Windows), on servers outside South
-  Africa (s72). They receive a sealed signal of a few bytes for that device. They receive no name, address, number or words, and cannot read the signal. The robot runs on
-  GitHub's computers.
+  Africa (s72). They receive a sealed signal of a few bytes for that device. They receive no name, address, number or words, and cannot read the signal: every signal has the same
+  length and the same headers, whatever it is about. What they can see is that a device was sent something, when, and the public half of the church's key. The robot runs on
+  GitHub's computers, opens the devices only of the people a reminder is due for or a message has just gone to, and its public log holds counts only.
 - **When the church office is told.** If someone with a scheduled position still to come switches the serving notifications off, or their last device goes (they take it off, or
   sign out on it), the office gets one note in Messages, as for email and SMS: that they stopped, and whether email still reaches them. Never a reason, and never anything
   about the other two switches. A phone that is lost or no longer accepts notifications is taken off without a note.
 - **How long.** A device: until the person switches it off or signs out on it, the computer is marked as shared or public, the device stops accepting (the robot then
   removes it), or after 12 months without the device confirming. The switches stay with the record. All of it is deleted when they ask for their information to be deleted, when
   they are deleted for good from the Bin, and when they are marked as having left or their death is recorded by an Administrator or a Pastor with the tick for people. (Marked by a Pastor without that tick, the rules
-  refuse the deletion: the devices then stop when that person's access ends and their app closes, or after 12 months.) A queue note: until the robot has read it.
+  refuse the deletion: the devices then stop when that person's access ends and their app closes, or after 12 months.) A queue note: until the robot has sent
+  the notifications, or a day at most once the robot runs (then it is deleted without sending).
 - **Never** on a shared or public computer, in the demo, or while an Administrator views the app as someone else.
 - **Logged.** Switching on or off, and that someone changed which notifications they get – **not which one** (see "Who sees it") – in the audit log. Never a device address.
 - **For the privacy notice, once the church switches it on:** "If you switch on notifications on a phone or computer, Church & Trellis keeps that device's notification address so

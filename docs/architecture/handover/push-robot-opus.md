@@ -1,6 +1,6 @@
 # Phone notifications: what the robot may read and write, and the order (from step push-data-opus)
 
-For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders.js`). Nothing in `robot/` has been changed yet: with notifications on, the reminder robot does exactly what it did.
+For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders.js`). **Built 25 Dec 2026 (step push-robot): the last section says how.**
 
 **What the rules allow the robot**
 - `pushTo`: get one, or a list of **at most 30 with `limit` in the question** (`__name__ IN` up to 30 ids and `limit: 30`; without the limit it is refused – `byIds` in `robot/remind-kit.js` sends none today). Open only people about to be nudged.
@@ -42,3 +42,19 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
 - **Nothing deletes a queue note but the robot.** A church that switches notifications on while the robot is not running (no `PUSH_KEY` secret yet, or the robot stopped) collects one note for every message. The
   robot's first run must not nudge for old ones: delete a note more than a day past `max(at, due)` without sending, and give Church health a count of what is waiting.
 - **No queue note, no nudge:** where the note was refused (a church whose rules are older than its app) the message went alone and is never nudged. That is the intended order: the message first.
+
+**As built (step push-robot, 25 Dec 2026)**
+- `robot/push-send.js` seals and sends (RFC 8291, 8292, 8030; no package), checks `PUSH_KEY` against `settings.push.key`, signals one address once a run, and takes entries off. No `Topic` header: the service could read the kind in it.
+- `robot/push-queue.js` (workflow `push.yml`, every 10 minutes): one read when there is nothing. Before its first nudge it proves that the database takes a write, as a note that can't be deleted would be nudged again at
+  every run. A note stays only when nobody got it and a service was busy; one more than a day old is deleted unsent.
+- `robot/roster-reminders.js`: `fullDue` and `nearDay` are asked **without** `wait`, so the full readings stay the few they were. What `wait` was for is done by two small looks: `dayAt` (the day before: services up to tomorrow)
+  and `waits` (times at which an email may follow, with the start of the service: only the unanswered turns of those). `tests/roster-reminders.test.js` compares this with a run that reads everything every hour: the same sends in the
+  same hours. The one known difference: someone whose days away ended the evening before gets no day-before nudge for a service that day. `NUDGE_LATE` there is `LATE` in `js/remind.js`: change them together.
+- Decided: a device is counted with `Push.ok`; notes a day old are never nudged for; `robotStatus/reminders.pushLeft` counts notes nobody collected (for Church health), `robotStatus/push` holds `lastRun`, `state`, `waiting`, `nudged`, `nudgeFailed`, `devicesOff`,
+  `tooOld`. `robotStatus/reminders.push` is `on`, `off`, `missing`, `unreadable`, `other` (a key that isn't the church's) or `refused` (rules not published).
+- Runs started by the Google timer (`tools/robot-timer.gs`) set the workflow's box `by` to `timer`: `Kit.byHand()` is false for them.
+- **Still open before anything is sent to people:** (1) someone who has left or died, marked by a Pastor without the "people" tick, keeps their devices: step push-leavers (the owner's yes, 25 Dec); nothing the robots may read says it. (2) a queue note can be
+  written again by the message's sender (the rule above). (3) **messages to the church office** bring no nudge: `Push.queueNote` gives null when `to` is empty. The rules already accept a note with an empty `to` beside an office message, and only such a message has
+  one; what is missing is `queueNote` returning `{ to: [], due }` for `kind: 'office'`, and a list the robot may read of who reads office messages (the rules' `manager()`: Administrators and Pastors). `settings.ministers` has the Pastors, but the
+  Administrators' ids are kept only while Petty cash is on (`settings.pettyApprovers.admins`), so `syncRosterTeam` in `js/store.js` should keep one more list. Not `rosterTeam` or `rosterOffice`: Roster coordinators are in them and can't read office messages.
+- Someone asked to take a place by the app itself (the first of a chain) gets the message's own nudge and, at the reminder robot's next run, the ask's (`pask`): two for one request, within the hour.

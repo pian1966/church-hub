@@ -419,7 +419,7 @@
   function volunteerOffGo(p, positionId) {
     if (!canVolunteer()) return;
     var po = S.get('positions', positionId) || {};
-    servingPos(p.id).filter(function (k) { return k.positionId === positionId; }).forEach(function (k) { S.remove('skills', k.id); });
+    if (!S.takeOff(p.id, positionId)) return volunteerDialog(S.get('people', p.id));   // refused (said already), or off it meanwhile
     S.audit('Removed from a team: ' + H.name(p) + ' – ' + po.name, 'people/' + p.id);
     H.render(); H.toast(T('Saved')); volunteerDialog(S.get('people', p.id));
   }

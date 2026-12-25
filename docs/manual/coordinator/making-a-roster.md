@@ -10,7 +10,7 @@ Tap **See all steps** on the **Getting started with rosters** card on **Home**. 
 
 ## The seven steps
 
-1. **Services**: add the services that are coming.
+1. **Services**: add the services that are coming, to the end of the roster you are making.
 2. **Departments and positions**: the jobs on the roster.
 3. **People**: put people in the positions.
 4. **Who rosters** (optional): the office, or a department's leaders.

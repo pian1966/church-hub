@@ -1394,7 +1394,7 @@ module.exports = async function (ctx) {
   await s.page.click('.ro-sum [data-act="rosters:showmonth"]'); await s.settle();
   check(!!(await s.page.$('.matrix thead th[data-s="svJan"]')) && !(await s.page.$('.ro-below')) && /January 2031/.test(await s.page.textContent('.ro-sum h2')), 'Show January moves the grid to that roster');
   let have = await lines(s);
-  check(have === 'empty away depts', 'a new draft: empty places, people who haven’t given days away, departments – and nothing else (' + have + ')');
+  check(have === 'nodates empty away depts', 'a new draft: weeks with no service yet, empty places, people who haven’t given days away, departments – and nothing else (' + have + ')');
   check(/\d+ positions? (has|have) nobody yet/.test(await lineText(s, 'empty')) && /\d+ (person hasn’t|people haven’t) given days away/.test(await lineText(s, 'away')) && /1 department still in draft/.test(await lineText(s, 'depts')), '…each with its count');
   check(!(await s.page.$('.page-head [data-act="rosters:awayask"]')), '…and Ask who’s away has moved from ☰ to its line');
   await s.page.click('.ro-sum [data-line="empty"] .ro-go'); let at = await found(s);
@@ -1441,7 +1441,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', stopped()); await goJan(s);
   await s.page.waitForFunction(() => /draft place cleared/.test((document.querySelector('.ro-sum [data-line="stale"]') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
   const lineSays = (await line(s, 'stale')) ? await lineText(s, 'stale') : '';
-  check(/Sam Peters stopped serving/.test(lineSays) && /1 draft place cleared/.test(lineSays) && /1 published place stays/.test(lineSays) && !(await s.docsNow())['assignments/dGone'], 'a stopped volunteer: the draft place is cleared and the line says so, with the published one that stays (' + lineSays + ')');
+  check(/Sam Peters no longer serves as/.test(lineSays) && /1 draft place cleared/.test(lineSays) && /1 published place stays/.test(lineSays) && !(await s.docsNow())['assignments/dGone'], 'a stopped volunteer: the draft place is cleared and the line says so, with the published one that stays (' + lineSays + ')');
   await s.page.click('.ro-sum [data-line="stale"] .ro-go'); at = await found(s);
   check(!!at && at.id === 'dStay', '…and it goes to the published place');
   // A change arriving while the place is marked draws the grid afresh: the person must not lose the place they asked for
@@ -1510,7 +1510,7 @@ module.exports = async function (ctx) {
   // A draft place of theirs that no longer matches, and a month that is out
   const left = () => { const d = drafts(x => { x['assignments/dLeft'] = { serviceId: 'svJan', positionId: 'sound', personId: 'p20', status: 'pending', state: 'draft', teamId: 'tech', periodId: '2031-01' }; }); Object.keys(d).filter(k => k.startsWith('skills/') && d[k].personId === 'p20').forEach(k => delete d[k]); d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }], ids: ['p20'], skills: [], away: [], groups: [] }; return d; };
   s = await session('tim.jacobs@example.com', left()); await s.go('rosters/team'); await s.page.waitForSelector('.ro-month [data-line="stale"]');
-  check(/Kavi G\. stopped serving/.test(await s.page.textContent('.ro-month [data-line="stale"]')) && !!(await s.page.$('.lsvc .chip.stale[data-id="dLeft"]')), 'a leader sees their own draft place that no longer matches, flagged and listed');
+  check(/Kavi G\. no longer serves as/.test(await s.page.textContent('.ro-month [data-line="stale"]')) && !!(await s.page.$('.lsvc .chip.stale[data-id="dLeft"]')), 'a leader sees their own draft place that no longer matches, flagged and listed');
   await s.settle();
   // noted as it happens: the page may be drawn again a moment later (slower machines), which drops the focus
   await s.page.evaluate(() => document.addEventListener('focusin', e => { window.__went = window.__went || e.target.dataset.id; }));
@@ -2089,9 +2089,17 @@ module.exports = async function (ctx) {
     await s.page.click(step('fill') + '.btn.primary'); await s.settle();
     check(await until(s, () => location.hash === '#/rosters' && !!document.querySelector('.matrix')) && (await s.docsNow())['rosterPeriods/2031-01'].state === 'draft', '…and opens the Roster tab on it');
     check(!!(await s.page.$('.mk-link a[href="#/rosters/make"]')), 'until the first roster is published the Roster tab links to Make a roster');
+    check(/No services yet after/.test(await s.page.textContent('.ro-sum [data-line="nodates"]')), 'the open January has one Sunday only: the summary says so');
     await s.page.click('.mk-link a'); await s.page.waitForSelector('.mk-list'); await unfold(s, 'fill');
     check(await s.page.getAttribute(step('fill') + 'a.btn.primary', 'href') === '#/rosters/open/2031-01', 'with a draft open, Open the roster goes to it');
+    await s.page.evaluate(() => Store.list('rosterPeriods').filter(p => p.state !== 'published').forEach(p => {
+      for (let i = 1; i <= 31; i++) {   // every Sunday of every open month (the one started here, and any that opened by itself today)
+        const d = new Date(p.id + '-01T00:00:00Z'); d.setUTCDate(i); const iso = d.toISOString().slice(0, 10);
+        if (iso.slice(0, 7) === p.id && d.getUTCDay() === 0 && !Store.list('services').some(x => x.date === iso)) Store.put('services', { id: 'sun' + iso, date: iso, time: '09:00', name: 'Family service' });
+      }
+    })); await s.settle();   // …so it gets its Sundays
     await s.page.evaluate(() => Store.put('assignments', { serviceId: 'mk1', positionId: 'door', personId: 'p14', status: 'pending', source: 'manual' })); await s.settle();
+    await s.go('rosters');   // away and back: Make a roster forgets which steps were opened while Services was next
     await open(s); await s.page.waitForSelector('.mk-step.gs-done[data-step="fill"]').catch(() => {});   // drawn again once the name is in
     check((await steps(s)).find(x => x.id === 'fill').state === 'done' && (await steps(s)).filter(x => x.open).map(x => x.id).join() === 'publish', 'a name in the draft: Fill is ticked, Check and publish is next');
     await clickIn(s, 'publish', '[data-act="rosters:monthready"]'); await s.settle(); await unfold(s, 'publish');

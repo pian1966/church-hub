@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-25",
+  "who": [
+    "admin",
+    "rosters",
+    "pastor"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Add services"
+  ],
+  "text": {
+    "en": "<b>Add services</b> can now add every date to the end of the roster you are making, and Rosters says when some are still missing.",
+    "af": "<b>Voeg dienste by</b> kan nou elke datum tot aan die einde van die rooster wat jy maak byvoeg, en Roosters sê wanneer daar nog kortkom.",
+    "zu": "<b>Engeza izinkonzo</b> manje ingengeza zonke izinsuku kuze kube sekupheleni kohlelo olwenzayo, futhi Izinhlelo zithi lapho ezinye zisashoda.",
+    "xh": "<b>Yongeza iinkonzo</b> ngoku inokongeza yonke imihla kude kube sekupheleni koludwe olwenzayo, kwaye uLudwe luthi xa eminye isasilele.",
+    "st": "<b>Kenya ditshebeletso</b> jwale e ka kenya matsatsi ohle ho fihlela qetellong ya lenane leo o le etsang, mme Manane a bolela ha a mang a sa haella."
+  }
+}

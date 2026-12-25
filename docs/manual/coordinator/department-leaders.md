@@ -2,6 +2,8 @@
 
 If the church has made you a **Department leader** and chosen that leaders make their own rosters, **Rosters** opens on your department's page. You can only change your own department.
 
+When you are chosen, you get one message in **Messages**: *You are now a leader of* your department, with a button to its page.
+
 ## Start early
 
 The page opens on the first month you can work on and shows its stage. The church office opens the next roster, or you can. Where it says **Not open yet**, tap **Start** the month **early for** your department. It becomes a draft, nobody sees it, and only the church office can publish.

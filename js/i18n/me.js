@@ -53,6 +53,7 @@ I18n.rows([
     ['Approved leave is added here automatically.', 'Goedgekeurde verlof word outomaties hier bygevoeg.', 'Ikhefu elivunyiwe lingezwa lapha ngokuzenzakalelayo.', 'Ikhefu elivunyiweyo longezwa apha ngokuzenzekelayo.'],
     ['Your schedule on the roster, where you serve, and where you’d like to help.', 'Jou rooster, waar jy dien en waar jy graag wil help.', 'Uhlelo lwakho, lapho ukhonza khona, nalapho ungathanda ukusiza khona.', 'Uludwe lwakho, apho ukhonza khona, nalapho ungathanda ukunceda khona.'],
     ['Coming up', 'Binnekort', 'Okuzayo', 'Okuzayo'],
+    ['Your calendar does not update by itself. Tap again after a new roster.', 'Jou kalender werk nie vanself by nie. Tik weer ná ’n nuwe rooster.', 'Ikhalenda yakho ayizibuyekezi ngokwayo. Thepha futhi ngemva kohlelo olusha.', 'Ikhalenda yakho ayizihlaziyi ngokwayo. Cofa kwakhona emva koludwe olutsha.'],   // needs a fluent speaker (zu, xh)
     ['Where I serve', 'Waar ek dien', 'Lapho ngikhonza khona', 'Apho ndikhonza khona'],
     ['Withdraw', 'Trek terug', 'Hoxisa', 'Rhoxisa'],
     ['Where would you like to help?', 'Waar wil jy graag help?', 'Ungathanda ukusiza kuphi?', 'Ungathanda ukunceda phi?'],

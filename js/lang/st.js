@@ -2717,6 +2717,7 @@ I18n.add('st', {
     "Approved leave is added here automatically.": "Phomolo e dumelletsweng e kenngwa mona ka bo yona.",
     "Your schedule on the roster, where you serve, and where you’d like to help.": "Lenane la hao, moo o sebeletsang teng le moo o ratang ho thusa teng.",
     "Coming up": "E tlang",
+    "Your calendar does not update by itself. Tap again after a new roster.": "Almanaka ya hao ha e intjhafatse ka boyona. Tobetsa hape ka mora roster e ntjha.",   // needs a fluent speaker
     "Where I serve": "Moo ke sebeletsang teng",
     "Withdraw": "Hula",
     "OK": "Ho lokile",

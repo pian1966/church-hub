@@ -384,6 +384,19 @@
       ]
     },
     {
+      "id": "me-calendar",
+      "height": 940,
+      "file": "me-calendar.png",
+      "who": "volunteer",
+      "route": "me/serve",
+      "ring": {
+        "text": "Add to my calendar"
+      },
+      "mustShow": [
+        "Add to my calendar"
+      ]
+    },
+    {
       "id": "me-serving-together",
       "file": "me-serving-together.png",
       "who": "volunteer",

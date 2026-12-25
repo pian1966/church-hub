@@ -19,6 +19,7 @@ import employedRead from './rules-employed-read.mjs';
 import servingRead from './rules-serving-read.mjs';
 import opensRead from './rules-opens-read.mjs';
 import togetherRead from './rules-together-read.mjs';
+import push from './rules-push.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
@@ -2359,7 +2360,7 @@ await life({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), ros
 
 // Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
 // Last, as they switch drafts on for the whole test church, which can't be undone.
-const rosteringX = { t, can, cannot, at: stampNow, del: () => firebase.firestore.FieldValue.delete(), keep: KEEP, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+const rosteringX = { t, can, cannot, at: stampNow, time: ms => firebase.firestore.Timestamp.fromMillis(ms), del: () => firebase.firestore.FieldValue.delete(), keep: KEEP, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) };
 await rostering(rosteringX);
@@ -2370,6 +2371,7 @@ await employedRead(Object.assign({ del: () => firebase.firestore.FieldValue.dele
 await servingRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // serving less at once: the Architect's own requests (the read of step B1b), with its own made-up people
 await opensRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // a month opened early, the roster opening itself: the Architect's own requests (the read of step B1c), with its own made-up people
 await togetherRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // Keep apart, a private request, leaving a serving group: the Architect's own requests (the read of step S2), with its own made-up people; it runs last
+await push(rosteringX);   // phone notifications (step push-data-opus): pushTo, pushQueue and the note to the church office, with its own made-up people
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 

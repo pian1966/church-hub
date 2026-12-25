@@ -758,7 +758,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
 
 ## A request to be deleted: what goes and what stays (`js/mod-privacy.js` `erase`; `tests/app/privacy.js`)
 - **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin for someone who served or took
-  leave. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
+  leave. In the Bin, the phone of a Pastor who isn't the Senior Pastor isn't given other people's leave and can't tell: **Delete forever** there always keeps the "Deleted person"
+  record, and the page says so (the owner, 25 Dec 2026). Nobody sees anything more by it. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
   as done, and reads that an Administrator deletes. The Bin: who may empty it. It can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
   device) and no earlier version of their own record is kept.
 - **Run again:** should a part of it stop, the other parts still run, the window afterwards names what was left, and **Run the deletion again** is offered there and on the
@@ -777,7 +778,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
 |---|---|---|
 | Name, contact details, birthday, address, photo, ID number, medical notes, office notes, pastoral notes | Deleted. Their record becomes "Deleted person"; of the staff details only the category and start date stay | Nothing else is needed for the church's figures |
 | Directory entry, names lists, app access (the access list, unused sign-in codes) | Deleted; an email address someone else also signs in with keeps working for them. A husband's or wife's own entry loses the name at once | |
-| Consents, guardians and who may collect them, days away, how they serve, offers and requests, **the record that they stopped serving or were taken off a position**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use | Deleted | |
+| Consents, guardians and who may collect them, days away, how they serve, offers and requests, **the record that they stopped serving or were taken off a position**, reasons for not coming, requests to join a Midweek Group, applications, changes asked for, translation suggestions, reminder choices, app use, **the phones and computers they switched notifications on for** (and those three switches) | Deleted | |
 | "Must not collect" on **someone else's child** that names them | **Stays, with the name** and the church's note, without their record number | It protects the child (the owner, 24 Dec 2026). Children's ministry removes it when it is no longer needed |
 | Earlier versions of their record (Version history) | Deleted, the one made by the deletion itself too | |
 | Care Groups, Midweek Groups (with the card they shared there), leadership groups ("Served before" and the Council's list of certificates still to give too), message groups, church groups, serving groups, teams, Keep apart groups, private requests, department leaders (also since when they led) | They are taken out, with their name; the group goes on | The group belongs to the others |
@@ -1218,6 +1219,36 @@ Email from the church to a group of its people. (The records, rules and pages ar
   for a deletion request. A new agreement after a withdrawal replaces the earlier agreement's date; the full history is in the audit log.
 - **Logged.** A change to the church's reminder or SMS settings, and every change to someone's choices (email on or off, SMS agreed or withdrawn, and how), in
   the audit log – never an address or number.
+
+## Phone notifications (push) (step push-data-opus, 25 Dec 2026: the data and the rules; nothing is offered or sent until the later steps; `js/push.js`, `firestore.rules` pushTo and pushQueue)
+- **Purpose.** To tell a person, on a phone or computer they chose, that a message or reminder is waiting, so they need not open the app to find out. Nothing else.
+- **Lawful basis.** The person's **consent**, given on each device: they switch it on and the device itself asks. Withdrawn at any time on their Me page, in the
+  device's settings, or by signing out.
+- **What is kept.** For each person (`pushTo/{person}`): up to five devices, each as the notification address the browser gave, two keys for sealing, the kind of
+  device and the month it was last confirmed; three switches (serving, messages, pastoral care), all on until switched off; and when their open app last had a
+  message arrive (a time, at most every five minutes, only for someone with a device), so no notification is sent for what they have in front of them. For a message just sent
+  (`pushQueue`): who it went to, as record numbers, and from when it may be seen, until the robot has sent the notifications. No words anywhere: a device's entry may hold only
+  address letters, and a queue note only what its message itself says of who and when. On a sign-in two people share, the device is kept for each of them. The device itself remembers its own address, so that it can be taken off at sign-out.
+- **Who sees it.** Only the person (and whoever shares their sign-in) and the reminder robot. **Not** Administrators, Pastors or leaders. An Administrator, or a Pastor with
+  the tick for people, may delete it without reading it. So nobody can see that someone switched the pastoral care notifications off, from which it could be guessed who receives
+  pastoral care. For the same reason an export made by the church office doesn't have it: the person sees their own on their Me page.
+- **What a notification says.** One of three fixed sentences already on the device, with the church's name: a message is waiting, a reminder about serving is waiting, or
+  something is waiting (always this one for pastoral care). Never a name, initials, date, position, care level, place or reason.
+- **Who delivers it.** The device's own notification service: Google (Android, Chrome), Apple (iPhone, Safari), Mozilla (Firefox) or Microsoft (Windows), on servers outside South
+  Africa (s72). They receive a sealed signal of a few bytes for that device. They receive no name, address, number or words, and cannot read the signal. The robot runs on
+  GitHub's computers.
+- **When the church office is told.** If someone with a scheduled position still to come switches the serving notifications off, or their last device goes (they take it off, or
+  sign out on it), the office gets one note in Messages, as for email and SMS: that they stopped, and whether email still reaches them. Never a reason, and never anything
+  about the other two switches. A phone that is lost or no longer accepts notifications is taken off without a note.
+- **How long.** A device: until the person switches it off or signs out on it, the computer is marked as shared or public, the device stops accepting (the robot then
+  removes it), or after 12 months without the device confirming. The switches stay with the record. All of it is deleted when they ask for their information to be deleted, when
+  they are deleted for good from the Bin, and when they are marked as having left or their death is recorded by an Administrator or a Pastor with the tick for people. (Marked by a Pastor without that tick, the rules
+  refuse the deletion: the devices then stop when that person's access ends and their app closes, or after 12 months.) A queue note: until the robot has read it.
+- **Never** on a shared or public computer, in the demo, or while an Administrator views the app as someone else.
+- **Logged.** Switching on or off, and that someone changed which notifications they get – **not which one** (see "Who sees it") – in the audit log. Never a device address.
+- **For the privacy notice, once the church switches it on:** "If you switch on notifications on a phone or computer, Church & Trellis keeps that device's notification address so
+  it can tell you that something is waiting. The notification never says what it is about. It is carried by your device's own notification service (such as Google or Apple), which
+  may be outside South Africa. You can switch it off at any time on your Me page."
 
 ## Pastoral care and visits (step 2: rules and data, 0.146.9, fixed 0.147.1; the Seriously ill list's small record 0.156.3; `js/visits.js`, `firestore.rules` "Pastoral care and visits", `docs/PASTORAL-VISITS-PLAN.md`)
 The screens come in later steps; this section says what the data layer keeps and who may read it. It must stay true to the code.

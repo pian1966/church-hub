@@ -1065,7 +1065,7 @@ module.exports = async function (ctx) {
     check(await page.$eval('p.sp-amen', e => { const c = getComputedStyle(e), ok = document.createElement('i'); ok.style.color = 'var(--ok)'; e.after(ok); const green = getComputedStyle(ok).color; ok.remove();
       return c.color === green && c.paddingTop === '0px' && c.paddingLeft === '0px' && c.borderTopWidth === '0px' && c.backgroundImage === 'none' && document.documentElement.scrollWidth <= 390; }),
       '“Amen – thank you for praying” is a small green line with no box around it');
-    await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForFunction(() => !document.querySelector('p.sp-amen'));   // away again, so that the next line opens the page afresh
+    await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForFunction(() => !document.querySelector('.sp-pray-grid'));   // away again, so that the next line opens the page afresh
     await page.evaluate(() => { Coffee.CIRCLE_LIVE = true; Coffee.THANKS_LIVE = true; location.hash = '#/support/pray'; }); await page.waitForSelector('.sp-answered');
     const two = await page.textContent('.sp-answered');
     check(await page.locator('.sp-answered .sp-answer').count() === 2 && /Hope Chapel gives thanks/.test(two) && /A church in East Asia gives thanks/.test(two), 'the demo, switched on: two made-up answers, one from a hidden church');

@@ -637,7 +637,7 @@ var Store = (function () {
    * This device remembers the address it saved (PUSH_KEY, per church and sign-in), so that it can be taken off when they sign out. Nothing at
    * all in the demo, while viewing as someone else, or on a shared or public computer. A device address never goes in the audit log, and
    * neither does which of the three switches was changed: nobody may learn that someone switched the pastoral care ones off. */
-  var PUSH_KEY = here('church_hub_push:'), pushRecs = {}, pushAsking = {}, pushGen = 0, pushTimer = null, pushOuts = [];
+  var PUSH_KEY = here('church_hub_push:'), pushRecs = {}, pushAsking = {}, pushGen = 0, pushTimer = null, pushOuts = [], pushHad = { who: '', ids: {} };
   /** The church's settings: { on, key (the public half of the church's key), wait (hours before the email) }. */
   function pushSettings() { return Push.settings(settings()); }
   /** Administrators only: { on, key, wait } – those given are changed. A new key makes every device saved with the old one useless. */
@@ -664,7 +664,7 @@ var Store = (function () {
   function pushForget() {
     var had = false;
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(PUSH_KEY) === 0) { had = true; localStorage.removeItem(k); } }); } catch (e) { /* private window */ }
-    pushRecs = {}; pushAsking = {}; pushGen++; clearTimeout(pushTimer); pushTimer = null;
+    pushRecs = {}; pushAsking = {}; pushHad = { who: '', ids: {} }; pushGen++; clearTimeout(pushTimer); pushTimer = null;
     if (had) pushOuts.forEach(function (fn) { try { fn(); } catch (e) { console.error('notifications', e); } });
   }
   /** One person's record on this sign-in: asked for once (one read), then as this device last saw or saved it. */
@@ -766,6 +766,20 @@ var Store = (function () {
       if (left <= 0) go(); else pushTimer = setTimeout(go, left);
     }, function () { /* no connection: a nudge too many at most */ });
   }
+  /** After anything arrived from the database: is there a message for this person that this page hadn't yet? When the page opens: one that no
+   *  device of theirs has noted as received. Looks only at what the page holds already. */
+  function pushArrived() {
+    if (pushWhy()) return;
+    var first = pushHad.who !== user.id, had = first ? {} : pushHad.ids, next = {}, any = false;
+    all('messages').forEach(function (m) {
+      if ((m.to || []).indexOf(user.id) < 0 || m.fromId === user.id) return;
+      next[m.id] = 1;
+      if (!had[m.id] && (first ? (m.deliveredBy || []).indexOf(user.id) < 0 && (m.readBy || []).indexOf(user.id) < 0 : true)) any = true;
+    });
+    pushHad = { who: user.id, ids: next };
+    if (any) pushSeen(user.id);
+  }
+  if (LIVE) remoteListeners.push(function () { try { pushArrived(); } catch (e) { console.error('notifications', e); } });
   function hiddenNow() { return typeof document !== 'undefined' && document.hidden === true; }
   /** Someone has left or died: their devices go, without being read (firestore.rules: an Administrator, or a Pastor with the "people" tick). */
   function pushGone(pid) { if (LIVE && !previewRole && (settings() || {}).push && Live.mayPeople()) Live.pushDelete(pid); }
@@ -7624,7 +7638,7 @@ var Store = (function () {
         var m = getRaw('messages', id), office = m && m.kind === 'office' && m.fromId !== pid && (isAdmin() || isPastor());   // a worked-out note has nobody to tell
         if (!m || (m.deliveredBy || []).indexOf(pid) >= 0 || ((m.to || []).indexOf(pid) < 0 && !office)) return;
         m.deliveredBy = (m.deliveredBy || []).concat([pid]); any = true;
-        if (LIVE) { Live.markDelivered(id); if ((m.to || []).indexOf(pid) >= 0) pushSeen(pid); }   // no nudge for a message that arrived in front of them
+        if (LIVE) Live.markDelivered(id);
       });
       if (any) { save(); changed(); }
     },

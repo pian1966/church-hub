@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-25",
+  "who": [
+    "admin"
+  ],
+  "app": "order",
+  "btn": [
+    "Service plan",
+    "Set up"
+  ],
+  "text": {
+    "en": "Service plan can now fill a Google Slides file for each service, with the words of the songs. Service plan → Set up shows how.",
+    "af": "Diensplan kan nou ’n Google Slides-lêer vir elke diens vul, met die woorde van die liedere. Diensplan → Stel op wys hoe.",
+    "zu": "Uhlelo lwenkonzo manje lungagcwalisa ifayela le-Google Slides lenkonzo ngayinye, ngamazwi ezingoma. Uhlelo lwenkonzo → Setha kubonisa ukuthi kanjani.",
+    "xh": "Isicwangciso senkonzo ngoku singagcwalisa ifayile yeGoogle Slides yenkonzo nganye, ngamazwi eengoma. Isicwangciso senkonzo → Seka sibonisa indlela.",
+    "st": "Moralo wa tshebeletso jwale o ka tlatsa faele ya Google Slides bakeng sa tshebeletso ka nngwe, ka mantswe a dipina. Moralo wa tshebeletso → Hlophisa e bontsha mokgwa."
+  }
+}

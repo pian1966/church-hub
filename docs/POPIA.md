@@ -981,12 +981,16 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   roster and the service it already holds (`Notes.order`). Nothing is written, and nobody else hears that a reader was asked. They never repeat a note on an item.
 - **The key a singer sings a song in** (`songs/{page}`, a song's `keys`: a record number and a key such as "A"; `js/songs.js`). The only personal information in the song
   library. Purpose: the right key is offered when that person leads the song. Written by Administrators, Pastors, Roster coordinators and the service planners. The
-  database lets everyone signed in read the songs; the screens (still to come) show them only to the planners and the people who serve in music. Kept until someone takes it off
-  or the person is deleted (then it goes from every song: `Store.songKeysWithout`). No earlier versions are kept. A device that opened the songs keeps them in its own copy of the
+  database lets everyone signed in read the songs; the screens (Service plan → Songs) show them only to the planners and to whoever holds a position in a department the church
+  marks as music (Set up → Music departments), who see each singer’s name beside their key where their device may show that name. Kept until someone takes it off
+  or the person is deleted (then it goes from every song: `Store.songKeysWithout`). No earlier versions are kept. **Export their data** on a person’s
+  page lists each song that holds a key for them, by title and key. A device that opened the songs keeps them in its own copy of the
   database for use without a connection, and that copy goes at sign-out; on a shared or public computer nothing is kept.
+- **The slides** (`robot/service-slides.js`, only when the church sets it up): the titles, song words and Bible references of a plan that was sent go into a Google Slides file in the
+  church's own Google account, whose sharing the church decides. Never a note, who leads, or an item for the team; a name only if someone typed it into an item's title. The robot's public log holds counts only.
 
 ## Group email (Dec 2026; `js/mailout.js`, `js/store.js` "email to a group", `robot/mail-out.js`, `firestore.rules` mailOut, mailRoll and consents)
-Email from the church to a group of its people. (The records and rules are in place; nothing is sent until the page **Email a group** is built.)
+Email from the church to a group of its people. (The records, rules and pages are in place; nothing is sent until email is switched on in the app.)
 
 - **Purpose and basis.** Keeping in touch with people who asked for it. The basis is each person's own consent (s11(1)(a), s69): **Email**, or for the weekly
   notices the choice "Weekly Church Notices (via Email)". It is checked again for every send, never once and for all.
@@ -1017,6 +1021,10 @@ Email from the church to a group of its people. (The records and rules are in pl
   Pastor opens the Email page; `MAIL_AWAY_KEEP` in `js/store.js`). People who withdraw, die, leave or are deleted meanwhile are taken out of those lists too. Its attachment is
   deleted at that first visit. The rest of a send (its subject, text, group and numbers, and the record numbers of people it could not reach) is kept 90 days. The robot's public log shows counts only.
 - **Asked in any other way.** A request to stop that comes by a reply, or by a word to the office, is honoured the same day it is read: untick Email on the person's page.
+- **An address that came back.** An Administrator or a Pastor may mark it on the person's page (**Email came back**): the address that failed is kept with the person's
+  private details (`emailBounced`), so that no more is sent to it and the office is reminded to ask for a working one (s16: information kept correct). It counts only
+  while it is still their address, is read by whoever reads those details, is in the audit log, and goes when the person's record does.
+- **An Archive record sent as an attachment.** Only an Administrator or a Pastor can copy one they may already open; for a restricted record the copy is in the audit log.
 - When a church's last Roster coordinator loses that access, the list is deleted by the app that takes it away.
 - Not kept: versions of a send (Version history), or anything of it on a device after signing out.
 

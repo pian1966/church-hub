@@ -433,6 +433,7 @@
       '<div class="btns"' + (maySaveSearch() ? ' style="flex-grow:1"' : '') + '>' + (bulk && r.rows.length ? '<button class="btn small' + (nSel ? ' primary' : '') + '" data-act="people:bulk"' + (nSel ? '' : ' disabled') + ' id="adv-bulk">' + (nSel ? T('Change {n} selected…', { n: nSel }) : T('Change selected…')) + '</button>' : '') +
       (r.rows.length ? '<button class="btn small" data-act="people:advcsv">' + H.icon(H.ICON.download, 16) + T('Download (CSV)') + '</button>' : '') +
       // For the ticked people, or everyone found: name badges to print, and an invitation to become a Church Partner
+      (r.rows.length && P.mailSearchButton ? P.mailSearchButton() : '') +   // Email these people: only while email is switched on
       (r.rows.length && (H.can('*') || H.can('people.edit')) ? '<button class="btn small" data-act="people:advbadges">' + (nSel ? T('Add {n} ticked to name badges', { n: nSel }) : T('Add everyone found to name badges')) + '</button>' +
         (P.inviteApp ? '<button class="btn small" data-act="people:advapp">' + (nSel ? T('Invite {n} ticked to Church & Trellis', { n: nSel }) : T('Invite everyone found to Church & Trellis')) + '</button>' : '') +
         (P.invite && window.QR ? '<button class="btn small" data-act="people:advinvite">' + (nSel ? T('Invite {n} ticked to apply', { n: nSel }) : T('Invite everyone found to apply')) + '</button>' : '') : '') +
@@ -697,6 +698,7 @@
     },
     advapp: function () { var list = advPicked(); if (list.length) P.inviteApp(list.map(function (p) { return p.id; })); },
     advinvite: function () { var list = advPicked(); if (list.length) P.invite(list.map(function (p) { return p.id; })); },
+    advmail: function () { var list = advPicked(); if (list.length) P.mailThese(list.map(function (p) { return p.id; })); },
     advcsv: function () { advCsv(); },
     bulk: function () { if (canBulk()) bulkDialog(); },
     bulkmore: function () {

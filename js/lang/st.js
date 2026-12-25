@@ -2032,6 +2032,105 @@ I18n.add('st', {
     "Sent by {church}.": "E rometswe ke {church}.",   // needs a fluent speaker
     "To stop these emails, open this link and tap the button:": "Ho emisa diimeile tsena, bula lehokela lena mme o tobetse konopo:",   // needs a fluent speaker
     "Stop these emails": "Emisa diimeile tsena",   // needs a fluent speaker
+    "Volunteers": "Baithaopi",   // needs a fluent speaker
+    "Did not agree to email": "Ha ba a dumella imeile",   // needs a fluent speaker
+    "No working email address": "Ha ho aterese ya imeile e sebetsang",   // needs a fluent speaker
+    "Email came back": "Imeile e kgutlile",   // needs a fluent speaker
+    "Under 18": "Ba ka tlase ho 18",   // needs a fluent speaker
+    "Died or left": "Ba hlokahetseng kapa ba tsamaileng",   // needs a fluent speaker
+    "A Roster coordinator may only email people who serve.": "Mohokahanyi wa lenane a ka romella feela batho ba sebeletsang imeile.",   // needs a fluent speaker
+    "It was sent by someone who is not a Roster coordinator now.": "E rometswe ke motho eo jwale e seng Mohokahanyi wa lenane.",   // needs a fluent speaker
+    "The subject or the message is missing or too long.": "Sehlooho kapa molaetsa ha o yo kapa o molelele haholo.",   // needs a fluent speaker
+    "The attachment is too big.": "Faele e kgomareditsweng e kgolo haholo.",   // needs a fluent speaker
+    "It goes to more people than serve there now.": "E ya ho batho ba bangata ho feta ba sebeletsang moo jwale.",   // needs a fluent speaker
+    "Email a group": "Romella sehlopha imeile",   // needs a fluent speaker
+    "Email volunteers": "Romella baithaopi imeile",   // needs a fluent speaker
+    "This email is waiting. The church office has no email address in Settings yet, and it gets a copy of every email you send. Ask an Administrator to fill it in.": "Imeile ena e emetse. Ofisi ya kereke ha e eso be le aterese ya imeile ho Disetting, mme e fumana khopi ya imeile ka nngwe eo o e romelang. Kopa Motsamaisi a e tlatse.",   // needs a fluent speaker
+    "1 email by a Roster coordinator is waiting for the church office’s email address. Fill it in under Settings → Templates → Church email address.": "Imeile e 1 ya Mohokahanyi wa lenane e emetse aterese ya imeile ya ofisi ya kereke. E tlatse tlasa Disetting → Dithempleiti → Aterese ya imeile ya kereke.",   // needs a fluent speaker
+    "People chosen one by one": "Batho ba kgethilweng ka bonngwe",   // needs a fluent speaker
+    "{n} people you chose": "Batho ba {n} bao o ba kgethileng",   // needs a fluent speaker
+    "Who gets it": "Ke mang ya e fumanang",   // needs a fluent speaker
+    "Choose who gets it.": "Kgetha hore na ke mang ya e fumanang.",   // needs a fluent speaker
+    "{n} will get it": "Ba {n} ba tla e fumana",   // needs a fluent speaker
+    "{n} left out": "Ba {n} ba siilwe",   // needs a fluent speaker
+    "Left out": "Ba siilweng",   // needs a fluent speaker
+    "Send to their parents instead": "Romella batswadi ba bona ho ena le bona",   // needs a fluent speaker
+    "{n} will get this email": "Ba {n} ba tla fumana imeile ena",   // needs a fluent speaker
+    "Only people who are 18 or older, agreed to email and have a working address get it. For someone under 18, ask the church office: it can email their parents instead.": "E fumanwa feela ke batho ba dilemo di 18 kapa ho feta, ba dumetseng imeile mme ba na le aterese e sebetsang. Bakeng sa ya ka tlase ho 18, kopa ofisi ya kereke: e ka romella batswadi ba hae.",   // needs a fluent speaker
+    "Attach a file": "Kgomaretsa faele",   // needs a fluent speaker
+    "From the Archive": "Ho tswa Polokelong",   // needs a fluent speaker
+    "One file, 3 MB at most.": "Faele e le nngwe, e sa feteng 3 MB.",   // needs a fluent speaker
+    "That didn’t work. Please try again.": "Seo ha se a sebetsa. Ka kopo leka hape.",   // needs a fluent speaker
+    "An Administrator or a Pastor needs to open Church & Trellis once before you can email the people who serve.": "Motsamaisi kapa Moruti o hloka ho bula Church & Trellis hang pele o ka romella batho ba sebeletsang imeile.",   // needs a fluent speaker
+    "This goes only to those the last one did not reach.": "Ena e ya feela ho bao ya ho qetela e sa fihlang ho bona.",   // needs a fluent speaker
+    "Attach the file again.": "Kgomaretsa faele hape.",   // needs a fluent speaker
+    "The list of who may be emailed was last brought up to date on {date}. Someone who agreed since then is missed until an Administrator or a Pastor opens Church & Trellis.": "Lenane la ba ka romellwang imeile le ntlafaditswe la ho qetela ka {date}. Ya dumetseng ho tloha ka nako eo o a tlolwa ho fihlela Motsamaisi kapa Moruti a bula Church & Trellis.",   // needs a fluent speaker
+    "{firstName} becomes each person’s first name.": "{firstName} e fetoha lebitso la pele la motho ka mong.",   // needs a fluent speaker
+    "You are offline. You can write, and send when you are online again.": "Ha o inthaneteng. O ka ngola, wa romela ha o se o kgutletse inthaneteng.",   // needs a fluent speaker
+    "Look under Sent": "Sheba tlasa Tse rometsweng",   // needs a fluent speaker
+    "{sent} of {n} sent": "Ho rometswe {sent} ho {n}",   // needs a fluent speaker
+    "Being put together": "E ntse e hlophiswa",   // needs a fluent speaker
+    "Waiting for the robot – usually within a few hours": "E emetse roboto – hangata nakong ya dihora tse mmalwa",   // needs a fluent speaker
+    "Gmail is turning this one away. The robot tries again later. You can stop it.": "Gmail e hana ena. Roboto e tla leka hape hamorao. O ka e emisa.",   // needs a fluent speaker
+    "Gmail stopped the robot part of the way. It carries on with its next run.": "Gmail e emisitse roboto bohareng. E tla tswela pele ha e sebetsa hape.",   // needs a fluent speaker
+    "Not sent: its file could not be used": "Ha e a romelwa: faele ya yona e hlolehile ho sebediswa",   // needs a fluent speaker
+    "Stopped: Gmail did not accept this email. Often it is the attachment, or a link in the text. Write it again without it.": "E emisitswe: Gmail ha e a amohela imeile ena. Hangata ke faele e kgomareditsweng, kapa lehokela mongolong. E ngole hape ntle le seo.",   // needs a fluent speaker
+    "The church office can send it to those who are left.": "Ofisi ya kereke e ka e romella ba setseng.",   // needs a fluent speaker
+    "Stopped": "E emisitswe",   // needs a fluent speaker
+    "may not have received it": "mohlomong ha a e fumana",   // needs a fluent speaker
+    "Open their page": "Bula leqephe la motho eo",   // needs a fluent speaker
+    "Stop sending": "Emisa ho romela",   // needs a fluent speaker
+    "{of} serve here · {n} will get it": "Ba sebeletsang mona: {of} · ba tla e fumana: {n}",   // needs a fluent speaker
+    "{n} people · {of} serve there": "Batho: {n} · ba sebeletsang moo: {of}",   // needs a fluent speaker
+    "Check this one": "Hlahloba ena",   // needs a fluent speaker
+    "Send to these again": "Romella bana hape",   // needs a fluent speaker
+    "No emails to a group yet.": "Ha ho eso be le diimeile tsa sehlopha.",   // needs a fluent speaker
+    "You haven’t emailed the people who serve yet.": "Ha o eso romelle batho ba sebeletsang imeile.",   // needs a fluent speaker
+    "Write an email": "Ngola imeile",   // needs a fluent speaker
+    "This page is for Administrators, Pastors and Roster coordinators.": "Leqephe lena ke la Batsamaisi, Baruti le Bahokahanyi ba manane.",   // needs a fluent speaker
+    "One email to each person in a group who agreed to email.": "Imeile e le nngwe ho motho ka mong sehlopheng ya dumetseng imeile.",   // needs a fluent speaker
+    "One email to each person who serves and agreed to email.": "Imeile e le nngwe ho motho ka mong ya sebeletsang mme a dumetse imeile.",   // needs a fluent speaker
+    "This file is too big. It may be 3 MB at most.": "Faele ena e kgolo haholo. Ha ea lokela ho feta 3 MB.",   // needs a fluent speaker
+    "That file couldn’t be read.": "Faele eo e hlolehile ho balwa.",   // needs a fluent speaker
+    "A copy goes with the email.": "Khopi e tsamaya le imeile.",   // needs a fluent speaker
+    "[Stop these emails – each person gets their own link here]": "[Emisa diimeile tsena – motho ka mong o fumana lehokela la hae mona]",   // needs a fluent speaker
+    "As you would receive it.": "Jwaloka ha o ka e fumana.",   // needs a fluent speaker
+    "Send this email?": "Romela imeile ena?",   // needs a fluent speaker
+    "Write a subject and a message.": "Ngola sehlooho le molaetsa.",   // needs a fluent speaker
+    "It goes with the robot’s next run, usually within a few hours. The church office gets a copy. Send?": "E tsamaya ha roboto e sebetsa hape, hangata nakong ya dihora tse mmalwa. Ofisi ya kereke e fumana khopi. Romela?",   // needs a fluent speaker
+    "{n} today": "{n} kajeno",   // needs a fluent speaker
+    "{n} tomorrow": "{n} hosane",   // needs a fluent speaker
+    "{n} on later days": "{n} matsatsing a latelang",   // needs a fluent speaker
+    "Send?": "Romela?",   // needs a fluent speaker
+    "Checking who still wants email…": "Re hlahloba hore na ke mang ya ntseng a batla imeile…",   // needs a fluent speaker
+    "Your email is waiting for the robot.": "Imeile ya hao e emetse roboto.",   // needs a fluent speaker
+    "This email wasn’t sent. Please try again.": "Imeile ena ha e a romelwa. Ka kopo leka hape.",   // needs a fluent speaker
+    "Nobody is left to send to.": "Ha ho sa setse motho ya ka romellwang.",   // needs a fluent speaker
+    "Stop sending?": "Emisa ho romela?",   // needs a fluent speaker
+    "Emails already sent cannot be taken back.": "Diimeile tse seng di rometswe di ke ke tsa kgutliswa.",   // needs a fluent speaker
+    "It had already finished.": "E ne e se e qetile.",   // needs a fluent speaker
+    "Email these people": "Romella batho bana imeile",   // needs a fluent speaker
+    "Email is working again": "Imeile e sebetsa hape",   // needs a fluent speaker
+    "{n} person serves here": "Motho ya {n} o sebeletsa mona",   // needs a fluent speaker
+    "{n} people serve here": "Batho ba {n} ba sebeletsa mona",   // needs a fluent speaker
+    "Send to {n} person": "Romella motho ya {n}",   // needs a fluent speaker
+    "Send to {n} people": "Romella batho ba {n}",   // needs a fluent speaker
+    "{n} email was not sent": "Imeile e {n} ha e a romelwa",   // needs a fluent speaker
+    "{n} emails were not sent": "Diimeile tse {n} ha di a romelwa",   // needs a fluent speaker
+    "{n} email address came back": "Aterese ya imeile e {n} e kgutlile",   // needs a fluent speaker
+    "{n} email addresses came back": "Diaterese tsa imeile tse {n} di kgutlile",   // needs a fluent speaker
+    "This can’t be done now.": "Sena se ke ke sa etswa jwale.",   // needs a fluent speaker
+    "You can’t send this email.": "O ke ke wa romela imeile ena.",   // needs a fluent speaker
+    "Church & Trellis is still loading. Please try again in a moment.": "Church & Trellis e sa ntse e jarolla. Ka kopo leka hape ka mora motsotswana.",   // needs a fluent speaker
+    "Nobody in this group can get an email now.": "Ha ho motho sehlopheng sena ya ka fumanang imeile jwale.",   // needs a fluent speaker
+    "This email was stopped.": "Imeile ena e emisitswe.",   // needs a fluent speaker
+    "The list of who may be emailed has just changed. Please send it again.": "Lenane la ba ka romellwang imeile le sa tswa fetoha. Ka kopo e romele hape.",   // needs a fluent speaker
+    "We can’t tell if this email is on its way. Look under Sent before you send it again.": "Re ke ke ra tseba hore na imeile ena e tseleng. Sheba tlasa Tse rometsweng pele o e romela hape.",   // needs a fluent speaker
+    "You can’t stop this email.": "O ke ke wa emisa imeile ena.",   // needs a fluent speaker
+    "You can only email people who serve.": "O ka romella feela batho ba sebeletsang imeile.",   // needs a fluent speaker
+    "This group is no longer there.": "Sehlopha sena ha se sa le teng.",   // needs a fluent speaker
+    "Write a subject and a message. One of them may be too long.": "Ngola sehlooho le molaetsa. Se seng sa tsona se ka ba selelele haholo.",   // needs a fluent speaker
+    "This file can’t be sent. It may be bigger than 3 MB.": "Faele ena e ke ke ya romelwa. E ka ba e kgolo ho feta 3 MB.",   // needs a fluent speaker
     "Stop emails from your church?": "Emisa diimeile tse tswang kerekeng ya hao?",   // needs a fluent speaker
     "You will get no more emails that your church sends to groups. The weekly notices have their own link.": "O ke ke wa hlola o fumana diimeile tseo kereke ya hao e di romellang dihlopha. Ditsebiso tsa beke di na le lehokela la tsona.",   // needs a fluent speaker
     "Stop the weekly notices by email?": "Emisa ditsebiso tsa beke ka imeile?",   // needs a fluent speaker
@@ -7524,6 +7623,154 @@ I18n.add('st', {
     "Please give a subject and the letter.": "Ka kopo, fana ka sehlooho le lengolo.",   // needs a fluent speaker
     "Please give a title and at least one heading.": "Ka kopo, fana ka sehlooho le sehlotshwana se le seng bonyane.",   // needs a fluent speaker
     "The words people agree to when they apply are kept with the church’s other templates.": "Mantswe ao batho ba dumellanang le ona ha ba etsa kopo a bolokwa mmoho le dithempleiti tse ding tsa kereke.",   // needs a fluent speaker
+    // Songs (js/songs-ui.js)
+    "Shows the words on a screen": "Re bontsha mantswe sekirining",   // needs a fluent speaker
+    "Prints the words or music": "Re hatisa mantswe kapa mmino",   // needs a fluent speaker
+    "Records the services": "Re hatisa ditshebeletso ka lentswe kapa video",   // needs a fluent speaker
+    "This can’t be saved now. Check your connection and try again.": "Sena se ke ke sa bolokwa hona joale. Hlahloba khokahano ea hau ’me u leke hape.",   // needs a fluent speaker
+    "You can’t change the songs.": "Ha o kgone ho fetola dipina.",   // needs a fluent speaker
+    "Give the song a title.": "Efa pina sehlooho.",   // needs a fluent speaker
+    "This could not be saved. Please try again.": "Sena ha sea bolokeha. Ka kopo leka hape.",   // needs a fluent speaker
+    "Not sung yet": "Ha e so binwe",   // needs a fluent speaker
+    "Last sung on {date}": "E qetetse ho binwa ka {date}",   // needs a fluent speaker
+    "Sung once in the past year, on {date}": "E binnwe hang selemong se fetileng, ka {date}",   // needs a fluent speaker
+    "Sung {n} times in the past year · last on {date}": "E binnwe makgetlo a {n} selemong se fetileng · la ho qetela ka {date}",   // needs a fluent speaker
+    "The songs could not be loaded. Open this page once with a connection.": "Dipina ha di a kgona ho kenella. Bula leqephe lena hang o hokahane le inthanete.",   // needs a fluent speaker
+    "The newest songs could not be fetched: these are the ones this device has.": "Dipina tse ntjha ha di a fumaneha: tsena ke tse leng sesebedisweng sena.",   // needs a fluent speaker
+    "Import songs": "Kenya dipina",   // needs a fluent speaker
+    "CCLI report": "Tlaleho ya CCLI",   // needs a fluent speaker
+    "Add a song": "Eketsa pina",   // needs a fluent speaker
+    "No songs in the library yet.": "Ha ho dipina laeboraring hajwale.",   // needs a fluent speaker
+    "Tags": "Matshwao",   // needs a fluent speaker
+    "Sung most": "Tse binwang haholo",   // needs a fluent speaker
+    "Not sung for longest": "Tse sa binwang nako e telele",   // needs a fluent speaker
+    "Search by title, words or tag": "Batla ka sehlooho, mantswe kapa letshwao",   // needs a fluent speaker
+    "No song matches that.": "Ha ho pina e tsamaisanang le seo.",   // needs a fluent speaker
+    "No words are kept for this song yet.": "Ha ho mantswe a bolokilweng a pina ena hajwale.",   // needs a fluent speaker
+    "No chart is kept for this song yet.": "Ha ho leqephe la dikhoto le bolokilweng la pina ena hajwale.",   // needs a fluent speaker
+    "Capo {n}: play these shapes ({shapes}). It sounds in {key}.": "Capo {n}: bapala dibopeho tsena ({shapes}). E utlwahala e le ho {key}.",   // needs a fluent speaker
+    "This song is not in the library.": "Pina ena ha e yo laeboraring.",   // needs a fluent speaker
+    "Words and chords": "Mantswe le dikhoto",   // needs a fluent speaker
+    "Numbers": "Dinomoro",   // needs a fluent speaker
+    "Words only": "Mantswe feela",   // needs a fluent speaker
+    "Capo {n}": "Capo {n}",   // needs a fluent speaker
+    "Capo": "Capo",   // needs a fluent speaker
+    "The chart suggests capo {n}.": "Leqephe le sisinya capo {n}.",   // needs a fluent speaker
+    "Copyright line": "Mola wa tokelo ya mongodi",   // needs a fluent speaker
+    "Sung in this order: {parts}": "E binwa ka tatellano ena: {parts}",   // needs a fluent speaker
+    "Singers’ keys": "Dinotlolo tsa babini",   // needs a fluent speaker
+    "Listen to the recording": "Mamela se hatisitsweng",   // needs a fluent speaker
+    "Open the PDF": "Bula PDF",   // needs a fluent speaker
+    "Opens in Google Drive. A PDF cannot be put into another key.": "E bulwa ho Google Drive. PDF e ke ke ya fetolelwa senotlolong se seng.",   // needs a fluent speaker
+    "Where it was sung": "Moo e binnweng teng",   // needs a fluent speaker
+    "Line {n}": "Mola {n}",   // needs a fluent speaker
+    "The chart shows here as you type.": "Leqephe le bonahala mona ha o ntse o thaepa.",   // needs a fluent speaker
+    "The chart says it is in {a} and the Key box says {b}: it is shown in {b}.": "Leqephe le re pina e ho {a}, lebokoso la senotlolo le re {b}: e bontshwa ho {b}.",   // needs a fluent speaker
+    "The order the parts are sung in": "Tatellano eo dikarolo di binwang ka yona",   // needs a fluent speaker
+    "Take out {item}": "Ntsha {item}",   // needs a fluent speaker
+    "As the chart is written. Tap the parts below to set another order.": "Jwalo ka ha leqephe le ngotswe. Tobetsa dikarolo tse ka tlase ho beha tatellano e nngwe.",   // needs a fluent speaker
+    "Their key": "Senotlolo sa bona",   // needs a fluent speaker
+    "Add their key": "Eketsa senotlolo sa bona",   // needs a fluent speaker
+    "The song": "Pina",   // needs a fluent speaker
+    "Change the song": "Fetola pina",   // needs a fluent speaker
+    "Writers": "Bangodi",   // needs a fluent speaker
+    "The key your church usually sings it in. The chart can be read in any key.": "Senotlolo seo kereke ya lona e atisang ho e bina ka sona. Leqephe le ka balwa ka senotlolo sefe kapa sefe.",   // needs a fluent speaker
+    "Tempo (beats a minute)": "Lebelo (ho otla ka motsotso)",   // needs a fluent speaker
+    "Tags, with commas between them": "Matshwao, a arohantsweng ka dikhoma",   // needs a fluent speaker
+    "Link to a recording": "Lehokedi la se hatisitsweng",   // needs a fluent speaker
+    "Google Drive link to the church’s own PDF": "Lehokedi la Google Drive la PDF ya kereke",   // needs a fluent speaker
+    "Put each chord in square brackets inside the words: [G]. Type or bring in only songs your church may use.": "Kenya khoto ka nngwe masakaneng a sekwere kahare ho mantswe: [G]. Thaepa kapa o kenye feela dipina tseo kereke ya lona e dumelletsweng ho di sebedisa.",   // needs a fluent speaker
+    "ChordPro text": "Mongolo wa ChordPro",   // needs a fluent speaker
+    "The key each person sings it in. It is offered when they lead.": "Senotlolo seo motho ka mong a e binang ka sona. Se hlahiswa ha a etella pele.",   // needs a fluent speaker
+    "This song says capo {n}. What do its chords show?": "Pina ena e re capo {n}. Dikhoto tsa yona di bontsha eng?",   // needs a fluent speaker
+    "With the capo it sounds in {key}. The chords become {chords}.": "Ka capo e utlwahala e le ho {key}. Dikhoto e ba {chords}.",   // needs a fluent speaker
+    "With the capo it sounds higher. The chords become {chords}.": "Ka capo e utlwahala e phahame. Dikhoto e ba {chords}.",   // needs a fluent speaker
+    "It stays in {key}: {chords}.": "E dula e le ho {key}: {chords}.",   // needs a fluent speaker
+    "The chords stay as they are: {chords}.": "Dikhoto di dula di le jwalo: {chords}.",   // needs a fluent speaker
+    "The shapes to play": "Dibopeho tsa ho bapalwa",   // needs a fluent speaker
+    "The chords that sound": "Dikhoto tse utlwahalang",   // needs a fluent speaker
+    "This file is too big to be a song.": "Faele ena e kgolo haholo ho ba pina.",   // needs a fluent speaker
+    "Pasted text": "Mongolo o mametlelisitsweng",   // needs a fluent speaker
+    "A song with this title is already in the library.": "Pina e nang le sehlooho sena e se e le laeboraring.",   // needs a fluent speaker
+    "The same answer for all {n} songs that ask about a capo": "Karabo e tshwanang bakeng sa dipina tsohle tse {n} tse botsang ka capo",   // needs a fluent speaker
+    "If your church has SongSelect, download the ChordPro file there and bring it in here.": "Haeba kereke ya lona e na le SongSelect, jarolla faele ya ChordPro moo mme o e tlise mona.",   // needs a fluent speaker
+    "Type or bring in only songs your church may use.": "Thaepa kapa o kenye feela dipina tseo kereke ya lona e dumelletsweng ho di sebedisa.",   // needs a fluent speaker
+    "Choose files": "Kgetha difaele",   // needs a fluent speaker
+    "Or paste one song here": "Kapa o mametlelise pina e le nngwe mona",   // needs a fluent speaker
+    "Add what I pasted": "Eketsa seo ke se mametlelisitseng",   // needs a fluent speaker
+    "Answer the capo question first.": "Araba potso ya capo pele.",   // needs a fluent speaker
+    "Save all": "Boloka tsohle",   // needs a fluent speaker
+    "Only {n} songs at a time.": "Dipina tse {n} feela ka nako.",   // needs a fluent speaker
+    "1 song saved": "Pina e 1 e bolokilwe",   // needs a fluent speaker
+    "{n} songs saved": "Dipina tse {n} di bolokilwe",   // needs a fluent speaker
+    "{name} sings it in {key}": "{name} o e bina ho {key}",   // needs a fluent speaker
+    "From the song library: {song}": "E tswa laeboraring ya dipina: {song}",   // needs a fluent speaker
+    "From the song library": "E tswa laeboraring ya dipina",   // needs a fluent speaker
+    "Take the link off": "Tlosa khokahano",   // needs a fluent speaker
+    "The first date is after the last one.": "Letsatsi la pele le ka mora la ho qetela.",   // needs a fluent speaker
+    "No songs with a CCLI number were sung between these dates.": "Ha ho dipina tse nang le nomoro ya CCLI tse ileng tsa binwa pakeng tsa matsatsi ana.",   // needs a fluent speaker
+    "These have no CCLI number, so they are not in the table:": "Tsena ha di na nomoro ya CCLI, kahoo ha di lethathamong:",   // needs a fluent speaker
+    "(no title)": "(ha e na sehlooho)",   // needs a fluent speaker
+    "Public-domain songs left out: {n}": "Dipina tse se nang tokelo ya mongodi tse siilweng: {n}",   // needs a fluent speaker
+    "Each number counts the services a song was sung at, not the copies made. Only plans that were sent count.": "Nomoro ka nngwe e bala ditshebeletso tseo pina e binnweng ho tsona, eseng dikopi tse entsweng. Ho balwa meralo e rometsweng feela.",   // needs a fluent speaker
+    "No CCLI licence number is filled in yet. An Administrator adds it under Service plan → Set up.": "Ha ho nomoro ya laesense ya CCLI e tlatsitsweng. Molaodi o e kenya ka tlasa Moralo wa tshebeletso → Hlophisa.",   // needs a fluent speaker
+    "Set list": "Lenane la dipina",   // needs a fluent speaker
+    "CCLI licence number": "Nomoro ya laesense ya CCLI",   // needs a fluent speaker
+    "CCLI streaming licence number": "Nomoro ya laesense ya phatlalatso ya CCLI",   // needs a fluent speaker
+    "What the church does with songs": "Seo kereke e se etsang ka dipina",   // needs a fluent speaker
+    "Music departments": "Mafapha a mmino",   // needs a fluent speaker
+    "Everyone with a position in these departments sees the Songs tab. The planners always do.": "Bohle ba nang le maemo mafapheng ana ba bona karolo ya Dipina. Bareri ba e bona ka dinako tsohle.",   // needs a fluent speaker
+    "No departments yet. They come from Rosters.": "Ha ho mafapha hajwale. A tswa ho Manane a tshebeletso.",   // needs a fluent speaker
+    "Save the song settings": "Boloka diseting tsa dipina",   // needs a fluent speaker
+    "Slides": "Dislaete",   // needs a fluent speaker
+    "For each regular service, the church’s own Google Slides file. A robot puts the words of the next plan that was sent into it. Everything in the file is replaced each time, so give each service a new, empty presentation.": "Tshebeletso ka nngwe ya kamehla e na le faele ya yona ya Google Slides ya kereke. Roboto e kenya mantswe a moralo o latelang o rometsweng ho yona. Tsohle tse faeleng di a fetolwa nako le nako, kahoo fa tshebeletso ka nngwe pontsho e ntjha, e se nang letho.",   // needs a fluent speaker
+    "How to set up the slides": "Mokgwa wa ho seta dislaete",   // needs a fluent speaker
+    "Save the links": "Boloka dihokelo",   // needs a fluent speaker
+    "This is not a link to a Google Slides file. Open the file in Google Slides and copy the whole address.": "Sena ha se sehokelo sa faele ya Google Slides. Bula faele ho Google Slides mme o kopitse aterese yohle.",   // needs a fluent speaker
+    "Two services have the same file. Each needs a file of its own.": "Ditshebeletso tse pedi di na le faele e tshwanang. E nngwe le e nngwe e hloka faele ya yona.",   // needs a fluent speaker
+    "Open the slides": "Bula dislaete",   // needs a fluent speaker
+    "A Google Slides file. After a change to the plan it can take some hours before the slides are made again.": "Faele ya Google Slides. Ka mora phetoho moralong ho ka nka dihora tse itseng pele dislaete di etswa hape.",   // needs a fluent speaker
+    "Take {song} out of the library? Plans that have it keep its title.": "Ntsha {song} laeboraring? Meralo e nang le yona e boloka sehlooho sa yona.",   // needs a fluent speaker
+    "Take it out": "E ntshe",   // needs a fluent speaker
+    "Taken out": "E ntshitswe",   // needs a fluent speaker
+    "Choose a person and their key.": "Kgetha motho le senotlolo sa hae.",   // needs a fluent speaker
+    "Paste a song into the box first.": "Mametlelisa pina lebokosong pele.",   // needs a fluent speaker
+    "Print the set list": "Hatisa lenane la dipina",   // needs a fluent speaker
+    "Download the set list": "Jarolla lenane la dipina",   // needs a fluent speaker
+    "The file is empty.": "Faele ha e na letho.",   // needs a fluent speaker
+    "This does not look like a text file.": "Sena ha se bonahale e le faele ya mongolo.",   // needs a fluent speaker
+    "The song has no title. Add a line like {title: …}.": "Pina ha e na sehlooho. Eketsa mola o kang {title: …}.",   // needs a fluent speaker
+    "There is a second title. Only the first one is used.": "Ho na le sehlooho sa bobedi. Ho sebediswa sa pele feela.",   // needs a fluent speaker
+    "A second song starts here. Put each song in its own file.": "Pina ya bobedi e qala mona. Kenya pina ka nngwe faeleng ya yona.",   // needs a fluent speaker
+    "A line in curly brackets is not closed, or has words after it.": "Mola o masakaneng a kobehileng ha o a kwalwa, kapa o na le mantswe ka mora ona.",   // needs a fluent speaker
+    "A square bracket [ or ] has no partner.": "Lesakana la sekwere [ kapa ] ha le na molekane.",   // needs a fluent speaker
+    "This looks like a chord but is not one, so it will not change key.": "Sena se shebahala jwalo ka khoto empa ha se yona, kahoo se ke ke sa fetola senotlolo.",   // needs a fluent speaker
+    "This section is started but never ended.": "Karolo ena e qadilwe empa ha e a phethwa.",   // needs a fluent speaker
+    "This ends a section that was not started.": "Sena se qetella karolo e sa qalwang.",   // needs a fluent speaker
+    "The chorus is to be repeated here, but there is no chorus before this.": "Koro e lokela ho phetwa mona, empa ha ho koro pele ho mona.",   // needs a fluent speaker
+    "The capo must be a number from 0 to 11.": "Capo e tlameha ho ba nomoro ho tloha ho 0 ho isa ho 11.",   // needs a fluent speaker
+    "The tempo should be a number.": "Lebelo le lokela ho ba nomoro.",   // needs a fluent speaker
+    "This is not a key. Use a letter like G, Bb or F#m.": "Hona ha se senotlolo. Sebedisa tlhaku e kang G, Bb kapa F#m.",   // needs a fluent speaker
+    "Ready offline: {n} of {m} songs": "Di lokile ntle le inthanete: {n} ho tse {m} tsa dipina",   // needs a fluent speaker
+    "Not on this device yet: {songs}. Open this page once with a connection.": "Ha di eso be sesebedisweng sena: {songs}. Bula leqephe lena hang o na le inthanete.",   // needs a fluent speaker
+    "No longer in the song library: {songs}": "Ha di sa le laeboraring ya dipina: {songs}",   // needs a fluent speaker
+    "Only as a PDF, which opens from Google Drive: {songs}": "Di teng feela e le PDF, e bulwang ho Google Drive: {songs}",   // needs a fluent speaker
+    "No words or chords kept: {songs}": "Ha ho mantswe kapa dikhoto tse bolokilweng: {songs}",   // needs a fluent speaker
+    "This is a shared computer: the songs are not kept on it once this page is closed.": "Ena ke khomphutha e arolelanwang: dipina ha di bolokwe ho yona ha leqephe lena le kwalwa.",   // needs a fluent speaker
+    "The screen can’t be kept awake here. Set this device’s screen lock to a longer time for the service.": "Sekirini se ke ke sa bolokwa se tsohile mona. Beha senotlolo sa sekirini sa sesebediswa sena nako e telele bakeng sa tshebeletso.",   // needs a fluent speaker
+    "This song was typed into the plan: it has no words or chords here.": "Pina ena e tlanyeditswe moralong: ha e na mantswe kapa dikhoto mona.",   // needs a fluent speaker
+    "This song is not on this device yet. Open this page once with a connection.": "Pina ena ha e eso be sesebedisweng sena. Bula leqephe lena hang o na le inthanete.",   // needs a fluent speaker
+    "Text size": "Boholo ba mongolo",   // needs a fluent speaker
+    "Smaller text": "Mongolo o monyenyane",   // needs a fluent speaker
+    "Bigger text": "Mongolo o moholo",   // needs a fluent speaker
+    "Half-page turns": "Phetla halofo ya leqephe",   // needs a fluent speaker
+    "Dark stage": "Sethala se lefifi",   // needs a fluent speaker
+    "Tap the right side to go on, the left side to go back. A foot pedal works too.": "Tobetsa lehlakoreng le letona ho ya pele, le letshehadi ho kgutlela morao. Pedale ya leoto le yona ea sebetsa.",   // needs a fluent speaker
+    "The music stand is for the people serving at this service and for the music team.": "Setematlana sa mmino ke sa batho ba sebeletsang tshebeletsong ena le sehlopha sa mmino.",   // needs a fluent speaker
+    "There are no songs in this plan yet.": "Ha ho so be le dipina moralong ona.",   // needs a fluent speaker
+    "Choices": "Dikgetho",   // needs a fluent speaker
+    "Songs in this service": "Dipina tshebeletsong ena",   // needs a fluent speaker
+    "Song {n} of {m} · page {p} of {q}": "Pina {n} ho tse {m} · leqephe {p} ho a {q}",   // needs a fluent speaker
 },
 
 });

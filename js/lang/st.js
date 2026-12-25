@@ -6339,6 +6339,17 @@ I18n.add('st', {
     "The church office has marked this roster ready. Mark your department ready when you are finished.": "Ofisi ya kereke e tshwaile lenane lena e le le loketseng. Tshwaya lefapha la hao e le le loketseng ha o qetile.",   // needs a fluent speaker
     "You make the {department} roster. You mark it ready; the church office publishes.": "Ke wena ya etsang lenane la {department}. O le tshwaya e le le loketseng; ofisi ya kereke e a le phatlalatsa.",   // needs a fluent speaker
     "{name} is away on {date}": "{name} ha a yo ka {date}",   // needs a fluent speaker
+    "Away at {time}": "Ha a yo ka {time}",   // needs a fluent speaker
+    "Not at {time}, {when}": "Eseng ka {time}, {when}",   // needs a fluent speaker
+    "{when}, every year": "{when}, selemo le selemo",   // needs a fluent speaker
+    "{when}, until {date}": "{when}, ho fihlela {date}",   // needs a fluent speaker
+    "all of {month}": "kgwedi yohle ya {month}",   // needs a fluent speaker
+    "the 1st {day} of every month": "{day} ya pele ya kgwedi ka nngwe",   // needs a fluent speaker
+    "the 2nd {day} of every month": "{day} ya bobedi ya kgwedi ka nngwe",   // needs a fluent speaker
+    "the 3rd {day} of every month": "{day} ya boraro ya kgwedi ka nngwe",   // needs a fluent speaker
+    "the 4th {day} of every month": "{day} ya bone ya kgwedi ka nngwe",   // needs a fluent speaker
+    "the 5th {day} of every month that has one": "{day} ya bohlano ya kgwedi ka nngwe e nang le yona",   // needs a fluent speaker
+    "the last {day} of every month": "{day} ya ho qetela ya kgwedi ka nngwe",   // needs a fluent speaker
     "Someone for a department": "Motho bakeng sa lefapha",
     "They have already been welcomed": "Ba se ba amohetswe",
     "{n} scheduled positions prepared": "Dibaka tse {n} di lokisitsoe",

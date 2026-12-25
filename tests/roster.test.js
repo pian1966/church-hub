@@ -1441,5 +1441,82 @@ console.log('Trainees in auto-fill');
   }
 }
 
+console.log('Days away that repeat, and one service only (step away-patterns-data)');
+{
+  const T8 = '08:00', T10 = '10:00', third = { personId: 'a', from: '2026-01-18', to: '2026-01-18', every: 'month', nth: 3, weekday: 0, reason: 'Away: parents' };
+  const on = (a, d, slot) => R.awayOn(a, d, slot), days = (a, f, t) => R.awayTimes(a, f, t).map(x => x.from === x.to ? x.from : x.from + '~' + x.to).join();
+  // every old record gives the answer it always did
+  const oldReason = (data, personId, date) => { const hit = (data.away || []).filter(a => a.personId === personId && a.from <= date && (a.to || a.from) >= date)[0]; return hit ? (hit.reason || 'Away') : ''; };
+  const plain = []; for (let i = 0; i < 60; i++) { const f = R.addDays('2026-11-01', (i * 37) % 200); plain.push(Object.assign({ personId: 'p' + i % 5, from: f }, i % 4 ? { to: R.addDays(f, i % 9) } : {}, i % 3 ? { reason: 'Away: ' + i } : {})); }
+  let same = true; for (let d = '2026-10-25'; d < '2027-06-15'; d = R.addDays(d, 1)) for (let p = 0; p < 6; p++) [undefined, T8, T10].forEach(s => { if (R.awayReason({ away: plain }, 'p' + p, d, s) !== oldReason({ away: plain }, 'p' + p, d)) same = false; });
+  ok(same, 'every record without the new boxes gives the same answer as before: 60 of them, on 233 days, for a service and for the whole day');
+  ok(plain.every(b => R.awayTidy(b) === b && JSON.stringify(R.awayMore(b)) === '{}') && on({ from: '2027-01-01', to: '2027-01-02', every: 'week' }, '2027-01-02') && !on({ from: '2027-01-01', to: '2027-01-02', every: 'week' }, '2027-01-09'), '…it is saved as it is; and a pattern this copy doesn’t know is read as its plain dates');
+
+  ok(days(third, '2026-02-01', '2026-02-28') === '2026-02-15' && days(third, '2026-03-01', '2026-03-31') === '2026-03-15', 'the 3rd Sunday: in a month with four Sundays (February 2026) and with five (March 2026)');
+  ok(on(third, '2026-03-15') && !on(third, '2026-03-22') && !on(third, '2026-03-16') && !on(third, '2025-12-21'), '…on that day only, and never before its first time');
+  const last = Object.assign({}, third, { nth: 'last', from: '2026-01-25', to: '2026-01-25' }), fifth = Object.assign({}, third, { nth: 5, from: '2026-03-29', to: '2026-03-29' });
+  ok(days(last, '2026-02-01', '2026-05-31') === '2026-02-22,2026-03-29,2026-04-26,2026-05-31', 'the last Sunday, the 4th or the 5th');
+  ok(days(fifth, '2026-03-01', '2026-12-31') === '2026-03-29,2026-05-31,2026-08-30,2026-11-29', 'the 5th Sunday: only in the months that have one');
+  const dec = { personId: 'a', from: '2026-12-01', to: '2026-12-31', every: 'year' }, xmas = { personId: 'a', from: '2026-12-15', to: '2027-01-10', every: 'year' };
+  ok(days(dec, '2027-01-01', '2029-06-30') === '2027-12-01~2027-12-31,2028-12-01~2028-12-31' && on(dec, '2026-12-31') && !on(dec, '2027-01-01') && !on(dec, '2025-12-10') && on(dec, '2030-12-01'), 'all of December, every year – to the 31st, not a day into January');
+  ok(on(xmas, '2027-01-10') && !on(xmas, '2027-01-11') && on(xmas, '2028-01-01') && on(xmas, '2028-12-15') && !on(xmas, '2028-12-14') && days(xmas, '2028-01-01', '2028-01-01') === '2027-12-15~2028-01-10', 'across a year end: 15 December to 10 January, every year');
+  const feb = { from: '2027-02-01', to: '2027-02-28', every: 'year' }, leap = { from: '2028-02-29', to: '2028-02-29', every: 'year' }, span = { from: '2028-02-29', to: '2028-03-05', every: 'year' };
+  ok(on(feb, '2028-02-29') && !on(feb, '2028-03-01') && on({ from: '2028-02-01', to: '2028-02-29', every: 'year' }, '2029-02-28') && !on({ from: '2028-02-01', to: '2028-02-29', every: 'year' }, '2029-03-01'), 'a leap day: all of February has the 29th when there is one');
+  ok(!on({ from: '2027-02-10', to: '2027-02-28', every: 'year' }, '2028-02-29'), '…10 to 28 February doesn’t');
+  ok(days(leap, '2028-01-01', '2033-12-31') === '2028-02-29,2032-02-29' && R.awayNext(leap, '2028-03-01').from === '2032-02-29' && days(span, '2029-01-01', '2029-12-31') === '2029-03-01~2029-03-05', '…29 February on its own: only in a leap year; from 29 February: from 1 March in another year');
+  const until = Object.assign({}, third, { until: '2026-04-19' }), decUntil = Object.assign({}, dec, { until: '2027-12-12' });
+  ok(on(until, '2026-04-19') && !on(until, '2026-05-17') && R.awayNext(until, '2026-04-20') === null && R.awayNext(until, '2026-04-01').from === '2026-04-19', 'until: the last day counts, and after it the pattern is over');
+  ok(days(decUntil, '2027-01-01', '2030-01-01') === '2027-12-01~2027-12-12' && on(decUntil, '2027-12-12') && !on(decUntil, '2027-12-13') && !on(decUntil, '2028-12-05'), '…also in the middle of a stretch');
+  let agree = true; [third, last, fifth, dec, xmas, feb, leap, span, until, decUntil].forEach(a => { const set = {}; R.awayTimes(a, '2026-01-01', '2032-12-31').forEach(x => { for (let d = x.from; d <= x.to; d = R.addDays(d, 1)) set[d] = 1; }); for (let d = '2026-01-01'; d <= '2032-12-31'; d = R.addDays(d, 1)) if (!!set[d] !== on(a, d)) agree = false; });
+  ok(agree, 'the dates between two days, and the answer for one day, agree on every day of seven years');
+
+  // one service only
+  const winter = { personId: 'a', from: '2026-06-01', to: '2026-08-31', every: 'year', slot: T8, reason: 'Away: cold' };
+  ok(on(winter, '2027-07-04', T8) && !on(winter, '2027-07-04', T10) && !on(winter, '2027-07-04') && !on(winter, '2027-09-05', T8) && R.awayTouches(winter, '2027-07-04', '2027-07-04'), 'away at 8am: not away at 10am, nor the whole day');
+  const Pp = id => ({ id, firstName: id, lastName: '', active: true }), sk = id => ({ personId: id, positionId: 'door', frequency: 'weekly' });
+  const svcs = [{ id: 'e', date: '2027-07-04', time: '08:00', slot: T8 }, { id: 'm', date: '2027-07-04', time: '10:00', slot: T10 }];
+  const d = { people: ['a'].map(Pp), positions: [{ id: 'door', teamId: 'w', name: 'Door', needed: 1 }], skills: [sk('a')], services: svcs, assignments: [], groups: [], away: [winter] };
+  const f = R.autoFill(d, ['e', 'm']);
+  ok(f.assignments.length === 1 && f.assignments[0].serviceId === 'm' && f.gaps.length === 1 && f.gaps[0].serviceId === 'e', 'auto-fill: put on at 10am, and not at 8am the same day');
+  ok(R.candidates(d, svcs[0], 'door')[0].level === 'red' && R.candidates(d, svcs[0], 'door')[0].why === 'Away: cold' && R.candidates(d, svcs[1], 'door')[0].level === 'green', 'the picker: red at 8am, green at 10am');
+  const held = Object.assign({}, d, { assignments: svcs.map(s => ({ id: 'x' + s.id, serviceId: s.id, positionId: 'door', personId: 'a', status: 'pending', state: 'draft' })) });
+  ok(R.check(held, ['e', 'm']).filter(x => x.level === 'bad').map(x => x.serviceId).join() === 'e', 'the check before publishing: only the 8am place is a problem');
+  const cov = Object.assign({}, d, { people: ['a', 'b'].map(Pp), skills: ['a', 'b'].map(sk) }), turn = s => ({ id: 't', serviceId: s, positionId: 'door', personId: 'b' });
+  ok(R.coverFor(Object.assign({}, cov, { assignments: [turn('e')] }), turn('e')).length === 0 && R.coverFor(Object.assign({}, cov, { assignments: [turn('m')] }), turn('m')).join() === 'a', 'the cover list: asked for 10am, never for 8am');
+  ok(R.awayReason({ away: [winter, { personId: 'a', from: '2027-07-04', reason: 'Away: wedding' }] }, 'a', '2027-07-04', T8) === 'Away: wedding', 'away the whole day as well: that is the reason given');
+
+  // a department's leader: the pattern works, and never why
+  const church = { people: [Pp('a')], positions: d.positions, skills: [sk('a')], blockouts: [winter, third, until, { personId: 'a', from: '2026-01-01', to: '2026-01-02', reason: 'Away: old' }], groups: [] };
+  const pool = R.teamPool(church, 'w', '2027-01-01'), lead = R.fromPool(pool, { services: svcs, positions: d.positions, assignments: [] });
+  ok(JSON.stringify(pool.away) === JSON.stringify([{ personId: 'a', from: '2026-01-18', to: '2026-01-18', every: 'month', nth: 3, weekday: 0 }, { personId: 'a', from: '2026-06-01', to: '2026-08-31', slot: T8, every: 'year' }]), 'a leader’s list: a pattern stays in it after its first time, one that is over goes, and never a reason');
+  ok(R.awayReason(lead, 'a', '2027-07-04', T8) === 'Away at 08:00' && R.awayReason(lead, 'a', '2027-07-04', T10) === '' && R.awayReason(lead, 'a', '2027-07-18', T10) === 'Away', '…the leader sees “Away at 08:00”, or “Away” for the whole day');
+  ok(R.awayReason(Object.assign({ slotName: s => s === T8 ? '8am' : s }, lead), 'a', '2027-07-04', T8) === 'Away at 8am' && R.poolSig(pool) === R.poolSig(R.teamPool(church, 'w', '2027-02-01')), '…“Away at 8am” with the service’s own name; and a month later the list is the same, so nothing is written');
+
+  // saving
+  const tidy = R.awayTidy({ personId: 'a', from: '2026-12-25', to: '', every: 'month', nth: '3', weekday: '0', until: '', slot: '' });
+  ok(JSON.stringify(tidy) === JSON.stringify({ personId: 'a', from: '2027-01-17', to: '2027-01-17', every: 'month', nth: 3, weekday: 0 }) && JSON.stringify(R.awayTidy(tidy)) === JSON.stringify(tidy), 'saved: from and to become the first 3rd Sunday from that day on, empty boxes are left out, and saving again changes nothing');
+  ok(JSON.stringify(R.awayTidy({ from: '2027-01-03', to: '2027-01-03', slot: T8, nth: 3, until: '2028-01-01' })) === JSON.stringify({ from: '2027-01-03', to: '2027-01-03', slot: T8 }), '…boxes that don’t belong are left out');
+  ok([{ every: 'week' }, { every: 'month', nth: 6, weekday: 0 }, { every: 'month', nth: 3 }, { every: 'month', nth: 3, weekday: 0, until: '2027-01-10' }, { every: 'year', to: '2028-01-01' }, { every: 'year', to: '2026-12-01' }, { slot: T8, from: '2027-02-30' }, { every: 'year', until: 'soon' }]
+    .every(x => R.awayTidy(Object.assign({ from: '2027-01-01', to: '2027-01-01' }, x)) === null), '…and what makes no sense is refused: an unknown pattern, over before it begins, a year long or more, no real day');
+  ok(R.awayCovers({ from: '2027-01-01', to: '2027-01-31' }, '2027-01-05', '2027-01-06') && R.awayCovers(dec, '2028-12-03', '2028-12-03') && !R.awayCovers(winter, '2027-07-04', '2027-07-04'), 'already away then? A pattern counts, one service only doesn’t');
+
+  // in words
+  const w = a => R.awayText(a, { slotName: s => ({ [T8]: '8am' }[s] || s) });
+  ok(w(winter) === 'Not at 8am, June to August, every year' && w(dec) === 'All of December, every year' && w(xmas) === '15 December to 10 January, every year' && w({ from: '2026-12-25', to: '2026-12-25', every: 'year' }) === '25 December, every year', 'in words, every year: ' + w(winter));
+  ok(w(third) === 'The 3rd Sunday of every month' && w(Object.assign({ slot: T8 }, last)) === 'Not at 8am, the last Sunday of every month' && w(until) === 'The 3rd Sunday of every month, until 2026-04-19', 'in words, every month: ' + w(until));
+  ok(w({ from: '2027-01-03', to: '2027-01-03', slot: T8 }) === 'Not at 8am, 2027-01-03' && w({ from: '2027-01-03', to: '2027-01-05', reason: 'Away: private' }) === '2027-01-03 to 2027-01-05', '…and plain dates; never the reason');
+
+  // the robot's copy (remindPrefs.away)
+  const M = require('../js/remind.js'), copy = (l, day) => M.awayDates(R.awayWhole(l, day, R.addDays(day, 112)), day), rule = /^([0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2})?(,[0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2})*$/;
+  ok(copy([third], '2027-01-01').join() === '2027-01-17~2027-01-17,2027-02-21~2027-02-21,2027-03-21~2027-03-21,2027-04-18~2027-04-18', 'the robot’s copy: the 3rd Sundays of the next 16 weeks, as dates');
+  ok(copy([winter, { from: '2027-01-03', to: '2027-01-03', slot: T8 }], '2027-06-01').length === 0, '…one service only is left out');
+  ok(JSON.stringify(copy(plain, '2026-12-01')) === JSON.stringify(M.awayDates(plain, '2026-12-01')), '…plain days away are in it as before, however far ahead');
+  ok(copy([dec], '2026-08-15').join() === '2026-12-01~2026-12-31' && copy([dec], '2026-12-20').join() === '2026-12-01~2026-12-31' && copy([dec], '2026-08-10').length === 0, '…a stretch is given whole, so it doesn’t change from day to day');
+  let changes = 0, was = ''; for (let x = '2027-01-01'; x < '2028-01-01'; x = R.addDays(x, 1)) { const now = copy([third], x), kept = M.awayDates(M.awayRanges(was ? was.split(',') : []), x); if (!M.sameAway(kept, now)) { changes++; was = now.join(); } }
+  ok(changes === 13, '…opening the app every day for a year: written ' + changes + ' times (once to begin with, then once for each new month)');
+  const many = n => { const l = []; for (let k = 0; k < n; k++) [1, 2, 3, 4, 'last'].forEach(nth => l.push({ from: '2026-01-01', to: '2026-01-01', every: 'month', nth, weekday: k * 2 })); return l; };
+  ok(copy(many(1), '2027-01-01').length === 16 && copy(many(2), '2027-01-01').length <= 40 && copy(many(3), '2027-01-01').length === 40 && rule.test(copy(many(3), '2027-01-01').join(',')), 'the rule’s 40 stretches: every Sunday, or two days of every week, fit; three separate days of every week are cut to the nearest 40');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');
 process.exit(fails ? 1 : 0);

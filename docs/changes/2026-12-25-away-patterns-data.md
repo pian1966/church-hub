@@ -1,0 +1,5 @@
+- ✅ **Days away that repeat, and for one service only: the data and the engine** (25 Dec 2026, branch and thread `away-patterns-data`, Opus 5.6, effort high): nobody can add one yet (the screens are the next
+  step). A day away (`blockouts`) may now be for one service (`slot`) or repeat: a weekday of every month (`every`, `nth`, `weekday`) or the same dates every year, with an optional last day (`until`). Everything that
+  asks who is away goes through `RosterCore.awayReason`, now with the service: Fill the gaps, the picker, the check before publishing, the cover list and a leader's page, who sees "Away at 8am" and never why. Older records
+  read exactly as before. The reminder robot's dates stay plain dates: the whole days of the next 16 weeks. The lists of days away say a pattern in words; the demo has three. No rules or access change, no reads added.
+  Handover: `docs/architecture/handover/away-patterns-screens-sonnet.md`; the roadmap line “Repeating away dates…” stays open until the screens are built.

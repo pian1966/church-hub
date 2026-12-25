@@ -207,6 +207,60 @@ console.log('Answers to prayer: June and December');
   check(C.reviewWho('w', 's', may(['w', 's'])) === 'w' && C.reviewWho('w', 's', may(['s'])) === 's' && C.reviewWho('', 's', may(['s'])) === 's' && C.reviewWho('w', '', may([])) === 'admins' && C.reviewWho('w', 's', may([])) === 'admins', 'the writer; gone or not known: the Senior Pastor; none who may: the Administrators');
 }
 
+console.log('Answers to prayer: sharing them with the churches that prayed');
+{
+  const J = JSON.stringify, D1 = '2027-02-02', D2 = '2027-03-03', D3 = '2027-05-05', NOW = '2027-06-10';
+  const cards = () => ({ [D1]: { points: ['A roof before the rains'], discreet: false }, [D2]: { points: ['a  Roof before the RAINS', 'Our youth camp'], discreet: false }, [D3]: { points: ['Jobs'], discreet: false } });
+  const with1 = (a, x) => { const c = Object.assign(cards(), x); c[D2].review = { at: NOW, by: 'p1', points: [a, { state: '', thanks: '', share: false }] }; return c; };
+  const save = (c, list) => { const p = C.reviewPatch(c, C.reviewDue(c, NOW), list, NOW, 'p7'); return p && p.cards[D2].review.points[0]; };
+  check(C.THANKS_LIVE === false && C.CIRCLE_LIVE === false && !C.thanksOn() && C.THANKS_MAX === 160 && C.SHARE_MAX === 3, 'switched off as merged');
+  const tick = [{ day: D2, i: 0, state: 'yes', thanks: 'It is on', share: true }];
+  check(save(cards(), tick).share === false, 'switched off: a tick is not kept');
+  C.THANKS_LIVE = true;
+  check(!C.thanksOn() && save(cards(), tick).share === false, '… nor with only its own switch on: the prayer circle must be on too');
+  C.CIRCLE_LIVE = true;
+  check(C.thanksOn() && J(save(cards(), tick)) === '{"state":"yes","thanks":"It is on","share":true}', 'both on: the tick is kept');
+  const SENT = { at: '2027-06-08', by: 'p1', sig: 'abc', went: '2027-06-07', n: 14 }, had = () => with1({ state: 'yes', thanks: 'It is on', share: true, sent: SENT });
+  check(J(save(had(), [{ day: D2, i: 0, state: 'part', thanks: 'Nearly' }])) === J({ state: 'part', thanks: 'Nearly', share: true, sent: SENT }) && J(save(had(), [{ day: D2, i: 1, state: 'yes', thanks: '' }])) === J({ state: 'yes', thanks: 'It is on', share: true, sent: SENT }), 'an answer that says nothing about sharing, or is not touched, keeps the wish and what was sent');
+  check(J(save(had(), [{ day: D2, i: 0, state: 'yes', thanks: 'It is on', share: false }])) === J({ state: 'yes', thanks: 'It is on', share: false, sent: SENT }), 'unticked: what was sent is still known, so that it can be taken back');
+  check(save(had(), [{ day: D2, i: 0, state: 'still', thanks: '', share: true }]).share === false, 'still praying is never shared');
+  C.THANKS_LIVE = false; check(J(save(had(), [{ day: D2, i: 0, state: 'yes', thanks: 'It is on', share: false }])) === J({ state: 'yes', thanks: 'It is on', share: true, sent: SENT }), 'switched off again: nothing that was there is lost');
+  C.CIRCLE_LIVE = false;
+  // The days of the cards
+  check(C.pointDays(cards(), 'A ROOF  before the rains').join() === [D1, D2].join() && C.pointDays(cards(), ' ').length === 0 && C.pointDays(null, 'x').length === 0, 'the days of the cards that carry a point: capitals and spaces don’t count');
+  const d = C.thanksDoc(had(), D2, 0);
+  check(J(d) === J({ v: D2, i: 0, state: 'yes', point: 'a Roof before the RAINS', thanks: 'It is on', on: D1 + ',' + D2 }), 'an answer as it goes to the office: the request as it stood on that card, tidied, and those days');
+  check(C.thanksDoc(had(), D2, 1) === null && C.thanksDoc(had(), D1, 0) === null && C.thanksDoc(had(), '2020-01-01', 0) === null, '… nothing for a point that is not answered, or not there');
+  const lots = with1({ state: 'yes', thanks: '', share: true }); for (let i = 10; i < 25; i++) lots['2027-05-' + i] = { points: ['A roof before the rains'] };
+  const on = C.thanksDoc(lots, D2, 0).on.split(',');
+  check(on.length === 12 && on[0] === D2 && on[11] === '2027-05-24' && on.join() === on.slice().sort().join(), '… the newest 12, and always the card it is kept under');
+  // Changed since it was sent?
+  const sentNow = (x) => { const c = with1({ state: 'yes', thanks: 'It is on', share: true }); c[D2].review.points[0].sent = { at: '2027-06-08', by: 'p1', sig: C.thanksSig(C.thanksDoc(c, D2, 0)) }; return Object.assign(c, x); };
+  const other = (k, v) => { const c = sentNow(); c[D2].review.points[0][k] = v; return C.thanksChanged(c, D2, 0); };
+  check(!C.thanksChanged(sentNow(), D2, 0) && other('thanks', 'It is on!') && other('state', 'part'), 'other words, or partly instead of answered: it must be sent again');
+  check(!C.thanksChanged(sentNow({ '2027-06-09': { points: ['A roof before the rains'] } }), D2, 0) && C.thanksChanged(sentNow({ '2027-06-07': { points: ['A roof before the rains'] } }), D2, 0), 'a new card made afterwards with the same request does not make it wait again; one from before that turns up does');
+  // May it be ticked?
+  const why = (sent, hidden, x) => C.shareWhy(Object.assign(cards(), x), D2, 0, sent, hidden);
+  check(why(null) === 'no-card' && why({ v: D2, out: true, vs: [D2] }) === 'out' && why({ v: D3, out: false, vs: [D3] }) === 'not-sent', 'no card sent, the card taken out, a request that was never sent: it can’t be ticked, and why');
+  check(why({ v: D3, vs: [D1, D3] }) === '' && why({ v: D2 }) === '', 'it can when one of the cards that carried the request went to the office');
+  const hid = { [D1]: { points: ['A roof before the rains'], discreet: true }, [D2]: { points: ['A roof before the rains'], discreet: true } };
+  check(why({ v: D2, vs: [D1, D2] }, true) === 'named' && why({ v: D2, vs: [D1, D2] }, true, hid) === '' && why({ v: D2, vs: [D2] }, true, { [D2]: hid[D2] }) === '', 'a hidden church: never for a request that went out with its name');
+  check(why({ v: D2, vs: [D1, D2], vn: [D2] }, true, hid) === 'named', '… also when it went hidden later on the day it sent the card');
+  check(C.shareWhy({ [D2]: { points: ['Call 082 555 0123'] } }, D2, 0, { v: D2, vs: [D2] }) === 'request', 'a request with a phone number in it');
+  // The copy a church keeps
+  const it = (x) => Object.assign({ id: '0a1b2c3d4e5f', discreet: false, title: 'Hope Church', place: 'Nairobi', region: 'East Africa', point: 'Rain', state: 'yes', thanks: 'It rained', week: '2027-03-08', from: '2027-06-07' }, x);
+  const copyOf = (l, t) => C.thanksCopy({ thanks: l, tsig: t === undefined ? 'aaaaaaaaaaaa' : t }), one = x => copyOf([it(x)]).items[0];
+  check(J(copyOf([it()])) === J({ items: [it()], tsig: 'aaaaaaaaaaaa' }) && J(C.thanksCopy(copyOf([it()]))) === J(copyOf([it()])), 'the church’s copy: the answers and their fingerprint; checked again when the copy itself is read');
+  check(J(copyOf([it()], 'x')) === '{"items":[],"tsig":""}' && J(C.thanksCopy(null)) === '{"items":[],"tsig":""}' && J(C.thanksCopy({ weeks: {} })) === '{"items":[],"tsig":""}', 'none, or no such fingerprint: nothing');
+  check(['still', '', null].every(state => !one({ state })) && ['short', '0A1B2C3D4E5F', 'saint-mark-ab12', 5].every(id => !one({ id })) && !one({ point: ' ' }) && !one({ from: '2027-06-08' }) && !one({ from: '' }), 'only yes or partly, an id of 12 hex characters, a request, and a Monday');
+  const big = one({ point: 'x'.repeat(300), thanks: 'y'.repeat(300), title: 'z'.repeat(300), extra: 'kept out', pid: 'saint-mark-ab12' });
+  check(big.point.length === 160 && big.thanks.length === 160 && big.title.length === 120 && Object.keys(big).join() === Object.keys(it()).join(), 'every text cut to its length, nothing else let in');
+  check(one({ discreet: true }).title === '' && one({ discreet: undefined }).place === '', 'anything not plainly shown is hidden: no name, no place');
+  check(copyOf(Array.from({ length: 40 }, () => it())).items.length === 30, 'at most 30');
+  check(['2027-06-07', '2027-06-13', '2027-07-04'].every(x => C.thanksShown(it(), x)) && !C.thanksShown(it(), '2027-07-05') && !C.thanksShown(it(), '2027-06-06') && !C.thanksShown({}, '2027-06-07'), 'shown for four Mondays, not a fifth, and not before it');
+  check(C.thanksNew(it(), '2027-06-13') && !C.thanksNew(it(), '2027-06-14'), 'on Home only the week it arrived');
+}
+
 (async function () {
   console.log('The payment doorway (tools/payfast-door.mjs)');
   const D = (await import('../tools/payfast-door.mjs')).default._, crypto = require('crypto');

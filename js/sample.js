@@ -286,7 +286,9 @@ function makeSampleData() {
       [-98, ['Jobs for young people in our town', 'Our Alpha course, which starts soon'], 'p02'],
       [-61, ['The people who came to the Alpha course', 'Good rain for the planting season'], 'p01', { needsHelp: true }],
       [-27, ['Our Christmas services', 'The holiday club for children'], 'p02']
-    ].reduce(function (all, c) { all[off(c[0])] = Object.assign({ place: 'Howick, KwaZulu-Natal', points: c[1], discreet: false, needsHelp: false, hadPhoto: false, by: c[2] }, c[3]); return all; }, {}), updatedAt: off(-27) + ' 09:00' },
+    ].reduce(function (all, c) { all[off(c[0])] = Object.assign({ place: 'Howick, KwaZulu-Natal', points: c[1], discreet: false, needsHelp: false, hadPhoto: false, by: c[2] }, c[3]); return all; }, {}), updatedAt: off(-27) + ' 09:00',
+      // … and that they were sent to the prayer circle, so that sharing an answer can be seen in the demo once it is switched on
+      sent: { v: off(-27), sig: 'demo', at: off(-27), by: 'p02', out: false, vs: [-270, -236, -201, -167, -132, -98, -61, -27].map(off) } },
     // Community board and Marketplace (js/community.js): a few made-up notices and listings, and one of each waiting for a keeper
     board: communitySample('board'), market: communitySample('market'),
     // Events (js/events.js): a breakfast in 5 days that Tim and Clare signed up for (reminders start 3 days before), one for Church
@@ -351,6 +353,11 @@ function makeSampleData() {
 
 /* Made-up churches for the demo's prayer circle and "pay for another church" (js/mod-support.js). No real churches.
  * Once Church & Trellis opens to other churches, the real list comes from Church & Trellis's office (TARGET.md section 10). */
+// Answers to prayer as other churches share them (shown in the demo only while sharing is switched on; js/mod-support.js gives them this week's dates)
+var SampleThanks = [
+  { id: '0000000d0001', discreet: false, title: 'Hope Chapel', place: 'Mangochi, Malawi', region: 'East Africa', point: 'Clean water for the village borehole', state: 'yes', thanks: 'The borehole is pumping again. Thank you for praying with us.' },
+  { id: '0000000d0002', discreet: true, title: '', place: '', region: 'East Asia', point: 'That we would keep meeting and keep growing', state: 'part', thanks: 'We are still meeting, and two more families have joined.' }
+];
 var SampleChurches = [
   { id: 'demo-ch-1', where: { lat: -14.48, lng: 35.26 }, name: 'Hope Chapel', town: 'Mangochi', country: 'MW', countryName: 'Malawi', continent: 'Africa', card: { place: 'Mangochi', points: ['Clean water for the village borehole, which broke in October', 'Our three new Sunday-school teachers'], needsHelp: true } },
   { id: 'demo-ch-2', where: { lat: -37.56, lng: 143.85 }, name: 'St Andrew’s', town: 'Ballarat', country: 'AU', countryName: 'Australia', continent: 'Oceania', card: { points: ['Young families moving into the new estate near the church', 'Wisdom as we look for a youth worker'] } },

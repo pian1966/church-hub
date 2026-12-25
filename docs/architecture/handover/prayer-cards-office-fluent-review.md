@@ -95,3 +95,42 @@ Added in step `prayer-cards-review-screens` (23 Dec 2026): the page "Answers to 
 | The prayer points have changed. Please check your answers and tap Done again. | Izinto zokuthandazela zishintshile. Sicela nihlole izimpendulo zenu bese nithepha u-Kwenziwe futhi. | Izinto zokuthandazela zitshintshile. Nceda nijonge iimpendulo zenu nize nicofe u-Kwenziwe kwakhona. | Dintlha tsa thapelo di fetohile. Ka kopo hlahlobang dikarabo tsa lona mme le tobetse Ho entswe hape. |
 | Couldn’t save just now. Please try again. | Asikwazanga ukulondoloza manje. Sicela uzame futhi. | Asikwazanga ukugcina ngoku. Nceda uzame kwakhona. | Ha rea kgona ho boloka hona jwale. Ka kopo leka hape. |
 | The card you use now | Ikhadi enilisebenzisayo manje | Ikhadi enilisebenzisayo ngoku | Karete eo le e sebedisang jwale |
+
+## Answers to prayer shared with other churches
+
+Added in step `prayer-cards-thanks-screens` (25 Dec 2026). Nobody sees these lines until sharing is switched on. "Demo" is the made-up church people try the app with.
+
+| English | isiZulu | isiXhosa | Sesotho |
+|---|---|---|---|
+| A church in {region} gives thanks | Isonto e-{region} liyabonga | Icawe e-{region} iyabulela | Kereke e nngwe ya {region} e a leboha |
+| {church} gives thanks | I-{church} iyabonga | I-{church} iyabulela | {church} e a leboha |
+| You prayed for them in {month} | Nanibathandazela ngo-{month} | Nanibathandazela ngo-{month} | Le ile la ba rapella ka {month} |
+| Answered prayer | Umthandazo ophendulwe | Umthandazo ophendulweyo | Thapelo e arabilweng |
+| Shared with 1 church | Kwabelwane nesonto elingu-1 | Kwabelwane necawe e-1 | E arolelanwe le kereke e 1 |
+| Shared with {n} churches | Kwabelwane namasonto angu-{n} | Kwabelwane neecawe ezingu-{n} | E arolelanwe le dikereke tse {n} |
+| Take it back | Yibuyise | Yibuyise | E kgutlise |
+| Send your prayer card to the prayer circle first. | Thumelani ikhadi lenu lomthandazo esiyingini somthandazo kuqala. | Thumelani ikhadi lenu lomthandazo kwisangqa somthandazo kuqala. | Romelang karete ya lona ya thapelo sedikadikweng sa thapelo pele. |
+| Your card is out of the circle, so answers can’t be shared. | Ikhadi lenu liphumile esiyingini, ngakho izimpendulo azikwazi ukwabiwa. | Ikhadi lenu liphumile kwisangqa, ngoko iimpendulo azinakwabelwana ngazo. | Karete ya lona e tswile sedikadikweng, kahoo dikarabo di ke ke tsa arolelanwa. |
+| This request was never sent to other churches. | Lesi sicelo asizange sithunyelwe kwamanye amasonto. | Esi sicelo asizange sithunyelwe kwezinye iicawe. | Kopo ena ha e a ka ya romelwa dikerekeng tse ding. |
+| This request went out with your church’s name, so its answer can’t be shared while your church is hidden. | Lesi sicelo saphuma negama lesonto lenu, ngakho impendulo yaso ayikwazi ukwabiwa ngenkathi isonto lenu lifihliwe. | Esi sicelo saphuma negama lecawe yenu, ngoko impendulo yaso ayinakwabelwana ngayo ngelixa icawe yenu ifihliwe. | Kopo ena e tswile e na le lebitso la kereke ya lona, kahoo karabo ya yona e ke ke ya arolelanwa ha kereke ya lona e patilwe. |
+| This request has a phone number, an email address, a link or an @name in it, so it can’t be shared. | Lesi sicelo sinenombolo yocingo, ikheli le-imeyili, isixhumanisi noma i-@igama, ngakho asikwazi ukwabiwa. | Esi sicelo sinenombolo yefowuni, idilesi ye-imeyile, ikhonkco okanye i-@igama, ngoko asinakwabelwana ngaso. | Kopo ena e na le nomoro ya mohala, aterese ya imeile, sehokedi kapa @lebitso, kahoo e ke ke ya arolelanwa. |
+| An answer with {what} in it can’t be shared. | Impendulo ene-{what} ayikwazi ukwabiwa. | Impendulo ene-{what} ayinakwabelwana ngayo. | Karabo e nang le {what} e ke ke ya arolelanwa. |
+| You can share three answers each time. | Ningabelana ngezimpendulo ezintathu isikhathi ngasinye. | Ningabelana ngeempendulo ezintathu ixesha ngalinye. | Le ka arolelana dikarabo tse tharo nako ka nngwe. |
+| Share this answer with the churches that prayed for us | Yabelana ngale mpendulo namasonto asithandazelayo | Yabelana ngale mpendulo neecawe ezisithandazeleyo | Arolelana karabo ena le dikereke tse re rapelletseng |
+| This is exactly what those churches will see | Yilokhu kanye lawo masonto azokubona | Yile nto kanye ezo cawe ziza kuyibona | Sena ke sona hantle seo dikereke tseo di tla se bona |
+| Andy at Church & Trellis reads it before it goes out. Don’t name anyone, and don’t share one person’s health or troubles in a way that shows who they are. “A member is well again” is fine; “our pastor’s wife” is not. | U-Andy e-Church & Trellis uyayifunda ngaphambi kokuba iphume. Ningasho gama lamuntu, futhi ningabelani ngempilo noma izinkinga zomuntu oyedwa ngendlela eveza ukuthi ungubani. Ukuthi “ilungu selisindile” kulungile; “unkosikazi womfundisi wethu” akulungile. | U-Andy we-Church & Trellis uyayifunda phambi kokuba iphume. Ningakhankanyi gama lamntu, kwaye ningabelani ngempilo okanye iingxaki zomntu omnye ngendlela eveza ukuba ngubani. Ukuthi “ilungu liphilile kwakhona” kulungile; “inkosikazi yomfundisi wethu” akulunganga. | Andy wa Church & Trellis o a e bala pele e etswa. Le se ke la bolela lebitso la motho, mme le se ke la arolelana bophelo kapa mathata a motho a le mong ka tsela e bontshang hore ke mang. “Setho se fodile” ho lokile; “mosadi wa moruti wa rona” ha ho a loka. |
+| Your church stays hidden: no name, no town. Take care that the words themselves don’t say who or where you are. | Isonto lenu lihlala lifihliwe: alikho igama, alikho idolobha. Qaphelani ukuthi amagama uqobo angasho ukuthi ningobani noma nikuphi. | Icawe yenu ihlala ifihliwe: akukho gama, akukho dolophu. Lumkani ukuba amagama ngokwawo angatsho ukuba ningoobani okanye niphi. | Kereke ya lona e dula e patilwe: ha ho lebitso, ha ho toropo. Hlokomelang hore mantswe ka bowona a se ke a bolela hore le bomang kapa le hokae. |
+| Shared with 1 church on {date} | Kwabelwane nesonto elingu-1 ngo-{date} | Kwabelwane necawe e-1 ngo-{date} | E arolelanwe le kereke e 1 ka {date} |
+| Shared with {n} churches on {date} | Kwabelwane namasonto angu-{n} ngo-{date} | Kwabelwane neecawe ezingu-{n} ngo-{date} | E arolelanwe le dikereke tse {n} ka {date} |
+| You have changed this answer since you sent it. | Niyishintshile le mpendulo selokhu nayithumela. | Niyitshintshile le mpendulo oko nayithumelayo. | Le fetotse karabo ena ho tloha ha le e romela. |
+| Ask {name} to open Answers to prayer: it is taken back when they do. | Cela u-{name} avule Izimpendulo zemithandazo: izobuyiswa lapho ekwenza. | Cela u-{name} avule Iimpendulo zemithandazo: iya kubuyiswa xa esenza oko. | Kopa {name} ho bula Dikarabo tsa dithapelo: e tla kgutliswa ha a etsa jwalo. |
+| No church had been given this request, so there was nobody to tell | Alikho isonto elake lanikwa lesi sicelo, ngakho akekho owayengatshelwa | Akukho cawe yakha yanikwa esi sicelo, ngoko akukho mntu wayenokuxelelwa | Ha ho kereke e kileng ya fuwa kopo ena, kahoo ho ne ho se motho ya ka bolellwang |
+| Change this answer | Shintshani le mpendulo | Tshintshani le mpendulo | Fetolang karabo ena |
+| Checked – goes out on Monday | Ihloliwe – iphuma ngoMsombuluko | Ijongiwe – iphuma ngoMvulo | E hlahlobilwe – e tswa ka Mantaha |
+| Not in the prayer circle any more | Ayisekho esiyingini somthandazo | Ayisekho kwisangqa somthandazo | Ha e sa le sedikadikweng sa thapelo |
+| Ask {name} to open Answers to prayer and tap Send | Cela u-{name} avule Izimpendulo zemithandazo bese ethepha u-Thumela | Cela u-{name} avule Iimpendulo zemithandazo aze acofe u-Thumela | Kopa {name} ho bula Dikarabo tsa dithapelo mme a tobetse Romela |
+| Send to the prayer circle | Thumela esiyingini somthandazo | Thumela kwisangqa somthandazo | Romela sedikadikweng sa thapelo |
+| 1 answer is ready to share | Impendulo engu-1 isilungele ukwabiwa | Impendulo e-1 ilungele ukwabelwana ngayo | Karabo e 1 e loketse ho arolelanwa |
+| {n} answers are ready to share | Izimpendulo ezingu-{n} sezilungele ukwabiwa | Iimpendulo ezingu-{n} zilungele ukwabelwana ngazo | Dikarabo tse {n} di loketse ho arolelanwa |
+| This is the demo: nothing is sent. | Lena yidemo: akukho okuthunyelwayo. | Le yidemo: akukho nto ithunyelwayo. | Ena ke demo: ha ho letho le romelwang. |
+| Click again to take it back | Chofoza futhi ukuze uyibuyise | Cofa kwakhona ukuze uyibuyise | Tlanya hape ho e kgutlisa |

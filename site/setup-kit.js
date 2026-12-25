@@ -509,7 +509,7 @@ var SetupKit = (function () {
       how: function (c) { return ol([open(c.app('settings/services'), 'Open Settings → Church Services') + ' and, under ' + ui('Who hears about roster replies') + ', add the church secretary. Everyone added there can also set service dates and hears when a volunteer can’t serve.',
         open(c.app('rosters/dates'), 'Open Rosters → Service dates') + ' to add the coming weeks, or every date to the end of the roster.']); } },
     { id: 'teams', group: 'serving', optional: true, title: 'Serving departments and positions', mods: ['rosters'], since: '0.1',
-      what: 'Departments and positions – one click sets up a starter set you can change.',
+      what: 'Departments and positions – one tap adds a short starter set (Welcome, Music, Children and Tea) that you can change.',
       how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → People and positions') + ' and tap ' + ui('Use the starter departments') + ', or ' + ui('Add the first department') + ' to make your own.', 'Put the departments in the order of your service: drag a department by the dots beside its name (the roster follows that order).']); } },
     { id: 'serve', group: 'serving', optional: true, title: 'Serve: people offer to join a position', mods: ['serve'], since: '0.140',
       what: 'Everyone gets a Serve page with a card for each role. They ask to join, and the department’s leader or the roster coordinator says yes or not now – or, for roles you open to all, they are in the position at once. Someone new gets a welcome with three things to do.',

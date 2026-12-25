@@ -366,7 +366,10 @@ Also asked: Add a department. Add a position. Create a new department. Where is 
 Open **Rosters → People and positions**. Each position shows its name, the services it is needed at, how many people can serve any week, once a month or as a backup, and **Add**.
 Its names fold away until you tap that line. Under each name is how often they serve, for example *10am monthly · 5pm weekly* or *On a break until Wed 31 Mar*, and **Still learning** where it applies.
 Under each department's name is one line, **Rostered by the office** or **Rostered by** its leaders; tap it to go to **Set up**, where that is chosen.
-- First time: **Use the starter departments** (or **Add them**) adds the church's departments and positions in one click. **Add the first department** starts from nothing.
+- First time: **Use the starter departments** (or **Add them**) adds a short set in one tap: **Welcome** (Welcoming & Service Assistant, Ushers),
+  **Music** (Singers, Piano, Sound Desk), **Children** (Children's Church Teacher, Children's Church Assistant, Creche Duty) and **Tea** (Tea Duty, Providing Eats).
+  The page lists what will be added before you tap. A department you already have gets no second one, and nothing of yours is removed or renamed.
+  **Undo** straight afterwards takes the whole set away again (a position someone is already on stays). Change the names as you like, or use **Add the first department** to start from nothing.
 - **New department** adds a department (e.g. *Music*); **Add the first position** or **Add a position** adds a position to it (e.g. *Camera*).
 - **Everything about one position** is in one window: tap the position's name (or the **☰** beside it) to open **Position settings**.
   Use **−** and **+** under **How many are needed?** for the number at each service (e.g. 2 on the sound desk). Under **A different number at one service** give one service its own number

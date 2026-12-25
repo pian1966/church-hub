@@ -30,9 +30,38 @@
     return e.kind === 'remove' ? T('Deleted: {what}.', { what: w }) : e.kind === 'add' ? T('Added: {what}.', { what: w }) : T('Changes saved.');
   }
   function may(e) { return D.mayUndo(e, S.isAdmin() || S.isPastor(), S.get(e.c, e.rid)); }
+  var set = null;   // the versions being gathered into one Undo
+  /** Records added in one tap are one change: one line (`line`) and one Undo for all of them. `used(e)`: the record of version `e`
+   *  is in use by the time of the Undo, so it stays (and the bar says so). */
+  function together(line, fn, used) {
+    var got = set = [];
+    try { fn(); } finally {
+      set = null;
+      if (got.length) {
+        D.undoPush({ id: 'set-' + got[0].id, c: got[0].c, set: got, used: used });
+        clearTimeout(pending); say(line, 10000, true);
+      } else H.toast(line);
+    }
+  }
+  /** Takes a set back, last first (positions before their departments). Returns 'warned' when someone has changed one since. */
+  function undoSet(e) {
+    var list = e.set.slice().reverse();
+    if (!warned && list.some(function (x) { var r = D.restore(S.get(x.c, x.rid), x); return r.action !== 'none' && r.newer; })) return 'warned';
+    var kept = 0;
+    S.asRestore(function () {
+      list.forEach(function (x) {
+        var r = D.restore(S.get(x.c, x.rid), x);
+        if (r.action === 'remove' && e.used && e.used(x)) { kept++; return; }
+        if (r.action === 'put') S.put(x.c, r.record, 'Undid a change (' + x.c + '/' + x.rid + ')');
+        else if (r.action === 'remove') S.remove(x.c, x.rid, 'Undid an addition (' + x.c + '/' + x.rid + ')');
+      });
+    });
+    return kept ? 'kept' : 'done';
+  }
   /** Each saved change arrives here from the data layer. Edits wait a moment (people may still be typing), additions and deletions show at once. */
   function seen(e) {
     if (!e || undoing || !D.covered(e.c)) return;
+    if (set) { set.push(e); return; }
     if (e.c === 'services' && e.kind === 'add' && !S.rosterOffice()) return;   // a Pastor or the secretary cancels a date; only the roster team deletes one
     if (!may(e)) {   // a Service plan; or taking yourself off happy to cover, where only the church office can put you back: no Undo
       D.undoDrop(e.id); clearTimeout(pending); hideBar(); return;
@@ -44,20 +73,22 @@
   function undo() {
     var e = D.undoPeek(); if (!e) { hideBar(); return; }
     if (!may(e)) { D.undoDrop(e.id); hideBar(); return; }   // e.g. the service just added has a Service plan by now
-    var cur = S.get(e.c, e.rid), r = D.restore(cur, e);
-    if (r.newer && !warned) { warned = true; say(T('Someone has changed this since. Undo anyway?'), 10000, true); return; }
+    var r = e.set ? null : D.restore(S.get(e.c, e.rid), e), res = 'done';
+    if (r && r.newer && !warned) { warned = true; say(T('Someone has changed this since. Undo anyway?'), 10000, true); return; }
     undoing = true;
     try {
-      S.asRestore(function () {
+      if (e.set) res = undoSet(e);
+      else S.asRestore(function () {
         if (r.action === 'put') S.put(e.c, r.record, 'Undid a change (' + e.c + '/' + e.rid + ')');
         else if (r.action === 'remove') S.remove(e.c, e.rid, 'Undid an addition (' + e.c + '/' + e.rid + ')');
       });
-      D.undoPop();
+      if (res !== 'warned') D.undoPop();
     } finally { undoing = false; }
+    if (res === 'warned') { warned = true; say(T('Someone has changed this since. Undo anyway?'), 10000, true); return; }
     warned = false; clearTimeout(pending);
     var more = D.undoPeek();
     while (more && !may(more)) { D.undoDrop(more.id); more = D.undoPeek(); }
-    say(T('Undone.'), 8000, !!more);
+    say(T(res === 'kept' ? 'Undone. What people are already on stays.' : 'Undone.'), 8000, !!more);
     H.render();
   }
 
@@ -139,5 +170,5 @@
   function button(c, rid, title) {
     return ready() && D.covered(c) && S.historyCan() ? '<button class="btn" data-history="' + esc(c) + '" data-id="' + esc(rid) + '" data-title="' + esc(title || '') + '">' + H.icon('M12 8v5l3 2M3 12a9 9 0 1 0 3-6.7M3 4v5h5', 18) + T('Version history') + '</button>' : '';
   }
-  window.HistoryUI = { ready: ready, open: open, button: button, seen: seen, undo: undo };
+  window.HistoryUI = { ready: ready, open: open, button: button, seen: seen, together: together, undo: undo };
 })();

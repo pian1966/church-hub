@@ -133,6 +133,8 @@ module.exports = async function (ctx) {
   check(/I promise to take part in the life of /.test(await s.page.textContent('.decl')) && !(await s.page.$('#ap-loyal')), 'the form shows the changed declaration, and no declaration of loyalty when it is empty');
   await s.close();
 
+  await atTheirOwnPace(seedForm);
+
   /* Membership step 2: the Council and the church secretary are told, the person is told when accepted, and the certificate is followed */
   async function toldAndCertificate(base, id) {
     console.log('A new Church Partner: who is told, and the certificate:');
@@ -265,6 +267,125 @@ module.exports = async function (ctx) {
     check(!(d['leaderBodies/cc'].certs || []).length, 'someone whose information was deleted leaves the Council’s list by itself');
     await x.page.waitForTimeout(3200);
     check(!(await x.page.isVisible('#undo-bar [data-undo]')), '… and no Undo bar comes up by itself, which would put the name back');
+    await finish(x);
+  }
+
+  /* Membership step 4: the form is saved as a draft as it is filled in, and sent when the person is ready */
+  async function atTheirOwnPace(base) {
+    console.log('An application at their own pace:');
+    const copy = x => JSON.parse(JSON.stringify(x)), JASON = 'jason.naidoo@example.com';
+    const apps = d => Object.keys(d).filter(k => k.startsWith('partnerApps/')).map(k => Object.assign({ key: k }, d[k]));
+    const until = async (x, has) => { let d; for (let i = 0; i < 50; i++) { d = await x.docsNow(); if (has(d)) break; await x.page.waitForTimeout(200); } return d; };
+    const c0 = copy(base); delete c0['idNumbers/p10']; delete c0['details/p10'].birthDate; delete c0['details/p10'].partnerSince;
+    c0['settings/church'].attendeeCan = [];   // attendees may not see names or the directory, so People is closed to them
+    let x = await session(JASON, copy(c0)); await x.page.setViewportSize({ width: 390, height: 800 });
+    await x.go('home'); check(!/Finish your application/.test(await x.text()), 'nothing started: nothing under To do');
+    await x.go('people/apply'); await x.page.waitForSelector('#app-form');
+    check(/Take your time\. Your answers are saved as you go\. Your application is only considered once you send it\./.test(await x.text()), 'the form says that it is saved as you go, and only considered once it is sent');
+    await x.page.waitForTimeout(300); check(!apps(await x.docsNow()).length, 'opening the form saves nothing');
+    await x.page.fill('#ap-kids', 'Anna'); await x.page.focus('#ap-study'); await x.page.waitForTimeout(100);
+    check(await x.page.isVisible('#ap-saved') && await x.page.textContent('#ap-saved') === 'Saved', 'leaving a box saves the draft, and says “Saved”');
+    let d = await until(x, y => apps(y).length);
+    check(apps(d).length === 1 && apps(d)[0].status === 'draft' && apps(d)[0].children === 'Anna' && apps(d)[0].personId === 'p10', '… as a draft of their own');
+    await x.page.fill('#ap-story', 'As a teenager'); await x.page.focus('#ap-q'); await x.page.waitForTimeout(300);
+    check(apps(await x.docsNow())[0].story === '', 'a second change within a few seconds waits (one save every few seconds at most)');
+    d = await until(x, y => apps(y)[0].story); check(apps(d)[0].story === 'As a teenager' && apps(d).length === 1, '… and is then saved in the same draft');
+    await x.page.fill('#ap-id', '9001015009086'); await x.page.check('#ap-decl'); await x.page.fill('#ap-serve', 'Tea');
+    await x.page.evaluate(() => Hub.render());
+    check(await x.page.inputValue('#ap-serve') === 'Tea' && await x.page.inputValue('#ap-id') === '9001015009086' && await x.page.isChecked('#ap-decl'), 'the page drawn again while they fill it in: nothing they typed is lost');
+    check(await x.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the form fits a phone (390px)');
+    await x.go('me'); await x.settle(); d = await until(x, y => apps(y)[0].serve); await x.page.waitForTimeout(100);
+    check(apps(d)[0].serve === 'Tea' && apps(d)[0].birthDate === '1990-01-01', 'leaving the page saves what was still waiting');
+    check(!/9001015009086/.test(JSON.stringify(d)) && !('declaration' in apps(d)[0]) && !('directory' in apps(d)[0]), '… never the ID number or the ticks: those are kept only when it is sent');
+    t = await x.page.textContent('#me-apply');
+    check(/Your application is not sent yet\. It is only considered once you send it\./.test(t) && /Carry on/.test(t) && await x.page.isVisible('#me-apply details.menu') && !(await x.page.isVisible('[data-act="people:appdraftdel"]')), 'Me: not sent yet, with Carry on, and Delete my draft under ☰');
+    check(await x.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '… and it fits a phone (390px)');
+    await x.go('home'); t = await x.text();
+    check(/Finish your application to become a Church Partner/.test(t) && !(await x.page.$('.appcard[href="#/people"]')), 'Home: the line under To do, also for an attendee who may not open People (which gets no card)');
+    await x.go('people'); await x.page.waitForTimeout(100); check(/#\/home/.test(await x.page.evaluate(() => location.hash)), '… and People stays closed to them');
+    check((await x.denied()).length === 0, 'nothing refused by the security rules');
+    await finish(x);
+
+    // The office: one line, no answers, no opening, nothing under To do or in Messages, no audit line
+    const started = copy(d), draftId = apps(d)[0].key.split('/')[1]; started['partnerApps/' + draftId].createdAt = '2026-01-05 08:00';
+    started['settings/church'].modules = Object.assign({}, started['settings/church'].modules, { leaders: true, messages: true });
+    started['leaderBodies/cc'] = { name: 'Church Council', open: false, memberIds: ['p14'], names: { p14: 'Tim Jacobs' }, seats: {}, past: [] };
+    const opened = z => Object.values(z).filter(v => v && /Opened the partnership application/.test(v.action || '')).length, openedBefore = opened(started);
+    for (const who of ['pieter.vanwyk@example.com', 'linda.pillay@example.com']) {
+      x = await session(who, copy(started)); await x.go('home');
+      check(!/partnership application/.test(await x.text()) && !/Finish your application/.test(await x.text()), who.split('.')[0] + ': a draft is not in the office’s To do');
+      await x.go('messages'); await x.page.waitForTimeout(300); check(!/applied to become/.test(await x.text()), '… nor in their Messages');
+      await x.go('people/applications'); t = await x.text();
+      check(/Jason Naidoo started on Mon 5 Jan( 2026)?, not sent yet/.test(t) && !/teenager|Anna|Tea/.test(t) && !(await x.page.$('.app-draft a, .app-draft button, .app-card')), '… one line on the list: the name and the date, nothing to open');
+      await x.go('people/applications/' + draftId); t = await x.text();
+      check(/No applications yet/.test(t) && !/teenager|Anna/.test(t) && !(await x.page.$('[data-act="people:appaccept"]')), '… and its address opens nothing');
+      await x.page.waitForTimeout(6500); d = await x.docsNow();
+      check(!Object.keys(d).some(k => /^messages\/told_/.test(k)) && !d['partnerApps/' + draftId].toldAt && opened(d) === openedBefore, '… the Council is not told, and there is no audit line');
+      await finish(x);
+    }
+
+    // A new visit: carry on, offline for a moment, and send
+    x = await session(JASON, copy(started)); await x.go('me'); await x.page.click('#me-apply a.btn.primary'); await x.page.waitForSelector('#app-form');
+    check(await x.page.inputValue('#ap-story') === 'As a teenager' && await x.page.inputValue('#ap-kids') === 'Anna' && await x.page.inputValue('#ap-birth') === '1990-01-01' && await x.page.inputValue('#ap-id') === '' && !(await x.page.isChecked('#ap-decl')), 'a new visit: Carry on opens the form with their answers, without the ID number and the ticks');
+    await x.page.context().setOffline(true); await x.page.waitForTimeout(300);
+    await x.page.fill('#ap-since', '2025-11'); await x.page.check('input[name="ap-faith"][value="yes"]'); await x.page.waitForTimeout(200);
+    check(await x.page.textContent('#ap-saved') === 'Not saved yet – you are offline' && !apps(await x.docsNow())[0].since, 'offline: “Not saved yet – you are offline”');
+    await x.go('me'); await x.page.waitForTimeout(200); await x.go('people/apply'); await x.page.waitForSelector('#app-form');
+    check(await x.page.inputValue('#ap-since') === '2025-11' && await x.page.isChecked('input[name="ap-faith"][value="yes"]'), '… what was typed is still there after another page');
+    await x.page.context().setOffline(false); d = await until(x, y => apps(y)[0].since);
+    check(apps(d)[0].since === '2025-11' && apps(d)[0].faith === 'yes', '… and is saved by itself when the phone is back online');
+    await x.page.check('input[name="ap-other"][value="no"]'); await x.page.check('input[name="ap-class"][value="yes"]');
+    await x.page.click('[data-act="people:appsend"]'); check(/ID number/.test(await x.page.textContent('#ap-err')), 'Send my application asks for the ID number');
+    await x.page.fill('#ap-id', '9001015009086'); await x.page.check('#ap-decl'); await x.page.check('#ap-dir');
+    await x.page.context().setOffline(true); await x.page.waitForTimeout(200); await x.page.click('[data-act="people:appsend"]'); await x.page.waitForTimeout(300);
+    check(/offline/i.test(await x.page.textContent('#toast')) && await x.page.$('#app-form') && apps(await x.docsNow())[0].status === 'draft', '… sending while offline does nothing, and says so');
+    await x.page.context().setOffline(false); await x.page.waitForTimeout(300);
+    await x.page.click('[data-act="people:appsend"]'); await x.settle(); d = await until(x, y => apps(y)[0].status === 'waiting');
+    await x.page.waitForTimeout(4500); d = await x.docsNow();
+    const sent = apps(d);
+    check(sent.length === 1 && sent[0].key === 'partnerApps/' + draftId && sent[0].status === 'waiting' && sent[0].declaration && sent[0].directory === true && sent[0].story === 'As a teenager' && d['idNumbers/p10'].value === '9001015009086', 'sent: the same record is now waiting, with the declaration; the ID number is kept apart');
+    check(sent[0].createdAt.slice(0, 7) !== '2026-01' && Date.now() - new Date(sent[0].createdAt.replace(' ', 'T') + 'Z') < 3600e3, '… dated the day it was sent, not the day it was started');
+    check(/Sent on/.test(await x.page.textContent('#me-apply')), 'Me says when it was sent');
+    await x.go('home'); check(!/Finish your application/.test(await x.text()), 'the line under To do is gone');
+    check((await x.denied()).length === 0, 'nothing refused by the security rules');
+    await finish(x);
+    // Started long ago, sent today: the Council is told (the 7 days count from the day it was sent)
+    x = await session('linda.pillay@example.com', copy(d)); d = await until(x, y => Object.keys(y).some(k => /^messages\/told_/.test(k)));
+    check(!!d['messages/told_' + draftId], 'a draft started in January and sent today: the Council is told, as the days count from the day it was sent');
+    await finish(x);
+
+    // An older copy of the app sent a second one and left the draft behind: the office sees the one that was sent, and the person's app clears the draft
+    const two = copy(started); two['partnerApps/second'] = Object.assign({}, two['partnerApps/' + draftId], { status: 'waiting', createdAt: '2026-01-06 08:00' });
+    x = await session('pieter.vanwyk@example.com', copy(two)); await x.go('people/applications'); t = await x.text();
+    check(!/not sent yet/.test(t) && await x.page.$$eval('.app-card', c => c.length) === 1, 'sent from an older copy of the app, with a draft left behind: the office sees only the one that was sent');
+    await finish(x);
+    x = await session(JASON, copy(two)); d = await until(x, y => apps(y).length === 1);
+    check(apps(d).length === 1 && apps(d)[0].status === 'waiting', '… and the person’s own app clears the draft that was left');
+    await x.go('people/apply'); check(!(await x.page.$('#app-form')), '… the form is not offered while one waits'); await finish(x);
+
+    // Two people on one sign-in: what one typed is never saved for the other
+    const pair = copy(c0); pair['people/p14'].category = 'Attender';
+    pair['roles/' + JASON] = Object.assign({}, pair['roles/' + JASON], { roles: ['member'], also: ['p14'], people: { p10: { name: 'Jason', role: 'member' }, p14: { name: 'Tim', role: 'member' } } });
+    x = await session(JASON, pair);
+    const as = async id => { await x.page.evaluate(v => Store.live.choose(v), id); await x.page.waitForSelector('.app'); await x.settle(); await x.page.waitForTimeout(300); };
+    await as('p10'); await x.go('people/apply'); await x.page.waitForSelector('#app-form');
+    await x.page.fill('#ap-kids', 'Anna'); await x.page.focus('#ap-story'); await x.page.fill('#ap-story', 'Jason’s own words'); await x.page.fill('#ap-id', '9001015009086');
+    await as('p14'); await x.go('people/apply'); await x.page.waitForSelector('#app-form');
+    check(await x.page.inputValue('#ap-story') === '' && await x.page.inputValue('#ap-kids') === '' && await x.page.inputValue('#ap-id') === '', 'a shared sign-in: the second person gets an empty form');
+    await x.page.waitForTimeout(4500); d = await x.docsNow();
+    check(!apps(d).some(a => a.personId === 'p14') && apps(d).every(a => a.personId === 'p10'), '… and nothing the first one typed is saved in their name');
+    await finish(x);
+
+    // Delete my draft
+    x = await session(JASON, copy(started)); await x.page.setViewportSize({ width: 390, height: 800 }); await x.go('me');
+    await x.page.click('#me-apply details.menu summary'); await x.page.click('[data-act="people:appdraftdel"]'); await x.page.click('[data-act="people:appdraftgone"]'); await x.settle();
+    check(!apps(await x.docsNow()).length && /Apply to become a Church Partner/.test(await x.page.textContent('#me-apply')), 'Delete my draft: it is gone, and Me offers to apply again');
+    for (const lang of ['af', 'zu', 'xh', 'st']) {
+      await x.page.evaluate(l => I18n.set(l), lang); await x.page.waitForTimeout(300); await x.go('people/apply'); await x.page.waitForSelector('#app-form');
+      await x.page.addStyleTag({ content: '#app-form *, #ap-pace { letter-spacing: .03em; }' });
+      check(await x.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the form fits a phone in ' + lang);
+      await x.go('me');
+    }
     await finish(x);
   }
 

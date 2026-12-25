@@ -8,7 +8,7 @@ For: Everyone
 Also asked: Where are the songs? Why can't I see Songs? Chord charts for the band. Song words.
 
 Open **Service plan** and tap **Songs**. You see it if you plan services, or if you have a position in a department your church
-marks as music. A church marks them under **Set up** → **Music departments**. Anyone else sees the song titles on the plan of a service.
+marks as music. A church marks them under **Set up** → **Music departments**. Anyone else sees the song titles on the plan of a service; if you are serving at that service, its **Music stand** shows its songs.
 
 ## How do I find a song and see its chords?
 For: Everyone

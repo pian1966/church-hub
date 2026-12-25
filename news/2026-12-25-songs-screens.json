@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-25",
+  "who": [
+    "everyone"
+  ],
+  "app": "order",
+  "btn": [
+    "Service plan",
+    "Songs"
+  ],
+  "text": {
+    "en": "Service plan now has Songs: if you plan services or serve in music, you can find a song’s words and chords in any key.",
+    "af": "Diensplan het nou Liedere: as jy dienste beplan of met musiek dien, kan jy ’n lied se woorde en akkoorde in enige toonsoort kry.",
+    "zu": "Uhlelo lwenkonzo manje selunezingoma: uma uhlela izinkonzo noma usiza kwezomculo, ungathola amazwi namakhodi engoma nganoma yimuphi ukhiye.",
+    "xh": "Isicwangciso senkonzo ngoku sineengoma: ukuba ucwangcisa iinkonzo okanye ukhonza kumculo, ungafumana amazwi neekhodi zengoma ngaso nasiphi na isitshixo.",
+    "st": "Moralo wa tshebeletso jwale o na le Dipina: haeba o rera ditshebeletso kapa o sebeletsa ka mmino, o ka fumana mantswe le dikhoto tsa pina ka senotlolo sefe kapa sefe."
+  }
+}

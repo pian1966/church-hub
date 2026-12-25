@@ -190,7 +190,8 @@
         '<a class="btn" href="#/messages/send/people/' + esc(p.id) + '">' + H.icon('M4 5h16v11H9l-5 4z', 18) + T('Send a message') + '</a>' : '') +
       (window.HistoryUI && (full || H.can('people.edit')) ? HistoryUI.button('people', p.id, H.name(p)) : '') +
       (H.can('privacy.manage') ? '<button class="btn" data-act="people:export" data-id="' + p.id + '">' + H.icon(H.ICON.download, 18) + T('Export their data') + '</button>' : '') +
-      (canRecordDeath() && !deceased(p) && !me ? '<button class="btn" data-act="people:death" data-id="' + p.id + '">' + H.icon(IC.candle, 18) + T('Record a death') + '</button>' : '') + '</div></div>';
+      (canRecordDeath() && !deceased(p) && !me ? '<button class="btn" data-act="people:death" data-id="' + p.id + '">' + H.icon(IC.candle, 18) + T('Record a death') + '</button>' : '') +
+      (P.mailPersonButton ? P.mailPersonButton(p) : '') + '</div></div>';
     if (p.mergedInto && S.get('people', p.mergedInto)) html += '<div class="note info" style="margin-bottom:16px">' + T('This was a duplicate record. It was merged into {link} and is kept only for the church’s records.', { link: '<a href="#/people/p/' + p.mergedInto + '">' + esc(H.name(S.get('people', p.mergedInto))) + '</a>' }) + '</div>';
     if (deceased(p) && canRecordDeath()) {
       html += '<div class="note info" style="margin-bottom:16px"><b>' + esc(T('{name} died on {date}.', { name: p.firstName, date: H.fmt(p.deceasedAt, true) })) + '</b> ' + T(!needsTidy(p) ? 'They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.' : 'They are out of the directory and won’t receive messages.') +
@@ -532,7 +533,12 @@
     // Their audit entries are asked for now (the audit log isn't loaded with every sign-in): all of them, not only the latest
     var got = S.auditFor ? S.auditFor('people/' + p.id) : Promise.resolve(S.find('audit', function (a) { return a.target === 'people/' + p.id; }));
     var reviews = S.reviewsBy ? S.reviewsBy(p.id) : Promise.resolve([]);   // their library reviews (stars and comments)
-    return Promise.all([got.then(function (entries) { data.auditEntries = entries || []; }, function () {}),
+    // The songs that hold a key for them (the song library is read only when it is asked for)
+    var songs = S.songsOpen().then(function () {
+      data.songKeys = !S.songsReady() ? 'The songs could not be fetched, so the keys they sing in are not listed here. Try again with a connection.' :
+        S.songs().filter(function (s) { return s.keys && s.keys[p.id]; }).map(function (s) { return { song: s.t || T('(no title)'), key: s.keys[p.id] }; });
+    });
+    return Promise.all([got.then(function (entries) { data.auditEntries = entries || []; }, function () {}), songs,
       reviews.then(function (r) { data.libraryReviews = (r || []).map(function (x) { return { item: (S.get('books', x.bookId) || {}).title || x.bookId, stars: x.stars, comment: x.text, posted: x.at, hidden: !!x.hidden, nameTakenOff: !!x.former }; }); }, function () {})]).then(function () {
     S.audit('Exported all data held about ' + H.name(p), 'people/' + p.id);
     H.download('church-hub-' + (p.firstName + '-' + p.lastName).toLowerCase().replace(/\W+/g, '-') + '.json', JSON.stringify(data, null, 2));

@@ -931,6 +931,10 @@ rules hold what matters most; the robot sends. The page that uses it comes next 
 | `mailRoll/all` | `MailOut.roll`: { k: { person: 'line.key' }, e: [addresses], at, by } | Kept by Administrators' and Pastors' apps; read by Roster coordinators' |
 | `consents/{id}` | gains `k` (its stop key), `stopKey` (set by the stop page), `stopSeen` | |
 
+**Screens** (`js/people/mail.js`, `css/mail.css`; `#/people/mail` and `#/people/mail/sent`): shown only while `Store.mailQueue` exists – the menu entry on People, the button in
+Advanced search, **Email came back** on a person's page (`details/{id}.emailBounced`), the To do lines and the page itself. They work out nothing about who gets an email: that is
+`Store.mailWho`, and they save only through `mailQueue`, `mailOwn` and `mailStop`. `H.busy` does not give back what the work gives: the file's own `busy` does.
+
 **Status**: `asked` (the app is still putting it together; the robot leaves it) → `waiting` → `sending` → `done`; or `stopped`. The Store writes the send, then the file, then the lists,
 then `waiting` – in a transaction, and only if it still is `asked`. `cur` is '' in a new send and never written by an app again.
 

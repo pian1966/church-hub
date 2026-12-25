@@ -35,6 +35,19 @@ Also asked: Take me out of the directory. Unsubscribe. Stop messages.
 
 **Me → My details → Consent → Change my choices**. Withdrawing takes effect straight away.
 
+## How do I stop the church's emails?
+For: Everyone
+Also asked: Stopping the church's emails. Unsubscribe. Opt out of emails. I don't want these emails any more. The link in the email doesn't work.
+
+An email the church sends to a group from Church & Trellis ends with a link, **Stop these emails**. Open it and tap **Stop these emails**. You don't
+have to sign in. If one was already on its way, it may still arrive in the next two days.
+- If other people use the same email address, it can stop the emails for them too. The page says so before you tap.
+- The weekly notices have their own link: stopping one doesn't stop the other.
+- If the page says the link has already been used or is too old, use the link in the newest email, or tell the church office.
+
+You can also open **Me → Consent**, tap **Change my choices** and untick **Email**. To get the emails again, tick it there, or tell the church office:
+the link can only stop them.
+
 ## Can I see everything the church keeps about me, or ask for it to be deleted?
 For: Everyone
 Also asked: My data. Delete my information. POPIA request. Right to be forgotten.

@@ -107,7 +107,8 @@ Whenever `firestore.rules` changes on GitHub, repeat this step – or let GitHub
    (not the demo). The demo with made-up people is still at **https://pian1966.github.io/church-hub/?demo**.
 2. Click **Sign in with Google** and choose the email from step 5 (or use **Email me a link**).
 3. Church & Trellis asks you to **Set up Church & Trellis**: check the church name, type your name, click **Set up**.
-   This creates the church settings, the leave rules (same as Leave Manager) and a few starter serving teams.
+   This creates the church settings and the leave rules (same as Leave Manager). It adds no departments: under
+   **Rosters → People and positions**, **Use the starter departments** adds a short set in one tap.
 4. You're in. Go to **Privacy** and fill in the Information Officer and privacy notice before adding anyone.
 
 ## Step 10 – Give other people access

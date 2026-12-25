@@ -2301,3 +2301,7 @@ html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([
 .ro-gap .btns .btn, .ro-gap-foot .btn { white-space: normal; text-align: left; max-width: 100%; }
 .menu-list .ro-count { padding: 6px 12px; }
 .menu-list .ro-step button { display: inline-flex; align-items: center; justify-content: center; }
+
+/* what "Use the starter departments" will add (Rosters → People and positions, Make a roster) */
+.starter-list { text-align: left; margin: 0 0 10px; padding-left: 18px; }
+.empty .starter-list { display: table; margin: 0 auto 12px; }

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-25",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Use the starter departments"],
+  "text": {
+    "en": "<b>Use the starter departments</b> now adds a short set, shows you the list first, and one Undo takes it all back.",
+    "af": "<b>Gebruik die beginnerdepartemente</b> voeg nou ’n kort stel by, wys eers die lys, en een Ontdoen haal alles weer weg.",
+    "zu": "<b>Sebenzisa iminyango yokuqala</b> manje yengeza isethi emfishane, ikubonisa uhlu kuqala, futhi ukuhlehlisa okukodwa kukususa konke.",
+    "xh": "<b>Sebenzisa amasebe okuqalisa</b> ngoku yongeza iseti emfutshane, ikubonisa uluhlu kuqala, kwaye ukubuyisela okunye kususa konke.",
+    "st": "<b>Sebedisa mafapha a qalang</b> jwale e eketsa sete e kgutshwane, e o bontsha lenane pele, mme ho hlakola hang ho tlosa tsohle."
+  }
+}

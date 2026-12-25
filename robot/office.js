@@ -12,6 +12,9 @@
  * The prayer circle (circlePlan; docs/architecture/handover/prayer-cards-office-design.md): from the cards the owner approved it
  * writes each church's turns/{key} (this week's and next week's card) and rounds/{projectId} (what each church has been shown).
  * It does nothing while approved/ is empty. A card leaves only through office/circle-rules.js clean (never a project id).
+ * Answers to prayer (thanks/; prayer-cards-thanks-design.md): on the first run of a week it gives each answer the owner checked to the churches
+ * that prayed for that request, inside their turns record; every day it takes down what must go, and it deletes old answers. Who is given
+ * what is decided in office/circle-rules.js thanks. rounds/ keeps, for each week, which card each church was shown (ids and dates only).
  * One record that cannot be read or written never stops the rest: it is counted, the run carries on and ends red (exit code 1).
  * Still to come (needs tasks 011 and 061): checking registrations against the church's public card, and trial and grant licences.
  *
@@ -155,34 +158,67 @@ function canon(x) {
 /** A short fingerprint of what is in a church's record. madeAt is only a date: a record changed twice on one day (a church gone hidden
  *  in the afternoon) keeps the same date, and this is how the churches' apps see that it changed (js/coffee.js circleStamp). */
 const sigOf = (doc) => crypto.createHash('sha256').update(canon({ weeks: doc.weeks, need: doc.need, count: doc.count })).digest('hex').slice(0, 12);
-function circlePlan(approved, cards, turns, rounds, today, confirmed) {
-  if (!(approved || []).length) return null;
-  const known = new Set(confirmed || []);
+const tsigOf = (items) => crypto.createHash('sha256').update(canon(items)).digest('hex').slice(0, 12);
+/** An answer's id at one church: from that church's fetch key and the answer – another at every church, and nothing can be read back out of it. */
+const itemId = (key, id) => crypto.createHmac('sha256', String(key)).update(String(id)).digest('hex').slice(0, 12);
+/** A church's turns record with these answers in it. Without any it is exactly the record as it was before there were answers. */
+function withThanks(doc, items) {
+  const d = Object.assign({}, doc); delete d.thanks; delete d.tsig;
+  if (items && items.length) { d.thanks = items; d.tsig = tsigOf(items); }
+  return d;
+}
+/** answers: every thanks/ record (with its id); names: { project id: the church's name, as it registered }. */
+function circlePlan(approved, cards, turns, rounds, today, confirmed, answers, names) {
+  answers = answers || []; names = names || {};
+  if (!(approved || []).length && !answers.length) return null;
+  const known = new Set(confirmed || []), has = {};
+  approved = approved || []; (cards || []).forEach(c => { has[c.id] = true; });   // also a church not confirmed (yet): its answers wait
   approved = approved.filter(a => known.has(a.id)); cards = (cards || []).filter(c => known.has(c.id));
   const sent = {}; cards.forEach(c => { sent[c.id] = c; });
-  const live = [], cidOf = {};
+  const live = [], cidOf = {}, dates = {}, going = {}, called = {};
   approved.forEach(a => {
     if (Circle.CID.test(String(a.cid || ''))) cidOf[a.id] = a.cid;
     const c = Circle.current(a, sent[a.id]);
-    if (c) live.push({ card: c, v: a.v });
+    if (!c) return;
+    live.push({ card: c, v: a.v }); dates[c.id] = a.v; going[a.id] = { card: c, v: a.v };
+    called[a.id] = [names[a.id], (a.card || {}).title, String((a.card || {}).place || '').split(',')[0]];   // its name and its town
   });
   const list = live.map(x => x.card);
   const prevBy = {}; (turns || []).forEach(t => { prevBy[t.id] = t; });
   const uses = {}; cards.forEach(c => { if (typeof c.key === 'string') uses[c.key] = (uses[c.key] || 0) + 1; });
-  const out = { turns: {}, rounds: {}, keyOf: {}, missing: [], keep: [], count: list.length, given: 0 };
+  const out = { turns: {}, rounds: {}, keyOf: {}, missing: [], keep: [], count: list.length, given: 0, fixes: {}, less: {}, marks: [], removeThanks: [], answers: null };
+  const rows = [];
   cards.forEach(c => {
     if (typeof c.key !== 'string' || !KEY_RE.test(c.key) || uses[c.key] > 1) return;   // a key two churches claim goes to neither
     const self = { seed: c.id, cid: cidOf[c.id] || '' }, prev = prevBy[c.key] || null;
     const round = rounds && Object.prototype.hasOwnProperty.call(rounds, c.id) ? (rounds[c.id] || {}) : null;
-    const t = Circle.turn({ self, round, cards: list, week: today, prev });
+    const t = Circle.turn({ self, round, cards: list, week: today, prev, dates });
+    const row = { id: c.id, key: c.key, prev, round: t.round, items: (prev && prev.thanks) || [], doc: null };
+    rows.push(row);
     if (!t.weeks) { out.missing.push(c.id); out.keep.push(c.key); return; }
     const doc = { weeks: t.weeks, need: Circle.need(live, self.cid), count: list.length };
     doc.madeAt = prev && canon({ weeks: prev.weeks, need: prev.need, count: prev.count }) === canon(doc) && typeof prev.madeAt === 'string' ? prev.madeAt : today;
     doc.sig = sigOf(doc);
-    out.turns[c.key] = doc; out.keyOf[c.id] = c.key;
+    row.doc = doc; out.turns[c.key] = doc; out.keyOf[c.id] = c.key;
     if (t.roundChanged) out.rounds[c.id] = t.round;
+    if (t.fix) out.fixes[c.id] = t.fix;
     if (Object.keys(t.weeks).length) out.given++;
   });
+  // The first run of a week reads every round. A church with no other card to be given (a very small circle) needs none for its cards, but
+  // what it was shown counts for the answers: read it too when everybody else's is read.
+  if (answers.length && out.missing.length) {
+    const rest = rows.filter(r => r.doc && !r.round);
+    if (rest.every(r => !Object.keys(r.doc.weeks).length)) rest.forEach(r => out.missing.push(r.id));
+  }
+  const T = Circle.thanks({ answers, going, has, names: called, week: today, churches: rows, itemId });
+  rows.forEach(r => {
+    const items = T.items[r.id], had = new Set(r.items.map(x => x.id));
+    // What this church may still have when its record can't be written afresh (its round could not be read or written): only less, never more
+    if (r.items.length) out.less[r.key] = withThanks(strip(r.prev), items.filter(x => had.has(x.id)));
+    if (r.doc) out.turns[r.key] = withThanks(r.doc, items);
+    if (T.gave[r.id]) out.rounds[r.id] = r.round;
+  });
+  out.marks = T.marks; out.removeThanks = T.remove; out.answers = T.count;
   return out;
 }
 
@@ -223,11 +259,12 @@ function readDocs(docs, n) {
   docs.forEach(d => { try { out.push(fromDoc(d)); } catch (e) { n.failed++; reasons.add('a record whose name cannot be read'); } });
   return out;
 }
-async function list(coll, n) {
+async function list(coll, n, times) {   // times: { record id: when it was last changed }, filled in when given
   const out = []; let page = '';
   do {
     const j = await call(base() + '/' + coll + '?pageSize=300' + (page ? '&pageToken=' + encodeURIComponent(page) : ''));
     out.push(...readDocs(j.documents || [], n));
+    if (times) (j.documents || []).forEach(d => { try { times[decodeURIComponent(d.name.split('/').pop())] = d.updateTime || ''; } catch (e) { /* counted by readDocs */ } });
     page = j.nextPageToken || '';
   } while (page);
   return out;
@@ -243,6 +280,22 @@ async function put(p, data) {
   const fields = {}; Object.entries(data).forEach(([k, v]) => { fields[k] = toValue(v); });
   await call(base() + '/' + p, { method: 'PATCH', body: JSON.stringify({ fields }) });
 }
+/** Changes only these fields of a record that is there ({ field path: value }; a name with other characters stands in `backquotes`), and leaves
+ *  the rest. since: only if nobody has changed the record since it was read. → false when it is gone or was changed: then nothing is written. */
+async function patch(p, fields, since) {
+  const box = { fields: {} };
+  Object.keys(fields).forEach(path => {
+    const parts = path.match(/`[^`]+`|[^.`]+/g).map(x => x.replace(/`/g, '')); let at = box;
+    parts.slice(0, -1).forEach(k => { at = (at.fields[k] = at.fields[k] || { mapValue: { fields: {} } }).mapValue; });
+    at.fields[parts[parts.length - 1]] = toValue(fields[path]);
+  });
+  const q = Object.keys(fields).map(f => 'updateMask.fieldPaths=' + encodeURIComponent(f)).join('&') + '&' + onlyIf(since);
+  try { await call(base() + '/' + p + '?' + q, { method: 'PATCH', body: JSON.stringify(box) }); return true; } catch (e) { if (gone(e)) return false; throw e; }
+}
+const onlyIf = (since) => since ? 'currentDocument.updateTime=' + encodeURIComponent(since) : 'currentDocument.exists=true';
+const gone = (e) => e.status === 404 || e.word === 'NOT_FOUND' || e.word === 'FAILED_PRECONDITION';
+/** Deletes a record, but not one that was changed since it was read. → false when it was. */
+async function removeSame(p, since) { try { await call(base() + '/' + p + '?' + onlyIf(since), { method: 'DELETE' }); return true; } catch (e) { if (gone(e)) return false; throw e; } }
 async function remove(p) { await call(base() + '/' + p, { method: 'DELETE' }); }
 async function getOne(p) { try { return fromDoc(await call(base() + '/' + p)); } catch (e) { if (e.status === 404) return null; throw e; } }
 const sorted = (o) => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
@@ -291,37 +344,54 @@ async function dashboard(today, churches) {
   return n.failed + c.failed + m.failed + p.failed;
 }
 
-/** The prayer circle's part of a run. Does nothing at all while no card has been approved. → how many records failed */
+/** The prayer circle's part of a run. Does nothing at all while no card has been approved (and no answer to prayer is there). → how many records failed */
 async function circle(today, churches) {
-  const n = { written: 0, removed: 0, failed: 0 }, ids = churches.map(c => c.id);
-  const approved = await list('approved', n);
-  if (!approved.length) { log('Prayer circle: no cards approved yet – nothing to do.'); return n.failed; }
+  const n = { written: 0, removed: 0, failed: 0 }, ids = churches.map(c => c.id), names = {}, times = {};
+  churches.forEach(c => { names[c.id] = c.name; });
+  const [approved, answers] = await Promise.all([list('approved', n), list('thanks', n, times)]);
+  if (!approved.length && !answers.length) { log('Prayer circle: no cards approved yet – nothing to do.'); return n.failed; }
   const [cards, turns] = await Promise.all([list('cards', n), list('turns', n)]);
   const rounds = {};
-  let p = circlePlan(approved, cards, turns, rounds, today, ids);
+  let p = circlePlan(approved, cards, turns, rounds, today, ids, answers, names);
   const read = p.missing.length;
   if (read) {
     // A round that cannot be read stays "missing": that church keeps the record it has
     for (const id of p.missing) await each(n, async () => { const r = await getOne('rounds/' + encodeURIComponent(id)); rounds[id] = r ? strip(r) : {}; });
-    p = circlePlan(approved, cards, turns, rounds, today, ids);
+    p = circlePlan(approved, cards, turns, rounds, today, ids, answers, names);
   }
   // The true record first, then what the churches fetch: a run stopped half-way gives the same cards again next time (Circle.turn
   // takes the card the round already records for this week). A church whose true record could not be written gets no new record.
-  const skip = new Set(); let roundsWritten = 0;
+  const skip = new Set(), lost = new Set(); let roundsWritten = 0;
   for (const id of Object.keys(p.rounds)) {
-    if (await each(n, () => put('rounds/' + encodeURIComponent(id), p.rounds[id]))) roundsWritten++; else skip.add(p.keyOf[id]);
+    if (await each(n, () => put('rounds/' + encodeURIComponent(id), p.rounds[id]))) roundsWritten++; else { skip.add(p.keyOf[id]); lost.add(id); }
+  }
+  // This week's card changed since yesterday: its entry in the weekly record is put right without reading the record
+  let corrected = 0;
+  for (const id of Object.keys(p.fixes)) {
+    const f = p.fixes[id], set = {}; Object.keys(f.set).forEach(k => { set['log.`' + f.week + '`.' + k] = f.set[k]; });
+    if (await each(n, () => patch('rounds/' + encodeURIComponent(id), set))) corrected++; else skip.add(p.keyOf[id]);
   }
   const old = {};
   turns.forEach(d => { old[d.id] = d; });
-  for (const key of Object.keys(p.turns)) {
-    if (skip.has(key) || (old[key] && canon(strip(old[key])) === canon(p.turns[key]))) continue;
-    if (await each(n, () => put('turns/' + encodeURIComponent(key), p.turns[key]))) n.written++;
+  // A church that gets no new record this run still loses at once the answers that must go
+  const docs = Object.assign({}, p.turns); skip.forEach(key => { delete docs[key]; });
+  Object.keys(p.less).forEach(key => { if (!docs[key]) docs[key] = p.less[key]; });
+  for (const key of Object.keys(docs)) {
+    if (old[key] && canon(strip(old[key])) === canon(docs[key])) continue;
+    if (await each(n, () => put('turns/' + encodeURIComponent(key), docs[key]))) n.written++;
   }
   for (const key of Object.keys(old)) if (!(key in p.turns) && p.keep.indexOf(key) < 0 && await each(n, () => remove('turns/' + encodeURIComponent(key)))) n.removed++;
+  // Last of all, what the sending church is told – unless a church it was given to has no true record of it: then the next full run does it again.
+  // Never on an answer that was taken back, or sent again changed, since it was read.
+  let marked = 0, deleted = 0;
+  for (const m of p.marks) if (!m.to.some(id => lost.has(id))) await each(n, async () => { if (await patch('thanks/' + encodeURIComponent(m.id), { went: m.went, n: m.n, nm: m.nm }, times[m.id])) marked++; });
+  for (const id of p.removeThanks) await each(n, async () => { if (await removeSame('thanks/' + encodeURIComponent(id), times[id])) deleted++; });
   log('Prayer circle: cards approved:', approved.length, '· going out:', p.count, '· churches given cards:', p.given);
-  log('Prayer circle: records written:', n.written, '· removed:', n.removed, '· rounds read:', read, '· rounds written:', roundsWritten);
+  log('Prayer circle: records written:', n.written, '· removed:', n.removed, '· rounds read:', read, '· rounds written:', roundsWritten, '· corrected:', corrected);
+  const a = p.answers;
+  log('Answers to prayer: waiting:', a.waiting, '· sent back:', a.back, '· held back:', a.held, '· going out:', a.out, '· given this run:', a.given, '· taken down:', a.down, '· marked:', marked, '· deleted:', deleted);
   return n.failed;
 }
 
 if (require.main === module) main().catch(e => { console.log('Office robot stopped:', why(e)); process.exit(1); });
-module.exports = { row, monthRow, moduleRows, plan, circlePlan, hide, why, ROW_FIELDS, SETUP_DAYS };
+module.exports = { row, monthRow, moduleRows, plan, circlePlan, itemId, hide, why, ROW_FIELDS, SETUP_DAYS };

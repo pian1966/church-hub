@@ -67,6 +67,8 @@
   }
   function songById(id) { return S.songs().filter(function (s) { return s.id === id; })[0] || null; }
   function personName(id) { var p = S.get('people', id); return p ? H.name(p) : ''; }
+  /** What a song is called on a screen: one that reached the library with no title still has a name to tap, and can be taken out. */
+  function titleOf(s) { return (s && s.t) || T('(no title)'); }
   function day(iso) { return H.fmt(iso, iso.slice(0, 4) !== H.today().slice(0, 4)); }
   function usedText(u) {
     if (!u) return T('Not sung yet');
@@ -112,7 +114,7 @@
     var shown = 0, cards = list.map(function (s) {
       var u = use[s.id], show = !q || found(haystack(s), q); if (show) shown++;
       return '<a class="panel sg-card" data-id="' + esc(s.id) + '" href="#/order/songs/' + encodeURIComponent(s.id) + '"' + (show ? '' : ' hidden') + '>' +
-        '<span class="sg-name"><b>' + esc(s.t) + '</b>' + (s.by ? '<small>' + esc(s.by) + '</small>' : '') + '</span>' +
+        '<span class="sg-name"><b>' + esc(titleOf(s)) + '</b>' + (s.by ? '<small>' + esc(s.by) + '</small>' : '') + '</span>' +
         (s.key ? '<span class="tag sg-key">' + esc(s.key) + '</span>' : '') +
         '<span class="sg-use">' + (u && u.fresh ? '<span class="tag sg-new">' + T('New') + '</span> ' : '') + esc(usedText(u)) + '</span></a>';
     }).join('');
@@ -226,7 +228,7 @@
     var facts = [[T('CCLI number'), s.ccli], [T('Copyright line'), s.c || (s.pd ? T('Public domain') : '')], [T('Tempo'), s.bpm ? T('{n} bpm', { n: s.bpm }) : ''], [T('Time signature'), s.time]].filter(function (x) { return x[1]; });
     var sung = sungOn(id);
     return top + staleNote() +
-      '<div class="sg-head"><div><h2>' + esc(s.t) + '</h2>' + (s.by ? '<p class="muted">' + esc(s.by) + '</p>' : '') +
+      '<div class="sg-head"><div><h2>' + esc(titleOf(s)) + '</h2>' + (s.by ? '<p class="muted">' + esc(s.by) + '</p>' : '') +
       '<p class="sg-tags">' + (s.key ? '<span class="tag sg-key">' + esc(T('Key: {key}', { key: s.key })) + '</span> ' : '') + (s.pd ? '<span class="tag grey">' + T('Public domain') + '</span> ' : '') +
       (s.tags || []).map(function (x) { return '<span class="tag grey">' + esc(x) + '</span>'; }).join(' ') + '</p></div>' + (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>' +
       '<section class="panel sg-chartbox">' + controls + capoLine(s, view) + (order ? '<p class="hint sg-order">' + esc(T('Sung in this order: {parts}', { parts: order })) + '</p>' : '') +
@@ -417,13 +419,13 @@
   function importPage() {
     var x = impState();
     if (!S.songsReady()) return back('#/order/songs', T('Songs')) + waiting();
-    var have = {}; S.songs().forEach(function (s) { have[fold(s.t)] = 1; });
+    var have = {}; S.songs().forEach(function (s) { if (s.t) have[fold(s.t)] = 1; });
     var res = x.items.map(result), good = res.filter(function (r) { return r.song && !r.ask; }).length, asking = res.filter(function (r) { return r.ask; }).length;
     var cards = x.items.map(function (item, i) {
       var r = res[i], s = r.song, data = ' data-n="' + item.n + '"';
-      return '<section class="panel sg-imp"><div class="sg-imp-head"><div><h3>' + esc(s ? s.t : item.name || T('Pasted text')) + '</h3>' +
+      return '<section class="panel sg-imp"><div class="sg-imp-head"><div><h3>' + esc(s ? titleOf(s) : item.name || T('Pasted text')) + '</h3>' +
         (s ? '<p class="muted small">' + esc([item.name, s.by || '', s.key ? T('Key: {key}', { key: s.key }) : '', s.pd ? T('Public domain') : ''].filter(Boolean).join(' · ')) + '</p>' : '') + '</div>' +
-        '<button type="button" class="icon-btn ghost" data-act="order:song-impout"' + data + ' aria-label="' + esc(T('Take {name} out', { name: s ? s.t : item.name })) + '">' + H.icon(H.ICON.x, 16) + '</button></div>' +
+        '<button type="button" class="icon-btn ghost" data-act="order:song-impout"' + data + ' aria-label="' + esc(T('Take {name} out', { name: s ? titleOf(s) : item.name })) + '">' + H.icon(H.ICON.x, 16) + '</button></div>' +
         (s && have[fold(s.t)] ? '<p class="note">' + T('A song with this title is already in the library.') + '</p>' : '') +
         problemList(r.problems) +
         (r.ask ? '<p><b>' + esc(T(CAPO_Q, { n: r.ask.capo })) + '</b></p>' + capoChoices(r.ask, 'song-impanswer', data) : '') +
@@ -485,7 +487,7 @@
     return list.length ? list.map(function (s) {
       var own = who && s.keys && s.keys[p.item.who], k = Sg.keyFor(s, p.item.who);
       var key = own ? T('{name} sings it in {key}', { name: who, key: k }) : k ? T('Key: {key}', { key: k }) : '';
-      return '<button type="button" class="item sg-pick" data-act="order:song-pick" data-id="' + esc(s.id) + '"><span class="grow"><b>' + esc(s.t) + '</b><small>' + esc([key, usedText(use[s.id])].filter(Boolean).join(' · ')) + '</small></span></button>';
+      return '<button type="button" class="item sg-pick" data-act="order:song-pick" data-id="' + esc(s.id) + '"><span class="grow"><b>' + esc(titleOf(s)) + '</b><small>' + esc([key, usedText(use[s.id])].filter(Boolean).join(' · ')) + '</small></span></button>';
     }).join('') : '<p class="empty">' + T('No song matches that.') + '</p>';
   }
   function fillPicks() { var el = document.getElementById('sg-picks'); if (el) el.innerHTML = pickRows(); }
@@ -501,7 +503,7 @@
   function linked(id) {
     var s = id && S.songsReady() ? songById(id) : null;
     if (!id) return '';
-    return '<p class="hint sg-linked">' + esc(s ? T('From the song library: {song}', { song: s.t }) : T('From the song library')) +
+    return '<p class="hint sg-linked">' + esc(s ? T('From the song library: {song}', { song: titleOf(s) }) : T('From the song library')) +
       ' <button type="button" class="btn small" data-act="order:unlink">' + T('Take the link off') + '</button></p>';
   }
 
@@ -514,6 +516,7 @@
     var r = Sg.ccli(S.list('services'), S.songs(), span.from, to, ccliSet()), table = r.table;
     // No box ticked under Set up: still say how often each was sung
     if (!r.kinds.length) table = [[T('Title'), T('CCLI number'), T('Services')]].concat(r.rows.map(function (x) { return [x.title, x.ccli, x.times]; }));
+    table.slice(1).forEach(function (row) { if (!row[0]) row[0] = T('(no title)'); });
     return { r: r, table: table, from: span.from, to: to };
   }
   function tableHtml(table) {
@@ -525,7 +528,7 @@
     return (d.from > d.to ? '<p class="note bad">' + T('The first date is after the last one.') + '</p>' : '') +
       (r.rows.length ? '<div class="sg-scroll">' + tableHtml(d.table) + '</div>' : '<p class="empty">' + T('No songs with a CCLI number were sung between these dates.') + '</p>') +
       (r.missing.length ? '<div class="note sg-missing"><p><b>' + T('These have no CCLI number, so they are not in the table:') + '</b></p><ul>' + r.missing.map(function (x) {
-        return '<li>' + (x.id ? '<a href="#/order/songs/' + encodeURIComponent(x.id) + '">' + esc(x.title) + '</a>' : esc(x.title || T('Untitled'))) + ' (' + x.times + ')</li>';
+        return '<li>' + (x.id ? '<a href="#/order/songs/' + encodeURIComponent(x.id) + '">' + esc(x.title || T('(no title)')) + '</a>' : esc(x.title || T('(no title)'))) + ' (' + x.times + ')</li>';
       }).join('') + '</ul></div>' : '') +
       (r.pd ? '<p class="hint">' + esc(T('Public-domain songs left out: {n}', { n: r.pd })) + '</p>' : '') +
       '<p class="hint">' + T('Each number counts the services a song was sung at, not the copies made. Only plans that were sent count.') + '</p>' +
@@ -558,6 +561,7 @@
     ask().then(function () {
       var list = Sg.setList(service, S.songs()); if (!list.rows.length) return;
       if (!S.songsReady()) H.toast(T('The songs could not be loaded. Open this page once with a connection.'), true);
+      list.rows.forEach(function (r, i) { var s = songById(r.song); if (s && !s.t) list.table[i + 1][1] = T('(no title)'); });
       var sub = H.fmt(service.date, true) + ' · ' + service.time + ' · ' + service.name;
       if (how === 'print') printSheet(T('Set list'), sub, tableHtml(list.table));
       else csvFile('set-list-' + service.date + '-' + String(service.time || '').replace(':', ''), list.table);
@@ -594,7 +598,7 @@
     'song-capo': function (el) { if (view) { view.capo = +el.dataset.v; H.render(); } },
     'song-remove': function (el) {
       var s = songById(el.dataset.id); if (!s || !mayKeep()) return;
-      dialog(T('Take out of the library'), '<p>' + esc(T('Take {song} out of the library? Plans that have it keep its title.', { song: s.t })) + '</p>',
+      dialog(T('Take out of the library'), '<p>' + esc(T('Take {song} out of the library? Plans that have it keep its title.', { song: titleOf(s) })) + '</p>',
         '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn danger" data-act="order:song-removeyes" data-id="' + esc(s.id) + '">' + T('Take it out') + '</button>');
     },
     'song-removeyes': function (el) {
@@ -629,7 +633,7 @@
     'song-back': function () { var p = picking; picking = null; if (p) p.done({}); else H.closeModal(); },
     'song-pick': function (el) {
       var p = picking, s = songById(el.dataset.id); if (!p || !s) return;
-      picking = null; p.done({ song: s.id, key: Sg.keyFor(s, p.item.who), t: s.t });
+      picking = null; p.done({ song: s.id, key: Sg.keyFor(s, p.item.who), t: s.t || p.item.t });
     },
     'song-csv': function () { var d = reportData(); csvFile('ccli-report-' + d.from + '-to-' + d.to, d.table); },
     'song-print': function () { var d = reportData(); printSheet(T('CCLI report'), H.fmt(d.from, true) + ' – ' + H.fmt(d.to, true) + (ccliSet().licence ? ' · CCLI # ' + ccliSet().licence : ''), tableHtml(d.table)); },

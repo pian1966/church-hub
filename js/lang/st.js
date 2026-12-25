@@ -7596,7 +7596,7 @@ I18n.add('st', {
     "The first date is after the last one.": "Letsatsi la pele le ka mora la ho qetela.",   // needs a fluent speaker
     "No songs with a CCLI number were sung between these dates.": "Ha ho dipina tse nang le nomoro ya CCLI tse ileng tsa binwa pakeng tsa matsatsi ana.",   // needs a fluent speaker
     "These have no CCLI number, so they are not in the table:": "Tsena ha di na nomoro ya CCLI, kahoo ha di lethathamong:",   // needs a fluent speaker
-    "Untitled": "Ha e na sehlooho",   // needs a fluent speaker
+    "(no title)": "(ha e na sehlooho)",   // needs a fluent speaker
     "Public-domain songs left out: {n}": "Dipina tse se nang tokelo ya mongodi tse siilweng: {n}",   // needs a fluent speaker
     "Each number counts the services a song was sung at, not the copies made. Only plans that were sent count.": "Nomoro ka nngwe e bala ditshebeletso tseo pina e binnweng ho tsona, eseng dikopi tse entsweng. Ho balwa meralo e rometsweng feela.",   // needs a fluent speaker
     "No CCLI licence number is filled in yet. An Administrator adds it under Service plan → Set up.": "Ha ho nomoro ya laesense ya CCLI e tlatsitsweng. Molaodi o e kenya ka tlasa Moralo wa tshebeletso → Hlophisa.",   // needs a fluent speaker

@@ -5,7 +5,8 @@ permissions: { contents: read }
 jobs:
   steps:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { which: [ours, main] } }
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
@@ -14,4 +15,6 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - run: npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
-      - run: git show origin/main:firestore.rules > /tmp/main.rules && npx firebase emulators:exec --only firestore --project demo-church-hub "node tools/rule-steps.mjs /tmp/main.rules"
+      - if: matrix.which == 'main'
+        run: git show origin/main:firestore.rules > firestore.rules
+      - run: npx firebase emulators:exec --only firestore --project demo-church-hub "node tools/rule-steps.mjs"

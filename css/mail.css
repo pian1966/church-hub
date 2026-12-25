@@ -19,3 +19,12 @@
 .em-preview { overflow-wrap: anywhere; }
 .em-last { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .em-last hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+/* This week's notices, and the past ones under Library → Archives */
+#em-page .em-item { margin-top: 14px; }
+#em-page .em-item .btns { margin-top: 6px; }
+#em-page h2[data-own-words] { overflow-wrap: anywhere; }
+.ar-notices { margin-bottom: 16px; overflow-wrap: anywhere; }
+.ar-notices h3 { margin: 0; }
+.ar-notices p.muted { margin: 2px 0 8px; }
+.ar-notices details { margin-top: 10px; }
+#em-page { margin-top: 12px; }

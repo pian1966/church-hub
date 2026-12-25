@@ -19,7 +19,11 @@
   var CHECK = { group: TX('A Roster coordinator may only email people who serve.'), who: TX('It was sent by someone who is not a Roster coordinator now.'),
     text: TX('The subject or the message is missing or too long.'), file: TX('The attachment is too big.'), many: TX('It goes to more people than serve there now.') };
 
-  var draft = fresh(), owner = '', loaded = false, asked = false, failedLoad = false, sending = false;
+  var APP_WEEKLY = 'Weekly Church Notices (in Church & Trellis)';   // the choice for a Message (js/people/core.js RECEIVE)
+  var NOTICE_MAX = 6000, NOTICE_KEEP = 8, FOLLOW_DAYS = 14;
+  var GROUP_MESSAGES = ['care', 'life', 'group', 'leaders', 'staff', 'partners', 'people'];
+  var draft = fresh(), week = freshWeek(), owner = '', loaded = false, asked = false, failedLoad = false, sending = false;
+  function freshWeek() { return { items: null, err: '', unsure: false }; }
   function fresh() { return { group: null, parents: false, subject: '', text: '', file: null, again: null, kind: 'group', open: '', dept: '', why: '', err: '', unsure: false }; }
 
   /* ---------- who may ---------- */
@@ -31,7 +35,7 @@
   /** Someone else signed in on this device, or the role changed: nothing of the last one's email is kept. */
   function sync() {
     var u = H.user(), key = u ? u.id + '|' + (office() ? 'o' : 'r') : '';
-    if (key !== owner) { owner = key; draft = fresh(); loaded = asked = failedLoad = sending = false; }
+    if (key !== owner) { owner = key; draft = fresh(); week = freshWeek(); loaded = asked = failedLoad = sending = false; }
   }
 
   function settings() { return S.settings() || {}; }
@@ -234,14 +238,153 @@
     return list.map(card).join('');
   }
 
+  /* ---------- This week's notices: an email to those who chose email, a Message to those who chose the app, and Archives ---------- */
+  function maySendNotices() { return office() && (H.can('*') || H.can('settings.manage')); }
+  function sentNotices() { return settings().notices || []; }
+  /** The template, with last week's words under each heading that is still there. */
+  function weekNow() {
+    var t = P.templateOf('notices');
+    if (!week.items) {
+      var last = ((sentNotices()[0] || {}).items) || [];
+      week.items = {};
+      t.headings.forEach(function (h) { var x = last.filter(function (i) { return i.heading === h; })[0]; week.items[h] = x ? x.text : ''; });
+    }
+    return t;
+  }
+  function weekItems(t) { return t.headings.map(function (h) { return { heading: h, text: String(week.items[h] || '').trim() }; }).filter(function (i) { return i.text; }); }
+  /** The notices as one email: the title, and the words with the headings that have something under them. */
+  function composed() {
+    var t = weekNow(), day = H.fmt(H.today(), true).replace(/^\S+ /, '');
+    var parts = [t.above].concat(weekItems(t).map(function (i) { return '## ' + i.heading + '\n' + i.text; }), [t.below]);
+    return { title: String(t.title).split('{date}').join(day).trim(), text: parts.map(function (x) { return String(x || '').trim(); }).filter(Boolean).join('\n\n') };
+  }
+  /** For Archives and Messages, where nobody's name is filled in. */
+  function unnamed(s) { return String(s).split('{firstName}').join(T('friends')); }
+  function emailWeekly() { return S.mailWho({ kind: 'everyone', id: '' }, { kind: 'weekly' }); }
+  /** Who gets the notices as a Message: those who chose it and can sign in. */
+  function appWeekly() {
+    if (!H.isOn('messages')) return [];
+    return S.find('people', function (p) {
+      return living(p) && p.familyRole !== 'child' && !!p.appRole && p.appRole !== 'none' && (!!p.email || !!p.appFirstSeen) && P.hasConsent(p.id, APP_WEEKLY);
+    }).map(function (p) { return p.id; });
+  }
+  function noticesView() {
+    var t = weekNow(), offline = S.offline() || S.quotaView(), w = emailWeekly(), last = sentNotices()[0];
+    var html = '';
+    if (last && last.date === H.today()) html += '<p class="note warn">' + T('Notices were already sent today.') + '</p>';
+    html += '<section class="panel"><h2 data-own-words>' + esc(composed().title) + '</h2>' + (t.above ? '<div class="rich" data-own-words>' + RichText.html(t.above) + '</div>' : '') +
+      t.headings.map(function (h, i) {
+        return '<div class="field em-item"><label for="em-item' + i + '" data-own-words>' + esc(h) + '</label><textarea id="em-item' + i + '" data-h="' + esc(h) + '" rows="4" maxlength="' + NOTICE_MAX + '">' + esc(week.items[h] || '') + '</textarea>' +
+          (week.items[h] ? '<div class="btns"><button type="button" class="btn small" data-act="people:mailclear" data-i="' + i + '">' + T('Clear') + '</button></div>' : '') + '</div>';
+      }).join('') +
+      (t.below ? '<div class="rich" data-own-words>' + RichText.html(t.below) + '</div>' : '') +
+      '<p class="hint"><a href="#/settings/emails">' + T('Change the title, headings or standing words') + '</a></p></section>';
+    html += '<p class="em-count" id="em-count">' + T('{n} get them by email, {m} as a Message.', { n: people(w.to), m: appWeekly().length }) + '</p>';
+    if (offline) html += '<p class="note warn" id="em-offline">' + T('You are offline. You can write, and send when you are online again.') + '</p>';
+    if (week.err) html += '<p class="note bad" id="em-err" role="alert">' + esc(week.err) + '</p>';
+    return html + '<div class="btns em-send">' + (week.unsure ? '<a class="btn primary" href="#/people/mail/sent">' + T('Look under Sent') + '</a>'
+      : '<button type="button" class="btn primary" data-act="people:mailweek"' + (offline || sending ? ' disabled' : '') + '>' + T('Send this week’s notices') + '</button>') +
+      '<button type="button" class="btn" data-act="people:mailweekpreview">' + T('Preview') + '</button></div>';
+  }
+  /** The Message's words: plain, and when too long for a Message the beginning, with where the rest is. */
+  function messageBody(text) {
+    var body = unnamed(MailOut.plain(text));
+    if (body.length <= Msg.MAX_BODY) return body;
+    var more = '\n\n' + T('The whole notices are under Library → Archives.');
+    return body.slice(0, Msg.MAX_BODY - more.length - 1).replace(/\s+\S*$/, '') + '…' + more;
+  }
+  /** Why they can't be sent yet, '' when they can. */
+  function weekProblem() {
+    var t = weekNow(), c = composed();
+    if (!weekItems(t).length) return T('Write something under at least one heading.');
+    if (c.text.length > NOTICE_MAX) return T('These notices are too long: {n} letters, and {max} at most.', { n: c.text.length, max: NOTICE_MAX });
+    if (appWeekly().length && !H.isOn('archive') && unnamed(MailOut.plain(c.text)).length > Msg.MAX_BODY) return T('These notices are too long to go as a Message: {max} letters at most.', { max: Msg.MAX_BODY });
+    return '';
+  }
+  function weekAsk() {
+    if (!may() || !maySendNotices() || sending) return;
+    week.err = weekProblem();
+    if (week.err) return H.render();
+    var n = people(emailWeekly().to), m = appWeekly().length, c = composed();
+    confirmSend('<p id="em-plan">' + T('{n} get them by email, {m} as a Message.', { n: n, m: m }) + ' ' + T('They are also kept under Library → Archives.') + '</p>' +
+      (m && unnamed(MailOut.plain(c.text)).length > Msg.MAX_BODY ? '<p class="note warn">' + T('They are long, so the Message holds the beginning and says where to read the rest.') + '</p>' : ''), 'mailweekgo');
+  }
+  function weekSend() {
+    H.closeModal();
+    if (!may() || !maySendNotices() || sending || S.offline() || weekProblem()) return;
+    var me = week, c = composed(), items = weekItems(weekNow()), app = appWeekly(), n = people(emailWeekly().to), u = H.user();
+    sending = true;
+    var email = n ? S.mailQueue({ kind: 'weekly', subject: c.title, text: c.text, lang: I18n.get(), group: { kind: 'everyone', id: '', name: 'Everyone who comes (adults)' } }, null, []) : Promise.resolve();
+    busy(null, function () { return email; }).then(function () {
+      if (me !== week) return;
+      var entry = { date: H.today(), title: unnamed(c.title), text: unnamed(c.text), items: items };
+      // only the newest keeps its words heading by heading, for next week's page
+      var kept = [entry].concat(sentNotices().filter(function (x) { return x.date !== entry.date; }).map(function (x) { return { date: x.date, title: x.title, text: x.text }; })).slice(0, NOTICE_KEEP);
+      var saved = S.setSettings({ notices: kept }, 'Sent the weekly notices (' + n + ' by email, ' + app.length + ' as a Message)');
+      if (app.length) {
+        var m = Msg.make({ kind: 'people', groupId: '', name: '' }, unnamed(c.title), messageBody(c.text), S.get('people', u.id) || u, { people: S.list('people') }, app);
+        if (!m.error) S.put('messages', m, 'Sent the weekly notices as a Message (' + m.to.length + ')');
+      }
+      return saved.then(function () {
+        sending = false; week = freshWeek(); H.toast(T('This week’s notices are sent.'));
+        if (n) H.go('people/mail/sent'); else H.render();
+      }, function () {
+        sending = false; week.err = T('The notices went out, but they could not be saved under Archives.'); H.render();
+      });
+    }).catch(function (e) {
+      sending = false; if (me !== week) return;
+      week.err = T((e && e.code && e.message) || TX('This email wasn’t sent. Please try again.'));
+      week.unsure = !!e && e.code === 'unsure';
+      H.render();
+    });
+  }
+
+  /* ---------- Follow up a message: an email to those who have not opened it ---------- */
+  function followList() {
+    var u = H.user(), since = Date.now() - FOLLOW_DAYS * 864e5;
+    return Msg.sent(S.list('messages'), u.id).filter(function (m) {
+      return GROUP_MESSAGES.indexOf(m.kind) >= 0 && Msg.arrived(m, '', Date.now()) && Remind.msOf(m.createdAt) >= since &&
+        (m.to || []).filter(function (x) { return x !== m.fromId; }).length > (m.kind === 'people' ? 1 : 0);
+    });
+  }
+  function subjectOf(m) { return (m.title || MailOut.plain(m.body).split('\n')[0]).slice(0, MailOut.SUBJECT_MAX); }
+  function followView() {
+    var list = followList();
+    var lead = '<p class="hint">' + T('Messages you sent to a group in the last 14 days. People who can’t sign in yet count as not having opened it.') + '</p>';
+    if (!list.length) return lead + '<div class="panel"><p class="empty">' + T('No group messages in the last 14 days.') + '</p></div>';
+    return lead + list.map(function (m) {
+      var left = MailOut.notOpened(m).length, of = Msg.seen(m).of;
+      return '<article class="panel em-card" data-id="' + esc(m.id) + '"><div class="em-head"><h2 data-own-words>' + esc(subjectOf(m)) + '</h2></div>' +
+        '<p class="muted em-meta">' + esc(gname(m.audience)) + ' · ' + esc(local(Remind.msOf(m.createdAt))) + '</p>' +
+        '<p>' + T('{n} of {of} have not opened it', { n: left, of: of }) + '</p>' +
+        (left ? '<div class="btns"><button type="button" class="btn small" data-act="people:mailfollow" data-id="' + esc(m.id) + '">' + T('Email them') + '</button></div>' : '') + '</article>';
+    }).join('');
+  }
+  function follow(id) {
+    if (!may() || !office()) return;
+    var m = followList().filter(function (x) { return x.id === id; })[0]; if (!m) return;
+    var ids = MailOut.notOpened(m); if (!ids.length) return;
+    draft = fresh();
+    draft.group = { kind: 'ids', id: '', name: m.audience || '', ids: ids };
+    draft.subject = subjectOf(m); draft.text = m.body || ''; draft.kind = 'followup';
+    H.go('people/mail');
+  }
+
   function renderMail(tab) {
     sync();
     if (!may()) return '<div class="page-head"><div><h1>' + T('Email a group') + '</h1></div></div><p class="empty">' + T('This page is for Administrators, Pastors and Roster coordinators.') + '</p>';
-    var sent = tab === 'sent';
+    var sent = tab === 'sent', views = [['', T('Write'), writeView]];
+    if (maySendNotices()) views.push(['notices', T('This week’s notices'), noticesView]);
+    if (office() && H.isOn('messages')) views.push(['follow', T('Follow up a message'), followView]);
+    views.push(['sent', T('Sent'), sentView]);
+    var view = views.filter(function (v) { return v[0] === (tab || ''); })[0] || views[0];
     if (sent && draft.unsure) { draft.unsure = false; draft.err = ''; }   // they have looked: sending again is their own choice
+    if (sent && week.unsure) { week.unsure = false; week.err = ''; }
     return '<div class="page-head"><div><h1>' + title() + '</h1><p class="lead">' + (office() ? T('One email to each person in a group who agreed to email.') : T('One email to each person who serves and agreed to email.')) + '</p></div></div>' +
-      '<nav class="seg em-tabs" aria-label="' + esc(title()) + '"><a href="#/people/mail"' + (sent ? '' : ' class="on"') + '>' + T('Write') + '</a><a href="#/people/mail/sent"' + (sent ? ' class="on"' : '') + '>' + T('Sent') + '</a></nav>' +
-      '<div id="em-page">' + (sent ? sentView() : writeView()) + '</div>';
+      '<nav class="seg em-tabs" aria-label="' + esc(title()) + '">' + views.map(function (v) {
+        return '<a href="#/people/mail' + (v[0] ? '/' + v[0] : '') + '"' + (v === view ? ' class="on"' : '') + '>' + v[1] + '</a>';
+      }).join('') + '</nav>' +
+      '<div id="em-page">' + view[2]() + '</div>';
   }
 
   /* ---------- loading and the boxes ---------- */
@@ -272,6 +415,7 @@
     if (s) s.addEventListener('input', function () { draft.subject = s.value; });
     if (t) t.addEventListener('input', function () { draft.text = t.value; });
     if (f) f.addEventListener('change', function () { if (f.files[0]) take(f.files[0]); });
+    [].forEach.call(document.querySelectorAll('.em-item textarea'), function (box) { box.addEventListener('input', function () { week.items[box.dataset.h] = box.value; }); });
     load();
   }
 
@@ -319,13 +463,13 @@
       english = one(null, place);
     return theirs === english ? theirs : theirs + '<hr>' + english;
   }
-  function preview() {
+  function preview() { showPreview({ kind: draft.kind, subject: draft.subject, text: draft.text }, draft.file); }
+  function showPreview(send, file) {
     var u = H.user(), first = u.preferredName || u.firstName || T('friend');
-    var send = { kind: draft.kind, subject: draft.subject, text: draft.text };
     H.modal(H.dialogHead(T('Preview'), T('As you would receive it.')) + '<div class="dlg-body em-preview" data-own-words>' +
-      '<p><b>' + esc(draft.subject.split('{firstName}').join(first)) + '</b></p>' +
-      '<div class="em-body">' + RichText.html(draft.text).split('{firstName}').join(esc(first)) + '</div>' +
-      (draft.file ? '<p class="em-file">📎 ' + esc(draft.file.name) + '</p>' : '') +
+      '<p><b>' + esc(send.subject.split('{firstName}').join(first)) + '</b></p>' +
+      '<div class="em-body">' + RichText.html(send.text).split('{firstName}').join(esc(first)) + '</div>' +
+      (file ? '<p class="em-file">📎 ' + esc(file.name) + '</p>' : '') +
       '<div class="em-last">' + lastLines(send) + '</div></div>' +
       '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Close') + '</button></div>', T('Preview'), true);
   }
@@ -335,9 +479,9 @@
     return Promise.all(open.map(function (s) { return S.mailLeft(s.id).then(function (l) { return l.length; }, function () { return 0; }); }))
       .then(function (ns) { return ns.reduce(function (a, b) { return a + b; }, 0); });
   }
-  function confirmSend(text) {
+  function confirmSend(text, go) {
     H.modal(H.dialogHead(T('Send this email?')) + '<div class="dlg-body">' + text + '</div>' +
-      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" data-act="people:mailgo">' + T('Send') + '</button></div>', T('Send this email?'));
+      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" data-act="people:' + (go || 'mailgo') + '">' + T('Send') + '</button></div>', T('Send this email?'));
   }
   function ask() {
     var w = counted(draft.parents);
@@ -463,6 +607,11 @@
     mailpreview: preview,
     mailsend: ask,
     mailgo: sendNow,
+    mailweek: weekAsk,
+    mailweekgo: weekSend,
+    mailweekpreview: function () { var c = composed(); showPreview({ kind: 'weekly', subject: c.title, text: c.text }); },
+    mailclear: function (el) { var t = weekNow(); week.items[t.headings[+el.dataset.i]] = ''; H.render(); },
+    mailfollow: function (el) { follow(el.dataset.id); },
     mailagain: function (el) { sendAgain(el.dataset.id); },
     mailstop: function (el) { stopAsk(el.dataset.id); },
     mailstopyes: function (el) { stop(el.dataset.id); },

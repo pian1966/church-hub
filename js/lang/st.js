@@ -2068,6 +2068,26 @@ I18n.add('st', {
     "{firstName} becomes each person’s first name.": "{firstName} e fetoha lebitso la pele la motho ka mong.",   // needs a fluent speaker
     "You are offline. You can write, and send when you are online again.": "Ha o inthaneteng. O ka ngola, wa romela ha o se o kgutletse inthaneteng.",   // needs a fluent speaker
     "Look under Sent": "Sheba tlasa Tse rometsweng",   // needs a fluent speaker
+    "This week’s notices": "Ditsebiso tsa beke ena",   // needs a fluent speaker
+    "Follow up a message": "Latela molaetsa",   // needs a fluent speaker
+    "Notices were already sent today.": "Ditsebiso di se di romelletswe kajeno.",   // needs a fluent speaker
+    "Change the title, headings or standing words": "Fetola sehlooho, dihloohwana kapa mantswe a dulang a le teng",   // needs a fluent speaker
+    "{n} get them by email, {m} as a Message.": "{n} ba di fumana ka imeile, {m} e le Molaetsa.",   // needs a fluent speaker
+    "Send this week’s notices": "Romela ditsebiso tsa beke ena",   // needs a fluent speaker
+    "The whole notices are under Library → Archives.": "Ditsebiso kaofela di ka tlasa Laeborari → Polokelo ya ditokomane.",   // needs a fluent speaker
+    "Write something under at least one heading.": "Ngola ho hong ka tlasa sehloohwana bonyane se le seng.",   // needs a fluent speaker
+    "These notices are too long: {n} letters, and {max} at most.": "Ditsebiso tsena di telele haholo: ditlhaku tse {n}, mme boholo ke {max}.",   // needs a fluent speaker
+    "These notices are too long to go as a Message: {max} letters at most.": "Ditsebiso tsena di telele haholo ho ka tsamaya e le Molaetsa: ditlhaku tse {max} ka boholo.",   // needs a fluent speaker
+    "They are also kept under Library → Archives.": "Di boetse di bolokwa ka tlasa Laeborari → Polokelo ya ditokomane.",   // needs a fluent speaker
+    "They are long, so the Message holds the beginning and says where to read the rest.": "Di telele, ka hona Molaetsa o na le qalo mme o bolela moo ho balwang tse ding.",   // needs a fluent speaker
+    "The notices went out, but they could not be saved under Archives.": "Ditsebiso di tsamaile, empa ha di a kgona ho bolokwa ka tlasa Polokelo ya ditokomane.",   // needs a fluent speaker
+    "This week’s notices are sent.": "Ditsebiso tsa beke ena di rometswe.",   // needs a fluent speaker
+    "Messages you sent to a group in the last 14 days. People who can’t sign in yet count as not having opened it.": "Melaetsa eo o e rometseng sehlopha matsatsing a 14 a fetileng. Batho ba sa kgoneng ho kena ba balwa e le ba sa e bulang.",   // needs a fluent speaker
+    "No group messages in the last 14 days.": "Ha ho melaetsa ya dihlopha matsatsing a 14 a fetileng.",   // needs a fluent speaker
+    "{n} of {of} have not opened it": "{n} ho ba {of} ha ba so e bule",   // needs a fluent speaker
+    "Email them": "Ba romelle imeile",   // needs a fluent speaker
+    "Weekly Church Notices (in Church & Trellis)": "Ditsebiso tsa kereke tsa beke le beke (ho Church & Trellis)",   // needs a fluent speaker
+    "The weekly notices as a Message in Church & Trellis.": "Ditsebiso tsa beke le beke e le Molaetsa ho Church & Trellis.",   // needs a fluent speaker
     "{sent} of {n} sent": "Ho rometswe {sent} ho {n}",   // needs a fluent speaker
     "Being put together": "E ntse e hlophiswa",   // needs a fluent speaker
     "Waiting for the robot – usually within a few hours": "E emetse roboto – hangata nakong ya dihora tse mmalwa",   // needs a fluent speaker

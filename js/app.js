@@ -905,13 +905,15 @@ var Hub = (function () {
   }
   /** A tip or news line with the names of buttons and menu items (item.btn, English) shown as little buttons, so people can see
    * what to look for. The names are found in the line as it is shown, in the person's language, through T(); a name that
-   * is worded differently in a translation is simply left plain. */
+   * is worded differently in a translation is simply left plain. A pair of plain <b>…</b> marks shows as bold; all other
+   * HTML stays escaped. */
+  function bold(html) { return html.replace(/&lt;b&gt;([\s\S]*?)&lt;\/b&gt;/g, '<b>$1</b>'); }
   function withButtons(item, text) {
     var out = esc(text), byShown = {}, names = (item.btn || []).map(function (b) { var shown = esc(T(b)); if (shown) byShown[shown] = b; return shown; }).filter(Boolean);
-    if (!names.length) return out;
+    if (!names.length) return bold(out);
     names.sort(function (a, b) { return b.length - a.length; });
     var re = new RegExp('(?<![\\p{L}\\p{N}])(' + names.map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![\\p{L}\\p{N}])', 'gu');
-    return out.replace(re, function (m) { return nameChip(m, byShown[m]); });
+    return bold(out.replace(re, function (m) { return nameChip(m, byShown[m]); }));
   }
   /** The page a button name stands for (a page of the app the person can open, by its English name), or '' if it is a button or menu inside a page. */
   function pageOf(english) {

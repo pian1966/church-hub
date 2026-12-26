@@ -103,11 +103,12 @@ var Push = (function () {
   function okKey(k) { return typeof k === 'string' && /^B[A-Za-z0-9_-]{86}$/.test(k); }
   /**
    * The queue note that goes with a message (pushQueue/{the message's id}): { to, due }, or null – notifications are off, or the message goes
-   * to nobody but its sender, or to nobody by name (a message to the church office lists no people). The caller adds at, the server's time.
+   * to nobody but its sender. A message to the church office lists no people, and neither does its note: an empty to means "the church office"
+   * to the robot, and the rules let no other message have one. The caller adds at, the server's time.
    */
   function queueNote(m, st) {
     var x = m || {}, to = x.to;
-    if (!settings(st).on || !Array.isArray(to) || !to.some(function (id) { return id !== x.fromId; })) return null;
+    if (!settings(st).on || !Array.isArray(to) || !(x.kind === 'office' ? !to.length : to.some(function (id) { return id !== x.fromId; }))) return null;
     return { to: to.slice(), due: typeof x.showFrom === 'number' ? x.showFrom : 0 };
   }
   /** Which switch a message's nudge falls under, from its id alone (a queue note says nothing else): pastoral care's own (pc_…), else a message. */

@@ -695,7 +695,7 @@ var Store = (function () {
     ['on', 'key', 'wait'].forEach(function (k) { if (x[k] !== undefined) p[k] = x[k]; });
     var ok = Push.settings({ push: p });
     if (typeof p.on !== 'boolean' || (p.key !== '' && !Push.okKey(p.key)) || (p.on && !p.key) || ok.wait !== p.wait) return refuse('That isn’t something Church & Trellis can use.');
-    return setSettings({ push: { on: p.on, key: p.key, wait: p.wait } }, 'Notifications on phones ' + (p.on ? 'on' : 'off') + ', an email after ' + p.wait + (p.wait === 1 ? ' hour' : ' hours') + (x.key !== undefined ? ', with a new key' : ''));
+    return setSettings({ push: { on: p.on, key: p.key, wait: p.wait }, officeReaders: p.on ? officeReadersNow() : undefined }, 'Notifications on phones ' + (p.on ? 'on' : 'off') + ', an email after ' + p.wait + (p.wait === 1 ? ' hour' : ' hours') + (x.key !== undefined ? ', with a new key' : ''));
   }
   /** Why notifications can't be offered here: '' (they can), 'demo', 'signedOut', 'viewAs', 'shared' (computer) or 'off' (the church's switch). */
   function pushWhy() { return !LIVE ? 'demo' : !user || !Live.session() ? 'signedOut' : previewRole ? 'viewAs' : Live.sharedComputer() ? 'shared' : pushSettings().on ? '' : 'off'; }
@@ -753,6 +753,7 @@ var Store = (function () {
   /**
    * Save this device, once the phone itself has said yes: d = { address, p256dh, auth, kind: 'android', 'ios' or 'desk' }. Called again about once
    * a month it only renews the month; with another address (the browser changed it) it takes the old one's place. Resolves true.
+   * Never saved for someone on the sign-in who has left or died (Live.pushSet).
    */
   function pushSave(d) {
     var why = pushWhy(); if (why) return refuse(why);
@@ -762,7 +763,8 @@ var Store = (function () {
     if (at && at !== Push.addressOf(e)) c.drop = at;
     if (!pushKeep(Push.addressOf(e))) return refuse('This device can’t be used for notifications.');   // kept nowhere: it could never be taken off at sign-out
     var saved = 0, bad = null;
-    return Promise.all(myIds().map(function (pid) { return pushChange(pid, c).then(function () { saved++; if (!at) pushAudit('Notifications on a phone or computer: on', [pid]); }, function (x) { bad = bad || x; }); })).then(function () {
+    return Promise.all(myIds().map(function (pid) { return pushChange(pid, c).then(function (x) { if (x && x.gone) return; saved++; if (!at) pushAudit('Notifications on a phone or computer: on', [pid]); }, function (x) { bad = bad || x; }); })).then(function () {
+      if (!saved && !bad) { pushForget(); throw new Error('left'); }   // marked as having left, on a phone still signed in: this device stops
       if (!saved && !at) try { localStorage.removeItem(pushKey()); } catch (y) { /* private window */ }   // saved for nobody: nothing to take off later
       if (bad) throw bad;
       return true;
@@ -827,8 +829,11 @@ var Store = (function () {
   }
   if (LIVE) remoteListeners.push(function () { try { pushArrived(); } catch (e) { console.error('notifications', e); } });
   function hiddenNow() { return typeof document !== 'undefined' && document.hidden === true; }
-  /** Someone has left or died: their devices go, without being read (firestore.rules: an Administrator, or a Pastor with the "people" tick). */
-  function pushGone(pid) { if (LIVE && !previewRole && (settings() || {}).push && Live.mayPeople()) Live.pushDelete(pid); }
+  /** Someone has left or died: their devices go at once, without being read and without a word to anyone, whichever Administrator or Pastor records
+   *  it (firestore.rules pushTo: once the person's own record says so, and that was sent just before this). Rules older than step push-leavers
+   *  refuse it to a Pastor without the "people" tick: quietly. Nothing at a church that has never had notifications on; one that switched
+   *  them off again may still hold devices, so there they go too. */
+  function pushGone(pid) { if (LIVE && !previewRole && (settings() || {}).push && Live.recordsGone()) Live.pushDelete(pid); }
   /** After any save: someone has left or died (their copy goes at once), a person's address or name changed (their copy), or someone's
    *  days away (theirs, as dates). was: the record as the database held it before (Live.saved – "Mark as left" changes the screen's
    *  copy in place, so prev already says active false). */
@@ -837,6 +842,8 @@ var Store = (function () {
     try {
       if (c === 'people' && Remind.gone(obj)) {   // left or died: deleted when it changes to that (an import of former members writes nothing)
         var before = was || prev; if (before && !Remind.gone(before)) { dropRemindCopy(obj.id); pushGone(obj.id); }
+        // Someone who had left has died (or the other way round): older rules may have kept their devices the first time
+        else if (before && ['active', 'category', 'deceasedAt'].some(function (k) { return (before[k] || '') !== (obj[k] || ''); })) pushGone(obj.id);
         return;
       }
       if (c === 'people' && (!prev || ['email', 'mobile', 'firstName', 'preferredName'].some(function (k) { return (prev[k] || '') !== (obj[k] || ''); })) && (reminders().remindOn || (settings() || {}).careRemindOn === true)) syncRemindCopy(obj.id);
@@ -1702,6 +1709,12 @@ var Store = (function () {
       return p.active !== false && !p.binnedAt && !p.mergedInto && (p.appRole === 'admin' || p.appRole === 'rosters' || (p.appRole === 'pastor' && Access.pastorTicks(st, p.id).indexOf('rosters') >= 0));
     }).map(function (p) { return p.id; }).sort();
   }
+  /** Who may read a message to the church office (firestore.rules manager()): the Administrators and the Pastors who can sign in, for the robot that
+   *  nudges phones about one, as such a message names nobody (settings.officeReaders, ids only). Kept by Administrators' apps and only while the church
+   *  has notifications on; gone with the switch (setPush). Roster coordinators are not in it. */
+  function officeReadersNow() {
+    return all('people').filter(function (p) { return !Remind.gone(p) && !p.binnedAt && !p.mergedInto && !!(p.email || '').trim() && (p.appRole === 'admin' || p.appRole === 'pastor'); }).map(function (p) { return p.id; }).sort();
+  }
   /** Who only shares a sign-in with someone in the church office (a couple with one email address): that sign-in has the access of everyone on
    *  it, so they could read a private request too. Who shares one is Live.signers' to say: the access list, and so the rules, are made from it.
    *  A list of its own (settings.rosterOfficeShares, ids only), kept with rosterOffice and never part of it: these people are not the church
@@ -1975,7 +1988,7 @@ var Store = (function () {
     var p = get('people', personId); if (p) delete p.medical;
     if (db.history) db.history = db.history.filter(function (e) { return !(e.c === 'people' && e.rid === personId); });   // their earlier versions too
     if (LIVE) Live.purge(personId);
-    if (!isAdmin()) pushGone(personId);   // a Pastor who may use the Bin: Live.purge takes their devices only for an Administrator
+    if (!isAdmin()) pushGone(personId);   // a Pastor: Live.purge takes their devices only for an Administrator
     lifeAsksDrop(function (a) { return a.personId !== personId; });   // their requests to join a Midweek Group
     dropStops(all('serveStops').filter(function (o) { return o.personId === personId; }));
     noteWipe('', personId);   // what this device kept about their worked-out notes
@@ -3365,16 +3378,22 @@ var Store = (function () {
       return doc('pushTo/' + pid).get().then(function (s) { took('pushTo', 1); var d = s.exists ? s.data() : null; if (d) d.seenMs = Remind.msOf(d.seen); return d; });
     }
     /** One change, laid on the record as the database has it now (two devices of one person don't undo each other): one read, and one write when
-     *  something is different. Resolves { was, now, wrote }. */
+     *  something is different. Resolves { was, now, wrote, gone }. gone: there is no record and the person's own card says that they have left or died, so no
+     *  device is saved for them. Their record went when that was recorded, and the phone of someone who shares their sign-in, renewed once a month,
+     *  must not bring it back. Looked at only when a device is added and there is no record (one read more, when notifications are switched on). */
     function pushSet(pid, c) {
-      var ref = doc('pushTo/' + pid), out = null; lastWrite = Date.now();
+      var ref = doc('pushTo/' + pid), out = null, looked = 0; lastWrite = Date.now();
       return fs.runTransaction(function (tx) {
         return tx.get(ref).then(function (s) {
+          if (s.exists || !c.add) return s;
+          looked = 1; return tx.get(doc('people/' + pid)).then(function (p) { var x = p.exists ? p.data() : {}; return x.active === false || x.category === 'Deceased' ? null : s; });
+        }).then(function (s) {
+          if (!s) { out = { was: { subs: [] }, now: { subs: [] }, wrote: false, gone: true }; return; }
           var was = s.exists ? s.data() : { subs: [] }, up = Push.change(was, c); was.seenMs = Remind.msOf(was.seen);
           out = { was: was, now: up ? Object.assign({}, was, up) : was, wrote: !!up };
           if (up) tx.set(ref, Object.assign({}, up, { updatedAt: now(), _at: serverTime() }), { merge: true });
         });
-      }).then(function () { took('pushTo', 1); if (out.wrote) stats.writes++; return out; });
+      }).then(function () { took('pushTo', 1); if (looked) took('people', 1); if (out.wrote) stats.writes++; return out; });
     }
     /** Offline: the change itself waits (never the record), and is laid on the record as it is then. */
     function pushQueue(pid, c) {
@@ -5680,11 +5699,15 @@ var Store = (function () {
     }
     /** Administrators: who hears about roster replies (settings.rosterTeam), so volunteers may tell them – and who is the church office
      *  (settings.rosterOffice) and who shares a sign-in with them (settings.rosterOfficeShares), so a volunteer's phone knows who would read a
-     *  private request (seesApartAsk). One write, only when one of them changed; an empty list is kept too, as "nobody" is an answer. */
+     *  private request (seesApartAsk). While notifications are on also who reads a message to the church office (settings.officeReaders),
+     *  and that list is taken away once they are off. One write, only when one of them changed; an empty list is kept too, as "nobody" is an answer. */
     function syncRosterTeam() {
       if (!db.settings || ((raw.settings || {}).church || {}).brochures) return;
       var st = db.settings, want = { rosterTeam: rosterTeamNow(st), rosterOffice: rosterOfficeNow(st), rosterOfficeShares: rosterSharesNow(st) }, set = {};
       Object.keys(want).forEach(function (k) { if (JSON.stringify(want[k]) !== JSON.stringify(st[k] || (k === 'rosterTeam' ? [] : null))) set[k] = want[k]; });
+      var readers = typeof Push === 'undefined' ? null : Push.settings(st).on ? officeReadersNow() : undefined;   // null: js/push.js not loaded, so leave it as it is
+      if (readers && canon(readers) !== canon(st.officeReaders)) set.officeReaders = readers;
+      if (readers === undefined && st.officeReaders !== undefined) { delete st.officeReaders; lastWrite = Date.now(); doc('settings/church').update({ officeReaders: fvDel() }).catch(function (e) { console.warn('settings', e && e.code); }); }
       if (!Object.keys(set).length) return;
       Object.assign(st, set); patch('settings/church', set);
     }
@@ -7220,7 +7243,7 @@ var Store = (function () {
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost,
       libraryLoanPurge: libraryLoanPurge, booksWrite: booksWrite, outSet: outSet, pagesBuild: pagesBuild, pagesOff: pagesOff, pagesState: pagesState, catalogueCheck: catalogueCheck,
       reviewsFor: reviewsFor, reviewsWhere: reviewsWhere, reviewGet: reviewGet, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide, reviewUnname: reviewUnname, reviewDrop: reviewDrop,
-      reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, borrowCount: borrowCount, borrowsFix: borrowsFix, mayPeople: function () { return may('people'); },
+      reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, borrowCount: borrowCount, borrowsFix: borrowsFix, mayPeople: function () { return may('people'); }, recordsGone: function () { return is('admin', 'pastor'); },
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
       preview: function () { stop(); subscribe(); },

@@ -850,6 +850,17 @@ module.exports = async function (ctx) {
   check(t.includes('The church has a library') && t.includes('Me page') && !t.includes('Lend button') && !t.includes('Mark as damaged') && !t.includes('Advanced search'), 'Basic access: told there is a library and that Me shows what they borrowed – nothing for librarians or staff');
   await finish(s);
 
+  console.log('What’s new: <b> shows as bold, all other HTML stays text:');
+  s = await session('tim.jacobs@example.com', live);
+  await s.page.evaluate(() => { ChurchHubNews.unshift(
+    { date: LeaveCore.iso(new Date()), who: ['everyone'], btn: ['Home'], text: 'Tap <b>Home</b>, <b>then look</b>. <i>Not slanted</i> <b onclick="x()">no</b>' },
+    { date: LeaveCore.iso(new Date()), who: ['everyone'], text: 'A <b>bold word</b> with no buttons.' }); });
+  await s.go('rosters'); await s.go('home');
+  const lines = await s.page.$$eval('#tips-card .tips-news li', l => l.map(x => ({ text: x.textContent, html: x.innerHTML })));
+  check(lines.length === 2 && lines[0].text === 'Tap Home, then look. <i>Not slanted</i> <b onclick="x()">no</b>' && lines[1].text === 'A bold word with no buttons.', 'no <b> is shown as text, and other HTML stays escaped');
+  check(lines.length === 2 && /<b><a class="ui-name" href="#\/home">Home<\/a><\/b>/.test(lines[0].html) && lines[1].html.includes('<b>bold word</b>') && !(await s.page.$('#tips-card i, #tips-card [onclick]')), 'the line is bold, with the button name still a little button inside it');
+  await finish(s);
+
   console.log('Six-month librarian review prompt (Administrator):');
   const reviewSeed = on(seedDocs());
   reviewSeed['settings/church'].librarianIds = ['p17', 'p14', 'p15'];

@@ -230,9 +230,9 @@ module.exports = async function (ctx) {
     await finish(s);
   }
   // Nothing to ask, nothing on Home: not the time, and someone who leads no team
-  // (the due day is three days ahead of today, so this holds on any day of the month up to the 26th; later in the month there is no "not yet")
+  // (the due day is three days ahead of today, and a due day is 28 at most: this holds up to the 25th; later in the month it is skipped)
   const dayNow = +RC.churchDay(Date.now()).slice(8);
-  if (dayNow <= 26) {
+  if (dayNow <= 25) {
     s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: dayNow + 3, promptDays: 1 }; }));
     await s.go('home'); await s.page.waitForSelector('.app main');
     check(!(await s.page.$('.away-home')), 'no card until the prompt day has come');

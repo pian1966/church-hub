@@ -1,11 +1,13 @@
-/* Church & Trellis – browser test, part: phone notifications, the Store's part (step push-data-opus; js/push.js; no screens yet). A device is saved,
+/* Church & Trellis – browser test, part: phone notifications (no screens yet). First the Store's part (step push-data-opus; js/push.js): a device is saved,
  * taken off and forgotten; the switches; "seen"; the queue note that goes with a message; what is logged and what the church office is told.
+ * Then the device's own part (step push-device; js/push-device.js, sw.js), with a stand-in for the browser's push.
  * Who may do what in the database is tested in tests/rules-push.mjs. One part of tests/app.test.js: PARTS=push node tests/app.test.js */
 'use strict';
+const Push = require('../../js/push.js');
 module.exports = async function (ctx) {
   const { check, finish, seedDocs, session, browser, BASE } = ctx;
   console.log('Phone notifications (data):');
-  const KEY = 'B' + 'x'.repeat(86), TIM = 'tim.jacobs@example.com', LINDA = 'linda.pillay@example.com', today = new Date().toISOString().slice(0, 10), ROPUSH = 'messages/ro_push_p14_' + today;
+  const KEY = 'B' + 'x'.repeat(85) + 'w', TIM = 'tim.jacobs@example.com', LINDA = 'linda.pillay@example.com', today = new Date().toISOString().slice(0, 10), ROPUSH = 'messages/ro_push_p14_' + today;
   const day = n => new Date(Date.now() + 120 * 60000 + n * 864e5).toISOString().slice(0, 10);
   const dev = (n, kind) => ({ address: 'https://fcm.googleapis.com/fcm/send/made-up' + n, p256dh: 'B' + 'k'.repeat(86), auth: 'a'.repeat(22), kind: kind || 'android' });
   const seed = (on, more) => {
@@ -16,7 +18,9 @@ module.exports = async function (ctx) {
     return Object.assign(d, more);
   };
   const run = (s, fn, arg) => s.page.evaluate(fn, arg), why = p => p.then(() => 'yes', e => String(e.message));
-  const save = (s, d) => run(s, x => Store.pushSave(x).then(() => 'yes', e => e.message), d);
+  // A device is only ever saved after the phone said yes: without that, js/push-device.js takes it off again when the app is opened
+  // (said here by the test: the browser on GitHub answers "denied" whatever it is told)
+  const save = (s, d) => run(s, x => { window.Notification = { permission: 'granted' }; return Store.pushSave(x).then(() => 'yes', e => e.message); }, d);
   const audits = d => Object.keys(d).filter(k => k.startsWith('audit/') && /^pushTo\//.test(d[k].target)).map(k => d[k]);
   const writesOf = (s, re) => run(s, r => window.__fake.writes.filter(w => w.some(x => new RegExp(r).test(x))).map(w => w.join('|')), re);
 
@@ -135,4 +139,168 @@ module.exports = async function (ctx) {
   await run(s, () => Store.pushSwitch('c', false)); await run(s, () => Store.pushRemove()); await s.settle(); docs = await s.docsNow();
   check(docs['pushTo/p14'].c === false && docs['pushTo/p15'].c === undefined && docs['pushTo/p14'].subs.length + docs['pushTo/p15'].subs.length === 0, '…a switch is each person’s own, and taking the device off takes it off for both');
   await finish(s);
+
+  /* ---------- the device's own part: what it offers, on and off, the number on the icon (js/push-device.js) ---------- */
+  console.log('Phone notifications (this device):');
+  // A stand-in for the browser's push: the phone's question (answer), one subscription at a time, the number on the icon and what waits on the screen
+  const standIn = (s, o) => run(s, o => {
+    const P = window.__push = { answer: o.answer || 'granted', permission: o.permission || 'default', asked: 0, n: 0, sub: null, badge: null, shown: [], ended: 0 };
+    const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    window.Notification = { get permission() { return P.permission; }, requestPermission: () => { P.asked++; P.permission = P.answer; return Promise.resolve(P.answer); } };
+    const manager = { getSubscription: () => Promise.resolve(P.sub), subscribe: q => {
+      if (P.sub) return Promise.reject(new Error('InvalidStateError')); if (P.fail) return Promise.reject(new Error('AbortError'));
+      const endpoint = (P.service || 'https://fcm.googleapis.com/fcm/send/') + 'device' + (++P.n);
+      P.key = b64(q.applicationServerKey); P.visible = q.userVisibleOnly;
+      return Promise.resolve(P.sub = { endpoint, options: { applicationServerKey: q.applicationServerKey.buffer }, toJSON: () => ({ endpoint, keys: { p256dh: 'B' + 'k'.repeat(86), auth: 'a'.repeat(22) } }), unsubscribe: () => { P.ended++; P.sub = null; return Promise.resolve(true); } });
+    } };
+    const note = tag => { const n = { tag, close: () => { P.shown = P.shown.filter(x => x !== n); } }; return n; };
+    P.shown = [note('ct-m'), note('ct-x'), note('another')];
+    window.PushManager = window.PushManager || function () {};
+    if (!o.realWorker) {
+      const reg = { pushManager: manager, getNotifications: () => Promise.resolve(P.shown.slice()) }, real = navigator.serviceWorker;
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, get: () => ({ getRegistration: () => Promise.resolve(reg), ready: Promise.resolve(reg), dispatchEvent: e => real.dispatchEvent(e) }) });
+    } else PushManager.prototype.getSubscription = manager.getSubscription, PushManager.prototype.subscribe = manager.subscribe;
+    navigator.setAppBadge = n => { P.badge = n; return Promise.resolve(); }; navigator.clearAppBadge = () => { P.badge = 0; return Promise.resolve(); };
+  }, o || {});
+  const P = (s, k) => run(s, k => { const v = window.__push[k]; return k === 'shown' ? v.map(n => n.tag).join() : k === 'sub' ? !!v : v; }, k);
+  // What the app wrote down on this device for sw.js
+  const keptHere = s => run(s, () => new Promise(res => { const q = indexedDB.open('church-hub-push', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('push'); g.onsuccess = () => { q.result.close(); res(g.result || null); }; }; }));
+  const setKept = (s, o) => run(s, o => new Promise(res => { const q = indexedDB.open('church-hub-push', 1); q.onsuccess = () => { const tx = q.result.transaction('kv', 'readwrite'), b = tx.objectStore('kv'), g = b.get('push'); g.onsuccess = () => b.put(Object.assign(g.result, o), 'push'); tx.oncomplete = () => { q.result.close(); res(); }; }; }), o);
+  // Wait for what should become true, asked from here (an async question can't be given to waitForFunction)
+  const until = async f => { for (const end = Date.now() + 8000; Date.now() < end;) { if (await f()) return true; await new Promise(r => setTimeout(r, 50)); } return false; };
+  // A tap on a button of the test's own (there is no screen yet)
+  const tapOn = async s => { await run(s, () => { const b = document.createElement('button'); b.id = 'try-push'; b.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;width:80px;height:40px'; b.onclick = () => { window.__said = null; PushDevice.on().then(w => { window.__said = w; }); }; document.body.appendChild(b); });
+    await s.page.click('#try-push'); await s.page.waitForFunction(() => window.__said); await run(s, () => document.getElementById('try-push').remove()); return run(s, () => window.__said); };
+  const offers = s => run(s, () => PushDevice.why());
+  const unread = s => run(s, () => Msg.unread(Store.list('messages'), Hub.user().id, false).length);
+
+  { const c2 = await browser.newContext({ serviceWorkers: 'block' }), p2 = await c2.newPage(); await p2.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
+    await p2.goto(BASE + '?demo'); await p2.selectOption('#si-any', 'p01'); await p2.click('[data-act="hub:signinany"]');
+    check(await p2.evaluate(() => Promise.all([PushDevice.why(), PushDevice.on(), PushDevice.isOn(), PushDevice.makeKeys().then(() => 'made', () => 'no')]).then(r => r.join())) === 'demo,demo,false,no', 'the demo offers nothing, and makes no key'); await c2.close(); }
+
+  s = await session(TIM, seed(false)); await standIn(s);
+  check(await offers(s) === 'off' && await tapOn(s) === 'off' && await P(s, 'asked') === 0, 'switched off for the church: not offered, and the phone never asks'); await finish(s);
+
+  s = await session(TIM, seed(true)); await standIn(s);
+  check(await offers(s) === '' && await P(s, 'asked') === 0 && await P(s, 'badge') === null && await keptHere(s) === null, 'a phone that can: offered, nothing asked, no number and nothing kept until they tap');
+  await run(s, () => { window.ChurchHubApp = { version: () => '1' }; }); const older = await offers(s); await run(s, () => { delete window.ChurchHubApp; });
+  await run(s, () => { window.__pm = window.PushManager; delete window.PushManager; window.PushManager = undefined; }); const none2 = await offers(s); await run(s, () => { window.PushManager = window.__pm; });
+  check(older === 'oldApp' && none2 === 'browser', 'the older Android app, and a browser without notifications: not offered');
+  await run(s, () => { window.__push.answer = 'default'; }); const closed = await tapOn(s);
+  await run(s, () => { window.__push.answer = 'denied'; }); const no = await tapOn(s);
+  check(closed === 'dismissed' && no === 'blocked' && await offers(s) === 'blocked' && !(await run(s, () => Store.pushHere())) && !(await P(s, 'sub')), 'the question closed or answered no: nothing is registered, and after a no it isn’t offered again');
+  await run(s, () => { window.__push.permission = 'default'; window.__push.answer = 'granted'; window.__push.service = 'https://push.example.org/'; });
+  check(await tapOn(s) === 'browser' && !(await P(s, 'sub')) && await keptHere(s) === null, 'a browser with a notification service we don’t know: refused, and its subscription ended');
+  await run(s, () => { window.__push.service = ''; window.__push.fail = true; });
+  check(await tapOn(s) === 'failed' && await keptHere(s) === null, 'the browser couldn’t: says so, nothing kept');
+  await run(s, () => { window.__push.fail = false; });
+  check(await tapOn(s) === 'on' && await P(s, 'key') === KEY && await P(s, 'visible') === true, 'a tap and a yes: on, with the church’s key'); await s.settle(); docs = await s.docsNow();
+  check((docs['pushTo/p14'] || { subs: [] }).subs.length === 1 && /device\d+\|.*\|desk\|/.test(docs['pushTo/p14'].subs[0]) && await run(s, () => PushDevice.isOn()), 'the device is in their own record');
+  let kept = await keptHere(s);
+  check(kept.name === docs['settings/church'].churchName && kept.w.m === 'A message is waiting for you.' && kept.month === today.slice(0, 7) && Object.keys(kept).sort().join() === 'c,k,l,month,n,name,w' && !/fcm|p14|Tim|Jacobs/.test(JSON.stringify(kept)), 'kept on the device for a notification: the church’s name, the three sentences and a number – no person, no address');
+
+  // The number on the icon
+  await run(s, () => { window.__fake.seed({ 'messages/pud1': { kind: 'people', fromId: 'p01', fromName: 'Linda Pillay', to: ['p14'], title: '', body: 'Hi', audience: '', deliveredBy: ['p01'], readBy: [], _at: { seconds: Date.now() / 1000 } } }); window.__fake.redeliver(); });
+  const u1 = await until(async () => await unread(s) > 0) && await unread(s);
+  check(u1 > 0 && await until(async () => await P(s, 'badge') === u1 && (await keptHere(s)).n === u1), 'a message arrives: the icon shows the number of unread Messages (' + u1 + '), worked-out notes too');
+  await s.go('messages'); check(await until(async () => await unread(s) === 0 && await P(s, 'badge') === 0), 'read: the number goes');
+  await s.go('home'); await run(s, () => I18n.set('af')); await run(s, () => Hub.render());
+  check(await until(async () => (await keptHere(s)).w.r === '’n Herinnering oor dien wag vir jou.'), 'another language chosen: the sentences on the device follow'); await run(s, () => { I18n.set('en'); Hub.render(); });
+  check(await until(async () => (await keptHere(s)).w.r === 'A reminder about serving is waiting for you.'), '…and back');
+  await run(s, () => { window.__push.badge = 9; document.dispatchEvent(new Event('visibilitychange')); });
+  check(await until(async () => await P(s, 'badge') === 0 && await P(s, 'shown') === 'another'), 'the app in front again: the true number, and its waiting notifications are cleared (nobody else’s)');
+  await run(s, () => { window.__push.badge = 7; }); await run(s, () => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { nudged: true } })));
+  check(await until(async () => await P(s, 'badge') === 0), 'a nudge while the app is open behind others: it puts the true number back');
+  await run(s, () => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { open: 'messages' } })));
+  check(await until(() => run(s, () => location.hash === '#/messages')), 'a notification is tapped while the app is open: it goes to Messages');
+
+  // Kept fresh: a day later (the check is once a day), a month later, another address, a new key, the phone's settings
+  const again = async () => { await run(s, () => { const d = Date.prototype.toDateString; let k = window.__day = (window.__day || 0) + 1; Date.prototype.toDateString = function () { return d.call(this).replace(/ #.*/, '') + ' #' + k; }; document.dispatchEvent(new Event('visibilitychange')); }); await s.page.waitForTimeout(500); await s.settle(); };
+  const reads = () => run(s, () => window.__fake.serverGets['pushTo/p14']);
+  let r0 = await reads(); await again(); check(await reads() === r0, 'opened again in the same month: the database is asked nothing');
+  await setKept(s, { month: '2026-01' }); await again();
+  check(await reads() === r0 + 1 && (await keptHere(s)).month === today.slice(0, 7), 'a new month: the device is confirmed once'); r0 = await reads();
+  await again(); check(await reads() === r0, '…and only once');
+  await run(s, () => { window.__push.sub = null; }); await again(); docs = await s.docsNow();
+  check(docs['pushTo/p14'].subs.length === 1 && docs['pushTo/p14'].subs[0].startsWith(await run(s, () => window.__push.sub.endpoint) + '|') && await P(s, 'n') >= 3, 'the browser dropped its address: a new one takes the old one’s place');
+  const ended = await P(s, 'ended'), KEY2 = 'B' + 'y'.repeat(85) + 'w';
+  await run(s, k => { const d = window.__fake.docs['settings/church']; d.push = Object.assign({}, d.push, { key: k }); window.__fake.redeliver(); }, KEY2); await s.page.waitForFunction(k => Store.pushSettings().key === k, KEY2); await again(); docs = await s.docsNow();
+  check(await P(s, 'key') === KEY2 && await P(s, 'ended') === ended + 1 && docs['pushTo/p14'].subs.length === 1 && docs['pushTo/p14'].subs[0].startsWith(await run(s, () => window.__push.sub.endpoint) + '|'), 'the church made a new key: subscribed again with it');
+  await run(s, () => { window.__push.permission = 'denied'; }); await again(); docs = await s.docsNow();
+  check(docs['pushTo/p14'].subs.length === 0 && !(await P(s, 'sub')) && await keptHere(s) === null, 'switched off in the phone’s own settings: the device goes from their record');
+
+  // View as, a shared computer, signing out
+  await run(s, () => { window.__push.permission = 'granted'; }); check(await tapOn(s) === 'on', 'on again'); await s.settle();
+  await run(s, () => Store.setSharedComputer(true)); await s.settle(); docs = await s.docsNow();
+  check(await offers(s) === 'shared' && await tapOn(s) === 'shared' && docs['pushTo/p14'].subs.length === 0 && await until(async () => !(await P(s, 'sub')) && await keptHere(s) === null), 'a shared or public computer: it stops at once and is not offered');
+  await run(s, () => Store.setSharedComputer(false)); check(await tapOn(s) === 'on', 'no longer shared: a tap switches it on again'); await s.settle();
+  await run(s, () => { window.__push.badge = 4; Store.live.signOut(); }); await s.settle(); docs = await s.docsNow();
+  check(docs['pushTo/p14'].subs.length === 0 && await until(async () => !(await P(s, 'sub')) && await P(s, 'badge') === 0 && await keptHere(s) === null) && await offers(s) === 'signedOut', 'signing out: off the record, the browser’s own ended, no number, nothing kept');
+  await finish(s);
+
+  // One church at a time: this device's record belongs to another church now
+  s = await session(TIM, seed(true)); await standIn(s); await tapOn(s); await s.settle(); await setKept(s, { c: 'other-church' }); await again(); docs = await s.docsNow();
+  check(docs['pushTo/p14'].subs.length === 0 && !!(await P(s, 'sub')) && (await keptHere(s)).c === 'other-church', 'the device was switched on for another church since: taken off here, and that church’s left alone'); await finish(s);
+
+  s = await session(TIM, seed(true), { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }); await standIn(s);
+  check(await offers(s) === 'iphone' && await tapOn(s) === 'iphone' && await P(s, 'asked') === 0, 'an iPhone in a Safari tab: first the Home Screen');
+  await run(s, () => Object.defineProperty(navigator, 'standalone', { configurable: true, get: () => true })); const said = await tapOn(s); await s.settle();
+  check(said === 'on' && /\|ios\|/.test((await s.docsNow())['pushTo/p14'].subs[0]), '…opened from the Home Screen it can'); await finish(s);
+
+  /* ---------- the church's key ---------- */
+  s = await session(LINDA, seed(true)); await standIn(s); const before = await s.atRest();
+  const keys = await run(s, () => PushDevice.makeKeys()), ec = require('crypto').createECDH('prime256v1'); ec.setPrivateKey(Buffer.from(keys.secret, 'base64url'));
+  check(Push.okKey(keys.key) && /^[A-Za-z0-9_-]{43}$/.test(keys.secret) && ec.getPublicKey('base64url') === keys.key, 'an Administrator makes the church’s key: two halves that belong together');
+  const left = await run(s, () => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.documentElement.outerHTML);
+  check(!left.includes(keys.secret) && !(await s.atRest()).includes(keys.secret) && before.length > 0 && (await run(s, () => PushDevice.makeKeys())).key !== keys.key, '…the private half is kept nowhere, and every key is a new one');
+  await run(s, () => Store.preview('member')); await s.page.waitForFunction(() => Store.preview() && Hub.user());
+  check(await offers(s) === 'viewAs' && await tapOn(s) === 'viewAs' && await P(s, 'asked') === 0 && await run(s, () => PushDevice.makeKeys().then(() => 'made', () => 'no')) === 'no', 'viewing as someone else: nothing is offered, and no key is made'); await finish(s);
+  s = await session(TIM, seed(true)); check(await run(s, () => PushDevice.makeKeys().then(() => 'made', () => 'no')) === 'no', 'only an Administrator makes a key'); await finish(s);
+
+  /* ---------- the real sw.js: what a signal shows, the number while the app is closed, the tap ---------- */
+  s = await session(TIM, seed(true), { sw: true }); await run(s, () => navigator.serviceWorker.ready);
+  const ctx2 = s.page.context(), w = ctx2.serviceWorkers()[0] || await ctx2.waitForEvent('serviceworker');
+  await standIn(s, { realWorker: true }); check(await tapOn(s) === 'on', 'switched on with the real sw.js'); await s.settle();
+  // Its browser is a stand-in: showNotification, the icon's number, the windows (list) and opening one; waitUntil of an event made here is caught
+  await w.evaluate(() => {
+    self.__seen = { shown: [], badge: [], opened: [], told: [], focused: 0 }; self.__windows = null;
+    self.registration.showNotification = (title, o) => { self.__seen.shown.push({ title, body: o.body, tag: o.tag, lang: o.lang, data: o.data }); return Promise.resolve(); };
+    self.navigator.setAppBadge = n => { self.__seen.badge.push(n); return Promise.resolve(); };
+    self.clients.openWindow = u => { self.__seen.opened.push(u); return Promise.resolve(null); };
+    const real = self.clients.matchAll.bind(self.clients);
+    self.clients.matchAll = q => self.__windows ? Promise.resolve(self.__windows.map(x => ({ url: self.registration.scope + x.at, visibilityState: x.state, postMessage: d => self.__seen.told.push(d), focus: () => { self.__seen.focused++; return Promise.resolve(); } }))) : real(q);
+    self.__fire = e => { let p; e.waitUntil = x => { p = x; }; self.dispatchEvent(e); return p; };
+  });
+  const signal = (letter, windows) => w.evaluate(([l, win]) => { self.__windows = win; self.__seen.shown = []; self.__seen.badge = []; self.__seen.told = []; return self.__fire(new PushEvent('push', l === null ? {} : { data: l })).then(() => self.__seen); }, [letter, windows]);
+  const church = (await s.docsNow())['settings/church'].churchName, says = {};
+  // The app writes the number whenever its Messages change: wait until it has nothing more to say, then a number of the test's own
+  await s.atRest(); const has = await unread(s); await until(async () => (await keptHere(s)).n === has); await s.page.waitForTimeout(400);
+  await setKept(s, { n: 2 });
+  for (const l of ['m', 'r', 'c', 'x', 'zz', null]) says[l] = (await signal(l, [])).shown;
+  const line = l => says[l].length + '|' + says[l][0].title + '|' + says[l][0].body, PLAIN = '1|' + church + '|Something is waiting for you.';
+  check(line('m') === '1|' + church + '|A message is waiting for you.' && line('r') === '1|' + church + '|A reminder about serving is waiting for you.', 'a signal: the church’s name, and the sentence for a message or for serving');
+  check(['c', 'x', 'zz', 'null'].every(l => line(l) === PLAIN && says[l][0].tag === 'ct-x' && says[l][0].data === undefined), 'pastoral care, a kind it doesn’t know, or an empty signal: always the plain sentence, and nothing that tells them apart');
+  check((await keptHere(s)).n === 8 && (await signal('m', [])).badge.join() === '9', 'the app closed: one more on the icon for each');
+  let x = await signal('m', [{ at: '#/me', state: 'visible' }]); check(x.shown.length === 1 && !x.badge.length && !x.told.length && (await keptHere(s)).n === 9, 'the app in front: still shown, but not counted (the app keeps the number)');
+  x = await signal('m', [{ at: 'index.html#/me', state: 'hidden' }]); check(x.badge.join() === '10' && x.told.length === 1 && x.told[0].nudged === true, 'the app open behind others: counted, and told, so that it puts the true number back');
+  x = await signal('m', [{ at: 'index.html?demo#/me', state: 'visible' }, { at: 'brochure.html', state: 'visible' }]); check(x.badge.join() === '11' && !x.told.length, 'the demo or a brochure open is not the app');
+  await run(s, () => { I18n.set('zu'); Hub.render(); }); await until(async () => (await keptHere(s)).l === 'zu');
+  check((await signal('m', [])).shown[0].body === 'Kukhona umlayezo okulindile.', 'in the language chosen in the app'); await run(s, () => { I18n.set('en'); Hub.render(); });
+  const tap = windows => w.evaluate(win => { self.__windows = win; Object.assign(self.__seen, { opened: [], told: [], focused: 0, closed: 0 }); const e = new ExtendableEvent('notificationclick'); e.notification = { close: () => { self.__seen.closed++; } }; return self.__fire(e).then(() => self.__seen); }, windows);
+  x = await tap([]); check(x.closed === 1 && x.opened.length === 1 && /\/#\/messages$/.test(x.opened[0]) && !x.opened[0].includes('?'), 'a tap with the app closed: opens it at Messages');
+  x = await tap([{ at: 'brochure.html', state: 'visible' }, { at: '#/me', state: 'hidden' }]); check(!x.opened.length && x.focused === 1 && x.told.length === 1 && x.told[0].open === 'messages', 'a tap with the app open: that window comes forward, no second one');
+  await s.go('me'); await tap(null); check(await until(() => run(s, () => location.hash === '#/messages')), '…and the real page goes to Messages when sw.js tells it');
+  await run(s, () => PushDevice.off()); await s.settle(); await until(async () => await keptHere(s) === null);
+  x = await signal('m', []); check(x.shown.length === 1 && x.shown[0].title === 'Church & Trellis' && x.shown[0].body === 'Something is waiting for you.' && !x.badge.length, 'a last signal after it was switched off: something is still shown, naming no church, and nothing is counted');
+  await finish(s);
+
+  /* ---------- offline ---------- */
+  const own = await ctx.serve(), AT = 'http://127.0.0.1:' + own.address().port + '/index.html?demo', c3 = await browser.newContext(), p3 = await c3.newPage();
+  await c3.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort()); await p3.goto(AT); await p3.waitForSelector('#si-any'); await p3.evaluate(() => navigator.serviceWorker.ready);
+  const all3 = await until(() => p3.evaluate(async () => { const c = await caches.open('church-hub-files'), have = (await c.keys()).map(r => r.url); const want = performance.getEntriesByType('resource').filter(r => r.name.startsWith(location.origin) && /^(script|link|css|img)$/.test(r.initiatorType)).map(r => r.name.split('?')[0]); return want.length > 40 && want.every(u => have.includes(u)) && have.some(u => /\/index\.html$/.test(u)); }));
+  await new Promise(r => { own.close(r); own.closeAllConnections(); });
+  const w3 = c3.serviceWorkers()[0], body = await w3.evaluate(() => { let p, o; self.registration.showNotification = (t, x) => { o = x.body; return Promise.resolve(); }; const e = new PushEvent('push', { data: 'm' }); e.waitUntil = x => { p = x; }; self.dispatchEvent(e); return p.then(() => o); });
+  await p3.goto(AT).catch(() => {});
+  check(all3 && body === 'Something is waiting for you.' && await p3.waitForSelector('#si-any', { timeout: 15000 }).then(() => p3.evaluate(() => typeof PushDevice.why === 'function'), () => false), 'the app still opens without the internet, after a signal too');
+  await c3.close();
 };

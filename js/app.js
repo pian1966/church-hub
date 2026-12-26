@@ -734,6 +734,7 @@ var Hub = (function () {
     var t0 = Date.now();
     try { draw(); } finally {
       var ms = Date.now() - t0;
+      if (window.PushDevice) PushDevice.sync();   // the number on the icon, and the notifications' sentences in the language chosen
       if (user) { speed.pages.unshift({ page: location.hash.split('?')[0] || '#/home', ms: ms, at: Date.now() }); speed.pages.length = Math.min(speed.pages.length, 12); }
     }
   }
@@ -1189,6 +1190,7 @@ var Hub = (function () {
       if (!location.hash || location.hash === '#') location.hash = phoneApp() && !can('people.basic') && !can('people.view') && !can('*') && enabled().indexOf(moduleById('me')) >= 0 ? '#/me' : '#/home';
       render();
       bioStart();   // locked at once if the fingerprint and face lock is on (a cold start)
+      if (window.PushDevice) PushDevice.opened();   // phone notifications: the true number on the icon, nothing left waiting, the device kept fresh
     } else if (st.stage === 'loading') {
       updateSplash(st);
     } else {

@@ -44,6 +44,7 @@
     return base + (m.some ? ' · ' + esc(TN('{n} person', '{n} people', n)) : '');
   }
   function unreadCount() { var u = me(); return u ? Msg.unread(S.list('messages'), u.id, manager()).length : 0; }
+  if (window.PushDevice) PushDevice.unread(unreadCount);   // the same number on the app's icon, while phone notifications are on here
   /** "Today 08:15", "Yesterday 19:02" or "Tue 3 Nov 08:15" */
   function when(at) {
     if (!at) return '';

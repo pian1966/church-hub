@@ -3,6 +3,102 @@
  * One part of tests/app.test.js, which starts the browser and runs every part in turn: node tests/app.test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
+
+/** A tab left open looks for a new version when someone comes back to it (js/app.js watchReturn). The test sets the time and says when
+ *  the tab is hidden and shown. Every question to the website is caught in the page, so "it didn't ask" is known at once, without a pause. */
+async function returns(ctx) {
+  const { check, seedDocs, session, finish } = ctx;
+  let at = new Date(); at.setHours(8, 0, 0, 0); at = at.getTime();
+  const s = await session('tim.jacobs@example.com', seedDocs(), { date: at }), p = s.page;
+  await p.route('**/js/version.js?t=*', r => web === 'fail' ? r.abort() : r.fulfill({ contentType: 'text/javascript', body: "var ChurchHubVersion = { version: '" + web + "' };" }));
+  let web = '99.0.0';
+  await s.go('help'); await p.waitForSelector('main textarea, main input');
+  await p.evaluate(() => {
+    window.__sameTab = true; window.__looks = []; const real = window.fetch;
+    window.fetch = function (u) {
+      const f = real.apply(this, arguments); if (!/js\/version\.js\?t=/.test(String(u))) return f;
+      let done; window.__looks.push(new Promise(r => { done = r; }));   // kept once the app itself has read the answer, or it failed
+      return f.then(r => { const text = r.text.bind(r); r.text = () => { const t = text(); t.then(done, done); return t; }; return r; }, e => { done(); throw e; });
+    };
+    window.__hide = on => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); document.dispatchEvent(new Event('visibilitychange')); };
+  });
+  const typed = p.locator('main textarea, main input').first(); await typed.fill('half a question');
+  // Leaves, comes back after so many minutes, and waits for any answer; says how many times the website was asked
+  const away = async (minutes, how) => {
+    await p.evaluate(h => h === 'focus' ? window.dispatchEvent(new Event('blur')) : window.__hide(true), how);
+    at += minutes * 60000; await p.clock.setFixedTime(at);
+    return p.evaluate(async h => {
+      const was = window.__looks.length;
+      if (h === 'focus') window.dispatchEvent(new Event('focus')); else { window.__hide(false); window.dispatchEvent(new Event('focus')); }
+      const asked = window.__looks.slice(was);
+      await Promise.all(asked); await new Promise(r => setTimeout(r, 0));
+      return asked.length;
+    }, how);
+  };
+  const bar = async () => (await p.$('.update-bar')) ? p.textContent('.update-bar') : '';
+  const shows = v => p.waitForFunction(x => (((document.querySelector('.update-bar') || {}).textContent) || '').includes(x), v, { timeout: 8000 }).then(() => true, () => false);
+  const mine = await p.evaluate(() => ChurchHubVersion.version), KEY = 'church_hub_pref_updateCheck';
+  const mark = await p.evaluate(k => localStorage.getItem(k), KEY);
+  check(!!mark && !(await bar()), 'a tab left open: this device has looked today already, and nothing was newer');
+  at += 2 * 3600000; await p.clock.setFixedTime(at);
+  check(await away(29) === 0 && !(await bar()), 'back after 29 minutes: it doesn’t look');
+  web = 'fail';
+  check(await away(30) === 1 && !(await bar()) && !(await p.evaluate(() => { const t = document.querySelector('#toast'); return !!t && t.classList.contains('show'); })), 'back after 30 minutes with no signal: it looks, and says nothing');
+  web = mine;
+  check(await away(30) === 1 && !(await bar()), 'the next return tries again; the same version shows nothing');
+  web = '99.0.0';
+  check(await away(31) === 0 && !(await bar()), 'at most one look an hour');
+  check(await away(31) === 1 && await shows('99.0.0'), 'back after more than an hour: a newer version shows Update now, though this device had looked today');
+  check(await typed.inputValue() === 'half a question' && await p.evaluate(() => window.__sameTab === true), 'the page is not loaded again and what was typed is still there');
+  await p.click('[data-act="hub:updatelater"]'); check(!(await bar()), '× closes it');
+  check(await away(90) === 1 && !(await bar()), 'closed stays closed for that version');
+  web = '99.0.1';
+  check(await away(90, 'focus') === 1 && await shows('99.0.1'), 'a still newer version shows again (also when only the window was left, as when a computer sleeps with the tab on screen)');
+  check(await p.evaluate(k => localStorage.getItem(k), KEY) === mark, 'the once-a-day mark is left as it was');
+  await finish(s);
+}
+
+/** Update now in a tab left open, with sw.js in charge and a second tab open: it asks before typing is lost, then really opens the new version. */
+async function updates(ctx) {
+  const { check, browser } = ctx, http = require('http');
+  const files = await ctx.serve(), answer = files.listeners('request')[0]; let web = '';
+  const site = http.createServer((q, a) => {   // the website, on which a new version is published while the tabs are open
+    if (!web || q.url.split('?')[0] !== '/js/version.js') return answer(q, a);
+    a.writeHead(200, { 'Content-Type': 'text/javascript' });
+    a.end(fs.readFileSync(path.join(ctx.ROOT, 'js/version.js'), 'utf8').replace(/version: '[\d.]+'/, "version: '" + web + "'"));
+  });
+  await new Promise(r => site.listen(0, '127.0.0.1', r));
+  const context = await browser.newContext(); await context.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
+  const open = async () => {
+    const p = await context.newPage(); await p.goto('http://127.0.0.1:' + site.address().port + '/index.html?demo');
+    await p.selectOption('#si-any', 'p14'); await p.click('[data-act="hub:signinany"]'); await p.waitForSelector('.app');
+    await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await p.evaluate(() => { location.hash = '#/help'; }); await p.waitForSelector('main textarea, main input'); return p;
+  };
+  const one = await open(), two = await open(), version = p => p.evaluate(() => ChurchHubVersion.version), was = await version(one);
+  web = '99.0.0';
+  let at = Date.now();   // the tabs share one test clock
+  const back = async p => {   // two hours away: hidden, then on screen again
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    at += 2 * 3600000; await p.clock.setFixedTime(at);
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+    return p.waitForSelector('.update-bar', { timeout: 8000 }).then(() => true, () => false);
+  };
+  check(await back(one) && await back(two), 'two tabs left open: each offers the new version');
+  const box = one.locator('main textarea, main input').first(); await box.fill('half a question');
+  let asked = 0; one.once('dialog', d => { asked += d.type() === 'beforeunload' ? 1 : 0; return d.dismiss(); });
+  await one.click('[data-act="hub:update"]');
+  for (const end = Date.now() + 8000; !asked && Date.now() < end;) await one.waitForTimeout(50);
+  check(asked === 1 && await box.inputValue() === 'half a question' && await version(one) === was, 'Update now: the browser asks first; staying keeps what was typed');
+  one.once('dialog', d => d.accept());
+  await one.click('[data-act="hub:update"]');
+  const now = await one.waitForFunction(() => window.ChurchHubVersion && ChurchHubVersion.version === '99.0.0', null, { timeout: 15000 }).then(() => true, () => false);
+  await one.waitForSelector('.app');
+  check(now && await one.evaluate(() => location.hash === '#/help' && /[?&]demo/.test(location.search)) && !(await one.$('.update-bar')), '…and leaving opens the new version on the same page');
+  check(await version(two) === was && !!(await two.$('.update-bar')), 'the other tab is left alone, still offering it');
+  await context.close(); site.close(); site.closeAllConnections(); files.close(); files.closeAllConnections();
+}
+
 module.exports = async function (ctx) {
   const { BASE, check, finish, seedDocs, session } = ctx;
   let s, docs, t;
@@ -11,7 +107,7 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', seedDocs());
   check(await s.page.evaluate(() => window.__fake.kept === 1), 'keeps a copy on this device for offline use');
   check(!(await s.page.$('.offline-bar')), 'online: no offline notice');
-  // A new version is ready: checked once a day, when the app opens (js/app.js checkUpdate, updateBar)
+  // A new version is ready: checked once a day, when the app opens (js/app.js checkUpdate, updateBar; a tab left open: returns, above)
   {
     const KEY = 'church_hub_pref_updateCheck', bar = () => s.page.waitForSelector('.update-bar', { timeout: 8000 }).then(() => true, () => false);
     let hits = 0, mode = 'newer';
@@ -28,6 +124,7 @@ module.exports = async function (ctx) {
     check(hits === 0 && !(await s.page.$('.update-bar')), 'checked once a day: opening again the same day does not ask the website');
     await s.page.unroute('**/js/version.js?t=*');
   }
+  await returns(ctx); await updates(ctx);
   await s.go('me');
   // Wait for what the person would see, never a fixed pause: a busy test computer can take longer than any guess
   const shows = (fn, arg) => s.page.waitForFunction(fn, arg, { timeout: 8000, polling: 50 }).then(() => true, () => false);
@@ -139,6 +236,8 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => !Object.keys(localStorage).some(k => k.indexOf('church_hub_waiting:') === 0)), 'nothing left waiting on the device');
   await finish(s);
 
+  await twoTabs(ctx);
+
   console.log('Opening Church & Trellis with no internet (sw.js, demo):');
   // Real "no internet": Church & Trellis comes from a web server of its own, which is switched off once the files are kept.
   // (The browser's pretend-offline switch doesn't reliably reach sw.js on a busy test computer, which made this flaky.)
@@ -195,3 +294,256 @@ module.exports = async function (ctx) {
   check(errs.length === 0, 'no errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await context.close();
 };
+
+/** Two tabs open at once: two pages of one browser share what is kept on the device. Each page has its own made-up database, so what is
+ *  counted is what each page sent (window.__fake.writes). */
+async function twoTabs(ctx) {
+  const { check, seedDocs, session, BASE, fake } = ctx;
+  const TIM = 'tim.jacobs@example.com', KEY = 'church_hub_waiting:demo-church-hub:';
+  const tab = async (s, email, docs) => {   // another tab of the same browser
+    const page = await s.page.context().newPage();
+    page.on('pageerror', e => s.errs.push('second tab: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) s.errs.push('second tab: ' + m.text()); });
+    await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
+    await page.addInitScript(([src, seed, mail]) => {
+      window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test', googleWebClientId: '' };
+      (0, eval)(src); window.__fake.seed(seed); window.__fake.setUser({ email: mail, emailVerified: true });
+    }, [fake, docs, email]);
+    await page.goto(BASE); await page.waitForSelector('.app', { timeout: 15000 });
+    return page;
+  };
+  const sees = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 10000, polling: 50 }).then(() => true, () => false);
+  const kept = (page, email) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), KEY + email);
+  const bar = (page, words) => sees(page, w => ((document.querySelector('.offline-bar') || {}).textContent || '').includes(w), words);
+  const offline = async (s, on, pages) => { if (on) for (const p of pages) await p.waitForLoadState('networkidle'); await s.page.context().setOffline(on); for (const p of pages) await sees(p, o => !!document.querySelector('.offline-bar') === o || !o, on); };
+  const wrote = (page, re) => page.evaluate(r => window.__fake.writes.filter(w => w.some(p => new RegExp(r).test(p))).length, re);
+  const sum = async (pages, re) => { let n = 0; for (const p of pages) n += await wrote(p, re); return n; };
+  const away = (page, id, note, from) => page.evaluate(([i, n, f]) => Store.put('blockouts', { id: i, personId: 'p14', from: f || '2034-01-01', to: '2034-12-31', note: n }), [id, note, from]);
+  const empty = (page, email) => sees(page, k => !localStorage.getItem(k), KEY + email);
+  const failed = page => page.evaluate(() => Store.waiting().some(x => x.error));
+
+  console.log('Two tabs open at once (Tim – member): one list, and only one tab sends');
+  let s = await session(TIM, seedDocs()), a = s.page, b = await tab(s, TIM, seedDocs());
+  await offline(s, true, [a, b]);
+  await away(a, 'boTabA', 'made in tab one');
+  await b.evaluate(() => Store.put('messages', { id: 'msTabB', kind: 'office', to: [], fromId: 'p14', fromName: 'Tim Jacobs', title: 'Tab two', body: 'made in tab two', groupId: '', audience: '', deliveredBy: [], readBy: ['p14'], createdAt: '2026-12-25 09:00' }));
+  await sees(a, k => JSON.parse(localStorage.getItem(k) || '[]').length === 2, KEY + TIM);   // (the browser shows one tab what another has kept a few milliseconds later)
+  const l = await kept(a, TIM);
+  check(l.length === 2 && l.some(x => x.path === 'blockouts/boTabA') && l.some(x => x.path === 'messages/msTabB'), 'offline, a change in each tab: the device holds both');
+  check(await bar(a, '2 changes waiting to send') && await bar(b, '2 changes waiting to send'), 'both tabs say 2 changes are waiting');
+  check(await sees(b, () => Store.list('blockouts').some(x => x.note === 'made in tab one')) && await sees(a, () => Store.list('messages').some(x => x.id === 'msTabB')), 'each tab shows the other’s change');
+  await a.close();
+  await offline(s, false, [b]);
+  check(await empty(b, TIM), 'the first tab is closed, the signal returns: nothing is left waiting');
+  let d = await b.evaluate(() => window.__fake.docs);
+  check((d['blockouts/boTabA'] || {}).note === 'made in tab one' && (d['messages/msTabB'] || {}).body === 'made in tab two', 'both changes reached the database, also the one from the closed tab');
+
+  // Both open, one change: sent by one of them, once
+  a = b; b = await tab(s, TIM, seedDocs()); let c = await tab(s, TIM, seedDocs());
+  await offline(s, true, [a, b, c]);
+  await away(a, 'boOnce', 'only once');
+  check(await bar(b, '1 change waiting to send') && await bar(c, '1 change waiting to send'), 'three tabs: the others hear of a change');
+  await offline(s, false, [a, b, c]);
+  check(await empty(a, TIM), 'the signal returns with three tabs open: it is sent');
+  await a.waitForTimeout(2500);
+  check(await sum([a, b, c], '^blockouts/boOnce$') === 1, 'across the three tabs it was written exactly once');
+  check(!(await failed(a)) && !(await failed(b)) && !(await failed(c)) && await sees(a, () => !document.querySelector('.offline-bar')) && await sees(b, () => !document.querySelector('.offline-bar')) && await sees(c, () => !document.querySelector('.offline-bar')), 'no tab says "couldn’t be sent", and the notice goes everywhere');
+  await c.close();
+
+  // A claim: left alone while it is alive, taken over when it has run out (a tab that crashed while sending)
+  await offline(s, true, [a, b]);
+  await away(a, 'boClaim', 'claimed by a tab that is gone');
+  await a.evaluate(k => { const l = JSON.parse(localStorage.getItem(k)); l[0].tab = 'gone'; l[0].until = Date.now() + 9000; localStorage.setItem(k, JSON.stringify(l)); }, KEY + TIM);
+  await offline(s, false, [a, b]);
+  await a.waitForTimeout(3500);
+  check(await sum([a, b], '^blockouts/boClaim$') === 0 && (await kept(a, TIM)).length === 1, 'a change that another tab is sending is left to it');
+  check(await sees(a, k => !localStorage.getItem(k), KEY + TIM, 20000), '…and when that tab’s claim has run out (it was closed), it is sent by itself');
+  await a.waitForTimeout(1500);
+  check(await sum([a, b], '^blockouts/boClaim$') === 1, '…once');
+
+  // One tab writes back, a moment too late, a list that still holds what the other has just sent: it is not sent a second time
+  for (const p of [a, b]) await p.evaluate(() => { window.__fake.slowWrite = /^blockouts\/boLate$/; });
+  await offline(s, true, [a, b]);
+  await away(a, 'boLate', 'written back late');
+  await offline(s, false, [a, b]);
+  const sender = await senderOf(), other = sender === a ? b : a, late = await other.evaluate(k => localStorage.getItem(k), KEY + TIM);
+  for (const p of [a, b]) await p.evaluate(() => window.__fake.letWrite());
+  await empty(other, TIM);
+  await other.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY + TIM, late]);
+  check(/"tab"/.test(late) && await empty(sender, TIM), 'a list written back a moment too late: the tab that sent the change takes it out again');
+  await sender.evaluate(() => Store.sendWaiting()); await sender.waitForTimeout(1500);
+  check(await sum([a, b], '^blockouts/boLate$') === 1, '…and it is not sent a second time');
+  // The same words again later are a change of their own
+  await offline(s, true, [a, b]); await sender.evaluate(() => { window.__fake.docs['blockouts/boLate'].note = 'changed by the office'; window.__fake.redeliver(); });
+  await away(sender, 'boLate', 'written back late'); await other.evaluate(() => { window.__fake.docs['blockouts/boLate'] = { personId: 'p14', from: '2034-01-01', to: '2034-12-31', note: 'changed by the office' }; });
+  await offline(s, false, [a, b]);
+  check(await empty(a, TIM) && await sum([a, b], '^blockouts/boLate$') === 2, 'the same change made again later is sent again');
+
+  // Changed again, in the other tab, while the first change is on its way
+  for (const p of [a, b]) await p.evaluate(() => { window.__fake.slowWrite = /^blockouts\/boAgain$/; });
+  await offline(s, true, [a, b]);
+  await away(a, 'boAgain', 'first');
+  await offline(s, false, [a, b]);
+  const first = await senderOf(), second = first === a ? b : a;
+  check(!!first && (await kept(a, TIM))[0].until > Date.now(), 'one tab is sending, and holds the claim');
+  await offline(s, true, [a, b]);
+  await away(second, 'boAgain', 'second');
+  await second.evaluate(() => { window.__fake.slowWrite = null; });
+  await first.evaluate(() => window.__fake.letWrite());
+  check(await sees(first, k => { const x = JSON.parse(localStorage.getItem(k) || '[]')[0]; return !!x && x.mine.note === 'second' && !!x.before && x.before.note === 'first'; }, KEY + TIM), 'changed again meanwhile in the other tab: the newer change still waits, and starts from what was sent');
+  check(await first.evaluate(() => (Store.list('blockouts').find(x => x.id === 'boAgain') || {}).note) === 'second', '…and is what both tabs show');
+  // (each page has its own made-up database: the other one is told what the first has saved)
+  const saved = await first.evaluate(() => window.__fake.docs['blockouts/boAgain']);
+  await second.evaluate(x => { window.__fake.docs['blockouts/boAgain'] = x; }, saved);
+  await offline(s, false, [a, b]);
+  check(await empty(a, TIM), '…and is sent when the signal is back');
+  check([await a.evaluate(() => window.__fake.docs['blockouts/boAgain'].note), await b.evaluate(() => window.__fake.docs['blockouts/boAgain'].note)].includes('second') && !(await failed(a)) && !(await failed(b)), '…so the last word is the person’s last word');
+
+  // The same box changed by someone else too: asked in one tab only
+  await offline(s, true, [a, b]);
+  await a.evaluate(() => Store.put('people', Object.assign({}, Store.get('people', 'p14'), { mobile: '083 000 0009' })));
+  for (const p of [a, b]) await p.evaluate(() => { window.__fake.docs['people/p14'].mobile = '084 000 0009'; });
+  await offline(s, false, [a, b]);
+  const asks = p => p.evaluate(() => /Someone else changed this too/.test((document.querySelector('#modal') || {}).textContent || ''));
+  let who = null; for (let i = 0; i < 100 && !who; i++) { who = await asks(a) ? a : await asks(b) ? b : null; if (!who) await a.waitForTimeout(100); }
+  await a.waitForTimeout(2500);
+  check(!!who && !(await asks(who === a ? b : a)), 'the same box changed by both: one tab asks, the other doesn’t');
+  await who.click('#modal [data-act="hub:clashdone"]');
+  check(await empty(a, TIM) && (await who.evaluate(() => window.__fake.docs['people/p14'].mobile)) === '083 000 0009', 'answered there: his choice is sent, and nothing waits any more');
+  await finishTwo();
+
+  // Hidden for more than a minute, a tab lets go, and another one asks. (A test's page can't be hidden, and a minute is long: both are pretended.)
+  console.log('Two tabs: a question in a tab nobody is looking at');
+  s = await session(TIM, seedDocs()); a = s.page;
+  await a.evaluate(() => { let h = false; Object.defineProperty(document, 'hidden', { get: () => h, configurable: true }); window.__hide = x => { h = x; document.dispatchEvent(new Event('visibilitychange')); }; Offline.CLAIM_MS = 1500; });   // the wait in a hidden tab only: a claim is still a minute
+  await offline(s, true, [a]);
+  await a.evaluate(() => Store.put('people', Object.assign({}, Store.get('people', 'p14'), { mobile: '083 000 0009' })));
+  await a.evaluate(() => { window.__fake.docs['people/p14'].mobile = '084 000 0009'; window.__hide(true); });
+  await offline(s, false, [a]);
+  check(await sees(a, () => /Someone else changed this too/.test((document.querySelector('#modal') || {}).textContent || '')) && !!(await kept(a, TIM))[0].tab, 'asked in a hidden tab: it holds the claim');
+  check(await sees(a, k => { const x = JSON.parse(localStorage.getItem(k) || '[]')[0]; return !!x && !x.tab && x.clash === true; }, KEY + TIM), 'still hidden after the wait: it lets go, so another tab can ask');
+  b = await tab(s, TIM, Object.assign(seedDocs(), { 'people/p14': await a.evaluate(() => window.__fake.docs['people/p14']) }));
+  check(await sees(b, () => /Someone else changed this too/.test((document.querySelector('#modal') || {}).textContent || '')), 'the tab the person looks at asks');
+  await b.click('#modal [data-act="hub:clashdone"]');
+  check(await empty(b, TIM) && await b.evaluate(() => window.__fake.docs['people/p14'].mobile) === '083 000 0009', 'answered there: sent');
+  await a.evaluate(() => window.__hide(false));
+  await a.click('#modal [data-act="hub:clashdone"]').catch(() => {});
+  await a.waitForTimeout(1500);
+  check(await a.evaluate(() => window.__fake.docs['people/p14'].mobile) === '084 000 0009' && !(await kept(a, TIM)).length, 'the old question in the first tab no longer counts: nothing is sent twice');
+
+  // Signing out in one tab
+  await offline(s, true, [a, b]);
+  await away(a, 'boBye', 'lost at sign-out');
+  check(await bar(b, '1 change waiting to send'), 'a change waits, both tabs say so');
+  await a.evaluate(() => { window.__out = Store.live.signOut(); });
+  check(await empty(b, TIM) && await sees(b, () => !Store.waiting().length && !Store.list('blockouts').some(x => x.id === 'boBye')), 'signed out in one tab: nothing is left on the device, nor in the other tab');
+  await offline(s, false, [b]); await b.waitForTimeout(2500);
+  check(await sum([a, b], '^blockouts/boBye$') === 0 && !(await kept(b, TIM)).length, '…and nothing is sent or put back afterwards');
+  await finishTwo();
+
+  console.log('Two tabs: a petty cash spend and a visit are sent once (Thandi – pastor)');
+  const TH = 'thandi.mokoena@example.com', seed = seedDocs(), st = seed['settings/church'];
+  st.modules = Object.assign({}, st.modules, { petty: true, visits: true, messages: true }); st.seniorPastorId = 'p02';
+  s = await session(TH, seed); a = s.page; b = await tab(s, TH, seed);
+  await offline(s, true, [a, b]);
+  const cash = seed['pettyTins/pt1'].cash, today = new Date().toISOString().slice(0, 10);
+  const r = await a.evaluate(async day => {
+    try {
+      await Store.pettySave({ id: 'peTwo', tin: 'pt1', type: 'spend', kind: 'cash', taken: 4000, amount: 0, what: 'Milk, two tabs', category: '', date: day, by: 'p02', status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 0 });
+      return 'ok ' + await Store.visitSave({ pid: 'p19', day, kind: 'visit', where: 'home' }, null, null);
+    } catch (e) { return 'ERROR ' + e.message; }
+  }, today);
+  check(/^ok /.test(r) && await bar(b, '2 changes waiting to send') && (await kept(b, TH)).length === 2, 'a spend and a visit wait' + (/^ok /.test(r) ? '' : ': ' + r));
+  await offline(s, false, [a, b]);
+  check(await empty(a, TH), 'the signal returns: both are sent');
+  await a.waitForTimeout(3000);
+  const spend = (await kept(a, TH)).length, id = r.slice(3);
+  check(await sum([a, b], '^pettyEntries/') === 1 && await sum([a, b], '^visits/' + id + '$') === 1, 'the spend and the visit were each written exactly once');
+  const da = await a.evaluate(() => window.__fake.docs), db = await b.evaluate(() => window.__fake.docs), tin = d => d['pettyTins/pt1'].cash;
+  check(tin(da) + tin(db) === 2 * cash - 4000, 'the wallet’s total moved once');
+  const month = 'careTally/' + today.slice(0, 7), n = d => ((d[month] || {}).n || {}).visit || 0;
+  check(n(da) + n(db) - 2 * n(seed) === 1, 'the visits count went up by one');
+  check(!spend && !(await failed(a)) && !(await failed(b)), 'neither tab says "couldn’t be sent"');
+  await finishTwo();
+
+  // Phone notifications on: a message takes its queue note with it (js/store.js setDoc), and a switch or device waits as the change itself (pushQueue)
+  console.log('Two tabs: a message with its queue note, and the notification switches (Linda – administrator)');
+  const LI = 'linda.pillay@example.com', on = seedDocs(), PK = 'church_hub_push:demo-church-hub:' + LI;
+  on['settings/church'].push = { on: true, key: 'B' + 'x'.repeat(86), wait: 3 };
+  s = await session(LI, on); a = s.page; b = await tab(s, LI, on);
+  const all = async re => (await Promise.all([a, b].map(p => p.evaluate(r => window.__fake.writes.filter(w => w.some(x => new RegExp(r).test(x))).map(w => w.join('|')), re)))).flat().join();
+  const say = (page, id, more) => page.evaluate(([i, m]) => { Store.put('messages', Object.assign({ id: i, kind: 'people', fromId: 'p01', fromName: 'Linda Pillay', to: ['p14', 'p15'], title: '', body: 'Made-up words', audience: 'Tim and Anna', deliveredBy: ['p01'], readBy: ['p01'], createdAt: '2026-12-25 09:00' }, m)); }, [id, more || {}]);
+  const swi = (page, k, v) => page.evaluate(([x, y]) => Store.pushSwitch(x, y).then(() => 'yes', e => e.message), [k, v]);
+  await offline(s, true, [a, b]);
+  await say(a, 'msNote'); await say(a, 'msGone'); await bar(b, '2 changes waiting to send');
+  await b.evaluate(() => Store.dropWaiting('messages/msGone'));
+  await bar(a, '1 change waiting to send');
+  await offline(s, false, [a, b]);
+  check(await empty(a, LI), 'a message to others waited, two tabs open: it is sent');
+  await a.waitForTimeout(2500);
+  check(await all('^(messages|pushQueue)/msNote$') === 'messages/msNote|pushQueue/msNote', '…its queue note went with it, in the same write, once across both tabs: ' + await all('msNote'));
+  check(await all('msGone') === '', 'a message thrown away in the other tab: neither it nor a queue note is sent');
+
+  // Marked as read while it is on its way: that is no new message, and brings no second note
+  for (const p of [a, b]) await p.evaluate(() => { window.__fake.slowWrite = /^messages\/msSlow$/; });
+  await offline(s, true, [a, b]); await say(a, 'msSlow', { to: ['p01', 'p14'], readBy: [] }); await bar(b, '1 change waiting to send'); await offline(s, false, [a, b]);
+  const s1 = await senderOf(), s2 = s1 === a ? b : a;
+  await offline(s, true, [a, b]); await say(s2, 'msSlow', { to: ['p01', 'p14'], readBy: ['p01'] });
+  await s2.evaluate(() => { window.__fake.slowWrite = null; }); await s1.evaluate(() => window.__fake.letWrite());
+  await sees(s1, k => { const x = JSON.parse(localStorage.getItem(k) || '[]')[0]; return !!x && !!x.before && !x.tab; }, KEY + LI);
+  const gone = await s1.evaluate(() => { const m = window.__fake.docs['messages/msSlow']; delete window.__fake.docs['pushQueue/msSlow']; return m; });   // the robot has read the note, and deleted it
+  await s2.evaluate(m => { window.__fake.docs['messages/msSlow'] = m; }, gone);
+  await offline(s, false, [a, b]); await empty(a, LI); await a.waitForTimeout(500);
+  check(!(await kept(a, LI)).length && await all('^pushQueue/msSlow$') === 'messages/msSlow|pushQueue/msSlow', 'marked as read in the other tab while it was on its way: one queue note, no second: ' + await all('msSlow'));
+
+  // The database refuses a message: no queue note goes without it
+  await offline(s, true, [a, b]); await say(a, 'msNo', { fromId: 'p14' }); await offline(s, false, [a, b]);
+  check(await sees(b, () => Store.waiting().some(x => x.path === 'messages/msNo' && x.error)) && await all('/msNo$') === '', 'a message the database refuses: no queue note is sent either, and both tabs say it couldn’t be sent');
+  await b.evaluate(() => Store.dropWaiting('messages/msNo')); await empty(a, LI);
+  for (const p of [a, b]) await p.evaluate(() => { window.__fake.denied.length = 0; });
+
+  // The switches: one in each tab, one entry that holds both, laid on the record once
+  await a.evaluate(() => Store.pushMine()); await b.evaluate(() => Store.pushMine());
+  await offline(s, true, [a, b]);
+  await swi(a, 'm', false); await bar(b, '1 change waiting to send');
+  check(await b.evaluate(() => Store.pushMine().then(r => r.m)) === false, 'a switch changed offline in one tab shows in the other');
+  await swi(b, 'c', false);
+  await sees(a, k => { const l = JSON.parse(localStorage.getItem(k) || '[]'); return l.length === 1 && !!l[0].push && l[0].push.c === false; }, KEY + LI);
+  check(JSON.stringify((await kept(a, LI)).map(x => [x.path, x.push])) === JSON.stringify([['pushTo/p01', { m: false, c: false }]]), 'a switch changed in each tab: one entry holds both');
+  await offline(s, false, [a, b]); await empty(a, LI); await a.waitForTimeout(2500);
+  const rec = (await Promise.all([a, b].map(p => p.evaluate(() => window.__fake.docs['pushTo/p01'])))).filter(Boolean);
+  check(await all('^pushTo/') === 'pushTo/p01' && rec.length === 1 && rec[0].m === false && rec[0].c === false && !(await failed(a)), '…sent by one tab, once');
+
+  // Another switch while the first is on its way
+  for (const p of [a, b]) await p.evaluate(x => { window.__fake.docs['pushTo/p01'] = x; window.__fake.slowWrite = /^pushTo\//; }, rec[0]);
+  await offline(s, true, [a, b]); await swi(a, 'm', true); await bar(b, '1 change waiting to send'); await offline(s, false, [a, b]);
+  const p1 = await senderOf(), p2 = p1 === a ? b : a;
+  await offline(s, true, [a, b]); await swi(p2, 'c', true); await sees(p1, k => JSON.parse(localStorage.getItem(k) || '[]').some(x => x.push && x.push.c === true), KEY + LI);
+  await p2.evaluate(() => { window.__fake.slowWrite = null; }); await p1.evaluate(() => window.__fake.letWrite());
+  await p2.evaluate(x => { window.__fake.docs['pushTo/p01'] = x; }, await p1.evaluate(() => window.__fake.docs['pushTo/p01']));
+  await offline(s, false, [a, b]); await empty(a, LI); await a.waitForTimeout(500);
+  check((await Promise.all([a, b].map(p => p.evaluate(() => { const d = window.__fake.docs['pushTo/p01']; return d.m === true && d.c === true; })))).includes(true) && !(await failed(a)), 'another switch changed in the other tab while the first is on its way: both reach the record');
+
+  // Signing out in one tab, with a device saved and a switch waiting
+  await a.evaluate(() => Store.pushSave({ address: 'https://fcm.googleapis.com/fcm/send/made-up1', p256dh: 'B' + 'k'.repeat(86), auth: 'a'.repeat(22), kind: 'desk' }));
+  await offline(s, true, [a, b]); await swi(a, 'm', false); await say(a, 'msBye'); await bar(b, '2 changes waiting to send');
+  const sofar = await sum([a, b], '^pushTo/');
+  check(!!(await a.evaluate(k => localStorage.getItem(k), PK)), 'a device is saved, a switch and a message wait');
+  await a.evaluate(() => { window.__out = Store.live.signOut(); });
+  check(await empty(b, LI) && await sees(b, () => !Store.waiting().length) && !(await b.evaluate(k => localStorage.getItem(k), PK)), 'signed out in one tab: the waiting message, the switch and the device’s own address are gone from the device');
+  await offline(s, false, [b]); await b.waitForTimeout(2500);
+  check(await all('msBye') === '' && await sum([a, b], '^pushTo/') === sofar && !(await kept(b, LI)).length, '…and none of them is sent or put back afterwards');
+  await finishTwo();
+
+  /** The tab whose write is on its way (F.slowWrite holds its answer back). */
+  async function senderOf() {
+    const sending = p => p.evaluate(() => (window.__fake.slowWrites || []).length > 0);
+    for (let i = 0; i < 100; i++) { if (await sending(a)) return a; if (await sending(b)) return b; await a.waitForTimeout(100); }
+    return null;
+  }
+  async function finishTwo() {
+    const no = (await a.evaluate(() => window.__fake.denied)).concat(await b.evaluate(() => window.__fake.denied));
+    check(no.length === 0, 'nothing refused by the security rules in either tab' + (no.length ? ': ' + no.slice(0, 3).join(' | ') : ''));
+    check(s.errs.length === 0, 'no errors' + (s.errs.length ? ': ' + s.errs.slice(0, 3).join(' | ') : '')); await s.close();
+  }
+}

@@ -62,6 +62,22 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { Store.setSettings({ churchName: 'Changed by the Pastor' }, 'x'); }); await s.settle(); await s.page.waitForTimeout(300);
   docs = await s.docsNow();
   check(docs['settings/church'].churchName === 'Changed by the Pastor', 'a Pastor with the Settings tick can change the church’s settings');
+  // Who hears why someone can't serve (28 Dec 2026): a Pastor with the Settings tick adds other people, but no Pastor, themselves included
+  const extraNow = async () => ((await s.docsNow())['settings/church'].rosterExtra || []).join();
+  await s.go('settings/services'); await s.page.waitForSelector('#st-rteam');
+  check((await s.page.textContent('#st-rteam')).includes('Only an Administrator can add a Pastor here.'), 'Who hears about roster replies says that only an Administrator can add a Pastor');
+  for (const [q, id, who] of [['thandi', 'p02', 'themselves'], ['pieter', 'p03', 'another Pastor']]) {
+    check(await s.page.evaluate(i => Store.get('people', i).appRole, id) === 'pastor', '(' + id + ' is a Pastor in the made-up church)');
+    await s.page.fill('.cg-q[data-for="st-rteam"]', q); await s.page.waitForTimeout(250);
+    check(!(await s.page.$('#st-rteam [data-act="settings:rtadd"][data-id="' + id + '"]')), 'a Pastor with the Settings tick is not offered ' + who);
+    for (const sure of ['', ' data-sure="1"']) {   // the button itself, as from a page left open: refused too, with or without the warning's yes
+      await s.page.evaluate(([i, x]) => { document.querySelector('#st-rteam').insertAdjacentHTML('beforeend', '<button id="t-add" data-act="settings:rtadd" data-id="' + i + '"' + x + '>x</button>'); document.getElementById('t-add').click(); const b = document.getElementById('t-add'); if (b) b.remove(); }, [id, sure]);
+      await s.settle();
+    }
+    check(await extraNow() === '' && !(await s.page.$('#modal .dialog')), '…nor added by the button itself');
+  }
+  await s.page.fill('.cg-q[data-for="st-rteam"]', 'clare'); await s.page.click('#st-rteam [data-act="settings:rtadd"][data-id="p15"]'); await s.settle();
+  check(await extraNow() === 'p15', '…but can still add someone who is not a Pastor');
   await s.page.evaluate(() => { Store.setSettings({ pastorCan: ['settings', 'rosters', 'privacy'] }, 'x'); }); await s.settle(); await s.page.waitForTimeout(300);
   docs = await s.docsNow();
   check(JSON.stringify(docs['settings/church'].pastorCan) === '["settings","rosters"]', '…but not what Pastors can do (the rules refuse it)');

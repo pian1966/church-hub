@@ -3380,13 +3380,15 @@ var Store = (function () {
     /** One change, laid on the record as the database has it now (two devices of one person don't undo each other): one read, and one write when
      *  something is different. Resolves { was, now, wrote, gone }. gone: there is no record and the person's own card says that they have left or died, so no
      *  device is saved for them. Their record went when that was recorded, and the phone of someone who shares their sign-in, renewed once a month,
-     *  must not bring it back. Looked at only when a device is added and there is no record (one read more, when notifications are switched on). */
+     *  must not bring it back. Looked at only when a device is added and there is no record (one read more, when notifications are switched on).
+     *  Left or died is what firestore.rules (pushTo: left) and Remind.gone call it, as far as the card says: active false, or the category Deceased or
+     *  Former member (the Category box, Change selected and an import can set the category and leave active as it was). */
     function pushSet(pid, c) {
       var ref = doc('pushTo/' + pid), out = null, looked = 0; lastWrite = Date.now();
       return fs.runTransaction(function (tx) {
         return tx.get(ref).then(function (s) {
           if (s.exists || !c.add) return s;
-          looked = 1; return tx.get(doc('people/' + pid)).then(function (p) { var x = p.exists ? p.data() : {}; return x.active === false || x.category === 'Deceased' ? null : s; });
+          looked = 1; return tx.get(doc('people/' + pid)).then(function (p) { var x = p.exists ? p.data() : {}; return x.active === false || x.category === 'Deceased' || x.category === 'Former member' ? null : s; });
         }).then(function (s) {
           if (!s) { out = { was: { subs: [] }, now: { subs: [] }, wrote: false, gone: true }; return; }
           var was = s.exists ? s.data() : { subs: [] }, up = Push.change(was, c); was.seenMs = Remind.msOf(was.seen);

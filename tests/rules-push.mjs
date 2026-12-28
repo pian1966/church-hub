@@ -123,9 +123,13 @@ export default async function (x) {
     await can(pastor.doc('people/n4').set(person('n4', { active: false }))); await can(pastor.doc('pushTo/n4').delete());
     await can(pastor.doc('people/n4').set(person('n4'))); await cannot(pastor.doc('pushTo/n4').delete());         // back in the church
     await cannot(pastor.doc('pushTo/n99').delete());                                                             // nobody by that name
+    // A record that says in so many words that they are here (active: true, as the app writes it): never; and the category alone is enough
+    await can(pastor.doc('people/n2').set(person('n2', { active: true }))); await cannot(pastor.doc('pushTo/n2').delete());
+    await can(pastor.doc('people/n2').set(person('n2', { active: true, category: 'Deceased' }))); await can(pastor.doc('pushTo/n2').delete());
+    await can(pastor.doc('people/n2').set(person('n2', { active: true }))); await cannot(pastor.doc('pushTo/n2').delete());
     // As before: a person their own, an Administrator anybody's
     await seed(dev('n3')); await can(leader.doc('pushTo/n2').delete()); await can(admin.doc('pushTo/n3').delete());
-    await seed({ 'people/n1': person('n1'), 'people/n3': person('n3'), 'people/n4': person('n4') });
+    await seed({ 'people/n1': person('n1'), 'people/n2': person('n2'), 'people/n3': person('n3'), 'people/n4': person('n4') });
   });
 
   await t('notifications: the church office is told once a day when the serving ones stop – never anything about the other switches', async () => {

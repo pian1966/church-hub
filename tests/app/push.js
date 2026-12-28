@@ -152,6 +152,10 @@ module.exports = async function (ctx) {
   await run(s, () => { window.__stopped = 0; Store.onPushForget(() => { window.__stopped++; }); const D = window.__fake.docs; D['people/p14'].active = false; delete D['pushTo/p14']; });
   const left = await save(s, dev(9)); await s.settle();
   check(left === 'left' && !(await s.docsNow())['pushTo/p14'] && await run(s, () => window.__stopped) === 1 && await run(s, () => Store.pushHere()) === '', 'marked as left with their phone still signed in: the device isn’t saved again, and stops'); await finish(s);
+  // …and the same when only their category says so (the Category box, Change selected or an import: "active" stays as it was), as the rules and the reminders by email have it
+  const former = seed(true); former['people/p14'].category = 'Former member';
+  s = await session(TIM, former); await s.settle();
+  check(await save(s, dev(9)) === 'left' && !(await s.docsNow())['pushTo/p14'] && await run(s, () => Store.pushHere()) === '', 'the category Former member alone: no device is saved for them either'); await finish(s);
 
   /* ---------- a person's own device and switches ---------- */
   s = await session(TIM, seed(true)); await s.settle();

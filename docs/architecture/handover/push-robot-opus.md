@@ -33,7 +33,10 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
   entries glued into one string (with or without the comma). Neither is a device and `Push.read` gives null for both; nothing but address letters gets in, and never more than five addresses. Fill `data.push.on` from
   entries that `Push.read` accepts, or a person with such an entry would wait three hours for an email after a nudge that was never sent.
 - **Closed by step push-leavers (25 Dec 2026): someone who has left or died must never be nudged.** Any Pastor's app now deletes their `pushTo` in the moment it is recorded, as the owner answered; the rules allow it only while
-  the person's own record says so, and `Live.pushSet` never makes a new record for them from a phone that shares their sign-in. The robot needs no look-up of its own. As it was: their `pushTo` goes when an Administrator, or a Pastor with the tick for people, marks them; marked by a Pastor **without** that tick it stays (the rules refuse
+  the person's own record says so, and `Live.pushSet` never makes a new record for them from a phone that shares their sign-in. The robot needs no look-up of its own.
+  Where it does not hold (the Architect's read, 28 Dec 2026): a Pastor without the tick for people whose phone still runs a copy of the app from before this step, and a church whose rules are older than its app. Nothing is deleted
+  then and nobody is told; the devices stay until that person's record is changed again (left, then died), they are deleted for good, or the device stops answering. Putting someone back brings nothing back: their phone
+  registers again when it is next renewed, with all three switches on. As it was: their `pushTo` goes when an Administrator, or a Pastor with the tick for people, marks them; marked by a Pastor **without** that tick it stays (the rules refuse
   the deletion), while their email copy (`remindTo`) does go, because any Pastor may delete that. A death is often recorded by a Pastor. Before the robot sends: either let any Pastor's app delete `pushTo` as it may
   `remindTo` (no bytes more; the owner's yes is needed, because the plan says an Administrator), or have the robot leave out anyone with no `remindTo` copy and no published scheduled position of a person still active.
   Decide it in step 5's design; do not send before it is settled.

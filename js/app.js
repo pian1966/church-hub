@@ -734,6 +734,7 @@ var Hub = (function () {
     var t0 = Date.now();
     try { draw(); } finally {
       var ms = Date.now() - t0;
+      if (window.PushDevice) PushDevice.sync();   // the number on the icon, and the notifications' sentences in the language chosen
       if (user) { speed.pages.unshift({ page: location.hash.split('?')[0] || '#/home', ms: ms, at: Date.now() }); speed.pages.length = Math.min(speed.pages.length, 12); }
     }
   }
@@ -1189,6 +1190,7 @@ var Hub = (function () {
       if (!location.hash || location.hash === '#') location.hash = phoneApp() && !can('people.basic') && !can('people.view') && !can('*') && enabled().indexOf(moduleById('me')) >= 0 ? '#/me' : '#/home';
       render();
       bioStart();   // locked at once if the fingerprint and face lock is on (a cold start)
+      if (window.PushDevice) PushDevice.opened();   // phone notifications: the true number on the icon, nothing left waiting, the device kept fresh
     } else if (st.stage === 'loading') {
       updateSplash(st);
     } else {
@@ -1500,7 +1502,7 @@ var Hub = (function () {
       var q = location.search.replace(/([?&])u=\d+&?/, '$1').replace(/[?&]$/, '');
       location.replace(location.pathname + (q ? q + '&' : '?') + 'u=' + Date.now() + location.hash);
     },
-    updatelater: function () { updateHidden = true; barRefresh(); },
+    updatelater: function () { updateClosed = updateWeb; barRefresh(); },
     signin: function (el) { var p = Store.get('people', el.dataset.id); user = p; Store.setUser(p); try { sessionStorage.setItem('hub_user', p.id); } catch (e) {} Store.audit('Signed in (demo)', 'people/' + p.id); runUpgrades(); go('home'); render(); },
     signinany: function () { hubActions.signin({ dataset: { id: document.getElementById('si-any').value } }); },
     clashdone: function () {
@@ -1857,26 +1859,42 @@ var Hub = (function () {
       (bad ? ' <button class="link" data-act="hub:unsent">' + esc(T('{n} couldn’t be sent', { n: bad })) + '</button>' : '') + '</span></div>';
   }
   function barRefresh() { var slot = document.getElementById('offline-slot'); if (slot) slot.innerHTML = updateBar() + offlineBar(); }
-  /* ---------- a new version is ready (once a day, when the app opens; js/version.js on the website) ---------- */
-  var updateWeb = '', updateHidden = false;
+  /* ---------- a new version is ready (js/version.js on the website): looked for once a day on this device, when the app opens, and in
+   * a tab left open, when someone comes back to it. It only ever shows the bar: the page is never loaded again by itself. ---------- */
+  var updateWeb = '', updateClosed = '', lookedAt = 0, awayFrom = 0;   // closed with ×: that version isn't shown again in this tab. All in memory
+  var AWAY_MS = 30 * 60000, LOOK_MS = 60 * 60000;
   function cmpVersion(a, b) {
     var x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
     for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) ? 1 : -1; }
     return 0;
   }
-  /** One small fetch per day at most (data use stays low): when the website's version is newer, the bar shows at the top of every page. */
-  function checkUpdate() {
-    if (!/^https?:$/.test(location.protocol) || Store.doneToday('updateCheck')) return;
+  /** One small fetch (never the database): when the website's version is newer, the bar shows at the top of every page.
+   *  `back`: a tab come back to, which may run an older version than the page that looked today, so the day's mark is neither read nor set. */
+  function checkUpdate(back) {
+    if (!/^https?:$/.test(location.protocol) || (!back && Store.doneToday('updateCheck'))) return;
     var mine = (window.ChurchHubVersion || {}).version || '';
     fetch('js/version.js?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
       var m = /version:\s*'(\d+(?:\.\d+)*)'/.exec(t || '');
       if (!m) throw new Error('no version');
-      Store.markToday('updateCheck');   // only once it worked: with no signal, the next opening tries again
+      lookedAt = Date.now(); if (!back) Store.markToday('updateCheck');   // only once it worked: with no signal, the next opening or return tries again
       if (mine && cmpVersion(m[1], mine) > 0) { updateWeb = m[1]; barRefresh(); }
     }).catch(function () {});
   }
+  /** Come back to after half an hour or more: look again, at most once an hour in this tab. Losing the window's focus counts as away
+   *  too: a computer that locks or sleeps with the tab on screen may never say the tab was hidden. */
+  function watchReturn() {
+    var left = function () { if (!awayFrom) awayFrom = Date.now(); };
+    var back = function () {
+      if (document.hidden || !awayFrom) return;
+      var now = Date.now(), long = now - awayFrom >= AWAY_MS; awayFrom = 0;
+      if (long && now - lookedAt >= LOOK_MS) checkUpdate(true);
+    };
+    if (document.hidden) left();   // opened in the background
+    document.addEventListener('visibilitychange', function () { if (document.hidden) left(); else back(); });
+    window.addEventListener('blur', left); window.addEventListener('focus', back); window.addEventListener('pageshow', back);
+  }
   function updateBar() {
-    if (!updateWeb || updateHidden) return '';
+    if (!updateWeb || updateWeb === updateClosed) return '';
     return '<div class="update-bar" role="status"><span class="update-dot" aria-hidden="true">↑</span><span class="update-txt"><b>' + esc(T('Version {v} is ready.', { v: updateWeb })) + '</b></span>' +
       '<button class="btn small primary" data-act="hub:update">' + esc(T('Update now')) + '</button>' +
       '<button class="update-x" data-act="hub:updatelater" aria-label="' + esc(T('Close')) + '">×</button></div>';
@@ -1977,7 +1995,7 @@ var Hub = (function () {
     });
     if (Store.isLive()) { Store.onWaiting(waitingChanged); Store.onClash(clashAsk); }
     workOffline();
-    checkUpdate();
+    checkUpdate(); watchReturn();
     if (Store.isLive()) {
       // Someone else changed something: refresh the screen, unless this person is typing or has a dialog open.
       Store.onRemoteChange(function () {

@@ -257,6 +257,11 @@ copy and compares the numbers; a newer one offers Update now (reload). In the ol
 from GitHub's `android` release ("Church & Trellis for Android 1.0.16") and offers the download. The version line also shows
 the build id (the commit the site was made from) on a published site.
 
+**The bar at the top** ("Version … is ready", `checkUpdate` and `updateBar` in `js/app.js`) reads the same file: once a day on a device, when
+the app opens, and in a tab left open, when someone comes back to it after 30 minutes or more (hidden, or the window left), at most once an
+hour for that tab (`watchReturn`; kept in memory only). × closes it for that version in that tab. It never loads the page again by itself:
+**Update now** does, for that tab only, and the browser first asks about leaving while someone is signed in. No database reads.
+
 ## Publishing the website (`.github/workflows/publish.yml`, `tools/publish-site.js`; tested by `tests/versions.test.js`)
 The owner's guide is `docs/PUBLISHING.md`. The repository holds no fingerprints and only the release number, so pull requests don't
 clash over them; opened from the repository (developers, tests) the app runs as it is, with no build step. After every merge to main,
@@ -385,6 +390,14 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
   is their draft (Me, and a line under To do; People is then switched on for that line on Home for an attendee who may not open it, without a
   menu entry). The office's list shows a draft as one line (`draftLine`), never its answers. A waiting
   application offers no Withdraw: the person asks the church office, which answers it with **Not now**.
+- **A draft that is never sent** (membership 5; `draftsSweep` in `js/people/apply.js`, a moment after signing in): 60 days after the last change an
+  office phone puts `remind` (`{ changed, until, sent }`) on the draft and sends one ordinary message (id `draft_<application>_<last change>`); `sent` is
+  set once the message is saved. After 90 days, and 25 after `sent`, the draft is deleted, by the person's app or an office one. The
+  person's next save takes `remind` off by itself (their app writes the whole record, and the rules allow them no such field), so the days start again.
+  It asks for one read per draft that is due, once a day per phone. `Store.draftEnd` (live only, not in the demo): `look(id)` → `{ data: { status, remind }, changed,
+  now, stamp }` or null (the database's own times, in ms), `mark(id, stamp, remind)` → the new stamp or `''`, `drop(id, stamp)` → true or false; the last two only
+  if the record was not written since that look. The Firebase library gives none of these times, so `draftAsk` in
+  `js/store.js` sends plain requests to the database, as the signed-in person; the rules decide as always (`tests/rules.test.mjs`).
 - **Review** (People → Partnership applications, `#/people/applications/<id>`, and a Home to-do): Administrators and Pastors.
   **Accept** (date approved, approved by, note) → category Church Partner, `partnerSince`, Contact details consent
   (`PeopleParts.partnerAgrees`). **Not now** sends a short reply. **Print** gives a clean copy (`#print-only`, the rest hidden).
@@ -497,6 +510,19 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   (`Store.onClash`; closing it keeps theirs); a refusal stays on the list ("couldn't be sent", `Store.dropWaiting`). Signing out
   clears the list (the app warns). **Shared or public computer** (`Store.setSharedComputer`, the tick box at sign-in, remembered on
   the device): no `enablePersistence`, sign-in kept for the browser session only, no list – view-only offline, as before.
+- **Several tabs, one list** (step O1, 25 Dec 2026): every open tab of a sign-in shares the list, and the list on the device is the only true
+  one; a tab's `outbox` is a copy for the screens. Every change is one small operation from `js/offline.js` (`add`, `replace`, `takeOut`, `mark`,
+  `claim`, `release`) made through `outChange()` in `js/store.js`, which reads the list afresh, applies it and writes it back with nothing awaited
+  in between: never write the list, or set `outbox`, anywhere else. A tab hears of another's change by the browser's `storage` event
+  (`outHear`): new changes are laid over its screens, changes that have left are let go of. **Only one tab sends an entry**: the one whose claim
+  it carries (`tab`, `until`: a minute, renewed every 20 seconds while sending; checked again after 50 to 150 ms, as two tabs can claim at the same
+  moment). An entry another tab holds is skipped, and looked at again when the claim would have run out, so a closed tab holds nothing back for
+  much more than a minute. A record changed again while it is being sent stays on the list, starting from what was sent. A clash is asked in the
+  tab that holds the claim, which lets go when it has been hidden for a minute. An entry that comes back because another tab wrote an older list
+  a few milliseconds late is known by its claim and taken out again (`outGhost`). A device that is full: the change stays in that tab only,
+  while it is open (`outLoose`), and the person is told.
+  A message takes its queue note (`pushQueue`) with it in the one write of the tab that sends it (`setDoc`), so a message sent once has one note, and one
+  refused or thrown away has none. A notification switch or device waits as the change itself (an entry with `push`, no `mine`: `pushQueue()`, `pushSend()`).
 - **View-only** otherwise: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every other save as it does
   for "View as", with one message every few seconds. Audit entries and "read" marks are still queued and sent later.
   `js/app.js` shows the notice (`.offline-bar`) and redraws when the connection changes.
@@ -640,6 +666,19 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 on Me and signs in by pasting the email link. `prompts()` adds to Home and My details: *Add a photo of yourself* (phone apps,
 adults without a photo; Not now → `Store.pref('selfieLater')`, 30 days) and, in an iPhone browser, how to add Church & Trellis to
 the home screen (60 days).
+
+## Phone notifications on the device (`js/push-device.js`, `sw.js`; tested by `tests/app/push.js`)
+The data and who may read it: `js/push.js`, `js/store.js` "phone notifications", `docs/POPIA.md` "Phone notifications (push)". What the screens may call: `docs/architecture/handover/push-device-opus.md`. No screen offers it yet.
+- **The signal** is one letter: `m` a message, `r` a reminder about serving, anything else (pastoral care too) the plain sentence. `sw.js` shows something for every signal, whatever goes wrong: an iPhone
+  takes the permission away from an app that stays silent. One of each kind waits on the screen at most (`tag`).
+- **What `sw.js` knows** comes from one small record in IndexedDB (`church-hub-push`), because a service worker can read neither `Store` nor `localStorage`: the shape is at the top of `js/push-device.js`. The page
+  writes it after each redraw or change, only when something is different; `sw.js` only adds one to the number. It is there only while notifications are on here and never holds a person, a message or an address.
+- **The number on the icon** is the signed-in person's unread Messages, the same as on the menu. The app closed: one more for each signal. In front: the app keeps it. Open behind other windows: `sw.js` counts one
+  and tells the page (`nudged`), which puts the true number back. Android shows a dot of its own, not a number.
+- **A tap** brings the open window forward and tells it to go to Messages (`open`), or opens a new one there. The demo, a brochure and the manual are not the app.
+- **Kept fresh**, at most one look a day and without the database unless there is something to save: a new month, another address, a new church key (subscribed again), permission taken away in the phone's settings
+  (taken off the record). A device is for one church: switched on for a second church, it is taken off at the first when that one is next opened.
+- The browser's subscription ends wherever `Store.onPushForget` says so.
 
 ## Approved leave in Elvanto (Unavailable Volunteers)
 As in Leave Manager: `Store.saveLeave` tells `onLeaveChange` listeners which requests changed; the Leave module asks

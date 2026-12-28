@@ -1,6 +1,6 @@
 # Phone notifications: the screens (from step push-data-opus)
 
-For step 7: Me ("How should we remind you?"), Settings → Reminders → "Notifications on phones", Church health. Call only what `push-device-opus.md` lists, and what `js/push-device.js` (step 4) offers. No screen reads `pushTo`.
+For step 7: Me ("How should we remind you?"), Settings → Reminders → "Notifications on phones", Church health. Call only what `push-device-opus.md` lists, and what `js/push-device.js` (step 4) offers. No screen reads `pushTo`. What `js/push-device.js` offers is in the table at the end of `push-device-opus.md`.
 
 1. **Before anything can be switched on: the church office's note.** `js/mod-messages.js` `rosterPart` shows a `remindoff` note by the way in its id, and knows only `sms` and email. For `ro_push_…` it would say "switched off reminders by email", **which is untrue**. Add
    the way `push`: "{name} has switched off phone notifications about serving." (the words exist), then "Email still reaches them." or "Email doesn’t reach them." – from `Store.remindPrefs(m.fromId).email !== false` and the

@@ -779,7 +779,7 @@ module.exports = async function (ctx) {
   t = await s.text();
   check(!!apartId && APART.test(t) && t.includes('Tim and Clare apart') && t.includes('Megan & David Smith') && !!(await s.page.$('.note.warn')), 'an Administrator: Keep apart makes a group; the amber box, the groups and Edit are as before');
   await s.go('people/p/p14'); check((await s.text()).includes('Kept apart from Clare Jacobs'), '…and “Kept apart from” on a person’s page');
-  await s.go('rosters'); await s.page.click('[data-act="rosters:slot"][data-id="kTim"]');
+  await ctx.toSlot(s, 'kTim'); await s.page.click('[data-act="rosters:slot"][data-id="kTim"]');
   check((await s.page.textContent('#modal')).includes('Kept apart from Clare Jacobs.'), '…and in a person’s window on the grid');
   await finish(s);
   s = await session('sipho.dlamini@example.com', apartDocs);

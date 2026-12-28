@@ -106,7 +106,10 @@ async function rests(ctx) {
   // Every record with a change time, so that the lists are on "only what changed", as at a church
   const timed = docs => { const n = {}; Object.keys(docs).forEach(k => { const b = k.split('/'); if (b.length === 2 && !['settings', 'roles', 'leave', 'photos'].includes(b[0])) docs[k]._at = { seconds: Math.round(Date.now() / 1000) - HOUR - 120 * (n[b[0]] = (n[b[0]] || 0) + 1) }; }); return docs; };
   const tab = async (email, docs, opts) => {
-    const s = await session(email, docs, opts), p = s.page; await s.atRest(); await p.clock.install();
+    const s = await session(email, docs, opts), p = s.page;
+    // Back after half an hour the page looks for a newer version: answered here, also while the test has no internet
+    await p.route('**/js/version.js?t=*', r => r.fulfill({ contentType: 'text/javascript', body: "var ChurchHubVersion = { version: '0.0.1' };" }));
+    await s.atRest(); await p.clock.install();
     const t = {
       s, p, go: ms => p.clock.fastForward(ms),
       hide: on => p.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, on),

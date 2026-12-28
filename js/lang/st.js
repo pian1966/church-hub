@@ -1305,6 +1305,40 @@ I18n.add('st', {
     "Save your changes first.": "Bolokang liphetoho tsa lona pele.",
     "Your card has changed since you last sent it.": "Karete ya lona e fetohile ho tloha ha le qetela ho e romela.",
     "Sent – thank you. Andy will look at it soon.": "E rometswe – re a leboha. Andy o tla e sheba haufinyane.",
+    "Church & Trellis keeps a list of the churches that use it, and how many people each one has. Never anything about a person.": "Church & Trellis e boloka lenane la dikereke tse e sebedisang, le hore e nngwe le e nngwe e na le batho ba bakae. Le ka mohla ha ho letho ka motho.",   // needs a fluent speaker
+    "Do this from a browser – the Android app can’t do it yet.": "Etsa sena sebatleng sa inthanete (browser) – app ya Android ha e so kgone ho se etsa.",   // needs a fluent speaker
+    "How many official members (Church Partners) does your church have?": "Kereke ya lona e na le ditho tse molaong (Balekane ba Kereke) tse kae?",   // needs a fluent speaker
+    "Only the number, as your church counts them. Never a name.": "Palo feela, kamoo kereke ya lona e ba balang kateng. Le ka mohla e seng lebitso.",   // needs a fluent speaker
+    "What is sent once a day": "Se romelwang hang ka letsatsi",   // needs a fluent speaker
+    "Once your church is confirmed, this device sends these once a day while it is signed in to Church & Trellis’s office:": "Ha kereke ya lona e se e netefaditswe, sesebediswa sena se romela tsena hang ka letsatsi ha se ntse se kene ofising ya Church & Trellis:",   // needs a fluent speaker
+    "the number of official members you typed": "palo ya ditho tse molaong eo o e tlantseng",   // needs a fluent speaker
+    "how many people have signed in to the app": "hore ke batho ba bakae ba seng ba kile ba kena ho app",   // needs a fluent speaker
+    "whether your church is still setting up, and that the app was used that day": "hore na kereke ya lona e ntse e itokisetsa, le hore app e sebedisitswe letsatsing leo",   // needs a fluent speaker
+    "your plan, any payment holiday, and the price of your cup if it is in rand": "moralo wa lona, phomolo efe kapa efe ya tefo, le theko ya kopi ya lona haeba e le ka diranta",   // needs a fluent speaker
+    "whether your prayer card is up to date": "hore na karete ya lona ya thapelo e ntjhafaditswe",   // needs a fluent speaker
+    "your version of the app, and which parts are switched on": "mofuta wa app ya lona, le hore ke dikarolo dife tse butsweng",   // needs a fluent speaker
+    "Only numbers and choices for the church as a whole. Never a name, an address or a note.": "Dipalo le dikgetho tsa kereke kaofela feela. Le ka mohla e seng lebitso, aterese kapa ntlha.",   // needs a fluent speaker
+    "Your church is registered": "Kereke ya lona e ngodisitswe",   // needs a fluent speaker
+    "Registered by {email}": "E ngodisitswe ke {email}",   // needs a fluent speaker
+    "Registered on {date} by {name}": "E ngodisitswe ka {date} ke {name}",   // needs a fluent speaker
+    "Registered on {date}": "E ngodisitswe ka {date}",   // needs a fluent speaker
+    "Waiting for Church & Trellis to confirm your church. No counts are sent before that.": "Ho emetswe Church & Trellis hore e netefatse kereke ya lona. Ha ho dipalo tse romelwang pele ho moo.",   // needs a fluent speaker
+    "Church & Trellis has confirmed your church.": "Church & Trellis e netefaditse kereke ya lona.",   // needs a fluent speaker
+    "This device is signed in with another Google account, so it sends nothing. The account that registered your church sends the counts.": "Sesebediswa sena se kene ka akhaonte e nngwe ya Google, kahoo ha se romele letho. Akhaonte e ngodisitseng kereke ya lona ke yona e romelang dipalo.",   // needs a fluent speaker
+    "Use another Google account": "Sebedisa akhaonte e nngwe ya Google",   // needs a fluent speaker
+    "Church & Trellis’s office no longer has your church. Register it again below.": "Ofisi ya Church & Trellis ha e sa na kereke ya lona. E ngodise hape ka tlase.",   // needs a fluent speaker
+    "To send the counts from this device, sign in with the Google account that registered your church.": "Ho romela dipalo ka sesebediswa sena, kena ka akhaonte ya Google e ngodisitseng kereke ya lona.",   // needs a fluent speaker
+    "Registering sends exactly this:": "Ho ngodisa ho romela sena hantle:",   // needs a fluent speaker
+    "The Google address you sign in with": "Aterese ya Google eo o kenang ka yona",   // needs a fluent speaker
+    "A contact address": "Aterese ya boikopanyo",   // needs a fluent speaker
+    "Use a Google account that belongs to the church, not to one person. The account that registers becomes your church’s only account with Church & Trellis’s office.": "Sebedisa akhaonte ya Google eo e leng ya kereke, e seng ya motho a le mong. Akhaonte e ngodisang e fetoha yona feela akhaonte ya kereke ya lona ofising ya Church & Trellis.",   // needs a fluent speaker
+    "Register your church": "Ngodisa kereke ya lona",   // needs a fluent speaker
+    "See or change it": "Bona kapa o fetole",   // needs a fluent speaker
+    "Registered – thank you. Church & Trellis will confirm your church soon.": "E ngodisitswe – re a leboha. Church & Trellis e tla netefatsa kereke ya lona haufinyane.",   // needs a fluent speaker
+    "Type the number of official members first.": "Tlanya palo ya ditho tse molaong pele.",   // needs a fluent speaker
+    "Add your church’s name and country in Settings first.": "Kenya lebitso la kereke ya lona le naha ho Disetting pele.",   // needs a fluent speaker
+    "That contact address doesn’t look right.": "Aterese eo ya boikopanyo ha e shebahale e nepahetse.",   // needs a fluent speaker
+    "This is Church & Trellis’s own Google account, so it can’t register a church. Use your church’s account.": "Ena ke akhaonte ya Google ya Church & Trellis ka boyona, kahoo e ke ke ya ngodisa kereke. Sebedisa akhaonte ya kereke ya lona.",   // needs a fluent speaker
     "Sent without the photo – it was too big.": "E rometswe ntle le senepe – se ne se le seholo haholo.",
     "This church was registered with Church & Trellis’s office by another Google account. Write to Church & Trellis to change it.": "Kereke ena e ngodisitswe ofising ya Church & Trellis ka akhaonte e nngwe ya Google. Ngolla Church & Trellis hore e fetolwe.",
     "Something is out of step with the office. Write to Church & Trellis.": "Ho na le ho sa tsamaisaneng le ofisi. Ngolla Church & Trellis.",

@@ -6137,6 +6137,73 @@ I18n.add('st', {
     "A message is waiting for you.": "Ho na le molaetsa o o emetseng.",   // needs a fluent speaker
     "A reminder about serving is waiting for you.": "Ho na le kgopotso mabapi le ho sebeletsa e o emetseng.",   // needs a fluent speaker
     "Something is waiting for you.": "Ho na le ntho e o emetseng.",   // needs a fluent speaker
+    "If you switch on notifications on a phone or computer, Church & Trellis keeps that device’s notification address so it can tell you that something is waiting. The notification never says what it is about. It is carried by your device’s own notification service (Google or Apple), which may be outside South Africa. You can switch it off at any time on your Me page.": "Haeba o bulela ditsebiso fonong kapa khomphutheng, Church & Trellis e boloka aterese ya ditsebiso ya sesebediswa seo e le hore e ka o bolella hore ho na le ntho e emetseng. Tsebiso ha e bolele le ka mohla hore ke ya eng. E tsamaiswa ke tshebeletso ya ditsebiso ya sesebediswa sa hao (Google kapa Apple), e ka bang kantle ho Afrika Borwa. O ka di tima nako efe kapa efe leqepheng la hao la Nna.",   // needs a fluent speaker
+    "{n} phone notification could not be delivered lately": "Tsebiso ya fono e {n} ha e a kgona ho fihliswa haufinyane",   // needs a fluent speaker
+    "{n} phone notifications could not be delivered lately": "Ditsebiso tsa fono tse {n} ha di a kgona ho fihliswa haufinyane",   // needs a fluent speaker
+    "{n} phone was taken off because it no longer accepts notifications": "Fono e {n} e tlositswe hobane ha e sa amohela ditsebiso",   // needs a fluent speaker
+    "{n} phones were taken off because they no longer accept notifications": "Difono tse {n} di tlositswe hobane ha di sa amohela ditsebiso",   // needs a fluent speaker
+    "The robot that sends phone notifications has not run for more than a day": "Roboto e romelang ditsebiso tsa fono ha e a sebetsa ka nako e fetang letsatsi",   // needs a fluent speaker
+    "Church & Trellis can tell you on this phone when a message or reminder is waiting. The notification never says what it is about, but it shows the church’s name. You can switch it off here at any time.": "Church & Trellis e ka o bolella fonong ena ha molaetsa kapa kgopotso e emetse. Tsebiso ha e bolele le ka mohla hore ke ya eng, empa e bontsha lebitso la kereke. O ka e tima mona nako efe kapa efe.",   // needs a fluent speaker
+    "On an iPhone or iPad, first add Church & Trellis to the Home Screen:": "Ho iPhone kapa iPad, qala ka ho kenya Church & Trellis Skrineng sa Lehae:",   // needs a fluent speaker
+    "Open Church & Trellis in Safari.": "Bula Church & Trellis ho Safari.",   // needs a fluent speaker
+    "Tap the Share button (the square with an arrow).": "Tobetsa konopo ya Arolelana (sekwere se nang le motsu).",   // needs a fluent speaker
+    "Tap Add to Home Screen.": "Tobetsa Add to Home Screen.",   // needs a fluent speaker
+    "Open Church & Trellis from its new icon, and switch notifications on here.": "Bula Church & Trellis ka letshwao la yona le letjha, ebe o bulela ditsebiso mona.",   // needs a fluent speaker
+    "This older Android app can’t show notifications. Get the new app, or open Church & Trellis in Chrome and tap Install app.": "Apo ena ya kgale ya Android ha e kgone ho bontsha ditsebiso. Fumana apo e ntjha, kapa o bule Church & Trellis ho Chrome ebe o tobetsa Install app.",   // needs a fluent speaker
+    "This browser can’t show notifications.": "Sebatli sena ha se kgone ho bontsha ditsebiso.",   // needs a fluent speaker
+    "Notifications are blocked for Church & Trellis. Allow them in your phone’s or browser’s settings, then come back here.": "Ditsebiso di thibetswe bakeng sa Church & Trellis. Di dumelle ditlhophisong tsa fono kapa sebatli sa hao, ebe o kgutlela mona.",   // needs a fluent speaker
+    "This is a shared or public computer, so notifications aren’t offered here.": "Ena ke khomphutha e arolelanwang kapa ya setjhaba, kahoo ditsebiso ha di fanwe mona.",   // needs a fluent speaker
+    "iPhone or iPad": "iPhone kapa iPad",   // needs a fluent speaker
+    "Android phone or tablet": "Fono kapa tablete ya Android",   // needs a fluent speaker
+    "Computer": "Khomphutha",   // needs a fluent speaker
+    "Reminders about serving": "Dikgopotso mabapi le ho sebeletsa",   // needs a fluent speaker
+    "A message has come for you": "Ho fihlile molaetsa wa hao",   // needs a fluent speaker
+    "Reminders about your pastoral care": "Dikgopotso mabapi le tlhokomelo ya hao ya boruti",   // needs a fluent speaker
+    "What to tell me about": "Seo o ka mpolellang ka sona",   // needs a fluent speaker
+    "If you switch Serving off while you are on the roster, the church office will know, so they can phone you.": "Haeba o tima Ho sebeletsa ha o ntse o le lenaneng, ofisi ya kereke e tla tseba, e le hore e ka o letsetsa.",   // needs a fluent speaker
+    "My devices": "Disebediswa tsa ka",   // needs a fluent speaker
+    "Last confirmed {month}": "Ho netefaditswe la ho qetela {month}",   // needs a fluent speaker
+    "This phone": "Fono ena",   // needs a fluent speaker
+    "To remove another device, open Church & Trellis on it and switch notifications off there.": "Ho tlosa sesebediswa se seng, bula Church & Trellis ho sona ebe o tima ditsebiso moo.",   // needs a fluent speaker
+    "Notifications on this phone": "Ditsebiso fonong ena",   // needs a fluent speaker
+    "Notifications have stopped reaching this phone.": "Ditsebiso ha di sa fihla fonong ena.",   // needs a fluent speaker
+    "Switch them on again to get them here.": "Di bulele hape ho di fumana mona.",   // needs a fluent speaker
+    "Switch on again": "Bulela hape",   // needs a fluent speaker
+    "On this phone": "Fonong ena",   // needs a fluent speaker
+    "Notifications are on.": "Ditsebiso di buletswe.",   // needs a fluent speaker
+    "Notifications are off.": "Ditsebiso di tingwe.",   // needs a fluent speaker
+    "On Android you’ll see a dot on the icon when something is waiting.": "Ho Android o tla bona letheba letshwaong ha ho na le ntho e emetseng.",   // needs a fluent speaker
+    "We couldn’t look up your devices just now.": "Ha re a kgona ho sheba disebediswa tsa hao hona jwale.",   // needs a fluent speaker
+    "Notifications are on, on this phone.": "Ditsebiso di buletswe fonong ena.",   // needs a fluent speaker
+    "No answer was given, so nothing was switched on.": "Ho ne ho se karabo, kahoo ha ho letho le buletsweng.",   // needs a fluent speaker
+    "You’re offline. Switch notifications on when you’re back online.": "Ha o marangrang. Bulela ditsebiso ha o kgutlela marangrang.",   // needs a fluent speaker
+    "Notifications couldn’t be switched on here. If this goes on, ask the church office.": "Ditsebiso ha di a kgona ho bulelwa mona. Haeba sena se tswela pele, botsa ofisi ya kereke.",   // needs a fluent speaker
+    "Notifications are off, on this phone.": "Ditsebiso di tingwe fonong ena.",   // needs a fluent speaker
+    "Church & Trellis can tell you on this phone when a message or reminder is waiting. The notification never says what it is about, but it shows the church’s name. You can switch it off at any time on your Me page.": "Church & Trellis e ka o bolella fonong ena ha molaetsa kapa kgopotso e emetse. Tsebiso ha e bolele le ka mohla hore ke ya eng, empa e bontsha lebitso la kereke. O ka e tima nako efe kapa efe leqepheng la hao la Nna.",   // needs a fluent speaker
+    "Yes, on this phone": "E, fonong ena",   // needs a fluent speaker
+    "Notifications on phones": "Ditsebiso difonong",   // needs a fluent speaker
+    "Church & Trellis can tell people’s phones that a message or a reminder is waiting. Each person switches it on for their own phone, under Me → Serving.": "Church & Trellis e ka bolella difono tsa batho hore ho na le molaetsa kapa kgopotso e emetseng. Motho ka mong o e bulela fono ya hae, tlasa Nna → Ho sebeletsa.",   // needs a fluent speaker
+    "Switch notifications off": "Tima ditsebiso",   // needs a fluent speaker
+    "Switch notifications on": "Bulela ditsebiso",   // needs a fluent speaker
+    "The church’s key has been made.": "Senotlolo sa kereke se entswe.",   // needs a fluent speaker
+    "First make the church’s key. Then you can switch notifications on.": "Qala ka ho etsa senotlolo sa kereke. Ebe o ka bulela ditsebiso.",   // needs a fluent speaker
+    "Make a new key": "Etsa senotlolo se setjha",   // needs a fluent speaker
+    "Make the church’s key": "Etsa senotlolo sa kereke",   // needs a fluent speaker
+    "Hours before the email": "Dihora pele ho imeile",   // needs a fluent speaker
+    "Example: Wednesday 10:00, a notification. At {time}, an email, only if they have not answered.": "Mohlala: Laboraro 10:00, tsebiso. Ka {time}, imeile, feela haeba ba sa araba.",   // needs a fluent speaker
+    "Your church’s key": "Senotlolo sa kereke ya hao",   // needs a fluent speaker
+    "Copy this now. It is shown only this once.": "Kopitsa sena jwale. Se bontshwa hanngwe feela.",   // needs a fluent speaker
+    "Open your church’s copy of Church & Trellis on GitHub.": "Bula kopi ya kereke ya hao ya Church & Trellis ho GitHub.",   // needs a fluent speaker
+    "Go to Settings, then Secrets and variables, then Actions, and tap New repository secret.": "Eya ho Settings, ebe Secrets and variables, ebe Actions, mme o tobetse New repository secret.",   // needs a fluent speaker
+    "Name it PUSH_KEY, paste the key, and tap Add secret.": "E rehe PUSH_KEY, mamaretsa senotlolo, ebe o tobetsa Add secret.",   // needs a fluent speaker
+    "Don’t send it to anyone or paste it anywhere else.": "O se ke wa se romella motho kapa wa se mamaretsa kae kapa kae.",   // needs a fluent speaker
+    "The full steps": "Mehato e felletseng",   // needs a fluent speaker
+    "I have pasted it": "Ke se mamareditse",   // needs a fluent speaker
+    "You’re offline. Make the key when you’re back online.": "Ha o marangrang. Etsa senotlolo ha o kgutlela marangrang.",   // needs a fluent speaker
+    "Make a new key?": "Etsa senotlolo se setjha?",   // needs a fluent speaker
+    "A new key stops every phone until its owner opens Church & Trellis again. Only do this if someone else may have seen the private half, or it was lost.": "Senotlolo se setjha se emisa difono tsohle ho fihlela mong'a yona a bula Church & Trellis hape. Etsa sena feela haeba motho e mong a ka ba a bone halofo ya sephiri, kapa e lahlehile.",   // needs a fluent speaker
+    "Select the key and copy it.": "Kgetha senotlolo ebe o se kopitsa.",   // needs a fluent speaker
+    "Phone notifications": "Ditsebiso tsa fono",   // needs a fluent speaker
     "You may want to phone them before they serve.": "O ka nna wa batla ho ba letsetsa pele ba sebeletsa.",
     "Tomorrow, {day}, you are serving at {time} as {role}.": "Hosane, {day}, o sebeletsa ka {time}: {role}.",
     "Tomorrow, {day}, you are serving:": "Hosane, {day}, o sebeletsa:",

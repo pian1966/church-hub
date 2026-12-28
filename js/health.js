@@ -148,7 +148,18 @@ var Health = (function () {
     return [{ id: 'careMailFailed', cadence: 'weekly', count: n(rs.failed), first: '', href: '#/settings/reminders' }, { id: 'careMailAddress', cadence: 'weekly', count: n(rs.noCopy), first: '', href: '#/people' }];
   }
 
-  var Health = { run: run, careMail: careMail, rosterGone: rosterGone, marriage: marriage, unreachable: unreachable, noLeader: noLeader, lateDeclines: lateDeclines, thinTeams: thinTeams, trainees: trainees, retention: retention, isGone: isGone };
+  /** Phone notifications, from the two robots' own records (robotStatus/push and robotStatus/reminders: counts only): nudges that failed and
+   *  phones taken off in the last two days, and the message robot not seen for more than a day. Nothing until a record exists. */
+  function push(msg, rem, now) {
+    var at = function (s) { var t = Date.parse(s || ''); return isNaN(t) ? 0 : t; }, recent = function (s) { return now - at(s) < 2 * 864e5; };
+    var n = function (x) { return typeof x === 'number' && x > 0 ? x : 0; };
+    var m = msg && recent(msg.lastWork) ? msg : {}, r = rem && recent(rem.lastRun) ? rem : {};
+    var line = function (id, count) { return { id: id, cadence: 'weekly', count: count, first: '', href: '#/settings/reminders' }; };
+    return [line('pushFailed', n(m.nudgeFailed) + n(r.nudgeFailed)), line('pushGone', n(m.devicesOff) + n(r.devicesOff)),
+      line('pushStopped', msg && at(msg.lastRun) && now - at(msg.lastRun) > 864e5 ? 1 : 0)];
+  }
+
+  var Health = { run: run, careMail: careMail, push: push, rosterGone: rosterGone, marriage: marriage, unreachable: unreachable, noLeader: noLeader, lateDeclines: lateDeclines, thinTeams: thinTeams, trainees: trainees, retention: retention, isGone: isGone };
   if (typeof module !== 'undefined' && module.exports) { module.exports = Health; }
   return Health;
 })();

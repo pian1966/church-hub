@@ -386,6 +386,124 @@ module.exports = async function (ctx) {
   x = await signal('m', []); check(x.shown.length === 1 && x.shown[0].title === 'Church & Trellis' && x.shown[0].body === 'Something is waiting for you.' && !x.badge.length, 'a last signal after it was switched off: something is still shown, naming no church, and nothing is counted');
   await finish(s);
 
+  /* ---------- the screens (step push-screens; js/push-ui.js) ---------- */
+  console.log('Phone notifications (screens):');
+  const THE_PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const me = async s => { await s.go('me/serve'); await s.page.waitForSelector('#me-more'); if (!(await s.page.$eval('#me-more', e => e.open))) await s.page.click('#me-more > summary'); };
+  const there = (s, sel) => run(s, x => !!document.querySelector(x), sel);
+  const say = (s, sel) => run(s, x => (document.querySelector(x) || {}).textContent || '', sel);
+  const click = async (s, sel) => { await s.page.click(sel); await s.settle(); };
+  const sees = (s, sel, re) => until(async () => new RegExp(re).test(await say(s, sel)));
+  const home = async s => { await s.go('home'); await run(s, () => Hub.render()); };
+
+  // The gentle ask on Home: once, for someone who serves
+  s = await session(TIM, seed(true)); await standIn(s); await home(s);
+  check(await there(s, '#push-ask') && /never says what it is about, but it shows the church’s name/.test(await say(s, '#push-ask')) && await P(s, 'asked') === 0, 'Home asks someone who serves, saying first what it is; the phone has not been asked yet');
+  await click(s, '[data-act="hub:pushno"]'); await run(s, () => Hub.render());
+  check(!(await there(s, '#push-ask')) && await P(s, 'asked') === 0 && !(await run(s, () => Store.pushHere())), 'Not now: never again, and the phone was never asked'); await finish(s);
+  s = await session(TIM, seed(true)); await standIn(s); await home(s); await s.page.click('[data-act="hub:pushyes"]');
+  check(await until(() => run(s, () => !!Store.pushHere() && !document.getElementById('push-ask'))) && await P(s, 'asked') === 1, 'Yes, on this phone: the phone asks, the device is saved, and the ask goes');
+  await s.settle(); await run(s, () => PushDevice.off()); await s.settle(); await run(s, () => Hub.render());
+  check(!(await there(s, '#push-ask')), '…also not again after switching off'); await finish(s);
+  s = await session(TIM, seed(false)); await standIn(s); await home(s);
+  check(!(await there(s, '#push-ask')), 'no ask while the church has notifications off');
+  await me(s); check(!(await there(s, '#me-push')) && !(await run(s, () => window.__fake.serverGets['pushTo/p14'])), '…and Me says nothing about them, and reads nothing'); await finish(s);
+  s = await session(TIM, seed(true)); await standIn(s); await run(s, () => Store.setSharedComputer(true)); await home(s);
+  const sharedAsk = await there(s, '#push-ask'); await me(s);
+  check(!sharedAsk && /shared or public computer/.test(await say(s, '#me-push')) && !(await there(s, '[data-act="me:pushon"]')), 'a shared computer: no ask, and Me only says why'); await run(s, () => Store.setSharedComputer(false)); await finish(s);
+
+  // Me: the switch, the three kinds, removing the device
+  s = await session(TIM, seed(true)); await standIn(s); await s.go('me/serve'); await s.page.waitForSelector('#me-more');
+  check(!(await run(s, () => window.__fake.serverGets['pushTo/p14'])), 'Me drawn with More options shut: their record is not read');
+  await me(s); await s.settle();
+  check(/shows the church’s name/.test(await say(s, '#me-push')) && !(await there(s, '#me-push-kinds')) && await until(() => run(s, () => window.__fake.serverGets['pushTo/p14'] === 1)), 'More options opened: what it is, one switch, one read, and no kinds before there is a device');
+  await s.page.click('[data-act="me:pushon"]');
+  check(await sees(s, '#me-push', 'Notifications are on\\.') && await sees(s, '#me-push-devices', 'This phone'), 'Switch on: on, and in My devices as This phone');
+  check(await sees(s, '#me-push-kinds', 'Serving[\\s\\S]*Messages') && !/Pastoral care/.test(await say(s, '#me-push-kinds')) && /church office will know/.test(await say(s, '#me-push')), 'Serving and Messages (no care work, no Pastoral care), and the line about the church office');
+  await click(s, '[data-act="me:pushkind"][data-k="r"]'); await click(s, '[data-act="me:pushkind"][data-k="m"]'); let d2 = await s.docsNow();
+  check(d2['pushTo/p14'].r === false && d2['pushTo/p14'].m === false && !!d2['messages/ro_push_p14_' + today], 'both switched off; the office is told about serving');
+  await click(s, '[data-act="me:pushkind"][data-k="r"]'); check((await s.docsNow())['pushTo/p14'].r === true, '…and on again');
+  await click(s, '#me-push-devices [data-act="me:pushoff"]'); d2 = await s.docsNow();
+  check(d2['pushTo/p14'].subs.length === 0 && await sees(s, '#me-push', 'Notifications are off\\.') && !(await there(s, '#me-push-devices')), 'Remove: the device goes, and the switch shows off'); await finish(s);
+
+  // Their devices include another: named by kind and month, with no Remove of its own
+  s = await session(TIM, seed(true, { 'pushTo/p14': { subs: ['https://web.push.apple.com/other|Bk|a|ios|2026-11'] } })); await standIn(s); await me(s);
+  check(await sees(s, '#me-push-devices', 'iPhone or iPad[\\s\\S]*Nov 2026') && !(await there(s, '#me-push-devices button')) && /open Church & Trellis on it/.test(await say(s, '#me-push')), 'another device: its kind and month, and how to remove it'); await finish(s);
+
+  // Put back after being marked as left by mistake: the phone thinks it is on, the record has no such device
+  s = await session(TIM, seed(true)); await standIn(s); await tapOn(s); await s.settle();
+  await run(s, () => { delete window.__fake.docs['pushTo/p14']; return Store.pushMine(true); }); await me(s);
+  check(await sees(s, '#me-push', 'stopped reaching this phone'), 'the record lost this device: Me says so');
+  await click(s, '#me-push [data-act="me:pushon"]');
+  check(await sees(s, '#me-push', 'Notifications are on\\.') && (await s.docsNow())['pushTo/p14'].subs.length === 1, '…and Switch on again puts it back'); await finish(s);
+
+  // Marked as left: not invited, on Home or on Me
+  s = await session(TIM, seed(true, { 'people/p14': Object.assign(seed(true)['people/p14'], { category: 'Former member' }) })); await standIn(s); await home(s);
+  const leftAsk = await there(s, '#push-ask'); await me(s);
+  check(!leftAsk && !(await there(s, '#me-push')), 'someone marked as left is not invited'); await finish(s);
+
+  // What an iPhone in Safari and the older Android app are told
+  s = await session(TIM, seed(true), { ua: THE_PHONE }); await standIn(s); await home(s);
+  const iAsk = await there(s, '#push-ask'); await me(s);
+  check(!iAsk && /Add to Home Screen/.test(await say(s, '#me-push')) && (await s.page.$$('#me-push ol li')).length === 4 && !(await there(s, '[data-act="me:pushon"]')), 'iPhone in Safari: the steps to the Home Screen first'); await finish(s);
+  s = await session(TIM, seed(true)); await standIn(s); await run(s, () => { window.ChurchHubApp = { version: () => '1' }; }); await me(s);
+  check(/older Android app/.test(await say(s, '#me-push')) && /Install app in Chrome|tap Install app/.test(await say(s, '#me-push')) && !(await there(s, '[data-act="me:pushon"]')), 'the older Android app: the new app, or Install app in Chrome'); await finish(s);
+
+  // Pastoral care: for those who have care work
+  const careful = seed(true); careful['settings/church'].modules = Object.assign({}, careful['settings/church'].modules, { visits: true });
+  s = await session('thandi.mokoena@example.com', careful); await standIn(s); await tapOn(s); await s.settle(); await me(s);
+  check(await sees(s, '#me-push-kinds', 'Pastoral care'), 'a Pastor, with Pastoral care on, has its switch too'); await finish(s);
+
+  // The church office's note about phone notifications, in the reader's language
+  s = await session(LINDA, seed(true, { ['messages/ro_push_p14_' + today]: { kind: 'roster', roster: 'remindoff', turns: ['puTim'], fromId: 'p14', fromName: 'Tim Jacobs', to: ['p01'], title: '', body: 'Tim Jacobs has switched off phone notifications about serving. Email still reaches them.', audience: '', deliveredBy: ['p14'], readBy: [] } }));
+  await s.go('messages'); await s.page.waitForSelector('.msg-chat');
+  const noteText = await s.text(); check(/switched off phone notifications about serving/.test(noteText) && !/reminders by email/.test(noteText) && /phone them/.test(noteText), 'the office’s note says phone notifications, not email'); await finish(s);
+
+  // Settings: the key is shown once, a second one asked first
+  const bare = seed(false); delete bare['settings/church'].push;
+  s = await session(LINDA, bare); await standIn(s); await s.go('settings/reminders'); await s.page.waitForSelector('#rm-push');
+  check(/First make the church’s key/.test(await say(s, '#rm-push')) && !(await there(s, '[data-act="settings:pushtoggle"]')), 'no key yet: it is made first');
+  await s.page.click('[data-act="settings:pushkey"]'); await s.page.waitForSelector('#push-secret'); await s.settle();
+  const secret1 = await run(s, () => document.getElementById('push-secret').value), push1 = (await s.docsNow())['settings/church'].push;
+  check(/^[A-Za-z0-9_-]{43}$/.test(secret1) && Push.okKey(push1.key) && push1.on === false && /PUSH_KEY/.test(await say(s, '#modal')) && !(await s.atRest()).includes(secret1), 'the private half is shown once with the steps; only the public half is saved');
+  await s.page.click('#modal [data-act="hub:close"].btn'); await s.go('settings/reminders');
+  check(!(await run(s, x => document.documentElement.outerHTML.includes(x), secret1)), '…and it is gone from the page afterwards');
+  await click(s, '[data-act="settings:pushtoggle"]');
+  check((await s.docsNow())['settings/church'].push.on === true, 'switched on');
+  await s.page.selectOption('#rm-push-wait', '5'); await click(s, '[data-act="settings:pushwait"]');
+  check(await sees(s, '#rm-push', '15:00') && (await s.docsNow())['settings/church'].push.wait === 5, 'the wait, and the example follows it');
+  await s.page.click('[data-act="settings:pushkey"]'); await s.page.waitForSelector('[data-act="settings:pushkeyyes"]');
+  check(/stops every phone/.test(await say(s, '#modal')) && (await s.docsNow())['settings/church'].push.key === push1.key, 'a second key: asked first, and nothing changed yet');
+  await s.page.click('[data-act="settings:pushkeyyes"]'); await s.page.waitForSelector('#push-secret'); await s.settle();
+  check((await s.docsNow())['settings/church'].push.key !== push1.key && await run(s, () => document.getElementById('push-secret').value) !== secret1, '…then a new one');
+  await s.page.click('#modal [data-act="hub:close"].btn'); await finish(s);
+  s = await session(TIM, seed(true)); await s.go('settings/reminders'); check(!(await there(s, '#rm-push')), 'only an Administrator sees it'); await finish(s);
+
+  // Church health: counts from the robots' own records, only while notifications are on
+  const ago = days => new Date(Date.now() - days * 864e5).toISOString();
+  const robots = { 'robotStatus/push': { lastRun: ago(3), lastWork: ago(0), nudgeFailed: 1, devicesOff: 0 }, 'robotStatus/reminders': { lastRun: ago(0), nudgeFailed: 1, devicesOff: 1 } };
+  s = await session(LINDA, seed(true, robots)); await home(s);
+  check(await sees(s, '#health-card', '2 phone notifications could not be delivered') && /1 phone was taken off/.test(await say(s, '#health-card')) && /has not run for more than a day/.test(await say(s, '#health-card')), 'Church health: failed, taken off and the robot not running'); await finish(s);
+  s = await session(LINDA, seed(false, robots)); await home(s); await s.page.waitForSelector('#health-card'); await s.settle();
+  check(!/phone notification|taken off|has not run/.test(await say(s, '#health-card')), '…nothing while notifications are off'); await finish(s);
+  s = await session(LINDA, seed(true)); await home(s); await s.page.waitForSelector('#health-card'); await s.settle();
+  check(!/phone notification|taken off|has not run/.test(await say(s, '#health-card')), '…and nothing before the robots have a record'); await finish(s);
+
+  // 390px, English, isiXhosa and Sesotho: nothing runs off the screen
+  const narrow = async (s, what) => check(await run(s, () => document.documentElement.scrollWidth <= window.innerWidth + 1), '390px, ' + what);
+  s = await session(TIM, seed(true)); await s.page.setViewportSize({ width: 390, height: 844 }); await standIn(s); await home(s);
+  for (const lang of ['en', 'xh', 'st']) {
+    await run(s, l => I18n.set(l), lang); await s.page.waitForFunction(l => l !== 'st' || I18n.t('Not now') !== 'Not now', lang);
+    await home(s); await s.page.waitForSelector('#push-ask'); await narrow(s, lang + ': the ask on Home');
+    await me(s); await s.page.waitForSelector('#me-push'); await narrow(s, lang + ': Me');
+  }
+  await run(s, () => I18n.set('en')); await s.page.click('[data-act="me:pushon"]'); await s.page.waitForSelector('#me-push-kinds');
+  for (const lang of ['en', 'xh', 'st']) { await run(s, l => I18n.set(l), lang); await me(s); await s.page.waitForSelector('#me-push-devices'); await narrow(s, lang + ': Me with devices'); }
+  await run(s, () => I18n.set('en')); await finish(s);
+  s = await session(LINDA, seed(true)); await s.page.setViewportSize({ width: 390, height: 844 });
+  for (const lang of ['en', 'xh', 'st']) { await run(s, l => I18n.set(l), lang); await s.page.waitForFunction(l => l !== 'st' || I18n.t('Not now') !== 'Not now', lang); await s.go('settings/reminders'); await s.page.waitForSelector('#rm-push'); await narrow(s, lang + ': Settings'); }
+  await run(s, () => I18n.set('en')); await finish(s);
+
   /* ---------- offline ---------- */
   const own = await ctx.serve(), AT = 'http://127.0.0.1:' + own.address().port + '/index.html?demo', c3 = await browser.newContext(), p3 = await c3.newPage();
   await c3.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort()); await p3.goto(AT); await p3.waitForSelector('#si-any'); await p3.evaluate(() => navigator.serviceWorker.ready);

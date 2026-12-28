@@ -19,7 +19,12 @@ reminders off on their Me page, the roster team gets a note in Messages so they 
 - **By SMS** – only for someone who has **no email address** on People and has **agreed to SMS**, through the church's BulkSMS account,
   and never more than the monthly limit in Settings (100 until you change it).
 
-A small robot on GitHub sends the emails and SMS every hour (at about 17 minutes past). It also moves on "Ask the next free person"
+- **On the phone** – for someone who switched notifications on, once the church has set them up (`docs/PUSH-SETUP.md`): the phone says that a reminder about serving is
+  waiting, at the reminder's time. The email or SMS follows three hours later (the church can choose 1 to 12), and only if they still haven't answered. The day-before
+  reminder comes to the phone too, never by email or SMS.
+
+A small robot on GitHub sends the emails and SMS every hour. GitHub's own timer starts an "every hour" job only a few times a day: the small free timer of
+`docs/PUSH-SETUP.md`, Part 3, starts it on time (worth doing even without phone notifications). It also moves on "Ask the next free person"
 when somebody doesn't answer in time. This page sets it up. It takes about 30 minutes, once.
 
 Until it is set up, nothing breaks: the reminders in Messages still go, and the robot's log just says what is waiting.
@@ -122,7 +127,7 @@ Scheduled positions made before about 8 December 2026 need their month written o
 1. In Church & Trellis go to **Settings → Reminders** and click **Switch reminders on**. (Do it early in a week, not on a Sunday.)
 2. Do this signed in as an Administrator or a Roster coordinator, and not on a computer where you ticked **shared or public computer**.
    **Keep Church & Trellis open for a few minutes:** your app makes the robot's copies of people's email addresses straight away.
-3. **What happens next:** at the robot's next run (17 minutes past the hour, between 07:00 and 20:00), every reminder already due
+3. **What happens next:** at the robot's next run (between 07:00 and 20:00), every reminder already due
    for the coming days goes at once. On a Monday, for example, everyone who hasn't answered for the coming Sunday gets
    "you haven't answered yet".
 4. **The same day, look at two things:** the robot's log (Step 6 shows where: it counts what went by email and SMS, and what failed),
@@ -145,6 +150,10 @@ Scheduled positions made before about 8 December 2026 need their month written o
   When a service starts before the robot's next reading, the robot looks at that service every hour until it starts, so a late change
   still gets its reminder. In a church of 500 that costs about 260 reads a day. The one gap: a **new service** added to the calendar for
   the same day, or for early the next morning, is found only at the next reading.
+- **With phone notifications** the robot looks a little more often, but only at what it needs: at 16:00 at tomorrow's services (the day-before reminder), and when the
+  three hours are over at the scheduled positions of those services that nobody has answered. In a made-up church of 500 that is about 20 reads a day more.
+  Two small limits: an email that waits for an answer goes at the first run after the wait, so up to an hour later; and someone whose days away ended yesterday
+  evening gets no day-before notification for a service today (it is in Messages).
 - **Quiet hours:** nothing is sent between 20:00 and 07:00; what falls inside waits until 07:00.
 - **Who gets what:** nobody is reminded about a request they declined, a cancelled service, or a day they are away. A reminder never
   gives a reason for declining, and never says anything about anyone else.

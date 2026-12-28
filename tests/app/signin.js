@@ -47,6 +47,118 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('.app')) && await s.page.evaluate(() => window.__fake.linkSignIns[0][0] === 'tim.jacobs@example.com'), 'typing the email signs them in');
   await finish(s);
 
+  /* ---------- One device, two churches (step 19.3): the link, the email, "who", and the shared-computer tick ---------- */
+  {
+    const HOME = 'demo-church-hub', OTHER = 'demo-other', TIM = 'tim.jacobs@example.com', ANN = 'ann.other@example.com';
+    const LINK = 'apiKey=x&mode=signIn&oobCode=abc';
+    const kept = k => s.page.evaluate(k => localStorage.getItem(k), k);
+    const at = async q => { await s.page.goto(BASE + q); await s.page.waitForSelector('.app, .signin-card h1', { timeout: 8000 }); await s.page.waitForTimeout(300); };
+    const where = () => s.page.evaluate(() => location.search + location.hash);
+    const card = () => s.page.textContent('.signin-card').catch(() => '');
+    const inApp = () => s.page.waitForSelector('.app', { timeout: 5000 }).then(() => true, () => false);
+    const save = () => s.page.evaluate(id => Church.save(localStorage, id, { apiKey: 'k', authDomain: 'localhost', projectId: id, appId: 'x' }), OTHER);
+    /** Ask for a link; returns the address Firebase is told to send them back to. */
+    const send = async email => {
+      await s.page.evaluate(() => { const a = window.firebase.auth(), was = a.sendSignInLinkToEmail; a.sendSignInLinkToEmail = function (e, o) { window.__url = o.url; return was.apply(this, arguments); }; });
+      await s.page.fill('#si-email', email); await s.page.click('[data-act="hub:sendlink"]'); await s.settle();
+      return s.page.evaluate(() => window.__url);
+    };
+    const signsIn = email => s.page.evaluate(e => { window.__fake.nextUser = { email: e, emailVerified: true }; }, email);
+
+    console.log('The built-in church’s email link, as it always was:');
+    s = await session('', seedDocs());
+    check(await send(TIM) === BASE, 'the link leads to the website’s plain address');
+    check(await kept('church_hub_signin_email:' + HOME) === TIM && await kept('church_hub_signin_email') === null, 'the email is kept with its church');
+    // an email kept by the version before: found, used once, and gone
+    await s.page.evaluate(e => { localStorage.clear(); localStorage.setItem('church_hub_signin_email', e); }, TIM);
+    await s.page.addInitScript(e => { window.__fake.nextUser = { email: e, emailVerified: true }; }, TIM);
+    await at('?' + LINK);
+    check(await inApp() && await s.page.evaluate(e => window.__fake.linkSignIns.length === 1 && window.__fake.linkSignIns[0][0] === e, TIM), 'an email kept the old way: the link signs them in, and nobody types it again');
+    check(!/[?]/.test(await where()) && await kept('church_hub_signin_email') === null && await kept('church_hub_signin_email:' + HOME) === null, '…the address is clean, and the email is kept no longer');
+    await finish(s);
+    // a full device: the old name could not be moved
+    s = await session('', seedDocs());
+    await s.page.evaluate(e => { localStorage.removeItem('church_hub_signin_email:demo-church-hub'); localStorage.setItem('church_hub_signin_email', e); }, TIM);
+    check(await s.page.evaluate(() => Store.live.pendingEmail()) === TIM, 'an old email that could not be moved (a full device) is still found');
+    await finish(s);
+
+    console.log('Two churches on one device – the email link and “who”:');
+    s = await session('', seedDocs());
+    await send(TIM);
+    await s.page.evaluate(id => localStorage.setItem('church_hub_who:' + id + ':ann.other@example.com', 'p1'), HOME);
+    check(await save(), 'a second church is saved'); await at('?c=' + OTHER);
+    check(await s.page.evaluate(() => Store.live.pendingEmail()) === '', 'the second church’s page does not know the first’s email');
+    await at('?c=' + OTHER + '&' + LINK);
+    check((await card()).includes('Confirm your email') && await s.page.evaluate(() => window.__fake.linkSignIns.length === 0), '…a link opened there asks for the email: the first church’s is never used');
+    await signsIn(ANN); await s.page.fill('#si-email', ANN); await s.page.click('[data-act="hub:finishlink"]'); await s.settle();
+    check(await where() === '?c=' + OTHER, 'after the link is used the address keeps ?c= and nothing else (' + await where() + ')');
+    await at('?c=' + OTHER);
+    const url = await send(ANN);
+    check(url === BASE + '?c=' + OTHER, 'its own link ends in ?c=<projectId>, with no email in it (' + url + ')');
+    check(await kept('church_hub_signin_email:' + OTHER) === ANN && await kept('church_hub_signin_email:' + HOME) === TIM, 'each church keeps its own email');
+    await at('?c=' + OTHER + '&' + LINK);
+    check(await s.page.evaluate(e => window.__fake.linkSignIns.length === 1 && window.__fake.linkSignIns[0][0] === e, ANN) && await where() === '?c=' + OTHER, '…and uses its own');
+    check(await kept('church_hub_signin_email:' + HOME) === TIM && await kept('church_hub_who:' + HOME + ':' + ANN) === 'p1' && await kept('church_hub_who:' + OTHER + ':' + ANN) === null, 'the first church’s email and “who” are neither wiped nor used, even for the same address');
+    await finish(s);
+
+    s = await session('', seedDocs()); await send(TIM);
+    await at('?c=not-saved-here&' + LINK);
+    check((await card()).includes('didn’t work') && await s.page.evaluate(() => window.__fake.linkSignIns.length === 0) && await kept('church_hub_signin_email:' + HOME) === TIM, 'a link of a church this device does not know: said plainly, and not tried with the email kept here');
+    check(await where() === '?c=not-saved-here', '…and the link’s code leaves the address');
+    await finish(s);
+
+    console.log('Two churches on one device – “This is a shared or public computer”:');
+    s = await session(TIM, seedDocs()); await s.settle();   // signed in to the built-in church, and (in this test) wherever the device is opened
+    await s.page.evaluate(([h, e]) => localStorage.setItem('church_hub_waiting:' + h + ':' + e, JSON.stringify([{ path: 'blockouts/b9', before: null, mine: { personId: 'p14' }, at: '2030-01-01 08:00', tries: 0 }])), [HOME, TIM]);
+    await save(); await at('?c=' + OTHER); check(!!(await s.page.$('.app')), 'signed in to both');
+    await s.page.evaluate(() => document.querySelector('[data-act="hub:signout"]').click()); await s.page.click('[data-act="hub:signoutyes"]'); await s.page.waitForSelector('#si-shared', { state: 'attached', timeout: 8000 });
+    check(await kept('church_hub_offline_owner:' + HOME) === TIM && await kept('church_hub_leave') === null && await kept('church_hub_waiting:' + HOME + ':' + TIM) !== null, 'signing out of the second church leaves the first alone');
+    // What Firebase itself keeps for a church: its offline copy and its sign-in (made up here; the names are the library's)
+    const token = id => 'x.' + Buffer.from(JSON.stringify({ aud: id })).toString('base64url') + '.x';
+    await s.page.evaluate(async list => {
+      const open = (name, make) => new Promise((ok, no) => { const q = indexedDB.open(name, 1); q.onupgradeneeded = () => make && make(q.result); q.onsuccess = () => ok(q.result); q.onerror = no; });
+      const d = await open('firebaseLocalStorageDb', x => x.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }));
+      const tx = d.transaction('firebaseLocalStorage', 'readwrite');
+      list.forEach(([id, t]) => tx.objectStore('firebaseLocalStorage').put({ fbase_key: 'firebase:authUser:key-' + id + ':[DEFAULT]', value: { stsTokenManager: { accessToken: t } } }));
+      await new Promise(r => { tx.oncomplete = r; }); d.close();
+      for (const [id] of list) (await open('firestore/[DEFAULT]/' + id + '/main')).close();
+    }, [HOME, OTHER, 'another-website'].map(id => [id, token(id)]));
+    await s.page.evaluate(() => Store.setSharedComputer(true));
+    const left = await s.page.evaluate(async () => ({ names: Object.keys(localStorage), dbs: (await indexedDB.databases()).map(d => d.name).filter(n => /^firestore/.test(n)).sort(),
+      auth: await new Promise(ok => { const q = indexedDB.open('firebaseLocalStorageDb'); q.onsuccess = () => { const g = q.result.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAllKeys(); g.onsuccess = () => { q.result.close(); ok(g.result); }; }; }) }));
+    check(!left.names.some(k => k.indexOf(HOME) > 0 || k.indexOf('@') > 0), 'the tick: no name kept for the other church, and nobody’s email in any name (' + left.names.filter(k => /demo-|@/.test(k)).join(' ') + ')');
+    check(!left.dbs.some(n => n.indexOf(HOME) > 0) && !left.auth.some(k => k.indexOf(HOME) > 0), '…its offline copy and its sign-in are gone from the browser');
+    check(left.dbs.length === 2 && left.auth.length === 2, '…and only its own: this church’s and another website’s are not touched');
+    // Whatever Firebase still knew: that church signs out before it shows anything. (This test's stand-in signs Tim in at every opening.)
+    await at('?c=' + HOME);
+    check(!(await s.page.$('.app')) && (await card()).includes('Sign in with Google'), 'the first church is opened again, still signed in: it signs out first and shows the sign-in screen');
+    check(await s.page.evaluate(() => window.__fake.wiped > 0), '…and wipes its copy');
+    await at('?c=' + HOME);
+    check(await inApp(), 'signed in again after that: not signed out a second time');
+    // Open in another tab while the box is ticked
+    await s.page.evaluate(o => { localStorage.setItem('church_hub_leave', JSON.stringify([o])); window.dispatchEvent(new StorageEvent('storage', { key: 'church_hub_leave' })); }, OTHER);
+    await s.page.waitForSelector('.signin-card h1', { timeout: 8000 }).catch(() => {});
+    check(!(await s.page.$('.app')), 'open in another tab when the box is ticked: signed out there at once');
+    await finish(s);
+
+    s = await session('', seedDocs()); await s.page.evaluate(() => Store.setSharedComputer(true));
+    check(await kept('church_hub_leave') === null && await kept('church_hub_shared_computer') === '1', 'a computer that only ever used one church: ticked as before, nobody is asked to sign out');
+    await finish(s);
+
+    console.log('Signing out and the names from before each church had its own:');
+    for (const shared of [false, true]) {
+      s = await session(TIM, seedDocs()); await s.settle();
+      await s.page.evaluate(on => {
+        localStorage.setItem('church_hub_keys_owner', 'demo-other'); localStorage.setItem('church_hub_who:old@example.com', 'p1'); localStorage.setItem('church_hub_waiting:old@example.com', '[{"path":"a/1"}]');
+        if (on) localStorage.setItem('church_hub_shared_computer', '1');
+      }, shared);
+      await s.page.click('.side [data-act="hub:signout"]'); await s.page.click('[data-act="hub:signoutyes"]'); await s.page.waitForSelector('.signin-card h1', { timeout: 8000 });
+      check(await kept('church_hub_who:old@example.com') === null && (await kept('church_hub_waiting:old@example.com') === null) === shared,
+        shared ? 'a shared computer: all of them go' : 'someone’s own phone: they go, but changes that were never sent stay for their church');
+      await finish(s);
+    }
+  }
+
   console.log('In the Android app:');
   s = await session('', seedDocs(), { app: { clientId: 'web-client.apps.googleusercontent.com' } });
   await s.page.evaluate(() => { window.__fake.nextUser = { email: 'tim.jacobs@example.com', emailVerified: true }; });

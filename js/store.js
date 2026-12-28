@@ -730,10 +730,12 @@ var Store = (function () {
         devices: (r.subs || []).map(Push.read).filter(Boolean).map(function (d) { return { kind: d.kind, month: d.month, here: !!at && d.address === at }; }) };
     });
   }
+  /** A change that waits, laid on what this page knows of the record – also one made in another tab (Live outLocal). */
+  function pushLay(pid, c) { var kept = pushRecs[pid], next = kept && Push.change(kept, c); if (next) pushRecs[pid] = Object.assign({}, kept, next); }
   /** One change to one person's record (Push.change), at once or, offline, when the signal is back. Then the church office is told, if it is that kind. */
   function pushChange(pid, c) {
     if (offline()) {
-      var kept = pushRecs[pid], next = kept && Push.change(kept, c); if (next) pushRecs[pid] = Object.assign({}, kept, next);
+      pushLay(pid, c);
       return Live.pushQueue(pid, c);
     }
     var gen = pushGen;
@@ -3148,7 +3150,9 @@ var Store = (function () {
   var Live = (function () {
     var VERSION = '13.1.0';
     var SDK = ['app', 'auth', 'firestore'].map(function (m) { return 'https://www.gstatic.com/firebasejs/' + VERSION + '/firebase-' + m + '-compat.js'; });
-    var EMAIL_KEY = 'church_hub_signin_email', WHO_KEY = here('church_hub_who:'), OWNER_KEY = here('church_hub_offline_owner');
+    var EMAIL_KEY = here('church_hub_signin_email'), WHO_KEY = here('church_hub_who:'), OWNER_KEY = here('church_hub_offline_owner');
+    /** '?c=<projectId>' when this church was chosen by its link or remembered on the device; '' for the built-in church, whose address stays as it is. */
+    var OWN_LINK = (function (p) { return HERE && p && p.mode === 'live' && p.config && p.from !== 'built-in' ? '?c=' + HERE : ''; })(typeof window !== 'undefined' && window.CHURCH_HUB_CHURCH);
     // Fields that live in people/{id}; everything else (except medical) goes to details/{id}.
     var CARD = ['firstName', 'lastName', 'preferredName', 'familyId', 'householdIds', 'familyRole', 'category', 'email', 'mobile', 'active', 'appRole',
       'source', 'createdAt', 'updatedAt', 'archivedAt', 'deletedAt', 'photo', 'reviewLangs', 'appFirstSeen', 'noCelebrate',
@@ -3404,15 +3408,18 @@ var Store = (function () {
     }
     /** Offline: the change itself waits (never the record), and is laid on the record as it is then. */
     function pushQueue(pid, c) {
-      var path = 'pushTo/' + pid, had = outbox.filter(function (x) { return x.path === path; })[0];
-      outbox = outbox.filter(function (x) { return x.path !== path; }).concat([{ path: path, push: Push.join(had && had.push, c), at: (had && had.at) || now(), tries: 0 }]);
-      outSave();
+      var path = 'pushTo/' + pid;
+      outChange(function (l) {
+        var had = Offline.find(l, path);
+        return Offline.replace(l, { path: path, push: Push.join(had && had.push, c), at: (had && had.at) || now(), tries: 0 });
+      }, true);
       return Promise.resolve(null);
     }
     function pushSend(x) {
       return pushSet(x.path.split('/')[1], x.push).then(function (o) {
-        outbox = outbox.filter(function (y) { return y !== x; }); outSave();
+        outSent(x);
         pushTold(x.path.split('/')[1], o.was, o.now);
+        return true;
       }, function (e) { return refused(x, e); });
     }
     function pushSeen(pid) {
@@ -3870,32 +3877,90 @@ var Store = (function () {
     // clash, which the person settles (onClash). Kept per sign-in in this browser's storage; wiped at sign-out and never kept on
     // a shared or public computer (no copy at all there, so it stays view-only offline).
     var OUT_KEY = here('church_hub_waiting:'), SHARED_KEY = 'church_hub_shared_computer';
+    // Every open tab shares the list, and the list on the device is the only true one. `outbox` is a copy of it for the screens, and
+    // outChange is the one place that changes it: it reads the list afresh, does one small operation (Offline.add, replace, takeOut, mark,
+    // claim, release) and writes it back, with nothing awaited in between. A tab hears of another tab's change by the browser's `storage`
+    // event. Only one tab sends an entry: the one whose claim it carries (sendOne).
     var outbox = [], keyColl = {}, sending = false, clashFn = null, outListeners = [];
+    var OUT_TAB = uid('t');        // this tab, as its claims name it
+    var outFor = null;             // the sign-in (session) whose list has been loaded: nothing is heard or sent before that
+    var outLoose = {}, outAgain = null;   // outLoose: entries the device had no room for: { path: entry }, only in this tab, as long as it is open
+    // A tab may read the device a few milliseconds before another tab's last change shows there, and so write back an entry that was
+    // sent in that moment. It comes back with the claim of the tab that sent it: that tab knows it by outDone { path: what it sent last }.
+    var outDone = {};
+    function outGhost(x) { return x.tab === OUT_TAB && !!outDone[x.path] && Offline.sameWait(x, outDone[x.path]); }
     function sharedComputer() { try { return localStorage.getItem(SHARED_KEY) === '1'; } catch (x) { return false; } }
     function outboxOn() { return !!session && !previewRole && !sharedComputer() && typeof Offline !== 'undefined'; }
     function myIds() { return session ? [session.personId].concat(session.household.map(function (h) { return h.personId; })) : []; }
     function waits(c, obj) { return outboxOn() && Offline.mayWait(c, obj, myIds()); }
-    function outLoad() {
-      outbox = [];
-      if (session && !sharedComputer()) try { outbox = JSON.parse(localStorage.getItem(OUT_KEY + session.email) || '[]') || []; } catch (x) { outbox = []; }
-      outTell();
+    function outKey() { return OUT_KEY + session.email; }
+    /** The list as the device holds it at this moment (with what it had no room for). */
+    function outNow() {
+      var l = []; if (!session) return l;
+      try { l = JSON.parse(localStorage.getItem(outKey()) || '[]'); } catch (x) { l = []; }
+      if (!Array.isArray(l)) l = [];
+      return l.filter(function (x) { return x && x.path && !outLoose[x.path]; }).concat(Object.keys(outLoose).map(function (p) { return outLoose[p]; }));
     }
-    function outSave() {
-      if (!session) return;
-      try { if (outbox.length) localStorage.setItem(OUT_KEY + session.email, JSON.stringify(outbox)); else localStorage.removeItem(OUT_KEY + session.email); }
-      catch (x) { err({}, 'keep this change on the device (it is full)'); }
-      outTell();
+    /** Write the list back. False: the device is full – what it couldn't keep stays in this tab (outLoose), as long as it is open. */
+    function outWrite(list) {
+      try { if (list.length) localStorage.setItem(outKey(), JSON.stringify(list)); else localStorage.removeItem(outKey()); outLoose = {}; return true; }
+      catch (x) {
+        outLoose = {}; var there = {}; outNow().forEach(function (o) { there[o.path] = JSON.stringify(o); });
+        list.forEach(function (o) { if (there[o.path] !== JSON.stringify(o)) outLoose[o.path] = o; });
+        return false;
+      }
+    }
+    /** The one line that sets this tab's copy; the bar hears of it when what it shows changed. */
+    function outKeep(list) {
+      var was = outbox; outbox = list;
+      if (was.length !== list.length || list.some(function (x, i) { var o = was[i]; return x.path !== o.path || x.error !== o.error || !!x.clash !== !!o.clash; })) outTell();
+    }
+    /**
+     * Every change to the list goes through here. op(the list as the device holds it) → the new list (the same one: nothing to do), or
+     * { list, … }; that answer is given back. Left out: only look what other tabs did. own: a change the person just made – they are told
+     * when the device has no room for it.
+     */
+    function outChange(op, own) {
+      if (!session) return op ? op([]) : [];
+      var there = outNow(), list = there.some(outGhost) ? there.filter(function (x) { return !outGhost(x); }) : there;
+      var heard = outHear(list), r = op ? op(list) : list, next = Array.isArray(r) ? r : r.list;
+      var kept = next === there || outWrite(next);
+      outKeep(next);
+      if (!kept && own) err({}, 'keep this change on the device (it is full)');
+      if (heard && ready) rebuildSoon(true);
+      return r;
+    }
+    /** What other tabs did since this one last looked: their new changes are laid over what this tab knows, as if made here, and changes that
+     *  have left (sent, thrown away, signed out) are let go of, so that the database's own answer shows. True: something is to be drawn. */
+    function outHear(list) {
+      var was = {}, any = false; outbox.forEach(function (x) { was[x.path] = x; });
+      list.forEach(function (x) {
+        var o = was[x.path]; delete was[x.path];
+        if (!o || !Offline.sameWait(o, x)) { outLocal(x); any = true; } else if (x.error && !o.error) outLet(x);   // refused, seen in another tab
+      });
+      Object.keys(was).forEach(function (p) { outLet(was[p]); any = true; });
+      return any;
+    }
+    function outLocal(x) { if (x.push) pushLay(x.path.split('/')[1], x.push); else if (x.ops) x.ops.forEach(function (o) { if (o.how !== 'delete') local[o.path] = o.data; }); else local[x.path] = x.mine; }
+    function outLet(x) { (x.ops || [x]).forEach(function (o) { delete local[o.path]; }); }
+    function outLoad() {
+      if (outFor !== session) { outLoose = {}; outDone = {}; }
+      outFor = session;
+      outKeep(session && !sharedComputer() ? outNow() : []); outTell();
     }
     function outTell() { var n = outbox.length; outListeners.forEach(function (fn) { try { fn(n); } catch (x) { console.error(x); } }); }
     function outClear(email) {
       try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(OUT_KEY) === 0 && (!email || k === OUT_KEY + email)) localStorage.removeItem(k); }); } catch (x) {}
       lateWipe(email); noteWipe(email);
-      outbox = []; outTell();
+      outLoose = {}; outDone = {}; outKeep([]); outTell();
     }
+    if (typeof window !== 'undefined') window.addEventListener('storage', function (e) {   // another tab changed something on this device (key null: everything was cleared)
+      if (session && outFor === session && (e.key === null || e.key === outKey())) outChange();
+    });
     function queue(path, data) {
       var mine = data === null ? null : clean(data);
-      outbox = Offline.add(outbox, path, known(path), mine, now());
-      local[path] = mine; outSave();
+      outChange(function (l) { return Offline.add(l, path, known(path), mine, now()); }, true);
+      local[path] = mine;
       if (ready) rebuildSoon(false);
       return Promise.resolve();
     }
@@ -3914,46 +3979,104 @@ var Store = (function () {
       });
       return out;
     }
-    /** Back online: send what waited, oldest first. A clash waits for the person; a refusal stays on the list with its reason. */
+    function hiddenTab() { return typeof document !== 'undefined' && !!document.hidden; }
+    /** Back online: send what waited, oldest first. A clash waits for the person; a refusal stays on the list with its reason. An entry that
+     *  another open tab is sending is left to that tab, and looked at again when its claim would have run out (a tab that was closed). */
     function sendWaiting() {
-      if (sending || !session || !fs || offlineNow() || sharedComputer()) return Promise.resolve();
-      var todo = function () { return outbox.filter(function (x) { return !x.error && !(x.clash && !clashFn); })[0]; };
-      if (!todo()) return Promise.resolve();
+      if (sending || !session || outFor !== session || !fs || offlineNow() || sharedComputer()) return Promise.resolve();
+      var passed = {}, who = session;   // passed: tried in this round, and still waiting
+      var open = function (x) { return !x.error && !passed[x.path] && !(x.clash && (!clashFn || hiddenTab())); };   // a clash is asked in a tab the person can see
+      var todo = function () { var t = Date.now(); return session === who ? outbox.filter(function (x) { return open(x) && !Offline.taken(x, OUT_TAB, t); })[0] : null; };
+      outChange();
+      if (!todo()) { sendAgain(); return Promise.resolve(); }
       sending = true;
-      var step = function () { var x = todo(); return x ? sendOne(x).then(step) : null; };
+      var step = function () { var x = todo(); return x ? sendOne(x.path).then(function (done) { if (!done) passed[x.path] = 1; return step(); }) : null; };
       return Promise.resolve().then(step).catch(function (e) { console.warn('Changes still waiting to send', e && e.code); })
-        .then(function () { sending = false; outTell(); if (ready) rebuildSoon(true); });
+        .then(function () { sending = false; outTell(); sendAgain(); if (ready) rebuildSoon(true); });
     }
-    function sendOne(x) {
-      if (x.petty) return pettySend(x);
-      if (x.care) return careSend(x);
-      if (x.push) return pushSend(x);
+    /** Other tabs are sending something: look again when the first of their claims would have run out. */
+    function sendAgain() {
+      clearTimeout(outAgain); outAgain = null;
+      var t = Date.now(), ends = outbox.filter(function (x) { return !x.error && Offline.taken(x, OUT_TAB, t); }).map(function (x) { return x.until; });
+      if (ends.length) outAgain = setTimeout(sendWaiting, Math.min.apply(null, ends) - t + 500);
+    }
+    /** Claim an entry for this tab, or renew the claim. False: another tab's, or no longer on the list. */
+    function outClaim(path) {
+      return !!session && outChange(function (l) {
+        var x = Offline.find(l, path); if (x && x.tab !== OUT_TAB) delete outDone[path];   // a change of its own, even if it says the same as the last one
+        return Offline.claim(l, path, OUT_TAB, Date.now());
+      }).ok;
+    }
+    /** Send one entry, if this tab gets it. → true: dealt with (sent, or refused and marked); false: not by this tab, or not now. */
+    function sendOne(path) {
+      if (!outClaim(path)) return Promise.resolve(false);
+      var hold = { on: true };   // on: this tab has the claim, and renews it (a clash that waits in a hidden tab lets go: askClash)
+      var beat = setInterval(function () { if (hold.on) hold.on = outClaim(path); }, 20000);
+      var end = function () { clearInterval(beat); outChange(function (l) { return Offline.release(l, path, OUT_TAB); }); };
+      // Two tabs can claim at the very same moment, each before it sees the other's: the last one written stands. So look once more
+      return new Promise(function (r) { setTimeout(r, 50 + Math.random() * 100); }).then(function () {
+        outChange(); var x = Offline.find(outbox, path);
+        if (!Offline.holds(x, OUT_TAB, Date.now())) return false;
+        return x.petty ? pettySend(x) : x.care ? careSend(x) : x.push ? pushSend(x) : mergeSend(x, hold);
+      }).then(function (done) { end(); return done; }, function (e) { end(); throw e; });
+    }
+    function mergeSend(x, hold) {
       var fresh = x.before === null && x.mine !== null ? Promise.resolve(null)   // a new record: nothing to compare with
         : doc(x.path).get({ source: 'server' }).then(function (snap) { return snap.exists ? plain('', snap.id, snap.data()) : null; });
       return fresh.then(function (nowDoc) {
-        var m = Offline.merge(x.before, x.mine, nowDoc);
-        x.existed = nowDoc !== null;   // for a delete: leave a note only for a record that is really there (G2)
-        if (!m.clashes.length) return sendDoc(x, m.doc);
-        if (!clashFn) { x.clash = true; outSave(); return null; }   // asked when the screens are ready
-        return new Promise(function (res) {
-          clashFn({ path: x.path, what: Offline.what(x.path), at: x.at, clashes: m.clashes }, function (choices) { res(sendDoc(x, Offline.resolve(m, choices))); });
-        });
+        var m = Offline.merge(x.before, x.mine, nowDoc), there = nowDoc !== null;   // there: for a delete, leave a note only for a record that is really there (G2)
+        if (!m.clashes.length) return sendDoc(x, m.doc, there);
+        if (!clashFn) { outMark(x, { clash: true }); return false; }   // asked when the screens are ready
+        return askClash(x, m, there, hold);
       }, function (e) { return refused(x, e); });
     }
-    function sendDoc(x, d) {
-      var done = function () { outbox = outbox.filter(function (o) { return o.path !== x.path; }); outSave(); };
-      if (d === undefined) { done(); return Promise.resolve(); }
+    /** Ask the person, in this tab, while it holds the claim. Hidden for more than a minute it lets go, so that a tab they are looking at can
+     *  ask; seen again (or answered) it takes the claim back, and when another tab has settled it, or is asking, this window counts no more. */
+    function askClash(x, m, there, hold) {
+      return new Promise(function (res) {
+        var over = false, timer = null, watch = typeof document !== 'undefined';
+        var finish = function (v) { if (over) return; over = true; clearTimeout(timer); if (watch) document.removeEventListener('visibilitychange', look); res(v); };
+        var have = function () { hold.on = outClaim(x.path); return hold.on; };
+        var look = function () {
+          clearTimeout(timer);
+          if (!hiddenTab()) { if (!have()) finish(false); return; }
+          timer = setTimeout(function () {
+            if (over || !hiddenTab()) return;
+            hold.on = false; outMark(x, { clash: true }); outChange(function (l) { return Offline.release(l, x.path, OUT_TAB); });
+          }, Offline.CLAIM_MS);
+        };
+        if (watch) { document.addEventListener('visibilitychange', look); if (hiddenTab()) look(); }
+        clashFn({ path: x.path, what: Offline.what(x.path), at: x.at, clashes: m.clashes }, function (choices) {
+          if (!over) finish(have() ? sendDoc(x, Offline.resolve(m, choices), there) : false);
+        });
+      });
+    }
+    function outMark(x, boxes) { outChange(function (l) { return Offline.mark(l, x.path, boxes, x); }); }
+    /** Sent: off the list – unless the person changed it again meanwhile: then the newer change stays, and is what this tab shows. */
+    function outSent(x) {
+      outChange(function (l) { return Offline.takeOut(l, x.path, x); });
+      outDone[x.path] = x;   // only now: before, the line above would take this tab's own entry for one written back late (outGhost)
+      var newer = Offline.find(outbox, x.path); if (newer) outLocal(newer);
+      return true;
+    }
+    function sendDoc(x, d, there) {
+      if (!outClaim(x.path)) return Promise.resolve(false);   // the claim ran out while this tab slept, or the person signed out: not this tab's any more
+      if (d === undefined) return Promise.resolve(outSent(x));
       lastWrite = Date.now(); stats.writes++;
       local[x.path] = d === null ? null : d;
-      return (d === null ? delDoc(x.path, !!x.existed, x.before) : setDoc(x.path, d)).then(done, function (e) { return refused(x, e); });
+      return (d === null ? delDoc(x.path, there, x.before) : setDoc(x.path, d)).then(function () { return outSent(x); }, function (e) { return refused(x, e); });
     }
-    function refused(x, e) {
-      if (offlineNow() || (e && e.code === 'unavailable')) throw e;   // the signal went again: stop, and try again later
+    function refused(x, e, reason) {
+      if (!reason && (offlineNow() || (e && e.code === 'unavailable'))) throw e;   // the signal went again: stop, and try again later
       delete local[x.path];
-      x.error = e && e.code === 'permission-denied' ? 'not-allowed' : 'failed'; x.clash = false; outSave();
-      return null;
+      var boxes = { error: !reason && e && e.code === 'permission-denied' ? 'not-allowed' : 'failed', clash: false, tries: (x.tries || 0) + 1 };
+      if (reason) boxes.reason = reason;
+      outMark(x, boxes);
+      var newer = Offline.find(outbox, x.path); if (newer && !newer.error) outLocal(newer);   // changed again meanwhile: that one is still to be sent
+      return true;
     }
-    if (typeof window !== 'undefined') window.addEventListener('online', function () { setTimeout(sendWaiting, 1500); });
+    if (typeof window !== 'undefined') window.addEventListener('online', function () { setTimeout(sendWaiting, hiddenTab() ? 3000 : 1500); });   // the tab the person is looking at first
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () { if (!hiddenTab() && outbox.some(function (x) { return x.clash; })) sendWaiting(); });
     /** A shared or public computer: keep no copy of the church's records on it (and so no saving offline). Chosen at sign-in. */
     function setShared(on) {
       try { if (on) localStorage.setItem(SHARED_KEY, '1'); else localStorage.removeItem(SHARED_KEY); } catch (x) {}
@@ -3963,7 +4086,20 @@ var Store = (function () {
       if (on) { syncForget(); photoForget(); songForget(); }   // …and what it remembers of each list ("download only what changed"), of the photos and of the songs
       if (on) noteWipe();   // a shared or public computer keeps nothing about worked-out notes (noteSeen keeps them in memory there)   // never a fingerprint and face lock on a shared or public computer
       if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
-      return on && !session ? wipe() : Promise.resolve();   // signed in already: nothing more is kept, and sign-out wipes the copy
+      var others = on ? othersOut() : null;
+      return Promise.all([others, on && !session ? wipe() : null]).then(function () {});   // signed in already: nothing more is kept, and sign-out wipes the copy
+    }
+    /** The tick is for the whole device: every other church's sign-in, copy and kept names go too, changes that wait included (js/church.js). */
+    function othersOut() {
+      try {
+        if (!session) Object.keys(localStorage).forEach(function (k) { if (k.indexOf(LIVE_KEY) === 0) localStorage.removeItem(k); });   // when each email was last here: this church's
+        if (!HERE) return null;
+        var ids = Church.known(localStorage, HERE), start = PUSH_KEY.replace(HERE + ':', ''), pushed = Church.others(localStorage, HERE).some(function (k) { return k.indexOf(start) === 0; });
+        Church.askLeave(localStorage, HERE, window.CHURCH_HUB_CHURCH);
+        Church.wipeOthers(localStorage, HERE); Church.clearOld(localStorage);
+        if (pushed) pushOuts.forEach(function (fn) { try { fn(); } catch (e) { console.error('notifications', e); } });   // the browser has one subscription, whichever church it was for
+        return Church.dropCopies(ids);
+      } catch (x) { console.warn('The other churches on this device', x && x.message); return null; }
     }
 
     /* ---------- sign-in ---------- */
@@ -3979,21 +4115,35 @@ var Store = (function () {
         // (appCheckFirestore: true – docs/FIREBASE-SETUP.md "App Check"): every phone then loads Google's reCAPTCHA, which costs data
         if (cfg.appCheckFirestore && cfg.appCheckKey) appCheck().catch(function (x) { console.warn('App Check', x && x.message); });
         auth = fb.auth(); openDb();
-        if (auth.isSignInWithEmailLink(location.href)) {
-          var email = ''; try { email = localStorage.getItem(EMAIL_KEY) || ''; } catch (x) {}
-          // Opened somewhere that doesn't remember the address (e.g. Gmail's own browser): ask for it.
-          if (!email) { linkStage = 'needEmail'; onState({ stage: 'needEmail' }); } else finishEmailLink(email);
-        }
-        // "Not signed in yet" must not replace the "Confirm your email" question, or the screen of a link still being checked.
-        auth.onAuthStateChanged(function (u) {
-          authGen++;
-          stop();
-          if (!u && session) { officeOut(); pushForget(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
-          if (u) startSession(u);
-          else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
-          else if (codeQuiet) codeQuiet = false;   // a sign-in code that didn't go ahead: its message stays on the screen
-          else if (!linkStage) onState({ stage: 'signedOut' });
-        });
+        if (!leaveAsked()) return signInNow();
+        // "Shared or public computer" was ticked on another church's page: this church signs out here first, and nothing of it is shown
+        signOut().then(function () { Church.left(localStorage, HERE); signInNow(); }, function () { onState({ stage: 'error', message: 'Church & Trellis couldn’t connect. Check your internet connection and refresh the page.' }); });
+      });
+    }
+    /** The tick is one answer for the whole device, so it signs every church out (js/church.js "signing the other churches out"). */
+    function leaveAsked() { try { return !!HERE && Church.mustLeave(localStorage, HERE); } catch (x) { return false; } }   // (an older js/church.js)
+    function leaveNow() { if (auth && leaveAsked()) location.reload(); }   // open in another tab, or come back to with Back: boot() signs out
+    if (typeof window !== 'undefined') { window.addEventListener('storage', leaveNow); window.addEventListener('pageshow', function (e) { if (e.persisted) leaveNow(); }); }
+    function signInNow() {
+      // A link that names a church this page doesn't talk to (not saved on this device): never used here, nor any email kept here with it
+      var asked = OWN_LINK || typeof Church === 'undefined' ? null : Church.param(location.search, 'c'), elsewhere = false;
+      if (auth.isSignInWithEmailLink(location.href)) {
+        elsewhere = !!asked && Church.validId(asked) && asked !== HERE;
+        var email = pendingEmail();
+        if (elsewhere) history.replaceState(null, '', location.pathname + '?c=' + asked + location.hash);
+        // Opened somewhere that doesn't remember the address (e.g. Gmail's own browser): ask for it.
+        else if (!email) { linkStage = 'needEmail'; onState({ stage: 'needEmail' }); } else finishEmailLink(email);
+      }
+      // "Not signed in yet" must not replace the "Confirm your email" question, or the screen of a link still being checked.
+      auth.onAuthStateChanged(function (u) {
+        authGen++;
+        stop();
+        if (!u && session) { officeOut(); pushForget(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
+        if (u) { elsewhere = false; startSession(u); }
+        else if (elsewhere) { elsewhere = false; onState({ stage: 'signedOut', message: 'That sign-in link didn’t work. Please ask for a new one.' }); }
+        else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
+        else if (codeQuiet) codeQuiet = false;   // a sign-in code that didn't go ahead: its message stays on the screen
+        else if (!linkStage) onState({ stage: 'signedOut' });
       });
     }
     function google() {
@@ -4023,10 +4173,17 @@ var Store = (function () {
     /** Is this a sign-in link from the email? (Used when someone pastes the link into the app.) */
     function isEmailLink(link) { try { return !!(auth && auth.isSignInWithEmailLink(link)); } catch (e) { return false; } }
     function emailLink(email) {
-      return auth.sendSignInLinkToEmail(email, { url: location.origin + location.pathname, handleCodeInApp: true })
-        .then(function () { try { localStorage.setItem(EMAIL_KEY, email); } catch (x) {} });
+      return auth.sendSignInLinkToEmail(email, { url: location.origin + location.pathname + OWN_LINK, handleCodeInApp: true })
+        .then(function () { keepEmail(email); });
     }
-    function pendingEmail() { try { return localStorage.getItem(EMAIL_KEY) || ''; } catch (x) { return ''; } }
+    // The email a sign-in link was sent to is kept with its church, so another church's page never uses it. EMAIL_OLD: its name before that,
+    // one for the device, read by the built-in church's page only (Church.moveOldKeys has moved it, unless the device is full)
+    var EMAIL_OLD = !OWN_LINK && HERE ? EMAIL_KEY.slice(0, -HERE.length - 1) : '';
+    function pendingEmail() { try { return (EMAIL_OLD && localStorage.getItem(EMAIL_OLD)) || localStorage.getItem(EMAIL_KEY) || ''; } catch (x) { return ''; } }
+    /** Keep it ('' = it has been used). */
+    function keepEmail(email) {
+      try { if (EMAIL_OLD) localStorage.removeItem(EMAIL_OLD); if (email) localStorage.setItem(EMAIL_KEY, email); else localStorage.removeItem(EMAIL_KEY); } catch (x) {}
+    }
     /** Counts every change of who is signed in. A look-up that was started for an earlier sign-in (a slow network, then the person signed out or
      *  switched account) must not open Church & Trellis when it finally answers: it checks its number first. */
     var authGen = 0;
@@ -4035,11 +4192,11 @@ var Store = (function () {
       linkStage = 'checking';
       return auth.signInWithEmailLink(email, link || location.href).then(function () {
         linkStage = '';
-        try { localStorage.removeItem(EMAIL_KEY); } catch (x) {}
-        history.replaceState(null, '', location.pathname + location.hash);
+        keepEmail('');
+        history.replaceState(null, '', location.pathname + OWN_LINK + location.hash);
       }).catch(function (e) {
         linkStage = '';
-        history.replaceState(null, '', location.pathname + location.hash);
+        history.replaceState(null, '', location.pathname + OWN_LINK + location.hash);
         onState({ stage: 'signedOut', message: e && e.code === 'auth/invalid-action-code' ? 'That sign-in link has expired or was already used. Ask for a new one.' : 'That sign-in link didn’t work. Please ask for a new one.' });
       });
     }
@@ -4053,6 +4210,8 @@ var Store = (function () {
       // A shared sign-in: the next person signing in on this device chooses again
       try { if (session && session.household.length) localStorage.removeItem(WHO_KEY + session.email); } catch (x) {}
       outClear(session && session.email);   // changes still waiting are lost (the screens warn first)
+      // Names from before each church had its own. On someone's own phone, changes in them that were never sent stay for their church
+      try { Church.clearOld(localStorage, !sharedComputer()); } catch (x) {}
       return flushed.then(function () { session = null; db = blank(); return auth ? auth.signOut() : null; }).then(wipe);
     }
 
@@ -6547,6 +6706,7 @@ var Store = (function () {
     /** What the person's waiting spends do to a tin's cash (Petty.pendingFor), so the tin card shows it at once. */
     function pettyPending(tinId) { return Petty.pendingFor(outbox.filter(function (x) { return x.petty; }), tinId); }
     function pettyQueue(id, entry, slip) {
+      outChange();   // what other tabs have waiting counts too
       var path = 'pettyEntries/' + id, was = pettyWaiting(id), mine = clean(entry);
       var before = was ? was.before : known(path), tin = get('pettyTins', mine.tin);
       if (!tin) return Promise.reject(pettyFail('This wallet no longer exists.'));
@@ -6554,26 +6714,25 @@ var Store = (function () {
         Petty.tinMove({ cash: (tin.cash || 0) + pettyPending(mine.tin) - (was ? Petty.effect(was.mine) - Petty.effect(before) : 0) }, before, mine, id, false);
       } catch (x) { return Promise.reject(x); }
       var item = { path: path, petty: true, before: before === undefined ? null : before, mine: mine, slip: slip || (was && was.slip) || '', at: was ? was.at : now(), tries: 0 };
-      outbox = outbox.filter(function (x) { return x.path !== path; }).concat([item]);
-      local[path] = mine; outSave();
+      outChange(function (l) { return Offline.replace(l, item); }, true);
+      local[path] = mine;
       if (ready) rebuildSoon(false);
       return Promise.resolve(mine);
     }
     function pettyQueueDelete(id, hadSlip) {
+      outChange();
       var path = 'pettyEntries/' + id, was = pettyWaiting(id), before = was ? was.before : known(path);
-      outbox = outbox.filter(function (x) { return x.path !== path; });
-      if (before) outbox.push({ path: path, petty: true, before: before, mine: null, slip: '', hadSlip: !!hadSlip || !!before.slipAt, at: now(), tries: 0 });
-      local[path] = null; outSave();
+      // Made and thrown away offline: nothing to send – unless a tab is sending it just now (as Offline.add)
+      if (before || (was && was.tab)) outChange(function (l) { return Offline.replace(l, { path: path, petty: true, before: before || null, mine: null, slip: '', hadSlip: !!hadSlip || !!(before && before.slipAt), at: now(), tries: 0 }); }, true);
+      else outChange(function (l) { return Offline.takeOut(l, path); });
+      local[path] = null;
       if (ready) rebuildSoon(false);
       return Promise.resolve();
     }
     function pettySend(x) {
-      var id = x.path.split('/')[1], done = function () { outbox = outbox.filter(function (o) { return o.path !== x.path; }); outSave(); };
+      var id = x.path.split('/')[1];
       var go = x.mine === null ? pettyDraftDelete(id, x.hadSlip) : pettySave(id, x.mine, !x.before, x.slip, false, x.before ? x.before.status : '');   // made offline: new (reading a record that isn't there yet is refused)
-      return go.then(done, function (e) {
-        if (e && e.petty) { delete local[x.path]; x.error = 'failed'; x.reason = e.message; x.clash = false; outSave(); return null; }
-        return refused(x, e);
-      });
+      return go.then(function () { return outSent(x); }, function (e) { return refused(x, e, e && e.petty ? e.message : ''); });
     }
     /* ---------- Pastoral care and visits (js/visits.js; firestore.rules "Pastoral care and visits"; docs/PASTORAL-VISITS-PLAN.md) ----------
      * Several records in one write, as the rules check them together: ops [{ how: 'set' | 'update' | 'delete', path, data }]. In data,
@@ -6705,21 +6864,24 @@ var Store = (function () {
     /* A visit recorded offline waits on this device whole (the visit, its note, a Concern and its flag) and is sent box by box when
      * back online; the entry and the counts (writes 2 and 3) are worked out then, from the database as it is. { path, care: true, ops, at } */
     function careQueue(path, ops, alt) {   // alt: the other Care Groups to try (Visits.visitGroup), in turn, if the rules refuse this one
-      outbox = outbox.filter(function (x) { return x.path !== path; }).concat([{ path: path, care: true, ops: ops, alt: alt || [], at: now(), tries: 0 }]);
-      ops.forEach(function (o) { if (o.how !== 'delete') local[o.path] = o.data; }); outSave();
+      var item = { path: path, care: true, ops: ops, alt: alt || [], at: now(), tries: 0 };
+      outChange(function (l) { return Offline.replace(l, item); }, true);
+      outLocal(item);
       if (ready) rebuildSoon(false);
       return Promise.resolve();
     }
     function careSend(x) {
-      var done = function () { outbox = outbox.filter(function (o) { return o.path !== x.path; }); outSave(); };
       return careBatch(x.ops).then(function () {
-        done();
+        outSent(x);
         var v = x.ops.filter(function (o) { return o.path === x.path; })[0];
         if (v && window.Store && Store.careFollow) Store.careFollow(Object.assign({ id: x.path.split('/')[1] }, v.data));
+        return true;
       }, function (e) {
         if (e && e.code === 'permission-denied' && (x.alt || []).length) {   // another of the person's Care Groups, or none
-          var g = x.alt.shift(); x.ops.forEach(function (o) { if (o.data && /^(visits|visitNotes)\//.test(o.path)) o.data.gid = g; }); outSave();
-          return careSend(x);
+          var next = copy(x), g = next.alt.shift(); next.ops.forEach(function (o) { if (o.data && /^(visits|visitNotes)\//.test(o.path)) o.data.gid = g; });
+          outMark(x, { ops: next.ops, alt: next.alt });
+          var y = Offline.find(outbox, x.path);
+          return y && Offline.sameWait(y, next) && outClaim(x.path) ? careSend(next) : false;
         }
         return refused(x, e);
       });
@@ -7287,9 +7449,9 @@ var Store = (function () {
       pushGet: pushGet, pushSet: pushSet, pushQueue: pushQueue, pushSeen: pushSeen, pushDelete: pushDelete,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
-      outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
+      outbox: function () { return outbox.slice(); }, outDrop: function (path) { var x = Offline.find(outbox, path); outChange(function (l) { return Offline.takeOut(l, path); }); if (x) outLet(x); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
-      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost,
       libraryLoanPurge: libraryLoanPurge, booksWrite: booksWrite, outSet: outSet, pagesBuild: pagesBuild, pagesOff: pagesOff, pagesState: pagesState, catalogueCheck: catalogueCheck,
       reviewsFor: reviewsFor, reviewsWhere: reviewsWhere, reviewGet: reviewGet, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide, reviewUnname: reviewUnname, reviewDrop: reviewDrop,

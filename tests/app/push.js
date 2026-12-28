@@ -307,18 +307,18 @@ module.exports = async function (ctx) {
   check(await until(() => run(s, () => location.hash === '#/messages')), 'a notification is tapped while the app is open: it goes to Messages');
 
   // Kept fresh: a day later (the check is once a day), a month later, another address, a new key, the phone's settings
-  const again = async () => { await run(s, () => { const d = Date.prototype.toDateString; let k = window.__day = (window.__day || 0) + 1; Date.prototype.toDateString = function () { return d.call(this).replace(/ #.*/, '') + ' #' + k; }; document.dispatchEvent(new Event('visibilitychange')); }); await s.page.waitForTimeout(500); await s.settle(); };
+  const nextDay = async () => { await run(s, () => { const d = Date.prototype.toDateString; let k = window.__day = (window.__day || 0) + 1; Date.prototype.toDateString = function () { return d.call(this).replace(/ #.*/, '') + ' #' + k; }; document.dispatchEvent(new Event('visibilitychange')); }); await s.page.waitForTimeout(500); await s.settle(); };
   const reads = () => run(s, () => window.__fake.serverGets['pushTo/p14']);
-  let r0 = await reads(); await again(); check(await reads() === r0, 'opened again in the same month: the database is asked nothing');
-  await setKept(s, { month: '2026-01' }); await again();
+  let r0 = await reads(); await nextDay(); check(await reads() === r0, 'opened again in the same month: the database is asked nothing');
+  await setKept(s, { month: '2026-01' }); await nextDay();
   check(await reads() === r0 + 1 && (await keptHere(s)).month === today.slice(0, 7), 'a new month: the device is confirmed once'); r0 = await reads();
-  await again(); check(await reads() === r0, '…and only once');
-  await run(s, () => { window.__push.sub = null; }); await again(); docs = await s.docsNow();
+  await nextDay(); check(await reads() === r0, '…and only once');
+  await run(s, () => { window.__push.sub = null; }); await nextDay(); docs = await s.docsNow();
   check(docs['pushTo/p14'].subs.length === 1 && docs['pushTo/p14'].subs[0].startsWith(await run(s, () => window.__push.sub.endpoint) + '|') && await P(s, 'n') >= 3, 'the browser dropped its address: a new one takes the old one’s place');
   const ended = await P(s, 'ended'), KEY2 = 'B' + 'y'.repeat(85) + 'w';
-  await run(s, k => { const d = window.__fake.docs['settings/church']; d.push = Object.assign({}, d.push, { key: k }); window.__fake.redeliver(); }, KEY2); await s.page.waitForFunction(k => Store.pushSettings().key === k, KEY2); await again(); docs = await s.docsNow();
+  await run(s, k => { const d = window.__fake.docs['settings/church']; d.push = Object.assign({}, d.push, { key: k }); window.__fake.redeliver(); }, KEY2); await s.page.waitForFunction(k => Store.pushSettings().key === k, KEY2); await nextDay(); docs = await s.docsNow();
   check(await P(s, 'key') === KEY2 && await P(s, 'ended') === ended + 1 && docs['pushTo/p14'].subs.length === 1 && docs['pushTo/p14'].subs[0].startsWith(await run(s, () => window.__push.sub.endpoint) + '|'), 'the church made a new key: subscribed again with it');
-  await run(s, () => { window.__push.permission = 'denied'; }); await again(); docs = await s.docsNow();
+  await run(s, () => { window.__push.permission = 'denied'; }); await nextDay(); docs = await s.docsNow();
   check(docs['pushTo/p14'].subs.length === 0 && !(await P(s, 'sub')) && await keptHere(s) === null, 'switched off in the phone’s own settings: the device goes from their record');
 
   // View as, a shared computer, signing out
@@ -331,7 +331,7 @@ module.exports = async function (ctx) {
   await finish(s);
 
   // One church at a time: this device's record belongs to another church now
-  s = await session(TIM, seed(true)); await standIn(s); await tapOn(s); await s.settle(); await setKept(s, { c: 'other-church' }); await again(); docs = await s.docsNow();
+  s = await session(TIM, seed(true)); await standIn(s); await tapOn(s); await s.settle(); await setKept(s, { c: 'other-church' }); await nextDay(); docs = await s.docsNow();
   check(docs['pushTo/p14'].subs.length === 0 && !!(await P(s, 'sub')) && (await keptHere(s)).c === 'other-church', 'the device was switched on for another church since: taken off here, and that church’s left alone'); await finish(s);
 
   s = await session(TIM, seed(true), { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }); await standIn(s);
@@ -343,8 +343,8 @@ module.exports = async function (ctx) {
   s = await session(LINDA, seed(true)); await standIn(s); const before = await s.atRest();
   const keys = await run(s, () => PushDevice.makeKeys()), ec = require('crypto').createECDH('prime256v1'); ec.setPrivateKey(Buffer.from(keys.secret, 'base64url'));
   check(Push.okKey(keys.key) && /^[A-Za-z0-9_-]{43}$/.test(keys.secret) && ec.getPublicKey('base64url') === keys.key, 'an Administrator makes the church’s key: two halves that belong together');
-  const left = await run(s, () => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.documentElement.outerHTML);
-  check(!left.includes(keys.secret) && !(await s.atRest()).includes(keys.secret) && before.length > 0 && (await run(s, () => PushDevice.makeKeys())).key !== keys.key, '…the private half is kept nowhere, and every key is a new one');
+  const onPage = await run(s, () => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.documentElement.outerHTML);
+  check(!onPage.includes(keys.secret) && !(await s.atRest()).includes(keys.secret) && before.length > 0 && (await run(s, () => PushDevice.makeKeys())).key !== keys.key, '…the private half is kept nowhere, and every key is a new one');
   await run(s, () => Store.preview('member')); await s.page.waitForFunction(() => Store.preview() && Hub.user());
   check(await offers(s) === 'viewAs' && await tapOn(s) === 'viewAs' && await P(s, 'asked') === 0 && await run(s, () => PushDevice.makeKeys().then(() => 'made', () => 'no')) === 'no', 'viewing as someone else: nothing is offered, and no key is made'); await finish(s);
   s = await session(TIM, seed(true)); check(await run(s, () => PushDevice.makeKeys().then(() => 'made', () => 'no')) === 'no', 'only an Administrator makes a key'); await finish(s);
@@ -364,13 +364,13 @@ module.exports = async function (ctx) {
     self.__fire = e => { let p; e.waitUntil = x => { p = x; }; self.dispatchEvent(e); return p; };
   });
   const signal = (letter, windows) => w.evaluate(([l, win]) => { self.__windows = win; self.__seen.shown = []; self.__seen.badge = []; self.__seen.told = []; return self.__fire(new PushEvent('push', l === null ? {} : { data: l })).then(() => self.__seen); }, [letter, windows]);
-  const church = (await s.docsNow())['settings/church'].churchName, says = {};
+  const churchName = (await s.docsNow())['settings/church'].churchName, says = {};
   // The app writes the number whenever its Messages change: wait until it has nothing more to say, then a number of the test's own
   await s.atRest(); const has = await unread(s); await until(async () => (await keptHere(s)).n === has); await s.page.waitForTimeout(400);
   await setKept(s, { n: 2 });
   for (const l of ['m', 'r', 'c', 'x', 'zz', null]) says[l] = (await signal(l, [])).shown;
-  const line = l => says[l].length + '|' + says[l][0].title + '|' + says[l][0].body, PLAIN = '1|' + church + '|Something is waiting for you.';
-  check(line('m') === '1|' + church + '|A message is waiting for you.' && line('r') === '1|' + church + '|A reminder about serving is waiting for you.', 'a signal: the church’s name, and the sentence for a message or for serving');
+  const line = l => says[l].length + '|' + says[l][0].title + '|' + says[l][0].body, PLAIN = '1|' + churchName + '|Something is waiting for you.';
+  check(line('m') === '1|' + churchName + '|A message is waiting for you.' && line('r') === '1|' + churchName + '|A reminder about serving is waiting for you.', 'a signal: the church’s name, and the sentence for a message or for serving');
   check(['c', 'x', 'zz', 'null'].every(l => line(l) === PLAIN && says[l][0].tag === 'ct-x' && says[l][0].data === undefined), 'pastoral care, a kind it doesn’t know, or an empty signal: always the plain sentence, and nothing that tells them apart');
   check((await keptHere(s)).n === 8 && (await signal('m', [])).badge.join() === '9', 'the app closed: one more on the icon for each');
   let x = await signal('m', [{ at: '#/me', state: 'visible' }]); check(x.shown.length === 1 && !x.badge.length && !x.told.length && (await keptHere(s)).n === 9, 'the app in front: still shown, but not counted (the app keeps the number)');

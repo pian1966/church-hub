@@ -486,7 +486,7 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 - **One church's names** (0.160.15; Gemini review 2026-12-19, item 1): everything `js/store.js` keeps on the device for one church
   carries its project id – `here(base)`, which asks `Church.key` (`js/church.js`, the list is `Church.PER_CHURCH`) – so two churches
   signed in on one browser with the same email never share waiting changes, sync cursors or the rest, and sign-out and the wipes clear
-  only this church's names. The demo keeps the old names. Kept for the whole device on purpose: `church_hub_signin_email`,
+  only this church's names. The demo keeps the old names. Kept for the whole device on purpose:
   `church_hub_shared_computer`, `Store.pref` (display choices) and the once-a-day update check. Names from before (no church in them)
   belong to the church the device was on when this version first opened (`church_hub_keys_owner`, or `@built-in`), and are moved
   only on that church's page, before anything reads them (`Church.moveOldKeys`; waiting changes are joined by record: one entry for each record, and when the same record is in both
@@ -498,8 +498,18 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   opening; the count is `church_hub_old_seen`). They can hold changes that were never sent, so the count can only be too long: it runs only on the page of a saved
   church that is certainly not their own; one gap between two openings counts for 7 days at most (a wrong clock adds a week, not 56 days; a device opened
   monthly takes about nine months); a clock that goes back a day or more, a change in the old waiting list or a page that may be their own church's starts it again.
-  For `js/store.js` to call, not called yet (step 19.3): `Church.clearOld(storage)` removes every old name at once; `Church.others(storage, projectId)` lists the names
-  kept for every other church and `Church.wipeOthers` removes them (the shared-computer tick). Saved connections (`church_hub_church:`) are in neither.
+  `js/store.js` calls (step 19.3) `Church.clearOld(storage, keepWaiting)` at a sign-out: every old name goes, except, on someone's own phone, changes that
+  were never sent (they stay for their church, or the 56 days). `Church.save` returns false, and puts back what was there, when the device had no room for the church.
+- **The sign-in email link carries the church** (step 19.3): when the page's church was chosen by its link or is remembered on the device, the link in the email ends in
+  `?c=<projectId>` and the address keeps it (`OWN_LINK`); the built-in church's link and address are plain. The email being checked is kept with its church
+  (`church_hub_signin_email:<projectId>`), so another church's page never uses it; one kept under the old name is moved like the other old names, and still read by the
+  built-in church's page. A link that names a church the page doesn't talk to is not tried.
+- **The shared or public computer tick is for every church on the device** (step 19.3; `othersOut` in `js/store.js`, "signing the other churches out" in `js/church.js`).
+  No fingerprint or face lock applies on a shared computer, so a church still signed in would stand open. The tick removes the other churches' names (`Church.wipeOthers`,
+  changes that wait included), old names, and what Firebase keeps for them in the browser – sign-in and offline copy (`Church.dropCopies`: the library has no call for this, so it uses
+  the library's own names, tried with 13.1.0; **try it again when `VERSION` in `js/store.js` changes**). It also writes `church_hub_leave`, the churches with nothing left to sign out of: the page of
+  any other church signs out and wipes before it shows anything (`leaveAsked` in `boot`), at once if it is open in another tab. A device that only ever used the built-in church never
+  gets that note. Saved connections (`church_hub_church:`, not personal) stay.
 - **Hidden offline** (`js/app.js`): `ONLINE_ONLY` (Usage, Import, Subscription) leaves the menu, Home and All apps while offline (`opens()`), and the router sends a typed address home; "View as" (`viewAsOffered`), About → Updates, Archive previews and the Library's View / Info button are not drawn offline; the microphone and the AI already were.
 - **Changes that wait** (0.127.0, `docs/OFFLINE-SAVING-PLAN.md`): `blocked(c, obj)` lets a change through offline when
   `Offline.mayWait(c, obj, me)` (stage 1: away dates, roster replies, messages, leave requests, event sign-ups, one's own details).

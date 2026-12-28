@@ -34,7 +34,7 @@ ok(Church.key('church_hub_waiting:', '') === 'church_hub_waiting:' && Church.key
 // One church's prefix is never the start of another's (a wipe of A can't reach B, even when one id begins with the other)
 const ab = Church.key('church_hub_waiting:', 'abc-def'), ab2 = Church.key('church_hub_waiting:', 'abc-def-2');
 ok((ab2 + EMAIL).indexOf(ab) !== 0, 'a wipe of "abc-def" doesn’t reach "abc-def-2"');
-['church_hub_signin_email', 'church_hub_shared_computer', 'church_hub_pref_theme', 'church_hub_pref_mode', 'church_hub_pref_updateCheck', 'church_hub_demo_v1', 'church_hub_biolock']
+['church_hub_shared_computer', 'church_hub_pref_theme', 'church_hub_pref_mode', 'church_hub_pref_updateCheck', 'church_hub_demo_v1', 'church_hub_biolock']
   .forEach(k => ok(Church.PER_CHURCH.indexOf(k) < 0, k + (k === 'church_hub_biolock' ? ' is named per church by js/biolock.js itself, not moved here (tests/biolock.test.js)' : ' stays one name for the whole device')));
 
 console.log('Whose the old names are (decided once)');
@@ -65,12 +65,13 @@ s = mem(legacy());
 const before = s.dump();
 let n = Church.moveOldKeys(s, A, BUILT_IN_PAGE);
 let d = s.dump();
-ok(n === 8, 'every old name moved (' + n + ' of 8)');
+ok(n === 9, 'every old name moved (' + n + ' of 9)');
 ok(d['church_hub_waiting:' + A + ':' + EMAIL] === before['church_hub_waiting:' + EMAIL] && !('church_hub_waiting:' + EMAIL in d), 'waiting changes: moved whole, the old name removed');
 ok(JSON.parse(d['church_hub_waiting:' + A + ':' + EMAIL]).length === 2, 'both waiting changes survived');
 ok(d['church_hub_who:' + A + ':' + EMAIL] === 'p14' && d['church_hub_sync:' + A + ':' + EMAIL + ':p14:member:'] === '{"people":{"at":5}}', 'who is using a shared sign-in, and the sync cursors: moved');
 ok(d['church_hub_offline_owner:' + A] === EMAIL && d['church_hub_stamps:' + A] === '1' && d['church_hub_pref_historyTidy:' + A] === '2026-12-18', 'names with no colon: moved');
-ok(['church_hub_late:demo:p14', 'church_hub_notes:demo:p14', 'church_hub_demo_v1', 'church_hub_signin_email', 'church_hub_shared_computer', 'church_hub_pref_theme', 'church_hub_pref_updateCheck', 'church_hub_church:stmarks-7k2p', 'church_hub_current']
+ok(d['church_hub_signin_email:' + A] === EMAIL && !('church_hub_signin_email' in d), 'the email a sign-in link was sent to: moved to its church (step 19.3), so nobody types it again');
+ok(['church_hub_late:demo:p14', 'church_hub_notes:demo:p14', 'church_hub_demo_v1', 'church_hub_shared_computer', 'church_hub_pref_theme', 'church_hub_pref_updateCheck', 'church_hub_church:stmarks-7k2p', 'church_hub_current']
   .every(k => d[k] === before[k]), 'the demo’s names and the whole-device names: untouched');
 ok(Object.keys(d).length === Object.keys(before).length, 'nothing doubled: as many names as before');
 
@@ -83,7 +84,7 @@ console.log('Never to the wrong church');
 s = mem(Object.assign(legacy(), { church_hub_keys_owner: A }));
 ok(Church.moveOldKeys(s, B, PAGE_B) === 0 && s.getItem('church_hub_waiting:' + EMAIL) === waiting('blockouts/b1', 'people/p14'), 'opened on church B: church A’s old waiting changes stay where they are');
 ok(!Object.keys(s.dump()).some(k => k.indexOf(B + ':') > 0 && k.indexOf('church_hub_church:') !== 0), '…and nothing was written under church B’s names');
-ok(Church.moveOldKeys(s, A, PAGE_A) === 8 && JSON.parse(s.getItem('church_hub_waiting:' + A + ':' + EMAIL)).length === 2, 'church A opened later: they move to A, all of them');
+ok(Church.moveOldKeys(s, A, PAGE_A) === 9 && JSON.parse(s.getItem('church_hub_waiting:' + A + ':' + EMAIL)).length === 2, 'church A opened later: they move to A, all of them');
 s = mem(legacy());
 ok(Church.moveOldKeys(s, '', BUILT_IN_PAGE) === 0 && Church.moveOldKeys(s, A, BUILT_IN_PAGE, '') === 0, 'no church, or no owner decided: nothing moves');
 
@@ -99,6 +100,9 @@ ok(s.getItem('church_hub_waiting:' + EMAIL) === null, 'the old list is gone');
 s = mem({ church_hub_keys_owner: '@built-in', ['church_hub_who:' + EMAIL]: 'p1', ['church_hub_who:' + A + ':' + EMAIL]: 'p2' });
 Church.moveOldKeys(s, A, BUILT_IN_PAGE);
 ok(s.getItem('church_hub_who:' + A + ':' + EMAIL) === 'p2' && s.getItem('church_hub_who:' + EMAIL) === null, 'anything else already there: the newer value stays');
+s = mem({ church_hub_keys_owner: '@built-in', church_hub_signin_email: 'later@example.com', ['church_hub_signin_email:' + A]: 'first@example.com' });
+Church.moveOldKeys(s, A, BUILT_IN_PAGE);
+ok(s.getItem('church_hub_signin_email:' + A) === 'later@example.com' && s.getItem('church_hub_signin_email') === null, 'the email of a link asked for in a page of the older version, still open: that one is the later, so it is the one kept');
 s = mem({ church_hub_keys_owner: '@built-in', ['church_hub_waiting:' + EMAIL]: waiting('blockouts/b1') }, ['church_hub_waiting:' + A + ':' + EMAIL]);
 ok(Church.moveOldKeys(s, A, BUILT_IN_PAGE) === 0 && s.getItem('church_hub_waiting:' + EMAIL) === waiting('blockouts/b1'), 'a full device: the old list is kept until it can be moved');
 s = mem({ church_hub_keys_owner: '@built-in', ['church_hub_waiting:' + EMAIL]: 'not json', ['church_hub_waiting:' + A + ':' + EMAIL]: waiting('a/1') });
@@ -135,7 +139,7 @@ ok(/Church\.moveOldKeys\(localStorage, HERE/.test(src) && src.indexOf('Church.mo
 ok(/var HERE = LIVE &&/.test(src), 'only in live mode (the demo keeps today’s names)');
 // A name added to js/store.js later must be put on one list or the other (the Architect's read, check 4): per church
 // (Church.PER_CHURCH, through here()) or, on purpose, one name for the whole device.
-const WHOLE_DEVICE = ['church_hub_demo_v1', 'church_hub_signin_email', 'church_hub_shared_computer', 'church_hub_pref_'];
+const WHOLE_DEVICE = ['church_hub_demo_v1', 'church_hub_shared_computer', 'church_hub_pref_'];
 const named = Array.from(new Set((src.match(/'church_hub_[A-Za-z0-9_:]*'/g) || []).map(x => x.slice(1, -1))));
 const stray = named.filter(k => Church.PER_CHURCH.indexOf(k) < 0 && WHOLE_DEVICE.indexOf(k) < 0);
 ok(named.length >= Church.PER_CHURCH.length && !stray.length, 'every church_hub_ name in js/store.js is per church or, on purpose, for the whole device' + (stray.length ? ' – not on either list: ' + stray.join(', ') : ''));

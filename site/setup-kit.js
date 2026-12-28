@@ -694,6 +694,7 @@ var SetupKit = (function () {
   };
   /** Not in Church & Trellis yet – shown so the church knows what is coming. Move an item to GROW when it is built. */
   var COMING = [
+    { title: 'Register your church', what: 'Tell Church & Trellis that your church uses it, and how many official members it has – from your Subscription page. Only numbers for the church as a whole, never anything about a person.' },
     { title: 'Set up in about a minute', what: 'One address for every church, and a setup that makes the database for you – no Firebase or GitHub screens.' },
     { title: 'The Android app for every church', what: 'Today the Android app is for one church; soon any church can use it.' },
     { title: 'A care board', what: 'Who needs a visit – including who is seriously ill in hospital or at home – sent to the right Care Group leaders, the church secretary and the pastors, so no one falls through the cracks.' },

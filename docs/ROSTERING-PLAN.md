@@ -345,7 +345,7 @@ pointer on `remindTo`, the chain moves of step 1, and two messages with no words
 `chain_<turn>_<n>`, n = how many have been asked) and `needed` to the team's leaders and the roster team (id `needed_<turn>`); it may `get` such an id before it
 exists. Never `people`, `directory`, `contacts`, `details`, `blockouts` (they hold reasons), `declineNotes`, `awayAsks`, `skills`, `teamPools` or anyone's messages.
 
-**The robot** (catch-up plan step 6, built 0.145.8: `robot/roster-reminders.js`, `.github/workflows/roster-reminders.yml`, hourly at 17 minutes past, one run at
+**The robot** (catch-up plan step 6, built 0.145.8: `robot/roster-reminders.js`, `.github/workflows/roster-reminders.yml`, hourly (started by the timer of `docs/PUSH-SETUP.md`; GitHub's own, at 17 minutes past, is the safety net), one run at
 a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/roster-reminders.test.js` with stand-in servers and `FAKE_MAIL`/`FAKE_SMS`). Each run:
 1. reads `settings/church`, `rosterConfig/main`, its own `robotStatus/reminders` and the chains still asking (`serveSwaps` where `mode == next` and
    `status == asked`); a service or a department only when a chain needs it, `smsUse/<server's month>` only when an SMS may go;
@@ -378,10 +378,12 @@ a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/ros
 The words of the emails and SMS are in `js/i18n/rosters.js` (English, Afrikaans, isiZulu, isiXhosa; Sesotho to add, `reminders-words.md`). Each says the church's
 name, the role, the day and time, and asks the person to open Church & Trellis to answer or change – never a reason, never anyone else.
 
-**Phone notifications (step push-data-opus, 25 Dec 2026: the order is worked out, the robot doesn't send them yet).** Someone with a device and the serving switch on gets a nudge at the
+**Phone notifications (steps push-data-opus and push-robot, 25 Dec 2026; `robot/push-send.js`; off until the church has a key).** Someone with a device and the serving switch on gets a nudge at the
 reminder's own time, and the email (or SMS) `settings.push.wait` hours later (3), only if they still haven't answered; someone who has said yes gets the nudge only; the day before is a nudge only.
 Quiet hours, days away and "never back to an earlier one" as above. With no device nothing changes. A nudge is claimed in the turn's `mail` list as `pnudge`, `pfirst`, `plast`, `pday` or `pask`, so
-its claim and the email's both stand (`Remind.robotWork` and `askWork` with `data.push`). Handover: `docs/architecture/handover/push-robot-opus.md`.
+its claim and the email's both stand (`Remind.robotWork` and `askWork` with `data.push`). The robot nudges before it emails; a device that no longer
+accepts is taken off and the email goes in the same run. The full readings stay the same few; two small looks are added (tomorrow's services at the day-before time; the services whose wait is over,
+`robotStatus/reminders.waits`, only unanswered turns). Handover: `docs/architecture/handover/push-robot-opus.md`.
 
 **Built 0.148.0 (step 7): the screens** – Me → Serving (the choice), a person's page and a team leader's list (the SMS agreement), Settings → Reminders (the `rosterConfig/main` fields above, "days before", never weekdays; SMS for Administrators), the Messages words, and the Church health lines. Two things they could not do without a rules or store change are in `docs/architecture/handover/reminders-leader-opus.md` (a leader sending Remind them; a leader's list knowing who already agreed).
 **Not built yet.** A message to team leaders on the prompt date (the Home card does it; it would need a rule like `robotNote`). Push notifications and the number on the app icon are a

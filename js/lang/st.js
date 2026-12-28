@@ -2441,6 +2441,12 @@ I18n.add('st', {
     "Remind {n} person?": "Hopotsa motho a {n}?",
     "Remind {n} people?": "Hopotsa batho ba {n}?",
     "Messages are switched off (Settings → Apps)": "Melaetsa e tjhwailwe (Disetting → Dikarolo)",
+    "{name} is a Pastor": "{name} ke Moruti",   // needs a fluent speaker
+    "If you add them, they are told when someone can’t serve, and can read the reason that person gives. It may be about health or family.": "Haeba o ba eketsa, ba tla bolellwa ha motho a sa kgone ho sebeletsa, mme ba ka bala lebaka leo motho eo a le fanang. E ka nna ya ba la bophelo bo botle kapa la lelapa.",   // needs a fluent speaker
+    "Pastors don’t see these reasons otherwise.": "Ntle le moo Baruti ha ba bone mabaka ana.",   // needs a fluent speaker
+    "Add {name}": "Eketsa {name}",   // needs a fluent speaker
+    "Pastor – can read the reasons people give": "Moruti – a ka bala mabaka ao batho ba a fanang",   // needs a fluent speaker
+    "Only an Administrator can add a Pastor here.": "Ke Motsamaisi feela ya ka eketsang Moruti mona.",   // needs a fluent speaker
     "Who hears about roster replies": "Ke mang ya utlwang ka dikarabo tsa lenane la tshebeletso",
     "When someone is put on the roster, they get a message in Messages. When they say they can’t make it, these people get a message. Administrators and Roster coordinators always do; add others, such as the church secretary.": "Ha motho a kenngwa lenaneng la tshebeletso, o fumana molaetsa ho Melaetsa. Ha a re a ke ke a kgona ho tla, batho bana ba fumana molaetsa. Batsamaisi le bahokahanyi ba lenane ba o fumana kamehla; eketsa ba bang, jwalo ka mongodi wa kereke.",
     "{name} added": "{name} o eketseditswe",
@@ -6130,6 +6136,9 @@ I18n.add('st', {
     "{name} has switched off phone notifications about serving.": "{name} o tjhitse ditsebiso tsa founo mabapi le ho sebeletsa.",   // needs a fluent speaker
     "Email still reaches them.": "Imeile e ntse e ba fihlela.",   // needs a fluent speaker
     "Email doesn’t reach them.": "Imeile ha e ba fihlele.",   // needs a fluent speaker
+    "A message is waiting for you.": "Ho na le molaetsa o o emetseng.",   // needs a fluent speaker
+    "A reminder about serving is waiting for you.": "Ho na le kgopotso mabapi le ho sebeletsa e o emetseng.",   // needs a fluent speaker
+    "Something is waiting for you.": "Ho na le ntho e o emetseng.",   // needs a fluent speaker
     "You may want to phone them before they serve.": "O ka nna wa batla ho ba letsetsa pele ba sebeletsa.",
     "Tomorrow, {day}, you are serving at {time} as {role}.": "Hosane, {day}, o sebeletsa ka {time}: {role}.",
     "Tomorrow, {day}, you are serving:": "Hosane, {day}, o sebeletsa:",

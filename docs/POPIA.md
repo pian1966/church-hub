@@ -1072,6 +1072,8 @@ Email from the church to a group of its people. (The records, rules and pages ar
   **never kept on the turn** (every Church Partner can read who serves where) and **not in the message** ("… can't make it") either, because Pastors and
   Administrators can open every message. Read by the people that message went to – the roster team (Administrators, Roster coordinators, the church
   secretary) and the leaders of that team – the person themselves, and Administrators. Pastors see only counts, unless they are one of those people.
+  A Pastor added by name under Settings → Church Services → Who hears about roster replies is one of them: only an Administrator can add a Pastor, and is warned
+  first (28 Dec 2026; so far held by the screen, not yet by the database, for a Pastor who may change the church's settings).
   Deleted with the message, when the person is deleted, and after 90 days (an Administrator's app clears them). The message itself is kept like any other.
 - **When they said no** (`assignments.declinedAt`): the time only, so late ones can be counted. Shown as counts, never as a list about a person.
 - **"I've practised it"** (`assignments.practised`, Service plan, 24 Dec 2026): the Bible passage a reader says they have practised and the end of their own record number (so
@@ -1241,30 +1243,40 @@ Email from the church to a group of its people. (The records, rules and pages ar
 - **Logged.** A change to the church's reminder or SMS settings, and every change to someone's choices (email on or off, SMS agreed or withdrawn, and how), in
   the audit log – never an address or number.
 
-## Phone notifications (push) (step push-data-opus, 25 Dec 2026: the data and the rules; nothing is offered or sent until the later steps; `js/push.js`, `firestore.rules` pushTo and pushQueue)
+## Phone notifications (push) (steps push-data-opus and push-robot, 25 Dec 2026: the data, the rules and the robot; nothing is offered to anyone until the screens come, and nothing is sent until a church switches it on and gives the robot its key; `js/push.js`, `firestore.rules` pushTo and pushQueue, `robot/push-send.js`, `robot/push-queue.js`)
 - **Purpose.** To tell a person, on a phone or computer they chose, that a message or reminder is waiting, so they need not open the app to find out. Nothing else.
 - **Lawful basis.** The person's **consent**, given on each device: they switch it on and the device itself asks. Withdrawn at any time on their Me page, in the
   device's settings, or by signing out.
 - **What is kept.** For each person (`pushTo/{person}`): up to five devices, each as the notification address the browser gave, two keys for sealing, the kind of
   device and the month it was last confirmed; three switches (serving, messages, pastoral care), all on until switched off; and when their open app last had a
   message arrive (a time, at most every five minutes, only for someone with a device), so no notification is sent for what they have in front of them. For a message just sent
-  (`pushQueue`): who it went to, as record numbers, and from when it may be seen, until the robot has sent the notifications. No words anywhere: a device's entry may hold only
+  (`pushQueue`): who it went to, as record numbers (none for a message to the church office, which names nobody), and from when it may be seen, until the robot has sent the notifications. No words anywhere: a device's entry may hold only
   address letters, and a queue note only what its message itself says of who and when. On a sign-in two people share, the device is kept for each of them. The device itself remembers its own address, so that it can be taken off at sign-out.
+  While notifications are on, the device also keeps what it needs to show one while the app is closed (`js/push-device.js`, read by `sw.js`): the church's name, the three sentences in the
+  person's language, the number of unread messages for the app's icon, the public half of the church's key and the month last confirmed. No name of a person, no message and no address. It goes when they are switched off there, at sign-out and with a wipe.
 - **Who sees it.** Only the person (and whoever shares their sign-in) and the reminder robot. **Not** Administrators, Pastors or leaders. An Administrator, or a Pastor with
-  the tick for people, may delete it without reading it. So nobody can see that someone switched the pastoral care notifications off, from which it could be guessed who receives
+  the tick for people, may delete it without reading it; any other Pastor only when that person's own record says that they have left or died. So nobody can see that someone switched the pastoral care notifications off, from which it could be guessed who receives
   pastoral care. For the same reason an export made by the church office doesn't have it: the person sees their own on their Me page.
+- **Who reads a message to the church office (`settings.officeReaders`).** Such a message names nobody, so the robot has to know whom to tell: the record numbers of exactly the
+  Administrators and Pastors who can sign in, who alone (with its sender) can read it. No names, no contact details, and Roster coordinators are not in it. **Who can see it:** everyone signed in can read
+  the church's settings, so somebody who looked into the app's data could work out who the Administrators and Pastors are. That is not private within the church (as for Petty cash's second approvers), and
+  the owner agreed to it on 25 Dec 2026; no screen shows the list. Administrators' apps keep it in step when somebody becomes or stops being one, leaves or dies (when a Pastor records that, at the next opening by an
+  Administrator; the person's devices are gone by then). It is kept **only while notifications are on** and is taken away when they are switched off.
 - **What a notification says.** One of three fixed sentences already on the device, with the church's name: a message is waiting, a reminder about serving is waiting, or
   something is waiting (always this one for pastoral care). Never a name, initials, date, position, care level, place or reason.
 - **Who delivers it.** The device's own notification service: Google (Android, Chrome), Apple (iPhone, Safari), Mozilla (Firefox) or Microsoft (Windows), on servers outside South
-  Africa (s72). They receive a sealed signal of a few bytes for that device. They receive no name, address, number or words, and cannot read the signal. The robot runs on
-  GitHub's computers.
+  Africa (s72). They receive a sealed signal of a few bytes for that device. They receive no name, address, number or words, and cannot read the signal: every signal has the same
+  length and the same headers, whatever it is about. What they can see is that a device was sent something, when, and the public half of the church's key. The robot runs on
+  GitHub's computers, opens the devices only of the people a reminder is due for or a message has just gone to (for a message to the church
+  office: the Administrators and Pastors, who alone can read it), and its public log holds counts only.
 - **When the church office is told.** If someone with a scheduled position still to come switches the serving notifications off, or their last device goes (they take it off, or
   sign out on it), the office gets one note in Messages, as for email and SMS: that they stopped, and whether email still reaches them. Never a reason, and never anything
   about the other two switches. A phone that is lost or no longer accepts notifications is taken off without a note.
 - **How long.** A device: until the person switches it off or signs out on it, the computer is marked as shared or public, the device stops accepting (the robot then
   removes it), or after 12 months without the device confirming. The switches stay with the record. All of it is deleted when they ask for their information to be deleted, when
-  they are deleted for good from the Bin, and when they are marked as having left or their death is recorded by an Administrator or a Pastor with the tick for people. (Marked by a Pastor without that tick, the rules
-  refuse the deletion: the devices then stop when that person's access ends and their app closes, or after 12 months.) A queue note: until the robot has read it.
+  they are deleted for good from the Bin, and at once when an Administrator or any Pastor marks them as having left or records their death (step push-leavers; the owner's answer, 25 Dec 2026): their app
+  deletes the record unread, and says nothing about it to anyone, so the Pastor doesn't learn whether there was a device. The phone of someone who shares their sign-in doesn't bring it back. A queue note: until the robot has sent
+  the notifications, or a day at most once the robot runs (then it is deleted without sending).
 - **Never** on a shared or public computer, in the demo, or while an Administrator views the app as someone else.
 - **Logged.** Switching on or off, and that someone changed which notifications they get – **not which one** (see "Who sees it") – in the audit log. Never a device address.
 - **For the privacy notice, once the church switches it on:** "If you switch on notifications on a phone or computer, Church & Trellis keeps that device's notification address so

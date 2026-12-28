@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-26",
+  "who": [
+    "everyone"
+  ],
+  "btn": [],
+  "text": {
+    "en": "Button names in <b>What’s new</b> no longer have stray code around them.",
+    "af": "Daar is nie meer verdwaalde kode om die name van knoppies in <b>Wat is nuut</b> nie.",
+    "zu": "Amagama ezinkinobho ku-<b>Okusha</b> awasenayo ikhodi engadingeki eduze kwawo.",
+    "xh": "Amagama amaqhosha <b>Okutsha</b> akasenayo ikhowudi engafunekiyo ecaleni kwawo.",
+    "st": "Mabitso a dikonopo ho <b>Tse ntjha</b> ha a sa na khoutu e sa hlokahaleng pela ona."
+  }
+}

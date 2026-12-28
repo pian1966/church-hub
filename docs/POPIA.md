@@ -249,7 +249,7 @@ only – Church & Trellis keeps no check results.
   over (it becomes theirs, accepted) – nothing else about it.
 - **"Are you away?"** (`awayAsks`): the dates being planned, who was asked (ids) and who answered "free" or added days away. Each
   person may only add their own answer; the roster team sees the lists. Days away themselves are kept as before (`blockouts`:
-  dates and a reason only the roster team sees).
+  dates and a reason only the roster team sees; also days that repeat, such as every 3rd Sunday, or one service only – the same information, for the same people).
 - **Who's serving with you** (`crews`): for each upcoming service, the short names (first name and initial) and positions of the
   people serving there – nothing else. Read only by those serving at that service (and the roster team), like the printed roster
   on the noticeboard; the church can switch it off (Settings → Church Services). Kept up to date by the roster team's app.
@@ -1077,7 +1077,7 @@ Email from the church to a group of its people. (The records, rules and pages ar
 - **Who put someone on a turn** (`assignments.updatedBy`, a record number): the team leader or roster-team member who last set who serves on it. Purpose: a change
   can be traced to the person who made it. Read by whoever may read the turn; a person's own answer doesn't change it.
 - **A leader's list** (`teamPools/{team}`, only for a team its leaders roster): the team's people (first name and initial), their roles and how often, the
-  days they are away from today on (dates only, no reason), and who serves together within the team (no notes; never a Keep apart
+  days they are away from today on (dates only – also which service, or how they repeat – no reason), and who serves together within the team (no notes; never a Keep apart
   group: "Serving together, Keep apart and private requests"). **Staff leave:** the days away include approved leave of staff on that team, so nobody is rostered while on
   leave (decided by the Rector, 7 Dec 2026). The leader sees only "Away", mixed with the days people block out themselves – never the kind of leave, the reason,
   balances or the leave record, and never staff on other teams.

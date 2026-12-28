@@ -434,7 +434,9 @@ module.exports = async function (ctx) {
   Object.assign(lead2['teams/worship'], { rosteredBy: 'leaders', leaderIds: ['p14'] });
   lead2['rosterConfig/leaders'] = { by: { worship: 'p14' }, lastTeam: 'worship' };
   lead2['rosterConfig/main'] = Object.assign({}, lead2['rosterConfig/main'], { draftsOn: true });
-  ['2026-12', '2027-01', '2027-02'].forEach(m => { lead2['rosterPeriods/' + m] = { state: 'draft', teams: {} }; });
+  // The months that still have a service to come are drafts. (In the last days of a month this one has none left, so the page opens on the next.)
+  const now2 = new Date(), iso2 = now2.getFullYear() + '-' + String(now2.getMonth() + 1).padStart(2, '0') + '-' + String(now2.getDate()).padStart(2, '0');
+  Object.keys(lead2).filter(k => k.startsWith('services/') && lead2[k].date >= iso2).forEach(k => { lead2['rosterPeriods/' + lead2[k].date.slice(0, 7)] = { state: 'draft', teams: {} }; });
   lead2['teamPools/worship'] = { ids: ['p02', 'p03', 'p06', 'p15', 'p17', 'p21', 'p22', 'p24'], people: [], skills: [], away: [], groups: [] };
   s = await session('tim.jacobs@example.com', lead2);
   await s.go('rosters/team'); await s.page.waitForTimeout(800);

@@ -1296,11 +1296,10 @@ await t('a Pastor with every tick can do what an Administrator does', async () =
   await can(andile.doc('teams/t9').set({ name: 'Sound' })); await can(read(andile, 'serveOffers/o15'));
   await can(read(andile, 'detailChanges/d15')); await can(read(andile, 'elvantoSync/L1')); await can(read(andile, 'wordIdeas/w16'));
 });
-await t('only an Administrator deletes a person for good, or marks their record as deleted; Undo of someone just added and Import’s removal stay', async () => {
+await t('only an Administrator deletes a person for good, or marks their record as deleted, Import’s removal too; Undo of someone just added stays', async () => {
   const ago = h => firebase.firestore.Timestamp.fromMillis(Date.now() - h * 3600000), P = { firstName: 'Made', lastName: 'Up', familyRole: 'adult', category: 'Attender', active: true };
   const put = (id, h, more) => env.withSecurityRulesDisabled(async c => { const f = c.firestore(); await f.doc('people/' + id).set(Object.assign({ _at: ago(h) }, P, more)); await f.doc('details/' + id).set({ familyRole: 'adult', gender: 'F', _at: ago(h) }); });
-  const as = (email, can) => env.withSecurityRulesDisabled(c => c.firestore().doc('roles/' + email).set({ role: 'pastor', personId: 'p03', can }));
-  const EVERY = ['settings', 'access', 'people', 'idnumbers', 'leave', 'rosters', 'privacy', 'import', 'words'], GONE = { firstName: 'Deleted', lastName: 'person', category: 'Deleted', active: false, familyRole: 'adult', deletedAt: '2026-12-28' };
+  const GONE = { firstName: 'Deleted', lastName: 'person', category: 'Deleted', active: false, familyRole: 'adult', deletedAt: '2026-12-28' };
   // Every tick, someone who is not from Elvanto and was not added just now
   await put('pg1', 2); await cannot(andile.doc('people/pg1').delete());
   await cannot(andile.doc('people/pg1').set(GONE)); await cannot(andile.doc('people/pg1').update({ deletedAt: '2026-12-28' })); await cannot(db.pastor.doc('people/pg1').set(GONE));
@@ -1309,10 +1308,8 @@ await t('only an Administrator deletes a person for good, or marks their record 
   await cannot(db.rosters.doc('people/pg1').delete()); await cannot(db.kids.doc('people/pg1').delete()); await cannot(db.member.doc('people/pg1').delete());
   // Somebody just added: Undo, for the tick that could before
   await can(andile.doc('people/pg2').set(P)); await cannot(db.pastor.doc('people/pg2').delete()); await can(andile.doc('people/pg2').delete());
-  // Brought in from Elvanto: with both ticks, as before; one of them alone is not enough, as before
-  await put('pg3', 48, { source: 'elvanto' });
-  await as('andile@example.com', ['people']); await cannot(andile.doc('people/pg3').delete()); await as('andile@example.com', ['import']); await cannot(andile.doc('people/pg3').delete());
-  await as('andile@example.com', EVERY); await can(andile.doc('people/pg3').delete());
+  // Brought in from Elvanto (Import): the same for them
+  await put('pg3', 48, { source: 'elvanto' }); await cannot(andile.doc('people/pg3').delete()); await can(db.admin.doc('people/pg3').delete());
   // A record from before _at, and an Administrator
   await env.withSecurityRulesDisabled(c => RAW.set.call(c.firestore().doc('people/pg4'), P)); await cannot(andile.doc('people/pg4').delete());
   await can(db.admin.doc('people/pg4').delete()); await put('pg1', 2); await can(db.admin.doc('people/pg1').set(GONE)); await can(andile.doc('people/pg1').update({ updatedAt: 'x' })); await can(db.admin.doc('people/pg1').delete());

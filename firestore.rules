@@ -326,9 +326,9 @@ service cloud.firestore {
     // first signed in (appFirstSeen: People > Invitations shows who has started using Church & Trellis). Rosters
     // (roster-conflicts-design.md): serveMany, their own yes or no to more than one service a day; serveDouble, happy to
     // cover two positions that conflict - listed by an Administrator, and the person may only take it off.
-    // Taking someone's record away for good, or marking it as deleted (deletedAt), is for Administrators (the owner, 25 Dec 2026). Two
-    // more ways stay as they were: a Pastor with the "people" tick takes back someone they have just added (Undo: a record saved within
-    // the hour), and with the "import" tick too, removes people brought in from Elvanto (Import).
+    // Taking someone's record away for good, or marking it as deleted (deletedAt), is for Administrators (the owner, 25 and
+    // 28 Dec 2026: Import too). One other way stays as it was: a Pastor with the "people" tick takes back someone they have just added
+    // (Undo: a record saved within the hour).
     match /people/{id} {
       allow read: if staff() || mine(id);
       allow create: if manager() && okAt();
@@ -338,14 +338,14 @@ service cloud.firestore {
             && request.resource.data.get('serveDouble', false) in [false, resource.data.get('serveDouble', false)])
         || (isRole(['kids']) && resource.data.familyRole == 'child' && onlyChanges(['photo', 'updatedAt']))) && okAt();
       allow update: if stampOnly();
-      allow delete: if admin() || (may('people') && (resource.data._at.toMillis() > nowMs() - 3600000
-        || (may('import') && resource.data.source == 'elvanto')));
+      allow delete: if admin() || (may('people') && resource.data._at.toMillis() > nowMs() - 3600000);
     }
     // Birthday, key dates, staff details. Children's ministry sees children's details only.
     match /details/{id} {
       allow read: if manager() || mine(id)
         || (isRole(['kids']) && resource.data.familyRole == 'child');
-      allow create, update: if manager() && okAt();
+      // An app from before 25 Dec 2026 deleting somebody on a Pastor's phone: many boxes gone at once and next to nothing left
+      allow create, update: if manager() && okAt() && (nd().size() > 3 || admin() || resource == null || changed().size() < 5);
       allow delete: if manager();
     }
     // Children's medical notes and allergies (special personal information): Children's ministry only.
@@ -416,13 +416,12 @@ service cloud.firestore {
     // ministry for children; anyone for themselves (adults).
     match /photos/{id} {
       function isChild(id) { return get(personRef(id)).data.get('familyRole', '') == 'child'; }
-      function keeps() { return manager() || (isChild(id) ? isRole(['kids']) : mine(id)); }
       allow read: if isChild(id) ? isRole(['admin', 'pastor', 'kids'])
         : (staff() || mine(id) || (attendeeMay('directory') && exists(pettyRef('directory', id))));
       allow create, update: if onlyKeys(['data', 'updatedAt'])
-        && okLen(nd().data, 199999)
-        && keeps();
-      allow delete: if keeps();
+        && nd().data is string && nd().data.size() < 200000
+        && (manager() || (isChild(id) ? isRole(['kids']) : mine(id)));
+      allow delete: if manager() || (isChild(id) ? isRole(['kids']) : mine(id));
     }
     // Church office notes (e.g. brought across from Elvanto): Administrators and Pastors. Pastoral notes stay Pastors only.
     match /officeNotes/{personId} {

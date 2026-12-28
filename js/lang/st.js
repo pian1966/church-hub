@@ -5161,6 +5161,7 @@ I18n.add('st', {
     "{n} person was brought in from Elvanto.": "Motho a {n} o tlisitswe ho tswa Elvanto.",
     "{n} people were brought in from Elvanto.": "Batho ba {n} ba tlisitswe ho tswa Elvanto.",
     "If an import went wrong, remove them and import again. People who have been given app access, are staff, or are you, are kept.": "Haeba ho kenya ho sa tsamaya hantle, ba tlose ebe o kenya hape. Batho ba fumanweng phihlello ya app, basebetsi, kapa wena, ba a sala.",
+    "If an import went wrong, ask an Administrator. Only an Administrator can remove the people it brought in.": "Haeba ho kenya ho sa tsamaya hantle, botsa Motsamaisi. Ke Motsamaisi feela ya ka tlosang batho ba kentsweng ke hona.",  // needs a fluent speaker
     "Update (matched by {how})": "Ntjhafatsa (ho tshwantshitswe ka {how})",
     "New": "E ntjha",
     "…and {n} more.": "…le ba bang ba {n}.",

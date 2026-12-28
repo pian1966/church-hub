@@ -488,6 +488,24 @@ module.exports = async function (ctx) {
       if (refuse) x.errs.length = 0; await finish(x);
     }
 
+    // Opening the form after the reminder is carrying on (the owner, 28 Dec 2026): one save, nothing typed, and the days start again
+    { const marked = { changed: Date.now() - 61 * DAY, until: Date.now() + 29 * DAY, sent: true }, puts = y => y.page.evaluate(() => { window.__puts = 0; const f = Store.put; Store.put = function (c) { if (c === 'partnerApps') window.__puts++; return f.apply(this, arguments); }; });
+      x = await session(JASON, draft(61, { remind: marked })); await puts(x); await x.go('me'); await x.settle(); check(!!(await x.docsNow())[PATH].remind, 'reminded: signing in and the Me page alone change nothing');
+      await x.go('people/apply'); await x.page.waitForSelector('#app-form'); await x.settle(); d = await x.docsNow();
+      check(!d[PATH].remind && d[PATH].status === 'draft' && d[PATH].story === 'As a teenager' && d[PATH].children === 'Anna' && d[PATH].createdAt === saved(66).slice(0, d[PATH].createdAt.length) && Date.now() - Date.parse(d[PATH].updatedAt.replace(' ', 'T') + 'Z') < 5 * 60000, 'the form is opened and nothing is typed: the reminder’s mark goes, the answers and the date it was started stay');
+      check(await x.page.evaluate(() => T18('Kept until {date}, unless you change it.', { date: Hub.fmt(LeaveCore.iso(new Date(Date.now() + 90 * 864e5)), true) }).replace(/&nbsp;/g, ' ') === document.getElementById('ap-until').textContent.replace(/\u00a0/g, ' ')), '… and the form says 90 days from today');
+      await x.page.evaluate(() => { Hub.render(); Hub.render(); }); await x.go('me'); await x.go('people/apply'); await x.settle(); check(await x.page.evaluate(() => window.__puts) === 1, '… with one save, however often it is opened'); await finish(x);
+      x = await session(JASON, draft(10)); await puts(x); await x.go('people/apply'); await x.page.waitForSelector('#app-form'); await x.settle(); check(await x.page.evaluate(() => window.__puts) === 0, 'not reminded: opening the form saves nothing'); await finish(x);
+      x = await session(JASON, draft(61, { remind: marked })); await puts(x); await x.page.context().setOffline(true); await x.page.waitForTimeout(200); await x.page.evaluate(() => Hub.go('people/apply')); await x.page.waitForSelector('#app-form');
+      check(await x.page.evaluate(() => window.__puts) === 0, 'offline: opening it saves nothing'); await x.close();
+      // Somebody else looks: the office's list, and View as
+      x = await session(LINDA, draft(61, { remind: marked })); await puts(x); await x.go('people/applications'); await x.go('people/applications/d1'); await x.settle(); await x.page.evaluate(() => Store.preview('member')); await x.go('people/apply'); await x.page.waitForTimeout(500);
+      check(await x.page.evaluate(() => window.__puts) === 0 && !!(await x.docsNow())[PATH].remind, 'an Administrator who looks at the list, or in “View as”: nothing is saved'); await x.close();
+      // … also their own draft in View as
+      { const o = draft(61, { remind: marked }); o[PATH].personId = o['roles/' + LINDA].personId; Object.assign(o['people/' + o[PATH].personId], { category: 'Attender' });
+        x = await session(LINDA, o); await puts(x); await x.page.evaluate(() => Store.preview('pastor')); await x.go('people/apply'); await x.page.waitForTimeout(500); check(await x.page.evaluate(() => window.__puts) === 0, 'their own form in “View as”: nothing is saved'); await x.close(); }
+    }
+
     // Offline and View as: nothing is even asked
     for (const [what, seed] of [['a reminder', draft(61)], ['a deletion', draft(90.1, reminded(90.1))]]) {
       x = await session(LINDA, copy(seed)); await x.page.context().setOffline(true); await x.page.waitForTimeout(200);

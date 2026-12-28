@@ -3168,7 +3168,9 @@ var Store = (function () {
   var Live = (function () {
     var VERSION = '13.1.0';
     var SDK = ['app', 'auth', 'firestore'].map(function (m) { return 'https://www.gstatic.com/firebasejs/' + VERSION + '/firebase-' + m + '-compat.js'; });
-    var EMAIL_KEY = 'church_hub_signin_email', WHO_KEY = here('church_hub_who:'), OWNER_KEY = here('church_hub_offline_owner');
+    var EMAIL_KEY = here('church_hub_signin_email'), WHO_KEY = here('church_hub_who:'), OWNER_KEY = here('church_hub_offline_owner');
+    /** '?c=<projectId>' when this church was chosen by its link or remembered on the device; '' for the built-in church, whose address stays as it is. */
+    var OWN_LINK = (function (p) { return HERE && p && p.mode === 'live' && p.config && p.from !== 'built-in' ? '?c=' + HERE : ''; })(typeof window !== 'undefined' && window.CHURCH_HUB_CHURCH);
     // Fields that live in people/{id}; everything else (except medical) goes to details/{id}.
     var CARD = ['firstName', 'lastName', 'preferredName', 'familyId', 'householdIds', 'familyRole', 'category', 'email', 'mobile', 'active', 'appRole',
       'source', 'createdAt', 'updatedAt', 'archivedAt', 'deletedAt', 'photo', 'reviewLangs', 'appFirstSeen', 'noCelebrate',
@@ -4197,7 +4199,20 @@ var Store = (function () {
       if (on) { syncForget(); photoForget(); songForget(); }   // …and what it remembers of each list ("download only what changed"), of the photos and of the songs
       if (on) noteWipe();   // a shared or public computer keeps nothing about worked-out notes (noteSeen keeps them in memory there)   // never a fingerprint and face lock on a shared or public computer
       if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
-      return on && !session ? wipe() : Promise.resolve();   // signed in already: nothing more is kept, and sign-out wipes the copy
+      var others = on ? othersOut() : null;
+      return Promise.all([others, on && !session ? wipe() : null]).then(function () {});   // signed in already: nothing more is kept, and sign-out wipes the copy
+    }
+    /** The tick is for the whole device: every other church's sign-in, copy and kept names go too, changes that wait included (js/church.js). */
+    function othersOut() {
+      try {
+        if (!session) Object.keys(localStorage).forEach(function (k) { if (k.indexOf(LIVE_KEY) === 0) localStorage.removeItem(k); });   // when each email was last here: this church's
+        if (!HERE) return null;
+        var ids = Church.known(localStorage, HERE), start = PUSH_KEY.replace(HERE + ':', ''), pushed = Church.others(localStorage, HERE).some(function (k) { return k.indexOf(start) === 0; });
+        Church.askLeave(localStorage, HERE, window.CHURCH_HUB_CHURCH);
+        Church.wipeOthers(localStorage, HERE); Church.clearOld(localStorage);
+        if (pushed) pushOuts.forEach(function (fn) { try { fn(); } catch (e) { console.error('notifications', e); } });   // the browser has one subscription, whichever church it was for
+        return Church.dropCopies(ids);
+      } catch (x) { console.warn('The other churches on this device', x && x.message); return null; }
     }
 
     /* ---------- sign-in ---------- */
@@ -4213,21 +4228,35 @@ var Store = (function () {
         // (appCheckFirestore: true – docs/FIREBASE-SETUP.md "App Check"): every phone then loads Google's reCAPTCHA, which costs data
         if (cfg.appCheckFirestore && cfg.appCheckKey) appCheck().catch(function (x) { console.warn('App Check', x && x.message); });
         auth = fb.auth(); openDb();
-        if (auth.isSignInWithEmailLink(location.href)) {
-          var email = ''; try { email = localStorage.getItem(EMAIL_KEY) || ''; } catch (x) {}
-          // Opened somewhere that doesn't remember the address (e.g. Gmail's own browser): ask for it.
-          if (!email) { linkStage = 'needEmail'; onState({ stage: 'needEmail' }); } else finishEmailLink(email);
-        }
-        // "Not signed in yet" must not replace the "Confirm your email" question, or the screen of a link still being checked.
-        auth.onAuthStateChanged(function (u) {
-          authGen++;
-          stop();
-          if (!u && session) { officeOut(); pushForget(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
-          if (u) startSession(u);
-          else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
-          else if (codeQuiet) codeQuiet = false;   // a sign-in code that didn't go ahead: its message stays on the screen
-          else if (!linkStage) onState({ stage: 'signedOut' });
-        });
+        if (!leaveAsked()) return signInNow();
+        // "Shared or public computer" was ticked on another church's page: this church signs out here first, and nothing of it is shown
+        signOut().then(function () { Church.left(localStorage, HERE); signInNow(); }, function () { onState({ stage: 'error', message: 'Church & Trellis couldn’t connect. Check your internet connection and refresh the page.' }); });
+      });
+    }
+    /** The tick is one answer for the whole device, so it signs every church out (js/church.js "signing the other churches out"). */
+    function leaveAsked() { try { return !!HERE && Church.mustLeave(localStorage, HERE); } catch (x) { return false; } }   // (an older js/church.js)
+    function leaveNow() { if (auth && leaveAsked()) location.reload(); }   // open in another tab, or come back to with Back: boot() signs out
+    if (typeof window !== 'undefined') { window.addEventListener('storage', leaveNow); window.addEventListener('pageshow', function (e) { if (e.persisted) leaveNow(); }); }
+    function signInNow() {
+      // A link that names a church this page doesn't talk to (not saved on this device): never used here, nor any email kept here with it
+      var asked = OWN_LINK || typeof Church === 'undefined' ? null : Church.param(location.search, 'c'), elsewhere = false;
+      if (auth.isSignInWithEmailLink(location.href)) {
+        elsewhere = !!asked && Church.validId(asked) && asked !== HERE;
+        var email = pendingEmail();
+        if (elsewhere) history.replaceState(null, '', location.pathname + '?c=' + asked + location.hash);
+        // Opened somewhere that doesn't remember the address (e.g. Gmail's own browser): ask for it.
+        else if (!email) { linkStage = 'needEmail'; onState({ stage: 'needEmail' }); } else finishEmailLink(email);
+      }
+      // "Not signed in yet" must not replace the "Confirm your email" question, or the screen of a link still being checked.
+      auth.onAuthStateChanged(function (u) {
+        authGen++;
+        stop();
+        if (!u && session) { officeOut(); pushForget(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
+        if (u) { elsewhere = false; startSession(u); }
+        else if (elsewhere) { elsewhere = false; onState({ stage: 'signedOut', message: 'That sign-in link didn’t work. Please ask for a new one.' }); }
+        else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
+        else if (codeQuiet) codeQuiet = false;   // a sign-in code that didn't go ahead: its message stays on the screen
+        else if (!linkStage) onState({ stage: 'signedOut' });
       });
     }
     function google() {
@@ -4257,10 +4286,17 @@ var Store = (function () {
     /** Is this a sign-in link from the email? (Used when someone pastes the link into the app.) */
     function isEmailLink(link) { try { return !!(auth && auth.isSignInWithEmailLink(link)); } catch (e) { return false; } }
     function emailLink(email) {
-      return auth.sendSignInLinkToEmail(email, { url: location.origin + location.pathname, handleCodeInApp: true })
-        .then(function () { try { localStorage.setItem(EMAIL_KEY, email); } catch (x) {} });
+      return auth.sendSignInLinkToEmail(email, { url: location.origin + location.pathname + OWN_LINK, handleCodeInApp: true })
+        .then(function () { keepEmail(email); });
     }
-    function pendingEmail() { try { return localStorage.getItem(EMAIL_KEY) || ''; } catch (x) { return ''; } }
+    // The email a sign-in link was sent to is kept with its church, so another church's page never uses it. EMAIL_OLD: its name before that,
+    // one for the device, read by the built-in church's page only (Church.moveOldKeys has moved it, unless the device is full)
+    var EMAIL_OLD = !OWN_LINK && HERE ? EMAIL_KEY.slice(0, -HERE.length - 1) : '';
+    function pendingEmail() { try { return (EMAIL_OLD && localStorage.getItem(EMAIL_OLD)) || localStorage.getItem(EMAIL_KEY) || ''; } catch (x) { return ''; } }
+    /** Keep it ('' = it has been used). */
+    function keepEmail(email) {
+      try { if (EMAIL_OLD) localStorage.removeItem(EMAIL_OLD); if (email) localStorage.setItem(EMAIL_KEY, email); else localStorage.removeItem(EMAIL_KEY); } catch (x) {}
+    }
     /** Counts every change of who is signed in. A look-up that was started for an earlier sign-in (a slow network, then the person signed out or
      *  switched account) must not open Church & Trellis when it finally answers: it checks its number first. */
     var authGen = 0;
@@ -4269,11 +4305,11 @@ var Store = (function () {
       linkStage = 'checking';
       return auth.signInWithEmailLink(email, link || location.href).then(function () {
         linkStage = '';
-        try { localStorage.removeItem(EMAIL_KEY); } catch (x) {}
-        history.replaceState(null, '', location.pathname + location.hash);
+        keepEmail('');
+        history.replaceState(null, '', location.pathname + OWN_LINK + location.hash);
       }).catch(function (e) {
         linkStage = '';
-        history.replaceState(null, '', location.pathname + location.hash);
+        history.replaceState(null, '', location.pathname + OWN_LINK + location.hash);
         onState({ stage: 'signedOut', message: e && e.code === 'auth/invalid-action-code' ? 'That sign-in link has expired or was already used. Ask for a new one.' : 'That sign-in link didn’t work. Please ask for a new one.' });
       });
     }
@@ -4287,6 +4323,8 @@ var Store = (function () {
       // A shared sign-in: the next person signing in on this device chooses again
       try { if (session && session.household.length) localStorage.removeItem(WHO_KEY + session.email); } catch (x) {}
       outClear(session && session.email);   // changes still waiting are lost (the screens warn first)
+      // Names from before each church had its own. On someone's own phone, changes in them that were never sent stay for their church
+      try { Church.clearOld(localStorage, !sharedComputer()); } catch (x) {}
       return flushed.then(function () { session = null; db = blank(); return auth ? auth.signOut() : null; }).then(wipe);
     }
 
@@ -5850,6 +5888,8 @@ var Store = (function () {
       if (!previewRole && !offlineNow() && is('admin', 'pastor')) employedSweep();
       // The prayer circle: this week's card from the office, at most once a day per church (circleFetch decides; members never ask)
       if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) circleFetch(); }, 4000);
+      // The church's counts for the office, once a day, from the device of the account that registered it (officeReport decides)
+      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) officeReport(); }, 5000);
       // Answers to prayer (June and December): is this person asked? One read a day at most, only on phones of who may change the card (reviewLook decides)
       if (!previewRole && is('admin', 'pastor')) setTimeout(function () { if (ready && session) reviewLook(); }, 4500);
       // My own directory entry shows my care groups when Settings asks for it (carers may have added me)
@@ -8379,13 +8419,13 @@ var Store = (function () {
    * Signs this device out of the office (the prayer circle's own Google sign-in, which Google keeps on the device), so that the next person
    * here can never send as the last one. Called wherever the church's session on this device ends or what is kept here is cleared: signing
    * out, wipe (someone else signs in; access taken away), the shared-computer tick, the automatic sign-outs, another person on a shared
-   * sign-in, and the deletion of one's own information. While CIRCLE_LIVE is false it does nothing – the second app is never made.
+   * sign-in, and the deletion of one's own information. While CIRCLE_LIVE and OfficeReport.LIVE are both false it does nothing – the second app is never made.
    */
-  function officeOut() { if (circleOn() && typeof OfficeLink !== 'undefined') OfficeLink.signOut(); }
+  function officeOut() { if ((circleOn() || regOn()) && typeof OfficeLink !== 'undefined') OfficeLink.signOut(); }
   var pcHistory = null, pcGen = 0, pcSaves = 0, pcCaught = false, pcLine = Promise.resolve(), pcReads = 0, reviewTried = '', pcStatus = null, circleCopyNow = null, circleAsked = '', circleTried = '';
   var thanksLine = Promise.resolve(), thanksLooking = null, thanksLooked = false, thanksFixed = false, thanksMem = {}, circleThanksNow = null, thanksAsked = '';
   /** A new sign-in or person: nothing of the last one's is kept. */
-  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; thanksLooking = null; thanksLooked = false; thanksFixed = false; thanksMem = {}; circleThanksNow = null; thanksAsked = ''; }
+  function circleForget() { reportTried = ''; pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; thanksLooking = null; thanksLooked = false; thanksFixed = false; thanksMem = {}; circleThanksNow = null; thanksAsked = ''; }
   function pcCountry() { var st = db.settings || {}; return typeof Countries !== 'undefined' ? Countries.church(st) : { code: st.country || '', name: '', continent: '' }; }
   /** The church's prayer card exactly as it would go to other churches (Coffee.publicCard) – what the page shows before Send. */
   function cardPublic() {
@@ -8761,6 +8801,70 @@ var Store = (function () {
       });
     });
   }
+  /* ---------- Registering the church with the office, and its counts once a day (js/office-report.js; step office-counts) ----------
+   * Apart from the prayer circle, with a switch of its own (OfficeReport.LIVE). For Administrators only, never in View as. Kept in the church's settings:
+   * officeReg { members: its number of official members, at, by: who registered it (a person's id) } – never the Google address, as everyone who signs in may
+   * read the settings. Only the Google account that registered the church, signed in to the office on this device, sends anything. */
+  var reportTried = '';
+  function regOn() { return typeof OfficeReport !== 'undefined' && OfficeReport.LIVE === true; }
+  function regMay() { return regOn() && LIVE && !previewRole && !!db && isAdmin(); }
+  /** Where the church stands, for Subscription → Register your church (one read in the office each time). → Promise { state, email, entry }; state:
+   * 'off' | 'unreachable' | 'sign-in' (nobody signed in to the office here) | 'new' | 'other-account' | 'waiting' (for the owner to confirm it) | 'ok' */
+  function officeStatus() {
+    var r = { state: 'off', email: '', entry: null };
+    if (!regMay()) return Promise.resolve(r);
+    if (offline() || !officeUp()) return Promise.resolve(Object.assign(r, { state: 'unreachable' }));
+    return OfficeLink.me().then(function (email) {
+      r.email = email;
+      if (!email) return Object.assign(r, { state: 'sign-in' });
+      return OfficeLink.entry(cfg.projectId || '').then(function (e) {
+        if (e && e.ownerEmail !== email) return Object.assign(r, { state: 'other-account' });
+        return Object.assign(r, { entry: e, state: !e ? 'new' : e.verified === true ? 'ok' : 'waiting' });
+      });
+    }).catch(function (e) { return Object.assign(r, { state: e && e.code === 'office/taken' ? 'other-account' : 'unreachable' }); });
+  }
+  /** Registers the church (or finds that this account already did) and keeps its number of official members. o: { members, contactEmail }. → Promise { made };
+   * rejects as cardSend does, or 'office/no-number', 'office/no-details' (no church name or country), 'office/contact', 'office/owner' */
+  function officeRegister(o) {
+    o = o || {};
+    if (!regMay()) return pcFail(regOn() ? 'office/not-allowed' : 'office/off');
+    if (offline() || blocked()) return pcFail('office/offline');
+    if (!officeUp()) return pcFail('office/unreachable');
+    var n = OfficeReport.members(o.members), gen = pcGen;
+    if (!n) return pcFail('office/no-number');
+    return OfficeLink.me().then(function (email) {
+      var reg = cardRegistration(String(o.contactEmail || '').trim() || email);
+      if (!email) return pcFail('office/sign-in');
+      if (!reg.name || !reg.country) return pcFail('office/no-details');
+      if (!OfficeReport.okEmail(reg.contactEmail)) return pcFail('office/contact');
+      return OfficeLink.register(reg);
+    }).then(function (r) {
+      if (gen !== pcGen || !regMay()) return pcFail('office/not-allowed');   // somebody else is signed in to the church by now
+      return setSettings({ officeReg: { members: n, at: pcDay(), by: careMe() } }, 'Registered the church with Church & Trellis’s office').then(function () { return r; });
+    }).catch(function (e) { return e && /^office\//.test(e.code || '') ? Promise.reject(e) : pcFail('office/unreachable'); });
+  }
+  /** Changes the number of official members of a registered church; it goes with the next counts. → Promise */
+  function officeMembers(v) {
+    var n = regMay() ? OfficeReport.members(v) : 0, was = regMay() && db.settings.officeReg;
+    if (!n || !was) return pcFail(regMay() ? 'office/no-number' : 'office/not-allowed');
+    return setSettings({ officeReg: Object.assign({}, was, { members: n }) }, 'Changed the number of official members');
+  }
+  /** The church's counts (OfficeReport.build), at most once a day on this device: one read (is the church confirmed, and ours?) and one write, both in the
+   * office. Quiet: it never rejects and shows nothing. → Promise 'skipped' | 'sign-in' | 'other-account' | 'waiting' | 'sent' | 'unreachable' */
+  function officeReport() {
+    var today = pcDay(), pid = cfg.projectId || '', mark = today + '|' + pid, gen = pcGen;
+    if (!regMay() || !(db.settings.officeReg || {}).members || offline() || !officeUp() || !Live.loaded() || reportTried === today || Store.pref('officeSent') === mark) return Promise.resolve('skipped');
+    reportTried = today;
+    return OfficeLink.me().then(function (email) {
+      var asked = function (state) { Store.pref('officeSent', mark); return state; };   // answered: not asked again today, so one read a day at most
+      return !email ? 'sign-in' : OfficeLink.entry(pid).then(function (e) {
+        if (!e || e.ownerEmail !== email) return asked('other-account');
+        if (e.verified !== true) return asked('waiting');
+        var d = gen === pcGen && regMay() ? OfficeReport.build({ people: list('people') }, db.settings, typeof ChurchHubVersion !== 'undefined' ? ChurchHubVersion.version : '', today) : null;
+        return !d ? 'skipped' : OfficeLink.sendReport(pid, d).then(function () { return asked('sent'); });
+      });
+    }).catch(function (e) { if (!e || e.code !== 'office/taken') return 'unreachable'; Store.pref('officeSent', mark); return 'other-account'; });
+  }
   /**
    * This week's card from the office, copied into settings/circle for everyone at the church. At most once a day per church (settings/circle
    * .triedOn), only by an Administrator's app, never offline, on a shared or public computer, while viewing as someone else, or before the
@@ -9099,8 +9203,9 @@ var Store = (function () {
     cardPublic: cardPublic, cardRegistration: cardRegistration, cardSave: cardSave, cardCatchUp: cardCatchUp, cardHistory: cardHistory, cardReview: cardReview, cardReviewSave: cardReviewSave, cardReviewAsked: cardReviewAsked, cardSend: cardSend, cardOut: cardOut, cardStatus: cardStatus,
     circleFetch: circleFetch, circleNow: circleNow,
     thanksSend: thanksSend, thanksBack: thanksBack, thanksStatus: thanksStatus, thanksLook: thanksLook, thanksNow: thanksNow,   // answers to prayer (prayer-cards-thanks-screens-sonnet.md)
-    officeSignIn: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.signIn(Live.sharedComputer()) : pcFail('office/off'); },
-    officeEmail: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.me() : Promise.resolve(''); },
+    officeSignIn: function () { return LIVE && ((circleOn() && cardMay()) || regMay()) && officeUp() ? OfficeLink.signIn(Live.sharedComputer()) : pcFail('office/off'); },
+    officeEmail: function () { return LIVE && ((circleOn() && cardMay()) || regMay()) && officeUp() ? OfficeLink.me() : Promise.resolve(''); },
+    officeStatus: officeStatus, officeRegister: officeRegister, officeMembers: officeMembers, officeReport: officeReport,
     officeCanSignIn: function () { return typeof OfficeLink !== 'undefined' && OfficeLink.canSignIn(); },
     // Pastoral care and visits (js/visits.js decides; firestore.rules enforces)
     careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, careFollowed: careFollowed, visitVoid: visitVoid, visitUnvoid: visitUnvoid,

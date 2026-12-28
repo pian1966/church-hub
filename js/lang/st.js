@@ -1598,7 +1598,6 @@ I18n.add('st', {
     "Moved to the Bin {date} by {name} · deleted on {gone}": "Ho isitswe Moqomong {date} ke {name} · ho hlakolwa ka {gone}",
     "Served on a roster or took leave: an anonymous record will be kept": "O sebeditse lenaneong la tshebeletso kapa o nkile phomolo: rekoto e se nang lebitso e tla bolokwa",
     "Restore": "Kgutlisa",
-    "“Delete forever” keeps an anonymous record, in case they took leave": "“Hlakola ka ho sa feleng” e boloka rekoto e se nang lebitso, haeba ho ka etsahala hore ba kile ba nka phomolo",
     "Delete forever": "Hlakola ka ho sa feleng",
     "The Bin is empty.": "Moqomo ha o na letho.",
     "You can’t move yourself to the Bin": "O ke ke wa ikisa Moqomong",
@@ -4829,6 +4828,10 @@ I18n.add('st', {
     "Destroy paper copies and downloads that name them: printed lists and rosters, spreadsheets, exported files.": "Senya dikhopi tsa pampiri le tse jarollotsweng tse nang le lebitso la bona: manane a mabitso le a tshebeletso a hatisitsweng, dispredshiti, difaele tse ntshitsweng.",  // needs a fluent speaker
     "Ask a keeper to delete their notices and listings (Community board, Marketplace).": "Kopa mohlokomedi hore a hlakole ditsebiso le dipapatso tsa bona (Boto ya setjhaba, Mmaraka).",  // needs a fluent speaker
     "Ask an event organiser to take them off the lists of events.": "Kopa mohlophisi wa ketsahalo hore a ba tlose mananeng a diketsahalo.",  // needs a fluent speaker
+    "You can restore people here. Only an Administrator can delete them for good.": "O ka kgutlisa batho mona. Ke Motsamaisi feela ya ka ba hlakolang ka ho sa feleng.",  // needs a fluent speaker
+    "Deletions that are not finished": "Ho hlakola ho so kang ho phethelwa",  // needs a fluent speaker
+    "Something may still name them: a part that stopped, notices or events that somebody else must delete first, or leave that still has to go to Elvanto. Run the deletion again: the window then says what is left.": "Lebitso la bona le ka nna la ba teng: karolo e emeng, ditsebiso kapa diketsahalo tseo motho e mong a lokelang ho di hlakola pele, kapa phomolo e ntseng e lokela ho ya ho Elvanto. Pheta ho hlakola: fensetere e tla bolela se setseng.",  // needs a fluent speaker
+    "They sent many messages. Many phones will download these messages again. Best done in the evening.": "Ba rometse melaetsa e mengata. Difouno tse ngata di tla kopitsa melaetsa ena hape. Ho molemo ho etswa mantsiboya.",  // needs a fluent speaker
     "Run the deletion again": "Pheta ho hlakola",  // needs a fluent speaker
     "Asked in the app": "E kopilwe ka hara app",  // needs a fluent speaker
     "They asked for their information to be deleted. Nothing has been deleted. Log the request, then speak to them.": "Ba kopile hore tlhahisoleseding ya bona e hlakolwe. Ha ho letho le hlakotsweng. Ngola kopo, ebe o bua le bona.",  // needs a fluent speaker
@@ -5318,6 +5321,9 @@ I18n.add('st', {
     "When you are ready to send it": "Ha o se o loketse ho e romela",   // needs a fluent speaker
     "Your ID number and the ticks below are only kept when you send your application.": "Nomoro ya hao ya ID le matshwao a ka tlase di bolokwa feela ha o romela kopo ya hao.",   // needs a fluent speaker
     "Finish later": "Qeta hamorao",   // needs a fluent speaker
+    "Kept until {date}, unless you change it.": "E bolokwa ho fihlela ka {date}, ntle le ha o e fetola.",   // needs a fluent speaker
+    "Your application": "Kopo ya hao",   // needs a fluent speaker
+    "You started the form to become a Church Partner on {date} and haven’t sent it. Carry on, or it will be deleted on {until}.": "O qadile foromo ya ho ba Molekane wa Kereke ka {date} mme ha o so e romele. Tswela pele, ho seng jwalo e tla hlakolwa ka {until}.",   // needs a fluent speaker
     "Finish your application to become a Church Partner": "Qeta kopo ya hao ya ho ba Molekane wa Kereke",   // needs a fluent speaker
     "Sent on {date}. To change or stop it, speak to the church office.": "E rometswe ka {date}. Ho e fetola kapa ho e emisa, bua le ofisi ya kereke.",   // needs a fluent speaker
     "You were accepted as a Church Partner on {date}": "O amohetswe e le Molekane wa Kereke ka {date}",   // needs a fluent speaker

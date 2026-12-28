@@ -126,17 +126,24 @@ Only the person, Administrators and Pastors can read it (database rules); openin
 number** asked for (to confirm they are 18 or older) never goes into the application: it is saved in `idNumbers` (Administrators
 only; the person may give their own once, never change one already kept). On **Accept** they become a Church Partner from the
 date approved, and their Contact details consent (being in the church directory, which they ticked on the form) is recorded.
-The application is included in "export everything held about a person" and deleted with the person.
+The application is included in "export everything held about a person" and deleted with the person (one that is not sent yet: see "The draft").
 
 **The draft** (while they fill it in). Purpose: the person can take their time. The answers are saved as they go, in the same record, marked
 `draft`; never the **ID number**, the declaration or the agreement to be in the directory, which are asked and kept only when it is sent. Only
 the person can change it, and only while it is a draft; they can delete it themselves (Me → ☰ → **Delete my draft**), and it is deleted with
 the person. **Administrators and Pastors see that it exists: the name and the date it was started. The answers are not shown to them until it
 is sent**, it can't be opened, and it is in no to-do, message or count of theirs. The screens do this, not the database: their role may read
-the whole list of applications, so a draft's answers do reach their devices with it, as those of a sent one do. Two places still give them:
-an "export everything held about a person" made for that person (their right to a copy), and an office device whose app has not updated itself
-yet, which lists a draft as "Not accepted for now" and can open it. A draft has no end date of its own; one left behind after the person sent
+the whole list of applications, so a draft's answers do reach their devices with it, as those of a sent one do. One place still gives them: an office device whose app has not updated itself
+yet, which lists a draft as "Not accepted for now" and can open it. An "export everything held about a person" that an Administrator makes for
+somebody else leaves the answers out and says only that an application was started, on which date, and not sent. The person sees
+their answers on the form itself; when somebody who has the Privacy tick exports their own record, everything is in it. One left behind after the person sent
 an application or became a Church Partner is removed by their own app the next time they sign in.
+
+**How long a draft is kept.** 60 days after the person last changed it an Administrator's or Pastor's app sends them one message; after 90 days
+without a change, and at least 25 days after that message went out, it is deleted, by their own app or an office one. The days are counted by
+the database's clock, never a phone's, and a change made at the last moment wins. The audit log keeps one line: the name, the date it was started and
+that it was never sent, no answers. With Messages switched off, or for somebody who can no longer sign in, nobody can be reminded, so
+nothing is deleted. The form says until when the draft is kept.
 
 While it waits there is no
 **Withdraw** button: the person asks the church office, which stops it with **Not now**. The application and its answers then stay
@@ -759,14 +766,21 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **Online only:** without a connection the button is off and says why. In "View as" nothing is sent.
 
 ## A request to be deleted: what goes and what stays (`js/mod-privacy.js` `erase`; `tests/app/privacy.js`)
-- **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin for someone who served or took
-  leave. In the Bin, the phone of a Pastor who isn't the Senior Pastor isn't given other people's leave and can't tell: **Delete forever** there always keeps the "Deleted person"
-  record, and the page says so (the owner, 25 Dec 2026). Nobody sees anything more by it. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
-  as done, and reads that an Administrator deletes. The Bin: who may empty it. It can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
+- **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin
+  (**Delete forever**, and the Bin emptying itself after 30 days). **Only an Administrator** may start it, on every road (the owner, 24 and 25 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
+  as done, and reads that an Administrator deletes. A Pastor who may use the Bin moves people to it and restores
+  them, and reads the same. It can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
   device) and no earlier version of their own record is kept.
 - **Run again:** should a part of it stop, the other parts still run, the window afterwards names what was left, and **Run the deletion again** is offered there and on the
   request while it is open. It finds everything by the person's record number, so it takes nothing of anyone else. A household that could not be deleted stays on their
   record until then.
+- **From the Bin:** the same deletion. For someone who never served or took leave their record itself goes too, as the very last step: the database takes the name off their
+  messages only while that record says it was deleted. When something is left, the window opens as on the Privacy page; the Bin emptying itself shows nothing and tries again
+  at an Administrator's next sign-in.
+- **Not finished:** until everything is done, the "Deleted person" record carries a mark (`erasure`: that something stopped or waits for somebody else, and whether it came
+  from the Bin; nothing about the person). Privacy → Retention lists those records with **Run the deletion again**, also when there was no request. The mark goes when all is done.
+- **Many messages:** when messages sent times people they went to is above 10,000, a line before the deletion says that many phones will download them again, so that it is
+  best done in the evening. Counted on the Administrator's own device.
 - **Basis:** a person may ask for their information to be deleted (POPIA s24; other countries' laws alike). What stays, stays because another law needs it,
   because it is about someone else, or without the name. **This table is made from a test** that puts one made-up person into every list the app
   keeps, deletes them, and looks for their record number, name, email, number and address: a change to one changes the other. *Without the name* means that only

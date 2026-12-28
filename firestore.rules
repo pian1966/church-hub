@@ -344,8 +344,7 @@ service cloud.firestore {
     match /details/{id} {
       allow read: if manager() || mine(id)
         || (isRole(['kids']) && resource.data.familyRole == 'child');
-      // An app from before 25 Dec 2026 deleting somebody on a Pastor's phone: many boxes gone at once and next to nothing left
-      allow create, update: if manager() && okAt() && (nd().size() > 3 || admin() || resource == null || changed().size() < 5);
+      allow create, update: if manager() && okAt();
       allow delete: if manager();
     }
     // Children's medical notes and allergies (special personal information): Children's ministry only.

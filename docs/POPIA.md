@@ -1261,7 +1261,7 @@ Email from the church to a group of its people. (The records, rules and pages ar
   Africa (s72). They receive a sealed signal of a few bytes for that device. They receive no name, address, number or words, and cannot read the signal: every signal has the same
   length and the same headers, whatever it is about. What they can see is that a device was sent something, when, and the public half of the church's key. The robot runs on
   GitHub's computers, opens the devices only of the people a reminder is due for or a message has just gone to (for a message to the church
-  office: the Administrators and Pastors, who alone can read it), and its public log holds counts only.
+  office: the Administrators and Pastors, who alone can read it; for pastoral care: one person at a time, after their email was noted as sent), and its public log holds counts only.
 - **When the church office is told.** If someone with a scheduled position still to come switches the serving notifications off, or their last device goes (they take it off, or
   sign out on it), the office gets one note in Messages, as for email and SMS: that they stopped, and whether email still reaches them. Never a reason, and never anything
   about the other two switches. A phone that is lost or no longer accepts notifications is taken off without a note.
@@ -1327,7 +1327,9 @@ The screens come in later steps; this section says what the data layer keeps and
   timetable names them and the church has switched care reminders on; never for someone who has left or died). It never reads the care list,
   visits, notes, needs, referrals, returns or People. Its emails carry initials and days of the week only – no name, place, care level or
   reason – go to one person each, never to a group or the prayer team, and a concern about a minister is never emailed to a pastor. While care
-  reminders are on, a Pastor's app keeps the copies of the addresses of the people the timetables name (exactly what People says).
+  reminders are on, a Pastor's app keeps the copies of the addresses of the people the timetables name (exactly what People says). Where phone
+  notifications are on, the robot nudges the person's phone just before the email (step push-care): one sealed letter, shown as "Something is
+  waiting for you"; it opens the devices (`pushTo`) of that one person only, and its log and `robotStatus/care` say only how many.
 - **Version history keeps nothing of pastoral care** (it is read by Administrators and Pastors and would carry notes to people who may not
   read them). Each entry keeps its own short log of changes (date, who, what – letters and digits only). The Undo bar works on the device.
 - **On the phone:** what someone may read is kept in their phone's offline copy, as every other record is. **A note opened on a phone stays

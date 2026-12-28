@@ -62,4 +62,8 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
 - **Closed by step push-leavers, merged before this one** (the points this step had left open): someone who has left or died is taken off by any Pastor's app; a queue note is made only with its message; and a message to the
   church office leaves a note with an empty `to`. The robot sends such a note to `settings.officeReaders`, person ids of exactly the Administrators and Pastors the rules let read it (`manager()`); no such list, nobody. Not `rosterTeam`
   or `rosterOffice`: Roster coordinators are in them and can't read office messages.
+- **Pastoral care (step push-care, 28 Dec 2026):** `robot/care-reminders.js` nudges with `c` just before each email, once a person a run; no wait, no answer to look for, the email always goes. The claim on `careSent` covers both.
+  `pushTo` is opened with a `get`, one person at a time, only after the claim, so never for someone whose address the rules refuse (left, died). A flag in quiet hours: the email at once, and `held_<key>` in `careSent.sent` for the nudge, taken off
+  before it is sent. A held nudge is lost (its email went) when the month turns in the night. A run spends at most 5 minutes on nudges. `robotStatus/care`: `nudged`, `nudgeFailed`, `devicesOff`, written only while notifications work
+  (they keep their last numbers afterwards). The care messages an app writes to its own person leave no queue note, so the message robot never nudges for the same reminder.
 - Someone asked to take a place by the app itself (the first of a chain) gets the message's own nudge and, at the reminder robot's next run, the ask's (`pask`): two for one request, within the hour.

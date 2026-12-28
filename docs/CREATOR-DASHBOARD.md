@@ -34,7 +34,8 @@ module, churches_enabled (Settings → Apps), churches_used_7d
 The office project (`office/firestore.rules`, set up by the owner with `docs/OFFICE-SETUP.md`) keeps them:
 - each church's app sends its own counts to `reports/{projectId}` – the fields above except `church`, `country` and `age_months`, plus
   `modules_enabled` and `modules_used_7d` (lists of part ids: small letters, digits and hyphens, a letter first, at most 31 characters each and 60 in a list) and
-  `sentAt`; the rules refuse any other field, and refuse a church's counts until the owner has confirmed it. The sender is task 062.
+  `sentAt`; the rules refuse any other field, and refuse a church's counts until the owner has confirmed it. The sender is `js/office-report.js` (built Dec 2026,
+  off until the owner says go: `OfficeReport.LIVE`; "What the app sends" below).
 - the office robot (`robot/office.js`, once a day, `.github/workflows/office-robot.yml`) reads the confirmed churches only and writes `counts/{projectId}` (one row above,
   with the name and country from the church's office entry and `age_months` from when it registered; `days_since_active` grows when a
   church stops reporting), `monthly/{yyyy-mm}` (this month, by the dashboard's own sums; earlier months stay) and `modules/{id}`.
@@ -43,7 +44,22 @@ The office project (`office/firestore.rules`, set up by the owner with `docs/OFF
 - only the owner's address (in the office's `owners/` list) can read them. Task 064 reads these three into `OfficeData.load`;
   `module` is the part's id there (for example `rosters`), so 064 gives each its name.
 
+## What the app sends (`OfficeReport.build`)
+Once a day at most on a device signed in to the office as the Google account that registered the church, and only once the church is confirmed.
+- `members_total`: the number of **official members** an Administrator typed on Subscription → **Register your church**, not a count of the records.
+- `members_on_app`: people still at the church (no children) who have ever signed in. They need not be official members, so the robot never
+  shows more than `members_total`.
+- `setup_status`: `live` once somebody other than an Administrator has signed in; `setting_up` before that. Only the robot says `stalled`.
+- `plan`: `paying` until more than 30 days late, then `none`; `trial` is never sent, as the app has no trial. `billing` goes with it.
+- `monthly_zar`: the church's cup, only when its price is in rand (another currency is left out, not converted) and only while paying. Gifts are not in it.
+- `holiday_months`: payment holidays in a row until now. `days_since_active`: 0, as somebody is on the app when it is sent; the robot adds the days since.
+- Left out: `city` (a town is typed freely, and some churches must stay hidden) and `modules_used_7d` (it needs everyone's use of the app, which
+  is read only when somebody opens Usage), so "used in the last 7 days" stays 0 on the page for now.
+
+Reads: none in the church's own database. In the office, one read and one write a day for each such device (normally one a church), and one read
+each time an Administrator opens the page **Register your church** while signed in to the office.
+
 ## Open points
-- "Live" and "on the app" are proposed definitions; decide them when the office is built.
+- "Live" and "on the app" are as in "What the app sends" above, until the owner decides otherwise.
 - The needs-attention rules (30 days quiet, 3+ months on a payment holiday, an old prayer card, stalled setup) are suggestions.
 - Sign-in for the owner and the real reads are built (0.125.5). A free year is only recorded; the licence itself is issued by the robot (061, 063 rest).

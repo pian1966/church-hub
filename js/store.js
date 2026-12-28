@@ -5775,6 +5775,8 @@ var Store = (function () {
       if (!previewRole && !offlineNow() && is('admin', 'pastor')) employedSweep();
       // The prayer circle: this week's card from the office, at most once a day per church (circleFetch decides; members never ask)
       if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) circleFetch(); }, 4000);
+      // The church's counts for the office, once a day, from the device of the account that registered it (officeReport decides)
+      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) officeReport(); }, 5000);
       // Answers to prayer (June and December): is this person asked? One read a day at most, only on phones of who may change the card (reviewLook decides)
       if (!previewRole && is('admin', 'pastor')) setTimeout(function () { if (ready && session) reviewLook(); }, 4500);
       // My own directory entry shows my care groups when Settings asks for it (carers may have added me)
@@ -8300,13 +8302,13 @@ var Store = (function () {
    * Signs this device out of the office (the prayer circle's own Google sign-in, which Google keeps on the device), so that the next person
    * here can never send as the last one. Called wherever the church's session on this device ends or what is kept here is cleared: signing
    * out, wipe (someone else signs in; access taken away), the shared-computer tick, the automatic sign-outs, another person on a shared
-   * sign-in, and the deletion of one's own information. While CIRCLE_LIVE is false it does nothing – the second app is never made.
+   * sign-in, and the deletion of one's own information. While CIRCLE_LIVE and OfficeReport.LIVE are both false it does nothing – the second app is never made.
    */
-  function officeOut() { if (circleOn() && typeof OfficeLink !== 'undefined') OfficeLink.signOut(); }
+  function officeOut() { if ((circleOn() || regOn()) && typeof OfficeLink !== 'undefined') OfficeLink.signOut(); }
   var pcHistory = null, pcGen = 0, pcSaves = 0, pcCaught = false, pcLine = Promise.resolve(), pcReads = 0, reviewTried = '', pcStatus = null, circleCopyNow = null, circleAsked = '', circleTried = '';
   var thanksLine = Promise.resolve(), thanksLooking = null, thanksLooked = false, thanksFixed = false, thanksMem = {}, circleThanksNow = null, thanksAsked = '';
   /** A new sign-in or person: nothing of the last one's is kept. */
-  function circleForget() { pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; thanksLooking = null; thanksLooked = false; thanksFixed = false; thanksMem = {}; circleThanksNow = null; thanksAsked = ''; }
+  function circleForget() { reportTried = ''; pcHistory = null; pcGen++; pcCaught = false; reviewTried = ''; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; thanksLooking = null; thanksLooked = false; thanksFixed = false; thanksMem = {}; circleThanksNow = null; thanksAsked = ''; }
   function pcCountry() { var st = db.settings || {}; return typeof Countries !== 'undefined' ? Countries.church(st) : { code: st.country || '', name: '', continent: '' }; }
   /** The church's prayer card exactly as it would go to other churches (Coffee.publicCard) – what the page shows before Send. */
   function cardPublic() {
@@ -8682,6 +8684,70 @@ var Store = (function () {
       });
     });
   }
+  /* ---------- Registering the church with the office, and its counts once a day (js/office-report.js; step office-counts) ----------
+   * Apart from the prayer circle, with a switch of its own (OfficeReport.LIVE). For Administrators only, never in View as. Kept in the church's settings:
+   * officeReg { members: its number of official members, at, by: who registered it (a person's id) } – never the Google address, as everyone who signs in may
+   * read the settings. Only the Google account that registered the church, signed in to the office on this device, sends anything. */
+  var reportTried = '';
+  function regOn() { return typeof OfficeReport !== 'undefined' && OfficeReport.LIVE === true; }
+  function regMay() { return regOn() && LIVE && !previewRole && !!db && isAdmin(); }
+  /** Where the church stands, for Subscription → Register your church (one read in the office each time). → Promise { state, email, entry }; state:
+   * 'off' | 'unreachable' | 'sign-in' (nobody signed in to the office here) | 'new' | 'other-account' | 'waiting' (for the owner to confirm it) | 'ok' */
+  function officeStatus() {
+    var r = { state: 'off', email: '', entry: null };
+    if (!regMay()) return Promise.resolve(r);
+    if (offline() || !officeUp()) return Promise.resolve(Object.assign(r, { state: 'unreachable' }));
+    return OfficeLink.me().then(function (email) {
+      r.email = email;
+      if (!email) return Object.assign(r, { state: 'sign-in' });
+      return OfficeLink.entry(cfg.projectId || '').then(function (e) {
+        if (e && e.ownerEmail !== email) return Object.assign(r, { state: 'other-account' });
+        return Object.assign(r, { entry: e, state: !e ? 'new' : e.verified === true ? 'ok' : 'waiting' });
+      });
+    }).catch(function (e) { return Object.assign(r, { state: e && e.code === 'office/taken' ? 'other-account' : 'unreachable' }); });
+  }
+  /** Registers the church (or finds that this account already did) and keeps its number of official members. o: { members, contactEmail }. → Promise { made };
+   * rejects as cardSend does, or 'office/no-number', 'office/no-details' (no church name or country), 'office/contact', 'office/owner' */
+  function officeRegister(o) {
+    o = o || {};
+    if (!regMay()) return pcFail(regOn() ? 'office/not-allowed' : 'office/off');
+    if (offline() || blocked()) return pcFail('office/offline');
+    if (!officeUp()) return pcFail('office/unreachable');
+    var n = OfficeReport.members(o.members), gen = pcGen;
+    if (!n) return pcFail('office/no-number');
+    return OfficeLink.me().then(function (email) {
+      var reg = cardRegistration(String(o.contactEmail || '').trim() || email);
+      if (!email) return pcFail('office/sign-in');
+      if (!reg.name || !reg.country) return pcFail('office/no-details');
+      if (!OfficeReport.okEmail(reg.contactEmail)) return pcFail('office/contact');
+      return OfficeLink.register(reg);
+    }).then(function (r) {
+      if (gen !== pcGen || !regMay()) return pcFail('office/not-allowed');   // somebody else is signed in to the church by now
+      return setSettings({ officeReg: { members: n, at: pcDay(), by: careMe() } }, 'Registered the church with Church & Trellis’s office').then(function () { return r; });
+    }).catch(function (e) { return e && /^office\//.test(e.code || '') ? Promise.reject(e) : pcFail('office/unreachable'); });
+  }
+  /** Changes the number of official members of a registered church; it goes with the next counts. → Promise */
+  function officeMembers(v) {
+    var n = regMay() ? OfficeReport.members(v) : 0, was = regMay() && db.settings.officeReg;
+    if (!n || !was) return pcFail(regMay() ? 'office/no-number' : 'office/not-allowed');
+    return setSettings({ officeReg: Object.assign({}, was, { members: n }) }, 'Changed the number of official members');
+  }
+  /** The church's counts (OfficeReport.build), at most once a day on this device: one read (is the church confirmed, and ours?) and one write, both in the
+   * office. Quiet: it never rejects and shows nothing. → Promise 'skipped' | 'sign-in' | 'other-account' | 'waiting' | 'sent' | 'unreachable' */
+  function officeReport() {
+    var today = pcDay(), pid = cfg.projectId || '', mark = today + '|' + pid, gen = pcGen;
+    if (!regMay() || !(db.settings.officeReg || {}).members || offline() || !officeUp() || !Live.loaded() || reportTried === today || Store.pref('officeSent') === mark) return Promise.resolve('skipped');
+    reportTried = today;
+    return OfficeLink.me().then(function (email) {
+      var asked = function (state) { Store.pref('officeSent', mark); return state; };   // answered: not asked again today, so one read a day at most
+      return !email ? 'sign-in' : OfficeLink.entry(pid).then(function (e) {
+        if (!e || e.ownerEmail !== email) return asked('other-account');
+        if (e.verified !== true) return asked('waiting');
+        var d = gen === pcGen && regMay() ? OfficeReport.build({ people: list('people') }, db.settings, typeof ChurchHubVersion !== 'undefined' ? ChurchHubVersion.version : '', today) : null;
+        return !d ? 'skipped' : OfficeLink.sendReport(pid, d).then(function () { return asked('sent'); });
+      });
+    }).catch(function (e) { if (!e || e.code !== 'office/taken') return 'unreachable'; Store.pref('officeSent', mark); return 'other-account'; });
+  }
   /**
    * This week's card from the office, copied into settings/circle for everyone at the church. At most once a day per church (settings/circle
    * .triedOn), only by an Administrator's app, never offline, on a shared or public computer, while viewing as someone else, or before the
@@ -9020,8 +9086,9 @@ var Store = (function () {
     cardPublic: cardPublic, cardRegistration: cardRegistration, cardSave: cardSave, cardCatchUp: cardCatchUp, cardHistory: cardHistory, cardReview: cardReview, cardReviewSave: cardReviewSave, cardReviewAsked: cardReviewAsked, cardSend: cardSend, cardOut: cardOut, cardStatus: cardStatus,
     circleFetch: circleFetch, circleNow: circleNow,
     thanksSend: thanksSend, thanksBack: thanksBack, thanksStatus: thanksStatus, thanksLook: thanksLook, thanksNow: thanksNow,   // answers to prayer (prayer-cards-thanks-screens-sonnet.md)
-    officeSignIn: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.signIn(Live.sharedComputer()) : pcFail('office/off'); },
-    officeEmail: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.me() : Promise.resolve(''); },
+    officeSignIn: function () { return LIVE && ((circleOn() && cardMay()) || regMay()) && officeUp() ? OfficeLink.signIn(Live.sharedComputer()) : pcFail('office/off'); },
+    officeEmail: function () { return LIVE && ((circleOn() && cardMay()) || regMay()) && officeUp() ? OfficeLink.me() : Promise.resolve(''); },
+    officeStatus: officeStatus, officeRegister: officeRegister, officeMembers: officeMembers, officeReport: officeReport,
     officeCanSignIn: function () { return typeof OfficeLink !== 'undefined' && OfficeLink.canSignIn(); },
     // Pastoral care and visits (js/visits.js decides; firestore.rules enforces)
     careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, careFollowed: careFollowed, visitVoid: visitVoid, visitUnvoid: visitUnvoid,

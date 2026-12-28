@@ -498,10 +498,10 @@ module.exports = async function (ctx) {
     await me(s); await s.page.waitForSelector('#me-push'); await narrow(s, lang + ': Me');
   }
   await run(s, () => I18n.set('en')); await s.page.click('[data-act="me:pushon"]'); await s.page.waitForSelector('#me-push-kinds');
-  for (const lang of ['en', 'xh', 'st']) { await run(s, l => I18n.set(l), lang); await me(s); await s.page.waitForSelector('#me-push-devices'); await narrow(s, lang + ': Me with devices'); }
+  for (const lang of ['en', 'xh', 'st']) { await run(s, l => I18n.set(l), lang); await me(s); await run(s, () => Hub.render()); await s.page.waitForSelector('#me-push-devices'); await narrow(s, lang + ': Me with devices'); }
   await run(s, () => I18n.set('en')); await finish(s);
   s = await session(LINDA, seed(true)); await s.page.setViewportSize({ width: 390, height: 844 });
-  for (const lang of ['en', 'xh', 'st']) { await run(s, l => I18n.set(l), lang); await s.page.waitForFunction(l => l !== 'st' || I18n.t('Not now') !== 'Not now', lang); await s.go('settings/reminders'); await s.page.waitForSelector('#rm-push'); await narrow(s, lang + ': Settings'); }
+  for (const lang of ['en', 'xh', 'st']) { await run(s, l => I18n.set(l), lang); await s.page.waitForFunction(l => l !== 'st' || I18n.t('Not now') !== 'Not now', lang); await s.go('settings/reminders'); await run(s, () => Hub.render()); await s.page.waitForSelector('#rm-push'); await narrow(s, lang + ': Settings'); }
   await run(s, () => I18n.set('en')); await finish(s);
 
   /* ---------- offline ---------- */

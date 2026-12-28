@@ -131,7 +131,7 @@ var PushUI = (function () {
     var id = uid();
     if (!id || !window.PushDevice || S.pushWhy() !== '' || gone() || S.pref('pushAsked_' + id) || PushDevice.why() !== '' || PushDevice.isOn()) return '';
     if (!unread && !serves()) return '';
-    return '<section class="panel" id="push-ask"><p style="margin-top:0">' + esc(T('Church & Trellis can tell you on this phone when a message or reminder is waiting. The notification never says what it is about, but it shows the church’s name. You can switch it off at any time on your Me page.')) + '</p>' +
+    return '<section class="panel" id="push-ask" style="margin-bottom:16px"><p style="margin-top:0">' + esc(T('Church & Trellis can tell you on this phone when a message or reminder is waiting. The notification never says what it is about, but it shows the church’s name. You can switch it off at any time on your Me page.')) + '</p>' +
       '<div class="btns"><button class="btn primary" data-act="hub:pushyes">' + T('Yes, on this phone') + '</button><button class="btn" data-act="hub:pushno">' + T('Not now') + '</button></div></section>';
   }
   var homeActions = {

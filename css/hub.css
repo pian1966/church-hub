@@ -383,6 +383,7 @@ html[data-mode=dark] .chip.over .nm { color: #FF9C8A; text-decoration-color: #FF
 a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color: var(--accent); } .stat.warn b { color: #B45309; }
 .lv-bars { display: flex; align-items: flex-end; gap: 6px; height: 170px; padding-top: 10px; }
 .lv-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--muted); }
+.lv-bars.two .lv-bar span { min-height: 2.6em; line-height: 1.3; text-align: center; }
 .lv-bar-col { width: 100%; max-width: 34px; display: flex; flex-direction: column-reverse; border-radius: 4px 4px 0 0; overflow: hidden; min-height: 0; }
 .lv-bar-col i { display: block; background: var(--c); min-height: 2px; } .lv-bar b { font-size: 11px; color: var(--ink); margin-top: 3px; min-height: 14px; }
 /* Team balances pictures (js/mod-leave.js teamPicture): the leave-year ring, a bar per kind of leave, a small bar under each person's number */
@@ -467,6 +468,14 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .field .check input, .check input[type=checkbox], .check input[type=radio] { width: 20px; height: 20px; min-height: 0; padding: 0; margin-top: 2px; }
 .aw-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 10px; max-height: 240px; overflow: auto; }
 .aw-day { margin: 0; padding: 6px 0; }
+.aw-more { margin: 12px 0 0; border-top: 1px solid var(--line); }
+.aw-more > summary { cursor: pointer; font-weight: 700; padding: 11px 0; }
+.aw-more .aw-h { margin: 6px 0 0; font-weight: 600; font-size: 13.5px; }
+.aw-more .pchips { margin: 6px 0 8px; }
+.aw-more .pchip { border-style: solid; }
+.aw-more .aw-wd { margin: 0 0 6px; max-width: 240px; }
+.aw-say { display: block; margin: 8px 0 0; font-weight: 600; }
+.aw-say[hidden] { display: none; }
 .daybox { display: inline-flex; flex-wrap: wrap; gap: 3px; margin: 4px 0; }
 .daybox label { position: relative; cursor: pointer; }
 .daybox input { position: absolute; opacity: 0; inset: 0; }
@@ -600,7 +609,7 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .me-who h1 { margin: 0; } .me-who .lead { margin: 4px 0 0; }
 .me-tabs { margin: 0 0 18px; }
 .me-tabs a, .me-tabs button { white-space: nowrap; }
-.me-cal { width: 44px; flex: 0 0 44px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); text-align: center; font-size: 11px; font-weight: 600; text-transform: uppercase; line-height: 1.1; padding: 5px 0; }
+.me-cal { min-width: 44px; flex: 0 0 auto; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); text-align: center; font-size: 11px; font-weight: 600; text-transform: uppercase; line-height: 1.1; padding: 5px 4px; }
 .me-cal b { display: block; font-size: 18px; color: var(--ink); }
 .me-offer { display: block; margin-top: 4px; }
 .me-offer .tag { margin-left: 2px; }
@@ -2315,3 +2324,5 @@ html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([
 /* what "Use the starter departments" will add (Rosters → People and positions, Make a roster) */
 .starter-list { text-align: left; margin: 0 0 10px; padding-left: 18px; }
 .empty .starter-list { display: table; margin: 0 auto 12px; }
+.aw-still { align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.aw-still p { margin: 0; flex: 1 1 200px; }

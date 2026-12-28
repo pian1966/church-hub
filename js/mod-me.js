@@ -37,11 +37,11 @@
   }
   function myAway() {
     var u = me(), t = H.today(), all = window.RosterHelpers ? RosterHelpers.awayList() : [];
-    return all.filter(function (a) { return a.personId === u.id && a.to >= t; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+    return all.filter(function (a) { return a.personId === u.id && RosterCore.awayNext(a, t); }).sort(function (a, b) { return RosterCore.awayNext(a, t).from < RosterCore.awayNext(b, t).from ? -1 : 1; });
   }
   /** "Away: holiday" → the word Away in the chosen language; what people typed stays as typed. */
   function reasonText(r) { var m = /^(Away|On leave)(.*)$/.exec(r || ''); return m ? (m[1] === 'Away' ? T('Away') : T('On leave')) + m[2] : r; }
-  function dates(a) { return H.fmt(a.from, a.to === a.from) + (a.to !== a.from ? ' – ' + H.fmt(a.to, true) : ''); }
+  function dates(a) { return RosterHelpers.awayWords(a) || H.fmt(a.from, a.to === a.from) + (a.to !== a.from ? ' – ' + H.fmt(a.to, true) : ''); }
 
   function tabs(active) {
     var t = [['', T('My details')], ['consent', T('Consent')], ['away', T('Days away')], ['serve', T('Serving')], ['themes', T('Appearance')]];
@@ -65,7 +65,7 @@
     var html = '<div class="me-who">' + H.avatar(p, 56) + '<div><h1>' + esc(H.name(p)) + '</h1>' + (chips ? '<div class="row me-chips">' + chips + '</div>' : '') +
       '<p class="lead">' + T('Keep your details up to date, so the church can reach you.') + '</p></div></div>' + tabs('') +
       (window.CelebrateUI ? CelebrateUI.card(p) : '');
-    var top = (window.LifeUI ? LifeUI.answers() : '') + (H.isOn('rosters') ? serveTop() + soon() : ''), answering = H.isOn('rosters') && pending().length;   // an answer to asking to join a Midweek Group comes first
+    var top = (window.LifeUI ? LifeUI.answers() : '') + (H.isOn('rosters') ? serveTop() + stillRight() + soon() : ''), answering = H.isOn('rosters') && pending().length;   // an answer to asking to join a Midweek Group comes first
     html += top + '<div class="grid2">';
     // Contact details: the person can change these themselves (security rules allow name, email and mobile)
     html += '<section class="panel"><h2>' + T('Contact details') + '</h2><dl class="kv">' +
@@ -127,8 +127,8 @@
   function renderAway() {
     var u = me(), list = myAway();
     var clashes = upcomingTurns().filter(function (a) {
-      var d = service(a.serviceId).date;
-      return a.status !== 'declined' && !RosterCore.isCancelled(service(a.serviceId)) && list.some(function (w) { return w.from <= d && w.to >= d; });
+      var s = service(a.serviceId);
+      return a.status !== 'declined' && !RosterCore.isCancelled(s) && list.some(function (w) { return RosterCore.awayOn(w, s.date, Serving.slotOf(s)); });
     });
     var html = head(T('Days away'), T('Days you can’t serve. You won’t be put on the roster on them.'),
       '<button class="btn primary" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>', 'away');
@@ -137,7 +137,8 @@
       return '<div class="item"><span class="grow"><b>' + esc(posName(a.positionId)) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time) + '</small></span><button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button></div>';
     }).join('') + '</div></div></div>';
     html += list.length ? '<div class="list">' + list.map(function (a) {
-      return '<div class="item"><span class="me-cal" aria-hidden="true"><b>' + LeaveCore.parse(a.from).getDate() + '</b>' + esc(H.mon()[LeaveCore.parse(a.from).getMonth()]) + '</span>' +
+      var first = LeaveCore.parse(a.every ? RosterCore.awayNext(a, H.today()).from : a.from);   // a day that repeats: the next time
+      return '<div class="item"><span class="me-cal" aria-hidden="true"><b>' + first.getDate() + '</b>' + esc(H.mon()[first.getMonth()]) + '</span>' +
         '<span class="grow"><b>' + esc(dates(a)) + '</b><small>' + esc(reasonText(a.reason)) + '</small></span>' +
         (a.kind === 'leave' ? '<span class="tag" style="--c:#E8590C">' + T('From Leave') + '</span>' :
           '<button class="icon-btn ghost" data-act="rosters:delaway" data-id="' + esc(a.id) + '" aria-label="' + T('Remove away dates') + ': ' + esc(dates(a)) + '">' + H.icon(H.ICON.trash, 18) + '</button>') + '</div>';
@@ -210,6 +211,22 @@
     return answerCard() + (swaps.length && RH ? '<div class="list" style="margin-bottom:14px">' + swaps.map(RH.swapCard).join('') + '</div>' : '') +
       declinedCard() + (RH ? RH.myAsks().slice(0, 1).map(RH.askCard).join('') : '');
   }
+  /* ---------- "Still right?" once a year for days away that repeat ----------
+   * A year after it was saved, or after this person last said Yes on this device (Store.pref: nothing new is kept in the database). One at a time. */
+  function stillKey(b) { return 'awayStill_' + b.id; }
+  function stillDue(b, today) {
+    var since = [String(b.updatedAt || b.createdAt || b.from).slice(0, 10), S.pref(stillKey(b))].sort()[1];
+    return today >= (+since.slice(0, 4) + 1) + since.slice(4);
+  }
+  function stillRight() {
+    var u = me(), today = H.today();
+    var b = S.find('blockouts', function (x) { return x.personId === u.id && RosterCore.awayRepeats(x) && RosterCore.awayNext(x, today) && stillDue(x, today); })[0];
+    if (!b) return '';
+    var what = RosterCore.awayText(b, { slotName: slotName, fmt: fmtDay });
+    return '<div class="note info aw-still"><p class="grow">' + esc(T('Still right? {what}', { what: what })) + '</p><span class="btns">' +
+      '<button class="btn small ok" data-act="me:stillyes" data-id="' + esc(b.id) + '">' + T('Yes') + '</button>' +
+      '<button class="btn small" data-act="me:stillremove" data-id="' + esc(b.id) + '">' + T('Remove') + '</button></span></div>';
+  }
   /** Under Coming up on Me: all of my serving, days away, and somewhere new to help – each one tap away. */
   function soonLinks() {
     var mine = mySkills().length || upcomingTurns().length;
@@ -256,13 +273,33 @@
         var sv = service(x.serviceId), p = pos(x.positionId);
         return '<div class="item svc-tint turn passed" style="' + RosterServices.svcStyle(sv) + '"><span class="grow"><b>' + esc(p ? p.name : '') + '</b><small>' + esc(H.fmt(sv.date, true)) + '</small><small class="me-offer">' + esc(RH.swapLine(x)) + '</small></span><span class="tag ok">' + T('Someone else is serving') + '</span></div>';
       }).join('') + '</div>' : '<p class="empty">' + esc(why) + '</p>') + '</section>';
-    html += daysAway() + howIServe(sk, skillPos) + TeamsUI.meCards();
+    html += calendarBit(turns, passed) + daysAway() + howIServe(sk, skillPos) + TeamsUI.meCards();
     // More options: by service, reminders, serving with family, more than one service a day, happy to cover
     var more = ConflictsUI.meBlocks((sk.length || turns.length ? remindCard() : '') + TogetherUI.meBlock());   // js/conflicts-ui.js, js/together-ui.js
     html += '<details class="me-more" id="me-more"' + (moreOpen ? ' open' : '') + '><summary>' + T('More options') + '</summary>' + more + '</details>';
     if (H.can('serve.view')) html += '<section class="panel serve-link"><p style="margin-top:0">' + T('Would you like to help somewhere new?') + '</p><a class="btn" href="#/serve">' + T('See where you could help') + '</a></section>';
     return html;
   }
+  /* ----- Add to my calendar ----- */
+  /** What goes in the calendar: my published scheduled positions from today, and, as said no to, those someone else took from me. */
+  function calendarTurns(turns, passed) {
+    return turns.concat(passed.map(function (x) { return { id: x.id, serviceId: x.serviceId, positionId: x.positionId, status: 'declined' }; }));
+  }
+  /** The button under Coming up. Not when an Administrator views as someone else: a calendar is the person's own. */
+  function calendarBit(turns, passed) {
+    if (S.preview() || !calendarTurns(turns, passed).length) return '';
+    return '<div class="block" id="me-calendar"><button class="btn" data-act="me:calendar">' + H.icon('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', 16) + ' ' + T('Add to my calendar') + '</button>' +
+      '<p class="hint">' + T('Your calendar does not update by itself. Tap again after a new roster.') + '</p></div>';
+  }
+  /** The file is made here, from what the phone already holds, and handed to it (a download in the calendar's own file type). */
+  function addToCalendar() {
+    var u = me(), t = H.today(); if (!u || S.preview()) return;
+    var passed = S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return x.fromId === u.id && x.status === 'taken' && sv && sv.date >= t; });
+    var text = Ics.file({ turns: calendarTurns(upcomingTurns(), passed), services: S.list('services'), positions: S.list('positions'),
+      church: (S.settings() || {}).churchName, cancelled: T('Cancelled'), now: Date.now() });
+    if (text) H.download('serving.ics', text, 'text/calendar');
+  }
+
   var moreOpen = false;   // stays open while the page is drawn again (a reminder switched off, say)
   document.addEventListener('toggle', function (ev) { if (ev.target && ev.target.id === 'me-more') moreOpen = ev.target.open; }, true);
 
@@ -639,12 +676,15 @@
         run(el, S.endBreak(pid, el.dataset.s === '*' ? '' : el.dataset.s));
       },
       backgo: function (el) { if (back && record(back.pid)) run(el, S.endBreak(back.pid, '', back.f)); },
+      calendar: addToCalendar,
       yesall: function () {
         var list = cardTurns(); if (!list.length) return;
         list.forEach(function (a) { var c = JSON.parse(JSON.stringify(a)); c.status = 'accepted'; S.put('assignments', c, 'Accepted a serving turn'); });
         H.render(); H.toast(T('Thank you!'));
       },
       withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.closeModal(); H.render(); },
+      stillyes: function (el) { var b = S.get('blockouts', el.dataset.id); if (b) S.pref(stillKey(b), H.today()); H.render(); H.toast(T('Saved')); },
+      stillremove: function (el) { if (!H.confirmBtn(el, T('Click again to remove'))) return; S.remove('blockouts', el.dataset.id, 'Removed away dates'); H.render(); },
       remindemail: function (el) { remindSave({ email: el.dataset.v === 'on' }); },
       remindsms: function (el) { remindSave({ sms: el.dataset.v === 'on' }); }
     }

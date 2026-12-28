@@ -384,6 +384,19 @@
       ]
     },
     {
+      "id": "me-calendar",
+      "height": 940,
+      "file": "me-calendar.png",
+      "who": "volunteer",
+      "route": "me/serve",
+      "ring": {
+        "text": "Add to my calendar"
+      },
+      "mustShow": [
+        "Add to my calendar"
+      ]
+    },
+    {
       "id": "me-serving-together",
       "file": "me-serving-together.png",
       "who": "volunteer",
@@ -535,6 +548,55 @@
       },
       "mustShow": [
         "Longer time away"
+      ]
+    },
+    {
+      "id": "days-away-more",
+      "file": "days-away-more.png",
+      "who": "volunteer",
+      "route": "me",
+      "steps": [
+        {
+          "click": {
+            "text": "Days away",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "text": "Add days away"
+          }
+        },
+        {
+          "click": {
+            "text": "More options",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "css": "#modal .pchip[data-v=\"08:00\"]"
+          }
+        },
+        {
+          "click": {
+            "text": "Every month",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "text": "3rd",
+            "exact": true
+          }
+        }
+      ],
+      "ring": {
+        "css": "#aw-say"
+      },
+      "mustShow": [
+        "Only one service",
+        "Which day"
       ]
     },
     {

@@ -155,14 +155,19 @@ module.exports = async function (ctx) {
   check((await s.page.$$eval('.adv-col', c => c.map(x => x.textContent))).some(x => /Marital status/.test(x)) && !(await s.page.$('.adv-fpick[data-i="col"] .adv-fo[data-key="marital"]')),
     '…Enter adds it as a column (and it leaves the list of columns to add)');
   // Columns: drag one to a new place (finger or mouse), or move it with the arrow keys
+  // (at rest first: the app's own saves draw the page again a moment later, and a chip drawn afresh has lost the focus)
+  await s.atRest();
+  const elsewhere = () => s.page.evaluate(() => { const F = window.__fake, k = Object.keys(F.docs).find(x => x.startsWith('services/')); F.docs[k].name += ' *'; F.redeliver(); });   // another phone changes something
   const colOrder = () => s.page.$$eval('.adv-col[data-k]', c => c.map(x => x.dataset.k));
   const before = await colOrder(), last = before[before.length - 1], firstCol = before[0];
   await s.page.locator('.adv-cols').scrollIntoViewIfNeeded();
   const from = await s.page.locator('.adv-col[data-k="' + last + '"]').boundingBox(), to = await s.page.locator('.adv-col[data-k="' + firstCol + '"]').boundingBox();
   await s.page.mouse.move(from.x + 15, from.y + from.height / 2); await s.page.mouse.down();
-  await s.page.mouse.move(from.x + 40, from.y + from.height / 2, { steps: 3 }); await s.page.mouse.move(to.x + 5, to.y + to.height / 2, { steps: 10 }); await s.page.mouse.up(); await s.settle();
+  await s.page.mouse.move(from.x + 40, from.y + from.height / 2, { steps: 3 }); await elsewhere(); await s.page.waitForTimeout(500);   // …while it is held: the page isn't drawn from under the finger
+  await s.page.mouse.move(to.x + 5, to.y + to.height / 2, { steps: 10 }); await s.page.mouse.up(); await s.settle();
   let after = await colOrder();
-  check(after[0] === last && after.length === before.length && !(await s.page.$('.adv-hole')), 'Columns: dragging the last column onto the first puts it first');
+  check(after[0] === last && after.length === before.length && !(await s.page.$('.adv-hole')), 'Columns: dragging the last column onto the first puts it first, also when a change from another phone arrives meanwhile');
+  await s.atRest();
   await s.page.focus('.adv-col[data-k="' + last + '"]'); await s.page.keyboard.press('ArrowRight'); await s.settle(); after = await colOrder();
   check(after[1] === last && await s.page.evaluate(k => document.activeElement.dataset.k === k, last), '…and the arrow keys move a column, keeping it in focus');
   // Quotes: an exact phrase
@@ -439,7 +444,8 @@ module.exports = async function (ctx) {
   await s.go('settings/colours');
   const accent = () => s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase());
   check(await s.page.$$eval('.th-sw', b => b.length) >= 16 && await s.page.isVisible('#th-prev .th-pcross svg') && await s.page.isVisible('#st-th-c'), 'round colour swatches, any colour, and a live sample with the turning cross');
-  await s.page.click('.th-sw[data-c="#2E7D4F"]');
+  await s.atRest(); await s.page.click('.th-sw[data-c="#2E7D4F"]');
+  await s.page.evaluate(() => { const F = window.__fake, k = Object.keys(F.docs).find(x => x.startsWith('services/')); F.docs[k].name += ' *'; F.redeliver(); }); await s.page.waitForTimeout(500);   // another phone changes something: the choice stays
   check(await s.page.$eval('#th-prev', e => e.getAttribute('style').includes('--a:#2E7D4F')) && await accent() === '#24584D' && (await s.page.textContent('#th-hex')) === '#2E7D4F', 'picking a colour changes only the sample until Save');
   await s.page.click('[data-act="settings:theme"]'); await s.settle(); docs = await s.docsNow();
   check(JSON.stringify(docs['settings/church'].theme) === '{"id":"custom","color":"#2E7D4F"}' && await accent() === '#2E7D4F' && await s.page.evaluate(() => getComputedStyle(document.querySelector('.mark')).backgroundColor) === 'rgb(46, 125, 79)', 'Save: buttons, the cross, the logo and the menu turn that colour, for everyone');

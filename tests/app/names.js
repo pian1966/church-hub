@@ -11,7 +11,7 @@ module.exports = async function (ctx) {
   const ears = () => {
     window.SpeechRecognition = function () {
       const me = this; this.abort = function () {};
-      this.start = function () { setTimeout(function () { const r = window.__say.map(t => ({ transcript: t })); r.isFinal = true; me.onresult({ results: [r] }); if (me.onend) me.onend(); }, 30); };
+      this.start = function () { setTimeout(function () { const r = window.__say.map(t => ({ transcript: t })); r.isFinal = true; me.onresult({ results: [r] }); if (me.onend) me.onend(); }, window.__sayAfter || 30); };
     };
   };
 
@@ -67,8 +67,10 @@ module.exports = async function (ctx) {
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
 
   // People's search: say a name
-  await s.go('people'); await s.page.evaluate(() => { window.__say = ['Tabo Kosi']; });
-  await s.page.click('.search .mic-btn'); await s.page.waitForSelector('.pp-like', { timeout: 5000 });
+  await s.atRest(); await s.go('people'); await s.page.evaluate(() => { window.__say = ['Tabo Kosi']; window.__sayAfter = 900; });
+  await s.page.click('.search .mic-btn');
+  await s.page.evaluate(() => { const F = window.__fake, k = Object.keys(F.docs).find(x => x.startsWith('services/')); F.docs[k].name += ' *'; F.redeliver(); });   // another phone changes something while the name is being said
+  await s.page.waitForSelector('.pp-like', { timeout: 5000 });
   check(await s.page.inputValue('#pp-q') === 'Tabo Kosi' && /Thabo Nkosi/.test(await s.page.textContent('.pp-like')), 'said “Tabo Kosi”: Sounds like Thabo Nkosi');
   await s.page.click('.pp-like-p:has-text("Thabo Nkosi")');
   check(/#\/people\/p\/p21/.test(s.page.url()), 'tapping the name opens Thabo');

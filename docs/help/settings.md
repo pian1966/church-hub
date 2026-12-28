@@ -227,6 +227,9 @@ Administrators and Roster coordinators always do. To add others, such as the chu
 **Who hears about roster replies** type part of their name under **Add someone**. People added there can also set service dates
 (**Rosters → Service dates**), unless they are attendees.
 
+Everyone listed there can also read the reason a person gives for not coming. **Pastors** don't see these reasons unless you add them
+there by name: Church & Trellis warns you first, and the list says so beside their name.
+
 ## Church & Trellis feels slow. What can I do?
 For: Administrators, Pastors
 Also asked: It takes ages to load. Pages are slow.

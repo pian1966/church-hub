@@ -30,6 +30,9 @@
       '<button class="btn small" data-act="settings:addslot">' + H.icon(H.ICON.plus, 16) + T('Add a service') + '</button></section>';
   }
 
+  /** Pastors see only counts of who can't make it, never the reason – unless they are chosen here (Andy, 28 Dec 2026: allowed, but
+   *  whoever adds a Pastor is told first, and the list says so beside their name). */
+  function isPastor(p) { return !!p && p.appRole === 'pastor'; }
   /** Who hears when a volunteer can't make a turn (a message in Messages): Administrators and Roster coordinators always,
    *  plus the people chosen here – e.g. the church secretary – without giving them the right to change the rosters. */
   function renderRosterTeam(st) {
@@ -38,7 +41,7 @@
     var extra = (st.rosterExtra || []).slice(), finder = window.CareUI && CareUI.finder;
     var row = function (p, id) {
       var name = p ? H.name(p) : T('Someone');
-      return '<div class="item">' + (p ? H.avatar(p, 32) : '') + '<span class="grow"><b>' + esc(name) + '</b>' + (id ? '' : '<small>' + esc(H.roleLabel(p.appRole)) + '</small>') + '</span>' +
+      return '<div class="item">' + (p ? H.avatar(p, 32) : '') + '<span class="grow"><b>' + esc(name) + '</b>' + (id ? (isPastor(p) ? '<small>' + T('Pastor – can read the reasons people give') + '</small>' : '') : '<small>' + esc(H.roleLabel(p.appRole)) + '</small>') + '</span>' +
         (id ? '<button class="icon-btn ghost" data-act="settings:rtout" data-id="' + esc(id) + '" aria-label="' + esc(T('Take {name} out', { name: name })) + '" title="' + esc(T('Delete')) + '">' + H.icon(H.ICON.x, 16) + '</button>' : '') + '</div>';
     };
     var pick = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.binnedAt && !p.mergedInto && p.appRole !== 'admin' && p.appRole !== 'rosters' && extra.indexOf(p.id) < 0; });
@@ -1181,6 +1184,13 @@
       crewview: function (el) { S.setSettings({ crewView: !!el.checked }, 'Volunteers see who else is serving at their services: ' + (el.checked ? 'on' : 'off')); H.toast(T('Saved')); },
       rtadd: function (el) {
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).rosterExtra || []).slice(); if (!p || ids.indexOf(p.id) >= 0) return;
+        if (isPastor(p) && !el.dataset.sure) {   // a Pastor would read the reasons people give: say so first
+          var ask = T('{name} is a Pastor', { name: H.name(p) });
+          H.modal(H.dialogHead(ask, '') + '<div class="dlg-body"><p>' + esc(T('If you add them, they are told when someone can’t serve, and can read the reason that person gives. It may be about health or family.')) + '</p><p>' + esc(T('Pastors don’t see these reasons otherwise.')) + '</p></div>' +
+            '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="settings:rtadd" data-sure="1" data-id="' + esc(p.id) + '">' + esc(T('Add {name}', { name: H.name(p) })) + '</button></div>', ask);
+          return;
+        }
+        if (el.dataset.sure) H.closeModal();
         ids.push(p.id); S.setRosterExtra(ids, H.name(p) + ' now hears about roster replies'); H.render(); H.toast(T('{name} added', { name: H.name(p) }));
       },
       // Designated jobs (Access.POSITIONS): an Administrator (or whoever may change Settings) chooses who holds them

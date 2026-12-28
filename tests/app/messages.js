@@ -230,6 +230,16 @@ module.exports = async function (ctx) {
   await s.page.click('#st-rteam [data-act="settings:rtadd"][data-id="p15"]'); await s.settle(); docs = await s.docsNow();
   check((docs['settings/church'].rosterExtra || []).join() === 'p15' && docs['settings/church'].rosterTeam.includes('p15') && docs['settings/church'].rosterTeam.includes('p05'), 'an Administrator adds someone else (e.g. the church secretary) to hear about roster replies');
   Object.assign(rs['settings/church'], { rosterExtra: docs['settings/church'].rosterExtra, rosterTeam: docs['settings/church'].rosterTeam });
+  // A Pastor would read the reasons people give: whoever adds one is told first, and the list says so (28 Dec 2026)
+  check(!(await s.page.$('#modal .dialog')) && !(await s.page.textContent('#st-rteam')).includes('can read the reasons'), '…at once, with no warning, as she is not a Pastor');
+  const addPastor = async () => { await s.page.fill('.cg-q[data-for="st-rteam"]', 'thandi'); await s.page.click('#st-rteam [data-act="settings:rtadd"][data-id="p02"]'); await s.page.waitForSelector('#modal .dialog'); };
+  await addPastor(); t = await s.page.textContent('#modal');
+  check(t.includes('is a Pastor') && t.includes('can read the reason that person gives') && !(await s.docsNow())['settings/church'].rosterExtra.includes('p02'), 'choosing a Pastor first says they will read the reasons people give; nothing is saved yet');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
+  check(!(await s.docsNow())['settings/church'].rosterExtra.includes('p02'), '…Cancel adds nobody');
+  await addPastor(); await s.page.click('#modal [data-act="settings:rtadd"][data-sure]'); await s.settle(); docs = await s.docsNow();
+  check(docs['settings/church'].rosterExtra.join() === 'p15,p02' && docs['settings/church'].rosterTeam.includes('p02') && !(await s.page.$('#modal .dialog')), '…and the button adds them and closes the window');
+  check((await s.page.textContent('#st-rteam .item:has([data-id="p02"])')).includes('Pastor – can read the reasons people give'), '…and the list says so beside the name');
   await finish(s);
   s = await session('sipho.dlamini@example.com', rs); await s.go('rosters'); await s.page.waitForTimeout(300);
   await s.page.click('.ro-sum [data-act="rosters:remind"]'); await s.page.waitForSelector('[data-act="rosters:remindnow"]');

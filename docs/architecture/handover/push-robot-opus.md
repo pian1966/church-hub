@@ -13,7 +13,9 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
 - `Push.wants(record, 'r' | 'm' | 'c')`. For a queue note the kind is `Push.kindOf(message id)`: pastoral care's own (`pc_…`) are `c`, all others `m`, also messages about a roster.
 - Skip a message's nudge when `Push.skipped(max(at, due), seen)` for that person. Leave a note whose `due` is still to come in the queue. One nudge per person per run.
 - The log is public: counts only. Never an address, not even the service's name beside a person.
-- A message to the church office (`kind: 'office'`) lists nobody, so it has no queue note and brings no nudge yet. The owner, 25 Dec 2026: these are to nudge the office too. The robot's half is built (last section); the rest is step push-leavers.
+- A message to the church office (`kind: 'office'`) lists nobody. The owner, 25 Dec 2026: these are to nudge the office too. Since step push-leavers such a message leaves a note
+  with an empty `to` (the rules let no other message have one): its people are `settings.officeReaders`, exactly the Administrators and Pastors who can sign in, kept by Administrators' apps only while notifications are on. No list: nobody.
+  The note doesn't say who sent it, so an Administrator or Pastor who writes to the office is nudged too.
 - A message can be taken back or deleted before the robot comes (taken off the roster, or Sent → Delete); its queue note stays, and the robot may not read the message to see that. The nudge then says a message is waiting when none is.
 
 **The order for one reminder: `Remind.robotWork(data, now)`** with `data.push = { on: { personId: true }, wait: Push.settings(st).wait }` – `on` holds who has a device and wants `r`.
@@ -30,11 +32,15 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
 - **Who has a device** is `record.subs.some(Push.ok)`, never the length of the list. The rules' pattern is matched against the joined list, so it also lets through an empty entry (`''`) and two whole
   entries glued into one string (with or without the comma). Neither is a device and `Push.read` gives null for both; nothing but address letters gets in, and never more than five addresses. Fill `data.push.on` from
   entries that `Push.read` accepts, or a person with such an entry would wait three hours for an email after a nudge that was never sent.
-- **Someone who has left or died must never be nudged.** Their `pushTo` goes when an Administrator, or a Pastor with the tick for people, marks them; marked by a Pastor **without** that tick it stays (the rules refuse
+- **Closed by step push-leavers (25 Dec 2026): someone who has left or died must never be nudged.** Any Pastor's app now deletes their `pushTo` in the moment it is recorded, as the owner answered; the rules allow it only while
+  the person's own record says so, and `Live.pushSet` never makes a new record for them from a phone that shares their sign-in. The robot needs no look-up of its own.
+  Where it does not hold (the Architect's read, 28 Dec 2026): a Pastor without the tick for people whose phone still runs a copy of the app from before this step, and a church whose rules are older than its app. Nothing is deleted
+  then and nobody is told; the devices stay until that person's record is changed again (left, then died), they are deleted for good, or the device stops answering. Putting someone back brings nothing back: their phone
+  registers again when it is next renewed, with all three switches on. As it was: their `pushTo` goes when an Administrator, or a Pastor with the tick for people, marks them; marked by a Pastor **without** that tick it stays (the rules refuse
   the deletion), while their email copy (`remindTo`) does go, because any Pastor may delete that. A death is often recorded by a Pastor. Before the robot sends: either let any Pastor's app delete `pushTo` as it may
   `remindTo` (no bytes more; the owner's yes is needed, because the plan says an Administrator), or have the robot leave out anyone with no `remindTo` copy and no published scheduled position of a person still active.
   Decide it in step 5's design; do not send before it is settled.
-- **A queue note can be written again** by the message's sender after the robot has deleted it, and for an old message at any time: another fixed sentence to the same people, with nothing new in Messages and
+- **Closed by step push-leavers: a queue note is made only in the write that makes its message** (`!exists` of the message in the rule; every way the Store saves a message does so). As it was: a queue note could be written again by the message's sender after the robot has deleted it, and for an old message at any time: another fixed sentence to the same people, with nothing new in Messages and
   nobody able to see who did it. `Live.setDoc` and `careBatch` only ever write the note in the same write as the message, so the rule's "or after it" is not needed: in step 5 add "the message is new in this write"
   (`!exists(pettyRef('messages', id))`, about 45 bytes and one look-up; measure PQ again) – or have the owner accept it.
 - **A note that outlives its message** (taken back, or deleted before `due`): one fixed sentence too many. Accept it, or let the sender's app delete the note in the write that deletes the message (a rule and a line in the
@@ -53,8 +59,7 @@ For step 5 (`robot/push-send.js`, `robot/push-queue.js`, `robot/roster-reminders
 - Decided: a device is counted with `Push.ok`; notes a day old are never nudged for; `robotStatus/reminders.pushLeft` counts notes nobody collected (for Church health), `robotStatus/push` holds `lastRun`, `state`, `waiting`, `nudged`, `nudgeFailed`, `devicesOff`,
   `tooOld`. `robotStatus/reminders.push` is `on`, `off`, `missing`, `unreadable`, `other` (a key that isn't the church's) or `refused` (rules not published).
 - Runs started by the Google timer (`tools/robot-timer.gs`) set the workflow's box `by` to `timer`: `Kit.byHand()` is false for them.
-- **Still open before anything is sent to people:** (1) someone who has left or died, marked by a Pastor without the "people" tick, keeps their devices: step push-leavers (the owner's yes, 25 Dec); nothing the robots may read says it. (2) a queue note can be
-  written again by the message's sender (the rule above). (3) **messages to the church office** leave no note yet: `Push.queueNote` gives null when `to` is empty.
-  The robot is ready for one: a note with an empty `to` (the rules accept it beside an office message, and only such a message may have one) goes to `settings.officeReaders`, person ids of exactly the Administrators and Pastors the rules let read it (`manager()`);
-  no such list, nobody. Step push-leavers makes `queueNote` return `{ to: [], due }` for `kind: 'office'` and has the Administrators' apps keep the list. Not `rosterTeam` or `rosterOffice`: Roster coordinators are in them and can't read office messages.
+- **Closed by step push-leavers, merged before this one** (the points this step had left open): someone who has left or died is taken off by any Pastor's app; a queue note is made only with its message; and a message to the
+  church office leaves a note with an empty `to`. The robot sends such a note to `settings.officeReaders`, person ids of exactly the Administrators and Pastors the rules let read it (`manager()`); no such list, nobody. Not `rosterTeam`
+  or `rosterOffice`: Roster coordinators are in them and can't read office messages.
 - Someone asked to take a place by the app itself (the first of a chain) gets the message's own nudge and, at the reminder robot's next run, the ask's (`pask`): two for one request, within the hour.

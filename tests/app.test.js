@@ -173,6 +173,13 @@ function serve() {
     };
     return { page, errs, ready, docsNow, denied, go, text, settle, atRest, close: () => context.close() };
   }
+  /** The roster grid, moved to the day of that scheduled position with the date box, as a person would. The grid starts at today's services, so on a
+   *  Sunday (two services today) a place next Sunday evening is one column too far to the right to be seen. */
+  async function toSlot(s, id) {
+    await s.go('rosters'); await s.page.waitForSelector('#ro-date');
+    await s.page.evaluate(x => { const el = document.getElementById('ro-date'); el.value = Store.get('services', Store.get('assignments', x).serviceId).date; el.dispatchEvent(new Event('change', { bubbles: true })); }, id);
+    await s.page.waitForSelector('[data-act="rosters:slot"][data-id="' + id + '"]');
+  }
   const ROUTES = ['home', 'help', 'help/me', 'people', 'people/families', 'people/search', 'people/p/p12', 'people/p/p10', 'people/p/p14', 'rosters', 'rosters/mine', 'rosters/teams', 'rosters/services', 'rosters/services/08%3A00', 'rosters/services/memorial', 'rosters/together', 'rosters/away', 'me', 'me/away', 'me/serve', 'serve', 'messages', 'messages/send', 'messages/sent', 'messages/all', 'messages/groups', 'life', 'words', 'words/check', 'words/checkers',
     'leave', 'leave/approvals', 'leave/team', 'leave/staff/p02', 'leave/away', 'leave/settings', 'privacy', 'privacy/requests', 'privacy/retention', 'privacy/breaches', 'privacy/audit', 'import', 'import/leave', 'settings', 'settings/terminology', 'board', 'board/waiting', 'market', 'market/waiting', 'events', 'events/mine', 'events/e/ev1', 'events/e/ev2'];
   // Household is compulsory: people in the test data who have none get "+ New household" when edited
@@ -199,7 +206,7 @@ function serve() {
   }
 
   const TESTS = __dirname;
-  const ctx = { Serving, fs, path, vm, http, chromium, ROOT, sampleData, PNG, PNG2, CARD, seedDocs, serve, srv, BASE, browser, check, fake, demo, session, ROUTES, fillHome, tour, finish, TESTS };
+  const ctx = { Serving, fs, path, vm, http, chromium, ROOT, sampleData, PNG, PNG2, CARD, seedDocs, serve, srv, BASE, browser, check, fake, demo, session, toSlot, ROUTES, fillHome, tour, finish, TESTS };
   // The parts, in order (tests/app/*.js); each signs in afresh with the made-up church.
   const times = [];   // how long each part took
   for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'photo-adjust', 'household', 'languages', 'imports', 'roles', 'serving', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'order', 'songs', 'stand', 'place', 'petty', 'currency-symbol', 'changes', 'rostering', 'teams', 'dates', 'library-pages', 'conflicts', 'conflicts-screens', 'visits', 'visits-screens', 'leave-settings-look', 'profile-card-headers', 'menu-search', 'biolock', 'wallet-tooltips', 'manual', 'together', 'mail-store', 'getting-started', 'privacy', 'stop', 'mail', 'push'])) {

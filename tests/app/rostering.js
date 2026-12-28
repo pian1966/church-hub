@@ -168,8 +168,8 @@ module.exports = async function (ctx) {
   const away1 = { from: dueNow.from, to: dueNow.to, people: ['p19', 'p20', 'p21'], fromId: 'p14', teamId: 'tech', createdAt: 'x' };
   s = await session('tim.jacobs@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.away-home');
   let card = await s.page.textContent('.away-home');
-  check(/Ask volunteers when they’ll be away/.test(card) && /Everyone who serves in them is asked for their dates away/.test(card) && /The church office needs replies by then/.test(card) && /Ask my department/.test(card) && /is due on/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t="tech"]')) && (await s.page.$$('.away-home .btn.primary')).length === 1,
-    'a department leader sees “Ask volunteers when they’ll be away” on Home, with the roster’s due date and one main button');
+  check(/Ask volunteers when they’ll be away/.test(card) && /Everyone who serves in them is asked for their dates away/.test(card) && (dueNow.late ? /was due on .+ It’s not too late to ask/ : /is due on .+ The church office needs replies by then/).test(card) && /Ask my department/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t="tech"]')) && (await s.page.$$('.away-home .btn.primary')).length === 1,
+    'a department leader sees “Ask volunteers when they’ll be away” on Home, with the roster’s due date and one main button (from the 29th: that it was due, and it isn’t too late)');
   check(!(await s.page.$('.away-home [data-act="rosters:awayremind"]')), '…and no Remind button before anyone was asked');
   if (process.env.SHOTS) { await s.page.locator('.away-home').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(300); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-home.png' }); }
   await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal [data-act="rosters:askteamgo"], #at-none');
@@ -201,7 +201,7 @@ module.exports = async function (ctx) {
     s = await session('linda.pillay@example.com', homeAsk(d => { d['awayAsks/qOffice'] = Object.assign({}, awayOffice); }));
     await s.page.setViewportSize({ width: 390, height: 844 });
     await s.page.evaluate(l => { I18n.set(l); Store.pref('lang', l); }, lang); await s.page.waitForTimeout(300);
-    await s.go('home'); await s.page.waitForSelector('.away-home .pos-names > summary'); await s.page.waitForTimeout(200);
+    await s.go('home'); await s.page.waitForSelector('.away-home .pos-names > summary'); await s.atRest();   // the app's own start-up saves draw Home again, which folds the list up
     await s.page.click('.away-home .pos-names > summary'); await s.page.waitForSelector('.away-home .away-groups .away-svc');
     const g = await s.page.evaluate(() => {
       const svcs = [...document.querySelectorAll('.away-home .away-svc')];
@@ -845,7 +845,12 @@ module.exports = async function (ctx) {
   await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');
   check((await s.page.textContent('.ro-month')).includes('January 2031') && !(await s.page.$('#lm-closed')), 'a leader with a draft month lands on it, not on the next service’s month');
   await finish(s);
-  s = await session('tim.jacobs@example.com', drafts(d => { delete d['rosterPeriods/2031-01']; }));
+  // Nobody is scheduled yet in the month after this one: with a place in it a month is out, and can't be started. (In the last days of a month
+  // the sample church's next Sunday, with Tim's place, is in that month.)
+  s = await session('tim.jacobs@example.com', drafts(d => {
+    delete d['rosterPeriods/2031-01']; const now = require('../../js/roster.js').churchDay(Date.now()), k = +now.slice(0, 4) * 12 + +now.slice(5, 7), next = Math.floor(k / 12) + '-' + ('0' + (k % 12 + 1)).slice(-2);
+    Object.keys(d).filter(a => a.startsWith('assignments/') && ((d['services/' + d[a].serviceId] || {}).date || '').slice(0, 7) === next).forEach(a => delete d[a]);
+  }));
   await s.go('rosters/team'); await s.page.waitForSelector('[data-act="rosters:openearly"]');   // it opens on the month they can start (13d)
   await s.page.click('[data-act="rosters:lmonth"][data-d="-1"]'); await s.settle();
   check(/This month’s roster is already out\. Ask the church office if something needs to change\./.test(await s.page.textContent('#lm-closed')) && !/roster coordinator|hasn’t opened/.test(await s.page.textContent('#lm-closed')) && !(await s.page.$('.lsvc .chip.gap')) && !(await s.page.$('[data-act="rosters:lfill"]')), 'a month with no record that is this month or earlier: the leader reads that it is already out and to ask the church office, and can’t change it');
@@ -963,11 +968,12 @@ module.exports = async function (ctx) {
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/office-add.png' });
   await finish(s);
 
-  // The month shown is published and is this month: the button offers the first later month with no record, never this month
-  const pad = n => String(n).padStart(2, '0'), nowD = new Date(), todayIso = nowD.getFullYear() + '-' + pad(nowD.getMonth() + 1) + '-' + pad(nowD.getDate());
+  // The month shown is published and is this month: the button offers the first later month with no record, never this month. Always seen on the 5th:
+  // from the 10th (the reminder date) the office's app opens next month by itself a moment after, and then the button rightly offers the one after it
+  const pad = n => String(n).padStart(2, '0'), real = new Date(), nowD = new Date(real.getFullYear(), real.getMonth(), 5, 12), todayIso = nowD.getFullYear() + '-' + pad(nowD.getMonth() + 1) + '-' + pad(nowD.getDate());
   const ymAhead = k => { const x = new Date(nowD.getFullYear(), nowD.getMonth() + k, 1); return x.getFullYear() + '-' + pad(x.getMonth() + 1); };
   const thisOnly = d => { Object.keys(d).filter(k => /^(services|assignments|rosterPeriods)\//.test(k)).forEach(k => delete d[k]); d['services/svNow'] = { date: todayIso, time: '06:00', name: 'Early service' }; };
-  const startFor = async (more) => { const x = await session('linda.pillay@example.com', drafts(d => { thisOnly(d); if (more) more(d); })); await x.go('rosters'); await x.page.waitForSelector('.ro-month'); const m = await x.page.getAttribute('.ro-month [data-act="rosters:startdraft"]', 'data-m'); await finish(x); return m; };
+  const startFor = async (more) => { const x = await session('linda.pillay@example.com', drafts(d => { thisOnly(d); if (more) more(d); }), { date: nowD.getTime() }); await x.go('rosters'); await x.page.waitForSelector('.ro-month'); const m = await x.page.getAttribute('.ro-month [data-act="rosters:startdraft"]', 'data-m'); await finish(x); return m; };
   check((await startFor()) === ymAhead(1), 'this month is published: Start a draft is offered for next month, never this month');
   check((await startFor(d => { d['rosterPeriods/' + ymAhead(1)] = { state: 'draft', teams: {} }; })) === ymAhead(2), '…and skips a month that already has a record');
 

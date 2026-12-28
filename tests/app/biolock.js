@@ -45,7 +45,7 @@ module.exports = async function (ctx) {
   await s.go('home'); await s.page.waitForSelector('#bio-ask', { timeout: 6000 }).catch(() => {});
   check(!!(await s.page.$('#bio-ask')) && (await s.page.textContent('#bio-ask')).includes('Lock Church & Trellis with your fingerprint or face'), 'after signing in, Home offers it in a gentle card (not a pop-up)');
   check(!(await s.page.$('#modal .overlay')), '… with no pop-up');
-  const before = JSON.stringify(await s.docsNow());
+  const before = await s.atRest();   // the app's own start-up saves have landed
 
   console.log('Switching on:');
   await s.go('me'); await s.page.waitForSelector('#bio-on');
@@ -54,9 +54,8 @@ module.exports = async function (ctx) {
   check(!!rec && rec.on === true && creds.length === 1, 'switching on runs the phone’s own set-up (one credential made) and keeps a record');
   check(!!rec && Object.keys(rec).sort().join() === 'away,id,last,on,v' && rec.away === '1' && !creds[0].isResidentCredential, 'only the credential id, the switch, the last unlock and the time away are kept (1 minute by default); not a discoverable credential');
   check(!!rec && rec.id === Buffer.from(creds[0].credentialId, 'base64').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), 'the record holds the id the phone made');
-  await s.settle();
-  const afterDocs = JSON.stringify(await s.docsNow());
-  check(afterDocs === before && !afterDocs.includes(rec.id), 'nothing about it is written to the database');
+  const afterDocs = await s.atRest(), whole = JSON.stringify(await s.docsNow());   // whole: the usage counts too, which atRest leaves out
+  check(afterDocs === before && !whole.includes(rec.id) && !/biolock/i.test(whole), 'nothing about it is written to the database');
   check(await s.page.$eval('#bio-on', e => e.checked) && !!(await s.page.$('#bio-away')) && (await s.text()).includes('Fingerprint and face unlock is on') === false, 'the switch shows on and the time-away choice appears (it saves itself: no Save button)');
   check(!(await s.page.$('#me-private [data-act$="save"]')) && (await s.page.$$eval('#bio-away option', o => o.map(x => x.textContent))).join('|') === 'Straight away|After 1 minute|After 5 minutes|After 15 minutes', 'the choices are Straight away, After 1 minute, After 5 minutes and After 15 minutes');
   await s.go('home');
@@ -486,14 +485,13 @@ module.exports = async function (ctx) {
   await s.go('home'); await s.page.waitForSelector('#bio-ask', { timeout: 6000 }).catch(() => {});
   check(!!(await s.page.$('#bio-ask')) && !(await s.text()).includes('now works in the Android app too'), 'Home offers it there too, and does not tell this app to update');
   await s.go('me'); await s.page.waitForSelector('#bio-on');
-  const docs0 = JSON.stringify(await s.docsNow());
+  const docs0 = await s.atRest();
   await s.page.click('#bio-on'); await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock:demo-church-hub'), null, { timeout: 6000 }).catch(() => {});
   rec = await record(s);
   check((await timesAsked()) === 1 && (await s.page.evaluate(() => window.__unlocks[0].title)) === 'Keep it private on this phone', 'switching on asks Android once, with the card’s own words as the window’s title');
   check(!!rec && rec.on === true && rec.id === 'android-app' && Object.keys(rec).sort().join() === 'away,id,last,on,v', 'the same small record is kept (its id is a plain word: there is no key in the app)');
   check((await s.page.evaluate(() => window.__webauthn)) === 0, 'nothing in the app goes through the browser’s WebAuthn');
-  await s.settle();
-  check(JSON.stringify(await s.docsNow()) === docs0, 'nothing about it is written to the database');
+  check(await s.atRest() === docs0 && !/android-app|biolock/i.test(JSON.stringify(await s.docsNow())), 'nothing about it is written to the database');
   await hide(s); await s.page.waitForTimeout(50);
   check(await locked(s), 'leaving the app covers it at once');
   await back(s, 30000); await s.page.waitForTimeout(250);

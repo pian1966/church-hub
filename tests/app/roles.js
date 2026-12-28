@@ -233,6 +233,22 @@ module.exports = async function (ctx) {
   check(myAway.every(k => Object.keys(docs[k]).every(f => !['slot', 'every', 'nth', 'weekday', 'until'].includes(f))), '…and ordinary days away are saved as before, with none of the boxes of a repeat');
   await s.go('me/serve'); await s.page.click('[data-act="rosters:reply"][data-s="accepted"]'); await s.settle();
   docs = await s.docsNow(); check(docs['assignments/kTim'].status === 'accepted', 'can accept a serving turn');
+  // Add to my calendar: a real file, made on the phone, with this person's own scheduled positions and nobody's name
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  check((await s.text()).includes('Your calendar does not update by itself. Tap again after a new roster.'), 'Me → Serving: Add to my calendar, with one honest line');
+  const [calFile] = await Promise.all([s.page.waitForEvent('download'), s.page.click('[data-act="me:calendar"]')]);
+  const calText = require('fs').readFileSync(await calFile.path(), 'utf8');
+  check(calFile.suggestedFilename() === 'serving.ics' && calText.startsWith('BEGIN:VCALENDAR') && calText.includes('UID:kTim@churchandtrellis.com') && calText.includes('STATUS:CONFIRMED') && !/Tim|Jacobs/.test(calText.replace(/UID:.*/g, '')),
+    '… the button gives a calendar file with their scheduled positions, and no name of a person');
+  check((calText.match(/BEGIN:VEVENT/g) || []).length === await s.page.evaluate(() => Store.find('assignments', a => a.personId === 'p14' && !RosterCore.isDraft(a) && (Store.get('services', a.serviceId) || {}).date >= Hub.today()).length),
+    '… one entry for each of their own, and nobody else’s');
+  for (const lang of ['en', 'xh', 'st']) {
+    await speak(lang); await s.page.waitForSelector('#me-calendar');
+    const over = await s.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(over <= 0, lang + ' at 390px: Add to my calendar is not wider than the screen (' + over + 'px)');
+  }
+  await s.page.evaluate(() => { I18n.set('en'); Hub.render(); });
+  await s.page.setViewportSize({ width: 1280, height: 900 });
   // Any volunteer prints or downloads the whole roster (names only), not just their own turns
   await s.go('rosters/mine');
   await s.page.evaluate(() => { window.print = () => { window.__printed = { html: document.getElementById('print-only').innerHTML }; }; window.__printed = null; });

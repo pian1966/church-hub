@@ -797,7 +797,7 @@
         if (Math.abs(dx) + Math.abs(dy) < 6) return;
         var r = d.chip.getBoundingClientRect();
         d.on = true; d.hole = document.createElement('span'); d.hole.className = 'adv-col adv-hole'; d.hole.style.width = r.width + 'px'; d.hole.style.height = r.height + 'px';
-        d.box.insertBefore(d.hole, d.chip);
+        d.box.insertBefore(d.hole, d.chip); d.box.setAttribute('data-keep', '1');   // a change from elsewhere doesn't redraw the page from under the finger (js/app.js)
         d.chip.classList.add('adv-lift'); d.chip.style.left = r.left + 'px'; d.chip.style.top = r.top + 'px'; d.chip.style.width = r.width + 'px';
       }
       e.preventDefault();

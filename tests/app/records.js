@@ -400,7 +400,10 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="library:tab"][data-tab="damaged"]');
   check(await s.page.isVisible('.lib-book[data-status="damaged"][data-in="false"]') && await s.page.isHidden('.lib-book[data-title="Knowing God"]'), 'the Damaged tab shows an item taken out because it was damaged');
   await click(s, '[data-act="library:tab"][data-tab="all"]');
-  await click(s, '[data-act="library:report"]'); await s.page.waitForSelector('#lib-rep'); t = await s.page.textContent('#lib-rep');
+  await click(s, '[data-act="library:report"]'); await s.page.waitForSelector('#lib-rep');
+  // The report starts at 1 January: in the first weeks of a year these loans were made the year before, so a whole year is asked for
+  await fill(s, '#lib-rfrom', await s.page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 365); return d.toISOString().slice(0, 10); }));
+  await click(s, '[data-act="library:reportgo"]'); await s.page.waitForSelector('#lib-rep'); t = await s.page.textContent('#lib-rep');
   check(/On Loan\s*2/.test(t) && /Returned\s*1/.test(t) && /Lost\s*1/.test(t) && /Acquired\s*2/.test(t) && /Removed from Library by Librarian\s*1/.test(t) && (await s.page.textContent('#modal')).includes('Show library activity between two dates'), 'reports are grouped under clickable activity chips for the date range');
   await click(s, '[data-act="library:reporttab"][data-tab="lost"]');
   check(await s.page.$$eval('#lib-report-items .lib-report-row', rows => rows.length) === 1 && (await s.page.textContent('#lib-report-heading')) === 'Lost', 'a report chip selects its matching items');

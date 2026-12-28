@@ -240,6 +240,7 @@ module.exports = async function (ctx) {
   await onlyDecided(ctx);
   await twoTabs(ctx);
   await slowTabs(ctx);
+  await writtenBack(ctx);
 
   console.log('Opening Church & Trellis with no internet (sw.js, demo):');
   // Real "no internet": Church & Trellis comes from a web server of its own, which is switched off once the files are kept.
@@ -669,6 +670,60 @@ async function slowTabs(ctx) {
     await offline(s, true, [a, b]); await spend(a, 'peNone'); await sees(b, () => Store.waiting().length === 2); await offline(s, false, [a, b]);
     check(await sees(a, k => !localStorage.getItem(k), KEY, 20000) && await wrote([a, b], '^pettyEntries/peNone$') >= 1, 'a lock: ' + what + ' – the change is sent all the same, by the claim');
     await nothingWrong(s, [a, b]); await s.close();
+  }
+}
+
+/** A tab that has not seen yet that a change was sent writes the list back as it last saw it, that change and all, and without the claim of the
+ *  tab that sent it (the Architect's read of step O2, finding 1; slowTabs meets it by chance, this one every time). It must not be sent again by
+ *  either tab – and a change the person makes afterwards, even one that says the same, is never taken for it. */
+async function writtenBack(ctx) {
+  const { check, seedDocs, session } = ctx, TH = 'thandi.mokoena@example.com', KEY = 'church_hub_waiting:demo-church-hub:' + TH;
+  const sees = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 10000, polling: 50 }).then(() => true, () => false);
+  const wrote = async (pages, re) => { let n = 0; for (const p of pages) n += await p.evaluate(r => window.__fake.writes.filter(w => w.some(x => new RegExp(r).test(x))).length, re); return n; };
+  const offline = async (s, on, pages) => { if (on) for (const p of pages) await p.waitForLoadState('networkidle'); await s.page.context().setOffline(on); for (const p of pages) await sees(p, o => Store.offline() === o, on); };
+  const day = new Date().toISOString().slice(0, 10);
+  const empty = k => !localStorage.getItem(k) && !Store.waiting().length;
+  const away = (p, note) => p.evaluate(n => { Store.put('blockouts', { id: 'bAgain', personId: 'p02', from: '2032-03-01', to: '2032-03-02', note: n }); }, note);
+  // The list as it was while the change waited, written back by a page; then every page tries to send
+  const back = async (p, list, pages) => {
+    await p.evaluate(([k, l]) => localStorage.setItem(k, l), [KEY, list]);
+    for (const x of pages) await x.evaluate(() => window.dispatchEvent(new Event('online')));
+    for (const x of pages) await sees(x, empty, KEY, 6000);
+    await p.waitForTimeout(3500);
+  };
+  for (const [what, gone] of [['', ''], [', in a browser that has no word between tabs', 'BroadcastChannel'], [', in one that has no lock between tabs either', 'BroadcastChannel locks']]) {
+    console.log('A sent change written back by another tab' + what + ' (Thandi – pastor)');
+    const seed = seedDocs(), st = seed['settings/church']; st.modules = Object.assign({}, st.modules, { petty: true, visits: true }); st.seniorPastorId = 'p02';
+    const s = await session(TH, seed), a = s.page;
+    if (gone) await a.context().addInitScript(g => { if (/Broad/.test(g)) window.BroadcastChannel = undefined; if (/locks/.test(g)) Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined }); }, gone);
+    if (gone) { await a.reload(); await a.waitForSelector('.app', { timeout: 15000 }); }
+    const b = await anotherTab(ctx, s, TH, seed);
+    await offline(s, true, [a, b]);
+    const visit = await a.evaluate(d => Store.pettySave({ id: 'peBack', tin: 'pt1', type: 'spend', kind: 'cash', taken: 1000, amount: 0, what: 'Milk', category: '', date: d, by: 'p02', status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 0 })
+      .then(() => Store.visitSave({ pid: 'p19', day: d, kind: 'visit', where: 'home' }, null, null)), day);
+    await away(a, 'Same words'); await sees(b, () => Store.waiting().length === 3);
+    const list = await a.evaluate(k => localStorage.getItem(k), KEY), all = '^(pettyEntries/peBack|visits/' + visit + '|blockouts/bAgain)$';
+    await b.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); });   // the other tab is behind this one: it sends 1.5 seconds later
+    await offline(s, false, [a, b]);
+    check(await sees(a, empty, KEY, 15000) && await sees(b, empty, KEY) && await wrote([a], all) === 3, 'the spend, the visit and the away date are sent by the tab she is looking at');
+    await back(b, list, [a, b]);
+    check(await a.evaluate(empty, KEY) && await b.evaluate(empty, KEY), 'the list comes back as it was before: nothing is left waiting, and nothing “couldn’t be sent”');
+    check(await wrote([a, b], all) === 3, '…and nothing was sent again (' + await wrote([a, b], all) + ' of 3)');
+    // The same words again, after other words in between: a change of its own
+    await away(a, 'Other words'); await offline(s, true, [a, b]); await away(a, 'Same words');
+    check(await a.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]').length, KEY) === 1, 'the same change made again waits like any other');
+    await offline(s, false, [a, b]); await sees(a, empty, KEY, 15000); await a.waitForTimeout(300);
+    check((await wrote([a, b], '^blockouts/bAgain$')) === 3 && (await s.docsNow())['blockouts/bAgain'].note === 'Same words', '…and is sent, not taken for the one from before');
+    if (!gone) {
+      await a.close();
+      await back(b, list, [b]);
+      check(await b.evaluate(empty, KEY) && await wrote([b], all) === 0, 'the tab that sent it is closed: the other one knows it too, and doesn’t send it');
+      await away(b, 'Other words'); await offline(s, true, [b]); await away(b, 'Same words'); await offline(s, false, [b]);
+      check(await sees(b, empty, KEY, 15000) && await b.evaluate(() => window.__fake.docs['blockouts/bAgain'].note) === 'Same words', '…but sends the same change when it is made again there');
+    }
+    const no = [].concat(...await Promise.all((gone ? [a, b] : [b]).map(p => p.evaluate(() => window.__fake.denied))));
+    check(!no.length && !s.errs.length, 'nothing refused, no errors' + (no.concat(s.errs).length ? ': ' + no.concat(s.errs).slice(0, 3).join(' | ') : ''));
+    await s.close();
   }
 }
 

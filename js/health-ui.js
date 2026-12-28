@@ -53,6 +53,11 @@
     if (!H.isOn('visits') || (S.settings() || {}).careRemindOn !== true || S.preview()) return [];
     return Health.careMail(S.get('robotStatus', 'care'));
   }
+  /** Phone notifications (Health.push): only while the church has them on. */
+  function pushChecks() {
+    if (S.preview() || !S.pushSettings().on) return [];
+    return Health.push(S.get('robotStatus', 'push'), S.get('robotStatus', 'reminders'), Date.now());
+  }
   /** The words of one check that has something to look at. */
   function line(c) {
     var n = c.count, year = function (words) { return words + ' · ' + T('this financial year'); };   // counts kept to the financial year (Petty.health)
@@ -82,6 +87,9 @@
       remindFailed: function () { return TN('{n} reminder by email or SMS could not be sent at the last run', '{n} reminders by email or SMS could not be sent at the last run', n); },
       remindCopies: function () { return TN('{n} person’s reminder address is missing or out of date', '{n} people’s reminder addresses are missing or out of date', n); },
       remindSms: function () { return TN('Only {n} SMS reminder is left this month', 'Only {n} SMS reminders are left this month', c.left); },
+      pushFailed: function () { return TN('{n} phone notification could not be delivered lately', '{n} phone notifications could not be delivered lately', n); },
+      pushGone: function () { return TN('{n} phone was taken off because it no longer accepts notifications', '{n} phones were taken off because they no longer accept notifications', n); },
+      pushStopped: function () { return T('The robot that sends phone notifications has not run for more than a day'); },
       careMailFailed: function () { return TN('{n} pastoral care reminder could not be sent at the last run', '{n} pastoral care reminders could not be sent at the last run', n); },
       careMailAddress: function () { return TN('{n} person who helps with pastoral care has a reminder address that is missing or out of date', '{n} people who help with pastoral care have a reminder address that is missing or out of date', n); },
       lateDeclines: function () { return TN('{n} scheduled position was given up on the day or the day before', '{n} scheduled positions were given up on the day or the day before', n); },
@@ -94,7 +102,7 @@
 
   function card() {
     if (!H.can('*') || typeof Health === 'undefined') return '';
-    var list = results().concat(remindChecks(), careMailChecks()), look = list.filter(function (c) { return c.count > 0; }), clear = list.length - look.length;
+    var list = results().concat(remindChecks(), careMailChecks(), pushChecks()), look = list.filter(function (c) { return c.count > 0; }), clear = list.length - look.length;
     return '<section class="panel health-card" id="health-card"><h2>' + T('Church health tests') + '</h2>' +
       (look.length ? '<ul class="todo">' + look.map(function (c) {
         return '<li><a href="' + esc(link(c)) + '"><span class="dot" style="--c:' + TINT + '"></span><span class="grow">' + esc(line(c)) + '</span><span class="tag" style="--c:' + TINT + '">' + esc(T(CADENCE[c.cadence])) + '</span></a></li>';

@@ -21,6 +21,8 @@ There are three ways.
 
 If the church has no cellphone number for you, ask the office to add it first.
 
+If your church has switched on phone notifications, the same place also has *Notifications on this phone*. Switch them on there and your phone tells you when a reminder or a message is waiting. It never says what it is about.
+
 ## What happens next, and who is told
 
 - If you switch email off, the church office is told so that they can phone you.

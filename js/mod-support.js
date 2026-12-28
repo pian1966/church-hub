@@ -4,6 +4,8 @@
  *   #/support/pray   the prayer circle: the church we pray for this week, our promise, and the weekly card on/off
  *   #/support/card   our church's prayer card: photo, two prayer points, "keep us hidden"
  *   #/support/thanks where PayFast sends a church back after paying (#/support/notpaid if it didn't)
+ *   #/support/register register the church with Church & Trellis's office, and its number of official members (Administrators; only while
+ *                    OfficeReport.LIVE – Store.officeStatus, officeRegister, officeMembers)
  *   #/support/answers  answers to prayer, in June and December (Store.cardReview, cardReviewSave)
  * Paying: Pay opens Church & Trellis's payment doorway (Coffee.PAY_URL → PayFast, docs/PAYFAST-SETUP.md). No bank or account
  * details are in the app. The payment on its way is kept on this device (Store.pref 'payPending') and recorded on return.
@@ -17,7 +19,7 @@
  * card stays in the church's own settings; the demo shows made-up churches (js/sample.js SampleChurches). */
 (function () {
   'use strict';
-  var H = Hub, S = Store, esc = H.esc, T = I18n.t;
+  var H = Hub, S = Store, esc = H.esc, T = I18n.t, TX = function (s) { return s; };   // TX: kept in a list, translated where it is shown
   var C = Coffee;
   var sel = null;   // this visit's choice: { kind, price, currency, plan, cups, other, forWho, otherId }
 
@@ -212,7 +214,7 @@
     var s = choice();
     var steps = drinks() + plans() + (s.plan === 'pray' ? '' : gift() + forWho()) + summary(), top = statusPanel();
     if (top) steps = '<details class="sp-more"><summary>' + T('Change your coffee or plan, or pay for another church') + '</summary>' + steps + '</details>';
-    return head('') + pendingPanel() + (top || hero()) + steps +
+    return head('') + pendingPanel() + (top || hero()) + steps + registerCard() +
       '<p class="sp-foot">' + T('You pay through PayFast – by card, Instant EFT or SnapScan. Church & Trellis never sees your card or your bank details.') + '</p>';
   }
 
@@ -476,6 +478,110 @@
       H.toast(T(e && e.code === 'office/not-sent' ? 'Send your card to the prayer circle once more, then take it out.' : 'That didn’t go through. Please try again.'), true);
       officeDone();
     });
+  }
+
+  /* ---------- registering the church with Church & Trellis's office, and its number of official members (only while OfficeReport.LIVE; the
+   * Store does all the work). Apart from the prayer circle: it works whether that is on or off. ---------- */
+  var regv = null;   // this visit to the page: { who, s: Store.officeStatus() or null until it has answered, asking, members, contact (as typed), busy }
+  /** Administrators only (not a Pastor who may change the settings), never in the demo or in View as. */
+  function regShown() { return typeof OfficeReport !== 'undefined' && OfficeReport.LIVE === true && S.isLive() && !st().demo && H.can('*') && !S.preview(); }
+  function regKept() { return st().officeReg || null; }
+  function registerCard() {
+    if (!regShown()) return '';
+    return '<section class="panel sp-regcard"><h2>' + T(regKept() ? 'Your church is registered' : 'Register your church') + '</h2><p>' +
+      T('Church & Trellis keeps a list of the churches that use it, and how many people each one has. Never anything about a person.') + '</p>' +
+      '<div class="btns"><a class="btn" href="#/support/register">' + T(regKept() ? 'See or change it' : 'Register your church') + '</a></div></section>';
+  }
+  function renderRegister() {
+    // A new visit (the page wasn't on the screen, or somebody else has signed in): ask the office again, once
+    if (!regv || regv.who !== H.user().id || !document.getElementById('sp-register')) regv = { who: H.user().id, s: null, asking: false, members: null, contact: '', busy: false };
+    return head('') + '<div id="sp-register">' + regPanel() + '</div>';
+  }
+  function regLook() {
+    var v = regv; if (!v || v.s || v.asking) return;
+    v.asking = true;
+    S.officeStatus().then(function (s) { v.s = s; v.asking = false; if (v === regv) regPaint(); });
+  }
+  function regAgain() { if (regv) { regv.s = null; regv.asking = false; regv.busy = false; regPaint(); regLook(); } }
+  function regPaint() { var box = document.getElementById('sp-register'); if (box && regv) { box.innerHTML = regPanel(); regWire(); } }
+  function regWire() {
+    var n = document.getElementById('sp-members'), c = document.getElementById('sp-regcontact');
+    // While something is typed and not saved, a change arriving from another device must not redraw the page and wipe it (data-keep, js/app.js)
+    var keep = function () { var p = document.querySelector('.sp-regform'); if (p) p.toggleAttribute('data-keep', regv.members !== null || !!regv.contact); };
+    if (n) n.addEventListener('input', function () { regv.members = n.value; keep(); });
+    if (c) c.addEventListener('input', function () { regv.contact = c.value; keep(); var to = document.getElementById('sp-regto'); if (to) to.textContent = c.value.trim() || c.placeholder; });
+    keep();
+  }
+  function regButton(act, label, main) { return '<button class="btn' + (main ? ' primary' : '') + '" data-act="support:' + act + '"' + (regv.busy ? ' disabled' : '') + '>' + label + '</button>'; }
+  function regIn(label, main) {
+    return S.officeCanSignIn() ? '<div class="btns">' + regButton('regin', label, main) + '</div>' : '<p class="note info">' + T('Do this from a browser – the Android app can’t do it yet.') + '</p>';
+  }
+  function regMembers() {
+    var kept = regKept(), now = regv.members !== null ? regv.members : kept ? String(kept.members) : '';
+    return '<label class="field req"><span>' + T('How many official members (Church Partners) does your church have?') + '</span><input id="sp-members" inputmode="numeric" maxlength="9" autocomplete="off" aria-describedby="sp-members-h" value="' + esc(now) + '"></label>' +
+      '<p class="hint" id="sp-members-h">' + T('Only the number, as your church counts them. Never a name.') + '</p>';
+  }
+  function regDaily() {
+    return '<details class="sp-more"><summary>' + T('What is sent once a day') + '</summary><p>' + T('Once your church is confirmed, this device sends these once a day while it is signed in to Church & Trellis’s office:') + '</p><ul class="sp-reg">' +
+      [TX('the number of official members you typed'), TX('how many people have signed in to the app'), TX('whether your church is still setting up, and that the app was used that day'), TX('your plan, any payment holiday, and the price of your cup if it is in rand'), TX('whether your prayer card is up to date'), TX('your version of the app, and which parts are switched on')].map(function (x) { return '<li>' + T(x) + '</li>'; }).join('') +
+      '</ul><p class="hint">' + T('Only numbers and choices for the church as a whole. Never a name, an address or a note.') + '</p></details>';
+  }
+  function regPanel() {
+    var v = regv, s = v.s, kept = regKept(), body = '', title = T(kept ? 'Your church is registered' : 'Register your church');
+    var wrap = function (x) { return '<section class="panel sp-office sp-regform"><h2>' + title + '</h2>' + x + '</section>'; };
+    if (!s) return wrap('<p class="muted">' + T('Checking…') + '</p>');
+    var ours = s.state === 'waiting' || s.state === 'ok', email = s.email, reg = S.cardRegistration();
+    if (kept || ours) {
+      var who = kept && S.get('people', kept.by);
+      title = T('Your church is registered');
+      body = ours && s.entry ? '<p>' + esc(T('Registered by {email}', { email: s.entry.ownerEmail })) + '</p>'
+        : kept ? '<p>' + esc(who ? T('Registered on {date} by {name}', { date: H.fmt(kept.at, true), name: H.name(who) }) : T('Registered on {date}', { date: H.fmt(kept.at, true) })) + '</p>' : '';
+      if (s.state === 'waiting') body += '<p class="note info">' + T('Waiting for Church & Trellis to confirm your church. No counts are sent before that.') + '</p>';
+      else if (s.state === 'ok') body += '<p class="note ok">' + T('Church & Trellis has confirmed your church.') + '</p>';
+      else if (s.state === 'unreachable') body += '<p class="note warn">' + T('Couldn’t reach the office – please try again later') + '</p>';
+      else if (s.state === 'other-account') body += '<p class="note info">' + T('This device is signed in with another Google account, so it sends nothing. The account that registered your church sends the counts.') + '</p>' + signedIn(email) + regIn(T('Use another Google account'));
+      else if (s.state === 'new') body += '<p class="note warn">' + T('Church & Trellis’s office no longer has your church. Register it again below.') + '</p>';
+      else body += '<p>' + T('To send the counts from this device, sign in with the Google account that registered your church.') + '</p>' + regIn(T('Sign in with Google'));
+      if (s.state !== 'new') return wrap(body + regMembers() + '<div class="btns">' + regButton(kept ? 'regsave' : 'register', T('Save'), true) + '</div>' + regDaily());
+    } else {
+      if (s.state === 'unreachable') return wrap('<p class="note warn">' + T('Couldn’t reach the office – please try again later') + '</p><div class="btns">' + regButton('regretry', T('Try again')) + '</div>');
+      if (s.state === 'other-account') return wrap('<p class="note info">' + T(SEND_FAILS['office/taken']) + '</p>' + signedIn(email) + regIn(T('Use another Google account')));
+    }
+    body += '<p>' + T('Church & Trellis keeps a list of the churches that use it, and how many people each one has. Never anything about a person.') + '</p><p>' + T('Registering sends exactly this:') + '</p>' +
+      '<ul class="sp-reg"><li>' + T('Church') + ': <b>' + esc(reg.name || '–') + '</b></li><li>' + T('Country') + ': <b>' + esc(reg.country ? T(reg.country) : '–') + '</b></li>' +
+      '<li>' + T('The Google address you sign in with') + (email ? ': <b>' + esc(email) + '</b>' : '') + '</li><li>' + T('A contact address') + (email ? ': <b id="sp-regto">' + esc(v.contact.trim() || email) + '</b>' : '') + '</li></ul>' +
+      '<p>' + T('Use a Google account that belongs to the church, not to one person. The account that registers becomes your church’s only account with Church & Trellis’s office.') + '</p>';
+    if (!email || !S.officeCanSignIn()) return wrap(body + regIn(T('Sign in with Google'), true) + regDaily());
+    return wrap(body + regMembers() +
+      '<label class="field"><span>' + T('Contact address for Church & Trellis') + '</span><input id="sp-regcontact" type="email" maxlength="254" autocomplete="email" placeholder="' + esc(email) + '" value="' + esc(v.contact) + '"></label>' +
+      '<div class="btns">' + regButton('register', T('Register your church'), true) + regButton('regin', T('Use another Google account')) + '</div>' + regDaily());
+  }
+  var REG_FAILS = {
+    'office/no-number': TX('Type the number of official members first.'),
+    'office/no-details': TX('Add your church’s name and country in Settings first.'),
+    'office/contact': TX('That contact address doesn’t look right.'),
+    'office/owner': TX('This is Church & Trellis’s own Google account, so it can’t register a church. Use your church’s account.'),
+    'office/taken': SEND_FAILS['office/taken'],
+    'office/unreachable': 'Couldn’t reach the office – please try again later'
+  };
+  function regFail(e) {
+    if (regv) { regv.busy = false; regPaint(); }
+    H.toast(T(REG_FAILS[e && e.code] || 'That didn’t go through. Please try again.'), true);
+    if (e && e.code === 'office/no-number') { var i = document.getElementById('sp-members'); if (i) i.focus(); }
+  }
+  function regSend() {
+    var v = regv, i = document.getElementById('sp-members'); if (!regShown() || !v || v.busy || !i) return;
+    v.members = i.value; v.busy = true; regPaint();
+    S.officeRegister({ members: v.members, contactEmail: v.contact }).then(function (r) {
+      v.members = null; v.contact = '';
+      H.toast(T(r.made ? 'Registered – thank you. Church & Trellis will confirm your church soon.' : 'Saved'));
+      if (v === regv) regAgain();
+    }, regFail);
+  }
+  function regSave() {
+    var v = regv, i = document.getElementById('sp-members'); if (!regShown() || !v || v.busy || !i) return;
+    v.members = i.value;
+    S.officeMembers(v.members).then(function () { v.members = null; H.toast(T('Saved')); if (v === regv) regPaint(); }, regFail);
   }
 
   /** Read the card form as it is now (for saving and the live preview). */
@@ -944,7 +1050,7 @@
     stat: function () { return pledged() ? T('In the prayer circle') : T('One coffee a month'); },
     render: function (parts) {
       var p = parts && parts[0];
-      return p === 'pray' ? renderPray() : p === 'card' ? renderCard() : p === 'thanks' ? renderThanks() : p === 'answers' ? renderAnswers() : renderChoose();
+      return p === 'pray' ? renderPray() : p === 'card' ? renderCard() : p === 'thanks' ? renderThanks() : p === 'answers' ? renderAnswers() : p === 'register' && regShown() ? renderRegister() : renderChoose();
     },
     after: function (parts) {
       // Back from PayFast: record the payment that went through (once), or forget the one that didn't.
@@ -975,6 +1081,7 @@
       }, 450));
       var on = document.getElementById('sp-cardson');
       if (on) on.addEventListener('change', function () { setCards(on.checked); });
+      if (parts && parts[0] === 'register' && regShown()) { regWire(); regLook(); }
       if (parts && parts[0] === 'card') {
         var pd = document.getElementById('sp-past');
         if (pd) {
@@ -1097,6 +1204,12 @@
       officein: function () {
         S.officeSignIn().then(function () { officeLook(); }, function (e) { H.toast(T(SEND_FAILS[e && e.code] || 'That didn’t go through. Please try again.'), true); officeLook(); });
       },
+      regin: function () {
+        S.officeSignIn().then(function () { regAgain(); }, function (e) { H.toast(T(SEND_FAILS[e && e.code] || 'That didn’t go through. Please try again.'), true); regAgain(); });
+      },
+      register: function () { regSend(); },
+      regsave: function () { regSave(); },
+      regretry: function () { regAgain(); },
       sendcard: function () {
         if (!admin() || sending) return;
         if (unsavedCard()) { H.toast(T('Save your changes first.'), true); return; }   // nothing is redrawn, so what was typed stays

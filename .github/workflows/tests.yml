@@ -92,7 +92,7 @@ jobs:
             [ "$c" = 1 ] || { echo "::error title=Browser test part listed twice::tests/app/$n.js is listed $c times in the Browser lists in .github/workflows/tests.yml. Keep it in one list only."; exit 1; }
           done
       - name: Rostering rules
-        run: node tests/roster.test.js && node tests/roster-pdf.test.js && node tests/getting-started.test.js
+        run: node tests/roster.test.js && node tests/roster-pdf.test.js && node tests/getting-started.test.js && node tests/ics.test.js
       - name: Leave Manager import, and the Leave Manager check robot
         run: node tests/leave-import.test.js && node tests/leave-check.test.js
       - name: Elvanto import

@@ -63,6 +63,19 @@ If more requests are waiting in the same month, **Yes to all in** that month ans
 your next scheduled positions; **All my serving** (or **Me → Serving**) shows them all, with **How I serve**. You also get a message in
 **Messages** when you're put on the roster. If you are learning a role, your scheduled position says who you are learning with.
 
+## Can I put my serving dates in my phone's calendar?
+For: Everyone
+Also asked: Add to my calendar. Google Calendar. iPhone calendar. Sync my roster. My calendar is out of date.
+
+Yes. Open **Me → Serving** and tap **Add to my calendar**, under your schedule. Your phone gets a calendar file with your own published
+scheduled positions from today: the position and the church's name, the day and time, 90 minutes long. No names of people are in it.
+Open the file if your phone does not open it by itself, and say yes to adding it. On an iPhone, if nothing happens in the app on your
+Home Screen, open Church & Trellis in Safari and tap it there.
+
+Your calendar does not update by itself. Tap again after a new roster. A scheduled position you said **I can't make it** to is sent
+marked cancelled. Calendars differ: check yours afterwards, and delete by hand anything old that stays, such as a date the church
+office took you off. The entries are then in your calendar, which may copy them to your Google or Apple account.
+
 ## I can't make a scheduled position I accepted. What do I do?
 For: Everyone
 Also asked: Swap my turn. Swap my scheduled position. Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.

@@ -230,9 +230,9 @@ module.exports = async function (ctx) {
     await finish(s);
   }
   // Nothing to ask, nothing on Home: not the time, and someone who leads no team
-  // (the due day is three days ahead of today, so this holds on any day of the month up to the 26th; later in the month there is no "not yet")
+  // (the due day is three days ahead of today, and a due day is 28 at most: this holds up to the 25th; later in the month it is skipped)
   const dayNow = +RC.churchDay(Date.now()).slice(8);
-  if (dayNow <= 26) {
+  if (dayNow <= 25) {
     s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: dayNow + 3, promptDays: 1 }; }));
     await s.go('home'); await s.page.waitForSelector('.app main');
     check(!(await s.page.$('.away-home')), 'no card until the prompt day has come');
@@ -1761,6 +1761,7 @@ module.exports = async function (ctx) {
   await s.page.waitForFunction(() => /draft place cleared/.test((document.querySelector('.ro-sum [data-line="stale"]') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
   const lineSays = (await line(s, 'stale')) ? await lineText(s, 'stale') : '';
   check(/Sam Peters no longer serves as/.test(lineSays) && /1 draft place cleared/.test(lineSays) && /1 published place stays/.test(lineSays) && !(await s.docsNow())['assignments/dGone'], 'a stopped volunteer: the draft place is cleared and the line says so, with the published one that stays (' + lineSays + ')');
+  await s.atRest();   // clearing the draft place draws the page again a moment later: a tap just then would land on a line that has gone
   await s.page.click('.ro-sum [data-line="stale"] .ro-go'); at = await found(s);
   check(!!at && at.id === 'dStay', '…and it goes to the published place');
   // A change arriving while the place is marked draws the grid afresh: the person must not lose the place they asked for

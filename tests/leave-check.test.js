@@ -250,7 +250,7 @@ function reset(o) {
 }
 const keyPair = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const KEY = JSON.stringify({ type: 'service_account', client_email: 'leave-robot@demo-project.iam.gserviceaccount.com', private_key: keyPair.privateKey.export({ type: 'pkcs8', format: 'pem' }) });
-const mailFile = path.join(os.tmpdir(), 'leave-check-mail-' + Date.now() + '.jsonl'), cfgPath = path.join(os.tmpdir(), 'leave-check-config.js');
+const mailFile = path.join(os.tmpdir(), 'leave-check-mail-' + process.pid + '.jsonl'), cfgPath = path.join(os.tmpdir(), 'leave-check-config-' + process.pid + '.js');
 const lines = f => { try { return fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch (e) { return []; } };
 const NOW = Date.UTC(2027, 2, 8, 4, 41);   // 06:41 on Monday 8 March 2027 in South Africa
 function run(extraEnv) {

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-25",
+  "who": ["everyone"],
+  "app": "me",
+  "btn": ["Me", "Serving", "Add to my calendar"],
+  "text": {
+    "en": "Serving? Under <b>Me</b> → <b>Serving</b>, tap <b>Add to my calendar</b> to put your scheduled positions in your phone.",
+    "af": "Dien jy? Onder <b>Ek</b> → <b>Diens</b>, tik <b>Voeg by my kalender</b> om jou geskeduleerde posisies in jou foon te sit.",
+    "zu": "Uyakhonza? Ngaphansi kwethi <b>Mina</b> → <b>Ukukhonza</b>, thepha <b>Engeza ekhalendeni yami</b> ukuze ufake izikhundla zakho ezihleliwe efonini.",
+    "xh": "Uyakhonza? Phantsi kwethi <b>Mna</b> → <b>Ukukhonza</b>, cofa <b>Yongeza kwikhalenda yam</b> ukuze ufake izikhundla zakho ezicwangcisiweyo efowunini.",
+    "st": "Na o a sebeletsa? Tlasa <b>Nna</b> → <b>Tshebeletso</b>, tobetsa <b>Kenya almanakeng ya ka</b> ho kenya maemo a hao a hlophisitsweng fonong."
+  }
+}

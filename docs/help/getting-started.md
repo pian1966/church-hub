@@ -122,6 +122,10 @@ Open **About** and tap **Check for updates**. If there's a newer version, tap **
 tells you when a newer app is available – tap **Download the new app** (open it with internet first, so that anything waiting is
 sent; after updating you sign in once more). Church & Trellis also checks once each time About opens.
 
+You don't have to remember: when a newer version is ready, a bar at the top of the page offers **Update now**. Church & Trellis looks
+when you open it (once a day), and when you come back to a tab you left open for half an hour or more. It never updates by itself. Finish what you are
+typing first, then tap **Update now** (your browser may ask whether you want to leave: say yes). Each open tab is updated on its own. The × closes the bar until the next version.
+
 ## Can I use Church & Trellis without the internet?
 For: Everyone
 Also asked: It says I'm offline. Can I still make changes? What does "changes waiting to send" mean? What is a shared or public computer?

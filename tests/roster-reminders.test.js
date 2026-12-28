@@ -8,6 +8,7 @@ const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if 
 const R = require('../robot/robot.js');
 const Remind = require('../js/remind.js');
 const M = require('../robot/roster-reminders.js');
+const Phone = require('./fixtures/push-phone.js');   // made-up phones and a made-up church's key
 const HOUR = 36e5;
 // The church's clock is South Africa (UTC+2): sast(2027, 3, 10, 10, 30) is Wednesday 10 March 2027, 10:30
 const sast = (y, m, d, h, min) => Date.UTC(y, m - 1, d, h - 2, min || 0);
@@ -37,9 +38,12 @@ const DB = {}, calls = [], commits = [], queries = [];
 let TIME = WED, stamp = 0, INDEX = true, REFUSE = {}, smsCalls = [], SMS_FAIL = false, SMS_AUTH = 200, smsChecks = [];
 // Database trouble on the n-th claim (a write of turnReminders) or the n-th pointer (remindTo): { claim | pointer: n, code, status };
 // after: true makes the write and then answers with the error (the answer lost); readBack: true also fails a get of one note
-let READS = 0, NO_STATUS = false, NO_SERVICE_IN = false;   // reads as Firestore charges them; the rule for robotStatus not published yet; the question by service refused
+let READS = 0, NO_STATUS = false, NO_SERVICE_IN = false, NO_THREE = false;   // reads as Firestore charges them; the rule for robotStatus not published yet; the question by service refused
 let TROUBLE = null, claimsSeen = 0, pointersSeen = 0, troubleAt = [], readBacks = [];
-const put = (p, data) => { DB[p] = { data, updateTime: 't' + (++stamp) }; };
+// Phone notifications: what arrived at the stand-in for the browsers' services, what each address answers, whose devices were opened
+let pushes = [], ANSWER = {}, opened = [], PUSH_RULES = true, REQS = 0; const PHONES = {}, CH = Phone.church(), OTHER = Phone.church(), SVC = 'https://fcm.googleapis.com/fcm/send/';
+// The time of a record's last change, as the database gives it: the time of the run, and never the same twice
+const put = (p, data) => { DB[p] = { data, updateTime: new Date(TIME).toISOString().slice(0, 23) + String(++stamp).padStart(6, '0') + 'Z' }; };
 const docJSON = (p) => ({ name: 'projects/demo/databases/(default)/documents/' + p, fields: R.toValue(DB[p].data).mapValue.fields, updateTime: DB[p].updateTime });
 const deny = () => { const e = new Error('denied'); e.code = 403; e.status = 'PERMISSION_DENIED'; return e; };
 const pre = () => { const e = new Error('precondition'); e.code = 400; e.status = 'FAILED_PRECONDITION'; return e; };
@@ -63,6 +67,9 @@ function checkWrite(p, before, after, all) {
     if (before || after.fromId !== 'robot' || after.body !== '' || after.fromName !== '') throw deny();
   } else if (coll === 'remindTo') {
     if (!before) throw pre();
+  } else if (coll === 'pushTo') {   // the robot only takes entries out of subs
+    const gone = before && after ? before.subs.filter(x => after.subs.indexOf(x) < 0) : [];
+    if (!before || !after || !gone.length || Object.keys(after).some(k => k !== 'subs' && JSON.stringify(after[k]) !== JSON.stringify(before[k])) || JSON.stringify(before.subs.filter(x => gone.indexOf(x) < 0)) !== JSON.stringify(after.subs)) throw deny();
   } else if (coll !== 'robotStatus') throw deny();
 }
 const match = (d, f) => {
@@ -74,7 +81,7 @@ const match = (d, f) => {
   return ff.op === 'EQUAL' ? v === want : ff.op === 'GREATER_THAN_OR_EQUAL' ? v >= want : ff.op === 'GREATER_THAN' ? v > want : ff.op === 'LESS_THAN' ? v < want : ff.op === 'LESS_THAN_OR_EQUAL' ? v <= want : false;
 };
 const srv = http.createServer((req, res) => {
-  let body = ''; req.on('data', c => body += c); req.on('end', () => {
+  let body = ''; const bits = []; req.on('data', c => { body += c; bits.push(c); }); req.on('end', () => {
     const u = new URL(req.url, 'http://x'), send = (code, j) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(j)); };
     if (u.pathname.startsWith('/sms/') && req.method === 'GET' && u.pathname.endsWith('/profile')) {   // BulkSMS "Get profile": sends nothing
       smsChecks.push({ auth: req.headers.authorization });
@@ -85,19 +92,32 @@ const srv = http.createServer((req, res) => {
       if (SMS_FAIL) return send(500, { title: 'oops' });
       return send(201, JSON.parse(body).map(() => ({ status: { type: 'ACCEPTED' } })));
     }
-    calls.push({ method: req.method, path: u.pathname, referer: req.headers.referer });
+    if (u.pathname.startsWith('/push/')) {
+      const to = decodeURIComponent(u.pathname.slice(6)), a = ANSWER[to] || 201; let letter = '?'; try { letter = Phone.open(Buffer.concat(bits), PHONES[to]); } catch (e) {}
+      pushes.push(to.slice(SVC.length) + ':' + letter); res.writeHead(a); return res.end();
+    }
+    calls.push({ method: req.method, path: u.pathname, referer: req.headers.referer }); REQS++;
     if (u.pathname.endsWith('/accounts:signInWithPassword')) {
       const b = JSON.parse(body);
       return b.email === 'robot@example.com' && b.password === 'secret' ? send(200, { idToken: 'TOKEN' }) : send(400, { error: { message: 'INVALID_PASSWORD' } });
     }
     if (req.headers.authorization !== 'Bearer TOKEN') return send(403, { error: { status: 'PERMISSION_DENIED' } });
+    if (u.pathname.endsWith(':runAggregationQuery')) {   // only a count of pushQueue
+      const q = JSON.parse(body).structuredAggregationQuery.structuredQuery, f = q.where.fieldFilter, k = f.field.fieldPath, want = f.value.timestampValue ? Date.parse(f.value.timestampValue) : +f.value.integerValue;
+      if (q.from[0].collectionId !== 'pushQueue' || !PUSH_RULES) return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]);
+      READS++; const n = Object.keys(DB).filter(x => x.startsWith('pushQueue/') && (f.op === 'LESS_THAN' ? DB[x].data[k] < want : DB[x].data[k] > want)).length;
+      return send(200, [{ result: { aggregateFields: { n: { integerValue: String(n) } } } }]);
+    }
     if (u.pathname.endsWith(':runQuery')) {
       const q = JSON.parse(body).structuredQuery, coll = q.from[0].collectionId, w = q.where, filters = w.compositeFilter ? w.compositeFilter.filters : [w];
       queries.push({ coll, filters: filters.map(f => f.fieldFilter.field.fieldPath + ' ' + f.fieldFilter.op + ' ' + JSON.stringify(R.fromValue(f.fieldFilter.value))) });
+      if (coll === 'pushTo') { const ids = filters[0].fieldFilter.value.arrayValue.values.map(x => x.referenceValue.split('/').pop()); opened.push(...ids); if (!PUSH_RULES || !(q.limit <= 30) || ids.length > 30) return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]); }
+      if (coll === 'pushQueue') return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]);
       if (coll === 'assignments' && !filters.some(f => f.fieldFilter.field.fieldPath === 'state')) return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]);
       if (coll === 'serveSwaps' && !filters.some(f => f.fieldFilter.field.fieldPath === 'mode')) return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]);
       if (coll === 'assignments' && filters.length > 1 && !INDEX) return send(400, [{ error: { status: 'FAILED_PRECONDITION', message: 'The query requires an index. You can create it here: https://console.firebase.google.com/...' } }]);
       if (coll === 'assignments' && NO_SERVICE_IN && filters.some(f => f.fieldFilter.field.fieldPath === 'serviceId')) return send(400, [{ error: { status: 'FAILED_PRECONDITION', message: 'The query requires an index.' } }]);
+      if (coll === 'assignments' && NO_THREE && filters.length > 2) return send(400, [{ error: { status: 'FAILED_PRECONDITION', message: 'The query requires an index.' } }]);
       const hits = Object.keys(DB).filter(k => k.startsWith(coll + '/') && k.split('/').length === 2 && filters.every(f => match(k, f)));
       READS += Math.max(1, hits.length);
       return send(200, hits.length ? hits.map(k => ({ document: docJSON(k) })) : [{ readTime: 'x' }]);
@@ -157,7 +177,7 @@ const srv = http.createServer((req, res) => {
 const turn = (pid, o) => Object.assign({ serviceId: 's14', positionId: 'pSound', teamId: 'tSound', personId: pid, status: 'accepted', state: 'published', periodId: '2027-03', askedAt: '2027-02-20 08:00' }, o);
 function reset(o) {
   Object.keys(DB).forEach(k => delete DB[k]); calls.length = 0; commits.length = 0; queries.length = 0; smsCalls = []; REFUSE = {}; SMS_FAIL = false; INDEX = true; NO_STATUS = false; NO_SERVICE_IN = false;
-  SMS_AUTH = 200; smsChecks = []; TROUBLE = null; claimsSeen = 0; pointersSeen = 0; troubleAt = []; readBacks = [];
+  SMS_AUTH = 200; smsChecks = []; TROUBLE = null; claimsSeen = 0; pointersSeen = 0; troubleAt = []; readBacks = []; ANSWER = {}; PUSH_RULES = true;
   put('settings/church', { churchName: 'St Example’s', rosterTeam: ['p09'], modules: { messages: true } });
   put('rosterConfig/main', Object.assign({ remindOn: true, smsOn: true, smsLimit: 5 }, (o || {}).cfg));
   put('services/s14', { date: '2027-03-14', time: '10:00', name: 'Morning' });
@@ -223,19 +243,19 @@ const mailFile = path.join(os.tmpdir(), 'roster-mail-' + process.pid + '.jsonl')
 const cfgPath = path.join(os.tmpdir(), 'roster-reminders-config-' + process.pid + '.js');
 const lines = f => { try { return fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch (e) { return []; } };
 function run(now, extraEnv) {
-  TIME = now; READS = 0; queries.length = 0;
+  TIME = now; READS = 0; REQS = 0; queries.length = 0; pushes = []; opened = [];
   [mailFile, smsFile].forEach(f => { try { fs.unlinkSync(f); } catch (e) {} });
   const claimed = commits.length;
   const port = srv.address().port;
   return new Promise(resolve => execFile(process.execPath, [path.join(__dirname, '..', 'robot', 'roster-reminders.js')], {
     env: Object.assign({}, process.env, { ROBOT_EMAIL: 'robot@example.com', ROBOT_PASSWORD: 'secret', FAKE_MAIL: mailFile, FAKE_SMS: smsFile, NOW: String(now),
-      GMAIL_USER: '', GMAIL_APP_PASSWORD: '', BULKSMS_TOKEN_ID: '', BULKSMS_TOKEN_SECRET: '', SMS_SENDER: '', GITHUB_EVENT_NAME: '', FAKE_MAIL_SIGNIN: '',
+      GMAIL_USER: '', GMAIL_APP_PASSWORD: '', BULKSMS_TOKEN_ID: '', BULKSMS_TOKEN_SECRET: '', SMS_SENDER: '', GITHUB_EVENT_NAME: '', STARTED_BY: '', FAKE_MAIL_SIGNIN: '', PUSH_KEY: '', PUSH_PAUSE: '5', PUSH_URL: 'http://127.0.0.1:' + port + '/push',
       AUTH_URL: 'http://127.0.0.1:' + port + '/v1', FS_URL: 'http://127.0.0.1:' + port + '/v1', SMS_URL: 'http://127.0.0.1:' + port + '/sms/v1', FIREBASE_CONFIG_FILE: cfgPath }, extraEnv || {})
-  }, (err, stdout) => resolve({ err, stdout, mails: lines(mailFile), sms: lines(smsFile), reads: READS, wrote: commits.slice(claimed) })));
+  }, (err, stdout) => resolve({ err, stdout, mails: lines(mailFile), sms: lines(smsFile), pushes: pushes.slice().sort(), opened: opened.slice().sort(), reads: READS, reqs: REQS, wrote: commits.slice(claimed) })));
 }
 const doc = p => (DB[p] || {}).data;
 // Nothing in the public log that names a person or a turn: names (also those inside turns and chains), addresses, numbers, dates, ids
-const PRIVATE = /Anna|Ben|Cara|Dan|Eve|Gus|Fay|Hal|Zed|Yan|Xia|example\.org|082|\+27|2027-|tn[A-Z]|p1[0-3]\b|Sound desk|St Example/;
+const PRIVATE = /Anna|Ben|Cara|Dan|Eve|Gus|Fay|Hal|Zed|Yan|Xia|example\.org|082|\+27|2027-|tn[A-Z]|p1[0-3]\b|Sound desk|St Example|fcm|dev-/;
 
 srv.listen(0, '127.0.0.1', async () => {
   fs.writeFileSync(cfgPath, "window.CHURCH_HUB_FIREBASE = { apiKey: 'test-key', authDomain: 'x', projectId: 'demo', appId: 'x' };\n");
@@ -559,9 +579,87 @@ srv.listen(0, '127.0.0.1', async () => {
     reset(); NO_SERVICE_IN = true; r = await run(WED); ok(!r.err && r.mails.length === 3 && r.sms.length === 2 && /read by month/.test(r.stdout), 'the question by service refused: it asks by month as before, and says so');
     await settle(); r = await run(WED + HOUR, { GITHUB_EVENT_NAME: 'workflow_dispatch' }); ok(fullAt() === WED + HOUR, 'a run started by hand reads fully');
 
-    // Phone notifications: the data is there (step push-data-opus), the robot doesn't send them yet (step 5)
-    reset(); put('settings/church', Object.assign({}, DB['settings/church'].data, { push: { on: true, key: 'B' + 'x'.repeat(86), wait: 3 } })); put('pushTo/p1', { subs: ['made up'] }); calls.length = 0;
-    r = await run(WED); ok(!r.err && r.mails.length === 3 && r.sms.length === 2 && !queries.some(q => /^push/.test(q.coll)) && !calls.some(c => /push(To|Queue)/.test(c.path)) && !/"p(nudge|first|last|ask):/.test(JSON.stringify(r.wrote)), 'with phone notifications switched on: the same emails and SMS as before, and no one’s devices are looked at');
+    // Phone notifications (step push-robot)
+    const KEY = { PUSH_KEY: CH.secret }, item = (tid) => ((doc('turnReminders/' + tid) || {}).mail || []).join(), failOf = (tid) => ((doc('turnReminders/' + tid) || {}).fail || []).join(), mailed = x => x.mails.map(m => m.to.split('@')[0]).sort().join();
+    const device = (pid, o, addr) => { const a = SVC + (addr || 'dev-' + pid); PHONES[a] = PHONES[a] || Phone.phone(); put('pushTo/' + pid, Object.assign({ subs: [Phone.entry(a, PHONES[a])], updatedAt: 'x' }, o)); return a; };
+    // Anna has said yes, Dan hasn't answered; both have a phone. Nobody else has. No chain
+    const church = (push, o) => { reset(o); delete DB['serveSwaps/tnFay']; delete DB['serveSwaps/tnHal']; put('settings/church', Object.assign({}, DB['settings/church'].data, { push: Object.assign({ on: true, key: CH.key, wait: 3 }, push) })); device('p1'); device('p4');
+      put('remindTo/p3', { email: '', mobile: '082 111 0003', name: 'Cara', lang: 'en' }); put('remindTo/p7', { email: 'gus@example.org', mobile: '', name: 'Gus', lang: 'en' }); delete DB['assignments/tnGus']; };
+    let plog = ''; const go = async (now, env) => { const x = await run(now, Object.assign({}, KEY, env)); plog += x.stdout; return x; };
+
+    console.log('Phone notifications: a nudge first, the email only without an answer');
+    church(); r = await go(WED);
+    ok(!r.err && r.pushes.join() === 'dev-p1:r,dev-p4:r' && !r.mails.length && r.sms.length === 2, 'Wednesday 10:30: Anna and Dan are nudged (one letter, sealed for their phone) and get no email; Ben and Eve, without a device, their SMS as always');
+    ok(item('tnAnna') === 'pfirst:p1' && item('tnDan') === 'pfirst:p4' && doc('turnReminders/tnAnna').v === 1, 'each nudge is claimed on its turn, under a kind of its own');
+    ok(r.opened.join() === 'p1,p2,p3,p4,p5' && !r.opened.some(x => ['p6', 'p13'].indexOf(x) >= 0), 'only the devices of people a reminder is due for are looked at (not of those who declined)');
+    ok(doc('robotStatus/reminders').push === 'on' && doc('robotStatus/reminders').nudged === 2 && !PRIVATE.test(r.stdout) && !PRIVATE.test(JSON.stringify(Object.assign({}, doc('robotStatus/reminders'), { lastRun: '' }))), 'counts only in the log and the record');
+    r = await go(WED + 10 * 6e4); ok(!r.pushes.length && !sent(r), 'a run that follows closely: nobody anything');
+    r = await go(WED + 2 * HOUR); ok(!r.pushes.length && !sent(r) && r.reads <= 5, 'two hours later: the email still waits, for ' + r.reads + ' reads');
+    r = await go(WED + 3 * HOUR); ok(!r.pushes.length && mailed(r) === 'dan' && item('tnDan') === 'pfirst:p4,first:p4', '13:30, the wait is over: the email to Dan, who still hasn’t answered; none to Anna, who had said yes');
+    ok(r.reads < 25 && queries.find(q => q.coll === 'assignments').filters.indexOf('status EQUAL "pending"') >= 0, '…asking only for the turns nobody answered (' + r.reads + ' reads)');
+    r = await go(WED + 4 * HOUR); ok(!r.pushes.length && !sent(r) && r.reads <= 5, '…once');
+    church(); await go(WED); NO_THREE = true; r = await go(WED + 3 * HOUR); NO_THREE = false; ok(mailed(r) === 'dan' && !queries.some(q => /periodId/.test(q.filters.join())), 'that question refused by the database: it asks for all the turns of those services, never for the whole month');
+    church(); await go(WED); put('assignments/tnDan', turn('p4')); r = await go(WED + 3 * HOUR); ok(!sent(r) && !r.pushes.length, 'Dan says yes after the nudge: no email at all');
+    r = await go(sast(2027, 3, 12, 10, 30)); ok(!sent(r) && !r.pushes.length, '…nor on Friday');
+    church(); await go(WED); await go(WED + 3 * HOUR); r = await go(sast(2027, 3, 12, 10, 30)); ok(r.pushes.join() === 'dev-p4:r' && !sent(r), 'Friday, still no answer: the final reminder begins with a nudge again');
+    r = await go(sast(2027, 3, 12, 13, 30)); ok(mailed(r) === 'dan' && item('tnDan') === 'pfirst:p4,first:p4,plast:p4,last:p4', '…and its email three hours later');
+    r = await go(sast(2027, 3, 13, 10, 30)); ok(!r.pushes.length && !sent(r), 'Saturday 10:30: nothing');
+    r = await go(sast(2027, 3, 13, 15, 30)); ok(!r.pushes.length && r.reads <= 6, 'Saturday 15:30: nothing yet');
+    r = await go(sast(2027, 3, 13, 16, 30)); ok(r.pushes.join() === 'dev-p1:r,dev-p4:r' && !sent(r) && queries.find(q => q.coll === 'services').filters.indexOf('date LESS_THAN_OR_EQUAL "2027-03-14"') >= 0, 'the day before, 16:00: a nudge to both, never an email – looking only at tomorrow’s services');
+    r = await go(sast(2027, 3, 13, 17, 30)); const rs = await go(sast(2027, 3, 14, 7, 30)); ok(!r.pushes.length && !rs.pushes.length && !sent(rs), '…once');
+    church({ wait: 1 }); await go(WED); r = await go(WED + HOUR); ok(mailed(r) === 'dan', 'the church set the wait to one hour: the email an hour later');
+    church(); await go(sast(2027, 3, 10, 13, 0)); r = await go(sast(2027, 3, 10, 15, 0)); ok(!sent(r), 'the robot missed its runs and nudged at 13:00: no email yet at 15:00');
+    r = await go(sast(2027, 3, 10, 16, 0)); ok(mailed(r) === 'dan', '…but at 16:00, three hours after the nudge itself');
+    church({}, { cfg: { firstAt: '18:00', nudgeAt: '18:00', lastAt: '18:00' } }); r = await go(sast(2027, 3, 10, 18, 30)); const night = await go(sast(2027, 3, 10, 21, 30)); r = await go(sast(2027, 3, 11, 7, 5)); ok(!sent(night) && !night.pushes.length && mailed(r) === 'dan', 'a wait that ends in the quiet hours: the email at 07:00');
+
+    console.log('Phone notifications: when they can’t go');
+    church(); ANSWER[SVC + 'dev-p4'] = 410; ANSWER[SVC + 'dev-p1'] = 404; r = await go(WED);
+    ok(mailed(r) === 'anna,dan' && !doc('pushTo/p4').subs.length && !doc('pushTo/p1').subs.length && doc('robotStatus/reminders').devicesOff === 2, 'a phone that no longer accepts: taken off, and the email in the same run (also to Anna, who had said yes)');
+    ok(item('tnDan') === 'pfirst:p4,first:p4' && failOf('tnDan') === 'pfirst:p4:push' && doc('robotStatus/reminders').failed === 0, '…noted on the turn as a nudge that failed, not as a failed email');
+    r = await go(WED + 3 * HOUR); ok(!sent(r) && !r.pushes.length, '…and nothing more after the wait');
+    church(); ANSWER[SVC + 'dev-p4'] = 503; r = await go(WED); ok(mailed(r) === 'dan' && doc('pushTo/p4').subs.length === 1 && r.pushes.filter(x => /p4/.test(x)).length === 2, 'the service busy, tried twice: the email at once, the device kept');
+    church(); device('p1', { r: false }); r = await go(WED); ok(r.pushes.join() === 'dev-p4:r' && mailed(r) === 'anna', 'reminders about serving switched off on the phone: the email at its time');
+    church(); put('pushTo/p1', { subs: ['', 'words'] }); r = await go(WED); ok(mailed(r) === 'anna' && doc('pushTo/p1').subs.length === 2, 'an entry that is no device: no waiting for a nudge that never comes');
+    church(); put('remindPrefs/p4', { email: false }); r = await go(WED); const none = await go(WED + 3 * HOUR); ok(r.pushes.join() === 'dev-p1:r,dev-p4:r' && !sent(none) && r.sms.length === 2, 'someone who switched email off is nudged, and never emailed');
+    church(); REFUSE['turnReminders/tnDan'] = true; r = await go(WED); ok(r.pushes.join() === 'dev-p1:r' && !r.mails.length, 'the claim refused (another run has it): no nudge');
+    church(); TROUBLE = { claim: 1, code: 503, status: 'UNAVAILABLE', after: true }; r = await go(WED); const rest = await go(WED + 15 * 6e4);
+    ok(r.err && r.pushes.concat(rest.pushes).sort().join() === 'dev-p1:r,dev-p4:r' && rest.sms.length + r.sms.length === 2, 'a claim whose answer was lost: over two runs everyone once');
+    church(); TROUBLE = { claim: 2, code: 503, status: 'UNAVAILABLE' }; r = await go(WED); const rest2 = await go(WED + 15 * 6e4); ok(r.pushes.length === 1 && rest2.pushes.length === 1 && r.pushes[0] !== rest2.pushes[0], 'trouble before the claim: the next run');
+
+    console.log('Phone notifications: once for each person, and to who is asked to take a place');
+    church(); put('services/s14early', { date: '2027-03-14', time: '08:00', name: 'Early' }); put('assignments/tnDan8', turn('p4', { serviceId: 's14early', status: 'pending' })); device('p1', {}, 'dev-p4'); r = await go(WED);
+    ok(r.pushes.join() === 'dev-p4:r' && item('tnDan8') === 'pfirst:p4' && item('tnDan') === 'pfirst:p4' && item('tnAnna') === 'pfirst:p1', 'two turns, and a phone that two people share: one nudge in the run, all of it claimed');
+    r = await go(WED + 3 * HOUR); ok(r.mails.length === 1 && /08:00|8am/.test(r.mails[0].text) && /10am/.test(r.mails[0].text), '…and one email with both');
+    const ask = async (o) => { church(); put('serveSwaps/tnFay', Object.assign({ mode: 'next', status: 'asked', fromId: 'p6', fromName: 'Fay Example', toId: 'p11', toName: 'Yan Example', toIds: [], nos: [], chain: ['p10', 'p11', 'p12'], asked: ['p10', 'p11'], before: [], untilMs: WED + 24 * HOUR, teamId: 'tSound', serviceId: 's14', positionId: 'pSound', turn: { cover: ['p10', 'p11', 'p12'], coverNames: ['Zed Example', 'Yan Example', 'Xia Example'], teamId: 'tSound' } }, o)); device('p11'); return go(WED); };
+    r = await ask(); ok(r.pushes.join() === 'dev-p11:r,dev-p1:r,dev-p4:r' && !r.mails.length && item('tnFay') === 'pask:p11', 'asked to take a place: a nudge first');
+    r = await go(WED + 2 * HOUR); ok(!sent(r) && r.reads <= 7, '…nothing while it waits (' + r.reads + ' reads)'); r = await go(WED + 3 * HOUR); ok(mailed(r) === 'dan,yan', '…the email after the wait');
+    await ask({ untilMs: WED + 2 * HOUR }); r = await go(WED + HOUR); ok(mailed(r) === 'yan', '…earlier when their time to answer is short: half-way');
+
+    console.log('Phone notifications: off, quiet, or no key');
+    const plain = async (push, env, o) => { church(push, o); return go(WED, env); };
+    r = await plain({ on: false }); ok(mailed(r) === 'anna,dan' && !r.pushes.length && !r.opened.length && !/pfirst/.test(JSON.stringify(r.wrote) + item('tnAnna')) && doc('robotStatus/reminders').push === undefined, 'switched off: the emails at their time as always, no device looked at');
+    r = await plain({}, { PUSH_KEY: '' }); ok(!r.err && mailed(r) === 'anna,dan' && !r.pushes.length && !r.opened.length && item('tnDan') === 'first:p4' && doc('robotStatus/reminders').push === 'missing' && /PUSH_KEY isn’t there/.test(r.stdout), 'on, but no PUSH_KEY: nothing nudged, nothing claimed for a nudge, every email at its time, and the log says why');
+    r = await plain({}, { PUSH_KEY: OTHER.secret }); ok(r.err && mailed(r) === 'anna,dan' && !r.pushes.length && item('tnDan') === 'first:p4' && doc('robotStatus/reminders').push === 'other', 'a key that isn’t the church’s: the same, and the run is red');
+    r = await go(WED + HOUR, { PUSH_KEY: OTHER.secret }); ok(!r.err, '…not at every hour');
+    church(); PUSH_RULES = false; r = await go(WED); ok(!r.err && mailed(r) === 'anna,dan' && !r.pushes.length && /latest rules published/.test(r.stdout), 'the rules for devices not published yet: emails as always');
+    church(); r = await go(sast(2027, 3, 10, 21, 0)); ok(!r.pushes.length && !sent(r) && r.reads <= 4, 'quiet hours: nothing');
+    church({}, { cfg: { remindOn: false } }); r = await go(WED); ok(!r.pushes.length && !sent(r) && !r.opened.length, 'reminders off: nothing');
+    church(); put('pushQueue/m1', { to: ['p1'], due: 0, at: WED - 30 * HOUR }); put('pushQueue/m2', { to: ['p1'], due: WED + 90 * HOUR, at: WED - 30 * HOUR }); put('pushQueue/m3', { to: ['p1'], due: 0, at: WED }); r = await go(WED);
+    ok(doc('robotStatus/reminders').pushLeft === 1 && DB['pushQueue/m1'], 'for Church health: how many notes nobody collected in a day – not one that waits for its time, nor a new one');
+    church(); r = await go(WED, { GITHUB_EVENT_NAME: 'workflow_dispatch', STARTED_BY: 'timer' }); r = await go(WED + HOUR, { GITHUB_EVENT_NAME: 'workflow_dispatch', STARTED_BY: 'timer' }); ok(r.reads <= 6 && !/it works/.test(r.stdout), 'started by the Google timer: an ordinary run, not a full reading (' + r.reads + ' reads)');
+    r = await go(WED + 2 * HOUR, { GITHUB_EVENT_NAME: 'workflow_dispatch', STARTED_BY: 'hand' }); ok(fullAt() === WED + 2 * HOUR && /PUSH_KEY: it works/.test(r.stdout), 'started by hand: a full reading, and it says that the key works');
+    ok(!PRIVATE.test(plog), 'no name, number, address, date or turn in any of these logs');
+
+    console.log('Phone notifications: the small looks find what a full reading at every hour finds');
+    // The same three days twice: as it runs, and with its own note unreadable, when every run reads everything
+    const days = async (all) => {
+      church(); NO_STATUS = all; put('services/s13', { date: '2027-03-13', time: '18:00', name: 'Evening' }); device('p2'); put('assignments/tnBen13', turn('p2', { serviceId: 's13', status: 'pending' })); put('assignments/tnDan13', turn('p4', { serviceId: 's13', status: 'pending' }));
+      const out = []; let reads = 0;
+      for (let h = 0; h < 80; h++) { const t = sast(2027, 3, 10, 6, 5) + h * HOUR, x = await go(t); reads += x.reads; x.pushes.concat(x.mails.map(m => m.to), x.sms.map(m => m.to)).sort().forEach(y => out.push(h + ' ' + y)); if (h === 12) put('assignments/tnDan13', turn('p4', { serviceId: 's13' })); }
+      return { out, reads };
+    };
+    const small = await days(false), every = await days(true);
+    ok(small.out.length > 10 && small.out.join('\n') === every.out.join('\n'), 'the same nudges, emails and SMS in the same hours (' + small.out.length + ' in 80 hours), for ' + small.reads + ' reads instead of ' + every.reads);
 
     console.log('A church of 500: 250 serving, three services a week, a quarter published');
     big(); for (let h = 15; h <= 19; h++) r = await run(sast(2027, 3, 9, h, 17));

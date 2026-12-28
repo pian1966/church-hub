@@ -699,6 +699,9 @@ I18n.rows([
     ["{name} has switched off phone notifications about serving.", "{name} het foonkennisgewings oor dien afgeskakel.", "{name} uvale izaziso zefoni mayelana nokukhonza.", "{name} ucime izaziso zefowuni malunga nokukhonza."],   // needs a fluent speaker
     ["Email still reaches them.", "E-pos bereik hulle nog.", "I-imeyili isafinyelela kubo.", "I-imeyile isafikelela kubo."],   // needs a fluent speaker
     ["Email doesn’t reach them.", "E-pos bereik hulle nie.", "I-imeyili ayifinyeleli kubo.", "I-imeyile ayifikeleli kubo."],   // needs a fluent speaker
+    ["A message is waiting for you.", "’n Boodskap wag vir jou.", "Kukhona umlayezo okulindile.", "Kukho umyalezo okulindileyo."],   // needs a fluent speaker
+    ["A reminder about serving is waiting for you.", "’n Herinnering oor dien wag vir jou.", "Kukhona isikhumbuzo ngokukhonza esikulindile.", "Kukho isikhumbuzo ngokukhonza esikulindileyo."],   // needs a fluent speaker
+    ["Something is waiting for you.", "Iets wag vir jou.", "Kukhona okukulindile.", "Kukho into ekulindileyo."],   // needs a fluent speaker
     ["You may want to phone them before they serve.", "Jy wil hulle dalk bel voordat hulle dien.", "Ungase ufune ukubashayela ucingo ngaphambi kokuba bakhonze.", "Unokufuna ukubatsalela umnxeba phambi kokuba bakhonze."],
     ["Can you take {name}’s place?", "Kan jy {name} se plek inneem?", "Ungathatha indawo ka-{name}?", "Ungathatha indawo ka-{name}?"],
     ["Their place is theirs again, and nobody else is asked.", "Hulle plek is weer hulle s’n, en niemand anders word gevra nie.", "Indawo yabo iphinde yaba ngeyabo, futhi akekho omunye ocelwayo.", "Indawo yabo iphinde yaba yeyabo, kwaye akukho mntu wumbi ocelwayo."],

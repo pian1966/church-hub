@@ -1200,6 +1200,8 @@ Email from the church to a group of its people. (The records, rules and pages ar
   - *Which reminders went* (`turnReminders/{turn}`): which kind (first, last, "you haven't answered", "can you take their place?") went to whom (record numbers)
     by email or by SMS, and any that failed. No address, number, wording or reason: the rules accept only short entries of letters, digits, `:`, `_` and `-`,
     and never the same reminder both ways.
+  - *The link in a reminder email* opens Me → Serving and is the same for everyone in a church: the app's address, the church where the address needs it, and
+    the page. Never a name, a record number or a key, and no answer is taken from it: the person answers in the app, signed in. An SMS has no link.
   - *The month's SMS count* (`smsUse/{month}`): a number, nothing about a person.
   - *When someone was asked* (`assignments.askedAt`): the time a turn was published to them, so the "you haven't answered" reminder (7 days before the
     service) goes only to someone who was asked before then.

@@ -2462,6 +2462,9 @@ I18n.add('st', {
     "{name} can’t make it": "{name} a ke ke a kgona ho tla",
     "{name} can’t serve:": "{name} a ke ke a kgona ho sebeletsa:",
     "You haven’t answered yet. Please answer Yes or I can’t make it:": "Ha o so araba. Ka kopo araba E kapa Nke ke ka kgona:",
+    "Answer now": "Araba jwale",   // needs a fluent speaker
+    "See my schedule": "Bona lenane la ka",   // needs a fluent speaker
+    "Tap to say Yes or I can’t make it. If you are asked to sign in, it is only this once on this phone.": "Tobetsa ho re E kapa Nke ke ka kgona. Haeba o kopuwa ho kena, e tla ba hang feela fonong ena.",   // needs a fluent speaker
     "Please answer Yes or I can’t make it for each one:": "Ka kopo araba E kapa Nke ke ka kgona bakeng sa e nngwe le e nngwe:",
     "the church office": "ofisi ya kereke",
     "Open the roster": "Bula lenane la tshebeletso",

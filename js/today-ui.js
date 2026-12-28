@@ -3,10 +3,10 @@
  * What the page holds is js/today.js. Nothing here sends or saves anything: Find someone opens the picker Rosters already has.
  *
  * Who sees what is only ever asked of Hub.can, with permissions that were there before this page:
- *   'rosters.view'            staff (the church office, Pastors, Children's ministry): everything;
- *   with 'people.view' or 'people.basic' as well: Call and WhatsApp beside a name, when this phone holds the number;
- *   'rosters.lead' (a department) a department's leader: that department with answers, the others as names only;
- *   'rosters.manage' or 'rosters.leaderEdit' (a department, a month): who has Find someone.
+ *   'rosters.manage' or '*'      the church office, as on the Roster tab (manager() in js/mod-rosters.js): everything, with Call and
+ *                               WhatsApp where People would show this person that cellphone number (PeopleParts.mayShare);
+ *   'rosters.lead' (a department) anyone else who leads a department: that department with answers, the others as names only, no phone buttons;
+ *   'rosters.leaderEdit' (a department, a month): who of those leaders has Find someone (the church office always has it).
  * Anyone else has no page, no card and no link. js/mod-rosters.js hands over its module with TodayUI.join.
  */
 (function () {
@@ -20,11 +20,10 @@
   function leads() { return S.list('teams').filter(function (t) { return H.can('rosters.lead', t.id); }).map(function (t) { return t.id; }); }
   /** What this person may see here (js/today.js view), or null: no page. */
   function viewer() {
-    if (H.can('rosters.view')) return { all: true };
+    if (manages()) return { all: true };
     var led = H.can('rosters.lead') ? leads() : [];
     return led.length ? { all: false, led: led } : null;
   }
-  function phones() { return H.can('rosters.view') && (H.can('people.view') || H.can('people.basic')); }
 
   function data() {
     var st = S.settings(), svcs = S.list('services');
@@ -34,19 +33,20 @@
       noCommunion: svcs.filter(function (s) { return !Serving.hasCommunion(s, st); }).map(function (s) { return s.id; }) };
   }
 
-  /** A department's leader reads the short names on their own list, as on My department; staff read People. */
+  /** A department's leader reads the short names on their own list, as on My department; the church office reads People. */
   function nameOf(pid, teamId) {
-    var pool = !H.can('rosters.view') && H.can('rosters.lead', teamId) && S.get('teamPools', teamId);
+    var pool = !manages() && H.can('rosters.lead', teamId) && S.get('teamPools', teamId);
     var x = pool && (pool.people || []).filter(function (q) { return q.id === pid; })[0];
     if (x) return x.n;
     var p = S.get('people', pid);
     return (p && H.name(p)) || T('Someone');
   }
-  /** Call and WhatsApp, with the phone's own apps: only for those who may see numbers, and only a number this phone already holds. */
+  /** Call and WhatsApp, with the phone's own apps: only for the church office, only a number this phone already holds, and only where
+   *  People would show them that number. Holding it is not enough: a Roster coordinator's phone holds every number. */
   function contact(pid, name) {
-    if (!phones() || pid === (H.user() || {}).id) return '';
+    if (!manages() || pid === (H.user() || {}).id) return '';
     var p = S.get('people', pid), number = p && p.mobile ? String(p.mobile).replace(/[^\d+]/g, '') : '';
-    if (!number) return '';
+    if (!number || !(window.PeopleParts && PeopleParts.mayShare(p, 'mobile'))) return '';
     var wa = Library.intl(p.mobile, ((window.Countries && Countries.church(S.settings())) || {}).dial);
     return '<a class="btn small td-call" href="tel:' + esc(number) + '" aria-label="' + esc(T('Call {name}', { name: name })) + '">' + H.icon(PHONE, 16) + T('Call') + '</a>' +
       '<a class="btn small td-wa" href="https://wa.me/' + esc(wa) + '" target="_blank" rel="noopener" aria-label="' + esc(T('Send {name} a WhatsApp', { name: name })) + '">' + H.icon(CHAT, 16) + T('WhatsApp') + '</a>';
@@ -95,7 +95,7 @@
   }
   function page() {
     var v = viewer(), today = H.today(), res = Today.page(data(), today, v);
-    var back = manages() || H.can('rosters.lead') ? '<a href="#/rosters">‹ ' + T('Roster') + '</a>' : '<a href="#/home">‹ ' + T('Home') + '</a>';
+    var back = '<a href="#/rosters">‹ ' + T('Roster') + '</a>';
     var html = '<div class="page-head"><div><h1>' + T('Serving today') + '</h1><p class="lead">' + esc(H.fmt(today, true)) + ' · ' +
       (v.all ? T('Who is on, who said no and what is empty.') : T('Your department with its answers; other departments as names only.')) + '</p></div></div><p class="td-back">' + back + '</p>';
     if (!res.services.length) return html + '<p class="empty">' + T('There’s no service today.') + '</p>';

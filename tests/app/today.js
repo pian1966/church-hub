@@ -44,8 +44,28 @@ module.exports = async function (ctx) {
   const card = async s => { await s.go('rosters/mine'); await s.go('home'); await wait(s, () => !!document.querySelector('main h1')); await s.page.waitForTimeout(300);
     return s.page.evaluate(() => { const c = document.getElementById('td-card'); return c ? { line: c.querySelector('.td-go b').textContent, href: c.querySelector('.td-go').getAttribute('href'), need: c.classList.contains('need') } : null; }); };
   const linkOn = async (s, route) => { await s.go(route); await s.page.waitForTimeout(150); return !!(await s.page.$('main .td-link a[href="#/rosters/today"]')); };
+  /** Call and WhatsApp in the whole page, however they are drawn. */
+  const phoneLinks = s => s.page.evaluate(() => document.querySelectorAll('main a[href^="tel:"], main a[href*="wa.me"]').length);
+  /** Is there a Call button, and a WhatsApp one, on the row of this person? */
+  const buttonsFor = (s, id) => s.page.evaluate(id => { const n = Hub.name(Store.get('people', id)), r = [...document.querySelectorAll('.td-row')].filter(r => (r.querySelector('.td-who b') || {}).textContent === n)[0];
+    return r ? { call: !!r.querySelector('.td-call'), wa: !!r.querySelector('.td-wa'), held: !!Store.get('people', id).mobile } : null; }, id);
+  /** Does their own page in People give this viewer a number to tap? */
+  const telInPeople = async (s, id) => { await s.go('people/p/' + id); await wait(s, id => { const h = document.querySelector('main h1'); return !!h && h.textContent.indexOf(Store.get('people', id).lastName) >= 0; }, id); await s.page.waitForTimeout(150); return !!(await s.page.$('main a[href^="tel:"]')); };
+  /** Nothing of the page for this viewer: no card, no link, and the address shows none of it. */
+  const nothing = async (s, who) => {
+    check(!(await card(s)), who + ' has no card on Home');
+    let linked = false; for (const r of ['rosters', 'rosters/dates', 'rosters/mine', 'me']) linked = (await linkOn(s, r)) || linked;
+    check(!linked, '…no link');
+    await s.go('rosters/today'); await s.page.waitForTimeout(300);
+    const v = await look(s);
+    // They get what that address gave before (the Pastor's own Serving page names Thabo, who is in their band: not from today's roster)
+    check(v.h1 !== 'Serving today' && !v.services.length && !v.depts.length && !(await s.page.$('.td-row, .td-back')) && !/Said no|Tim Jacobs|Sam Peters|Kavi/.test(v.text), '…and the address opens nothing of it: no names from it and nobody who said no');
+  };
+  const viewAs = async (s, role) => { await s.page.click('.side-viewas'); await s.page.click('#modal [data-act="hub:viewas"][data-r="' + role + '"]'); await wait(s, () => !!document.querySelector('.viewas')); };
+  const viewBack = async s => { await s.page.click('.viewas [data-act="hub:viewas"]'); await wait(s, () => !document.querySelector('.viewas')); };
+  const ticked = d => { d['settings/church'].seeOthers = { member: [], rosters: ['mobile'], kids: [] }; };
 
-  /* ---------- the church office: everything, Call, WhatsApp and Find someone ---------- */
+  /* ---------- the church office, here an Administrator: everything, Call, WhatsApp and Find someone ---------- */
   let s = await session('linda.pillay@example.com', church(), AT);
   let c = await card(s);
   check(c && c.line === 'Serving today: 13 places need someone' && c.href === '#/rosters/today' && c.need, 'the office has a card on Home that says how many places need someone (' + (c && c.line) + ')');
@@ -70,16 +90,59 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('.td-svc')), '…and the page is still there');
   await finish(s);
 
-  /* ---------- roster coordinator, Pastor and Children's ministry: everything ---------- */
-  for (const [email, who, finds] of [['sipho.dlamini@example.com', 'the roster coordinator', true], ['thandi.mokoena@example.com', 'a Pastor', null], ['grace.ndlovu@example.com', 'Children’s ministry', false]]) {
+  /* ---------- roster coordinator: everything, but a number only where People would show it ---------- */
+  const everything = v => v.depts.indexOf('welcome') >= 0 && v.depts.indexOf('tech') >= 0 && !v.depts.some(x => /names/.test(x)) && v.tags >= 3;
+  s = await session('sipho.dlamini@example.com', church(), AT);
+  c = await card(s);
+  check(c && c.line === 'Serving today: 13 places need someone' && await linkOn(s, 'rosters'), 'the roster coordinator has the card and the link');
+  await open(s); v = await look(s);
+  const coordinator = { depts: v.depts.join(), pos: JSON.stringify(v.pos) };
+  check(everything(v) && v.find > 0, '…every department with its answers, and Find someone');
+  check((await buttonsFor(s, 'p19')).held && !v.call.length && !v.wa.length && !(await phoneLinks(s)), '…and with nothing ticked in Settings, no Call or WhatsApp at all, though the phone holds the numbers');
+  check(!v.text.includes('operation'), '…and never a reason');
+  check(!(await telInPeople(s, 'p19')), '…just as People shows them no number');
+  await finish(s);
+
+  s = await session('sipho.dlamini@example.com', church(ticked), AT);
+  await open(s); v = await look(s);
+  const withMobile = v.call.join();
+  check(everything(v) && v.call.includes('tel:0820001481') && v.wa.length === v.call.length, 'with Mobile ticked for Roster coordinators: Call and WhatsApp for people in the church directory');
+  const b19 = await buttonsFor(s, 'p19'), b21 = await buttonsFor(s, 'p21');
+  check(b21 && b21.held && !b21.call && !b21.wa, '…and none for someone who is not in the directory');
+  const tel19 = await telInPeople(s, 'p19'), tel21 = await telInPeople(s, 'p21');
+  check(b19 && b19.call === tel19 && b19.wa === tel19 && tel19 && b21.call === tel21 && !tel21, '…the button is there exactly when their page in People has a number to tap');
+  await finish(s);
+
+  /* ---------- a Pastor with the rosters tick is the church office too ---------- */
+  s = await session('thandi.mokoena@example.com', church(d => { d['settings/church'].pastorCan = ['rosters']; d['roles/thandi.mokoena@example.com'].can = ['rosters']; }), AT);
+  await open(s); v = await look(s);
+  check(everything(v) && v.find > 0 && v.call.includes('tel:0820001481') && v.call.length > 0 && v.wa.length === v.call.length, 'a Pastor with the rosters tick sees every department with its answers, Call, WhatsApp and Find someone');
+  await finish(s);
+
+  /* ---------- a Pastor without it, and Children's ministry: nothing, unless they lead a department ---------- */
+  for (const [email, who] of [['thandi.mokoena@example.com', 'a Pastor without the rosters tick'], ['grace.ndlovu@example.com', 'Children’s ministry']]) {
     s = await session(email, church(), AT);
+    await nothing(s, who);
+    await finish(s);
+    s = await session(email, church(d => { const me = d['roles/' + email].personId; d['teams/tech'].leaderIds = [me]; d['rosterConfig/leaders'] = { by: { tech: me } }; d['rosterConfig/main'].allowLeaderPostPublishEdits = true; }), AT);
     await open(s); v = await look(s);
-    const may = await s.page.evaluate(() => Hub.can('rosters.manage'));
-    check(v.depts.indexOf('welcome') >= 0 && v.depts.indexOf('tech') >= 0 && !v.depts.some(x => /names/.test(x)) && v.tags >= 3 && v.call.length > 0 && v.wa.length === v.call.length, who + ' sees every department with its answers, Call and WhatsApp');
-    check((v.find > 0) === may && (finds === null || may === finds), who + (may ? ' has Find someone' : ' has no Find someone'));
-    check(!v.text.includes('operation'), '…and never a reason');
+    check(v.depts[0] === 'tech' && v.depts.slice(1).every(x => /:names$/.test(x)) && v.tags === 1 && !/Said no/.test(v.text) && v.find === 1, who + ' who leads a department has the leader’s view: their own answers, the others as names');
+    check(!v.call.length && !v.wa.length && !(await phoneLinks(s)), '…with no Call or WhatsApp');
+    await s.page.click('.td-find[data-p="proj"]');
+    check(await wait(s, () => !!document.querySelector('#modal [data-act="rosters:lpickgo"][data-s="svJan"][data-p="proj"][data-id="tech"]')), '…and Find someone opens the leader’s picker');
     await finish(s);
   }
+
+  /* ---------- View as, from an Administrator: the same as the real ones ---------- */
+  s = await session('linda.pillay@example.com', church(), AT);
+  await open(s); await viewAs(s, 'rosters'); await open(s); v = await look(s);
+  check(v.depts.join() === coordinator.depts && JSON.stringify(v.pos) === coordinator.pos && !v.call.length && !v.wa.length && !(await phoneLinks(s)), 'View as Roster coordinator: the same page as theirs, with no Call or WhatsApp');
+  for (const [role, who] of [['kids', 'View as Children’s ministry'], ['member', 'View as Basic access']]) { await viewBack(s); await viewAs(s, role); await nothing(s, who); }
+  await finish(s);
+  s = await session('linda.pillay@example.com', church(ticked), AT);
+  await open(s); await viewAs(s, 'rosters'); await open(s); v = await look(s);
+  check(v.call.join() === withMobile && v.wa.length === v.call.length, 'View as Roster coordinator with Mobile ticked: the same buttons as theirs');
+  await finish(s);
 
   /* ---------- a department's leader: their own department with answers, the others as names ---------- */
   s = await session('tim.jacobs@example.com', church(d => { d['rosterConfig/main'].allowLeaderPostPublishEdits = true; }), AT);

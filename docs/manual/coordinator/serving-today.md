@@ -20,7 +20,13 @@ Tap **Find someone** beside an empty place. The same window opens as on the rost
 
 ## Phone someone
 
-Beside a name, **Call** and **WhatsApp** open your phone's own apps. They show for the church office, Pastors and Children's ministry, where a cellphone number is recorded.
+![Serving today as an Administrator sees it: Call and WhatsApp beside a name. Call is ringed.](img/co-today-phone.png)
+
+Beside a name, **Call** and **WhatsApp** open your phone's own apps. They show for the church office, where you may see that person's cellphone number in **People**. For Roster coordinators that needs **Mobile** ticked under **Settings** → **Access and roles**, and only adults who agreed to the church directory have the buttons.
+
+## Who has this page
+
+The church office has the whole page: Administrators, Roster coordinators, and a Pastor who has been ticked to manage rosters. Department leaders have it as described below. Other Pastors and Children's ministry don't have it, unless they lead a department.
 
 ## Department leaders
 

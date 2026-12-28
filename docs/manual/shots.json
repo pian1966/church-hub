@@ -8,7 +8,8 @@
     "leader": "p08",
     "volunteer2": "p03",
     "volunteer3": "p15",
-    "volunteer4": "p20"
+    "volunteer4": "p20",
+    "admin": "p01"
   },
   "sourceOnly": {
     "Not told yet": "shows only after someone is added to a published roster and not told yet, which the demo does not have",
@@ -810,6 +811,21 @@
       "mustShow": [
         "Serving today",
         "Morning service"
+      ]
+    },
+    {
+      "id": "co-today-phone",
+      "file": "co-today-phone.png",
+      "who": "admin",
+      "route": "settings/access",
+      "steps": [{"wait": 600}, {"goto": "rosters/today", "wait": 600}],
+      "ring": {
+        "text": "Call",
+        "exact": true
+      },
+      "mustShow": [
+        "Serving today",
+        "WhatsApp"
       ]
     },
     {"id": "co-dates", "file": "co-dates.png", "who": "coordinator", "route": "rosters/dates", "ring": {"text": "Add services"}},

@@ -159,7 +159,7 @@ One card names the roster and its stage, such as **January 2027 · Draft**, with
 A month with no record of its own that already has names on it says **Published**: volunteers can see it. When a department's leader marks the department ready, the roster team also gets a **To do** line on **Home**, **{department} is ready to check**.
 
 ## Where do I see who is serving today?
-For: Roster coordinators, Administrators, Pastors, Children's ministry, department leaders
+For: Roster coordinators, Administrators, Pastors, department leaders
 Also asked: Serving today. Who is on today? Who said no today? Which places are empty today? Someone has not arrived. Phone a volunteer on Sunday.
 Go: rosters
 
@@ -169,9 +169,11 @@ The page shows each of today’s services, each department and position, and who
 
 **Find someone** opens the same window as on the roster, for that place. In a month that is already published, the person you add is told when you choose **Send updates** on the roster; until then the page says **Not told yet**.
 
-Administrators, Roster coordinators, Pastors and Children’s ministry also see **Call** and **WhatsApp** beside a name, where a cellphone number is recorded. They use your phone’s own apps.
+The whole page, with everyone’s answer, is for the church office: Administrators, Roster coordinators, and a Pastor who has been ticked to manage rosters. They also see **Call** and **WhatsApp** beside a name, but only where they may see that person’s cellphone number in **People**. A Roster coordinator sees it only when **Mobile** is ticked for Roster coordinators under **Settings** → **Access and roles**, and the person is an adult who agreed to the church directory. The buttons use your phone’s own apps.
 
 A **Department leader** sees their own department with the answers, and the other departments as names only. There are no phone buttons. **Find someone** shows for their own department only while they may change that month’s roster.
+
+Other Pastors and Children’s ministry don’t have this page, unless they lead a department: then they see it as a department leader does.
 
 **Hide for today** takes the card off **Home** until tomorrow.
 

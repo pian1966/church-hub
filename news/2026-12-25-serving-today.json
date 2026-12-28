@@ -1,6 +1,6 @@
 {
   "date": "2026-12-25",
-  "who": ["admin", "rosters", "pastor", "deptlead"],
+  "who": ["admin", "rosters", "deptlead"],
   "app": "rosters",
   "btn": ["Serving today"],
   "text": {

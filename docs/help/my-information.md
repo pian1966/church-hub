@@ -41,7 +41,7 @@ Your details go from every list. These stay:
 - minutes and other church documents that name you, and the log of who did what;
 - what is needed to protect someone else, such as a child;
 - if you are or were on the staff: your kind of post and the date you started;
-- messages you sent: for now they keep your name;
+- messages you sent, without your name as the sender (what you wrote stays);
 - that you asked, and when it was done.
 
 ## Can I ask for my child's information to be deleted?

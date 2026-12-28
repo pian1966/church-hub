@@ -69,10 +69,10 @@ var LeaveReports = (function () {
     });
     var ms = []; for (var i = 0, m = rg.start.slice(0, 7); i < 12; i++) { ms.push(m); var dd = C.parse(m + '-01'); m = C.iso(new Date(dd.getFullYear(), dd.getMonth() + 1, 1, 12)).slice(0, 7); }
     ms.forEach(function (mm) { var tot = Object.keys(months[mm] || {}).reduce(function (n, k) { return n + months[mm][k]; }, 0); if (tot > max) max = tot; });
-    html += '<section class="panel"><h2>' + esc(T('Busiest months')) + '</h2><div class="lv-bars">' + ms.map(function (mm) {
+    html += '<section class="panel"><h2>' + esc(T('Busiest months')) + '</h2><div class="lv-bars' + (ms.some(function (mm) { return I18n.monLines(+mm.slice(5) - 1)[1]; }) ? ' two' : '') + '">' + ms.map(function (mm) {
       var parts = months[mm] || {}, tot = Object.keys(parts).reduce(function (n, k) { return n + parts[k]; }, 0);
       return '<div class="lv-bar" title="' + esc(Object.keys(parts).map(function (k) { return typeOf(d, k).name + ': ' + C.fmtDays(parts[k]); }).join(' · ') || T('None')) + '"><div class="lv-bar-col" style="height:' + (max ? Math.round(tot / max * 100) : 0) + '%">' +
-        Object.keys(parts).map(function (k) { return '<i style="--c:' + esc(typeOf(d, k).colour) + ';flex:' + parts[k] + '"></i>'; }).join('') + '</div><b>' + (tot ? C.fmtDays(tot) : '') + '</b><span>' + esc(I18n.mon()[+mm.slice(5) - 1]) + '</span></div>';
+        Object.keys(parts).map(function (k) { return '<i style="--c:' + esc(typeOf(d, k).colour) + ';flex:' + parts[k] + '"></i>'; }).join('') + '</div><b>' + (tot ? C.fmtDays(tot) : '') + '</b><span>' + I18n.monLines(+mm.slice(5) - 1).map(esc).join('<br>') + '</span></div>';
     }).join('') + '</div><p class="hint">' + esc(T('Approved working days off each month, by kind of leave.')) + '</p></section>';
     // Sick leave
     var sick = sickPatterns(d, y);

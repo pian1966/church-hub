@@ -53,7 +53,7 @@
   function stays() {
     return [T('Past rosters, leave and library loans, without your name'), T('Petty cash records, with your name, because the law asks for them'),
       T('Minutes and other church documents that name you, and the log of who did what'), T('What is needed to protect someone else, such as a child'),
-      T('If you are or were on the staff: your kind of post and the date you started'), T('Messages you sent: for now they keep your name'), T('That you asked, and when it was done')];
+      T('If you are or were on the staff: your kind of post and the date you started'), T('Messages you sent, without your name as the sender'), T('That you asked, and when it was done')];
   }
   function askDialog() {
     H.modal(H.dialogHead(T('Ask for my information to be deleted'), T('Nothing is deleted now.')) + '<div class="dlg-body">' +

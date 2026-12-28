@@ -14,7 +14,7 @@
     var w = word.toLowerCase();
     for (var i = 0; i < 12; i++) {
       var names = MONTHS[i].concat(extra && extra[i] ? [String(extra[i]).toLowerCase().replace(/\.$/, '')] : []);
-      for (var j = 0; j < names.length; j++) if (names[j].length >= 3 && w.indexOf(names[j]) === 0) return i + 1;
+      for (var j = 0; j < names.length; j++) if (w === names[j] || (names[j].length >= 3 && w.indexOf(names[j]) === 0)) return i + 1;   // a name of two letters (Tš) only whole
     }
     return 0;
   }

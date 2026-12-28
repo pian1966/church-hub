@@ -409,7 +409,11 @@ export default async function (x) {
     await can(lead.doc('assignments/rpl1').set(other));                                              // the whole record, as the app sends it, the old tick still on it
     await can(vol.doc('assignments/rpl3').update({ practised: 'Psalm 96 ~p51', updatedAt: 'x' }));     // the reader's own tick there
     await can(lead.doc('assignments/rpl2').update({ practised: 'Luke 2:1-14 ~p50', updatedAt: 'x' }));   // the leader's own reading, put there by the office
-    await cannot(lead.doc('assignments/rpl3').update({ practised: 'Luke 2:1-14 ~p51', updatedAt: 'x' }));   // never for someone else
+    // Never for someone else, though the change says who made it: not set, not taken off, not anything else in its place
+    for (const practised of ['Luke 2:1-14 ~p51', '', 5, 'x'.repeat(5000)]) await cannot(lead.doc('assignments/rpl3').update({ practised, updatedBy: 'p50', updatedAt: 'x' }));
+    const no = turn(Object.assign({}, at, { updatedBy: 'p50', updatedAt: 'x' })); await cannot(lead.doc('assignments/rpl3').set(no));   // the whole record, without the tick
+    await cannot(lead.doc('assignments/rpl1').update({ practised: 'Luke 2:1-14 ~p54', updatedBy: 'p50', updatedAt: 'x' }));   // nor for the one just put there
+    await can(lead.doc('assignments/rpl3').set(Object.assign({}, no, { practised: 'Psalm 96 ~p51', personId: 'p54', status: 'pending' })));   // who serves on a ticked place: as before
     await can(rosters.doc('assignments/rpl1').delete()); await can(rosters.doc('assignments/rpl2').delete()); await can(rosters.doc('assignments/rpl3').delete());
   });
 

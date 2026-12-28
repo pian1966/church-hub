@@ -135,6 +135,9 @@ post-publish edits message only the named people), `serving.test.js` (Serve card
 Each step ships alone: 1 part-day unavailability tied to real service ids; 2 repeating patterns (every 3rd Sunday, every December); 3 recurring
 exceptions (not 8:00 in winter); 4 household-away switch through the together/apart groups; 5 automatic away from event sign-ups. Availability replaces
 date-only blockouts but must keep working with `awayReason()`, `check()` and auto-fill, so old `blockouts` stay readable and are converted on read.
+**Steps 1 to 3: the data and the engine are built** (`away-patterns-data`, 25 Dec 2026; the screens are next). The same `blockouts` record with optional boxes: `slot` (one service), `every` 'month' (`nth`, `weekday`) or
+'year' (its two dates, every year), `until`; a pattern's `from` and `to` are its first time, so an older copy of the app sees one plain entry. What an entry means is worked out in one place (`js/roster.js` "days away"),
+and `awayReason(data, person, date, slot)` answers for a service. What screens may call: `docs/architecture/handover/away-patterns-screens-sonnet.md`.
 Also: a private `.ics` calendar link for published turns (prepared by the robot, not read live, to spare the daily reads); peer-to-peer swaps inside the
 same qualified position, validated by `check()` and `overcommitted()`, the leader told and nobody else; a reply-by date and "18 of 24 have answered".
 
@@ -319,7 +322,7 @@ week before each Sunday, never all at once (no "one nudge listing all Sundays").
 
 **Each person's choices** (`remindPrefs/{person}`; `Store.remindPrefs`, `setRemindPrefs`): `email` (missing = on), `sms`, `smsAt` (server time), `smsBy`, `smsHow`
 (`me` – then `smsBy` is the person themselves, even on a shared sign-in – `leader`, `office`), `smsTeam`/`smsPos` (a leader's: the team and the person's role in it), `smsOffAt`/`smsOffBy` (withdrawn; the agreement stays),
-`away` (their blockouts from today on, as dates only – kept by `Store` whenever a blockout is saved or deleted). Written by the person, by Administrators, Pastors
+`away` (their blockouts from today on, as dates only – kept by `Store` whenever a blockout is saved or deleted; whole days only, one that repeats worked out for the next 16 weeks and renewed by the person's own app, `syncAwayDates`). Written by the person, by Administrators, Pastors
 and Roster coordinators, and – the SMS agreement only, for someone who has that role on their team – by a team leader (`Hub.can('rosters.recordSms', teamId)`;
 rules `leaderFor`). Read by the same, the robot, and the leaders of the team an agreement was recorded through (the whole record: email on or off and dates
 away too). `away` is kept as text `yyyy-mm-dd~yyyy-mm-dd` (`Remind.awayDates`; `Remind.awayRanges` reads it back), which the rules check. Deleted only by an
@@ -374,6 +377,11 @@ a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/ros
 
 The words of the emails and SMS are in `js/i18n/rosters.js` (English, Afrikaans, isiZulu, isiXhosa; Sesotho to add, `reminders-words.md`). Each says the church's
 name, the role, the day and time, and asks the person to open Church & Trellis to answer or change – never a reason, never anyone else.
+
+**Phone notifications (step push-data-opus, 25 Dec 2026: the order is worked out, the robot doesn't send them yet).** Someone with a device and the serving switch on gets a nudge at the
+reminder's own time, and the email (or SMS) `settings.push.wait` hours later (3), only if they still haven't answered; someone who has said yes gets the nudge only; the day before is a nudge only.
+Quiet hours, days away and "never back to an earlier one" as above. With no device nothing changes. A nudge is claimed in the turn's `mail` list as `pnudge`, `pfirst`, `plast`, `pday` or `pask`, so
+its claim and the email's both stand (`Remind.robotWork` and `askWork` with `data.push`). Handover: `docs/architecture/handover/push-robot-opus.md`.
 
 **Built 0.148.0 (step 7): the screens** – Me → Serving (the choice), a person's page and a team leader's list (the SMS agreement), Settings → Reminders (the `rosterConfig/main` fields above, "days before", never weekdays; SMS for Administrators), the Messages words, and the Church health lines. Two things they could not do without a rules or store change are in `docs/architecture/handover/reminders-leader-opus.md` (a leader sending Remind them; a leader's list knowing who already agreed).
 **Not built yet.** A message to team leaders on the prompt date (the Home card does it; it would need a rule like `robotNote`). Push notifications and the number on the app icon are a

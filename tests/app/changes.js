@@ -310,7 +310,12 @@ module.exports = async function (ctx) {
     check(await d.how('people', from) === 'whole', 'a changed role: the lists are downloaded in full');
     await d.leave();
     check((await keys()).join() === [A + ':rosters:', B + ':member:'].sort().join(), '… the memory for the old role is gone, the other person’s stays');
-    await d.page.waitForTimeout(800);   // the last drawing of the page after the switch (up to 300 ms later) comes before the sign-out
+    // Someone else is chosen just as a change from another phone arrives, and their lists are a while coming: nothing is drawn from the
+    // empty lists meanwhile (an error until 25 Dec 2026, which "no errors" below would show), and the page is theirs afterwards
+    await d.page.evaluate(() => { const F = window.__fake, k = Object.keys(F.docs).find(x => x.startsWith('services/')); F.docs[k].name += ' *'; F.redeliver(); F.hold = /^(leave|people|services)/; });
+    await d.page.evaluate(x => { Store.live.choose(x); }, B); await d.page.waitForTimeout(600);
+    check(await d.page.evaluate(() => !Store.leave()), 'the next person’s lists are still on their way');
+    await d.page.evaluate(() => window.__fake.release()); await d.page.waitForSelector('.app'); await d.s.settle();
     await d.page.evaluate(() => Store.live.signOut()); await d.page.waitForSelector('.signin-card h1');
     await d.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     check((await d.page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).length)) === 0, 'signing out removes what the device remembers, for everyone on the sign-in');

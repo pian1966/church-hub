@@ -1,7 +1,7 @@
 /* Church & Trellis – Sesotho. Drafted by Claude (AI); please have a fluent speaker check it. To correct a line, change the
  * translation (the part after the colon); keep every {…} part as it is. Loaded only when someone chooses this language. */
 I18n.add('st', {
-  mon: ["Phe", "Kol", "Ube", "Mme", "Mot", "Jan", "Upu", "Phat", "Lwe", "Dip", "Ngw", "Tsh"],
+  mon: ["Phe", "Kol", "Ube", "Mme", "Mot", "Phupjane", "Upu", "Phat", "Lwe", "Dip", "Ngw", "Tsh"],
   dow: ["Son", "Mma", "Bed", "Rar", "Ne", "Hla", "Moq"],
   words: {
     "Documents the church shares with everyone are under Library → Archives, open to anyone who signs in.": "Ditokomane tseo kereke e di arolelaneng le bohle di tlas'a Library → Archives, di bulehetse mang kapa mang ya kenang.",
@@ -1598,6 +1598,7 @@ I18n.add('st', {
     "Moved to the Bin {date} by {name} · deleted on {gone}": "Ho isitswe Moqomong {date} ke {name} · ho hlakolwa ka {gone}",
     "Served on a roster or took leave: an anonymous record will be kept": "O sebeditse lenaneong la tshebeletso kapa o nkile phomolo: rekoto e se nang lebitso e tla bolokwa",
     "Restore": "Kgutlisa",
+    "“Delete forever” keeps an anonymous record, in case they took leave": "“Hlakola ka ho sa feleng” e boloka rekoto e se nang lebitso, haeba ho ka etsahala hore ba kile ba nka phomolo",
     "Delete forever": "Hlakola ka ho sa feleng",
     "The Bin is empty.": "Moqomo ha o na letho.",
     "You can’t move yourself to the Bin": "O ke ke wa ikisa Moqomong",
@@ -2697,7 +2698,7 @@ I18n.add('st', {
     "Minutes and other church documents that name you, and the log of who did what": "Metsotso le ditokomane tse ding tsa kereke tse bolelang lebitso la hao, le rekoto ya hore na ke mang ya entseng eng",  // needs a fluent speaker
     "What is needed to protect someone else, such as a child": "Se hlokehang ho sireletsa motho e mong, jwalo ka ngwana",  // needs a fluent speaker
     "If you are or were on the staff: your kind of post and the date you started": "Haeba o mosebeletsi kapa o kile wa eba yena: mofuta wa mosebetsi wa hao le letsatsi leo o qadileng ka lona",  // needs a fluent speaker
-    "Messages you sent: for now they keep your name": "Melaetsa eo o e rometseng: hajwale e ntse e boloka lebitso la hao",  // needs a fluent speaker
+    "Messages you sent, without your name as the sender": "Melaetsa eo o e rometseng, ntle le lebitso la hao e le moromedi",  // needs a fluent speaker
     "That you asked, and when it was done": "Hore o kopile, le hore na e entswe neng",  // needs a fluent speaker
     "Anything you want to tell the church office?": "Na ho na le seo o batlang ho se bolella ofisi ya kereke?",  // needs a fluent speaker
     "Sent – the church office will contact you": "E rometswe – ofisi ya kereke e tla ikopanya le wena",  // needs a fluent speaker
@@ -2716,6 +2717,7 @@ I18n.add('st', {
     "Approved leave is added here automatically.": "Phomolo e dumelletsweng e kenngwa mona ka bo yona.",
     "Your schedule on the roster, where you serve, and where you’d like to help.": "Lenane la hao, moo o sebeletsang teng le moo o ratang ho thusa teng.",
     "Coming up": "E tlang",
+    "Your calendar does not update by itself. Tap again after a new roster.": "Almanaka ya hao ha e intjhafatse ka boyona. Tobetsa hape ka mora roster e ntjha.",   // needs a fluent speaker
     "Where I serve": "Moo ke sebeletsang teng",
     "Withdraw": "Hula",
     "OK": "Ho lokile",
@@ -4835,7 +4837,7 @@ I18n.add('st', {
     "A link they posted for a Midweek Group keeps their name until a year after its date.": "Lehokela leo ba le kentseng bakeng sa Sehlopha sa bophelo le boloka lebitso la bona ho fihlela selemo se feta ka mora letsatsi la lona.",  // needs a fluent speaker
     "Leave that still has to go to Elvanto keeps their name until it has been sent and the deletion is run again.": "Phomolo e ntseng e lokela ho ya ho Elvanto e boloka lebitso la bona ho fihlela e rometswe mme ho hlakola ho phetwa.",  // needs a fluent speaker
     "Choose someone else under Settings for the job they had: {list}.": "Kgetha motho e mong tlasa Disetting bakeng sa mosebetsi oo ba neng ba o tshwere: {list}.",  // needs a fluent speaker
-    "Messages they sent keep their name for now. An Administrator or Pastor can delete one under Messages.": "Melaetsa eo ba e rometseng e ntse e boloka lebitso la bona hajwale. Motsamaisi kapa Moruti a ka hlakola o mong tlasa Melaetsa.",  // needs a fluent speaker
+    "Messages they sent stay, as from “Deleted person”. What a message says stays too, also where it names them: an Administrator or Pastor can delete one under Messages.": "Melaetsa eo ba e rometseng e a sala, e le e tswang ho “Motho ya hlakotsweng”. Seo molaetsa o se buang le sona se a sala, le moo o ba bitsang ka lebitso: Motsamaisi kapa Moruti a ka hlakola o mong tlasa Melaetsa.",  // needs a fluent speaker
     "These parts of the app are switched off, so they were not looked at: {list}. If the church used one, switch it on under Settings → Apps and look there too.": "Dikarolo tsena tsa app di timilwe, kahoo ha di a hlahlojwa: {list}. Haeba kereke e ne e sebedisa e nngwe, e bulele tlasa Disetting → Dikarolo mme o shebe le moo.",  // needs a fluent speaker
     "The instruction that they must not collect a child stays, with their name, to protect the child. Children’s ministry removes it when it is no longer needed.": "Taelo ya hore ha ba a dumellwa ho nka ngwana e a sala, le lebitso la bona, ho sireletsa ngwana. Tshebeletso ya bana e a e tlosa ha e se e sa hlokahale.",  // needs a fluent speaker
     "Delete them in Elvanto too, or an import may bring them back.": "Ba hlakole le ho Elvanto, ho seng jwalo ho kenya dintlha ho ka ba kgutlisa.",  // needs a fluent speaker
@@ -6120,6 +6122,9 @@ I18n.add('st', {
     "Reminders switched off": "Dikgopotso di tjhitswe",
     "{name} has switched off reminders by email.": "{name} o tjhitse dikgopotso ka imeile.",
     "{name} has switched off reminders by SMS.": "{name} o tjhitse dikgopotso ka SMS.",
+    "{name} has switched off phone notifications about serving.": "{name} o tjhitse ditsebiso tsa founo mabapi le ho sebeletsa.",   // needs a fluent speaker
+    "Email still reaches them.": "Imeile e ntse e ba fihlela.",   // needs a fluent speaker
+    "Email doesn’t reach them.": "Imeile ha e ba fihlele.",   // needs a fluent speaker
     "You may want to phone them before they serve.": "O ka nna wa batla ho ba letsetsa pele ba sebeletsa.",
     "Tomorrow, {day}, you are serving at {time} as {role}.": "Hosane, {day}, o sebeletsa ka {time}: {role}.",
     "Tomorrow, {day}, you are serving:": "Hosane, {day}, o sebeletsa:",
@@ -6338,6 +6343,25 @@ I18n.add('st', {
     "The church office has marked this roster ready. Mark your department ready when you are finished.": "Ofisi ya kereke e tshwaile lenane lena e le le loketseng. Tshwaya lefapha la hao e le le loketseng ha o qetile.",   // needs a fluent speaker
     "You make the {department} roster. You mark it ready; the church office publishes.": "Ke wena ya etsang lenane la {department}. O le tshwaya e le le loketseng; ofisi ya kereke e a le phatlalatsa.",   // needs a fluent speaker
     "{name} is away on {date}": "{name} ha a yo ka {date}",   // needs a fluent speaker
+    "Away at {time}": "Ha a yo ka {time}",   // needs a fluent speaker
+    "Not at {time}, {when}": "Eseng ka {time}, {when}",   // needs a fluent speaker
+    "{when}, every year": "{when}, selemo le selemo",   // needs a fluent speaker
+    "{when}, until {date}": "{when}, ho fihlela {date}",   // needs a fluent speaker
+    "all of {month}": "kgwedi yohle ya {month}",   // needs a fluent speaker
+    "the 1st {day} of every month": "{day} ya pele ya kgwedi ka nngwe",   // needs a fluent speaker
+    "the 2nd {day} of every month": "{day} ya bobedi ya kgwedi ka nngwe",   // needs a fluent speaker
+    "the 3rd {day} of every month": "{day} ya boraro ya kgwedi ka nngwe",   // needs a fluent speaker
+    "the 4th {day} of every month": "{day} ya bone ya kgwedi ka nngwe",   // needs a fluent speaker
+    "the 5th {day} of every month that has one": "{day} ya bohlano ya kgwedi ka nngwe e nang le yona",   // needs a fluent speaker
+    "the last {day} of every month": "{day} ya ho qetela ya kgwedi ka nngwe",   // needs a fluent speaker
+    "Just once": "Hang feela",   // needs a fluent speaker
+    "Only one service": "Tshebeletso e le nngwe feela",   // needs a fluent speaker
+    "The whole day": "Letsatsi lohle",   // needs a fluent speaker
+    "Which day": "Letsatsi lefe",   // needs a fluent speaker
+    "Tap which one: 1st to last.": "Tobetsa hore ke lefe: la pele ho isa ho la ho qetela.",   // needs a fluent speaker
+    "A time away that comes every year must be shorter than a year.": "Nako ya ho ba siyo e tlang selemo le selemo e tlameha ho ba kgutshwanyane ho selemo.",   // needs a fluent speaker
+    "Saved: {what}": "E bolokilwe: {what}",   // needs a fluent speaker
+    "Still right? {what}": "E ntse e nepahetse? {what}",   // needs a fluent speaker
     "Someone for a department": "Motho bakeng sa lefapha",
     "They have already been welcomed": "Ba se ba amohetswe",
     "{n} scheduled positions prepared": "Dibaka tse {n} di lokisitsoe",

@@ -9,10 +9,11 @@ This page is for a church's Administrator. Allow about 30 minutes, once.
 ## Good to know first
 - **The file is made again for each service.** Last Sunday's slides are gone once the next plan is in. To keep a Sunday, open the file and choose
   **File → Make a copy**.
-- **A change by hand lasts until the plan next changes.** You may add a picture or correct a word in the file. When the songs, readings, titles
-  or time in the plan change, all its slides are made again.
+- **A change by hand lasts until the plan next changes.** You may add a picture or correct a word in the file. When something in the plan changes
+  that is on the slides (a song, a reading, a title, the time), all its slides are made again. Another key of a song, a note, who leads or how long
+  an item takes changes nothing in the file.
 - **It is not instant.** The robot is asked to look every 2 hours; GitHub really starts it 3 to 5 times a day. In a hurry? See *Make the slides now* below.
-- **From the service's start until its planned end** (an hour at least) the robot leaves that file alone.
+- **From the service's start until its planned end** (an hour at least) the robot leaves that file alone. It goes by South African time.
 - **Song words need a licence.** Without a CCLI licence number under **Service plan → Set up**, only songs marked **Public domain** get their words;
   the others show their title. With a number, each song has its copyright and CCLI lines.
 - Notes, names of who leads and items marked **Not for the congregation** are never on the slides. The robot's own words (a welcome with no title, a
@@ -49,9 +50,12 @@ For each service:
 1. Open **https://slides.new**, signed in with the church's Google account. Give it a name, such as `Slides 10am`.
 2. Choose a plain theme (**Slide → Change theme**). The slides use the theme's **Title slide** and **Title and body** layouts, so set the look there:
    **Slide → Edit theme**, then large letters (about 36 to 44) and a dark or plain background on both.
-3. Leave the file otherwise empty. **The robot refuses a file that already has more than one slide of its own**, so that a wrong link can never empty somebody's presentation.
+3. Leave the file otherwise empty. **The robot refuses a file that already has slides of its own**, even one slide with something on it (words, a picture,
+   speaker notes), so that a wrong link can never empty somebody's presentation. The empty slide Google starts a new file with is fine.
 4. **Share** → paste the robot's email address → **Editor** → untick **Notify people** → **Share**.
-5. Share it with the people who run the screen too.
+   **Share it with the robot by its address only, and leave General access on "Restricted".** Never choose "Anyone with the link": the link is kept in
+   Church & Trellis, where everyone who signs in could then open the slides, and change them if the link allows it.
+5. Share it in the same way, each by their own email address, with the people who run the screen.
 6. Copy the file's whole address from the top of the browser.
 
 ## Step 5 – Put the links into Church & Trellis
@@ -70,13 +74,19 @@ For each service:
 each song, so it doesn't notice such a correction by itself. With the box ticked, every file with a plan for the coming week is made again, and changes by hand in it go.
 
 ## If something goes wrong
-A run with a problem still shows a green tick, with a yellow warning. One file with a problem never stops the others.
+- **Red cross: the robot could not start its work**, so no file was looked at, and GitHub usually emails whoever looks after the repository. It is one of
+  these: the key isn't the whole file, Google refuses the key, Church & Trellis refuses the robot's sign-in, or Church & Trellis's database didn't answer.
+- **Green tick with a yellow warning:** something is wrong with a link or a file. GitHub sends no email for it. One file with a problem never stops the others.
+- **Green tick, no warning:** all is well, or the robot isn't set up yet (or no service has a link any more). Then the log says so in one plain line.
 
-| What the warning says | What to do |
+| What the log says | What to do |
 | --- | --- |
 | `SERVICE_SLIDES_KEY is missing` | Step 3: the name must be exactly that. |
-| `not the whole .json key file` | Paste all of the file again, from the first `{` to the last `}`. |
-| `could not sign in to Google` | Make a new key (step 2) and replace the secret. |
+| `the robot has no Church & Trellis sign-in` | Add the secrets `ROBOT_EMAIL` and `ROBOT_PASSWORD` (step 1 of `docs/EVENT-EMAILS.md`). |
+| `not the whole .json key file` (red) | Paste all of the file again, from the first `{` to the last `}`. |
+| `could not sign in to Google` (red) | Make a new key (step 2) and replace the secret. |
+| `could not sign in to Church & Trellis` (red) | Check the secrets `ROBOT_EMAIL` and `ROBOT_PASSWORD`. |
+| `HTTP` and a number, or `no answer`, and nothing else (red) | Church & Trellis's database didn't answer. Wait for the next run; if it goes on, check that the robot's account is still allowed in. |
 | `no regular service has a link` | Step 5. |
 | `not links to a Google Slides file` | Copy the address from the top of the browser while the file is open, not from **Publish to web**. |
 | `that the robot can’t open` | Share the file with the robot (step 4), check the link, and check that Google Drive is switched on (step 1). |

@@ -14,13 +14,13 @@ const wrap = (email, o) => new Proxy(o, { get: (x, k) => typeof x[k] !== 'functi
 const user = email => ({ doc: p => wrap(email, db.doc(p)), collection: c => wrap(email, db.collection(c)), batch: () => wrap(email, db.batch()) });
 let fails = 0, here = 0;
 const settled = p => Promise.resolve(p).then(() => true, e => { if (e.code !== 'permission-denied') throw e; return false; });
-const where = () => ((new Error().stack.split('\n').find(l => /rules-(rostering|teams-read|conflicts-read|employed|employed-read|serving-read|opens-read|together-read)\.mjs/.test(l)) || '').match(/mjs:(\d+)/) || [])[1];
+const where = () => ((new Error().stack.split('\n').find(l => /rules-(rostering|teams-read|conflicts-read|employed|employed-read|serving-read|opens-read|together-read|push)\.mjs/.test(l)) || '').match(/mjs:(\d+)/) || [])[1];
 const expect = want => p => { const at = where(); return settled(p).then(got => { here++; if (got !== want) { fails++; console.log('    ✗ line ' + at + ': ' + (want ? 'refused, but should be allowed' : 'allowed, but should be refused')); } }); };
 (async () => {
   const people = { admin: ['linda@example.com', 'p01'], pastor: ['thandi@example.com', 'p02'], kids: ['grace@example.com', 'p04'], rosters: ['sipho@example.com', 'p05'] }, as = {};
   for (const r of Object.keys(people)) { const [email, pid] = people[r]; F.seed({ ['roles/' + email]: { role: r, personId: pid }, ['people/' + pid]: { firstName: 'A', lastName: pid, category: 'Staff' } }); as[r] = user(email); }
   const t = async (name, fn) => { const was = fails; here = 0; await fn(); console.log((fails > was ? '  ✗ ' : '  ✓ ') + name + ' (' + here + ')'); };
-  const x = { t, can: expect(true), cannot: expect(false), user, seed: async d => F.seed(d), at: () => window.firebase.firestore.FieldValue.serverTimestamp(), del: () => window.firebase.firestore.FieldValue.delete(), as };
+  const x = { t, can: expect(true), cannot: expect(false), user, seed: async d => F.seed(d), time: ms => window.firebase.firestore.Timestamp.fromMillis(ms), at: () => window.firebase.firestore.FieldValue.serverTimestamp(), del: () => window.firebase.firestore.FieldValue.delete(), as };
   await (await import('./rules-rostering.mjs')).default(x);
   await (await import('./rules-teams-read.mjs')).default(x);   // the Architect's own requests about teams (the read of step T2)
   await (await import('./rules-conflicts-read.mjs')).default(x);   // the Architect's own requests about roster conflicts (the read of step T8a)
@@ -29,6 +29,7 @@ const expect = want => p => { const at = where(); return settled(p).then(got => 
   await (await import('./rules-serving-read.mjs')).default(x);   // the Architect's own requests about serving less at once (the read of step B1b)
   await (await import('./rules-opens-read.mjs')).default(x);   // the Architect's own requests about a month opened early and the roster opening itself (the read of step B1c)
   await (await import('./rules-together-read.mjs')).default(x);   // the Architect's own requests about Keep apart, a private request and leaving a serving group (the read of step S2)
+  await (await import('./rules-push.mjs')).default(x);   // phone notifications (step push-data-opus): pushTo, pushQueue, and the note about them
   console.log(fails ? `\n${fails} FAILED` : '\nAll draft-roster and team-leader checks passed');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

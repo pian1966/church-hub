@@ -315,5 +315,49 @@ console.log('A service about to start (nearDay), and what is asked for');
   ok(found > 1000 && wrong === 0, 'checked on 20,000 made-up cases (' + found + ' with something due): the readings never come too late, and nothing due is left out');
 }
 
+console.log('Phone notifications: the nudge, then the email only if there is no answer (step push-data-opus)');
+{
+  const asked = sa('2026-12-20', '10:00'), base = (o, more) => Object.assign({ turns: [turn(Object.assign({ askedAt: asked }, o))], services: [sun], cfg: on, push: { on: { p1: true }, wait: 3 } }, more);
+  const say = l => l.map(x => (x.push ? 'push ' : 'mail ') + x.kind).join(), at = (h, d, o, note, more) => say(R.robotWork(base(o, Object.assign({ notes: note ? { t1: note } : {} }, more)), sa(d || '2027-01-06', h)));
+  const claimed = (mail, when, more) => Object.assign({ mail, _updateTime: new Date(sa('2027-01-06', when || '10:17')).toISOString() }, more);
+  ok(at('10:17') === 'push first' && at('09:17', '2027-01-06', {}, { mail: ['pnudge:p1', 'nudge:p1'] }) === '', 'the nudge goes at the reminder’s own time');
+  ok(at('11:17', '', {}, claimed(['pfirst:p1'])) === '' && at('12:59', '', {}, claimed(['pfirst:p1'])) === '' && at('13:17', '', {}, claimed(['pfirst:p1'])) === 'mail first', 'then nothing, and the email once 3 hours have passed without an answer');
+  ok(at('13:17', '', { status: 'accepted' }, claimed(['pfirst:p1'])) === '' && at('13:17', '2027-01-07', { status: 'accepted' }, claimed(['pfirst:p1'])) === '', 'someone who has said yes gets nothing more');
+  ok(at('13:17', '', { status: 'declined' }, claimed(['pfirst:p1'])) === '' && at('14:17', '', {}, claimed(['pfirst:p1', 'first:p1'])) === '' && at('14:17', '', {}, claimed(['pfirst:p1'], '10:17', { sms: ['first:p1'] })) === '', 'nor someone who has said no, nor twice, by email or SMS');
+  ok(at('14:17', '', {}, claimed(['pfirst:p1'], '13:30')) === '' && at('16:35', '', {}, claimed(['pfirst:p1'], '13:30')) === 'mail first', 'a nudge that went late (the robot missed its runs): 3 hours from the nudge');
+  ok(at('10:17', '', {}, null, { push: { on: { p1: true }, wait: 1 } }) === 'push first' && at('11:17', '', {}, claimed(['pfirst:p1']), { push: { on: { p1: true }, wait: 1 } }) === 'mail first', 'the church’s own wait');
+  ok(at('10:17', '2027-01-08', {}, claimed(['pfirst:p1'])) === 'push last' && at('13:17', '2027-01-08', {}, claimed(['pfirst:p1', 'plast:p1'])) !== 'mail first', 'the next reminder has come: its own nudge, and never back to the earlier one');
+  ok(at('10:17', '', {}, claimed(['last:p1'])) === '' && at('10:17', '2027-01-08', {}, claimed(['last:p1'])) === '', 'reminded by email already: no nudge for the same or an earlier one');
+  ok(at('16:17', '2027-01-09', { status: 'accepted' }, claimed(['pfirst:p1'])) === 'push day' && at('17:17', '2027-01-09', { status: 'accepted' }, claimed(['pfirst:p1', 'pday:p1'])) === '' && at('19:59', '2027-01-09', {}, claimed(['plast:p1', 'last:p1', 'pday:p1'])) === '', 'the day before: a nudge only, never an email');
+  ok(at('20:30') === '' && at('10:17', '', {}, claimed(['pnudge:p1'], '09:00', { mail: ['pnudge:p1', 'nudge:p1'] }), { away: { p1: [{ from: '2027-01-06', to: '2027-01-06' }] } }) === '' && at('10:17', '2027-01-07', {}, null, { away: { p1: [{ from: '2027-01-06', to: '2027-01-06' }] } }) === 'push first', 'quiet hours and days away as now');
+  ok(at('10:17', '', {}, null, { prefs: { p1: { email: false } } }) === 'push first' && at('13:17', '', {}, claimed(['pfirst:p1']), { prefs: { p1: { email: false } } }) === '', 'email switched off: the nudge still goes, the email doesn’t');
+  // The device is gone, or the nudge could not be delivered
+  const gone = { push: { on: {}, wait: 3 } };
+  ok(at('10:18', '', {}, claimed(['pfirst:p1'], '10:17', { fail: ['pfirst:p1:push'] }), gone) === 'mail first' && at('10:18', '', { status: 'accepted' }, claimed(['pfirst:p1'], '10:17', { fail: ['pfirst:p1:push'] }), gone) === 'mail first', 'the phone no longer accepts it: the email in the same run, as without a device');
+  ok(at('10:18', '', {}, claimed(['pfirst:p1'], '10:17', { fail: ['pfirst:p1:push'] })) === 'mail first', '…also when they still have another device: never nudged again and again');
+  ok(at('11:17', '', { status: 'accepted' }, claimed(['pfirst:p1']), gone) === '' && at('11:17', '', {}, claimed(['pfirst:p1']), gone) === '' && at('13:17', '', {}, claimed(['pfirst:p1']), gone) === 'mail first', 'nudged, then switched off: no second reminder at once, and none after a yes');
+  // Exactly as today without a device: every made-up case gives the same with and without the new part
+  let seed = 11, bad = 0, some = 0; const r = n => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  for (let i = 0; i < 5000; i++) {
+    const now = sa('2027-01-01', '00:17') + r(24 * 10) * H, mail = R.MAIL_KINDS.filter(() => !r(4)).map(k => k + ':p1');
+    const d = { turns: [turn({ status: ['pending', 'accepted'][r(2)], askedAt: asked })], services: [sun], notes: { t1: { mail } }, cfg: { remindOn: true, nudgeOn: r(3) > 0, smsOn: true }, prefs: { p1: { email: r(4) > 0, sms: r(3) === 0 } } };
+    const a = JSON.stringify(R.robotWork(d, now)), b = JSON.stringify(R.robotWork(Object.assign({ push: { on: { p2: true }, wait: 3 } }, d), now)); if (a !== '[]') some++;
+    const k = R.due(d.turns[0], { svc: sun, cfg: d.cfg }, now, mail.map(x => x.split(':')[0]), R.MAIL_KINDS), want = k && !R.quiet(now, R.settings(d.cfg)) && R.anyWay(d.prefs.p1, d.cfg) ? [{ turnId: 't1', personId: 'p1', kind: k }] : [];
+    if (a !== b || a !== JSON.stringify(want)) bad++;
+  }
+  ok(some > 500 && bad === 0, 'with no device exactly as before, in 5,000 made-up cases');
+  ok(R.sentBy({ mail: ['first:p1', 'pfirst:p1', 'plast:p2', 'ask:p1', 'pask:p1'] }, 'p1').join() === 'first,pfirst' && !R.settled(['first'], R.sentBy({ mail: ['pfirst:p1'] }, 'p1')), 'both claims for one reminder stand, and a nudge never counts as the email');
+  // Asked to take someone's place
+  const now = sa('2027-01-06', '11:00'), sw = { id: 't1', mode: 'next', status: 'asked', toId: 'p5', untilMs: now + 6 * H }, ask = (note, t, w, p) => say(R.askWork({ swaps: [Object.assign({}, sw, w)], notes: note ? { t1: note } : {}, cfg: on, push: { on: p === false ? {} : { p5: true }, wait: (w || {}).wait || 3 } }, t || now));
+  const went = { mail: ['pask:p5'], _updateTime: new Date(now).toISOString() };
+  ok(ask() === 'push ask' && ask(went, now + H) === '' && ask(went, now + 3 * H) === 'mail ask' && ask(went, now + 3 * H, { status: 'taken' }) === '' && ask(null, now, {}, false) === 'mail ask', '“can you take their place?”: the nudge, then the email while they are still the one asked');
+  ok(ask(went, now + 3 * H, { wait: 12 }) === 'mail ask' && ask(Object.assign({}, went, { fail: ['pask:p5:push'] }), now) === 'mail ask', '…never later than half-way to when their time runs out; at once when the nudge failed');
+  // What the robot reads by
+  const rd = R.readings(on, sa('2027-01-06', '09:00'), sa('2027-01-06', '20:00'), undefined, 3).map(x => R.local(x).min / 60).join();
+  ok(rd === '10,13,16,19' && R.readings(on, sa('2027-01-06', '09:00'), sa('2027-01-06', '20:00')).length === 1, 'the readings know the day before’s time and the end of each wait, only when asked to');
+  ok(R.mayBeDue(turn({ status: 'accepted' }), sun, on, sa('2027-01-09', '16:17'), undefined, R.KINDS).join() === 'first,day', '…and the day before counts as something that may be due');
+  ok(R.offNote('push', 'p1', 'Tim', ['t1'], ['p2'], sa('2027-01-06', '10:00')).id === 'ro_push_p1_2027-01-06' && R.offNote('care', 'p1', 'Tim', ['t1'], ['p2'], 0) === null, 'the church office’s note has a way of its own, and there is none for the other switches');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll reminder checks passed');
 process.exit(fails ? 1 : 0);

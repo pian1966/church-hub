@@ -226,11 +226,11 @@
     return ok;
   }
   /** Their household, when nobody else is or was in it: it carries their surname. Returns the ones that couldn't be deleted: they stay on
-   *  the person's record, so that running the deletion again finds them (and never touches a household that wasn't theirs). */
-  function leaveHomes(p) {
+   *  the person's record, so that running the deletion again finds them (and never touches a household that wasn't theirs). gone: gets the ones deleted. */
+  function leaveHomes(p, gone) {
     return [p.familyId].concat(p.householdIds || []).filter(function (f, i, all) { return f && all.indexOf(f) === i && S.get('families', f); }).filter(function (f) {
       if (S.find('people', function (x) { return x.id !== p.id && (x.familyId === f || has(x.householdIds, f)); }).length) return false;
-      try { S.remove('families', f); return false; } catch (e) { console.error('deletion', e); return true; }
+      try { S.remove('families', f); gone.push(f); return false; } catch (e) { console.error('deletion', e); return true; }
     });
   }
   /** "Must not collect" on someone else's child that names them: it stays, with the name and nothing else of theirs, not even their record
@@ -261,14 +261,26 @@
   // Bin (someone who served or took leave) they stay, without the name. Says what is left:
   // { board, events } – false where someone else must; { studies, elvanto } – false where the name stays for now; left – the parts of the
   // app where something stopped it; collect – how many "must not collect" instructions stay. Null when nothing can be saved now.
+  // later – a promise of the parts that the database refused or that stopped, once it has answered (messages, earlier versions).
   // Safe to run again: everything is found by the person's id.
   function erase(p, forget) {
     if (S.preview() || S.offline() || S.quotaView()) { S.put('people', p); return null; }   // nothing is saved now, and the Store says why. Asked here once: not every part below asks by itself
-    var name = H.name(p), again = p.category === 'Deleted', done = { left: [] }, homes = [];
+    var name = H.name(p), again = p.category === 'Deleted', done = { left: [] }, homes = [], gone = [], waits = [];
     p = copy(p);   // as it was: S.purge and S.put change the record itself
     done.collect = keepCollect(p);   // first, and not in a part: should it stop, nothing is deleted yet and the name is not lost
     /** One part of the deletion: should it stop half-way, the others still run, and the window names it. */
     var part = function (title, fn) { try { fn(); } catch (e) { console.error('deletion', e); if (!has(done.left, title)) done.left.push(title); } };
+    /** A part that asks the database first: what stops it is known a moment later (done.later). */
+    var wait = function (title, promise) { waits.push(promise.then(function () { return ''; }, function (e) { console.warn('deletion', title, e && (e.code || e.message)); return title; })); };
+    // No version of a group, event, household… is kept of what the deletion does to it, and the earlier ones with their name go (js/store.js)
+    wait('Version history', S.versionsWithout(p.id, function () { eraseParts(p, forget, { name: name, again: again, done: done, part: part, wait: wait, homes: homes, gone: gone }); return gone; }));
+    done.later = Promise.all(waits).then(function (l) { return l.filter(Boolean); });
+    noUndo();
+    return done;
+  }
+  /** erase's parts, in their order. */
+  function eraseParts(p, forget, x) {
+    var name = x.name, again = x.again, done = x.done, part = x.part, homes = x.homes;
     part('People', function () {
       S.find('guardians', function (l) { return l.childId === p.id || l.adultId === p.id; }).forEach(function (l) { S.remove('guardians', l.id); });
       S.find('noCollect', function (x) { return x.childId === p.id; }).forEach(function (x) { S.remove('noCollect', x.id); });
@@ -291,7 +303,7 @@
       S.find('partnerApps', function (a) { return a.personId === p.id; }).forEach(function (a) { S.remove('partnerApps', a.id); });   // partnership applications
       S.groupsWithout(p.id).then(noUndo);   // serving groups, and teams
     });
-    part('Households', function () { homes = leaveHomes(p); if (homes.length) done.left.push('Households'); });   // before their record is saved without its household
+    part('Households', function () { homes = leaveHomes(p, x.gone); if (homes.length) done.left.push('Households'); });   // before their record is saved without its household
     part('People', function () {
       S.put('people', { id: p.id, firstName: 'Deleted', lastName: 'person', active: false, appRole: 'member', familyRole: p.familyRole, category: 'Deleted', deletedAt: p.deletedAt || H.today(), householdIds: homes.length ? homes : undefined, staff: p.staff ? { category: p.staff.category, start: p.staff.start } : undefined },
         again ? 'Ran the deletion of a deleted person’s information again' : 'Deleted the personal information of ' + name + ' (kept anonymous serving and leave statistics)');
@@ -316,8 +328,7 @@
     part('Library', function () { namelessLoans(p.id); });
     part('Midweek Groups', function () { done.studies = namelessLinks(p.id); });
     part('Leave', function () { done.elvanto = namelessLeave(p.id); });
-    noUndo();
-    return done;
+    part('Messages', function () { x.wait('Messages', S.messagesUnname(p.id)); });   // the name off those they sent
   }
   /** Under their name, before anything is deleted: what to think of first. A warning, never a block. */
   function thinkFirst(p) {
@@ -361,7 +372,7 @@
         : T('Remove their sign-in account, if they had one: in the Firebase console, open Authentication → Users and delete the account.'),
       T('Destroy paper copies and downloads that name them: printed lists and rosters, spreadsheets, exported files.'),
       jobs.length ? T('Choose someone else under Settings for the job they had: {list}.', { list: jobs.join(', ') }) : '',
-      T('Messages they sent keep their name for now. An Administrator or Pastor can delete one under Messages.'),
+      has(done.left, 'Messages') ? '' : T('Messages they sent stay, as from “Deleted person”. What a message says stays too, also where it names them: an Administrator or Pastor can delete one under Messages.'),
       off.length ? T('These parts of the app are switched off, so they were not looked at: {list}. If the church used one, switch it on under Settings → Apps and look there too.', { list: off.join(', ') }) : '',
       done.collect ? T('The instruction that they must not collect a child stays, with their name, to protect the child. Children’s ministry removes it when it is no longer needed.') : '',
       p.elvantoId || el.on || el.read ? T('Delete them in Elvanto too, or an import may bring them back.') : ''
@@ -439,9 +450,10 @@
         var all = !done.left.length && ['board', 'events', 'studies', 'elvanto'].every(function (k) { return done[k] !== false; });
         H.render(); H.toast((all ? T('Their personal information has been deleted') : T('Not everything could be deleted')) + (care ? '.' + care : '')); byHand(p, done);
         // The database answers later: what it refused is named too, while the window is still open
-        if (S.isLive()) S.whenSaved(15000).then(function () { return new Promise(function (r) { setTimeout(r, 300); }); }).then(function () {
-          var more = stillIn(p.id, done).filter(function (x) { return !has(done.left, x); }), open = document.getElementById('pv-hand');
+        S.whenSaved(15000).then(function () { return new Promise(function (r) { setTimeout(r, S.isLive() ? 300 : 0); }); }).then(function () { return done.later; }).then(function (later) {
+          var more = (S.isLive() ? stillIn(p.id, done) : []).concat(later).filter(function (x) { return !has(done.left, x); }), open = document.getElementById('pv-hand');
           if (more.length && open && open.dataset.id === p.id) { done.left = done.left.concat(more); byHand(p, done); }
+          else if (later.length) H.toast(T('Something stopped before it was finished, so they may still be named in: {list}. Run the deletion again.', { list: later.map(function (x) { return T(x); }).join(', ') }), true);   // the window was closed meanwhile
         });
       },
       newbreach: function () {

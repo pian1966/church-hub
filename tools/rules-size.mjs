@@ -7,8 +7,8 @@
  * tests/access.test.js does not count from that old figure any more but from the last TRUE one (rules-room-4, 24 Dec 2026): TRUE_AT below, the
  * tokens and the bytes (form V1) that the last "Publish database rules" run on main printed as "true compiled size". figure() adds 6.0 bytes
  * for each token more than that, or takes 4.7 off for each token fewer (the Architect's cautious rates), and the test keeps it at or under
- * 247,000. They are rates for ordinary rule text: dots and brackets are tokens here but weigh almost nothing once compiled, so rules-room-4
- * itself saved 17 bytes for each token (about 33 for each place where nd() or nowMs() took the longer words' place). EVERY pull request that changes firestore.rules sets TRUE_AT from the last such run on main (docs/RULES-AUTOPUBLISH.md).
+ * 247,000. Tokens do not weigh the same: a name is about 9 bytes once compiled and a dot about 7, a bracket or a comma almost nothing.
+ * rules-room-4 took out 368 names and 376 dots and put in 376 brackets, so it saved 17 bytes for each token fewer. EVERY pull request that changes firestore.rules sets TRUE_AT from the last such run on main (docs/RULES-AUTOPUBLISH.md).
  * The Rules lab, which reads the true size of the pull request's own rules, stays the judge.
  *
  *   node tools/rules-size.mjs [file]                 tokens, the estimate and the test's figure (default: firestore.rules)
@@ -33,9 +33,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const BYTES_PER_TOKEN = 260373 / 48450;
-// The last true reading: "Publish database rules" on main, run 51733639082 (25 Dec 2026, pull request 733). Set both from the last run on
+// The last true reading: "Publish database rules" on main, run 51763507791 (25 Dec 2026, pull request 738). Set both from the last run on
 // main in every pull request that changes firestore.rules.
-export const TRUE_AT = { tokens: 45239, bytes: 236245 };
+export const TRUE_AT = { tokens: 45280, bytes: 236427 };
 /** The figure tests/access.test.js keeps at or under 247,000: the last true size, plus 6.0 bytes for each token since, or less 4.7 for each gone. */
 export const figure = (n, from = TRUE_AT) => Math.round(from.bytes + (n - from.tokens) * (n > from.tokens ? 6.0 : 4.7));
 // The shared helpers that save size (0.149.3: the first six are new; manager() and churchSettings() are older and now used where their bodies were

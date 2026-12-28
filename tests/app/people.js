@@ -155,14 +155,19 @@ module.exports = async function (ctx) {
   check((await s.page.$$eval('.adv-col', c => c.map(x => x.textContent))).some(x => /Marital status/.test(x)) && !(await s.page.$('.adv-fpick[data-i="col"] .adv-fo[data-key="marital"]')),
     '…Enter adds it as a column (and it leaves the list of columns to add)');
   // Columns: drag one to a new place (finger or mouse), or move it with the arrow keys
+  // (at rest first: the app's own saves draw the page again a moment later, and a chip drawn afresh has lost the focus)
+  await s.atRest();
+  const elsewhere = () => s.page.evaluate(() => { const F = window.__fake, k = Object.keys(F.docs).find(x => x.startsWith('services/')); F.docs[k].name += ' *'; F.redeliver(); });   // another phone changes something
   const colOrder = () => s.page.$$eval('.adv-col[data-k]', c => c.map(x => x.dataset.k));
   const before = await colOrder(), last = before[before.length - 1], firstCol = before[0];
   await s.page.locator('.adv-cols').scrollIntoViewIfNeeded();
   const from = await s.page.locator('.adv-col[data-k="' + last + '"]').boundingBox(), to = await s.page.locator('.adv-col[data-k="' + firstCol + '"]').boundingBox();
   await s.page.mouse.move(from.x + 15, from.y + from.height / 2); await s.page.mouse.down();
-  await s.page.mouse.move(from.x + 40, from.y + from.height / 2, { steps: 3 }); await s.page.mouse.move(to.x + 5, to.y + to.height / 2, { steps: 10 }); await s.page.mouse.up(); await s.settle();
+  await s.page.mouse.move(from.x + 40, from.y + from.height / 2, { steps: 3 }); await elsewhere(); await s.page.waitForTimeout(500);   // …while it is held: the page isn't drawn from under the finger
+  await s.page.mouse.move(to.x + 5, to.y + to.height / 2, { steps: 10 }); await s.page.mouse.up(); await s.settle();
   let after = await colOrder();
-  check(after[0] === last && after.length === before.length && !(await s.page.$('.adv-hole')), 'Columns: dragging the last column onto the first puts it first');
+  check(after[0] === last && after.length === before.length && !(await s.page.$('.adv-hole')), 'Columns: dragging the last column onto the first puts it first, also when a change from another phone arrives meanwhile');
+  await s.atRest();
   await s.page.focus('.adv-col[data-k="' + last + '"]'); await s.page.keyboard.press('ArrowRight'); await s.settle(); after = await colOrder();
   check(after[1] === last && await s.page.evaluate(k => document.activeElement.dataset.k === k, last), '…and the arrow keys move a column, keeping it in focus');
   // Quotes: an exact phrase
@@ -439,7 +444,8 @@ module.exports = async function (ctx) {
   await s.go('settings/colours');
   const accent = () => s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase());
   check(await s.page.$$eval('.th-sw', b => b.length) >= 16 && await s.page.isVisible('#th-prev .th-pcross svg') && await s.page.isVisible('#st-th-c'), 'round colour swatches, any colour, and a live sample with the turning cross');
-  await s.page.click('.th-sw[data-c="#2E7D4F"]');
+  await s.atRest(); await s.page.click('.th-sw[data-c="#2E7D4F"]');
+  await s.page.evaluate(() => { const F = window.__fake, k = Object.keys(F.docs).find(x => x.startsWith('services/')); F.docs[k].name += ' *'; F.redeliver(); }); await s.page.waitForTimeout(500);   // another phone changes something: the choice stays
   check(await s.page.$eval('#th-prev', e => e.getAttribute('style').includes('--a:#2E7D4F')) && await accent() === '#24584D' && (await s.page.textContent('#th-hex')) === '#2E7D4F', 'picking a colour changes only the sample until Save');
   await s.page.click('[data-act="settings:theme"]'); await s.settle(); docs = await s.docsNow();
   check(JSON.stringify(docs['settings/church'].theme) === '{"id":"custom","color":"#2E7D4F"}' && await accent() === '#2E7D4F' && await s.page.evaluate(() => getComputedStyle(document.querySelector('.mark')).backgroundColor) === 'rgb(46, 125, 79)', 'Save: buttons, the cross, the logo and the menu turn that colour, for everyone');
@@ -487,6 +493,48 @@ module.exports = async function (ctx) {
   await s.go('home'); await s.page.evaluate(() => window.scrollTo(0, 0)); await s.page.waitForTimeout(400);
   check(await s.page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight < 600) ? !(await s.page.isVisible('#to-bottom')) : true, 'a short page: no arrows');
   await finish(s);
+
+  // People → Bin, "Delete forever": a phone that isn't given everyone's leave can't know that somebody took none, so it always keeps an anonymous
+  // record and says so (step bin-nameless-record, 25 Dec 2026). lva: approved leave only; lvd: declined; lvj: an adjustment; lvn: nothing at all
+  console.log('Delete forever from the Bin, by whose phone it is:');
+  const IDS = ['lva', 'lvd', 'lvj', 'lvn'], KNOWN = 'an anonymous record will be kept', MAYBE = 'keeps an anonymous record, in case they took leave', THANDI = 'thandi.mokoena@example.com';
+  const binSeed = (senior, ticks) => { const x = seedDocs(), st = x['settings/church'], day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    IDS.forEach(id => { x['people/' + id] = { firstName: id, lastName: 'Bin', familyRole: 'adult', category: 'Church Partner', active: false, appRole: 'member' };
+      x['details/' + id] = { familyRole: 'adult', binnedAt: day(5), binnedBy: 'Linda Pillay', binPrev: { active: true, category: 'Church Partner' } }; });
+    const leave = (id, status) => ({ staffId: id, type: 'Annual', start: '2026-03-02', end: '2026-03-03', half: 'None', status, reason: '' });
+    x['leaveRequests/lr1'] = leave('lva', 'Approved'); x['away/lr1'] = { personId: 'lva', from: '2026-03-02', to: '2026-03-03' }; x['leaveRequests/lr2'] = leave('lvd', 'Declined');
+    x['leaveAdjustments/la1'] = { staffId: 'lvj', type: 'Annual', days: 1, date: '2026-03-02', reason: '' };
+    st.seniorPastorId = senior; st.pastorCan = ticks; st.seniorCan = ticks; Object.keys(x).filter(k => k.startsWith('roles/') && x[k].role === 'pastor').forEach(k => { x[k].can = ticks.slice(); });
+    return x; };
+  for (const [who, email, senior, ticks, known, maybe, stays] of [
+    ['an Administrator', 'linda.pillay@example.com', 'p02', [], 'lva,lvd,lvj', '', 'lva,lvd,lvj'],
+    ['the Senior Pastor with the tick', THANDI, 'p02', ['people'], 'lva,lvd,lvj', '', 'lva,lvd,lvj'],
+    ['another Pastor with the tick', THANDI, 'p03', ['people'], '', 'lva,lvd,lvj,lvn', 'lva,lvd,lvj,lvn'],
+    ['another Pastor who also has the rosters tick', THANDI, 'p03', ['people', 'rosters'], 'lva', 'lvd,lvj,lvn', 'lva,lvd,lvj,lvn']]) {
+    s = await session(email, binSeed(senior, ticks)); await s.atRest(); await s.go('people/bin');
+    const says = what => s.page.$$eval('main .list .item', (a, w) => a.filter(x => x.textContent.includes(w)).map(x => x.querySelector('[data-act="people:binforever"]').dataset.id).sort().join(), what);
+    const a = await says(KNOWN), b = await says(MAYBE);
+    check(a === known && b === maybe, who + ': the Bin says what will be kept, and for whom (known: ' + a + '; in case: ' + b + ')');
+    if (who === 'another Pastor with the tick') { await s.page.setViewportSize({ width: 390, height: 844 });
+      for (const lang of ['af', 'zu', 'xh', 'st', 'en']) { await s.page.evaluate(l => new Promise(r => { const f = () => { Hub.render(); setTimeout(r, 200); }, y = I18n.set(l); if (y && y.then) y.then(f, f); else f(); }), lang);
+        check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390 && Array.from(document.querySelectorAll('main .list .item .grow')).every(e => e.offsetWidth >= 220)) && (await says(MAYBE) === '') === (lang !== 'en'), '390px, ' + lang + ': the page fits, with room to read it, in the reader’s language'); }
+      if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/bin-pastor.png' }); }
+    for (const id of IDS) { await s.page.click('[data-act="people:binforever"][data-id="' + id + '"]'); await s.page.click('[data-act="people:binforever"][data-id="' + id + '"]'); await s.settle(); }
+    await s.atRest(); docs = await s.docsNow();
+    const left = IDS.filter(id => (docs['people/' + id] || {}).firstName === 'Deleted').join(), whole = IDS.filter(id => !docs['people/' + id]).join();
+    check(left === stays && whole === IDS.filter(id => !stays.split(',').includes(id)).join(), '… an anonymous record is left of ' + (left || 'nobody') + '; removed whole: ' + (whole || 'nobody'));
+    check(!Object.keys(docs).some(k => IDS.some(id => k.endsWith('/' + id)) && (docs[k].lastName === 'Bin' || docs[k].binnedAt)) && ['leaveRequests/lr1', 'leaveRequests/lr2', 'leaveAdjustments/la1'].every(k => docs[k]) && /The Bin is empty/.test(await s.text()), '… their names are gone, the leave stays, and the Bin is empty');
+    const log = id => (Object.values(docs).find(x => x && x.action && x.action.startsWith('Emptied from the Bin (by hand): ' + id)) || {}).action || '';
+    if (maybe) check(/in case they took leave$/.test(log('lvn')) && !/served or took leave/.test(log('lvn')), '… and the audit log doesn’t say that somebody served or took leave where the phone can’t know');
+    await finish(s);
+  }
+  // "View as" a Pastor: an Administrator sees what such a Pastor sees, and nothing is deleted
+  s = await session('linda.pillay@example.com', binSeed('p02', ['people'])); await s.atRest(); await s.page.evaluate(() => Store.preview('pastor')); await s.atRest(); await s.go('people/bin');
+  if (await s.page.$('[data-act="people:binforever"][data-id="lvn"]')) {
+    check((await s.text()).includes(MAYBE), 'in “View as” a Pastor the Bin says what it says on such a Pastor’s phone');
+    await s.page.click('[data-act="people:binforever"][data-id="lvn"]'); await s.page.click('[data-act="people:binforever"][data-id="lvn"]'); await s.settle(); }
+  else check(false, 'in “View as” a Pastor the Bin opens');
+  check((await s.docsNow())['people/lvn'].firstName === 'lvn', '… and nothing is deleted'); await finish(s);
 
   console.log('A household’s names the other way round:');
   s = await session('linda.pillay@example.com', seedDocs()); await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('people/families');

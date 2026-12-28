@@ -575,7 +575,7 @@
   function themeTry(hex, from) {
     hex = cleanHex(hex); var prev = document.getElementById('th-prev'); if (!hex || !prev) return;
     var t = H.themeFrom(hex);
-    prev.setAttribute('style', themeVars(t));
+    prev.setAttribute('style', themeVars(t)); prev.setAttribute('data-keep', '1');   // not saved yet: a change from elsewhere doesn't redraw over it (js/app.js)
     document.getElementById('th-hex').textContent = hex;
     document.getElementById('th-dark').hidden = !t.light;
     [].forEach.call(document.querySelectorAll('.th-sw'), function (b) { var on = b.dataset.c === hex; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });

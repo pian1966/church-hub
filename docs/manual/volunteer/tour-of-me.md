@@ -26,6 +26,15 @@ Under your name there are five tabs.
 - **Coming up** lists the next times you are serving. A small tag says whether you have accepted.
 - Under it are three links: **All my serving**, **Add days away** and **See where you could help**.
 
+## Add to my calendar
+
+1. Tap **Me**, then the **Serving** tab.
+2. Under your schedule, tap **Add to my calendar**. Open the file if your phone does not open it by itself, and add it.
+
+![Me → Serving. Add to my calendar is ringed.](img/me-calendar.png)
+
+Your calendar does not update by itself. Tap again after a new roster.
+
 ## Changing your details
 
 You can correct your own name and contact details. Tap **Change my details**, change what is wrong and save.

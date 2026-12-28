@@ -1295,7 +1295,28 @@ await t('a Pastor with every tick can do what an Administrator does', async () =
   await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
   await can(andile.doc('teams/t9').set({ name: 'Sound' })); await can(read(andile, 'serveOffers/o15'));
   await can(read(andile, 'detailChanges/d15')); await can(read(andile, 'elvantoSync/L1')); await can(read(andile, 'wordIdeas/w16'));
-  await can(andile.doc('people/p40').delete());
+});
+await t('only an Administrator deletes a person for good, or marks their record as deleted; Undo of someone just added and Import’s removal stay', async () => {
+  const ago = h => firebase.firestore.Timestamp.fromMillis(Date.now() - h * 3600000), P = { firstName: 'Made', lastName: 'Up', familyRole: 'adult', category: 'Attender', active: true };
+  const put = (id, h, more) => env.withSecurityRulesDisabled(async c => { const f = c.firestore(); await f.doc('people/' + id).set(Object.assign({ _at: ago(h) }, P, more)); await f.doc('details/' + id).set({ familyRole: 'adult', gender: 'F', _at: ago(h) }); });
+  const as = (email, can) => env.withSecurityRulesDisabled(c => c.firestore().doc('roles/' + email).set({ role: 'pastor', personId: 'p03', can }));
+  const EVERY = ['settings', 'access', 'people', 'idnumbers', 'leave', 'rosters', 'privacy', 'import', 'words'], GONE = { firstName: 'Deleted', lastName: 'person', category: 'Deleted', active: false, familyRole: 'adult', deletedAt: '2026-12-28' };
+  // Every tick, someone who is not from Elvanto and was not added just now
+  await put('pg1', 2); await cannot(andile.doc('people/pg1').delete());
+  await cannot(andile.doc('people/pg1').set(GONE)); await cannot(andile.doc('people/pg1').update({ deletedAt: '2026-12-28' })); await cannot(db.pastor.doc('people/pg1').set(GONE));
+  await can(andile.doc('people/pg1').update({ active: false })); await can(andile.doc('people/pg1').update({ active: true, mobile: '1' }));   // to the Bin, back, and an ordinary change
+  await can(db.pastor.doc('details/pg1').update({ gender: 'M' }));
+  await cannot(db.rosters.doc('people/pg1').delete()); await cannot(db.kids.doc('people/pg1').delete()); await cannot(db.member.doc('people/pg1').delete());
+  // Somebody just added: Undo, for the tick that could before
+  await can(andile.doc('people/pg2').set(P)); await cannot(db.pastor.doc('people/pg2').delete()); await can(andile.doc('people/pg2').delete());
+  // Brought in from Elvanto: with both ticks, as before; one of them alone is not enough, as before
+  await put('pg3', 48, { source: 'elvanto' });
+  await as('andile@example.com', ['people']); await cannot(andile.doc('people/pg3').delete()); await as('andile@example.com', ['import']); await cannot(andile.doc('people/pg3').delete());
+  await as('andile@example.com', EVERY); await can(andile.doc('people/pg3').delete());
+  // A record from before _at, and an Administrator
+  await env.withSecurityRulesDisabled(c => RAW.set.call(c.firestore().doc('people/pg4'), P)); await cannot(andile.doc('people/pg4').delete());
+  await can(db.admin.doc('people/pg4').delete()); await put('pg1', 2); await can(db.admin.doc('people/pg1').set(GONE)); await can(andile.doc('people/pg1').update({ updatedAt: 'x' })); await can(db.admin.doc('people/pg1').delete());
+  await can(db.admin.doc('people/p40').delete());
 });
 await t('the prayer card: a Pastor with "settings" may make the church’s record of it, and no other settings record', async () => {
   const first = { key: 'k'.repeat(32), ownerId: 'p03', cards: { '2026-12-22': { points: ['Rain'] } }, updatedAt: 'x' };
@@ -2417,9 +2438,9 @@ await t('a draft application: marked or deleted by a plain request only if nothi
   const vm = createRequire(import.meta.url)('node:vm'), src = readFileSync(new URL('../js/store.js', import.meta.url), 'utf8'), must = (ok, what) => { if (!ok) throw new Error(what); };
   const from = src.indexOf('    function draftAsk('), to = src.indexOf('    /** At an opening a phone only brings', from); must(from > 0 && to > from, 'draftEnd not found in js/store.js');
   const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), P = 'demo-church-hub', sec = Math.floor(Date.now() / 1000);
-  const end = role => {
+  let n = 0; const end = (role, wrong) => {   // wrong: an audit line the rules refuse
     const email = USERS[role][0], uid = 'uid-' + role, token = b64({ alg: 'none', type: 'JWT' }) + '.' + b64({ iss: 'https://securetoken.google.com/' + P, aud: P, iat: sec, exp: sec + 3600, auth_time: sec, sub: uid, user_id: uid, email, email_verified: true, firebase: { sign_in_provider: 'custom', identities: {} } }) + '.';
-    const page = { AbortController, setTimeout, clearTimeout, Date, cfg: { projectId: P }, session: {}, previewRole: '', quotaLoad: false, offlineNow: () => false, took() {}, lastWrite: 0, stats: { writes: 0 }, auth: { currentUser: { getIdToken: async () => token } },
+    const page = { AbortController, setTimeout, clearTimeout, Date, cfg: { projectId: P }, session: { email: wrong || email }, previewRole: '', quotaLoad: false, offlineNow: () => false, took() {}, lastWrite: 0, stats: { writes: 0 }, auditLine: (action, target) => ({ id: 'au-end-' + role + '-' + (++n), at: 'x', who: 'Made up', action, target: target || '' }), auth: { currentUser: { getIdToken: async () => token } },
       fetch: (url, o) => fetch(url.replace('https://firestore.googleapis.com', 'http://' + (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080')), { method: o.method, headers: o.headers, body: o.body, signal: o.signal }) };
     vm.createContext(page); vm.runInContext(src.slice(from, to), page); return page.draftEnd;
   };
@@ -2429,13 +2450,16 @@ await t('a draft application: marked or deleted by a plain request only if nothi
   await can(ref.set(draft));
   const x = await admin.look('end14'), r = { changed: x.changed, until: x.changed + 90 * 864e5, sent: false };
   must(x.data.status === 'draft' && !x.data.remind && !('story' in x.data) && x.now >= x.changed && Math.abs(x.now - Date.now()) < 60000, 'the look: ' + JSON.stringify(x));
-  await no(member.mark('end14', x.stamp, r), 'the person marking their own'); await no(rosters.look('end14'), 'a Roster coordinator’s look'); await no(rosters.drop('end14', x.stamp), 'a Roster coordinator’s deletion');
+  await no(member.mark('end14', x.stamp, r), 'the person marking their own'); await no(rosters.look('end14'), 'a Roster coordinator’s look'); await no(rosters.drop('end14', x.stamp, 'a line'), 'a Roster coordinator’s deletion');
   const s = await admin.mark('end14', x.stamp, r), d = await now(); must(s && s !== x.stamp && d.remind.until === r.until && d.remind.sent === false && d.story === 'Grew up', 'the mark: ' + s + ' ' + JSON.stringify(d));
   must(await admin.mark('end14', x.stamp, r) === '', 'a second phone’s mark from the same look must be refused');
   await can(ref.set(Object.assign({}, draft, { story: 'Changed since' }))); must(!(await now()).remind, 'the person’s save takes the mark off');
-  must(await admin.drop('end14', s) === false && await member.drop('end14', s) === false && (await now()).story === 'Changed since', 'changed since the look: it must stay');
-  must(await member.drop('end14', (await member.look('end14')).stamp) === true, 'not changed since: the person’s own app deletes it');
-  must(!(await now()) && await admin.look('end14') === null && await admin.drop('end14', s) === false, 'gone: nothing to look at or delete');
+  must(await admin.drop('end14', s, 'a line') === false && await member.drop('end14', s, 'a line') === false && (await now()).story === 'Changed since', 'changed since the look: it must stay');
+  const lines = async () => (await db.admin.collection('audit').where('target', '==', 'people/end14').get()).docs.map(d => d.data()), stamp = (await member.look('end14')).stamp;
+  await no(end('member', 'linda@example.com').drop('end14', stamp, 'a line', 'people/end14'), 'a deletion whose audit line is refused'); must((await now()).story === 'Changed since' && !(await lines()).length, 'the line is refused: the draft stays');
+  must(await member.drop('end14', stamp, 'Deleted a made-up draft', 'people/end14') === true, 'not changed since: the person’s own app deletes it');
+  { const l = await lines(); must(l.length === 1 && l[0].action === 'Deleted a made-up draft' && l[0].byEmail === USERS.member[0] && Math.abs(l[0].ts.toMillis() - Date.now()) < 60000, 'with its line in the audit log, by the database’s clock: ' + JSON.stringify(l)); }
+  must(!(await now()) && await admin.look('end14') === null && await admin.drop('end14', s, 'a line', 'people/end14') === false && (await lines()).length === 1, 'gone: nothing to look at or delete, and nothing more is logged');
 });
 
 // The page behind the link in a group email (stop.html): js/stop-page.js itself, on a page of nothing but its boxes, with its plain request sent

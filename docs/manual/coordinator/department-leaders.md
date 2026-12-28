@@ -32,6 +32,10 @@ Requests for your department show under **Offers to serve**: tap **Yes** or **No
 
 A published month is changed by the church office, unless it has switched on leaders editing after publishing. Then you choose when the people you change are told, with **Send updates**.
 
+## On the day
+
+On the day of a service, tap **Serving today** on your page. It shows your department with each person's answer, and the empty places. See *Serving today*.
+
 ## When someone can't make it
 
 You and the church office get a message. You can choose what happens for your department, under **When someone can’t make it**. The person who can’t come may add one line, which you and the church office can read.

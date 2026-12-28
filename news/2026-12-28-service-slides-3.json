@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-28",
+  "who": ["admin", "pastor", "rosters"],
+  "app": "order",
+  "btn": [],
+  "text": {
+    "en": "If your church uses Google Slides for its services: from an hour before a service the slides now stay as they are. Make a late change in the file by hand.",
+    "af": "As julle kerk Google Slides vir die dienste gebruik: van ’n uur voor ’n diens af bly die skyfies nou soos hulle is. Maak ’n laat verandering met die hand in die lêer.",
+    "zu": "Uma ibandla lenu lisebenzisa i-Google Slides ezinkonzweni: kusukela ehoreni elandulela inkonzo amaslayidi manje ahlala enjalo. Ushintsho lwangasemuva lwenze ngesandla efayeleni.",
+    "xh": "Ukuba ibandla lenu lisebenzisa iGoogle Slides kwiinkonzo: ukususela kwiyure engaphambi kwenkonzo izilayidi ngoku zihlala zinjalo. Utshintsho lwasemva kwexesha lwenze ngesandla kwifayile.",
+    "st": "Haeba kereke ya lona e sebedisa Google Slides bakeng sa ditshebeletso: ho tloha horeng e le nngwe pele ho tshebeletso dislaete jwale di dula di le jwalo. Etsa phetoho ya morao ka letsoho faeleng."
+  }
+}

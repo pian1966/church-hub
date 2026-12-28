@@ -257,6 +257,11 @@ copy and compares the numbers; a newer one offers Update now (reload). In the ol
 from GitHub's `android` release ("Church & Trellis for Android 1.0.16") and offers the download. The version line also shows
 the build id (the commit the site was made from) on a published site.
 
+**The bar at the top** ("Version … is ready", `checkUpdate` and `updateBar` in `js/app.js`) reads the same file: once a day on a device, when
+the app opens, and in a tab left open, when someone comes back to it after 30 minutes or more (hidden, or the window left), at most once an
+hour for that tab (`watchReturn`; kept in memory only). × closes it for that version in that tab. It never loads the page again by itself:
+**Update now** does, for that tab only, and the browser first asks about leaving while someone is signed in. No database reads.
+
 ## Publishing the website (`.github/workflows/publish.yml`, `tools/publish-site.js`; tested by `tests/versions.test.js`)
 The owner's guide is `docs/PUBLISHING.md`. The repository holds no fingerprints and only the release number, so pull requests don't
 clash over them; opened from the repository (developers, tests) the app runs as it is, with no build step. After every merge to main,

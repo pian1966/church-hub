@@ -7830,7 +7830,7 @@ I18n.add('st', {
     "This is not a link to a Google Slides file. Open the file in Google Slides and copy the whole address.": "Sena ha se sehokelo sa faele ya Google Slides. Bula faele ho Google Slides mme o kopitse aterese yohle.",   // needs a fluent speaker
     "Two services have the same file. Each needs a file of its own.": "Ditshebeletso tse pedi di na le faele e tshwanang. E nngwe le e nngwe e hloka faele ya yona.",   // needs a fluent speaker
     "Open the slides": "Bula dislaete",   // needs a fluent speaker
-    "A Google Slides file. After a change to the plan it can take some hours before the slides are made again.": "Faele ya Google Slides. Ka mora phetoho moralong ho ka nka dihora tse itseng pele dislaete di etswa hape.",   // needs a fluent speaker
+    "A Google Slides file. After a change to the plan it can take some hours before the slides are made again. From an hour before the service they stay as they are: make a late change in the file by hand.": "Faele ya Google Slides. Ka mora phetoho moralong ho ka nka dihora tse itseng pele dislaete di etswa hape. Ho tloha horeng e le nngwe pele ho tshebeletso di dula di le jwalo: etsa phetoho ya morao ka letsoho faeleng.",   // needs a fluent speaker
     "Take {song} out of the library? Plans that have it keep its title.": "Ntsha {song} laeboraring? Meralo e nang le yona e boloka sehlooho sa yona.",   // needs a fluent speaker
     "Take it out": "E ntshe",   // needs a fluent speaker
     "Taken out": "E ntshitswe",   // needs a fluent speaker

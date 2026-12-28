@@ -275,7 +275,7 @@
       }).join('') + '</div>' : '<p class="empty">' + esc(why) + '</p>') + '</section>';
     html += calendarBit(turns, passed) + daysAway() + howIServe(sk, skillPos) + TeamsUI.meCards();
     // More options: by service, reminders, serving with family, more than one service a day, happy to cover
-    var more = ConflictsUI.meBlocks((sk.length || turns.length ? remindCard() : '') + TogetherUI.meBlock());   // js/conflicts-ui.js, js/together-ui.js
+    var more = ConflictsUI.meBlocks((sk.length || turns.length ? remindCard() : window.PushUI ? PushUI.aloneCard(moreOpen) : '') + TogetherUI.meBlock());   // js/conflicts-ui.js, js/together-ui.js
     html += '<details class="me-more" id="me-more"' + (moreOpen ? ' open' : '') + '><summary>' + T('More options') + '</summary>' + more + '</details>';
     if (H.can('serve.view')) html += '<section class="panel serve-link"><p style="margin-top:0">' + T('Would you like to help somewhere new?') + '</p><a class="btn" href="#/serve">' + T('See where you could help') + '</a></section>';
     return html;
@@ -301,7 +301,7 @@
   }
 
   var moreOpen = false;   // stays open while the page is drawn again (a reminder switched off, say)
-  document.addEventListener('toggle', function (ev) { if (ev.target && ev.target.id === 'me-more') moreOpen = ev.target.open; }, true);
+  document.addEventListener('toggle', function (ev) { if (ev.target && ev.target.id === 'me-more') { moreOpen = ev.target.open; if (moreOpen && window.PushUI) PushUI.load(); } }, true);
 
   /** How I serve: each position in plain lines (Serving.choice), a break with I’m back, and what is waiting for an answer. */
   function howIServe(sk, skillPos) {
@@ -347,7 +347,7 @@
       '<button class="btn small" data-act="me:remindsms" data-v="off">' + T('Stop SMS reminders') + '</button>');
     else html += row(T('By SMS'), esc(T('An SMS goes to the cellphone number the church has for you. The church pays for each one, and you can stop at any time here.')),
       '<button class="btn small" data-act="me:remindsms" data-v="on">' + T('Send me an SMS reminder') + '</button>');
-    html += '</div>' + (mail && mailOn ? '<p class="hint">' + T('If you switch email off, the church office will know, so they can phone you.') + '</p>' : '') + '</section>';
+    html += '</div>' + (mail && mailOn ? '<p class="hint">' + T('If you switch email off, the church office will know, so they can phone you.') + '</p>' : '') + (window.PushUI ? PushUI.meBlock(moreOpen) : '') + '</section>';
     return html;
   }
   /** Under a turn I can't make: whom I asked to take my place, and how it is going. */
@@ -685,6 +685,7 @@
       withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.closeModal(); H.render(); },
       stillyes: function (el) { var b = S.get('blockouts', el.dataset.id); if (b) S.pref(stillKey(b), H.today()); H.render(); H.toast(T('Saved')); },
       stillremove: function (el) { if (!H.confirmBtn(el, T('Click again to remove'))) return; S.remove('blockouts', el.dataset.id, 'Removed away dates'); H.render(); },
+      pushon: function (el) { PushUI.meActions.pushon(el); }, pushoff: function (el) { PushUI.meActions.pushoff(el); }, pushkind: function (el) { PushUI.meActions.pushkind(el); },
       remindemail: function (el) { remindSave({ email: el.dataset.v === 'on' }); },
       remindsms: function (el) { remindSave({ sms: el.dataset.v === 'on' }); }
     }

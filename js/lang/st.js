@@ -1305,6 +1305,40 @@ I18n.add('st', {
     "Save your changes first.": "Bolokang liphetoho tsa lona pele.",
     "Your card has changed since you last sent it.": "Karete ya lona e fetohile ho tloha ha le qetela ho e romela.",
     "Sent – thank you. Andy will look at it soon.": "E rometswe – re a leboha. Andy o tla e sheba haufinyane.",
+    "Church & Trellis keeps a list of the churches that use it, and how many people each one has. Never anything about a person.": "Church & Trellis e boloka lenane la dikereke tse e sebedisang, le hore e nngwe le e nngwe e na le batho ba bakae. Le ka mohla ha ho letho ka motho.",   // needs a fluent speaker
+    "Do this from a browser – the Android app can’t do it yet.": "Etsa sena sebatleng sa inthanete (browser) – app ya Android ha e so kgone ho se etsa.",   // needs a fluent speaker
+    "How many official members (Church Partners) does your church have?": "Kereke ya lona e na le ditho tse molaong (Balekane ba Kereke) tse kae?",   // needs a fluent speaker
+    "Only the number, as your church counts them. Never a name.": "Palo feela, kamoo kereke ya lona e ba balang kateng. Le ka mohla e seng lebitso.",   // needs a fluent speaker
+    "What is sent once a day": "Se romelwang hang ka letsatsi",   // needs a fluent speaker
+    "Once your church is confirmed, this device sends these once a day while it is signed in to Church & Trellis’s office:": "Ha kereke ya lona e se e netefaditswe, sesebediswa sena se romela tsena hang ka letsatsi ha se ntse se kene ofising ya Church & Trellis:",   // needs a fluent speaker
+    "the number of official members you typed": "palo ya ditho tse molaong eo o e tlantseng",   // needs a fluent speaker
+    "how many people have signed in to the app": "hore ke batho ba bakae ba seng ba kile ba kena ho app",   // needs a fluent speaker
+    "whether your church is still setting up, and that the app was used that day": "hore na kereke ya lona e ntse e itokisetsa, le hore app e sebedisitswe letsatsing leo",   // needs a fluent speaker
+    "your plan, any payment holiday, and the price of your cup if it is in rand": "moralo wa lona, phomolo efe kapa efe ya tefo, le theko ya kopi ya lona haeba e le ka diranta",   // needs a fluent speaker
+    "whether your prayer card is up to date": "hore na karete ya lona ya thapelo e ntjhafaditswe",   // needs a fluent speaker
+    "your version of the app, and which parts are switched on": "mofuta wa app ya lona, le hore ke dikarolo dife tse butsweng",   // needs a fluent speaker
+    "Only numbers and choices for the church as a whole. Never a name, an address or a note.": "Dipalo le dikgetho tsa kereke kaofela feela. Le ka mohla e seng lebitso, aterese kapa ntlha.",   // needs a fluent speaker
+    "Your church is registered": "Kereke ya lona e ngodisitswe",   // needs a fluent speaker
+    "Registered by {email}": "E ngodisitswe ke {email}",   // needs a fluent speaker
+    "Registered on {date} by {name}": "E ngodisitswe ka {date} ke {name}",   // needs a fluent speaker
+    "Registered on {date}": "E ngodisitswe ka {date}",   // needs a fluent speaker
+    "Waiting for Church & Trellis to confirm your church. No counts are sent before that.": "Ho emetswe Church & Trellis hore e netefatse kereke ya lona. Ha ho dipalo tse romelwang pele ho moo.",   // needs a fluent speaker
+    "Church & Trellis has confirmed your church.": "Church & Trellis e netefaditse kereke ya lona.",   // needs a fluent speaker
+    "This device is signed in with another Google account, so it sends nothing. The account that registered your church sends the counts.": "Sesebediswa sena se kene ka akhaonte e nngwe ya Google, kahoo ha se romele letho. Akhaonte e ngodisitseng kereke ya lona ke yona e romelang dipalo.",   // needs a fluent speaker
+    "Use another Google account": "Sebedisa akhaonte e nngwe ya Google",   // needs a fluent speaker
+    "Church & Trellis’s office no longer has your church. Register it again below.": "Ofisi ya Church & Trellis ha e sa na kereke ya lona. E ngodise hape ka tlase.",   // needs a fluent speaker
+    "To send the counts from this device, sign in with the Google account that registered your church.": "Ho romela dipalo ka sesebediswa sena, kena ka akhaonte ya Google e ngodisitseng kereke ya lona.",   // needs a fluent speaker
+    "Registering sends exactly this:": "Ho ngodisa ho romela sena hantle:",   // needs a fluent speaker
+    "The Google address you sign in with": "Aterese ya Google eo o kenang ka yona",   // needs a fluent speaker
+    "A contact address": "Aterese ya boikopanyo",   // needs a fluent speaker
+    "Use a Google account that belongs to the church, not to one person. The account that registers becomes your church’s only account with Church & Trellis’s office.": "Sebedisa akhaonte ya Google eo e leng ya kereke, e seng ya motho a le mong. Akhaonte e ngodisang e fetoha yona feela akhaonte ya kereke ya lona ofising ya Church & Trellis.",   // needs a fluent speaker
+    "Register your church": "Ngodisa kereke ya lona",   // needs a fluent speaker
+    "See or change it": "Bona kapa o fetole",   // needs a fluent speaker
+    "Registered – thank you. Church & Trellis will confirm your church soon.": "E ngodisitswe – re a leboha. Church & Trellis e tla netefatsa kereke ya lona haufinyane.",   // needs a fluent speaker
+    "Type the number of official members first.": "Tlanya palo ya ditho tse molaong pele.",   // needs a fluent speaker
+    "Add your church’s name and country in Settings first.": "Kenya lebitso la kereke ya lona le naha ho Disetting pele.",   // needs a fluent speaker
+    "That contact address doesn’t look right.": "Aterese eo ya boikopanyo ha e shebahale e nepahetse.",   // needs a fluent speaker
+    "This is Church & Trellis’s own Google account, so it can’t register a church. Use your church’s account.": "Ena ke akhaonte ya Google ya Church & Trellis ka boyona, kahoo e ke ke ya ngodisa kereke. Sebedisa akhaonte ya kereke ya lona.",   // needs a fluent speaker
     "Sent without the photo – it was too big.": "E rometswe ntle le senepe – se ne se le seholo haholo.",
     "This church was registered with Church & Trellis’s office by another Google account. Write to Church & Trellis to change it.": "Kereke ena e ngodisitswe ofising ya Church & Trellis ka akhaonte e nngwe ya Google. Ngolla Church & Trellis hore e fetolwe.",
     "Something is out of step with the office. Write to Church & Trellis.": "Ho na le ho sa tsamaisaneng le ofisi. Ngolla Church & Trellis.",
@@ -1598,7 +1632,6 @@ I18n.add('st', {
     "Moved to the Bin {date} by {name} · deleted on {gone}": "Ho isitswe Moqomong {date} ke {name} · ho hlakolwa ka {gone}",
     "Served on a roster or took leave: an anonymous record will be kept": "O sebeditse lenaneong la tshebeletso kapa o nkile phomolo: rekoto e se nang lebitso e tla bolokwa",
     "Restore": "Kgutlisa",
-    "“Delete forever” keeps an anonymous record, in case they took leave": "“Hlakola ka ho sa feleng” e boloka rekoto e se nang lebitso, haeba ho ka etsahala hore ba kile ba nka phomolo",
     "Delete forever": "Hlakola ka ho sa feleng",
     "The Bin is empty.": "Moqomo ha o na letho.",
     "You can’t move yourself to the Bin": "O ke ke wa ikisa Moqomong",
@@ -4829,6 +4862,10 @@ I18n.add('st', {
     "Destroy paper copies and downloads that name them: printed lists and rosters, spreadsheets, exported files.": "Senya dikhopi tsa pampiri le tse jarollotsweng tse nang le lebitso la bona: manane a mabitso le a tshebeletso a hatisitsweng, dispredshiti, difaele tse ntshitsweng.",  // needs a fluent speaker
     "Ask a keeper to delete their notices and listings (Community board, Marketplace).": "Kopa mohlokomedi hore a hlakole ditsebiso le dipapatso tsa bona (Boto ya setjhaba, Mmaraka).",  // needs a fluent speaker
     "Ask an event organiser to take them off the lists of events.": "Kopa mohlophisi wa ketsahalo hore a ba tlose mananeng a diketsahalo.",  // needs a fluent speaker
+    "You can restore people here. Only an Administrator can delete them for good.": "O ka kgutlisa batho mona. Ke Motsamaisi feela ya ka ba hlakolang ka ho sa feleng.",  // needs a fluent speaker
+    "Deletions that are not finished": "Ho hlakola ho so kang ho phethelwa",  // needs a fluent speaker
+    "Something may still name them: a part that stopped, notices or events that somebody else must delete first, or leave that still has to go to Elvanto. Run the deletion again: the window then says what is left.": "Lebitso la bona le ka nna la ba teng: karolo e emeng, ditsebiso kapa diketsahalo tseo motho e mong a lokelang ho di hlakola pele, kapa phomolo e ntseng e lokela ho ya ho Elvanto. Pheta ho hlakola: fensetere e tla bolela se setseng.",  // needs a fluent speaker
+    "They sent many messages. Many phones will download these messages again. Best done in the evening.": "Ba rometse melaetsa e mengata. Difouno tse ngata di tla kopitsa melaetsa ena hape. Ho molemo ho etswa mantsiboya.",  // needs a fluent speaker
     "Run the deletion again": "Pheta ho hlakola",  // needs a fluent speaker
     "Asked in the app": "E kopilwe ka hara app",  // needs a fluent speaker
     "They asked for their information to be deleted. Nothing has been deleted. Log the request, then speak to them.": "Ba kopile hore tlhahisoleseding ya bona e hlakolwe. Ha ho letho le hlakotsweng. Ngola kopo, ebe o bua le bona.",  // needs a fluent speaker
@@ -6134,6 +6171,73 @@ I18n.add('st', {
     "A message is waiting for you.": "Ho na le molaetsa o o emetseng.",   // needs a fluent speaker
     "A reminder about serving is waiting for you.": "Ho na le kgopotso mabapi le ho sebeletsa e o emetseng.",   // needs a fluent speaker
     "Something is waiting for you.": "Ho na le ntho e o emetseng.",   // needs a fluent speaker
+    "If you switch on notifications on a phone or computer, Church & Trellis keeps that device’s notification address so it can tell you that something is waiting. The notification never says what it is about. It is carried by your device’s own notification service (Google or Apple), which may be outside South Africa. You can switch it off at any time on your Me page.": "Haeba o bulela ditsebiso fonong kapa khomphutheng, Church & Trellis e boloka aterese ya ditsebiso ya sesebediswa seo e le hore e ka o bolella hore ho na le ntho e emetseng. Tsebiso ha e bolele le ka mohla hore ke ya eng. E tsamaiswa ke tshebeletso ya ditsebiso ya sesebediswa sa hao (Google kapa Apple), e ka bang kantle ho Afrika Borwa. O ka di tima nako efe kapa efe leqepheng la hao la Nna.",   // needs a fluent speaker
+    "{n} phone notification could not be delivered lately": "Tsebiso ya fono e {n} ha e a kgona ho fihliswa haufinyane",   // needs a fluent speaker
+    "{n} phone notifications could not be delivered lately": "Ditsebiso tsa fono tse {n} ha di a kgona ho fihliswa haufinyane",   // needs a fluent speaker
+    "{n} phone was taken off because it no longer accepts notifications": "Fono e {n} e tlositswe hobane ha e sa amohela ditsebiso",   // needs a fluent speaker
+    "{n} phones were taken off because they no longer accept notifications": "Difono tse {n} di tlositswe hobane ha di sa amohela ditsebiso",   // needs a fluent speaker
+    "The robot that sends phone notifications has not run for more than a day": "Roboto e romelang ditsebiso tsa fono ha e a sebetsa ka nako e fetang letsatsi",   // needs a fluent speaker
+    "Church & Trellis can tell you on this phone when a message or reminder is waiting. The notification never says what it is about, but it shows the church’s name. You can switch it off here at any time.": "Church & Trellis e ka o bolella fonong ena ha molaetsa kapa kgopotso e emetse. Tsebiso ha e bolele le ka mohla hore ke ya eng, empa e bontsha lebitso la kereke. O ka e tima mona nako efe kapa efe.",   // needs a fluent speaker
+    "On an iPhone or iPad, first add Church & Trellis to the Home Screen:": "Ho iPhone kapa iPad, qala ka ho kenya Church & Trellis Skrineng sa Lehae:",   // needs a fluent speaker
+    "Open Church & Trellis in Safari.": "Bula Church & Trellis ho Safari.",   // needs a fluent speaker
+    "Tap the Share button (the square with an arrow).": "Tobetsa konopo ya Arolelana (sekwere se nang le motsu).",   // needs a fluent speaker
+    "Tap Add to Home Screen.": "Tobetsa Add to Home Screen.",   // needs a fluent speaker
+    "Open Church & Trellis from its new icon, and switch notifications on here.": "Bula Church & Trellis ka letshwao la yona le letjha, ebe o bulela ditsebiso mona.",   // needs a fluent speaker
+    "This older Android app can’t show notifications. Get the new app, or open Church & Trellis in Chrome and tap Install app.": "Apo ena ya kgale ya Android ha e kgone ho bontsha ditsebiso. Fumana apo e ntjha, kapa o bule Church & Trellis ho Chrome ebe o tobetsa Install app.",   // needs a fluent speaker
+    "This browser can’t show notifications.": "Sebatli sena ha se kgone ho bontsha ditsebiso.",   // needs a fluent speaker
+    "Notifications are blocked for Church & Trellis. Allow them in your phone’s or browser’s settings, then come back here.": "Ditsebiso di thibetswe bakeng sa Church & Trellis. Di dumelle ditlhophisong tsa fono kapa sebatli sa hao, ebe o kgutlela mona.",   // needs a fluent speaker
+    "This is a shared or public computer, so notifications aren’t offered here.": "Ena ke khomphutha e arolelanwang kapa ya setjhaba, kahoo ditsebiso ha di fanwe mona.",   // needs a fluent speaker
+    "iPhone or iPad": "iPhone kapa iPad",   // needs a fluent speaker
+    "Android phone or tablet": "Fono kapa tablete ya Android",   // needs a fluent speaker
+    "Computer": "Khomphutha",   // needs a fluent speaker
+    "Reminders about serving": "Dikgopotso mabapi le ho sebeletsa",   // needs a fluent speaker
+    "A message has come for you": "Ho fihlile molaetsa wa hao",   // needs a fluent speaker
+    "Reminders about your pastoral care": "Dikgopotso mabapi le tlhokomelo ya hao ya boruti",   // needs a fluent speaker
+    "What to tell me about": "Seo o ka mpolellang ka sona",   // needs a fluent speaker
+    "If you switch Serving off while you are on the roster, the church office will know, so they can phone you.": "Haeba o tima Ho sebeletsa ha o ntse o le lenaneng, ofisi ya kereke e tla tseba, e le hore e ka o letsetsa.",   // needs a fluent speaker
+    "My devices": "Disebediswa tsa ka",   // needs a fluent speaker
+    "Last confirmed {month}": "Ho netefaditswe la ho qetela {month}",   // needs a fluent speaker
+    "This phone": "Fono ena",   // needs a fluent speaker
+    "To remove another device, open Church & Trellis on it and switch notifications off there.": "Ho tlosa sesebediswa se seng, bula Church & Trellis ho sona ebe o tima ditsebiso moo.",   // needs a fluent speaker
+    "Notifications on this phone": "Ditsebiso fonong ena",   // needs a fluent speaker
+    "Notifications have stopped reaching this phone.": "Ditsebiso ha di sa fihla fonong ena.",   // needs a fluent speaker
+    "Switch them on again to get them here.": "Di bulele hape ho di fumana mona.",   // needs a fluent speaker
+    "Switch on again": "Bulela hape",   // needs a fluent speaker
+    "On this phone": "Fonong ena",   // needs a fluent speaker
+    "Notifications are on.": "Ditsebiso di buletswe.",   // needs a fluent speaker
+    "Notifications are off.": "Ditsebiso di tingwe.",   // needs a fluent speaker
+    "On Android you’ll see a dot on the icon when something is waiting.": "Ho Android o tla bona letheba letshwaong ha ho na le ntho e emetseng.",   // needs a fluent speaker
+    "We couldn’t look up your devices just now.": "Ha re a kgona ho sheba disebediswa tsa hao hona jwale.",   // needs a fluent speaker
+    "Notifications are on, on this phone.": "Ditsebiso di buletswe fonong ena.",   // needs a fluent speaker
+    "No answer was given, so nothing was switched on.": "Ho ne ho se karabo, kahoo ha ho letho le buletsweng.",   // needs a fluent speaker
+    "You’re offline. Switch notifications on when you’re back online.": "Ha o marangrang. Bulela ditsebiso ha o kgutlela marangrang.",   // needs a fluent speaker
+    "Notifications couldn’t be switched on here. If this goes on, ask the church office.": "Ditsebiso ha di a kgona ho bulelwa mona. Haeba sena se tswela pele, botsa ofisi ya kereke.",   // needs a fluent speaker
+    "Notifications are off, on this phone.": "Ditsebiso di tingwe fonong ena.",   // needs a fluent speaker
+    "Church & Trellis can tell you on this phone when a message or reminder is waiting. The notification never says what it is about, but it shows the church’s name. You can switch it off at any time on your Me page.": "Church & Trellis e ka o bolella fonong ena ha molaetsa kapa kgopotso e emetse. Tsebiso ha e bolele le ka mohla hore ke ya eng, empa e bontsha lebitso la kereke. O ka e tima nako efe kapa efe leqepheng la hao la Nna.",   // needs a fluent speaker
+    "Yes, on this phone": "E, fonong ena",   // needs a fluent speaker
+    "Notifications on phones": "Ditsebiso difonong",   // needs a fluent speaker
+    "Church & Trellis can tell people’s phones that a message or a reminder is waiting. Each person switches it on for their own phone, under Me → Serving.": "Church & Trellis e ka bolella difono tsa batho hore ho na le molaetsa kapa kgopotso e emetseng. Motho ka mong o e bulela fono ya hae, tlasa Nna → Ho sebeletsa.",   // needs a fluent speaker
+    "Switch notifications off": "Tima ditsebiso",   // needs a fluent speaker
+    "Switch notifications on": "Bulela ditsebiso",   // needs a fluent speaker
+    "The church’s key has been made.": "Senotlolo sa kereke se entswe.",   // needs a fluent speaker
+    "First make the church’s key. Then you can switch notifications on.": "Qala ka ho etsa senotlolo sa kereke. Ebe o ka bulela ditsebiso.",   // needs a fluent speaker
+    "Make a new key": "Etsa senotlolo se setjha",   // needs a fluent speaker
+    "Make the church’s key": "Etsa senotlolo sa kereke",   // needs a fluent speaker
+    "Hours before the email": "Dihora pele ho imeile",   // needs a fluent speaker
+    "Example: Wednesday 10:00, a notification. At {time}, an email, only if they have not answered.": "Mohlala: Laboraro 10:00, tsebiso. Ka {time}, imeile, feela haeba ba sa araba.",   // needs a fluent speaker
+    "Your church’s key": "Senotlolo sa kereke ya hao",   // needs a fluent speaker
+    "Copy this now. It is shown only this once.": "Kopitsa sena jwale. Se bontshwa hanngwe feela.",   // needs a fluent speaker
+    "Open your church’s copy of Church & Trellis on GitHub.": "Bula kopi ya kereke ya hao ya Church & Trellis ho GitHub.",   // needs a fluent speaker
+    "Go to Settings, then Secrets and variables, then Actions, and tap New repository secret.": "Eya ho Settings, ebe Secrets and variables, ebe Actions, mme o tobetse New repository secret.",   // needs a fluent speaker
+    "Name it PUSH_KEY, paste the key, and tap Add secret.": "E rehe PUSH_KEY, mamaretsa senotlolo, ebe o tobetsa Add secret.",   // needs a fluent speaker
+    "Don’t send it to anyone or paste it anywhere else.": "O se ke wa se romella motho kapa wa se mamaretsa kae kapa kae.",   // needs a fluent speaker
+    "The full steps": "Mehato e felletseng",   // needs a fluent speaker
+    "I have pasted it": "Ke se mamareditse",   // needs a fluent speaker
+    "You’re offline. Make the key when you’re back online.": "Ha o marangrang. Etsa senotlolo ha o kgutlela marangrang.",   // needs a fluent speaker
+    "Make a new key?": "Etsa senotlolo se setjha?",   // needs a fluent speaker
+    "A new key stops every phone until its owner opens Church & Trellis again. Only do this if someone else may have seen the private half, or it was lost.": "Senotlolo se setjha se emisa difono tsohle ho fihlela mong'a yona a bula Church & Trellis hape. Etsa sena feela haeba motho e mong a ka ba a bone halofo ya sephiri, kapa e lahlehile.",   // needs a fluent speaker
+    "Select the key and copy it.": "Kgetha senotlolo ebe o se kopitsa.",   // needs a fluent speaker
+    "Phone notifications": "Ditsebiso tsa fono",   // needs a fluent speaker
     "You may want to phone them before they serve.": "O ka nna wa batla ho ba letsetsa pele ba sebeletsa.",
     "Tomorrow, {day}, you are serving at {time} as {role}.": "Hosane, {day}, o sebeletsa ka {time}: {role}.",
     "Tomorrow, {day}, you are serving:": "Hosane, {day}, o sebeletsa:",
@@ -7878,6 +7982,27 @@ I18n.add('st', {
     "Choices": "Dikgetho",   // needs a fluent speaker
     "Songs in this service": "Dipina tshebeletsong ena",   // needs a fluent speaker
     "Song {n} of {m} · page {p} of {q}": "Pina {n} ho tse {m} · leqephe {p} ho a {q}",   // needs a fluent speaker
+    "Serving today": "Ba sebeletsang kajeno",   // needs a fluent speaker
+    "Needs someone": "Ho hlokahala motho",   // needs a fluent speaker
+    "Find someone": "Batla motho",   // needs a fluent speaker
+    "Find someone for {position}": "Batla motho bakeng sa {position}",   // needs a fluent speaker
+    "Not answered": "Ha a so arabe",   // needs a fluent speaker
+    "Not told yet": "Ha a so bolellwe",   // needs a fluent speaker
+    "Call": "Letsetsa",   // needs a fluent speaker
+    "Call {name}": "Letsetsa {name}",   // needs a fluent speaker
+    "Send {name} a WhatsApp": "Romella {name} WhatsApp",   // needs a fluent speaker
+    "Who is on, who said no and what is empty.": "Ke mang ya teng, ke mang ya itseng tjhe le se senang motho.",   // needs a fluent speaker
+    "Your department with its answers; other departments as names only.": "Lefapha la hao le dikarabo tsa lona; mafapha a mang ka mabitso feela.",   // needs a fluent speaker
+    "There’s no service today.": "Ha ho tshebeletso kajeno.",   // needs a fluent speaker
+    "The roster for this service hasn’t been published yet.": "Lenane la tshebeletso ena ha le so phatlalatswe.",   // needs a fluent speaker
+    "Nobody is on the roster for this service yet.": "Ha ho motho lenaneng la tshebeletso ena ha jwale.",   // needs a fluent speaker
+    "Someone you added hasn’t been told yet. Open the roster and use Send updates.": "Motho eo o mo eketsitseng ha a so bolellwe. Bula lenane o sebedise Romela lintlafatso.",   // needs a fluent speaker
+    "Serving today: {n} place needs someone": "Ba sebeletsang kajeno: sebaka se {n} se hloka motho",   // needs a fluent speaker
+    "Serving today: {n} places need someone": "Ba sebeletsang kajeno: dibaka tse {n} di hloka motho",   // needs a fluent speaker
+    "Serving today: every place is filled": "Ba sebeletsang kajeno: dibaka tsohle di na le batho",   // needs a fluent speaker
+    "Serving today: see who is serving": "Ba sebeletsang kajeno: bona hore ke mang ya sebeletsang",   // needs a fluent speaker
+    "Hide for today": "Pata bakeng sa kajeno",   // needs a fluent speaker
+    "Hidden until tomorrow.": "Ho patilwe ho fihlela hosane.",   // needs a fluent speaker
 },
 
 });

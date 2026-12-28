@@ -766,14 +766,21 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **Online only:** without a connection the button is off and says why. In "View as" nothing is sent.
 
 ## A request to be deleted: what goes and what stays (`js/mod-privacy.js` `erase`; `tests/app/privacy.js`)
-- **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin for someone who served or took
-  leave. In the Bin, the phone of a Pastor who isn't the Senior Pastor isn't given other people's leave and can't tell: **Delete forever** there always keeps the "Deleted person"
-  record, and the page says so (the owner, 25 Dec 2026). Nobody sees anything more by it. On the Privacy page **only an Administrator** may start it (the owner, 24 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
-  as done, and reads that an Administrator deletes. The Bin: who may empty it. It can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
+- **Where:** Privacy → Requests → **Delete their information** (a logged request), Privacy → Retention, and People → Bin
+  (**Delete forever**, and the Bin emptying itself after 30 days). **Only an Administrator** may start it, on every road (the owner, 24 and 25 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
+  as done, and reads that an Administrator deletes. A Pastor who may use the Bin moves people to it and restores
+  them, and reads the same. It can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
   device) and no earlier version of their own record is kept.
 - **Run again:** should a part of it stop, the other parts still run, the window afterwards names what was left, and **Run the deletion again** is offered there and on the
   request while it is open. It finds everything by the person's record number, so it takes nothing of anyone else. A household that could not be deleted stays on their
   record until then.
+- **From the Bin:** the same deletion. For someone who never served or took leave their record itself goes too, as the very last step: the database takes the name off their
+  messages only while that record says it was deleted. When something is left, the window opens as on the Privacy page; the Bin emptying itself shows nothing and tries again
+  at an Administrator's next sign-in.
+- **Not finished:** until everything is done, the "Deleted person" record carries a mark (`erasure`: that something stopped or waits for somebody else, and whether it came
+  from the Bin; nothing about the person). Privacy → Retention lists those records with **Run the deletion again**, also when there was no request. The mark goes when all is done.
+- **Many messages:** when messages sent times people they went to is above 10,000, a line before the deletion says that many phones will download them again, so that it is
+  best done in the evening. Counted on the Administrator's own device.
 - **Basis:** a person may ask for their information to be deleted (POPIA s24; other countries' laws alike). What stays, stays because another law needs it,
   because it is about someone else, or without the name. **This table is made from a test** that puts one made-up person into every list the app
   keeps, deletes them, and looks for their record number, name, email, number and address: a change to one changes the other. *Without the name* means that only
@@ -1236,7 +1243,7 @@ Email from the church to a group of its people. (The records, rules and pages ar
 - **Logged.** A change to the church's reminder or SMS settings, and every change to someone's choices (email on or off, SMS agreed or withdrawn, and how), in
   the audit log – never an address or number.
 
-## Phone notifications (push) (steps push-data-opus and push-robot, 25 Dec 2026: the data, the rules and the robot; nothing is offered to anyone until the screens come, and nothing is sent until a church switches it on and gives the robot its key; `js/push.js`, `firestore.rules` pushTo and pushQueue, `robot/push-send.js`, `robot/push-queue.js`)
+## Phone notifications (push) (steps push-data-opus, push-device, push-robot and push-screens, 25–29 Dec 2026; nothing is offered or sent until a church switches it on and gives the robot its key; `js/push.js`, `firestore.rules` pushTo and pushQueue, `robot/push-send.js`, `robot/push-queue.js`)
 - **Purpose.** To tell a person, on a phone or computer they chose, that a message or reminder is waiting, so they need not open the app to find out. Nothing else.
 - **Lawful basis.** The person's **consent**, given on each device: they switch it on and the device itself asks. Withdrawn at any time on their Me page, in the
   device's settings, or by signing out.
@@ -1272,7 +1279,7 @@ Email from the church to a group of its people. (The records, rules and pages ar
   the notifications, or a day at most once the robot runs (then it is deleted without sending).
 - **Never** on a shared or public computer, in the demo, or while an Administrator views the app as someone else.
 - **Logged.** Switching on or off, and that someone changed which notifications they get – **not which one** (see "Who sees it") – in the audit log. Never a device address.
-- **For the privacy notice, once the church switches it on:** "If you switch on notifications on a phone or computer, Church & Trellis keeps that device's notification address so
+- **For the privacy notice** (shown under it in the app once the church switches it on): "If you switch on notifications on a phone or computer, Church & Trellis keeps that device's notification address so
   it can tell you that something is waiting. The notification never says what it is about. It is carried by your device's own notification service (such as Google or Apple), which
   may be outside South Africa. You can switch it off at any time on your Me page."
 
@@ -1394,6 +1401,15 @@ downloading is written to the audit log (dates only, and whether drafts were inc
   its records and on the app, its plan, app version, which parts of the app it uses (`reports/`, turned by the office robot into
   `counts/`, `monthly/`, `modules/`). Never a name, email address, date or anything else about any of the church's people –
   except a photo on a prayer card, when the church has ticked that everyone in it agreed (the prayer circle, above).
+- **Registering and the daily counts from the app** (step `office-counts`, Dec 2026; `js/office-report.js`; switched off until the owner
+  says go: `OfficeReport.LIVE`). An Administrator opens Subscription → **Register your church**, sees exactly what is sent (the church's name
+  and country, the Google address and a contact address) and types the church's **number of official members** – a number only, kept in the
+  church's own settings with the day and who registered it (a person's id, not the Google address: everyone who signs in can read the
+  settings). Once the owner has confirmed the church, a device signed in to the office as that Google account sends the counts, once a day at
+  most: that number, how many people have signed in, whether the church is live or setting up, its plan and payment holiday, the price of its cup
+  if in rand, whether its prayer card is up to date, the app's version and which parts are switched on. The page lists them. The town, and what
+  people opened in the app, are not sent. Nothing is sent in View as, by another Google account, or while the switch is off; every
+  way of signing out of the church signs the device out of the office too.
 - **The prayer circle:** each church's prayer card as other churches see it, and which cards each church was shown (section
   "The prayer circle through Church & Trellis's office" above).
 - **Purpose:** the yearly reminder and receipt, licences, and the owner's view of how Church & Trellis is doing (`docs/CREATOR-DASHBOARD.md`).

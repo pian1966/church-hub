@@ -199,6 +199,13 @@
     return '<p class="msg-body">' + esc(T('Nobody was free to take this place. Please find someone:')) + '</p><div class="list msg-turns"><div class="item"><span class="grow"><b>' + esc(po.name) + '</b><small>' +
       esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small>' + (window.TeamsUI ? TeamsUI.withLine(a) : '') + '</span></div></div><p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>';
   }
+  /** Phone notifications about serving switched off: and whether email still reaches them. Where this phone doesn't hold their choices, the
+   *  message's own words say it. */
+  function pushOffWords(m, who) {
+    var p = S.get('people', m.fromId), pr = S.remindPrefs(m.fromId);
+    if (!p || !S.get('remindPrefs', m.fromId)) return m.body;
+    return T('{name} has switched off phone notifications about serving.', who) + ' ' + (p.email && pr.email !== false ? T('Email still reaches them.') : T('Email doesn’t reach them.'));
+  }
   /** The turns it is about, in the reader's language: the volunteer accepts or says they can't make it right here; the
    *  roster team opens the roster. '' when none of the turns can be shown any more (the message's own words are shown). */
   function rosterPart(m) {
@@ -208,7 +215,8 @@
     if (m.roster === 'tomorrow' && window.TeamsUI) return TeamsUI.dayNote(m);   // the day-before words, with "with {team}" where a turn is a team's ('' otherwise: the message's own words say it)
     if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome' || m.roster === 'needed' || m.roster === 'tomorrow') return '';   // the message's own words say it
     if (m.roster === 'remindoff') {   // in the reader's language: who, and which way (from the id: ro_<way>_…) – never a reason
-      var by = String(m.id || '').split('_')[1] === 'sms' ? T('{name} has switched off reminders by SMS.', { name: sender(m) }) : T('{name} has switched off reminders by email.', { name: sender(m) });
+      var way = String(m.id || '').split('_')[1], who = { name: sender(m) };
+      var by = way === 'push' ? pushOffWords(m, who) : way === 'sms' ? T('{name} has switched off reminders by SMS.', who) : T('{name} has switched off reminders by email.', who);
       return '<p class="msg-body">' + esc(by) + ' ' + esc(T('You may want to phone them before they serve.')) + '</p>';
     }
     var RH = window.RosterHelpers;

@@ -37,6 +37,10 @@ var Offline = (function () {
   /** Messages the app writes for the church office beside a change of the roster, a service, an offer to serve or an ask for days away. The change
    *  is refused with no signal, so they are too: nobody is told "you're no longer needed" for a place that is still theirs. */
   var WITH_CHANGE = ['ask', 'off', 'cancelled', 'back', 'offer', 'awayask'];
+  /** Someone else's record: the only boxes an Administrator or a Pastor may correct with no signal (the owner's answer, 25 Dec 2026; step O3), by
+   *  the names the record uses: mobile (and its "Not known"), the home address with its GPS spot, the name they are known by. Never the email address:
+   *  it is how they sign in. There is no home phone box in the app. */
+  var CONTACT = ['mobile', 'mobileUnknown', 'address', 'preferredName'];
   /** The petty cash statuses a spender may leave a spend in while offline (approving, paying back and voiding need a connection). */
   var PETTY_OWN = ['draft', 'cash-out', 'waiting', 'sent-back'];
   /** What a waiting change is about, for the person to read (translated where shown). */
@@ -48,8 +52,10 @@ var Offline = (function () {
   /**
    * May this change wait while offline? c: the collection, obj: the record as it is being saved (gone: true – it is being deleted), me: the
    * person's id (and others on their sign-in), before: the record as last seen from the database (null: new, or not known here).
+   * staff: an Administrator or a Pastor is saving. For someone else's 'people' or 'details' both obj and before must then be the same part of the
+   * record: two cards, two private parts, or the whole person twice – a box missing from one of them counts as changed, and is refused.
    */
-  function mayWait(c, obj, me, before, gone) {
+  function mayWait(c, obj, me, before, gone, staff) {
     var how = WAIT[c]; if (!how || !Object.prototype.hasOwnProperty.call(WAIT, c)) return false;
     var ids = [].concat(me || []).filter(Boolean), mine = function (id) { return !!id && ids.indexOf(id) >= 0; };
     if (how === 'any') return true;
@@ -57,7 +63,12 @@ var Offline = (function () {
     if (how === 'spend') return !!obj && obj.type === 'spend' && PETTY_OWN.indexOf(obj.status) >= 0 && mine(obj.by);
     if (how === 'answer') return !!obj && !gone && myAnswer(obj, before, mine);
     if (how === 'request') return !!obj && !gone && myLeave(obj, before, mine);
-    return mine(obj && (BY_ID[c] ? obj.id : obj.personId));
+    return mine(obj && (BY_ID[c] ? obj.id : obj.personId)) || (staff === true && !gone && contactOnly(c, obj, before));
+  }
+  /** Does this save of someone's record change contact boxes and nothing else? One other box in the same save: no, never half a form. */
+  function contactOnly(c, obj, before) {
+    if ((c !== 'people' && c !== 'details') || !obj || !before || !obj.id || (before.id !== undefined && before.id !== obj.id)) return false;
+    return keysOf(before, obj).every(function (k) { return k === 'id' || CONTACT.indexOf(k) >= 0 || same(before[k], obj[k]); });
   }
   var BY_ID = { people: 1, details: 1, directory: 1, contacts: 1, names: 1, pickNames: 1, pushTo: 1 };   // records named after the person they are about
   /** A person's own answer: the place is theirs, or (saying yes to an ask) becomes theirs, accepted; it is still the same place at the same service. */
@@ -247,7 +258,7 @@ var Offline = (function () {
     return n;
   }
 
-  return { WAIT: WAIT, RIDES: RIDES, NEVER: NEVER, WHAT: WHAT, SKIP: SKIP, mayWait: mayWait, rides: rides, signInMoves: signInMoves, collectionOf: collectionOf, what: what,
+  return { WAIT: WAIT, RIDES: RIDES, NEVER: NEVER, CONTACT: CONTACT, WHAT: WHAT, SKIP: SKIP, mayWait: mayWait, rides: rides, signInMoves: signInMoves, collectionOf: collectionOf, what: what,
     same: same, changes: changes, merge: merge, resolve: resolve, add: add, replace: replace, takeOut: takeOut, mark: mark, claim: claim, release: release,
     find: find, sameWait: sameWait, holds: holds, taken: taken, CLAIM_MS: CLAIM_MS, oldestDays: oldestDays, cost: cost };
 })();

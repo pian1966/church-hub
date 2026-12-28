@@ -44,6 +44,24 @@ ok(Offline.mayWait('messages', {}, 'me') && Offline.mayWait('blockouts', {}, 'me
 }
 ok(Offline.mayWait('visits', { pid: 'x' }, 'me'), 'recording a pastoral visit (Store.visitSave asks this too, so nothing waits on a shared computer)');
 ok(Offline.mayWait('people', { id: 'me' }, 'me') && !Offline.mayWait('people', { id: 'someone' }, 'me'), 'your own details, not someone else’s (that is stage 2)');
+{ // Staff and someone else's record: contact boxes only (step O3)
+  const was = { id: 'x', firstName: 'A', lastName: 'B', preferredName: '', email: 'a@example.com', mobile: '1', category: 'Attendee', active: true, appRole: 'member', familyId: 'f1',
+    familyRole: 'adult', birthDate: '1980-01-01', address: { street: '1 Long St', city: 'Howick' }, keyDates: [], updatedAt: '2026-12-01 08:00' };
+  const W = (change, staff = true, before = was, gone = false) => Offline.mayWait('people', { ...was, updatedAt: '2026-12-25 08:00', ...change }, 'me', before, gone, staff);
+  const boxes = { mobile: '2', mobileUnknown: true, address: { street: '2 Long St', city: 'Howick', lat: -29.4833, lng: 30.2333 }, preferredName: 'C' };
+  ok(Offline.CONTACT.slice().sort().join() === Object.keys(boxes).sort().join(), 'the contact boxes are these four, and no others');
+  Object.keys(boxes).forEach(k => ok(W({ [k]: boxes[k] }) && !W({ [k]: boxes[k] }, false) && !W({ [k]: boxes[k] }, null), k + ': waits for an Administrator or a Pastor, never for a member'));
+  ok(W(boxes) && W({ address: undefined }) && W({ mobile: '' }), 'all of them together, or emptied');
+  const other = { email: 'b@example.com', emailUnknown: true, firstName: 'Z', lastName: 'Z', middleName: 'Z', appRole: 'pastor', category: 'Staff', active: false, birthDate: '1981-01-01', keyDates: [{ label: 'Wedding anniversary', date: '2001-01-01' }],
+    familyId: 'f2', familyRole: 'child', spouseId: 'y', maritalStatus: 'Married', noCelebrate: true, photo: 'p', medical: 'm', idNumber: '1', staff: { category: 'Office' }, employed: true, serveMany: true, serveDouble: true,
+    reviewLangs: ['st'], deceasedAt: '2026-12-01', binnedAt: '2026-12-01', mergedInto: 'y', partnerSince: '2020-01-01', 'something new': 1 };
+  Object.keys(other).forEach(k => ok(!W({ [k]: other[k] }) && !W({ mobile: '2', [k]: other[k] }), k + ': needs a signal, and takes a mobile number in the same save with it'));
+  ok(!W({ mobile: '2' }, true, null) && !W({ mobile: '2' }, true, { ...was, id: 'y' }) && !W({ mobile: '2' }, true, was, true), 'nor someone new, someone this phone doesn’t know, or a deletion');
+  ok(!W({ mobile: '2' }, true, { firstName: 'A', lastName: 'B', mobile: '1' }), 'the whole person compared with only their card: refused');
+  ok(Offline.mayWait('details', { id: 'x', address: boxes.address, familyRole: 'adult' }, 'me', { address: was.address, familyRole: 'adult' }, false, true)
+    && !Offline.mayWait('details', { id: 'x', address: boxes.address, maritalStatus: 'Married' }, 'me', { address: was.address }, false, true), 'their private part: the address alone');
+  ok(['directory', 'contacts', 'pushTo', 'skills', 'roles', 'consents', 'names'].every(c => !Offline.mayWait(c, { id: 'x', mobile: '2' }, 'me', { id: 'x', mobile: '1' }, false, true)), 'and no other kind of record of theirs');
+}
 ok(Offline.mayWait('people', { id: 'spouse' }, ['me', 'spouse']), 'or someone sharing your sign-in');
 ok(Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'draft' }, 'me') && Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'cash-out' }, 'me')
   && Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'waiting' }, 'me'), 'petty cash: your own spend – a draft, cash taken, sent with its slip');

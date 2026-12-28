@@ -2476,6 +2476,12 @@ I18n.add('st', {
     "Remind {n} person?": "Hopotsa motho a {n}?",
     "Remind {n} people?": "Hopotsa batho ba {n}?",
     "Messages are switched off (Settings → Apps)": "Melaetsa e tjhwailwe (Disetting → Dikarolo)",
+    "{name} is a Pastor": "{name} ke Moruti",   // needs a fluent speaker
+    "If you add them, they are told when someone can’t serve, and can read the reason that person gives. It may be about health or family.": "Haeba o ba eketsa, ba tla bolellwa ha motho a sa kgone ho sebeletsa, mme ba ka bala lebaka leo motho eo a le fanang. E ka nna ya ba la bophelo bo botle kapa la lelapa.",   // needs a fluent speaker
+    "Pastors don’t see these reasons otherwise.": "Ntle le moo Baruti ha ba bone mabaka ana.",   // needs a fluent speaker
+    "Add {name}": "Eketsa {name}",   // needs a fluent speaker
+    "Pastor – can read the reasons people give": "Moruti – a ka bala mabaka ao batho ba a fanang",   // needs a fluent speaker
+    "Only an Administrator can add a Pastor here.": "Ke Motsamaisi feela ya ka eketsang Moruti mona.",   // needs a fluent speaker
     "Who hears about roster replies": "Ke mang ya utlwang ka dikarabo tsa lenane la tshebeletso",
     "When someone is put on the roster, they get a message in Messages. When they say they can’t make it, these people get a message. Administrators and Roster coordinators always do; add others, such as the church secretary.": "Ha motho a kenngwa lenaneng la tshebeletso, o fumana molaetsa ho Melaetsa. Ha a re a ke ke a kgona ho tla, batho bana ba fumana molaetsa. Batsamaisi le bahokahanyi ba lenane ba o fumana kamehla; eketsa ba bang, jwalo ka mongodi wa kereke.",
     "{name} added": "{name} o eketseditswe",
@@ -7858,7 +7864,7 @@ I18n.add('st', {
     "This is not a link to a Google Slides file. Open the file in Google Slides and copy the whole address.": "Sena ha se sehokelo sa faele ya Google Slides. Bula faele ho Google Slides mme o kopitse aterese yohle.",   // needs a fluent speaker
     "Two services have the same file. Each needs a file of its own.": "Ditshebeletso tse pedi di na le faele e tshwanang. E nngwe le e nngwe e hloka faele ya yona.",   // needs a fluent speaker
     "Open the slides": "Bula dislaete",   // needs a fluent speaker
-    "A Google Slides file. After a change to the plan it can take some hours before the slides are made again.": "Faele ya Google Slides. Ka mora phetoho moralong ho ka nka dihora tse itseng pele dislaete di etswa hape.",   // needs a fluent speaker
+    "A Google Slides file. After a change to the plan it can take some hours before the slides are made again. From an hour before the service they stay as they are: make a late change in the file by hand.": "Faele ya Google Slides. Ka mora phetoho moralong ho ka nka dihora tse itseng pele dislaete di etswa hape. Ho tloha horeng e le nngwe pele ho tshebeletso di dula di le jwalo: etsa phetoho ya morao ka letsoho faeleng.",   // needs a fluent speaker
     "Take {song} out of the library? Plans that have it keep its title.": "Ntsha {song} laeboraring? Meralo e nang le yona e boloka sehlooho sa yona.",   // needs a fluent speaker
     "Take it out": "E ntshe",   // needs a fluent speaker
     "Taken out": "E ntshitswe",   // needs a fluent speaker

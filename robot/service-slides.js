@@ -3,8 +3,8 @@
  * next plan into the church's own Google Slides file for that service (settings.slides: { regular service: link }, filled in under
  * Service plan → Set up). Runs in GitHub Actions (.github/workflows/service-slides.yml). Each run:
  *   1. signs in to Church & Trellis with the robot's own account and reads settings/church; no link, or Service plan off: it stops there;
- *   2. asks for the services from today to a week ahead, and takes for each regular service with a link the next one that was sent and is not
- *      cancelled (nextFor). Nothing sent: it stops there;
+ *   2. asks for the services from yesterday (one can run past midnight) to a week ahead, and takes for each regular service with a link the next
+ *      one that was sent and is not cancelled (nextFor). Nothing sent: it stops there;
  *   3. looks at each file in Google Drive. Its description holds the fingerprint of the plan it was last made from; the same one = the file
  *      is left alone. The song pages are read only when it differs;
  *   4. a changed one: Songs.slides (js/songs.js) says what is on the slides. When that is what the file was made with, the file is left alone
@@ -15,7 +15,8 @@
  * Two things keep a file safe:
  *   - a file the robot never made is left alone when it has more than one slide, or one with anything on it (blank): a wrong link must not empty
  *     somebody's presentation. So the robot marks a file as its own before it first writes in it;
- *   - while a service is under way its file is left alone.
+ *   - from an hour before a service starts until it is over, its file is left alone, whatever changed in the plan (resting): by then somebody has it
+ *     open on the screen. That holds for a run started by hand too.
  *
  * THE REPOSITORY AND THIS LOG ARE PUBLIC. A line in the log is made of fixed words and counts only: never a title, a name, a date, a link, a
  * file id, the key, or anything Google answered (its messages can hold a link or an id). So no error's own message is ever printed, except one
@@ -39,6 +40,7 @@ const TOKEN_URL = process.env.TOKEN_URL || 'https://oauth2.googleapis.com/token'
 const DRIVE_URL = process.env.DRIVE_URL || 'https://www.googleapis.com/drive/v3';
 const SLIDES_URL = process.env.SLIDES_URL || 'https://slides.googleapis.com/v1';
 const DAYS = 7;
+const REST = 60;   // minutes before a service from which its file is left alone
 const MADE = 1;   // raise it when what the slides look like changes here or in Songs.slides: every file is then made again once
 
 const log = (s) => console.log(s);
@@ -57,27 +59,35 @@ function nextFor(slot, services, today) {
   return (services || []).filter(s => s && s.date >= today && s.date <= last && !s.special && Serving.slotOf(s) === slot && !RosterCore.isCancelled(s) && Order.state(s) === 'ready')
     .sort(Serving.byWhen)[0] || null;
 }
-/** Is it going on now? From its start for as long as its plan says, an hour at least. now = { date, min } on the church's clock. */
-function underWay(service, now) {
-  const p = /^(\d{1,2}):(\d\d)$/.exec(String(service.time || '')); if (!p || service.date !== now.date) return false;
-  const start = +p[1] * 60 + +p[2];
-  return now.min >= start && now.min < start + Math.max(60, Order.times(service.order, service.time).minutes);
+/**
+ * Is this service's file left alone now? From an hour before its start until it is over: as long as its plan says, an hour at least, also past
+ * midnight. A service without a time could start at any moment: all of its day. now = { date, min } on the church's clock.
+ */
+function resting(service, now) {
+  const p = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(service.time || '')); if (!p) return service.date === now.date;
+  const since = (Date.parse(now.date) - Date.parse(service.date)) / 60000 + now.min - (+p[1] * 60 + +p[2]);   // minutes since its start; below 0 before it
+  return since >= -REST && since < Math.max(60, Order.times(service.order, service.time).minutes);
 }
 /**
  * What to look at in this run → { jobs: [{ id: the file's, service, print }], links (how many regular services have a link), bad (not a link to a
- * Slides file), twice (a file another service has already), none (nothing sent to put in it), busy (under way) }. All but jobs are counts.
+ * Slides file), twice (a file another service has already), none (nothing sent to put in it), busy (left alone just before or during a service) }.
+ * All but jobs are counts.
+ * A file is left alone for every service that uses it: two on one day, two regular services with the same link, and also one that is cancelled or
+ * whose plan isn't sent (any more), so that nothing done in the last hour puts another week's slides in.
  */
 function plan(settings, services, now) {
   const links = settings.slides && typeof settings.slides === 'object' ? settings.slides : {}, seen = {};
   const out = { jobs: [], links: 0, bad: 0, twice: 0, none: 0, busy: 0 };
+  const linkOf = (id) => Object.prototype.hasOwnProperty.call(links, id) ? String(links[id] || '').trim() : '';
+  const rests = (id) => (services || []).some(s => s && !s.special && fileId(linkOf(Serving.slotOf(s))) === id && resting(s, now));
   Serving.slots(settings).forEach(slot => {
-    const link = Object.prototype.hasOwnProperty.call(links, slot.id) ? String(links[slot.id] || '').trim() : ''; if (!link) return;
+    const link = linkOf(slot.id); if (!link) return;
     out.links++;
     const id = fileId(link); if (!id) { out.bad++; return; }
     if (seen[id]) { out.twice++; return; }
     seen[id] = true;
     const service = nextFor(slot.id, services, now.date);
-    if (!service) out.none++; else if (underWay(service, now)) out.busy++; else out.jobs.push({ id, service, print: fingerprint(service, settings) });
+    if (!service) out.none++; else if (rests(id)) out.busy++; else out.jobs.push({ id, service, print: fingerprint(service, settings) });
   });
   return out;
 }
@@ -232,7 +242,7 @@ async function main() {
   const settings = (await kit.getDoc('settings/church')) || {};
   if ((settings.modules || {}).order !== true) { log('Service plan is switched off in Church & Trellis: nothing to do.'); return; }
   if (!Object.values(settings.slides || {}).some(Boolean)) { log('Service slides: no regular service has a link to a Google Slides file: Service plan → Set up. Nothing to do.'); return; }
-  const services = await kit.query('services', [kit.fieldFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: now.date }), kit.fieldFilter('date', 'LESS_THAN_OR_EQUAL', { stringValue: RosterCore.addDays(now.date, DAYS) })]);
+  const services = await kit.query('services', [kit.fieldFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: RosterCore.addDays(now.date, -1) }), kit.fieldFilter('date', 'LESS_THAN_OR_EQUAL', { stringValue: RosterCore.addDays(now.date, DAYS) })]);
 
   const p = plan(settings, services, now), n = {}, tally = { slides: 0, bare: 0 }, failed = new Set();
   if (p.bad) warn(p.bad + ' of the links are not links to a Google Slides file: paste them again under Service plan → Set up');
@@ -248,8 +258,8 @@ async function main() {
   Object.keys(LEFT).forEach(k => { if (n[k]) warn('left alone, ' + files(n[k]) + ' ' + LEFT[k]); });
   if (n.failed) warn(files(n.failed) + ' could not be made (' + [...failed].join(', ') + '). The next run tries again; if it goes on, check that Google Slides is switched on for the robot');
   log('Service slides: ' + files(p.links) + ' linked; ' + (how.dry ? (n.would || 0) + ' would be made again (a dry run, nothing written)' : (n.made || 0) + ' made again') + ' with ' + tally.slides + ' slides, ' + (n.same || 0) +
-    ' unchanged, ' + p.none + ' with no plan sent for the coming week, ' + p.busy + ' left alone during the service. ' + tally.bare + ' songs show their title only. Database reads: about ' + kit.reads() + '.');
+    ' unchanged, ' + p.none + ' with no plan sent for the coming week, ' + p.busy + ' left alone just before or during a service. ' + tally.bare + ' songs show their title only. Database reads: about ' + kit.reads() + '.');
 }
 
 if (require.main === module) main().catch(e => { log('::error::Service slides: ' + why(e)); process.exitCode = 1; });
-module.exports = { fileId, nextFor, underWay, plan, fingerprint, shown, earlier, blank, printIn, describe, layouts, requests, why, Plain };
+module.exports = { fileId, nextFor, resting, plan, fingerprint, shown, earlier, blank, printIn, describe, layouts, requests, why, Plain };

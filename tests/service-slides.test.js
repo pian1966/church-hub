@@ -27,10 +27,24 @@ const list = [svc('a', '2026-12-27', '10:00'), svc('b', '2026-12-30', '10:00'), 
 ok(B.nextFor('10:00', list, wed.date).id === 'a' && B.nextFor('08:00', list, wed.date).id === 'c' && B.nextFor('17:00', list, wed.date) === null, 'the next one of its regular service');
 ok(B.nextFor('10:00', [svc('a', '2026-12-27', '10:00', { cancelled: true }), list[1]], wed.date).id === 'b', 'a cancelled service is skipped');
 ok(B.nextFor('10:00', [svc('a', '2026-12-27', '10:00', { orderOk: null }), svc('z', '2026-12-28', '10:00', { special: true }), svc('y', '2026-12-31', '10:00'), svc('x', '2026-12-22', '10:00')], wed.date) === null, 'never a draft, a special service, one more than a week ahead or one that is past');
-ok(B.underWay(list[0], { date: '2026-12-27', min: 600 }) && B.underWay(list[0], { date: '2026-12-27', min: 659 }) && !B.underWay(list[0], { date: '2026-12-27', min: 599 }) && !B.underWay(list[0], { date: '2026-12-27', min: 660 }) && !B.underWay(list[0], wed), 'under way: from its start for an hour at least');
+const at = (s, date, min) => B.resting(s, { date, min }), sun = '2026-12-27', long = svc('a', sun, '10:00', { order: items.concat({ id: 'i6', k: 'sermon', t: 'S', m: 70 }) });   // 95 minutes
+ok(!at(list[0], sun, 539) && at(list[0], sun, 540) && at(list[0], sun, 541), 'left alone from an hour before it starts: not 61 minutes before, but 60 and 59');
+ok(at(list[0], sun, 600) && at(list[0], sun, 659) && !at(list[0], sun, 660) && at(long, sun, 694) && !at(long, sun, 695) && !B.resting(list[0], wed), 'and while it is on, as long as its plan says and an hour at least; not just after');
+const late = svc('a', '2026-12-31', '23:30'), early = svc('a', '2027-01-01', '00:30');
+ok(!at(late, '2026-12-31', 1349) && at(late, '2026-12-31', 1351) && at(late, '2027-01-01', 29) && !at(late, '2027-01-01', 30), 'one that runs past midnight, into the new year');
+ok(!at(early, '2026-12-31', 1409) && at(early, '2026-12-31', 1411) && at(early, '2027-01-01', 89) && !at(early, '2027-01-01', 90), 'one just after midnight: from the evening before');
+ok(['', undefined, 'ten', '25:00'].every(t => at(svc('a', sun, t), sun, 0) && at(svc('a', sun, t), sun, 1439) && !at(svc('a', sun, t), '2026-12-26', 1439) && !at(svc('a', sun, t), '2026-12-28', 0)), 'no time, or not a time: all of its day');
 let p = B.plan(Object.assign({}, settings, { slides: { '08:00': 'https://example.org/x', '10:00': link(F10), '17:00': link(F10), gone: link(F8) } }), list, wed);
 ok(p.jobs.length === 1 && p.jobs[0].id === F10 && p.links === 3 && p.bad === 1 && p.twice === 1, 'a wrong link, and the same file for two services, are counted and hide nothing else; a service taken away is not looked at');
 ok(B.plan(settings, [], wed).none === 1 && B.plan(settings, list, { date: '2026-12-27', min: 610 }).busy === 1 && B.plan({}, list, wed).links === 0, 'nothing sent; under way; no links at all');
+
+const both = Object.assign({}, settings, { slides: { '08:00': link(F10), '10:00': link(F10) } }), looks = (set, l, min) => { const x = B.plan(set, l, { date: sun, min }); return x.jobs.length + ',' + x.busy; };
+ok(looks(both, list, 419) === '1,0' && looks(both, list, 421) === '0,1' && looks(both, list, 539) === '0,1' && looks(both, list, 541) === '0,1' && looks(both, list, 659) === '0,1' && looks(both, list, 661) === '1,0', 'two regular services with one file: left alone around both');
+const pair = [list[0], svc('a2', sun, '15:00', { slot: '10:00' })];
+ok(looks(settings, pair, 700) === '1,0' && looks(settings, pair, 841) === '0,1' && looks(settings, pair, 961) === '1,0', 'the same regular service twice in one day: the same');
+ok(looks(settings, [svc('a', sun, '', { slot: '10:00' })], 60) === '0,1', 'no time: its file is left alone that day');
+ok([{ cancelled: true }, { orderOk: null }, { order: [] }].every(f => looks(settings, [Object.assign({}, list[0], f), list[1]], 541) === '0,1' && looks(settings, [Object.assign({}, list[0], f), list[1]], 661) === '1,0'), 'cancelled, taken back or emptied in the last hour: the next service’s slides wait until it would have been over');
+ok(looks(settings, [Object.assign({}, list[0], { special: true, slot: 'easter' }), list[1]], 541) === '1,0' && looks(settings, [list[2], list[1]], 421) === '1,0', 'a special service, or one with another file, holds nothing back');
 
 console.log('The fingerprint');
 const base = B.fingerprint(list[0], settings), order = (f) => B.fingerprint(svc('a', '2026-12-27', '10:00', { order: items.map(x => Object.assign({}, x, x.id === 'i2' ? f : {})) }), settings);
@@ -152,7 +166,17 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(/1 made again with 7 slides/.test(r.out) && /Owned line one/.test(words(F10)) && /© 2020 Some Music\nCCLI Song # 1234567\nCCLI Licence # 7654321/.test(words(F10)), 'with a licence number: every song’s words, with its copyright and CCLI lines');
     r = await run({ REBUILD: 'true' }); ok(/1 made again/.test(r.out), 'Run workflow with the box ticked makes it again, although nothing changed');
     r = await run({ REBUILD: 'true', DRY_RUN: 'true' }); ok(/1 would be made again/.test(r.out) && !did(r, 'PATCH') && !did(r, ':batchUpdate'), 'a dry run writes nothing');
-    r = await run({ REBUILD: 'true', NOW: String(Date.UTC(2026, 11, 27, 8, 30)) }); ok(/1 left alone during the service/.test(r.out) && !did(r, '/drive'), 'during the service its file is left alone');
+    r = await run({ REBUILD: 'true', NOW: String(Date.UTC(2026, 11, 27, 8, 30)) }); ok(/1 left alone just before or during a service/.test(r.out) && !did(r, '/drive'), 'during the service its file is left alone, also with the box ticked');
+    changed('i1', { t: 'Warm Hello again' }); const kept = JSON.stringify(FILES[F10]), utc = (d, h, m) => String(Date.UTC(2026, 11, d, h, m));   // 10:00 in South Africa is 8:00 UTC
+    for (const TZ of ['UTC', 'America/Los_Angeles', 'Pacific/Auckland']) {
+      r = await run({ TZ, NOW: utc(27, 7, 1) }); ok(/0 made again.*1 left alone just before/.test(r.out) && !did(r, '/drive') && !did(r, '/songs') && JSON.stringify(FILES[F10]) === kept, '59 minutes before, the robot’s computer on ' + TZ + ' time: the plan changed, the file is not touched');
+      r = await run({ TZ, NOW: utc(27, 6, 59), DRY_RUN: 'true' }); ok(/1 would be made again.*0 left alone just before/.test(r.out), '…and 61 minutes before it would be made');
+    }
+    r = await run({ NOW: utc(27, 6, 59) }); ok(/1 made again/.test(r.out), '61 minutes before: made');
+    changed('i1', { t: 'Warm Hello after' }); r = await run({ NOW: utc(27, 9, 0) }); ok(/1 made again.*0 left alone just before/.test(r.out), 'just after the service: everything goes on as before');
+    reset({ settings: Object.assign({}, settings, { slides: { '17:00': link(F10) } }), services: [svc('n', '2026-12-24', '23:30', { slot: '17:00' }), svc('m', '2026-12-31', '17:00')] });
+    r = await run({ NOW: utc(24, 22, 20) }); ok(/1 left alone just before/.test(r.out) && !did(r, '/drive'), 'twenty past midnight, a service that began at half past eleven: next week’s slides wait');
+    r = await run({ NOW: utc(24, 22, 30) }); ok(/1 made again/.test(r.out), '…and go in when it is over');
 
     console.log('A file from before the fingerprint changed (step 21.5b)');
     reset(); const old = B.describe('Our words', OLD); FILES[F10] = newFile({ description: old, slides: [{ objectId: 'a' }, { objectId: 'b' }] });

@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-28",
+  "who": [
+    "admin"
+  ],
+  "app": "rosters",
+  "btn": [],
+  "text": {
+    "en": "Only an Administrator can now add a Pastor under <b>Settings → Church Services → Who hears about roster replies</b>, and is warned first: that Pastor will be able to read why someone can’t serve.",
+    "af": "Net ’n Administrateur kan nou ’n Pastoor byvoeg onder <b>Instellings → Kerkdienste → Wie hoor van roosterantwoorde</b>, en word eers gewaarsku: daardie Pastoor sal kan lees hoekom iemand nie kan dien nie.",
+    "zu": "Manje uMphathi kuphela ongengeza uMfundisi ngaphansi kokuthi <b>Izilungiselelo → Izinkonzo Zesonto → Ubani ozwa ngezimpendulo zohlelo lokusebenza</b>, futhi uyaxwayiswa kuqala: lowo Mfundisi uzokwazi ukufunda ukuthi kungani umuntu engakwazi ukukhonza.",
+    "xh": "Ngoku nguMlawuli kuphela onokongeza uMfundisi phantsi kwe-<b>IiSetingi → Iinkonzo zeCawa → Ngubani oviwa ngeempendulo zoludwe lomsebenzi</b>, kwaye uyalunyukiswa kuqala: loo Mfundisi uya kukwazi ukufunda ukuba kutheni umntu engakwazi ukukhonza.",
+    "st": "Jwale ke Motsamaisi feela ya ka eketsang Moruti tlasa <b>Disetting → Ditshebeletso tsa Kereke → Ke mang ya utlwang ka dikarabo tsa lenane la tshebeletso</b>, mme o hlokomediswa pele: Moruti eo o tla kgona ho bala hore na ke hobaneng motho a sa kgone ho sebeletsa."
+  }
+}

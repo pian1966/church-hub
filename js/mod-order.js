@@ -116,7 +116,7 @@
     var next = services().filter(function (x) { return x.date >= today && x.date <= last && !x.special && V.slotOf(x) === slot && !R.isCancelled(x) && O.state(x) === 'ready'; }).sort(V.byWhen)[0];
     if (!next || next.id !== s.id) return '';
     return '<p class="od-slides"><a class="od-ref" href="' + esc(slidesUrl(id)) + '" target="_blank" rel="noopener">' + T('Open the slides') + '</a> <span class="muted small">' +
-      T('A Google Slides file. After a change to the plan it can take some hours before the slides are made again.') + '</span></p>';
+      T('A Google Slides file. After a change to the plan it can take some hours before the slides are made again. From an hour before the service they stay as they are: make a late change in the file by hand.') + '</span></p>';
   }
 
   /* ---------- the pages' heads ---------- */

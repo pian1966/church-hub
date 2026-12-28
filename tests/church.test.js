@@ -77,7 +77,7 @@ const full = (st, may) => ({ getItem: st.getItem, removeItem: st.removeItem, key
   setItem: (k, v) => { if (!may || !may(k)) throw new Error('QuotaExceededError'); st.setItem(k, v); } });
 const OLD = { ['church_hub_waiting:' + MAIL]: list('blockouts/b1'), ['church_hub_who:' + MAIL]: 'p14', church_hub_stamps: '1' };
 const DEMO = { church_hub_demo_v1: '{}', 'church_hub_late:demo:p14': '["d1"]', 'church_hub_notes:demo:p14': '{}' };
-const DEVICE = { church_hub_signin_email: MAIL, church_hub_shared_computer: '1', church_hub_pref_theme: '{}', church_hub_pref_updateCheck: '2027-01-04', church_hub_biolock: '{}' };
+const DEVICE = { church_hub_shared_computer: '1', church_hub_pref_theme: '{}', church_hub_pref_updateCheck: '2027-01-04', church_hub_biolock: '{}' };
 const kept = (st, names) => Object.keys(names).every(k => st.getItem(k) === names[k]);
 
 console.log('Old names on the device, and saving a church (point 5)');
@@ -153,6 +153,8 @@ ok(kept(s, DEMO) && kept(s, DEVICE) && s.getItem('church_hub_waiting:' + O + ':'
 ok(Church.clearOld(s) === 0 && Church.clearOld(mem()) === 0 && Church.clearOld(broken) === 0 && Church.clearOld(null) === 0, 'nothing to clear, a private window: 0');
 s = mem(OLD);
 ok(Church.clearOld(full(s)) === 3 && s.length === 0, 'a full device: removing still works');
+s = waitingFor(H);
+ok(Church.clearOld(s, true) === 2 && s.getItem('church_hub_waiting:' + MAIL) === OLD['church_hub_waiting:' + MAIL] && s.getItem('church_hub_who:' + MAIL) === null, 'keepWaiting (someone’s own phone): changes never sent stay, the rest goes');
 
 console.log('The other churches’ names (point 3, for the shared-computer tick)');
 const both = {}; Church.PER_CHURCH.forEach(b => [H, O, T].forEach(id => { both[Church.key(b, id) + (/:$/.test(b) ? MAIL : '')] = id; }));
@@ -167,6 +169,43 @@ s = mem({ 'church_hub_waiting:abc-def:x@y.org': '[]', 'church_hub_waiting:abc-de
 ok(Church.others(s, 'abc-def').sort().join() === 'church_hub_stamps:abc-def-2,church_hub_waiting:abc-def-2:x@y.org', 'one id that begins with another is another church');
 ok(Church.others(mem({ 'church_hub_waiting:27821234567-1@pin.church-hub.invalid': '[]' }), H).length === 0, 'a number-and-PIN sign-in is not taken for a church');
 ok(Church.wipeOthers(broken, H) === 0 && Church.wipeOthers(null, H) === 0 && Church.others(broken, H).length === 0, 'a private window: 0');
+
+console.log('Saving a church on a full device (read of step 19.1, finding 2)');
+/** Room for everything but these names. */
+const noRoom = (st, names) => ({ getItem: st.getItem, removeItem: st.removeItem, key: st.key, get length() { return st.length; },
+  setItem: (k, v) => { if (names.indexOf(k) >= 0) throw new Error('full'); st.setItem(k, v); } });
+s = mem();
+ok(Church.save(noRoom(s, ['church_hub_church:' + O]), O, OTHER) === false && s.length === 0, 'no room for the connection: false, and nothing is left');
+ok(Church.save(noRoom(s, ['church_hub_current']), O, OTHER) === false && s.length === 0, 'no room for “this device’s church”: false, and the connection is taken away again');
+s = mem({ ['church_hub_church:' + O]: JSON.stringify(Object.assign({}, OTHER, { appId: 'older' })), church_hub_current: T }); was = s.dump();
+ok(Church.save(noRoom(s, ['church_hub_current']), O, OTHER) === false && same(s.dump(), was), '…a church saved before keeps the connection it had');
+ok(Church.save(broken, O, OTHER) === false && Church.save(null, O, OTHER) === false, 'a private window: false');
+
+console.log('A damaged count (read of step 19.1, finding 1)');
+['"days":"50"', '"days":null', '"days":[50]'].forEach(bad => {
+  s = waitingFor(H); open(s, page(OTHER), every(1, 50));
+  s.setItem('church_hub_old_seen', s.getItem('church_hub_old_seen').replace(/"days":[\d.]+/, bad));
+  ok(open(s, page(OTHER), every(1, 52).map(d => d + 50)) === null && Church.hasOldNames(s), bad + ': the count starts again, nothing is removed early');
+});
+
+console.log('Signing the other churches out (the shared-computer tick)');
+s = mem(Object.assign({}, DEMO, DEVICE, { church_hub_keys_owner: '@built-in', ['church_hub_offline_owner:' + H]: MAIL })); was = s.dump();
+Church.askLeave(s, H, NONE);
+ok(same(s.dump(), was) && Church.known(s, H).length === 0 && !Church.mustLeave(s, H), 'a device that only ever used the built-in church: no note, no other church, nobody signed out');
+s.setItem('church_hub_offline_owner:' + O, MAIL); s.setItem('church_hub_church:' + T, JSON.stringify(THIRD));
+ok(Church.known(s, H).sort().join() === [O, T].sort().join() && Church.known(s, O).sort().join() === [H, T].sort().join(), 'the churches known here: those with names kept, and those remembered');
+Church.askLeave(s, H, NONE);
+ok(!Church.mustLeave(s, H) && Church.mustLeave(s, O) && Church.mustLeave(s, T), 'ticked on the built-in church’s page: every other church must sign out, this one not');
+Church.left(s, O);
+ok(!Church.mustLeave(s, O) && Church.mustLeave(s, T) && !Church.mustLeave(s, H), 'one has: the other must still');
+Church.askLeave(s, O, page(OTHER));
+ok(Church.mustLeave(s, H) && Church.mustLeave(s, T) && !Church.mustLeave(s, O), 'ticked again on another church’s page: asked afresh, the built-in church too');
+Church.left(noRoom(s, ['church_hub_leave']), H);
+ok(s.getItem('church_hub_leave') === null, 'no room to note it: the note goes, so nobody is signed out at every opening');
+s = mem(); Church.askLeave(s, O, page(OTHER));
+ok(Church.mustLeave(s, H), 'on a saved church’s page the built-in church can’t be seen: it is always asked');
+s = mem({ church_hub_leave: 'not json' });
+ok(!Church.mustLeave(s, H) && !Church.mustLeave(mem(), H) && !Church.mustLeave(broken, H) && !Church.mustLeave(null, H) && !Church.mustLeave(s, ''), 'no note, a damaged one, a private window: nobody is signed out');
 
 console.log('In the browser');
 const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'church.js'), 'utf8');

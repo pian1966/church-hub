@@ -1,7 +1,7 @@
 /* Church & Trellis – Shona (chiShona). Drafted by Claude (AI); please have a fluent speaker check it. To correct a line, change the
  * translation (the part after the colon); keep every {…} part as it is. Loaded only when someone chooses this language. */
 I18n.add('sn', {
-  mon: ["Ndi", "Kuk", "Kur", "Kub", "Chv", "Chk", "Kur", "Nym", "Gun", "Gum", "Mbu", "Zvi"],
+  mon: ["Ndi", "Kuk", "Kur", "Kub", "Chv", "Chk", "Chg", "Nym", "Gun", "Gum", "Mbu", "Zvi"],
   dow: ["Svo", "Muv", "Chp", "Cht", "Chn", "Chs", "Mug"],
   words: {
     "Made in South Africa": "Yakagadzirwa muSouth Africa",

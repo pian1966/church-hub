@@ -37,11 +37,22 @@ For: Everyone
 Also asked: Block out dates. I'm on holiday. Unavailable dates. Mark myself unavailable.
 
 Open **Me → Days away** and tap **Add days away**. Tick the days you can't serve and, for a longer time away such as a holiday, tap **Add dates**. Add a reason if you like
-(**Only the church office sees it**; a department's leader sees only that you are away). You won't be put on the roster on those days. To take them off, use **Remove away
+(**Only the church office sees it**; a department's leader sees only that you are away, and for which service if it is one). You won't be put on the roster on those days. To take them off, use **Remove away
 dates**. A day you are already on the roster for has the tag *on the roster*. Days away stop new requests; a place you already have stays until you answer. So after **Save**, a window says you are
 already on the roster: tap **I can't make it** for that scheduled position, or **I'll still come** to keep it.
 You can also tap **Add days away** under **Coming up** on **Me**.
 Staff: approved leave is added here automatically (**From Leave**).
+
+## Can I be away every month or every year, or from one service only?
+For: Everyone
+Also asked: The third Sunday of every month. Every December. Every winter. Not at 8am. Away from the morning service only. Repeating days away. Part of the day.
+
+Yes. Tap **Add days away**, then open **More options**.
+- **Only one service**: tap 8am, 10am or another service you serve at. You can still be asked for the others. **The whole day** takes it off again.
+- **Every month**: tap **1st**, **2nd**, **3rd**, **4th** or **Last**, and choose **Which day**, such as Sunday.
+- **Every year**: type the **From** and **To** dates. They come round every year.
+A line under **More options** says in words what you chose, such as **Not at 8am, June to August, every year**. Tap **Save**. It stays until you take it off with
+**Remove away dates**, which removes all of it. Once a year **Me** asks **Still right?**: tap **Yes** to keep it, or **Remove** (tap it twice).
 
 ## Where do I see when I'm serving?
 For: Everyone
@@ -51,6 +62,19 @@ Open **Me**. If a request is waiting for your answer, it is at the top under **C
 If more requests are waiting in the same month, **Yes to all in** that month answers them together; a line under the button says it answers your requests in that month only. Below it, **Coming up** shows
 your next scheduled positions; **All my serving** (or **Me → Serving**) shows them all, with **How I serve**. You also get a message in
 **Messages** when you're put on the roster. If you are learning a role, your scheduled position says who you are learning with.
+
+## Can I put my serving dates in my phone's calendar?
+For: Everyone
+Also asked: Add to my calendar. Google Calendar. iPhone calendar. Sync my roster. My calendar is out of date.
+
+Yes. Open **Me → Serving** and tap **Add to my calendar**, under your schedule. Your phone gets a calendar file with your own published
+scheduled positions from today: the position and the church's name, the day and time, 90 minutes long. No names of people are in it.
+Open the file if your phone does not open it by itself, and say yes to adding it. On an iPhone, if nothing happens in the app on your
+Home Screen, open Church & Trellis in Safari and tap it there.
+
+Your calendar does not update by itself. Tap again after a new roster. A scheduled position you said **I can't make it** to is sent
+marked cancelled. Calendars differ: check yours afterwards, and delete by hand anything old that stays, such as a date the church
+office took you off. The entries are then in your calendar, which may copy them to your Google or Apple account.
 
 ## I can't make a scheduled position I accepted. What do I do?
 For: Everyone

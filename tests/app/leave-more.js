@@ -10,6 +10,12 @@ function lcFewSeed(seed) {
 module.exports = async function (ctx) {
   const { check, finish, seedDocs, session } = ctx;
   let docs, s;
+  /** Thandi's leave page, and Change on her booking. It is a few days ahead: in the last days of a leave year it is on the next year's tab. */
+  const toChange = async s => {
+    await s.go('leave/staff/p02'); await s.page.waitForSelector('nav.seg a.on');
+    if (!(await s.page.$('[data-act="leave:change"]'))) await s.page.click('nav.seg a.on + a[href^="#/leave/staff/p02/"]');
+    await s.page.click('[data-act="leave:change"]');
+  };
   console.log('Leave – cover rules and the stand-in approver:');
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('leave/settings');
   check(await s.page.isVisible('#ls-rules') && (await s.page.$$('.ls-rule')).length === 1, 'Leave → Settings shows the cover rules (the demo’s Sunday cover)');
@@ -31,7 +37,7 @@ module.exports = async function (ctx) {
   check(/payroll-unpaid-leave/.test(csv.suggestedFilename()), 'Team balances gives the payroll file of unpaid leave');
   await s.go('leave/team');
   check(!!(await s.page.$('.lv-ring')) && (await s.page.$$('.lv-type .lv-big')).length > 0 && (await s.page.$$('td.lt .lv-mini')).length > 0 && (await s.text()).includes('The leave year ends'), 'Team balances shows pictures: the leave-year countdown ring, a bar for each kind of leave and a small bar under each person’s number');
-  await s.go('leave/staff/p02'); await s.page.click('[data-act="leave:change"]'); await s.page.waitForSelector('#lf-edit', { state: 'attached' });
+  await toChange(s); await s.page.waitForSelector('#lf-edit', { state: 'attached' });
   await s.page.fill('#lf-note', 'Family visit in George (changed)'); await s.page.dispatchEvent('#lf-note', 'input'); await s.page.click('[data-act="leave:send"]'); await s.settle(); await s.page.waitForTimeout(300);
   docs = await s.docsNow();
   check(Object.keys(docs).some(k => k.startsWith('leaveRequests/') && docs[k].reason === 'Family visit in George (changed)' && docs[k].status === 'Approved'), '“Change” on a request saves the change (an Administrator’s change keeps it approved)');
@@ -100,7 +106,7 @@ module.exports = async function (ctx) {
   check(Array.isArray(lcOpen.list) && lcOpen.list.length > 0 && lcOpen.list.every(x => lcEntry.test(x)) && lcOpen.list.map(x => x.split('|')[0]).sort().join() === lcWant.join() &&
     !lcReasons.some(r => lcOpen.list.join().includes(r)) && !!(lcOpen._at && (lcOpen._at.__serverTs || lcOpen._at.seconds)),   // (the stand-in rules accept only the database's time)
     'an Administrator’s app keeps the list of open bookings for the robot: Approved and Pending that haven’t ended, codes and dates only, stamped with the database’s time');
-  await s.go('leave/staff/p02'); await s.page.click('[data-act="leave:change"]'); await s.page.waitForSelector('#lf-edit', { state: 'attached' });
+  await toChange(s); await s.page.waitForSelector('#lf-edit', { state: 'attached' });
   await s.page.fill('#lf-start', '2031-09-01'); await s.page.fill('#lf-end', '2031-09-02'); await s.page.dispatchEvent('#lf-end', 'change');
   await s.page.click('[data-act="leave:send"]'); await s.settle(); await s.page.waitForTimeout(2500);
   docs = await s.docsNow();

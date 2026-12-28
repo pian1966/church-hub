@@ -1293,8 +1293,11 @@ var Store = (function () {
     var d = unmatchedData(), hid = noteSeen().hidden; if (!d) return [];
     return Notes.unmatched(d, Date.now()).filter(function (m) { return hid.indexOf(m.id) < 0; });
   }
+  var unmatchedWas = { who: '', items: [] };   // the lines as they were: kept on the screen while a tab that rested catches up, or they would go and come back
   function unmatchedData() {
-    var items = unmatched(); if (!items.length || typeof Notes === 'undefined') return null;
+    var keep = resting() && !!user && !previewRole && unmatchedWas.who === user.id, items = keep ? unmatchedWas.items : unmatched();
+    if (!keep) unmatchedWas = { who: user ? user.id : '', items: items };
+    if (!items.length || typeof Notes === 'undefined') return null;
     var I = typeof I18n !== 'undefined' ? I18n : null, st = settings() || {}, order = Serving.allSlots(st).map(function (x) { return x.id; });
     return { me: user.id, items: items, T: I ? I.t : null, TN: I ? I.tn : null, nameOf: function (id) { var p = get('people', id); return p ? Msg.nameOf(p) : ''; },
       posName: function (id) { return (get('positions', id) || {}).name || ''; }, slotNames: function (ids) { return ids.slice().sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }).map(function (id) { return Serving.slotLabel(id, st); }); } };
@@ -1969,7 +1972,12 @@ var Store = (function () {
     try { reviewLook(); } catch (e) { console.error('notes', e); }   // a page left open: once a day at most (it decides itself)
     try { var ids = workedOut().notes.map(function (m) { return m.id; }).sort().join(); if (ids !== noteIdsShown) { var first = noteIdsShown === '' && !ids; noteIdsShown = ids; if (!first) changed(); } } catch (e) { console.error('notes', e); }
   }
-  if (typeof window !== 'undefined' && typeof setInterval === 'function') setInterval(noteClock, 3 * 6e4);
+  if (typeof window !== 'undefined' && typeof setInterval === 'function') setInterval(function () { awake(noteClock); }, 3 * 6e4);
+  /** Does this tab rest (nobody has looked at it for 2 minutes), or is it still catching up after it? Never the same as being offline. */
+  function resting() { return LIVE && Live.resting(); }
+  /** For what the app does by itself, by the clock or after a change: fn runs now – or once, when a resting tab is back and every list has been
+   *  confirmed by the database (Live.awake). Give the same function each time, so that it waits only once. */
+  function awake(fn) { if (LIVE) Live.awake(fn); else fn(); }
   /** "Delete" on a worked-out note: hidden on this device. */
   function noteHide(id) { var s = noteSeen(); if (s.hidden.indexOf(id) < 0) { s.hidden.push(id); noteSeen(s); } changed(); }
   /** Why someone can't make a turn, for the people their message went to (Pastors can open every message, so it isn't in it).
@@ -3068,8 +3076,9 @@ var Store = (function () {
   function mailSoon(quick) {
     if (!LIVE || typeof MailOut === 'undefined' || !(isAdmin() || isPastor()) || mailQuick) return;
     mailQuick = quick === true;
-    clearTimeout(mailTimer); mailTimer = setTimeout(function () { mailTimer = null; mailQuick = false; mailLines(); mailRollSync(); }, mailQuick ? 1000 : MAIL_WAIT);
+    clearTimeout(mailTimer); mailTimer = setTimeout(function () { mailTimer = null; mailQuick = false; awake(mailWork); }, mailQuick ? 1000 : MAIL_WAIT);
   }
+  function mailWork() { mailLines(); mailRollSync(); }
   /**
    * The list of who may be emailed (mailRoll/all: MailOut.roll), which Roster coordinators' apps read. Kept by Administrators' and Pastors' apps, and
    * only at a church where someone's card has Roster coordinator access (a card has one kind of access, so without Administrator or Pastor). Only from
@@ -3207,7 +3216,7 @@ var Store = (function () {
      *  sent (and charged) again, when it woke, everything it was listening to: counted as a "re-download after a long break". For a list on
      *  "only what changed" that is what changed since it began to ask that, not the whole list (woke). */
     function heartbeat() {
-      if (!session || offlineNow()) return;
+      if (!session || offlineNow() || resting) return;   // a resting tab listens to nothing: it isn't live, and has not woken
       var t = Date.now();
       if (beat && ready && t - beat > GAP_MS) { reads.wakes++; woke(); }
       beat = t;
@@ -3221,8 +3230,124 @@ var Store = (function () {
     function beatStart() {
       if (beatTimer) return;
       beatTimer = setInterval(heartbeat, 60000);
-      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () { if (!document.hidden) heartbeat(); });
-      if (typeof window !== 'undefined') window.addEventListener('online', heartbeat);
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () { if (document.hidden) restSoon(REST_AFTER); else { wake(); heartbeat(); } });
+      if (typeof window !== 'undefined') { window.addEventListener('online', heartbeat); window.addEventListener('focus', wake); window.addEventListener('pageshow', wake); }
+    }
+
+    /* ---------- a tab nobody is looking at rests (step tabs-rest, 28 Dec 2026; docs/ARCHITECTURE.md "A tab nobody is looking at rests") ----------
+     * With several tabs open and none on screen, Firebase's library passes the lead from tab to tab all day, and each time every list is asked for
+     * again. So a tab that has been hidden for 2 minutes lets go of all its lists (letAllGo) and then of the connection (disableNetwork, which also
+     * makes it give up the lead at once: a tab on screen takes it). On screen again it asks the same questions once more (wake) – Firebase sends
+     * only what changed – while the page goes on showing what it had.
+     * Letting go of the lists is what makes this safe, not only cheap. With the connection off alone, the library doesn't tell a tab that wasn't in
+     * the lead that its answers have become old, and tells a tab opened meanwhile that this device's old copy is the database's own answer (both
+     * seen with the real library, 13.1.0): rosterSure, dirSure and whenSure would trust lists that are hours old.
+     * The person never notices: it isn't being offline (offline(), blocked() and the waiting list ask the browser, not this).
+     * lines: every listener of this page (listen). again: it has not been answered by the database since the tab came back; had: its latest answer.
+     * stale(): it rests, or is back and not every list has been answered yet – until then nothing may be judged by the lists (rosterSure, mailSure,
+     * dirSure, isSure), saved as known (syncSave) or done by the clock (awake).
+     * Never where no copy is kept on the device (a shared computer): there each tab has its own connection, so there is no lead to pass on, and
+     * coming back would download every list in full. */
+    var REST_AFTER = 2 * 60000, REST_QUIET = 10000, SAVE_WAIT = 20000;
+    var lines = [], resting = false, netOff = false, restTimer = null, restGen = 0, usedAt = 0, uses = 0, backAt = 0, backJobs = [];
+    /** Listen to a question. next(snap, still) – still is only given for the database's first answer after a rest: true when it holds just what the
+     *  page has already. Then next isn't called at all, unless every is set. meta: also answers that change no record (metadata). Returns what stops it. */
+    function listen(key, q, meta, next, fail, every) {
+      var l = { key: key, q: q, off: null, again: false, had: null, run: 0 };
+      l.start = function () {
+        var run = ++l.run, back = l.again;   // after a rest always with metadata, or the database's word that nothing changed would not reach us
+        var got = function (snap) {
+          if (run !== l.run) return;
+          var was = l.had, still = null;
+          if (l.again) {
+            if (fromCopy(snap) && !(snap.metadata && snap.metadata.hasPendingWrites)) return;   // this device's copy: the page shows at least that. Not so when something was saved here just now
+            still = sameAnswer(was, snap); l.again = fromCopy(snap);
+            if (!l.again) seen(key, snap);
+          } else if (back && !meta && sameAnswer(was, snap)) { l.had = snap; return; }
+          l.had = snap;
+          if (still === null) next(snap); else if (!still || every) next(snap, still);
+          if (still !== null) caughtUp();
+        };
+        var bad = function (e) { if (run !== l.run) return; l.stop(); fail(e); caughtUp(); };
+        l.off = meta || back ? q.onSnapshot({ includeMetadataChanges: true }, got, bad) : q.onSnapshot(got, bad);
+      };
+      l.pause = function () { var off = l.off; l.run++; l.off = null; if (off) try { off(); } catch (e) {} };
+      l.stop = function () { l.pause(); lines = lines.filter(function (x) { return x !== l; }); };
+      lines.push(l); if (!resting) l.start();   // (asked for by a resting tab: when it is back)
+      return function () { var was = l.again; l.stop(); if (was) caughtUp(); };
+    }
+    /** Do two answers to one question hold the same records? (The library compares by version first, so this is quick.) */
+    function sameAnswer(a, b) {
+      if (!a || !b) return false;
+      var one = function (x, y) { return x.id === y.id && (typeof x.isEqual === 'function' ? x.isEqual(y) : canon(x.data() || null) === canon(y.data() || null)); };
+      if (!a.docs || !b.docs) return !a.docs && !b.docs && !!a.exists === !!b.exists && one(a, b);
+      return a.docs.length === b.docs.length && a.docs.every(function (x, i) { return one(x, b.docs[i]); });
+    }
+    function hiddenTab() { return typeof document !== 'undefined' && document.hidden === true; }
+    function catching() { return lines.some(function (l) { return l.again; }); }
+    /** Resting, or back and not every list has been confirmed and put together yet: nothing may be judged by the lists. */
+    function stale() { return resting || !!backAt; }
+    /** Every use of the database by this tab comes past here (openDb): one that rests is connected again first – a save by a timer or an upload is
+     *  never held back – and lets go of the connection once it is quiet. Its lists wait for the person. */
+    function used() {
+      usedAt = Date.now(); uses++;
+      if (netOff) connect(true);
+      if (resting && !restTimer) restSoon(REST_QUIET * 2);
+    }
+    /** Never an error: a tab whose copy was wiped by another tab (signing out there) has a library that has stopped. */
+    function connect(on) { netOff = !on; try { (on ? fs.enableNetwork() : fs.disableNetwork()).catch(function () {}); } catch (e) { console.warn('Connection', e && e.code); } }
+    function mayRest() { return !!(fs && fs.disableNetwork && session && ready && !noCopy && !sharedComputer()); }
+    function restSoon(ms) { clearTimeout(restTimer); restTimer = hiddenTab() ? setTimeout(function () { restTimer = null; restLook(); }, ms) : null; }
+    /** Hidden long enough: once everything on its way has been saved, let go. Without internet nothing is waited for: what couldn't be sent waits on
+     *  this device as always, and the connection is left on, so that it goes as soon as it can. */
+    function restLook() {
+      if (!hiddenTab() || !mayRest() || (resting && netOff)) return;   // still loading: whenLoaded asks again
+      if (Date.now() - usedAt < REST_QUIET) return restSoon(REST_QUIET);   // an upload in several steps, a question on its way
+      var gen = ++restGen, n = uses, late = null;
+      var saved = offlineNow() ? Promise.resolve(true) : Promise.race([Promise.resolve().then(function () { return fs.waitForPendingWrites(); }).then(function () { return true; }, function () { return false; }), new Promise(function (r) { late = setTimeout(function () { r(false); }, SAVE_WAIT); })]);
+      saved.then(function (all) {
+        clearTimeout(late);
+        if (gen !== restGen || !hiddenTab() || !mayRest()) return;
+        if (n !== uses || (!all && !offlineNow())) return restSoon(REST_QUIET);
+        if (!resting) letAllGo();
+        if (!offlineNow()) connect(false);
+        else restSoon(REST_AFTER);
+      });
+    }
+    /** Stop listening. What the lists were judged by goes with it: each must be confirmed again by the database itself. */
+    function letAllGo() {
+      syncSave(); resting = true;
+      answered = {}; fromServer = {}; serverSeen = {}; dirDue = null; sureEnd();
+      Object.keys(liveGone).forEach(function (t) { liveGone[t].ok = false; });
+      lines.forEach(function (l) { l.pause(); l.again = !!l.had; });   // one that never had an answer starts afresh
+    }
+    /** On screen again (or the page is needed after all): connected at once, and every question asked once more. */
+    function wake() {
+      if (hiddenTab()) return;
+      clearTimeout(restTimer); restTimer = null; restGen++;
+      if (netOff) connect(true);
+      if (!resting) return;
+      resting = false; backAt = Date.now();
+      lines.slice().forEach(function (l) { try { l.start(); } catch (e) { console.warn('Not listening', e && e.code); } });
+      heartbeat(); caughtUp();
+    }
+    /** Every list has been answered since the tab came back: what waited for that is done, once. */
+    function caughtUp() {
+      if (resting || catching() || !backAt) return;
+      setTimeout(function look() {
+        if (resting || catching() || !backAt || !session || !ready) return;
+        if (rebuildTimer) return setTimeout(look, 100);   // the answers are about to be put together
+        backAt = 0; syncSave(); lookSoon();
+        changed(); leaveOpenSoon(); if (is('admin', 'pastor') && !previewRole) mailSoon(true);
+        backJobs.splice(0).forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+      }, 0);
+    }
+    /** Something the app does by the clock, or because a list changed: now – or, while the tab rests or is catching up, once when it is back. */
+    function awake(fn) { if (!session || !stale()) return fn(); if (backJobs.indexOf(fn) < 0) backJobs.push(fn); }
+    /** The page's lists are gone (signed out, another person, "View as"): nothing rests any more. */
+    function restEnd() {
+      clearTimeout(restTimer); restTimer = null; restGen++; resting = false; backAt = 0; backJobs = []; lines = [];
+      if (netOff) connect(true);
     }
     /** When this device last had Church & Trellis open and listening (this sign-in), to tell a cheap reopen from a full one. */
     function lastLive() {
@@ -3665,7 +3790,7 @@ var Store = (function () {
       return step();
     }
     /** Have the lists that clearing judges by been answered by the database itself, every one, and does that still stand? (follow) */
-    function rosterSure() { return rosterer() && ready && !quotaLoad && !offlineNow() && Object.keys(SURE).every(function (k) { return fromServer[k] === true; }); }
+    function rosterSure() { return rosterer() && ready && !stale() && !quotaLoad && !offlineNow() && Object.keys(SURE).every(function (k) { return fromServer[k] === true; }); }
     /** …and each month's state and the roster's settings too: what opening a month is judged by (Store.openDue, startDrafts). */
     function monthsSure() { return rosterSure() && Object.keys(MONTHS).every(function (k) { return fromServer[k] === true; }); }
     /** Delete these turns, each with its note for other devices; rejects if any is refused or fails (removeServices). */
@@ -3834,7 +3959,11 @@ var Store = (function () {
      *  It is wiped when they sign out, and before someone else signs in on the same device (docs/POPIA.md, Data on devices). */
     var noCopy = false;   // this page has no copy on the device to add to: what it learns of the lists is not remembered either (syncSave)
     function openDb() {
-      fs = fb.firestore(); noCopy = sharedComputer();
+      fs = fb.firestore(); noCopy = sharedComputer(); netOff = false;
+      if (!fs.usedNoted) {   // every use of the database wakes a resting tab's connection first (used)
+        fs.usedNoted = true;
+        ['doc', 'collection', 'batch', 'runTransaction'].forEach(function (k) { var f = fs[k]; fs[k] = function () { used(); return f.apply(this, arguments); }; });
+      }
       if (noCopy) return;   // a shared or public computer: nothing kept on it
       if (fs.enablePersistence) fs.enablePersistence({ synchronizeTabs: true }).then(function () { stats.marks.copyOpen = Math.round(performance.now()); }, function (e) { noCopy = true; console.warn('No offline copy on this device', e && e.code); });
     }
@@ -4555,6 +4684,7 @@ var Store = (function () {
     function syncSave() {
       // Never what was loaded while viewing as another role, with no copy on the device beside it, or on a day the allowance is used up (quotaLoad)
       if (!session || !syncReal || sharedComputer() || noCopy || !stampOn || quotaLoad) return;
+      if (stale()) return;   // what it knew when it let go was saved then; another tab may have written newer marks since
       try {
         // The same person with another role or other Pastor's ticks: not reused. The other people on a shared sign-in keep theirs
         Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SYNC_KEY + session.email + ':' + session.personId + ':') === 0 && k !== syncKey()) localStorage.removeItem(k); });
@@ -4812,9 +4942,9 @@ var Store = (function () {
       var leave = s.key === 'leaveRequests:all' || (s.key === 'leaveRequests' && is('admin'));
       var mails = !!MAILS[s.key] && !previewRole && is('admin', 'pastor');   // mailSure: who may be emailed
       var judged = leave || mails || (!!(SURE[s.key] || MONTHS[s.key]) && rosterer()), dir = tracked(s.key);
-      if (!judged && !sure && !dir) return q.onSnapshot(next, fail);
+      if (!judged && !sure && !dir) return listen(s.key, q, false, next, fail);
       var told = false, last = '';
-      return q.onSnapshot({ includeMetadataChanges: true }, function (snap) {
+      return listen(s.key, q, true, function (snap, still) {
         if (dir && !(aside && aside(snap))) { answered[s.key] = settled(snap); lookSoon(); }   // after what this answer changes (next)
         if (judged && !(aside && aside(snap))) {
           var was = rosterSure(), months = monthsSure(), had = fromServer[s.key]; fromServer[s.key] = !fromCopy(snap);
@@ -4823,9 +4953,9 @@ var Store = (function () {
           if ((!was && rosterSure()) || (!months && monthsSure())) setTimeout(changed, 0);   // the last of them has just been confirmed: what waited for that may go on (clearDrafts, the office's lines, openDue)
         }
         var one = typeof snap.docChanges !== 'function', is1 = one ? canon((snap.exists && snap.data()) || null) : '';   // one record (rosterConfig/main) has no list of changes
-        if (told && (one ? is1 === last : !snap.docChanges().length)) { if (sure && !fromCopy(snap)) sure(snap); return; }
+        if (told && (still !== undefined ? still : one ? is1 === last : !snap.docChanges().length)) { if (sure && !fromCopy(snap)) sure(snap); return; }
         told = true; last = is1; next(snap);
-      }, function (e) { if (!(aside && aside())) { if (judged) fromServer[s.key] = false; if (dir) answered[s.key] = false; } fail(e); });
+      }, function (e) { if (!(aside && aside())) { if (judged) fromServer[s.key] = false; if (dir) answered[s.key] = false; } fail(e); }, true);
     }
     /** The whole list, listened to (as before 032): the first time, every 14 days, and whenever the copy can't be trusted. What the device
      *  remembers of the list stays until the database itself has answered (note): on a used-up day, or with the connection lost half-way, it is
@@ -5285,7 +5415,7 @@ var Store = (function () {
       });
     }
     function forget(coll) { Object.keys(local).forEach(function (k) { if (k.split('/')[0] === coll) delete local[k]; }); }
-    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; sureEnd(); unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; mailForget(); }
+    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; sureEnd(); unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); restEnd(); clearTimeout(remoteTimer); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; mailForget(); }
     function remoteChanged() {
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);
@@ -5369,7 +5499,7 @@ var Store = (function () {
         var arrived = function (k) { if (once[k]) return; once[k] = 1; if (--waiting === 0) done(); };
         keys.forEach(function (k) {
           keyColl[k] = k.split(':')[0];
-          lazySubs[k] = refs[k].onSnapshot(function (snap) {
+          lazySubs[k] = listen(k, refs[k], false, function (snap) {
             var m = fromSnap(k, snap); raw[k] = m; seen(k, snap);
             counted(k, snap, !once[k]);
             if (once[k]) { if (ready) rebuildSoon(!snap.metadata.hasPendingWrites); } else arrived(k);
@@ -5593,7 +5723,7 @@ var Store = (function () {
       if (!db.settings && role() === 'admin') return onState({ stage: 'setup', email: session.email, needChurch: true });
       if (!db.settings) return onState({ stage: 'noAccess', email: session.email, reason: 'notReady' });
       if (!meP) return onState(role() === 'admin' ? { stage: 'setup', email: session.email } : { stage: 'noAccess', email: session.email, reason: 'noPerson' });
-      ready = true; stats.loaded = Date.now(); stats.marks.ready = Math.round(performance.now());
+      ready = true; restSoon(REST_AFTER); stats.loaded = Date.now(); stats.marks.ready = Math.round(performance.now());
       // Opened from this device's copy because the allowance is used up: some lists may be missing, so nothing is tidied or
       // kept in step automatically (that could take people out of the directory), and changes wait until it starts again (blocked())
       if (quotaLoad) return onState({ stage: 'ready', person: meP, email: session.email, role: role() });
@@ -5671,7 +5801,7 @@ var Store = (function () {
     var openTimer = null, openSent = '', openNo = '';
     function leaveOpenSoon() { if (openTimer) clearTimeout(openTimer); openTimer = setTimeout(function () { openTimer = null; syncLeaveOpen(); }, 1500); }
     function syncLeaveOpen() {
-      if (!ready || !session || previewRole || offlineNow() || typeof LeaveCheck === 'undefined' || !partOn('leave')) return;
+      if (!ready || !session || stale() || previewRole || offlineNow() || typeof LeaveCheck === 'undefined' || !partOn('leave')) return;
       var admin = is('admin'); if (!admin && !rectorNow()) return;
       var reqKey = admin ? 'leaveRequests' : 'leaveRequests:all', lcKey = admin ? 'leaveCheck' : 'leaveCheck:all';
       if (raw[reqKey] === undefined || raw[lcKey] === undefined) return;   // everyone's leave, and what is stored, haven't arrived yet
@@ -5722,9 +5852,9 @@ var Store = (function () {
     var rebuildTimer = null, rebuildWantsRemote = false;
     function rebuildSoon(remote) {
       if (remote) rebuildWantsRemote = true;
-      // Only the burst of updates just after opening is gathered; after that, and right after anything this person saves, it is immediate
+      // Only the burst of updates just after opening (or coming back to a tab that rested) is gathered; after that, and right after anything this person saves, it is immediate
       var now = Date.now();
-      if (!rebuildTimer && (now - lastWrite < 3000 || now - stats.loaded > 10000)) { rebuild(); if (rebuildWantsRemote) { rebuildWantsRemote = false; remoteChanged(); } return; }
+      if (!rebuildTimer && (now - lastWrite < 3000 || (now - stats.loaded > 10000 && !backAt))) { rebuild(); if (rebuildWantsRemote) { rebuildWantsRemote = false; remoteChanged(); } return; }
       if (rebuildTimer) return;
       rebuildTimer = setTimeout(function () {
         rebuildTimer = null;
@@ -5961,7 +6091,7 @@ var Store = (function () {
     function stands(k) { var g = liveGone[GONE_TIER[listName(k)]]; return answered[k] === true && (mode[k] !== 'delta' || (!!knows[k] && !!g && g.ok)); }
     function dirSure() {
       var office = is('admin', 'pastor');
-      return (office ? DIR_OFFICE : DIR_OWN).every(stands) && (office || ['directory', 'names', 'contacts', 'careGroupsAll'].every(function (k) { return !(inPlan[k] || extraSubs[k] || raw[k] || (k === 'careGroupsAll' && careAllSub)) || stands(k); }))
+      return !stale() && (office ? DIR_OFFICE : DIR_OWN).every(stands) && (office || ['directory', 'names', 'contacts', 'careGroupsAll'].every(function (k) { return !(inPlan[k] || extraSubs[k] || raw[k] || (k === 'careGroupsAll' && careAllSub)) || stands(k); }))
         && !outbox.some(function (x) { return DIRS[Offline.collectionOf(x.path)]; });
     }
     /** Look at the directory in this opening, once it can be sure: one person's entry, or everyone's (the office). */
@@ -6001,9 +6131,9 @@ var Store = (function () {
       if (c !== 'careShare') return [c];
       return Object.keys(raw.careGroups || {}).reduce(function (a, g) { return a.concat(!shareKeys[g] || shareKeys[g] === '*' ? ['share:' + g] : shareKeys[g].split(',').map(function (pid) { return 'share:' + g + '/' + pid; })); }, []);
     }
-    function sureNever() { return !session || previewRole || sureOver || offlineNow() || quotaLoad; }
+    function sureNever() { return !session || resting || previewRole || sureOver || offlineNow() || quotaLoad; }
     function isSure(lists) {
-      return !sureNever() && ready && !rebuildTimer && lists.every(function (c) { return sureKeys(c).every(stands); })
+      return !sureNever() && ready && !stale() && !rebuildTimer && lists.every(function (c) { return sureKeys(c).every(stands); })
         && !outbox.some(function (x) { return lists.indexOf(Offline.collectionOf(x.path)) >= 0; });
     }
     function whenSure(lists, ms) {
@@ -6648,7 +6778,7 @@ var Store = (function () {
     /** Do people, their private details and the consent register stand as the database has them? (Administrators and Pastors: the list of who may
      *  be emailed is never worked out from a copy on this device that may be days old.) */
     var MAILS = { people: 1, details: 1, consents: 1 };
-    function mailSure() { return !!session && !previewRole && is('admin', 'pastor') && ready && !quotaLoad && !offlineNow() && Object.keys(MAILS).every(function (k) { return fromServer[k] === true; }); }
+    function mailSure() { return !!session && !previewRole && is('admin', 'pastor') && ready && !stale() && !quotaLoad && !offlineNow() && Object.keys(MAILS).every(function (k) { return fromServer[k] === true; }); }
     function careGet(path, fresh) { return doc(path).get(fresh ? { source: 'server' } : undefined).then(function (s) { took('care', 1); if (!s.exists) return null; var o = s.data(); o.id = s.id; return o; }); }
     function careQuery(c, wheres, fresh) {   // a value { __ms } is a time; '__name__' is the record's id; fresh: the database itself, as careGet
       var q = fs.collection(c); (wheres || []).forEach(function (w) { q = q.where(w[0], w[1], w[2] && w[2].__ms !== undefined ? fb.firestore.Timestamp.fromMillis(w[2].__ms) : w[2]); });
@@ -7249,6 +7379,7 @@ var Store = (function () {
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
       preview: function () { stop(); subscribe(); },
+      resting: stale, awake: awake,
       isSure: isSure, whenSure: whenSure, byApp: byApp, detailsNow: detailsNow,
       whenSaved: function (ms) { return fs && !offlineNow() ? Promise.race([fs.waitForPendingWrites().catch(function () {}), new Promise(function (r) { setTimeout(r, ms || 60000); })]) : Promise.resolve(); },
       session: function () { return session; } };
@@ -8847,7 +8978,7 @@ var Store = (function () {
     borrowCount: borrowCount, borrowsFix: borrowsFix, borrowsCheck: borrowsCheck,
     // The song library (js/songs.js)
     songsOpen: songsOpen, songsReady: songsReady, songs: songs, songSave: songSave, songRemove: songRemove, songKeysWithout: songKeysWithout,
-    isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
+    resting: resting, awake: awake, isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and
      *  the signed-in person's own record. Both resolve quietly – null / false when they can't. */
     onVersion: function (fn) { versionListeners.push(fn); }, versions: versions, versionsWithout: versionsWithout, messagesUnname: messagesUnname, historyCan: historyCan, asRestore: asRestore, historyTidy: historyTidy, doneToday: doneToday, markToday: markToday,

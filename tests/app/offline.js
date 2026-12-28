@@ -99,6 +99,135 @@ async function updates(ctx) {
   await context.close(); site.close(); site.closeAllConnections(); files.close(); files.closeAllConnections();
 }
 
+/** A tab nobody is looking at rests (js/store.js "a tab nobody is looking at rests"): hidden for 2 minutes, it lets go of its lists and of the
+ *  connection; on screen again it asks once more. The page has a test clock, so nothing here waits for real minutes. */
+async function rests(ctx) {
+  const { check, finish, seedDocs, session } = ctx, LINDA = 'linda.pillay@example.com', TIM = 'tim.jacobs@example.com', HOUR = 3600;
+  // Every record with a change time, so that the lists are on "only what changed", as at a church
+  const timed = docs => { const n = {}; Object.keys(docs).forEach(k => { const b = k.split('/'); if (b.length === 2 && !['settings', 'roles', 'leave', 'photos'].includes(b[0])) docs[k]._at = { seconds: Math.round(Date.now() / 1000) - HOUR - 120 * (n[b[0]] = (n[b[0]] || 0) + 1) }; }); return docs; };
+  const tab = async (email, docs, opts) => {
+    const s = await session(email, docs, opts), p = s.page; await s.atRest(); await p.clock.install();
+    const t = {
+      s, p, go: ms => p.clock.fastForward(ms),
+      hide: on => p.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, on),
+      now: () => p.evaluate(() => { const F = window.__fake; return { net: F.net, log: F.netLog.join(), lists: F.listening().length, asked: F.asked, off: F.whileOff.slice(), resting: Store.resting(), sure: Store.isSure(['people', 'consents']), writes: F.writes.length, bar: !!document.querySelector('.offline-bar'), offline: Store.offline() }; }),
+      until: (fn, arg) => p.waitForFunction(fn, arg, { timeout: 8000, polling: 30 }).then(() => true, () => false),
+      // Something another device does: the database is changed behind the page's back, and tells whoever listens
+      elsewhere: (fn, arg) => p.evaluate(([src, a]) => { const F = window.__fake; (0, eval)('(' + src + ')')(F.docs, a, { seconds: Date.now() / 1000 }); F.redeliver(); }, [fn.toString(), arg])
+    };
+    // Hidden, and the clock moved on until it rests
+    t.rest = async () => { await t.hide(true); return t.sleeps(); };
+    // 2 minutes on; when the app was just busy with something of its own, the tab first waits until that has been quiet for 10 seconds
+    t.sleeps = async () => { await t.go(121000); for (let i = 0; i < 6; i++) { if (await p.waitForFunction(() => Store.resting() && !window.__fake.net, null, { timeout: 400, polling: 20 }).then(() => true, () => false)) return true; await t.go(11000); } return false; };
+    t.back = () => t.hide(false);
+    t.fresh = () => t.until(() => !Store.resting());
+    return t;
+  };
+
+  console.log('A tab nobody is looking at rests (Linda – administrator):');
+  let t = await tab(LINDA, timed(seedDocs())), n, m;
+  await t.s.go('people'); await t.p.waitForSelector('#dir-q, main input'); await t.p.locator('main input').first().fill('half a na');
+  const start = await t.now();
+  await t.go(20 * 60000); n = await t.now();
+  check(start.lists > 30 && n.net && n.lists === start.lists && n.asked === start.asked && !n.resting, 'on screen it never rests, however long nothing is done (' + n.lists + ' lists listened to)');
+  await t.hide(true); await t.go(110000); n = await t.now(); await t.back(); m = await t.now();
+  check(n.net && n.lists === start.lists && !n.resting && m.asked === start.asked && m.log === '', 'back within 2 minutes: nothing was let go, and nothing is asked again');
+  await t.go(11 * 60000); check((await t.now()).net, '… and the 2 minutes do not go on counting on screen');
+  const before = await t.p.evaluate(() => { const r = Store.stats().reads; return { wakes: r.wakes, live: Object.keys(localStorage).filter(k => k.indexOf('church_hub_last_live:') === 0).map(k => localStorage.getItem(k)).join() }; });
+  check(await t.rest(), 'hidden for 2 minutes: it rests'); n = await t.now();
+  check(n.lists === 0 && n.log === 'off' && n.resting, '… it listens to nothing and the connection is off');
+  check(!n.offline && !n.bar && !(await t.p.evaluate(() => Store.waiting().length)), '… which is not being offline: no notice, and no change waits');
+  check(n.sure === false, '… and none of its lists counts as the database’s own any more');
+  const quiet = await t.now(), known = await t.p.evaluate(() => localStorage.length);
+  const live = () => t.p.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('church_hub_last_live:') === 0).map(k => localStorage.getItem(k)).join());
+  const liveThen = await live(); for (let i = 0; i < 4; i++) await t.go(20 * 60000);
+  n = await t.now(); check(n.writes === quiet.writes && !n.off.length && n.log === 'off' && n.lists === 0 && await live() === liveThen && await t.p.evaluate(() => localStorage.length) === known,
+    'for 80 minutes its timers skip their turn: nothing asked, nothing saved, and it is not noted as listening');
+  // Meanwhile, on another device
+  const skill = Object.keys(await t.s.docsNow()).find(k => k.startsWith('skills/')).split('/')[1];
+  await t.elsewhere((db, id, at) => { db['people/p15'] = Object.assign({}, db['people/p15'], { lastName: 'Changed-elsewhere', _at: at }); delete db['skills/' + id]; db['goneStaff/skills~' + id] = { c: 'skills', id, _at: at }; }, skill);
+  const sees = () => t.p.evaluate(id => [(Store.get('people', 'p15') || {}).lastName === 'Changed-elsewhere', !Store.get('skills', id)].join(), skill);
+  check(await sees() === 'false,false', 'a change and a deletion on another device don’t reach it');
+  // Back, on a slow connection: first only this device's copy answers
+  await t.p.evaluate(() => { window.__fake.fromCache = /./; window.__same = true; }); await t.back();
+  check(await t.until(x => window.__fake.net && window.__fake.listening().length === x, start.lists), 'on screen again: connected at once, and the same ' + start.lists + ' questions are asked, once each');
+  await t.p.evaluate(() => new Promise(r => setTimeout(r, 300))); n = await t.now();
+  check(n.asked === start.asked + start.lists && n.resting && !n.sure && !n.bar && await sees() === 'false,false', '… until the database answers, the page shows what it had, and nothing is judged by it');
+  await t.p.evaluate(() => { const p = JSON.parse(JSON.stringify(Store.get('people', 'p16'))); p.mobile = '0821112222'; Store.put('people', p); });
+  await t.until(() => window.__fake.docs['people/p16'].mobile === '0821112222');
+  check(await t.p.evaluate(() => window.__fake.docs['people/p16'].mobile === '0821112222' && Store.get('people', 'p16').mobile === '0821112222'), 'a change made straight after coming back is saved, and stays on the screen');
+  await t.p.evaluate(() => window.__fake.confirm()); check(await t.fresh() && await sees() === 'true,true' && await t.p.evaluate(() => Store.get('people', 'p16').mobile === '0821112222'), 'the database has answered: the change and the deletion are here');
+  check((await t.now()).sure, '… and its lists count as the database’s own again');
+  check(await t.p.locator('main input').first().inputValue() === 'half a na' && await t.p.evaluate(() => window.__same), 'the page was not loaded again, and what was half typed is still there');
+  check(await t.p.evaluate(w => Store.stats().reads.wakes === w + 1, before.wakes), 'more than 30 minutes away: noted once as a long break, on coming back');
+  // Again, with nothing changed meanwhile: the screen is not drawn again for it
+  await t.rest(); await t.p.evaluate(() => { window.__drawn = 0; Store.onRemoteChange(() => { window.__drawn++; }); }); await t.back(); await t.fresh(); await t.go(2000);
+  check(await t.p.evaluate(() => window.__drawn === 0), 'back when nothing has changed: no page is drawn again');
+
+  console.log('… what is on its way is saved first, and a resting tab can still save:');
+  await t.go(60000); await t.p.evaluate(() => { window.__fake.netLog = []; window.__fake.whileOff = []; window.__fake.slowWrite = /^people\/p17$/; const p = JSON.parse(JSON.stringify(Store.get('people', 'p17'))); p.mobile = '0823334444'; Store.put('people', p); });
+  await t.hide(true); for (let i = 0; i < 6; i++) { await t.go(40000); await t.p.evaluate(() => new Promise(r => setTimeout(r, 50))); }
+  n = await t.now(); check(n.net && n.lists === start.lists, 'a save that has not been answered: the tab waits with resting, also after 4 minutes');
+  await t.p.evaluate(() => window.__fake.letWrite()); await t.s.settle(); await t.sleeps();
+  n = await t.now(); check(!n.net && !n.off.length && (await t.s.docsNow())['people/p17'].mobile === '0823334444', '… and rests once it is saved');
+  await t.p.evaluate(() => { const p = JSON.parse(JSON.stringify(Store.get('people', 'p18'))); p.mobile = '0825556666'; Store.put('people', p); });
+  await t.until(() => window.__fake.docs['people/p18'].mobile === '0825556666'); n = await t.now();
+  check(n.net && !n.off.length && !n.bar && n.lists === 0 && (await t.s.docsNow())['people/p18'].mobile === '0825556666', 'something a resting tab must save connects it first: saved at once, no change waits, and its lists stay let go');
+  check(await t.sleeps(), '… and then it rests again'); await t.back(); await t.fresh();
+
+  console.log('… the internet really gone:');
+  await t.p.context().setOffline(true); check(await t.until(() => !!document.querySelector('.offline-bar')), 'on screen: the offline notice, as always');
+  await t.p.context().setOffline(false); await t.until(() => !document.querySelector('.offline-bar'));
+  await t.rest(); await t.p.context().setOffline(true); await t.back();
+  check(await t.until(() => !!document.querySelector('.offline-bar')) && await sees() === 'true,true', 'it goes while the tab rests: the notice shows on coming back, and so does what the page had');
+  await t.p.context().setOffline(false); check(await t.until(() => !document.querySelector('.offline-bar')) && await t.fresh(), '… and goes when the internet is back');
+  await t.hide(true); await t.p.context().setOffline(true); await t.go(121000); check(await t.until(() => Store.resting()) && (await t.now()).net, 'hidden without internet: it lets go of its lists all the same, and the connection stays ready for what waits');
+  await t.p.context().setOffline(false); await t.back(); check(await t.fresh() && (await t.now()).lists === start.lists, '… and all is well on coming back');
+
+  console.log('… “View as”, and signing out:');
+  await t.rest(); await t.back(); await t.p.evaluate(() => Store.preview('member')); await t.s.settle(); check(await t.p.evaluate(() => !Store.resting() && window.__fake.net), '“View as” straight after a rest opens as always');
+  check(await t.rest(), '… and a tab left in “View as” rests too'); await t.back(); await t.fresh(); await t.p.evaluate(() => Store.preview('')); await t.s.settle();
+  check(await t.rest(), 'resting once more');
+  await t.p.evaluate(() => { window.__fake.setUser(null); firebase.auth().signOut(); });   // signed out in another tab: this one hears of it from Firebase
+  check(await t.until(() => !!document.querySelector('.signin-card h1') && window.__fake.net && !window.__fake.listening().length), 'signed out in another tab while this one rests: this one shows the sign-in screen too, connected and ready');
+  await t.back(); check(await t.p.evaluate(() => !Store.resting()), '… and nothing of the rest is left'); await finish(t.s);
+  t = await tab(LINDA, timed(seedDocs())); await t.rest(); await t.p.evaluate(() => Store.live.signOut()); await t.go(4000);
+  check(await t.until(() => !!document.querySelector('.signin-card h1') && window.__fake.wiped >= 1 && window.__fake.net) && await t.p.evaluate(() => !Object.keys(localStorage).some(k => /^church_hub_(sync|waiting|offline_owner):/.test(k))), 'signing out from a resting tab: everything kept on the device is wiped'); await finish(t.s);
+
+  console.log('… nothing is cleared, opened or tidied by the old lists (the church office’s app):');
+  // A draft place for Johan. While the tab rests another device takes his position away and gives it back as a new record: until both have
+  // arrived it looks as if he no longer serves there, and the app of the church office clears the draft places of whoever stopped
+  const seed = seedDocs(); Object.keys(seed).filter(k => /^(assignments|skills)\//.test(k) && seed[k].personId === 'p23').forEach(k => delete seed[k]);
+  Object.assign(seed, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2031-01': { state: 'draft', teams: {} }, 'services/jA': { date: '2031-01-05', time: '10:00', slot: '10:00', name: 'Morning service' },
+    'skills/kx': { personId: 'p23', positionId: 'prayer', frequency: 'monthly', times: [], createdAt: '2026-01-01 09:00' },
+    'assignments/f2': { serviceId: 'jA', positionId: 'prayer', personId: 'p23', status: 'pending', state: 'draft', periodId: '2031-01', createdAt: '2026-01-01 09:00' } });
+  t = await tab(LINDA, timed(seed)); check(!!(await t.s.docsNow())['assignments/f2'], 'a draft place that fits is there');
+  await t.rest(); await t.elsewhere((db, x, at) => { db['skills/ky'] = Object.assign({}, db['skills/kx'], { _at: at }); delete db['skills/kx']; db['goneStaff/skills~kx'] = { c: 'skills', id: 'kx', _at: at }; });
+  await t.p.evaluate(() => { window.__fake.hold = /^skills$/; }); await t.back(); await t.until(() => !Store.get('skills', 'kx'));   // the deletion is known, the new record not yet
+  const old = await t.p.evaluate(() => !Store.get('skills', 'kx') && !Store.get('skills', 'ky'));
+  await t.p.evaluate(() => { Store.put('blockouts', { personId: 'p05', from: '2031-02-01', to: '2031-02-02', reason: '' }); });   // a change here sets the app's tidying going
+  for (let i = 0; i < 3; i++) { await t.go(301000); await t.p.evaluate(() => new Promise(r => setTimeout(r, 60))); }
+  n = await t.now(); check(old && n.resting && !n.sure && !!(await t.s.docsNow())['assignments/f2'], 'back, and one list has not been answered yet: the draft place stays, though he seems not to serve there');
+  await t.p.evaluate(() => window.__fake.release()); await t.fresh(); await t.go(5000); await t.s.settle();
+  check(!!(await t.s.docsNow())['assignments/f2'] && await t.p.evaluate(() => !!Store.get('skills', 'ky')), '… and stays when it has');
+  // What did change is dealt with, once, when it is back
+  await t.rest(); await t.elsewhere((db, x, at) => { delete db['skills/ky']; db['goneStaff/skills~ky'] = { c: 'skills', id: 'ky', _at: at }; }); await t.go(20 * 60000);
+  check(!!(await t.s.docsNow())['assignments/f2'], 'he really stops while the tab rests: the tab does nothing about it'); await t.back(); await t.fresh(); await t.go(5000);
+  check(await t.until(() => !window.__fake.docs['assignments/f2']), '… and on coming back his draft place is cleared, as it would have been'); await finish(t.s);
+
+  console.log('… opened in the background, and a shared computer (Tim – member):');
+  t = await tab(TIM, timed(seedDocs())); const his = (await t.now()).lists; check(his > 5 && await t.rest() && (await t.now()).lists === 0, 'a member’s tab rests too');
+  await t.elsewhere((db, x, at) => { db['people/p14'] = Object.assign({}, db['people/p14'], { mobile: '0829998888', _at: at }); }); await t.back();
+  check(await t.fresh() && (await t.now()).lists === his && await t.p.evaluate(() => Store.get('people', 'p14').mobile === '0829998888'), '… and catches up when he is back');
+  await t.p.evaluate(() => Store.setSharedComputer(true)); await t.hide(true); await t.go(121000); await t.go(600000);
+  check((await t.now()).net && (await t.now()).lists === his, 'a shared or public computer never rests: it keeps no copy, so coming back would download everything'); await t.back(); await t.p.evaluate(() => Store.setSharedComputer(false)); await finish(t.s);
+  const s2 = await session(TIM, timed(seedDocs())); await s2.page.addInitScript(() => Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })); await s2.page.clock.install(); await s2.page.reload(); await s2.page.waitForSelector('.app', { timeout: 8000 });
+  check(await s2.page.evaluate(() => window.__fake.net && !Store.resting() && window.__fake.listening().length > 5), 'a page opened in the background finishes loading');
+  let slept = false; await s2.page.clock.fastForward(121000);
+  for (let i = 0; i < 6 && !slept; i++) { slept = await s2.page.waitForFunction(() => Store.resting() && !window.__fake.net && !window.__fake.listening().length, null, { timeout: 400, polling: 20 }).then(() => true, () => false); if (!slept) await s2.page.clock.fastForward(11000); }
+  check(slept, '… and rests after 2 minutes'); await finish(s2);
+}
+
 module.exports = async function (ctx) {
   const { BASE, check, finish, seedDocs, session } = ctx;
   let s, docs, t;
@@ -124,7 +253,7 @@ module.exports = async function (ctx) {
     check(hits === 0 && !(await s.page.$('.update-bar')), 'checked once a day: opening again the same day does not ask the website');
     await s.page.unroute('**/js/version.js?t=*');
   }
-  await returns(ctx); await updates(ctx);
+  await returns(ctx); await updates(ctx); await rests(ctx);
   await s.go('me');
   // Wait for what the person would see, never a fixed pause: a busy test computer can take longer than any guess
   const shows = (fn, arg) => s.page.waitForFunction(fn, arg, { timeout: 8000, polling: 50 }).then(() => true, () => false);

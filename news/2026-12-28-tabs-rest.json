@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-28",
+  "who": ["everyone"],
+  "btn": [],
+  "text": {
+    "en": "Church & Trellis now uses less data when you leave it open: it rests while you are doing something else, and catches up in a few seconds when you come back.",
+    "af": "Church & Trellis gebruik nou minder data as jy dit oop los: dit rus terwyl jy met iets anders besig is, en is binne ’n paar sekondes weer op datum as jy terugkom.",
+    "zu": "I-Church & Trellis manje isebenzisa idatha encane uma uyishiya ivuliwe: iyaphumula ngenkathi wenza okunye, bese izibuyekeza emizuzwaneni embalwa lapho ubuya.",
+    "xh": "I-Church & Trellis ngoku isebenzisa idatha encinane xa uyishiya ivuliwe: iyaphumla ngelixa usenza enye into, ize izihlaziye kwimizuzwana embalwa xa ubuya.",
+    "st": "Church & Trellis jwale e sebedisa data e nyane ha o e siya e butswe: e a phomola ha o ntse o etsa ntho e nngwe, mme e itjhafatsa ka metsotswana e mmalwa ha o kgutla."
+  }
+}

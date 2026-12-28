@@ -121,7 +121,7 @@ hand. Staff are matched by email: if someone is listed as couldn't be matched, m
 Leave Manager.
 
 The robot can't read leave in Church & Trellis itself. Administrators' and the Senior Pastor's apps keep a list of open
-bookings for it (dates and kinds of leave, never reasons) whenever they have Church & Trellis open, so the page says on what
+bookings for it (dates and kinds of leave, never reasons) whenever they have Church & Trellis open on their screen, so the page says on what
 day Church & Trellis's bookings were taken. If none of them has opened the app for more than 3 days, the robot waits rather
 than compare an old list. It then emails Administrators and the Senior Pastor that it is waiting (the first day, then weekly); once one of
 them opens Church & Trellis, the check starts again by itself the next morning. If the robot itself hasn't run for 3 days, Administrators get a To do line: **The Leave Manager

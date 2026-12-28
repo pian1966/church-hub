@@ -29,6 +29,7 @@ church (not for developers), in plain English, and are meant to be used two ways
 | [library.md](library.md) | The church Library: finding, borrowing and returning books; for librarians |
 | [petty-cash.md](petty-cash.md) | Petty cash wallets: recording a spend with a slip photo, cash taken with the slip to follow, approvals and the second approver, paying back, topping up, wallets and the settings |
 | [messages.md](messages.md) | Reading and sending messages inside Church & Trellis, and the roster reminders in them |
+| [notifications.md](notifications.md) | Phone notifications: switching on and off, what one says, iPhone and the older Android app, late ones, and for Administrators the church's key |
 | [people.md](people.md) | For staff: adding and editing people, households, children, duplicates, searching, a death |
 | [bible-reading.md](bible-reading.md) | Bible reading: starting M'Cheyne's plan, ticking the day's readings, how it's going and catching up, changing the start date or stopping, who can see it |
 | [private-on-this-phone.md](private-on-this-phone.md) | Me → Keep it private on this phone: the optional fingerprint, face or screen-lock on one phone or computer; when it asks, what if it fails (Use another way to sign in), why it may be hidden, what is and is not kept, and its honest limit |

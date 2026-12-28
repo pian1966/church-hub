@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-29",
+  "who": ["admin"],
+  "app": "settings",
+  "btn": ["Settings", "Reminders", "Notifications on phones"],
+  "text": {
+    "en": "You can now switch on phone notifications for the church, under <b>Settings → Reminders → Notifications on phones</b>.",
+    "af": "Jy kan nou foonkennisgewings vir die kerk aanskakel, onder <b>Instellings → Herinneringe → Kennisgewings op fone</b>.",
+    "zu": "Manje ungazivula izaziso zefoni zebandla, ngaphansi kuka-<b>Izilungiselelo → Izikhumbuzo → Izaziso kumafoni</b>.",
+    "xh": "Ngoku ungazivula izaziso zefowuni zecawa, phantsi kwe-<b>Iisetingi → Izikhumbuzo → Izaziso kwiifowuni</b>.",
+    "st": "Jwale o ka bulela ditsebiso tsa fono tsa kereke, tlasa <b>Disetting → Dikgopotso → Ditsebiso difonong</b>."
+  }
+}

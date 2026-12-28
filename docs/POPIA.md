@@ -1250,7 +1250,7 @@ Email from the church to a group of its people. (The records, rules and pages ar
 - **Logged.** A change to the church's reminder or SMS settings, and every change to someone's choices (email on or off, SMS agreed or withdrawn, and how), in
   the audit log – never an address or number.
 
-## Phone notifications (push) (steps push-data-opus and push-robot, 25 Dec 2026: the data, the rules and the robot; nothing is offered to anyone until the screens come, and nothing is sent until a church switches it on and gives the robot its key; `js/push.js`, `firestore.rules` pushTo and pushQueue, `robot/push-send.js`, `robot/push-queue.js`)
+## Phone notifications (push) (steps push-data-opus, push-device, push-robot and push-screens, 25–29 Dec 2026; nothing is offered or sent until a church switches it on and gives the robot its key; `js/push.js`, `firestore.rules` pushTo and pushQueue, `robot/push-send.js`, `robot/push-queue.js`)
 - **Purpose.** To tell a person, on a phone or computer they chose, that a message or reminder is waiting, so they need not open the app to find out. Nothing else.
 - **Lawful basis.** The person's **consent**, given on each device: they switch it on and the device itself asks. Withdrawn at any time on their Me page, in the
   device's settings, or by signing out.
@@ -1286,7 +1286,7 @@ Email from the church to a group of its people. (The records, rules and pages ar
   the notifications, or a day at most once the robot runs (then it is deleted without sending).
 - **Never** on a shared or public computer, in the demo, or while an Administrator views the app as someone else.
 - **Logged.** Switching on or off, and that someone changed which notifications they get – **not which one** (see "Who sees it") – in the audit log. Never a device address.
-- **For the privacy notice, once the church switches it on:** "If you switch on notifications on a phone or computer, Church & Trellis keeps that device's notification address so
+- **For the privacy notice** (shown under it in the app once the church switches it on): "If you switch on notifications on a phone or computer, Church & Trellis keeps that device's notification address so
   it can tell you that something is waiting. The notification never says what it is about. It is carried by your device's own notification service (such as Google or Apple), which
   may be outside South Africa. You can switch it off at any time on your Me page."
 

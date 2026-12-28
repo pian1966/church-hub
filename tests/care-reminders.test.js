@@ -42,7 +42,7 @@ const DB = {}, forbidden = [], pointers = [], deletes = [];
 let TIME = MON9, stamp = 0, RACE = null, TROUBLE = null;
 // Phones: what reached the notification service (all of it: the address, the headers, the sealed letter opened with that phone's own keys), its answers, whose devices were opened
 const SVC = 'https://fcm.googleapis.com/fcm/send/', CH = Phone.church(), OTHER = Phone.church(), PHONES = {};
-let pushes = [], ANSWER = {}, opened = [], PUSH_RULES = 200, READS = 0;
+let pushes = [], ANSWER = {}, opened = [], PUSH_RULES = 200, READS = 0, QUIET_DOWN = false;
 const put = (p, data) => { DB[p] = { data, updateTime: 't' + (++stamp) }; };
 const docJSON = (p) => ({ name: 'projects/demo/databases/(default)/documents/' + p, fields: R.toValue(DB[p].data).mapValue.fields, updateTime: DB[p].updateTime });
 const err = (code, status) => { const e = new Error(status); e.code = code; e.status = status; return e; };
@@ -115,6 +115,7 @@ const srv = http.createServer((req, res) => {
     }
     if (req.method === 'GET') {
       READS++;
+      if (QUIET_DOWN && p === 'rosterConfig/main') return send(503, { error: { status: 'UNAVAILABLE' } });   // the quiet hours can't be read
       if (p.startsWith('pushTo/')) { opened.push(p.split('/')[1]); if (PUSH_RULES !== 200) return send(PUSH_RULES, { error: { status: PUSH_RULES === 403 ? 'PERMISSION_DENIED' : 'UNAVAILABLE' } }); }
       else if (!MAY_GET.test(p)) { forbidden.push('get ' + p); return send(403, { error: { status: 'PERMISSION_DENIED' } }); }
       if (p.startsWith('remindTo/')) {
@@ -129,7 +130,7 @@ const srv = http.createServer((req, res) => {
 
 // ---- made-up church: care subjects with full names, a hospital and a ward (in records the robot may never read) ----
 function reset(o) {
-  Object.keys(DB).forEach(k => delete DB[k]); forbidden.length = 0; pointers.length = 0; deletes.length = 0; RACE = null; TROUBLE = null; ANSWER = {}; PUSH_RULES = 200;
+  Object.keys(DB).forEach(k => delete DB[k]); forbidden.length = 0; pointers.length = 0; deletes.length = 0; RACE = null; TROUBLE = null; ANSWER = {}; PUSH_RULES = 200; QUIET_DOWN = false;
   put('settings/church', Object.assign({ churchName: 'St Example’s', modules: { visits: true, messages: true }, careRemindOn: true, careCoordIds: ['co', 'dep'], seniorPastorId: 'rec',
     careConcernIds: ['cw', 'pas2'], ministers: [{ id: 'rec', name: 'Rhoda Rector' }, { id: 'pas2', name: 'Paul Pastor' }], carePrayGroup: 'gPray', secretaryIds: ['sec'] }, (o || {}).st));
   put('rosterConfig/main', Object.assign({ remindOn: false }, (o || {}).cfg));
@@ -379,6 +380,13 @@ srv.listen(0, '127.0.0.1', async () => {
     const all = doc('careSent/2027-03').sent, left = {}; Object.keys(all).forEach(k => { if (!/^held_/.test(k)) left[k] = all[k]; });
     RACE = { path: 'careSent/2027-03', left: 0, data: { sent: left } }; r = await run(sast(2027, 3, 9, 7, 5), KEY);
     ok(!RACE && !r.pushes.length && !r.opened.length, 'another run took the waiting notifications off the note first: they are its to send, never twice');
+    // The quiet hours can't be read (database trouble at that one record): no email waits for a notification
+    church({}, quiet); flagsOnly(); QUIET_DOWN = true; r = await run(sast(2027, 3, 9, 1), KEY);
+    ok(!r.err && r.mails.length === 5 && !r.pushes.length && !r.opened.length && sentNow().filter(k => /^held_flag_/.test(k)).length === 6, 'the quiet hours can’t be read: every email goes all the same, and the notifications wait');
+    put('careFlags/f6', { kind: 'concern', open: true, at: new Date(sast(2027, 3, 9, 1, 30)).toISOString(), by: 'vis' }); r = await run(sast(2027, 3, 9, 2), KEY);
+    ok(!r.err && r.mails.map(m => m.to).sort().join() === 'pas2@example.org,rec@example.org' && !r.pushes.length && !r.opened.length, '… nor does a new concern wait for the notifications that are waiting');
+    QUIET_DOWN = false; r = await run(sast(2027, 3, 9, 7, 5), KEY);
+    ok(nudged(r) === 'dev-rec:c' && !r.mails.some(m => /waiting|asked the church/.test(m.text)) && !sentNow().some(k => /^held_/.test(k)), '… and they are sent once the quiet hours can be read and are over, once');
     // A concern about a minister: a pastor's phone stays as silent as their email, and the log says no more than for any concern
     church(); flagsOnly(); device('cw'); device('pas2'); ['f1', 'f3'].forEach(f => delete DB['careFlags/' + f]); r = await run(MON9, KEY);
     ok(nudged(r) === 'dev-cw:c' && r.opened.join() === 'cw' && !/minister|concern/i.test(r.stdout), 'a concern about a minister: only the concern contact who is no pastor is nudged; no pastor’s device is even opened');

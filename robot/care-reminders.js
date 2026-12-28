@@ -27,7 +27,9 @@
  *      never those of someone whose address the rules refuse) and, when they have one and want pastoral care on it, sends the letter c, which every phone shows as
  *      "Something is waiting for you" (sw.js). One for each person in a run. The email goes whatever became of it. In the church's quiet
  *      hours a flag is emailed at once as ever, but its notification waits: held_<key> on careSent, in the write of the claim, and taken off again
- *      before it is sent, at the first run after quiet hours, only while the flag is still open and still theirs;
+ *      before it is sent, at the first run after quiet hours, only while the flag is still open and still theirs (their address isn't opened
+ *      again then: someone recorded as left or died in the night has no devices any more, the app takes them off – step push-leavers). If the
+ *      quiet hours can't be read, the email goes all the same and the notification waits;
  *   7. notes that today's reminders went, deletes its own notes more than 2 months old, and writes counts only to robotStatus/care.
  * It reads nothing else: never the care list, visits, notes, needs, referrals, returns, the team, rounds, counts, reports, People or
  * anyone's messages (the rules refuse each of them; tests/care-reminders.test.js checks it never asks).
@@ -199,7 +201,8 @@ async function deliver(ctx, who) {
     if (!copy) continue;
     if (!copy.email) { c.noWay++; continue; }   // a copy with a mobile number only: no SMS in this build
     let got, hold = false;
-    try { hold = !!ctx.push && await quietNow(ctx); got = await claim(ctx, keys, hold); } catch (e) { stopOn(e, c); break; }
+    if (ctx.push) { try { hold = await quietNow(ctx); } catch (e) { hold = true; } }   // the quiet hours can't be read: the email goes as ever, the notification waits
+    try { got = await claim(ctx, keys, hold); } catch (e) { stopOn(e, c); break; }
     if (got === null) { if (!c.stopped) c.claimRefused++; continue; }
     if (!got.length) { c.claimRefused++; continue; }   // another run claimed them: never twice
     const lines = p.lines.filter(l => got.indexOf(l.key) >= 0), msg = texts(lines, p.week, copy, ctx.church, copy.lang);
@@ -293,7 +296,8 @@ async function main() {
     });
     // Notifications that waited for the end of quiet hours (their emails went at once)
     if (Object.keys(held).length) {
-      try { if (!(await quietNow(ctx))) for (const pid of Object.keys(held)) { if (c.stopped) break; if (await release(ctx, held[pid])) await nudge(ctx, pid); } }
+      let wait = true; try { wait = await quietNow(ctx); } catch (e) { /* the quiet hours can't be read: they wait on, and no email waits for them */ }
+      try { if (!wait) for (const pid of Object.keys(held)) { if (c.stopped) break; if (await release(ctx, held[pid])) await nudge(ctx, pid); } }
       catch (e) { stopOn(e, c); }
     }
     await deliver(ctx, who);

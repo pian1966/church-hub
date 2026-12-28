@@ -624,15 +624,17 @@ async function lastWords(ctx) {
   console.log('With no signal, the last words on My department (Tim, who leads Technical):');
   const TIM = 'tim.jacobs@example.com';
   let seed = church(), sv = next(seed)[2], ym = seed['services/' + sv].date.slice(0, 7), s;
-  seed['rosterConfig/main'] = { draftsOn: true }; seed['rosterPeriods/' + ym] = { state: 'published', teams: {} }; seed['rosterConfig/leaders'] = { by: { tech: 'p14' } };
+  const ahead = (d => { d.setMonth(d.getMonth() + 1, 1); return d.toISOString().slice(0, 7); })(new Date(ym + '-01T12:00:00Z'));   // the month after: a draft, with places to fill
+  seed['services/svAhead'] = { date: ahead + '-15', time: '08:00', slot: '08:00', name: '8am service' };
+  seed['rosterConfig/main'] = { draftsOn: true }; seed['rosterPeriods/' + ym] = { state: 'published', teams: {} }; seed['rosterPeriods/' + ahead] = { state: 'draft', teams: {} }; seed['rosterConfig/leaders'] = { by: { tech: 'p14' } };
   seed['teams/tech'] = Object.assign({}, seed['teams/tech'], { rosteredBy: 'leaders', leaderIds: ['p14'] });
   seed['teamPools/tech'] = { people: [{ id: 'p14', n: 'Tim J.' }, { id: 'p20', n: 'Kavi G.' }], away: [], groups: [], skills: [['p14', 'sound'], ['p20', 'sound'], ['p20', 'proj']].map(x => ({ id: 'k' + x.join(''), personId: x[0], positionId: x[1], frequency: 'weekly', times: [] })) };
   seed['assignments/kLed'] = { serviceId: sv, positionId: 'sound', personId: 'p20', status: 'pending', state: 'published', teamId: 'tech', periodId: ym, source: 'manual' };
   s = await session(TIM, seed); await s.go('rosters/team/tech'); await off(s, true);
   await says(s, TIM, 'a leader adds someone', () => act(s, 'rosters:lpickgo', { id: 'tech', s: sv, p: 'proj', person: 'p20' }));
   await says(s, TIM, 'a leader takes someone off', () => act(s, 'rosters:lremove', { id: 'kLed' }));
-  await act(s, 'rosters:lfill');
-  await says(s, TIM, 'a leader keeps the suggestions', () => act(s, 'rosters:lkeep'));
+  await s.page.waitForSelector('main [data-act="rosters:lfill"]'); await s.page.click('main [data-act="rosters:lfill"]');
+  await says(s, TIM, 'a leader keeps the suggestions', () => s.page.click('main [data-act="rosters:lkeep"]'));
   check(await s.page.evaluate(() => !!Store.get('assignments', 'kLed')), '…and nobody was taken off');
   await off(s, false); await finish(s);
 
@@ -646,6 +648,9 @@ async function lastWords(ctx) {
   await says(s, LI, 'a number typed for a category', async () => { await s.page.fill('.ls-ent', '7'); await s.page.waitForTimeout(1100); });
   await says(s, LI, 'the name of a kind of leave', async () => { await s.page.fill('.ls-tname', 'Changed offline'); await s.page.waitForTimeout(1100); });
   await says(s, LI, 'the school terms', () => act(s, 'leave:saveterms'));
+  await act(s, 'leave:copyterms', { y: seed['leave/config'].terms[0].start.slice(0, 4) }); const copied = await s.page.$$eval('#ls-review .ls-term', l => l.length);
+  await says(s, LI, 'the copied terms', () => s.page.evaluate(() => document.querySelector('#ls-review [data-act="leave:saveterms"]').click()));
+  check(copied > 0 && await s.page.$$eval('#ls-review .ls-term', l => l.length) === copied, '…which stay on the page, to be saved later');
   await says(s, LI, 'a term taken out', () => s.page.evaluate(() => document.querySelector('#ls-terms [data-act="leave:delterm"]').click()));
   await says(s, LI, 'the cover rules', () => act(s, 'leave:saverules'));
   for (const p of ['sunday', 'blank']) await says(s, LI, 'a new cover rule (' + p + ')', () => act(s, 'leave:addrule', { preset: p }));
@@ -815,11 +820,10 @@ async function onlyDecided(ctx) {
   const off = async (s, on) => { if (on) { await s.settle(); await s.page.waitForLoadState('networkidle'); } await s.page.context().setOffline(on); await sees(s.page, o => Store.offline() === o, on); };
   const sent = (s, email) => sees(s.page, k => !localStorage.getItem(k) && !Store.waiting().length, KEY + email);
   const listen = s => s.page.evaluate(() => { window.__told = []; Store.onError(m => window.__told.push(m)); });
-  const told = s => s.page.evaluate(() => { const n = window.__told.filter(m => m === Store.OFFLINE_MSG).length; window.__told = []; return n; });
+  // How often "you're offline" was said since the last look. For one tap that is twice, whatever it tried: at once, and at the very end, over the screen's own words (Store noSignal)
+  const ONCE = 2, told = s => s.page.evaluate(async () => { await new Promise(r => setTimeout(r, 30)); const n = window.__told.filter(m => m === Store.OFFLINE_MSG).length; window.__told = []; return n; });
   // What reached the made-up database since the last look (the audit log and the usage count aside: they are kept and sent later, as before)
   const writes = s => s.page.evaluate(() => { const n = window.__seen || 0, w = window.__fake.writes; window.__seen = w.length; return [].concat(...w.slice(n)).filter(p => !/^(audit|appUse|history)\//.test(p)); });
-  // The pause of 4 seconds between two of the same "you're offline" words is skipped by moving the page's clock on
-  const pause = s => s.page.evaluate(() => { const was = window.__late || 0, now = window.__now = window.__now || Date.now; window.__late = was + 5000; Date.now = () => now.call(Date) + window.__late; });
   const today = new Date().toISOString().slice(0, 10), later = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 
   console.log('Offline, the roster needs a signal (Sipho – Roster coordinator):');
@@ -833,27 +837,26 @@ async function onlyDecided(ctx) {
   await off(s, true); await writes(s);
   const turn = (extra) => Object.assign({ serviceId: sv, positionId: 'door', personId: 'p15', status: 'pending', source: 'manual' }, extra || {});
   await s.page.evaluate(t => { window.__add = Store.put('assignments', t, 'Added to roster'); }, turn());
-  check(await told(s) === 1 && !(await kept(s, SI)).length && await s.page.evaluate(() => !window.__add.id && !Store.list('assignments').some(a => a.personId === 'p15' && a.positionId === 'door' && a.source === 'manual' && !a.createdAt)), 'adding someone to the roster is refused, and says why');
-  await pause(s); await s.page.evaluate(() => Store.remove('assignments', 'kTim', 'Removed from roster'));
-  check(await told(s) === 1 && !(await kept(s, SI)).length && await s.page.evaluate(() => !!Store.get('assignments', 'kTim')), 'taking someone off is refused, and they are still on it');
-  await pause(s); await s.page.evaluate(() => { const a = Store.get('assignments', 'kTim') || {}; a.status = 'accepted'; Store.put('assignments', a, 'Roster status changed'); });   // as the screen does: the copy is changed first
-  check(await told(s) === 1 && !(await kept(s, SI)).length && await s.page.evaluate(() => (Store.get('assignments', 'kTim') || {}).status) === 'pending', 'answering for someone else is refused, and the screen’s copy is put back');
-  await pause(s); await s.page.evaluate(([t, me]) => { Store.put('assignments', Object.assign({}, t, { personId: me })); Store.put('assignments', Object.assign({}, Store.get('assignments', 'kSipho'), { personId: 'p15', status: 'pending' })); Store.remove('assignments', 'kSipho'); }, [turn(), sipho]);
+  check(await told(s) === ONCE && !(await kept(s, SI)).length && await s.page.evaluate(() => !window.__add.id && !Store.list('assignments').some(a => a.personId === 'p15' && a.positionId === 'door' && a.source === 'manual' && !a.createdAt)), 'adding someone to the roster is refused, and says why');
+  await s.page.evaluate(() => Store.remove('assignments', 'kTim', 'Removed from roster'));
+  check(await told(s) === ONCE && !(await kept(s, SI)).length && await s.page.evaluate(() => !!Store.get('assignments', 'kTim')), 'taking someone off is refused, and they are still on it');
+  await s.page.evaluate(() => { const a = Store.get('assignments', 'kTim') || {}; a.status = 'accepted'; Store.put('assignments', a, 'Roster status changed'); });   // as the screen does: the copy is changed first
+  check(await told(s) === ONCE && !(await kept(s, SI)).length && await s.page.evaluate(() => (Store.get('assignments', 'kTim') || {}).status) === 'pending', 'answering for someone else is refused, and the screen’s copy is put back');
+  await s.page.evaluate(([t, me]) => { Store.put('assignments', Object.assign({}, t, { personId: me })); Store.put('assignments', Object.assign({}, Store.get('assignments', 'kSipho'), { personId: 'p15', status: 'pending' })); Store.remove('assignments', 'kSipho'); }, [turn(), sipho]);
   check(!(await kept(s, SI)).length && await s.page.evaluate(me => (Store.get('assignments', 'kSipho') || {}).personId === me, sipho), 'nor may he put himself on, give his own place to someone, or take himself off: that is the roster too');
   // Suggest keeps a whole month: not even the coordinator's own places of it
-  await pause(s); await told(s);
+  await told(s);
   await s.page.evaluate(([t, me]) => { ['p15', me, 'p16'].forEach(p => Store.put('assignments', Object.assign({}, t, { personId: p, source: 'auto' }))); }, [turn(), sipho]);
-  check(await told(s) === 1 && !(await kept(s, SI)).length, 'a month of suggestions is refused, and said once');
+  check(await told(s) === ONCE && !(await kept(s, SI)).length, 'a month of suggestions is refused, and said once');
   // The messages that go with a change of the roster: no "you're no longer needed" for a place that is still theirs
   r = await s.page.evaluate(([v, me]) => ['ask', 'off', 'cancelled', 'back', 'offer', 'awayask'].map(k => { const m = Msg.rosterNote(k, ['p14'], ['kTim'], { id: me, firstName: 'Sipho', lastName: 'Dlamini' }, 'x', 'x'); return k + ':' + (Store.put('messages', m).id || ''); }).join(' '), [sv, sipho]);
   check(!(await kept(s, SI)).length, 'nor does a message about it wait (' + r.replace(/:/g, '') + ')');
   // A whole team, on or off a service
-  await pause(s); await told(s);
+  await told(s);
   r = await s.page.evaluate(v => Promise.race([Store.putLineupOn('gbanda', v).then(() => 'saved', e => e.message), new Promise(x => setTimeout(() => x('no answer'), 1500))]), sv);
-  check(r === 'view only' && await told(s) === 1, 'a team on a service: refused at once (' + r + ')');
-  await pause(s);
+  check(r === 'view only' && await told(s) === ONCE, 'a team on a service: refused at once (' + r + ')');
   r = await s.page.evaluate(v => Promise.race([Store.takeLineupOff('gbanda', v).then(() => 'saved', e => e.message), new Promise(x => setTimeout(() => x('no answer'), 1500))]), sv);
-  check(r === 'view only' && await told(s) === 1, '…and off one');
+  check(r === 'view only' && await told(s) === ONCE, '…and off one');
   l = await writes(s); check(!l.length, 'nothing was handed to the database, to go later by itself' + (l.length ? ': ' + l.slice(0, 4).join(' ') : ''));
   // His own answer is his own
   await s.page.evaluate(() => Store.put('assignments', Object.assign({}, Store.get('assignments', 'kSipho'), { status: 'accepted' }), 'Accepted a serving turn'));
@@ -868,8 +871,10 @@ async function onlyDecided(ctx) {
   seed['assignments/kNo'] = { serviceId: sv, positionId: 'sound', teamId: 'tech', personId: 'p14', status: 'pending', source: 'manual', state: 'published' };
   seed['assignments/kSwap'] = { serviceId: sv, positionId: 'proj', teamId: 'tech', personId: 'p15', status: 'declined', source: 'manual', state: 'published', cover: ['p14'], coverNames: ['Tim Jacobs'] };
   seed['serveSwaps/kSwap'] = { fromId: 'p15', fromName: 'Clare Jacobs', toId: 'p14', toName: 'Tim Jacobs', serviceId: sv, positionId: 'proj', status: 'asked', turn: Object.assign({}, seed['assignments/kSwap']) };
+  seed['assignments/kTeam'] = Object.assign({}, seed['assignments/kSwap'], { positionId: 'sound', cover: ['p14', 'p20'], coverNames: ['Tim Jacobs', 'Kavi Govender'] });
+  seed['serveSwaps/kTeam'] = Object.assign({}, seed['serveSwaps/kSwap'], { toId: '', toName: '', toIds: ['p14', 'p20'], nos: [], positionId: 'sound', turn: Object.assign({}, seed['assignments/kTeam']) });
   s = await session(TIM, seed); await listen(s); await s.go('rosters/mine');
-  await sees(s.page, () => !!Store.get('assignments', 'kNo') && !!Store.get('serveSwaps', 'kSwap'));
+  await sees(s.page, () => !!Store.get('assignments', 'kNo') && !!Store.get('serveSwaps', 'kSwap') && !!Store.get('serveSwaps', 'kTeam'));
   await off(s, true);
   const act = (name, data) => s.page.evaluate(([n, x]) => { const b = document.createElement('button'); b.dataset.act = 'rosters:' + n; Object.assign(b.dataset, x); document.getElementById('main').appendChild(b); b.click(); }, [name, data]);
   await act('reply', { id: 'kTim', s: 'accepted' });
@@ -880,9 +885,14 @@ async function onlyDecided(ctx) {
   check(l.includes('assignments/kNo') && l.filter(p => /^messages\//.test(p)).length === 1 && l.filter(p => /^declineNotes\//.test(p)).length === 1, '“I can’t make it” waits, with the message to the leader and the reason');
   await s.page.evaluate(() => Store.put('assignments', Object.assign({}, Store.get('assignments', 'kTim'), { practised: '2030-01-01 ~p14' }), 'Practised a reading'));
   check(await s.page.evaluate(k => JSON.parse(localStorage.getItem(k)).find(x => x.path === 'assignments/kTim').mine.practised, KEY + TIM) === '2030-01-01 ~p14', '“I’ve practised it” waits');
+  await s.page.evaluate(() => { Store.put('people', Object.assign({}, Store.get('people', 'p14'), { mobile: '083 000 0014', preferredName: 'Timmy' })); Store.put('blockouts', { personId: 'p14', from: '2031-06-01', to: '2031-06-02', note: '' }); });
+  check(await told(s) === 0, 'for none of it, nor for his own details and a day away, is he told that it needs a signal');
   await act('takeyes', { id: 'kSwap' });
   check((await kept(s, TIM)).includes('assignments/kSwap'), 'yes to taking someone’s place waits');
+  check(await s.page.textContent('#toast') === 'Thank you!', '…and the last words he sees are the thanks, though the request beside it (serveSwaps) is not kept');
   check(await s.page.evaluate(() => { const a = Store.get('assignments', 'kSwap'); return a.personId === 'p14' && a.status === 'accepted'; }), '…and shows at once');
+  await act('takeno', { id: 'kTeam' }); await s.page.waitForTimeout(100);
+  check(/only be changed once you’re back online/.test(await s.page.textContent('#toast')), 'a no to a request the whole team got is kept nowhere, and that is what he is told');
   await off(s, false); await sent(s, TIM); d = await s.docsNow();
   check(d['assignments/kTim'].status === 'accepted' && d['assignments/kTim'].practised === '2030-01-01 ~p14' && d['assignments/kNo'].status === 'declined' && d['assignments/kSwap'].personId === 'p14' && d['assignments/kSwap'].status === 'accepted', 'back online: all four reached the database');
   const why = Object.keys(d).filter(k => /^declineNotes\//.test(k) && d[k].text === 'Made-up reason');
@@ -898,21 +908,22 @@ async function onlyDecided(ctx) {
   const conf = JSON.stringify((await s.docsNow())['leave/config']);
   await off(s, true); await writes(s);
   for (const [x, words] of [['Approved', 'Approve'], ['Declined', 'Decline']]) {
-    await pause(s); await s.page.click('[data-act="leave:decide"][data-id="ASK1"][data-d="' + x + '"]');
-    check(await told(s) === 1 && !(await kept(s, TH)).length && await s.page.evaluate(() => Store.leave().requests.find(q => q.id === 'ASK1').status) === 'Pending', words + ': refused, and the request is still waiting on her screen');
+    await s.page.click('[data-act="leave:decide"][data-id="ASK1"][data-d="' + x + '"]');
+    check(await told(s) === ONCE && !(await kept(s, TH)).length && await s.page.evaluate(() => Store.leave().requests.find(q => q.id === 'ASK1').status) === 'Pending', words + ': refused, and the request is still waiting on her screen');
     check(/only be changed once you’re back online/.test(await s.page.textContent('#toast')) && !(await s.page.$('#le-to')), '…the last words she sees say so, and no email saying it was ' + x.toLowerCase() + ' is offered');
   }
-  await pause(s); await s.page.evaluate(() => { const lv = Store.leave(); lv.settings.StandInID = 'p05'; lv.types[0].name = 'Changed offline'; Store.saveLeave('Changed kinds of leave'); });
-  check(await told(s) === 1 && !(await kept(s, TH)).length && await s.page.evaluate(() => Store.leave().settings.StandInID !== 'p05' && Store.leave().types[0].name !== 'Changed offline'), 'leave settings: refused, and put back');
-  await pause(s); await s.page.evaluate(() => { const lv = Store.leave(); lv.adjustments = (lv.adjustments || []).concat([{ id: 'ADJ-x', staffId: 'p06', year: 2030, type: 'PSL', days: 2, note: '' }]); Store.saveLeave('Adjustment'); });
-  check(await told(s) === 1 && !(await kept(s, TH)).length && await s.page.evaluate(() => !(Store.leave().adjustments || []).some(a => a.id === 'ADJ-x')), 'an adjustment: refused, and put back');
+  await s.page.evaluate(() => { const lv = Store.leave(); lv.settings.StandInID = 'p05'; lv.types[0].name = 'Changed offline'; Store.saveLeave('Changed kinds of leave'); });
+  check(await told(s) === ONCE && !(await kept(s, TH)).length && await s.page.evaluate(() => Store.leave().settings.StandInID !== 'p05' && Store.leave().types[0].name !== 'Changed offline'), 'leave settings: refused, and put back');
+  await s.page.evaluate(() => { const lv = Store.leave(); lv.adjustments = (lv.adjustments || []).concat([{ id: 'ADJ-x', staffId: 'p06', year: 2030, type: 'PSL', days: 2, note: '' }]); Store.saveLeave('Adjustment'); });
+  check(await told(s) === ONCE && !(await kept(s, TH)).length && await s.page.evaluate(() => !(Store.leave().adjustments || []).some(a => a.id === 'ADJ-x')), 'an adjustment: refused, and put back');
   // Her own: asking, changing, cancelling
   await s.page.evaluate(([a, b]) => { Store.leave().requests.push({ id: 'OWN3', staffId: 'p02', type: 'PSL', status: 'Pending', start: a, end: b, half: 'None', reason: 'Asked offline', submitted: a }); Store.saveLeave('Requested leave'); }, [later(420), later(421)]);
   await s.page.evaluate(() => { const q = Store.leave().requests.find(x => x.id === 'OWN3'); q.reason = 'Changed offline'; Store.saveLeave('Changed leave'); });
   await s.page.evaluate(() => { const q = Store.leave().requests.find(x => x.id === 'OWN2'); q.status = 'Cancelled'; q.cancelledBy = 'Thandi Mokoena'; Store.saveLeave('Cancelled leave'); });
   check((await kept(s, TH)).join() === 'leaveRequests/OWN2,leaveRequests/OWN3', 'her own leave: asking, changing and cancelling wait');
+  check(await told(s) === 0, '…and nothing says that they need a signal');
   // …but not approving it herself, nor somebody else's change beside hers
-  await pause(s); await told(s);
+  await told(s);
   r = await s.page.evaluate(() => { const rq = Store.leave().requests, q = rq.find(x => x.id === 'OWN3'); q.status = 'Approved'; q.decidedBy = 'Thandi Mokoena'; try { Store.saveLeave('Approved leave'); return 'went on'; } catch (e) { return e.message; } });
   check(r !== 'went on' && await s.page.evaluate(() => Store.leave().requests.find(x => x.id === 'OWN3').status) === 'Pending', 'approving her own needs a signal too (' + r + ')');
   l = await writes(s); check(!l.length, 'nothing was handed to the database, to go later by itself' + (l.length ? ': ' + l.slice(0, 4).join(' ') : ''));
@@ -936,8 +947,9 @@ async function onlyDecided(ctx) {
   await off(s, true); await writes(s);
   const me = x => s.page.evaluate(b => { Store.put('people', Object.assign({}, Store.get('people', 'p01'), b)); }, x);
   await me({ email: 'linda.new@example.com' });
-  check(await told(s) === 1 && !(await kept(s, LI)).length && await s.page.evaluate(() => Store.get('people', 'p01').email) === LI, 'the email address she signs in with needs a signal');
+  check(await told(s) === ONCE && !(await kept(s, LI)).length && await s.page.evaluate(() => Store.get('people', 'p01').email) === LI, 'the email address she signs in with needs a signal');
   await me({ mobile: '083 000 0003', preferredName: 'Lin' });
+  check(await told(s) === 0, 'for her cellphone number and preferred name nothing says that a signal is needed');
   l = await kept(s, LI);
   check(l.includes('people/p01') && l.every(p => /^(people|details|directory|names|pickNames|contacts)\/p01$/.test(p)), 'her cellphone number and preferred name wait, with her own directory entries only (' + l.join(' ') + ')');
   l = await writes(s); check(!l.length, 'neither the access list nor Settings is handed to the database' + (l.length ? ': ' + l.join(' ') : ''));

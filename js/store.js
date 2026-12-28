@@ -37,16 +37,28 @@ var Store = (function () {
    *  own time (Store.quotaReset()). The screens show it in the person's language (js/app.js). Wording to be confirmed by the owner. */
   var QUOTA_MSG = 'Church & Trellis has used today’s free data allowance. It starts again at about {time}. Nothing is lost.';
   function offline() { return LIVE && typeof navigator !== 'undefined' && navigator.onLine === false; }
-  /** Saving isn't possible now (viewing as another role, or offline): says why, at most every few seconds for offline. */
+  /** Saving isn't possible now (viewing as another role, or offline): says why (offline: noSignal). */
   function blocked(c, obj, gone) {   // c, obj: the record as it is being saved; gone: it is being deleted
     if (previewing()) return true;
     if (LIVE && Live.quotaView()) { tell(QUOTA_MSG.replace('{time}', Live.quotaReset())); return true; }   // opened from this device's copy: the day's allowance is used up
     if (!offline()) return false;
     if (c && LIVE && Live.waits(c, obj, gone)) return false;   // offline, but this change may wait (js/offline.js; docs/OFFLINE-SAVING-PLAN.md)
-    noSignal();
+    noSignal(c === 'serveSwaps');
     return true;
   }
-  function noSignal() { if (Date.now() - toldOffline > 4000) { toldOffline = Date.now(); tell(OFFLINE_MSG); } }
+  /** No signal, and this needs one. Said at once (a window that saves as you go then stays open) and, once for each tap, again at its very end: a screen's
+   *  own "Added" or "Saved", said in the same tap, must not be the last word about something that was not saved.
+   *  beside: only the request that goes with a person's own answer about a place (serveSwaps). The answer itself waits and will be sent, so then the
+   *  screen's own words stand. */
+  function noSignal(beside) {
+    if (!beside) offlineSure = true;
+    if (toldOffline) return;
+    var had = keptNow;
+    toldOffline = setTimeout(function () { var say = offlineSure || !(had || keptNow); toldOffline = 0; offlineSure = false; if (say) tell(OFFLINE_MSG); }, 0);
+    tell(OFFLINE_MSG);
+  }
+  var offlineSure = false, keptNow = false;   // keptNow: something the person did in this same tap is on the waiting list
+  function keptOne() { keptNow = true; setTimeout(function () { keptNow = false; }, 0); }
 
   var cfg = (typeof window !== 'undefined' && window.CHURCH_HUB_FIREBASE) || {};
   var LIVE = !!(cfg.apiKey && cfg.projectId) && !/[?&]demo(=|&|$)/.test(location.search);
@@ -3956,6 +3968,7 @@ var Store = (function () {
       var heard = outHear(list), r = op ? op(list) : list, next = Array.isArray(r) ? r : r.list;
       var kept = next === there || outWrite(next);
       outKeep(next);
+      if (own) keptOne();
       if (!kept && own) err({}, 'keep this change on the device (it is full)');
       if (heard && ready) rebuildSoon(true);
       return r;

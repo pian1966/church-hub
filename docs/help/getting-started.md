@@ -131,10 +131,11 @@ For: Everyone
 Also asked: It says I'm offline. Can I still make changes? What does "changes waiting to send" mean? What is a shared or public computer?
 
 Yes. Church & Trellis keeps a copy on your device, so you can open it and read your rosters, details and so on without a signal.
-You can also carry on with everyday things: **away dates**, saying yes or no to a **roster** request, **messages**, **leave requests**,
+You can also carry on with everyday things: **away dates**, saying yes or no to a **roster** request, **messages**, asking for your own **leave** (or changing or cancelling it),
 **event sign-ups**, **your own details** and your own **petty cash spends** (with the slip photo). They are kept on your device and sent when you're back online; the bar at the top says
 how many **changes are waiting to send**, and **All your changes have been sent.** once they have. Other changes still need a
-connection: Church & Trellis says so if you try.
+connection: Church & Trellis says so if you try. That includes changing who is on the roster (also a whole team), approving or declining
+someone's leave, and the leave settings: two people could otherwise change the same thing without knowing.
 
 If someone else changed the same thing while you were offline (say, your cellphone number), you'll see **Someone else changed this
 too** with both versions, and choose which to keep. Anything else either of you changed is kept. If a change can't be sent (for

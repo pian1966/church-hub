@@ -13,19 +13,30 @@ var Offline = (function () {
   'use strict';
   var TX = function (s) { return s; };   // a text kept in a list, translated where it is shown (the language test checks it)
 
-  /** Stage 1 (decided 1 Dec 2026): the everyday things that may be changed offline. 'own': only the person's own record. */
+  /** The everyday things that may be changed offline (stage 1, decided 1 Dec 2026; made tighter 25 Dec 2026, step O2). 'own': only the person's own record. */
   var WAIT = {
-    assignments: 'any',    // saying yes or no to a roster turn
+    assignments: 'answer', // a person's own answer to a schedule, taking someone's place, "I've practised it" – never a change of the roster (myAnswer)
     blockouts: 'any',      // away dates
-    messages: 'any',       // writing and replying
+    messages: 'message',   // writing and replying – but not the church office's note about a change that itself needs a signal (WITH_CHANGE)
     declineNotes: 'any',   // why they can't make a turn (goes with the message)
-    leaveRequests: 'any', away: 'any',   // asking for leave (and the away dates of leave approved at once)
+    leaveRequests: 'request', // a person's own leave: asking, changing, cancelling – never approving or declining (myLeave)
     eventSignups: 'any',   // signing up for an event
     people: 'own', details: 'own', directory: 'own', contacts: 'own',   // Me: a person's own details (and what follows from them)
     pettyEntries: 'spend', // a petty cash spend of one's own: filling it in, cash taken, sending it with its slip (it waits as a whole)
     pushTo: 'own',         // phone notifications: a person's own devices and switches (the change itself waits, not the record; Store pushChange)
     visits: 'any'          // recording a pastoral visit (it waits whole, with its note; Store.visitSave)
   };
+  /** Records that aren't saved by themselves but follow from one that waits: the names from a person's own details, and the away dates of leave
+   *  approved at once. Every other record needs a signal: rides() is asked for each write made offline (js/store.js write, del, patch). */
+  var RIDES = { names: 'own', pickNames: 'own', away: 'any' };
+  /** What must never wait on a device (docs/OFFLINE-SAVING-PLAN.md "What never waits"): what two people decide, what is counted, who may see
+   *  what, and what must not sit on a phone. Only here to be tested: none of these may be put in WAIT or RIDES (tests/offline.test.js). */
+  var NEVER = ['songs', 'services', 'rosterPeriods', 'rosterConfig', 'teams', 'positions', 'skills', 'groups', 'apart', 'crews', 'teamPools', 'serveOffers',
+    'pettyTins', 'pettyMonths', 'consents', 'dsr', 'detailChanges', 'families', 'guardians', 'noCollect', 'mailOut', 'mailRoll',
+    'roles', 'invites', 'settings', 'leave', 'leaveAdjustments', 'books', 'loans', 'archive', 'partnerApps', 'notes', 'officeNotes', 'medical', 'idNumbers'];
+  /** Messages the app writes for the church office beside a change of the roster, a service, an offer to serve or an ask for days away. The change
+   *  is refused with no signal, so they are too: nobody is told "you're no longer needed" for a place that is still theirs. */
+  var WITH_CHANGE = ['ask', 'off', 'cancelled', 'back', 'offer', 'awayask'];
   /** The petty cash statuses a spender may leave a spend in while offline (approving, paying back and voiding need a connection). */
   var PETTY_OWN = ['draft', 'cash-out', 'waiting', 'sent-back'];
   /** What a waiting change is about, for the person to read (translated where shown). */
@@ -34,13 +45,41 @@ var Offline = (function () {
   /** Boxes never shown or compared (worked out again on each phone, or only bookkeeping). */
   var SKIP = ['updatedAt', 'createdAt', 'inDirectory', 'nameOnly', 'deliveredBy', 'readBy'];
 
-  /** May this change wait while offline? c: the collection, obj: the record, me: the person's id (and others on their sign-in). */
-  function mayWait(c, obj, me) {
-    var how = WAIT[c]; if (!how) return false;
+  /**
+   * May this change wait while offline? c: the collection, obj: the record as it is being saved (gone: true – it is being deleted), me: the
+   * person's id (and others on their sign-in), before: the record as last seen from the database (null: new, or not known here).
+   */
+  function mayWait(c, obj, me, before, gone) {
+    var how = WAIT[c]; if (!how || !Object.prototype.hasOwnProperty.call(WAIT, c)) return false;
+    var ids = [].concat(me || []).filter(Boolean), mine = function (id) { return !!id && ids.indexOf(id) >= 0; };
     if (how === 'any') return true;
-    if (how === 'spend') return !!obj && obj.type === 'spend' && PETTY_OWN.indexOf(obj.status) >= 0 && [].concat(me || []).indexOf(obj.by) >= 0;
-    var ids = [].concat(me || []).filter(Boolean), id = obj && (c === 'people' || c === 'details' || c === 'directory' || c === 'contacts' || c === 'pushTo') ? obj.id : obj && obj.personId;
-    return !!id && ids.indexOf(id) >= 0;
+    if (how === 'message') return !obj || WITH_CHANGE.indexOf(obj.roster) < 0;
+    if (how === 'spend') return !!obj && obj.type === 'spend' && PETTY_OWN.indexOf(obj.status) >= 0 && mine(obj.by);
+    if (how === 'answer') return !!obj && !gone && myAnswer(obj, before, mine);
+    if (how === 'request') return !!obj && !gone && myLeave(obj, before, mine);
+    return mine(obj && (BY_ID[c] ? obj.id : obj.personId));
+  }
+  var BY_ID = { people: 1, details: 1, directory: 1, contacts: 1, names: 1, pickNames: 1, pushTo: 1 };   // records named after the person they are about
+  /** A person's own answer: the place is theirs, or (saying yes to an ask) becomes theirs, accepted; it is still the same place at the same service. */
+  function myAnswer(obj, before, mine) {
+    if (!mine(obj.personId)) return false;
+    if (before && (before.serviceId !== obj.serviceId || before.positionId !== obj.positionId)) return false;
+    return !!before && mine(before.personId) || obj.status === 'accepted';
+  }
+  /** A person's own leave, and nobody has just decided it (leave of a kind that needs no approval is approved as it is asked for). */
+  function myLeave(obj, before, mine) {
+    if (!mine(obj.staffId) || (before && !mine(before.staffId))) return false;
+    return !before || !obj.decidedBy || obj.decidedBy === before.decidedBy;
+  }
+  /** Does saving someone's card also change who may sign in, and as whom (roles/{email})? For whoever keeps the access list (Store waits). */
+  function signInMoves(before, obj) {
+    return ['email', 'appRole', 'active', 'reviewLangs', 'firstName', 'lastName'].some(function (k) { return !same((before || {})[k], (obj || {})[k]); });
+  }
+  /** May this record go on the waiting list at all: a kind that waits, or one that follows from it? id, me: of the kinds that are only ever a person's
+   *  own, only their own. */
+  function rides(c, id, me) {
+    var has = function (o) { return Object.prototype.hasOwnProperty.call(o, c); }, how = has(WAIT) ? WAIT[c] : has(RIDES) ? RIDES[c] : '';
+    return !!how && (how !== 'own' || id === undefined || [].concat(me || []).indexOf(id) >= 0);
   }
   /** The collection of a database path ('people/p14' → 'people'). */
   function collectionOf(path) { return String(path || '').split('/')[0]; }
@@ -208,7 +247,7 @@ var Offline = (function () {
     return n;
   }
 
-  return { WAIT: WAIT, WHAT: WHAT, SKIP: SKIP, mayWait: mayWait, collectionOf: collectionOf, what: what,
+  return { WAIT: WAIT, RIDES: RIDES, NEVER: NEVER, WHAT: WHAT, SKIP: SKIP, mayWait: mayWait, rides: rides, signInMoves: signInMoves, collectionOf: collectionOf, what: what,
     same: same, changes: changes, merge: merge, resolve: resolve, add: add, replace: replace, takeOut: takeOut, mark: mark, claim: claim, release: release,
     find: find, sameWait: sameWait, holds: holds, taken: taken, CLAIM_MS: CLAIM_MS, oldestDays: oldestDays, cost: cost };
 })();

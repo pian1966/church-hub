@@ -58,6 +58,7 @@ Also asked: Leave requests waiting. Approve a leave request.
 
 Open **Leave → Approvals** (requests also show on your Home **To do** list). Tap **Approve** or **Decline**. If a
 request is more than the person's allowance, Church & Trellis warns you; you can still **Approve anyway**.
+You need a signal to approve or decline: without one Church & Trellis says so, and the request stays waiting.
 
 ## I'm going away. Who approves leave while I'm gone?
 For: Administrators

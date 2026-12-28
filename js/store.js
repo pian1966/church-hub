@@ -32,19 +32,21 @@ var Store = (function () {
   /** No internet (live mode): Church & Trellis shows the copy kept on this device and is view-only – nothing can be changed,
    *  so nobody's change waits on a phone and later overwrites someone else's. The demo keeps working as normal. */
   var OFFLINE_MSG = 'You’re offline – Church & Trellis is view-only until you’re back online.', toldOffline = 0;
+  var OFFLINE_ONE = 'You’re offline – this can only be changed once you’re back online.';   // what js/app.js says for OFFLINE_MSG where changes may wait
   /** The church's free daily allowance of the database is used up (roadmap 031). {time}: when it starts again, in this device's
    *  own time (Store.quotaReset()). The screens show it in the person's language (js/app.js). Wording to be confirmed by the owner. */
   var QUOTA_MSG = 'Church & Trellis has used today’s free data allowance. It starts again at about {time}. Nothing is lost.';
   function offline() { return LIVE && typeof navigator !== 'undefined' && navigator.onLine === false; }
   /** Saving isn't possible now (viewing as another role, or offline): says why, at most every few seconds for offline. */
-  function blocked(c, obj) {
+  function blocked(c, obj, gone) {   // c, obj: the record as it is being saved; gone: it is being deleted
     if (previewing()) return true;
     if (LIVE && Live.quotaView()) { tell(QUOTA_MSG.replace('{time}', Live.quotaReset())); return true; }   // opened from this device's copy: the day's allowance is used up
     if (!offline()) return false;
-    if (c && LIVE && Live.waits(c, obj)) return false;   // offline, but this change may wait (js/offline.js; docs/OFFLINE-SAVING-PLAN.md)
-    if (Date.now() - toldOffline > 4000) { toldOffline = Date.now(); tell(OFFLINE_MSG); }
+    if (c && LIVE && Live.waits(c, obj, gone)) return false;   // offline, but this change may wait (js/offline.js; docs/OFFLINE-SAVING-PLAN.md)
+    noSignal();
     return true;
   }
+  function noSignal() { if (Date.now() - toldOffline > 4000) { toldOffline = Date.now(); tell(OFFLINE_MSG); } }
 
   var cfg = (typeof window !== 'undefined' && window.CHURCH_HUB_FIREBASE) || {};
   var LIVE = !!(cfg.apiKey && cfg.projectId) && !/[?&]demo(=|&|$)/.test(location.search);
@@ -176,7 +178,7 @@ var Store = (function () {
   /** Nothing to write now, and nothing to tell anyone either (a view-only preview, offline, or the day's allowance used up). */
   function quietNo() { return previewing() || offline() || (LIVE && Live.quotaView()); }
   function put(c, obj, auditText) {
-    if (blocked(real(c), obj)) return obj;
+    if (blocked(real(c), obj)) { if (c === 'assignments' && LIVE && offline()) Live.putBack(c, obj); return obj; }
     if (/^(mail(Out|To|Roll)|songs)$/.test(c)) { tell('That didn’t work – please try again'); return obj; }   // an email to a group is saved with mailQueue or mailOwn, a song with songSave
     if (c === 'apart') { tell('That didn’t work – please try again'); return obj; }   // a Keep apart group is saved as groups, a request with askApart
     if (c === 'groups' && obj && obj.kind !== 'lineup') { if (obj.kind === 'apart' || (obj.id && held('apart', obj.id))) return putApart(obj); togetherReady(obj); }
@@ -207,7 +209,7 @@ var Store = (function () {
   }
   function remove(c, id, auditText, off) {   // off: only from takeOff
     if (c === 'messages' && workedGet(id)) { if (!blocked()) noteHide(id); return; }   // a worked-out note isn't stored: hidden on this device
-    if (blocked(real(c), get(c, id))) return;
+    if (blocked(real(c), get(c, id), true)) return;
     if (c === 'apart' || /^(mail(Out|To|Roll)|songs)$/.test(c)) { tell('That didn’t work – please try again'); return; }
     if (c === 'groups') { var gr = held('groups', id); if (held('apart', id) || (gr && gr.kind === 'apart')) return removeApart(id); if (gr && gr.kind !== 'lineup' && !groupMay(id).remove) return groupNo(groupMay(id).why); }
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return; }
@@ -2678,17 +2680,24 @@ var Store = (function () {
     return fix;
   }
   function leave() { return db.leave; }
-  /** Save leave. Tells onLeaveChange listeners which requests changed (e.g. to update Elvanto), unless opts.quiet (imports). */
+  /** Save leave. Tells onLeaveChange listeners which requests changed (e.g. to update Elvanto), unless opts.quiet (imports).
+   *  With no signal only a person's own request goes on, and waits (Offline.mayWait). Anything else that changed – an approval, someone else's
+   *  request, an adjustment, the settings – refuses the whole save, and the screens' copy is put back as it was. A refused request is thrown as
+   *  an error in the usual words: Leave's buttons show it, instead of saying "Approved" and offering an email about it. */
   function saveLeave(auditText, opts) {
-    if (blocked('leaveRequests')) return;
-    var changes = [];
+    var changes = [], off = LIVE && offline();
     ((db.leave && db.leave.requests) || []).forEach(function (r) {
       if (r.synthetic) return;
       var j = JSON.stringify(r), before = leaveSnap[r.id];
-      if (j === before) return;
-      changes.push({ prev: before ? JSON.parse(before) : null, now: copy(r) });
-      leaveSnap[r.id] = j;
+      if (j !== before) changes.push({ prev: before ? JSON.parse(before) : null, now: copy(r), j: j });
     });
+    if (previewRole || !off || Live.quotaView()) { if (blocked()) return; }
+    else if (!changes.length || Live.leaveSetMoved() || changes.some(function (x) { return !Live.waits('leaveRequests', x.now, false, x.prev); })) {
+      noSignal(); Live.leaveBack();
+      if (!changes.length) return;
+      var say = Live.sharedComputer() ? OFFLINE_MSG : OFFLINE_ONE; throw new Error(typeof I18n !== 'undefined' ? I18n.t(say) : say);
+    }
+    changes.forEach(function (x) { leaveSnap[x.now.id] = x.j; delete x.j; });
     if (LIVE) Live.saveLeave();
     if (auditText) audit(auditText, 'leave');
     if (changes.length && !(opts && opts.quiet)) leaveHooks.forEach(function (fn) { try { fn(changes); } catch (e) { console.error(e); } });
@@ -3238,7 +3247,7 @@ var Store = (function () {
     function clean(o) { var c = copy(o); if (c) delete c.id; return c; }
     function doc(path) { return fs.doc(path); }
     /** answer: true – the promise is refused too when the database refuses (Store.setSettings); otherwise the person is told and it is kept. */
-    function write(path, data, answer) { if (offlineNow() && outboxOn()) return queue(path, data); lastWrite = Date.now(); local[path] = clean(data); return setDoc(path, clean(data)).catch(function (e) { delete local[path]; err(e, 'save this'); if (answer === true) throw e; }); }
+    function write(path, data, answer) { if (offlineNow()) return outRides(path) ? queue(path, data) : outNo(answer); lastWrite = Date.now(); local[path] = clean(data); return setDoc(path, clean(data)).catch(function (e) { delete local[path]; err(e, 'save this'); if (answer === true) throw e; }); }
     /** Save one record. A message for other people takes its queue note with it (pushQueue/{its id}: who it went to, no words; js/push.js queueNote), in the same
      *  write, while the church has notifications on – so the robot hears of a message exactly when it is in the database, also one that waited
      *  offline. A note the database refuses (older rules) never holds the message up: then the message goes alone. */
@@ -3258,7 +3267,7 @@ var Store = (function () {
     }
     /** Change only some fields of a document (for someone allowed to change only those, e.g. the Senior Pastor choosing librarians). */
 
-    function patch(path, data) { lastWrite = Date.now(); return doc(path).update(clean(data)).catch(function (e) { err(e, 'save this'); }); }
+    function patch(path, data) { if (offlineNow()) return outNo(); lastWrite = Date.now(); return doc(path).update(clean(data)).catch(function (e) { err(e, 'save this'); }); }
     /** A service's plan only (Store.planSave): refused, the promise says so and the page tells the person. */
     function planSave(id, boxes) {
       var path = 'services/' + id, set = {}; lastWrite = Date.now(); stats.writes++;
@@ -3266,7 +3275,7 @@ var Store = (function () {
       return doc(path).update(stamped(path, set)).then(function () { delete local[path]; }, function (e) { if (overQuota(e)) quotaTell(); throw e; });
     }
     function syncCouncilPreviewMembers(ids) {
-      if (!session || previewRole || !is('admin', 'pastor')) return Promise.resolve();
+      if (!session || previewRole || offlineNow() || !is('admin', 'pastor')) return Promise.resolve();
       var councilIds = {};
       (db.leaderBodies || []).forEach(function (b) {
         if (/council/i.test(b.name || '')) (b.memberIds || []).forEach(function (pid) { councilIds[pid] = councilIds[pid] || b.id; });
@@ -3729,7 +3738,7 @@ var Store = (function () {
       lastWrite = Date.now(); stats.writes++; var had = known(path) !== null; local[path] = null; local[at] = clean(o);
       return delDoc(path, had, undefined, function (w) { w.set(doc(at), clean(o)); }).catch(function (e) { delete local[path]; delete local[at]; err(e, 'delete this'); });
     }
-    function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); var was = known(path), had = was !== null; local[path] = null; return delDoc(path, had, was).catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
+    function del(path) { if (offlineNow()) return outRides(path) ? queue(path, null) : outNo(); lastWrite = Date.now(); var was = known(path), had = was !== null; local[path] = null; return delDoc(path, had, was).catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
     /** What the database holds for one document, as far as we know (our own unconfirmed writes count). */
     function known(path) {
       if (path in local) return local[path];
@@ -3872,7 +3881,24 @@ var Store = (function () {
     function sharedComputer() { try { return localStorage.getItem(SHARED_KEY) === '1'; } catch (x) { return false; } }
     function outboxOn() { return !!session && !previewRole && !sharedComputer() && typeof Offline !== 'undefined'; }
     function myIds() { return session ? [session.personId].concat(session.household.map(function (h) { return h.personId; })) : []; }
-    function waits(c, obj) { return outboxOn() && Offline.mayWait(c, obj, myIds()); }
+    /** May this save wait on the device (Offline.mayWait)? before: left out, what the database held as far as this device knows. */
+    function waits(c, obj, gone, before) {
+      if (!outboxOn()) return false;
+      if (before === undefined) before = obj && obj.id ? knownAny(c + '/' + obj.id) : null;
+      // Whoever keeps the access list writes it with the card (syncRole), and that never waits: so neither does a change that would move it
+      if (c === 'people' && (is('admin') || may('access')) && Offline.signInMoves(before, obj)) return false;
+      return Offline.mayWait(c, obj, myIds(), before, gone);
+    }
+    /** The safety net under every write made offline: only the kinds that wait, and what follows from them, go on the waiting list … */
+    function outRides(path) { var b = path.split('/'); return b.length === 2 && outboxOn() && Offline.rides(b[0], b[1], myIds()); }
+    /** … and anything else is refused, and said once: it is never handed to Firestore, whose own queue would send it hours later over whatever is
+     *  there by then. (The audit log, "read" marks and version history don't come this way; they only ever add.) */
+    function outNo(answer) { noSignal(); return answer === true ? Promise.reject(new Error('offline')) : Promise.resolve(false); }
+    /** A save was refused, and the screen had changed its copy first (as screens do): the copy is as the database has it again. */
+    function putBack(c, obj) {
+      var was = obj && obj.id && held(c, obj.id) === obj ? knownAny(c + '/' + obj.id) : null; if (!was) return;
+      Object.keys(obj).forEach(function (k) { if (k !== 'id') delete obj[k]; }); Object.assign(obj, copy(was));
+    }
     function outKey() { return OUT_KEY + session.email; }
     /** The list as the device holds it at this moment (with what it had no room for). */
     function outNow() {
@@ -6031,6 +6057,7 @@ var Store = (function () {
       if (!same(a.det, was.det) && is('admin', 'pastor')) write('details/' + p.id, a.det);
       if (!same(a.med, was.med) && is('kids')) { if (a.med) write('medical/' + p.id, a.med); else del('medical/' + p.id); }
       syncDirectory(p.id);
+      if (offlineNow()) return;   // their own details, waiting: nothing that follows below moved (waits), and none of it may wait
       if (is('admin') || may('access')) syncRole(p, was.card);
       if (is('admin') && !previewRole && ((was.card || {}).appRole === 'pastor') !== (p.appRole === 'pastor' && p.active !== false)) syncMinisters();
       if (is('admin') && !previewRole) { syncRosterTeam(); syncPettyApprovers(); }
@@ -6046,6 +6073,7 @@ var Store = (function () {
     function syncDirectory(pid, no) {
       if (!(is('admin', 'pastor') || pid === session.personId)) return;
       if (byItself) return dirSoon(pid);
+      if (offlineNow() && myIds().indexOf(pid) < 0) return;   // someone else's entry never waits: it is looked at again at an opening online
       var p = get('people', pid), latest = dirCtx ? dirCtx.consent[pid] : find('consents', function (c) { return c.personId === pid && c.purpose === DIRECTORY && !c.withdrawnAt; })
         .sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
       var ok = p && p.familyRole !== 'child' && p.active !== false && latest && latest.given, see = (db.settings && db.settings.seeOthers) || {};
@@ -6849,11 +6877,17 @@ var Store = (function () {
         if (r.status === 'Approved') write('away/' + r.id, { personId: r.staffId, from: r.start, to: r.end });
         else if (wasApproved) del('away/' + r.id);
       });
-      if (leaveMay()) {   // Administrators, and the Rector with the leave tick
+      if (leaveMay() && !offlineNow()) {   // Administrators, and the Rector with the leave tick; never offline (leaveSetMoved)
         (lv.adjustments || []).forEach(function (a) { var j = JSON.stringify(a); if (j !== savedLeave.adjustments[a.id]) { savedLeave.adjustments[a.id] = j; write('leaveAdjustments/' + a.id, a); } });
         var conf = leaveConfig(lv);
         if (JSON.stringify(conf) !== savedLeave.config) { savedLeave.config = JSON.stringify(conf); write('leave/config', withAutoApprove(conf)); }
       }
+    }
+    /** Did an adjustment or anything in the leave settings change since it was last saved? (compared box by box: the database gives them in another order) */
+    function leaveSetMoved() {
+      var lv = db.leave || {}, adj = lv.adjustments || [];
+      return adj.length !== Object.keys(savedLeave.adjustments).length || adj.some(function (a) { var was = savedLeave.adjustments[a.id]; return !was || !same(a, JSON.parse(was)); })
+        || !same(leaveConfig(lv), leaveConfig(JSON.parse(savedLeave.config || '{}')));
     }
     function leaveConfig(lv) { return { settings: lv.settings, rules: lv.rules, terms: lv.terms, types: lv.types, levels: lv.levels, holidays: lv.holidays }; }
     /** The security rules need to know which leave types are approved automatically. */
@@ -7386,7 +7420,7 @@ var Store = (function () {
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       pushGet: pushGet, pushSet: pushSet, pushQueue: pushQueue, pushSeen: pushSeen, pushDelete: pushDelete,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
-      put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
+      put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, waits: waits, putBack: putBack, leaveSetMoved: leaveSetMoved, leaveBack: function () { rebuild(); }, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { var x = Offline.find(outbox, path); outChange(function (l) { return Offline.takeOut(l, path); }); if (x) outLet(x); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,

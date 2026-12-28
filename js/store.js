@@ -3740,6 +3740,14 @@ var Store = (function () {
       from.forEach(function (k) { var m = raw[k]; if (m && m[s[1]] !== undefined) v = m[s[1]]; });
       return v === undefined ? null : v;
     }
+    /** The same, looked for in every part of its list this device holds (pettyEntries:mine, eventSignups:by, leaveRequests:all, messagesFrom…):
+     *  the "before" of a change that waits. Without it, a record saved earlier and changed offline waits as if it were new. */
+    function knownAny(path) {
+      if (path in local) return local[path];
+      var s = path.split('/'), v; if (s.length !== 2) return null;
+      Object.keys(raw).forEach(function (k) { var m = raw[k]; if (m && m[s[1]] !== undefined && listName(k) === s[0]) v = m[s[1]]; });
+      return v === undefined ? null : v;
+    }
     function role() { return session ? previewRole || session.role : ''; }
     function is() { return Array.prototype.indexOf.call(arguments, role()) >= 0; }
     /** What Pastors can do (from their access-list entry, as the rules see it); Administrators may do everything. */
@@ -3931,7 +3939,7 @@ var Store = (function () {
     });
     function queue(path, data) {
       var mine = data === null ? null : clean(data);
-      outChange(function (l) { return Offline.add(l, path, known(path), mine, now()); }, true);
+      outChange(function (l) { return Offline.add(l, path, knownAny(path), mine, now()); }, true);
       local[path] = mine;
       if (ready) rebuildSoon(false);
       return Promise.resolve();
@@ -6597,7 +6605,7 @@ var Store = (function () {
     function pettyQueue(id, entry, slip) {
       outChange();   // what other tabs have waiting counts too
       var path = 'pettyEntries/' + id, was = pettyWaiting(id), mine = clean(entry);
-      var before = was ? was.before : known(path), tin = get('pettyTins', mine.tin);
+      var before = was ? was.before : knownAny(path), tin = get('pettyTins', mine.tin);
       if (!tin) return Promise.reject(pettyFail('This wallet no longer exists.'));
       try {   // the same sum the database will do, on what this phone knows (the tin's total and what is already waiting)
         Petty.tinMove({ cash: (tin.cash || 0) + pettyPending(mine.tin) - (was ? Petty.effect(was.mine) - Petty.effect(before) : 0) }, before, mine, id, false);
@@ -6610,7 +6618,7 @@ var Store = (function () {
     }
     function pettyQueueDelete(id, hadSlip) {
       outChange();
-      var path = 'pettyEntries/' + id, was = pettyWaiting(id), before = was ? was.before : known(path);
+      var path = 'pettyEntries/' + id, was = pettyWaiting(id), before = was ? was.before : knownAny(path);
       // Made and thrown away offline: nothing to send – unless a tab is sending it just now (as Offline.add)
       if (before || (was && was.tab)) outChange(function (l) { return Offline.replace(l, { path: path, petty: true, before: before || null, mine: null, slip: '', hadSlip: !!hadSlip || !!(before && before.slipAt), at: now(), tries: 0 }); }, true);
       else outChange(function (l) { return Offline.takeOut(l, path); });

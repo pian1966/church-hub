@@ -236,6 +236,7 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => !Object.keys(localStorage).some(k => k.indexOf('church_hub_waiting:') === 0)), 'nothing left waiting on the device');
   await finish(s);
 
+  await savedEarlier(ctx);
   await twoTabs(ctx);
 
   console.log('Opening Church & Trellis with no internet (sw.js, demo):');
@@ -546,4 +547,48 @@ async function twoTabs(ctx) {
     check(no.length === 0, 'nothing refused by the security rules in either tab' + (no.length ? ': ' + no.slice(0, 3).join(' | ') : ''));
     check(s.errs.length === 0, 'no errors' + (s.errs.length ? ': ' + s.errs.slice(0, 3).join(' | ') : '')); await s.close();
   }
+}
+
+/** A record saved earlier (another day: the page has been opened again since) and changed offline: it waits with what the database had before,
+ *  also when it came in a part of its list (eventSignups:by, pettyEntries:mine, leaveRequests:all). */
+async function savedEarlier(ctx) {
+  const { check, finish, seedDocs, session } = ctx, KEY = 'church_hub_waiting:demo-church-hub:';
+  const sees = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 10000, polling: 50 }).then(() => true, () => false);
+  const kept = (page, email) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), KEY + email);
+  const off = async (s, on) => { if (on) await s.page.waitForLoadState('networkidle'); await s.page.context().setOffline(on); await sees(s.page, o => Store.offline() === o, on); };
+
+  console.log('A record saved earlier, then changed offline (Tim – member; Thandi – the Rector):');
+  const TIM = 'tim.jacobs@example.com', TH = 'thandi.mokoena@example.com';
+  let s = await session(TIM, seedDocs());
+  await sees(s.page, () => !!Store.get('eventSignups', 'ev1_p14'));
+  await off(s, true);
+  await s.page.evaluate(() => Store.put('eventSignups', Object.assign({}, Store.get('eventSignups', 'ev1_p14'), { guests: 2 })));
+  let l = await kept(s.page, TIM);
+  check(l.length === 1 && !!l[0].before && l[0].before.guests === 1 && l[0].mine.guests === 2, 'an event sign-up made earlier waits with what it was before');
+  await s.page.evaluate(() => { const d = window.__fake.docs['eventSignups/ev1_p14']; d.people = ['p14']; d.names = ['Tim Jacobs']; });   // the organiser took his wife off the list meanwhile
+  await off(s, false);
+  check(await sees(s.page, k => !localStorage.getItem(k), KEY + TIM), 'back online: it is sent');
+  let d = (await s.docsNow())['eventSignups/ev1_p14'];
+  check(d.guests === 2 && d.people.join() === 'p14', '…and what someone else changed meanwhile is not written over');
+  await finish(s);
+
+  const seed = seedDocs(), st = seed['settings/church'];
+  st.modules = Object.assign({}, st.modules, { petty: true, leave: true }); st.seniorPastorId = 'p02';
+  seed['pettyTins/pt1'].cash -= 4000;
+  seed['pettyEntries/peOld'] = { tin: 'pt1', type: 'spend', kind: 'cash', taken: 4000, amount: 0, what: 'Milk, last week', category: '', date: new Date().toISOString().slice(0, 10), by: 'p02', status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 0 };
+  seed['leaveRequests/OWN2'] = { staffId: 'p02', type: 'PSL', status: 'Pending', start: '2030-05-03', end: '2030-05-04', half: 'None', reason: 'Own' };
+  s = await session(TH, seed);
+  await sees(s.page, () => !!Store.get('pettyEntries', 'peOld') && Store.leave().requests.some(r => r.id === 'OWN2'));
+  await off(s, true);
+  const r = await s.page.evaluate(() => Store.pettySave(Object.assign({}, Store.get('pettyEntries', 'peOld'), { amount: 3500 }), { slip: 'data:image/png;base64,AAAA' }).then(() => 'ok', e => e.message));
+  await s.page.evaluate(() => { const q = Store.leave().requests.find(x => x.id === 'OWN2'); q.status = 'Cancelled'; q.cancelledBy = 'Thandi Mokoena'; Store.saveLeave('Cancelled leave'); });
+  l = await kept(s.page, TH);
+  const of = p => l.find(x => x.path === p) || {};
+  check(r === 'ok' && !!of('pettyEntries/peOld').before && of('pettyEntries/peOld').before.amount === 0, 'a petty cash spend made earlier waits with what it was before' + (r === 'ok' ? '' : ': ' + r));
+  check(!!of('leaveRequests/OWN2').before && of('leaveRequests/OWN2').before.status === 'Pending', 'so does her own leave request (the Rector holds everyone’s in a list of its own)');
+  await off(s, false);
+  check(await sees(s.page, k => !localStorage.getItem(k), KEY + TH) && !(await s.page.evaluate(() => Store.waiting().length)), 'back online: both are sent, and nothing says it couldn’t be');
+  d = await s.docsNow();
+  check(d['pettyEntries/peOld'].amount === 3500 && d['leaveRequests/OWN2'].status === 'Cancelled', '…and both reached the database');
+  await finish(s);
 }

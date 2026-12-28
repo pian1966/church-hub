@@ -3147,7 +3147,9 @@ var Store = (function () {
   var Live = (function () {
     var VERSION = '13.1.0';
     var SDK = ['app', 'auth', 'firestore'].map(function (m) { return 'https://www.gstatic.com/firebasejs/' + VERSION + '/firebase-' + m + '-compat.js'; });
-    var EMAIL_KEY = 'church_hub_signin_email', WHO_KEY = here('church_hub_who:'), OWNER_KEY = here('church_hub_offline_owner');
+    var EMAIL_KEY = here('church_hub_signin_email'), WHO_KEY = here('church_hub_who:'), OWNER_KEY = here('church_hub_offline_owner');
+    /** '?c=<projectId>' when this church was chosen by its link or remembered on the device; '' for the built-in church, whose address stays as it is. */
+    var OWN_LINK = (function (p) { return HERE && p && p.mode === 'live' && p.config && p.from !== 'built-in' ? '?c=' + HERE : ''; })(typeof window !== 'undefined' && window.CHURCH_HUB_CHURCH);
     // Fields that live in people/{id}; everything else (except medical) goes to details/{id}.
     var CARD = ['firstName', 'lastName', 'preferredName', 'familyId', 'householdIds', 'familyRole', 'category', 'email', 'mobile', 'active', 'appRole',
       'source', 'createdAt', 'updatedAt', 'archivedAt', 'deletedAt', 'photo', 'reviewLangs', 'appFirstSeen', 'noCelebrate',
@@ -4081,7 +4083,20 @@ var Store = (function () {
       if (on) { syncForget(); photoForget(); songForget(); }   // …and what it remembers of each list ("download only what changed"), of the photos and of the songs
       if (on) noteWipe();   // a shared or public computer keeps nothing about worked-out notes (noteSeen keeps them in memory there)   // never a fingerprint and face lock on a shared or public computer
       if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
-      return on && !session ? wipe() : Promise.resolve();   // signed in already: nothing more is kept, and sign-out wipes the copy
+      var others = on ? othersOut() : null;
+      return Promise.all([others, on && !session ? wipe() : null]).then(function () {});   // signed in already: nothing more is kept, and sign-out wipes the copy
+    }
+    /** The tick is for the whole device: every other church's sign-in, copy and kept names go too, changes that wait included (js/church.js). */
+    function othersOut() {
+      try {
+        if (!session) Object.keys(localStorage).forEach(function (k) { if (k.indexOf(LIVE_KEY) === 0) localStorage.removeItem(k); });   // when each email was last here: this church's
+        if (!HERE) return null;
+        var ids = Church.known(localStorage, HERE), start = PUSH_KEY.replace(HERE + ':', ''), pushed = Church.others(localStorage, HERE).some(function (k) { return k.indexOf(start) === 0; });
+        Church.askLeave(localStorage, HERE, window.CHURCH_HUB_CHURCH);
+        Church.wipeOthers(localStorage, HERE); Church.clearOld(localStorage);
+        if (pushed) pushOuts.forEach(function (fn) { try { fn(); } catch (e) { console.error('notifications', e); } });   // the browser has one subscription, whichever church it was for
+        return Church.dropCopies(ids);
+      } catch (x) { console.warn('The other churches on this device', x && x.message); return null; }
     }
 
     /* ---------- sign-in ---------- */
@@ -4097,21 +4112,35 @@ var Store = (function () {
         // (appCheckFirestore: true – docs/FIREBASE-SETUP.md "App Check"): every phone then loads Google's reCAPTCHA, which costs data
         if (cfg.appCheckFirestore && cfg.appCheckKey) appCheck().catch(function (x) { console.warn('App Check', x && x.message); });
         auth = fb.auth(); openDb();
-        if (auth.isSignInWithEmailLink(location.href)) {
-          var email = ''; try { email = localStorage.getItem(EMAIL_KEY) || ''; } catch (x) {}
-          // Opened somewhere that doesn't remember the address (e.g. Gmail's own browser): ask for it.
-          if (!email) { linkStage = 'needEmail'; onState({ stage: 'needEmail' }); } else finishEmailLink(email);
-        }
-        // "Not signed in yet" must not replace the "Confirm your email" question, or the screen of a link still being checked.
-        auth.onAuthStateChanged(function (u) {
-          authGen++;
-          stop();
-          if (!u && session) { officeOut(); pushForget(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
-          if (u) startSession(u);
-          else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
-          else if (codeQuiet) codeQuiet = false;   // a sign-in code that didn't go ahead: its message stays on the screen
-          else if (!linkStage) onState({ stage: 'signedOut' });
-        });
+        if (!leaveAsked()) return signInNow();
+        // "Shared or public computer" was ticked on another church's page: this church signs out here first, and nothing of it is shown
+        signOut().then(function () { Church.left(localStorage, HERE); signInNow(); }, function () { onState({ stage: 'error', message: 'Church & Trellis couldn’t connect. Check your internet connection and refresh the page.' }); });
+      });
+    }
+    /** The tick is one answer for the whole device, so it signs every church out (js/church.js "signing the other churches out"). */
+    function leaveAsked() { try { return !!HERE && Church.mustLeave(localStorage, HERE); } catch (x) { return false; } }   // (an older js/church.js)
+    function leaveNow() { if (auth && leaveAsked()) location.reload(); }   // open in another tab, or come back to with Back: boot() signs out
+    if (typeof window !== 'undefined') { window.addEventListener('storage', leaveNow); window.addEventListener('pageshow', function (e) { if (e.persisted) leaveNow(); }); }
+    function signInNow() {
+      // A link that names a church this page doesn't talk to (not saved on this device): never used here, nor any email kept here with it
+      var asked = OWN_LINK || typeof Church === 'undefined' ? null : Church.param(location.search, 'c'), elsewhere = false;
+      if (auth.isSignInWithEmailLink(location.href)) {
+        elsewhere = !!asked && Church.validId(asked) && asked !== HERE;
+        var email = pendingEmail();
+        if (elsewhere) history.replaceState(null, '', location.pathname + '?c=' + asked + location.hash);
+        // Opened somewhere that doesn't remember the address (e.g. Gmail's own browser): ask for it.
+        else if (!email) { linkStage = 'needEmail'; onState({ stage: 'needEmail' }); } else finishEmailLink(email);
+      }
+      // "Not signed in yet" must not replace the "Confirm your email" question, or the screen of a link still being checked.
+      auth.onAuthStateChanged(function (u) {
+        authGen++;
+        stop();
+        if (!u && session) { officeOut(); pushForget(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
+        if (u) { elsewhere = false; startSession(u); }
+        else if (elsewhere) { elsewhere = false; onState({ stage: 'signedOut', message: 'That sign-in link didn’t work. Please ask for a new one.' }); }
+        else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
+        else if (codeQuiet) codeQuiet = false;   // a sign-in code that didn't go ahead: its message stays on the screen
+        else if (!linkStage) onState({ stage: 'signedOut' });
       });
     }
     function google() {
@@ -4141,10 +4170,17 @@ var Store = (function () {
     /** Is this a sign-in link from the email? (Used when someone pastes the link into the app.) */
     function isEmailLink(link) { try { return !!(auth && auth.isSignInWithEmailLink(link)); } catch (e) { return false; } }
     function emailLink(email) {
-      return auth.sendSignInLinkToEmail(email, { url: location.origin + location.pathname, handleCodeInApp: true })
-        .then(function () { try { localStorage.setItem(EMAIL_KEY, email); } catch (x) {} });
+      return auth.sendSignInLinkToEmail(email, { url: location.origin + location.pathname + OWN_LINK, handleCodeInApp: true })
+        .then(function () { keepEmail(email); });
     }
-    function pendingEmail() { try { return localStorage.getItem(EMAIL_KEY) || ''; } catch (x) { return ''; } }
+    // The email a sign-in link was sent to is kept with its church, so another church's page never uses it. EMAIL_OLD: its name before that,
+    // one for the device, read by the built-in church's page only (Church.moveOldKeys has moved it, unless the device is full)
+    var EMAIL_OLD = !OWN_LINK && HERE ? EMAIL_KEY.slice(0, -HERE.length - 1) : '';
+    function pendingEmail() { try { return (EMAIL_OLD && localStorage.getItem(EMAIL_OLD)) || localStorage.getItem(EMAIL_KEY) || ''; } catch (x) { return ''; } }
+    /** Keep it ('' = it has been used). */
+    function keepEmail(email) {
+      try { if (EMAIL_OLD) localStorage.removeItem(EMAIL_OLD); if (email) localStorage.setItem(EMAIL_KEY, email); else localStorage.removeItem(EMAIL_KEY); } catch (x) {}
+    }
     /** Counts every change of who is signed in. A look-up that was started for an earlier sign-in (a slow network, then the person signed out or
      *  switched account) must not open Church & Trellis when it finally answers: it checks its number first. */
     var authGen = 0;
@@ -4153,11 +4189,11 @@ var Store = (function () {
       linkStage = 'checking';
       return auth.signInWithEmailLink(email, link || location.href).then(function () {
         linkStage = '';
-        try { localStorage.removeItem(EMAIL_KEY); } catch (x) {}
-        history.replaceState(null, '', location.pathname + location.hash);
+        keepEmail('');
+        history.replaceState(null, '', location.pathname + OWN_LINK + location.hash);
       }).catch(function (e) {
         linkStage = '';
-        history.replaceState(null, '', location.pathname + location.hash);
+        history.replaceState(null, '', location.pathname + OWN_LINK + location.hash);
         onState({ stage: 'signedOut', message: e && e.code === 'auth/invalid-action-code' ? 'That sign-in link has expired or was already used. Ask for a new one.' : 'That sign-in link didn’t work. Please ask for a new one.' });
       });
     }
@@ -4171,6 +4207,8 @@ var Store = (function () {
       // A shared sign-in: the next person signing in on this device chooses again
       try { if (session && session.household.length) localStorage.removeItem(WHO_KEY + session.email); } catch (x) {}
       outClear(session && session.email);   // changes still waiting are lost (the screens warn first)
+      // Names from before each church had its own. On someone's own phone, changes in them that were never sent stay for their church
+      try { Church.clearOld(localStorage, !sharedComputer()); } catch (x) {}
       return flushed.then(function () { session = null; db = blank(); return auth ? auth.signOut() : null; }).then(wipe);
     }
 

@@ -3,6 +3,102 @@
  * One part of tests/app.test.js, which starts the browser and runs every part in turn: node tests/app.test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
+
+/** A tab left open looks for a new version when someone comes back to it (js/app.js watchReturn). The test sets the time and says when
+ *  the tab is hidden and shown. Every question to the website is caught in the page, so "it didn't ask" is known at once, without a pause. */
+async function returns(ctx) {
+  const { check, seedDocs, session, finish } = ctx;
+  let at = new Date(); at.setHours(8, 0, 0, 0); at = at.getTime();
+  const s = await session('tim.jacobs@example.com', seedDocs(), { date: at }), p = s.page;
+  await p.route('**/js/version.js?t=*', r => web === 'fail' ? r.abort() : r.fulfill({ contentType: 'text/javascript', body: "var ChurchHubVersion = { version: '" + web + "' };" }));
+  let web = '99.0.0';
+  await s.go('help'); await p.waitForSelector('main textarea, main input');
+  await p.evaluate(() => {
+    window.__sameTab = true; window.__looks = []; const real = window.fetch;
+    window.fetch = function (u) {
+      const f = real.apply(this, arguments); if (!/js\/version\.js\?t=/.test(String(u))) return f;
+      let done; window.__looks.push(new Promise(r => { done = r; }));   // kept once the app itself has read the answer, or it failed
+      return f.then(r => { const text = r.text.bind(r); r.text = () => { const t = text(); t.then(done, done); return t; }; return r; }, e => { done(); throw e; });
+    };
+    window.__hide = on => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); document.dispatchEvent(new Event('visibilitychange')); };
+  });
+  const typed = p.locator('main textarea, main input').first(); await typed.fill('half a question');
+  // Leaves, comes back after so many minutes, and waits for any answer; says how many times the website was asked
+  const away = async (minutes, how) => {
+    await p.evaluate(h => h === 'focus' ? window.dispatchEvent(new Event('blur')) : window.__hide(true), how);
+    at += minutes * 60000; await p.clock.setFixedTime(at);
+    return p.evaluate(async h => {
+      const was = window.__looks.length;
+      if (h === 'focus') window.dispatchEvent(new Event('focus')); else { window.__hide(false); window.dispatchEvent(new Event('focus')); }
+      const asked = window.__looks.slice(was);
+      await Promise.all(asked); await new Promise(r => setTimeout(r, 0));
+      return asked.length;
+    }, how);
+  };
+  const bar = async () => (await p.$('.update-bar')) ? p.textContent('.update-bar') : '';
+  const shows = v => p.waitForFunction(x => (((document.querySelector('.update-bar') || {}).textContent) || '').includes(x), v, { timeout: 8000 }).then(() => true, () => false);
+  const mine = await p.evaluate(() => ChurchHubVersion.version), KEY = 'church_hub_pref_updateCheck';
+  const mark = await p.evaluate(k => localStorage.getItem(k), KEY);
+  check(!!mark && !(await bar()), 'a tab left open: this device has looked today already, and nothing was newer');
+  at += 2 * 3600000; await p.clock.setFixedTime(at);
+  check(await away(29) === 0 && !(await bar()), 'back after 29 minutes: it doesn’t look');
+  web = 'fail';
+  check(await away(30) === 1 && !(await bar()) && !(await p.evaluate(() => { const t = document.querySelector('#toast'); return !!t && t.classList.contains('show'); })), 'back after 30 minutes with no signal: it looks, and says nothing');
+  web = mine;
+  check(await away(30) === 1 && !(await bar()), 'the next return tries again; the same version shows nothing');
+  web = '99.0.0';
+  check(await away(31) === 0 && !(await bar()), 'at most one look an hour');
+  check(await away(31) === 1 && await shows('99.0.0'), 'back after more than an hour: a newer version shows Update now, though this device had looked today');
+  check(await typed.inputValue() === 'half a question' && await p.evaluate(() => window.__sameTab === true), 'the page is not loaded again and what was typed is still there');
+  await p.click('[data-act="hub:updatelater"]'); check(!(await bar()), '× closes it');
+  check(await away(90) === 1 && !(await bar()), 'closed stays closed for that version');
+  web = '99.0.1';
+  check(await away(90, 'focus') === 1 && await shows('99.0.1'), 'a still newer version shows again (also when only the window was left, as when a computer sleeps with the tab on screen)');
+  check(await p.evaluate(k => localStorage.getItem(k), KEY) === mark, 'the once-a-day mark is left as it was');
+  await finish(s);
+}
+
+/** Update now in a tab left open, with sw.js in charge and a second tab open: it asks before typing is lost, then really opens the new version. */
+async function updates(ctx) {
+  const { check, browser } = ctx, http = require('http');
+  const files = await ctx.serve(), answer = files.listeners('request')[0]; let web = '';
+  const site = http.createServer((q, a) => {   // the website, on which a new version is published while the tabs are open
+    if (!web || q.url.split('?')[0] !== '/js/version.js') return answer(q, a);
+    a.writeHead(200, { 'Content-Type': 'text/javascript' });
+    a.end(fs.readFileSync(path.join(ctx.ROOT, 'js/version.js'), 'utf8').replace(/version: '[\d.]+'/, "version: '" + web + "'"));
+  });
+  await new Promise(r => site.listen(0, '127.0.0.1', r));
+  const context = await browser.newContext(); await context.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
+  const open = async () => {
+    const p = await context.newPage(); await p.goto('http://127.0.0.1:' + site.address().port + '/index.html?demo');
+    await p.selectOption('#si-any', 'p14'); await p.click('[data-act="hub:signinany"]'); await p.waitForSelector('.app');
+    await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await p.evaluate(() => { location.hash = '#/help'; }); await p.waitForSelector('main textarea, main input'); return p;
+  };
+  const one = await open(), two = await open(), version = p => p.evaluate(() => ChurchHubVersion.version), was = await version(one);
+  web = '99.0.0';
+  let at = Date.now();   // the tabs share one test clock
+  const back = async p => {   // two hours away: hidden, then on screen again
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    at += 2 * 3600000; await p.clock.setFixedTime(at);
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+    return p.waitForSelector('.update-bar', { timeout: 8000 }).then(() => true, () => false);
+  };
+  check(await back(one) && await back(two), 'two tabs left open: each offers the new version');
+  const box = one.locator('main textarea, main input').first(); await box.fill('half a question');
+  let asked = 0; one.once('dialog', d => { asked += d.type() === 'beforeunload' ? 1 : 0; return d.dismiss(); });
+  await one.click('[data-act="hub:update"]');
+  for (const end = Date.now() + 8000; !asked && Date.now() < end;) await one.waitForTimeout(50);
+  check(asked === 1 && await box.inputValue() === 'half a question' && await version(one) === was, 'Update now: the browser asks first; staying keeps what was typed');
+  one.once('dialog', d => d.accept());
+  await one.click('[data-act="hub:update"]');
+  const now = await one.waitForFunction(() => window.ChurchHubVersion && ChurchHubVersion.version === '99.0.0', null, { timeout: 15000 }).then(() => true, () => false);
+  await one.waitForSelector('.app');
+  check(now && await one.evaluate(() => location.hash === '#/help' && /[?&]demo/.test(location.search)) && !(await one.$('.update-bar')), '…and leaving opens the new version on the same page');
+  check(await version(two) === was && !!(await two.$('.update-bar')), 'the other tab is left alone, still offering it');
+  await context.close(); site.close(); site.closeAllConnections(); files.close(); files.closeAllConnections();
+}
+
 module.exports = async function (ctx) {
   const { BASE, check, finish, seedDocs, session } = ctx;
   let s, docs, t;
@@ -11,7 +107,7 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', seedDocs());
   check(await s.page.evaluate(() => window.__fake.kept === 1), 'keeps a copy on this device for offline use');
   check(!(await s.page.$('.offline-bar')), 'online: no offline notice');
-  // A new version is ready: checked once a day, when the app opens (js/app.js checkUpdate, updateBar)
+  // A new version is ready: checked once a day, when the app opens (js/app.js checkUpdate, updateBar; a tab left open: returns, above)
   {
     const KEY = 'church_hub_pref_updateCheck', bar = () => s.page.waitForSelector('.update-bar', { timeout: 8000 }).then(() => true, () => false);
     let hits = 0, mode = 'newer';
@@ -28,6 +124,7 @@ module.exports = async function (ctx) {
     check(hits === 0 && !(await s.page.$('.update-bar')), 'checked once a day: opening again the same day does not ask the website');
     await s.page.unroute('**/js/version.js?t=*');
   }
+  await returns(ctx); await updates(ctx);
   await s.go('me');
   // Wait for what the person would see, never a fixed pause: a busy test computer can take longer than any guess
   const shows = (fn, arg) => s.page.waitForFunction(fn, arg, { timeout: 8000, polling: 50 }).then(() => true, () => false);

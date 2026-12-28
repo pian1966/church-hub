@@ -31,7 +31,7 @@
  * Env: ROBOT_EMAIL, ROBOT_PASSWORD; GMAIL_USER, GMAIL_APP_PASSWORD; optional MAIL_FROM_NAME (default: the church's name), SITE_URL.
  *      Without the Gmail secrets nothing is claimed or sent: the log counts what waited, and nothing breaks.
  *      For tests: AUTH_URL, FS_URL (stand-in servers), FIREBASE_CONFIG_FILE, FAKE_MAIL=<file> (FAKE_MAIL_SIGNIN=fail or down), NOW
- *      (milliseconds). GITHUB_EVENT_NAME: workflow_dispatch is a run started by hand (it checks the Gmail sign-in even while off).
+ *      (milliseconds). GITHUB_EVENT_NAME, STARTED_BY: a run started by hand (Kit.byHand) checks the Gmail sign-in even while off.
  */
 'use strict';
 const Kit = require('./remind-kit.js');
@@ -181,7 +181,7 @@ async function main() {
   const church = String(st.churchName || '');
   const ctx = { c, st, today, ym, church, fromName: process.env.MAIL_FROM_NAME || church || 'Church & Trellis', lastKeys: {}, mark: Date.now(),
     mailOk: !!(process.env.FAKE_MAIL || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)), check: undefined, note: null };
-  const byHand = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+  const byHand = Kit.byHand();
   if (byHand && ctx.mailOk) await mailReady(ctx);
   let dayDone = false;
   const finish = async (why) => {

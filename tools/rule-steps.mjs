@@ -37,6 +37,7 @@
  * PA and PQ (an ordinary reply sent together with its queue note: the message, then the note) and PO (the note to the church office that someone
  * switched the serving notifications off), each the fourth person on one sign-in, were added by push-data-opus (js/push.js). Measured once then and far
  * from the limit, so not kept: a person saving five devices and their switches (281) and the robot taking one off (186).
+ * PD (a Pastor's app takes the devices of someone marked as left off notifications) was added by push-leavers.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -307,6 +308,9 @@ const PATHS = [
     seed: () => pushSeed(), run: db => replyQueued(db('four@example.com')) },
   { id: 'PQ', what: 'the same write: its queue note', anchor: "      allow create: if anyone() && onlyKeys(['to', 'due', 'at'])",
     seed: () => pushSeed(), run: db => replyQueued(db('four@example.com')) },
+  { id: 'PD', what: 'a Pastor without the "people" tick, the fourth person on one sign-in, has marked someone as left: their devices go', anchor: "      allow delete: if mine(pid) || may('people') || (manager()",
+    seed: () => Object.assign(base(), { 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'] }, 'people/s1': { firstName: 'Sam', lastName: 'Sender', active: false, category: 'Former member' }, 'pushTo/s1': { subs: [] } }),
+    run: db => db('four@example.com').doc('pushTo/s1').delete() },
   { id: 'PO', what: 'the note that the fourth person on one sign-in switched the serving notifications off', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { rosterTeam: ['c1', 's1'] }), 'pushTo/q4': { subs: [], r: false }, 'rosterConfig/main': { draftsOn: true },
       'services/tsv': { date: today, time: '23:59', name: 'Evening' }, 'assignments/po1': readerTurn() }),

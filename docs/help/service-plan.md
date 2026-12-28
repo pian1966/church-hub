@@ -88,7 +88,7 @@ gives one regular service its own translation. Then tap **Save**.
 
 ## Where are the slides for the service?
 For: Everyone
-Also asked: PowerPoint. Words on the screen. Projector. Google Slides. Lyrics for the screen.
+Also asked: PowerPoint. Words on the screen. Projector. Google Slides. Lyrics for the screen. A late change to the slides.
 
 If your church set it up, a robot puts each plan that was sent into a Google Slides file: the songs with their words, the readings and the
 other items. Open the service in **Service plan** and tap **Open the slides**. You see the link if you plan services or serve at that service, on
@@ -96,6 +96,9 @@ the next service only, from a week before. Google may ask you to sign in with an
 
 After a change to the plan it can take some hours before the slides are made again, and that replaces everything in the file. To keep a Sunday's slides, make a copy
 of the file in Google Slides.
+
+From an hour before the service until it is over, the robot leaves the file alone. Did the plan change in that last hour? Then make the same
+change in Google Slides by hand.
 
 ## How do I set up the slides?
 For: Administrators

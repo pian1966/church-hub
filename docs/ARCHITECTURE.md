@@ -390,6 +390,14 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
   is their draft (Me, and a line under To do; People is then switched on for that line on Home for an attendee who may not open it, without a
   menu entry). The office's list shows a draft as one line (`draftLine`), never its answers. A waiting
   application offers no Withdraw: the person asks the church office, which answers it with **Not now**.
+- **A draft that is never sent** (membership 5; `draftsSweep` in `js/people/apply.js`, a moment after signing in): 60 days after the last change an
+  office phone puts `remind` (`{ changed, until, sent }`) on the draft and sends one ordinary message (id `draft_<application>_<last change>`); `sent` is
+  set once the message is saved. After 90 days, and 25 after `sent`, the draft is deleted, by the person's app or an office one. The
+  person's next save takes `remind` off by itself (their app writes the whole record, and the rules allow them no such field), so the days start again.
+  It asks for one read per draft that is due, once a day per phone. `Store.draftEnd` (live only, not in the demo): `look(id)` → `{ data: { status, remind }, changed,
+  now, stamp }` or null (the database's own times, in ms), `mark(id, stamp, remind)` → the new stamp or `''`, `drop(id, stamp)` → true or false; the last two only
+  if the record was not written since that look. The Firebase library gives none of these times, so `draftAsk` in
+  `js/store.js` sends plain requests to the database, as the signed-in person; the rules decide as always (`tests/rules.test.mjs`).
 - **Review** (People → Partnership applications, `#/people/applications/<id>`, and a Home to-do): Administrators and Pastors.
   **Accept** (date approved, approved by, note) → category Church Partner, `partnerSince`, Contact details consent
   (`PeopleParts.partnerAgrees`). **Not now** sends a short reply. **Print** gives a clean copy (`#print-only`, the rest hidden).
@@ -478,7 +486,7 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 - **One church's names** (0.160.15; Gemini review 2026-12-19, item 1): everything `js/store.js` keeps on the device for one church
   carries its project id – `here(base)`, which asks `Church.key` (`js/church.js`, the list is `Church.PER_CHURCH`) – so two churches
   signed in on one browser with the same email never share waiting changes, sync cursors or the rest, and sign-out and the wipes clear
-  only this church's names. The demo keeps the old names. Kept for the whole device on purpose: `church_hub_signin_email`,
+  only this church's names. The demo keeps the old names. Kept for the whole device on purpose:
   `church_hub_shared_computer`, `Store.pref` (display choices) and the once-a-day update check. Names from before (no church in them)
   belong to the church the device was on when this version first opened (`church_hub_keys_owner`, or `@built-in`), and are moved
   only on that church's page, before anything reads them (`Church.moveOldKeys`; waiting changes are joined by record: one entry for each record, and when the same record is in both
@@ -490,8 +498,18 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   opening; the count is `church_hub_old_seen`). They can hold changes that were never sent, so the count can only be too long: it runs only on the page of a saved
   church that is certainly not their own; one gap between two openings counts for 7 days at most (a wrong clock adds a week, not 56 days; a device opened
   monthly takes about nine months); a clock that goes back a day or more, a change in the old waiting list or a page that may be their own church's starts it again.
-  For `js/store.js` to call, not called yet (step 19.3): `Church.clearOld(storage)` removes every old name at once; `Church.others(storage, projectId)` lists the names
-  kept for every other church and `Church.wipeOthers` removes them (the shared-computer tick). Saved connections (`church_hub_church:`) are in neither.
+  `js/store.js` calls (step 19.3) `Church.clearOld(storage, keepWaiting)` at a sign-out: every old name goes, except, on someone's own phone, changes that
+  were never sent (they stay for their church, or the 56 days). `Church.save` returns false, and puts back what was there, when the device had no room for the church.
+- **The sign-in email link carries the church** (step 19.3): when the page's church was chosen by its link or is remembered on the device, the link in the email ends in
+  `?c=<projectId>` and the address keeps it (`OWN_LINK`); the built-in church's link and address are plain. The email being checked is kept with its church
+  (`church_hub_signin_email:<projectId>`), so another church's page never uses it; one kept under the old name is moved like the other old names, and still read by the
+  built-in church's page. A link that names a church the page doesn't talk to is not tried.
+- **The shared or public computer tick is for every church on the device** (step 19.3; `othersOut` in `js/store.js`, "signing the other churches out" in `js/church.js`).
+  No fingerprint or face lock applies on a shared computer, so a church still signed in would stand open. The tick removes the other churches' names (`Church.wipeOthers`,
+  changes that wait included), old names, and what Firebase keeps for them in the browser – sign-in and offline copy (`Church.dropCopies`: the library has no call for this, so it uses
+  the library's own names, tried with 13.1.0; **try it again when `VERSION` in `js/store.js` changes**). It also writes `church_hub_leave`, the churches with nothing left to sign out of: the page of
+  any other church signs out and wipes before it shows anything (`leaveAsked` in `boot`), at once if it is open in another tab. A device that only ever used the built-in church never
+  gets that note. Saved connections (`church_hub_church:`, not personal) stay.
 - **Hidden offline** (`js/app.js`): `ONLINE_ONLY` (Usage, Import, Subscription) leaves the menu, Home and All apps while offline (`opens()`), and the router sends a typed address home; "View as" (`viewAsOffered`), About → Updates, Archive previews and the Library's View / Info button are not drawn offline; the microphone and the AI already were.
 - **Changes that wait** (0.127.0, `docs/OFFLINE-SAVING-PLAN.md`): `blocked(c, obj)` lets a change through offline when
   `Offline.mayWait(c, obj, me)` (stage 1: away dates, roster replies, messages, leave requests, event sign-ups, one's own details).
@@ -502,6 +520,19 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   (`Store.onClash`; closing it keeps theirs); a refusal stays on the list ("couldn't be sent", `Store.dropWaiting`). Signing out
   clears the list (the app warns). **Shared or public computer** (`Store.setSharedComputer`, the tick box at sign-in, remembered on
   the device): no `enablePersistence`, sign-in kept for the browser session only, no list – view-only offline, as before.
+- **Several tabs, one list** (step O1, 25 Dec 2026): every open tab of a sign-in shares the list, and the list on the device is the only true
+  one; a tab's `outbox` is a copy for the screens. Every change is one small operation from `js/offline.js` (`add`, `replace`, `takeOut`, `mark`,
+  `claim`, `release`) made through `outChange()` in `js/store.js`, which reads the list afresh, applies it and writes it back with nothing awaited
+  in between: never write the list, or set `outbox`, anywhere else. A tab hears of another's change by the browser's `storage` event
+  (`outHear`): new changes are laid over its screens, changes that have left are let go of. **Only one tab sends an entry**: the one whose claim
+  it carries (`tab`, `until`: a minute, renewed every 20 seconds while sending; checked again after 50 to 150 ms, as two tabs can claim at the same
+  moment). An entry another tab holds is skipped, and looked at again when the claim would have run out, so a closed tab holds nothing back for
+  much more than a minute. A record changed again while it is being sent stays on the list, starting from what was sent. A clash is asked in the
+  tab that holds the claim, which lets go when it has been hidden for a minute. An entry that comes back because another tab wrote an older list
+  a few milliseconds late is known by its claim and taken out again (`outGhost`). A device that is full: the change stays in that tab only,
+  while it is open (`outLoose`), and the person is told.
+  A message takes its queue note (`pushQueue`) with it in the one write of the tab that sends it (`setDoc`), so a message sent once has one note, and one
+  refused or thrown away has none. A notification switch or device waits as the change itself (an entry with `push`, no `mine`: `pushQueue()`, `pushSend()`).
 - **View-only** otherwise: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every other save as it does
   for "View as", with one message every few seconds. Audit entries and "read" marks are still queued and sent later.
   `js/app.js` shows the notice (`.offline-bar`) and redraws when the connection changes.
@@ -599,9 +630,10 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
     person's details are read from the database itself (`Store.detailsNow`, one read for each person deleted) and only somebody who by that is
     still more than 30 days in the Bin, and by the lists is still not active, is deleted. Whoever can't be asked for or deleted is left for the
     next opening and never holds up the others. The directory entries that follow are saved with it when the directory's lists stand too,
-    otherwise they wait for them (`Store.byApp`). **Delete forever** by hand never waits;
-    who keeps an anonymous record is one test for both ways (`hasHistory`: staff details, scheduled positions, `Store.leave()`), from what that phone holds. A phone that isn't given everyone's
-    leave (neither `Store.isAdmin()` nor `Store.isRector()`: another Pastor's, also with the "rosters" tick) can't know, so there the record is always kept.
+    otherwise they wait for them (`Store.byApp`). **Delete forever** by hand never waits; only an Administrator's app offers it. Both ways run `erase` in
+    `js/mod-privacy.js`, which removes the record itself, for someone without history, only when the database has answered everything (its mark `erasure`: `docs/POPIA.md` "Not finished");
+    who keeps an anonymous record is one test for both ways (`hasHistory`: staff details, scheduled positions, `Store.leave()`), from what that phone holds. (On a phone that isn't given everyone's
+    leave it always says yes; that phone deletes nobody.)
   - **The cards** (`syncAtOpening` in `js/mod-care.js` and `js/mod-life.js`): the settings, the person's own record, details and consents, their
     groups and those groups' cards; asked once more when their photo has come. A save by the person or the office (`sync`) never waits.
 - **Photos** are asked for once for each version, as book covers are: the device notes which version of whose photo it holds
@@ -644,6 +676,19 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 on Me and signs in by pasting the email link. `prompts()` adds to Home and My details: *Add a photo of yourself* (phone apps,
 adults without a photo; Not now → `Store.pref('selfieLater')`, 30 days) and, in an iPhone browser, how to add Church & Trellis to
 the home screen (60 days).
+
+## Phone notifications on the device (`js/push-device.js`, `sw.js`; tested by `tests/app/push.js`)
+The data and who may read it: `js/push.js`, `js/store.js` "phone notifications", `docs/POPIA.md` "Phone notifications (push)". What the screens may call: `docs/architecture/handover/push-device-opus.md`. No screen offers it yet.
+- **The signal** is one letter: `m` a message, `r` a reminder about serving, anything else (pastoral care too) the plain sentence. `sw.js` shows something for every signal, whatever goes wrong: an iPhone
+  takes the permission away from an app that stays silent. One of each kind waits on the screen at most (`tag`).
+- **What `sw.js` knows** comes from one small record in IndexedDB (`church-hub-push`), because a service worker can read neither `Store` nor `localStorage`: the shape is at the top of `js/push-device.js`. The page
+  writes it after each redraw or change, only when something is different; `sw.js` only adds one to the number. It is there only while notifications are on here and never holds a person, a message or an address.
+- **The number on the icon** is the signed-in person's unread Messages, the same as on the menu. The app closed: one more for each signal. In front: the app keeps it. Open behind other windows: `sw.js` counts one
+  and tells the page (`nudged`), which puts the true number back. Android shows a dot of its own, not a number.
+- **A tap** brings the open window forward and tells it to go to Messages (`open`), or opens a new one there. The demo, a brochure and the manual are not the app.
+- **Kept fresh**, at most one look a day and without the database unless there is something to save: a new month, another address, a new church key (subscribed again), permission taken away in the phone's settings
+  (taken off the record). A device is for one church: switched on for a second church, it is taken off at the first when that one is next opened.
+- The browser's subscription ends wherever `Store.onPushForget` says so.
 
 ## Approved leave in Elvanto (Unavailable Volunteers)
 As in Leave Manager: `Store.saveLeave` tells `onLeaveChange` listeners which requests changed; the Leave module asks

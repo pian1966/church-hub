@@ -8,7 +8,11 @@
 #   GMAIL_USER, GMAIL_APP_PASSWORD               – the church's Gmail address and an app password for it (never the real password)
 #   BULKSMS_TOKEN_ID, BULKSMS_TOKEN_SECRET       – a BulkSMS API token (never the BulkSMS account password)
 #   SMS_SENDER (optional)                        – the church's sender name on BulkSMS
+#   PUSH_KEY (optional)                          – the private half of the church's key for phone notifications (docs/PUSH-SETUP.md)
 # Missing email or SMS secrets: that way is skipped and the log says so. This repository is public: the log shows counts only.
+# When: GitHub starts an "hourly" job only a few times a day, so the church's small Google timer (tools/robot-timer.gs, docs/PUSH-SETUP.md) starts it every hour;
+# GitHub's own timetable stays as the safety net. The timer says by: timer, so its runs count as the timetable, not as a trial run. Runs never overlap, and
+# every reminder is claimed in the database before it is sent, so two runs that follow closely send nothing twice.
 # Run workflow (by hand, the trial run): checks the Gmail password and the BulkSMS token even while reminders are off; a wrong one fails the run.
 #
 # A second step sends pastoral care reminders by email (robot/care-reminders.js; set up: docs/ROSTER-REMINDERS.md "Pastoral care
@@ -21,6 +25,11 @@ on:
   schedule:
     - cron: '17 * * * *'        # every hour at 17 minutes past (minute 0 is GitHub's busiest)
   workflow_dispatch:
+    inputs:
+      by:
+        description: 'Leave this as it is (the Google timer fills in: timer)'
+        default: hand
+        required: false
 
 concurrency:
   group: roster-reminders
@@ -35,6 +44,7 @@ jobs:
     timeout-minutes: 15
     env:
       TZ: Africa/Johannesburg       # the church's time zone
+      STARTED_BY: ${{ inputs.by }}
     steps:
       - uses: actions/checkout@v5
 
@@ -54,6 +64,7 @@ jobs:
           BULKSMS_TOKEN_ID: ${{ secrets.BULKSMS_TOKEN_ID }}
           BULKSMS_TOKEN_SECRET: ${{ secrets.BULKSMS_TOKEN_SECRET }}
           SMS_SENDER: ${{ secrets.SMS_SENDER }}
+          PUSH_KEY: ${{ secrets.PUSH_KEY }}
           MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME }}
           SMS_COUNTRY_CODE: ${{ vars.SMS_COUNTRY_CODE }}   # empty: South Africa (27)
           NODE_PATH: /tmp/mailer/node_modules

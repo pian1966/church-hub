@@ -117,5 +117,14 @@ console.log('Pastoral care reminders by email');
   ok(l.length === 1 && l[0].count === 1 && l[0].cadence === 'monthly' && l[0].href === '#/settings/visits', 'the concern contacts line is a monthly count that opens Settings → Pastoral care');
   ok(!Health.run({ today: '2026-12-12', people: [] }).some(x => x.id === 'careConcern' && x.count), 'no concern line when the list is right');
 }
+{
+  const now = Date.parse('2027-03-10T12:00:00Z'), ago = d => new Date(now - d * 864e5).toISOString(), by = l => Object.fromEntries(l.map(x => [x.id, x.count]));
+  ok(Health.push(undefined, undefined, now).every(x => x.count === 0), 'phone notifications: nothing before there is a record');
+  const l = by(Health.push({ lastRun: ago(2), lastWork: ago(1), nudgeFailed: 2, devicesOff: 1 }, { lastRun: ago(0), nudgeFailed: 1, devicesOff: 0 }, now));
+  ok(l.pushFailed === 3 && l.pushGone === 1 && l.pushStopped === 1, '…failed and taken off are added up, and a robot not seen for a day is said');
+  const old = by(Health.push({ lastRun: ago(0.5), lastWork: ago(9), nudgeFailed: 2, devicesOff: 2 }, { lastRun: ago(9), nudgeFailed: 4 }, now));
+  ok(old.pushFailed === 0 && old.pushGone === 0 && old.pushStopped === 0, '…old counts are not repeated, and a robot seen today is running');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll health tests passed');
 process.exit(fails ? 1 : 0);

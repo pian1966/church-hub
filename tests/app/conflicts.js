@@ -267,7 +267,7 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => Store.setServeMany(true)); await sleep(s, 200);
   const waiting = await s.page.evaluate(() => Store.waiting().length);
   check(waiting > 0 && (await s.docsNow())['people/p14'].serveMany === false, '…offline, it waits like their other details');
-  await s.page.context().setOffline(false); await sleep(s, 1500); await s.settle();
+  await s.page.context().setOffline(false); await s.page.waitForFunction(() => !Store.waiting().length, null, { timeout: 10000 }).catch(() => {}); await s.settle();   // sending starts 1.5 seconds after the signal is back
   check((await s.docsNow())['people/p14'].serveMany === true, '…and is sent once back online');
   check(await refusal(s, () => Store.setServeDouble('p14', true)) === 'Only an Administrator can list someone as happy to cover.', 'F2 a person can’t list themselves: the Store refuses with its plain message');
   check(await s.page.evaluate(() => firebase.firestore().doc('people/p14').update({ serveDouble: true }).then(() => 'saved', e => e.code)) === 'permission-denied', '…and a hand-made request is refused by the rules');

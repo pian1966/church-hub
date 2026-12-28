@@ -1387,8 +1387,8 @@
     // Phone notifications (firestore.rules pushTo, pushQueue; js/push.js; docs/POPIA.md "Phone notifications (push)")
     pushTo: { read: function (c, pid) { return mine(c, pid) || c.robot; },
       list: function (c, filters, lim) { return c.robot && lim > 0 && lim <= 30; },   // the robot, at most 30 at a time
-      write: function (c, op, pid, b, a) {
-        if (op === 'delete') return mine(c, pid) || may(c, 'people');
+      write: function (c, op, pid, b, a, after) {
+        if (op === 'delete') { if (mine(c, pid) || may(c, 'people')) return true; var p = after['people/' + pid]; return is(c, ['admin', 'pastor']) && (p.active === false || ['Deceased', 'Former member'].indexOf(p.category) >= 0); }   // no such person: fails, as in Firestore
         if (c.robot) return op === 'update' && onlyChanges(b, a, ['subs']) && Array.isArray(a.subs) && sameList(a.subs, b.subs.filter(function (x) { return a.subs.indexOf(x) >= 0; }));   // only takes out
         return mine(c, pid) && okPush(a, b || {});
       } },
@@ -1396,7 +1396,7 @@
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return c.robot;
         var m = (after || {})['messages/' + id];
-        return op === 'create' && is(c, ANY) && onlyKeys(a, ['to', 'due', 'at']) && isTs(a.at) && !!m && isMe(c, m.fromId) && Array.isArray(a.to) && sameList(a.to, m.to) && a.due === (m.showFrom || 0);
+        return op === 'create' && docs['messages/' + id] === undefined && is(c, ANY) && onlyKeys(a, ['to', 'due', 'at']) && isTs(a.at) && !!m && isMe(c, m.fromId) && Array.isArray(a.to) && sameList(a.to, m.to) && a.due === (m.showFrom || 0);
       } },
     pettyNames: { read: function (c, id) { return is(c, ANY) && (isMe(c, id) || pettySeesAll(c)); },   // firestore.rules pettyNames
       write: function (c, op, id, b, a) {
@@ -1620,6 +1620,7 @@
   function canWrite(op, path, before, after, afterDocs) {
     var s = path.split('/');
     if (F.beforePush && (s[0] === 'pushTo' || s[0] === 'pushQueue')) return false;   // the rules from before phone notifications (see canRead)
+    if (F.beforeLeavers && op === 'delete' && s[0] === 'pushTo') { var who = ctx(); return mine(who, s[1]) || may(who, 'people'); }   // …and from before step push-leavers: a Pastor without "people" can't
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').write(ctx(), op, s[5], before, after, s[1], s[3]);

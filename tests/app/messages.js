@@ -272,7 +272,7 @@ module.exports = async function (ctx) {
   const cs = seedDocs(), askTim = (read) => ({ kind: 'roster', groupId: '', audience: '', roster: 'ask', turns: ['kTim'], title: 'Can you serve?', body: 'Door', fromId: 'p05', fromName: 'Sipho Dlamini',
     to: ['p14'], deliveredBy: ['p05'], readBy: read ? ['p05', 'p14'] : ['p05'], createdAt: '2026-11-01T08:00:00.000Z', updatedAt: '2026-11-01T08:00:00.000Z' });
   cs['messages/askTim'] = askTim(false);
-  s = await session('sipho.dlamini@example.com', cs); await s.go('rosters'); await s.page.waitForTimeout(300);
+  s = await session('sipho.dlamini@example.com', cs); await ctx.toSlot(s, 'kTim');
   await s.page.click('[data-act="rosters:slot"][data-id="kTim"]'); await s.page.click('[data-act="rosters:change"][data-id="kTim"]'); await s.page.waitForTimeout(200);
   check((await s.page.textContent('#modal')).includes('Instead of Tim') && !(await s.page.$('#modal [data-act="rosters:pick"][data-person="p14"]')), 'Change person offers the rest of the team, not the person being changed');
   const newId = await s.page.evaluate(() => [...document.querySelectorAll('#modal [data-act="rosters:pick"][data-r="kTim"]:not([disabled])')].map(b => b.dataset.person).find(id => (Store.get('people', id) || {}).email));
@@ -283,7 +283,7 @@ module.exports = async function (ctx) {
   check(!docs['messages/askTim'] && !Object.keys(docs).some(k => /^messages\//.test(k) && docs[k].roster === 'off'), 'Tim hadn’t opened his message yet: it is taken back quietly');
   await finish(s);
   cs['messages/askTim'] = askTim(true);
-  s = await session('sipho.dlamini@example.com', cs); await s.go('rosters'); await s.page.waitForTimeout(300);
+  s = await session('sipho.dlamini@example.com', cs); await ctx.toSlot(s, 'kTim');
   await s.page.click('[data-act="rosters:slot"][data-id="kTim"]'); await s.page.click('[data-act="rosters:remove"][data-id="kTim"]'); await s.page.click('[data-act="rosters:remove"][data-id="kTim"]'); await s.settle(); docs = await s.docsNow();
   const off = Object.keys(docs).filter(k => /^messages\//.test(k) && docs[k].roster === 'off').map(k => docs[k]);
   check(!docs['assignments/kTim'] && !!docs['messages/askTim'] && off.length === 1 && off[0].to.join() === 'p14' && off[0].body.includes('no longer needed'), 'Tim had read it: taken off the roster, he is told he’s no longer needed');

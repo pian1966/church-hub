@@ -31,8 +31,10 @@
   }
 
   /** Pastors see only counts of who can't make it, never the reason – unless they are chosen here (Andy, 28 Dec 2026: allowed, but
-   *  whoever adds a Pastor is told first, and the list says so beside their name). */
+   *  only an Administrator may add one, is told first, and the list says so beside their name). A Pastor with the "settings" tick adds
+   *  no Pastor, themselves included. This is the screen's part: the database does not refuse it yet (claude/pastor-reason-rules-prompt.md). */
   function isPastor(p) { return !!p && p.appRole === 'pastor'; }
+  function mayHear(p) { return !isPastor(p) || H.can('*'); }
   /** Who hears when a volunteer can't make a turn (a message in Messages): Administrators and Roster coordinators always,
    *  plus the people chosen here – e.g. the church secretary – without giving them the right to change the rosters. */
   function renderRosterTeam(st) {
@@ -44,11 +46,12 @@
       return '<div class="item">' + (p ? H.avatar(p, 32) : '') + '<span class="grow"><b>' + esc(name) + '</b>' + (id ? (isPastor(p) ? '<small>' + T('Pastor – can read the reasons people give') + '</small>' : '') : '<small>' + esc(H.roleLabel(p.appRole)) + '</small>') + '</span>' +
         (id ? '<button class="icon-btn ghost" data-act="settings:rtout" data-id="' + esc(id) + '" aria-label="' + esc(T('Take {name} out', { name: name })) + '" title="' + esc(T('Delete')) + '">' + H.icon(H.ICON.x, 16) + '</button>' : '') + '</div>';
     };
-    var pick = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.binnedAt && !p.mergedInto && p.appRole !== 'admin' && p.appRole !== 'rosters' && extra.indexOf(p.id) < 0; });
+    var pick = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.binnedAt && !p.mergedInto && p.appRole !== 'admin' && p.appRole !== 'rosters' && extra.indexOf(p.id) < 0 && mayHear(p); });
     return '<section class="panel" id="st-rteam"><h2>' + T('Who hears about roster replies') + '</h2>' +
       '<p class="hint" style="margin-top:0">' + T('When someone is put on the roster, they get a message in Messages. When they say they can’t make it, these people get a message. Administrators and Roster coordinators always do; add others, such as the church secretary.') + ' ' + T('Those you add can also set service dates (Rosters → Service dates).') + '</p>' +
       '<div class="list">' + always.map(function (p) { return row(p, ''); }).join('') + extra.map(function (id) { return row(S.get('people', id), id); }).join('') + '</div>' +
-      (finder ? '<div style="margin-top:10px">' + finder('st-rteam', pick, 'settings:rtadd', {}, null, T('Add someone: type part of their name')) + '</div>' : '') + '</section>';
+      (finder ? '<div style="margin-top:10px">' + finder('st-rteam', pick, 'settings:rtadd', {}, null, T('Add someone: type part of their name')) + '</div>' : '') +
+      (H.can('*') ? '' : '<p class="hint">' + T('Only an Administrator can add a Pastor here.') + '</p>') + '</section>';
   }
 
   /** Whether volunteers see who else is serving at their services (Me → Serving): names and positions only (settings.crewView). */
@@ -1184,6 +1187,7 @@
       crewview: function (el) { S.setSettings({ crewView: !!el.checked }, 'Volunteers see who else is serving at their services: ' + (el.checked ? 'on' : 'off')); H.toast(T('Saved')); },
       rtadd: function (el) {
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).rosterExtra || []).slice(); if (!p || ids.indexOf(p.id) >= 0) return;
+        if (!mayHear(p)) { H.toast(T('Only an Administrator can add a Pastor here.')); return; }
         if (isPastor(p) && !el.dataset.sure) {   // a Pastor would read the reasons people give: say so first
           var ask = T('{name} is a Pastor', { name: H.name(p) });
           H.modal(H.dialogHead(ask, '') + '<div class="dlg-body"><p>' + esc(T('If you add them, they are told when someone can’t serve, and can read the reason that person gives. It may be about health or family.')) + '</p><p>' + esc(T('Pastors don’t see these reasons otherwise.')) + '</p></div>' +

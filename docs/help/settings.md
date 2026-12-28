@@ -228,7 +228,8 @@ Administrators and Roster coordinators always do. To add others, such as the chu
 (**Rosters → Service dates**), unless they are attendees.
 
 Everyone listed there can also read the reason a person gives for not coming. **Pastors** don't see these reasons unless you add them
-there by name: Church & Trellis warns you first, and the list says so beside their name.
+there by name: Church & Trellis warns you first, and the list says so beside their name. Only an Administrator can add a Pastor; a Pastor
+who may change the church's settings can add other people, but no Pastor, not even themselves.
 
 ## Church & Trellis feels slow. What can I do?
 For: Administrators, Pastors

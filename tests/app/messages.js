@@ -235,6 +235,7 @@ module.exports = async function (ctx) {
   const addPastor = async () => { await s.page.fill('.cg-q[data-for="st-rteam"]', 'thandi'); await s.page.click('#st-rteam [data-act="settings:rtadd"][data-id="p02"]'); await s.page.waitForSelector('#modal .dialog'); };
   await addPastor(); t = await s.page.textContent('#modal');
   check(t.includes('is a Pastor') && t.includes('can read the reason that person gives') && !(await s.docsNow())['settings/church'].rosterExtra.includes('p02'), 'choosing a Pastor first says they will read the reasons people give; nothing is saved yet');
+  check(!(await s.page.textContent('#st-rteam')).includes('Only an Administrator can add a Pastor'), '…and an Administrator is not told that only an Administrator can');
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.settle();
   check(!(await s.docsNow())['settings/church'].rosterExtra.includes('p02'), '…Cancel adds nobody');
   await addPastor(); await s.page.click('#modal [data-act="settings:rtadd"][data-sure]'); await s.settle(); docs = await s.docsNow();

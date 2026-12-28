@@ -2447,6 +2447,7 @@ I18n.add('st', {
     "Pastors don’t see these reasons otherwise.": "Ntle le moo Baruti ha ba bone mabaka ana.",   // needs a fluent speaker
     "Add {name}": "Eketsa {name}",   // needs a fluent speaker
     "Pastor – can read the reasons people give": "Moruti – a ka bala mabaka ao batho ba a fanang",   // needs a fluent speaker
+    "Only an Administrator can add a Pastor here.": "Ke Motsamaisi feela ya ka eketsang Moruti mona.",   // needs a fluent speaker
     "Who hears about roster replies": "Ke mang ya utlwang ka dikarabo tsa lenane la tshebeletso",
     "When someone is put on the roster, they get a message in Messages. When they say they can’t make it, these people get a message. Administrators and Roster coordinators always do; add others, such as the church secretary.": "Ha motho a kenngwa lenaneng la tshebeletso, o fumana molaetsa ho Melaetsa. Ha a re a ke ke a kgona ho tla, batho bana ba fumana molaetsa. Batsamaisi le bahokahanyi ba lenane ba o fumana kamehla; eketsa ba bang, jwalo ka mongodi wa kereke.",
     "{name} added": "{name} o eketseditswe",

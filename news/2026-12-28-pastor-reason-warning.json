@@ -6,10 +6,10 @@
   "app": "rosters",
   "btn": [],
   "text": {
-    "en": "Adding a Pastor under <b>Settings → Church Services → Who hears about roster replies</b> now warns you first: they will be able to read why someone can’t serve.",
-    "af": "Wanneer jy ’n Pastoor byvoeg onder <b>Instellings → Kerkdienste → Wie hoor van roosterantwoorde</b>, word jy nou eers gewaarsku: hulle sal kan lees hoekom iemand nie kan dien nie.",
-    "zu": "Uma wengeza uMfundisi ngaphansi kokuthi <b>Izilungiselelo → Izinkonzo Zesonto → Ubani ozwa ngezimpendulo zohlelo lokusebenza</b>, manje uyaxwayiswa kuqala: uzokwazi ukufunda ukuthi kungani umuntu engakwazi ukukhonza.",
-    "xh": "Xa usongeza uMfundisi phantsi kwe-<b>IiSetingi → Iinkonzo zeCawa → Ngubani oviwa ngeempendulo zoludwe lomsebenzi</b>, ngoku uyalunyukiswa kuqala: uya kukwazi ukufunda ukuba kutheni umntu engakwazi ukukhonza.",
-    "st": "Ha o eketsa Moruti tlasa <b>Disetting → Ditshebeletso tsa Kereke → Ke mang ya utlwang ka dikarabo tsa lenane la tshebeletso</b>, jwale o hlokomediswa pele: o tla kgona ho bala hore na ke hobaneng motho a sa kgone ho sebeletsa."
+    "en": "Only an Administrator can now add a Pastor under <b>Settings → Church Services → Who hears about roster replies</b>, and is warned first: that Pastor will be able to read why someone can’t serve.",
+    "af": "Net ’n Administrateur kan nou ’n Pastoor byvoeg onder <b>Instellings → Kerkdienste → Wie hoor van roosterantwoorde</b>, en word eers gewaarsku: daardie Pastoor sal kan lees hoekom iemand nie kan dien nie.",
+    "zu": "Manje uMphathi kuphela ongengeza uMfundisi ngaphansi kokuthi <b>Izilungiselelo → Izinkonzo Zesonto → Ubani ozwa ngezimpendulo zohlelo lokusebenza</b>, futhi uyaxwayiswa kuqala: lowo Mfundisi uzokwazi ukufunda ukuthi kungani umuntu engakwazi ukukhonza.",
+    "xh": "Ngoku nguMlawuli kuphela onokongeza uMfundisi phantsi kwe-<b>IiSetingi → Iinkonzo zeCawa → Ngubani oviwa ngeempendulo zoludwe lomsebenzi</b>, kwaye uyalunyukiswa kuqala: loo Mfundisi uya kukwazi ukufunda ukuba kutheni umntu engakwazi ukukhonza.",
+    "st": "Jwale ke Motsamaisi feela ya ka eketsang Moruti tlasa <b>Disetting → Ditshebeletso tsa Kereke → Ke mang ya utlwang ka dikarabo tsa lenane la tshebeletso</b>, mme o hlokomediswa pele: Moruti eo o tla kgona ho bala hore na ke hobaneng motho a sa kgone ho sebeletsa."
   }
 }

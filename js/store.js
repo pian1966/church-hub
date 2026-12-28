@@ -2085,10 +2085,13 @@ var Store = (function () {
   }
 
   /** POPIA accountability: who did what to whose information, and when. */
+  function auditLine(action, target) {
+    return { id: uid('au'), at: now(), who: String(user ? ((user.preferredName || user.firstName) + ' ' + user.lastName) : 'System').slice(0, 200),
+      action: String(action).slice(0, 4000), target: String(target || '').slice(0, 500) };   // the sizes the rules allow (firestore.rules, audit)
+  }
   function audit(action, target) {
     if (previewRole) action = '(viewing as ' + previewRole + ') ' + action;
-    var entry = { id: uid('au'), at: now(), who: String(user ? ((user.preferredName || user.firstName) + ' ' + user.lastName) : 'System').slice(0, 200),
-      action: String(action).slice(0, 4000), target: String(target || '').slice(0, 500) };   // the sizes the rules allow (firestore.rules, audit)
+    var entry = auditLine(action, target);
     db.audit.unshift(entry);
     if (db.audit.length > 5000) db.audit.length = 5000;
     if (LIVE) Live.audit(entry);
@@ -6035,9 +6038,13 @@ var Store = (function () {
         return draftAsk('commit', { writes: [{ update: { name: draftName(id), fields: { remind: { mapValue: { fields: { changed: { integerValue: String(remind.changed) }, until: { integerValue: String(remind.until) }, sent: { booleanValue: !!remind.sent } } } } } },
           updateMask: { fieldPaths: ['remind'] }, currentDocument: { updateTime: stamp } }] }).then(function (j) { return j.writeResults[0].updateTime; }, draftLate).then(function (t) { return t || ''; });
       },
-      drop: function (id, stamp) {
-        lastWrite = Date.now(); stats.writes++;
-        return draftAsk('commit', { writes: [{ 'delete': draftName(id), currentDocument: { updateTime: stamp } }] }).then(function () { return true; }, draftLate).then(function (y) { return !!y; });
+      /** With its line for the audit log in the same request: the draft never goes without it, and nothing is logged when it stays. */
+      drop: function (id, stamp, action, target) {
+        lastWrite = Date.now(); stats.writes += 2;
+        var line = Object.assign(auditLine(action, target), { byEmail: session.email }), fields = {}; Object.keys(line).forEach(function (k) { fields[k] = { stringValue: line[k] }; });
+        return draftAsk('commit', { writes: [{ 'delete': draftName(id), currentDocument: { updateTime: stamp } },
+          { update: { name: draftName('').replace(/partnerApps\/$/, 'audit/' + line.id), fields: fields }, updateTransforms: [{ fieldPath: 'ts', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] })
+          .then(function () { return true; }, draftLate).then(function (y) { return !!y; });
       }
     };
     /** At an opening a phone only brings its owner's own entry up to date (their Care Groups): it never makes one. So only when their entry is in

@@ -326,24 +326,26 @@ service cloud.firestore {
     // first signed in (appFirstSeen: People > Invitations shows who has started using Church & Trellis). Rosters
     // (roster-conflicts-design.md): serveMany, their own yes or no to more than one service a day; serveDouble, happy to
     // cover two positions that conflict - listed by an Administrator, and the person may only take it off.
+    // Taking someone's record away for good, or marking it as deleted (deletedAt), is for Administrators (the owner, 25 Dec 2026). Two
+    // more ways stay as they were: a Pastor with the "people" tick takes back someone they have just added (Undo: a record saved within
+    // the hour), and with the "import" tick too, removes people brought in from Elvanto (Import).
     match /people/{id} {
       allow read: if staff() || mine(id);
       allow create: if manager() && okAt();
-      allow update: if ((manager() && (admin() || kept('deletedAt', '')))
+      allow update: if (manager() && (admin() || kept('deletedAt', ''))
         || (mine(id) && onlyChanges(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'serveMany', 'serveDouble', 'updatedAt'])
             && request.resource.data.get('serveMany', false) is bool
             && request.resource.data.get('serveDouble', false) in [false, resource.data.get('serveDouble', false)])
         || (isRole(['kids']) && resource.data.familyRole == 'child' && onlyChanges(['photo', 'updatedAt']))) && okAt();
       allow update: if stampOnly();
       allow delete: if admin() || (may('people') && (resource.data._at.toMillis() > nowMs() - 3600000
-        || (may('import') && resource.data.get('source', '') == 'elvanto')));
+        || (may('import') && resource.data.source == 'elvanto')));
     }
     // Birthday, key dates, staff details. Children's ministry sees children's details only.
     match /details/{id} {
       allow read: if manager() || mine(id)
         || (isRole(['kids']) && resource.data.familyRole == 'child');
-      allow create: if manager() && okAt();
-      allow update: if manager() && okAt() && (admin() || changed().size() < 5 || nd().size() > 3);
+      allow create, update: if manager() && okAt();
       allow delete: if manager();
     }
     // Children's medical notes and allergies (special personal information): Children's ministry only.
@@ -354,7 +356,7 @@ service cloud.firestore {
     // Pastoral notes, one document per person: Pastors only.
     match /notes/{personId} {
       allow read, create, update: if isRole(['pastor']);
-      allow delete: if isRole(['pastor']) || may('people');
+      allow delete: if manager();
     }
     // Adults responsible for a child (parents, guardians, carers, trusted collectors): who may consent, gets messages, may collect.
     // Administrators, Pastors and Children's ministry manage them; an adult may see the links that name them.
@@ -414,12 +416,13 @@ service cloud.firestore {
     // ministry for children; anyone for themselves (adults).
     match /photos/{id} {
       function isChild(id) { return get(personRef(id)).data.get('familyRole', '') == 'child'; }
+      function keeps() { return manager() || (isChild(id) ? isRole(['kids']) : mine(id)); }
       allow read: if isChild(id) ? isRole(['admin', 'pastor', 'kids'])
         : (staff() || mine(id) || (attendeeMay('directory') && exists(pettyRef('directory', id))));
       allow create, update: if onlyKeys(['data', 'updatedAt'])
         && nd().data is string && nd().data.size() < 200000
-        && (manager() || (isChild(id) ? isRole(['kids']) : mine(id)));
-      allow delete: if manager() || (isChild(id) ? isRole(['kids']) : mine(id));
+        && keeps();
+      allow delete: if keeps();
     }
     // Church office notes (e.g. brought across from Elvanto): Administrators and Pastors. Pastoral notes stay Pastors only.
     match /officeNotes/{personId} {
@@ -964,7 +967,7 @@ service cloud.firestore {
       // The robot writes down which turn it is about, and nothing else
       allow update: if robot() && changed().hasOnly(['forTurn', 'forAt'])
         && request.resource.data.forAt == request.time && request.resource.data.forTurn is string && about(request.resource.data.forTurn);
-      allow delete: if writer() || may('people');
+      allow delete: if writer();
     }
     match /turnReminders/{tid} {
       function okItems(l) { return listUpTo(l, 30) && l.toSet().size() == l.size(); }

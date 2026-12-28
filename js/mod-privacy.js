@@ -89,10 +89,11 @@
       '<section class="block"><h2>' + T('No activity for {n} months', { n: months }) + '</h2>' + (stale.length ? '<div class="list">' + stale.slice().sort(H.byName).map(function (p) { return row(p, T('Last updated {date}', { date: (p.updatedAt || '').slice(0, 10) })); }).join('') + '</div>' : '<p class="empty">' + T('No one is overdue for review.') + '</p>') + '</section>';
   }
 
-  /** Deletions that are not finished (erasure on the record, see erase): the way back once their window is closed. Not one that is running now. */
+  /** Deletions that are not finished (erasure on the record, see erase): for Administrators, from the lists the phone holds. Not one that is running now. */
+  function unfinished() { return !S.isAdmin() ? [] : S.find('people', function (p) { return p.category === 'Deleted' && !!p.erasure && !running[p.id]; }); }
+  /** … and the way back once their window is closed. */
   function unfinishedBlock() {
-    if (!S.isAdmin()) return '';
-    var list = S.find('people', function (p) { return p.category === 'Deleted' && !!p.erasure && !running[p.id]; });
+    var list = unfinished();
     return !list.length ? '' : '<section class="block" id="pv-unfinished"><h2>' + T('Deletions that are not finished') + '</h2><p class="muted">' + T('Something may still name them: a part that stopped, notices or events that somebody else must delete first, or leave that still has to go to Elvanto. Run the deletion again: the window then says what is left.') + '</p><div class="list">' +
       list.map(function (p) { return '<div class="item" style="flex-wrap:wrap"><span class="grow"><b>' + esc(T('Deleted person')) + '</b><small>' + esc(H.fmt(p.deletedAt, true)) + '</small></span>' + eraseBtn(p) + '</div>'; }).join('') + '</div></section>';
   }
@@ -279,7 +280,8 @@
   // Safe to run again: everything is found by the person's id.
   // how: see PrivacyErase. Until everything is done their record says so: erasure = { again: something stopped, or the app was closed too early;
   // others: only waits for a keeper, an organiser or Elvanto; bin: started from the Bin; goes: the record goes too, at the very end – the rules
-  // for messages ask it }. Retention lists those, and the Bin tries its own again at the next sign-in (js/people/bin.js).
+  // for messages ask it; tries: how often the Bin has run it again by itself }. Retention lists those (To do says so), and the Bin tries its own
+  // again at the next sign-in, 5 times at most (js/people/bin.js).
   var running = {};
   function erase(p, forget, how) {
     if (!S.isAdmin() && !S.preview()) return null;   // whatever road led here: only an Administrator deletes for good
@@ -287,7 +289,7 @@
     if (S.preview() || S.offline() || S.quotaView()) { S.put('people', p); return null; }   // nothing is saved now, and the Store says why. Asked here once: not every part below asks by itself
     var name = H.name(p), again = p.category === 'Deleted', done = { left: [] }, homes = [], gone = [], waits = [];
     p = copy(p);   // as it was: S.purge and S.put change the record itself
-    done.how = { bin: how.bin ? true : undefined, goes: how.goes ? true : undefined };
+    done.how = { bin: how.bin ? true : undefined, goes: how.goes ? true : undefined, tries: (how.tries || 0) + (how.byItself ? 1 : 0) || undefined };
     done.collect = keepCollect(p);   // first, and not in a part: should it stop, nothing is deleted yet and the name is not lost
     /** One part of the deletion: should it stop half-way, the others still run, and the window names it. */
     var part = function (title, fn) { try { fn(); } catch (e) { console.error('deletion', e); if (!has(done.left, title)) done.left.push(title); } };
@@ -311,16 +313,16 @@
     // whenSaved also answers when its time is up: only an answer before that counts
     var saved = function () { return Promise.race([S.whenSaved(20000).then(function () { return !S.offline(); }), pause(15000).then(function () { return false; })]); };
     // A page just opened may still show its own older copy of these lists, with the person in it: judged once the database has answered them. No answer
-    // in a minute, or the connection went: by what the page holds
-    var lists = ['people', 'details', 'consents', 'assignments', 'families', 'careGroups'];
-    return saved().then(function () { return S.whenSure(lists); }).then(function () { return pause(S.isLive() ? 300 : 0); }).then(function () { return done.later; }).then(function (later) {
+    // in a minute, or the connection went: by what the page holds – but then the record itself doesn't go (leave or a roster may have arrived): next time
+    var lists = ['people', 'details', 'consents', 'assignments', 'families', 'careGroups', 'leaveRequests', 'leaveAdjustments'], certain = false;
+    return saved().then(function () { return S.whenSure(lists); }).then(function (yes) { certain = yes; return pause(S.isLive() ? 300 : 0); }).then(function () { return done.later; }).then(function (later) {
       if (done.how.goes && !S.get('people', id)) { done.left = []; return []; }   // another Administrator's app has finished it meanwhile
       var more = (S.isLive() ? stillIn(id, done) : []).concat(later).filter(function (x, i, all) { return !has(done.left, x) && all.indexOf(x) === i; });
       done.left = done.left.concat(more);
       if (done.left.length) return more;   // their record says: again
       return saved().then(function (sure) {
         var rec = S.get('people', id), others = ['board', 'events', 'elvanto'].some(function (k) { return done[k] === false; });
-        if (!sure || !rec || rec.category !== 'Deleted' || !S.isAdmin() || S.offline() || S.quotaView()) return more;
+        if (!sure || !rec || rec.category !== 'Deleted' || !S.isAdmin() || S.offline() || S.quotaView() || (done.how.goes && !certain)) return more;
         // In versionsWithout, so that no earlier version is kept of this either. PeopleParts.hasHistory: a roster or leave may have arrived since
         return S.versionsWithout(id, function () {
           if (done.how.goes && !others && !PeopleParts.hasHistory(rec)) return S.remove('people', id);
@@ -466,6 +468,8 @@
       var o = openRequests(); if (!H.can('privacy.manage')) return [];
       var out = [], asked = askedInApp();
       if (asked.length) out.push({ text: TN('{n} person asked for their information to be deleted', '{n} people asked for their information to be deleted', asked.length), href: '#/privacy/requests', tag: law().short, priority: true });   // the law sets a date, and Home shows only the first 8
+      var half = unfinished().length;
+      if (half) out.push({ text: TN('{n} deletion is not finished', '{n} deletions are not finished', half), href: '#/privacy/retention', tag: law().short });
       if (o.length) out.push({ text: TN('{n} privacy request to answer', '{n} privacy requests to answer', o.length), href: '#/privacy/requests', tag: law().short });
       return out;
     },

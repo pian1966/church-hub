@@ -147,8 +147,8 @@ var Offline = (function () {
   }
 
   /* ---------- the list of waiting changes ---------- */
-  // [{ path, before, mine, at, tries, error }] – one per record: a second change to a waiting record replaces `mine`, keeping the
-  // first `before` (what the database had when the person first changed it offline).
+  // [{ path, before, mine, at, tries, error, id }] – one per record: a second change to a waiting record replaces `mine`, keeping the
+  // first `before` (what the database had when the person first changed it offline). `id` is new with every change the person makes (idOf).
   // The list on the device is shared by every open tab of this sign-in: each change to it is one of the small operations below, made on
   // the list as the device holds it at that moment (js/store.js outChange). Each returns a new list, or the very same one when there was
   // nothing to do. While a tab sends an entry, the entry carries that tab's claim: `tab` (which) and `until` (when it runs out, in ms).
@@ -160,15 +160,18 @@ var Offline = (function () {
   function sameWait(a, b) {
     return ['mine', 'slip', 'hadSlip', 'ops', 'push'].every(function (k) { return a[k] === b[k] || canon(a[k]) === canon(b[k]); });
   }
-  function add(list, path, before, mine, at) {
+  /** Which change is this? An entry sent already is known again by it, whatever a tab that saw it too late writes back (js/store.js outGhost); a
+   *  change made afterwards has another, even if it says the same. An entry an older version of the app left waiting has none: what it holds, and when. */
+  function idOf(x) { return x.id || canon([x.path, x.at, x.mine, x.slip, x.hadSlip, x.ops, x.push]); }
+  function add(list, path, before, mine, at, id) {
     var out = (list || []).slice(), i = -1;
     out.forEach(function (x, n) { if (x.path === path) i = n; });
     if (i >= 0) {
       var was = out[i];
       // Made and thrown away offline: nothing to send – unless a tab is sending it just now: then it stays, so that it is deleted again (takeOut)
       if (was.before === null && mine === null && !was.tab) { out.splice(i, 1); return out; }
-      out[i] = claimOf(was, { path: path, before: was.before, mine: copy(mine), at: was.at, tries: 0 });
-    } else out.push({ path: path, before: copy(before === undefined ? null : before), mine: copy(mine), at: at || '', tries: 0 });
+      out[i] = claimOf(was, { path: path, before: was.before, mine: copy(mine), at: was.at, tries: 0, id: id });
+    } else out.push({ path: path, before: copy(before === undefined ? null : before), mine: copy(mine), at: at || '', tries: 0, id: id });
     return out;
   }
   /** x with the claim that `was` carries (the tab that is sending the older version still is). */
@@ -249,6 +252,6 @@ var Offline = (function () {
 
   return { WAIT: WAIT, RIDES: RIDES, NEVER: NEVER, WHAT: WHAT, SKIP: SKIP, mayWait: mayWait, rides: rides, signInMoves: signInMoves, collectionOf: collectionOf, what: what,
     same: same, changes: changes, merge: merge, resolve: resolve, add: add, replace: replace, takeOut: takeOut, mark: mark, claim: claim, release: release,
-    find: find, sameWait: sameWait, holds: holds, taken: taken, CLAIM_MS: CLAIM_MS, oldestDays: oldestDays, cost: cost };
+    find: find, sameWait: sameWait, idOf: idOf, holds: holds, taken: taken, CLAIM_MS: CLAIM_MS, oldestDays: oldestDays, cost: cost };
 })();
 if (typeof module !== 'undefined') module.exports = Offline;

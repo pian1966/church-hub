@@ -3415,7 +3415,7 @@ var Store = (function () {
       var path = 'pushTo/' + pid;
       outChange(function (l) {
         var had = Offline.find(l, path);
-        return Offline.replace(l, { path: path, push: Push.join(had && had.push, c), at: (had && had.at) || now(), tries: 0 });
+        return Offline.replace(l, { path: path, push: Push.join(had && had.push, c), at: (had && had.at) || now(), tries: 0, id: uid('w') });
       }, true);
       return Promise.resolve(null);
     }
@@ -3898,9 +3898,10 @@ var Store = (function () {
     var outFor = null;             // the sign-in (session) whose list has been loaded: nothing is heard or sent before that
     var outLoose = {}, outAgain = null;   // outLoose: entries the device had no room for: { path: entry }, only in this tab, as long as it is open
     // A tab may read the device a few milliseconds before another tab's last change shows there, and so write back an entry that was
-    // sent in that moment. It comes back with the claim of the tab that sent it: that tab knows it by outDone { path: what it sent last }.
-    var outDone = {};
-    function outGhost(x) { return x.tab === OUT_TAB && !!outDone[x.path] && Offline.sameWait(x, outDone[x.path]); }
+    // sent in that moment – with the claim of the tab that sent it, or without, if it never saw that claim. Every tab knows such an entry by outDone
+    // { Offline.idOf(entry): 1 }: what it sent itself, and what other tabs tell it they sent (outTold), by a road that doesn't go through the list.
+    var outDone = {}, outRoad = null;
+    function outGhost(x) { return !!outDone[Offline.idOf(x)]; }
     function sharedComputer() { try { return localStorage.getItem(SHARED_KEY) === '1'; } catch (x) { return false; } }
     function outboxOn() { return !!session && !previewRole && !sharedComputer() && typeof Offline !== 'undefined'; }
     function myIds() { return session ? [session.personId].concat(session.household.map(function (h) { return h.personId; })) : []; }
@@ -3975,6 +3976,7 @@ var Store = (function () {
     function outLoad() {
       if (outFor !== session) { outLoose = {}; outDone = {}; }
       outFor = session;
+      if (session && !sharedComputer()) outListen();
       outKeep(session && !sharedComputer() ? outNow() : []); outTell();
     }
     function outTell() { var n = outbox.length; outListeners.forEach(function (fn) { try { fn(n); } catch (x) { console.error(x); } }); }
@@ -3983,12 +3985,34 @@ var Store = (function () {
       lateWipe(email); noteWipe(email);
       outLoose = {}; outDone = {}; outKeep([]); outTell();
     }
+    /** Sent: no tab may send these again (ids: Offline.idOf). The other tabs are told at once, well before the lock of this entry is free (LOCK_REST), so a
+     *  tab that gets the lock next has heard. A browser with no such word between tabs (BroadcastChannel): this tab still takes the entry out when it
+     *  comes back, which its own look at the end of the lock's rest sees to. */
+    function outTold(ids) {
+      ids.forEach(function (id) { outDone[id] = 1; });
+      if (outRoad) try { outRoad.postMessage({ key: outKey(), ids: ids }); } catch (x) { console.warn('Other tabs not told', x && x.name); }
+      outLater();
+    }
+    /** Look at the list once more in a moment: an entry written back late is taken out (outGhost). Not at once: a tab that hasn't seen the shorter
+     *  list yet would write its older one. */
+    function outLater() { setTimeout(function () { if (session && outFor === session) outChange(); }, LOCK_REST - 200); }
+    /** Hear what other tabs of this sign-in have sent. */
+    function outListen() {
+      if (outRoad || typeof BroadcastChannel === 'undefined') return;
+      try {
+        outRoad = new BroadcastChannel(here('church_hub_sent'));
+        outRoad.onmessage = function (e) {
+          var m = e.data; if (!session || !m || m.key !== outKey() || !Array.isArray(m.ids)) return;
+          m.ids.forEach(function (id) { outDone[id] = 1; }); outLater();
+        };
+      } catch (x) { outRoad = null; }
+    }
     if (typeof window !== 'undefined') window.addEventListener('storage', function (e) {   // another tab changed something on this device (key null: everything was cleared)
       if (session && outFor === session && (e.key === null || e.key === outKey())) outChange();
     });
     function queue(path, data) {
       var mine = data === null ? null : clean(data);
-      outChange(function (l) { return Offline.add(l, path, knownAny(path), mine, now()); }, true);
+      outChange(function (l) { return Offline.add(l, path, knownAny(path), mine, now(), uid('w')); }, true);
       local[path] = mine;
       if (ready) rebuildSoon(false);
       return Promise.resolve();
@@ -4028,7 +4052,7 @@ var Store = (function () {
     function sendAgain() {
       clearTimeout(outAgain); outAgain = null;
       var t = Date.now(), ends = outbox.filter(function (x) { return !x.error && Offline.taken(x, OUT_TAB, t); }).map(function (x) { return x.until + 500; });
-      Object.keys(outBusy).forEach(function (p) { var x = Offline.find(outbox, p); if (x && !x.error) ends.push(t + 2000); else delete outBusy[p]; });
+      Object.keys(outBusy).forEach(function (p) { var x = Offline.find(outbox, p); if (x && !x.error && !Offline.taken(x, OUT_TAB, t)) ends.push(t + 2000); else delete outBusy[p]; });   // a live claim: the tab with the lock works, so the minute before it is taken over starts afresh
       if (ends.length) outAgain = setTimeout(sendWaiting, Math.max(0, Math.min.apply(null, ends) - t));
     }
     /* The claim alone is not enough on a slow device: a browser can take longer than sendOne's short wait to show one tab what the other has
@@ -4071,7 +4095,6 @@ var Store = (function () {
     /** Claim an entry for this tab, or renew the claim. False: another tab's, or no longer on the list. */
     function outClaim(path) {
       return !!session && outChange(function (l) {
-        var x = Offline.find(l, path); if (x && x.tab !== OUT_TAB) delete outDone[path];   // a change of its own, even if it says the same as the last one
         return Offline.claim(l, path, OUT_TAB, Date.now());
       }).ok;
     }
@@ -4124,8 +4147,13 @@ var Store = (function () {
     function outMark(x, boxes) { outChange(function (l) { return Offline.mark(l, x.path, boxes, x); }); }
     /** Sent: off the list – unless the person changed it again meanwhile: then the newer change stays, and is what this tab shows. */
     function outSent(x) {
-      outChange(function (l) { return Offline.takeOut(l, x.path, x); });
-      outDone[x.path] = x;   // only now: before, the line above would take this tab's own entry for one written back late (outGhost)
+      var ids = [Offline.idOf(x)];
+      outChange(function (l) {
+        var y = Offline.find(l, x.path), left = Offline.takeOut(l, x.path, x);
+        if (y && !Offline.find(left, x.path)) ids.push(Offline.idOf(y));   // changed to the very same again while it was being sent: that one is done too
+        return left;
+      });
+      outTold(ids);
       var newer = Offline.find(outbox, x.path); if (newer) outLocal(newer);
       return true;
     }
@@ -6745,7 +6773,7 @@ var Store = (function () {
       try {   // the same sum the database will do, on what this phone knows (the tin's total and what is already waiting)
         Petty.tinMove({ cash: (tin.cash || 0) + pettyPending(mine.tin) - (was ? Petty.effect(was.mine) - Petty.effect(before) : 0) }, before, mine, id, false);
       } catch (x) { return Promise.reject(x); }
-      var item = { path: path, petty: true, before: before === undefined ? null : before, mine: mine, slip: slip || (was && was.slip) || '', at: was ? was.at : now(), tries: 0 };
+      var item = { path: path, petty: true, before: before === undefined ? null : before, mine: mine, slip: slip || (was && was.slip) || '', at: was ? was.at : now(), tries: 0, id: uid('w') };
       outChange(function (l) { return Offline.replace(l, item); }, true);
       local[path] = mine;
       if (ready) rebuildSoon(false);
@@ -6755,7 +6783,7 @@ var Store = (function () {
       outChange();
       var path = 'pettyEntries/' + id, was = pettyWaiting(id), before = was ? was.before : knownAny(path);
       // Made and thrown away offline: nothing to send – unless a tab is sending it just now (as Offline.add)
-      if (before || (was && was.tab)) outChange(function (l) { return Offline.replace(l, { path: path, petty: true, before: before || null, mine: null, slip: '', hadSlip: !!hadSlip || !!(before && before.slipAt), at: now(), tries: 0 }); }, true);
+      if (before || (was && was.tab)) outChange(function (l) { return Offline.replace(l, { path: path, petty: true, before: before || null, mine: null, slip: '', hadSlip: !!hadSlip || !!(before && before.slipAt), at: now(), tries: 0, id: uid('w') }); }, true);
       else outChange(function (l) { return Offline.takeOut(l, path); });
       local[path] = null;
       if (ready) rebuildSoon(false);
@@ -6896,7 +6924,7 @@ var Store = (function () {
     /* A visit recorded offline waits on this device whole (the visit, its note, a Concern and its flag) and is sent box by box when
      * back online; the entry and the counts (writes 2 and 3) are worked out then, from the database as it is. { path, care: true, ops, at } */
     function careQueue(path, ops, alt) {   // alt: the other Care Groups to try (Visits.visitGroup), in turn, if the rules refuse this one
-      var item = { path: path, care: true, ops: ops, alt: alt || [], at: now(), tries: 0 };
+      var item = { path: path, care: true, ops: ops, alt: alt || [], at: now(), tries: 0, id: uid('w') };
       outChange(function (l) { return Offline.replace(l, item); }, true);
       outLocal(item);
       if (ready) rebuildSoon(false);

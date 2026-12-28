@@ -187,6 +187,12 @@ console.log('One list for every open tab: each change is one operation on the li
   ok(Offline.mark(l, 'blockouts/b1', { error: 'failed', reason: 'Why', tries: 1 }, l[0])[0].reason === 'Why', 'refused: marked, with the reason');
   const newer = Offline.add(l, 'blockouts/b1', null, { from: '2032-01-01' }, at);
   ok(Offline.mark(newer, 'blockouts/b1', { error: 'failed' }, l[0]) === newer, 'changed again meanwhile: the refusal was about the older change');
+  // Which change is it (idOf): known again after it was sent, whatever claim it carries – and never mistaken for a later one that says the same
+  const once = Offline.add([], 'blockouts/b9', null, { from: '2032-01-01' }, at, 'w1')[0], again = Offline.add([], 'blockouts/b9', null, { from: '2032-01-01' }, at, 'w2')[0];
+  ok(Offline.idOf(Offline.claim([once], 'blockouts/b9', 'A', T).list[0]) === Offline.idOf(once) && Offline.idOf(Offline.mark([once], 'blockouts/b9', { error: 'failed' })[0]) === Offline.idOf(once), 'a claim or a refusal leaves it the same change');
+  ok(Offline.sameWait(once, again) && Offline.idOf(once) !== Offline.idOf(again) && Offline.idOf(Offline.add([once], 'blockouts/b9', null, { from: '2032-01-01' }, at, 'w3')[0]) === 'w3', 'made again in the same words: another change');
+  const old = { path: 'blockouts/b9', before: null, mine: { from: '2032-01-01' }, at, tries: 0 };
+  ok(Offline.idOf(old) === Offline.idOf({ ...old, tab: 'A', until: 1 }) && Offline.idOf(old) !== Offline.idOf({ ...old, mine: { from: '2033-01-01' } }), 'one that an older version left waiting is known by what it holds');
   ok(!Offline.add(Offline.mark(l, 'blockouts/b1', { error: 'failed' }), 'blockouts/b1', null, { from: '2033-01-01' }, at)[0].error, 'a refused change made again is tried again');
 }
 

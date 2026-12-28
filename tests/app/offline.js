@@ -238,6 +238,7 @@ module.exports = async function (ctx) {
 
   await savedEarlier(ctx);
   await twoTabs(ctx);
+  await slowTabs(ctx);
 
   console.log('Opening Church & Trellis with no internet (sw.js, demo):');
   // Real "no internet": Church & Trellis comes from a web server of its own, which is switched off once the files are kept.
@@ -299,20 +300,9 @@ module.exports = async function (ctx) {
 /** Two tabs open at once: two pages of one browser share what is kept on the device. Each page has its own made-up database, so what is
  *  counted is what each page sent (window.__fake.writes). */
 async function twoTabs(ctx) {
-  const { check, seedDocs, session, BASE, fake } = ctx;
+  const { check, seedDocs, session } = ctx;
   const TIM = 'tim.jacobs@example.com', KEY = 'church_hub_waiting:demo-church-hub:';
-  const tab = async (s, email, docs) => {   // another tab of the same browser
-    const page = await s.page.context().newPage();
-    page.on('pageerror', e => s.errs.push('second tab: ' + e.message));
-    page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) s.errs.push('second tab: ' + m.text()); });
-    await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
-    await page.addInitScript(([src, seed, mail]) => {
-      window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test', googleWebClientId: '' };
-      (0, eval)(src); window.__fake.seed(seed); window.__fake.setUser({ email: mail, emailVerified: true });
-    }, [fake, docs, email]);
-    await page.goto(BASE); await page.waitForSelector('.app', { timeout: 15000 });
-    return page;
-  };
+  const tab = (s, email, docs) => anotherTab(ctx, s, email, docs);
   const sees = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 10000, polling: 50 }).then(() => true, () => false);
   const kept = (page, email) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), KEY + email);
   const bar = (page, words) => sees(page, w => ((document.querySelector('.offline-bar') || {}).textContent || '').includes(w), words);
@@ -591,4 +581,90 @@ async function savedEarlier(ctx) {
   d = await s.docsNow();
   check(d['pettyEntries/peOld'].amount === 3500 && d['leaveRequests/OWN2'].status === 'Cancelled', '…and both reached the database');
   await finish(s);
+}
+
+/** Another tab of the same browser, signed in as the same person: a page of its own, with a made-up database of its own. */
+async function anotherTab({ BASE, fake }, s, email, docs) {
+  const page = await s.page.context().newPage();
+  page.on('pageerror', e => s.errs.push('second tab: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) s.errs.push('second tab: ' + m.text()); });
+  await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
+  await page.addInitScript(([src, seed, mail]) => {
+    window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test', googleWebClientId: '' };
+    (0, eval)(src); window.__fake.seed(seed); window.__fake.setUser({ email: mail, emailVerified: true });
+  }, [fake, docs, email]);
+  await page.goto(BASE); await page.waitForSelector('.app', { timeout: 15000 });
+  return page;
+}
+
+/** Two tabs on a device so slow that one tab sees what the other has kept only much later than the 50 to 150 ms it waits before it looks again
+ *  (the Architect's third read of step O1, finding A). Each page's own changes show at once; the other's only when the test has waited long enough. */
+async function slowTabs(ctx) {
+  const { check, seedDocs, session } = ctx, tab = (s, email, docs) => anotherTab(ctx, s, email, docs), TH = 'thandi.mokoena@example.com', KEY = 'church_hub_waiting:demo-church-hub:' + TH;
+  const sees = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 10000, polling: 50 }).then(() => true, () => false);
+  const wrote = async (pages, re) => { let n = 0; for (const p of pages) n += await p.evaluate(r => window.__fake.writes.filter(w => w.some(x => new RegExp(r).test(x))).length, re); return n; };
+  const day = new Date().toISOString().slice(0, 10);
+  const church = () => { const d = seedDocs(), st = d['settings/church']; st.modules = Object.assign({}, st.modules, { petty: true, visits: true }); st.seniorPastorId = 'p02'; return d; };
+  const offline = async (s, on, pages) => { if (on) for (const p of pages) await p.waitForLoadState('networkidle'); await s.page.context().setOffline(on); for (const p of pages) await sees(p, o => Store.offline() === o, on); };
+  const spend = (p, id) => p.evaluate(([i, d]) => Store.pettySave({ id: i, tin: 'pt1', type: 'spend', kind: 'cash', taken: 1000, amount: 0, what: 'Milk ' + i, category: '', date: d, by: 'p02', status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 0 })
+    .then(() => Store.visitSave({ pid: 'p19', day: d, kind: 'visit', where: 'home' }, null, null)), [id, day]);
+  // For ms from the first look after the signal returns, a page sees the list as it was then, with its own changes
+  const slow = (p, ms) => p.evaluate(([key, wait]) => {
+    const P = Storage.prototype, get = P.getItem, set = P.setItem, del = P.removeItem; let mine, till = 0;
+    const own = k => {
+      if (k !== key || !navigator.onLine) return false;
+      if (!till) { till = Date.now() + wait; setTimeout(() => window.dispatchEvent(new StorageEvent('storage', { key })), wait + 50); }   // the news of the other tab comes as late as the list itself
+      return till > Date.now();
+    };
+    mine = get.call(localStorage, key);
+    P.getItem = function (k) { return own(k) ? mine : get.call(this, k); };
+    P.setItem = function (k, v) { if (k === key) mine = v; return set.call(this, k, v); };
+    P.removeItem = function (k) { if (k === key) mine = null; return del.call(this, k); };
+    window.__quick = () => Object.assign(P, { getItem: get, setItem: set, removeItem: del });
+  }, [KEY, ms]);
+  const nothingWrong = async (s, pages) => {
+    const no = [].concat(...await Promise.all(pages.map(p => p.evaluate(() => window.__fake.denied))));
+    check(no.length === 0 && s.errs.length === 0, 'nothing refused, no errors' + (no.concat(s.errs).length ? ': ' + no.concat(s.errs).slice(0, 3).join(' | ') : ''));
+  };
+
+  console.log('Two tabs on a slow device: a spend and a visit are still sent once (Thandi – pastor)');
+  let seed = church(), s = await session(TH, seed), a = s.page, b = await tab(s, TH, seed);
+  await offline(s, true, [a, b]);
+  const visit = await spend(a, 'peSlow');
+  await sees(b, () => Store.waiting().length === 2);
+  await slow(a, 1200); await slow(b, 1200);
+  await offline(s, false, [a, b]);
+  check(await sees(a, k => !localStorage.getItem(k) && !Store.waiting().length, KEY, 15000) && await sees(b, () => !Store.waiting().length, null, 15000), 'the signal returns, each tab blind to the other for a moment: nothing is left waiting');
+  await a.waitForTimeout(2500);
+  const one = await wrote([a, b], '^pettyEntries/peSlow$'), two = await wrote([a, b], '^visits/' + visit + '$');
+  check(one === 1 && two === 1, 'the spend and the visit were each written exactly once (' + one + ', ' + two + ')');
+  for (const p of [a, b]) await p.evaluate(() => window.__quick());
+
+  // The lock is let go of again: the same tab, and the other one, can send the next change
+  await offline(s, true, [a, b]); await spend(b, 'peNext'); await sees(a, () => Store.waiting().length === 2); await offline(s, false, [a, b]);
+  check(await sees(a, k => !localStorage.getItem(k), KEY, 15000), 'the next changes are sent as usual');
+  await a.waitForTimeout(1500);
+  check(await wrote([a, b], '^pettyEntries/peNext$') === 1, '…once');
+
+  // A tab that is frozen with the lock in its hand, and will never let go: the change is held back for a while, never for ever
+  const c = await s.page.context().newPage(); await c.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort()); await c.goto(ctx.BASE.replace('index.html', 'js/version.js'));
+  await offline(s, true, [a, b]); await spend(a, 'peHeld'); await sees(b, () => Store.waiting().length === 2);
+  const names = (await a.evaluate(() => Store.waiting().map(x => x.path))).map(p => KEY + ':' + p);
+  await c.evaluate(l => Promise.all(l.map(n => new Promise(got => { navigator.locks.request(n, () => { got(); return new Promise(() => {}); }).catch(() => {}); }))), names);
+  for (const p of [a, b]) await p.evaluate(() => { Offline.CLAIM_MS = 4000; });   // the minute, shortened
+  await offline(s, false, [a, b]); await a.waitForTimeout(3500);
+  check(await wrote([a, b], '^pettyEntries/peHeld$') === 0, 'another tab holds the lock: the change is left to it');
+  check(await sees(a, k => !localStorage.getItem(k), KEY, 25000), '…but not for ever: it is taken over');
+  await a.waitForTimeout(1500);
+  check(await wrote([a, b], '^pettyEntries/peHeld$') === 1, '…and sent once');
+  await c.close(); await nothingWrong(s, [a, b]); await s.close();
+
+  console.log('Two tabs in a browser without such a lock, or where asking for it fails or is never answered');
+  for (const [what, locks] of [['none', 'undefined'], ['one that fails', '{ request: () => Promise.reject(new Error("not here")) }'], ['one that never answers', '{ request: () => new Promise(() => {}) }']]) {
+    seed = church(); s = await session(TH, seed); a = s.page; b = await tab(s, TH, seed);
+    for (const p of [a, b]) await p.evaluate(x => Object.defineProperty(navigator, 'locks', { configurable: true, value: (0, eval)('(' + x + ')') }), locks);
+    await offline(s, true, [a, b]); await spend(a, 'peNone'); await sees(b, () => Store.waiting().length === 2); await offline(s, false, [a, b]);
+    check(await sees(a, k => !localStorage.getItem(k), KEY, 20000) && await wrote([a, b], '^pettyEntries/peNone$') >= 1, 'a lock: ' + what + ' – the change is sent all the same, by the claim');
+    await nothingWrong(s, [a, b]); await s.close();
+  }
 }

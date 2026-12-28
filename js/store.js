@@ -3964,21 +3964,60 @@ var Store = (function () {
      *  another open tab is sending is left to that tab, and looked at again when its claim would have run out (a tab that was closed). */
     function sendWaiting() {
       if (sending || !session || outFor !== session || !fs || offlineNow() || sharedComputer()) return Promise.resolve();
-      var passed = {}, who = session;   // passed: tried in this round, and still waiting
+      var passed = {}, who = session, none = true;   // passed: tried in this round, and still waiting; none: nothing dealt with, so nothing to draw
       var open = function (x) { return !x.error && !passed[x.path] && !(x.clash && (!clashFn || hiddenTab())); };   // a clash is asked in a tab the person can see
       var todo = function () { var t = Date.now(); return session === who ? outbox.filter(function (x) { return open(x) && !Offline.taken(x, OUT_TAB, t); })[0] : null; };
       outChange();
       if (!todo()) { sendAgain(); return Promise.resolve(); }
       sending = true;
-      var step = function () { var x = todo(); return x ? sendOne(x.path).then(function (done) { if (!done) passed[x.path] = 1; return step(); }) : null; };
-      return Promise.resolve().then(step).catch(function (e) { console.warn('Changes still waiting to send', e && e.code); })
-        .then(function () { sending = false; outTell(); sendAgain(); if (ready) rebuildSoon(true); });
+      var step = function () { var x = todo(); return x ? sendOne(x.path).then(function (done) { if (done) none = false; else passed[x.path] = 1; return step(); }) : null; };
+      return Promise.resolve().then(step).catch(function (e) { none = false; console.warn('Changes still waiting to send', e && e.code); })
+        .then(function () { sending = false; outTell(); sendAgain(); if (ready && !none) rebuildSoon(true); });
     }
-    /** Other tabs are sending something: look again when the first of their claims would have run out. */
+    /** Other tabs are sending something: look again when the first of their claims would have run out – or, where another tab has only the
+     *  browser's lock (outLock), in two seconds. */
     function sendAgain() {
       clearTimeout(outAgain); outAgain = null;
-      var t = Date.now(), ends = outbox.filter(function (x) { return !x.error && Offline.taken(x, OUT_TAB, t); }).map(function (x) { return x.until; });
-      if (ends.length) outAgain = setTimeout(sendWaiting, Math.min.apply(null, ends) - t + 500);
+      var t = Date.now(), ends = outbox.filter(function (x) { return !x.error && Offline.taken(x, OUT_TAB, t); }).map(function (x) { return x.until + 500; });
+      Object.keys(outBusy).forEach(function (p) { var x = Offline.find(outbox, p); if (x && !x.error) ends.push(t + 2000); else delete outBusy[p]; });
+      if (ends.length) outAgain = setTimeout(sendWaiting, Math.max(0, Math.min.apply(null, ends) - t));
+    }
+    /* The claim alone is not enough on a slow device: a browser can take longer than sendOne's short wait to show one tab what the other has
+     * kept, and then both send (step O1, third read, finding A: a spend and a visit twice). So an entry is sent under the browser's own lock between
+     * tabs (navigator.locks), which only one tab can have, whatever each has seen of the list. Nobody waits for it: a tab that doesn't get it
+     * leaves the entry and looks again (sendAgain). It is kept for LOCK_REST after sending, so that the next tab sees the shorter list.
+     * It never holds a change back for ever: the browser lets go when a tab is closed or crashes; a tab lets go before it asks the person
+     * something (askClash); and when the entry has had no live claim for a minute though the lock is still taken (a frozen tab: one that
+     * works renews its claim), the lock is taken over ("steal"). A browser with no such lock, or whose answer fails or doesn't come: the claim
+     * alone, as before. */
+    var LOCK_REST = 1500, outBusy = {}, outLocks = {};   // outBusy: { path: since when another tab has the lock and no live claim }; outLocks: { path: the lock this tab has }
+    /** Do work() under this entry's lock. Resolves with its answer, or false when another tab has the lock. work gets { free() }: let go before the end. */
+    function outLock(path, work) {
+      var L = typeof navigator !== 'undefined' && navigator.locks, had = outLocks[path], begun = false;
+      var run = function (lock) { begun = true; delete outBusy[path]; return Promise.resolve().then(function () { return work(lock || { free: function () {} }); }); };
+      var under = function (lock) { return run(lock).then(function (v) { lock.rest(); return v; }, function (e) { lock.rest(); throw e; }); };
+      if (had) { had.keep(); return under(had); }   // still this tab's, from a moment ago
+      if (!L || typeof L.request !== 'function') return run();
+      return new Promise(function (res, rej) {
+        var alone = function () { if (!begun) run().then(res, rej); }, late = setTimeout(alone, 3000);
+        var since = outBusy[path] || 0, over = !!since && Date.now() - since >= Offline.CLAIM_MS;
+        var asked; try {
+          asked = L.request(outKey() + ':' + path, over ? { steal: true } : { ifAvailable: true }, function (got) {
+            if (begun) return;   // too late: already sent without it
+            clearTimeout(late);
+            if (!got) { begun = true; outBusy[path] = since || Date.now(); res(false); return; }
+            return new Promise(function (letGo) {
+              var timer = null, lock = outLocks[path] = {
+                keep: function () { clearTimeout(timer); },
+                free: function () { clearTimeout(timer); if (outLocks[path] === lock) delete outLocks[path]; letGo(); },
+                rest: function () { clearTimeout(timer); timer = setTimeout(lock.free, LOCK_REST); }
+              };
+              under(lock).then(res, rej);
+            });
+          });
+        } catch (e) { asked = Promise.reject(e); }
+        Promise.resolve(asked).catch(function (e) { clearTimeout(late); if (e && e.name !== 'AbortError') console.warn('No lock between tabs', e.name); delete outLocks[path]; alone(); });   // AbortError: another tab took it over; the claim is looked at again before sending
+      });
     }
     /** Claim an entry for this tab, or renew the claim. False: another tab's, or no longer on the list. */
     function outClaim(path) {
@@ -3988,12 +4027,13 @@ var Store = (function () {
       }).ok;
     }
     /** Send one entry, if this tab gets it. → true: dealt with (sent, or refused and marked); false: not by this tab, or not now. */
-    function sendOne(path) {
+    function sendOne(path) { return outLock(path, function (lock) { return sendClaimed(path, lock); }); }
+    function sendClaimed(path, lock) {
       if (!outClaim(path)) return Promise.resolve(false);
-      var hold = { on: true };   // on: this tab has the claim, and renews it (a clash that waits in a hidden tab lets go: askClash)
+      var hold = { on: true, lock: lock };   // on: this tab has the claim, and renews it (a clash that waits in a hidden tab lets go: askClash)
       var beat = setInterval(function () { if (hold.on) hold.on = outClaim(path); }, 20000);
       var end = function () { clearInterval(beat); outChange(function (l) { return Offline.release(l, path, OUT_TAB); }); };
-      // Two tabs can claim at the very same moment, each before it sees the other's: the last one written stands. So look once more
+      // Without the browser's lock two tabs can claim at the very same moment, each before it sees the other's: the last one written stands. So look once more
       return new Promise(function (r) { setTimeout(r, 50 + Math.random() * 100); }).then(function () {
         outChange(); var x = Offline.find(outbox, path);
         if (!Offline.holds(x, OUT_TAB, Date.now())) return false;
@@ -4013,6 +4053,7 @@ var Store = (function () {
     /** Ask the person, in this tab, while it holds the claim. Hidden for more than a minute it lets go, so that a tab they are looking at can
      *  ask; seen again (or answered) it takes the claim back, and when another tab has settled it, or is asking, this window counts no more. */
     function askClash(x, m, there, hold) {
+      hold.lock.free();   // an answer can take hours; the claim has long been seen by the other tabs by the time it comes
       return new Promise(function (res) {
         var over = false, timer = null, watch = typeof document !== 'undefined';
         var finish = function (v) { if (over) return; over = true; clearTimeout(timer); if (watch) document.removeEventListener('visibilitychange', look); res(v); };

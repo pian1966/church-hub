@@ -1816,6 +1816,8 @@
     return null;
   }
 
+  /** A transaction needs the connection: without it Firestore refuses it at once, and nothing is written. */
+  function needsLine() { if (typeof navigator !== 'undefined' && navigator.onLine === false) throw Object.assign(new Error('Failed to get document because the client is offline.'), { code: 'unavailable' }); }
   /* ---------- the firebase global (compat API, only what Church & Trellis uses) ---------- */
   var fs = { doc: function (p) { return new DocRef(p); }, collection: function (c) { return new Query(c); },
     runTransaction: function (fn) {
@@ -1829,7 +1831,7 @@
           ops.push({ path: ref.path, data: pairsOn(JSON.parse(JSON.stringify(before)), pairs) });
         }
       };
-      return Promise.resolve().then(function () { return fn(tx); }).then(function (result) { return apply(ops).then(function () { return result; }); });
+      return Promise.resolve().then(function () { needsLine(); return fn(tx); }).then(function (result) { needsLine(); return apply(ops).then(function () { return result; }); });
     },
     // …which is not while a test holds a save back (F.slowWrite)
     waitForPendingWrites: function () { return new Promise(function (r) { (function look() { if ((F.slowWrites || []).length || waits.length) setTimeout(look, 20); else r(); })(); }).then(function () { return new Promise(function (r) { setTimeout(r, 20); }); }); },

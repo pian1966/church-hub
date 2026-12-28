@@ -634,6 +634,18 @@ async function twoTabs(ctx) {
   await b.evaluate(() => Store.dropWaiting('messages/msNo')); await empty(a, LI);
   for (const p of [a, b]) await p.evaluate(() => { window.__fake.denied.length = 0; });
 
+  // The signal goes while a message is on its way, and a switch is changed then: the switch is not lost and not taken for sent – it goes when the signal is back
+  await a.evaluate(() => { window.__fake.slowWrite = /^messages\/msHalf$/; }); await b.evaluate(() => { window.__fake.slowWrite = /^messages\/msHalf$/; });
+  await offline(s, true, [a, b]); await say(a, 'msHalf'); await bar(b, '1 change waiting to send'); await offline(s, false, [a, b]);
+  const h1 = await senderOf(), before = (await all('^pushTo/')).length;
+  await h1.evaluate(() => Store.pushMine()); await offline(s, true, [a, b]); await swi(h1, 'r', false);
+  for (const p of [a, b]) await p.evaluate(() => window.__fake.letWrite());
+  await sees(h1, k => { const l = JSON.parse(localStorage.getItem(k) || '[]'); return l.length === 1 && l[0].path === 'pushTo/p01' && !l[0].tab; }, KEY + LI); await a.waitForTimeout(500);
+  check(JSON.stringify((await kept(a, LI)).map(x => [x.path, x.push])) === JSON.stringify([['pushTo/p01', { r: false }]]) && (await all('^pushTo/')).length === before && !(await failed(a)), 'the signal goes halfway through sending: a switch changed then still waits');
+  await offline(s, false, [a, b]); await empty(a, LI); await a.waitForTimeout(500);
+  check(await all('^pushTo/') === 'pushTo/p01' && await all('^messages/msHalf$') === 'messages/msHalf|pushQueue/msHalf', '…and goes when it is back, once, as the message did');
+  for (const p of [a, b]) await p.evaluate(() => { window.__fake.docs['pushTo/p01'] = undefined; delete window.__fake.docs['pushTo/p01']; window.__fake.writes = window.__fake.writes.filter(w => !w.some(x => /^pushTo\//.test(x))); });
+
   // The switches: one in each tab, one entry that holds both, laid on the record once
   await a.evaluate(() => Store.pushMine()); await b.evaluate(() => Store.pushMine());
   await offline(s, true, [a, b]);

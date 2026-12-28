@@ -70,16 +70,16 @@ const srv = http.createServer((req, res) => {
 
 let overQuota = false;
 function runRobot(mode, extraEnv) {
-  const outFile = path.join(os.tmpdir(), 'robot-out-' + Date.now());
+  const outFile = path.join(os.tmpdir(), 'robot-out-' + process.pid);
   return new Promise(resolve => execFile(process.execPath, [path.join(__dirname, '..', 'robot', 'robot.js')], {
     env: Object.assign({}, process.env, { MODE: mode, ROBOT_EMAIL: 'robot@example.com', ROBOT_PASSWORD: 'secret', FAKE_ELVANTO: '1', GITHUB_OUTPUT: outFile,
-      AUTH_URL: 'http://127.0.0.1:' + srv.address().port + '/v1', FS_URL: 'http://127.0.0.1:' + srv.address().port + '/v1', FIREBASE_CONFIG_FILE: path.join(os.tmpdir(), 'robot-test-config.js') }, extraEnv || {})
+      AUTH_URL: 'http://127.0.0.1:' + srv.address().port + '/v1', FS_URL: 'http://127.0.0.1:' + srv.address().port + '/v1', FIREBASE_CONFIG_FILE: path.join(os.tmpdir(), 'robot-test-config-' + process.pid + '.js') }, extraEnv || {})
   }, (err, stdout) => { let o = ''; try { o = fs.readFileSync(outFile, 'utf8'); fs.unlinkSync(outFile); } catch (e) {} resolve({ err, stdout, out: o }); }));
 }
 
 srv.listen(0, '127.0.0.1', async () => {
   // Test Firebase settings (the real js/firebase-config.js is never touched)
-  const cfgPath = path.join(os.tmpdir(), 'robot-test-config.js');
+  const cfgPath = path.join(os.tmpdir(), 'robot-test-config-' + process.pid + '.js');
   fs.writeFileSync(cfgPath, "window.CHURCH_HUB_FIREBASE = { apiKey: 'test-key', authDomain: 'x', projectId: 'demo', appId: 'x' };\n");
   try {
     console.log('Checking for work');

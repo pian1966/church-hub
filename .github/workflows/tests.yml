@@ -173,6 +173,8 @@ jobs:
         run: node tests/events.test.js && node tests/event-mail.test.js && node tests/name-list.test.js
       - name: Roster reminders (what is due when), the reminder robot and the pastoral care reminder robot
         run: node tests/remind.test.js && node tests/push.test.js && node tests/roster-reminders.test.js && node tests/care-reminders.test.js
+      - name: Phone notifications, the robots that send them (sealing, the message robot, the Google timer)
+        run: node tests/push-send.test.js && node tests/push-queue.test.js
       - name: Notes a phone works out for itself (one shape for notes, step 2a)
         run: node tests/notes.test.js
       - name: Who can see what (js/access.js), the rules' lists and size guard, and the draft-roster checks against the rules' copy

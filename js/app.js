@@ -961,12 +961,17 @@ var Hub = (function () {
       }).join('') + '</div></div>';
     }).join('');
   }
+  /** The one gentle ask about phone notifications (js/push-ui.js), for people who serve or have unread messages. */
+  function pushAsk() {
+    var m = moduleById('messages');
+    try { return window.PushUI ? PushUI.ask(!!(m && opens(m) && m.badge && m.badge(user))) : ''; } catch (e) { console.error('notifications', e); return ''; }
+  }
   function renderHome() {
     var todos = [];
     enabled().forEach(function (m) { if (m.todos) (m.todos(user) || []).forEach(function (t) { t.mod = m; todos.push(t); }); });
     todos = todos.filter(function (t) { return t.priority; }).concat(todos.filter(function (t) { return !t.priority; }));
     var hour = new Date().getHours(), hello = T(hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
-    return langsPrompt() + '<div class="page-head"><div><h1>' + hello + ', ' + esc(user.preferredName || user.firstName) + '</h1><p class="lead">' + esc(fmt(today(), true)) + ' · ' + esc(myLabel()) + '</p></div></div>' + celebrateCard() + tipsCard() + homeCards() + celebrateWeek() +
+    return langsPrompt() + '<div class="page-head"><div><h1>' + hello + ', ' + esc(user.preferredName || user.firstName) + '</h1><p class="lead">' + esc(fmt(today(), true)) + ' · ' + esc(myLabel()) + '</p></div></div>' + celebrateCard() + pushAsk() + tipsCard() + homeCards() + celebrateWeek() +
       '<section class="block"><h2>' + T('To do') + '</h2>' + (todos.length ? '<ul class="todo">' + todos.slice(0, 8).map(function (t) {
         return '<li><a href="' + esc(t.href) + '"><span class="dot" style="--c:' + t.mod.tint + '"></span><span class="grow">' + esc(t.text) + '</span><span class="tag" style="--c:' + t.mod.tint + '">' + esc(T(t.tag || t.mod.name)) + '</span></a></li>';
       }).join('') + '</ul>' : '<p class="empty">' + T('Nothing needs you right now.') + '</p>') + '</section>' +
@@ -1636,6 +1641,7 @@ var Hub = (function () {
     },
     selfie: function () { var f = document.getElementById('selfie-file'); if (f) f.click(); },
     sesotho: function (el) { useLang(el.dataset.l); },
+    pushyes: function (el) { PushUI.homeActions.pushyes(el); }, pushno: function (el) { PushUI.homeActions.pushno(el); },
     tipnext: function () { var ctx = tipCtx(), tips = Tips.forPerson(ctx), r = Tips.next(tips, Store.pref('tipsSeen').split(',').filter(Boolean)); tipShown = r.tip ? r.tip.id : null; Store.pref('tipsSeen', r.seen.join(',')); render(); },
     tipclose: function () { tipClosed = true; var c = document.getElementById('tips-card'); if (c) c.remove(); },
     tipsall: function () {
@@ -1669,7 +1675,7 @@ var Hub = (function () {
         '<button class="btn" data-act="hub:signout">' + icon(ICON.out, 18) + T('Sign out') + '</button></span></div>', T('All apps'));
       langWire();
     },
-    notice: function (el, ev) { ev.preventDefault(); modal(dialogHead(T('Privacy notice'), T('How we use your information')) + '<div class="dlg-body"><p>' + esc(Store.settings().privacyNotice) + '</p><p class="muted">' + T('Information Officer') + ': ' + esc(Store.settings().informationOfficer.name) + '</p></div>', T('Privacy notice')); },
+    notice: function (el, ev) { ev.preventDefault(); modal(dialogHead(T('Privacy notice'), T('How we use your information')) + '<div class="dlg-body"><p>' + esc(Store.settings().privacyNotice) + '</p>' + (Store.pushSettings().on ? '<p>' + esc(T('If you switch on notifications on a phone or computer, Church & Trellis keeps that device’s notification address so it can tell you that something is waiting. The notification never says what it is about. It is carried by your device’s own notification service (Google or Apple), which may be outside South Africa. You can switch it off at any time on your Me page.')) + '</p>' : '') + '<p class="muted">' + T('Information Officer') + ': ' + esc(Store.settings().informationOfficer.name) + '</p></div>', T('Privacy notice')); },
     /** "View as": an Administrator sees Church & Trellis the way a Pastor, Roster coordinator, Children's ministry or a Member would. */
     viewaspick: function () {
       var home = viewHome(); if (!home) return;

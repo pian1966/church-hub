@@ -79,7 +79,7 @@
     ['application', TX('Membership application'), TX('What it takes and the documents to read'), 'features', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', 'partner partnership membership member application form declaration constitution statement of faith denomination affiliation loyalty links documents'],
     // Who can see what, attendees and what Pastors can do are one page (asked for 19 Nov 2026): the old addresses still open it
     ['access', TX('Access and roles'), TX('Who can see what, and what each kind of person can do'), 'access', 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'who can see what access roles see contact details directory care groups consent level basic church partner roster children attendee attendees attender visitor newcomer names reply write messages office pastor pastors senior rector assistant minister abilities permissions keepers librarians leaders view as designated jobs children’s minister childrens minister church secretary under 18'],
-    ['reminders', TX('Reminders'), TX('Roster and pastoral care reminders by Messages, email and SMS'), 'comms', 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0', 'reminders reminder roster nudge sms text email gmail bulksms quiet hours days before good friday messages monthly limit pastoral care visits'],
+    ['reminders', TX('Reminders'), TX('Roster and pastoral care reminders by Messages, email and SMS'), 'comms', 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0', 'reminders reminder roster nudge sms text email gmail bulksms quiet hours days before good friday messages monthly limit pastoral care visits notifications phones push key'],
     ['visits', TX('Pastoral care'), TX('How often people are visited, the team and the concern contacts'), 'features', 'M12 20S3 14 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 14 12 20 12 20z', 'pastoral care visits visiting care list concern contacts communion safeguarding prayer team load'],
     ['emails', TX('Templates'), TX('Certificate, membership form, letters, notices and emails'), 'comms', 'M3 5h18v14H3zM3 6l9 7 9-7', 'email emails template templates certificate declaration loyalty renewal letter weekly notices badge birthday anniversary welcome newcomer gmail signed sign off']
   ];
@@ -93,7 +93,7 @@
   /** Pastoral care reminders by email (careRemindOn; robot/care-reminders.js): whoever may change Pastoral care's settings (the rules agree). */
   function careRemindOk() { return H.isOn('visits') && H.can('visits.settings'); }
   function visitsOk() { return H.isOn('visits') && H.can('visits.settings') && window.VisitsSettings; }
-  function shown() { return SECTIONS.filter(function (x) { return x[0] === 'reminders' ? remindOk() || careRemindOk() : x[0] === 'visits' ? visitsOk() : !limited() || (H.isRector() && RECTOR_SECTIONS.indexOf(x[0]) >= 0); }); }
+  function shown() { return SECTIONS.filter(function (x) { return x[0] === 'reminders' ? remindOk() || careRemindOk() || !!(window.PushUI && PushUI.admin()) : x[0] === 'visits' ? visitsOk() : !limited() || (H.isRector() && RECTOR_SECTIONS.indexOf(x[0]) >= 0); }); }
   function sectionOf(id) { var all = shown(); if (MERGED[id]) id = 'access'; return all.filter(function (x) { return x[0] === id; })[0] || all[0]; }
   /** Settings → Attendees: what people on Basic access who aren't Church Partners (or staff) may see and do (settings.attendeeCan). */
   var ATTENDEE_ROWS = Access.ATTENDEE_ROWS;   // js/access.js
@@ -448,8 +448,10 @@
       '<button class="btn small" data-act="settings:careremind" data-v="' + (on ? 'off' : 'on') + '">' + (on ? T('Switch reminders off') : T('Switch reminders on')) + '</button></p>' +
       '<p class="hint">' + T('Before you switch this on, the robot must be set up as in ROSTER-REMINDERS.md: its sign-in and the Gmail secrets.') + '</p></section>';
   }
+  /** Settings → Reminders → Notifications on phones (js/push-ui.js; Administrators). */
+  function pushPanel() { return window.PushUI ? PushUI.settingsPanel() : ''; }
   function renderReminders() {
-    if (!remindOk()) return renderCareRemind();   // the coordinator or the Rector: only the pastoral care switch
+    if (!remindOk()) return pushPanel() + renderCareRemind();   // the coordinator or the Rector: only the pastoral care switch
     var cfg = S.reminders(), on = cfg.remindOn, today = H.today(), rs = S.get('robotStatus', 'reminders');
     var html = '<section class="panel" id="rm-on"><h2>' + T('Roster reminders') + '</h2>' +
       '<p class="hint" style="margin-top:0">' + T('Church & Trellis reminds people who are serving: in Messages always, and by email or SMS when they have chosen it on their Me page.') + '</p>' +
@@ -477,7 +479,7 @@
         (left !== null ? '<p class="hint">' + esc(TN('{n} SMS left this month, at the robot’s last run.', '{n} SMS left this month, at the robot’s last run.', left)) + '</p>' : '') +
         '<p id="rm-sms-err" class="note bad" hidden></p><p style="margin:10px 0 0"><button class="btn small" data-act="settings:smssave">' + T('Save SMS settings') + '</button></p></section>';
     }
-    return html + renderCareRemind();
+    return html + pushPanel() + renderCareRemind();
   }
   function remindRead() {
     var f = {}, v = function (id) { return document.getElementById(id); };
@@ -1165,6 +1167,8 @@
         H.render(); H.toast(T('Service added'));
       },
       // Switched on: everyone's copy of an address that this app may keep is made now (Store.careTick), not at the next 15-minute tick
+      pushkey: function (el) { PushUI.settingsActions.pushkey(el); }, pushkeyyes: function (el) { PushUI.settingsActions.pushkeyyes(el); }, pushcopy: function (el) { PushUI.settingsActions.pushcopy(el); },
+      pushtoggle: function (el) { PushUI.settingsActions.pushtoggle(el); }, pushwait: function (el) { PushUI.settingsActions.pushwait(el); },
       careremind: function (el) {
         var on = el.dataset.v === 'on';   // "Saved" only once it is; refused, the store has said so and the switch shows its true state again
         S.setSettings({ careRemindOn: on }, 'Pastoral care: careRemindOn changed').then(function () {

@@ -14,8 +14,7 @@ Two small robots on GitHub send them:
 This page is for the person who looks after the robots. It takes about 40 minutes, once. **Until it is done nothing breaks:** messages and emails go as they
 always did, and the robots' logs say what is missing.
 
-*The page in Settings where the key is made, and the switch on each person's Me page, come in a later update. Do parts 1 and 2 when they are there.
-Part 3, the timer, is useful at once: it also makes the reminder emails come on time.*
+*Part 3, the timer, also makes the reminder emails come on time.*
 
 ## What you need
 - The **robot's Church & Trellis sign-in** (`ROBOT_EMAIL` and `ROBOT_PASSWORD` on GitHub). If roster or event reminders by email work, you have it. If not, follow Step 1 of
@@ -26,8 +25,8 @@ Part 3, the timer, is useful at once: it also makes the reminder emails come on 
 ## Part 1 – Make the church's key, and give it to GitHub
 The key has two halves. The public half stays in Church & Trellis. The private half goes to GitHub, and nowhere else.
 
-1. In Church & Trellis open **Settings → Reminders** and, under notifications on phones, make the key. Church & Trellis shows the private half **once**: 43 letters and digits.
-   **Copy it.** Don't send it to anyone, and don't paste it into a chat or a document.
+1. In Church & Trellis open **Settings → Reminders** and, under **Notifications on phones**, tap **Make the church’s key**. Church & Trellis shows the private half **once**: 43 letters and digits.
+   Tap **Copy**. Don't send it to anyone, and don't paste it into a chat or a document.
 2. Open **https://github.com/pian1966/church-hub/settings/secrets/actions** → **New repository secret**.
 3. **Name:** `PUSH_KEY` – **Secret:** paste what you copied → **Add secret**.
 4. Close the page in Church & Trellis. If you lost the private half before you pasted it, make a new key and paste that one.
@@ -41,8 +40,8 @@ its owner opens Church & Trellis, and gets no notifications until then.
    - **… belongs to another key than the one in Settings**: a newer key was made after you pasted this one. Make a key once more and paste it (Part 1).
    - **… isn't a key**: something was left out when it was copied. Make a key once more and copy it with the button.
    - **… isn't there**: check the name, `PUSH_KEY`, letter for letter.
-3. In Church & Trellis, **Settings → Reminders**, switch on notifications on phones.
-4. On your own phone open **Me** and switch notifications on there. Your phone asks whether it may: **Allow**.
+3. In Church & Trellis, **Settings → Reminders**, tap **Switch notifications on**.
+4. On your own phone open **Me → Serving**, tap **More options**, and under **Notifications on this phone** tap **Switch on**. Your phone asks whether it may: **Allow**.
 5. Close Church & Trellis on your phone. Ask someone to send you a message in Church & Trellis, then start **Phone notifications** once more by hand (step 1). Your phone should show
    the sentence within a minute. The log says `1 person nudged`.
 
@@ -107,5 +106,5 @@ Two smaller things come on top: Google may count one more read for each question
 of the hourly robot, read 1 record each time while they are off and about 3 while they are on.
 
 ## How to stop it
-- **For everyone:** switch it off in **Settings → Reminders**. Reminders go by email at their own time again. Or delete the secret `PUSH_KEY`: the same happens.
-- **For one person:** they switch it off on their Me page, or in their phone's own settings.
+- **For everyone:** tap **Switch notifications off** in **Settings → Reminders**. Reminders go by email at their own time again. Or delete the secret `PUSH_KEY`: the same happens.
+- **For one person:** they tap **Switch off** under **Notifications on this phone** (**Me → Serving**, **More options**), or switch it off in their phone's own settings.

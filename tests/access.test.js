@@ -33,6 +33,7 @@ ok(A.startTicks({}, []).join() === 'rosters' && A.startTicks({ churchName: 'New'
 ok(A.pastorTicks({ pastorCan: A.startTicks({}, []) }, 'p1').join() === 'rosters' && A.pastorTicks({ pastorCan: A.startTicks({}, []) }, '').join() === 'rosters' && A.abilityPerms(A.startTicks({}, [])).join() === 'rosters.manage', '…exactly what the roster team has, no more');
 ok([{ pastorCan: [] }, { pastorCan: ['settings'] }, { seniorCan: [] }, { seniorPastorId: 'p1' }].every(st => A.startTicks(st, []) === null), 'a church that saved its ticks (an empty list too), or chose its Senior Pastor, keeps exactly what it saved');
 ok(A.startTicks({}, [{ appRole: 'pastor' }]) === null && A.startTicks({}, [{ appRole: 'pastor', active: false }]) === null && A.pastorTicks({}, 'p1').length === 0, 'a church that already has a Pastor and never saved its ticks gains nothing by itself: the tick stays off until an Administrator saves it');
+ok(!/delet/i.test(A.ABILITIES.filter(x => x[0] === 'people')[0][1]) && /Bin and restore them$/.test(A.ABILITIES.filter(x => x[0] === 'people')[0][1]), 'the “people” tick promises what a Pastor can do: the Bin and Restore, never deleting for good');
 ok(A.abilityPerms(['people', 'leave']).join() === 'people.delete,people.changes,leave.manage', 'each tick gives its screen permissions');
 
 console.log('Attendees');

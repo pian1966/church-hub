@@ -420,7 +420,7 @@ service cloud.firestore {
       allow read: if isChild(id) ? isRole(['admin', 'pastor', 'kids'])
         : (staff() || mine(id) || (attendeeMay('directory') && exists(pettyRef('directory', id))));
       allow create, update: if onlyKeys(['data', 'updatedAt'])
-        && nd().data is string && nd().data.size() < 200000
+        && okLen(nd().data, 199999)
         && keeps();
       allow delete: if keeps();
     }

@@ -408,7 +408,7 @@ module.exports = async function (ctx) {
         Store.draftEnd = {
           look: () => { db.looks++; if (db.fail) return Promise.reject(new Error('unavailable')); const s = stamp(), d = f.docs[path], r = d ? { data: JSON.parse(JSON.stringify({ status: d.status, remind: d.remind })), changed: db.at, now: db.now(), stamp: s } : null; return Promise.resolve(db.between && db.between()).then(() => r); },
           mark: (id, s, remind) => stamp() !== s ? Promise.resolve('') : firebase.firestore().doc('partnerApps/' + id).update({ remind }).then(stamp),
-          drop: (id, s) => stamp() !== s ? Promise.resolve(false) : firebase.firestore().doc('partnerApps/' + id).delete().then(() => true)
+          drop: (id, s, action, target) => { if (stamp() !== s) return Promise.resolve(false); return firebase.firestore().doc('partnerApps/' + id).delete().then(() => { f.docs['audit/drop'] = { action, target }; return true; }); }
         };
       }, [PATH, written, DAY]);
       if (before) await x.page.evaluate(before);
@@ -469,6 +469,24 @@ module.exports = async function (ctx) {
     const mark = i => ((((asked[i] || {}).b || {}).writes || [])[0] || {}), field = i => mark(i).update.fields.remind.mapValue.fields;
     check(asked.length === 3 && asked.every(q => /^Bearer/.test(q.auth) && /\/projects\/demo-church-hub\/databases\/\(default\)\/documents:(batchGet|commit)$/.test(q.url)) && JSON.stringify(asked[0].b.documents) === '["projects/demo-church-hub/databases/(default)/documents/partnerApps/d1"]', 'the real requests: one look, then the mark, then “sent”');
     check(asked.length === 3 && [1, 2].every(i => mark(i).updateMask.fieldPaths.join() === 'remind') && field(1).sent.booleanValue === false && field(2).sent.booleanValue === true && field(1).until.integerValue === String(T0 - 61 * DAY + 90 * DAY) && reminders(d).length === 1, '… each only if nothing was written since, only the mark, and one message in between'); await finish(x);
+
+    // The deletion: the draft and its line for the audit log in one request, the line by the database's clock; refused, it leaves both as they were
+    for (const refuse of [false, true]) {
+      x = await session(LINDA, draft(90.1, reminded(90.1))); const sent = [], T1 = Date.now();
+      await x.page.route('https://firestore.googleapis.com/**', async r => {
+        const q = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type' }; if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
+        const b = q.postDataJSON(), name = q.url().split('/v1/')[1].replace(/:\w+$/, '') + '/partnerApps/d1'; if (b.writes) sent.push(b.writes);
+        const n = v => ({ integerValue: String(Math.round(v)) });
+        return r.fulfill({ status: b.writes && refuse ? 403 : 200, headers: cors, contentType: 'application/json', body: JSON.stringify(b.writes ? refuse ? { error: { code: 403, status: 'PERMISSION_DENIED' } } : { writeResults: [{}, {}] }
+          : [{ found: { name, fields: { status: { stringValue: 'draft' }, remind: { mapValue: { fields: { changed: n(T1 - 90.1 * DAY), until: n(T1 - 0.1 * DAY), sent: { booleanValue: true } } } } }, updateTime: at(T1 - 30 * DAY) }, readTime: at(T1) }]) });
+      });
+      for (let i = 0; i < 60 && !sent.length; i++) await x.page.waitForTimeout(200);
+      await x.settle(); d = await x.docsNow(); const w = sent[0] || [], l = (w[1] || {}).update || {}, fl = l.fields || {}, root = 'projects/demo-church-hub/databases/(default)/documents/';
+      check(sent.length === 1 && w.length === 2 && w[0].delete === root + 'partnerApps/d1' && w[0].currentDocument.updateTime === at(T1 - 30 * DAY) && l.name === root + 'audit/' + (fl.id || {}).stringValue && w[1].currentDocument.exists === false
+        && JSON.stringify(w[1].updateTransforms) === '[{"fieldPath":"ts","setToServerValue":"REQUEST_TIME"}]' && fl.byEmail.stringValue === LINDA && /Jason Naidoo/.test(fl.action.stringValue) && fl.target.stringValue === 'people/p10' && !/Anna|teenager/.test(JSON.stringify(w))
+        && Object.keys(fl).sort().join() === 'action,at,byEmail,id,target,who' && !logged(d).length, (refuse ? 'refused: nothing more is sent, and no line is written by itself' : 'the real deletion: the draft and its audit line in one request, both or neither'));
+      if (refuse) x.errs.length = 0; await finish(x);
+    }
 
     // Offline and View as: nothing is even asked
     for (const [what, seed] of [['a reminder', draft(61)], ['a deletion', draft(90.1, reminded(90.1))]]) {

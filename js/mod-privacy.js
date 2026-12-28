@@ -469,7 +469,7 @@
       var out = [], asked = askedInApp();
       if (asked.length) out.push({ text: TN('{n} person asked for their information to be deleted', '{n} people asked for their information to be deleted', asked.length), href: '#/privacy/requests', tag: law().short, priority: true });   // the law sets a date, and Home shows only the first 8
       var half = unfinished().length;
-      if (half) out.push({ text: TN('{n} deletion is not finished', '{n} deletions are not finished', half), href: '#/privacy/retention', tag: law().short });
+      if (half) out.push({ text: TN('{n} deletion is not finished', '{n} deletions are not finished', half), href: '#/privacy/retention', tag: law().short, priority: true });   // Home shows only the first 8
       if (o.length) out.push({ text: TN('{n} privacy request to answer', '{n} privacy requests to answer', o.length), href: '#/privacy/requests', tag: law().short });
       return out;
     },

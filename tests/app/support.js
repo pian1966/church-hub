@@ -99,6 +99,151 @@ module.exports = async function (ctx) {
   check(await s.page.isChecked('#sp-cardson') && await s.page.isDisabled('#sp-cardson') && /stays on/.test(await s.text()), 'a church that prays instead of paying can’t turn the weekly prayer card off');
   await finish(s);
 
+  /* ---------- Registering the church with the office, and its counts once a day (step office-counts; js/office-report.js) ---------- */
+  console.log('Registering with the office, and the counts:');
+  {
+  const LINDA = 'linda.pillay@example.com', THANDI = 'thandi.mokoena@example.com', PID = 'demo-church-hub', OFFICE = 'Church.Office@example.com';
+  const on = () => s.page.evaluate(() => { OfficeReport.LIVE = true; });
+  const office = () => s.page.evaluate(() => JSON.parse(JSON.stringify({ docs: window.__fake.office.docs, calls: window.__fake.office.calls, made: window.__fake.office.made, user: window.__fake.office.user })));
+  const put = docs => s.page.evaluate(d => { Object.assign(window.__fake.office.docs, d); window.__fake.office.calls.length = 0; }, docs);
+  const nextUser = email => s.page.evaluate(e => { window.__fake.office.nextUser = { email: e, provider: 'google.com' }; }, email);
+  const call = (fn, arg) => s.page.evaluate(([fn, arg]) => Store[fn](arg).then(r => ({ ok: r === undefined ? true : r }), e => ({ code: e && e.code })), [fn, arg]);
+  const signIn = async email => { await nextUser(email); return call('officeSignIn'); };
+  const entry = (email, x) => ({ ['churches/' + PID]: Object.assign({ name: 'Grace Church', country: 'South Africa', ownerEmail: email, contactEmail: 'a@example.com', createdAt: '2026-12-01T00:00:00Z', reg: 'abcdefghij0123456789' }, x) });
+  const withReg = x => { const d = seedDocs(); d['settings/church'] = Object.assign({}, d['settings/church'], { officeReg: { members: 84, at: '2026-12-01', by: d['roles/' + LINDA].personId } }, x); return d; };
+  const page = async () => { await s.go('support'); await s.go('support/register'); await s.settle(); };
+  const box = () => s.page.textContent('#sp-register');
+  const forgetDay = () => s.page.evaluate(() => { Store.pref('officeSent', ''); });
+
+  // Off, as merged: nobody sees it and the office is never opened
+  let s = await session(LINDA, withReg());
+  await s.page.waitForTimeout(5500); await s.go('support');
+  check(!(await s.page.$('.sp-regcard')) && await s.page.evaluate(() => OfficeReport.LIVE === false), 'the switch off: no Register your church on Subscription');
+  await s.go('support/register');
+  check(!(await s.page.$('#sp-register')) && /What does one cup cost/.test(await s.text()), '… its address opens the ordinary page');
+  const offs = [await call('officeStatus'), await call('officeRegister', { members: 5 }), await call('officeMembers', 5), await call('officeReport'), await call('officeSignIn'), await call('officeEmail')];
+  check(offs[0].ok.state === 'off' && offs[1].code === 'office/off' && offs[2].code === 'office/not-allowed' && offs[3].ok === 'skipped' && offs[4].code === 'office/off' && offs[5].ok === '' , '… and the Store does nothing');
+  await s.page.evaluate(() => Store.live.signOut()); await s.page.waitForTimeout(200);
+  let o = await office();
+  check(o.made === 0 && !o.calls.length, '… not even at sign-out: the office’s app is never made');
+  await finish(s);
+
+  // Registering, with the prayer circle off
+  s = await session(LINDA, seedDocs()); await on(); await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('support');
+  check(/Register your church/.test(await s.page.textContent('.sp-regcard')) && (await office()).calls.length === 0, 'on: Subscription offers Register your church, and asks the office nothing');
+  await s.page.click('.sp-regcard a'); await s.page.waitForSelector('[data-act="support:regin"]');
+  let t = await box();
+  check(/Registering sends exactly this:/.test(t) && /Church: Christ Church Howick/.test(t) && /Country: South Africa/.test(t) && /The Google address you sign in with/.test(t) && /A contact address/.test(t) && /What is sent once a day/.test(t), 'it shows exactly what is sent before anything is');
+  check(!(await s.page.$('#sp-members')) && (await office()).calls.length === 0, '… and nothing has gone to the office');
+  await nextUser(OFFICE); await s.page.click('[data-act="support:regin"]'); await s.page.waitForSelector('#sp-members');
+  check((await box()).includes(OFFICE) && await s.page.locator('.sp-regform .btn.primary').count() === 1 && await s.page.locator('.field.req #sp-members').count() === 1, 'signed in: the Google address is shown, the number is a box that must be filled in, one main button');
+  const reg = () => s.page.click('#sp-register [data-act="support:register"]');
+  await reg(); await s.settle();
+  check(!(await office()).docs['churches/' + PID] && /Type the number of official members first/.test(await s.page.textContent('body')), 'without the number nothing is sent, and it says so');
+  await s.page.fill('#sp-members', '1 084'); await s.page.fill('#sp-regcontact', 'not an address');
+  check(await s.page.textContent('#sp-regto') === 'not an address' && await s.page.locator('.sp-regform[data-keep]').count() === 1, 'the list follows the contact address as it is typed, and typing is not wiped by another device’s change');
+  await reg(); await s.settle();
+  check(!(await office()).docs['churches/' + PID] && await s.page.inputValue('#sp-members') === '1 084' && await s.page.inputValue('#sp-regcontact') === 'not an address', 'a contact address that is not one: refused here, and what was typed stays');
+  await s.page.fill('#sp-regcontact', 'hello@example.com');
+  for (const lang of ['af', 'zu', 'xh', 'st', 'en']) {
+    await s.page.evaluate(l => { I18n.set(l); Hub.render(); }, lang); await s.settle();
+    await s.page.evaluate(() => { document.querySelector('.sp-regform').style.letterSpacing = '0.04em'; document.querySelectorAll('.sp-regform details').forEach(d => { d.open = true; }); });
+    const wide = await s.page.evaluate(() => [...document.querySelectorAll('#sp-register *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > 390.5 || r.left < 0); }).map(e => e.tagName + ' ' + e.textContent.slice(0, 40)));
+    check(!wide.length && await s.page.evaluate(() => document.documentElement.scrollWidth <= 390), 'it fits a phone at 390px, with wider letters (' + lang + ')' + (wide.length ? ': ' + wide.join(' | ') : ''));
+  }
+  check(await s.page.inputValue('#sp-members') === '1 084', 'what was typed is still there after the page was drawn again');
+  await reg(); await s.page.waitForSelector('#sp-register .note.info'); await s.settle();
+  o = await office(); let e = o.docs['churches/' + PID], docs = await s.docsNow();
+  check(Object.keys(e).sort().join() === 'contactEmail,country,createdAt,name,ownerEmail,reg' && e.name === 'Christ Church Howick' && e.country === 'South Africa' && e.contactEmail === 'hello@example.com', 'the church is registered with its name, country and the two addresses, and nothing else');
+  check(e.ownerEmail === OFFICE, 'the Google address goes exactly as Google gives it, capitals and all');
+  const kept = docs['settings/church'].officeReg;
+  check(kept.members === 1084 && Object.keys(kept).sort().join() === 'at,by,members' && !JSON.stringify(docs).includes(OFFICE), 'the number is kept in the church’s settings; the Google address is nowhere in the church’s records');
+  t = await box();
+  check(t.includes('Registered by ' + OFFICE) && /Waiting for Church & Trellis to confirm your church/.test(t) && !(await s.page.$('.sp-regform[data-keep]')), 'the page says it is registered, by which address, and that it waits to be confirmed');
+  check((await call('officeReport')).ok === 'waiting' && !(await office()).docs['reports/' + PID], 'not confirmed yet: no counts are sent');
+  check((await call('officeReport')).ok === 'skipped', '… and the office is not asked again that day');
+  // Changing the number
+  await s.page.fill('#sp-members', '0'); await s.page.click('[data-act="support:regsave"]'); await s.settle();
+  check((await s.docsNow())['settings/church'].officeReg.members === 1084, 'nought is not a number of members');
+  await s.page.fill('#sp-members', '1100'); await s.page.click('[data-act="support:regsave"]'); await s.settle();
+  docs = await s.docsNow();
+  check(docs['settings/church'].officeReg.members === 1100 && docs['settings/church'].officeReg.at === kept.at, 'the number can be changed later');
+  await s.go('support'); check(/Your church is registered/.test(await s.page.textContent('.sp-regcard')), 'Subscription says that the church is registered');
+  await finish(s);
+
+  // The counts, once a day, with the church confirmed
+  s = await session(LINDA, withReg()); await on(); await put(entry(OFFICE, { verified: true }));
+  check((await call('officeReport')).ok === 'sign-in' && (await office()).calls.length === 0, 'nobody signed in to the office on this device: nothing is asked or sent');
+  await finish(s);
+  const start = async (email, x, docs) => { s = await session(LINDA, docs || withReg()); await on(); await put(entry(OFFICE, x)); await signIn(email); await s.page.evaluate(() => { window.__fake.office.calls.length = 0; }); };
+  await start(OFFICE, { verified: true });
+  const before = JSON.stringify(await s.docsNow());
+  check((await call('officeReport')).ok === 'sent', 'the account that registered the church sends its counts');
+  o = await office(); const r = o.docs['reports/' + PID];
+  check(JSON.stringify(o.calls) === JSON.stringify(['get churches/' + PID, 'set reports/' + PID]), '… with one read and one write in the office');
+  check(r.members_total === 84 && !!r.sentAt && /^\d+\.\d+\.\d+$/.test(r.version) && r.modules_enabled.includes('people') && !/@|Howick|Linda/.test(JSON.stringify(r)), '… the number the Administrator entered, and nothing about a person');
+  check(JSON.stringify(await s.docsNow()) === before, '… and nothing is written in the church’s own database');
+  check((await call('officeReport')).ok === 'skipped' && (await office()).calls.length === 2, 'once a day only');
+  await s.page.reload(); await s.page.waitForSelector('.app'); await on();
+  check((await call('officeReport')).ok === 'skipped', '… also after the page is loaded again');
+  await finish(s);
+
+  await start('someone.else@example.com', { verified: true });
+  check((await call('officeReport')).ok === 'other-account' && !(await office()).docs['reports/' + PID], 'another Google account sends nothing');
+  await page(); t = await box();
+  check(/signed in with another Google account/.test(t) && /Registered on .* by Linda/.test(t) && !t.includes(OFFICE), '… and the page says who registered the church');
+  await finish(s);
+
+  await start(OFFICE, { verified: 'true' });
+  check((await call('officeReport')).ok === 'waiting', 'only the owner’s tick itself counts as confirmed');
+  await finish(s);
+
+  await start(OFFICE, { verified: true }); await s.page.evaluate(() => { window.__fake.office.failSet = /^reports/; });
+  check((await call('officeReport')).ok === 'unreachable' && (await call('officeReport')).ok === 'skipped' && !(await s.page.evaluate(() => Store.pref('officeSent'))), 'a send that fails is quiet, and is tried again the next time the app opens');
+  await finish(s);
+
+  // The person changes, or View as starts, between the question and the send
+  await start(OFFICE, { verified: true });
+  await s.page.evaluate(() => { const f = OfficeLink.entry; OfficeLink.entry = id => f(id).then(e => { OfficeReport.LIVE = false; return e; }); });
+  check((await call('officeReport')).ok === 'skipped' && !(await office()).docs['reports/' + PID], 'switched off while the office was answering: nothing is sent');
+  await finish(s);
+  await start(OFFICE, { verified: true }); await forgetDay();
+  await s.page.evaluate(() => { Store.preview('pastor'); }); await s.settle();
+  await on(); await s.page.evaluate(() => { window.__fake.office.calls.length = 0; });
+  const views = [await call('officeReport'), await call('officeStatus'), await call('officeRegister', { members: 5 }), await call('officeMembers', 5), await call('officeSignIn')];
+  check(views[0].ok === 'skipped' && views[1].ok.state === 'off' && views[2].code === 'office/not-allowed' && views[3].code === 'office/not-allowed' && views[4].code === 'office/off' && !(await office()).calls.length, 'nothing is sent, asked or changed in View as');
+  await finish(s);
+
+  // A Pastor who may change the settings does not register the church
+  const pastor = withReg({ pastorCan: ['settings'], seniorCan: ['settings'] }); pastor['roles/' + THANDI].can = ['settings'];
+  s = await session(THANDI, pastor); await on(); await s.go('support');
+  check(!(await s.page.$('.sp-regcard')) && (await call('officeRegister', { members: 5 })).code === 'office/not-allowed' && (await call('officeReport')).ok === 'skipped' && (await office()).made === 0, 'a Pastor with the settings tick neither registers the church nor sends its counts');
+  await finish(s);
+
+  // Refusals, and a registration made before (by a prayer card)
+  s = await session(LINDA, seedDocs()); await on(); await put({ 'owners/owner@example.org': { since: 'x' } }); await signIn('owner@example.org'); await page();
+  await s.page.fill('#sp-members', '84'); await reg(); await s.settle();
+  check(/own Google account, so it can’t register a church/.test(await s.page.textContent('body')) && !(await office()).docs['churches/' + PID] && !(await s.docsNow())['settings/church'].officeReg, 'Church & Trellis’s own account is told kindly that it can’t register a church');
+  await put(entry(OFFICE)); check((await call('officeRegister', { members: 84 })).code === 'office/taken', '… nor does it pass for a church somebody else registered');
+  await finish(s);
+  s = await session(LINDA, seedDocs()); await on(); await put(entry('someone.else@example.com')); await signIn(OFFICE); await page();
+  check(/by another Google account\. Write to Church & Trellis/.test(await box()) && !(await s.page.$('#sp-members')), 'registered by another account: it says so');
+  await finish(s);
+  s = await session(LINDA, seedDocs()); await on(); await put(entry(OFFICE)); await signIn(OFFICE); await page();
+  check(/Your church is registered/.test(await box()), 'already registered by this account, with no number yet: the page asks for it');
+  await s.page.fill('#sp-members', '84'); await reg(); await s.page.waitForSelector('[data-act="support:regsave"]');
+  o = await office();
+  check((await s.docsNow())['settings/church'].officeReg.members === 84 && !o.calls.includes('set churches/' + PID), '… and keeps it, without registering twice');
+  // Signing out of the church signs the device out of the office, with only this switch on
+  await s.page.evaluate(() => Store.live.signOut());
+  check(await s.page.waitForFunction(() => !window.__fake.office.user, null, { timeout: 4000 }).then(() => true, () => false), 'signing out of the church signs the device out of the office too, with the prayer circle off');
+  await finish(s);
+  s = await session(LINDA, seedDocs()); await on(); await signIn(OFFICE); await s.page.evaluate(() => Store.setSharedComputer(true));
+  check(await s.page.waitForFunction(() => !window.__fake.office.user, null, { timeout: 4000 }).then(() => true, () => false), '… and so does ticking “shared or public computer”');
+  await s.page.evaluate(() => Store.setSharedComputer(false)); await finish(s);
+  }
+
   /* ---------- Our past prayer cards (the screen; the history itself is checked further down) ---------- */
   console.log('Our past prayer cards:');
   {

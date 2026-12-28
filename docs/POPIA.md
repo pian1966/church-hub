@@ -1399,6 +1399,15 @@ downloading is written to the audit log (dates only, and whether drafts were inc
   its records and on the app, its plan, app version, which parts of the app it uses (`reports/`, turned by the office robot into
   `counts/`, `monthly/`, `modules/`). Never a name, email address, date or anything else about any of the church's people –
   except a photo on a prayer card, when the church has ticked that everyone in it agreed (the prayer circle, above).
+- **Registering and the daily counts from the app** (step `office-counts`, Dec 2026; `js/office-report.js`; switched off until the owner
+  says go: `OfficeReport.LIVE`). An Administrator opens Subscription → **Register your church**, sees exactly what is sent (the church's name
+  and country, the Google address and a contact address) and types the church's **number of official members** – a number only, kept in the
+  church's own settings with the day and who registered it (a person's id, not the Google address: everyone who signs in can read the
+  settings). Once the owner has confirmed the church, a device signed in to the office as that Google account sends the counts, once a day at
+  most: that number, how many people have signed in, whether the church is live or setting up, its plan and payment holiday, the price of its cup
+  if in rand, whether its prayer card is up to date, the app's version and which parts are switched on. The page lists them. The town, and what
+  people opened in the app, are not sent. Nothing is sent in View as, by another Google account, or while the switch is off; every
+  way of signing out of the church signs the device out of the office too.
 - **The prayer circle:** each church's prayer card as other churches see it, and which cards each church was shown (section
   "The prayer circle through Church & Trellis's office" above).
 - **Purpose:** the yearly reminder and receipt, licences, and the owner's view of how Church & Trellis is doing (`docs/CREATOR-DASHBOARD.md`).

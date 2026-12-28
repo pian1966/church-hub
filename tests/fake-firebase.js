@@ -1886,7 +1886,7 @@
   authFn.Auth = { Persistence: { LOCAL: 'local', SESSION: 'session', NONE: 'none' } };
 
   /* ---------- Church & Trellis's office (js/office.js): a second, named app with its own records and its own Google sign-in ----------
-   * A copy of the parts of office/firestore.rules that the app uses (churches, cards, cardChecks, turns, thanks), in JavaScript; the real rules
+   * A copy of the parts of office/firestore.rules that the app uses (churches, reports, owners, cards, cardChecks, turns, thanks), in JavaScript; the real rules
    * are tested by tests/office-rules.test.mjs. Every call is counted in F.office.calls, so a test can see a member's phone never calls it.
    * Like Google's own, a sign-in to the office is kept on the device and is still there after the page is loaded again – unless it was only
    * for this browser tab (persistence 'session').
@@ -1918,13 +1918,26 @@
       && (d.state === 'yes' || d.state === 'part') && typeof d.point === 'string' && d.point.length >= 1 && d.point.length <= 160 && typeof d.thanks === 'string' && d.thanks.length <= 160
       && typeof d.on === 'string' && new RegExp('^' + day + '(,' + day + '){0,11}$').test(d.on) && d.wait === true && oStamp(d.sentAt);
   }
+  /** A church's counts (office/firestore.rules okReport): these boxes and no others. */
+  function oReport(d) {
+    var n = function (k, max) { return !(k in d) || (Number.isInteger(d[k]) && d[k] >= 0 && d[k] <= max); }, one = function (k, list) { return !(k in d) || list.indexOf(d[k]) >= 0; };
+    var parts = function (k) { return !(k in d) || (Array.isArray(d[k]) && d[k].length <= 60 && d[k].join(',').length <= 2000 && d[k].every(function (x) { return typeof x === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(x); })); };
+    return onlyKeys(d, ['city', 'setup_status', 'plan', 'billing', 'monthly_zar', 'members_total', 'members_on_app', 'days_since_active', 'version', 'prayer_card_current', 'holiday_months', 'modules_enabled', 'modules_used_7d', 'sentAt'])
+      && oStamp(d.sentAt) && 'setup_status' in d && one('setup_status', ['live', 'setting_up', 'stalled']) && 'plan' in d && one('plan', ['paying', 'payment_holiday', 'praying', 'trial', 'none'])
+      && (!('city' in d) || (typeof d.city === 'string' && d.city.length >= 1 && d.city.length <= 80)) && one('billing', [null, 'monthly', 'annual'])
+      && (!('monthly_zar' in d) || (typeof d.monthly_zar === 'number' && d.monthly_zar >= 0 && d.monthly_zar <= 100000)) && n('members_total', 1000000) && n('members_on_app', 1000000)
+      && (d.days_since_active === null || n('days_since_active', 100000)) && (!('version' in d) || /^\d{1,3}\.\d{1,4}\.\d{1,4}$/.test(d.version)) && one('prayer_card_current', ['yes', 'no'])
+      && n('holiday_months', 1200) && parts('modules_enabled') && parts('modules_used_7d');
+  }
   function oCan(op, p, d, was) {
     var b = p.split('/'), c = b[0], id = b[1];
+    if (c === 'owners') return op === 'get' && oGoogle() && id === O.user.email;
+    if (c === 'reports') return op === 'set' && oMine(id) && O.docs['churches/' + id].verified === true && oReport(d);
     if (c === 'thanks') return op === 'set' ? oMine(d.pid) && oThanks(id, d) && !!O.docs['cards/' + d.pid] : oMine(id.split('_')[0]);   // get and delete: the church's own, there or not
     if (c === 'turns') return op === 'get';
     if (c === 'churches') {
-      if (op === 'get') return oGoogle() && (!was || was.ownerEmail === O.user.email);
-      return op === 'set' && !was && oGoogle() && /^[a-z][a-z0-9-]{4,29}$/.test(id) && onlyKeys(d, ['name', 'country', 'ownerEmail', 'contactEmail', 'createdAt', 'reg'])
+      if (op === 'get') return oGoogle() && (!was || was.ownerEmail === O.user.email || !!O.docs['owners/' + O.user.email]);
+      return op === 'set' && !was && oGoogle() && !O.docs['owners/' + O.user.email] && /^[a-z][a-z0-9-]{4,29}$/.test(id) && onlyKeys(d, ['name', 'country', 'ownerEmail', 'contactEmail', 'createdAt', 'reg'])
         && d.ownerEmail === O.user.email && oStamp(d.createdAt) && /^[A-Za-z0-9_-]{20}$/.test(d.reg) && !!d.name && !!d.country && /^[^@ ]+@[^@ ]+[.][^@ ]+$/.test(d.contactEmail);
     }
     if (c === 'cards') return op === 'get' ? oMine(id) : oMine(id) && oCard(d) && (!was || d.key === was.key);

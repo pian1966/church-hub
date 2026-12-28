@@ -4015,7 +4015,7 @@ var Store = (function () {
     function outListen() {
       if (outRoad || typeof BroadcastChannel === 'undefined') return;
       try {
-        outRoad = new BroadcastChannel(here('church_hub_sent'));
+        outRoad = new BroadcastChannel(OUT_KEY + 'sent');   // this church's own; a name to talk by, nothing is kept under it
         outRoad.onmessage = function (e) {
           var m = e.data; if (!session || !m || m.key !== outKey() || !Array.isArray(m.ids)) return;
           m.ids.forEach(function (id) { outDone[id] = 1; }); outLater();

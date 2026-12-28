@@ -428,6 +428,7 @@ async function twoTabs(ctx) {
   check(await bar(b, '1 change waiting to send'), 'a change waits, both tabs say so');
   await a.evaluate(() => { window.__out = Store.live.signOut(); });
   check(await empty(b, TIM) && await sees(b, () => !Store.waiting().length && !Store.list('blockouts').some(x => x.id === 'boBye')), 'signed out in one tab: nothing is left on the device, nor in the other tab');
+  await a.evaluate(() => window.__out);   // signed out altogether: until then the first tab still draws pages, and nobody is signed in any more
   await offline(s, false, [b]); await b.waitForTimeout(2500);
   check(await sum([a, b], '^blockouts/boBye$') === 0 && !(await kept(b, TIM)).length, '…and nothing is sent or put back afterwards');
   await finishTwo();
@@ -522,6 +523,7 @@ async function twoTabs(ctx) {
   check(!!(await a.evaluate(k => localStorage.getItem(k), PK)), 'a device is saved, a switch and a message wait');
   await a.evaluate(() => { window.__out = Store.live.signOut(); });
   check(await empty(b, LI) && await sees(b, () => !Store.waiting().length) && !(await b.evaluate(k => localStorage.getItem(k), PK)), 'signed out in one tab: the waiting message, the switch and the device’s own address are gone from the device');
+  await a.evaluate(() => window.__out);   // signed out altogether: until then the first tab still draws pages, and nobody is signed in any more
   await offline(s, false, [b]); await b.waitForTimeout(2500);
   check(await all('msBye') === '' && await sum([a, b], '^pushTo/') === sofar && !(await kept(b, LI)).length, '…and none of them is sent or put back afterwards');
   await finishTwo();

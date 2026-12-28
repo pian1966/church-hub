@@ -238,6 +238,7 @@ module.exports = async function (ctx) {
 
   await savedEarlier(ctx);
   await onlyDecided(ctx);
+  await lastWords(ctx);
   await twoTabs(ctx);
   await slowTabs(ctx);
   await writtenBack(ctx);
@@ -584,6 +585,84 @@ async function savedEarlier(ctx) {
   check(await sees(s.page, k => !localStorage.getItem(k), KEY + TH) && !(await s.page.evaluate(() => Store.waiting().length)), 'back online: both are sent, and nothing says it couldn’t be');
   d = await s.docsNow();
   check(d['pettyEntries/peOld'].amount === 3500 && d['leaveRequests/OWN2'].status === 'Cancelled', '…and both reached the database');
+  await finish(s);
+}
+
+/** With no signal, what a screen says last must be true: "this can only be changed once you're back online", never "Added", "has been told", "Kept" or
+ *  "Saved" (the Architect's read of step O2, finding 2). Each of these is the screen's own button, and the words are read off the page once they have settled. */
+async function lastWords(ctx) {
+  const { check, finish, seedDocs, session } = ctx, KEY = 'church_hub_waiting:demo-church-hub:';
+  const today = new Date().toISOString().slice(0, 10), later = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const off = async (s, on) => { if (on) { await s.settle(); await s.page.waitForLoadState('networkidle'); } await s.page.context().setOffline(on); await s.page.waitForFunction(o => Store.offline() === o, on, { timeout: 10000, polling: 50 }); };
+  const act = (s, name, data) => s.page.evaluate(([n, x]) => { const b = document.createElement('button'); b.dataset.act = n; Object.assign(b.dataset, x); document.getElementById('main').appendChild(b); b.click(); b.remove(); }, [name, data || {}]);
+  const clear = s => s.page.evaluate(() => { ['toast', 'autosaved'].forEach(i => { const t = document.getElementById(i); if (t) { t.textContent = ''; t.className = ''; } }); });
+  /** Do it, and look at everything the app says on the page: the toast and the small note of a page that saves as you go. */
+  const says = async (s, email, what, go) => {
+    await clear(s); await go(); await s.page.waitForTimeout(150);
+    const w = await s.page.evaluate(() => ['toast', 'autosaved'].map(i => { const t = document.getElementById(i); return t && /show/.test(t.className) ? t.textContent.trim() : ''; }).filter(Boolean));
+    const waits = await s.page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]').map(x => x.path), KEY + email);
+    const ok = w.length > 0 && w.every(x => /this can only be changed once you’re back online/.test(x)) && !waits.length;
+    check(ok, what + ': it needs a signal, and that is all it says' + (ok ? '' : ' (' + (w.join(' | ') || 'nothing said') + (waits.length ? '; waiting: ' + waits.join(' ') : '') + ')'));
+  };
+  const church = () => { const d = seedDocs(), st = d['settings/church']; st.modules = Object.assign({}, st.modules, { leave: true, messages: true }); return d; };
+  const next = d => Object.keys(d).filter(k => k.startsWith('services/') && d[k].date > today).sort((a, b) => d[a].date < d[b].date ? -1 : 1).map(k => k.slice(9));
+
+  for (const [who, email] of [['Sipho – Roster coordinator', 'sipho.dlamini@example.com'], ['Linda – Administrator', 'linda.pillay@example.com']]) {
+    console.log('With no signal, the last words on the roster (' + who + '):');
+    const seed = church(), sv = seed['assignments/kTim'].serviceId; seed['assignments/kTim'].status = 'accepted';
+    const s = await session(email, seed); await s.go('rosters'); await off(s, true);
+    await says(s, email, 'add someone', () => act(s, 'rosters:pick', { s: sv, p: 'sound', person: 'p15' }));
+    await says(s, email, 'change who serves', () => act(s, 'rosters:pick', { s: sv, p: 'door', person: 'p15', r: 'kTim' }));
+    await says(s, email, 'take someone off', async () => { await act(s, 'rosters:slot', { id: 'kTim' }); const b = '#modal [data-act="rosters:remove"]'; await s.page.click(b); await s.page.click(b); });
+    await says(s, email, 'answer for someone', () => act(s, 'rosters:status', { id: 'kTim', s: 'declined' }));
+    check(await s.page.evaluate(() => { const a = Store.get('assignments', 'kTim'); return a.personId === 'p14' && a.status === 'accepted'; }), '…and Tim is still on the roster, as he answered');
+    await act(s, 'rosters:autofill'); await s.page.waitForSelector('[data-act="rosters:keep"]');
+    await says(s, email, 'Keep the suggestions', () => s.page.click('[data-act="rosters:keep"]'));
+    await off(s, false); await finish(s);
+  }
+
+  console.log('With no signal, the last words on My department (Tim, who leads Technical):');
+  const TIM = 'tim.jacobs@example.com';
+  let seed = church(), sv = next(seed)[2], ym = seed['services/' + sv].date.slice(0, 7), s;
+  seed['rosterConfig/main'] = { draftsOn: true }; seed['rosterPeriods/' + ym] = { state: 'published', teams: {} }; seed['rosterConfig/leaders'] = { by: { tech: 'p14' } };
+  seed['teams/tech'] = Object.assign({}, seed['teams/tech'], { rosteredBy: 'leaders', leaderIds: ['p14'] });
+  seed['teamPools/tech'] = { people: [{ id: 'p14', n: 'Tim J.' }, { id: 'p20', n: 'Kavi G.' }], away: [], groups: [], skills: [['p14', 'sound'], ['p20', 'sound'], ['p20', 'proj']].map(x => ({ id: 'k' + x.join(''), personId: x[0], positionId: x[1], frequency: 'weekly', times: [] })) };
+  seed['assignments/kLed'] = { serviceId: sv, positionId: 'sound', personId: 'p20', status: 'pending', state: 'published', teamId: 'tech', periodId: ym, source: 'manual' };
+  s = await session(TIM, seed); await s.go('rosters/team/tech'); await off(s, true);
+  await says(s, TIM, 'a leader adds someone', () => act(s, 'rosters:lpickgo', { id: 'tech', s: sv, p: 'proj', person: 'p20' }));
+  await says(s, TIM, 'a leader takes someone off', () => act(s, 'rosters:lremove', { id: 'kLed' }));
+  await act(s, 'rosters:lfill');
+  await says(s, TIM, 'a leader keeps the suggestions', () => act(s, 'rosters:lkeep'));
+  check(await s.page.evaluate(() => !!Store.get('assignments', 'kLed')), '…and nobody was taken off');
+  await off(s, false); await finish(s);
+
+  console.log('With no signal, the last words in Leave’s settings (Linda – Administrator):');
+  const LI = 'linda.pillay@example.com'; seed = church();
+  s = await session(LI, seed); await s.go('leave/settings'); await s.page.waitForSelector('#ls-prorata'); const conf = JSON.stringify((await s.docsNow())['leave/config']);
+  const lv = () => s.page.evaluate(() => JSON.stringify([Store.leave().settings, Store.leave().rules, Store.leave().terms, Store.leave().types, Store.leave().levels, Store.leave().holidays, Store.leave().adjustments || []]));
+  await off(s, true); const before = await lv();
+  await says(s, LI, 'a tick that saves by itself', () => s.page.click('#ls-prorata'));
+  check(await s.page.evaluate(() => document.getElementById('ls-prorata').checked) === !/^false$/i.test(String(seed['leave/config'].settings.ProRata)) && !(await s.page.$('.just-saved')), '…the tick goes back to what is saved, and nothing lights up as saved');
+  await says(s, LI, 'a number typed for a category', async () => { await s.page.fill('.ls-ent', '7'); await s.page.waitForTimeout(1100); });
+  await says(s, LI, 'the name of a kind of leave', async () => { await s.page.fill('.ls-tname', 'Changed offline'); await s.page.waitForTimeout(1100); });
+  await says(s, LI, 'the school terms', () => act(s, 'leave:saveterms'));
+  await says(s, LI, 'a term taken out', () => s.page.evaluate(() => document.querySelector('#ls-terms [data-act="leave:delterm"]').click()));
+  await says(s, LI, 'the cover rules', () => act(s, 'leave:saverules'));
+  for (const p of ['sunday', 'blank']) await says(s, LI, 'a new cover rule (' + p + ')', () => act(s, 'leave:addrule', { preset: p }));
+  await says(s, LI, 'a cover rule removed', () => act(s, 'leave:delrule', { i: '0' }));
+  s.page.once('dialog', d => d.accept('Youth Worker')); await says(s, LI, 'a new category', () => act(s, 'leave:addlevel'));
+  await says(s, LI, 'a new kind of leave', async () => { await act(s, 'leave:addtype'); await s.page.fill('#nt-n', 'Study Leave'); await s.page.click('#modal [data-act="leave:savetype"]'); });
+  await says(s, LI, 'a day the church is closed', async () => { await s.page.fill('#ls-hd', later(50)); await s.page.fill('#ls-hn', 'Made-up day'); await s.page.click('[data-act="leave:addhol"]'); });
+  await says(s, LI, 'public holidays', () => act(s, 'leave:addsa', { y: '2040' }));
+  await says(s, LI, 'a public holiday removed', () => act(s, 'leave:delhol', { date: seed['leave/config'].holidays[0].date }));
+  for (const x of ['weeklydone', 'reminddone']) await says(s, LI, 'an email marked as sent (' + x + ')', () => act(s, 'leave:' + x));
+  await s.go('leave/approvals'); await s.page.waitForSelector('#si-who', { state: 'attached' });
+  await says(s, LI, 'a stand-in approver', async () => { await s.page.evaluate(([a, b]) => { const g = i => document.getElementById(i); g('si-who').value = [...g('si-who').options].map(o => o.value).filter(Boolean)[0]; g('si-from').value = a; g('si-to').value = b; }, [later(1), later(9)]); await act(s, 'leave:standin'); });
+  await s.go('leave/staff/p02'); await s.page.waitForSelector('#adj-d', { state: 'attached' });
+  await says(s, LI, 'an adjustment', async () => { await s.page.evaluate(() => { document.getElementById('adj-d').value = '2'; }); await s.page.evaluate(() => document.querySelector('[data-act="leave:addadj"]').click()); });
+  check(await lv() === before, 'the settings on her screen are as they were');
+  await off(s, false); await s.settle();
+  check(JSON.stringify((await s.docsNow())['leave/config']) === conf, '…and in the database too, once she is back online');
   await finish(s);
 }
 

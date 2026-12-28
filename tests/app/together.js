@@ -394,7 +394,7 @@ module.exports = async function (ctx) {
   await finish(s);
 
   // The church office: the card, the To do line and the notes
-  s = await session('linda.pillay@example.com', sent4); await s.page.setViewportSize({ width: 390, height: 844 });
+  s = await session('linda.pillay@example.com', ctx.roomInTodo(sent4)); await s.page.setViewportSize({ width: 390, height: 844 });
   await s.go('home'); await s.page.waitForSelector('ul.todo');
   t = await s.page.$$eval('ul.todo li', l => l.map(x => x.textContent).filter(x => /private request/i.test(x)));
   check(t.length === 1 && t[0].includes('A private request about serving is waiting') && !/Tim|Sam|Jacobs|Peters|SECRET/.test(t[0]), 'the office’s To do line: one, naming nobody');

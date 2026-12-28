@@ -1174,7 +1174,7 @@ module.exports = async function (ctx) {
    * The clock is fixed on a Friday (25 Dec 2026), so "the first time" of each choice is a known date. */
   const NOW9 = '2026-12-25T10:00:00+02:00', today9 = '2026-12-25';
   const screen9 = more => {
-    const d = seedDocs(); Object.keys(d).filter(k => k.startsWith('blockouts/') && d[k].personId === 'p14').forEach(k => { delete d[k]; });
+    const d = seedDocs({ date: NOW9 }); Object.keys(d).filter(k => k.startsWith('blockouts/') && d[k].personId === 'p14').forEach(k => { delete d[k]; });
     d['blockouts/bOld'] = { personId: 'p14', from: '2027-03-07', to: '2027-03-07', reason: 'Away: holiday' };
     if (more) more(d); return d;
   };
@@ -1412,7 +1412,8 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="settings:remindsave"]'); await s.settle(); docs = await s.docsNow();
   const c1 = docs['rosterConfig/main'];
   check(c1.nudgeBefore === 10 && c1.firstAt === '09:00' && c1.lastOn === false && c1.remindOn !== true && c1.draftsOn === true && c1.firstDay === undefined, 'saving: days before, a time and a kind switched off are kept – and reminders are still off');
-  await s.page.waitForTimeout(300); await s.page.fill('#rm-nudgeBefore', '99'); await s.page.click('[data-act="settings:remindsave"]'); await s.settle(); docs = await s.docsNow();
+  await s.atRest();   // what was just saved draws the page again a moment later, which would put the saved number back in the box
+  await s.page.fill('#rm-nudgeBefore', '99'); await s.page.click('[data-act="settings:remindsave"]'); await s.settle(); docs = await s.docsNow();
   check(!(await s.page.$eval('#rm-err', e => e.hidden)) && /Days before must be a whole number/.test(await s.page.textContent('#rm-err')) && docs['rosterConfig/main'].nudgeBefore === 10, 'a bad number of days is refused with a line saying what to fix, and nothing is saved');
   await s.page.fill('#rm-nudgeBefore', '10'); await s.page.fill('#rm-firstAt', ''); await s.page.click('[data-act="settings:remindsave"]'); await s.settle(); docs = await s.docsNow();
   check(/hours and minutes/.test(await s.page.textContent('#rm-err')) && docs['rosterConfig/main'].firstAt === '09:00', '…and so is a missing time');
@@ -1710,7 +1711,9 @@ module.exports = async function (ctx) {
   const found = s => s.page.waitForSelector('.matrix .ro-found', { timeout: 4000 }).then(h => h.evaluate(e => ({ cls: e.className, s: e.dataset.s || '', p: e.dataset.p || '', id: e.dataset.id || '', text: e.textContent })), () => null);
   const lines = s => s.page.$$eval('.ro-sum > .ro-lines > .ro-line', els => els.map(e => e.dataset.line).join(' '));
   // A month: the stage, one button, and only the lines that have something to say (nothing else scheduled, so nothing to answer or check)
-  const only = d => { Object.keys(d).filter(k => k.startsWith('groups/') || k.startsWith('assignments/') && k !== 'assignments/dTim').forEach(k => delete d[k]); };
+  const only = d => { Object.keys(d).filter(k => k.startsWith('groups/') || k.startsWith('assignments/') && k !== 'assignments/dTim').forEach(k => delete d[k]);
+    // with nobody scheduled, next month would open by itself from its reminder date (Store.openDue), and the summary be about that: it is already out
+    ((RC.askTime(d['rosterConfig/main'], RC.churchDay(Date.now())) || {}).months || []).forEach(m => { d['rosterPeriods/' + m] = { state: 'published', teams: {} }; }); };
   s = await session('linda.pillay@example.com', drafts(only)); await s.go('rosters'); await s.page.waitForSelector('.ro-sum');
   check(/January 2031 · Draft/.test(await s.page.textContent('.ro-sum h2')) && (await s.page.$$('.ro-sum .btn.primary')).length === 1 && /Mark January 2031 ready/.test(await s.page.textContent('.ro-sum .btn.primary')) && !!(await s.page.$('.matrix thead th[data-s="svJan"]')) && !(await s.page.$('.ro-below')),
     'before the grid is moved, the summary is about the roster being made, and the grid starts there');

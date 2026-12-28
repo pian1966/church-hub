@@ -69,7 +69,9 @@ starts them: it knows nothing about the church's people. GitHub's own timer stay
 6. Below the script it says **The timer is on.** If it says that GitHub said 401, 403 or 404, it also says what to put right.
 7. Ten minutes later, look at **https://github.com/pian1966/church-hub/actions**: a new run of **Phone notifications** every ten minutes in the daytime, and of **Roster reminders** every hour.
 
-**Don't share this script with anyone:** whoever can open it to change it can read the key. With the key somebody could start or stop the church's robots, but read nothing about people.
+**Don't share this script with anyone:** whoever can open it to change it can read the key. With the key somebody could start, stop or switch off the jobs on this repository's **Actions** page
+(the robots, and for example publishing the app or the security rules once more, as they already are on GitHub) and delete their logs. They could not change the app, see a password or any other secret, or read
+anything about people. If you think somebody else has the key, delete it at **https://github.com/settings/personal-access-tokens** and make a new one ("Once a year" below).
 
 **To stop the timer:** open the script, choose **stop** in the list at the top, **Run**. Or delete the key on GitHub.
 

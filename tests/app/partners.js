@@ -491,6 +491,7 @@ module.exports = async function (ctx) {
     // Opening the form after the reminder is carrying on (the owner, 28 Dec 2026): one save, nothing typed, and the days start again
     { const marked = { changed: Date.now() - 61 * DAY, until: Date.now() + 29 * DAY, sent: true }, puts = y => y.page.evaluate(() => { window.__puts = 0; const f = Store.put; Store.put = function (c) { if (c === 'partnerApps') window.__puts++; return f.apply(this, arguments); }; });
       x = await session(JASON, draft(61, { remind: marked })); await puts(x); await x.go('me'); await x.settle(); check(!!(await x.docsNow())[PATH].remind, 'reminded: signing in and the Me page alone change nothing');
+      await x.page.evaluate(() => { window.T18 = (s, v) => I18n.t(s, v); });
       await x.go('people/apply'); await x.page.waitForSelector('#app-form'); await x.settle(); d = await x.docsNow();
       check(!d[PATH].remind && d[PATH].status === 'draft' && d[PATH].story === 'As a teenager' && d[PATH].children === 'Anna' && d[PATH].createdAt === saved(66).slice(0, d[PATH].createdAt.length) && Date.now() - Date.parse(d[PATH].updatedAt.replace(' ', 'T') + 'Z') < 5 * 60000, 'the form is opened and nothing is typed: the reminder’s mark goes, the answers and the date it was started stay');
       check(await x.page.evaluate(() => T18('Kept until {date}, unless you change it.', { date: Hub.fmt(LeaveCore.iso(new Date(Date.now() + 90 * 864e5)), true) }).replace(/&nbsp;/g, ' ') === document.getElementById('ap-until').textContent.replace(/\u00a0/g, ' ')), '… and the form says 90 days from today');
@@ -520,9 +521,9 @@ module.exports = async function (ctx) {
     x = await open(JASON, draft(80, { remind: { changed: Date.now() - 80 * DAY, until: Date.now() + 10 * DAY, sent: true } }), 20); await x.page.setViewportSize({ width: 390, height: 800 });
     const said = n => x.page.evaluate(n => T18('Kept until {date}, unless you change it.', { date: Hub.fmt(LeaveCore.iso(new Date(Date.now() + n * 864e5)), true) }).replace(/&nbsp;/g, ' ') === document.getElementById('ap-until').textContent, n);
     await x.page.evaluate(() => { window.T18 = (s, v) => I18n.t(s, v); });
-    await x.go('people/apply'); await x.page.waitForSelector('#app-form'); check(await said(10), 'the form says “Kept until …”: the date in the reminder');
-    await x.page.fill('#ap-serve', 'Tea'); await x.page.focus('#ap-kids'); await x.settle(); d = await x.docsNow();
-    check(d[PATH].serve === 'Tea' && !d[PATH].remind && await said(90), 'changed on day 80: the days start again, on the record and on the form');
+    await x.go('people/apply'); await x.page.waitForSelector('#app-form'); check(await said(90), 'opened on day 80, after the reminder: the form says it is kept 90 days from now');
+    await x.page.fill('#ap-serve', 'Tea'); await x.page.focus('#ap-kids'); await x.page.waitForTimeout(4200); await x.settle(); d = await x.docsNow();   // one save every 4 seconds at most
+    check(d[PATH].serve === 'Tea' && !d[PATH].remind && await said(90), 'changed on day 80: saved, without the mark, and the form says the same');
     for (const lang of ['af', 'zu', 'xh', 'st', 'en']) {
       await x.page.evaluate(l => I18n.set(l), lang); await x.page.waitForTimeout(300); await x.go('me'); await x.go('people/apply'); await x.page.waitForSelector('#ap-until');
       await x.page.addStyleTag({ content: '#ap-until { letter-spacing: .03em; }' });

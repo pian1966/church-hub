@@ -1,0 +1,6 @@
+- ✅ **Phone notifications, step 5: the robot sends them** (25 Dec 2026, branch and thread `push-robot`, Opus 5.6, effort high): nothing is sent until a church switches notifications on and gives GitHub its key (`PUSH_KEY`); until
+  then the reminder robot does what it did, for the same reads. `robot/push-send.js` seals one letter for one device by the web's own standard, with no new package. The reminder robot nudges first and emails after the wait only without an
+  answer; a phone that no longer accepts is taken off and the email goes in the same run. The new `robot/push-queue.js` (workflow Phone notifications) nudges about messages every 10 minutes from 07:00 to 20:00, for one read when nothing waits.
+  A small free Google script (`tools/robot-timer.gs`) starts both on time, as GitHub's own timer starts an hourly job only a few times a day; it is worth setting up now, for the emails too. The owner's clicks: `docs/PUSH-SETUP.md`. A made-up church of 500
+  costs about 20 reads a day more for reminders and about 200 for messages. No rules change, no screen.
+  The Architect's read (28 Dec 2026, Fable 5.2): the two roadmap lines this file asked for are left out, as step push-leavers has built both; `docs/PUSH-SETUP.md` says more exactly what somebody with the timer's key could do.

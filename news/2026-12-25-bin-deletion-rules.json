@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-25",
+  "who": [
+    "admin",
+    "pastor"
+  ],
+  "app": "people",
+  "btn": [
+    "Bin",
+    "Delete forever",
+    "Restore"
+  ],
+  "text": {
+    "en": "Only an Administrator can now <b>Delete forever</b> from the <b>Bin</b>. Pastors who may use the Bin can still <b>Restore</b> people.",
+    "af": "Slegs ’n Administrateur kan nou mense uit die <b>Asblik</b> <b>Skrap vir altyd</b>. Pastore wat die Asblik mag gebruik, kan mense steeds <b>Herstel</b>.",
+    "zu": "Manje umphathi kuphela ongakwazi <b>Susa unomphela</b> ku-<b>Umgqomo</b>. Abefundisi abavunyelwe ukusebenzisa uMgqomo basengabuyisela abantu nge-<b>Buyisa</b>.",
+    "xh": "Ngoku nguMlawuli kuphela onokwenza <b>Cima ngonaphakade</b> kwi-<b>Umgqomo</b>. Abefundisi abavunyelwe ukusebenzisa iMgqomo basenokubuyisela abantu nge-<b>Buyisela</b>.",
+    "st": "Jwale ke Motsamaisi feela ya ka etsang <b>Hlakola ka ho sa feleng</b> ho <b>Moqomo</b>. Baruti ba dumelletsweng ho sebedisa Moqomo ba ntse ba ka <b>Kgutlisa</b> batho."
+  }
+}

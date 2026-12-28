@@ -508,32 +508,29 @@ module.exports = async function (ctx) {
     return x; };
   for (const [who, email, senior, ticks, known, maybe, stays] of [
     ['an Administrator', 'linda.pillay@example.com', 'p02', [], 'lva,lvd,lvj', '', 'lva,lvd,lvj'],
-    ['the Senior Pastor with the tick', THANDI, 'p02', ['people'], 'lva,lvd,lvj', '', 'lva,lvd,lvj'],
-    ['another Pastor with the tick', THANDI, 'p03', ['people'], '', 'lva,lvd,lvj,lvn', 'lva,lvd,lvj,lvn'],
-    ['another Pastor who also has the rosters tick', THANDI, 'p03', ['people', 'rosters'], 'lva', 'lvd,lvj,lvn', 'lva,lvd,lvj,lvn']]) {
+    ['the Senior Pastor with the tick', THANDI, 'p02', ['people'], 'lva,lvd,lvj', '', null],
+    ['another Pastor with the tick', THANDI, 'p03', ['people'], '', '', null],
+    ['another Pastor who also has the rosters tick', THANDI, 'p03', ['people', 'rosters'], 'lva', '', null]]) {
     s = await session(email, binSeed(senior, ticks)); await s.atRest(); await s.go('people/bin');
-    const says = what => s.page.$$eval('main .list .item', (a, w) => a.filter(x => x.textContent.includes(w)).map(x => x.querySelector('[data-act="people:binforever"]').dataset.id).sort().join(), what);
+    const says = what => s.page.$$eval('main .list .item', (a, w) => a.filter(x => x.textContent.includes(w)).map(x => x.querySelector('[data-act="people:binrestore"]').dataset.id).sort().join(), what);
     const a = await says(KNOWN), b = await says(MAYBE);
     check(a === known && b === maybe, who + ': the Bin says what will be kept, and for whom (known: ' + a + '; in case: ' + b + ')');
     if (who === 'another Pastor with the tick') { await s.page.setViewportSize({ width: 390, height: 844 });
       for (const lang of ['af', 'zu', 'xh', 'st', 'en']) { await s.page.evaluate(l => new Promise(r => { const f = () => { Hub.render(); setTimeout(r, 200); }, y = I18n.set(l); if (y && y.then) y.then(f, f); else f(); }), lang);
-        check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390 && Array.from(document.querySelectorAll('main .list .item .grow')).every(e => e.offsetWidth >= 220)) && (await says(MAYBE) === '') === (lang !== 'en'), '390px, ' + lang + ': the page fits, with room to read it, in the reader’s language'); }
+        check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390 && Array.from(document.querySelectorAll('main .list .item .grow')).every(e => e.offsetWidth >= 220)) && /Only an Administrator can delete them for good/.test(await s.text()) === (lang === 'en'), '390px, ' + lang + ': the page fits, with room to read it, in the reader’s language'); }
       if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/bin-pastor.png' }); }
+    if (stays === null) {   // a Pastor (the owner's answer 16)
+      check(!(await s.page.$('[data-act="people:binforever"]')) && await s.page.$$eval('[data-act="people:binrestore"]', l => l.length) === 4, '… no Delete forever: Restore only'); await finish(s); continue; }
     for (const id of IDS) { await s.page.click('[data-act="people:binforever"][data-id="' + id + '"]'); await s.page.click('[data-act="people:binforever"][data-id="' + id + '"]'); await s.settle(); }
     await s.atRest(); docs = await s.docsNow();
     const left = IDS.filter(id => (docs['people/' + id] || {}).firstName === 'Deleted').join(), whole = IDS.filter(id => !docs['people/' + id]).join();
     check(left === stays && whole === IDS.filter(id => !stays.split(',').includes(id)).join(), '… an anonymous record is left of ' + (left || 'nobody') + '; removed whole: ' + (whole || 'nobody'));
     check(!Object.keys(docs).some(k => IDS.some(id => k.endsWith('/' + id)) && (docs[k].lastName === 'Bin' || docs[k].binnedAt)) && ['leaveRequests/lr1', 'leaveRequests/lr2', 'leaveAdjustments/la1'].every(k => docs[k]) && /The Bin is empty/.test(await s.text()), '… their names are gone, the leave stays, and the Bin is empty');
-    const log = id => (Object.values(docs).find(x => x && x.action && x.action.startsWith('Emptied from the Bin (by hand): ' + id)) || {}).action || '';
-    if (maybe) check(/in case they took leave$/.test(log('lvn')) && !/served or took leave/.test(log('lvn')), '… and the audit log doesn’t say that somebody served or took leave where the phone can’t know');
     await finish(s);
   }
   // "View as" a Pastor: an Administrator sees what such a Pastor sees, and nothing is deleted
   s = await session('linda.pillay@example.com', binSeed('p02', ['people'])); await s.atRest(); await s.page.evaluate(() => Store.preview('pastor')); await s.atRest(); await s.go('people/bin');
-  if (await s.page.$('[data-act="people:binforever"][data-id="lvn"]')) {
-    check((await s.text()).includes(MAYBE), 'in “View as” a Pastor the Bin says what it says on such a Pastor’s phone');
-    await s.page.click('[data-act="people:binforever"][data-id="lvn"]'); await s.page.click('[data-act="people:binforever"][data-id="lvn"]'); await s.settle(); }
-  else check(false, 'in “View as” a Pastor the Bin opens');
+  check(!!(await s.page.$('[data-act="people:binrestore"][data-id="lvn"]')) && !(await s.page.$('[data-act="people:binforever"]')), 'in “View as” a Pastor the Bin looks as on such a Pastor’s phone: no Delete forever');
   check((await s.docsNow())['people/lvn'].firstName === 'lvn', '… and nothing is deleted'); await finish(s);
 
   console.log('A household’s names the other way round:');

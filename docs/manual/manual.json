@@ -103,6 +103,11 @@
           "file": "after-publishing.md"
         },
         {
+          "id": "serving-today",
+          "title": "Serving today",
+          "file": "serving-today.md"
+        },
+        {
           "id": "department-leaders",
           "title": "For department leaders",
           "file": "department-leaders.md"

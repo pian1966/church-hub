@@ -7,17 +7,22 @@
  * never read or change the church's records, and the church's own sign-in is untouched. It is only made once the church's app
  * exists (js/store.js makes that at start), so firebase.apps never looks empty to the church's start-up. It keeps nothing on the
  * device apart from Google's own sign-in to the office (only for this browser tab on a shared or public computer).
- * Only js/store.js calls this (cardSend, cardOut, cardStatus, circleFetch, officeOut, thanksSend, thanksBack, thanksStatus); screens go through the Store, which never
- * makes the office's app while Coffee.CIRCLE_LIVE is false – not at sign-out either.
+ * Only js/store.js calls this (cardSend, cardOut, cardStatus, circleFetch, officeOut, thanksSend, thanksBack, thanksStatus, officeRegister, officeStatus, officeReport); screens
+ * go through the Store, which never makes the office's app while Coffee.CIRCLE_LIVE and OfficeReport.LIVE are both false – not at sign-out either.
  *
  *   ready()              → is the office set up, and the church's Firebase app already running? (false in the demo)
- *   me()                 → Promise: the Google address signed in to the office on this device, or ''
+ *   me()                 → Promise: the Google address signed in to the office on this device, exactly as Google gives it (the office's rules compare it so), or ''
  *   canSignIn()          → false inside the Android app (Google's window can't open in it yet – send from a browser)
  *   signIn(shared)       → Promise: Google's window (once per device) → the address, or '' if they closed it
  *   signOut()            → Promise: this device is signed out of the office – also when the office's app has not been made since the page
  *                          loaded (Google keeps a sign-in on the device). It reads and writes nothing in the office
  *   register(o)          → Promise: churches/{projectId} – made when missing, exactly as the office's existing rule allows:
- *                          { made: true|false }; rejects { code: 'office/taken' } when another account registered the church
+ *                          { made: true|false }; rejects { code: 'office/taken' } when another account registered the church, and
+ *                          { code: 'office/owner' } when the address is Church & Trellis's own, which never stands for a church
+ *   entry(pid)           → Promise: churches/{projectId} ({ name, country, ownerEmail, contactEmail, verified… }) or null when nobody registered it. One read;
+ *                          rejects { code: 'office/taken' } when another account did
+ *   sendReport(pid, d)   → Promise: reports/{projectId} = d (OfficeReport.build) + { sentAt: the server's time } – always the whole record. The office refuses
+ *                          it until the owner has confirmed the church (entry.verified === true)
  *   sendCard(pid, d)     → Promise: cards/{projectId} = d + { wait: true, sentAt: the server's time }
  *   setOut(pid, on)      → Promise: take the card out of the circle (or put it back); it waits to be checked again
  *   cardKey(pid)         → Promise { key, out }: the fetch key the office holds for this church, and whether its card is out of the circle;
@@ -60,7 +65,7 @@ var OfficeLink = (function () {
   function emailOf(u) {
     if (!u || !u.email || u.emailVerified === false) return '';
     var google = !u.providerData || !u.providerData.length || u.providerData.some(function (p) { return p && p.providerId === 'google.com'; });
-    return google ? String(u.email).toLowerCase() : '';
+    return google ? String(u.email) : '';
   }
   /** The address signed in to the office here. Google keeps the office's sign-in apart from the church's (it is another app). */
   function me() {
@@ -96,20 +101,34 @@ var OfficeLink = (function () {
     for (var i = 0; i < bytes.length; i++) out += abc[bytes[i] & 63];
     return out;
   }
+  /** At most max long, never cut through the middle of a character that takes two places (an emoji): the office counts it as two, as here. */
+  function cut(v, max) { return String(v || '').trim().slice(0, max).replace(/[\uD800-\uDBFF]$/, '').trim(); }
+  function refused(e) { return !!e && e.code === 'permission-denied'; }
+  /** The church's own entry. The rule only lets an account read its own church's entry (or "not there yet"). */
+  function entry(pid) {
+    if (!PID_RE.test(pid || '')) return Promise.reject(fail('office/bad-id'));
+    return db().doc('churches/' + pid).get().then(function (s) { return s.exists ? s.data() : null; }, function (e) { throw refused(e) ? fail('office/taken') : e; });
+  }
+  /** Is this address one of Church & Trellis's own? Asked only after a refusal: an account may look itself up there, and nobody else. */
+  function isOwners(email) { return db().doc('owners/' + email).get().then(function (s) { return s.exists; }, function () { return false; }); }
   /** o: { projectId, name, country, contactEmail }. Only what the office's churches rule allows – shown to the person first. */
   function register(o) {
     o = o || {};
     if (!PID_RE.test(o.projectId || '')) return Promise.reject(fail('office/bad-id'));
     return me().then(function (email) {
       if (!email) throw fail('office/sign-in');
-      var ref = db().doc('churches/' + o.projectId);
-      return ref.get().then(function (s) {
-        if (s.exists) return { made: false };   // the rule only lets an account read its own church's entry
-        return ref.set({ name: String(o.name || '').trim().slice(0, 120), country: String(o.country || '').trim().slice(0, 60), ownerEmail: email,
-          contactEmail: String(o.contactEmail || email).trim().slice(0, 254), createdAt: stamp(), reg: newKey(20) }).then(function () { return { made: true }; });
-      }, function (e) { throw e && e.code === 'permission-denied' ? fail('office/taken') : e; });
+      return entry(o.projectId).then(function (was) {
+        if (was && was.ownerEmail !== email) throw fail('office/taken');   // the owner's address may read every church's entry
+        if (was) return { made: false };
+        return db().doc('churches/' + o.projectId).set({ name: cut(o.name, 120), country: cut(o.country, 60), ownerEmail: email,
+          contactEmail: String(o.contactEmail || email).trim().slice(0, 254), createdAt: stamp(), reg: newKey(20) }).then(function () { return { made: true }; }, function (e) {
+          if (!refused(e)) throw e;
+          return isOwners(email).then(function (yes) { throw yes ? fail('office/owner') : e; });
+        });
+      });
     });
   }
+  function sendReport(pid, d) { return db().doc('reports/' + pid).set(Object.assign({}, d, { sentAt: stamp() })); }
   function sendCard(pid, d) {
     return db().doc('cards/' + pid).set({ card: d.card, photo: d.photo || '', v: d.v, key: d.key, out: !!d.out, wait: true, sentAt: stamp() });
   }
@@ -156,6 +175,6 @@ var OfficeLink = (function () {
     });
   }
 
-  return { ready: ready, me: me, canSignIn: canSignIn, signIn: signIn, signOut: signOut, register: register, sendCard: sendCard, setOut: setOut,
+  return { ready: ready, me: me, canSignIn: canSignIn, signIn: signIn, signOut: signOut, register: register, entry: entry, sendReport: sendReport, sendCard: sendCard, setOut: setOut,
     cardKey: cardKey, cardStatus: cardStatus, sendThanks: sendThanks, thanksStatus: thanksStatus, thanksBack: thanksBack, fetchTurn: fetchTurn, newKey: newKey, smallPhoto: smallPhoto };
 })();

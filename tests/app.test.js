@@ -175,6 +175,9 @@ function serve() {
     };
     return { page, errs, ready, docsNow, denied, go, text, settle, atRest, close: () => context.close() };
   }
+  /** The same church with no notice or listing waiting for a keeper, for a check of one line under To do on an Administrator's Home. Home shows eight
+   *  lines, and in January the membership renewal adds one, which would push the last one off. */
+  function roomInTodo(docs) { const d = Object.assign({}, docs); Object.keys(d).filter(k => /^(board|market)\//.test(k) && d[k].status === 'waiting').forEach(k => { delete d[k]; }); return d; }
   /** The roster grid, moved to the day of that scheduled position with the date box, as a person would. The grid starts at today's services, so on a
    *  Sunday (two services today) a place next Sunday evening is one column too far to the right to be seen. */
   async function toSlot(s, id) {
@@ -208,7 +211,7 @@ function serve() {
   }
 
   const TESTS = __dirname;
-  const ctx = { Serving, fs, path, vm, http, chromium, ROOT, sampleData, PNG, PNG2, CARD, seedDocs, serve, srv, BASE, browser, check, fake, demo, session, toSlot, ROUTES, fillHome, tour, finish, TESTS };
+  const ctx = { Serving, fs, path, vm, http, chromium, ROOT, sampleData, PNG, PNG2, CARD, seedDocs, serve, srv, BASE, browser, check, fake, demo, session, toSlot, roomInTodo, ROUTES, fillHome, tour, finish, TESTS };
   // The parts, in order (tests/app/*.js); each signs in afresh with the made-up church.
   const times = [];   // how long each part took
   for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'photo-adjust', 'household', 'languages', 'imports', 'roles', 'serving', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'order', 'songs', 'stand', 'place', 'petty', 'currency-symbol', 'changes', 'rostering', 'teams', 'dates', 'library-pages', 'conflicts', 'conflicts-screens', 'visits', 'visits-screens', 'leave-settings-look', 'profile-card-headers', 'menu-search', 'biolock', 'wallet-tooltips', 'manual', 'together', 'mail-store', 'getting-started', 'privacy', 'stop', 'mail', 'push', 'today'])) {

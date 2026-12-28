@@ -184,10 +184,8 @@ module.exports = async function (ctx) {
     d['assignments/oS'] = { serviceId: 'csA', positionId: 'sound', personId: 'p20', status: 'accepted', source: 'manual' };
     d['assignments/oP'] = { serviceId: 'csA', positionId: 'proj', personId: 'p20', status: 'accepted', source: 'manual' };
     d['teams/tech'].leaderIds = ['p14'];
-    // Home shows eight lines under To do. In January the membership renewal adds one, which would push this one off, so nothing waits for a keeper here
-    Object.keys(d).filter(k => /^(board|market)\//.test(k) && d[k].status === 'waiting').forEach(k => { delete d[k]; });
   };
-  const todo = async (email, seed) => { const t = await session(email, base(seed)); await t.go('home'); await t.settle(); await sleep(t, 300); const txt = await t.page.evaluate(() => document.body.innerText); return { t, txt }; };
+  const todo = async (email, seed) => { const t = await session(email, ctx.roomInTodo(base(seed))); await t.go('home'); await t.settle(); await sleep(t, 300); const txt = await t.page.evaluate(() => document.body.innerText); return { t, txt }; };
   for (const [email, who] of [['linda.pillay@example.com', 'an Administrator'], ['sipho.dlamini@example.com', 'a Roster coordinator'], ['tim.jacobs@example.com', 'the department’s leader']]) {
     const r = await todo(email, overSeed);
     check(/1 person may be overcommitted on the January 2031 roster/.test(r.txt), '31 To do: ' + who + ' sees “1 person may be overcommitted on the January 2031 roster”');

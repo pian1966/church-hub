@@ -370,5 +370,8 @@ await s.page.waitForFunction(() => {
   check(!(await s.page.$('#pp-another')), 'Not now takes the question away');
   await s.go('people/p/p15');
   check(!(await s.page.$('#pp-another')), '… and it isn’t asked on anyone else’s page');
+  // The small window for a correction (js/people/contact-note.js) is only for when there is no signal (tests/app/offline.js)
+  await s.page.click('.edit-main'); check(!!(await s.page.$('#pf #pf-birth')) && !!(await s.page.$('#pf #pf-email')) && !(await s.page.$('#cn-f')) && !(await s.page.$('.cn-row')), 'with a signal, Edit details opens the edit window, whole, as before');
+  await s.page.click('#modal [data-act="people:save"]');
   await finish(s);
 };

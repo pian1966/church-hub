@@ -232,6 +232,64 @@ var Offline = (function () {
     return ats.length ? Math.floor((Date.parse(String(today).slice(0, 10)) - Date.parse(ats[0].slice(0, 10))) / 86400000) : 0;
   }
 
+  /* ---------- a correction noted with no signal (step O3b; js/people/contact-note.js; Store.contactNote…) ----------
+   * An Administrator or a Pastor types someone else's new number where there is no signal. That is a note, not a change: it never goes on the
+   * list above. It is kept apart, on this device, until the person taps Save with a signal; then the ordinary save runs.
+   * A note: { id: the person's record, at: when typed (ms), boxes: { box: what was typed }, was: { box: what this device showed then } }.
+   * Never a name in it, never another box than these six, and never an emptied one. */
+  var NOTE_CARD = ['preferredName', 'mobile'], NOTE_HOME = ['street', 'street2', 'city', 'postcode'], NOTE_BOXES = NOTE_CARD.concat(NOTE_HOME), NOTE_DAYS = 30;
+  function trimmed(v) { return String(v === undefined || v === null ? '' : v).trim(); }
+  /** One of the six boxes of a person, as text ('' when it isn't filled in). */
+  function noteBox(p, box) { return trimmed(NOTE_HOME.indexOf(box) >= 0 ? ((p || {}).address || {})[box] : (p || {})[box]); }
+  /** The note for what was typed ({ box: text }), or null when nothing in it is new. A mobile number needs three digits in a row, as in Edit details. */
+  function noteOf(person, typed, at) {
+    if (!person || !person.id) return null;
+    var n = { id: person.id, at: at, boxes: {}, was: {} };
+    NOTE_BOXES.forEach(function (b) {
+      var v = trimmed((typed || {})[b]), was = noteBox(person, b);
+      if (!v || v === was || (b === 'mobile' && !/\d{3}/.test(v))) return;
+      n.boxes[b] = v; n.was[b] = was;
+    });
+    return Object.keys(n.boxes).length ? n : null;
+  }
+  /** Typed more than 30 days ago (a note that doesn't say when counts as old). */
+  function noteOld(note, now) { return !(note && now - note.at <= NOTE_DAYS * 864e5); }
+  /** What has become of the person: 'gone', 'merged', 'died', 'bin', 'left', or '' (nothing). In the Bin comes before left: someone there is always marked as left too. */
+  function noteState(card) {
+    if (!card || card.category === 'Deleted') return 'gone';
+    if (card.mergedInto) return 'merged';
+    if (card.deceased || card.deceasedAt || card.category === 'Deceased') return 'died';
+    return card.binnedAt ? 'bin' : card.active === false ? 'left' : '';
+  }
+  /** The boxes of a note, only the six, in their order. */
+  function noteBoxes(note) { return NOTE_BOXES.filter(function (b) { return !!trimmed(((note || {}).boxes || {})[b]); }); }
+  /** Each box against the person as just read: [{ box, how: 'save' (nobody touched it) | 'done' (it is what was typed already) | 'ask', now, typed }]. */
+  function notePlan(note, person) {
+    return noteBoxes(note).map(function (b) {
+      var is = noteBox(person, b), typed = trimmed(note.boxes[b]);
+      return { box: b, how: is === typed ? 'done' : is === trimmed((note.was || {})[b]) ? 'save' : 'ask', now: is, typed: typed };
+    });
+  }
+  /** Will a box be laid on? choices: { box: 'keep' | 'use' }; only 'keep' leaves it as it is. */
+  function noteLays(person, note, choices) { return noteBoxes(note).filter(function (b) { return (choices || {})[b] !== 'keep' && noteBox(person, b) !== trimmed(note.boxes[b]); }); }
+  /** Does the map spot of the old address go: another street or town, and there is one? */
+  function noteSpot(person, note, choices) {
+    var a = (person || {}).address || {};
+    return (!empty(a.lat) || !empty(a.lng)) && noteLays(person, note, choices).some(function (b) { return b === 'street' || b === 'city'; });
+  }
+  /** A copy of the person with the note's boxes on it (those not kept as they are); every other box as it was, except the map spot (noteSpot)
+   *  and, when a mobile number is laid on, the “Mobile not known” tick. */
+  function noteOnto(person, note, choices) {
+    var p = copy(person), lay = noteLays(person, note, choices), spot = noteSpot(person, note, choices);
+    lay.forEach(function (b) {
+      if (NOTE_HOME.indexOf(b) < 0) p[b] = trimmed(note.boxes[b]);
+      else { p.address = p.address || {}; p.address[b] = trimmed(note.boxes[b]); }
+    });
+    if (spot) { delete p.address.lat; delete p.address.lng; }
+    if (lay.indexOf('mobile') >= 0) delete p.mobileUnknown;   // “Mobile not known” is no longer true (as in Edit details)
+    return p;
+  }
+
   /**
    * About → Speed check: how many reads Firebase charged for one answer to a list this device is listening to (an estimate).
    *   a:    { cache: the answer came from this device's own copy (metadata.fromCache), docs: records in it,
@@ -259,7 +317,9 @@ var Offline = (function () {
     return n;
   }
 
-  return { WAIT: WAIT, RIDES: RIDES, NEVER: NEVER, WHAT: WHAT, SKIP: SKIP, mayWait: mayWait, rides: rides, signInMoves: signInMoves, collectionOf: collectionOf, what: what,
+  return {
+    NOTE_BOXES: NOTE_BOXES, NOTE_DAYS: NOTE_DAYS, noteBox: noteBox, noteOf: noteOf, noteOld: noteOld, noteState: noteState, notePlan: notePlan, noteLays: noteLays, noteOnto: noteOnto, noteSpot: noteSpot,
+    WAIT: WAIT, RIDES: RIDES, NEVER: NEVER, WHAT: WHAT, SKIP: SKIP, mayWait: mayWait, rides: rides, signInMoves: signInMoves, collectionOf: collectionOf, what: what,
     same: same, changes: changes, merge: merge, resolve: resolve, add: add, replace: replace, takeOut: takeOut, mark: mark, claim: claim, release: release,
     find: find, sameWait: sameWait, idOf: idOf, brief: brief, holds: holds, taken: taken, CLAIM_MS: CLAIM_MS, oldestDays: oldestDays, cost: cost };
 })();

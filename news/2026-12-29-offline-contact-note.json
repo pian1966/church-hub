@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "admin",
+    "pastor"
+  ],
+  "app": "people",
+  "btn": [
+    "Save"
+  ],
+  "text": {
+    "en": "With no signal you can now note someone’s new mobile number, address or the name they are known by, and <b>Save</b> it with one tap when you are back online.",
+    "af": "Sonder ’n sein kan jy nou iemand se nuwe selfoonnommer, adres of die naam waaraan hulle bekend is aanteken, en dit met een tik op <b>Stoor</b> bewaar wanneer jy weer aanlyn is.",
+    "zu": "Uma ingekho isiginali usungabhala phansi inombolo entsha yeselula yomuntu, ikheli lakhe noma igama aziwa ngalo, bese uthepha u-<b>Londoloza</b> kanye uma usubuyele ku-inthanethi.",
+    "xh": "Xa kungekho siginali ungabhala phantsi inombolo entsha yeselfowuni yomntu, idilesi yakhe okanye igama aziwa ngalo, uze ucofe u-<b>Gcina</b> kube kanye xa ubuyele kwi-intanethi.",
+    "st": "Ha ho se na letshwao la marangrang o ka ngola nomoro e ntjha ya selefouno ya motho, aterese ya hae kapa lebitso leo a tsejwang ka lona, mme wa tobetsa <b>Boloka</b> hang ha o hokelwe hape."
+  }
+}

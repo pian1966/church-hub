@@ -1169,7 +1169,8 @@ async function noted(ctx) {
     await s.close();
   }
   s = await session('linda.pillay@example.com', seed()); await s.atRest(); await off(s, true); await note(s, 'p20', { preferredName: 'Kav' }); await off(s, false);
-  check(/Save the name Kavi Govender is known by\?/.test(await s.page.textContent('.cn-row').catch(() => '')), 'an Administrator can too');
+  // The screen is drawn again a moment after the signal is back; until then the heading is only the name
+  check(await sees(s.page, () => /Save the name Kavi Govender is known by\?/.test((document.querySelector('.cn-row') || {}).textContent || '')), 'an Administrator can too');
   await s.page.evaluate(() => Store.preview('pastor')); await s.settle(); await s.go('home');
   check(!!(await held(s)) && !(await s.page.$('.cn-row')) && await s.page.evaluate(() => !Store.contactNotes().length && !Store.contactNoteMay('p21') && Store.contactNoteKeep('p21', { mobile: '083 555 0401' }) === false) && !(await held(s)).includes('0401'), 'View as: not shown, nothing noted');
   r = await s.page.evaluate(() => Store.contactNoteSave('p20', {}).then(x => JSON.stringify(x))); check(r === '{"no":true}' && !!(await held(s)), '…nothing saved, and the note is still there');

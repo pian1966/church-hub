@@ -1374,13 +1374,14 @@ var Hub = (function () {
     window.scrollTo(0, k.y);
   }
   function autoNote(msg, bad) {
+    if (!bad && autoSaid === 'bad') return;   // something of this same save was refused, and the note says so: no “Saved” over it
     var n = document.getElementById('autosaved');
     if (!n) { n = document.createElement('div'); n.id = 'autosaved'; n.setAttribute('role', 'status'); document.body.appendChild(n); }
     var wf = words();
     n.innerHTML = '<span class="as-ic" aria-hidden="true">' + (bad ? '!' : '✓') + '</span><span>' + esc(bad ? (wf ? wf(String(msg)) : msg) : T('Saved')) + '</span>';
     n.className = ''; void n.offsetWidth;   // start the pop again, also when saving twice in a row
     n.className = 'show' + (bad ? ' bad' : '');
-    if (!bad && autoSaid !== 'bad') autoSaid = 'ok'; else autoSaid = 'bad';
+    autoSaid = bad ? 'bad' : 'ok';
     clearTimeout(autoNoteT); autoNoteT = setTimeout(function () { n.className = ''; }, bad ? 5000 : 2600);
   }
   /** The tick, choice or box just saved lights up green for a moment, so it is clear what was saved. */
@@ -1935,7 +1936,7 @@ var Hub = (function () {
       '<div class="dlg-foot"><button class="btn primary" data-act="hub:clashdone">' + T('Keep my choices') + '</button></div>', T('Someone else changed this too'));
   }
   function onlineChanged() {
-    if (!Store.isLive() || !user) return;
+    if (!Store.isLive() || !user || !Store.settings()) return;   // signed out, or just signing out: there is no page to draw
     if (!Store.offline()) toast(Store.waiting().some(function (x) { return !x.error; }) ? T('Back online – sending your changes…') : T('Back online – you can make changes again.'));
     barRefresh();
     var a = document.activeElement;

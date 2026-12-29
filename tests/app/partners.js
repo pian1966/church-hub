@@ -408,7 +408,7 @@ module.exports = async function (ctx) {
         Store.draftEnd = {
           look: () => { db.looks++; if (db.fail) return Promise.reject(new Error('unavailable')); const s = stamp(), d = f.docs[path], r = d ? { data: JSON.parse(JSON.stringify({ status: d.status, remind: d.remind })), changed: db.at, now: db.now(), stamp: s } : null; return Promise.resolve(db.between && db.between()).then(() => r); },
           mark: (id, s, remind) => stamp() !== s ? Promise.resolve('') : firebase.firestore().doc('partnerApps/' + id).update({ remind }).then(stamp),
-          drop: (id, s) => stamp() !== s ? Promise.resolve(false) : firebase.firestore().doc('partnerApps/' + id).delete().then(() => true)
+          drop: (id, s, action, target) => { if (stamp() !== s) return Promise.resolve(false); return firebase.firestore().doc('partnerApps/' + id).delete().then(() => { f.docs['audit/drop'] = { action, target }; return true; }); }
         };
       }, [PATH, written, DAY]);
       if (before) await x.page.evaluate(before);
@@ -470,6 +470,43 @@ module.exports = async function (ctx) {
     check(asked.length === 3 && asked.every(q => /^Bearer/.test(q.auth) && /\/projects\/demo-church-hub\/databases\/\(default\)\/documents:(batchGet|commit)$/.test(q.url)) && JSON.stringify(asked[0].b.documents) === '["projects/demo-church-hub/databases/(default)/documents/partnerApps/d1"]', 'the real requests: one look, then the mark, then “sent”');
     check(asked.length === 3 && [1, 2].every(i => mark(i).updateMask.fieldPaths.join() === 'remind') && field(1).sent.booleanValue === false && field(2).sent.booleanValue === true && field(1).until.integerValue === String(T0 - 61 * DAY + 90 * DAY) && reminders(d).length === 1, '… each only if nothing was written since, only the mark, and one message in between'); await finish(x);
 
+    // The deletion: the draft and its line for the audit log in one request, the line by the database's clock; refused, it leaves both as they were
+    for (const refuse of [false, true]) {
+      x = await session(LINDA, draft(90.1, reminded(90.1))); const sent = [], T1 = Date.now();
+      await x.page.route('https://firestore.googleapis.com/**', async r => {
+        const q = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type' }; if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
+        const b = q.postDataJSON(), name = q.url().split('/v1/')[1].replace(/:\w+$/, '') + '/partnerApps/d1'; if (b.writes) sent.push(b.writes);
+        const n = v => ({ integerValue: String(Math.round(v)) });
+        return r.fulfill({ status: b.writes && refuse ? 403 : 200, headers: cors, contentType: 'application/json', body: JSON.stringify(b.writes ? refuse ? { error: { code: 403, status: 'PERMISSION_DENIED' } } : { writeResults: [{}, {}] }
+          : [{ found: { name, fields: { status: { stringValue: 'draft' }, remind: { mapValue: { fields: { changed: n(T1 - 90.1 * DAY), until: n(T1 - 0.1 * DAY), sent: { booleanValue: true } } } } }, updateTime: at(T1 - 30 * DAY) }, readTime: at(T1) }]) });
+      });
+      for (let i = 0; i < 60 && !sent.length; i++) await x.page.waitForTimeout(200);
+      await x.settle(); d = await x.docsNow(); const w = sent[0] || [], l = (w[1] || {}).update || {}, fl = l.fields || {}, root = 'projects/demo-church-hub/databases/(default)/documents/';
+      check(sent.length === 1 && w.length === 2 && w[0].delete === root + 'partnerApps/d1' && w[0].currentDocument.updateTime === at(T1 - 30 * DAY) && l.name === root + 'audit/' + (fl.id || {}).stringValue && w[1].currentDocument.exists === false
+        && JSON.stringify(w[1].updateTransforms) === '[{"fieldPath":"ts","setToServerValue":"REQUEST_TIME"}]' && fl.byEmail.stringValue === LINDA && /Jason Naidoo/.test(fl.action.stringValue) && fl.target.stringValue === 'people/p10' && !/Anna|teenager/.test(JSON.stringify(w))
+        && Object.keys(fl).sort().join() === 'action,at,byEmail,id,target,who' && !logged(d).length, (refuse ? 'refused: nothing more is sent, and no line is written by itself' : 'the real deletion: the draft and its audit line in one request, both or neither'));
+      if (refuse) x.errs.length = 0; await finish(x);
+    }
+
+    // Opening the form after the reminder is carrying on (the owner, 28 Dec 2026): one save, nothing typed, and the days start again
+    { const marked = { changed: Date.now() - 61 * DAY, until: Date.now() + 29 * DAY, sent: true }, puts = y => y.page.evaluate(() => { window.__puts = 0; const f = Store.put; Store.put = function (c) { if (c === 'partnerApps') window.__puts++; return f.apply(this, arguments); }; });
+      x = await session(JASON, draft(61, { remind: marked })); await puts(x); await x.go('me'); await x.settle(); check(!!(await x.docsNow())[PATH].remind, 'reminded: signing in and the Me page alone change nothing');
+      await x.page.evaluate(() => { window.T18 = (s, v) => I18n.t(s, v); });
+      await x.go('people/apply'); await x.page.waitForSelector('#app-form'); await x.settle(); d = await x.docsNow();
+      check(!d[PATH].remind && d[PATH].status === 'draft' && d[PATH].story === 'As a teenager' && d[PATH].children === 'Anna' && d[PATH].createdAt === saved(66).slice(0, d[PATH].createdAt.length) && Date.now() - Date.parse(d[PATH].updatedAt.replace(' ', 'T') + 'Z') < 5 * 60000, 'the form is opened and nothing is typed: the reminder’s mark goes, the answers and the date it was started stay');
+      check(await x.page.evaluate(() => T18('Kept until {date}, unless you change it.', { date: Hub.fmt(LeaveCore.iso(new Date(Date.now() + 90 * 864e5)), true) }).replace(/&nbsp;/g, ' ') === document.getElementById('ap-until').textContent.replace(/\u00a0/g, ' ')), '… and the form says 90 days from today');
+      await x.page.evaluate(() => { Hub.render(); Hub.render(); }); await x.go('me'); await x.go('people/apply'); await x.settle(); check(await x.page.evaluate(() => window.__puts) === 1, '… with one save, however often it is opened'); await finish(x);
+      x = await session(JASON, draft(10)); await puts(x); await x.go('people/apply'); await x.page.waitForSelector('#app-form'); await x.settle(); check(await x.page.evaluate(() => window.__puts) === 0, 'not reminded: opening the form saves nothing'); await finish(x);
+      x = await session(JASON, draft(61, { remind: marked })); await puts(x); await x.page.context().setOffline(true); await x.page.waitForTimeout(200); await x.page.evaluate(() => Hub.go('people/apply')); await x.page.waitForSelector('#app-form');
+      check(await x.page.evaluate(() => window.__puts) === 0, 'offline: opening it saves nothing'); await x.close();
+      // Somebody else looks: the office's list, and View as
+      x = await session(LINDA, draft(61, { remind: marked })); await puts(x); await x.go('people/applications'); await x.go('people/applications/d1'); await x.settle(); await x.page.evaluate(() => Store.preview('member')); await x.go('people/apply'); await x.page.waitForTimeout(500);
+      check(await x.page.evaluate(() => window.__puts) === 0 && !!(await x.docsNow())[PATH].remind, 'an Administrator who looks at the list, or in “View as”: nothing is saved'); await x.close();
+      // … also their own draft in View as
+      { const o = draft(61, { remind: marked }); o[PATH].personId = o['roles/' + LINDA].personId; Object.assign(o['people/' + o[PATH].personId], { category: 'Attender' });
+        x = await session(LINDA, o); await puts(x); await x.page.evaluate(() => Store.preview('pastor')); await x.go('people/apply'); await x.page.waitForTimeout(500); check(await x.page.evaluate(() => window.__puts) === 0, 'their own form in “View as”: nothing is saved'); await x.close(); }
+    }
+
     // Offline and View as: nothing is even asked
     for (const [what, seed] of [['a reminder', draft(61)], ['a deletion', draft(90.1, reminded(90.1))]]) {
       x = await session(LINDA, copy(seed)); await x.page.context().setOffline(true); await x.page.waitForTimeout(200);
@@ -484,9 +521,9 @@ module.exports = async function (ctx) {
     x = await open(JASON, draft(80, { remind: { changed: Date.now() - 80 * DAY, until: Date.now() + 10 * DAY, sent: true } }), 20); await x.page.setViewportSize({ width: 390, height: 800 });
     const said = n => x.page.evaluate(n => T18('Kept until {date}, unless you change it.', { date: Hub.fmt(LeaveCore.iso(new Date(Date.now() + n * 864e5)), true) }).replace(/&nbsp;/g, ' ') === document.getElementById('ap-until').textContent, n);
     await x.page.evaluate(() => { window.T18 = (s, v) => I18n.t(s, v); });
-    await x.go('people/apply'); await x.page.waitForSelector('#app-form'); check(await said(10), 'the form says “Kept until …”: the date in the reminder');
-    await x.page.fill('#ap-serve', 'Tea'); await x.page.focus('#ap-kids'); await x.settle(); d = await x.docsNow();
-    check(d[PATH].serve === 'Tea' && !d[PATH].remind && await said(90), 'changed on day 80: the days start again, on the record and on the form');
+    await x.go('people/apply'); await x.page.waitForSelector('#app-form'); check(await said(90), 'opened on day 80, after the reminder: the form says it is kept 90 days from now');
+    await x.page.fill('#ap-serve', 'Tea'); await x.page.focus('#ap-kids'); await x.page.waitForTimeout(4200); await x.settle(); d = await x.docsNow();   // one save every 4 seconds at most
+    check(d[PATH].serve === 'Tea' && !d[PATH].remind && await said(90), 'changed on day 80: saved, without the mark, and the form says the same');
     for (const lang of ['af', 'zu', 'xh', 'st', 'en']) {
       await x.page.evaluate(l => I18n.set(l), lang); await x.page.waitForTimeout(300); await x.go('me'); await x.go('people/apply'); await x.page.waitForSelector('#ap-until');
       await x.page.addStyleTag({ content: '#ap-until { letter-spacing: .03em; }' });

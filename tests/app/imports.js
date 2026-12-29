@@ -103,6 +103,17 @@ module.exports = async function (ctx) {
   check(elvP().length === 11, 'and the file imports cleanly again');
   await finish(s);
 
+  // Removing them again is for Administrators only (the owner, 28 Dec 2026): a Pastor with the Import tick still imports, and reads who can
+  { const d = seedDocs(), THANDI = 'thandi.mokoena@example.com', can = ['import', 'people', 'idnumbers']; d['settings/church'].pastorCan = can; d['roles/' + THANDI].can = can.slice().sort();
+    s = await session(THANDI, d); await importElvanto(); docs = await s.docsNow(); check(elvP().length === 11, 'a Pastor with the Import tick imports as before (' + elvP().length + ')');
+    await s.go('import'); if (await s.page.$('[data-act="import:again"]')) await s.page.click('[data-act="import:again"]'); await s.settle();
+    check(!(await s.page.$('[data-act="import:unimport"]')) && /Only an Administrator can remove the people it brought in/.test(await s.text()), '… but has no “Remove everyone brought in from Elvanto”: one line says that an Administrator can');
+    await s.page.setViewportSize({ width: 390, height: 844 });
+    for (const lang of ['af', 'zu', 'xh', 'st', 'en']) { await s.page.evaluate(l => new Promise(r => { const f = () => { Hub.render(); setTimeout(r, 300); }, y = I18n.set(l); if (y && y.then) y.then(f, f); else f(); }), lang);
+      const t = await s.page.textContent('#im-back').catch(() => ''); check(!!t && /Only an Administrator/.test(t) === (lang === 'en') && await s.page.evaluate(() => { const e = document.getElementById('im-back'); return e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= 391; }), '… in the reader’s language, and it fits a phone (' + lang + ')'); }
+    await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'import:unimport'; document.querySelector('main').appendChild(b); b.click(); b.click(); }); await s.settle(); docs = await s.docsNow();
+    check(elvP().length === 11, '… and no other road removes them'); await finish(s); }
+
   /* ---------- Leave Manager import ---------- */
   console.log('Leave Manager import (Administrator):');
   s = await session('linda.pillay@example.com', seedDocs());

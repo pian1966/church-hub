@@ -30,6 +30,26 @@ ok(!/with/.test(one.text), 'and nothing extra for an ordinary turn');
     && /serving on Guitar with Band A Click here: example\.org x+, Sun 14 Mar/.test(long2.text) && long2.sms.length <= 160, 'a team’s name in the email and SMS (a department’s leader writes it): only text, one line, at most 60 characters (T2b F5)');
 }
 ok(/Liewe Anna/.test(M.texts([{ kind: 'first', svc: { date: '2027-03-14', time: '10:00' }, role: 'Klank' }], { name: 'Anna' }, 'X', 'af').text), 'the email in the person’s language');
+{
+  const item = (kind, answered) => ({ kind, answered, svc: { date: '2027-03-14', time: '10:00' }, role: 'Sound desk' }), link = M.servingLink('https://app.example.org/', 'x');
+  const mail = (items, lang) => M.texts(items, { name: 'Anna' }, 'St Example’s', lang, link).text, block = (...l) => '\n\n' + l.join('\n') + '\n\n';
+  const WORDS = {
+    en: ['Answer now', 'Tap to say Yes or I can’t make it. If you are asked to sign in, it is only this once on this phone.', 'See my schedule'],
+    af: ['Antwoord nou', 'Tik om Ja of Ek kan nie te sê. As jy gevra word om aan te meld, is dit net hierdie een keer op hierdie foon.', 'Sien my rooster'],
+    zu: ['Phendula manje', 'Thepha ukuze uthi Yebo noma Angeke ngikwazi. Uma ucelwa ukuthi ungene, kuzoba kanye kuphela kule foni.', 'Bona uhlelo lwami'],
+    xh: ['Phendula ngoku', 'Cofa ukuze uthi Ewe okanye Andizukwazi. Ukuba ucelwa ukuba ungene, kuya kuba kanye kuphela kule fowuni.', 'Bona uludwe lwam'],
+    st: ['Araba jwale', 'Tobetsa ho re E kapa Nke ke ka kgona. Haeba o kopuwa ho kena, e tla ba hang feela fonong ena.', 'Bona lenane la ka'] };
+  Object.entries(WORDS).forEach(([lang, w]) => {
+    ok(['nudge', 'first', 'last', 'ask'].every(k => { const t = mail([item(k)], lang); return t.includes(block(w[0] + ':', link, w[1])) && !t.includes(w[2]); }), lang + ': not answered yet – Answer now, its link on a line of its own, and the line under it');
+    const yes = mail([item('first', true)], lang); ok(yes.includes('\n\n' + w[2] + ':\n' + link + '\n\n') && !yes.includes(w[0]) && !yes.includes(w[1]), lang + ': answered already – See my schedule instead');
+  });
+  ok(mail([item('first', true), item('first')], 'en').includes('Answer now:') && mail([item('first', true), item('ask')], 'en').includes('Answer now:') && (mail([item('first'), item('last')], 'en').match(/https?:/g) || []).length === 1,
+    'several turns in one email: Answer now while any of them is unanswered, and always one button');
+  ok(M.servingLink('https://app.churchandtrellis.com/', 'church-hub-7ec02') === 'https://app.churchandtrellis.com/#/me/serve' && M.servingLink('https://app.churchandtrellis.com', 'another-church') === 'https://app.churchandtrellis.com/?c=another-church#/me/serve'
+    && M.servingLink('https://roster.example.org/app', 'another-church') === 'https://roster.example.org/app/#/me/serve', 'the link: the app’s address, the church only where the address serves more than one, and Me → Serving');
+  ok(['en', 'af', 'zu', 'xh', 'st'].every(lang => [true, false].every(a => { const s = M.texts([item('first', a)], { name: 'Anna' }, 'St Example’s', lang, link).sms; return s.length <= 160 && !/https?:|#|Answer now|See my schedule/.test(s); }))
+    && M.texts([item('first', true)], {}, 'X', 'en', link).sms === M.texts([item('first')], {}, 'X', 'en').sms, 'an SMS: no link and no button, the same words as ever');
+}
 ok(M.intl('082 111 0002', '27') === '+27821110002' && M.intl('+27 82 111 0002', '27') === '+27821110002' && M.intl('0027821110002', '27') === '+27821110002' && M.intl('12345', '27') === '', 'mobile numbers in +27 form; anything else is not used');
 ok(!/\d{7}|@/.test(M.safe(new Error('x 082 111 0002 anna@example.org'))), 'an error in the log never shows a number or an address');
 
@@ -276,6 +296,10 @@ srv.listen(0, '127.0.0.1', async () => {
     const anna = r.mails.find(m => m.to === 'anna@example.org'), yan = r.mails.find(m => m.to === 'yan@example.org');
     ok(/^Herinnering: Dien – St Example’s$/.test(anna.subject) && /Liewe Anna/.test(anna.text) && /Sound desk, So 14 Mrt, 10:00/.test(anna.text) && anna.fromName === 'St Example’s', 'in her language (Afrikaans), with the role, the day and time, from the church');
     ok(/Can you take a place serving on Sound desk, Sun 14 Mar, 10am\?/.test(yan.text) && !/Fay|Zed|Hal|Xia/.test(yan.text), '"Can you take a place?" – and nothing about who can’t come, or why');
+    const links = r.mails.map(m => m.text.match(/https?:\S+/g) || []);
+    ok(links.every(l => l.length === 1 && l[0] === 'https://app.churchandtrellis.com/?c=demo#/me/serve'), 'every email: one link, the same for everyone – no name, person or turn in it');
+    ok(/\nSien my rooster:\n/.test(anna.text) && !/Antwoord nou/.test(anna.text) && /\nAnswer now:\n/.test(r.mails.find(m => m.to === 'dan@example.org').text), 'Anna has said yes: See my schedule; Dan hasn’t answered: Answer now');
+    ok(/Can you take a place[\s\S]*Answer now:\n/.test(yan.text), 'someone asked to take a place: Answer now');
     ok(r.sms.every(m => m.body.length <= 160 && /^St Example's: /.test(m.body) && /Church & Trellis/.test(m.body)), 'each SMS: one message, from the church, pointing to Church & Trellis');
     ok(r.sms.find(m => /0002$/.test(m.to)).body === "St Example's: You are serving on Sound desk, Sun 14 Mar, 10am. Please open Church & Trellis to answer or change." &&
       /^St Example's: Ukhonza: Sound desk, Son 14 Mas, 10:00\./.test(r.sms.find(m => /0005$/.test(m.to)).body), 'in each person’s language (Ben English, Eve isiZulu)');

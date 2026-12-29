@@ -79,7 +79,7 @@
         return '<div class="sbar" title="' + esc(T(c[0]) + ': ' + T('{n} of {total}', { n: c[1], total: c[2] }) + ' (' + w + '%)') + '"><span class="sbar-l">' + esc(T(c[0])) + '</span><span class="sbar-t" aria-hidden="true"><i style="width:' + w + '%"></i></span><span class="sbar-v">' + w + '% <small>' + c[1] + '/' + c[2] + '</small></span></div>';
       }).join('') + '</div><p class="hint">' + T('Share of people who agreed. Email, SMS and directory: adults only.') + '</p></section>' +
       bars(TX('Serving (adults)'), serving, adults.length) +
-      '</div><p class="hint" style="margin:4px 0 18px">' + T('Active people only. Counts update as records change.') + '</p></details>';
+      '</div>' + (window.HealthUI ? HealthUI.card(true) : '') + '<p class="hint" style="margin:4px 0 18px">' + T('Active people only. Counts update as records change.') + '</p></details>';
   }
 
   /** People who died, with the date typed in front of their name ("2024-08-22-Mike Andrew"): the name is tidied and the date
@@ -245,10 +245,6 @@
         return '<a class="item pp-row" href="#/people/p/' + p.id + '">' + inner + '</a>';
       }).join('') + '</div>' : '<p class="empty">' + T('No one matches. Try another name, or clear the search.') + '</p>');
   }
-
-  /* js/mod-people.js still passes the page through these two. Both buttons are in headButtons now, so nothing is added here;
-   * take them out of js/mod-people.js and here together, once no other branch holds that file. */
-  P.mailLink = P.renewalLink = function (html) { return html; };
 
   Object.assign(P.actions, {
     filter: function (el) { state.f = el.dataset.f; H.render(); },

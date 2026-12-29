@@ -5,7 +5,7 @@ After a month is published, your changes wait instead of going out at once.
 ## Send the changes
 
 1. Change the roster as usual.
-2. The top of **Roster** says how many changes there are since publishing, and lists who will hear what.
+2. The top of **Roster** says how many changes there are since publishing, and lists who will hear what. With more than three changes, tap **Show list** to see the names.
 3. Tap **Send updates** to tell only those people, or **Don’t tell them** to tell nobody.
 
 ![Changes waiting after publishing. Send updates is ringed.](img/co-changes.png)

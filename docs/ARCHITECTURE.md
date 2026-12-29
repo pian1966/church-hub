@@ -1374,7 +1374,7 @@ The wedding anniversary sits right under marital status.
   for white writing; dark writing on a light cover). A panel that no longer fits its A4 third is marked and warned about.
 - The page isn't redrawn while open (`data-keep` stops remote-change redraws), so typing isn't lost.
 
-## Home: What's new and Did you know? (`js/tips.js`, `js/app.js` `tipsCard`)
+## Home: What's new and Did you know? (`js/tips.js`, `js/app.js` `newsCard`, `tipLine`)
 - `Tips.TIPS` (id, audience, `not`, `app`, link, text): English marked `TX`, translated where shown (`js/i18n/tips.js`, `js/lang/st.js`).
 - What's new: one file per line, `news/<date>-<thread>.json` (date, audience, `not`, `app`, `btn`, text in five languages), so pull
   requests don't add to a list they share. `tools/publish-site.js` (`newsList`, `newsJs`) writes `js/news.js` (`var ChurchHubNews`) into
@@ -1387,7 +1387,10 @@ The wedding anniversary sits right under marital status.
   `librarian` (`Library.isLibrarian`, not while viewing as someone else), `carer` (leads a Care Group, or "View as" a carer), `senior`.
   A tip with `app` is only offered when that part is switched on and opens for the person (`opens()`).
 - One tip per sign-in (`runUpgrades` resets it): the next one not yet seen on this device (`Store.pref('tipsSeen')`), starting again after
-  the last. "Got it" hides the card until the next sign-in. No personal information; nothing is saved in the database.
+  the last. Home shows its start on one line; a tap opens all of it, with Another tip and All tips. The ✕ hides it until the next sign-in, and Got it hides What's new. No personal information; nothing is saved in the database.
+- **The order of Home** (`renderHome`): the greeting, Getting started while it shows, the person's own birthday card, To do, then what asks the person for something (the photo and app prompts, the ask about
+  notifications, cards with `homeOrder` under 50), Coming up (50), What's new, the other cards (70 when a module gives none), the tip, Apps. To do lists the person's own things first, a serving request before
+  anything else (`todoList`; `mine: true` on a line), then `priority`, then the rest: 4 lines, and Show more in place. Church health tests are on Home only when there is something to look at, and always under People → Church at a glance.
 - Adding a feature: add a news file and, where it helps, a tip – with all five languages (`CLAUDE.md`, "Rules").
 
 

@@ -152,6 +152,9 @@ function serve() {
       if (mail) window.__fake.setUser({ email: mail, emailVerified: true });
       if (standalone) Object.defineProperty(window.navigator, 'standalone', { get: () => true });   // opened from an iPhone's home screen
     }, [fake, docs, email, (opts && opts.app) || null, !!(opts && opts.standalone), !!(opts && opts.older), (opts && opts.hold) || '']);
+    // Home's To do shows the first few lines and then Show {n} more. The tests read all of them, so it is opened as soon as it is there (also when lines
+    // arrive later); window.__short = true leaves it as a person first sees it.
+    await page.addInitScript(() => { new MutationObserver(() => { const b = !window.__short && document.querySelector('[data-act="hub:todoall"]'); if (b) b.click(); }).observe(document, { childList: true, subtree: true }); });
     await page.goto(HOME);
     const ready = await page.waitForSelector('.app, .signin-card h1', { timeout: 8000 });
     const docsNow = () => page.evaluate(() => window.__fake.docs);
@@ -177,8 +180,8 @@ function serve() {
     };
     return { page, errs, ready, docsNow, denied, go, text, settle, atRest, close: () => context.close() };
   }
-  /** The same church with no notice or listing waiting for a keeper, for a check of one line under To do on an Administrator's Home. Home shows eight
-   *  lines, and in January the membership renewal adds one, which would push the last one off. */
+  /** The same church with no notice or listing waiting for a keeper, for a check of one line under To do on an Administrator's Home. So that the check is
+   *  about that line alone. */
   function roomInTodo(docs) { const d = Object.assign({}, docs); Object.keys(d).filter(k => /^(board|market)\//.test(k) && d[k].status === 'waiting').forEach(k => { delete d[k]; }); return d; }
   /** The roster grid, moved to the day of that scheduled position with the date box, as a person would. The grid starts at today's services, so on a
    *  Sunday (two services today) a place next Sunday evening is one column too far to the right to be seen. */

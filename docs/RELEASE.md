@@ -8,7 +8,7 @@ While Church & Trellis is used by Christ Church Howick only, some work is saved 
 
 English, Afrikaans, isiZulu, isiXhosa and Sesotho are translated with every change. The other 21 languages in
 `js/lang/<code>.js` (German, French, Portuguese, Swahili, Yoruba, Chinese, Japanese and the rest) are not: a new text shows in English there
-until this step. Home reminds Administrators every 3 days how many texts are waiting.
+until this step. Translations shows Administrators how many texts are waiting.
 
 To do it, ask Claude (or another AI) in one session:
 

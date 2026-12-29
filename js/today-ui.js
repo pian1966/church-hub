@@ -146,6 +146,7 @@
     var render = mod.render, after = mod.after, homeCard = mod.homeCard;
     mod.render = function (p) { return p[0] === 'today' && viewer() ? page() : render.call(this, p); };   // anyone else gets what they had before
     mod.after = function (p) { if (after) after.call(this, p); link(p[0] || ''); };
+    mod.homeOrder = 10;   // serving today, and asking for days away: right after To do
     mod.homeCard = function (u) { return card() + ((homeCard && homeCard.call(this, u)) || ''); };
     mod.actions.todayfind = find;
     mod.actions.todayhide = hide;

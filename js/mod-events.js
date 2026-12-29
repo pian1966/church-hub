@@ -552,7 +552,7 @@
     id: 'events', name: 'Events', desc: 'Church events people sign up for, with reminders 3 days and 1 day before', tint: '#7A4FD0', optIn: true, roles: [], perm: 'events.view',
     icon: CAL,
     stat: function () { var n = E.upcoming(events(), now()).filter(function (e) { return e.status !== 'cancelled'; }).length; return n ? TN('{n} coming up', '{n} coming up', n) : T('Church events people sign up for, with reminders 3 days and 1 day before'); },
-    homeCard: homeCard,
+    homeCard: homeCard, homeOrder: 50,   // Coming up
     render: render,
     actions: {
       'new': function () { eventDialog(''); },

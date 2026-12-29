@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "everyone"
+  ],
+  "btn": [
+    "Home"
+  ],
+  "text": {
+    "en": "<b>Home</b> now starts with what needs you: a serving request to answer is always at the top, and tips and news come after it.",
+    "af": "<b>Tuis</b> begin nou met wat jou nodig het: ’n versoek om te dien is altyd bo-aan, en wenke en nuus kom daarna.",
+    "zu": "<b>Ekhaya</b> manje kuqala ngalokho okudinga wena: isicelo sokukhonza sihlala siphezulu, amacebiso nezindaba kuza ngemuva.",
+    "xh": "<b>Ekhaya</b> ngoku kuqala ngento efuna wena: isicelo sokukhonza sihlala siphezulu, amacebiso neendaba ziza emva koko.",
+    "st": "<b>Hae</b> jwale e qala ka se o hlokang: kopo ya ho sebeletsa e dula e le hodimo, mme dikeletso le ditaba di tla ka mora yona."
+  }
+}

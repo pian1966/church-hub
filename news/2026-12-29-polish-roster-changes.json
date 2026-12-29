@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Rosters",
+    "Show list",
+    "Send updates"
+  ],
+  "text": {
+    "en": "Many changes to a published roster no longer push it off the screen: <b>Rosters</b> shows one short bar, with <b>Show list</b> and <b>Send updates</b>.",
+    "af": "Baie veranderinge aan ’n gepubliseerde rooster stoot dit nie meer van die skerm af nie: <b>Roosters</b> wys een kort balk, met <b>Wys lys</b> en <b>Stuur opdaterings</b>.",
+    "zu": "Izinguquko eziningi kurosta eshicilelwe azisayisunduzeli ngaphandle kwesikrini: <b>Uhlelo lokusebenza</b> kubonisa ibha eyodwa emfushane, no-<b>Bonisa uhlu</b> kanye no-<b>Thumela izibuyekezo</b>.",
+    "xh": "Utshintsho oluninzi kwirosta epapashiweyo alusayityhaleli ngaphandle kwesikrini: <b>Uludwe lomsebenzi</b> ibonisa ibha enye emfutshane, eno-<b>Bonisa uluhlu</b> no-<b>Thumela uhlaziyo</b>.",
+    "st": "Diphetoho tse ngata lenaneng le phatlaladitsweng ha di sa le sutuletsa ka ntle ho skrine: <b>Manane a tshebeletso</b> e bontsha bara e le nngwe e kgutshwane, e nang le <b>Bontsha lenane</b> le <b>Romela lintlafatso</b>."
+  }
+}

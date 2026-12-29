@@ -1405,7 +1405,7 @@
       if (librarian()) S.borrowsCheck(loans());   // no item counts fewer times borrowed than its loans on record (fills the counts on the first day) – before old loans go
       if (!tidied && librarian() && !S.preview() && !S.offline()) { tidied = true; L.stale(loans(), H.today()).forEach(function (l) { S.remove('loans', l.id); }); }   // returned more than a year ago
     },
-    homeCard: checksCard,
+    homeCard: checksCard, homeOrder: 60,
     badge: function () { return librarian() ? loans().filter(L.isPending).length : 0; },
     stat: function () { var u = me(); return librarian() ? TN('{n} on loan', '{n} on loan', L.onLoan(loans()).length) : u && L.mine(loans(), u.id).length ? TN('{n} item', '{n} items', L.mine(loans(), u.id).length) : ''; },
     todos: function (u) {
@@ -1416,9 +1416,9 @@
       if (administrator() && needsLibrarianReview()) out.push({ text: T('Please review who is still a librarian'), href: '#/library/all', tag: T('Librarians'), priority: true });
       if (pending) out.push({ text: TN('{n} checkout request needs verification', '{n} checkout requests need verification', pending), href: '#/library/all', tag: T('Pending Verifications'), priority: true });
       if (late) out.push({ text: TN('{n} library item is overdue', '{n} library items are overdue', late), href: '#/library/all', tag: T('Library') });
-      else if (mine.length) out.push({ text: T('Please return “{title}” to the church library', { title: mine[0].title }), href: '#/library/borrowed', tag: T('Library') });
+      else if (mine.length) out.push({ text: T('Please return “{title}” to the church library', { title: mine[0].title }), href: '#/library/borrowed', tag: T('Library'), mine: true });
       if (dueNow) out.push({ text: TN('{n} borrower is due a friendly reminder', '{n} borrowers are due a friendly reminder', dueNow), href: '#/library/all', tag: T('Library') });
-      long.slice(0, 2).forEach(function (l) { out.push({ text: T('Friendly reminder: you have had “{title}” from the church library for {n} days', { title: l.title, n: L.daysOut(l, H.today()) }), href: '#/library/borrowed', tag: T('Library') }); });
+      long.slice(0, 2).forEach(function (l) { out.push({ text: T('Friendly reminder: you have had “{title}” from the church library for {n} days', { title: l.title, n: L.daysOut(l, H.today()) }), href: '#/library/borrowed', tag: T('Library'), mine: true }); });
       return out;
     },
     actions: Object.assign({

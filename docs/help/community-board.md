@@ -71,5 +71,5 @@ shown at the foot of the board in your own words. The Marketplace has its own ke
 For: Everyone
 Also asked: Too many notices on Home. Remove the card.
 
-Yes. Home shows **Latest on the Community board** (the newest three). Tap **Hide this from my Home**; the board is still in the
+Yes. Home shows the newest three notices, pinned on a small **Community board**. Tap a note to open it, or **See the board** for all of them. Tap the ✕ (**Hide this from my Home**) to put it away; the board is still in the
 menu, and **See the board** opens it.

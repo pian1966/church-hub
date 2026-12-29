@@ -488,7 +488,7 @@
     stat: function () { var u = me(); return manager() ? TN('{n} group', '{n} groups', S.list('lifeGroups').length) : u ? TN('{n} group', '{n} groups', mine(u.id).length) : ''; },
     /** After signing in: keep my own cards in my life groups up to date (leaders may have added me). */
     signedIn: function (u) { if (u && !manager()) syncAtOpening(u.id); },
-    homeCard: homeCard,
+    homeCard: homeCard, homeOrder: 20,   // today's study
     todos: askTodos, badge: askBadge,   // the people asking to join: a line under To do on Home, a badge
     after: function (p) {   // #/life/<group>: the To do line opens that group
       var gid = p && p[0]; if (!gid) return;

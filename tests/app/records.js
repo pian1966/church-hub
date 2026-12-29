@@ -837,20 +837,23 @@ module.exports = async function (ctx) {
 
   console.log('Home: What’s new and Did you know?, by access (Library switched on):');
   s = await session('kavi.govender@example.com', kaviSeed); await s.go('home');
-  check(!!(await s.page.$('#tips-card .tip-text')), 'Home shows a “Did you know?” tip');
+  check(!!(await s.page.$('#tip-line .tip-open')) && (await s.page.$eval('#tip-line', e => e.getBoundingClientRect().height)) < 60 && !(await s.page.$('#tips-card .tip-text')), 'Home shows a “Did you know?” tip, on one slim line');
+  await s.page.click('#tip-line [data-act="hub:tipopen"]'); await s.page.waitForSelector('#modal .tip-text');
+  check((await s.page.textContent('#modal .tip-text')).length > 60 && await s.page.isVisible('#modal [data-act="hub:tipnext"]') && await s.page.isVisible('#modal [data-act="hub:tipsall"]'), 'a tap opens all of it, with Another tip and All tips');
   await click(s, '[data-act="hub:tipsall"]'); t = await s.page.textContent('#modal');
   check(t.includes('Lend button') && t.includes('Mark as damaged') && !t.includes('The church has a library'), 'a librarian is told how to lend and repair, not the members’ library tip');
   await s.page.click('#modal [data-act="hub:close"]');
-  const first = await s.page.getAttribute('#tips-card .tip-text', 'data-tip');
-  await click(s, '[data-act="hub:tipnext"]');
-  check((await s.page.getAttribute('#tips-card .tip-text', 'data-tip')) !== first, 'Another tip shows a different one');
+  const first = await s.page.getAttribute('#tip-line', 'data-tip');
+  await s.page.click('#tip-line [data-act="hub:tipopen"]'); await click(s, '[data-act="hub:tipnext"]');
+  check((await s.page.getAttribute('#tip-line', 'data-tip')) !== first && (await s.page.getAttribute('#modal .tip-text', 'data-tip')) !== first, 'Another tip shows a different one');
+  await s.page.click('#modal [data-act="hub:close"]');
   await click(s, '[data-act="hub:tipclose"]');
-  check(!(await s.page.$('#tips-card')), 'Got it hides the card');
+  check(!(await s.page.$('#tip-line')), 'the ✕ (Got it) hides the line');
   await s.go('rosters'); await s.go('home');
-  check(!(await s.page.$('#tips-card')), '… until the next sign-in');
+  check(!(await s.page.$('#tip-line')), '… until the next sign-in');
   await finish(s);
   s = await session('tim.jacobs@example.com', live); await s.go('home');
-  await click(s, '[data-act="hub:tipsall"]'); t = await s.page.textContent('#modal');
+  await s.page.click('#tip-line [data-act="hub:tipopen"]'); await click(s, '[data-act="hub:tipsall"]'); t = await s.page.textContent('#modal');
   check(t.includes('The church has a library') && t.includes('Me page') && !t.includes('Lend button') && !t.includes('Mark as damaged') && !t.includes('Advanced search'), 'Basic access: told there is a library and that Me shows what they borrowed – nothing for librarians or staff');
   await finish(s);
 

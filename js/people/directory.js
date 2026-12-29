@@ -246,10 +246,6 @@
       }).join('') + '</div>' : '<p class="empty">' + T('No one matches. Try another name, or clear the search.') + '</p>');
   }
 
-  /* js/mod-people.js still passes the page through these two. Both buttons are in headButtons now, so nothing is added here;
-   * take them out of js/mod-people.js and here together, once no other branch holds that file. */
-  P.mailLink = P.renewalLink = function (html) { return html; };
-
   Object.assign(P.actions, {
     filter: function (el) { state.f = el.dataset.f; H.render(); },
     pickclear: function () { if (state.pick) { state.pick = {}; H.render(); } },

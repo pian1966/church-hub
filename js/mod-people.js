@@ -51,6 +51,7 @@
     /** Administrators' and Pastors' apps tell the Council of a new application (js/people/apply.js). */
     signedIn: function () { P.applySoon(); P.mailSoon(); },
     /** Corrections noted with no signal (js/people/contact-note.js); Administrators' Home: the Church health card (js/health-ui.js). */
+    homeOrder: function () { return P.contactNoteCard() ? 5 : 80; },   // a correction waiting for a tap comes right after To do; the health tests alone, last
     homeCard: function () { return P.contactNoteCard() + (window.HealthUI ? HealthUI.card() : ''); },
     todos: function (u) {
       var mineToo = P.myDraft() ? [{ text: T('Finish your application to become a Church Partner'), href: '#/people/apply', tag: 'Me' }] : [];
@@ -134,7 +135,7 @@
       if (p[0] === 'welcome') return P.renderWelcome();
       if (p[0] === 'renewal') return P.renderRenewal();
       if (p[0] === 'mail' && P.mailOn()) return P.renderMail(p[1]);   // Email a group: only while email is switched on (js/people/mail.js)
-      return P.mailLink(P.renewalLink(renderList()));
+      return renderList();
     },
     after: function () {
       P.renewalAfter();   // Membership renewal: the dates go across to "Partnership last updated"

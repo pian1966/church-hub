@@ -7,7 +7,7 @@ of every one.
 For: Roster coordinators
 Also asked: Email a department. Email the band. Send a note to the door team.
 
-Go to **People** and tap **Email volunteers**. Tap who it is for. Write a **Subject** and a **Message**, attach a file of 3 MB at
+Go to **People** and tap **Email volunteers** (if you don't see it, tap ☰ first). Tap who it is for. Write a **Subject** and a **Message**, attach a file of 3 MB at
 most if you like, and check it with **Preview**. Tap **Send to … people**. It goes with the robot's next run, usually within a few hours.
 
 ## Who gets my email?

@@ -554,7 +554,7 @@ var SetupKit = (function () {
     { id: 'emails', group: 'talk', title: 'Birthday, anniversary and welcome emails', mods: [], since: '0.1',
       what: 'Warm emails that go out on the right day, in the church’s own words.',
       how: function (c) { return ol([open(c.app('settings/emails'), 'Open Email templates') + ' and edit each email.']); } },
-    { id: 'group-email', group: 'talk', title: 'Email a group, and the weekly notices', mods: ['people'], since: '0.164',
+    { id: 'group-email', group: 'talk', title: 'Email a group, and the weekly notices', mods: ['people'], since: '0.165',
       what: 'Administrators and Pastors email a group – Church Partners, a Care Group, everyone who serves – or send the weekly notices, and Roster coordinators email the people who serve. Each person gets their own copy from the church’s Gmail, only if they agreed to email, never under 18, with a link that stops the emails in one tap.',
       how: function (c) { return ol(['A robot on GitHub sends them. If event or roster reminders already go out by email, it is ready; if not, follow ' + open(DOCS + 'EVENT-EMAILS.md', 'Event reminders by email') + ', steps 1 to 3 (about 15 minutes, once).',
         open(c.app('settings/emails'), 'Open Settings → Templates') + ' and fill in ' + ui('Church email address') + ': answers go there, and so does a copy of each email a Roster coordinator sends (without it, theirs wait).',

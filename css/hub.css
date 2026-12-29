@@ -684,6 +684,12 @@ body.is-busy { cursor: progress; }
 /* Prompts on Home and My details (photo of yourself, iPhone home screen) */
 .panel.prompt { margin-bottom: 16px; border-left: 4px solid var(--accent, #E8590C); }
 .panel.prompt h2 { font-size: 1.05rem; }
+/* A correction noted with no signal, waiting for one tap on Save (js/people/contact-note.js) */
+.cn-row + .cn-row { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.cn-row p { margin: 6px 0; overflow-wrap: anywhere; }
+.cn-row .btns { margin-top: 10px; }
+.cn-card .btn, .cn-pick .pchip { white-space: normal; max-width: 100%; }
+.cn-pick .pchip { border-style: solid; text-align: left; overflow-wrap: anywhere; }
 
 /* "View as": an Administrator seeing Church & Trellis as another role */
 .viewas { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: #FFF4D6; color: #5C4300; border-bottom: 1px solid #F0D98A; font-size: 14px; }

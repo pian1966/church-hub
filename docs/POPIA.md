@@ -914,7 +914,12 @@ This document describes POPIA; churches elsewhere should check the same points a
   the plan's "What never waits" are refused without a signal, and are not left in Firebase's own queue either (`Offline.rides`, `Offline.NEVER`). What waits is kept in the browser's storage for that sign-in only,
   sent box by box when back online (a box someone else changed meanwhile is never overwritten without the person choosing), checked
   by the same database rules, and wiped at sign-out. Roster changes made after publishing that nobody has been told about yet (from
-  0.139.1: record ids only, no names) are kept the same way, until Send updates or Don’t tell them. A **shared or public computer** ticked at sign-in keeps no copy at all. Phones' own screen lock and encryption protect it
+  0.139.1: record ids only, no names) are kept the same way, until Send updates or Don’t tell them.
+  **A correction noted with no signal** (Dec 2026, step O3b): where there is no signal an Administrator or a Pastor can note another person's new mobile number, address or the name
+  they are known by. The note (the record's id, the changed boxes with what they said before, and the time; no name, never an email address) is kept on that staff member's own device
+  until they tap Save or Throw away, for **30 days at most**. Purpose: keeping contact details right; nothing new is collected, and the record itself changes only by the ordinary save, with its
+  audit line and version. It is seen only by the person who noted it, never kept or shown on a shared or public computer or in View as, and is wiped at sign-out, before anyone else signs in, by the
+  shared-computer tick, when that person's information is deleted on the device, and at the next look at Home once they are no longer an Administrator or a Pastor. A **shared or public computer** ticked at sign-in keeps no copy at all. Phones' own screen lock and encryption protect it
   further. Remind people to sign out on shared computers (a copy left by another Church & Trellis tab still open is wiped at the next
   sign-in). Viewing sensitive information offline is still audit-logged: the entry is sent when the device is next online
   (it is lost if they sign out before that).

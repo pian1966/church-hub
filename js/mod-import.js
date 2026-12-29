@@ -116,8 +116,9 @@
         '<p class="hint">' + T('Church & Trellis reads only:') + ' <b>' + T('Member ID') + '</b> ' + T('(please include it – it stops people being doubled when you import again)') + ', Date Added, First Name, Last Name, Preferred Name, Middle Name, Email Address, Cellphone Number, Date of Birth, Gender, Family Relationship, Primary &amp; Spouse Full Names, Marital Status, Anniversary, People Category, Membership Date and Membership last renewed on, Archived, Deceased, <b>' + T('Photo') + '</b> ' + T('(downloaded from Elvanto and made small), ID Number (Administrators only), Notes (church office notes), Checklist of what to receive, Department Positions (volunteering) and the home address. Everything else (groups, giving, security codes…) is ignored – but it’s safer to leave those columns out of the export.') + '</p>' +
         '<p class="hint">' + T('Keep the file on the church computer and delete it once imported – it contains personal information.') + '</p></section>' +
         '<section class="panel"><h2>' + T('2. Choose the file') + '</h2><label class="field">' + T('Elvanto export (.csv)') + '<input type="file" id="im-file" accept=".csv,text/csv"></label><p class="hint">' + T('Or {link}.', { link: '<button class="link" data-act="import:sample">' + T('try it with a made-up sample file') + '</button>' }) + '</p></section></div>' +
-        (already ? '<section class="panel" style="margin-top:16px"><h2>' + T('Start again') + '</h2><p style="margin-top:0">' + TN('{n} person was brought in from Elvanto.', '{n} people were brought in from Elvanto.', already) + ' ' + T('If an import went wrong, remove them and import again. People who have been given app access, are staff, or are you, are kept.') + '</p>' +
-          '<button class="btn" data-act="import:unimport">' + T('Remove everyone brought in from Elvanto') + '</button></section>' : '');
+        (already ? '<section class="panel" style="margin-top:16px"><h2>' + T('Start again') + '</h2><p style="margin-top:0">' + TN('{n} person was brought in from Elvanto.', '{n} people were brought in from Elvanto.', already) + ' ' + (S.isAdmin() ? T('If an import went wrong, remove them and import again. People who have been given app access, are staff, or are you, are kept.') + '</p>' +
+          '<button class="btn" data-act="import:unimport">' + T('Remove everyone brought in from Elvanto') + '</button></section>' :
+          '<span id="im-back">' + T('If an import went wrong, ask an Administrator. Only an Administrator can remove the people it brought in.') + '</span></p></section>') : '');
     }
     var r = recs(), pl = E.plan(r, S.list('people'));
     Object.keys(pl.categories).forEach(function (c) { if (!st.cats[c]) st.cats[c] = E.guessCategory(c); });
@@ -361,6 +362,7 @@
         });
       },
       unimport: function (el) {
+        if (!S.isAdmin()) { H.toast(T('If an import went wrong, ask an Administrator. Only an Administrator can remove the people it brought in.'), true); return; }   // deletes people for good (the owner, 28 Dec 2026); firestore.rules people says the same
         var me = H.user(), all = fromElvanto();
         var keep = all.filter(function (p) { return p.id === me.id || p.staff || ['admin', 'pastor', 'rosters', 'kids'].indexOf(p.appRole) >= 0; });
         var go = all.filter(function (p) { return keep.indexOf(p) < 0; });

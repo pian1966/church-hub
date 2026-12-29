@@ -273,7 +273,7 @@ var Usage = (function () {
       r.lastSeen = last === today && hash('now' + p.id) < 0.12 ? new Date(nowMs - Math.floor(hash('m' + p.id) * 240000)).toISOString() : (last || r.firstSeen) + 'T09:00:00Z';
       out.push(r);
     });
-    return A.demo(out, nowMs, hash);
+    return A.demo(out, nowMs, hash, latest);
   }
 
   return { PART_IDS: PART_IDS, partOf: partOf, platformOf: platformOf, merge: merge, LEVELS: LEVELS, WINDOW: WINDOW, level: level, levels: levels, spread: spread, eligible: eligible, adoption: adoption, notOn: notOn, onNow: onNow, active: active, daily: daily, weekdays: weekdays, growth: growth,

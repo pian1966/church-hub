@@ -10,7 +10,11 @@ var UsageDatabase = (function () {
   function num(n) { return Math.round(n || 0).toLocaleString('en-ZA'); }
   function pct(n, of) { return Math.round(100 * n / of) + '%'; }
   function when(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
-  function clock(day, min) { return when(A.start(day) + min * 60000); }
+  /** The time on the church's clock, with the weekday when that is already the next day there ("04:50, Sun"): Google's day runs from morning to morning. */
+  function clock(day, min) {
+    var t = new Date(A.start(day) + min * 60000), dow = (I18n.dow && I18n.dow()) || H.DOW || [], w = new Date(day + 'T00:00:00Z').getUTCDay();
+    return when(t) + (t.getDay() !== w && dow[t.getDay()] ? ', ' + String(dow[t.getDay()]).slice(0, 3) : '');
+  }
   function resets(now) { return when(A.start(A.back(A.day(now), -1))); }
   function date(d) { return H.fmt(d, true); }
   function card(title, lead, body, cls) { return '<section class="panel u-card' + (cls ? ' ' + cls : '') + '"><h2>' + esc(title) + '</h2>' + (lead ? '<p class="hint u-lead">' + esc(lead) + '</p>' : '') + body + '</section>'; }

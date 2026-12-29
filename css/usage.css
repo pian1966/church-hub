@@ -91,10 +91,11 @@ html[data-mode=dark] .u-grid, html[data-mode=dark] .ud-verdict { --u-on: #3FA89D
 .ud-bar i { position: relative; display: block; width: 72%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--u-on); }
 .ud-col.now .ud-bar i { opacity: .55; }
 .ud-col.ran .ud-bar i { background: repeating-linear-gradient(45deg, var(--bad) 0 4px, var(--surface) 4px 6px); outline: 1px solid var(--bad); outline-offset: -1px; }
-.ud-bar em { position: absolute; left: 50%; top: -18px; transform: translateX(-50%); font-style: normal; font-weight: 700; font-size: 13px; color: var(--bad); background: var(--surface); padding: 0 2px; line-height: 16px; z-index: 2; }
+.ud-bar em { position: absolute; left: 50%; top: 3px; transform: translateX(-50%); font-style: normal; font-weight: 700; font-size: 13px; color: var(--bad); background: var(--surface); padding: 0 2px; line-height: 16px; z-index: 2; }
 .ud-key { font-weight: 700; color: var(--bad); }
 .ud-col small { height: 24px; line-height: 24px; font-size: 11.5px; text-align: center; border-radius: 6px; } .ud-col.on small { background: var(--ink); color: var(--surface); font-weight: 700; }
 .ud-limit { position: absolute; left: 0; right: 0; bottom: calc(24px + (100% - 24px) * var(--at) / 100); border-top: 2px dashed var(--ink); pointer-events: none; z-index: 1; }
 .ud-limit b { position: absolute; left: 0; bottom: 3px; font-size: 12px; font-weight: 600; background: var(--surface); padding: 0 4px 0 0; line-height: 16px; }
 .ud-line { width: 100%; height: auto; display: block; } .ud-lim { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; } .ud-txt { font-size: 11.5px; fill: var(--muted); } .ud-hit { fill: transparent; }
 .ud-who a { color: var(--ink); } @media (min-width: 900px) { .ud-grid { grid-template-columns: 1fr 1fr; } }
+.ud-grid .panel + .panel { margin-top: 0; }

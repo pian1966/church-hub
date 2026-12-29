@@ -160,7 +160,7 @@ jobs:
       - name: Home tips and what's new
         run: node tests/tips.test.js && node tests/menu-search.test.js
       - name: Subscription (coffee prices, payment holidays, the prayer circle)
-        run: node tests/celebrate.test.js && node tests/health.test.js && node tests/office.test.js && node tests/church-place.test.js && node tests/usage.test.js && node tests/history.test.js && node tests/coffee.test.js && node tests/community.test.js && node tests/studies.test.js
+        run: node tests/celebrate.test.js && node tests/health.test.js && node tests/office.test.js && node tests/church-place.test.js && node tests/usage.test.js && node tests/allowance.test.js && node tests/history.test.js && node tests/coffee.test.js && node tests/community.test.js && node tests/studies.test.js
       - name: Saving offline (what may wait, the box-by-box merge), which church, and what a device keeps per church
         run: node tests/offline.test.js && node tests/church.test.js && node tests/storage-keys.test.js
       - name: Petty cash (tins, approvals, the running total)

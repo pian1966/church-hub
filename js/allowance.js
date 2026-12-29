@@ -246,7 +246,8 @@ var Allowance = (function () {
     }
     var c = out.cause, why = c && (c.why || c.kind);
     if (out.level === 'little') out.steps = ['wait'];
-    else if (out.level === 'ok' || out.level === 'better') out.steps = ['nothing'];
+    else if (out.level === 'ok') out.steps = ['nothing'];
+    else if (out.level === 'better') out.steps = [why === 'returns' ? 'tabs' : why === 'version' ? 'update' : 'nothing'];
     else {
       out.steps.push(why === 'returns' || why === 'person' ? 'tabs' : why === 'downloads' ? 'signout' : why === 'version' ? 'update' : 'watch');
       if (out.level === 'out') out.steps.push('plan');
@@ -262,16 +263,17 @@ var Allowance = (function () {
   }
 
   /* ---------- made-up counts for the demo: an ordinary church, one busy computer, and one day on which it ran out ---------- */
-  function demo(records, now, hash) {
+  function demo(records, now, hash, latest) {
     var today = day(now), left = minute(now) / 1440, shape = [0.10, 0.17, 0.14, 0.13, 0.15, 0.04, 0.03, 0.24];
     var most = records.slice().sort(function (a, b) { return Object.keys(b.days || {}).length - Object.keys(a.days || {}).length; })[0];
+    var v = String(latest).split('.'), before = [v[0], Math.max(0, v[1] - 1), 0].join('.');
     records.forEach(function (r) {
-      if (r !== most && hash('old' + r.id) < 0.12) return;   // an older app, that doesn't count yet
+      if (r !== most && r.version !== latest) return;   // an older app, that doesn't count yet
       Object.keys(r.days || {}).forEach(function (d) {
         if (d > today || d < back(today, 13)) return;
         var x = hash('q' + r.id + d), big = r === most, n = big ? 9000 + x * 9000 : 250 + x * 900; if (big && d === back(today, 9)) n = 46000;
         if (d === today) n *= left;
-        var q = { r: n, w: 3 + x * 30 + (big ? 60 : 0), d: x * 5, a: n * (big ? 0.31 : 0.2), b: 1 + x * 5 + (big ? 14 : 0), f: big ? n * 0.12 : n * 0.3, x: r.version, h: shape.map(function (s) { return n * s; }) };
+        var q = { r: n, w: 3 + x * 30 + (big ? 60 : 0), d: x * 5, a: n * (big ? 0.31 : 0.2), b: 1 + x * 5 + (big ? 14 : 0), f: big ? n * 0.12 : n * 0.3, x: d < back(today, 3) ? before : latest, h: shape.map(function (s) { return n * s; }) };
         if (hash('l' + r.id + d) < 0.05) q.l = 1;
         if (big && d === back(today, 9)) q.o = 1130;
         r.days[d].q = tidy(q);

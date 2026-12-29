@@ -383,9 +383,11 @@
   }
   function swapOf(id) { return S.get('serveSwaps', id); }
   /** Is this ask for me? One person asked (toId), or the whole team (toIds) and I haven't said no. An ask to swap dates (swap): only for the person using
-   *  the app, not for someone else on the same sign-in, as only their own days away are known here (S.swapSee). */
+   *  the app, not for someone else on the same sign-in, as only their own days away are known here (S.swapSee). An ask to everyone is never for the
+   *  person who asked it, also when they share a sign-in with someone asked: that person sees it once the phone is switched to them. */
   function swapFor(x) {
     var u = H.user(); if (!u || !x) return false;
+    if ((x.toIds || []).length && x.fromId === u.id) return false;
     var ids = S.myIds && !x.swap ? S.myIds() : [u.id];
     return ids.indexOf(x.toId) >= 0 || ((x.toIds || []).some(function (id) { return ids.indexOf(id) >= 0; }) && !(x.nos || []).some(function (id) { return ids.indexOf(id) >= 0; }));
   }

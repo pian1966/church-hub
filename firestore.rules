@@ -513,7 +513,7 @@ service cloud.firestore {
       function okRosterMain(d, was) {
         return keysOnly(d, ['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
             'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'nudgeOn', 'nudgeBefore', 'nudgeAt', 'firstOn', 'firstBefore', 'lastOn', 'lastBefore',
-            'dayBeforeOn', 'dayBeforeAt', 'createdAt', 'updatedAt'])
+            'dayBeforeOn', 'dayBeforeAt', 'swapOn', 'createdAt', 'updatedAt'])
           && d.get('allowLeaderPostPublishEdits', false) is bool && d.get('draftsOn', false) is bool
           && d.get('rosterEvery', 'month') in ['month', 'quarter', 'half', 'year'] && okDay(d.get('dueDay', 20)) && okDay(d.get('promptDays', 10)) && okReminders(d)
           && (d.get('draftsOn', false) == was.get('draftsOn', false) || (admin() && d.draftsOn == true))
@@ -678,7 +678,18 @@ service cloud.firestore {
         let s = get(swapPath(id)).data;
         return s.status in ['asked', 'taken'] && was.personId == s.fromId && now.status == 'accepted' && shownTurn(was)
           && now.personId != '' && (now.personId == s.toId || now.personId in s.get('toIds', [])) && now.personId in myIds()
-          && onlyChanges(['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt']);   // createdAt: a turn saved before it was noted
+          && onlyChanges(['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt'])   // createdAt: a turn saved before it was noted
+          && (!('swap' in s) || (turnData(s.swap).personId == now.personId && recAfter('assignments', s.swap).personId == s.fromId));
+      }
+      // Two people swap (js/roster.js swapDates; the ask names the other turn, swap): one write takes the asker's turn (takesOver: the other
+      // turn is the taker's before it and the asker's after it), hands this one over and marks the ask taken - all three or nothing.
+      // swapped: the asker's turn, whose id is the ask's too. Its person gives it only to the one who asked for it, while the ask waits.
+      function handsOver(id, was, now) {
+        let s = rec('serveSwaps', now.swapped);
+        return onlyChanges(['personId', 'status', 'swapped', 'updatedAt']) && shownTurn(was) && was.status != 'declined' && now.status == 'accepted'
+          && s.status == 'asked' && s.swap == id && s.fromId == now.personId && nowMs() < s.untilMs
+          && turnData(now.swapped).personId == now.personId && recAfter('assignments', now.swapped).personId == was.personId
+          && recAfter('serveSwaps', now.swapped).status == 'taken';
       }
       function okTurnState(d) { return draftsOn() ? d.get('state', '') in ['draft', 'published'] : shownTurn(d); }
       // A team's leader makes its roster: only their own team, only while it is set to "Team leaders". The turn's team and month
@@ -701,7 +712,7 @@ service cloud.firestore {
       // The roster team; the person's own answer; the team's leader; or someone taking the turn over. Only after anyone().
       function changesTurn(id, was, now) {
         return rosterer() ? okTurnState(now)
-          : ((was.personId != '' && was.personId in myIds() && answersTurn(was, now))
+          : ((was.personId != '' && was.personId in myIds() && (answersTurn(was, now) || handsOver(id, was, now)))
             || (hasTeam(was) && leaderChanges(was, now))
             || (exists(swapPath(id)) && takesOver(id, was, now)));
       }
@@ -720,7 +731,7 @@ service cloud.firestore {
       function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
       // updatedBy: who last set who serves on this turn. A leader's change always says which leader; a volunteer's answer leaves it
       function okLeaderTurn(d) {
-        return keysOnly(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'practised', 'createdAt', 'updatedAt', '_at'])
+        return keysOnly(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'practised', 'swapped', 'createdAt', 'updatedAt', '_at'])
           && d.get('updatedBy', '') != '' && d.updatedBy in myIds() && d.get('askedAt', 0) is int
           && d.personId is string && d.personId != '' && d.status in ['pending', 'accepted', 'declined']
           && okStr(d, 'reason', 300) && okStr(d, 'lineupId', 40);
@@ -743,14 +754,17 @@ service cloud.firestore {
     // Someone who can't make a turn asks someone else to take their place (id = the turn's id). They may only ask people
     // the roster team listed as free for it (the turn's cover); the person asked says yes (taken) or no (declined).
     match /serveSwaps/{id} {
-      // Their own published turn; one person (toId), or the whole team (toIds, toId empty), but only people listed as free for it
+      // Their own published turn; one person (toId), or the whole team (toIds, toId empty), but only people listed as free for it.
+      // To swap (swap: the other turn's id; untilMs: when the ask lapses, checked when it is answered): instead, the one person who
+      // holds that turn, in the same position. No list of who is free is ever looked at for a swap.
       function asksCover(id, d) {
         let turn = turnData(id);
         let team = d.get('toIds', []);
         return d.status == 'asked' && d.fromId != '' && d.fromId in myIds() && turn.personId == d.fromId && shownTurn(turn)
-          && keysOnly(d, ['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+          && keysOnly(d, ['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'swap', 'untilMs', 'createdAt', 'updatedAt'])
           && okStr(d, 'fromName', 120) && okStr(d, 'toName', 120)
-          && d.get('nos', []) == [] && (team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
+          && d.get('nos', []) == [] && ('swap' in d ? team == [] && turnData(d.swap).personId == d.toId && turnData(d.swap).positionId == turn.positionId
+            : team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
       }
       // The person asked says yes (taken) or no (declined). When the whole team was asked, the one who took the turn is named
       // (toId; the turn is theirs already), or someone adds only themselves to those who can't (nos).

@@ -1398,7 +1398,7 @@ service cloud.firestore {
         return m.kind == 'roster' ? mayRosterNote(m, id)
           : (m.kind == 'library' ? libNote(m, mine)
           : (m.kind == 'event' ? eventNote(m)
-          : (about in ['board', 'market', 'turn'] ? (about == 'turn' ? ledNote(m, mine) : aboutItem(m, mine)) : (about == 'study' ? studyNote(m) : mayWriteTo(m, mine)))));
+          : (about == '' ? mayWriteTo(m, mine) : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : ledNote(m, mine))))));
       }
       // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
       // spaces and capitals aside - so nobody can send under someone else's name. Written with local names (let) to stay well inside

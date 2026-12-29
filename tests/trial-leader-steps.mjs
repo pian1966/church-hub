@@ -12,16 +12,18 @@ const SETS = [['trial', file('../firestore.rules')], ['main', file('./trial-main
 ['trial-b.rules', 'trial-c.rules'].forEach(f => { if (existsSync(new URL('./' + f, import.meta.url))) SETS.push([f.replace('.rules', ''), file('./' + f)]); });
 let TERM = 'true';
 const tree = n => n <= 1 ? TERM : '(' + tree(n >> 1) + ' && ' + tree(n - (n >> 1)) + ')';
-const pad = n => n ? tree(n) + ' && ' : '';
+// k extra "!" marks in a term of their own (true either way): a finer measure than one term
+const marks = k => k ? '!'.repeat(k) + (k % 2 ? 'false' : 'true') : '';
+const pad = (n, k) => (n ? tree(n) + ' && ' : '') + (k ? marks(k) + ' && ' : '');
 let runs = 0, told = false;
-function padded(rules, anchor, n) {
+function padded(rules, anchor, n, k) {
   const at = rules.indexOf(anchor); if (at < 0) throw new Error('anchor not found: ' + anchor);
   const ifAt = rules.indexOf(': if ', at) + 5;
-  return rules.slice(0, ifAt) + pad(n) + rules.slice(ifAt);
+  return rules.slice(0, ifAt) + pad(n, k) + rules.slice(ifAt);
 }
-async function tryOnce(rules, path, n) {
+async function tryOnce(rules, path, n, k) {
   let env;
-  try { env = await initializeTestEnvironment({ projectId: 'leadsteps-' + (++runs), firestore: { rules: padded(rules, path.anchor, n) } }); }
+  try { env = await initializeTestEnvironment({ projectId: 'leadsteps-' + (++runs), firestore: { rules: padded(rules, path.anchor, n, k) } }); }
   catch (e) { if (!told) { told = true; console.log('  (the rules with ' + n + ' terms would not load: ' + String(e.message).slice(0, 200) + ')'); } return false; }
   try {
     await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); for (const [p, d] of Object.entries(path.seed())) await f.doc(p).set(d); });
@@ -36,6 +38,12 @@ async function fits(rules, path, top) {
   if (!top) while (await tryOnce(rules, path, hi)) { lo = hi; hi += 700; if (hi > 5000) return hi; }
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (await tryOnce(rules, path, mid)) lo = mid; else hi = mid; }
   return lo;
+}
+/** n: the most terms that fit; k: with n - 1 terms, the most "!" marks that fit in one more term (up to 12). */
+async function fine(rules, path, top) {
+  const n = await fits(rules, path, top); if (n < 1) return { n, k: -1 };
+  let k = 0; while (k < 12 && await tryOnce(rules, path, n - 1, k + 1)) k++;
+  return { n, k };
 }
 async function all(jobs) {
   const out = new Array(jobs.length); let next = 0;
@@ -97,8 +105,16 @@ export default async function () {
   console.log('  STEPS about ' + per.toFixed(2) + ' steps each');
   const steps = n => n < 0 ? 'FAILS' : Math.round(1000 - n * per);
   // main's rules only for the paths named (the others are known from run 2: A 802, P 641, P2 656, MI 674, BM 614)
-  const ONLY = { main: ['A', 'PO'] };
+  const ONLY = { main: [], trial: ['P', 'MI', 'BM', 'LA', 'LY', 'LF', 'LQ', 'YR', 'LR'] };   // A, P2 and PO: the finer measure below; main: A 802, P 641, P2 656, PO 680, MI 674, BM 614 (runs 2 and 4)
   const jobs = [], at = {}; SETS.forEach(([name, rules]) => PATHS.forEach(p => { if (!ONLY[name] || ONLY[name].includes(p.id)) { at[name + p.id] = jobs.length; jobs.push(() => fits(rules, p, top)); } }));
   const got = await all(jobs);
   PATHS.forEach(p => console.log('  STEPS ' + p.id.padEnd(3) + SETS.map(([name]) => ' ' + name + ' ' + String(name + p.id in at ? steps(got[at[name + p.id]]) : '-').padStart(5)).join(' ') + '  ' + p.what));
+  // the finer measure: terms and marks, for the paths that must not get dearer by more than 10, and for the calibration itself
+  const calPath = { anchor: '    match /stepPad/{id} { allow write', seed: () => ({}), run: db => db('anyone@example.com').doc('stepPad/x').set({ a: 1 }) };
+  const calRules = first.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {');
+  const FINE = ['A', 'P2', 'PO'], fj = [() => fine(calRules, calPath, top)];
+  SETS.forEach(([, rules]) => PATHS.forEach(p => { if (FINE.includes(p.id)) fj.push(() => fine(rules, p, top)); }));
+  const fg = await all(fj); let fi = 1;
+  console.log('  FINE calibration: ' + fg[0].n + ' terms fit; with one fewer, ' + fg[0].k + ' marks fit in a term of their own');
+  SETS.forEach(([name]) => PATHS.forEach(p => { if (FINE.includes(p.id)) { const g = fg[fi++]; console.log('  FINE ' + name.padEnd(6) + p.id.padEnd(3) + ' terms ' + g.n + ' marks ' + g.k); } }));
 }

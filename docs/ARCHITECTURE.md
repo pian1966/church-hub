@@ -582,6 +582,10 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   one tab of a browser lead and ask for all of them. Chrome slows hidden tabs down, so with several open and none on screen the lead passed
   from tab to tab all day, and each time every list of every tab was asked for again: about 60 look-ups in the rules, and every list that had not changed for half an
   hour charged once more. Three tabs used most of 500,000 reads a day.
+  - *Only beside another tab:* a tab rests only while another Church & Trellis tab of the same church is open in this browser (`tabOthers`). On its own it has
+    no lead to pass on, and resting would cost about 60 look-ups at each return: it stays connected, and looks again every 2 minutes while hidden. Each tab holds
+    a Web Lock of its own name (`tabHold`) that nobody waits for, so it doesn't keep a tab from being frozen. A browser without them: it rests as if there were others.
+    A tab that still runs an older version holds no lock and isn't counted.
   - *Resting:* hidden for 2 minutes (`REST_AFTER`), and everything on its way saved (`waitForPendingWrites`; the app's own use of the database quiet for 10
     seconds, so an upload in several steps is finished first), a tab lets go of every listener (`letAllGo`) and then of the connection (`disableNetwork`).
     Without internet nothing is waited for; the connection is then left on, so that what waits goes as soon as it can.
@@ -591,9 +595,15 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
     become old, and gives a tab opened meanwhile this device's old copy as the database's own answer (`fromCache: false`). `rosterSure`,
     `dirSure` and `whenSure` would then judge by lists that are hours old. Letting go of the listeners cures both; switching the connection off
     makes a hidden tab that leads hand over to the one on screen within 4 seconds.
+  - *The library's leftover notes* (`marksTidy`): for the other tabs the library notes in `localStorage` which questions the database has answered
+    (`firestore_targets_…`). A tab that isn't in the lead and is the last to let go of a question leaves its note behind (13.1.0). Two tabs that came back
+    one after the other then took this device's old copy for the database's answer, for every list. So the notes of questions that no tab has open
+    (`firestore_clients_…`) are removed when a tab has let go, when it comes back and at an opening, before anything is asked. **An update of the Firebase library
+    must repeat the trial:** two tabs that opened together rest together; the leader comes back, the other 2 seconds later, with a database that takes 4 seconds to
+    answer: the second must never be sure of old lists (4 of 5 tries failed without this, 0 of 10 with it).
   - *Nothing is judged by old lists:* `stale()` (`Store.resting()`) is true from the moment it rests until every list, and every place of deletion notes, has been
     answered by the database again. Until then `rosterSure`, `monthsSure`, `mailSure`, `dirSure` and `isSure` say no, `syncSave` writes no marks (another tab may have
-    written newer ones), and what the app does by itself waits: `Store.awake(fn)` runs it now, or once when the tab has caught up. **A new timer that reads the
+    written newer ones), and what the app does by itself waits: `Store.awake(fn)` runs it now, or once when the tab has caught up. Changes that wait are sent then too. **A new timer that reads the
     lists or saves by them goes through `Store.awake`.**
   - *It is not being offline:* `offline()`, `blocked()` and the waiting list ask the browser, never this. Any use of the database by a resting tab
     connects it first (`used`, laid over `doc`, `collection`, `batch` and `runTransaction` in `openDb`), and it rests again when it is quiet.

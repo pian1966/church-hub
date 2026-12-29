@@ -3,10 +3,10 @@
   "who": ["everyone"],
   "btn": [],
   "text": {
-    "en": "Church & Trellis now uses less data when you leave it open: it rests while you are doing something else, and catches up in a few seconds when you come back.",
-    "af": "Church & Trellis gebruik nou minder data as jy dit oop los: dit rus terwyl jy met iets anders besig is, en is binne ’n paar sekondes weer op datum as jy terugkom.",
-    "zu": "I-Church & Trellis manje isebenzisa idatha encane uma uyishiya ivuliwe: iyaphumula ngenkathi wenza okunye, bese izibuyekeza emizuzwaneni embalwa lapho ubuya.",
-    "xh": "I-Church & Trellis ngoku isebenzisa idatha encinane xa uyishiya ivuliwe: iyaphumla ngelixa usenza enye into, ize izihlaziye kwimizuzwana embalwa xa ubuya.",
-    "st": "Church & Trellis jwale e sebedisa data e nyane ha o e siya e butswe: e a phomola ha o ntse o etsa ntho e nngwe, mme e itjhafatsa ka metsotswana e mmalwa ha o kgutla."
+    "en": "Do you keep Church & Trellis open in several tabs? Those you are not looking at now use less data: they rest, and catch up in a few seconds when you come back.",
+    "af": "Hou jy Church & Trellis in verskeie oortjies oop? Dié waarna jy nie kyk nie, gebruik nou minder data: hulle rus, en is binne ’n paar sekondes weer op datum as jy terugkom.",
+    "zu": "Ingabe ugcina i-Church & Trellis ivuliwe kumathebhu amaningana? Lawo ongawabukile manje asebenzisa idatha encane: ayaphumula, bese ezibuyekeza emizuzwaneni embalwa lapho ubuya.",
+    "xh": "Ngaba uyigcina i-Church & Trellis ivuliwe kwiithebhu eziliqela? Ezo ungazijonganga ngoku zisebenzisa idatha encinane: ziyaphumla, zize zihlaziye kwimizuzwana embalwa xa ubuya.",
+    "st": "Na o boloka Church & Trellis e butswe ditabeng tse mmalwa? Tseo o sa di shebeng jwale di sebedisa data e nyane: di a phomola, mme di itjhafatsa ka metsotswana e mmalwa ha o kgutla."
   }
 }

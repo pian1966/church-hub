@@ -79,7 +79,7 @@
         return '<div class="sbar" title="' + esc(T(c[0]) + ': ' + T('{n} of {total}', { n: c[1], total: c[2] }) + ' (' + w + '%)') + '"><span class="sbar-l">' + esc(T(c[0])) + '</span><span class="sbar-t" aria-hidden="true"><i style="width:' + w + '%"></i></span><span class="sbar-v">' + w + '% <small>' + c[1] + '/' + c[2] + '</small></span></div>';
       }).join('') + '</div><p class="hint">' + T('Share of people who agreed. Email, SMS and directory: adults only.') + '</p></section>' +
       bars(TX('Serving (adults)'), serving, adults.length) +
-      '</div><p class="hint" style="margin:4px 0 18px">' + T('Active people only. Counts update as records change.') + '</p></details>';
+      '</div>' + (window.HealthUI ? HealthUI.card(true) : '') + '<p class="hint" style="margin:4px 0 18px">' + T('Active people only. Counts update as records change.') + '</p></details>';
   }
 
   /** People who died, with the date typed in front of their name ("2024-08-22-Mike Andrew"): the name is tidied and the date

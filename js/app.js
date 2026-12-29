@@ -5,6 +5,9 @@
  *   id, name, desc (one line), icon (SVG path), tint, roles (who may open it; omit = everyone)
  *   render(parts)  → HTML for #/id/...parts      after(parts) → wire up anything after render (optional)
  *   todos(user)    → [{ text, href, tag }]       stat(user)   → short text on the Home card (optional)
+ *                    (mine: true = about the person's own things, listed first; priority: true = before the rest)
+ *   homeCard(user) → a card on Home (optional), and homeOrder, a number or function (user) → number, says where: under 50 it asks
+ *                    the person for something and comes right after To do; 50 is Coming up; more is for the rest (70 when left out)
  *   actions        → { name: function (el, ev) } called for clicks on [data-act="id:name"]
  *   badge(user)    → a number shown on its menu entry and phone tab, e.g. unread messages (optional; 0 = none)
  *   also()         → true for someone else who may open it besides roles/perm, e.g. the Rector (optional)
@@ -344,7 +347,7 @@ var Hub = (function () {
   function isIPhone() { var u = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
 
   /* ---------- prompts on Home and Me: a photo of yourself (in the apps), and putting Church & Trellis on an iPhone's home screen ---------- */
-  var LATER_DAYS = { selfie: 30, iphone: 60, android: 60, langs: 3 }, photoAdded = false;   // photoAdded: just added here (the database may not have answered yet)
+  var LATER_DAYS = { selfie: 30, iphone: 60, android: 60 }, photoAdded = false;   // photoAdded: just added here (the database may not have answered yet)
   function later(k) { var d = Store.pref(k + 'Later'); return d && (Date.now() - Date.parse(d)) < LATER_DAYS[k] * 864e5; }
   function prompts() {
     var me = user && Store.get('people', user.id), out = '';
@@ -559,30 +562,6 @@ var Hub = (function () {
     });
   }
 
-  /* Administrators: the extra languages (all but Sesotho) are translated in one go before Church & Trellis is released (docs/RELEASE.md),
-   * so Home reminds them every few days how many texts are still in English there. Japanese stands for all of them (it was added
-   * last, so has the most waiting); the count is kept on this device for each version, so its file is fetched once per version. */
-  var langGap = null;
-  function langsWaiting() {
-    if (langGap !== null) return langGap;
-    var v = (typeof ChurchHubVersion !== 'undefined' && ChurchHubVersion.version) || '', kept = Store.pref('langsGap').split('|');
-    if (kept.length === 2 && kept[0] === v) return (langGap = +kept[1] || 0);
-    langGap = 0;
-    I18n.load('ja', function () {
-      langGap = I18n.english().filter(function (en) { return !I18n.word('ja', en, true); }).length;
-      Store.pref('langsGap', v + '|' + langGap);
-      if (langGap && parts()[0] === 'home') render();
-    });
-    return 0;
-  }
-  function langsPrompt() {
-    if (!realAdmin() || later('langs')) return '';
-    var n = langsWaiting(); if (!n) return '';
-    return '<section class="panel prompt" id="langs-ask"><h2 style="margin:0 0 4px">' + T('Not every language is up to date') + '</h2>' +
-      '<p class="small" style="margin:0">' + TN('{n} text is still in English in the {count} extra languages (German, French, Portuguese and the others). English, Afrikaans, isiZulu, isiXhosa and Sesotho are complete.', '{n} texts are still in English in the {count} extra languages (German, French, Portuguese and the others). English, Afrikaans, isiZulu, isiXhosa and Sesotho are complete.', n, { count: I18n.MORE.filter(function (m) { return !m[4] && m[0] !== 'st'; }).length }) + '</p>' +
-      '<p class="small muted" style="margin:6px 0 0">' + T('That is fine while Church & Trellis is used only by this church. Before other churches use it, ask Claude to translate them.') + '</p>' +
-      '<div class="btns" style="margin-top:10px"><button class="btn" data-act="hub:later" data-k="langs">' + T('Remind me in 3 days') + '</button></div></section>';
-  }
   function wirePrompts() {
     var f = document.getElementById('selfie-file'); if (!f) return;
     f.addEventListener('change', function () {
@@ -754,7 +733,7 @@ var Hub = (function () {
     else { inWords = false; I18n.page(location.hash); }
     var body = mod ? mod.render(p.slice(1)) : renderHome();
     if (mod && mod.inGroups) { var gm = moduleById('groups'); if (gm && gm.tabs) body = gm.tabs(mod.id) + body; }   // Groups: its tabs on each kind of group (moved under the title below)
-    if (!mod || (mod.id === 'me' && !p[1])) body = prompts() + body;   // Home and My details
+    if (mod && mod.id === 'me' && !p[1]) body = prompts() + body;   // My details (on Home they come after To do: renderHome)
     var keyOf = function (d) { var sm = d.querySelector('summary'); return d.id || (sm ? sm.textContent.trim() || sm.getAttribute('aria-label') || sm.getAttribute('data-tip') || '' : ''); };
     var wasOpen = [].map.call(root.querySelectorAll('details[open]'), keyOf).filter(Boolean), samePage = root.dataset.page === location.hash;
     var hadMsgs = samePage ? [].map.call(root.querySelectorAll('.msg-chat [data-id]'), function (x) { return x.dataset.id; }) : null;
@@ -889,7 +868,7 @@ var Hub = (function () {
   }
 
   /* ---------- Home: What's new and Did you know? (js/tips.js), chosen for the person's access ---------- */
-  var tipShown = null, tipClosed = false;   // the tip on Home since signing in; "Got it" hides the card until the next sign-in
+  var tipShown = null, tipClosed = false, newsClosed = false;   // the tip on Home since signing in; "Got it" hides it (or What's new) until the next sign-in
   /** Who this person is, for the tips: everyone, their role, and librarian / carer / senior / staffwork. */
   function homeTags() {
     var tags = ['everyone', myRole()], me = Store.get('people', user.id) || user;
@@ -929,27 +908,41 @@ var Hub = (function () {
     return href ? '<a class="ui-name" href="' + href + '">' + shown + '</a>' : '<span class="ui-name">' + shown + '</span>';
   }
   function tipCtx() { return { tags: homeTags(), on: function (id) { var m = moduleById(id); return !!m && opens(m); } }; }
-  function tipsCard() {
-    if (tipClosed || typeof Tips === 'undefined') return '';
-    var ctx = tipCtx(), tips = Tips.forPerson(ctx), news = Tips.news(ctx, today()), tip = tips.filter(function (t) { return t.id === tipShown; })[0];
+  /** What's new: the latest changes, a card of its own; Got it hides it until the next sign-in. */
+  function newsCard() {
+    if (newsClosed || typeof Tips === 'undefined') return '';
+    var news = Tips.news(tipCtx(), today()); if (!news.length) return '';
+    return '<section class="panel tips-card" id="tips-card"><h2>' + T('What’s new') + '</h2><ul class="tips-news">' + news.map(function (n) { return '<li>' + withButtons(n, T(n.text)) + '</li>'; }).join('') + '</ul>' +
+      '<div class="btns"><button class="btn small" data-act="hub:newsclose">' + T('Got it') + '</button></div></section>';
+  }
+  /** The tip for this sign-in: another one each time, chosen for what the person can do. */
+  function tipNow() {
+    var tips = Tips.forPerson(tipCtx()), tip = tips.filter(function (t) { return t.id === tipShown; })[0];
     if (!tip && tips.length) { var r = Tips.next(tips, Store.pref('tipsSeen').split(',').filter(Boolean)); tip = r.tip; tipShown = tip.id; Store.pref('tipsSeen', r.seen.join(',')); }
-    if (!tip && !news.length) return '';
-    return '<section class="panel tips-card" id="tips-card">' +
-      (news.length ? '<h2>' + T('What’s new') + '</h2><ul class="tips-news">' + news.map(function (n) { return '<li>' + withButtons(n, T(n.text)) + '</li>'; }).join('') + '</ul>' : '') +
-      (tip ? '<h2>' + T('Did you know?') + '</h2><p class="tip-text" data-tip="' + esc(tip.id) + '">' + withButtons(tip, T(tip.text)) + '</p>' : '') +
-      '<div class="btns">' + (tip && tip.href ? '<a class="btn small" href="' + esc(tip.href) + '">' + T('Show me') + '</a>' : '') +
-      (tips.length > 1 ? '<button class="btn small" data-act="hub:tipnext">' + T('Another tip') + '</button>' : '') +
-      (tips.length > 1 ? '<button class="btn small" data-act="hub:tipsall">' + T('All tips') + '</button>' : '') +
-      '<button class="btn small" data-act="hub:tipclose">' + T('Got it') + '</button></div></section>';
+    return tip;
   }
-
-  /** Cards a module puts on everyone's Home (module.homeCard), e.g. the church we pray for this month – shown when the
-   * module is switched on, even to people who can't open the module itself. */
-  function homeCards() {
-    return (window.GettingStartedCard ? GettingStartedCard.card() : '') +   // js/getting-started-card.js
-      modules.filter(function (m) { return m.homeCard && isOn(m.id); }).map(function (m) { try { return m.homeCard(user) || ''; } catch (e) { console.error('homeCard', m.id, e); return ''; } }).join('');
+  /** Did you know? on one slim line: its start (a tap opens all of it), Show me, and a ✕. */
+  function tipLine() {
+    if (tipClosed || typeof Tips === 'undefined') return '';
+    var tip = tipNow(); if (!tip) return '';
+    return '<section class="tip-line" id="tip-line" data-tip="' + esc(tip.id) + '" aria-label="' + esc(T('Did you know?')) + '"><button type="button" class="tip-open" data-act="hub:tipopen"><b>' + T('Did you know?') + '</b> ' + esc(T(tip.text).replace(/<[^>]+>/g, '')) + '</button>' +
+      (tip.href ? '<a class="tip-go" href="' + esc(tip.href) + '">' + T('Show me') + '</a>' : '') +
+      '<button type="button" class="icon-btn ghost" data-act="hub:tipclose" aria-label="' + esc(T('Got it')) + '" title="' + esc(T('Got it')) + '">' + icon('M6 6l12 12M18 6L6 18', 16) + '</button></section>';
   }
-  /** A card on your own birthday or wedding anniversary (js/celebrate-ui.js). */
+  /** The whole tip, in a window. */
+  function tipWindow() {
+    var tip = tipNow(), more = Tips.forPerson(tipCtx()).length > 1; if (!tip) return;
+    modal(dialogHead(T('Did you know?')) + '<div class="dlg-body"><p class="tip-text" data-tip="' + esc(tip.id) + '">' + withButtons(tip, T(tip.text)) + '</p></div>' +
+      '<div class="dlg-foot">' + (more ? '<button class="btn" data-act="hub:tipsall">' + T('All tips') + '</button><button class="btn" data-act="hub:tipnext">' + T('Another tip') + '</button>' : '') +
+      (tip.href ? '<a class="btn primary" href="' + esc(tip.href) + '" data-act="hub:close">' + T('Show me') + '</a>' : '') + '</div>', T('Did you know?'));
+  }
+  /** Cards a module puts on everyone's Home (module.homeCard), in the order each gives itself (module.homeOrder): those from `from` up to, not including, `to`. */
+  function homeCards(from, to) {
+    var at = function (m) { try { return +(typeof m.homeOrder === 'function' ? m.homeOrder(user) : m.homeOrder) || 70; } catch (e) { return 70; } };
+    return modules.filter(function (m) { return m.homeCard && isOn(m.id); }).map(function (m, i) { return { m: m, i: i, at: at(m) }; })
+      .filter(function (x) { return x.at >= from && x.at < to; }).sort(function (a, b) { return a.at - b.at || a.i - b.i; })
+      .map(function (x) { try { return x.m.homeCard(user) || ''; } catch (e) { console.error('homeCard', x.m.id, e); return ''; } }).join('');
+  }
   function celebrateCard() { try { return window.CelebrateUI ? CelebrateUI.card(Store.get('people', user.id) || user) : ''; } catch (e) { console.error('celebrate', e); return ''; } }
   function celebrateWeek() { try { return window.CelebrateUI ? CelebrateUI.weekCard() : ''; } catch (e) { console.error('celebrate week', e); return ''; } }
   /** Home's apps under soft headings (Access.MENU; Me has none); a band nobody here can open is left out, and with only one band there is no heading. */
@@ -966,15 +959,27 @@ var Hub = (function () {
     var m = moduleById('messages');
     try { return window.PushUI ? PushUI.ask(!!(m && opens(m) && m.badge && m.badge(user))) : ''; } catch (e) { console.error('notifications', e); return ''; }
   }
-  function renderHome() {
+  var TODO_FIRST = 4, todoAll = false;   // todoAll: Show more was tapped; forgotten when Home is left
+  /** What needs this person. Their own things come first – a serving request to answer before anything else – then what is urgent, then the rest. */
+  function todoList() {
     var todos = [];
     enabled().forEach(function (m) { if (m.todos) (m.todos(user) || []).forEach(function (t) { t.mod = m; todos.push(t); }); });
-    todos = todos.filter(function (t) { return t.priority; }).concat(todos.filter(function (t) { return !t.priority; }));
-    var hour = new Date().getHours(), hello = T(hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
-    return langsPrompt() + '<div class="page-head"><div><h1>' + hello + ', ' + esc(user.preferredName || user.firstName) + '</h1><p class="lead">' + esc(fmt(today(), true)) + ' · ' + esc(myLabel()) + '</p></div></div>' + celebrateCard() + pushAsk() + tipsCard() + homeCards() + celebrateWeek() +
-      '<section class="block"><h2>' + T('To do') + '</h2>' + (todos.length ? '<ul class="todo">' + todos.slice(0, 8).map(function (t) {
+    var rank = function (t) { return /^#\/(me\/serve|rosters\/mine)$/.test(t.href) ? 0 : t.mine || t.tag === 'Me' || /^#\/me(\/|$)/.test(t.href) ? 1 : t.priority ? 2 : 3; };
+    return todos.map(function (t, i) { return { t: t, i: i, at: rank(t) }; }).sort(function (a, b) { return a.at - b.at || a.i - b.i; }).map(function (x) { return x.t; });
+  }
+  function todoBlock() {
+    var todos = todoList(), left = todoAll ? 0 : todos.length - TODO_FIRST;
+    if (left === 1) left = 0;   // one more line takes no more room than the button would
+    return '<section class="block" id="home-todo"><h2>' + T('To do') + '</h2>' + (todos.length ? '<ul class="todo">' + todos.slice(0, left > 0 ? TODO_FIRST : todos.length).map(function (t) {
         return '<li><a href="' + esc(t.href) + '"><span class="dot" style="--c:' + t.mod.tint + '"></span><span class="grow">' + esc(t.text) + '</span><span class="tag" style="--c:' + t.mod.tint + '">' + esc(T(t.tag || t.mod.name)) + '</span></a></li>';
-      }).join('') + '</ul>' : '<p class="empty">' + T('Nothing needs you right now.') + '</p>') + '</section>' +
+      }).join('') + '</ul>' + (left > 0 ? '<button type="button" class="link todo-more" data-act="hub:todoall">' + T('Show {n} more', { n: left }) + '</button>' : '') : '<p class="todo-none">' + T('Nothing needs you right now.') + '</p>') + '</section>';
+  }
+  /** Home: what needs the person first; news, tips and the apps after it. */
+  function renderHome() {
+    var hour = new Date().getHours(), hello = T(hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
+    return '<div class="page-head"><div><h1>' + hello + ', ' + esc(user.preferredName || user.firstName) + '</h1><p class="lead">' + esc(fmt(today(), true)) + ' · ' + esc(myLabel()) + '</p></div></div>' +
+      (window.GettingStartedCard ? GettingStartedCard.card() : '') + celebrateCard() + todoBlock() +
+      prompts() + pushAsk() + homeCards(0, 50) + homeCards(50, 51) + newsCard() + homeCards(51, Infinity) + celebrateWeek() + tipLine() +
       '<section class="block"><h2>' + T('Apps') + '</h2>' + homeBands() + '</section>';
   }
 
@@ -1642,8 +1647,14 @@ var Hub = (function () {
     selfie: function () { var f = document.getElementById('selfie-file'); if (f) f.click(); },
     sesotho: function (el) { useLang(el.dataset.l); },
     pushyes: function (el) { PushUI.homeActions.pushyes(el); }, pushno: function (el) { PushUI.homeActions.pushno(el); },
-    tipnext: function () { var ctx = tipCtx(), tips = Tips.forPerson(ctx), r = Tips.next(tips, Store.pref('tipsSeen').split(',').filter(Boolean)); tipShown = r.tip ? r.tip.id : null; Store.pref('tipsSeen', r.seen.join(',')); render(); },
-    tipclose: function () { tipClosed = true; var c = document.getElementById('tips-card'); if (c) c.remove(); },
+    todoall: function () {
+      todoAll = true; render();
+      var next = document.querySelectorAll('#home-todo .todo a')[TODO_FIRST]; if (next) next.focus({ preventScroll: true });
+    },
+    tipopen: function () { tipWindow(); },
+    tipnext: function () { var r = Tips.next(Tips.forPerson(tipCtx()), Store.pref('tipsSeen').split(',').filter(Boolean)); tipShown = r.tip ? r.tip.id : null; Store.pref('tipsSeen', r.seen.join(',')); render(); tipWindow(); },
+    tipclose: function () { tipClosed = true; var c = document.getElementById('tip-line'); if (c) c.remove(); },
+    newsclose: function () { newsClosed = true; var c = document.getElementById('tips-card'); if (c) c.remove(); },
     tipsall: function () {
       var tips = Tips.forPerson(tipCtx());
       modal(dialogHead(T('Did you know?'), T('Tips for getting the most out of Church & Trellis')) + '<div class="dlg-body"><ul class="tips-all">' + tips.map(function (t) {
@@ -1958,16 +1969,18 @@ var Hub = (function () {
     };
     // On phones the arrows would sit on top of buttons near the bottom right (an Add button, a ✕), so there they show only
     // while you scroll and fade away a moment after you stop – scroll a little to bring them back.
-    var idle = null, phone = function () { return !!(window.matchMedia && window.matchMedia('(max-width: 860px)').matches); };
+    // Not when a page opens either: only once the person has scrolled it (`moved`), so that nothing lies over a button at first.
+    var idle = null, moved = false, phone = function () { return !!(window.matchMedia && window.matchMedia('(max-width: 860px)').matches); };
     var check = function () {
       var y = window.scrollY, h = document.documentElement.scrollHeight, left = h - (y + window.innerHeight);
+      if (phone() && !moved) { show(up, false); show(down, false); return; }
       show(up, y > 600); show(down, left > 600);
       clearTimeout(idle);
       if (phone()) idle = setTimeout(function () { if (box.contains(document.activeElement)) return; show(up, false); show(down, false); }, 2000);
     };
-    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('scroll', function () { if (window.scrollY > 8) moved = true; check(); }, { passive: true });
     window.addEventListener('resize', check, { passive: true });
-    window.addEventListener('hashchange', function () { setTimeout(check, 50); });
+    window.addEventListener('hashchange', function () { moved = false; setTimeout(check, 50); });
     if (window.ResizeObserver) new ResizeObserver(function () { check(); }).observe(document.body);   // the page grew or shrank (drawn again, a panel opened)
     var smooth = function () { return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); };
     up.addEventListener('click', function () {
@@ -1992,7 +2005,7 @@ var Hub = (function () {
       if (ev.submitter && ev.submitter.dataset && ev.submitter.dataset.act) return;    // the button's own click already ran
       var b = ev.target.querySelector('[data-act]'); if (b) b.click();
     });
-    window.addEventListener('hashchange', function () { if (!user) return; closeModal(); render(); var m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+    window.addEventListener('hashchange', function () { todoAll = false; if (!user) return; closeModal(); render(); var m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); window.scrollTo(0, 0); });
     Store.onChange(function () { if (user) user = Store.get('people', user.id) || user; });
     Store.onError(function (msg) {
       // The day's free data allowance is used up: a calm notice in the person's language (it is nobody's fault), not a red error

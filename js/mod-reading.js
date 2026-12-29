@@ -136,7 +136,7 @@
       var st = load(); if (!st) return T('A daily Bible reading plan: where to read, a tick for each reading, and how the year is going');
       var pr = R.progress(st, today()); return pr.notStarted || pr.ended ? T(R.plan(st.plan).name) : T('Day {n} of {total}', { n: pr.today, total: pr.total });
     },
-    homeCard: card,
+    homeCard: card, homeOrder: 62,
     render: render,
     actions: {
       startplan: function () { startDialog(false); },

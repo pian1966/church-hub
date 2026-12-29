@@ -1116,6 +1116,11 @@
     },
     /** Everyone's Home: the church we pray for this week (unless a paying church turned it off), and – for Administrators –
      * the subscription reminder and the monthly "look at your prayer card". */
+    /** Paying, or something the church asks this Administrator, comes right after To do; the prayer card alone with the other cards. */
+    homeOrder: function () {
+      var state = C.status(sup(), H.today()).state;
+      return (admin() && !S.preview() && (state === 'soon' || state === 'due' || state === 'late')) || reviewHome() ? 40 : 72;
+    },
     homeCard: function () {
       var due = '', stt = C.status(sup(), H.today());
       if (admin() && !S.preview() && (stt.state === 'soon' || stt.state === 'due' || stt.state === 'late')) due = statusPanel(true);

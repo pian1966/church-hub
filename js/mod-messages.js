@@ -586,7 +586,7 @@
     },
     badge: function () { return unreadCount(); },
     stat: function () { var n = unreadCount(); return n ? TN('{n} new message', '{n} new messages', n) : T('Messages from the church to you and your groups'); },
-    todos: function () { var n = unreadCount(); return n ? [{ text: TN('{n} new message', '{n} new messages', n), href: '#/messages', tag: 'Messages' }] : []; },
+    todos: function () { var n = unreadCount(); return n ? [{ text: TN('{n} new message', '{n} new messages', n), href: '#/messages', tag: 'Messages', mine: true }] : []; },
     actions: {
       send: function () {
         var a = audiences().filter(function (x) { return key(x) === (document.getElementById('ms-to') || {}).value; })[0], e = document.getElementById('ms-err');

@@ -26,6 +26,13 @@ module.exports = async function (ctx) {
   s = await session('thandi.mokoena@example.com', seedDocs()); await s.go('home'); await s.page.waitForSelector('main h1');
   check(!(await s.page.$('#health-card')), 'a Pastor does not see the Church health card');
   await finish(s);
+  // All clear: no card on Home; the tests are still in People → Church at a glance
+  s = await session('linda.pillay@example.com', seedDocs()); await s.go('home'); await s.page.waitForSelector('#health-card');
+  await s.page.evaluate(() => { const run = Health.run; Health.run = d => run(d).map(c => Object.assign({}, c, { count: 0 })); Store.version = () => 'clear'; Hub.render(); });
+  check(!(await s.page.$('#health-card')), 'all clear: no card on Home');
+  await s.go('people'); await s.page.click('#pp-stats > summary');
+  check(/All clear/.test(await s.page.textContent('#pp-stats #health-card')), '…and People → Church at a glance still has the tests, saying all clear');
+  await finish(s);
 
   // Petty cash lines: only once it is switched on
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('home'); await s.page.waitForSelector('#health-card');

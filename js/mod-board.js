@@ -137,10 +137,12 @@
   function card(where) {
     if (!H.isOn(PART) || !H.can('board.view') || S.pref('boardCard') === 'off') return '';
     var latest = C.latest(items(), now(), 3); if (!latest.length) return '';
-    return '<section class="panel cm-home' + (where === 'me' ? ' cm-me' : '') + '"><div class="cm-home-h"><h2>' + H.icon(PIN, 18) + ' ' + T('Latest on the Community board') + '</h2>' +
+    return '<section class="pins"><div class="pins-h"><h2>' + T('Community board') + '</h2><a href="#/board">' + T('See the board') + '</a>' +
       (where === 'home' ? '<button class="icon-btn ghost" data-act="board:hidecard" aria-label="' + esc(T('Hide this from my Home')) + '" title="' + esc(T('Hide this from my Home')) + '">' + H.icon(H.ICON.x, 16) + '</button>' : '') + '</div>' +
-      '<ul class="cork cork-strip">' + latest.map(function (x) { return note(x, { mini: true, href: '#/board/n/' + encodeURIComponent(x.id) }); }).join('') + '</ul>' +
-      '<p class="cm-home-more"><a href="#/board">' + T('See the board') + ' →</a></p></section>';
+      '<ul>' + latest.map(function (x) {
+        return '<li><a class="pin-strip k-' + esc(x.kind) + '" href="#/board/n/' + encodeURIComponent(x.id) + '"><span class="pin-k">' + esc(T(kindName(x.kind))) + '</span><b data-own-words>' + esc(x.title) + '</b>' +
+          '<span class="pin-f">' + esc([x.name, U.when(x)].filter(Boolean).join(' · ')) + '</span></a></li>';
+      }).join('') + '</ul></section>';
   }
   window.BoardUI = { card: function () { return card('me'); } };
 
@@ -174,7 +176,7 @@
     stat: function () { var n = C.latest(items(), now(), 999).length; return n ? TN('{n} notice up', '{n} notices up', n) : T('Pin notices and offers of help – a keeper checks each one first'); },
     badge: function () { return U.badge(PART); },
     todos: function () { return U.todos(PART); },
-    homeCard: function () { return card('home'); },
+    homeCard: function () { return card('home'); }, homeOrder: 65,
     render: render,
     actions: acts
   });

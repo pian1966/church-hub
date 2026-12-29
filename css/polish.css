@@ -11,3 +11,39 @@ html[data-mode=dark] .page-head.hero .menu-list .btn:hover:not(:disabled) { back
 .menu-list > button.menu-sw > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
 .menu-list > button.menu-sw[aria-checked=true] > i { background: var(--ok, #2F7A4F); }
 .menu-list > button.menu-sw[aria-checked=true] > i::after { left: 16px; }
+
+/* ---------- Home ---------- */
+.todo-more { margin: 10px 2px 0; min-height: 36px; }
+.todo-none { margin: 0; color: var(--muted); }
+#home-todo { margin-top: 0; }
+/* Did you know? on one slim line: its start, Show me and a ✕; a tap opens all of it */
+.tip-line { display: flex; align-items: center; gap: 4px; margin: 0 0 18px; padding: 2px 6px 2px 14px; border: 1px solid var(--line); border-left: 4px solid var(--accent, #E8590C); border-radius: 12px; background: var(--surface); }
+.tip-line .tip-open { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tip-line .tip-go { flex: none; padding: 10px 6px; color: var(--accent-ink); font-size: 14px; font-weight: 600; }
+
+/* "Pinned notes": the latest three notices of the Community board on Home and Me, as paper strips on a sandy board (js/mod-board.js card) */
+.pins { --wood: #5A3A17; margin: 0 0 18px; padding: 16px; border: 1px solid #DDBB8B; border-radius: 18px; background: linear-gradient(165deg, #F3DFC1, #E9CDA3); }
+.pins-h { display: flex; align-items: center; gap: 4px 12px; margin: 0 0 12px; color: var(--wood); }
+.pins-h h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 18px; color: inherit; }
+.pins-h a { flex: none; padding: 8px 0; color: inherit; font-size: 14px; font-weight: 600; }
+.pins-h .icon-btn { flex: none; margin: -6px -8px -6px -6px; color: inherit; }
+.pins ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pin-strip { --soft: #FFF1BC; --deep: #6B4E00; --pin: #C98A00; position: relative; display: block; padding: 11px 38px 12px 14px; border-radius: 4px 4px 12px 4px; background: var(--soft); color: #2A241E; text-decoration: none; box-shadow: 0 1px 1px rgba(70,42,12,.12), 0 5px 10px -5px rgba(70,42,12,.4); }
+.pin-strip.k-offer { --soft: #DAF3D0; --deep: #245C17; --pin: #3E9A2A; }
+.pin-strip.k-notice { --soft: #D3EBFA; --deep: #124E73; --pin: #2B7DB0; }
+.pin-strip.k-thanks { --soft: #F0DFF9; --deep: #5B2C78; --pin: #8E4BB0; }
+.pin-strip::after { content: ""; position: absolute; top: 11px; right: 13px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 1.5px, var(--pin) 4px); box-shadow: 1px 2px 3px rgba(0,0,0,.3); }
+.pin-strip > * { display: block; overflow-wrap: anywhere; }
+.pin-strip .pin-k { color: var(--deep); font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.pin-strip b { margin: 1px 0 2px; font-size: 16px; line-height: 1.3; }
+.pin-strip .pin-f { color: #57493A; font-size: 13px; }
+.pin-strip:hover b { text-decoration: underline; }
+.pin-strip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+html[data-mode=dark] .pins { --wood: #F0D9B8; border-color: #5C4527; background: linear-gradient(165deg, #3B2A18, #2E2012); }
+html[data-mode=dark] .pin-strip { --soft: #4A3C10; --deep: #FFE27A; --pin: #E0A92B; color: #F8F1E6; box-shadow: 0 5px 10px -5px rgba(0,0,0,.7); }
+html[data-mode=dark] .pin-strip.k-offer { --soft: #21421A; --deep: #B9EBA8; --pin: #62BF4C; }
+html[data-mode=dark] .pin-strip.k-notice { --soft: #143B52; --deep: #A9D8F5; --pin: #4FA4D8; }
+html[data-mode=dark] .pin-strip.k-thanks { --soft: #40264F; --deep: #E3C3F2; --pin: #B374D3; }
+html[data-mode=dark] .pin-strip .pin-f { color: #DCCFBD; }
+@media (min-width: 1000px) { .page-body > .pins ul { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } }
+.panel + .pins, .panel + .tip-line { margin-top: 18px; }

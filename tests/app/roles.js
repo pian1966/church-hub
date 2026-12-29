@@ -808,6 +808,28 @@ module.exports = async function (ctx) {
   check(t.includes('Volunteering') && !APART.test(t), 'a Pastor without the roster tick: no “Kept apart from” on a person’s page');
   await finish(s);
 
+  console.log('Home: what needs me comes first:');
+  {
+    // the order of the blocks of Home, by where they are on the page
+    const order = () => s.page.evaluate(() => [['hello', '.page-head'], ['start', '#gs-card'], ['todo', '#home-todo'], ['coming', '.ev-home'], ['board', '.pins'], ['health', '#health-card'], ['tip', '#tip-line'], ['apps', '.appcard']].map(([n, q]) => { const e = document.querySelector('main ' + q); return e && [n, e.getBoundingClientRect().top]; }).filter(Boolean).sort((a, b) => a[1] - b[1]).map(x => x[0]).join());
+    const all = () => { const d = seedDocs(); d['settings/church'].modules = Object.assign({}, d['settings/church'].modules, { events: true, board: true }); return d; };
+    s = await session('tim.jacobs@example.com', all()); await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('home'); await s.settle();
+    check(/^Reply to 1 serving request/.test((await s.page.textContent('#home-todo .todo li')).trim()) && await s.page.$eval('#home-todo .todo li', e => e.getBoundingClientRect().bottom < innerHeight), 'a volunteer with a request sees it first, on the first screen');
+    check(await order() === 'hello,todo,coming,board,tip,apps', 'a member: greeting, To do, Coming up, the board, the tip, the apps (' + await order() + ')');
+    check(await s.page.evaluate(() => [...document.querySelectorAll('#jump button')].every(b => !b.classList.contains('show'))), 'on a phone no round arrow lies over the page when it opens');
+    await s.page.mouse.move(195, 400); await s.page.mouse.wheel(0, 300); await s.page.waitForFunction(() => document.getElementById('to-bottom').classList.contains('show'), null, { timeout: 1900 }).catch(() => {});
+    check(await s.page.$eval('#to-bottom', b => b.classList.contains('show')), '…it comes once the person scrolls');
+    await finish(s);
+    s = await session('linda.pillay@example.com', all()); await s.go('home'); await s.settle();
+    const adm = await order(); check(/^hello,(start,)?todo,.*coming,board,.*tip,apps$/.test(adm), 'an Administrator: the same order (' + adm + ')');
+    const n = await s.page.$$eval('#home-todo .todo li', l => l.length), more = (await s.page.textContent('#home-todo [data-act="hub:todoall"]')).match(/\d+/)[0];
+    await s.page.click('[data-act="hub:todoall"]'); check(n === 4 && await s.page.$$eval('#home-todo .todo li', l => l.length) === 4 + +more, 'To do shows 4, then Show ' + more + ' more in place');
+    await finish(s);
+    s = await session('sipho.dlamini@example.com', all()); await s.go('home'); await s.settle();
+    const co = await order(); check(/^hello,(start,)?todo,.*coming,board,.*tip,apps$/.test(co), 'a Roster coordinator: the same order (' + co + ')');
+    await finish(s);
+  }
+
   console.log('Icons that say what the button does (js/polish.js):');
   const iconOf = (s, sel) => s.page.$eval(sel + ' svg path', p => p.getAttribute('d')).catch(() => ''), drawn = (s, name) => s.page.evaluate(n => (Polish.svg(n).match(/ d="([^"]+)"/) || [])[1], name);
   const hasIcon = async (s, sel, name) => { const d = await iconOf(s, sel); return !!d && d === await drawn(s, name); };

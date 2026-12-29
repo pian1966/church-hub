@@ -1,7 +1,7 @@
 # Usage (for Administrators and Pastors)
 
 **Usage** shows how many people are using Church & Trellis, who is on right now and what they use most. Only Administrators and
-Pastors see it (**Usage** in the menu).
+Pastors see it (**Usage** in the menu). It has two tabs: **People** and **Database use**.
 
 ## What does the Usage page show?
 For: Administrators, Pastors
@@ -22,12 +22,25 @@ Also asked: How many people are on the app. Who is using the app. Who hasn't sig
   dots appear on a person's page, beside **Using Church & Trellis since**. Until Church & Trellis has recorded some usage, it shows only **On the app**.
 - **Church Partners not on the app yet** – with a search box (type part of a name to find someone, even if they are not among the first few shown) and an **Invite them** button that opens **Invitations to Church & Trellis** (on **People**, under **☰**).
 
-Every chart has **See the numbers** under it, which shows the same figures as a table.
+## Is the free database allowance enough for our church?
+For: Administrators, Pastors
+Also asked: Database use. How many reads do we use. The free allowance has run out. Firebase quota. Why does the app say the daily allowance is used up. Do we need to pay for Firebase. Who uses the most data.
+
+Open **Usage** and tap **Database use**. Google lets a church fetch 50,000 records a day for free (these are called reads), and the page says first whether that is enough and what to do next. Below it:
+
+- **Reads each day** – the last 14 days against the free limit. A day on which the allowance ran out has a cross. Tap a day to see **When the reads climbed**.
+- **Whose app reads the most** and **Which version reads the most** – the last 7 days. A person's name there says how the app is used on their phone or computer, not that they did anything wrong. The most common cause is Church & Trellis open in several tabs on a computer: keep one open and close the others.
+- **Saves, deletions and sign-in links** – each has a free limit of its own. Only 5 sign-in links a day can be emailed for free.
+
+**See the numbers** shows a chart as a table. Google starts the allowance again at midnight in California, which is 10:00 in South Africa (09:00 from March to November).
+
+These are estimates that the app makes itself. The robots, the Firebase console and people on an older version are not in them, and the page says how many people aren't counted yet. Google's own count is in the Firebase console, under Usage.
+In the first three days the page says **Too early to say**.
 
 ## Who can see people's names on the Usage page?
 For: Administrators, Pastors
 
-Names appear only under **On right now**, **Which version people have** (when you tap a version), **How much people use it** and **Church Partners not on the app yet**; the level on a person's page is shown only to Administrators and Pastors, never to the person themself. The counts for each part never say who used what.
+Names appear only under **On right now**, **Which version people have** (when you tap a version), **How much people use it**, **Church Partners not on the app yet** and, under **Database use**, **Whose app reads the most**; the level on a person's page is shown only to Administrators and Pastors, never to the person themself. The counts for each part never say who used what.
 Members, Roster coordinators and Children's ministry cannot open Usage.
 
 ## Why does Usage say "Nothing recorded yet"?
@@ -43,6 +56,7 @@ Also asked: Is the app watching me. Who can see when I was on. Privacy of my usa
 
 Yes, a little, so the church can help people who haven't started and see which parts are worth improving. Church & Trellis notes
 when you last opened it, which version you have, how you opened it (the Android app, from your home screen or in a web browser), and
-for the last 35 days how many times you opened it and which parts – for example **Rosters** or **Messages**. It does **not** keep
+for the last 35 days how many times you opened it and which parts – for example **Rosters** or **Messages** – and how many records your app
+fetched and saved (numbers only, never which ones). It does **not** keep
 what you type, search for or read, or who you message. Only Administrators and Pastors can see it, and older days are dropped after
 35 days. It is deleted with the rest of your information if you ask the church to delete it.

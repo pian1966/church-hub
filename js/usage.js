@@ -3,7 +3,9 @@
  *
  * What it reads – one record per person who has opened the app, in the collection `appUse` (the record's id is the person's id):
  *   { id, firstSeen: 'YYYY-MM-DD', lastSeen: 'YYYY-MM-DDTHH:MM:SSZ', version: '0.117.13', platform: 'android' | 'app' | 'browser',
- *     days: { 'YYYY-MM-DD': { n: sessions that day, v: { <part id>: times it was opened } } } }      (the writer keeps the last 35 days)
+ *     days: { 'YYYY-MM-DD': { n: sessions that day, v: { <part id>: times it was opened }, q: database use } } }      (the writer keeps the last 35 days)
+ * q is what the person's app asked of the database that day (js/allowance.js; its day is Google's, from midnight in California), for Usage → Database use;
+ * a version from before 29 Dec 2026 doesn't write it, and takes it off the record again when the same person uses both.
  * plus the people records (category, active, appFirstSeen, details.appInvited). Each person's own app writes their record
  * (js/usage-record.js, through merge() below); only Administrators and Pastors may read everyone's (firestore.rules, appUse).
  *
@@ -12,6 +14,7 @@
  */
 var Usage = (function () {
   'use strict';
+  var A = typeof Allowance !== 'undefined' ? Allowance : require('./allowance.js');
   var DAY = 864e5, ONLINE_MS = 5 * 60 * 1000, KEEP = 35;
 
   function iso(ms) { return new Date(ms).toISOString().slice(0, 10); }
@@ -212,7 +215,7 @@ var Usage = (function () {
   /** A whole number between 0 and MAX_COUNT. */
   function count(x) { x = Math.floor(Number(x) || 0); return x < 0 ? 0 : x > MAX_COUNT ? MAX_COUNT : x; }
   /** The record after adding what this device gathered since its last write.
-   *  prev: the record as stored (or null); add: { 'YYYY-MM-DD': { n: sessions, v: { part: times } } };
+   *  prev: the record as stored (or null); add: { 'YYYY-MM-DD': { n: sessions, v: { part: times }, q: database use } };
    *  c: { id, today, now (ISO time), version, platform }. Only counted parts, whole numbers and the last KEEP days are kept –
    *  the same shape the database rules check (firestore.rules okUse). */
   function merge(prev, add, c) {
@@ -220,13 +223,17 @@ var Usage = (function () {
       lastSeen: c.now, version: String(c.version || '0.0.0'), platform: platformOf({ android: c.platform === 'android', standalone: c.platform === 'app' }), days: {} };
     function put(src) {
       Object.keys(src || {}).forEach(function (d) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < from || d > c.today) return;
+        // A day of the allowance may be a day ahead of the church's (west of California)
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < from || (d > c.today && !((src[d] || {}).q && d === back(c.today, -1)))) return;
         var x = src[d] || {}, o = out.days[d] || (out.days[d] = { n: 0, v: {} });
+        if (x.q) o.q = A.add(o.q || {}, src === add ? Object.assign({}, x.q, { x: out.version }) : x.q);
         o.n = count(o.n + count(x.n));
         Object.keys(x.v || {}).forEach(function (id) { if (PART_IDS.indexOf(id) >= 0) o.v[id] = count((o.v[id] || 0) + count(x.v[id])); });
       });
     }
     put(prev && prev.days); put(add);
+    Object.keys(out.days).forEach(function (d) { var o = out.days[d]; if (!o.q) return; o.q = A.tidy(o.q); if (!o.q) delete o.q; else if (d < back(c.today, 14)) delete o.q.h; });   // when in the day: two weeks is enough
+    Object.keys(out.days).sort().slice(0, -KEEP).forEach(function (d) { delete out.days[d]; });   // the rules allow KEEP days
     return out;
   }
 
@@ -266,7 +273,7 @@ var Usage = (function () {
       r.lastSeen = last === today && hash('now' + p.id) < 0.12 ? new Date(nowMs - Math.floor(hash('m' + p.id) * 240000)).toISOString() : (last || r.firstSeen) + 'T09:00:00Z';
       out.push(r);
     });
-    return out;
+    return A.demo(out, nowMs, hash, latest);
   }
 
   return { PART_IDS: PART_IDS, partOf: partOf, platformOf: platformOf, merge: merge, LEVELS: LEVELS, WINDOW: WINDOW, level: level, levels: levels, spread: spread, eligible: eligible, adoption: adoption, notOn: notOn, onNow: onNow, active: active, daily: daily, weekdays: weekdays, growth: growth,

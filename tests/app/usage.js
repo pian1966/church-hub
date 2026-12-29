@@ -115,6 +115,65 @@ module.exports = async function (ctx) {
   check(vt.includes('Version not known yet') && vt.includes(nameOf(seed3[partners[3]])) && !vt.includes('Send a message to'), 'people with no version recorded are shown as "Version not known yet" (no follow-up button, they are not old)');
   await finish(s);
 
+  // Usage → Database use: what everyone's apps asked of the database (js/allowance.js; its rules are tested in tests/allowance.test.js)
+  console.log('Database use:');
+  const A = require('../../js/allowance.js'), gday = i => A.back(A.day(Date.now()), i), seed4 = seedDocs(), use = (r, more) => Object.assign({ r, w: 5, a: 100, b: 4, x: '0.9.0', h: [r, 0, 0, 0, 0, 0, 0, 0] }, more);
+  const put = (id, n, q) => { seed4['appUse/' + id] = { id, firstSeen: '2026-01-10', lastSeen: new Date().toISOString(), version: '0.9.0', platform: 'browser', days: Object.fromEntries(Array.from({ length: n }, (_, i) => [gday(i + 1), Object.assign({ n: 1, v: {} }, q ? { q: q(i) } : {})])) }; };
+  put(p0, 8, i => use(30000, i === 1 ? { o: 600 } : { a: 12000 })); put(p1, 8, () => use(2000)); put(p2, 8, () => use(1500, { l: 5 })); put(p3, 5, null);
+  for (const [who, mail] of [['an Administrator', 'linda.pillay@example.com'], ['a Pastor', 'thandi.mokoena@example.com']]) {
+    s = await session(mail, JSON.parse(JSON.stringify(seed4))); await s.go('usage'); await s.page.waitForSelector('.u-tabs'); await s.page.click('.u-tabs a[href="#/usage/database"]'); await s.page.waitForSelector('.ud-verdict', { timeout: 8000 });
+    text = await s.text();
+    check(text.includes('The free allowance is running out') && /What to do next[\s\S]*keep one Church & Trellis tab open[\s\S]*Blaze/.test(text), who + ' sees the verdict first, and what to do next');
+    check(text.includes('It ran out on 1 day in the last two weeks') && text.includes(nameOf(seed4[partners[0]])) && /1 person’s app is an older version/.test(text), '… the day it ran out, whose app stands out, and how many aren’t counted yet');
+    if (who === 'a Pastor') { await finish(s); continue; }
+    const chart = await s.page.evaluate(() => ({ cols: document.querySelectorAll('.ud-col').length, ran: document.querySelectorAll('.ud-col.ran').length, says: document.querySelector('.ud-col.ran').getAttribute('aria-label'), limit: document.querySelector('.ud-limit').textContent, line: !!document.querySelector('.ud-line polyline'), rows: document.querySelectorAll('.ud-wide table tbody tr').length }));
+    check(chart.cols === 14 && chart.ran === 1 && /Ran out at about/.test(chart.says) && /50.000/.test(chart.limit) && chart.line && chart.rows === 14, '… a chart of 14 days against the free limit, the day it ran out marked and said in words, and the same as a table');
+    await s.page.click('.ud-col[data-v="' + gday(4) + '"]'); await s.page.waitForSelector('.ud-col.on[data-v="' + gday(4) + '"]'); check(true, 'a tap on a day shows when its reads climbed');
+    check(/estimates that the app makes itself/.test(text) && /Firebase console, under Usage/.test(text) && text.includes('Emailed sign-in links'), 'it says that these are estimates, and where Google’s own count is');
+    check(await s.page.evaluate(() => /estimates that the app makes itself/.test(document.querySelector('.ud-verdict').textContent) && document.body.textContent.split('estimates that the app makes itself').length === 2), '… once, and in the verdict itself, as the day it ran out shows fewer reads than the limit');
+    await s.page.setViewportSize({ width: 390, height: 844 }); check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390), 'it fits a phone');
+    await finish(s);
+  }
+  s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(seed4))); await s.go('usage/database'); await s.settle();
+  check(!(await s.page.$('.ud-verdict')) && !(await s.text()).includes('free allowance'), 'a member cannot open it'); await finish(s);
+
+  // Counting: with the person's own usage record, on no write of its own
+  s = await session('tim.jacobs@example.com', seedDocs()); await s.atRest();
+  const today = A.day(Date.now()), flush = () => s.page.evaluate(() => UsageRecord.flush(true)), stored = async () => ((((await s.docsNow())['appUse/' + tim] || {}).days || {})[A.day(Date.now())] || {}).q || {};
+  const waits = () => s.page.evaluate(([id, d]) => { Store.stats(); const k = Object.keys(localStorage).find(x => x.startsWith('church_hub_reads_day')), o = JSON.parse(localStorage.getItem(k) || '{}'); return ((o.p || {})[id] || {})[d] || {}; }, [tim, today]);
+  const all = async () => (await stored()).r + ((await waits()).r || 0), writes = () => s.page.evaluate(() => window.__fake.writes.filter(w => /appUse/.test(w.join())).length);
+  await flush(); let u1 = await stored(), u1w = await writes();
+  check(u1.r > 20 && u1.a > 5 && u1.b === 1 && Array.isArray(u1.h) && Object.keys(u1).every(k => 'rwdlabfohx'.includes(k)), 'what the app asked goes along with the person’s own usage record (' + u1.r + ' reads for ' + u1.a + ' questions): numbers only');
+  await s.page.waitForTimeout(4500); check(await writes() === u1w && !Object.keys(await s.docsNow()).some(k => /^appUse\//.test(k) && k !== 'appUse/' + tim), '… and causes no write of its own');
+  const b0 = await all(); await flush(); const b1 = await all();
+  check(b1 - b0 < 6, 'what has been sent is not sent again (' + (b1 - b0).toFixed(1) + ' more: that save itself)');
+  // Another tab of this browser, open for longer, asks the same questions: it counts them
+  const other = on => s.page.evaluate(yes => { const k = Object.keys(localStorage).find(x => x.startsWith('church_hub_asking')), o = JSON.parse(localStorage.getItem(k)); const me = Object.keys(o).find(x => x !== 'older'); if (yes) o.older = { t: Date.now(), s: 1, q: o[me].q }; else delete o.older; localStorage.setItem(k, JSON.stringify(o)); }, on);
+  const change = async n => { const was = await all(); await s.page.evaluate(n => { const F = window.__fake, k = Object.keys(F.docs).find(x => /^services\//.test(x)); F.docs[k].note = 'n' + n; F.docs[k]._at = { seconds: Date.now() / 1000 }; F.redeliver(); }, n); await s.page.waitForTimeout(300); return Math.round((await all() - was) * 100) / 100; };
+  const alone = await change(1); await other(true); const two = await change(2); await other(false); const again = await change(3);
+  check(alone > 1 && two === 0 && again === alone, 'with two tabs open a change is counted by one of them (' + [alone, two, again].join(', ') + ')');
+  // Without internet: nothing is asked, so nothing is counted; and what was counted before waits
+  await s.page.context().setOffline(true); await s.page.waitForFunction(() => !navigator.onLine); const o0 = await all(); await flush(); check(await all() === o0 && await change(4) === 0, 'offline nothing is counted, and what was counted waits');
+  await s.page.context().setOffline(false); await s.page.waitForFunction(() => navigator.onLine); await s.page.waitForTimeout(300);
+  const back = await all() - o0; check(back > 5, 'back online every open question is asked again (' + back.toFixed(1) + ')'); await flush(); const c0 = await all(); await flush(); check(await all() - c0 < 6, '… and that is saved once');
+  // The allowance runs out: noted at once, kept on the device, sent when the database answers again
+  await s.page.evaluate(() => { const p = Object.getPrototypeOf(firebase.firestore().doc('a/b')), g = p.get; p.get = function () { return window.__out ? Promise.reject(Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' })) : g.apply(this, arguments); }; window.__out = true; });
+  await flush(); const ran = (await waits()).o; check(typeof ran === 'number' && (await stored()).o === undefined, 'the allowance ran out: the time is kept on the device, as it can’t be saved now');
+  await s.page.reload(); await s.page.waitForSelector('.app'); await s.settle();
+  // A page that goes away while it was sending keeps its claim on what it sent for 30 seconds (so that no other tab sends it too): as if they had passed
+  await s.page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('church_hub_reads_day')), o = JSON.parse(localStorage.getItem(k)); if (o.c) o.c.at -= 31000; localStorage.setItem(k, JSON.stringify(o)); });
+  for (let i = 0; i < 20 && (await stored()).o === undefined; i++) { await flush(); await s.page.waitForTimeout(300); }   // the usage record starts a moment after the page is there
+  check((await stored()).o === ran, '… and is sent when the database answers again, also after the page was opened anew');
+  // What waits on the device was spoilt (by hand, or by anything else): the usage record itself is saved all the same, and the counting starts again
+  await s.page.evaluate(() => Object.keys(localStorage).forEach(k => { if (k.startsWith('church_hub_reads_day')) localStorage.setItem(k, '{"p":"x","c":7}'); if (k.startsWith('church_hub_asking')) localStorage.setItem(k, '{"a":null,"b":5}'); }));
+  const w1 = await writes(); let went = false; for (let i = 0; i < 20 && !went; i++) { went = await flush(); if (!went) await s.page.waitForTimeout(300); }
+  await s.page.evaluate(() => window.dispatchEvent(new Event('online'))); await s.page.waitForTimeout(2500);   // a heartbeat: the tabs' list is looked at
+  const kept = await s.page.evaluate(() => { Store.stats(); const k = Object.keys(localStorage).find(x => x.startsWith('church_hub_reads_day')); return JSON.parse(localStorage.getItem(k) || '{}'); });
+  check(went === true && await writes() > w1 && !!kept.p && typeof kept.p === 'object', 'spoilt counts on the device never keep the usage record from being saved, and the counting starts again');
+  await s.page.evaluate(() => Store.live.signOut()); await s.page.waitForSelector('.signin-card h1'); await s.page.waitForTimeout(2500);
+  check(await s.page.evaluate(id => !Object.keys(localStorage).some(k => /church_hub_(reads_day|asking)/.test(k) && localStorage.getItem(k).includes(id)), tim), 'signing out leaves none of it on the device');
+  check(!s.errs.length, 'no errors' + (s.errs.length ? ': ' + s.errs[0] : '')); s.errs.length = 0; await s.close();
+
   // The demo (?demo): made-up usage, so the version list can be seen – by an Administrator and a Pastor, never by a member
   for (const [who, id] of [['an Administrator', 'p01'], ['a Pastor', 'p02'], ['a member', 'p14']]) {
     const context = await ctx.browser.newContext({ serviceWorkers: 'block' }), page = await context.newPage(), errs = [];

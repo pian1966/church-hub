@@ -17,9 +17,11 @@
   var live = { list: null, at: 0, asking: false, failed: false };   // everyone's records (Administrators and Pastors), fetched when needed
 
   function partName(id) { return NAMES[id] || id.charAt(0).toUpperCase() + id.slice(1); }
-  /** Fetches everyone's records when the page (or a person's page) needs them: at most once a minute, then redraws. */
+  /** Fetches everyone's records when the page (or a person's page) needs them, then redraws. Each time costs a read for every record, so it is asked again
+   *  only after 5 minutes on Usage and after 30 on a person's page (it was every minute until 29 Dec 2026); Refresh asks at once. */
   function fetch(force) {
-    if (live.asking || (!force && live.list && Date.now() - live.at < 60000)) return;
+    var keep = (/^#\/usage/.test(location.hash) ? 5 : 30) * 60000;
+    if (live.asking || (!force && live.list && Date.now() - live.at < keep) || (!force && live.failed && Date.now() - live.at < 60000)) return;
     live.asking = true;
     S.usageAll().then(function (list) {
       live.asking = false; live.at = Date.now(); live.failed = !list; if (list) live.list = list;
@@ -245,13 +247,18 @@
       (all.length ? '<details class="u-nums"><summary>' + T('See everyone') + '</summary><ul class="todo u-notOn" style="margin-top:8px">' + all.slice(0, 200).map(li).join('') + '</ul></details>' : ''));
   }
 
-  function render() {
-    var d = data(true), s = d.sum;
+  /** Two tabs: the people who use the app, and what the app uses of the free database allowance (js/usage-database.js). */
+  function tabs(db) {
+    return '<nav class="seg u-tabs"><a href="#/usage"' + (db ? '' : ' class="on" aria-current="page"') + '>' + T('People') + '</a><a href="#/usage/database"' + (db ? ' class="on" aria-current="page"' : '') + '>' + T('Database use') + '</a></nav>';
+  }
+  function render(parts) {
+    var d = data(true), s = d.sum, db = !!parts && parts[0] === 'database';
     return '<div class="page-head"><div><h1>' + T('Usage') + '</h1><p class="lead">' + T('How many people use Church & Trellis, who is on right now, and what they use most.') + '</p></div>' +
-      '<div class="btns"><button class="btn" data-act="usage:refresh">' + T('Refresh') + '</button></div></div>' +
+      '<div class="btns"><button class="btn" data-act="usage:refresh">' + T('Refresh') + '</button></div></div>' + tabs(db) +
       (S.isLive() ? '' : '<p class="note info">' + T('This is made-up usage, to show what the page looks like. A real church sees its own numbers.') + '</p>') +
+      (db ? (S.isLive() && !live.list ? (live.failed ? none(T('This could not be fetched. Tap Refresh to try again.')) : none(T('Loading…'))) : UsageDatabase.render(d.rec, Date.now())) :
       '<div class="u-grid">' + adoptionCard(s.adoption) + nowCard(s) + activeCard(s) + levelsCard(s) + growthCard(s) + partsCard(s) + versionsCard(s, d.who) + daysCard(s) + platformCard(s) + notOnCard(s) + '</div>' +
-      '<p class="hint">' + T('Only counts are kept for each part. Names appear only here, for Administrators and Pastors, to help the church care for people and invite them.') + '</p>';
+      '<p class="hint">' + T('Only counts are kept for each part. Names appear only here, for Administrators and Pastors, to help the church care for people and invite them.') + '</p>');
   }
 
   /** For Advanced search (Usage fields): everyone's level and the day each last opened the app, read fresh. Administrators and Pastors only. */
@@ -285,6 +292,7 @@
     actions: {
       version: function (el) { if (!allowed()) return; verView = verView === el.dataset.v ? '' : el.dataset.v; verSkip = {}; H.render(); },
       vold: function () { if (!allowed()) return; verView = verView === '*old' ? '' : '*old'; verSkip = {}; H.render(); },
+      dbday: function (el) { if (!allowed()) return; UsageDatabase.pick(el.dataset.v); H.render(); },
       vclose: function () { verView = ''; verSkip = {}; H.render(); },
       pick: function (el) { if (el.checked) delete verSkip[el.dataset.id]; else verSkip[el.dataset.id] = true; var d = data(), pn = document.getElementById('u-vpanel'); if (pn && d) { var t = document.createElement('div'); t.innerHTML = whoPanel(d.who); if (t.firstChild) pn.replaceWith(t.firstChild); } },
       who: function (el) { whoView = el.dataset.v; if (whoView === 'names' && S.audit) S.audit('Looked at the names on Usage', 'people'); H.render(); }, refresh: function () { memo = { v: null, out: null }; if (S.isLive()) fetch(true); else H.render(); } }

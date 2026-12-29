@@ -6,7 +6,8 @@
  * Gentle on data: one small write at most every 4 minutes while the app is open and on screen (that is how the Usage page knows
  * who is on right now), one when the app is put away, and nothing at all while it is hidden, offline, in the demo or while an
  * Administrator is viewing as someone else. Only which parts were opened and how often – never what was typed, searched, read
- * or who was messaged. */
+ * or who was messaged. What the app asked of the database (counts for Usage → Database use; js/store.js counts, js/allowance.js says how) goes along
+ * with these writes and never causes one; what could not be saved waits on the device (Store.usageCounts). */
 var UsageRecord = (function () {
   'use strict';
   var WRITE_MS = 4 * 60 * 1000, NEW_SESSION_MS = 30 * 60 * 1000;
@@ -35,10 +36,11 @@ var UsageRecord = (function () {
   function flush(now) {
     if (!pid || writing || !live() || !online()) return Promise.resolve(false);
     if (!now && Date.now() - lastWrite < WRITE_MS) return Promise.resolve(false);
-    var add = pending, who = pid, c = { id: who, today: today(), now: new Date().toISOString(), version: (window.ChurchHubVersion || {}).version, platform: platform() };
-    pending = {}; writing = true; lastWrite = Date.now();
+    var had = pending, add = had, who = pid, c = { id: who, today: today(), now: new Date().toISOString(), version: (window.ChurchHubVersion || {}).version, platform: platform() };
+    var use = Store.usageCounts(who); pending = {}; writing = true; lastWrite = Date.now();
+    if (use) { add = Object.assign({}, add); Object.keys(use).forEach(function (d) { add[d] = Object.assign({ n: 0, v: {} }, add[d], { q: use[d] }); }); }
     return Store.usageSave(who, function (prev) { return Usage.merge(prev, add, c); }).then(function (ok) {
-      writing = false; if (!ok) keep(add); return ok;
+      writing = false; Store.usageCounted(who, use, ok); if (!ok) keep(had); return ok;
     });
   }
 

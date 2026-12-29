@@ -2039,6 +2039,7 @@ var Store = (function () {
     var starts = [NOTE_KEY, CLEARED_KEY, REVIEW_KEY, THANKS_KEY].map(function (x) { return x + (email ? email + ':' : ''); }), hit = function (k) { return starts.some(function (s) { return k.indexOf(s) === 0; }) && (!pid || k.slice(-pid.length - 1) === ':' + pid); };
     Object.keys(noteHere).forEach(function (k) { if (hit(k)) delete noteHere[k]; });
     try { Object.keys(localStorage).forEach(function (k) { if (hit(k)) localStorage.removeItem(k); }); } catch (e) { /* private window */ }
+    if (LIVE && !email) Live.useForget(pid);   // and what was counted for their usage record and not sent yet
     workMemo = null;
   }
   function partOn(id) {
@@ -3325,8 +3326,8 @@ var Store = (function () {
      * Firebase charges one read for every record it sends: a whole list the first time, then only what changed – unless this
      * device was away (asleep, offline, closed) for more than about 30 minutes, when every list is charged again in full.
      * reads: an estimate of what this device has been charged, for About → Speed check (records downloaded this session, per
-     * list, and on this device since the allowance last started again). The allowance starts again at midnight in California. */
-    var GAP_MS = 30 * 60000, LIVE_KEY = here('church_hub_last_live:'), DAY_KEY = here('church_hub_reads_day');
+     * list; today: everything counted on this device since the allowance last started again, useSpend). It starts again at midnight in California. */
+    var GAP_MS = 30 * 60000, LIVE_KEY = here('church_hub_last_live:');
     var reads = { total: 0, by: {}, wakes: 0, today: 0, since: 0 }, sizes = {}, wasLive = 0, beat = 0, beatTimer = null;
     function pacificDay(t) {
       try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t)); }
@@ -3342,12 +3343,93 @@ var Store = (function () {
     function took(key, n) {
       if (!n) return;
       var c = listName(key); reads.total += n; reads.by[c] = (reads.by[c] || 0) + n;
-      var d = pacificDay(Date.now()), rec = { day: d, n: 0 };
-      try { rec = JSON.parse(localStorage.getItem(DAY_KEY) || 'null') || rec; } catch (x) {}
-      if (rec.day !== d) rec = { day: d, n: 0 };
-      rec.n += n; reads.today = rec.n;
-      try { localStorage.setItem(DAY_KEY, JSON.stringify(rec)); } catch (x) {}
     }
+
+    /* ---------- counting what the church's free allowance is used for (js/allowance.js; docs/ARCHITECTURE.md "Counting database use") ----------
+     * Everything this tab asks of the database, and saves in it, is counted in one place: round fs itself (openDb). took() above only says which
+     * lists were downloaded, for About → Speed check. The counts wait on this device, under the person's id ('' = nobody signed in yet), and go with
+     * their own usage record at its next save (js/usage-record.js: useTake, then useSent once it is saved) – no write of their own. That also carries
+     * the time the allowance ran out over to a day on which it can be saved. On a shared or public computer they wait in memory only. They are
+     * thrown away wherever the worked-out notes are: sign-out, a wipe, a purge, the shared-computer tick (noteWipe).
+     * Several tabs on one device ask a question once between them (Firebase shares it): the tab that has been open longest counts it (usePays). For
+     * that each tab says which questions it has open, as short numbers made from them. */
+    var USE_KEY = here('church_hub_reads_day'), ASK_KEY = here('church_hub_asking'), CLAIM = 30000, TAB_GONE = 3 * 60000;
+    var useMem = {}, useKept = null, useTimer = null, useAsk = [], tabBorn = Date.now(), waking = null;
+    function useDay(t) { var d = pacificDay(t); return useMem[d] || (useMem[d] = {}); }
+    function useSpend(x) {
+      var t = Date.now(), q = useDay(t), r = x.r || 0; Allowance.add(q, x);
+      if (r) { q.h = q.h || [0, 0, 0, 0, 0, 0, 0, 0]; q.h[Math.min(Allowance.SLOTS - 1, Math.floor(Allowance.minute(t) / Allowance.SLOT))] += r; }
+      useLater();
+    }
+    function useOver() { var t = Date.now(), q = useDay(t); if (q.o === undefined) q.o = Allowance.minute(t); useLater(); }
+    function useOpened() { useDay(Date.now()).b = (useDay(Date.now()).b || 0) + 1; useLater(); }
+    function useLater() { if (!useTimer) useTimer = setTimeout(usePut, 2000); }
+    /** What waits: { p: { person: { day: counts } }, c: the tab that is sending it now, day, n: this device's reads that day (About) }. */
+    function useRead() {
+      if (sharedComputer()) return useKept || (useKept = { p: {} });
+      var o = null; try { o = JSON.parse(localStorage.getItem(USE_KEY) || 'null'); } catch (x) {}
+      return o && o.p && typeof o.p === 'object' ? o : { p: {} };
+    }
+    function useWrite(o) {
+      if (sharedComputer()) { useKept = o; return; }
+      try { localStorage.setItem(USE_KEY, JSON.stringify(o)); } catch (x) {}
+    }
+    /** What this tab has counted joins what waits on the device (and what was counted before anyone was signed in becomes theirs). */
+    function usePut() {
+      clearTimeout(useTimer); useTimer = null;
+      try {
+        var o = useRead(), who = (session && session.personId) || '', mine = o.p[who] = o.p[who] || {}, today = pacificDay(Date.now()), old = Allowance.back(today, 34);
+        var join = function (from) { Object.keys(from).forEach(function (d) { if (d >= old) mine[d] = Allowance.add(mine[d] || {}, from[d]); }); };
+        if (o.day !== today) { o.day = today; o.n = 0; }
+        o.n += (useMem[today] || {}).r || 0; reads.today = Math.round(o.n);
+        join(useMem); useMem = {};
+        if (who && o.p['']) { join(o.p['']); delete o.p['']; }
+        Object.keys(mine).forEach(function (d) { if (d < old) delete mine[d]; });
+        useWrite(o); return o;
+      } catch (x) {   // what waits can't be read (changed by hand, or by something else): it starts again, and is never in the app's way
+        console.warn('Counting', x && x.message); useMem = {}; var none = { p: {} }; useWrite(none); return none;
+      }
+    }
+    /** What may go with this person's usage record now ({ day: whole numbers }), or null: nothing, or another tab is just sending it. */
+    function useTake(pid) {
+      if (!session || session.personId !== pid) return null;
+      var o = usePut(), t = Date.now(), out = {}, mine = o.p[pid] || {};
+      if (o.c && o.c.tab !== tabName && t - o.c.at < CLAIM && t >= o.c.at) return null;
+      Object.keys(mine).forEach(function (d) { var x = Allowance.whole(mine[d]); if (x) out[d] = x; });
+      if (!Object.keys(out).length) return null;
+      o.c = { tab: tabName, at: t }; useWrite(o); return out;
+    }
+    /** Saved (ok): it no longer waits. Not saved: it waits on. */
+    function useSent(pid, sent, ok) {
+      var o = useRead(), mine = o.p[pid], today = pacificDay(Date.now()); if (o.c && o.c.tab === tabName) delete o.c;
+      if (ok && mine) Object.keys(sent).forEach(function (d) { if (!mine[d]) return; Allowance.less(mine[d], sent[d]); if (d < today && !Allowance.whole(mine[d])) delete mine[d]; });
+      useWrite(o);
+    }
+    function useForget(pid) {
+      var o = useRead(); useMem = {};
+      if (pid) { delete o.p[pid]; useWrite(o); return; }
+      useKept = null; try { localStorage.removeItem(USE_KEY); localStorage.removeItem(ASK_KEY); } catch (x) {}
+    }
+    function shortOf(id) { var h = 2166136261; for (var i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return (h >>> 0).toString(36); }
+    function askRead() { try { var o = JSON.parse(localStorage.getItem(ASK_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (x) { return {}; } }
+    /** This tab's open questions, for the other tabs; ids: they have changed. Without a copy on the device each tab has its own connection. */
+    function askTell(ids) {
+      if (ids) useAsk = ids.map(shortOf);
+      if (sharedComputer() || noCopy) return;
+      var o = askRead(), t = Date.now(); Object.keys(o).forEach(function (k) { if (!(o[k] && t - o[k].t < TAB_GONE)) delete o[k]; });
+      if (useAsk.length) o[tabName] = { t: t, s: tabBorn, q: useAsk }; else delete o[tabName];
+      try { localStorage.setItem(ASK_KEY, JSON.stringify(o)); } catch (x) {}
+    }
+    function usePays(id) {
+      if (sharedComputer() || noCopy) return true;
+      var o = askRead(), t = Date.now(), q = shortOf(id);
+      return !Object.keys(o).some(function (k) { var x = o[k]; return !!x && k !== tabName && t - x.t < TAB_GONE && (x.s < tabBorn || (x.s === tabBorn && k < tabName)) && Array.isArray(x.q) && x.q.indexOf(q) >= 0; });
+    }
+    var use = typeof Allowance === 'undefined' ? null : Allowance.meter({
+      spend: useSpend, over: useOver, pays: usePays, open: askTell, online: function () { return !offlineNow(); },
+      // Coming back from a rest the same questions go on; otherwise "what changed since" is a new question each time, and a list is sent whole after 30 minutes
+      full: function (id) { return waking !== null ? waking : id.indexOf('"_at"') >= 0 || Date.now() - wasLive >= GAP_MS; }
+    });
     /** What one answer from the database cost: a list's first answer is charged in full unless this device was here (listening)
      *  less than 30 minutes ago; after that, only the records that changed. A list with nothing in it still costs one read. */
     function size(snap) { return snap && snap.docs ? Math.max(1, snap.docs.length) : 1; }
@@ -3367,11 +3449,13 @@ var Store = (function () {
     /** A heartbeat while signed in. A gap of more than 30 minutes means this device was asleep or offline that long, so Firebase
      *  sent (and charged) again, when it woke, everything it was listening to: counted as a "re-download after a long break". For a list on
      *  "only what changed" that is what changed since it began to ask that, not the whole list (woke). */
+    var cutOff = false;   // the connection went since the last heartbeat: every open question is asked again when it is back
     function heartbeat() {
       if (!session || offlineNow() || resting) return;   // a resting tab listens to nothing: it isn't live, and has not woken
       var t = Date.now();
-      if (beat && ready && t - beat > GAP_MS) { reads.wakes++; woke(); }
-      beat = t;
+      if (beat && ready && t - beat > GAP_MS) { reads.wakes++; woke(); if (!backAt && use) { use.again(true); useOpened(); } cutOff = false; }   // back from a rest: wake() asked, and counted it
+      if (cutOff) { cutOff = false; if (use) use.again(false); }
+      beat = t; if (useAsk.length) askTell();
       if (!sharedComputer()) try { localStorage.setItem(LIVE_KEY + session.email, String(t)); } catch (x) {}
       if (ready && typeof syncSave === 'function') syncSave();
     }
@@ -3383,7 +3467,7 @@ var Store = (function () {
       if (beatTimer) return;
       beatTimer = setInterval(heartbeat, 60000);
       if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () { if (document.hidden) restSoon(REST_AFTER); else { wake(); heartbeat(); } });
-      if (typeof window !== 'undefined') { window.addEventListener('online', heartbeat); window.addEventListener('focus', wake); window.addEventListener('pageshow', wake); }
+      if (typeof window !== 'undefined') { window.addEventListener('offline', function () { cutOff = true; }); window.addEventListener('pagehide', function () { usePut(); askTell([]); }); window.addEventListener('online', heartbeat); window.addEventListener('focus', wake); window.addEventListener('pageshow', wake); }
     }
 
     /* ---------- a tab nobody is looking at rests (step tabs-rest, 28 Dec 2026; docs/ARCHITECTURE.md "A tab nobody is looking at rests") ----------
@@ -3517,7 +3601,9 @@ var Store = (function () {
       if (netOff) connect(true);
       if (!resting) return;
       resting = false; backAt = Date.now(); marksTidy();
+      waking = Date.now() - Math.max(beat, lastLive()) >= GAP_MS; useOpened();
       lines.slice().forEach(function (l) { try { l.start(); } catch (e) { console.warn('Not listening', e && e.code); } });
+      waking = null;
       heartbeat(); caughtUp();
     }
     /** Every list has been answered since the tab came back: what waited for that is done, once. */
@@ -4163,7 +4249,8 @@ var Store = (function () {
       fs = fb.firestore(); noCopy = sharedComputer(); netOff = false;
       if (!fs.usedNoted) {   // every use of the database wakes a resting tab's connection first (used)
         fs.usedNoted = true;
-        ['doc', 'collection', 'batch', 'runTransaction'].forEach(function (k) { var f = fs[k]; fs[k] = function () { used(); return f.apply(this, arguments); }; });
+        if (use) use.reset();
+        ['doc', 'collection', 'batch', 'runTransaction'].forEach(function (k) { var f = fs[k]; fs[k] = function () { used(); return use ? use.wrap(k, f, fs, arguments) : f.apply(this, arguments); }; });
       }
       if (noCopy) return;   // a shared or public computer: nothing kept on it
       if (fs.enablePersistence) fs.enablePersistence({ synchronizeTabs: true }).then(function () { stats.marks.copyOpen = Math.round(performance.now()); }, function (e) { noCopy = true; console.warn('No offline copy on this device', e && e.code); });
@@ -4591,7 +4678,7 @@ var Store = (function () {
     function isEmailLink(link) { try { return !!(auth && auth.isSignInWithEmailLink(link)); } catch (e) { return false; } }
     function emailLink(email) {
       return auth.sendSignInLinkToEmail(email, { url: location.origin + location.pathname + OWN_LINK, handleCodeInApp: true })
-        .then(function () { keepEmail(email); });
+        .then(function () { keepEmail(email); if (use) useSpend({ l: 1 }); });   // that one was asked for, never by whom
     }
     // The email a sign-in link was sent to is kept with its church, so another church's page never uses it. EMAIL_OLD: its name before that,
     // one for the device, read by the built-in church's page only (Church.moveOldKeys has moved it, unless the device is full)
@@ -5370,7 +5457,7 @@ var Store = (function () {
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
       // Here (listening) less than 30 minutes ago: Firebase sends only what changed since, so it isn't charged in full
-      wasLive = sharedComputer() ? 0 : Math.max(lastLive(), beat); beatStart(); heartbeat();   // a shared computer keeps no copy: always a full download
+      wasLive = sharedComputer() ? 0 : Math.max(lastLive(), beat); beatStart(); heartbeat(); if (use) useOpened();   // a shared computer keeps no copy: always a full download
       onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: 0, total: total });
       syncLoad(); syncReal = !previewRole;
       goneUpTo = Object.keys(syncRecs).reduce(function (t, k) { var r = syncRecs[k] || {}; return Math.max(t, r.at || 0, r.gone || 0); }, 0);
@@ -7917,7 +8004,7 @@ var Store = (function () {
     }
     return { claimCode: claimCode, confirmCode: confirmCode, begin: begin, signInPin: signInPin, cancelCode: cancelCode, isCodeSession: isCodeSession, codeGive: codeGive, devicesOf: devicesOf, deviceRemove: deviceRemove, codesDrop: codesDrop,
       choose: choose, household: household, boot: boot, google: google, emailLink: emailLink, finishEmailLink: finishEmailLink, isEmailLink: isEmailLink, pendingEmail: pendingEmail, signOut: signOut, setup: setup, setRobot: setRobot,
-      stats: function () { var o = JSON.parse(JSON.stringify(stats)); o.reads = JSON.parse(JSON.stringify(reads)); o.reads.reset = quotaReset(); o.reads.lists = JSON.parse(JSON.stringify(sizes)); o.reads.changedOnly = Object.keys(mode).filter(function (k) { return mode[k] === 'delta'; }).sort(); o.reads.stamps = stampOn; return o; },
+      stats: function () { if (useTimer) usePut(); var o = JSON.parse(JSON.stringify(stats)); o.reads = JSON.parse(JSON.stringify(reads)); o.reads.reset = quotaReset(); o.reads.lists = JSON.parse(JSON.stringify(sizes)); o.reads.changedOnly = Object.keys(mode).filter(function (k) { return mode[k] === 'delta'; }).sort(); o.reads.stamps = stampOn; return o; },
       stampOld: stampOld, messagesTidy: messagesTidy,
       quotaView: function () { return !!session && quotaLoad; }, quotaReset: quotaReset,
       loaded: function () { return !!session && ready && !quotaLoad; },   // every list plan() asks for has arrived (not opened from the copy for the day's allowance)
@@ -7931,7 +8018,7 @@ var Store = (function () {
       put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, personNow: personNow, personKept: personKept, dirStands: dirStands, waits: waits, putBack: putBack, leaveSetMoved: leaveSetMoved, leaveBack: function () { rebuild(); }, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { var x = Offline.find(outbox, path); outChange(function (l) { return Offline.takeOut(l, path); }); if (x) outLet(x); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
-      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, useTake: useTake, useSent: useSent, useForget: useForget, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost,
       libraryLoanPurge: libraryLoanPurge, booksWrite: booksWrite, outSet: outSet, pagesBuild: pagesBuild, pagesOff: pagesOff, pagesState: pagesState, catalogueCheck: catalogueCheck,
       reviewsFor: reviewsFor, reviewsWhere: reviewsWhere, reviewGet: reviewGet, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide, reviewUnname: reviewUnname, reviewDrop: reviewDrop,
@@ -9611,6 +9698,9 @@ var Store = (function () {
     onVersion: function (fn) { versionListeners.push(fn); }, versions: versions, versionsWithout: versionsWithout, messagesUnname: messagesUnname, historyCan: historyCan, asRestore: asRestore, historyTidy: historyTidy, doneToday: doneToday, markToday: markToday,
     usageAll: function () { return LIVE && !offline() ? Live.useAll().catch(function () { return null; }) : Promise.resolve(null); },
     usageSave: function (pid, build) { return LIVE && !offline() ? Live.useSave(pid, build) : Promise.resolve(false); },
+    /** Database use counted on this device, to go with that record (js/usage-record.js): what waits, and whether it was saved. */
+    usageCounts: function (pid) { try { return LIVE ? Live.useTake(pid) : null; } catch (e) { console.warn('Counting', e && e.message); return null; } },   // never in the way of the usage record itself
+    usageCounted: function (pid, sent, ok) { try { if (LIVE && sent) Live.useSent(pid, sent, ok); } catch (e) { console.warn('Counting', e && e.message); } },
     /** No internet (live mode only): Church & Trellis shows the copy kept on this device. Stage 1's everyday changes may still be
      *  made (they wait on the device and are sent when back online – js/offline.js); everything else is view-only until then. */
     offline: offline, OFFLINE_MSG: OFFLINE_MSG,

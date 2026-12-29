@@ -49,6 +49,17 @@ and pick **Soft watercolour**, **Warm line art** or **Plain (original)**. Only y
 To go back to your church's choice, tap **Use the church's theme**. Administrators and the Rector choose what everyone sees
 until they pick their own, under **Settings → Appearance → Page pictures**.
 
+## Why is there a different picture at the top, for Christmas or Easter?
+For: Everyone
+Also asked: Season pictures. Church year. Advent candles. Lent. Palm Sunday. Good Friday. Ascension. Pentecost. Trinity Sunday. Reformation Day. All Saints. Turn off the Christmas picture.
+
+On the church's special days and seasons, every page shows a picture for the season in place of its own: Advent, Christmas, Lent,
+Palm Sunday, Good Friday, Easter, Ascension, Pentecost, Trinity Sunday, Reformation Day and All Saints. The date on your device decides,
+so it also works with no signal. To switch it off for yourself, open **Me → Appearance** and switch off **Show them on this device**.
+Administrators can switch off any season for the whole church under **Settings → Appearance → Pictures for the church year**, which
+also shows the dates. With Advent switched off, Christmas starts on 1 December. If your pages are **Plain (original)**, you see no
+season pictures.
+
 ## How do I choose my own colour for Church & Trellis?
 For: Everyone
 Also asked: Change the colour. My colour. Buttons colour. Themes. Appearance.

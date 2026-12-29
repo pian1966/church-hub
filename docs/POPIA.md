@@ -678,15 +678,19 @@ nobody connects a Google account, and what is in the meeting or the document sta
   their phone or computer has, how they opened it (the Android app, the home screen or a browser), and for each of the **last 35 days**
   how many times they opened it and which parts (People, Rosters, Messages…) – counts only. **Never** what they typed, searched for,
   read or opened inside a part, who they messaged, where they were, or anything about their device beyond those three words.
+- **Database use (since 29 Dec 2026, in the same record, for the same 35 days; `js/allowance.js`):** for each day how many records the person's app fetched, saved and deleted, how often it
+  asked, how often it was opened or come back to, in which part of the day (eight parts of three hours, kept for two weeks), the app's version, when the free allowance ran out, and how many
+  sign-in links were emailed. **Numbers only**: never which record, list or page, and never the email address a link went to. What is not saved yet waits on the person's own
+  device (never on a shared or public computer) and is wiped at sign-out.
 - **Purpose and basis:** so the church can see who hasn't started using Church & Trellis and help or invite them, notice people
   who were using it and stopped (a possible pastoral need), know which parts are worth improving, and tell whether people need to
-  update. The church's legitimate interest in running its ministry and looking after its people, as for the rest of the church
+  update, and – for database use – so the church can see whether Google's free allowance is enough and what to do when it isn't. The church's legitimate interest in running its ministry and looking after its people, as for the rest of the church
   record. The Rector decided (25 Nov 2026) that there is no switch to opt out; it is explained in Help and should be in the privacy notice.
 - **Who sees it:** Administrators and Pastors only, on the Usage page and – as a level from **Not on the app yet** to **Power user** –
   on a person's page. That level is worked out on their own device from the counts; it is not stored. Roster coordinators, Children's
   ministry and members cannot read anyone's record (the database rules); each person's own app may read and add to their own record only.
   The page shows names only in **On right now**, **How much people use it**, **Church Partners not on the app yet** and **See the names**
-  (everyone on the app, by name, with no email or cell number – open the person's page for those); the counts for each part never say who.
+  (everyone on the app, by name, with no email or cell number – open the person's page for those), and in **Database use** → **Whose app reads the most**, which is about how the app is used on a device, not about the person; the counts for each part never say who.
   Looking at **See the names** is written to the audit log.
 - **How long:** each record holds 35 days of counts; older days are dropped every time it is written. The record is deleted with the
   person (delete on request, or Privacy → Retention after they leave).
@@ -923,7 +927,7 @@ This document describes POPIA; churches elsewhere should check the same points a
 4. Train people with Pastor / Children's ministry access.
 5. Sign an operator agreement with the hosting provider (s21): accept Google's data processing terms for the Firebase project (see `FIREBASE-SETUP.md`).
 6. Decide who gets which access, and review the access list (People → App access) every few months.
-- Add a sentence to the privacy notice (Privacy → Privacy notice) saying that Church & Trellis notes when each person opens it and which parts, for Administrators and Pastors only, kept for 35 days (see "How Church & Trellis is used").
+- Add a sentence to the privacy notice (Privacy → Privacy notice) saying that Church & Trellis notes when each person opens it, which parts, and how much their app uses the database (numbers only), for Administrators and Pastors only, kept for 35 days (see "How Church & Trellis is used").
 
 ## Shared sign-in (one email address for a couple)
 - Several people with one email address share one sign-in and choose who they are after signing in. Whoever reads that inbox

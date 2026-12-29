@@ -161,7 +161,7 @@ module.exports = async function (ctx) {
   await s.page.reload(); await s.page.waitForSelector('.app'); await s.settle();
   // A page that goes away while it was sending keeps its claim on what it sent for 30 seconds (so that no other tab sends it too): as if they had passed
   await s.page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('church_hub_reads_day')), o = JSON.parse(localStorage.getItem(k)); if (o.c) o.c.at -= 31000; localStorage.setItem(k, JSON.stringify(o)); });
-  await flush();
+  for (let i = 0; i < 20 && (await stored()).o === undefined; i++) { await flush(); await s.page.waitForTimeout(300); }   // the usage record starts a moment after the page is there
   check((await stored()).o === ran, '… and is sent when the database answers again, also after the page was opened anew');
   await s.page.evaluate(() => Store.live.signOut()); await s.page.waitForSelector('.signin-card h1'); await s.page.waitForTimeout(2500);
   check(await s.page.evaluate(id => !Object.keys(localStorage).some(k => /church_hub_(reads_day|asking)/.test(k) && localStorage.getItem(k).includes(id)), tim), 'signing out leaves none of it on the device');

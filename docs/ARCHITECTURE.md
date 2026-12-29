@@ -171,7 +171,7 @@ The layers list above is not complete: the full file-by-file map (code, words, t
 | Pray for the nations (Operation World's widget, loaded only when asked for) | `js/mod-prayer.js` | `POPIA.md` "Pray for the nations" |
 | Birthdays and anniversaries (shown under the Church directory consent) | `js/celebrate.js`, `js/celebrate-ui.js` | `POPIA.md` |
 | Church health tests on Administrators' Home | `js/health.js`, `js/health-ui.js` | |
-| Usage, for Administrators and Pastors (`appUse`) | `js/usage.js`, `js/mod-usage.js` | `POPIA.md` |
+| Usage, for Administrators and Pastors (`appUse`) | `js/usage.js`, `js/mod-usage.js`; Database use: `js/allowance.js`, `js/usage-database.js` | `POPIA.md` |
 | Undo and Version history (`history`) | `js/history.js`, `js/history-ui.js` | `POPIA.md` |
 | Help, answered from `docs/help/` | `js/help.js`, `js/mod-help.js` | `help/README.md` |
 | Owner's dashboard and the office | `office.html`, `office/` | `CREATOR-DASHBOARD.md`, `OFFICE-SETUP.md` |
@@ -565,6 +565,25 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 - **The lock is a layer (`#biolock`, z-index 3000, above everything else in `css/` and `js/` – the highest is 2001; `tests/biolock.test.js` checks it), not a page, and it closes nothing:** `#app` and `#modal` are made `inert`, and `body.bio-locked > :not(#biolock)` (with its descendants) is `visibility: hidden !important` – and `display: none` in print – so a window or a note that opens by itself while locked (the "Someone else changed this too" question when the phone is back online) cannot be seen or pressed. Escape, the browser's Back (`guardBack`'s `popstate`) and `churchHubBack` change nothing underneath while locked. A window that was open (and what was typed in it) is still there after unlocking, and so is a box on the page itself: unlocking does not redraw the page (`bioStale`: only when the device's answer came while it was locked). "Use another way to sign in" draws the usual sign-out question **on the lock itself** (`bioAskOut`; Cancel keeps it locked) and signing out removes the lock and the record.
 - **Where it shows:** Me → My details, `Hub.bioCard()` (nothing where the device can't do it, one line only in an older Android app from before the lock – `window.ChurchHubApp` without `unlock` – and hidden on a shared computer, in the demo and in "View as" – the card and the offer, not the lock); Home, one card until "Switch it on" or "No thanks" (`bioOffer`).
 - **Tests:** `tests/biolock.test.js` (the rules, and that the page still has its side of the older app's bridge); `tests/app/biolock.js` (Chrome's virtual authenticator over the DevTools protocol, and a stand-in for the Android app's bridge: `session(… { app: { lock: true } })` in `tests/app.test.js`).
+
+## Counting database use (29 Dec 2026; `js/allowance.js`, `js/store.js` "counting what the church's free allowance is used for", Usage → Database use)
+- **Why:** Google has no way for an app to ask how much of the free allowance (50,000 reads, 20,000 saves and 20,000 deletions a day, 5 emailed sign-in links) is gone.
+  So every open app counts for itself, and the Usage page adds it up. It is an estimate; Google's own count is in the Firebase console, under Usage.
+- **One place:** `openDb` puts `Allowance.meter` round `fs.doc`, `collection`, `batch` and `runTransaction`, so whatever is asked or saved is counted, also by code written later. It works on the
+  side: it never changes an answer or a promise, and a mistake in it is only a line in the console. `took` and `counted` remain for About → Speed check (which lists were downloaded).
+- **What counts as a read** (Google's pricing page): every record in an answer from the database; at least one for each question; the whole answer again for a listener that was cut off for more
+  than 30 minutes (`GAP_MS`); and the rules' look-ups, `Allowance.LOOKUPS` = 1.15 for a question, a changed answer and a save (measured at 1 to 1.3). The device's own copy is free. A save or deletion counts
+  when the database has taken it, so one that waited for the signal counts once. A question refused because the allowance ran out isn't counted; the time is noted.
+- **Several tabs** of one browser share one connection and each question is asked once. Each tab notes its open questions in `church_hub_asking` (short numbers, no names); the tab that has been open
+  longest counts a question they share (`usePays`). Not on a shared computer, where every tab has its own connection.
+- **Where it waits and goes:** `church_hub_reads_day` in `localStorage`, per person (memory only on a shared computer), and from there with the person's usage record at its next write
+  (`js/usage-record.js`): `appUse/{person}.days[day].q`, with `r w d l a b f h o x` explained at the top of `js/allowance.js`. Whole numbers are sent, the rest waits. One tab at a time sends (a claim of 30 seconds), and what it sent
+  is taken off only once it is saved. So the time the allowance ran out, which can't be saved at that moment, goes with the first save that works. `noteWipe` clears all of it (sign-out, a wipe, a purge, the shared-computer tick).
+- **The day** runs from midnight to midnight in California (`Allowance.day`, from the time zone, so 10:00 in South Africa in their winter and 09:00 in their summer).
+- **Known gaps:** what Firebase's library does by itself isn't seen (looking a record up once more after a save; passing the lead between tabs; sending a save that was still in its own queue when the page closed);
+  counts since the last write are lost when somebody signs out; an older version of the app on another of the person's devices takes `q` off the record when it writes; a sign-in link asked for on one device and opened on another is counted only when somebody signs in on the first.
+- **What the page costs:** one read for each usage record, plus the look-up. It is fetched again after 5 minutes on Usage and 30 on a person's page (every minute before), or by Refresh; the tab itself reads nothing more.
+- `firestore.rules` didn't change: `okUse` checks the record's shape and the 35 days, not what is in a day.
 
 ## Download only what changed (roadmap 032 – 0.128.2)
 - **Why:** the free Spark plan allows 50,000 records read a day. Firestore resumes a live list cheaply only within about 30 minutes;

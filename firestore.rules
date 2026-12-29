@@ -770,7 +770,7 @@ service cloud.firestore {
         let turn = turnData(id);
         let team = d.get('toIds', []);
         return ownAsk(d, turn, ['swap']) && d.get('nos', []) == []
-          && ('swap' in d ? [d.toId, [turnData(d.swap).personId], turnData(d.swap).positionId] == ['', team, turn.positionId]
+          && ('swap' in d ? d.toId == '' && team == [turnData(d.swap).personId] && turnData(d.swap).positionId == turn.positionId
             : team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
       }
       // What every ask has: it waits, it is theirs, about their own published turn, and it holds nothing else (more: this kind's own boxes)

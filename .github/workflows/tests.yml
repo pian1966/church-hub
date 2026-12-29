@@ -220,7 +220,7 @@ jobs:
       matrix:
         include:
           - { name: A, parts: 'rostering,imports,leave-more,ask,health' }
-          - { name: B, parts: 'conflicts,community,history,place,changes' }
+          - { name: B, parts: 'conflicts,community,history,place,changes,swaps' }
           - { name: C, parts: 'records,partners,signin,serving,celebrate,currency-symbol,stop,mail' }
           - { name: D, parts: 'biolock,life,manual,offline,languages,profile-card-headers,getting-started' }
           - { name: E, parts: 'roles,care,conflicts-screens,usage,dates,menu-search,wallet-tooltips,privacy' }

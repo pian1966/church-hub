@@ -94,6 +94,12 @@ Never put it, or anything made from it, in a message, in the request or on anyon
 - **Phones on an app from before this version** show a request as "… asks if you can take their place". A member's Yes there is refused whole (the date, the request
   and both messages), their "Sorry, I can't" works. For an Administrator or a Roster coordinator on such a phone the database can't refuse it: the asker's date becomes
   theirs, they keep their own, and everyone is told that they took the place.
+  One corner is left, found in the second read (29 December 2026): where the asker and the person asked share one sign-in, such a phone shows the card to
+  everyone on that sign-in, the asker included. The asker's own Yes there closes the request (nothing moves, the church office reads "… is taking …'s place" with
+  the same name twice, and that date can't be asked about again); anyone's "Sorry, I can't" there counts as the no. An ordinary request to everyone has had the
+  same corner all along. The rules can close it (`answersAsk`: whoever is named must be one of those asked): a small step of its own, before step 21 goes live.
+- **A date that already carries `swapped`** naming the asker's date (only after the earlier request was deleted by hand) can't be handed over again: the yes is
+  answered with "That date has just changed." The church office can still move the two people.
 - **Two people on one sign-in** may swap with each other: each request shows on the phone when it is switched to the person it is for.
 - **The engine** (`js/roster.js`): `swapDates`, `swapHalf`, `swapStands`, `swapFree`, `swapUntil`, `swapTo` (who is asked).
 - **Taken back by itself**: about three seconds after anything changes on the asker's phone, while a request of theirs waits and no longer can go

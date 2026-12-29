@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "rosters"
+  ],
+  "app": "people",
+  "btn": [
+    "People",
+    "Email volunteers"
+  ],
+  "text": {
+    "en": "Roster coordinators can now email the people who serve: open <b>People</b>, then <b>Email volunteers</b>.",
+    "af": "Roosterkoördineerders kan nou die mense wat dien, per e-pos bereik: maak <b>Mense</b> oop en kies dan <b>E-pos vrywilligers</b>.",
+    "zu": "Abahleli berosta sebengathumela abantu abasebenzayo i-imeyili: vula <b>Abantu</b>, bese uthi <b>Thumela amavolontiya i-imeyili</b>.",
+    "xh": "Abaququzeleli berosta ngoku banokuthumela i-imeyile kwabo bakhonzayo: vula <b>Abantu</b>, uze ukhethe <b>Thumela amavolontiya i-imeyile</b>.",
+    "st": "Bahokahanyi ba mananeo jwale ba ka romella ba sebeletsang imeile: bula <b>Batho</b>, ebe o kgetha <b>Romella baithaopi imeile</b>."
+  }
+}

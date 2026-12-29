@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "admin",
+    "pastor"
+  ],
+  "app": "people",
+  "btn": [
+    "Email a group",
+    "This week’s notices",
+    "Follow up a message"
+  ],
+  "text": {
+    "en": "<b>Email a group</b> now has <b>This week’s notices</b> and <b>Follow up a message</b>.",
+    "af": "<b>E-pos ’n groep</b> het nou <b>Hierdie week se kennisgewings</b> en <b>Volg ’n boodskap op</b>.",
+    "zu": "<b>Thumela iqembu i-imeyili</b> manje ine-<b>Izaziso zaleli sonto</b> ne-<b>Landelela umlayezo</b>.",
+    "xh": "<b>Thumela iqela i-imeyile</b> ngoku ine-<b>Izaziso zale veki</b> ne-<b>Landela umyalezo</b>.",
+    "st": "<b>Romella sehlopha imeile</b> jwale e na le <b>Ditsebiso tsa beke ena</b> le <b>Latela molaetsa</b>."
+  }
+}

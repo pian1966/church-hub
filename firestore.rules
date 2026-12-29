@@ -326,16 +326,19 @@ service cloud.firestore {
     // first signed in (appFirstSeen: People > Invitations shows who has started using Church & Trellis). Rosters
     // (roster-conflicts-design.md): serveMany, their own yes or no to more than one service a day; serveDouble, happy to
     // cover two positions that conflict - listed by an Administrator, and the person may only take it off.
+    // Taking someone's record away for good, or marking it as deleted (deletedAt), is for Administrators (the owner, 25 and
+    // 28 Dec 2026: Import too). One other way stays as it was: a Pastor with the "people" tick takes back someone they have just added
+    // (Undo: a record saved within the hour).
     match /people/{id} {
       allow read: if staff() || mine(id);
       allow create: if manager() && okAt();
-      allow update: if (manager()
+      allow update: if (manager() && (admin() || kept('deletedAt', ''))
         || (mine(id) && onlyChanges(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'serveMany', 'serveDouble', 'updatedAt'])
             && request.resource.data.get('serveMany', false) is bool
             && request.resource.data.get('serveDouble', false) in [false, resource.data.get('serveDouble', false)])
         || (isRole(['kids']) && resource.data.familyRole == 'child' && onlyChanges(['photo', 'updatedAt']))) && okAt();
       allow update: if stampOnly();
-      allow delete: if may('people');
+      allow delete: if admin() || (may('people') && resource.data._at.toMillis() > nowMs() - 3600000);
     }
     // Birthday, key dates, staff details. Children's ministry sees children's details only.
     match /details/{id} {
@@ -352,7 +355,7 @@ service cloud.firestore {
     // Pastoral notes, one document per person: Pastors only.
     match /notes/{personId} {
       allow read, create, update: if isRole(['pastor']);
-      allow delete: if isRole(['pastor']) || may('people');
+      allow delete: if manager();
     }
     // Adults responsible for a child (parents, guardians, carers, trusted collectors): who may consent, gets messages, may collect.
     // Administrators, Pastors and Children's ministry manage them; an adult may see the links that name them.
@@ -962,7 +965,7 @@ service cloud.firestore {
       // The robot writes down which turn it is about, and nothing else
       allow update: if robot() && changed().hasOnly(['forTurn', 'forAt'])
         && request.resource.data.forAt == request.time && request.resource.data.forTurn is string && about(request.resource.data.forTurn);
-      allow delete: if writer() || may('people');
+      allow delete: if writer();
     }
     match /turnReminders/{tid} {
       function okItems(l) { return listUpTo(l, 30) && l.toSet().size() == l.size(); }

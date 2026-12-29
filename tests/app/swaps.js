@@ -199,7 +199,7 @@ module.exports = async function (ctx) {
   await s.page.context().setOffline(false); await s.page.waitForTimeout(300); check(!(await s.docsNow())['serveSwaps/xTim'], '…also once it is back'); await finish(s);
 
   /* ================= the screens (step 21, js/swap-ui.js) ================= */
-  const press = async (s, sel) => { await s.page.locator(sel).first().click(); await s.page.waitForTimeout(300); await s.settle(); };
+  const click = async (s, sel) => { await s.page.locator(sel).first().click(); await s.page.waitForTimeout(300); await s.settle(); };
   const see = async (s, route) => { await s.go(route); await s.settle(); return s.text(); };
   const count = (s, sel) => s.page.$$eval(sel, x => x.length);
   const modal = s => s.page.evaluate(() => (document.querySelector('#modal .dialog') || {}).textContent || '');
@@ -211,23 +211,23 @@ module.exports = async function (ctx) {
   s = await phone(TIM, church()); await see(s, 'me');
   await s.page.getByText('All my serving').first().click(); await s.page.waitForTimeout(300); await s.settle();          // 1
   check((await count(s, swapBtn('xTim'))) === 1 && (await s.page.textContent(swapBtn('xTim'))).trim() === 'Swap', 'Me → Serving: Swap on his published date');
-  await press(s, swapBtn('xTim'));                                                                                        // 2
+  await click(s, swapBtn('xTim'));                                                                                        // 2
   const listed = await modal(s);
   check(/Which date could you do instead\?/.test(listed) && /Sun 16 Mar 2031 09:30/.test(listed) && /Morning service · Sam Peters/.test(listed) && /Sun 6 Apr 2031 09:30/.test(listed) && (await count(s, '#modal .sw-date')) === 2 && !/away|break|busy|can’t|because/i.test(listed), 'the dates he could do instead: date, service and who is on it, and no reason for anything missing');
-  await press(s, '#modal .sw-date');                                                                                      // 3
+  await click(s, '#modal .sw-date');                                                                                      // 3
   check(/Swap with Sam Peters\?/.test(await modal(s)) && (await modal(s)).includes('Sam Peters will be asked. If Sam Peters says yes, you serve on Sun 16 Mar 2031 09:30 and Sam Peters serves on Sun 2 Mar 2031 09:30.') && /department leader and the church office are told/.test(await modal(s)) && !(await s.docsNow())['serveSwaps/xTim'], 'one question first, saying what will happen; nothing is sent yet');
-  await press(s, '#modal [data-act="rosters:swaplist"]'); check((await count(s, '#modal .sw-date')) === 2, '…Back goes to the list');
-  await press(s, '#modal .sw-date'); await press(s, '#modal [data-act="rosters:swapask"]'); docs = await s.docsNow();     // 4
+  await click(s, '#modal [data-act="rosters:swaplist"]'); check((await count(s, '#modal .sw-date')) === 2, '…Back goes to the list');
+  await click(s, '#modal .sw-date'); await click(s, '#modal [data-act="rosters:swapask"]'); docs = await s.docsNow();     // 4
   let page = await s.text();
   check(docs['serveSwaps/xTim'] && docs['serveSwaps/xTim'].swap === 'ySam' && (await toast(s)).text === 'Thanks – we’ve asked Sam Peters' && !(await modal(s)), 'Swap, a date, Ask: it is sent');
   check(page.includes('You asked Sam Peters to swap – waiting for an answer.') && page.includes('Your Sun 2 Mar 2031 09:30 for Sun 16 Mar 2031 09:30') && (await count(s, '#main [data-act="rosters:swapback"]')) === 1 && !(await count(s, swapBtn('xTim'))), 'it waits on Me → Serving with Take back, and that date offers no second Swap');
   await see(s, 'me'); check((await count(s, '#main [data-act="rosters:swapback"]')) === 1, '…and on Me');
-  await press(s, '#main [data-act="rosters:swapback"]'); docs = await s.docsNow();
+  await click(s, '#main [data-act="rosters:swapback"]'); docs = await s.docsNow();
   check(!docs['serveSwaps/xTim'] && (await toast(s)).text === 'Your request was taken back.' && !/waiting for an answer/.test(await s.text()), 'Take back: the request goes');
   await see(s, 'me/serve'); check((await count(s, swapBtn('xTim'))) === 1, '…and Swap is there again'); await finish(s);
 
   /* ---------- the list never says why, and is the same whatever others' days away are ---------- */
-  const listFor = async d => { const x = await phone(TIM, d); await see(x, 'me/serve'); await press(x, swapBtn('xTim')); const html = await x.page.evaluate(() => document.querySelector('#modal .sw-list').innerHTML); await finish(x); return html; };
+  const listFor = async d => { const x = await phone(TIM, d); await see(x, 'me/serve'); await click(x, swapBtn('xTim')); const html = await x.page.evaluate(() => document.querySelector('#modal .sw-list').innerHTML); await finish(x); return html; };
   const others = church(d => { d['blockouts/bSam'] = { personId: 'p19', from: '2031-03-01', to: '2031-03-03', reason: 'SECRET trip' }; d['blockouts/bKavi'] = { personId: 'p20', from: '2031-02-01', to: '2031-05-01', reason: 'SECRET trip' };
     d['teamPools/welcome'].away = [{ personId: 'p19', from: '2031-03-01', to: '2031-03-03' }, { personId: 'p20', from: '2031-02-01', to: '2031-05-01' }]; });
   const plain = await listFor(church()), same = await listFor(others);
@@ -240,22 +240,22 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { delete window.__fake.docs['assignments/ySam']; delete window.__fake.docs['assignments/zKavi']; window.__kept = SwapUI.actions.swapopen; });
   await redeliver(s, () => {}); await s.page.evaluate(() => window.__kept({ dataset: { id: 'xTim' } }));
   check(/Nobody can swap with you for this date\. Tap I can’t make it instead\./.test(await modal(s)) && (await count(s, '#modal [data-act="rosters:swapcant"]')) === 1, 'nothing left by the time the list opens: it says so, with I can’t make it');
-  await press(s, '#modal [data-act="rosters:swapcant"]'); check((await count(s, '#modal [data-act="rosters:asknext"], #modal [data-act="rosters:declinego"]')) === 1, '…which goes on as it always has'); await finish(s);
+  await click(s, '#modal [data-act="rosters:swapcant"]'); check((await count(s, '#modal [data-act="rosters:asknext"], #modal [data-act="rosters:declinego"]')) === 1, '…which goes on as it always has'); await finish(s);
   s = await phone(TIM, church(d => { delete d['assignments/xTim']; delete d['assignments/pTim']; })); await see(s, 'me/serve'); const none = await count(s, '.sw-go'); await see(s, 'me');
   check(!none && !(await count(s, '.sw-go')), 'a volunteer who isn’t serving sees no Swap'); await finish(s);
   s = await phone(TIM, church(d => { d['assignments/xTim'].status = 'declined'; })); await see(s, 'me/serve');
   check(!(await count(s, swapBtn('xTim'))), 'no Swap on a date he turned down'); await finish(s);
   s = await phone(LINDA, church()); await see(s, 'rosters/setup');
   check(await s.page.evaluate(() => { const b = document.getElementById('rs-swap'); return b && b.checked && /People may swap dates between themselves/.test(b.closest('.set-row').textContent); }), 'Set up: the church office has the switch, on');
-  await press(s, '#rs-swap'); check((await s.docsNow())['rosterConfig/main'].swapOn === false && !(await s.page.isChecked('#rs-swap')), '…and can switch swapping off'); const off = (await s.docsNow())['rosterConfig/main']; await finish(s);
+  await click(s, '#rs-swap'); check((await s.docsNow())['rosterConfig/main'].swapOn === false && !(await s.page.isChecked('#rs-swap')), '…and can switch swapping off'); const off = (await s.docsNow())['rosterConfig/main']; await finish(s);
   s = await phone(TIM, church(d => { d['rosterConfig/main'] = off; })); await see(s, 'me/serve'); const offServe = await count(s, '.sw-go'); await see(s, 'me');
   check(!offServe && !(await count(s, '.sw-go')), 'switched off: no Swap anywhere'); await finish(s);
   s = await phone(SAM, Object.assign(copy(asked), { 'rosterConfig/main': off })); await see(s, 'me');
   check((await count(s, '#main [data-act="rosters:takeyes"]')) === 1, '…a request sent before that can still be answered'); await finish(s);
 
   /* ---------- a date that changed hands ---------- */
-  s = await phone(TIM, church()); await see(s, 'me/serve'); await press(s, swapBtn('xTim')); await press(s, '#modal .sw-date');
-  await s.page.evaluate(() => { window.__fake.docs['assignments/ySam'].personId = 'p20'; }); await press(s, '#modal [data-act="rosters:swapask"]');
+  s = await phone(TIM, church()); await see(s, 'me/serve'); await click(s, swapBtn('xTim')); await click(s, '#modal .sw-date');
+  await s.page.evaluate(() => { window.__fake.docs['assignments/ySam'].personId = 'p20'; }); await click(s, '#modal [data-act="rosters:swapask"]');
   let t9 = await toast(s); check(t9.bad && t9.text === 'That date has just changed. Please choose again.' && !(await s.docsNow())['serveSwaps/xTim'], 'the date changed hands meanwhile: “Please choose again”, and nothing is sent'); await s.close();
 
   /* ---------- the person asked ---------- */
@@ -264,7 +264,7 @@ module.exports = async function (ctx) {
   check(page.includes(words) && (await count(s, '#main [data-act="rosters:takeyes"]')) === 1 && (await s.page.textContent('#main [data-act="rosters:takeyes"]')).trim() === 'Yes, swap' && (await s.page.textContent('#main [data-act="rosters:takeno"]')).trim() === 'No thanks', 'Messages: who asks, both dates, Yes, swap and No thanks');
   page = await see(s, 'me/serve'); check(page.includes(words), '…the same on Me → Serving');
   await see(s, 'home'); check(/1 person asks to swap dates with you/.test(await s.text()), '…and under To do on Home');
-  await see(s, 'messages'); await press(s, '#main [data-act="rosters:takeyes"]');
+  await see(s, 'messages'); await click(s, '#main [data-act="rosters:takeyes"]');
   check((await toast(s)).text === 'Done. You now serve on Sun 2 Mar 2031 09:30.' && (await s.text()).includes('Done. You now serve on Sun 2 Mar 2031 09:30.') && !(await count(s, '#main [data-act="rosters:takeyes"]')), 'after Yes: “Done. You now serve on …”, and no buttons left');
   page = await see(s, 'me/serve'); check(!(await count(s, swapBtn('xTim'))) && /Sun 2 Mar 2031/.test(page) && page.includes('You swapped this date with Tim Jacobs.'), '…the new date is his, offers no Swap, and the old one says who has it');
   await finish(s);
@@ -274,13 +274,13 @@ module.exports = async function (ctx) {
   /* ---------- a possible "no", for their own eyes ---------- */
   s = await phone(SAM, Object.assign(copy(asked), { 'blockouts/bSam': { personId: 'p19', from: '2031-03-01', to: '2031-03-03', reason: 'Away' } })); page = await see(s, 'messages');
   check(page.includes('You are away that day.') && !(await count(s, '#main [data-act="rosters:takeyes"]')) && (await count(s, '#main [data-act="rosters:takeno"]')) === 1, 'away that day: one line for him, and only No thanks');
-  await press(s, '#main [data-act="rosters:takeno"]'); const refusedDocs = await s.docsNow(); await finish(s);
+  await click(s, '#main [data-act="rosters:takeno"]'); const refusedDocs = await s.docsNow(); await finish(s);
   s = await phone(SAM, Object.assign(copy(asked), { 'skills/p19_door': { personId: 'p19', positionId: 'door', frequency: 'monthly', times: ['08:00'] } })); page = await see(s, 'me/serve');
   check(page.includes('You don’t serve at the 09:30 service.') && !(await count(s, '#main [data-act="rosters:takeyes"]')), 'a service he doesn’t serve at: the line says so'); await finish(s);
   s = await phone(TIM, refusedDocs); let all = '';
   for (const r of ['home', 'me', 'me/serve', 'messages']) all += await see(s, r);
   check(/Sam Peters can’t swap/.test(all) && !/away that day|don’t serve at|taking a break/i.test(all), 'the asker is told “Sam Peters can’t swap”, and never why');
-  await see(s, 'messages'); await press(s, '#main [data-act="rosters:swapmine"]');
+  await see(s, 'messages'); await click(s, '#main [data-act="rosters:swapmine"]');
   check(/#\/me\/serve$/.test(s.page.url()) && (await count(s, '#main [data-turn="xTim"]')) > 0, 'See the date opens it'); await finish(s);
 
   /* ---------- a request that is gone ---------- */
@@ -291,26 +291,26 @@ module.exports = async function (ctx) {
   s = await phone(TIM, copy(asked)); await see(s, 'me/serve');
   await s.page.evaluate(() => { Store.put('blockouts', { personId: 'p14', from: '2031-03-15', to: '2031-03-17', reason: 'Away' }); Hub.render(); });
   check(await wait(s, () => /Your swap request to Sam Peters was taken back, because you are now away on Sun 16 Mar 2031\./.test(document.getElementById('main').textContent)), 'Tim says he is away on Sam’s date: the page says the request was taken back, and why');
-  await press(s, '#main [data-act="rosters:swapseen"]'); await see(s, 'me'); page = await see(s, 'me/serve');
+  await click(s, '#main [data-act="rosters:swapseen"]'); await see(s, 'me'); page = await see(s, 'me/serve');
   check(!/was taken back/.test(page), '…once: after OK it is gone'); await finish(s);
 
   /* ---------- I can't make it, while a request waits ---------- */
   s = await phone(TIM, (() => { const d = copy(asked); d['assignments/xTim'].status = 'pending'; return d; })()); await see(s, 'me/serve');
-  await press(s, '#main [data-act="rosters:reply"][data-id="xTim"][data-s="declined"]'); await press(s, '#modal [data-act="rosters:asknext"], #modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
+  await click(s, '#main [data-act="rosters:reply"][data-id="xTim"][data-s="declined"]'); await click(s, '#modal [data-act="rosters:asknext"], #modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
   check(docs['assignments/xTim'].status === 'declined' && !(docs['serveSwaps/xTim'] || {}).swap && !(await s.page.evaluate(() => Store.swapsBack().length)), 'I can’t make it on a date he asked to swap: the request goes first, then the usual way, with nothing left to explain');
   await finish(s);
 
   /* ---------- the asker on their own list (a place keeps its list when it changes hands): never asked ---------- */
-  const listed = cover => church(d => { d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { onDecline: 'team' }); Object.assign(d['assignments/xTim'], { status: 'pending', cover: cover, coverNames: cover.map(() => 'Made up') }); });
-  const cantSheet = async d => { const x = await phone(TIM, d); await see(x, 'me/serve'); await press(x, '#main [data-act="rosters:reply"][data-id="xTim"][data-s="declined"]'); return x; };
-  s = await cantSheet(listed(['p14', 'p19', 'p20']));
+  const ownList = cover => church(d => { d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { onDecline: 'team' }); Object.assign(d['assignments/xTim'], { status: 'pending', cover: cover, coverNames: cover.map(() => 'Made up') }); });
+  const cantSheet = async d => { const x = await phone(TIM, d); await see(x, 'me/serve'); await click(x, '#main [data-act="rosters:reply"][data-id="xTim"][data-s="declined"]'); return x; };
+  s = await cantSheet(ownList(['p14', 'p19', 'p20']));
   check((await count(s, '#modal input[name=cv-who]')) === 2, 'others on the list besides him: he may ask everyone in the position');
-  await press(s, '#modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
+  await click(s, '#modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
   const sentTo = notes(docs, 'cover').filter(x => x.fromId === 'p14');
   check((docs['serveSwaps/xTim'] || {}).toIds.join() === 'p19,p20' && sentTo.length === 1 && sentTo[0].to.join() === 'p19,p20', '…and he is left out of the people asked, and out of the message'); await finish(s);
-  s = await cantSheet(listed(['p14']));
+  s = await cantSheet(ownList(['p14']));
   check(!!(await s.page.$('#modal [data-act="rosters:declinego"]')) && !(await s.page.$('#modal input[name=cv-who]')) && !/Ask everyone in this position/.test(await modal(s)), 'nobody but him on the list: no “Ask everyone in this position”');
-  await press(s, '#modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
+  await click(s, '#modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
   check(docs['assignments/xTim'].status === 'declined' && !docs['serveSwaps/xTim'], '…and his leader is told as always, with no request left waiting for nobody'); await finish(s);
 
   /* ---------- the church office and the department's leader ---------- */
@@ -318,12 +318,12 @@ module.exports = async function (ctx) {
   s = await phone(LINDA, office()); page = await see(s, 'messages');
   check(/should be kept apart/.test(page) && /may be overcommitted: Only 7 days/.test(page) && (await count(s, '#main .sw-red')) === 1 && (await count(s, '#main .sw-over')) === 1, 'church office: the red note, and “may be overcommitted” in amber under the swap');
   await see(s, 'home'); check(/Please check a swap: two people to keep apart/.test(await s.text()), '…and under To do');
-  await see(s, 'messages'); await press(s, '#main .sw-red + .sw-open [data-act="rosters:swapsee"]'); await s.page.waitForTimeout(400);
+  await see(s, 'messages'); await click(s, '#main .sw-red + .sw-open [data-act="rosters:swapsee"]'); await s.page.waitForTimeout(400);
   check(/#\/rosters$/.test(s.page.url()) && /2 Mar/.test(await s.text()), 'Open goes to the roster on that date'); await finish(s);
   s = await phone(CLARE, office()); page = await see(s, 'messages');
   check(/have swapped dates/.test(page) && /may be overcommitted/.test(page) && !/kept apart|keep apart|Sam & Megan/i.test(page) && (await count(s, '#main [data-act="rosters:swapsee"]')) === 2, 'department leader: the swap, the amber line and both dates – never the keep-apart note');
   await see(s, 'home'); check(!/keep apart/i.test(await s.text()), '…nor under To do');
-  await see(s, 'messages'); await press(s, '#main [data-act="rosters:swapsee"]'); await s.page.waitForTimeout(400);
+  await see(s, 'messages'); await click(s, '#main [data-act="rosters:swapsee"]'); await s.page.waitForTimeout(400);
   check(/#\/rosters\/team$/.test(s.page.url()) && /2 Mar/.test(await s.text()), '…Open goes to their department’s roster'); await finish(s);
   s = await phone(CLARE, church()); await see(s, 'rosters/team'); check(!(await s.page.$('#rs-swap')), 'a department leader has no switch'); await finish(s);
 
@@ -332,7 +332,7 @@ module.exports = async function (ctx) {
   for (const lang of ['en', 'xh', 'st']) {
     const speak = x => x.page.evaluate(async l => { await I18n.set(l); Hub.render(); }, lang);
     s = await phone(TIM, church()); await speak(s); await see(s, 'me/serve'); let ok = await fits(s);
-    await press(s, swapBtn('xTim')); ok = ok && await fits(s); await press(s, '#modal .sw-date'); ok = ok && await fits(s); await press(s, '#modal [data-act="rosters:swapask"]'); await see(s, 'me/serve'); ok = ok && await fits(s);
+    await click(s, swapBtn('xTim')); ok = ok && await fits(s); await click(s, '#modal .sw-date'); ok = ok && await fits(s); await click(s, '#modal [data-act="rosters:swapask"]'); await see(s, 'me/serve'); ok = ok && await fits(s);
     const english = lang === 'en' ? false : /asked .* to swap|Which date could you|Take back/.test(await s.text()); await finish(s);
     s = await phone(SAM, copy(asked)); await speak(s); await see(s, 'messages'); ok = ok && await fits(s); await see(s, 'me/serve'); ok = ok && await fits(s); await finish(s);
     s = await phone(LINDA, office()); await speak(s); await see(s, 'messages'); ok = ok && await fits(s); await see(s, 'rosters/setup'); ok = ok && await fits(s); await finish(s);

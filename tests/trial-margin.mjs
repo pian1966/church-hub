@@ -7,7 +7,7 @@ export default async function ({ user, seed }) {
   const sets = { more: { guests: 1 }, much: { guests: 7 }, mail: { mailed: ['3'] }, unmail: { mailed: [] }, email: { email: 'y@example.com' }, over: { addedBy: 'yros' }, none: { updatedAt: 'y' }, bad: { secret: 1 } };
   for (const [m, organisers] of [['open', null], ['chosen', { events: ['yorg'] }], ['chosenstaff', { events: ['yros', 'yorg'] }]]) {
     await seed({ 'settings/church': Object.assign({ seniorPastorId: 'ysen', attendeeCan: ['names'], rosterExtra: ['yorg'] }, organisers ? { organisers } : {}) });
-    await Promise.all(who.map(async w => { for (const e of ['yon', 'yoff', 'ygone', 'ypart']) for (const by of ['yb', 'self']) for (const a of ['', 'self']) for (const ml of [0, 1]) for (const s of Object.keys(sets)) {
+    for (const part of [who.filter(w => !/r.*4/.test(w)), who.filter(w => /r.*4/.test(w))]) await Promise.all(part.map(async w => { for (const e of ['yon', 'yoff', 'ygone', 'ypart']) for (const by of ['yb', 'self']) for (const a of ['', 'self']) for (const ml of [0, 1]) for (const s of Object.keys(sets)) {
       const self = { yros4: 'yros', yorg4: 'yorg', ysent4: 'ysen' }[w] || w, b = by === 'self' ? self : by + w, id = 'eventSignups/' + e + '_' + b;
       await seed({ [id]: su(e, b, { addedBy: a ? self : 'yc', mailed: ml ? ['1'] : [] }) });
       await ask([m, w, e, by, a || 'other', ml ? 'mailed' : '-', s].join(' '), () => as(w).doc(id).update(sets[s]));

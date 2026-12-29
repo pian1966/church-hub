@@ -9,7 +9,8 @@ For: Everyone
 Also asked: Accept a roster turn. Confirm my duty. Say no to a roster. Reply to the roster.
 
 When you're put on the roster you get a message in **Messages** – tap **Yes** or **I can't make it** right there, or answer at the top of **Me**. You can
-also reply on **Me → Serving** (or **Rosters → My serving**). Requests waiting for your reply also show on your Home **To do**
+also reply on **Me → Serving** (or **Rosters → My serving**). If you get a reminder email, tap the link under *Answer now*: it opens that same page, where you
+answer (you may be asked to sign in first). Requests waiting for your reply also show on your Home **To do**
 list. If you say you can't make it, your department's setting decides what happens next (see **When someone can't make it**, below).
 With **Ask the next free person**, a short sheet titled **Can't make it?** opens: tap **Send**, and the people who can do that position and are
 free that day are asked one at a time. Otherwise a sheet opens. With **Tell my leader** it says that your department leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone; with **Ask everyone in this position** you choose **Ask everyone in this position** (the first person to say yes takes your place) or **Just tell my leader** (**Just tell the church office** where the team has no leader). You can also add one

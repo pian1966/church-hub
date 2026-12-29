@@ -136,6 +136,7 @@ You can also carry on with everyday things: **away dates**, saying yes or no to 
 how many **changes are waiting to send**, and **All your changes have been sent.** once they have. Other changes still need a
 connection: Church & Trellis says so if you try. That includes changing who is on the roster (also a whole team), approving or declining
 someone's leave, and the leave settings: two people could otherwise change the same thing without knowing.
+Administrators and Pastors can note someone else's new mobile number, address or known-as name, and save it with one tap when they are back online (see the **People** help).
 
 If someone else changed the same thing while you were offline (say, your cellphone number), you'll see **Someone else changed this
 too** with both versions, and choose which to keep. Anything else either of you changed is kept. If a change can't be sent (for

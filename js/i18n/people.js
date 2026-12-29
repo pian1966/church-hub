@@ -454,6 +454,7 @@ I18n.rows([
     ["Keep {value}", "Hou {value}", "Gcina u-{value}", "Gcina u-{value}"],   // needs a fluent speaker (isiZulu, isiXhosa)
     ["Use {value}", "Gebruik {value}", "Sebenzisa u-{value}", "Sebenzisa u-{value}"],   // needs a fluent speaker (isiZulu, isiXhosa)
     ["Leave it empty", "Los dit leeg", "Kushiye kungenalutho", "Yishiye ingenanto"],   // needs a fluent speaker (isiZulu, isiXhosa)
+    ["Nothing was changed.", "Niks is verander nie.", "Akukho okushintshiwe.", "Akukho nto itshintshiweyo."],   // needs a fluent speaker (isiZulu, isiXhosa)
     ["Already up to date.", "Reeds op datum.", "Sekuvele kusesikhathini.", "Sele ihlaziyiwe."],   // needs a fluent speaker (isiZulu, isiXhosa)
     ["This person’s record is no longer there, so this note can’t be saved.", "Hierdie persoon se rekord is nie meer daar nie, daarom kan hierdie nota nie gestoor word nie.", "Irekhodi lalo muntu alisekho, ngakho leli nothi alikwazi ukulondolozwa.", "Irekhodi yalo mntu ayisekho, ngoko eli nqaku alinakugcinwa."],   // needs a fluent speaker (isiZulu, isiXhosa)
     ["That person’s record is no longer there. Your note was removed.", "Daardie persoon se rekord is nie meer daar nie. Jou nota is verwyder.", "Irekhodi lalowo muntu alisekho. Inothi lakho lisusiwe.", "Irekhodi yaloo mntu ayisekho. Inqaku lakho lisusiwe."],   // needs a fluent speaker (isiZulu, isiXhosa)

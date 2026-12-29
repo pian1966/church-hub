@@ -207,9 +207,11 @@ var Store = (function () {
   }
   /** May a correction be noted about this person: by staff, about someone who is not on this sign-in, and whose record is an ordinary one? */
   function contactNoteMay(personId) { return contactStaff() && !!personId && myIds().indexOf(personId) < 0 && Offline.noteState(get('people', personId)) === ''; }
-  /** This person's notes, oldest first. Those of more than 30 days ago are removed here (contactNoteTold says how many). */
+  /** This person's notes, oldest first. Those of more than 30 days ago are removed here (contactNoteTold says how many), and all of them when the
+   *  person themselves (never judged in View as) is no longer an Administrator or a Pastor. */
   function contactNotes() {
-    if (!contactStaff()) return [];
+    if (!contactKey() || previewRole) return [];
+    if (!contactStaff()) { contactWrite([]); return []; }
     var l = contactRead(), t = Date.now(), keep = l.filter(function (n) { return !Offline.noteOld(n, t); });
     if (keep.length < l.length && contactWrite(keep)) contactOld += l.length - keep.length;
     return keep.filter(function (n) { return myIds().indexOf(n.id) < 0; }).sort(function (a, b) { return a.at - b.at; });
@@ -260,6 +262,7 @@ var Store = (function () {
       if (state === 'gone') return done({ gone: true });
       if (state === 'merged') return done({ merged: true, typed: copy(note.boxes) });
       if (state === 'died') return { died: true };
+      if (!Live.dirStands()) return { wait: true };   // the save also writes their directory entry, from this device's copy of the consents, the settings …
       var here = copy(get('people', personId)); if (!here || r.behind(here)) return { wait: true };   // the save writes whole records from this device's copy
       var plan = Offline.notePlan(note, r.person), ask = plan.filter(function (x) { return x.how === 'ask' && (['keep', 'use'].indexOf((choices || {})[x.box]) < 0 || (seen && seen[x.box] !== x.now)); });
       if (ask.length) return { ask: ask.map(function (x) { return { box: x.box, now: x.now, typed: x.typed }; }) };
@@ -6388,6 +6391,9 @@ var Store = (function () {
       return (office ? DIR_OFFICE : DIR_OWN).every(stands) && (office || ['directory', 'names', 'contacts', 'careGroupsAll'].every(function (k) { return !(inPlan[k] || extraSubs[k] || raw[k] || (k === 'careGroupsAll' && careAllSub)) || stands(k); }))
         && !outbox.some(function (x) { return DIRS[Offline.collectionOf(x.path)]; });
     }
+    /** The same for a correction saved with a tap (contactNoteSave), by the office only: those lists as the database has them, and put together for the
+     *  screens. When the signal comes back Firestore says of each list that it is this device's copy until the database has answered again. */
+    function dirStands() { return !rebuildTimer && DIR_OFFICE.every(stands); }
     /** Look at the directory in this opening, once it can be sure: one person's entry, or everyone's (the office). */
     function dirSoon(pid) {
       if (dirOver || !session || previewRole || offlineNow() || quotaLoad) return;
@@ -7714,7 +7720,7 @@ var Store = (function () {
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       pushGet: pushGet, pushSet: pushSet, pushQueue: pushQueue, pushSeen: pushSeen, pushDelete: pushDelete,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
-      put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, personNow: personNow, personKept: personKept, waits: waits, putBack: putBack, leaveSetMoved: leaveSetMoved, leaveBack: function () { rebuild(); }, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
+      put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, personNow: personNow, personKept: personKept, dirStands: dirStands, waits: waits, putBack: putBack, leaveSetMoved: leaveSetMoved, leaveBack: function () { rebuild(); }, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { var x = Offline.find(outbox, path); outChange(function (l) { return Offline.takeOut(l, path); }); if (x) outLet(x); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,

@@ -907,7 +907,7 @@ async function noted(ctx) {
   await again('083 555 0301'); await db(s, 'people/p20', { mobile: '084 555 0001' }, true); await sees(s.page, () => Store.get('people', 'p20').mobile === '084 555 0001');
   await mark(s); await tap(s); await s.page.waitForSelector('#cn-ask'); t = await s.page.textContent('#modal');
   check(/changed while you had no signal/.test(t) && /Keep 084 555 0001/.test(t) && /Use 083 555 0301/.test(t), 'changed meanwhile: both values are shown');
-  await s.page.click('#cn-ask [data-v="keep"]'); await tap(s, '#modal'); check(await toast(s, 'Already up to date.') && await gone(s), 'Keep: the note goes');
+  await s.page.click('#cn-ask [data-v="keep"]'); await tap(s, '#modal'); check(await toast(s, 'Nothing was changed.') && await gone(s), 'Keep: “Nothing was changed.”, and the note goes');
   await s.settle(); r = await since(s); check(!r.records.length && !r.audit.length && (await s.docsNow())['people/p20'].mobile === '084 555 0001', '…and nothing is written');
   await again('083 555 0302'); await db(s, 'people/p20', { mobile: '084 555 0002' }, true); await sees(s.page, () => Store.get('people', 'p20').mobile === '084 555 0002');
   await tap(s); await s.page.waitForSelector('#cn-ask'); await s.page.click('#cn-ask [data-v="use"]');
@@ -978,6 +978,23 @@ async function noted(ctx) {
   check(!(await held(s)) && !(await s.page.evaluate(() => JSON.stringify(Object.assign({}, localStorage)).includes('0313'))), 'signing out: nothing of it is left in this browser');
   await s.close();
 
+  console.log('A noted correction, saved in the first moments back online (Thandi – pastor):');
+  s = await session(TH, seed()); await s.atRest(); await off(s, true); await note(s, 'p20', { mobile: '083 555 0500' });
+  // They said no to the directory while she had no signal, and her phone has not heard: that list is still this device's own copy
+  await s.page.evaluate(() => { const F = window.__fake; F.fromCache = /^consents$/; F.redeliver(); F.docs['consents/cN'].withdrawnAt = '2026-12-01'; });
+  await off(s, false); await s.go('home'); await s.page.waitForSelector('[data-act="people:cnsave"]'); await mark(s); await tap(s);
+  check(await toast(s, 'still catching up') && !(await since(s)).records.length && !!(await held(s)), 'a list the directory is made from has not answered since: “still catching up”, nothing written, the note kept');
+  await s.page.evaluate(() => window.__fake.confirm()); await sees(s.page, () => !!Store.get('consents', 'cN').withdrawnAt); await s.settle(); await tap(s);
+  check(await gone(s) && (await s.docsNow())['people/p20'].mobile === '083 555 0500' && !(await s.docsNow())['directory/p20'], 'once it has: saved, and the directory follows what they said');
+  await s.close();
+
+  console.log('Someone who is no longer an Administrator or a Pastor (Tim – member), with a note from before');
+  s = await session('tim.jacobs@example.com', seed()); await s.settle();
+  await s.page.evaluate(k => localStorage.setItem(k + 'tim.jacobs@example.com:p14', JSON.stringify([{ id: 'p20', at: Date.now(), boxes: { mobile: '083 555 0600' }, was: { mobile: '082 555 0100' } }])), NOTES);
+  await s.go('help'); await s.go('home');
+  check(await gone(s) && !(await s.page.$('.cn-row')), 'the next time Home is drawn it is gone from the device, and never shown');
+  await s.close();
+
   console.log('No signal: nobody else can note a correction');
   for (const [who, id] of [['tim.jacobs@example.com', 'a member'], ['sipho.dlamini@example.com', 'a Roster coordinator']]) {
     s = await session(who, seed()); await off(s, true); await s.go('people/p/p20');
@@ -987,7 +1004,7 @@ async function noted(ctx) {
   s = await session('linda.pillay@example.com', seed()); await s.atRest(); await off(s, true); await note(s, 'p20', { preferredName: 'Kav' }); await off(s, false);
   check(/Save the name Kavi Govender is known by\?/.test(await s.page.textContent('.cn-row').catch(() => '')), 'an Administrator can too');
   await s.page.evaluate(() => Store.preview('pastor')); await s.settle(); await s.go('home');
-  check(!(await s.page.$('.cn-row')) && await s.page.evaluate(() => !Store.contactNotes().length && !Store.contactNoteMay('p21') && Store.contactNoteKeep('p21', { mobile: '083 555 0401' }) === false) && !(await held(s)).includes('0401'), 'View as: not shown, nothing noted');
+  check(!!(await held(s)) && !(await s.page.$('.cn-row')) && await s.page.evaluate(() => !Store.contactNotes().length && !Store.contactNoteMay('p21') && Store.contactNoteKeep('p21', { mobile: '083 555 0401' }) === false) && !(await held(s)).includes('0401'), 'View as: not shown, nothing noted');
   r = await s.page.evaluate(() => Store.contactNoteSave('p20', {}).then(x => JSON.stringify(x))); check(r === '{"no":true}' && !!(await held(s)), '…nothing saved, and the note is still there');
   await s.page.evaluate(() => Store.preview('admin')); await s.settle(); await s.go('home'); check(await sees(s.page, () => !!document.querySelector('.cn-row')), '…back to herself, it is shown again');
   await s.settle(); check(s.errs.every(x => /ERR_INTERNET_DISCONNECTED/.test(x)), 'no errors but the browser’s own, asking for the page’s small icon while the signal was off'); s.errs.length = 0;

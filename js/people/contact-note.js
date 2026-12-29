@@ -88,6 +88,7 @@
     var mine = !!document.getElementById('cn-ask') && asking && asking.id === id, choices = mine ? asking.choices : {}, seen = {}, was = S.get('people', id);
     var before = was && P.HS.hasAddress(was) ? P.HS.addressKey(was.address) : '', me = (H.user() || {}).id;
     if (mine) asking.list.forEach(function (x) { seen[x.box] = x.now; });   // what they chose against
+    var kept = mine && asking.list.every(function (x) { return choices[x.box] === 'keep'; });
     if (el) el.disabled = true;   // one tap, one save
     return S.contactNoteSave(id, choices, mine ? seen : null).then(function (r) {
       if (!H.user() || H.user().id !== me) return;   // signed out meanwhile
@@ -110,7 +111,7 @@
       if (r.sent) return H.toast(T('Church & Trellis is still catching up. Try again in a moment.'), true);   // handed over, but no answer yet: the note stays until it is sure
       if (r.gone) return say(T('Your note'), '<p>' + T('That person’s record is no longer there. Your note was removed.') + '</p>');
       if (r.merged) return say(T('Your note'), '<p>' + T('This record was joined with another. Your note was removed. You had typed:') + '</p>' + boxesOf({ boxes: r.typed }).map(function (b) { return '<p class="cn-box">' + T(LABEL[b]) + ': <b>' + esc(r.typed[b]) + '</b></p>'; }).join(''));
-      if (r.same) return H.toast(T('Already up to date.'));
+      if (r.same) return H.toast(kept ? T('Nothing was changed.') : T('Already up to date.'));
       if (!r.saved) return;
       H.toast(T('Saved') + (r.spot ? ' – ' + T('The map spot of the old address was taken off.') : ''));
       if (r.saved.some(function (b) { return HOME.indexOf(b) >= 0; }) && P.canCouples()) P.spouseAddressOffer(S.get('people', id), before);

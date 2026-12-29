@@ -605,6 +605,7 @@ I18n.add('st', {
     "Keep {value}": "Boloka {value}",   // needs a fluent speaker
     "Use {value}": "Sebedisa {value}",   // needs a fluent speaker
     "Leave it empty": "E tlohele e se na letho",   // needs a fluent speaker
+    "Nothing was changed.": "Ha ho letho le fetotsweng.",   // needs a fluent speaker
     "Already up to date.": "E se e ntse e ntjhafaditswe.",   // needs a fluent speaker
     "This person’s record is no longer there, so this note can’t be saved.": "Rekoto ya motho enwa ha e sa le teng, kahoo ntlha ena e ke ke ya bolokwa.",   // needs a fluent speaker
     "That person’s record is no longer there. Your note was removed.": "Rekoto ya motho eo ha e sa le teng. Ntlha ya hao e tlositswe.",   // needs a fluent speaker

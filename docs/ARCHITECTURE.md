@@ -557,7 +557,7 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   list** and has nothing to do with it: a name of its own in `localStorage` (`church_hub_contact:<projectId>:<email>:<person>`), read afresh each time and never kept in memory. The rules are pure
   (`Offline.noteOf`, `noteOld`, `noteState`, `notePlan`, `noteLays`, `noteOnto`, `noteSpot`); the Store has `contactNotes`, `contactNoteKeep`, `contactNoteDrop`, `contactNoteTold` (removed for age, 30 days), `contactNoteCount`
   (the sign-out questions: a count only) and `contactNoteSave`. That one runs only on the person's tap: it reads the card and the private part from the server (`Live.personNow`, 2 reads), does
-  nothing for a record that is gone, merged or of someone who has died, refuses while this device's copy is behind (the ordinary save writes whole records from it), asks about a box
+  nothing for a record that is gone, merged or of someone who has died, refuses while this device's copy is behind (the ordinary save writes whole records from it) or a list the directory is made from has not been answered by the database again (`Live.dirStands`), asks about a box
   changed meanwhile, and then calls the ordinary `put('people', …)` (a mobile number laid on also takes `mobileUnknown` off). The note goes once the database has the save (`Live.personKept`). Wiped by `contactNoteWipe` in `reset`, `outClear`, `wipe`, `setShared` and `purge`.
 - The demo works offline as it always did (saved in the browser).
 - Tests: `tests/app/offline.js` (the other parts block the service worker).

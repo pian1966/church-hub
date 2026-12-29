@@ -501,6 +501,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="visits:mapgaps"]'); await s.page.waitForTimeout(500);
   check(await s.page.locator('[data-act="visits:mapgaps"][aria-pressed="true"]').count() === 1 && await s.page.locator('.v-pin.glow, .v-pin.dim').count() >= 1, 'the Gaps layer lights up the households not visited in a while');
   await s.page.click('[data-act="visits:mapplan"]'); await s.page.waitForTimeout(500);
+  await s.page.locator('.leaflet-marker-icon').first().evaluate(m => m.scrollIntoView({ block: 'center' }));   // not under the bar at the bottom
   await s.page.locator('.leaflet-marker-icon').first().click({ force: true }); await s.page.waitForSelector('[data-act="visits:mappick"]', { timeout: 4000 }).catch(() => {});
   await s.page.click('.leaflet-popup [data-act="visits:mappick"]').catch(() => {}); await s.page.waitForTimeout(500);
   check(await s.page.locator('.v-round-bar a[href*="google.com/maps/dir"]').count() === 1 && await s.page.locator('.v-round-bar a[href*="maps.apple.com"]').count() === 1, 'Plan a round: a picked household opens the route in Google or Apple Maps');

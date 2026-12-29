@@ -1263,8 +1263,9 @@ module.exports = async function (ctx) {
   await finish(s);
   // a folder never offers it
   s = await session('linda.pillay@example.com', wcSeed); await s.go('archive');
-  const folderBtn = await s.page.$('[data-act="archive:folder"], [data-act="archive:folders"], [data-act="archive:newfolder"]');
-  if (folderBtn) { await folderBtn.click(); await s.page.waitForTimeout(300); const opts = await s.page.$$eval('#modal select option', o => o.map(x => x.value)); check(!opts.includes('church'), 'a folder’s “Who can see new documents in it” never offers “The whole church”'); }
+  const FOLDER = '.page-head [data-act="archive:newfolder"]', folderBtn = await s.page.$(FOLDER); await s.settle();
+  if (folderBtn) { await click(s, FOLDER);   // it is behind the ☰
+    await s.page.waitForTimeout(300); const opts = await s.page.$$eval('#modal select option', o => o.map(x => x.value)); check(!opts.includes('church'), 'a folder’s “Who can see new documents in it” never offers “The whole church”'); }
   await finish(s);
   // a Council member can open it but not change it
   s = await session('tim.jacobs@example.com', wcSeed); await s.go('library/archives'); await s.page.waitForTimeout(400); await goTo(s, 'wc1'); await s.page.waitForTimeout(300);

@@ -11,3 +11,39 @@ html[data-mode=dark] .page-head.hero .menu-list .btn:hover:not(:disabled) { back
 .menu-list > button.menu-sw > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
 .menu-list > button.menu-sw[aria-checked=true] > i { background: var(--ok, #2F7A4F); }
 .menu-list > button.menu-sw[aria-checked=true] > i::after { left: 16px; }
+
+/* ---------- On phones, a page's picture is a slim strip (js/banners.js slim), in every look ---------- */
+.lead-i { display: none; }
+@media (max-width: 700px) {
+  :is(.page-head, .me-who).slim { min-height: 0; gap: 6px; margin-bottom: 16px; }
+  :is(.page-head, .me-who).slim.hero, .me-who.hero.slim { padding: 12px 18px; border-radius: 18px; justify-content: flex-start; }
+  :is(.page-head, .me-who).slim h1, .page-head.hero.slim h1 { display: inline; font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; }
+  :is(.page-head, .me-who).slim > div:not(.hero-bg):not(.btns) { flex: none; width: 100%; max-width: 100%; }
+  .page-head.hero.slim > div:not(.hero-bg):not(.btns) { max-width: 75%; }
+  .page-head.hero.slim.lead-open > div:not(.hero-bg):not(.btns) { max-width: 100%; }
+  .page-head.hero.slim.lead-open h1 { max-width: 75%; }
+  :is(.page-head, .me-who).slim .hero-art { width: 42%; height: 56px; top: 3px; right: 8px; }
+  :is(.page-head, .me-who).slim .lead { display: none; margin-top: 8px; }
+  :is(.page-head, .me-who).slim.lead-open .lead { display: block; }
+  :is(.page-head, .me-who).slim .lead-i { display: inline-grid; place-items: center; position: relative; width: 22px; height: 22px; margin-left: 8px; padding: 0; border: 1.5px solid currentColor; border-radius: 50%; background: var(--soft, none); color: var(--ttl, var(--muted)); font: 700 13px/1 Georgia, serif; vertical-align: 2px; cursor: pointer; }
+  :is(.page-head, .me-who).slim .lead-i::after { content: ""; position: absolute; inset: -11px; }   /* easy to tap */
+  :is(.page-head, .me-who).slim .lead-i[aria-expanded=true] { background: var(--ttl, var(--ink)); color: var(--soft, var(--surface)); }
+  :is(.page-head, .me-who).slim .btns { gap: 6px 7px; }
+  :is(.page-head, .me-who).slim .btns .btn { min-height: 40px; padding: 0 11px; font-size: 14px; }
+  :is(.page-head, .me-who).slim .btns > .acts:not(.acts-row) { padding: 0 2px 2px; }
+  :is(.page-head, .me-who).slim .btns .menu-list .btn { min-height: 40px; }
+  /* A person's page: the photo or initials, small, beside the name and the tags */
+  :is(.page-head, .me-who).slim > .row { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
+  :is(.page-head, .me-who).slim > .row > :last-child { flex: 1 1 auto; min-width: 0; }
+  .page-head.hero.slim > .row:not(.btns) { max-width: 100%; }
+  :is(.page-head, .me-who).slim > .row .avatar { width: 48px; height: 48px; font-size: 17px; }
+  :is(.page-head, .me-who).slim > .row .name-row { max-width: 80%; }
+  .page-head.hero.line.slim { --soft: #FFF9F2; }
+  html[data-mode=dark] .page-head.hero.line.slim { --soft: #2A2420; }
+  /* Me: the photo or initials, small, beside the name and the tags */
+  .me-who.slim, .me-who.hero.slim { flex-direction: row; align-items: center; gap: 12px; }
+  .me-who.slim > div:not(.hero-bg), .me-who.hero.slim > div:not(.hero-bg):not(.btns) { flex: 1 1 auto; width: auto; min-width: 0; max-width: none; }
+  .me-who.slim > .avatar { flex: none; width: 44px; height: 44px; font-size: 16px; }
+  .me-who.hero.slim h1 { max-width: none; }
+}
+@media print { .lead-i { display: none; } }

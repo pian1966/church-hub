@@ -380,11 +380,17 @@ Roster reminders by SMS go only to someone with no email address who agreed to t
 The church office switches reminders on and chooses the days under **Settings → Reminders**.
 
 ## Some people haven't replied. How do I remind them?
-For: Roster coordinators, Administrators
-Also asked: Chase up volunteers. Nobody answered.
+For: Roster coordinators, Administrators, department leaders
+Also asked: Chase up volunteers. Nobody answered. Send a reminder on WhatsApp. Share a reminder.
 
-At the top of **Rosters**, on the line **{n} people haven't answered**, tap **Remind them**. Church & Trellis says how many people it will remind; tap
+**The church office:** at the top of **Rosters**, on the line **{n} people haven't answered**, tap **Remind them**. Church & Trellis says how many people it will remind; tap
 **Send reminders** and each of them gets a message in **Messages**.
+
+In the same window, **Send on WhatsApp** beside a name opens WhatsApp on your own phone with the words ready: the church's name, the day, time and position, and a link to **Me → Serving**. You press send in WhatsApp. The button is there only when you can see that person's cellphone number and WhatsApp can use it (it starts with 0 or a country code). It is never there for a child.
+
+**A department leader:** on your department's roster, on the line **{n} people haven't answered**, tap **Remind them**, then **Share** beside a name. Your phone's own share window opens, and you choose the person in your own WhatsApp. On a computer without a share window the words are copied, for you to paste. You never see their number.
+
+Church & Trellis does not send these itself, so it keeps no note of them and does not count the person as reminded.
 
 ## How do I set which Sundays have Holy Communion?
 For: Roster coordinators, Administrators

@@ -18,6 +18,8 @@
   /** Who may write a position's tooltip: Administrators, the Rector and every Pastor (assistant ministers), as well as roster managers */
   function canTooltip() { var u = H.user(); return manager() || !!(u && u.appRole === 'pastor'); }
   var BELL = 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0';
+  var CHAT = 'M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z';
+  var SHARE = 'M12 15V4M8 8l4-4 4 4M5 12v7h14v-7';
   var CAL_OFF = 'M8 3v4M16 3v4M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10 13l4 4M14 13l-4 4';   // a calendar with a cross: days away
 
   /* ---------- drafts: nobody hears anything until the month is published (docs/ROSTERING-PLAN.md) ----------
@@ -1237,6 +1239,65 @@
     var list = S.find('assignments', function (a) { return a.status === 'pending' && !held(a) && !(waiting[a.id] && !askedSince(waiting[a.id], a)); });
     var svcs = S.list('services').filter(function (x) { return !R.isCancelled(x); });
     return R.byPerson(list, svcs, { waiting: true, today: H.today(), serviceIds: upcoming().map(function (x) { return x.id; }) }).filter(function (x) { return x.personId !== me; });
+  }
+  /* ---------- a reminder sent from this phone (step 23): Church & Trellis sends nothing, reads nothing and records nothing ----------
+   * The church office: Send on WhatsApp, only where People would show this person that cellphone number (PeopleParts.mayShare), never to
+   * a child (as invitations, js/people/welcome.js) and only a number that has its country code once fitted. A department's leader: Share,
+   * through the phone's own share window, and never a number. */
+  function reminderWords(ids) {
+    var lines = ids.map(function (id) { return S.get('assignments', id); }).map(function (a) {
+      var s = a && S.get('services', a.serviceId), po = a && pos(a.positionId);
+      return s && po ? { s: s, line: '• ' + H.fmt(s.date, true) + ', ' + s.time + ' – ' + po.name } : null;
+    }).filter(Boolean).sort(function (a, b) { return Serving.byWhen(a.s, b.s); }).map(function (x) { return x.line; });
+    return T('{church}: this is a reminder. You haven’t answered yet about serving:', { church: (S.settings() || {}).churchName || T('Our church') }) + '\n\n' + lines.join('\n') +
+      '\n\n' + T('Please answer here:') + '\n' + PeopleParts.appLink('me/serve');
+  }
+  function waButton(x, name) {
+    var p = person(x.personId);
+    if (!p || p.familyRole === 'child' || !PeopleParts.mayShare(p, 'mobile')) return '';
+    var num = PeopleParts.waNumber(p);
+    if (!/^[1-9]\d{8,14}$/.test(num)) return '';   // no number, or one with no country code: WhatsApp can't use it
+    return '<a class="btn small ro-wa" href="https://wa.me/' + num + '?text=' + encodeURIComponent(reminderWords(x.ids)) + '" target="_blank" rel="noopener" aria-label="' +
+      esc(T('Send on WhatsApp') + ': ' + name) + '">' + H.icon(CHAT, 16) + T('Send on WhatsApp') + '</a>';
+  }
+  /** The people who haven't answered, one row each, with the button this viewer may have and the one line under them all.
+   *  teamId: a department leader's own list. */
+  function remindRows(people, teamId) {
+    var office = manager(), t = teamId && team(teamId), any = false;
+    state.share = {};
+    var rows = people.map(function (x) {
+      var p = person(x.personId), name = (t ? poolName(t, x.personId) : p && H.name(p)) || T('Someone'), btn = '';
+      if (office) btn = waButton(x, name);
+      else {
+        state.share[x.personId] = reminderWords(x.ids);
+        btn = '<button type="button" class="btn small" data-act="rosters:washare" data-id="' + esc(x.personId) + '" aria-label="' + esc(T('Share') + ': ' + name) + '">' + H.icon(SHARE, 16) + T('Share') + '</button>';
+      }
+      any = any || !!btn;
+      return { name: name, html: '<div class="item"><span class="grow"><b>' + esc(name) + '</b></span>' + btn + '</div>' };
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var said = office ? T('This opens WhatsApp on your phone. Church & Trellis does not send it.')
+      : navigator.share ? T('This opens your phone’s share window. Church & Trellis does not send it.') : T('This copies the words for you to paste. Church & Trellis does not send it.');
+    return '<div class="list ro-rem">' + rows.map(function (x) { return x.html; }).join('') + '</div>' + (any ? '<p class="hint">' + said + '</p>' : '');
+  }
+  /** A department leader's own people who haven't answered, with only that department's scheduled positions. */
+  function leaderUnanswered(t) {
+    return unanswered().map(function (x) {
+      return { personId: x.personId, ids: x.ids.filter(function (id) { var a = S.get('assignments', id); return a && teamOfTurn(a) === t.id; }) };
+    }).filter(function (x) { return x.ids.length; });
+  }
+  function leaderUnansweredLine(t) {
+    var n = manager() ? 0 : leaderUnanswered(t).length;
+    return n ? '<ul class="ro-lines"><li class="ro-line" data-line="unanswered"><span class="grow"><b>' + esc(TN('{n} person hasn’t answered', '{n} people haven’t answered', n)) + '</b></span><button class="btn small" data-act="rosters:lunanswered">' + H.icon(BELL, 16) + T('Remind them') + '</button></li></ul>' : '';
+  }
+  /** Share: the phone's own window, where the leader picks the person; where there is none, the words are copied. */
+  function shareWords(text) {
+    var ask = function () { window.prompt(T('Copy the words'), text); };
+    var copy = function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { H.toast(T('Copied. Paste it into WhatsApp.')); }, ask);
+      else ask();
+    };
+    if (!navigator.share) return copy();
+    navigator.share({ text: text }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(); });   // closing the window is not a failure
   }
   /** The office's lines about days away: who hasn't answered an ask; and, while a draft is open and nobody has been asked about its dates,
    *  who hasn't given any. Returns { html, offers: the summary shows Ask who's away (so ☰ doesn't). */
@@ -2936,7 +2997,7 @@
           '<p class="muted small" id="lm-early">' + T('Nobody sees it until the church office publishes.') + '</p>'
         : closed ? '<p class="muted small" id="lm-closed">' + (out ? T('This month’s roster is already out. Ask the church office if something needs to change.')
           : T('The church office hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.', { month: monthName(ym) })) + '</p>'
-        : can ? '' : '<p class="muted small" id="lm-out">' + T('This month’s roster is already out. Ask the church office if something needs to change.') + '</p>') + leaderStaleLines(t, stale) + leaderAwayLines(t, away) + '</div>';
+        : can ? '' : '<p class="muted small" id="lm-out">' + T('This month’s roster is already out. Ask the church office if something needs to change.') + '</p>') + leaderStaleLines(t, stale) + leaderAwayLines(t, away) + leaderUnansweredLine(t) + '</div>';
     // What Fill the gaps for me suggests: directly under the month, where Keep these is seen
     if (state.lpreview) {
       var lname = function (id) { return poolName(t, id); }, lres = { doubles: state.ldoubles, lineups: state.llineups, gaps: state.lgaps };
@@ -3740,11 +3801,17 @@
         var people = unanswered();
         if (!people.length) { H.toast(T('Everyone on these services has replied')); return; }
         state.remind = people;
-        var names = people.map(function (x) { var p = person(x.personId); return p ? H.name(p) : T('Someone'); }).sort(function (a, b) { return a.localeCompare(b); });
         H.modal(H.dialogHead(TN('Remind {n} person?', 'Remind {n} people?', people.length), T('They get a message in Messages about the requests they haven’t replied to yet.')) +
-          '<div class="dlg-body"><p>' + names.map(function (n) { return '<span class="tag grey">' + esc(n) + '</span>'; }).join(' ') + '</p></div>' +
+          '<div class="dlg-body">' + remindRows(people) + '</div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:remindnow">' + H.icon(BELL, 16) + T('Send reminders') + '</button></div>', T('Remind those who haven’t replied'));
       },
+      lunanswered: function () {
+        var t = leaderTeam(); if (!t) return;
+        var people = leaderUnanswered(t); if (!people.length) { H.toast(T('Everyone on these services has replied')); return; }
+        H.modal(H.dialogHead(T('Remind those who haven’t replied'), t.name) + '<div class="dlg-body">' + remindRows(people, t.id) + '</div>' +
+          '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Remind those who haven’t replied'));
+      },
+      washare: function (el) { var text = (state.share || {})[el.dataset.id]; if (text) shareWords(text); },
       remindnow: function () {
         var people = state.remind || []; state.remind = null; H.closeModal();
         var list = []; people.forEach(function (x) { x.ids.forEach(function (id) { var a = S.get('assignments', id); if (a && a.status === 'pending' && !lateWaiting(a)) list.push(a); }); });

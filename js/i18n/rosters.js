@@ -1468,4 +1468,12 @@ I18n.rows([
     ["Serving today: see who is serving", "Dien vandag: kyk wie dien", "Abakhonza namuhla: bona ukuthi ubani okhonzayo", "Abakhonza namhlanje: bona ukuba ngubani okhonzayo"],   // zu, xh: needs a fluent speaker
     ["Hide for today", "Versteek vir vandag", "Fihla namuhla", "Fihla namhlanje"],   // zu, xh: needs a fluent speaker
     ["Hidden until tomorrow.", "Versteek tot môre.", "Kufihliwe kuze kube kusasa.", "Kufihliwe kude kube ngomso."],   // zu, xh: needs a fluent speaker
+    ["Send on WhatsApp", "Stuur op WhatsApp", "Thumela nge-WhatsApp", "Thumela ngeWhatsApp"],   // zu, xh: needs a fluent speaker
+    ["Share", "Deel", "Yabelana", "Yabelana"],   // zu, xh: needs a fluent speaker
+    ["This opens WhatsApp on your phone. Church & Trellis does not send it.", "Dit maak WhatsApp op jou foon oop. Church & Trellis stuur dit nie.", "Lokhu kuvula i-WhatsApp efonini yakho. I-Church & Trellis ayikuthumeli.", "Oku kuvula iWhatsApp kwifowuni yakho. IChurch & Trellis ayikuthumeli."],   // zu, xh: needs a fluent speaker
+    ["This opens your phone’s share window. Church & Trellis does not send it.", "Dit maak jou foon se deelvenster oop. Church & Trellis stuur dit nie.", "Lokhu kuvula iwindi lokwabelana lefoni yakho. I-Church & Trellis ayikuthumeli.", "Oku kuvula ifestile yokwabelana yefowuni yakho. IChurch & Trellis ayikuthumeli."],   // zu, xh: needs a fluent speaker
+    ["This copies the words for you to paste. Church & Trellis does not send it.", "Dit kopieer die woorde sodat jy dit kan plak. Church & Trellis stuur dit nie.", "Lokhu kukopisha amagama ukuze uwanamathisele. I-Church & Trellis ayikuthumeli.", "Oku kukopa amagama ukuze uwancamathisele. IChurch & Trellis ayikuthumeli."],   // zu, xh: needs a fluent speaker
+    ["Copied. Paste it into WhatsApp.", "Gekopieer. Plak dit in WhatsApp.", "Kukopishiwe. Kunamathisele ku-WhatsApp.", "Kukotshiwe. Kuncamathisele kuWhatsApp."],   // zu, xh: needs a fluent speaker
+    ["{church}: this is a reminder. You haven’t answered yet about serving:", "{church}: dit is ’n herinnering. Jy het nog nie oor diens geantwoord nie:", "{church}: lesi yisikhumbuzo. Awukaphenduli mayelana nokukhonza:", "{church}: esi sisikhumbuzo. Akukaphenduli malunga nokukhonza:"],   // zu, xh: needs a fluent speaker
+    ["Please answer here:", "Antwoord asseblief hier:", "Sicela uphendule lapha:", "Nceda uphendule apha:"],   // zu, xh: needs a fluent speaker
 ]);

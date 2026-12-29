@@ -46,6 +46,12 @@ Tap the button under the date, **Cancel this service…**. The service stays on 
 
 ## People who haven't answered
 
-On the line that counts them, tap **Remind them**.
+On the line that counts them, tap **Remind them**, then **Send reminders**. Each gets a message in Messages.
+
+You can also send one yourself: **Send on WhatsApp** beside a name opens WhatsApp on your phone with the words ready. Church & Trellis does not send it and keeps no note of it. The button is there only when you can see the person's cellphone number.
+
+![The window of people who haven't answered. Send on WhatsApp is ringed.](img/co-remind.png)
+
+A department leader has the same line on the department's roster, with **Share** beside each name and no numbers.
 
 Checked against version 0.164.0.

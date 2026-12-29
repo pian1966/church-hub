@@ -1012,8 +1012,9 @@
     noCollect: { read: function (c) { return is(c, ['admin', 'pastor', 'kids']); }, write: function (c) { return is(c, ['admin', 'pastor', 'kids']); } },
     people: { read: function (c, id) { return is(c, STAFF) || mine(c, id); },
       write: function (c, op, id, b, a) {
-        if (op === 'delete') return may(c, 'people');
-        return is(c, ['admin', 'pastor']) || (op === 'update' && mine(c, id) && onlyChanges(b, a, ['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'serveMany', 'serveDouble', 'updatedAt'])
+        // For good: an Administrator. A Pastor with the "people" tick: a record saved within the hour (Undo of someone just added). Nobody else marks a record as deleted (deletedAt)
+        if (op === 'delete') return is(c, ['admin']) || (may(c, 'people') && !!(docs['people/' + id] || {})._at && tsMs(docs['people/' + id]._at) > nowMs() - 3600000);
+        return is(c, ['admin']) || (is(c, ['pastor']) && (op === 'create' || (b.deletedAt || '') === (a.deletedAt || ''))) || (op === 'update' && mine(c, id) && onlyChanges(b, a, ['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'serveMany', 'serveDouble', 'updatedAt'])
           && (a.serveMany === undefined || typeof a.serveMany === 'boolean') && (a.serveDouble === undefined || a.serveDouble === false || a.serveDouble === ((b || {}).serveDouble === undefined ? false : b.serveDouble)))
           || (op === 'update' && is(c, ['kids']) && b.familyRole === 'child' && onlyChanges(b, a, ['photo', 'updatedAt']));
       } },

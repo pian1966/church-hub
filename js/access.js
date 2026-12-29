@@ -53,7 +53,7 @@ var Access = (function () {
   var ABILITIES = [
     ['settings', TX('Change the church’s settings'), ['settings.manage']],
     ['access', TX('Give and take away app access (Basic access, Roster coordinator, Children’s ministry)'), ['access.manage']],
-    ['people', TX('Check changes members ask for, move people to the Bin and delete their information'), ['people.delete', 'people.changes']],
+    ['people', TX('Check changes members ask for, move people to the Bin and restore them'), ['people.delete', 'people.changes']],
     ['idnumbers', TX('See and change ID numbers'), ['idnumbers']],
     ['leave', TX('Approve leave, book leave for others and change the leave settings'), ['leave.manage']],
     ['rosters', TX('Manage rosters, teams and services'), ['rosters.manage']],

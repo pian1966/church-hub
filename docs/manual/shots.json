@@ -24,6 +24,7 @@
     "Yes, that's me": "the screen after a real sign-in code, which the demo cannot give",
     "I don't have my own number": "the screen after a real sign-in code, which the demo cannot give",
     "I'm free – no days away": "shows only when the church office has asked everyone whether they will be away before a new roster, which the demo does not do",
+    "Can we swap dates?": "the title of the message someone gets when another person asks to swap dates with them; the demo sends none",
     "Are you away soon?": "the title of a message the church office sends before a new roster is made; the demo has none",
     "Planning the roster": "shows only on Me → Serving while the church office is asking everyone about days away; the demo is not asking",
     "Can you take my place?": "a message that exists only after someone else says they cannot come, which the demo does not have",

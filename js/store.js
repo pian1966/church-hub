@@ -410,6 +410,60 @@ var Store = (function () {
     if (LIVE) return Live.rosterer();
     return user.appRole === 'admin' || user.appRole === 'rosters' || (user.appRole === 'pastor' && Access.pastorTicks(db.settings, user.id).indexOf('rosters') >= 0);
   }
+  /* ---------- who could step in for a scheduled position (standIns/{its id}: { ids, names, date, updatedAt }) ----------
+   * Noted by the church office's app when it tells or reminds someone (js/mod-rosters.js noteStandIns), and opened only by the person who has that place now,
+   * one at a time, when they say they can't make it. Nobody listens to it: it is in no question of plan() and in none of the lists above, so that no phone
+   * ever downloads it with the roster. A place told before 29 Dec 2026 may still carry its list itself (cover, coverNames); that list counts, as in
+   * firestore.rules (free). Never put a list back on a place. */
+  var STANDIN_WAIT = 6000, STANDIN_DAYS = 7, standInDemoTidy = false;
+  /** Who could step in for this place: a promise of { ids, names }, or null (nobody noted, not theirs to see, no signal, no answer in time, "View as"). */
+  function standIn(id) {
+    var a = get('assignments', id), none = Promise.resolve(null); if (!a) return none;
+    if ((a.cover || []).length) return Promise.resolve({ ids: a.cover.slice(), names: (a.coverNames || []).slice() });
+    if (previewRole || !user || offline() || (LIVE && Live.quotaView())) return none;
+    var read = function (x) { return x && Array.isArray(x.ids) ? { ids: x.ids.slice(), names: Array.isArray(x.names) ? x.names.slice() : [] } : null; };
+    if (!LIVE) return Promise.resolve(rosterOffice() || myIds().indexOf(a.personId) >= 0 ? read((db.standIns || []).filter(function (x) { return x.id === id; })[0]) : null);
+    return new Promise(function (done) {
+      var late = setTimeout(function () { done(null); }, STANDIN_WAIT);
+      Live.standInGet(id).then(read).then(function (x) { clearTimeout(late); done(x); }, function (e) { clearTimeout(late); console.warn('standIns', e && (e.code || e.message)); done(null); });
+    });
+  }
+  /** The church office notes who could step in: list of { id, ids, names, date }. Written without reading first. A promise of true once the database
+   *  has them; 'refused' when it doesn't know them yet (older rules: the caller then does it the old way, for the rest of the session: standInsOld);
+   *  false when nothing could be saved now. */
+  function standInSet(list) {
+    if (!rosterOffice() || offline() || (LIVE && Live.quotaView())) return Promise.resolve(false);
+    if (standInsOld()) return Promise.resolve('refused');
+    list = (list || []).filter(function (x) { return x && x.id; }).map(function (x) {
+      return { id: x.id, ids: (x.ids || []).slice(0, 8), names: (x.names || []).slice(0, 8).map(function (n) { return String(n || '').slice(0, 120); }), date: String(x.date || ''), updatedAt: now() };
+    });
+    if (!list.length) return Promise.resolve(true);
+    if (LIVE) return Live.standInSet(list);
+    db.standIns = (db.standIns || []).filter(function (x) { return !list.some(function (y) { return y.id === x.id; }); }).concat(list); save();
+    return Promise.resolve(true);
+  }
+  function standInsOld() { return LIVE && Live.standInsOld(); }
+  /** Once in a session, when the church office opens Rosters: those of a date more than 7 days ago go, 200 at most. Also of a place that was deleted. */
+  function standInTidy() {
+    if (!rosterOffice() || offline()) return;
+    var before = Remind.addDays(serveDay(), -STANDIN_DAYS);
+    if (LIVE) return Live.standInTidy(before);
+    if (standInDemoTidy || !db.standIns) return;
+    standInDemoTidy = true; db.standIns = db.standIns.filter(function (x) { return x.date >= before; }); save();
+  }
+  /** A deletion: the person comes off every such list that names them, id and name together. → Promise of how many; rejects when some couldn't be
+   *  changed. Reads: one for each list they are on (at least one). */
+  function standInsWithout(personId) {
+    if (!rosterOffice()) return Promise.resolve(0);
+    var bare = function (x) {
+      var keep = function (y, i) { return x.ids[i] !== personId; };
+      return { ids: x.ids.filter(keep), names: (x.names || []).filter(keep) };
+    };
+    if (LIVE) return Live.whenSaved(15000).then(function () { return Live.standInsWithout(personId, bare); });
+    var l = (db.standIns || []).filter(function (x) { return x.ids.indexOf(personId) >= 0; }); l.forEach(function (x) { Object.assign(x, bare(x)); });
+    if (l.length) save();
+    return Promise.resolve(l.length);
+  }
   /** Every turn says which team and month it is for and whether it is a draft. Filled in for a new turn, and by the roster team –
    *  never when a volunteer answers or takes someone's place (they may change nothing else). */
   function turnFields(a, brandNew) {
@@ -5675,7 +5729,7 @@ var Store = (function () {
 
     function subscribe() {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
-      db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; local = {}; quotaLoad = false; sizes = {};
+      db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; standInNo = false; standInDone = false; local = {}; quotaLoad = false; sizes = {};
       mailForget(); mailGave = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {}; apartSeen = {};
@@ -7299,6 +7353,42 @@ var Store = (function () {
         });
       });
     }
+    /* Who could step in (standIns; the shared part above): fetched one at a time, never listened to and never in plan(). */
+    var standInNo = false, standInDone = false;   // refused in this session (older rules); the old ones cleared in this session
+    function standInsOld() { return standInNo; }
+    /** From the database itself: a copy kept on the device could be from before the place changed hands. */
+    function standInGet(id) { return doc('standIns/' + id).get({ source: 'server' }).then(function (s) { took('standIns', 1); return s.exists ? s.data() : null; }); }
+    function standInSet(list) {
+      var left = list.slice(), step = function () {
+        var part = left.splice(0, 400); if (!part.length) return true;
+        var b = fs.batch(); part.forEach(function (x) { b.set(doc('standIns/' + x.id), clean(x)); });
+        lastWrite = Date.now(); stats.writes += part.length;
+        return b.commit().then(step);
+      };
+      return Promise.resolve().then(step).catch(function (e) {
+        console.warn('standIns', e && (e.code || e.message));
+        if (e && e.code === 'permission-denied') { standInNo = true; return 'refused'; }
+        if (overQuota(e)) quotaTell();
+        return false;
+      });
+    }
+    function standInTidy(before) {
+      if (standInDone || standInNo || quotaLoad || offlineNow()) return;
+      standInDone = true;
+      fs.collection('standIns').where('date', '<', before).limit(200).get({ source: 'server' }).then(function (snap) {
+        took('standIns', size(snap)); if (!snap.docs.length) return;
+        var b = fs.batch(); snap.docs.forEach(function (d) { b.delete(doc('standIns/' + d.id)); });
+        lastWrite = Date.now(); stats.writes += snap.docs.length;
+        return b.commit();
+      }).catch(function (e) { console.warn('standIns', e && (e.code || e.message)); });   // older rules, or no answer: another time
+    }
+    /** Store.standInsWithout. Refused: the church's older rules don't know these lists, so nobody can be on one (only an Administrator deletes a person). */
+    function standInsWithout(pid, bare) {
+      return fs.collection('standIns').where('ids', 'array-contains', pid).get({ source: 'server' }).then(function (snap) { took('standIns', size(snap)); return snap.docs; },
+        function (e) { if (e && e.code === 'permission-denied') return []; throw e; }).then(function (l) {
+        return inTens(l, function (d) { return doc('standIns/' + d.id).update(Object.assign(bare(d.data() || {}), { updatedAt: now() })); });
+      });
+    }
     function purge(pid) {
       ['medical', 'notes', 'directory', 'photos', 'officeNotes', 'idNumbers', 'appUse', 'remindPrefs', 'remindTo'].forEach(function (x) { if (is('admin') || ['medical', 'notes'].indexOf(x) >= 0) del(x + '/' + pid); });
       // Their devices and switches (pushTo), without reading them and without a word: where the database still has the rules from before phone
@@ -8246,7 +8336,7 @@ var Store = (function () {
       put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, personNow: personNow, personKept: personKept, dirStands: dirStands, waits: waits, putBack: putBack, leaveSetMoved: leaveSetMoved, leaveBack: function () { rebuild(); }, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { var x = Offline.find(outbox, path); outChange(function (l) { return Offline.takeOut(l, path); }); if (x) outLet(x); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
-      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, useTake: useTake, useSent: useSent, useForget: useForget, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, useTake: useTake, useSent: useSent, useForget: useForget, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, standInGet: standInGet, standInSet: standInSet, standInsOld: standInsOld, standInTidy: standInTidy, standInsWithout: standInsWithout, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost,
       libraryLoanPurge: libraryLoanPurge, booksWrite: booksWrite, outSet: outSet, pagesBuild: pagesBuild, pagesOff: pagesOff, pagesState: pagesState, catalogueCheck: catalogueCheck,
       reviewsFor: reviewsFor, reviewsWhere: reviewsWhere, reviewGet: reviewGet, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide, reviewUnname: reviewUnname, reviewDrop: reviewDrop,
@@ -9920,6 +10010,7 @@ var Store = (function () {
     borrowCount: borrowCount, borrowsFix: borrowsFix, borrowsCheck: borrowsCheck,
     // The song library (js/songs.js)
     songsOpen: songsOpen, songsReady: songsReady, songs: songs, songSave: songSave, songRemove: songRemove, songKeysWithout: songKeysWithout,
+    standIn: standIn, standInSet: standInSet, standInsOld: standInsOld, standInTidy: standInTidy, standInsWithout: standInsWithout,
     resting: resting, awake: awake, isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and
      *  the signed-in person's own record. Both resolve quietly – null / false when they can't. */

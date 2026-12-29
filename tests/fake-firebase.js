@@ -1182,7 +1182,7 @@
           || (onlyChanges(b, a, ['nos', 'updatedAt']) && Array.isArray(a.nos) && (b.nos || []).every(function (x) { return a.nos.indexOf(x) >= 0; })
             && a.nos.filter(function (x) { return (b.nos || []).indexOf(x) < 0; }).every(function (x) { return isMe(c, x); }));
       } },
-    standIns: { read: function (c, id) { return rosterer(c) || (!!id && !!docs['assignments/' + id] && mine(c, docs['assignments/' + id].personId)); },   // a list (no id): the roster team only
+    standIns: { read: function (c, id) { return rosterer(c) || (!!id && !!docs['assignments/' + id] && mine(c, docs['assignments/' + id].personId)); }, list: function (c) { return rosterer(c); },   // one at a time: whoever has that turn now
       write: function (c) { return rosterer(c); } },
     crews: { read: function (c, id, d) { return rosterer(c) || rector(c) || (is(c, ANY) && !!d && meIn(c, d.people || []) && (docs['settings/church'] || {}).crewView !== false); },
       write: function (c) { return rosterer(c); } },

@@ -158,11 +158,14 @@
   function askSaid(note, ids) { return (note === 'remind' ? 'Reminded someone to reply about ' : 'Told someone about ') + ids.length + (ids.length === 1 ? ' serving turn' : ' serving turns'); }
   /** The messages about these turns, one at a time to send(message, turn ids, person). Returns the turns of people who can't sign in: [{ personId, ids }]. */
   function askNotes(list, note, send) {
-    var me = H.user(), ed = null, missed = [];
-    R.byPerson(list, S.list('services')).forEach(function (x) {
-      if (x.personId === me.id) return;
-      if (!signsIn(x.personId)) { missed.push(x); return; }
-      ed = ed || (manager() ? engineData() : null); if (ed) x.ids.forEach(function (id) { setCover(S.get('assignments', id), ed); });
+    var me = H.user(), missed = [];
+    var told = R.byPerson(list, S.list('services')).filter(function (x) {
+      if (x.personId === me.id) return false;
+      if (!signsIn(x.personId)) { missed.push(x); return false; }
+      return true;
+    });
+    if (told.length && manager()) noteStandIns([].concat.apply([], told.map(function (x) { return x.ids; })));   // who could step in, before anyone reads the message
+    told.forEach(function (x) {
       // A team leader's message is about one turn and one person (firestore.rules leaderNote); the roster team's is about all of a person's turns
       (manager() ? [x.ids] : x.ids.map(function (id) { return [id]; })).forEach(function (ids) {
         var lines = ids.map(function (id) { return turnText(S.get('assignments', id) || {}); }).filter(Boolean);
@@ -373,15 +376,58 @@
   }
 
   /* ---------- taking someone's place (serveSwaps; id = the turn's id) ----------
-   * When the roster team tells someone about a turn, Church & Trellis notes who could take their place (cover: people on the
+   * When the roster team tells someone about a turn, Church & Trellis notes who could take their place (people on the
    * team who are free that day and use the app – R.coverFor). If they can't make it, they may ask one of them; that person
-   * says yes (the turn becomes theirs, accepted) or no. The roster team is told either way. */
-  function setCover(a, ed) {
-    if (!a) return a;
-    var ids = R.coverFor(ed || engineData(), a).filter(signsIn).slice(0, 8);
-    if (JSON.stringify(ids) === JSON.stringify(a.cover || [])) return a;
-    a = JSON.parse(JSON.stringify(a)); a.cover = ids; a.coverNames = ids.map(function (id) { return H.name(person(id)); });
-    return S.put('assignments', a);
+   * says yes (the turn becomes theirs, accepted) or no. The roster team is told either way.
+   * The note is a record of its own (standIns/{the turn's id}: S.standInSet, S.standIn), never on the turn, which every volunteer's phone
+   * downloads. A turn told before 29 Dec 2026 may still carry its list (cover, coverNames): that one counts until the office has another for it. */
+  function stepList(a, ed) {
+    var ids = R.coverFor(ed, a).filter(signsIn).slice(0, 8);
+    return { id: a.id, ids: ids, names: ids.map(function (id) { return H.name(person(id)); }), date: (S.get('services', a.serviceId) || {}).date || '' };
+  }
+  function sameIds(x, a) { return JSON.stringify(x.ids) === JSON.stringify(a.cover || []); }
+  function placeAsked(id) { var sw = swapOf(id); return !!sw && sw.status === 'asked'; }
+  /** Note who could step in for these turns (their ids). Only on the church office's app. */
+  function noteStandIns(ids) {
+    var ed = engineData(), me = H.user();
+    if (S.standInsOld()) { ids.forEach(function (id) { coverOnTurn(id, ed); }); return; }
+    var list = ids.map(function (id) { var a = S.get('assignments', id); return a ? stepList(a, ed) : null; }).filter(function (x) {
+      if (!x) return false;
+      var a = S.get('assignments', x.id); if (!(a.cover || []).length) return true;
+      return !sameIds(x, a) && !placeAsked(x.id);   // its own list: left alone while it is right, or while somebody is being asked from it
+    });
+    S.standInSet(list).then(function (done) {
+      if (!still(me)) return;
+      if (done === 'refused') { ed = engineData(); list.forEach(function (x) { coverOnTurn(x.id, ed); }); }
+      else if (done === true) list.forEach(function (x) { coverOff(x.id); });
+    });
+  }
+  /** The turn's own list goes, once its record is saved: one save, only of a turn that still has one, and never while somebody is being asked (a yes
+   *  puts back the turn as it was copied into the ask). */
+  function coverOff(id) {
+    var a = S.get('assignments', id); if (!a || !(a.cover || []).length || placeAsked(id)) return;
+    a = JSON.parse(JSON.stringify(a)); delete a.cover; delete a.coverNames;
+    S.put('assignments', a);
+  }
+  /** As it was before 29 Dec 2026, on the turn itself: only while the church's database still has older rules, which don't know standIns. */
+  function coverOnTurn(id, ed) {
+    var a = S.get('assignments', id); if (!a) return;
+    var x = stepList(a, ed); if (sameIds(x, a)) return;
+    a = JSON.parse(JSON.stringify(a)); a.cover = x.ids; a.coverNames = x.names;
+    S.put('assignments', a);
+  }
+  /* Who could step in, as this phone asked for it: at the moment someone says they can't make a turn, for that turn only (S.standIn), kept until they
+   * have answered the window. then(list): { ids, names }, or null when there is none. btn waits meanwhile, and a second tap does nothing. */
+  var stepIn = null, stepWait = '';
+  function whoCould(id, btn, then) {
+    if (stepIn && stepIn.id === id) return then(stepIn.list);
+    if (stepWait === id) return;
+    stepWait = id; if (btn) btn.disabled = true;
+    S.standIn(id).then(function (list) {
+      if (btn) btn.disabled = false;
+      if (stepWait !== id) return;   // another turn was tapped meanwhile
+      stepWait = ''; stepIn = { id: id, list: list }; then(list);
+    });
   }
   function swapOf(id) { return S.get('serveSwaps', id); }
   /** Is this ask for me? One person asked (toId), or the whole team (toIds) and I haven't said no. An ask to swap dates (swap): only for the person using
@@ -397,8 +443,8 @@
   /** "I can't make it" in a team that tells its leader (or asks the whole team): no list of who is free, and one optional line. A team that tells its
    *  leader gets one sentence, the line and Send. A team that asks the whole team gets two choices: everyone in this position, or just the leader.
    *  The line goes only to the people who hear about it (S.saveDeclineNote), never onto the turn. */
-  function coverDialog(a, wholeTeam) {
-    var team = !!wholeTeam && others(a).length > 0;   // someone else to ask; with nobody free there is only the leader to tell
+  function coverDialog(a, wholeTeam, list) {
+    var team = !!wholeTeam && others(a, list).length > 0;   // someone else to ask; with nobody free there is only the leader to tell
     var tm = a.teamId ? S.get('teams', a.teamId) : null;
     var lead = tm ? (tm.leaderIds || []).map(function (id) { var x = person(id); return x ? H.name(x) : ''; }).filter(Boolean).join(', ') : '';   // the leaders this phone can name
     H.modal(H.dialogHead(T('Can’t make it?'), turnText(a)) + '<div class="dlg-body">' +
@@ -412,8 +458,8 @@
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:declinego" data-id="' + esc(a.id) + '">' + T('Send') + '</button></div>', T('Can’t make it?'));
   }
   /** "I can't make it" in a team that asks the next free person: one line to the leader if they like, then Send. Nothing to choose. */
-  function nextDialog(a) {
-    var prev = swapOf(a.id), free = !!R.chainStart(a, Date.now(), R.serviceMs(S.get('services', a.serviceId)), prev && prev.swap && SwapUI.askedWaits(a.id) ? undefined : prev);
+  function nextDialog(a, list) {
+    var prev = swapOf(a.id), free = !!R.chainStart(a, Date.now(), R.serviceMs(S.get('services', a.serviceId)), prev && prev.swap && SwapUI.askedWaits(a.id) ? undefined : prev, list);
     H.modal(H.dialogHead(T('Can’t make it?'), turnText(a)) + '<div class="dlg-body"><p>' + (free ? T('We’ll ask the next free person to take your place, one at a time.') : T('Nobody else is free that day, so your leader will find someone.')) + '</p>' +
       '<label class="field">' + T('Anything to tell your leader? (only your leader and the church office see it)') + '<input type="text" id="cv-note" maxlength="300"></label>' +
       '<p class="hint">' + T('Your department leader and the church office are told, and can see who you asked.') + '</p></div>' +
@@ -421,11 +467,12 @@
   }
   /** Who of a place's list of people who could step in can be asked: never the person who has it. A place keeps its list when it changes hands, so
    *  after a swap the list often holds the person who now has it. */
-  function others(a) { return (a.cover || []).filter(function (x) { return x !== a.personId; }); }
-  /** The whole team is asked (serveSwaps with toIds = the turn's cover, without the person asking): the first to say yes gets the turn. */
-  function askTeam(a) {
+  function others(a, list) { return ((list && list.ids) || []).filter(function (x) { return x !== a.personId; }); }
+  /** The whole team is asked (serveSwaps with toIds = everyone on the list, without the person asking): the first to say yes gets the turn.
+   *  turn: the turn exactly as it is – a yes puts it back from this copy. */
+  function askTeam(a, list) {
     var me = H.user(), turn = JSON.parse(JSON.stringify(a)); delete turn.id;
-    var ids = others(a);
+    var ids = others(a, list);
     S.put('serveSwaps', { id: a.id, fromId: a.personId, fromName: Msg.nameOf(person(a.personId) || me), toId: '', toName: '', toIds: ids, nos: [], serviceId: a.serviceId, positionId: a.positionId, status: 'asked', turn: turn },
       'Asked the whole team to take their place on a serving turn');
     var m = Msg.rosterNote('cover', ids, [a.id], me, T('Can you take my place?'), T('{name} can’t make it and asks if anyone could take their place:', { name: Msg.nameOf(person(a.personId) || me) }) + '\n\n' + turnText(a));
@@ -470,11 +517,12 @@
     var iso = new Date(ms + 120 * 60000).toISOString();
     return H.fmt(iso.slice(0, 10), true) + ', ' + iso.slice(11, 16);
   }
-  /** A name for someone on the ask: the one the turn's cover list carries, so a leader needs nobody else's record. */
+  /** A name for someone on the ask: the one the ask itself carries, so a leader needs nobody else's record. */
   function chainName(sw, id) {
-    var t = sw.turn || {}, i = (t.cover || []).indexOf(id), n = i >= 0 ? (t.coverNames || [])[i] : '';
-    return n || (id === sw.toId && sw.toName) || H.name(person(id)) || T('Someone');
+    return R.askedName(sw, id) || (id === sw.toId && sw.toName) || H.name(person(id)) || T('Someone');
   }
+  /** Who is asked, or took it. An older phone that said no leaves the next one's name empty: then as the ask has it. */
+  function toWho(sw) { return sw.toName || chainName(sw, sw.toId); }
   /** The "Can you take …'s place?" message to the person now asked (sw: the ask as saved). From whoever moved the chain on. */
   function sendCover(sw, me) {
     if (!H.isOn('messages') || !sw.toId) return;
@@ -484,8 +532,8 @@
   }
   /** Someone can't make a turn (already saved as declined) and the team asks the next free person: the ask, then its message.
    *  Returns the ask, or null when nobody is free (the leader is then simply told). */
-  function startChain(a) {
-    var me = H.user(), fields = R.chainStart(a, Date.now(), R.serviceMs(S.get('services', a.serviceId)), swapOf(a.id)); if (!fields || !me) return null;
+  function startChain(a, list) {
+    var me = H.user(), fields = R.chainStart(a, Date.now(), R.serviceMs(S.get('services', a.serviceId)), swapOf(a.id), list); if (!fields || !me) return null;
     var turn = JSON.parse(JSON.stringify(a)); delete turn.id;
     var sw = S.put('serveSwaps', Object.assign({ id: a.id, fromName: Msg.nameOf(person(a.personId) || me), turn: turn }, fields), 'Asked the next free person to take someone’s place on a serving turn');
     sendCover(sw, me);
@@ -530,7 +578,7 @@
     var names = (sw.asked || []).map(function (id) { return chainName(sw, id); }), line = '';
     if (sw.status === 'asked') line = T('{name} has until {time} to answer', { name: chainName(sw, sw.toId), time: untilText(sw.untilMs) });
     else if (sw.status === 'needed') line = '<span class="tag warn">' + esc(T('A place is needed')) + '</span> ' + esc(T('Nobody could take {name}’s place', { name: sw.fromName || T('Someone') }));
-    else if (sw.status === 'taken') line = T('{name} is taking {other}’s place', { name: sw.toName || chainName(sw, sw.toId), other: sw.fromName || T('Someone') });
+    else if (sw.status === 'taken') line = T('{name} is taking {other}’s place', { name: toWho(sw), other: sw.fromName || T('Someone') });
     else line = T('Stopped: they can come after all');
     return '<div class="note info chain-view"><p style="margin:0 0 4px"><b>' + esc(T('Asked: {names}', { names: names.join(', ') })) + '</b></p><p style="margin:0">' + (sw.status === 'needed' ? line : esc(line)) + '</p></div>';
   }
@@ -550,12 +598,12 @@
     if (sw.mode === 'next') {   // "Ask the next free person": the person who can't come sees how it is going
       if (sw.status === 'asked') return T('{name} has until {time} to answer', { name: chainName(sw, sw.toId), time: untilText(sw.untilMs) });
       if (sw.status === 'needed') return T('Nobody could take your place. Your leader and the church office have been told.');
-      return sw.status === 'taken' ? T('{name} is taking your place.', { name: sw.toName }) : '';
+      return sw.status === 'taken' ? T('{name} is taking your place.', { name: toWho(sw) }) : '';
     }
     if (sw.status === 'asked' && (sw.toIds || []).length) return T('You asked everyone in this position to take your place – waiting for someone to say yes.');
-    if (sw.status === 'asked') return T('You asked {name} to take your place – waiting for their answer.', { name: sw.toName });
-    if (sw.status === 'taken') return T('{name} is taking your place.', { name: sw.toName });
-    return T('{name} can’t take your place.', { name: sw.toName });
+    if (sw.status === 'asked') return T('You asked {name} to take your place – waiting for their answer.', { name: toWho(sw) });
+    if (sw.status === 'taken') return T('{name} is taking your place.', { name: toWho(sw) });
+    return T('{name} can’t take your place.', { name: toWho(sw) });
   }
 
   /* ---------- Who's serving with you (crews; id = the service's id) ----------
@@ -3295,7 +3343,7 @@
     },
     homeCard: awayCard,
     render: function (p) {
-      scheduleDue();
+      scheduleDue(); S.standInTidy();
       var v = p[0] || (manager() ? '' : H.can('rosters.lead') ? 'team' : setsDates() ? 'dates' : 'mine');
       if (v === 'dates' && setsDates()) return renderDates();
       if (v === 'team' && (manager() || H.can('rosters.lead'))) { if (p[1]) state.lt = decodeURIComponent(p[1]); return renderTeamRoster(); }
@@ -3703,8 +3751,18 @@
         var a = S.get('assignments', el.dataset.id); if (!a || a.status === el.dataset.s) return;
         var sv = S.get('services', a.serviceId);
         state.awayMore = el.dataset.more ? el.dataset.more.split(',') : null;   // asked from the "already on the roster" window
-        // Can't make it, and others on the team are free that day: offer to ask one of them to take their place
-        if (el.dataset.s === 'declined' && sv && sv.date >= H.today() && H.isOn('messages') && !manager()) { if (chainOn(a)) nextDialog(a); else coverDialog(a, a.teamId && R.onDecline(team(a.teamId)) === 'team'); return; }
+        // Can't make it, and others on the team are free that day: offer to ask one of them to take their place. Who they are is asked for now
+        if (el.dataset.s === 'declined' && sv && sv.date >= H.today() && H.isOn('messages') && !manager()) {
+          var me = H.user(), at = location.hash, box = document.getElementById('modal'), was = box && box.firstChild;
+          if (stepWait !== a.id) stepIn = null;
+          whoCould(a.id, el, function (list) {
+            var b = S.get('assignments', a.id), now = box && box.firstChild;
+            // Gone elsewhere, another window opened, or the turn has changed while the list was fetched: this window would only be in the way
+            if (!still(me) || location.hash !== at || (now && now !== was) || !b || b.personId !== a.personId || b.status === 'declined') { state.awayMore = null; return; }
+            if (chainOn(b)) nextDialog(b, list); else coverDialog(b, b.teamId && R.onDecline(team(b.teamId)) === 'team', list);
+          });
+          return;
+        }
         a.status = el.dataset.s; S.put('assignments', a, el.dataset.s === 'accepted' ? 'Accepted a serving turn' : 'Declined a serving turn');
         if (a.status === 'declined') tellDeclined(a);
         H.render(); H.toast(T(el.dataset.s === 'accepted' ? 'Thank you!' : 'Thanks for letting us know'));
@@ -3712,28 +3770,31 @@
       },
       declinego: function (el) {
         var c = document.querySelector('input[name=cv-who]:checked'), whole = !!c && c.value === '*', note = (document.getElementById('cv-note') || {}).value || '';
-        SwapUI.clearFirst(el.dataset.id, el, function () {
+        var go = function (list) {
         var a = S.get('assignments', el.dataset.id); if (!a) return;
+        whole = whole && others(a, list).length > 0;
         a = JSON.parse(JSON.stringify(a)); a.status = 'declined'; a = S.put('assignments', a, 'Declined a serving turn');
         var told = tellDeclined(a, '', whole && !S.offline());   // no signal: nobody is asked (Store askStays), so the leader isn't told so
         if (note.trim() && told && S.saveDeclineNote) S.saveDeclineNote(told, note);   // the reason is only for the people who hear about it
-        if (whole) askTeam(a);
+        if (whole) askTeam(a, list);
         H.closeModal(); H.render(); H.toast(whole ? T('Thanks – we’ve asked everyone in this position') : T('Thanks for letting us know'));
         onRosterAgain();
-        });
+        };
+        SwapUI.clearFirst(el.dataset.id, el, function () { if (whole) whoCould(el.dataset.id, el, go); else go(null); });
       },
       /** "Ask the next free person": the volunteer says they can't make it; their turn is saved as declined first, then the ask, then its message. */
       asknext: function (el) {
         var note = (document.getElementById('cv-note') || {}).value || '', me = H.user();
-        SwapUI.clearFirst(el.dataset.id, el, function () {
+        var go = function (list) {
         var a = S.get('assignments', el.dataset.id); if (!a) return;
         a = JSON.parse(JSON.stringify(a)); a.status = 'declined'; a = S.put('assignments', a, 'Declined a serving turn');   // 1 – the turn
-        var sw = chainOn(a) ? startChain(a) : null;                                                                          // 2 and 3 – the ask, then its message
+        var sw = chainOn(a) ? startChain(a, list) : null;                                                                          // 2 and 3 – the ask, then its message
         var told = tellDeclined(a, sw && !S.offline() ? sw.toName : '');                            // the leader and the office hear it (and who was asked)
         if (note.trim() && told && S.saveDeclineNote) S.saveDeclineNote(told, note);   // the reason is only for the people who hear about it
         H.closeModal(); H.render(); H.toast(sw ? T('Thanks – we’ve asked {name}', { name: sw.toName || T('the next person') }) : T('Thanks for letting us know'));
         onRosterAgain();
-        });
+        };
+        SwapUI.clearFirst(el.dataset.id, el, function () { if (chainOn(S.get('assignments', el.dataset.id))) whoCould(el.dataset.id, el, go); else go(null); });
       },
       chainstop: function (el) {
         var sw = swapOf(el.dataset.id), mine = S.myIds ? S.myIds() : [(H.user() || {}).id];

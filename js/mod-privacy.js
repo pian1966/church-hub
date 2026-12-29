@@ -152,7 +152,8 @@
       S.list(c).slice().forEach(function (g) { g = groupWithout(g, id); if (g) S.put(c, g); });
     });
   }
-  /** On the list of people who could take someone else's place (cover, with their names): out of it. The turn as it is without them. */
+  /** On the list of people who could take someone else's place that a turn told before 29 Dec 2026 still carries (cover, with their names): out of it.
+   *  The turn as it is without them. The lists of later turns are records of their own (S.standInsWithout). */
   function coverWithout(a, id) {
     var i = (a.cover || []).indexOf(id); if (i < 0) return a;
     a = copy(a); a.cover.splice(i, 1); if (a.coverNames) a.coverNames.splice(i, 1);
@@ -168,7 +169,8 @@
     var end = ' ~' + String(id).slice(-6);
     S.find('assignments', function (a) { return typeof a.practised === 'string' && (a.personId === id || a.practised.slice(-end.length) === end); }).forEach(function (a) { a = copy(a); delete a.practised; S.put('assignments', a); });
     S.find('serveSwaps', function (x) { return has(x.chain, id) || has(x.nos, id) || has(x.before, id) || has((x.turn || {}).cover, id); }).forEach(function (x) {   // other people's asks (their own are gone by now)
-      x = copy(x); ['chain', 'asked', 'nos', 'before'].forEach(function (k) { if (x[k]) x[k] = drop(x[k], id); });
+      x = copy(x); var at = (x.chain || []).indexOf(id); if (x.names && at >= 0) x.names.splice(at, 1);   // names: theirs, in chain's order
+      ['chain', 'asked', 'nos', 'before'].forEach(function (k) { if (x[k]) x[k] = drop(x[k], id); });
       if (x.turn) x.turn = coverWithout(x.turn, id);
       S.put('serveSwaps', x);
     });
@@ -373,7 +375,7 @@
       if (forget) S.reviewsForget(p.id); else S.reviewsUnname(p.id);   // after their record is saved: the rules wait for it
     });
     // Then wherever else they are or their name is kept – last, so that nothing in someone else's record can hold up what is above
-    part('Rosters', function () { leaveRosters(p.id); });
+    part('Rosters', function () { x.wait('Rosters', S.standInsWithout(p.id)); leaveRosters(p.id); });   // the lists of who could step in are asked of the database first
     part('Service plan', function () {   // the key they sing in, on the songs (js/songs.js). It is asked of the database first, so what stops it is said a moment later
       x.wait('Service plan', S.songKeysWithout(p.id));
     });

@@ -1,6 +1,6 @@
 # Swapping dates: what the screens may call (steps 20 and 21)
 
-Written with step 19 (`swap-dates-data`, Claude Opus 5.6, 29 December 2026). This page is the whole list of what a screen may use. If a screen
+Written with step 19 (`swap-dates-data`) and changed by 19b (`swap-dates-fixes`: the shape of a request, the no, today's buttons), Claude Opus 5.6, 29 December 2026. This page is the whole list of what a screen may use. If a screen
 needs something that is not here, stop and say so: `js/store.js`, `js/roster.js`, `js/notes.js` and `firestore.rules` are not Sonnet's.
 No screen calls any of it yet, so nobody sees swapping until step 21.
 
@@ -17,10 +17,10 @@ its own person only.
 | `Store.swapOn()` / `Store.setSwapOn(true or false)` | The church's switch, on until the church office switches it off. `setSwapOn`: the church office only (`Store.rosterOffice()`), a promise. Off: `swapDates` is empty; a request already sent can still be answered |
 | `Store.swapDates(turnId)` | `[{ id, personId, name, serviceId, positionId, date }]` in date order: the dates this person could have for theirs, and who has each. At once, and it reads nothing from the database. `[]` when there is nothing to offer, for whatever reason: **show no Swap button then, and never say why** |
 | `Store.swapAsk(turnId, id)` | Asks for one of those (`id` from the list). A promise of the request. It sends the message itself |
-| `Store.swapsOpen()` | The requests that can still be answered and are about this person: those they sent and those sent to them. Each as `swapSee` gives it |
-| `Store.swapSee(turnId)` | One request about this person, or `null`: `{ id, mine, otherId, other, status, untilMs, x, y, open, can, why }`. `mine`: they asked (otherwise they were asked). `other`: the other person's name. `x`: the asker's date, `y`: the other one, each `{ id, serviceId, positionId }` (`y.serviceId` is `''` when this phone does not hold it any more). `status`: `asked`, `taken`, `declined`. `open`: it waits, has not lapsed, and both dates are still with the same two people. `can`, `why`: only for the person asked, while it is open – could they take `x` |
+| `Store.swapsOpen()` | The requests that can still be answered and are about this person: those they sent and those sent to them. Each as `swapSee` gives it. Only about the person using the app, never someone else on the same sign-in |
+| `Store.swapSee(turnId)` | One request about this person, or `null`: `{ id, mine, otherId, other, status, untilMs, x, y, open, can, why }`. `mine`: they asked (otherwise they were asked). `other`: the other person's name. `x`: the asker's date, `y`: the other one, each `{ id, serviceId, positionId }` (`y.serviceId` is `''` when this phone does not hold it any more). `status`: `asked`, `taken`, `declined` (they said no; read it here, never from the record: the record's own `status` stays `asked`). `open`: it waits, has not lapsed, and both dates are still with the same two people. `can`, `why`: only for the person asked, while it is open – could they take `x` |
 | `Store.swapYes(turnId)` | The person asked says yes. A promise. One write moves both dates and closes the request; then the asker, the church office and the department's leaders are told |
-| `Store.swapNo(turnId)` | The person asked says no. A promise, `true`. The asker is told, with no reason |
+| `Store.swapNo(turnId)` | The person asked says no. A promise, `true`. It is final for this request; the asker may ask again. The asker's own phone tells them, with no reason (section 4) |
 | `Store.swapBack(turnId)` | The asker takes back a request nobody has answered. A promise, `true`. Its message goes too when it was not opened yet |
 | `Store.swapsBack()` / `Store.swapsBackSeen()` | Requests this phone took back by itself: `[{ id, swap, toId, name, serviceId, otherServiceId, why, at }]`. Say it once, then call `swapsBackSeen()`. `Store.onChange` fires when there is a new one. Kept in memory only |
 | `Store.swapSays(message)` | Under the message `covered` about a swap: `[{ personId, name, why }]`, who may be overcommitted because of it (`why` is a translated sentence). Only on the church office's and the department's leaders' phones; `[]` otherwise |
@@ -56,10 +56,10 @@ Never put it, or anything made from it, in a message, in the request or on anyon
 
 ## 3. What the screens must do
 
-1. **A request with `swap` on it is never an ordinary request.** `js/mod-rosters.js` `answerSwap`, `swapCard` and `swapLine`, `js/mod-me.js` `swapBit`
-   and `js/mod-messages.js` `rosterPart` read `serveSwaps` too. Where the record has `swap`, use `swapSee`, `swapYes` and `swapNo` instead.
-   `answerSwap` on a swap is refused by the database for a volunteer, but **for an Administrator or a Roster coordinator it would go through and move only one of
-   the two dates**. So this comes first, before anything can send a request.
+1. **A request with `swap` on it is never an ordinary request.** `answerSwap` (`js/mod-rosters.js`) already hands it to `Store.swapYes` and `Store.swapNo`, whatever the
+   person's role, and `swapSaid` shows the answer or the refusal's own words: keep that. The words are still those of an ordinary request: `swapCard` and `swapLine`
+   (`js/mod-rosters.js`), the To do line there, `js/mod-me.js` `swapBit` and "passed on", and `js/mod-messages.js` `rosterPart` read `serveSwaps` too. Where the record
+   has `swap`, use `swapSee` for what they say (`swapLine` would say "You asked everyone in this position"). Never offer Yes when `can` is false.
 2. Never read `cover` or `coverNames` for a swap, and never write `serveSwaps`, `swapped` or two scheduled positions yourself.
 3. **Swap** is offered beside **I can't make it**, only when `swapDates(turnId).length` is not 0.
 4. A request that lapsed or no longer stands is not shown (`open` is false). The asker may ask again.
@@ -68,24 +68,34 @@ Never put it, or anything made from it, in a message, in the request or on anyon
    the two services starts.
 7. Where **Swap** is never there: a date they said no to, a learner's extra place, a place in a team's date, a service that has started or was cancelled,
    a date they are already waiting for an answer about, and a date they themselves got by a swap or from someone else (see section 5).
+8. A request can disappear with no note to say why (the church office changed a date, or another of the asker's devices took it back): show "This request is no
+   longer open.", never an error.
 
 ## 4. The notes
 
-- Between the two people: the roster message `cover`. To the church office and the department's leaders: `covered`. The words are in the message
-  already; there is no new kind of message.
+- Between the two people: the roster message `cover` (the asker's request, and the news of a yes). To the church office and the department's leaders: `covered`.
+  The words are in the message already; there is no new kind of message.
+- **The no is not a message.** The asker's own phone works out a note, "Sipho can't swap", from the request (`js/notes.js` `swapNo`): `about: 'swapNo'`, `aboutId` their
+  scheduled position. It is never stored and **brings no phone notification**: they see it when they open the app. It goes when they ask again, or once the date
+  is over. A button to the date on Me → Serving would help.
 - **On the church office's phones only**, a note worked out there and never stored, when the swap put someone at a service with somebody they should be
-  kept apart from (`js/notes.js` `swapApart`): `about: 'swapApart'`, `aboutId` the scheduled position, `level: 'bad'` (red). It needs a button to the
+  kept apart from (`js/notes.js` `swapApart`; worked out from the dates themselves, so it stays when the request is replaced or deleted): `about: 'swapApart'`, `aboutId` the scheduled position, `level: 'bad'` (red). It needs a button to the
   roster on that day, and a line in To do. It goes by itself when one of the two is moved. It must never be shown, or hinted at, to anyone else.
 
 ## 5. How it works, and what it does not do
 
-- **The records.** The request has two fields more than one to a single person: `swap` (the other scheduled position's id) and `untilMs` (when it
-  lapses). A scheduled position that was given away in a swap has `swapped`: the id of the one given for it. The church's switch is
+- **The records.** The request is one to everyone with a single person in it: `toIds` holds the person asked, `toId` is empty until they say yes (then it is them, with
+  `toName`), `nos` holds them once they said no. Two fields more: `swap` (the other scheduled position's id) and `untilMs` (when it lapses). A scheduled position that was given away in a swap has `swapped`: the id of the one given for it. The church's switch is
   `rosterConfig/main.swapOn`.
 - **The database** (`firestore.rules`: `asksCover`, `trades`, `handsOver`) checks at asking that the person asked has the other date, in the same position; at
   the yes that each still has theirs, that both are published and neither was declined, that the request waits and has not lapsed, and that both dates and
-  the request change in one write. It cannot check days away, breaks or Keep apart.
-- **The engine** (`js/roster.js`): `swapDates`, `swapHalf`, `swapStands`, `swapFree`, `swapUntil`.
+  the request change in one write. It cannot check days away, breaks or Keep apart, nor whether a place is a learner's, part of a team's date or at a service that has started: the phone of
+  the person asked looks at those before a yes (`swapStands`, `swapHalf`).
+- **Phones on an app from before this version** show a request as "… asks if you can take their place". A member's Yes there is refused whole (the date, the request
+  and both messages), their "Sorry, I can't" works. For an Administrator or a Roster coordinator on such a phone the database can't refuse it: the asker's date becomes
+  theirs, they keep their own, and everyone is told that they took the place.
+- **Two people on one sign-in** may swap with each other: each request shows on the phone when it is switched to the person it is for.
+- **The engine** (`js/roster.js`): `swapDates`, `swapHalf`, `swapStands`, `swapFree`, `swapUntil`, `swapTo` (who is asked).
 - **Taken back by itself**: about three seconds after anything changes on the asker's phone, while a request of theirs waits and no longer can go
   ahead. The church office's app removes a waiting request when it puts someone else on one of the two dates or takes them off.
 - **A limit that was there before.** The request about a scheduled position is one record. When it was answered with a yes, the person who now has the date cannot

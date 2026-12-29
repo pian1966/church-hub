@@ -286,6 +286,20 @@ service cloud.firestore {
             || ('pastor' in w.r && d.diff(resource.data).affectedKeys().hasOnly(['carers', '_at'])))
           && d.get('careCoordIds', []).size() <= 2 && d.get('careRemindOn', false) is bool && d.get('carers', {}).diff(resource.data.get('carers', {})).affectedKeys().hasOnly(['visits']);
       }
+      // Who is told why someone can't serve (Andy, 28 Dec 2026): only an Administrator adds a Pastor. The app saves two lists: rosterExtra,
+      // the people chosen, and rosterTeam, which the rules read (Administrators, Roster coordinators and rosterExtra). A Pastor with
+      // "settings" may add one person to rosterExtra: nobody on their own sign-in, and nobody whose record says pastor. Anyone else new in
+      // rosterTeam must be on rosterExtra (whoever was on it already was let in there), or be an Administrator or Roster coordinator by their
+      // record: the Pastor's phone works the list out again, and may know one the saved list lacks (two at most). Taking off is always
+      // allowed. No record: refused, as get stops with an error - so this stands last in its branch, and looks nobody up unless
+      // someone is added. "Is it me?" never rests on appRole, which a Pastor may write.
+      function added(k) { return nd().get(k, []).removeAll(resource.data.get(k, [])); }
+      function hears(x, i, roles, yes) { return x.size() <= i || (!isMe(x[i]) && (rec('people', x[i]).get('appRole', '') in roles) == yes); }
+      function hearersOk() {
+        let x = added('rosterExtra');
+        let y = added('rosterTeam').removeAll(nd().get('rosterExtra', []));
+        return x.size() < 2 && y.size() < 3 && hears(x, 0, ['pastor'], false) && hears(y, 0, ['admin', 'rosters'], true) && hears(y, 1, ['admin', 'rosters'], true);
+      }
       allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['carers', 'communionIds', 'careRemindOn', 'careCoordIds', '_at'])
         && doc == 'church' && pcBy(request.resource.data, pcWho());
       allow update: if (admin() && !request.resource.data.keys().hasAny(['brochures']) && pcSet(request.resource.data, resource.data)) || (may('settings')
@@ -294,7 +308,7 @@ service cloud.firestore {
         && kept('seniorCan', [])
         && kept('seniorPastorId', '')
         && request.resource.data.get('brochures', null) == resource.data.get('brochures', null)
-        && pettySettingsSame())
+        && pettySettingsSame() && hearersOk())
         || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
           && changed().hasOnly(['librarianIds', 'librarianReviewedAt'])
           && request.resource.data.get('librarianIds', []) is list

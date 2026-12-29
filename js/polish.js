@@ -13,6 +13,7 @@ var Polish = (function () {
     plus: 'M12 5v14M5 12h14', check: 'M20 6 9 17l-5-5', x: 'M18 6 6 18M6 6l12 12', trash: 'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15',
     pen: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', print: 'M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z', download: 'M12 3v12M7 10l5 5 5-5M4 21h16',
     upload: 'M12 15V3M7 8l5-5 5 5M4 21h16', doc: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3', chat: 'M4 5h16v11H8l-4 4z',
+    mail: 'M3 6h18v13H3zM3 7l9 7 9-7', phone: 'M6 3h4l2 5-2.500 1.500a11 11 0 0 0 5 5L16 12l5 2v4a3 3 0 0 1-3 3A16 16 0 0 1 3 6a3 3 0 0 1 3-3z',
     bell: 'M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0', gear: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
     users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 7M18 15c3 1 4 3 4 6',
     person: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
@@ -33,7 +34,7 @@ var Polish = (function () {
   var RULES = [
     [/:(rwrite|rstar)$/, 'star'], [/:rhide$/, 'eyeoff'], [/:rshow$/, 'eye'], [/:(rpost|rhidego)$/, 'check'], [/:rmore$/, 'plus'],
     [/:cfpos$/, 'ban'], [/:cfunlist$/, 'x'], [/:cfokay$/, 'check'], [/:prepareask$/, 'check'],
-    [/:declinego$/, 'chat'],
+    [/:declinego$/, 'chat'], [/:sendlink$/, 'mail'], [/:pinstart$/, 'phone'],
     [/:mailstop(yes)?$/, 'stop'], [/:mailbounce$/, 'undo'], [/:mailworks$/, 'check'], [/:mailpreview$/, 'eye'], [/:mailarchive$/, 'folder'], [/:mailunfile$/, 'x'],
     [/:rename$/, 'pen'], [/:chainstop$/, 'undo'], [/:asknext$/, 'chat'],
     [/:(offerno|takeno|pendno|lateno)$/, 'x'], [/:(offeryes|takeyes|lateyes|yesall)$|:save|save$|done$/, 'check'],
@@ -43,7 +44,7 @@ var Polish = (function () {
     [/(scan|photo|camera|cover)/, 'camera'], [/(remind)/, 'bell'], [/(away)/, 'cal'], [/(fill|summar|suggest|autofill)/, 'sparkle'],
     [/joinhow|askjoin$/, 'person'], [/merge/, 'join'], [/(duplicate|copy)/, 'copy'], [/(settings|setup(?!depts))/, 'gear'], [/(keepers|organisers|libs|librarians|members)/, 'users'],
     [/(author|viewas|switchwho)/, 'person'], [/(tooltip|edit|change|rename|notetext|rulestext|correct)/, 'pen'], [/(holiday)/, 'pause'],
-    [/(gift)/, 'gift'], [/(pray)/, 'heart'], [/:(stop|leave)$/, 'stop'], [/(folder)/, 'folder'], [/(write|message|contact|send|reply|ask|invite|mail)/, 'chat'],
+    [/(gift)/, 'gift'], [/(pray)/, 'heart'], [/:(stop|leave)$/, 'stop'], [/(folder)/, 'folder'], [/mail/, 'mail'], [/(write|message|contact|send|reply|ask|invite)/, 'chat'],
     [/(privacy|consent)/, 'shield'], [/(book|lend|loan|borrow|return)/, 'book'], [/(search|find)/, 'search'], [/(share|link|code)/, 'link'],
     [/(add|new|create|pin|list$|record|offer|topup)/, 'plus'], [/(save|ok$|yes|approve|accept|confirm|done|keep|publish|ready|go$|mark)/, 'check'],
     [/(open|view|see|show)/, 'go']
@@ -87,7 +88,13 @@ var Polish = (function () {
   };
 
   function svg(name, size) { return '<svg class="pi" width="' + (size || 16) + '" height="' + (size || 16) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (name === 'grip' ? 3 : 1.8) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + P[name] + '"/></svg>'; }
-  function nameFor(act) { var verb = ':' + act.split(':').pop(); for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(verb)) return RULES[i][1]; return ''; }
+  /** The icon for a button, from what it does. Yes and I can't make it are one action, told apart by the answer they carry (data-s). */
+  function nameFor(el) {
+    var verb = ':' + (el.getAttribute('data-act') || '').split(':').pop(), answer = verb === ':reply' && { accepted: 'check', declined: 'x' }[el.getAttribute('data-s')];
+    if (answer) return answer;
+    for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(verb)) return RULES[i][1];
+    return '';
+  }
 
   /* ---------- Actions instead of "More" ---------- */
   function words(el) { return el.textContent.replace(/\s+/g, ' ').trim(); }
@@ -100,7 +107,7 @@ var Polish = (function () {
       var mi = el.querySelector('.mi'), hint = '';
       if (mi) { hint = (mi.querySelector('small') || {}).textContent || ''; mi.replaceWith(document.createTextNode((mi.querySelector('b') || mi).textContent)); }
       el.classList.remove('ghost', 'primary', 'danger', 'small', 'menu-danger', 'btn');
-      var ic = el.querySelector('svg') ? '' : svg(nameFor(el.getAttribute('data-act') || '') || 'go', rows ? 17 : 16);
+      var ic = el.querySelector('svg') ? '' : svg(nameFor(el) || 'go', rows ? 17 : 16);
       var text = words(el);
       if (rows) {
         var had = el.querySelector('svg');
@@ -119,7 +126,7 @@ var Polish = (function () {
   /** Icons for the items of a ☰ menu (four or more actions). */
   function withIcons(items) {
     var t = document.createElement('template'); t.innerHTML = items.join('');
-    [].forEach.call(t.content.querySelectorAll('button, a'), function (el) { if (!el.querySelector('svg')) el.insertAdjacentHTML('afterbegin', svg(nameFor(el.getAttribute('data-act') || '') || 'go', 16)); });
+    [].forEach.call(t.content.querySelectorAll('button, a'), function (el) { if (!el.querySelector('svg')) el.insertAdjacentHTML('afterbegin', svg(nameFor(el) || 'go', 16)); });
     return t.innerHTML;
   }
 
@@ -131,7 +138,7 @@ var Polish = (function () {
       var act = el.getAttribute('data-act') || '', href = el.getAttribute('href') || '';
       if (HINTS[act] && !el.getAttribute('title')) el.setAttribute('title', T(HINTS[act]));
       if (el.matches('.choice, .link') || el.querySelector('svg, img, b, small') || !words(el) || STARTS_WITH_MARK.test(words(el))) return;
-      var name = act ? nameFor(act) : '';
+      var name = act ? nameFor(el) : '';
       if (!name && href.charAt(0) === '#') { var bits = href.replace(/^#\/?/, '').split('/').filter(Boolean); name = TABS[bits[bits.length - 1]] || ''; }
       if (name) el.insertAdjacentHTML('afterbegin', svg(name, 16));
     });

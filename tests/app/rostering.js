@@ -405,6 +405,27 @@ module.exports = async function (ctx) {
   await s.page.click('#modal [data-act="rosters:quietgo"]'); await s.settle();
   check((await qMessages(s)) === qSent && !(await qWaiting(s)) && !(await s.page.$('.ro-late')), 'Don’t tell them in the window: nobody is told');
   await finish(s);
+  // More than three changes: one compact bar, the list behind Show list, and the same two choices
+  const qFive = async s => { await qThree(s); await s.page.evaluate(() => {
+    Store.put('services', { id: 'svNoon', date: '2031-01-12', time: '09:30', name: 'Morning service' });
+    const more = [['p20', 'door'], ['p15', 'sound']].map(([personId, positionId]) => Store.put('assignments', { serviceId: 'svNoon', positionId, personId, status: 'pending', source: 'manual' }));
+    Store.rosterLate(Store.rosterLate().concat(more.map(a => ({ id: a.id, kind: 'ask', month: '2031-01', date: '2031-01-12', a: { id: a.id, serviceId: a.serviceId, positionId: a.positionId, personId: a.personId, status: 'pending' } })))); Hub.render(); }); await s.settle(); };
+  s = await session('linda.pillay@example.com', drafts(d => { published(d); delete d['assignments/dTim']; delete d['messages/mTimAsk']; }));
+  await s.page.setViewportSize({ width: 390, height: 844 }); await qFive(s); qSent = await qMessages(s); qBar = await s.page.textContent('.ro-late');
+  check(/5 changes since publishing/.test(qBar) && /Nobody has been told yet/.test(qBar) && /Show list/.test(qBar) && !(await s.page.$('.ro-late li')) && !/Tim Jacobs/.test(qBar), 'five changes: one compact bar, the list closed at first (' + qBar + ')');
+  check((await s.page.$eval('.ro-late', e => e.getBoundingClientRect().height)) < 230, '…small enough to leave the roster in sight on a phone');
+  if (process.env.SHOTS) await s.page.locator('.ro-late').screenshot({ path: process.env.SHOTS + '/late-closed.png' });
+  await s.page.click('[data-act="rosters:latelist"]'); qBar = await s.page.textContent('.ro-late');
+  check((await s.page.$$('.ro-late li')).length === 5 && /Tim Jacobs/.test(qBar) && /Hide list/.test(qBar) && await s.page.getAttribute('[data-act="rosters:latelist"]', 'aria-expanded') === 'true', 'Show list opens the same list in place');
+  if (process.env.SHOTS) await s.page.locator('.ro-late').screenshot({ path: process.env.SHOTS + '/late-open.png' });
+  await s.page.click('[data-act="rosters:latelist"]'); check(!(await s.page.$('.ro-late li')), '…and Hide list closes it');
+  await s.page.click('[data-act="rosters:latelist"]'); await s.go('home'); await s.go('rosters'); await s.page.waitForSelector('.ro-late');
+  check(!(await s.page.$('.ro-late li')), 'left and opened again: closed, as at first');
+  await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.page.waitForSelector('#modal [data-act="rosters:quietgo"]');
+  check(/Don’t tell 4 people\?/.test(await s.page.textContent('#modal')) && (await qWaiting(s)) === 5, 'Don’t tell them, with the list closed, still asks first and says who');
+  await s.page.click('#modal [data-act="hub:close"]'); await s.page.waitForFunction(() => !document.querySelector('#modal .overlay')); await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  check((await qMessages(s)) > qSent && !(await qWaiting(s)) && !(await s.page.$('.ro-late')), 'Send updates, with the list closed, tells them all');
+  await finish(s);
   // Someone who had said yes is taken off: the window says so
   s = await session('linda.pillay@example.com', drafts(d => { published(d); d['assignments/dTim'].status = 'accepted'; }));
   await goJan(s); await takeOff(s);

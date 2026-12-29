@@ -681,6 +681,8 @@ I18n.rows([
     ["asked to serve:", "gevra om te dien:", "ucelwe ukuthi akhonze:", "ucelwe ukuba akhonze:"],
     ["{n} change since publishing", "{n} verandering sedert publisering", "Ushintsho olu-{n} kusukela kushicilelwe", "Utshintsho olu-{n} ukusukela kwapapashwa"],
     ["{n} changes since publishing", "{n} veranderinge sedert publisering", "Izinguquko ezingu-{n} kusukela kushicilelwe", "Utshintsho olu-{n} ukusukela kwapapashwa"],
+    ["Show list", "Wys lys", "Bonisa uhlu", "Bonisa uluhlu"],
+    ["Hide list", "Versteek lys", "Fihla uhlu", "Fihla uluhlu"],
     ["Nobody has been told yet. These people will hear from you:", "Niemand is nog ingelig nie. Hierdie mense sal van jou hoor:", "Akekho ozaziswe okwamanje. Laba bantu bazozwa kuwe:", "Akukho mntu uzaziswe okwangoku. Aba bantu baza kuva kuwe:"],
     ["Send updates", "Stuur opdaterings", "Thumela izibuyekezo", "Thumela uhlaziyo"],
     ["Don’t tell them", "Moenie vir hulle sê nie", "Ungabatsheli", "Ungabaxeleli"],

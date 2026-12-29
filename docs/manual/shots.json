@@ -12,6 +12,7 @@
     "admin": "p01"
   },
   "sourceOnly": {
+    "Show list": "shows only with more than three changes since publishing, which the demo does not have",
     "Not told yet": "shows only after someone is added to a published roster and not told yet, which the demo does not have",
     "Not answered": "shows only while a request for today’s service waits for an answer, which the demo does not have on its Sunday",
     "Manage rosters, teams and services": "a tick on Settings → Access and roles, which only an Administrator sees",

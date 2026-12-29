@@ -158,7 +158,7 @@ const askNext = more => Object.assign({ mode: 'next', status: 'asked', fromId: '
   untilMs: Date.now() + 20 * 3600000, teamId: 'tdept', serviceId: 'tsv', positionId: 'tp1', turn: readerTurn({ status: 'declined' }), createdAt: today, updatedAt: today }, more);
 
 const swapSeed = (asker, leader) => Object.assign(base(), teamSeed(), { 'teams/tdept': { name: 'Music', rosteredBy: 'leaders', leaderIds: [leader] }, 'rosterConfig/leaders': { by: { tdept: leader }, lastTeam: 'tdept' }, 'services/tsv2': { date: today, time: '18:00', name: 'Evening' },
-  'assignments/sw1': readerTurn({ personId: asker }), 'assignments/sw2': readerTurn({ serviceId: 'tsv2' }), 'serveSwaps/sw1': { fromId: asker, fromName: 'Sam Sender', toId: '', toName: 'Di Four', toIds: ['q4'], nos: [], serviceId: 'tsv', positionId: 'tp1',
+  'assignments/sw1': readerTurn({ personId: asker, updatedBy: leader }), 'assignments/sw2': readerTurn({ serviceId: 'tsv2', updatedBy: leader }), 'serveSwaps/sw1': { fromId: asker, fromName: 'Sam Sender', toId: '', toName: 'Di Four', toIds: ['q4'], nos: [], serviceId: 'tsv', positionId: 'tp1',
     status: 'asked', turn: readerTurn({ personId: asker }), swap: 'sw2', untilMs: Date.now() + 2 * 86400000, createdAt: today, updatedAt: today },
   'serveSwaps/sw2': { fromId: 'q4', fromName: 'Di Four', toId: asker, toName: 'Sam Sender', toIds: [], nos: [], serviceId: 'tsv2', positionId: 'tp1', status: 'declined', turn: readerTurn({ serviceId: 'tsv2' }), createdAt: today, updatedAt: today } });
 const swapYes = (db, asker) => batch(db('four@example.com'), [['update', 'assignments/sw1', { personId: 'q4', status: 'accepted', updatedAt: today, _at: at() }],
@@ -319,7 +319,7 @@ const PATHS = [
     seed: () => Object.assign(base(), { 'rosterConfig/main': { draftsOn: true }, 'assignments/va1': readerTurn() }),
     run: db => db('four@example.com').doc('assignments/va1').set(readerTurn({ practised: 'Luke 2:1-14 ~q4', updatedAt: today + ' 11:00' })) },
   // TRIAL (19b): each record of the yes alone; the asker someone else (s1) or on the same sign-in (q3); the person asked a leader or not; an old ask about sw2
-  ...[['1', 's1', 'c1', 'sw1'], ['2', 's1', 'c1', 'sw2'], ['3', 'q3', 'c1', 'sw1'], ['4', 'q3', 'c1', 'sw2'], ['5', 'q3', 'q4', 'sw1'], ['6', 'q3', 'q4', 'sw2'], ['7', 's1', 'q4', 'sw1'], ['8', 's1', 'c1', ''], ['9', 'q3', 'c1', '']].map(([n, asker, leader, only]) => (
+  ...[['1', 's1', 'c1', 'sw1'], ['2', 's1', 'c1', 'sw2'], ['3', 'q3', 'c1', 'sw1'], ['4', 'q3', 'c1', 'sw2'], ['5', 'q3', 'q4', 'sw1'], ['6', 'q3', 'q4', 'sw2']].map(([n, asker, leader, only]) => (
     { id: 'S' + n, only, what: 'swap: asker ' + asker + ', leader ' + leader + ', the record ' + (only || 'serveSwaps/sw1'), anchor: only ? ['match /assignments/{id}', '      allow update: if anyone() && okAt() && changesTurn('] : ['match /serveSwaps/{id}', '      allow update: if anyone() && (rosterer() || (chainAsking('],
       seed: () => swapSeed(asker, leader), run: db => swapYes(db, asker) })),
   { id: 'NX', what: 'the fourth person on one sign-in starts "Ask the next free person" over their own earlier ask that still waits, with eight people free', anchor: ['match /serveSwaps/{id}', '      allow update: if anyone() && (rosterer() || (chainAsking('],

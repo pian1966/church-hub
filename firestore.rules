@@ -730,11 +730,11 @@ service cloud.firestore {
       }
       // A leader changes who serves, never which role or service the turn is for, never the reader's own "I've practised it" (it stays as it
       // is on the turn; their own they tick as a reader: answersTurn) - and never answers for them: someone new on a turn
-      // is always asked (pending), and an answer already given stays as it is or is asked for again
+      // is always asked (pending), and an answer already given stays as it is or is asked for again. That is looked at first: a leader who takes
+      // a turn over or swaps (accepted, and someone new) then pays for nothing else here (tools/rule-steps.mjs SW)
       function leaderChanges(was, now) {
-        return rostersTeam(was.teamId) && okLeaderTurn(now)
-          && !now.diff(was).affectedKeys().hasAny(['serviceId', 'positionId', 'teamId', 'periodId', 'state', 'practised'])
-          && (now.status == 'pending' || (now.status == was.status && now.personId == was.personId)) && leaderTurn(was);
+        return (now.status == 'pending' || (now.personId == was.personId && now.status == was.status)) && rostersTeam(was.teamId) && okLeaderTurn(now)
+          && !now.diff(was).affectedKeys().hasAny(['serviceId', 'positionId', 'teamId', 'periodId', 'state', 'practised']) && leaderTurn(was);
       }
       function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
       // updatedBy: who last set who serves on this turn. A leader's change always says which leader; a volunteer's answer leaves it

@@ -2,8 +2,8 @@
  * Church & Trellis – the pastoral care reminder robot (docs/PASTORAL-VISITS-PLAN.md section 9; the brief:
  * docs/architecture/handover/visits-robot-opus.md; set up: docs/ROSTER-REMINDERS.md "Pastoral care reminders").
  * Runs every hour as the second step of the roster reminders workflow (.github/workflows/roster-reminders.yml), with the same sign-in
- * and the same Gmail secrets. It sends email only: each person's own app writes their care reminders in Messages (Store.careTick), so
- * the two can never send the same thing. No SMS in this build.
+ * and the same Gmail secrets. It sends email, and a phone notification before it: each person's own app writes their care reminders in
+ * Messages (Store.careTick), so the two can never send the same thing. No SMS in this build.
  *
  * Each run, in order:
  *   1. signs in and reads the church's settings; stops while the Pastoral care app is off or Settings → Reminders → Pastoral care
@@ -22,25 +22,37 @@
  *      read, so a second run that read the same note is refused and sends nothing;
  *   6. sends one email for that person (Gmail with an app password), in their language, from the church's name; a failure is noted
  *      (careSent fail) and counted;
+ *      Just before that email, a phone notification (step push-care; settings.push.on, and the secret PUSH_KEY that belongs to the church's
+ *      key; without either, none of this happens and not one read is added): opens that one person's devices (pushTo, after the claim, so
+ *      never those of someone whose address the rules refuse) and, when they have one and want pastoral care on it, sends the letter c, which every phone shows as
+ *      "Something is waiting for you" (sw.js). One for each person in a run. The email goes whatever became of it. In the church's quiet
+ *      hours a flag is emailed at once as ever, but its notification waits: held_<key> on careSent, in the write of the claim, and taken off again
+ *      before it is sent, at the first run after quiet hours, only while the flag is still open and still theirs (their address isn't opened
+ *      again then: someone recorded as left or died in the night has no devices any more, the app takes them off – step push-leavers). If the
+ *      quiet hours can't be read, the email goes all the same and the notification waits;
  *   7. notes that today's reminders went, deletes its own notes more than 2 months old, and writes counts only to robotStatus/care.
  * It reads nothing else: never the care list, visits, notes, needs, referrals, returns, the team, rounds, counts, reports, People or
  * anyone's messages (the rules refuse each of them; tests/care-reminders.test.js checks it never asks).
  *
  * The repository is public, so the log shows counts only: never names, initials, addresses, dates or ids.
  *
- * Env: ROBOT_EMAIL, ROBOT_PASSWORD; GMAIL_USER, GMAIL_APP_PASSWORD; optional MAIL_FROM_NAME (default: the church's name), SITE_URL.
+ * Env: ROBOT_EMAIL, ROBOT_PASSWORD; GMAIL_USER, GMAIL_APP_PASSWORD; optional PUSH_KEY (docs/PUSH-SETUP.md), MAIL_FROM_NAME (default: the church's name), SITE_URL.
  *      Without the Gmail secrets nothing is claimed or sent: the log counts what waited, and nothing breaks.
  *      For tests: AUTH_URL, FS_URL (stand-in servers), FIREBASE_CONFIG_FILE, FAKE_MAIL=<file> (FAKE_MAIL_SIGNIN=fail or down), NOW
- *      (milliseconds). GITHUB_EVENT_NAME, STARTED_BY: a run started by hand (Kit.byHand) checks the Gmail sign-in even while off.
+ *      (milliseconds), PUSH_URL, PUSH_PAUSE (robot/push-send.js). GITHUB_EVENT_NAME, STARTED_BY: a run started by hand (Kit.byHand) checks the Gmail sign-in even while off.
  */
 'use strict';
 const Kit = require('./remind-kit.js');
 const { SITE, signIn, getDoc, query, all, fieldFilter, commit, docName, setFields, refused, language, words, sendMail, mailSignIn, safe, toValue } = Kit;
 const Remind = require('../js/remind.js');
 const Visits = require('../js/visits.js');
+const Push = require('../js/push.js');
+const PushSend = require('./push-send.js');
 const log = (...a) => console.log(...a);
 
 const BACK_DAYS = 2, FLAG_DAYS = 31, KEEP_MONTHS = 2, FROM_HOUR = 7;
+const NUDGE_MINUTES = 5;   // a run spends no longer than this on notifications: a service that doesn't answer never holds up the emails
+const HELD = 'held_';      // careSent: a flag's notification that waits for the end of quiet hours
 // The order lines appear in an email; flags first. A flag about a minister reads exactly like any other concern.
 const ORDER = ['f_concern', 'f_ref', 'visit', 'late', 'record', 'late3', 'contact', 'pray', 'help', 'list', 'round', 'return', 'check'];
 
@@ -101,14 +113,14 @@ function stopOn(e, c) { c.stopped = e && e.status ? e.status : 'no answer'; c.st
  * fails with anything but a refusal stops the claiming (ctx.c.stopped); if reading the note back shows the claim landed, it counts.
  * Each key is stored with this run's own mark (ctx.mark, the run's start time in milliseconds), so the read-back accepts a key only when
  * it holds this run's mark – never another run's claim of the same key. Everywhere else any value counts as "already sent" (older notes
- * hold 1).
+ * hold 1). hold: note too, in the same write, that their notification waits for the end of quiet hours.
  */
-async function claim(ctx, keys) {
+async function claim(ctx, keys, hold) {
   const c = ctx.c;
   for (let attempt = 0; attempt < 2; attempt++) {
     const cur = ctx.note, sent = Object.assign({}, cur.data.sent || {}), fresh = keys.filter(k => !sent[k] && !ctx.lastKeys[k]);
     if (!fresh.length) return [];
-    fresh.forEach(k => { sent[k] = ctx.mark; });
+    fresh.forEach(k => { sent[k] = ctx.mark; if (hold) sent[HELD + k] = ctx.mark; });
     try {
       const times = await commit([setFields('careSent/' + ctx.ym, { sent }, cur.at)]);
       ctx.note = { data: Object.assign({}, cur.data, { sent }), at: times[0] || '' };
@@ -129,6 +141,41 @@ async function claim(ctx, keys) {
   }
   return null;
 }
+
+/* ---------- the phone notification before the email (step push-care) ---------- */
+/** The church's quiet hours now? Read once a run, and only when it is asked. */
+async function quietNow(ctx) {
+  if (ctx.rc === undefined) ctx.rc = (await getDoc('rosterConfig/main')) || {};
+  return Remind.quiet(ctx.now, Remind.settings(ctx.rc));
+}
+/**
+ * One signal to this person's devices, once a run: the letter c and nothing else. Only after a claim. Never throws: whatever happens here,
+ * the email that was claimed still goes (database trouble stops the claiming after it, as anywhere else).
+ */
+async function nudge(ctx, pid) {
+  const c = ctx.c;
+  if (!ctx.push || ctx.told[pid] || Date.now() - ctx.mark > NUDGE_MINUTES * 6e4) return;
+  ctx.told[pid] = true;
+  let rec; try { rec = await getDoc('pushTo/' + pid); }
+  catch (e) { if (e.status === 403) { ctx.push = null; ctx.pushWhy = 'refused'; } else stopOn(e, c); return; }   // refused: the rules aren't published yet
+  if (!rec || !Push.wants(rec, 'c')) return;
+  const got = await ctx.push(rec, 'c').catch(() => ({ how: 'failed', dead: [] }));
+  if (got.how === 'sent') c.nudged++; else if (got.how !== 'none') c.nudgeFailed++;
+  if (got.dead.length) { try { c.devicesOff += await PushSend.takeOff(rec, got.dead); } catch (e) { stopOn(e, c); } }
+}
+/** Take the held notifications of these keys off this month's note, before they are sent: true only for the run that did it. */
+async function release(ctx, keys) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const cur = ctx.note, sent = Object.assign({}, cur.data.sent || {}), mine = keys.filter(k => sent[HELD + k]);
+    if (!mine.length) return false;
+    mine.forEach(k => { delete sent[HELD + k]; });
+    try { const t = await commit([setFields('careSent/' + ctx.ym, { sent }, cur.at)]); ctx.note = { data: Object.assign({}, cur.data, { sent }), at: t[0] || '' }; return true; }
+    catch (e) { if (!refused(e)) throw e; }
+    ctx.note = await readNote(ctx.ym);
+  }
+  return false;
+}
+
 /** Can email go? The secrets are there and Gmail accepts the sign-in (checked once a run, before anything is claimed). */
 async function mailReady(ctx) {
   if (!ctx.mailOk) return false;
@@ -137,7 +184,7 @@ async function mailReady(ctx) {
 }
 /**
  * One email for each person in `who` ({ person: { tids: [timetables that name them], lines: [{ code, ini, day, key }], week } }): open
- * their copy, claim, send. Stops claiming at database trouble; what was claimed is still sent.
+ * their copy, claim, nudge their phone, send. Stops claiming at database trouble; what was claimed is still sent.
  */
 async function deliver(ctx, who) {
   const c = ctx.c, failed = [];
@@ -153,12 +200,14 @@ async function deliver(ctx, who) {
     try { copy = await openCopy(pid, p.tids, c); } catch (e) { stopOn(e, c); break; }
     if (!copy) continue;
     if (!copy.email) { c.noWay++; continue; }   // a copy with a mobile number only: no SMS in this build
-    let got;
-    try { got = await claim(ctx, keys); } catch (e) { stopOn(e, c); break; }
+    let got, hold = false;
+    if (ctx.push) { try { hold = await quietNow(ctx); } catch (e) { hold = true; } }   // the quiet hours can't be read: the email goes as ever, the notification waits
+    try { got = await claim(ctx, keys, hold); } catch (e) { stopOn(e, c); break; }
     if (got === null) { if (!c.stopped) c.claimRefused++; continue; }
     if (!got.length) { c.claimRefused++; continue; }   // another run claimed them: never twice
     const lines = p.lines.filter(l => got.indexOf(l.key) >= 0), msg = texts(lines, p.week, copy, ctx.church, copy.lang);
     if (!msg) { c.nothingToSay++; continue; }   // what was left after another run's claim has nothing to say
+    if (!hold) await nudge(ctx, pid);
     try { await sendMail(copy.email, msg.subject, msg.text, ctx.fromName); c.sentMail++; if (lines.some(l => /^f_/.test(l.code))) c.flagMail++; }
     catch (e) { c.failed++; failed.push(...got); }
   }
@@ -173,23 +222,33 @@ async function main() {
   if (!process.env.ROBOT_EMAIL || !process.env.ROBOT_PASSWORD) { log('The robot has no Church & Trellis sign-in yet (ROBOT_EMAIL, ROBOT_PASSWORD) – nothing to do. See docs/ROSTER-REMINDERS.md.'); return; }
   const now = process.env.NOW ? +process.env.NOW : Date.now();
   const c = { flags: 0, flagMail: 0, sentMail: 0, failed: 0, noCopy: 0, staleCopy: 0, noWay: 0, mailWaiting: 0, claimRefused: 0, nothingToSay: 0,
-    maybeClaimed: 0, lostAnswer: 0, failNoteRefused: 0, tidied: 0, due: 0, stopped: 0, stoppedQuota: false };
+    maybeClaimed: 0, lostAnswer: 0, failNoteRefused: 0, tidied: 0, due: 0, stopped: 0, stoppedQuota: false,
+    nudged: 0, nudgeFailed: 0, devicesOff: 0 };
   await signIn();
   // 1. The church's settings
   const st = (await getDoc('settings/church')) || {};
   const loc = Remind.local(now), today = loc.date, ym = today.slice(0, 7);
   const church = String(st.churchName || '');
   const ctx = { c, st, today, ym, church, fromName: process.env.MAIL_FROM_NAME || church || 'Church & Trellis', lastKeys: {}, mark: Date.now(),
-    mailOk: !!(process.env.FAKE_MAIL || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)), check: undefined, note: null };
+    mailOk: !!(process.env.FAKE_MAIL || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)), check: undefined, note: null, now, rc: undefined, push: null, pushWhy: '', told: {} };
   const byHand = Kit.byHand();
   if (byHand && ctx.mailOk) await mailReady(ctx);
   let dayDone = false;
+  // Phone notifications: switched on, and the secret belongs to the church's key. Otherwise ctx.push stays null and the run is what it was
+  const pushSet = Push.settings(st);
+  if (pushSet.on && (st.modules || {}).messages !== false) {
+    const k = PushSend.churchKey(process.env.PUSH_KEY, pushSet.key);
+    if (k.ok) ctx.push = PushSend.sender(k, now); else ctx.pushWhy = k.why;
+  }
   const finish = async (why) => {
     const status = { lastRun: new Date(now).toISOString(), sentMail: c.sentMail, failed: c.failed, noCopy: c.noCopy + c.staleCopy, flags: c.flags, mailWaiting: c.mailWaiting,
       reads: Kit.reads(), state: why };
+    if (ctx.push || ctx.pushWhy === 'refused') Object.assign(status, { nudged: c.nudged, nudgeFailed: c.nudgeFailed, devicesOff: c.devicesOff });
     await commit([setFields('robotStatus/care', status)]).catch(e => log('Couldn’t record the run: ' + safe(e)));
     log('Pastoral care reminders (' + why + '): ' + c.sentMail + ' emails sent (' + c.flagMail + ' about something waiting), ' + c.failed + ' failed; ' +
       (c.noCopy + c.staleCopy) + ' copies of an address missing or out of date (' + c.staleCopy + ' out of date); ' + c.flags + ' flags open' + (dayDone ? '; today’s reminders done' : '') + '.');
+    if (ctx.push) log('Phone notifications: ' + c.nudged + (c.nudged === 1 ? ' person' : ' people') + ' nudged, ' + c.nudgeFailed + ' not reached; ' + c.devicesOff + (c.devicesOff === 1 ? ' device' : ' devices') + ' taken off.');
+    else if (ctx.pushWhy && ctx.pushWhy !== 'missing') log('Phone notifications: nobody is nudged (' + (ctx.pushWhy === 'refused' ? 'the robot may not look at people’s devices yet: are the latest rules published?' : 'the secret PUSH_KEY isn’t the church’s key') + '). The emails go as ever. See docs/PUSH-SETUP.md.');
     if (ctx.check === 'refused') log('Gmail refused the robot’s sign-in, so no email was sent. Check the secrets GMAIL_USER (the church’s Gmail address) and GMAIL_APP_PASSWORD (an app password, not the Gmail password itself).');
     else if (ctx.check === 'down') log('Gmail didn’t answer the sign-in check, so no email was sent this run. It is tried again at the next run.');
     else if (ctx.check === 'ok' && byHand) log('Gmail sign-in: it works.');
@@ -224,15 +283,23 @@ async function main() {
   const lastOf = async () => { if (ctx.lastRead) return; ctx.lastRead = true; const l = await readNote(addMonths(ym, -1)); Object.keys(l.data.sent || {}).forEach(k => { ctx.lastKeys[k] = 1; }); };
   if (flags.length) {
     await lastOf();
-    const who = {}, have = Object.assign({}, ctx.lastKeys, ctx.note.data.sent || {});
+    const who = {}, held = {}, have = Object.assign({}, ctx.lastKeys, ctx.note.data.sent || {});
     flags.forEach(f => {
       const to = Visits.flagTo(f.kind, st);
       to.forEach(pid => {
-        const key = 'flag_' + f.id + '_' + pid; if (have[key]) return;
+        const key = 'flag_' + f.id + '_' + pid;
+        if (ctx.push && (ctx.note.data.sent || {})[HELD + key]) (held[pid] = held[pid] || []).push(key);
+        if (have[key]) return;
         const p = who[pid] = who[pid] || { tids: ['_church'], lines: [], week: [] };
         p.lines.push({ code: f.kind === 'ref' ? 'f_ref' : 'f_concern', key });
       });
     });
+    // Notifications that waited for the end of quiet hours (their emails went at once)
+    if (Object.keys(held).length) {
+      let wait = true; try { wait = await quietNow(ctx); } catch (e) { /* the quiet hours can't be read: they wait on, and no email waits for them */ }
+      try { if (!wait) for (const pid of Object.keys(held)) { if (c.stopped) break; if (await release(ctx, held[pid])) await nudge(ctx, pid); } }
+      catch (e) { stopOn(e, c); }
+    }
     await deliver(ctx, who);
   }
 
@@ -240,8 +307,7 @@ async function main() {
   if (c.stopped) return finish('stopped early');
   if (loc.min < FROM_HOUR * 60) return finish('flags only (before 07:00)');
   if (ctx.note.data.day === today) { dayDone = true; return finish('flags only (today’s reminders went already)'); }
-  const rc = (await getDoc('rosterConfig/main')) || {};
-  if (Remind.quiet(now, Remind.settings(rc))) return finish('flags only (quiet hours)');
+  if (await quietNow(ctx)) return finish('flags only (quiet hours)');
   await lastOf();
   const tables = await all('careDue');
   const sentKeys = Object.keys(ctx.note.data.sent || {}).concat(Object.keys(ctx.lastKeys));

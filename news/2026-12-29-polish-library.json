@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "everyone"
+  ],
+  "app": "library",
+  "btn": [
+    "Library"
+  ],
+  "text": {
+    "en": "The <b>Library</b> opens much faster on a phone: it shows 30 items at a time, and the search still looks through all of them.",
+    "af": "Die <b>Biblioteek</b> maak baie vinniger op ’n foon oop: dit wys 30 items op ’n slag, en die soektog kyk steeds deur almal.",
+    "zu": "<b>Umtapo wezincwadi</b> manje uvuleka ngokushesha efonini: ubonisa izinto ezingu-30 ngesikhathi, kodwa ukusesha kusabheka zonke.",
+    "xh": "<b>Ithala leencwadi</b> livuleka ngokukhawuleza kwifowuni ngoku: libonisa izinto ezingama-30 ngexesha, kodwa ukukhangela kusajonga zonke.",
+    "st": "<b>Laeborari</b> e buleha kapele jwale fonong: e bontsha dintho tse 30 ka nako, empa ho batla ho ntse ho sheba kaofela."
+  }
+}

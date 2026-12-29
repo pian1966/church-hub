@@ -2534,6 +2534,7 @@ module.exports = async function (ctx) {
       d['people/p15'].mobile = '555 0123';                           // no country code: WhatsApp can't use it
       d['people/p21'].mobile = '082 555 0121'; d['people/p21'].familyRole = 'child';
       d['people/p14'].mobile = '082 555 0114';
+      d['serveOffers/oTech'].createdAt = '2030-12-01 09:00';   // a real record always has a date (the Store sets it); shown on the leader's page
     });
     const rows = s => s.page.$$eval('#modal .ro-rem .item', els => els.map(e => ({ name: e.querySelector('b').textContent, wa: (e.querySelector('a.ro-wa') || {}).href || '', share: (e.querySelector('[data-act="rosters:washare"]') || {}).dataset ? e.querySelector('[data-act="rosters:washare"]').dataset.id : '' })));
     const nameOf = (s, id) => s.page.evaluate(x => Hub.name(Store.get('people', x)), id);

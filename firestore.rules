@@ -679,21 +679,21 @@ service cloud.firestore {
         return s.status in ['asked', 'taken'] && was.personId == s.fromId && now.status == 'accepted' && shownTurn(was)
           && now.personId != '' && (now.personId == s.toId || now.personId in s.get('toIds', [])) && now.personId in myIds()
           && onlyChanges(['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt'])   // createdAt: a turn saved before it was noted
-          && (!('swap' in s) || (was.status != 'declined' && trades(id, s)));
+          && (!('swap' in s) || trades(id, s));
       }
       // Two people swap (js/roster.js swapDates; swap: the turn the asker wants for this one). One write does all of it or nothing: the asker's
       // turn (x, also the ask's id) goes to the person asked (the only one in toIds; takesOver), and theirs, s.swap, to the asker (handsOver) - so
-      // both rules look at both turns before and after it, and at the ask: it still waits, the person asked has not said no (nos), it has not
-      // lapsed, and it is marked taken in this same write. swapped: x, so that the second finds the ask.
+      // both rules look at both turns before and after it (neither person said no to theirs), and at the ask: it still waits, the person asked has
+      // not said no (nos), it has not lapsed, and it is marked taken in this same write. swapped: x, so that the second finds the ask.
       function trades(x, s) {
-        return s.status == 'asked' && s.get('nos', []) == [] && nowMs() < s.untilMs
+        return resource.data.status != 'declined' && s.status == 'asked' && s.nos == [] && nowMs() < s.untilMs
           && [turnData(x).personId, turnData(s.swap).personId] == [s.fromId, s.toIds[0]]
           && [recAfter('assignments', x).personId, recAfter('assignments', s.swap).personId] == [s.toIds[0], s.fromId]
           && recAfter('serveSwaps', x).status == 'taken';
       }
       function handsOver(id, was, now) {
         let s = rec('serveSwaps', now.swapped);
-        return onlyChanges(['personId', 'status', 'swapped', 'updatedAt']) && shownTurn(was) && was.status != 'declined' && now.status == 'accepted'
+        return onlyChanges(['personId', 'status', 'swapped', 'updatedAt']) && shownTurn(was) && now.status == 'accepted'
           && s.swap == id && trades(now.swapped, s);
       }
       function okTurnState(d) { return draftsOn() ? d.get('state', '') in ['draft', 'published'] : shownTurn(d); }
@@ -721,7 +721,7 @@ service cloud.firestore {
         return rosterer() ? okTurnState(now)
           : ((was.personId != '' && was.personId in myIds() && answersTurn(was, now))
             || (hasTeam(was) && leaderChanges(was, now))
-            || ('swapped' in changed() ? was.personId != '' && was.personId in myIds() && handsOver(id, was, now)
+            || ('swapped' in changed() ? isMe(was.personId) && handsOver(id, was, now)
               : exists(swapPath(id)) && takesOver(id, was, now)));
       }
       function answersTurn(was, now) {

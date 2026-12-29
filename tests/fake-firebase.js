@@ -234,7 +234,7 @@
   function trades(x, s, after) {
     var who = function (all, id) { return ((all || {})['assignments/' + id] || {}).personId; };
     var to = (s.toIds || [])[0];
-    return s.status === 'asked' && !(s.nos || []).length && nowMs() < s.untilMs && !!to && who(docs, x) === s.fromId && who(docs, s.swap) === to && who(after, x) === to && who(after, s.swap) === s.fromId
+    return s.status === 'asked' && !!s.nos && !s.nos.length && nowMs() < s.untilMs && !!to && who(docs, x) === s.fromId && who(docs, s.swap) === to && who(after, x) === to && who(after, s.swap) === s.fromId
       && ((after || {})['serveSwaps/' + x] || {}).status === 'taken';
   }
   function handsOver(id, b, a, after) {

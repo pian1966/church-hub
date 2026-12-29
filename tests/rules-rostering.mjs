@@ -1581,4 +1581,84 @@ export default async function (x) {
   });
   await seed({ 'settings/church': church });
   }
+
+  // Who is told why someone can't serve (step pastor-reason-rules; Andy, 28 Dec 2026): settings/church.rosterExtra, the people chosen, and
+  // rosterTeam, which the rules read. Only an Administrator adds a Pastor. One check for each request that must be refused, so each shows by itself.
+  {
+    const P = (last, appRole) => Object.assign(person(last), appRole === undefined ? {} : { appRole });
+    const ticks = { role: 'pastor', can: ['settings'] };
+    await seed({
+      'people/hme': P('hme', 'pastor'), 'roles/hme@example.com': Object.assign({ personId: 'hme' }, ticks),                 // a Pastor with the "settings" tick
+      'people/hpas': P('hpas', 'pastor'),                                                                                  // another Pastor
+      'people/hsec': P('hsec', 'member'), 'people/hhelp': P('hhelp', 'none'), 'people/hold': P('hold'),                     // the church secretary; no sign-in; a record with no role at all
+      'people/hadm': P('hadm', 'admin'), 'people/hcoA': P('hcoA', 'rosters'), 'people/hcoB': P('hcoB', 'rosters'), 'people/hcoC': P('hcoC', 'rosters'), 'people/hkid': P('hkid', 'kids'),
+      'people/hwife': P('hwife', 'member'),                                                                                // shares the Pastor's email address
+      'roles/hpair@example.com': Object.assign({ personId: 'hme', also: ['hwife'], roles: ['pastor', 'member'] }, ticks),
+      'roles/hpair2@example.com': Object.assign({ personId: 'hwife', also: ['hme'], roles: ['member', 'pastor'] }, ticks)
+    });
+    const me = user('hme@example.com'), pair = user('hpair@example.com'), pair2 = user('hpair2@example.com'), TEAM = ['p01', 'p05'];
+    // was: the two lists before (undefined: not there); set: what is sent
+    const from = (extra, team) => { const c = Object.assign({}, church); delete c.rosterExtra; delete c.rosterTeam; if (extra) c.rosterExtra = extra; if (team) c.rosterTeam = team; return seed({ 'settings/church': c }); };
+    const send = async (db, set, extra, team) => { await from(extra, team); return db.doc('settings/church').update(set); };
+    const both = (ids, team) => ({ rosterExtra: ids, rosterTeam: (team || TEAM).concat(ids) });
+    const refused = [
+      ['themselves, to the list', me, { rosterExtra: ['hme'] }],
+      ['themselves, to the team alone', me, { rosterTeam: TEAM.concat('hme') }],
+      ['themselves, to both', me, both(['hme'])],
+      ['another Pastor, to the list', me, { rosterExtra: ['hpas'] }],
+      ['another Pastor, to the team alone', me, { rosterTeam: TEAM.concat('hpas') }],
+      ['another Pastor, to both', me, both(['hpas'])],
+      ['two at once, the second a Pastor', me, both(['hsec', 'hpas'])],
+      ['two at once, the first a Pastor', me, both(['hpas', 'hsec'])],
+      ['two at once, neither a Pastor (one at a time)', me, both(['hsec', 'hhelp'])],
+      ['the church secretary to the list, and with it a Pastor to the team', me, { rosterExtra: ['hsec'], rosterTeam: TEAM.concat('hsec', 'hpas') }],
+      ['the church secretary to the list, and with it themselves to the team', me, { rosterExtra: ['hsec'], rosterTeam: TEAM.concat('hsec', 'hme') }],
+      ['a Coordinator to the team, and with them a Pastor', me, { rosterTeam: TEAM.concat('hcoA', 'hpas') }],
+      ['someone who is not a Pastor, to the team alone (nobody would see them on the list)', me, { rosterTeam: TEAM.concat('hsec') }],
+      ['Children’s ministry to the team alone', me, { rosterTeam: TEAM.concat('hkid') }],
+      ['someone with no record, to both', me, both(['hnobody'])],
+      ['someone with no record, to the team alone', me, { rosterTeam: TEAM.concat('hnobody') }],
+      ['a Pastor in the place of someone taken off', me, { rosterExtra: ['hpas'], rosterTeam: TEAM.concat('hpas') }, ['hsec'], TEAM.concat('hsec')],
+      ['a Pastor when neither list is there yet', me, { rosterExtra: ['hpas'], rosterTeam: ['hpas'] }, null, null],
+      ['a Pastor who is in the team but not on the list', me, { rosterExtra: ['hpas'] }, [], TEAM.concat('hpas')],
+      ['a Pastor, with another setting', me, Object.assign({ churchName: 'Test' }, both(['hpas']))],
+      ['a list that is no list', me, { rosterTeam: { hme: true } }],
+      ['themselves, on a shared sign-in', pair, both(['hme'])],
+      ['the other person on their shared sign-in', pair, both(['hwife'])],
+      ['themselves, second on a shared sign-in', pair2, both(['hme'])],
+      ['the first person on that sign-in', pair2, { rosterTeam: TEAM.concat('hwife') }]
+    ];
+    for (const [what, db, set, extra, team] of refused) await t('told why (1): a Pastor with the settings tick can’t add ' + what, async () => { await cannot(send(db, set, extra === undefined ? [] : extra, team === undefined ? TEAM : team)); });
+    for (const role of ['member', 'rosters', 'admin']) await t('told why (1): …nor themselves after changing their own record to “' + role + '”', async () => {
+      await can(me.doc('people/hme').update({ appRole: role }));                                                            // a Pastor may write any box of a record
+      await cannot(send(me, both(['hme']), [], TEAM)); await cannot(send(me, { rosterTeam: TEAM.concat('hme') }, [], TEAM)); await cannot(send(me, { rosterExtra: ['hme'] }, [], TEAM));
+      await seed({ 'people/hme': P('hme', 'pastor') });
+    });
+    await t('told why (2): a Pastor with the settings tick adds one person who is not a Pastor', async () => {
+      await can(send(me, both(['hsec']), [], TEAM)); await can(send(me, both(['hhelp']), [], TEAM)); await can(send(me, both(['hold']), [], TEAM));
+      await can(send(me, { rosterExtra: ['hsec'], rosterTeam: ['hsec'] }, null, null));                                     // neither list there yet
+      await can(send(me, both(['hpas', 'hsec']), ['hpas'], TEAM.concat('hpas')));                                           // a Pastor already there, whom an Administrator added
+      await can(send(pair, both(['hsec']), [], TEAM)); await can(send(pair2, both(['hsec']), [], TEAM));
+    });
+    await t('told why (2): …also when their phone knows an Administrator or Roster coordinator the saved team lacks, two at most', async () => {
+      await can(send(me, both(['hsec'], TEAM.concat('hcoA')), [], TEAM)); await can(send(me, both(['hsec'], TEAM.concat('hadm', 'hcoA')), [], TEAM));
+      await can(send(me, { rosterExtra: [], rosterTeam: TEAM.concat('hcoA') }, ['hsec'], TEAM.concat('hsec')));             // while taking someone off
+      await can(send(me, both(['hpas', 'hsec']), ['hpas'], TEAM));                                                          // a Pastor on the list, not in the saved team yet
+      await cannot(send(me, both(['hsec'], TEAM.concat('hcoA', 'hcoB', 'hcoC')), [], TEAM));                                // three: until an Administrator's app has saved the team
+    });
+    await t('told why (3): a Pastor with the settings tick takes anyone off, a Pastor too', async () => {
+      await can(send(me, both(['hsec']), ['hpas', 'hsec'], TEAM.concat('hpas', 'hsec'))); await can(send(me, both([]), ['hpas'], TEAM.concat('hpas')));
+      await can(send(me, both([]), ['hme', 'hsec'], TEAM.concat('hme', 'hsec'))); await can(send(me, { rosterExtra: x.del(), rosterTeam: x.del() }, ['hpas'], TEAM.concat('hpas')));
+    });
+    await t('told why (4): every other setting saves as before, whoever is on the lists, and with no lists at all', async () => {
+      await can(send(me, { churchName: 'Renamed' }, ['hpas', 'hme'], TEAM.concat('hpas', 'hme'))); await can(send(me, { churchName: 'Renamed' }, ['hnobody'], TEAM));
+      await can(send(me, { churchName: 'Renamed' }, null, null)); await can(send(pair, { churchName: 'Renamed' }, ['hme'], TEAM.concat('hme')));
+    });
+    await t('told why (5): an Administrator adds a Pastor, two at once, and in either list; a Pastor without the tick changes nothing, as before', async () => {
+      await can(send(admin, both(['hpas']), [], TEAM)); await can(send(admin, both(['hpas', 'hme', 'p02']), [], TEAM)); await can(send(admin, { rosterTeam: TEAM.concat('hpas') }, [], TEAM));
+      await cannot(send(pastor, both(['hsec']), [], TEAM)); await cannot(send(pastor, both(['p02']), [], TEAM)); await cannot(send(pastor, both([]), ['hsec'], TEAM));
+      await cannot(send(rosters, both(['hsec']), [], TEAM)); await cannot(send(kids, both(['hsec']), [], TEAM));
+    });
+    await seed({ 'settings/church': church });
+  }
 }

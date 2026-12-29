@@ -30,7 +30,7 @@ function okReport(d0) {
     && ['modules_enabled', 'modules_used_7d'].every(k => !has(k) || parts(d[k]));
 }
 ok(must.length === 3 && may.length === 14 && top('members_total') === R.MAX && okReport({ setup_status: 'live', plan: 'none' }) && !okReport({ setup_status: 'live', plan: 'none', name: 'x' }), 'the rule is read from office/firestore.rules');
-ok(R.LIVE === false, 'switched off until the owner says go');
+ok(R.LIVE === true, 'switched on (the owner said go on 29 Dec 2026)');
 
 console.log('The number of official members');
 ok([['120', 120], [' 1 250 ', 1250], ['1,250', 1250], [84, 84], ['1000000', 1000000], ['1\u00a0250', 1250]].every(([v, n]) => R.members(v) === n), 'a whole number, also with a space or comma in it');

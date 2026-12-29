@@ -411,7 +411,7 @@ var SetupKit = (function () {
         return ol([
           'Copy the church’s website address: ' + (c.site ? copy(c.site) : '(it shows here once the church’s GitHub username is filled in)'),
           'Send it, with the church’s name, to the person helping you. No one helping you? Email it to <a href="mailto:hello@churchandtrellis.com">hello@churchandtrellis.com</a>.'
-        ]) + note('They add your address at the office. Sharing prayer cards between churches and sending counts (numbers for the church as a whole, never anyone’s name) are not switched on yet – this gets you ready. Send only the address and the church’s name, never a password or a key.');
+        ]) + note('They add your address at the office. Once it is there you can register your church on its Subscription page; its daily counts are for the church as a whole, never with anyone’s name. Sharing prayer cards between churches is not switched on yet – this gets you ready. Send only the address and the church’s name, never a password or a key.');
       } },
 
     { id: 'privacy', chapter: 'first', title: 'Privacy first', mins: 10, mods: ['privacy'],
@@ -673,6 +673,12 @@ var SetupKit = (function () {
     { id: 'coffee', group: 'extras', title: 'A coffee a month (or a prayer)', mods: ['support'], since: '0.98',
       what: 'Church & Trellis costs one cup of coffee a month for your whole church, at a suggested local price – paid through PayFast by card, Instant EFT or SnapScan – or nothing, if your church promises to pray each month for another church. A hard month? A church that gives monthly can take a payment holiday whenever it needs one, no questions asked.',
       how: function (c) { return ol([open(c.app('support'), 'Open Support Church & Trellis') + ' and choose what suits your church.']); } },
+    { id: 'register', group: 'extras', title: 'Register your church', mods: ['support'], since: '0.165',
+      what: 'Tell Church & Trellis that your church uses it, and how many official members it has. Church & Trellis then confirms your church, and after that a few counts go once a day. The counts are numbers and choices for the church as a whole, never anything about a person; the page shows exactly what is sent.',
+      how: function (c) { return ol(['In a web browser, not the Android app, ' + open(c.app('support/register'), 'open Register your church') + ' – it is on the Subscription page, for Administrators.',
+        'Tap ' + ui('Sign in with Google') + ' and choose a Google account that belongs to the church, not to one person.',
+        'Type how many official members your church has and tap ' + ui('Register your church') + '.',
+        'Church & Trellis confirms your church. No counts are sent before that.']) + note('If Google’s window won’t open, your website’s address may not have been added yet: see the step “Tell Church & Trellis you have started”.'); } },
     { id: 'prayercard', group: 'extras', title: 'Your church’s prayer card (every church has one)', mods: ['support'], since: '0.95',
       what: 'Every church that uses Church & Trellis shares a photo and two things to pray for, and looks at them once a month. Every week, everyone’s Home shows another church to pray for – and other churches pray for yours.',
       how: function (c) { return ol([open(c.app('support/card'), 'Open your prayer card') + ' and add a photo and two prayer points. Pray for things, not people by name.',
@@ -699,7 +705,6 @@ var SetupKit = (function () {
   };
   /** Not in Church & Trellis yet – shown so the church knows what is coming. Move an item to GROW when it is built. */
   var COMING = [
-    { title: 'Register your church', what: 'Tell Church & Trellis that your church uses it, and how many official members it has – from your Subscription page. Only numbers for the church as a whole, never anything about a person.' },
     { title: 'Set up in about a minute', what: 'One address for every church, and a setup that makes the database for you – no Firebase or GitHub screens.' },
     { title: 'The Android app for every church', what: 'Today the Android app is for one church; soon any church can use it.' },
     { title: 'A care board', what: 'Who needs a visit – including who is seriously ill in hospital or at home – sent to the right Care Group leaders, the church secretary and the pastors, so no one falls through the cracks.' },

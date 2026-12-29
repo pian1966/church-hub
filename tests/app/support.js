@@ -4,6 +4,11 @@
 'use strict';
 module.exports = async function (ctx) {
   const { check, finish, seedDocs, session } = ctx;
+  // Registering with the office is switched on (OfficeReport.LIVE). This loads the page again with it off, so that what "off" promises stays proved
+  const regOff = async page => {
+    await page.route(u => /\/js\/office-report\.js$/.test(u.pathname), async x => { const b = await (await x.fetch()).text(); await x.fulfill({ contentType: 'text/javascript', body: b.replace('var LIVE = true,', 'var LIVE = false,') }); });
+    await page.reload(); await page.waitForSelector('.app, .signin-card h1', { timeout: 8000 });
+  };
   console.log('Subscription:');
   let s = await session('linda.pillay@example.com', seedDocs());
   await s.go('support'); let t = await s.text();
@@ -115,8 +120,8 @@ module.exports = async function (ctx) {
   const box = () => s.page.textContent('#sp-register');
   const forgetDay = () => s.page.evaluate(() => { Store.pref('officeSent', ''); });
 
-  // Off, as merged: nobody sees it and the office is never opened
-  let s = await session(LINDA, withReg());
+  // Switched off: nobody sees it and the office is never opened
+  let s = await session(LINDA, withReg()); await regOff(s.page);
   await s.page.waitForTimeout(5500); await s.go('support');
   check(!(await s.page.$('.sp-regcard')) && await s.page.evaluate(() => OfficeReport.LIVE === false), 'the switch off: no Register your church on Subscription');
   await s.go('support/register');
@@ -128,10 +133,10 @@ module.exports = async function (ctx) {
   check(o.made === 0 && !o.calls.length, '… not even at sign-out: the office’s app is never made');
   await finish(s);
 
-  // Registering, with the prayer circle off
-  s = await session(LINDA, seedDocs()); await on(); await s.page.setViewportSize({ width: 390, height: 844 });
+  // Registering, with the prayer circle off; the switch as it is in the app
+  s = await session(LINDA, seedDocs()); await s.page.setViewportSize({ width: 390, height: 844 });
   await s.go('support');
-  check(/Register your church/.test(await s.page.textContent('.sp-regcard')) && (await office()).calls.length === 0, 'on: Subscription offers Register your church, and asks the office nothing');
+  check(await s.page.evaluate(() => OfficeReport.LIVE === true && Coffee.CIRCLE_LIVE === false) && /Register your church/.test(await s.page.textContent('.sp-regcard')) && (await office()).calls.length === 0, 'on: Subscription offers Register your church, and asks the office nothing');
   await s.page.click('.sp-regcard a'); await s.page.waitForSelector('[data-act="support:regin"]');
   let t = await box();
   check(/Registering sends exactly this:/.test(t) && /Church: Christ Church Howick/.test(t) && /Country: South Africa/.test(t) && /The Google address you sign in with/.test(t) && /A contact address/.test(t) && /What is sent once a day/.test(t), 'it shows exactly what is sent before anything is');
@@ -797,11 +802,11 @@ module.exports = async function (ctx) {
     await s.page.waitForSelector('.app'); await finish(s);
   }
 
-  // While CIRCLE_LIVE is false nothing makes the second app – not even signing out
-  s = await session(LINDA, carry); await officeIn(); await again();
+  // While CIRCLE_LIVE and OfficeReport.LIVE are both false nothing makes the second app – not even signing out
+  s = await session(LINDA, carry); await officeIn(); await regOff(s.page);
   await s.page.evaluate(() => Store.setSharedComputer(true)); await s.page.evaluate(() => Store.setSharedComputer(false));
   await s.page.evaluate(() => Store.live.signOut()); await s.page.waitForSelector('.signin-card h1'); await s.page.waitForTimeout(200);
-  check((await officeNow()).made === 0, 'with CIRCLE_LIVE off, signing out (or ticking shared computer) never makes the office’s app');
+  check((await officeNow()).made === 0, 'with CIRCLE_LIVE and OfficeReport.LIVE off, signing out (or ticking shared computer) never makes the office’s app');
   await finish(s);
 
   // An older copy of the app (as merged: CIRCLE_LIVE off) with the new records there: unaffected, and its save keeps circleAt

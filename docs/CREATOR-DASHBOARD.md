@@ -35,7 +35,7 @@ The office project (`office/firestore.rules`, set up by the owner with `docs/OFF
 - each church's app sends its own counts to `reports/{projectId}` – the fields above except `church`, `country` and `age_months`, plus
   `modules_enabled` and `modules_used_7d` (lists of part ids: small letters, digits and hyphens, a letter first, at most 31 characters each and 60 in a list) and
   `sentAt`; the rules refuse any other field, and refuse a church's counts until the owner has confirmed it. The sender is `js/office-report.js` (built Dec 2026,
-  off until the owner says go: `OfficeReport.LIVE`; "What the app sends" below).
+  switched on 29 Dec 2026: `OfficeReport.LIVE`; "What the app sends" below).
 - the office robot (`robot/office.js`, once a day, `.github/workflows/office-robot.yml`) reads the confirmed churches only and writes `counts/{projectId}` (one row above,
   with the name and country from the church's office entry and `age_months` from when it registered; `days_since_active` grows when a
   church stops reporting), `monthly/{yyyy-mm}` (this month, by the dashboard's own sums; earlier months stay) and `modules/{id}`.

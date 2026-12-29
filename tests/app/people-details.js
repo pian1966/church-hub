@@ -4,6 +4,12 @@
 module.exports = async function (ctx) {
   const { check, fillHome, finish, seedDocs, session, PNG } = ctx;
   let docs, s, t;
+  /** Somebody else changes a record: in the made-up database, so that the app hears of it and keeps it. (Put straight into the Store's list, it is gone
+   *  again at the next answer from the database, which on a busy computer came before the test had looked.) Waits until the app has it. */
+  const elsewhere = async (path, change) => {
+    await s.page.evaluate(([k, x]) => { const F = window.__fake; F.docs[k] = Object.assign({}, F.docs[k], x, { _at: { seconds: Date.now() / 1000 } }); F.redeliver(); }, [path, change]);
+    await s.page.waitForFunction(([list, id, x]) => { const r = Store.get(list === 'details' ? 'people' : list, id); return !!r && Object.keys(x).every(k => r[k] === x[k]); }, path.split('/').concat([change]), { timeout: 15000 });
+  };
   console.log('Edit details at the top, and latitude and longitude on the address:');
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('people/p/p15');
   check(await s.page.$eval('.profile-btns > [data-act="people:edit"]:first-child', b => !b.classList.contains('primary')) && await s.page.$$eval('[data-act="people:edit"].btn', l => l.length) === 1, 'a person’s page has Edit details once, as the first button');
@@ -90,7 +96,7 @@ module.exports = async function (ctx) {
   await s.page.click('.page-head a.btn[href="#/leave/staff/p06"]'); await s.page.waitForTimeout(100);
   check((await s.page.evaluate(() => location.hash)) === '#/leave/staff/p06' && (await s.text()).includes('Lerato'), 'a staff member’s page has a Leave button that opens their leave');
   await s.go('people/p/p14'); check(!(await s.page.$('.page-head a.btn[href^="#/leave/"]')), 'no Leave button for someone who isn’t staff');
-  await s.page.evaluate(() => { Store.get('people', 'p14').category = 'Staff'; }); await s.go('people/p/p15'); await s.go('people/p/p14');
+  await elsewhere('people/p14', { category: 'Staff' }); await s.go('people/p/p15'); await s.go('people/p/p14');
   await s.page.click('.page-head [data-focus="pf-staff"]');
   check(!!(await s.page.$('#pf-staff')) && await s.page.evaluate(() => document.activeElement && document.activeElement.id === 'pf-staff'), 'marked Staff but not in Leave yet: Set up leave opens the staff details');
   await finish(s);
@@ -109,7 +115,7 @@ module.exports = async function (ctx) {
   check((await s.text()).includes('Spouses: Tim Jacobs & Clare Jacobs') && !(await s.text()).includes('Spouses: Tim Jacobs & Clare Jacobs (to confirm)'), 'a confirmed couple shows without “to confirm”');
   await s.page.click('#couples [data-act="people:couplefix"][data-a="p23"][data-b="p24"], #couples [data-act="people:couplefix"][data-a="p24"][data-b="p23"]'); await s.settle();
   check(((await s.docsNow())['families/f6'].couples || []).includes('p23|p24'), 'a couple with nothing to fix can be confirmed with one tap');
-  await s.page.evaluate(() => { Store.get('people', 'p17').maritalStatus = 'Partner'; Store.get('people', 'p18').maritalStatus = ''; });
+  await elsewhere('details/p17', { maritalStatus: 'Partner' }); await elsewhere('details/p18', { maritalStatus: '' });
   await s.go('people'); await s.go('people/families'); t = await s.page.textContent('#couples').catch(() => '');
   check(/partners/i.test(t) && t.includes('Megan Smith'), 'partners are suggested too');
   check(!t.includes('anniversary is') || !/Smith[^]*anniversary/.test(t), 'partners get no anniversary');
@@ -218,7 +224,7 @@ await s.page.waitForFunction(() => {
   check(!!(await s.page.$('a[href="#/people/duplicates"]')), 'Pastors can find duplicates too');
   const d1 = await s.page.evaluate(() => Store.put('people', { firstName: 'Megan', lastName: 'Smith', email: Store.get('people', 'p17').email, familyId: '', familyRole: 'adult', category: 'Attender', active: true, appRole: 'none', keyDates: [] }).id);
   const d2 = await s.page.evaluate(() => Store.put('people', { firstName: 'Ruth', lastName: 'Daniels', email: Store.get('people', 'p27').email, familyId: '', familyRole: 'adult', category: 'Attender', active: true, appRole: 'none', keyDates: [] }).id);
-  await s.page.evaluate(id => { Store.list('skills').push({ id: 'kx', personId: id, positionId: 'door' }); }, d2);
+  await s.settle(); await elsewhere('skills/kx', { personId: d2, positionId: 'door' });
   await s.go('people/duplicates');
   await s.page.click('[data-act="people:fixdup"][data-a="' + d2 + '"], [data-act="people:fixdup"][data-b="' + d2 + '"]'); await s.page.waitForSelector('#modal [data-act="people:fixkeep"]');
   await s.page.click('[data-act="people:fixkeep"][data-keep="p27"]'); await s.page.waitForTimeout(100);

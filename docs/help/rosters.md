@@ -232,8 +232,8 @@ Under **Rosters → Set up → How often rosters are made**, **Rosters are made*
 For: Roster coordinators, Administrators
 Also asked: Send updates. Don’t tell them. Keep quiet. Late changes. Don't tell people about a small change.
 
-After a month is published, changes wait instead of going out at once. The top of the roster says **{n} changes since publishing** and lists exactly
-who will hear what, with the month's name. Tap **Send updates** to tell only those people, or **Don’t tell them** to tell nobody. Nothing is sent until you
+After a month is published, changes wait instead of going out at once. The top of the roster says **{n} changes since publishing**, with the month's name, and lists exactly
+who will hear what. With more than three changes the list is closed: tap **Show list** to see it, and **Hide list** to close it again. Tap **Send updates** to tell only those people, or **Don’t tell them** to tell nobody. Nothing is sent until you
 choose.
 
 **Don’t tell them** first opens a window that says how many people will not be told, with the same lines, and how many were asked to serve or were taken off

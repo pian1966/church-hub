@@ -40,6 +40,8 @@ html[data-mode=dark] .page-head.hero .menu-list .btn:hover:not(:disabled) { back
   .page-head.hero.slim > .row:not(.btns) { max-width: 100%; }
   :is(.page-head, .me-who).slim > .row .av { --s: 48px !important; }
   :is(.page-head, .me-who).slim > .row .name-row { max-width: 80%; }
+  :is(.page-head, .me-who).slim > .row .tag { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  :is(.page-head, .me-who).slim > .row .btn { max-width: 100%; min-height: 40px; padding: 6px 11px; font-size: 14px; line-height: 1.25; text-align: left; white-space: normal; }   /* long words stay inside the strip */
   .page-head.hero.line.slim { --soft: #FFF9F2; }
   html[data-mode=dark] .page-head.hero.line.slim { --soft: #2A2420; }
   /* Me: the photo or initials, small, beside the name and the tags */

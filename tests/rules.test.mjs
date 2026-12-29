@@ -2505,8 +2505,8 @@ try {
   const res = {};
   for (const [name, file] of [['these', '../firestore.rules'], ['main', './trial-main.rules']]) {
     const e2 = await initializeTestEnvironment({ projectId: 'demo-trial-' + name, firestore: { rules: readFileSync(new URL(file, import.meta.url), 'utf8') } });
-    const seed = docs => e2.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await RAW.set.call(ctx.firestore().doc(p), docs[p]); });
-    const user = email => e2.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore();
+    let open; await new Promise(go => { e2.withSecurityRulesDisabled(ctx => { open = ctx.firestore(); go(); return new Promise(() => {}); }); }); const seed = async docs => { for (const p of Object.keys(docs)) await RAW.set.call(open.doc(p), docs[p]); };
+    const known = {}, user = email => known[email] = known[email] || e2.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore();
     await seed({ 'roles/linda@example.com': { role: 'admin', personId: 'p01' } });
     let ok = 0, bad = 0; const line = [];
     const settle = p => p.then(() => true, e => { if (e.code !== 'permission-denied') throw e; return false; });

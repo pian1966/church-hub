@@ -1203,7 +1203,17 @@ service cloud.firestore {
         let gid = m.get('groupId', '');
         return !(to0 in mine) && (rt != ''
           ? got && ('reply' in on || ('write' in on && minister(to0)) || !attendee())
-          : (gid == '' ? minister(to0) : lifeLeader(gid, to0)) && ('write' in on || !attendee()));
+          : ((m.to.size() == 1 && (gid == '' ? minister(to0) : lifeLeader(gid, to0))) || ledNote(m, to0, mine)) && ('write' in on || !attendee()));
+      }
+      function ledNote(m, to0, mine) {
+        let gid = m.get('aboutId', '');
+        let st = churchSettings();
+        let g1 = st.get('childMinisterIds', []).removeAll(mine);
+        let g2 = st.get('secretaryIds', []).removeAll(mine);
+        let g = g1.size() > 0 ? g1 : (g2.size() > 0 ? g2 : [st.get('seniorPastorId', '')].removeAll(mine.concat([''])));
+        let kid = minor(get(personRef(to0)).data, to0);
+        return rostersTeam(gid) && to0 in get(pettyRef('teamPools', gid)).data.get('ids', [])
+          && m.to == [to0].concat(kid ? g : []) && (!kid || g.size() > 0);
       }
       // A reply checks the answered message once, with the ids okMessage already has (not meIn, which reads the sign-in again and
       // again: an ordinary reply from the fourth person on a shared sign-in went over Firestore's 1000 steps, also on main).
@@ -1213,8 +1223,10 @@ service cloud.firestore {
         let rt = m.get('replyTo', '');
         let ids = mine.removeAll(['']);
         let o = answered(rt);
-        let got = rt != '' && m.to.size() == 1 && o.get('fromId', '') == m.to[0] && o.get('to', []).hasAny(ids);
-        return m.kind == 'direct' && m.to.size() == 1 && ((got && o.get('kind', '') == 'library') || directOk(m, m.to[0], rt, got, ids));
+        let all = o.get('to', []);
+        let got = rt != '' && o.get('fromId', '') == m.to[0] && all.hasAny(ids)
+          && m.to == (all.size() > 1 && o.get('kind', '') == 'direct' ? [m.to[0]].concat(all).removeAll(ids) : [m.to[0]]);
+        return m.kind == 'direct' && ((got && o.get('kind', '') == 'library') || directOk(m, m.to[0], rt, got, ids));
       }
       // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
       // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.

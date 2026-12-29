@@ -4,4 +4,4 @@
   unchanged. No rules or access change.
 
 Roadmap:
-- add under One app, one feel: ⬜ Usage: one long button in isiXhosa ("show everyone who doesn't use …") is wider than a phone
+- add under One app, one feel: ⬜ Three buttons are wider than a phone in some languages: on Usage (isiXhosa), and on a person's page "Use this address" (Afrikaans, Sesotho) and adding a parent or guardian (Sesotho)

@@ -1515,13 +1515,18 @@
     lateDrop(lateList().filter(function (q) { return q.month === ym && (manager() || H.can('rosters.leaderEdit', lateTeam(q.a), ym)); }).map(function (q) { return q.id; }));
     H.closeModal(); H.render(); H.toast(T('Nobody was told'));
   }
-  /** Changes made after publishing, a bar for each month that has some: exactly who will be told, and two choices. */
+  /** Changes made after publishing, a bar for each month that has some: how many, that nobody knows yet, and two choices. Who will be told is
+   *  a list in the same place: open by itself for LATE_OPEN changes or fewer, behind Show list for more, so that the roster stays in sight. */
+  var LATE_OPEN = 3, lateOpen = {};   // lateOpen: { month: true or false }, as tapped; forgotten when the page is left
+  if (typeof window !== 'undefined') window.addEventListener('hashchange', function () { lateOpen = {}; });
   function lateBar() {
-    var shown = lateShown(), off = sending && sending === (H.user() || {}).id ? ' disabled' : '';   // on their way: wait for the answer
+    var shown = lateShown(), off = sending && sending === (H.user() || {}).id ? ' disabled' : '', kept = S.rosterLateKept();   // off, on their way: wait for the answer
     return shown.map(function (q) { return q.month; }).filter(function (m, i, l) { return l.indexOf(m) === i; }).sort().map(function (ym) {
-      var q = shown.filter(function (x) { return x.month === ym; });
-      return '<div class="note info ro-late" data-m="' + esc(ym) + '"><b>' + esc(monthName(ym)) + ' · ' + TN('{n} change since publishing', '{n} changes since publishing', q.length) + '</b> ' + T('Nobody has been told yet. These people will hear from you:') + '<ul>' + lateLines(q) + '</ul>' + lateCant(q) +
-        '<p class="small">' + (S.rosterLateKept() ? T('These changes are waiting on this device.') : T('This is a shared or public computer, so choose before you close this page.')) + '</p>' +
+      var q = shown.filter(function (x) { return x.month === ym; }), open = ym in lateOpen ? lateOpen[ym] : q.length <= LATE_OPEN;
+      return '<div class="note info ro-late" data-m="' + esc(ym) + '"><div class="ro-late-top"><b>' + esc(monthName(ym)) + ' · ' + TN('{n} change since publishing', '{n} changes since publishing', q.length) + '</b>' +
+        '<button type="button" class="link" data-act="rosters:latelist" data-m="' + esc(ym) + '" data-open="' + (open ? '' : '1') + '" aria-expanded="' + open + '">' + T(open ? 'Hide list' : 'Show list') + '</button></div>' +
+        (open ? '<p>' + T('Nobody has been told yet. These people will hear from you:') + '</p><ul>' + lateLines(q) + '</ul>' + (kept ? '<p class="small">' + T('These changes are waiting on this device.') + '</p>' : '') : '<p>' + T('Nobody has been told yet') + '.</p>') +
+        lateCant(q) + (kept ? '' : '<p class="small">' + T('This is a shared or public computer, so choose before you close this page.') + '</p>') +
         '<div class="btns"><button class="btn primary small" data-act="rosters:sendupdates" data-m="' + esc(ym) + '"' + off + '>' + (off ? T('Sending…') : T('Send updates')) + '</button><button class="btn small" data-act="rosters:keepquiet" data-m="' + esc(ym) + '"' + off + '>' + T('Don’t tell them') + '</button></div></div>';
     }).join('');
   }
@@ -3500,6 +3505,10 @@
         }, function (e) { el.disabled = false; refusedToast(e); });
       },
       sendupdates: function (el) { lateSend(el.dataset.m); },
+      latelist: function (el) {
+        var ym = el.dataset.m; lateOpen[ym] = !!el.dataset.open; H.render();
+        var again = document.querySelector('[data-act="rosters:latelist"][data-m="' + ym + '"]'); if (again) again.focus({ preventScroll: true });
+      },
       keepquiet: function (el) { if (!quietAsk(el.dataset.m)) quietDrop(el.dataset.m); },
       quietgo: function (el) { quietDrop(el.dataset.m); },
       /** Everything in the preview, also what is off the screen. A whole month is well over a hundred places: the app says it is saving and to

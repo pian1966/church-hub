@@ -6304,6 +6304,8 @@ I18n.add('st', {
     "Nobody has been told yet. These people will hear from you:": "Ha ho motho ya so tsebiswe. Batho bana ba tla utloa ho uena:",
     "Send updates": "Romela lintlafatso",
     "Don’t tell them": "Se ba tsebise",
+    "Show list": "Bontsha lenane",
+    "Hide list": "Pata lenane",
     "Don’t tell {n} person?": "O se ke wa tsebisa motho e {n}?",   // needs a fluent speaker
     "Don’t tell {n} people?": "O se ke wa tsebisa batho ba {n}?",   // needs a fluent speaker
     "They stay on the roster and can see it in the app, but get no message.": "Ba dula lenaneng mme ba ka le bona ho app, empa ha ba fumane molaetsa.",   // needs a fluent speaker

@@ -20,6 +20,7 @@ import servingRead from './rules-serving-read.mjs';
 import opensRead from './rules-opens-read.mjs';
 import togetherRead from './rules-together-read.mjs';
 import push from './rules-push.mjs';
+import margin from './rules-margin.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
@@ -2427,6 +2428,7 @@ await servingRead(Object.assign({ del: () => firebase.firestore.FieldValue.delet
 await opensRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // a month opened early, the roster opening itself: the Architect's own requests (the read of step B1c), with its own made-up people
 await togetherRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // Keep apart, a private request, leaving a serving group: the Architect's own requests (the read of step S2), with its own made-up people; it runs last
 await push(rosteringX);   // phone notifications (step push-data-opus): pushTo, pushQueue and the note to the church office, with its own made-up people
+await margin(rosteringX);   // event sign-ups and the church's settings, every kind of person (step rule-steps-margin), with its own made-up people and settings
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 

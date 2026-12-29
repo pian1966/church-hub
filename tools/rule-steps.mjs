@@ -41,6 +41,8 @@
  * SW (the yes to a swap of dates) and NX ("Ask the next free person" started over one's own earlier ask), each the fourth person on one sign-in,
  * were added by swap-dates-data (step 19). Measured once then (29 Dec 2026), so not kept: an event sign-up of
  * twelve people changed by the staff member who added it, the fourth person on one sign-in: 952, above this tool's 900 and under Firestore's 1,000.
+ * ES (that same sign-up) and KP (the Senior Pastor with the "settings" tick chooses the petty cash Keepers, 961), each the fourth person on one
+ * sign-in, were added by rule-steps-margin (30 Dec 2026), which made both lighter. Each is a write of one record, so that record is the anchor.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -160,6 +162,10 @@ const askNext = more => Object.assign({ mode: 'next', status: 'asked', fromId: '
 const pushSeed = () => Object.assign(base(), { 'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q4'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } });
 const replyQueued = d => batch(d, [['set', 'messages/r1', { kind: 'direct', replyTo: 'm1', fromId: 'q4', fromName: 'Di Four', to: ['s1'], body: 'Thank you', title: '', groupId: '', audience: '', deliveredBy: ['q4'], readBy: ['q4'] }],
   ['set', 'pushQueue/r1', { to: ['s1'], due: 0, at: at() }]]);
+
+// Event sign-ups (ES): twelve people, the most one sign-up may hold, added by q4 from a paper sheet
+const eventOn = { title: 'Breakfast', date: today, time: '07:30', who: 'all', signup: true, guests: 5, email: true, status: 'live', byId: 'c1', byName: 'Made up', createdAt: today, updatedAt: today };
+const signedUp = { eventId: 'es1', by: 'x1', people: TWELVE.slice(0, 11).concat('x1'), names: TWELVE.map(() => 'Made up'), guests: 1, email: '', lang: 'en', mailed: [], addedBy: 'q4', createdAt: today, updatedAt: today };
 
 const PATHS = [
   { id: 'A', what: 'an ordinary reply in Messages, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
@@ -337,6 +343,14 @@ const PATHS = [
   { id: 'PD', what: 'a Pastor without the "people" tick, the fourth person on one sign-in, has marked someone as left: their devices go', anchor: "      allow delete: if mine(pid) || may('people') || (manager()",
     seed: () => Object.assign(base(), { 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'] }, 'people/s1': { firstName: 'Sam', lastName: 'Sender', active: false, category: 'Former member' }, 'pushTo/s1': { subs: [] } }),
     run: db => db('four@example.com').doc('pushTo/s1').delete() },
+  // ES, KP (rule-steps-margin). ES's anchor: the sign-up, eventSignups/es1_x1. KP's: settings/church, on the line after the pastoral care one
+  { id: 'ES', what: 'staff (not an organiser), the fourth person on one sign-in, change an event sign-up of 12 people that they added', anchor: ['match /eventSignups/{id}', '      allow update: if (robot()'],
+    seed: () => Object.assign(base(), { 'roles/four@example.com': { role: 'rosters', personId: 'q1', also: ['q2', 'q3', 'q4'] }, 'events/es1': eventOn, 'eventSignups/es1_x1': signedUp }),
+    run: db => db('four@example.com').doc('eventSignups/es1_x1').set(Object.assign({}, signedUp, { guests: 2, updatedAt: today + ' 11:00' })) },
+  { id: 'KP', what: 'the Senior Pastor with the "settings" tick, the fourth person on one sign-in, chooses the petty cash Keepers', anchor: ['match /settings/{doc}', '      allow update: if (admin()'],
+    seed: () => Object.assign(base(), { 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'], can: ['settings'] },
+      'settings/church': Object.assign({}, church, { seniorPastorId: 'q4', rosterExtra: ['s1'], rosterTeam: ['c1', 's1'], keepers: { petty: ['s1'] } }) }),
+    run: db => db('four@example.com').doc('settings/church').update({ keepers: { petty: ['c1'] } }) },
   { id: 'PO', what: 'the note that the fourth person on one sign-in switched the serving notifications off', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { rosterTeam: ['c1', 's1'] }), 'pushTo/q4': { subs: [], r: false }, 'rosterConfig/main': { draftsOn: true },
       'services/tsv': { date: today, time: '23:59', name: 'Evening' }, 'assignments/po1': readerTurn() }),

@@ -30,7 +30,7 @@ How it decides is in `js/leave-check.js`; who sees what is in `docs/POPIA.md` ("
 ## How fresh Church & Trellis's side is
 The robot can't read leave requests in Church & Trellis (they can hold reasons, some about health). Instead the apps of the people who
 see everyone's leave – **Administrators and the Rector** – keep a list of the open bookings for it (ids, kind of leave, dates, status;
-never a reason, a note or a name). They bring it up to date whenever they have Church & Trellis open: when it opens, when leave is saved
+never a reason, a note or a name). They bring it up to date whenever they have Church & Trellis open on their screen: when it opens, when they come back to a tab they left, when leave is saved
 on that phone and when leave changes from elsewhere – and once on each day that they open it. So Church & Trellis's side is **as fresh as
 the last time an Administrator or the Rector had the app open**. The robot allows for that:
 - a booking made in Leave Manager on the list's day or later isn't judged that day (Church & Trellis may have it since) – it is

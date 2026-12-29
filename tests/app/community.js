@@ -188,7 +188,7 @@ module.exports = async function (ctx) {
   await s.page.click('.note-in[data-id="bn1"]'); await s.page.waitForSelector('.dlg-body .note');
   check(!(await s.page.$('[data-act="board:contact"]')) && !(await s.page.$('[data-act="board:report"]')), '…and nothing to write to the poster or report');
   await s.page.keyboard.press('Escape');
-  await s.go('home'); check(/Latest on the Community board/.test(await s.text()), '…and Home shows the latest notices');
+  await s.go('home'); check(!!(await s.page.$('.pins .pin-strip')), '…and Home shows the latest notices');
   await s.page.click('[data-act="board:hidecard"]'); await s.settle();
   check(!/Latest on the Community board/.test(await s.text()), '…and “Hide this from my Home” works for an attendee too');
   await s.go('board'); t = await s.text();

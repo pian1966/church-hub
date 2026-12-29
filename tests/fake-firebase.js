@@ -1638,6 +1638,7 @@
   function canRead(path, data) {
     var s = path.split('/');
     if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes', 'songs'].indexOf(s[0]) >= 0) return false;
+    if ((F.beforeStandIns || F.olderRules) && s[0] === 'standIns') return false;   // F.beforeStandIns: the rules from before the lists of who could step in had a record of their own
     if (F.beforePush && (s[0] === 'pushTo' || s[0] === 'pushQueue')) return false;   // F.beforePush: the rules from before phone notifications – neither list is known
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
@@ -1647,6 +1648,7 @@
   }
   function canWrite(op, path, before, after, afterDocs) {
     var s = path.split('/');
+    if ((F.beforeStandIns || F.olderRules) && s[0] === 'standIns') return false;
     if (F.beforePush && (s[0] === 'pushTo' || s[0] === 'pushQueue')) return false;   // the rules from before phone notifications (see canRead)
     if (F.beforeLeavers && op === 'delete' && s[0] === 'pushTo') { var who = ctx(); return mine(who, s[1]) || may(who, 'people'); }   // …and from before step push-leavers: a Pastor without "people" can't
     try {

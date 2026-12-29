@@ -11,7 +11,7 @@
 var UsageRecord = (function () {
   'use strict';
   var WRITE_MS = 4 * 60 * 1000, NEW_SESSION_MS = 30 * 60 * 1000;
-  var pid = '', pending = {}, lastWrite = 0, writing = false, hiddenAt = 0, started = false;
+  var pid = '', pending = {}, lastWrite = 0, writing = false, writes = Promise.resolve(), hiddenAt = 0, started = false;
 
   function live() { return typeof Store !== 'undefined' && Store.isLive() && !Store.preview() && !!Hub.user(); }
   function visible() { return typeof document === 'undefined' || !document.hidden; }
@@ -39,10 +39,14 @@ var UsageRecord = (function () {
     var had = pending, add = had, who = pid, c = { id: who, today: today(), now: new Date().toISOString(), version: (window.ChurchHubVersion || {}).version, platform: platform() };
     var use = Store.usageCounts(who); pending = {}; writing = true; lastWrite = Date.now();
     if (use) { add = Object.assign({}, add); Object.keys(use).forEach(function (d) { add[d] = Object.assign({ n: 0, v: {} }, add[d], { q: use[d] }); }); }
-    return Store.usageSave(who, function (prev) { return Usage.merge(prev, add, c); }).then(function (ok) {
+    writes = Store.usageSave(who, function (prev) { return Usage.merge(prev, add, c); }).then(function (ok) {
       writing = false; Store.usageCounted(who, use, ok); if (!ok) keep(had); return ok;
     });
+    return writes;
   }
+  /** Once this device's own record, if one is being saved right now, is in: the Usage page asks for everyone's only then, or the person looking would be
+   *  missing from "On right now" until it asks again. Never held up for more than 5 seconds. */
+  function saved() { return Promise.race([writes.catch(function () {}), new Promise(function (ok) { setTimeout(ok, 5000); })]); }
 
   /** Called once someone has signed in (and again when someone else on a shared sign-in is chosen). */
   function start(u) {
@@ -60,5 +64,5 @@ var UsageRecord = (function () {
     });
     setInterval(function () { if (visible()) flush(false); }, 60 * 1000);
   }
-  return { start: start, flush: flush, WRITE_MS: WRITE_MS };
+  return { start: start, flush: flush, saved: saved, WRITE_MS: WRITE_MS };
 })();

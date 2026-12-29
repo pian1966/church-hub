@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-29",
+  "who": ["admin", "rosters", "deptlead"],
+  "app": "rosters",
+  "btn": ["Remind them", "Send on WhatsApp", "Share"],
+  "text": {
+    "en": "Someone hasn’t answered? Under <b>Remind them</b> you can now send the reminder from your own phone: the church office taps <b>Send on WhatsApp</b>, a department leader taps <b>Share</b>.",
+    "af": "Het iemand nog nie geantwoord nie? Onder <b>Herinner hulle</b> kan jy nou die herinnering van jou eie foon stuur: die kerkkantoor tik <b>Stuur op WhatsApp</b>, ’n departementsleier tik <b>Deel</b>.",
+    "zu": "Umuntu akakaphenduli? Ngaphansi kuka-<b>Bakhumbuze</b> manje ungathumela isikhumbuzo ngefoni yakho: ihhovisi lebandla licindezela u-<b>Thumela nge-WhatsApp</b>, umholi womnyango acindezele u-<b>Yabelana</b>.",
+    "xh": "Kukho umntu ongekaphenduli? Phantsi kuka-<b>Bakhumbuze</b> ngoku ungathumela isikhumbuzo ngefowuni yakho: iofisi yecawe icofa u-<b>Thumela ngeWhatsApp</b>, inkokeli yesebe icofe u-<b>Yabelana</b>.",
+    "st": "Ho na le ya so arabang? Tlasa <b>Ba hopotse</b> o ka romela kgopotso ka founo ya hao: ofisi ya kereke e tobetsa <b>Romela ka WhatsApp</b>, moetapele wa lefapha o tobetsa <b>Arolelana</b>."
+  }
+}

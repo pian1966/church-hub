@@ -1673,7 +1673,7 @@ export default async function (x) {
     const chain = (o) => Object.assign({ mode: 'next', fromId: 'si1', fromName: 'A si1', toId: 'si2', toName: 'A si2', toIds: [], nos: [], chain: ['si2', 'si9', 'si8'], asked: ['si2'], before: [], untilMs: soon(), teamId: 'sichain',
       serviceId: 'sisv', positionId: 'sinext', status: 'asked', createdAt: 'x', updatedAt: 'x' }, o);
     const folk = {}; for (let i = 1; i <= 9; i++) folk['people/si' + i] = person('si' + i);
-    const who = (id, more) => Object.assign({ role: 'member', personId: id }, more), clear = (id) => seed({ ['serveSwaps/' + id]: null });
+    const who = (id, more) => Object.assign({ role: 'member', personId: id }, more), clear = (id) => can(rosters.doc('serveSwaps/' + id).delete());
     await seed(Object.assign(folk, {
       'people/sipas': person('sipas', 'Staff'), 'roles/sivol@example.com': who('si1'), 'roles/simate@example.com': who('si2'), 'roles/silead@example.com': who('si3'), 'roles/sinew@example.com': who('si8'),
       'roles/sifour@example.com': who('si5', { also: ['si6', 'si7', 'si4'] }), 'roles/sipas@example.com': who('sipas', { role: 'pastor' }), 'roles/sibot@example.com': { role: 'robot', uid: 'uid-sibot@example.com' },
@@ -1738,7 +1738,7 @@ export default async function (x) {
 
     await t('who could step in: with no list anywhere, every request that is there already goes on as before', async () => {
       await seed({ 'assignments/si_c': chained(), 'serveSwaps/si_c': chain({ chain: ['si2', 'si9'] }), 'assignments/si_w': has(), 'serveSwaps/si_w': every(), 'assignments/si_s': chained(), 'serveSwaps/si_s': chain(),
-        'assignments/si_x': has({ status: 'accepted' }), 'assignments/si_y': has({ personId: 'si2', status: 'accepted', serviceId: 'sisv2' }), 'serveSwaps/si_none': null });
+        'assignments/si_x': has({ status: 'accepted' }), 'assignments/si_y': has({ personId: 'si2', status: 'accepted', serviceId: 'sisv2' }) });
       await can(mate1.doc('serveSwaps/si_c').update({ toId: 'si9', toName: 'A si9', asked: ['si2', 'si9'], untilMs: soon() }));   // a no that moves the chain on
       await can(mate1.doc('assignments/si_w').update({ personId: 'si2', status: 'accepted', updatedAt: 'y' }));                    // a yes to a request to everyone: the position…
       await can(mate1.doc('serveSwaps/si_w').update({ status: 'taken', toId: 'si2', toName: 'A si2' }));                           // …then the request

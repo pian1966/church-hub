@@ -263,10 +263,12 @@ Also asked: Renew membership. Renewal letter. Who has not renewed? Mark someone 
 
 Open **People** and tap **☰ → Membership renewal**. An Administrator taps **Send the reminder** (a Pastor may, if they may change
 settings): every Church Partner gets the renewal letter in Messages, and their **Me** page asks them to renew. A reminder sent in
-December is for the next year. In January, until it is sent, Administrators have a to-do on Home.
+December is for the next year. In January, until it is sent, Administrators have a to-do on Home. Leave **and by email to … who
+agreed** ticked, and those who agreed to email get the letter by email too. If the email could not be sent, a window says why:
+tap **Try again**.
 
 The page then shows **Renewed** and **Not yet**, with the names. **Remind those who have not** sends the letter again. **Print
-letters** is for Church Partners who haven't renewed and don't use Church & Trellis. When someone tells the office instead, tap
+letters** is for Church Partners who haven't renewed, don't use Church & Trellis and were not sent the letter by email. When someone tells the office instead, tap
 **Mark as renewed** beside their name. Opening the page also copies each new renewal date to the person's **Partnership last
 updated**, 50 at a time. Someone accepted as a Church Partner after the reminder went is not asked. Nothing happens by itself to
 someone who does not renew.

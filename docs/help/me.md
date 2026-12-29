@@ -30,7 +30,7 @@ Also asked: I don't want to be in the church directory. Stop sending me WhatsApp
 
 Open **Me → Consent**: it shows each choice and, for a *No*, what that means. Tap **Change my choices**. You can give or withdraw each one – for
 example being in the church directory, sharing your details with your care group, and what you'd like to receive (weekly
-notices, prayer needs, missionary updates). Withdrawing takes effect straight away. See also [privacy.md](privacy.md).
+notices, prayer needs, missionary updates). To get the weekly notices as a Message, tick **Weekly Church Notices (in Church & Trellis)**. Withdrawing takes effect straight away. See also [privacy.md](privacy.md).
 
 ## How do I tell the church I'm away / can't serve on certain days?
 For: Everyone

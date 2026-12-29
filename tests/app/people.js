@@ -75,7 +75,7 @@ module.exports = async function (ctx) {
 
   console.log('People: one main button, the rest behind ☰:');
   {
-    const HEAD = 'main .page-head .btns', LINKS = ['families', 'duplicates', 'late', 'badges', 'applications', 'welcome', 'renewal'];
+    const HEAD = 'main .page-head .btns', LINKS = ['families', 'duplicates', 'late', 'badges', 'applications', 'welcome', 'renewal', 'mail'];
     const seen = () => s.page.$$eval(HEAD + ' .btn', b => b.filter(x => x.offsetParent && !x.closest('.menu-list')).length);
     const inMenu = () => s.page.$$eval(HEAD + ' .menu-list a', a => a.map(x => x.getAttribute('href').split('/').pop()).join());
     const docs2 = seedDocs(); docs2['details/p15'].badgeWanted = '2026-12-01';   // Clare waits for a name badge

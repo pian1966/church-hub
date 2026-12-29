@@ -73,6 +73,20 @@ module.exports = async function (ctx) {
   check(!!docs['appUse/' + lindaId], 'an Administrator’s own use is recorded too');
   await finish(s);
 
+  // Their own "I am on" is still being saved when Usage opens (a slow connection): everyone's records are asked for only once it is in, and only once
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.page.evaluate(() => {
+    const save = Store.usageSave, all = Store.usageAll; window.__order = [];
+    Store.usageSave = function (a, b) { window.__order.push('save'); return new Promise(ok => setTimeout(ok, 1500)).then(() => save(a, b)).then(x => { window.__order.push('saved'); return x; }); };
+    Store.usageAll = function () { window.__order.push('ask'); return all(); };
+  });
+  await s.page.waitForFunction(() => window.__order.length > 0, null, { timeout: 8000 }); await s.go('usage'); await s.page.evaluate(() => Hub.render());
+  await s.page.click('[data-act="usage:refresh"]');
+  await s.page.waitForFunction(() => /On right now[\s\S]*Linda/.test(document.querySelector('main').textContent), null, { timeout: 8000 }).catch(() => {});
+  const asked = await s.page.evaluate(() => window.__order.join());
+  check(asked === 'save,saved,ask' && /On right now[\s\S]*Linda/.test(await s.text()), 'Usage opened while the Administrator’s own record is being saved: it waits for that, and shows her as on right now (' + asked + ')');
+  await finish(s);
+
   // With records: who is on right now, the parts, the versions and each person's level
   const seed3 = seedDocs(), pad = n => String(n).padStart(2, '0'), local = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const p0 = partners[0].split('/')[1], p1 = partners[1].split('/')[1], daysOf = (n, v) => Object.fromEntries(Array.from({ length: n }, (_, i) => [local(new Date(Date.now() - i * 864e5)), { n: 1, v }]));

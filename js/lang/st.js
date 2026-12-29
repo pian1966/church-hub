@@ -3817,6 +3817,8 @@ I18n.add('st', {
     "Their Me page then asks them to renew for {year}.": "Leqephe la bona la Nna le be le ba kopa ho nchafatsa bakeng sa {year}.",   // needs a fluent speaker
     "Messages is switched off, so no Message goes out. The card on Me still appears: print letters for the others.": "Melaetsa e timilwe, kahoo ha ho molaetsa o romelwang. Karete e ho Nna e ntse e hlaha: hatisetsa ba bang mangolo.",   // needs a fluent speaker
     "Read the letter": "Bala lengolo",   // needs a fluent speaker
+    "The Message was sent.": "Molaetsa o rometswe.",   // needs a fluent speaker
+    "If it still doesn’t work, write to the Church Partners under Email a group, or print letters.": "Haeba e ntse e sa sebetse, ngolla Balekane ba Kereke tlasa Romella sehlopha imeile, kapa o hatise mangolo.",   // needs a fluent speaker
     "and by email to {n} who agreed": "le ka imeile ho ba {n} ba dumetseng",   // needs a fluent speaker
     "Renewed on {date}. Thank you.": "E nchafaditswe ka {date}. Re a leboha.",   // needs a fluent speaker
     "Renew your membership for {year}": "Nchafatsa botho ba hao bakeng sa {year}",   // needs a fluent speaker

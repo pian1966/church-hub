@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "admin",
+    "pastor"
+  ],
+  "app": "people",
+  "btn": [
+    "People",
+    "Email a group"
+  ],
+  "text": {
+    "en": "You can now email a group from the app: open <b>People</b>, then <b>Email a group</b>.",
+    "af": "Jy kan nou uit die app ’n e-pos aan ’n groep stuur: maak <b>Mense</b> oop en kies dan <b>E-pos ’n groep</b>.",
+    "zu": "Manje usungathumela iqembu i-imeyili ku-app: vula <b>Abantu</b>, bese uthi <b>Thumela iqembu i-imeyili</b>.",
+    "xh": "Ngoku ungathumela iqela i-imeyile kwi-app: vula <b>Abantu</b>, uze ukhethe <b>Thumela iqela i-imeyile</b>.",
+    "st": "Jwale o ka romella sehlopha imeile ho tswa app-eng: bula <b>Batho</b>, ebe o kgetha <b>Romella sehlopha imeile</b>."
+  }
+}

@@ -129,10 +129,13 @@ module.exports = async function (ctx) {
     });
     const me = {
       s: d, page: d.page,
-      /** Put the app away: what the database holds now, and what this device has a copy of (still: records it holds that others deleted). */
+      /** Put the app away: what the database holds now, and what this device has a copy of (still: records it holds that others deleted).
+       *  From then on nothing this page saves arrives (slowWrite): it lives on until the next opening, and on a busy computer the app's own
+       *  upkeep (consents, names) was saved in between – in a database that is no longer the test's, so the device remembered a change nobody has. */
       leave: async still => { await d.page.evaluate(x => {
         window.dispatchEvent(new Event('pagehide'));
         sessionStorage.setItem('__db', JSON.stringify(window.__fake.docs)); sessionStorage.setItem('__copy', JSON.stringify(Object.assign({}, window.__fake.docs, x)));
+        window.__fake.slowWrite = /./;
       }, still || {}); },
       /** Meanwhile, elsewhere: f changes the database (and, if it likes, the device's copy). */
       elsewhere: (f, arg) => d.page.evaluate(([src, x]) => {
@@ -153,6 +156,9 @@ module.exports = async function (ctx) {
         if (!later) { await d.settle(); await d.page.waitForTimeout(350); } return r; },
       /** How many deletion notes this opening asked the database for. */
       notes: () => d.page.evaluate(() => window.__notes.reduce((t, x) => t + x.n, 0)),
+      /** The app's own upkeep after an opening has landed: nothing saved for a second. (A page is drawn again once 300 ms pass without news, and
+       *  each save is news: on a busy computer the upkeep of an opening holds that back for some seconds.) */
+      still: () => d.page.waitForFunction(() => { const F = window.__fake, s = window.__still = window.__still || {}, t = performance.now(); if (F.pending || s.n !== F.writes.length) { s.n = F.writes.length; s.at = t; } return t - s.at > 1000; }, null, { timeout: 30000 }),
       remembered: who => d.page.evaluate(k => { const at = Object.keys(localStorage).find(x => x.indexOf(k) === 0); return at ? JSON.parse(localStorage.getItem(at)) : null; }, KEY + who),
       quiet: () => { for (let i = d.errs.length - 1; i >= 0; i--) if (/Quota exceeded/.test(d.errs[i])) d.errs.splice(i, 1); }
     };
@@ -641,11 +647,13 @@ module.exports = async function (ctx) {
     const wentAway = (db, x, at) => { delete db['skills/kx']; db['goneStaff/skills~kx'] = { c: 'skills', id: 'kx', _at: at(0) }; };
     const leftRecord = (db, office) => { const t = new Date().toISOString().slice(0, 16).replace('T', ' '); db['serveOffers/stoppedz'] = Object.assign({ personId: 'p23', positionId: 'prayer', kind: 'stop', status: 'waiting', createdAt: t, updatedAt: t }, office ? { byOffice: true } : {}); };
     for (const [how, o] of [['full', { fresh: 1 }], ['with only what changed', {}]]) for (const [what, office, first] of [['they stopped', false, wentAway], ['the office took them off', true, wentAway], ['they stopped, and the record comes first', false, leftRecord], ['the office took them off, and the record comes first', true, leftRecord]]) {
-      d = await device(LINDA, timed(JSON.parse(JSON.stringify(seed)))); await d.leave(); await d.open(o); await d.s.go('messages');
+      d = await device(LINDA, timed(JSON.parse(JSON.stringify(seed)))); await d.leave(); await d.open(o); await d.s.go('messages'); await d.still();
       const lines = () => d.page.evaluate(() => Store.unmatchedNotes().map(m => m.body).filter(x => x.startsWith('Johan')).join('|')), before = await lines();
       await d.now(first, office); await d.now(first === wentAway ? leftRecord : wentAway, office); await d.page.waitForTimeout(1500);   // …long enough for the office's own tidying up
       const line = await lines(), kept = !!(await d.s.docsNow())['serveOffers/stoppedz'];
       check(!before && kept && !line.includes('|') && line.includes(office ? 'was taken off Prayer' : 'stopped serving as Prayer') && line.includes('1 published place'), 'a page that opened ' + how + ', ' + what + ': one line, at once: ' + line);
+      // (drawn once the news has stopped, so waited for – never drawn by the test)
+      await d.page.waitForFunction(x => document.querySelector('main').textContent.includes(x), office ? 'was taken off Prayer' : 'stopped serving as Prayer', { timeout: 5000 }).catch(() => {});
       check((await d.s.text()).includes(office ? 'was taken off Prayer' : 'stopped serving as Prayer'), '… and Messages, open all the while, shows it');
       await finish(d.s);
     }

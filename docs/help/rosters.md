@@ -352,7 +352,7 @@ they get a short "No longer needed" note). You can also **Mark accepted** or **M
 you in person.
 
 Changing the roster needs a signal. Without one Church & Trellis says **You’re offline – this can only be changed once you’re back online.** and nothing is changed,
-and nobody is told anything. Suggestions you had not kept yet are put away if you try to keep them: fill the gaps again once you have a signal. A volunteer's own answer still works: it is kept on
+and nobody is told anything. Suggestions you had not kept yet stay on the page: keep them once you have a signal. A volunteer's own answer still works: it is kept on
 their phone and sent when they are back online.
 
 ## Someone has no email address. How do I record that they agreed to SMS reminders?

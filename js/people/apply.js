@@ -265,8 +265,17 @@
   }
   function forget() { work = null; clearTimeout(saveTimer); saveTimer = null; }
   /** Opening the form after the reminder counts as carrying on (the owner, 28 Dec 2026): the draft is saved once as it is, which takes the
-   *  reminder's mark off, so the days start again. Only here, on the person's own form; never offline or in "View as". */
-  function carryOn() { if (!S.offline() && !S.preview() && !S.quotaView()) saveDraft(true, true); }
+   *  reminder's mark off, so the days start again. Only here, on the person's own form; never offline or in "View as".
+   *  This device may still show an older copy: the person may have carried on somewhere else since, and their newer answers would be written over. So the
+   *  database is asked first (one read): while it has the very same mark, nobody has saved since it was put on. No answer: nothing is saved. */
+  function carryOn(d) {
+    var was = work, ok = function () { return work && was && work.pid === was.pid && !!byId('app-form') && !S.offline() && !S.preview() && !S.quotaView(); };
+    if (!S.draftEnd || !ok()) return;
+    S.draftEnd.look(d.id).then(function (x) {
+      var here = myDraft(), there = x && x.data; if (!ok() || !here || here.id !== d.id || !here.remind || !there || there.status !== 'draft') return;
+      if (there.remind && there.remind.changed === here.remind.changed) saveDraft(true, true);
+    }).catch(function (e) { console.warn('The draft is left as it is for now', e && (e.code || e.message)); });
+  }
   if (typeof window !== 'undefined') {
     window.addEventListener('hashchange', function () {   // before the next page is drawn (this file loads before the Hub starts)
       if (!work || !byId('app-form') || /^#\/people\/apply(\/|$)/.test(location.hash)) return;
@@ -376,7 +385,7 @@
     work.vals = typed(); work.tick = ticked();
     f.addEventListener('change', function () { saveDraft(); });   // a box was left, or an answer chosen
     f.addEventListener('input', function () { if (!S.offline()) saidSaved(''); });   // something new: “Saved” is no longer true of it
-    if (S.offline()) saidSaved(T('Not saved yet – you are offline')); else if (opened && d.remind) carryOn(); else if (lost) saveDraft();
+    if (S.offline()) saidSaved(T('Not saved yet – you are offline')); else if (opened && d.remind) carryOn(d); else if (lost) saveDraft();
     var id = document.getElementById('ap-id'), b = document.getElementById('ap-birth'); if (!id || !b || !window.Countries) return;
     id.addEventListener('input', function () {
       var d = Countries.birthFromId(id.value, idCountry(), H.today()), n = document.getElementById('ap-birth-n');

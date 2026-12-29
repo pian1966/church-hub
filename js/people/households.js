@@ -175,6 +175,7 @@
     var keep = S.get('people', keepId), drop = S.get('people', dropId);
     if (!canDup() || !keep || !drop || keepId === dropId) return;
     var r = refsOf(dropId); if (adminOnly(drop, r).length) return;
+    if (S.offline()) { H.toast(T('You’re offline – this can only be changed once you’re back online.'), true); return; }   // before anything: most of it is refused with no signal, and the rest would go later by itself
     var m = DUP.mergeFields(keep, drop), kept = m.person, dn = H.name(drop), kn = H.name(keep);
     if (H.can('*') && !hasAccess(keep) && hasAccess(drop)) kept.appRole = drop.appRole;     // they could sign in before: they still can
     // Retire the other record first (so its sign-in entry is removed before the kept record's is written)

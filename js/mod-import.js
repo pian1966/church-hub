@@ -363,6 +363,7 @@
       },
       unimport: function (el) {
         if (!S.isAdmin()) { H.toast(T('If an import went wrong, ask an Administrator. Only an Administrator can remove the people it brought in.'), true); return; }   // deletes people for good (the owner, 28 Dec 2026); firestore.rules people says the same
+        if (S.offline()) { H.toast(T('You’re offline – this can only be changed once you’re back online.'), true); return; }   // before anything, also before “Click again”
         var me = H.user(), all = fromElvanto();
         var keep = all.filter(function (p) { return p.id === me.id || p.staff || ['admin', 'pastor', 'rosters', 'kids'].indexOf(p.appRole) >= 0; });
         var go = all.filter(function (p) { return keep.indexOf(p) < 0; });

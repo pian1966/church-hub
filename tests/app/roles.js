@@ -810,14 +810,14 @@ module.exports = async function (ctx) {
 
   console.log('Icons that say what the button does (js/polish.js):');
   const iconOf = (s, sel) => s.page.$eval(sel + ' svg path', p => p.getAttribute('d')).catch(() => ''), drawn = (s, name) => s.page.evaluate(n => (Polish.svg(n).match(/ d="([^"]+)"/) || [])[1], name);
-  const same = async (s, sel, name) => { const d = await iconOf(s, sel); return !!d && d === await drawn(s, name); };
+  const hasIcon = async (s, sel, name) => { const d = await iconOf(s, sel); return !!d && d === await drawn(s, name); };
   s = await session('tim.jacobs@example.com', seedDocs()); await s.go('me'); await s.settle();
-  check(await same(s, 'main [data-act="rosters:reply"][data-s="accepted"]', 'check') && await same(s, 'main [data-act="rosters:reply"][data-s="declined"]', 'x'), 'Me: Yes has a tick, I can’t make it a ✕');
+  check(await hasIcon(s, 'main [data-act="rosters:reply"][data-s="accepted"]', 'check') && await hasIcon(s, 'main [data-act="rosters:reply"][data-s="declined"]', 'x'), 'Me: Yes has a tick, I can’t make it a ✕');
   await s.page.click('main [data-act="rosters:reply"][data-s="declined"]'); await s.page.waitForSelector('#modal [data-act="rosters:declinego"]'); await s.page.waitForTimeout(100);
-  check(await same(s, '#modal [data-act="rosters:declinego"]', 'chat'), '“Can’t make it?”: Send still has the speech bubble, not a ✕');
+  check(await hasIcon(s, '#modal [data-act="rosters:declinego"]', 'chat'), '“Can’t make it?”: Send still has the speech bubble, not a ✕');
   await finish(s);
   s = await session('', seedDocs()); await s.page.waitForSelector('[data-act="hub:sendlink"]'); await s.page.waitForTimeout(100);
-  check(await same(s, '[data-act="hub:sendlink"]', 'mail') && await same(s, '[data-act="hub:pinstart"]', 'phone'), 'signing in: an envelope on Email me a link, a phone on Sign in with my number');
+  check(await hasIcon(s, '[data-act="hub:sendlink"]', 'mail') && await hasIcon(s, '[data-act="hub:pinstart"]', 'phone'), 'signing in: an envelope on Email me a link, a phone on Sign in with my number');
   const pick = await s.page.evaluate(() => { const box = document.createElement('div'); document.body.appendChild(box); const out = {}; ['people:mailsend', 'people:mailstop', 'people:mailpreview', 'messages:reply', 'library:asklibs'].forEach(a => { box.innerHTML = Polish.withIcons(['<button data-act="' + a + '">x</button>']); out[a] = box.querySelector('path').getAttribute('d'); }); box.remove(); return out; });
   check(pick['people:mailsend'] === await drawn(s, 'mail') && pick['people:mailstop'] === await drawn(s, 'stop') && pick['people:mailpreview'] === await drawn(s, 'eye') && pick['messages:reply'] === await drawn(s, 'chat'), 'sending an email: the envelope; stopping and previewing one keep their own icons; a reply in Messages keeps the speech bubble');
   await finish(s);

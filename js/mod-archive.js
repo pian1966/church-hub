@@ -198,7 +198,7 @@
     if (state.folder && !A.cat(st, state.folder)) state.folder = '', state.yr = '', state.mo = 0;
     var f = state.folder ? A.cat(st, state.folder) : null;
     if (!f || !f.byDate) state.yr = '', state.mo = 0;
-    var more = ['<button data-act="archive:storageinfo"><span aria-hidden="true">ⓘ</span> ' + T('Where are documents stored?') + '</button>'];
+    var more = ['<button data-act="archive:storageinfo">' + Polish.svg('info', 16) + T('Where are documents stored?') + '</button>'];
     // A setting, not something to do: a switch, always behind the ☰ ('keep'), never a button in the header
     if (edit) more.push('<button data-act="archive:asks" class="menu-sw" role="menuitemcheckbox" aria-checked="' + asks() + '">' + H.icon(LINES, 16) + '<span class="grow">' + T('Show a summary before saving') + '</span><i aria-hidden="true"></i></button>');
     if (folderAdmin()) {

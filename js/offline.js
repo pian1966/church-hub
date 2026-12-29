@@ -161,8 +161,17 @@ var Offline = (function () {
     return ['mine', 'slip', 'hadSlip', 'ops', 'push'].every(function (k) { return a[k] === b[k] || canon(a[k]) === canon(b[k]); });
   }
   /** Which change is this? An entry sent already is known again by it, whatever a tab that saw it too late writes back (js/store.js outGhost); a
-   *  change made afterwards has another, even if it says the same. An entry an older version of the app left waiting has none: what it holds, and when. */
-  function idOf(x) { return x.id || canon([x.path, x.at, x.mine, x.slip, x.hadSlip, x.ops, x.push]); }
+   *  change made afterwards has another, even if it says the same. An entry an older version of the app left waiting has none: a short hash of what it
+   *  holds, and when. The tabs tell each other these ids, so never the content itself. */
+  function idOf(x) { return x.id || brief(canon([x.path, x.at, x.mine, x.slip, x.hadSlip, x.ops, x.push])); }
+  /** A short hash of a text (53 bits, cyrb53): to tell things apart without saying what they are. Not a secret: never use it to protect anything. */
+  function brief(text) {
+    var a = 0xdeadbeef, b = 0x41c6ce57, s = String(text), i, c;
+    for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return 'h' + (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
   function add(list, path, before, mine, at, id) {
     var out = (list || []).slice(), i = -1;
     out.forEach(function (x, n) { if (x.path === path) i = n; });
@@ -252,6 +261,6 @@ var Offline = (function () {
 
   return { WAIT: WAIT, RIDES: RIDES, NEVER: NEVER, WHAT: WHAT, SKIP: SKIP, mayWait: mayWait, rides: rides, signInMoves: signInMoves, collectionOf: collectionOf, what: what,
     same: same, changes: changes, merge: merge, resolve: resolve, add: add, replace: replace, takeOut: takeOut, mark: mark, claim: claim, release: release,
-    find: find, sameWait: sameWait, idOf: idOf, holds: holds, taken: taken, CLAIM_MS: CLAIM_MS, oldestDays: oldestDays, cost: cost };
+    find: find, sameWait: sameWait, idOf: idOf, brief: brief, holds: holds, taken: taken, CLAIM_MS: CLAIM_MS, oldestDays: oldestDays, cost: cost };
 })();
 if (typeof module !== 'undefined') module.exports = Offline;

@@ -4008,19 +4008,19 @@ var Store = (function () {
      *  comes back, which its own look at the end of the lock's rest sees to. */
     function outTold(ids) {
       ids.forEach(function (id) { outDone[id] = 1; });
-      if (outRoad) try { outRoad.postMessage({ key: outKey(), ids: ids }); } catch (x) { console.warn('Other tabs not told', x && x.name); }
+      if (outRoad) try { outRoad.postMessage({ key: Offline.brief(outKey()), ids: ids }); } catch (x) { console.warn('Other tabs not told', x && x.name); }
       outLater();
     }
     /** Look at the list once more in a moment: an entry written back late is taken out (outGhost). Not at once: a tab that hasn't seen the shorter
      *  list yet would write its older one. */
     function outLater() { setTimeout(function () { if (session && outFor === session) outChange(); }, LOCK_REST - 200); }
-    /** Hear what other tabs of this sign-in have sent. */
+    /** Hear what other tabs of this sign-in have sent. Which sign-in is said as a short hash: the list's own name ends in their address. */
     function outListen() {
       if (outRoad || typeof BroadcastChannel === 'undefined') return;
       try {
         outRoad = new BroadcastChannel(OUT_KEY + 'sent');   // this church's own; a name to talk by, nothing is kept under it
         outRoad.onmessage = function (e) {
-          var m = e.data; if (!session || !m || m.key !== outKey() || !Array.isArray(m.ids)) return;
+          var m = e.data; if (!session || !m || m.key !== Offline.brief(outKey()) || !Array.isArray(m.ids)) return;
           m.ids.forEach(function (id) { outDone[id] = 1; }); outLater();
         };
       } catch (x) { outRoad = null; }

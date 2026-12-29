@@ -1025,6 +1025,8 @@ async function saysItRight(ctx) {
   seed = seedDocs();
   seed['blockouts/bTim'] = { personId: 'p14', from: '2031-06-01', to: '2031-06-02', note: '' };
   Object.assign(seed['people/p14'], { elvantoId: 'aaaa-0014' });
+  seed['families/fWed'] = { name: 'Pillay' }; Object.assign(seed['people/p01'], { familyId: 'fWed', familyRole: 'adult' }); seed['details/p01'] = Object.assign({}, seed['details/p01'], { maritalStatus: 'Married' });
+  seed['people/pWed'] = { firstName: 'Made', lastName: 'Up', familyId: 'fWed', familyRole: 'adult', category: 'Church Partner', active: true }; seed['details/pWed'] = { maritalStatus: 'Married' };
   s = await session(LI, seed); await s.atRest(); await s.page.evaluate(() => { window.__was = JSON.stringify([Store.list('people'), Store.list('blockouts'), Store.list('assignments')]); });
   await off(s, true);
   for (const [what, name, data] of [['Fix a duplicate', 'people:fixdo', { keep: 'p15', drop: 'p14' }], ['Take off everything after a death', 'people:tidydeath', { id: 'p14' }], ['Remove everyone brought in from Elvanto', 'import:unimport', {}]]) {
@@ -1032,6 +1034,10 @@ async function saysItRight(ctx) {
     await s.page.waitForTimeout(300);
     check(NEEDS.test(await toast(s)) && !(await kept(s, LI)).length && await s.page.evaluate(() => JSON.stringify([Store.list('people'), Store.list('blockouts'), Store.list('assignments')]) === window.__was), what + ': it needs a signal; nothing is changed and nothing waits');
   }
+  // Someone has died, and the Administrator is the husband or wife: their own record could wait, so it would go later without the death
+  await s.page.evaluate(() => Hub.closeModal()); await act(s, 'people:death', { id: 'pWed' }); await s.page.waitForSelector('#modal [data-act="people:savedeath"]');
+  const wed = await s.page.$$eval('#modal .dd-sp:checked', l => l.map(b => b.value)); await s.page.click('#modal [data-act="people:savedeath"]');
+  check(wed.join() === 'p01' && NEEDS.test(await toast(s)) && !(await kept(s, LI)).length && !!(await s.page.$('#modal #dd-date')) && await s.page.evaluate(() => Store.get('people', 'pWed').active !== false && Store.get('people', 'p01').maritalStatus === 'Married'), 'Someone has died: it needs a signal; the window stays open, nothing is changed and her own “Widowed” does not wait');
   await off(s, false); await s.settle(); d = await s.docsNow();
   check(!!d['blockouts/bTim'] && d['blockouts/bTim'].personId === 'p14' && d['people/p14'].active !== false && !(await logged(s, /Duplicate:|after their death|brought in from Elvanto/)), '…also once she is back online');
   await finish(s);
@@ -1077,6 +1083,7 @@ async function saysItRight(ctx) {
   check(['kNoOne', 'kNoNext'].every(i => d['serveSwaps/' + i].status === 'asked'), '…while the two he said no to with no signal are still open');
   const fresh = Object.keys(d).filter(k => /^messages\//.test(k) && !mine.includes(k)).map(k => d[k]);
   check(fresh.length > 0 && fresh.every(m => m.roster === 'declined' ? /^kAsk/.test(m.turns[0]) : /^k(One|Team|Back)$/.test(m.turns[0])), 'the only new messages are about the places he took, and to the leaders that he can’t make two others (' + fresh.map(m => m.roster + ' ' + m.turns).join(', ') + ')');
+  const lead = fresh.filter(m => m.roster === 'declined'); check(lead.length === 2 && lead.every(m => /can’t serve/.test(m.body) && !/asked/i.test(m.body)), 'the leader reads that he can’t serve, and not that somebody was asked' + (lead.some(m => /asked/i.test(m.body)) ? ': ' + lead.map(m => m.body.split('\n').pop()).join(' | ') : ''));
   check(!d['serveSwaps/kAskNext'] && !d['serveSwaps/kAskAll'] && d['assignments/kAskNext'].status === 'declined' && d['assignments/kAskAll'].status === 'declined', '…whose answers arrived');
   await act(s, 'rosters:takeno', { id: 'kNoNext' }); await s.settle(); d = await s.docsNow();
   check(d['serveSwaps/kNoNext'].toId === 'p20' && Object.values(d).some(m => m && m.roster === 'cover' && (m.turns || []).join() === 'kNoNext'), 'with a signal a no asks the next person, with the message');

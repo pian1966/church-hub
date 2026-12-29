@@ -63,14 +63,14 @@ var Store = (function () {
    *  the request is known by its mode, and the person asked isn't this one). A person's own no is still told that it needs a signal (blocked).
    *  A new request, made with "I can't make it" (askTeam, startChain): that answer waits, the asking is not done, and that is said last, over the screen's
    *  own "we've asked …". (Not on a shared computer, where nothing waits: blocked says so.) */
-  var askNo = {}, ASK_LATER = 'You’re offline, so nobody has been asked to take your place. Your answer is kept, and goes to your leader when you’re back online.';
+  var placeNo = {}, ASK_LATER = 'You’re offline, so nobody has been asked to take your place. Your answer is kept, and goes to your leader when you’re back online.';
   function askStays(c, obj) {
-    if (c === 'messages') return (obj.roster === 'cover' || obj.roster === 'needed') && (obj.turns || []).some(function (id) { return askNo[id]; });
+    if (c === 'messages') return (obj.roster === 'cover' || obj.roster === 'needed') && (obj.turns || []).some(function (id) { return placeNo[id]; });
     if (c !== 'serveSwaps' || previewRole || !obj.id) return false;
     var was = get(c, obj.id), open = !!was && was.status === 'asked', moves = open && was.mode === 'next' && obj.mode === 'next' && (obj.status === 'asked' || obj.status === 'needed');
     var asks = !moves && obj.status === 'asked' && same((was || {}).nos || [], obj.nos || []);   // not: "not me", beside the others who can't (nos)
     if (!moves && !asks && !(open && obj.status === 'declined')) return false;   // yes, or "can come after all": the answer itself waits, and the request follows it (Live askFollows)
-    askNo[obj.id] = 1; setTimeout(function () { delete askNo[obj.id]; }, 0);   // for this same moment only
+    placeNo[obj.id] = 1; setTimeout(function () { delete placeNo[obj.id]; }, 0);   // for this same moment only
     if (asks && keptNow) { setTimeout(function () { tell(say(ASK_LATER)); }, 0); return true; }
     return moves && myIds().indexOf(was.toId) < 0;
   }

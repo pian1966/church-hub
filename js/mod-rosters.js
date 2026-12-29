@@ -3623,7 +3623,7 @@
         var a = S.get('assignments', el.dataset.id); if (!a) return;
         var c = document.querySelector('input[name=cv-who]:checked'), whole = !!c && c.value === '*', note = (document.getElementById('cv-note') || {}).value || '';
         a = JSON.parse(JSON.stringify(a)); a.status = 'declined'; a = S.put('assignments', a, 'Declined a serving turn');
-        var told = tellDeclined(a, '', whole);
+        var told = tellDeclined(a, '', whole && !S.offline());   // no signal: nobody is asked (Store askStays), so the leader isn't told so
         if (note.trim() && told && S.saveDeclineNote) S.saveDeclineNote(told, note);   // the reason is only for the people who hear about it
         if (whole) askTeam(a);
         H.closeModal(); H.render(); H.toast(whole ? T('Thanks – we’ve asked everyone in this position') : T('Thanks for letting us know'));
@@ -3635,7 +3635,7 @@
         var note = (document.getElementById('cv-note') || {}).value || '', me = H.user();
         a = JSON.parse(JSON.stringify(a)); a.status = 'declined'; a = S.put('assignments', a, 'Declined a serving turn');   // 1 – the turn
         var sw = chainOn(a) ? startChain(a) : null;                                                                          // 2 and 3 – the ask, then its message
-        var told = tellDeclined(a, sw ? sw.toName : '');                            // the leader and the office hear it (and who was asked)
+        var told = tellDeclined(a, sw && !S.offline() ? sw.toName : '');                            // the leader and the office hear it (and who was asked)
         if (note.trim() && told && S.saveDeclineNote) S.saveDeclineNote(told, note);   // the reason is only for the people who hear about it
         H.closeModal(); H.render(); H.toast(sw ? T('Thanks – we’ve asked {name}', { name: sw.toName || T('the next person') }) : T('Thanks for letting us know'));
         onRosterAgain();

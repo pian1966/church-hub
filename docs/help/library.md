@@ -8,13 +8,13 @@ until then).
 For: Everyone
 Also asked: Library rules. How long can I keep a book?
 
-Open **Library** and tap the compact **Library policy** button in the header. Tap **Read the policy** to read it as a page. If it is
+Open **Library** and tap the compact **Library policy** button in the header (librarians: under **Librarian tools**). Tap **Read the policy** to read it as a page. If it is
 a file, tap **Open** (a PDF or picture) or **Download**.
 
 ## How do I add or change the library's policy?
 For: Librarians, the Senior Pastor
 
-On **Library**, tap **Add the policy** (or **Edit library policy**). Paste the words in, or tap **Choose a file**
+On **Library**, tap **Librarian tools**, then **Add the policy** (or **Edit library policy**); if you are not a librarian yourself, the button is in the header. Paste the words in, or tap **Choose a file**
 to attach a PDF, a Word document or a picture (at most 600 KB). A plain text file is put straight into the box. Everyone
 who signs in can read it.
 
@@ -40,7 +40,7 @@ Open **Library** and tap **Message the librarians**. Write your message (a **Sub
 to every librarian in **Messages**, and any of them can reply – the reply comes privately to you, in your **Messages**. You
 aren't shown who the librarians are. Anyone who signs in can do this, including people who aren't Church Partners yet. You
 can also write to them from **Messages → Write**: choose **Librarians** in **Who is this for?**. Librarians themselves find it
-under **More**, to write to the other librarians. The button shows once the church has chosen its librarians.
+under **Librarian tools**, to write to the other librarians. The button shows once the church has chosen its librarians.
 
 If you are under 18, your message also goes to the church's **children's minister** – or, if the church has none, the
 **church secretary**, and if there is no secretary either, the **Senior Pastor**. The message box says who it goes to before you
@@ -186,7 +186,7 @@ lost, acquired and taken out in that time. **Download as a spreadsheet** saves i
 For: Administrators, the Senior Pastor
 
 Administrators always are. An Administrator or the Senior Pastor can choose any number of additional librarians: open
-**Library → Librarians**, type part of the person's name and pick them. Someone who cannot yet sign in can be given Basic
+**Library → Librarian tools → Librarians** (the Senior Pastor: **Library → Librarians**), type part of the person's name and pick them. Someone who cannot yet sign in can be given Basic
 access as part of this choice. Every librarian gets the same library tools, including book-cover search and saving.
 Administrators are reminded every six months to check the list. They can confirm that everyone is still active, or open the
 list to add or remove people.
@@ -233,4 +233,4 @@ On **Library**, tap **Librarian tools**, then **Check the catalogue**, and tap *
 For: Administrators
 Also asked: Library is slow. Switch off the catalogue pages. Use the pages again.
 
-On **Library**, tap **More**, then **Use the old way of loading**, and confirm. The Library loads every item one by one again, as it did before; it opens more slowly and uses far more of the free data allowance for the day. Each phone changes the next time it opens the Library. Use this only if the catalogue pages cause a problem. To return, tap **More**, then **Use the catalogue pages again**.
+On **Library**, tap **Librarian tools**, then **Use the old way of loading**, and confirm. The Library loads every item one by one again, as it did before; it opens more slowly and uses far more of the free data allowance for the day. Each phone changes the next time it opens the Library. Use this only if the catalogue pages cause a problem. To return, tap **More**, then **Use the catalogue pages again**.

@@ -210,7 +210,6 @@ I18n.rows([
     ['English', 'Engels', 'IsiNgisi', 'IsiNgesi'],
     ['You suggested new wording', 'Jy het nuwe bewoording voorgestel', 'Uphakamise amagama amasha', 'Ucebise amagama amatsha'],
     ['Suggest better wording', 'Stel beter bewoording voor', 'Phakamisa amagama angcono', 'Cebisa amagama angcono'],
-    ['Show {n} more', 'Wys nog {n}', 'Bonisa okunye okungu-{n}', 'Bonisa ezinye ezi-{n}'],
     ['Find a text', 'Soek ’n teks', 'Thola umbhalo', 'Fumana umbhalo'],
     ['Type a few words, in English or in your language', 'Tik ’n paar woorde, in Engels of in jou taal', 'Bhala amagama ambalwa, ngesiNgisi noma ngolimi lwakho', 'Chwetheza amagama ambalwa, ngesiNgesi okanye ngolwimi lwakho'],
     ['Which texts', 'Watter tekste', 'Iyiphi imibhalo', 'Yeyiphi imibhalo'],

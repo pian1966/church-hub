@@ -546,6 +546,20 @@ module.exports = async function (ctx) {
   check(!(await page.$('#me-private')) && !(await page.$('#biolock')), 'no card and no lock in the demo');
   await page.close();
 
+  console.log('A locked phone whose app has rested (hidden for 2 minutes: js/store.js "a tab nobody is looking at rests"):');
+  ({ s, auth } = await capable());
+  await s.go('me'); await s.page.waitForSelector('#bio-on'); await s.page.click('#bio-on'); await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock:demo-church-hub'), null, { timeout: 6000 }).catch(() => {});
+  // it rests only beside another Church & Trellis tab: a page of the same website that holds a tab's lock
+  const beside = await s.page.context().newPage(); await beside.goto(new URL('js/version.js', s.page.url()).href);
+  await beside.evaluate(() => new Promise(r => navigator.locks.request('church_trellis_tab:demo-church-hub:other', () => { r(); return new Promise(() => {}); })));
+  await s.atRest(); await auth.verified(false); await s.page.clock.install(); await hide(s);
+  let slept = false; await s.page.clock.fastForward(121000);
+  for (let i = 0; i < 6 && !slept; i++) { slept = await s.page.waitForFunction(() => Store.resting() && !window.__fake.net, null, { timeout: 400, polling: 20 }).then(() => true, () => false); if (!slept) await s.page.clock.fastForward(11000); }
+  await s.page.evaluate(() => { window.__fake.docs['people/p14'].mobile = '0827776666'; }); await back(s);
+  check(slept && await s.page.waitForFunction(() => !!document.getElementById('biolock') && !Store.resting() && Store.get('people', 'p14').mobile === '0827776666', null, { timeout: 8000, polling: 30 }).then(() => true, () => false), 'coming back: the lock is over it, and underneath the app has caught up');
+  await auth.verified(true); await s.page.click('#bio-unlock');
+  check(await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 8000, polling: 30 }).then(() => true, () => false), '… and it unlocks as always'); await finish(s);
+
   console.log('The lock looks right at 390px and in dark mode:');
   ({ s, auth } = await capable());
   await s.go('me'); await s.page.waitForSelector('#bio-on'); await s.page.click('#bio-on'); await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock:demo-church-hub'), null, { timeout: 6000 }).catch(() => {});

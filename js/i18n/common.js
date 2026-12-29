@@ -842,6 +842,7 @@ I18n.rows([
     ["support, questions, guide, how to", "ondersteuning, vrae, gids, hoe om", "support, questions, guide, how to", "support, questions, guide, how to"],
     ["translate, language, wording", "vertaal, taal, bewoording", "translate, language, wording", "translate, language, wording"],
     ["version, update, developer, brochure", "weergawe, opdatering, ontwikkelaar, brosjure", "version, update, developer, brochure", "version, update, developer, brochure"],
+    ['Show {n} more', 'Wys nog {n}', 'Bonisa okunye okungu-{n}', 'Bonisa ezinye ezi-{n}'],
     ["Tap at least one service.", "Tik op ten minste een diens.", "Thepha okungenani inkonzo eyodwa.", "Cofa ubuncinane inkonzo enye."],   // zu, xh: needs a fluent speaker
     ["Tap how often.", "Tik op hoe gereeld.", "Thepha ukuthi kangaki.", "Cofa ukuba kangaphi."],   // zu, xh: needs a fluent speaker
     ["{name}: {what}", "{name}: {what}", "{name}: {what}", "{name}: {what}"],   // zu, xh: needs a fluent speaker

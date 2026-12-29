@@ -1,0 +1,13 @@
+/* Church & Trellis: the calmer screens (polish 1, Dec 2026). Loads after hub.css. */
+
+/* A ☰ with something waiting behind it: a small dot (what is waiting is in its tooltip and beside the item) */
+details.menu.has-dot > summary { position: relative; }
+details.menu.has-dot > summary::after { content: ""; position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent, #E8590C); box-shadow: 0 0 0 2px var(--surface, #fff); }
+/* In the dark, a header's buttons are filled; the items inside its ☰ stay plain, as in every other menu */
+html[data-mode=dark] .page-head.hero .menu-list .btn { background: transparent; border-color: transparent; }
+html[data-mode=dark] .page-head.hero .menu-list .btn:hover:not(:disabled) { background: var(--surface-2); border-color: transparent; }
+/* A setting inside a ☰: its name, and a small switch at the end */
+.menu-list > button.menu-sw > i { flex: none; position: relative; width: 34px; height: 20px; margin-left: 10px; border-radius: 10px; background: var(--muted); }
+.menu-list > button.menu-sw > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.menu-list > button.menu-sw[aria-checked=true] > i { background: var(--ok, #2F7A4F); }
+.menu-list > button.menu-sw[aria-checked=true] > i::after { left: 16px; }

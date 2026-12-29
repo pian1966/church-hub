@@ -185,11 +185,6 @@
     if (!H.can('*') || H.today().slice(5, 7) !== '01' || !due() || !partners().length) return [];
     return [{ text: T('Send the membership renewal reminder'), href: '#/people/renewal' }];
   }
-  /** The People page's buttons: Membership renewal, before Partnership applications (Administrators and Pastors). */
-  function addLink(html) {
-    return !canReview() ? html : html.replace('<a class="btn" href="#/people/applications">', function (at) { return '<a class="btn" href="#/people/renewal">' + T('Membership renewal') + '</a>' + at; });
-  }
-
   Object.assign(P.actions, {
     rnsend: function () { if (maySend() && due()) sendWindow(); },
     rngosend: function () {
@@ -236,5 +231,5 @@
     }
   });
 
-  Object.assign(P, { renderRenewal: renderRenewal, renewalAfter: function () { setTimeout(copyDates, 0); }, renewalMePanel: mePanel, renewedLine: renewedLine, renewalTodo: todo, renewalLink: addLink });
+  Object.assign(P, { renderRenewal: renderRenewal, renewalAfter: function () { setTimeout(copyDates, 0); }, renewalMePanel: mePanel, renewedLine: renewedLine, renewalTodo: todo });
 })(PeopleParts);

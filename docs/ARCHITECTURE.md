@@ -601,6 +601,39 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   new question, so no change can fall in between, the screens are not drawn again for it, and `fromServer` (`rosterSure`, `monthsSure`) never
   wavers. What stays whole: "View as", a shared computer, a list with nothing in it or with a record without `_at`, a list whose place of deletion notes this
   page isn't told of, one whose new question fails, and the scheduled positions asked for later in `extras()` (everyone's published ones for a member, a department leader's).
+- **A tab nobody is looking at rests** (28 Dec 2026, `tabs-rest`; `js/store.js` "a tab nobody is looking at rests"). Firebase's library lets
+  one tab of a browser lead and ask for all of them. Chrome slows hidden tabs down, so with several open and none on screen the lead passed
+  from tab to tab all day, and each time every list of every tab was asked for again: about 60 look-ups in the rules, and every list that had not changed for half an
+  hour charged once more. Three tabs used most of 500,000 reads a day.
+  - *Only beside another tab:* a tab rests only while another Church & Trellis tab of the same church is open in this browser (`tabOthers`). On its own it has
+    no lead to pass on, and resting would cost about 60 look-ups at each return: it stays connected, and looks again every 2 minutes while hidden. Each tab holds
+    a Web Lock of its own name (`tabHold`) that nobody waits for, so it doesn't keep a tab from being frozen. A browser without them: it rests as if there were others.
+    A tab that still runs an older version holds no lock and isn't counted.
+  - *Resting:* hidden for 2 minutes (`REST_AFTER`), and everything on its way saved (`waitForPendingWrites`; the app's own use of the database quiet for 10
+    seconds, so an upload in several steps is finished first), a tab lets go of every listener (`letAllGo`) and then of the connection (`disableNetwork`).
+    Without internet nothing is waited for; the connection is then left on, so that what waits goes as soon as it can.
+  - *Coming back* (`wake`: the page is shown, the window gets the focus): connected at once, and the same questions once more. Firebase sends what changed. The
+    page keeps showing what it had: this device's own copy isn't drawn again, and an answer that holds just the same draws nothing (`listen`, `sameAnswer`).
+  - *Why not only the connection:* with `disableNetwork` alone the library (13.1.0, tried) doesn't tell a tab that wasn't leading that its answers have
+    become old, and gives a tab opened meanwhile this device's old copy as the database's own answer (`fromCache: false`). `rosterSure`,
+    `dirSure` and `whenSure` would then judge by lists that are hours old. Letting go of the listeners cures both; switching the connection off
+    makes a hidden tab that leads hand over to the one on screen within 4 seconds.
+  - *The library's leftover notes* (`marksTidy`): for the other tabs the library notes in `localStorage` which questions the database has answered
+    (`firestore_targets_…`). A tab that isn't in the lead and is the last to let go of a question leaves its note behind (13.1.0). Two tabs that came back
+    one after the other then took this device's old copy for the database's answer, for every list. So the notes of questions that no tab has open
+    (`firestore_clients_…`) are removed when a tab has let go, when it comes back and at an opening, before anything is asked. **An update of the Firebase library
+    must repeat the trial:** two tabs that opened together rest together; the leader comes back, the other 2 seconds later, with a database that takes 4 seconds to
+    answer: the second must never be sure of old lists (4 of 5 tries failed without this, 0 of 10 with it).
+  - *Nothing is judged by old lists:* `stale()` (`Store.resting()`) is true from the moment it rests until every list, and every place of deletion notes, has been
+    answered by the database again. Until then `rosterSure`, `monthsSure`, `mailSure`, `dirSure` and `isSure` say no, `syncSave` writes no marks (another tab may have
+    written newer ones), and what the app does by itself waits: `Store.awake(fn)` runs it now, or once when the tab has caught up. Changes that wait are sent then too. **A new timer that reads the
+    lists or saves by them goes through `Store.awake`.**
+  - *It is not being offline:* `offline()`, `blocked()` and the waiting list ask the browser, never this. Any use of the database by a resting tab
+    connects it first (`used`, laid over `doc`, `collection`, `batch` and `runTransaction` in `openDb`), and it rests again when it is quiet.
+  - *Listeners only through `listen`* (or `follow`, which uses it): one started with `onSnapshot` directly would never rest.
+  - *Never on a shared computer*, or where the browser keeps no copy: there every tab has a connection of its own, so there is no lead to pass on, and coming back would download
+    every list in full.
+  Tests: `tests/app/offline.js` (`rests`). The stand-in can't show the passing of the lead: that was tried with the real library.
 - **The church directory and the names on members' phones** (24 Dec 2026, `reads-members-directory`). People with Basic access are asked for these
   two only once their own record and the settings are known (`extras()`), and so are everyone's days away for the Rector and, for a Midweek
   Group's leader, every adult's name (`LATER` in `js/store.js`). They are opened, followed and let go like the whole lists above (`startLater`),

@@ -29,6 +29,7 @@ Church.PER_CHURCH.forEach(base => {
   ok(ka !== kb && ka.indexOf(A) > 0 && kb.indexOf(B) > 0 && ka.indexOf(B) < 0, base + ': ' + ka + ' ≠ ' + kb);
 });
 ok(Church.key('church_hub_waiting:', A) + EMAIL === 'church_hub_waiting:' + A + ':' + EMAIL, 'the waiting list: church_hub_waiting:<projectId>:<email>');
+ok(Church.PER_CHURCH.indexOf('church_hub_contact:') >= 0 && Church.key('church_hub_contact:', A) + EMAIL + ':p2' === 'church_hub_contact:' + A + ':' + EMAIL + ':p2', 'corrections noted with no signal: church_hub_contact:<projectId>:<email>:<person>');
 ok(Church.key('church_hub_stamps', A) === 'church_hub_stamps:' + A, 'a name with no colon: church_hub_stamps:<projectId>');
 ok(Church.key('church_hub_waiting:', '') === 'church_hub_waiting:' && Church.key('church_hub_waiting:', 'Not a project!') === 'church_hub_waiting:', 'no valid project id → the name as it was (the demo)');
 // One church's prefix is never the start of another's (a wipe of A can't reach B, even when one id begins with the other)

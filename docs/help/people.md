@@ -30,6 +30,16 @@ Open the person and tap **Edit details**. Save when you're done. Boxes that don'
 for example **Wedding anniversary** when the marital status is Single, Engaged, Partner or Divorced. Whatever was saved in a
 greyed-out box is kept. **Edit details** is the first button in the row under the person's name.
 
+## Can I note someone's new number where there is no signal?
+For: Administrators, Pastors
+Also asked: Offline. I'm visiting and there is no signal. Change an address or a mobile number with no signal. Where did my note go?
+
+Yes. Open the person and tap **Edit details**. With no signal a small window opens with six boxes: **Known as**, **Mobile** and the address. Type what has changed and tap **Keep this note**.
+It is only a note on your phone: nothing is saved yet, and People still shows the old details.
+When you are back online, Home and the person's own page ask you to save it. Tap **Save** and it is saved like any other change. Tap **Throw away** if you don't need it.
+If the church office changed the same box meanwhile, you see both. What the office saved stays, unless you choose yours.
+Signing out forgets your notes (Church & Trellis warns you first), and so do 30 days. On a shared or public computer nothing can be noted. Everything else about a person needs a signal.
+
 ## How do I add a latitude and longitude to someone's address?
 For: Administrators, Pastors
 Also asked: GPS. Coordinates. Latitude. Longitude. Plus Code. Pin. What are latitude and longitude. No street address. Township, informal settlement, farm or rural address. Map link. Google Maps. Apple Maps. iPhone. Go straight to someone's home. Minus sign. South Africa is negative.

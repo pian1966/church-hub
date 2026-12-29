@@ -197,9 +197,11 @@ drafts" is chosen, every time; "Prepare existing rosters" asks first. New boxes:
 Each team chooses what happens when someone says they can't make a turn (`teams/{id}.onDecline`): **Tell my leader** (`leader`, the default and what a
 team with nothing set does), **Ask the next free person** (`next`) or **Ask the whole team** (`team`, as built). Changed by Administrators, Pastors and
 Roster coordinators, and by the team's own leaders while the team is set to "Team leaders" (`Hub.can('rosters.onDecline', teamId)`).
-- **Who may be asked**: the turn's `cover` (`RosterCore.coverFor`, kept by the roster team's app): people on that team who serve at that service, free that
+- **Who may be asked**: the list of who could step in (`RosterCore.coverFor`), noted by the roster team's app in a record of its own, `standIns/{the turn's
+  id}` (step cover-lists, Dec 2026; before that `cover` on the turn itself, which still counts for a turn that carries one): people on that team who serve at that service, free that
   day (not away, not already serving, not kept apart), not taking a break and **not still training** (new) – regulars first, then backups. It is frozen
-  as `chain` when the chain starts; the rules accept only people on the turn's `cover`.
+  as `chain` when the chain starts – the first 3, with their names beside them (`names`) – and the rules accept only people on that list (`free`). The
+  person's phone asks for the list when they tap **I can't make it** (`Store.standIn`); no phone listens to it.
 - **The ask** is the turn's `serveSwaps` record with `mode: 'next'`: `chain`, `asked` (in order, always the start of `chain`), `before` (everyone an earlier ask
   for this turn involved – never asked again, even after the turn changes hands), `untilMs` (24 hours to answer, 6 when the turn is within 3 days, never after
   it starts: `RosterCore.chainUntil`) and `teamId` (so the team's leaders can read who was asked). Started by the person who can't come, on their own published

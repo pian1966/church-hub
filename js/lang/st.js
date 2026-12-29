@@ -3995,7 +3995,7 @@ I18n.add('st', {
     "No Church Partners are on the app yet.": "Ha ho Church Partner ya sebelisang app hajwale.",
     "Nobody is on the app yet.": "Ha ho motho ya sebelisang app hajwale.",
     "See the numbers": "Sheba dinomoro",
-    "Database use": "Tshebediso ya database",
+    "Database use": "Tshebeliso ya database",
     "This could not be fetched. Tap Refresh to try again.": "Sena se hlolehile ho fumanwa. Tobetsa Nchafatsa ho leka hape.",
     "Someone no longer in People": "Motho ya seng a le ho Batho",
     "The free allowance is running out": "Kabelo ya mahala e a fela",

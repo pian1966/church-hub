@@ -55,7 +55,18 @@ var Store = (function () {
   function here(base) { return HERE ? Church.key(base, HERE) : base; }
   if (HERE) { try { Church.moveOldKeys(localStorage, HERE, typeof window !== 'undefined' ? window.CHURCH_HUB_CHURCH : null); } catch (e) { /* private window */ } }
 
-  function uid(prefix) { return (prefix || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  /** A new record's id: letters for what it is, the time, and 10 random letters or digits. It was 4 until 29 Dec 2026, and "Keep these" makes up to 10
+   *  scheduled positions in one millisecond: two of them could get the same id, and the second was then written over the first. Never the same id
+   *  twice in one tab, whatever the random source gives. At most 21 characters for most lists: the rules take 40 where one record names another. */
+  var ABC = '0123456789abcdefghijklmnopqrstuvwxyz', uidsGiven = {};
+  function uid(prefix) {
+    var head = (prefix || 'x') + Date.now().toString(36), r = [], i, c = typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto : null;
+    if (c) { c = c.getRandomValues(new Uint32Array(10)); for (i = 0; i < 10; i++) r.push(c[i] % 36); }
+    else for (i = 0; i < 10; i++) r.push(Math.floor(Math.random() * 36));
+    var id = function () { return head + r.map(function (n) { return ABC.charAt(n); }).join(''); };
+    while (uidsGiven[id()]) { for (i = 9; i >= 0 && ++r[i] > 35; i--) r[i] = 0; }   // given already: the next one along
+    uidsGiven[id()] = 1; return id();
+  }
   function now() { return new Date().toISOString().slice(0, 16).replace('T', ' '); }
   function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   function canon(x) {                    // JSON with sorted keys, so { a, b } equals { b, a }

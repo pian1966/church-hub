@@ -2,7 +2,7 @@
 
 Written with step 19 (`swap-dates-data`) and changed by 19b (`swap-dates-fixes`: the shape of a request, the no, today's buttons), Claude Opus 5.6, 29 December 2026. This page is the whole list of what a screen may use. If a screen
 needs something that is not here, stop and say so: `js/store.js`, `js/roster.js`, `js/notes.js` and `firestore.rules` are not Sonnet's.
-No screen calls any of it yet, so nobody sees swapping until step 21.
+The screens that call it are built (step 21: `js/swap-ui.js`, with `css/swap.css`).
 
 **The owner's answers.** The list shows dates with names, and never a reason. A swap is done when the other person says yes; the department
 leader is told, not asked. "I can't make it" never lists who is free, and a volunteer never sees another volunteer's reason. Each phone checks

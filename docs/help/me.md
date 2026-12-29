@@ -232,6 +232,7 @@ When the church office has switched reminders on, you are reminded before you se
 tap **More options** and find **How should we remind you?**:
 - **In Messages** is **Always on**, so you never miss a reminder.
 - **By email** is on unless you tap **Switch off** (and **Switch on** brings it back). The church office is told when you switch it off, so they can phone you.
+  Tap the link under *Answer now* in the email to open your request in Church & Trellis.
 - **By SMS** is only for people with no email address on their record. Tap **Send me an SMS reminder** to agree: it goes to the cellphone number the
   church has for you, the church pays for each one, and you can tap **Stop SMS reminders** at any time. If the church has no cellphone number for
   you, ask the office to add it first.

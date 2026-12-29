@@ -199,11 +199,28 @@ var Banners = (function () {
   /** Is this heading a page's own title (not a person's page, a form or a message with a "back" link)? */
   function eligible(head) { return !!head && !head.querySelector('.crumb') && !head.classList.contains('hero') && !head.closest('.dialog, dialog, .modal, [role=dialog]'); }
 
+  /** On phones the heading is a slim strip, in every look: the title, the buttons and a small picture (css/polish.css, .slim). Its introduction
+   *  waits behind a small "i" beside the title. Home's line is only the date, so it has none. Computers show all of it, as before. */
+  var openAt = '';   // the page whose introduction is open: a redraw of the same page keeps it
+  function slim(head, hash) {
+    var h1 = head.querySelector('h1'), lead = head.querySelector('.lead');
+    head.classList.add('slim');
+    if (!h1 || !lead || !lead.textContent.trim() || keyOf(hash) === 'home') return;
+    var b = document.createElement('button'), word = typeof I18n !== 'undefined' ? I18n.t('More about this') : 'More about this';
+    b.type = 'button'; b.className = 'lead-i'; b.textContent = 'i'; b.setAttribute('aria-label', word); b.title = word;
+    var show = function (on) { head.classList.toggle('lead-open', on); b.setAttribute('aria-expanded', String(on)); };
+    if (openAt !== hash) openAt = '';
+    show(openAt === hash);
+    b.addEventListener('click', function () { var on = !head.classList.contains('lead-open'); openAt = on ? hash : ''; show(on); });
+    h1.insertAdjacentElement('afterend', b);
+  }
+
   /** Turn the heading of the page shown in `root` into a picture banner (or put it back to plain). */
   function decorate(root, hash, settings) {
     var head = root && root.querySelector('main .page-head, main .me-who');
-    if (!head) return false;
-    if (plain(settings) || !eligible(head)) return false;
+    if (!head || !eligible(head)) return false;
+    slim(head, hash);
+    if (plain(settings)) return false;
     var key = keyOf(hash);
     head.classList.add('hero', look(settings) === 'line' ? 'line' : 'wash', 'page-head');
     head.style.setProperty('--tint', tintOf(key));

@@ -1680,6 +1680,7 @@
     var p = this.path; F.sources.push((opts && opts.source) || 'default');
     var who = currentUser, cache = opts && opts.source === 'cache';
     if (!cache) F.serverGets[p] = (F.serverGets[p] || 0) + 1;   // what the database was asked for (a cover from the device's copy isn't)
+    if (!cache && !F.net) { F.whileOff.push('get ' + p); return Promise.reject(Object.assign(new Error('Failed to get document because the client is offline.'), { code: 'unavailable' })); }
     if (cache && F.noCache && F.noCache.test(p)) { var miss = new Error('Failed to get document from cache.'); miss.code = 'unavailable'; return Promise.reject(miss); }
     if (!cache && F.failGet && F.failGet.test(p)) { var gone = new Error('Failed to get document because the client is offline.'); gone.code = 'unavailable'; return Promise.reject(gone); }   // a test: the database can't be reached
     var answer = function (res, rej) { var now = currentUser; currentUser = who; var ok = canRead(p, docs[p]); currentUser = now; ok ? res(new DocSnap(p)) : rej(denied('get ' + p)); };
@@ -1716,6 +1717,7 @@
   Query.prototype.doc = function (id) { return new DocRef(this.coll + '/' + id); };
   // { source: 'cache' }: the copy on the device – the database itself unless a test froze an older copy (F.freezeCache())
   Query.prototype.get = function (opts) {
+    if (!(opts && opts.source === 'cache') && !F.net) { F.whileOff.push('get ' + this.coll); return Promise.reject(Object.assign(new Error('Failed to get documents because the client is offline.'), { code: 'unavailable' })); }
     if (!(opts && opts.source === 'cache') && F.failList && F.failList.test(this.coll)) { var gone = new Error('Failed to get documents because the client is offline.'); gone.code = 'unavailable'; return Promise.reject(gone); }   // a test: a list can't be had
     try { return Promise.resolve(run(this, opts && opts.source === 'cache' && F.cache ? F.cache : null)); } catch (e) { return Promise.reject(e); }
   };
@@ -1746,6 +1748,7 @@
     // has not arrived yet
     var name = l.doc || (l.query && l.query.coll) || '';
     if (F.hold && F.hold.test(name)) { l.held = true; return; }
+    if (!F.net) { l.missed = true; return; }
     try {
       if (l.doc) { if (!canRead(l.doc, docs[l.doc])) throw denied('listen ' + l.doc); l.cb(new DocSnap(l.doc)); }
       else {
@@ -1768,9 +1771,12 @@
   };
   F.redeliver = function () { listeners.forEach(function (l) { if (!l.off && !l.dead && !l.held) deliver(l); }); };   // records a test changed by hand reach the app
   F.release = function () { F.hold = null; listeners.forEach(function (l) { if (l.held && !l.off) { l.held = false; deliver(l); } }); };
-  function listen(l) { listeners.push(l); setTimeout(function () { if (!l.off) deliver(l); }, F.olderRules && l.doc === 'rosterConfig/main' ? 400 : 0);   // …and that refusal comes last
+  F.net = true; F.netLog = []; F.whileOff = []; F.asked = 0;   // asked: every question listened to, counted
+  var waits = [];   // saves made while the connection is off
+  function listen(l) { listeners.push(l); F.asked++; if (!F.net) F.whileOff.push('listen ' + (l.doc || l.query.coll)); setTimeout(function () { if (!l.off) deliver(l); }, F.olderRules && l.doc === 'rosterConfig/main' ? 400 : 0);   // …and that refusal comes last
     return function () { l.off = true; }; }
   function apply(ops) {
+    if (!F.net) { F.whileOff.push('save ' + ops[0].path); return new Promise(function (res, rej) { waits.push(function () { apply(ops).then(res, rej); }); }); }
     F.pending++;
     var who = currentUser;   // checked as whoever sent it, even if someone else is signed in by the time it arrives (two people at once)
     return new Promise(function (res, rej) {
@@ -1828,7 +1834,18 @@
       };
       return Promise.resolve().then(function () { needsLine(); return fn(tx); }).then(function (result) { needsLine(); return apply(ops).then(function () { return result; }); });
     },
-    waitForPendingWrites: function () { return new Promise(function (r) { setTimeout(r, 20); }); },
+    // …which is not while a test holds a save back (F.slowWrite)
+    waitForPendingWrites: function () { return new Promise(function (r) { (function look() { if ((F.slowWrites || []).length || waits.length) setTimeout(look, 20); else r(); })(); }).then(function () { return new Promise(function (r) { setTimeout(r, 20); }); }); },
+    // The connection switched off by the app itself (js/store.js: a tab nobody is looking at rests). Off: nothing reaches this page and nothing leaves
+    // it – no answer to a listener, a question for the database itself fails, a save waits. On again: what waited goes, every listener is answered.
+    // F.net: on or off; F.netLog: each time it was switched; F.whileOff: what this page asked for while it was off.
+    disableNetwork: function () { if (F.net) F.netLog.push('off'); F.net = false; return Promise.resolve(); },
+    enableNetwork: function () {
+      if (F.net) return Promise.resolve();
+      F.net = true; F.netLog.push('on'); waits.splice(0).forEach(function (f) { f(); });
+      listeners.forEach(function (l) { if (l.missed && !l.off && !l.dead) { l.missed = false; deliver(l); } });
+      return Promise.resolve();
+    },
     // The copy kept on the device for offline use (js/store.js): counted, so the tests can see it is made and wiped
     enablePersistence: function () { F.kept++; return Promise.resolve(); },
     terminate: function () { return Promise.resolve(); },

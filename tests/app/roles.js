@@ -808,5 +808,42 @@ module.exports = async function (ctx) {
   check(t.includes('Volunteering') && !APART.test(t), 'a Pastor without the roster tick: no “Kept apart from” on a person’s page');
   await finish(s);
 
+  console.log('On a phone, a page’s picture is a slim strip:');
+  {
+    const seed = seedDocs(); ['events', 'board', 'market', 'library', 'archive', 'reading'].forEach(m => { seed['settings/church'].modules = Object.assign({}, seed['settings/church'].modules, { [m]: true }); });
+    s = await session('linda.pillay@example.com', seed);
+    await s.page.setViewportSize({ width: 390, height: 844 });
+    const tall = () => s.page.$eval('main .page-head, main .me-who', h => Math.round(h.getBoundingClientRect().height));
+    for (const [lang, look, most] of [['en', 'watercolour', 150], ['en', 'line', 150], ['xh', 'watercolour', 151], ['xh', 'plain', 151]]) {
+      await s.page.evaluate(k => Store.setSettings({ look: k }), look); await speak(lang);
+      const over = [];
+      for (const r of ['home', 'people', 'messages', 'rosters', 'rosters/teams', 'rosters/setup', 'rosters/dates', 'leave', 'me', 'me/serve', 'serve', 'library/all', 'library/archives', 'events', 'board', 'market', 'care', 'groups', 'privacy', 'settings', 'support', 'usage', 'words', 'help', 'about']) {
+        await s.go(r); const h = await tall(); if (h > most) over.push(r + ' ' + h);
+      }
+      check(!over.length, 'no header on the main pages is taller than 150px (' + lang + ', ' + look + ')' + (over.length ? ': ' + over.join(', ') : ''));
+    }
+    await s.page.evaluate(() => Store.setSettings({ look: 'watercolour' })); await speak('en'); await s.go('people'); const shut = await tall();
+    check(await s.page.isHidden('main .page-head .lead') && await s.page.isVisible('main .page-head .lead-i'), 'the introduction waits behind an “i” beside the title');
+    await s.page.click('main .page-head .lead-i'); check(await s.page.isVisible('main .page-head .lead') && await s.page.getAttribute('main .page-head .lead-i', 'aria-expanded') === 'true' && await tall() > shut, '…and a tap shows it');
+    await s.go('me'); check(await s.page.$eval('main .me-who .av', a => a.getBoundingClientRect().width <= 48) && await s.page.isVisible('main .me-chips'), 'Me keeps the initials, small, beside the name and the tags');
+    await s.page.setViewportSize({ width: 1280, height: 800 }); await s.go('people');
+    check(await s.page.isVisible('main .page-head .lead') && await s.page.isHidden('main .page-head .lead-i') && await tall() > 170, 'a computer shows the picture and the introduction as before');
+    await finish(s);
+  }
+
+  console.log('Icons that say what the button does (js/polish.js):');
+  const iconOf = (s, sel) => s.page.$eval(sel + ' svg path', p => p.getAttribute('d')).catch(() => ''), drawn = (s, name) => s.page.evaluate(n => (Polish.svg(n).match(/ d="([^"]+)"/) || [])[1], name);
+  const hasIcon = async (s, sel, name) => { const d = await iconOf(s, sel); return !!d && d === await drawn(s, name); };
+  s = await session('tim.jacobs@example.com', seedDocs()); await s.go('me'); await s.settle();
+  check(await hasIcon(s, 'main [data-act="rosters:reply"][data-s="accepted"]', 'check') && await hasIcon(s, 'main [data-act="rosters:reply"][data-s="declined"]', 'x'), 'Me: Yes has a tick, I can’t make it a ✕');
+  await s.page.click('main [data-act="rosters:reply"][data-s="declined"]'); await s.page.waitForSelector('#modal [data-act="rosters:declinego"]'); await s.page.waitForTimeout(100);
+  check(await hasIcon(s, '#modal [data-act="rosters:declinego"]', 'chat'), '“Can’t make it?”: Send still has the speech bubble, not a ✕');
+  await finish(s);
+  s = await session('', seedDocs()); await s.page.waitForSelector('[data-act="hub:sendlink"]'); await s.page.waitForTimeout(100);
+  check(await hasIcon(s, '[data-act="hub:sendlink"]', 'mail') && await hasIcon(s, '[data-act="hub:pinstart"]', 'phone'), 'signing in: an envelope on Email me a link, a phone on Sign in with my number');
+  const pick = await s.page.evaluate(() => { const box = document.createElement('div'); document.body.appendChild(box); const out = {}; ['people:mailsend', 'people:mailstop', 'people:mailpreview', 'messages:reply', 'library:asklibs'].forEach(a => { box.innerHTML = Polish.withIcons(['<button data-act="' + a + '">x</button>']); out[a] = box.querySelector('path').getAttribute('d'); }); box.remove(); return out; });
+  check(pick['people:mailsend'] === await drawn(s, 'mail') && pick['people:mailstop'] === await drawn(s, 'stop') && pick['people:mailpreview'] === await drawn(s, 'eye') && pick['messages:reply'] === await drawn(s, 'chat'), 'sending an email: the envelope; stopping and previewing one keep their own icons; a reply in Messages keeps the speech bubble');
+  await finish(s);
+
   /* ---------- Elvanto: approved leave → Unavailable Volunteers ---------- */
 };

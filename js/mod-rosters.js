@@ -502,10 +502,11 @@
     });
   }
   var dueTimer = null;
+  function dueNow() { try { moveDue(); } catch (e) { console.error(e); } }
   /** Look for overdue asks a moment from now (when data arrives, and whenever Rosters or a turn on Me is shown), so it never happens in the middle of drawing a page. */
-  function scheduleDue() { clearTimeout(dueTimer); dueTimer = setTimeout(function () { try { moveDue(); } catch (e) { console.error(e); } }, 1500); }
+  function scheduleDue() { clearTimeout(dueTimer); dueTimer = setTimeout(function () { S.awake(dueNow); }, 1500); }   // awake: never from the old lists of a tab nobody has looked at – once, when it is back
   if (S.onChange) S.onChange(scheduleDue);
-  if (typeof setInterval === 'function') setInterval(function () { try { moveDue(); } catch (e) { console.error(e); } }, 300000);
+  if (typeof setInterval === 'function') setInterval(function () { S.awake(dueNow); }, 300000);
   /** Who was asked, in order, who is being asked now and by when – for the leader and the office (the turn in Rosters). '' when it isn't a chain. */
   function chainView(sw) {
     if (!sw || sw.mode !== 'next') return '';
@@ -578,7 +579,8 @@
     if (onPage() && H.can('*')) S.startDrafts().then(again);
   }
   function onPage() { return /^#\/rosters(\/|\?|$)/.test(location.hash); }
-  if (S.onChange) S.onChange(function () { if (!manager()) return; clearTimeout(crewTimer); crewTimer = setTimeout(function () { try { syncCrews(); syncPools(); S.clearDrafts(); byItself(); } catch (e) { console.error(e); } }, 1200); });   // clearDrafts: draft places of someone who stopped, dropped that service or is on a break
+  function crewNow() { if (!manager()) return; try { syncCrews(); syncPools(); S.clearDrafts(); byItself(); } catch (e) { console.error(e); } }
+  if (S.onChange) S.onChange(function () { if (!manager()) return; clearTimeout(crewTimer); crewTimer = setTimeout(function () { S.awake(crewNow); }, 1200); });   // clearDrafts: draft places of someone who stopped, dropped that service or is on a break
   /** Under a turn on Me → Serving: who else is serving at that service – your own team first, then the others by team. */
   function crewCard(a) {
     var u = H.user(), c = S.get('crews', a.serviceId); if (!u || !c || !crewOn() || a.status === 'declined') return '';
@@ -3176,7 +3178,7 @@
   }
   var MOD; H.register(MOD = {
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
-    signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(remindTick, 15 * 60000); },
+    signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(function () { S.awake(remindTick); }, 15 * 60000); },
     beforeRender: function () { if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!onPage()) { state.others = false; state.week = null; } else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
     after: function () { showMark(); },   // a redraw while something is still marked in the grid (showAt)
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me

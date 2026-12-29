@@ -31,9 +31,11 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   const view = s => ev(s, () => ({
     items: JSON.stringify(Store.list('books').map(b => Object.assign(Library.pageEntry(b), { id: b.id, out: +b.out || 0 })).sort((a, b) => a.id < b.id ? -1 : 1)),
     tabs: [...document.querySelectorAll('#lib-controls [data-act="library:tab"]')].map(t => t.dataset.tab + ':' + ((t.querySelector('.lib-n') || {}).textContent || '')).join(','),
-    rows: document.querySelectorAll('.lib-book').length,
+    rows: +(document.getElementById('lib-count').textContent.match(/\d+/) || [0])[0], drawn: document.querySelectorAll('.lib-book').length,   // how many items the list holds, and how many of them are on the page
     sorted: (() => { const b = document.querySelector('[data-act="library:sort"][data-k="author"]'); if (b) b.click(); return [...document.querySelectorAll('.lib-book')].slice(0, 30).map(r => r.dataset.title).join('|'); })()
   }));
+  const listed = s => ev(s, () => +(document.getElementById('lib-count').textContent.match(/\d+/) || [0])[0]);
+  const find = async (s, words) => { await s.page.fill('#lib-filter-q', words); await s.page.waitForTimeout(50); };   // an item further down is found by the search
   const pagesOf = docs => Object.keys(docs).filter(k => /^libraryCatalogue\/p\d{4}$/.test(k)).sort();
   const entriesOf = (docs, id) => pagesOf(docs).filter(k => docs[k].b && docs[k].b[id]).map(k => docs[k].b[id]);
   const openHash = async s => { await s.page.evaluate(() => { location.hash = '#/library/all'; }); await s.page.waitForFunction(() => Store.needed('books'), null, { timeout: 15000 }); await s.page.waitForSelector('.lib-book', { state: 'attached', timeout: 15000 }); await s.settle(); };
@@ -46,6 +48,7 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   check(r.by.books === 701 && (await ev(s, () => Store.libraryPagesState().mode)) === 'books', 'before any pages: the Library opens from books, as today (701 read)');
   before.member = await view(s);
   check(before.member.rows > 600 && before.member.items.split('"id":').length - 1 === 701 && before.member.items.includes('"id":"xb001","out":1'), '…every item is there, with what is on loan');
+  check(before.member.drawn === 30, 'only the first 30 are drawn');
   await finish(s);
   s = await session(ATTENDEE, start); await open(s); before.attendee = await view(s); await finish(s);
   s = await session(LIBRARIAN, start); await open(s); await s.page.waitForTimeout(1800); await s.settle();
@@ -228,7 +231,7 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   docs = await s.docsNow();
   check(pagesOf(docs).length === 4 && pagesOf(docs).every(k => docs[k].off === true && !Object.keys(docs[k].b).length) && Object.values(docs).some(a => a && /^Tried to put the Library catalogue on pages/.test(a.action || '')),
     'a read-back that differs: the pages are switched off again, and the audit log says so');
-  check((await ev(s, () => window.__news.find(x => x.kind === 'failed'))).items === 701 && (await ev(s, () => Store.libraryPagesState().mode)) === 'books' && (await ev(s, () => Store.list('books').length)) === 701 && (await s.page.$$('.lib-book')).length >= before.member.rows,
+  check((await ev(s, () => window.__news.find(x => x.kind === 'failed'))).items === 701 && (await ev(s, () => Store.libraryPagesState().mode)) === 'books' && (await ev(s, () => Store.list('books').length)) === 701 && (await listed(s)) >= before.member.rows,
     '…the Administrator is told (for the screen to say “Nothing has changed”), and the Library works as before');
   await finish(s);
 
@@ -236,7 +239,7 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   s = await session(MEMBER, paged); await s.go('home'); await s.settle();
   await s.page.context().setOffline(true);
   await openHash(s);
-  check((await ev(s, () => Store.libraryPagesState().on)) && (await s.page.$$('.lib-book')).length === before.member.rows, 'offline: the Library opens from the phone’s copy of the pages');
+  check((await ev(s, () => Store.libraryPagesState().on)) && (await listed(s)) === before.member.rows, 'offline: the Library opens from the phone’s copy of the pages');
   await s.page.context().setOffline(false);
   await finish(s);
   s = await session(MEMBER, paged); await s.go('home'); await s.settle();
@@ -245,7 +248,7 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
     Q.get = function (o) { if (this.coll === 'libraryCatalogue' && !(o && o.source === 'cache')) { const e = new Error('Quota exceeded'); e.code = 'resource-exhausted'; return Promise.reject(e); } return get.call(this, o); };
   });
   await open(s);
-  check((await ev(s, () => Store.libraryPagesState().on)) && (await s.page.$$('.lib-book')).length === before.member.rows, 'the day’s allowance used up: the Library opens from the phone’s copy of the pages');
+  check((await ev(s, () => Store.libraryPagesState().on)) && (await listed(s)) === before.member.rows, 'the day’s allowance used up: the Library opens from the phone’s copy of the pages');
   await finish(s);
 
   console.log('Library on a few pages – covers:');
@@ -270,7 +273,7 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   await open(s);
   check(await say(s, 'is now on 4 pages'), 'the Administrator is told, in words, that the catalogue was put on pages');
   await s.settle();
-  check(await has(s, '[data-act="library:cataloguecheck"]') && await has(s, '[data-act="library:pagesoff"]') && !(await has(s, '[data-act="library:pageson"]')), 'Check the catalogue is under Librarian tools and Use the old way of loading under More');
+  check(await has(s, '[data-act="library:cataloguecheck"]') && await has(s, '[data-act="library:pagesoff"]') && !(await has(s, '[data-act="library:pageson"]')), 'Check the catalogue is under Librarian tools and so is Use the old way of loading');
   await click(s, '[data-act="library:cataloguecheck"]');
   check(await has(s, '[data-act="library:cataloguego"]'), '“Check the catalogue” asks first');
   await click(s, '[data-act="library:cataloguego"]');
@@ -286,14 +289,32 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   await finish(s);
   s = await session(LIBRARIAN, sent); await open(s); await s.page.waitForTimeout(800);
   check(await has(s, '[data-act="library:cataloguecheck"]') && !(await has(s, '[data-act="library:pagesoff"]')), 'a librarian who is not an Administrator has the check but not the switch');
+  check(!(await has(s, '.lib-book[data-id="xb021"]')), 'an item further down is not drawn yet…'); await find(s, 'extra title 21');
+  check(await has(s, '.lib-book[data-id="xb021"]') && (await listed(s)) < 30, '…and the search finds it');
   await click(s, '[data-act="library:edit"][data-id="xb021"]');
   check(await has(s, '#lib-from-hint') && (await ev(s, () => document.getElementById('lib-from-hint').hidden)), 'the librarians’ form: no donor note while the item is Bought');
   await ev(s, () => { const h = document.getElementById('lib-how'); h.value = 'Donated'; h.dispatchEvent(new Event('change', { bubbles: true })); });
   check(!(await ev(s, () => document.getElementById('lib-from-hint').hidden)) && (await ev(s, () => document.getElementById('lib-from-hint').textContent)).includes('Shown to everyone who opens this item'), '…and the note appears when it is marked Donated');
   await finish(s);
+  // 30 at a time: Show more adds 30, a book opened and closed leaves the place as it was, a new question starts again at 30
+  const rowsNow = () => ev(s, () => document.querySelectorAll('.lib-book').length), titles = () => s.page.$$eval('.lib-book', r => r.map(x => x.dataset.title));
+  s = await session(LIBRARIAN, sent); await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.page.route(/googleapis\.com|openlibrary\.org|google\.com\/books/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); await open(s);
+  const all = await listed(s), first30 = await titles();
+  check(first30.length === 30 && all > 600 && /Show 30 more\s*30 of /.test(await s.page.textContent('#lib-more')), '30 items at first, with Show 30 more; the count still says all of them');
+  check((await s.page.$$eval('main .page-head .btns .btn', b => b.filter(x => x.offsetParent && !x.closest('.menu-list')).length)) === 2, 'a librarian’s header has two buttons');
+  await s.page.click('[data-act="library:more"]'); const sixty = await titles();
+  check(sixty.length === 60 && sixty.slice(0, 30).join('|') === first30.join('|') && new Set(await s.page.$$eval('.lib-book', r => r.map(x => x.dataset.id))).size === 60, 'Show more adds the next 30, under the ones already there');
+  await s.page.locator('.lib-book').nth(55).scrollIntoViewIfNeeded(); await s.page.waitForTimeout(150);
+  const at = await ev(s, () => window.scrollY); await s.page.locator('.lib-book').nth(55).locator('.lib-title').click(); await s.page.waitForSelector('#rv-box'); await ev(s, () => { Hub.closeModal(); Hub.render(); });
+  check(await rowsNow() === 60 && Math.abs(await ev(s, () => window.scrollY) - at) < 60, 'a book opened and closed: the same place in the list');
+  await click(s, '[data-act="library:sort"][data-k="author"]'); check(await rowsNow() === 30, 'another order starts again at 30');
+  await click(s, '[data-act="library:more"]'); await click(s, '[data-act="library:tab"][data-tab="available"]'); check(await rowsNow() === 30 && (await listed(s)) > 600, '…and so does another tab, its count still the full number');
+  await find(s, 'zzz'); check(await rowsNow() === 0 && await s.page.isVisible('#lib-none') && await s.page.isHidden('#lib-more'), 'nothing found: it says so, without Show more');
+  await finish(s);
   s = await session(MEMBER, sent); await s.page.route(/googleapis\.com|openlibrary\.org|google\.com\/books/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); await open(s);
   check(!(await has(s, '[data-act="library:cataloguecheck"]')) && !(await has(s, '[data-act="library:pagesoff"]')), 'a member sees neither');
-  await click(s, '[data-act="library:bookinfo"][data-id="xb020"]');
+  await find(s, 'extra title 20'); await click(s, '[data-act="library:bookinfo"][data-id="xb020"]');
   check(await say(s, 'Donated by Mrs Dube'), 'a member opening a donated item sees “Donated by …”');
   await ev(s, () => Hub.closeModal());
   await click(s, '[data-act="library:bookinfo"][data-id="xb021"]'); await s.page.waitForTimeout(300);

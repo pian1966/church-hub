@@ -1199,7 +1199,8 @@ var RosterCore = (function () {
   /* ---------- "Ask the next free person" (teams/{id}.onDecline = 'next'; decided 9 Dec 2026) ----------
    * What a team does when someone can't make a turn: 'leader' (tell my leader – the default, also when it isn't set), 'next' (ask the
    * people free for it one at a time) or 'team' (ask the whole team; the first yes takes it). In the 'next' chain the ask (serveSwaps, id =
-   * the turn's id, mode 'next') keeps the frozen list of who may be asked (chain = the turn's cover, in its order), who has been asked so far
+   * the turn's id, mode 'next') keeps the frozen list of who may be asked (chain = the first 3 on the list of who could step in, Store.standIn, in its order;
+   * names = their names in the same order, unless the turn itself still carries the list), who has been asked so far
    * (asked, in order – always the start of chain) and who was involved in earlier asks for this turn (before: never asked again). Each person
    * has until untilMs to answer: 24 hours, or 6 hours when the turn is within 3 days. A no, or no answer in time, asks the next; after 3
    * people (or when the list runs out) the ask stops as 'needed' and the leader and the roster team are told. firestore.rules says the same.
@@ -1226,17 +1227,21 @@ var RosterCore = (function () {
     return [].concat(prev.before || [], prev.asked || [], prev.toIds || [], [prev.toId, prev.fromId]).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
   }
   /**
-   * Start the chain for a turn its person can't make (a = the turn, with cover from coverFor; prev = an earlier ask for it, if any).
+   * Start the chain for a turn its person can't make (a = the turn; prev = an earlier ask for it, if any; list = who could step in, { ids, names },
+   * from Store.standIn: then at most 3 go in the chain, as nobody after them is ever asked. Without it, the list the turn itself still carries).
    * Returns the new serveSwaps fields – { mode, status 'asked', fromId, toId (the first asked), chain, asked, before, untilMs, teamId,
-   * serviceId, positionId } – or null when there is nobody to ask (then the leader is simply told).
+   * serviceId, positionId }, and names (theirs, in chain's order) when the turn carries no list itself – or null when there is nobody to ask (then the leader is simply told).
    */
-  function chainStart(a, nowMs, turnMs, prev) {
+  function chainStart(a, nowMs, turnMs, prev, list) {
     if (!a || !a.personId || turnMs && turnMs <= nowMs) return null;
-    var before = chainBefore(prev);
-    var chain = (a.cover || []).filter(function (id, i, l) { return id && id !== a.personId && before.indexOf(id) < 0 && l.indexOf(id) === i; });
+    var before = chainBefore(prev), from = list ? { cover: list.ids, coverNames: list.names } : a;
+    var chain = (from.cover || []).filter(function (id, i, l) { return id && id !== a.personId && before.indexOf(id) < 0 && l.indexOf(id) === i; });
+    if (list) chain = chain.slice(0, CHAIN_TRIES);
     if (!chain.length) return null;
-    return { mode: 'next', status: 'asked', fromId: a.personId, toId: chain[0], toName: coverName(a, chain[0]), toIds: [], nos: [], chain: chain, asked: [chain[0]], before: before,
+    var out = { mode: 'next', status: 'asked', fromId: a.personId, toId: chain[0], toName: coverName(from, chain[0]), toIds: [], nos: [], chain: chain, asked: [chain[0]], before: before,
       untilMs: chainUntil(nowMs, turnMs), teamId: a.teamId || '', serviceId: a.serviceId, positionId: a.positionId };
+    if (list && !(a.cover || []).length) out.names = chain.map(function (id) { return coverName(from, id); });   // the copy of the turn in the ask has no names: they go beside chain
+    return out;
   }
   /** How many people the chain asks at most: 3, or fewer when fewer are free. */
   function chainTries(sw) { return Math.min(CHAIN_TRIES, ((sw && sw.chain) || []).length); }
@@ -1252,8 +1257,10 @@ var RosterCore = (function () {
     var asked = sw.asked || [], n = asked.length;
     if (n >= chainTries(sw) || (turnMs && turnMs <= nowMs)) return { status: 'needed', toId: '', toName: '' };
     var next = sw.chain[n];
-    return { toId: next, toName: coverName(sw.turn, next), asked: asked.concat([next]), untilMs: chainUntil(nowMs, turnMs) };
+    return { toId: next, toName: askedName(sw, next), asked: asked.concat([next]), untilMs: chainUntil(nowMs, turnMs) };
   }
+  /** The name of someone in the chain, as the ask itself has it: beside chain (names), or in its copy of a turn that carried its own list. Or ''. */
+  function askedName(sw, id) { var i = ((sw && sw.chain) || []).indexOf(id), n = i >= 0 ? ((sw.names || [])[i]) : ''; return n ? String(n).slice(0, 120) : coverName(sw && sw.turn, id); }
   /** A name the turn's cover list carries (coverNames, kept by the roster team's app), or ''. */
   function coverName(a, id) { var i = ((a && a.cover) || []).indexOf(id); return i >= 0 ? String(((a.coverNames || [])[i]) || '').slice(0, 120) : ''; }
 
@@ -1734,7 +1741,7 @@ var RosterCore = (function () {
 
   return { SWAP_DAYS: SWAP_DAYS, swapUntil: swapUntil, swapTo: swapTo, swapDates: swapDates, swapHalf: swapHalf, swapStands: swapStands, swapFree: swapFree, draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
-    isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
+    isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, askedName: askedName, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,
     freqAt: freqAt, servesAt: servesAt, commitOf: commitOf, freqsOf: freqsOf, onBreak: onBreak, notRegular: notRegular, stale: stale, staleParts: staleParts, LINEUP_EVERY: LINEUP_EVERY, IF_AWAY: IF_AWAY, lineupWeek: lineupWeek, lineupDays: lineupDays, lineupsOf: lineupsOf, lineupLast: lineupLast,

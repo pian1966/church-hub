@@ -774,7 +774,7 @@ service cloud.firestore {
       allow update: if stampOnly();
     }
     // Someone who can't make a turn asks someone else to take their place (id = the turn's id). They may only ask people
-    // the roster team listed as free for it (the turn's cover); the person asked says yes (taken) or no (declined).
+    // the roster team listed as free for it (standIns; an older turn's own cover); the person asked says yes (taken) or no (declined).
     match /serveSwaps/{id} {
       // Their own published turn; one person (toId), or the whole team (toIds, toId empty), but only people listed as free for it.
       // To swap (swap: the other turn's id; untilMs: when the ask lapses, checked when it is answered): an ask to everyone with one person in it,
@@ -785,8 +785,11 @@ service cloud.firestore {
         let team = d.get('toIds', []);
         return ownAsk(d, turn, ['swap']) && d.get('nos', []) == []
           && ('swap' in d ? d.toId == '' && team == [turnData(d.swap).personId] && turnData(d.swap).positionId == turn.positionId
-            : team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
+            : team.size() > 0 ? d.toId == '' && team.hasOnly(free(id, turn)) : d.toId in free(id, turn));
       }
+      // Who is listed as free for this turn. A turn told before the lists moved (Dec 2026) may still carry its own list (cover): then that
+      // list decides, as it always did. Otherwise the turn's stand-in record does (standIns, below); with no such record nobody can be asked.
+      function free(id, turn) { return turn.get('cover', []).size() > 0 ? turn.cover : rec('standIns', id).ids; }
       // What every ask has: it waits, it is theirs, about their own published turn, and it holds nothing else (more: this kind's own boxes)
       function ownAsk(d, turn, more) {
         return d.status == 'asked' && d.fromId != '' && d.fromId in myIds() && turn.personId == d.fromId && shownTurn(turn)
@@ -808,9 +811,9 @@ service cloud.firestore {
                 && now.nos.removeAll(was.get('nos', [])).hasOnly(ids))));
       }
       // "Ask the next free person" (the team's onDecline is next; js/roster.js chainStart, chainNext): mode next. chain: who may be asked,
-      // in order - only people listed as free for the turn (its cover), never the person who can't come; asked: who has been asked so
-      // far, always the start of chain, the last of them being toId; before: everyone an earlier ask for this turn involved, never asked
-      // again; untilMs: when the person asked must answer by (24 hours, or 6 when the turn is near; the app works it out, the rules allow
+      // in order - only people listed as free for the turn (free), never the person who can't come; names: their names, in the same order,
+      // when the list is not on the turn itself; asked: who has been asked so far, always the start of chain, the last of them being toId;
+      // before: everyone an earlier ask for this turn involved, never asked again; untilMs: when the person asked must answer by (24 hours, or 6 when the turn is near; the app works it out, the rules allow
       // up to 24 hours and 5 minutes); teamId: the turn's team, so its leaders can see who was asked. Started by the person who can't
       // come (their own published turn): over nothing, over their own ordinary ask, or over the ask that gave them this turn.
       // fresh: true when there is nothing before (a create; was is then {}) - the Firebase console refuses a bare null here.
@@ -823,9 +826,9 @@ service cloud.firestore {
         let tid = turn.get('teamId', '');
         let ch = d.get('chain', []);
         let bf = d.get('before', []);
-        return d.get('mode', '') == 'next' && ownAsk(d, turn, ['mode', 'chain', 'asked', 'before', 'teamId'])
+        return d.get('mode', '') == 'next' && ownAsk(d, turn, ['mode', 'chain', 'names', 'asked', 'before', 'teamId'])
           && tid is string && tid != '' && d.get('teamId', '') == tid && teamData(tid).get('onDecline', 'leader') == 'next'
-          && ch is list && ch.size() > 0 && ch.size() <= 8 && ch.hasOnly(turn.get('cover', [])) && !(d.fromId in ch)
+          && ch is list && ch.size() > 0 && ch.size() <= 8 && ch.hasOnly(free(id, turn)) && !(d.fromId in ch)
           && listUpTo(bf, 60) && !ch.hasAny(bf)
           && d.get('asked', []) == [ch[0]] && d.toId == ch[0] && d.get('toIds', []) == [] && d.get('nos', []) == [] && okUntil(d.get('untilMs', 0))
           && (fresh || (bf.hasAll(earlier(was))
@@ -866,6 +869,13 @@ service cloud.firestore {
           || (resource.data.get('mode', '') != 'next' && resource.data.fromId == nd().fromId && resource.data.status in ['asked', 'declined'] && asksCover(id, nd()))));
       allow update: if robot() && chainAsking(resource.data) && late(resource.data) && movesChain(resource.data, nd());
       allow delete: if rosterer() || (mine(resource.data.fromId) && resource.data.get('mode', '') != 'next');
+    }
+    // Who could step in for a turn (id = the turn's id): ids and names, kept by the roster team's app and never on the turn itself, which
+    // every volunteer's phone downloads. The person who has the turn now may open it, one at a time; nobody else may, and only the roster
+    // team can ask for a list of them.
+    match /standIns/{id} {
+      allow read, write: if rosterer();
+      allow get: if mine(turnData(id).personId);
     }
     // Who's serving at each service (id = the service's id): names and positions only, published turns only,
     // kept up to date by the roster team's app; read by the people serving there, unless the church switched it off (settings crewView).

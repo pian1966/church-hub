@@ -1661,4 +1661,90 @@ export default async function (x) {
     });
     await seed({ 'settings/church': church });
   }
+
+  // Who could step in (step cover-lists, Dec 2026): the list has a record of its own, standIns/{the scheduled position's id}, which the church office's
+  // app writes and only the person who has that position opens. A position told before it may still carry its list (cover): then that one counts.
+  {
+    const H = 3600000, soon = () => Date.now() + 20 * H, names = (ids) => ids.map(i => 'A ' + i), listOf = (...ids) => ({ ids, names: names(ids), date: '2027-01-17', updatedAt: 'x' });
+    const has = (o) => Object.assign({ serviceId: 'sisv', positionId: 'siall', personId: 'si1', status: 'declined', declinedAt: 'x', source: 'manual', state: 'published', periodId: '2027-01', teamId: 'siteam' }, o);
+    const chained = (o) => has(Object.assign({ positionId: 'sinext', teamId: 'sichain' }, o));
+    const one = (o) => Object.assign({ fromId: 'si1', fromName: 'A si1', toId: 'si2', toName: 'A si2', toIds: [], nos: [], serviceId: 'sisv', positionId: 'siall', status: 'asked', createdAt: 'x', updatedAt: 'x' }, o);
+    const every = (o) => one(Object.assign({ toId: '', toName: '', toIds: ['si2', 'si9'] }, o));
+    const chain = (o) => Object.assign({ mode: 'next', fromId: 'si1', fromName: 'A si1', toId: 'si2', toName: 'A si2', toIds: [], nos: [], chain: ['si2', 'si9', 'si8'], asked: ['si2'], before: [], untilMs: soon(), teamId: 'sichain',
+      serviceId: 'sisv', positionId: 'sinext', status: 'asked', createdAt: 'x', updatedAt: 'x' }, o);
+    const folk = {}; for (let i = 1; i <= 9; i++) folk['people/si' + i] = person('si' + i);
+    const who = (id, more) => Object.assign({ role: 'member', personId: id }, more), clear = (id) => can(rosters.doc('serveSwaps/' + id).delete());
+    await seed(Object.assign(folk, {
+      'people/sipas': person('sipas', 'Staff'), 'roles/sivol@example.com': who('si1'), 'roles/simate@example.com': who('si2'), 'roles/silead@example.com': who('si3'), 'roles/sinew@example.com': who('si8'),
+      'roles/sifour@example.com': who('si5', { also: ['si6', 'si7', 'si4'] }), 'roles/sipas@example.com': who('sipas', { role: 'pastor' }), 'roles/sibot@example.com': { role: 'robot', uid: 'uid-sibot@example.com' },
+      'teams/siteam': { name: 'Whole team', leaderIds: ['si3'], onDecline: 'team' }, 'teams/sichain': { name: 'Chain team', leaderIds: ['si3'], onDecline: 'next' },
+      'positions/siall': { teamId: 'siteam', name: 'Sound' }, 'positions/sinext': { teamId: 'sichain', name: 'Door' },
+      'services/sisv': { date: '2027-01-17', time: '09:00', name: 'Morning' }, 'services/sisv2': { date: '2027-01-24', time: '09:00', name: 'Morning' },
+      'assignments/si_a': has(), 'standIns/si_a': listOf('si2', 'si9'), 'assignments/si_4': has({ personId: 'si4' }), 'standIns/si_4': listOf('si2'), 'assignments/si_none': has()
+    }));
+    const vol1 = user('sivol@example.com'), mate1 = user('simate@example.com'), lead1 = user('silead@example.com'), four1 = user('sifour@example.com'), new1 = user('sinew@example.com'), pas1 = user('sipas@example.com'),
+      bot1 = user('sibot@example.com'), nobody = user('sinobody@example.com');
+
+    await t('who could step in: only the person who has the position opens its list, one at a time; only the church office asks for a list of them, or writes', async () => {
+      await can(vol1.doc('standIns/si_a').get()); await can(four1.doc('standIns/si_4').get());              // …also the fourth person on one sign-in
+      await can(vol1.doc('standIns/si_none').get());                                                          // …also when nothing has been noted for it
+      for (const db of [mate1, lead1, four1, new1, pas1, bot1, nobody]) await cannot(db.doc('standIns/si_a').get());   // on the list, the leader, someone else's, a Pastor without the tick, the robot, no access
+      await cannot(vol1.doc('standIns/si_4').get()); await cannot(vol1.doc('standIns/si_gone').get());      // someone else's; a position that isn't there
+      for (const db of [vol1, mate1, lead1, pas1, bot1, nobody]) {
+        await cannot(db.collection('standIns').get()); await cannot(db.collection('standIns').where('ids', 'array-contains', 'si2').get());
+        await cannot(db.doc('standIns/si_a').set(listOf('si9'))); await cannot(db.doc('standIns/si_none').set(listOf('si9'))); await cannot(db.doc('standIns/si_a').delete());
+      }
+      for (const db of [rosters, admin]) {
+        await can(db.doc('standIns/si_a').get()); await can(db.collection('standIns').where('ids', 'array-contains', 'si2').get()); await can(db.collection('standIns').where('date', '<', '2027-01-01').limit(200).get());
+        await can(db.doc('standIns/si_new').set(listOf('si9'))); await can(db.doc('standIns/si_new').update({ ids: [], names: [] })); await can(db.doc('standIns/si_new').delete());
+      }
+    });
+
+    await t('who could step in: once someone else has the position, they open its list, and ask from it; who had it before can’t', async () => {
+      await seed({ 'assignments/si_h': has({ personId: 'si8', status: 'accepted' }), 'standIns/si_h': listOf('si2', 'si9') });
+      await can(new1.doc('standIns/si_h').get()); await cannot(vol1.doc('standIns/si_h').get());
+      await cannot(vol1.doc('serveSwaps/si_h').set(every())); await can(new1.doc('serveSwaps/si_h').set(every({ fromId: 'si8', fromName: 'A si8' })));
+    });
+
+    await t('who could step in: one person or everyone is asked from the record; nobody who isn’t on it, and nobody where there is none', async () => {
+      await cannot(vol1.doc('serveSwaps/si_a').set(one({ toId: 'si8' }))); await cannot(vol1.doc('serveSwaps/si_a').set(every({ toIds: ['si2', 'si8'] })));
+      await cannot(mate1.doc('serveSwaps/si_a').set(every({ fromId: 'si2', toIds: ['si9'] })));
+      await can(vol1.doc('serveSwaps/si_a').set(one())); await clear('si_a'); await can(vol1.doc('serveSwaps/si_a').set(every()));
+      await cannot(vol1.doc('serveSwaps/si_none').set(one())); await cannot(vol1.doc('serveSwaps/si_none').set(every()));
+      // Again, over their own request that was declined
+      await seed({ 'serveSwaps/si_a': one({ status: 'declined' }) }); await cannot(vol1.doc('serveSwaps/si_a').set(every({ toIds: ['si8'] }))); await can(vol1.doc('serveSwaps/si_a').set(every()));
+    });
+
+    await t('who could step in: a list the position still carries decides, whatever the record says; an empty one leaves it to the record', async () => {
+      await seed({ 'assignments/si_b': has({ cover: ['si2'], coverNames: ['A si2'] }), 'standIns/si_b': listOf('si9'), 'assignments/si_e': has({ cover: [], coverNames: [] }), 'standIns/si_e': listOf('si2'),
+        'assignments/si_o': has({ cover: ['si2', 'si9'] }) });
+      await cannot(vol1.doc('serveSwaps/si_b').set(one({ toId: 'si9' }))); await can(vol1.doc('serveSwaps/si_b').set(one()));
+      await cannot(vol1.doc('serveSwaps/si_e').set(one({ toId: 'si9' }))); await can(vol1.doc('serveSwaps/si_e').set(one()));
+      await can(vol1.doc('serveSwaps/si_o').set(every()));                                                    // no record at all: as it always was
+    });
+
+    await t('who could step in: “Ask the next free person” starts from the record, with the names beside the chain', async () => {
+      await seed({ 'assignments/si_n': chained(), 'standIns/si_n': listOf('si2', 'si9', 'si8', 'si6'), 'assignments/si_n0': chained(), 'assignments/si_nb': chained({ cover: ['si2', 'si9'] }), 'standIns/si_nb': listOf('si8'),
+        'assignments/si_no': chained(), 'standIns/si_no': listOf('si2', 'si9', 'si8'), 'serveSwaps/si_no': one({ positionId: 'sinext' }) });
+      await cannot(vol1.doc('serveSwaps/si_n').set(chain({ chain: ['si2', 'si3'] }))); await cannot(vol1.doc('serveSwaps/si_n0').set(chain()));
+      await can(vol1.doc('serveSwaps/si_n').set(chain())); await clear('si_n'); await can(vol1.doc('serveSwaps/si_n').set(chain({ names: names(['si2', 'si9', 'si8']) })));
+      await cannot(vol1.doc('serveSwaps/si_nb').set(chain({ chain: ['si8'], toId: 'si8', asked: ['si8'] }))); await can(vol1.doc('serveSwaps/si_nb').set(chain({ chain: ['si2', 'si9'] })));   // the position's own list decides
+      await cannot(vol1.doc('serveSwaps/si_n').update({ names: names(['si2']) }));                            // nothing on a chain that is asking is changed
+      // Over their own ordinary request that still waits: never the same people again
+      await can(vol1.doc('serveSwaps/si_no').set(chain({ before: ['si1', 'si2'], chain: ['si9', 'si8'], names: names(['si9', 'si8']), toId: 'si9', toName: 'A si9', asked: ['si9'] })));
+      // A no asks the next one, and the names stay as they were
+      await can(mate1.doc('serveSwaps/si_n').update({ toId: 'si9', toName: 'A si9', asked: ['si2', 'si9'], untilMs: soon() }));
+    });
+
+    await t('who could step in: with no list anywhere, every request that is there already goes on as before', async () => {
+      await seed({ 'assignments/si_c': chained(), 'serveSwaps/si_c': chain({ chain: ['si2', 'si9'] }), 'assignments/si_w': has(), 'serveSwaps/si_w': every(), 'assignments/si_s': chained(), 'serveSwaps/si_s': chain(),
+        'assignments/si_x': has({ status: 'accepted' }), 'assignments/si_y': has({ personId: 'si2', status: 'accepted', serviceId: 'sisv2' }) });
+      await can(mate1.doc('serveSwaps/si_c').update({ toId: 'si9', toName: 'A si9', asked: ['si2', 'si9'], untilMs: soon() }));   // a no that moves the chain on
+      await can(mate1.doc('assignments/si_w').update({ personId: 'si2', status: 'accepted', updatedAt: 'y' }));                    // a yes to a request to everyone: the position…
+      await can(mate1.doc('serveSwaps/si_w').update({ status: 'taken', toId: 'si2', toName: 'A si2' }));                           // …then the request
+      await can(vol1.doc('assignments/si_s').update({ status: 'accepted', updatedAt: 'y' })); await can(vol1.doc('serveSwaps/si_s').update({ status: 'stopped' }));   // “I can come after all”
+      await can(vol1.doc('serveSwaps/si_x').set(every({ toIds: ['si2'], swap: 'si_y', untilMs: soon() })));   // a request to swap dates
+      await can(rosters.doc('serveSwaps/si_none').set(one()));                                                // the church office's own request
+    });
+  }
 }

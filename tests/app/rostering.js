@@ -1112,6 +1112,128 @@ module.exports = async function (ctx) {
   check(!fit2.over && fit2.chips, '…and the team setting fits too');
   if (process.env.SHOTS) { await s.page.locator('.setup-dept[data-dept="welcome"] .team-when').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/team-when-phone.png' }); }
   await finish(s);
+  /* ---------- who could step in: a record of its own (standIns), which no phone downloads (step cover-lists) ---------- */
+  {
+  console.log('Who could step in: a record of its own:');
+  // A button of the app, tapped wherever it stands on the screens
+  const press = (s, act, id) => s.page.evaluate(([a, i]) => { const b = document.createElement('button'); b.dataset.act = 'rosters:' + a; b.dataset.id = i; document.querySelector('main').appendChild(b); b.click(); b.remove(); }, [act, id]);
+  const gotten = (s, id) => s.page.evaluate(i => window.__fake.serverGets['standIns/' + i] || 0, id), dayFrom = n => new Date(Date.now() + 120 * 60000 + n * 864e5).toISOString().slice(0, 10);
+  const oldList = { cover: ['p20'], coverNames: ['Kavi Govender'] }, stand = { ids: ['p19', 'p20', 'p10', 'p15'], names: ['Sam Peters', 'Kavi Govender', 'Jason Naidoo', 'Clare Jacobs'], date: '2031-03-02', updatedAt: 'x' };
+  const stepSeed = more => nextSeed(d => {
+    ['cover', 'coverNames'].forEach(k => { delete d['assignments/tTim'][k]; });
+    ['svNy', 'svNz'].forEach((v, i) => { const id = ['tOld', 'tWait'][i]; d['services/' + v] = { date: ['2031-03-09', '2031-03-16'][i], time: '09:30', name: 'Morning service' }; d['assignments/' + id] = Object.assign({}, d['assignments/tTim'], { serviceId: v }); });
+    if (more) more(d);
+  });
+
+  // The church office's app: the list goes beside the place, never on it; the ones long past are cleared when Rosters is opened, once
+  s = await session('linda.pillay@example.com', stepSeed(d => {
+    Object.assign(d['assignments/tOld'], oldList); Object.assign(d['assignments/tWait'], oldList);
+    d['serveSwaps/tWait'] = { fromId: 'p14', fromName: 'Tim Jacobs', toId: '', toName: '', toIds: ['p20'], nos: [], serviceId: 'svNz', positionId: 'door', status: 'asked', turn: Object.assign({}, d['assignments/tWait']) };
+    d['standIns/pastA'] = Object.assign({}, stand, { date: '2020-01-05' }); d['standIns/pastB'] = Object.assign({}, stand, { date: dayFrom(-8) }); d['standIns/lately'] = Object.assign({}, stand, { date: dayFrom(-7) });
+  }));
+  await s.settle(); check(!!(await s.docsNow())['standIns/pastA'] && !(await s.page.evaluate(() => window.__fake.listening().some(l => (l.list || l.doc || '').startsWith('standIns')))), 'the office’s app listens to none of the lists, and clears nothing before Rosters is opened');
+  await s.go('rosters'); await s.page.waitForSelector('#ro-date'); await s.page.waitForFunction(() => !window.__fake.docs['standIns/pastA']); await s.settle(); docs = await s.docsNow();
+  check(!docs['standIns/pastA'] && !docs['standIns/pastB'] && !!docs['standIns/lately'], 'Rosters is opened: the lists of dates more than 7 days ago go, the others stay');
+  await s.page.evaluate(x => { window.__fake.docs['standIns/pastC'] = x; }, Object.assign({}, stand, { date: '2020-01-05' })); await s.go('home'); await s.go('rosters'); await s.settle();
+  check(!!(await s.docsNow())['standIns/pastC'], '…once in a session');
+  await press(s, 'remindone', 'tTim'); await s.settle(); docs = await s.docsNow();
+  const noted = docs['standIns/tTim'] || {}, nameOf = id => docs['people/' + id].firstName + ' ' + docs['people/' + id].lastName;
+  check((noted.ids || []).length > 0 && noted.ids.length <= 8 && !noted.ids.includes('p14') && noted.names.join() === noted.ids.map(nameOf).join() && noted.date === '2031-03-02' && !!noted.updatedAt && !('id' in noted), 'someone is reminded: who could step in is noted beside the place (' + (noted.names || []).join(', ') + ')');
+  check(!('cover' in docs['assignments/tTim']) && !('coverNames' in docs['assignments/tTim']), '…and nothing of it on the place, which every volunteer’s phone downloads');
+  await press(s, 'remindone', 'tOld'); await press(s, 'remindone', 'tWait'); await s.settle(); docs = await s.docsNow();
+  check(!('cover' in docs['assignments/tOld']) && !('coverNames' in docs['assignments/tOld']) && docs['assignments/tOld'].personId === 'p14' && docs['assignments/tOld'].status === 'pending' && (docs['standIns/tOld'] || {}).date === '2031-03-09' && docs['standIns/tOld'].ids.length > 0,
+    'a place that still carries an older list: the new one goes beside it, and the old one comes off');
+  check(JSON.stringify(docs['assignments/tWait'].cover) === '["p20"]' && !docs['standIns/tWait'], '…but not while somebody is being asked from it: both stay as they are');
+  await finish(s);
+  s = await session('linda.pillay@example.com', stepSeed(d => Object.assign(d['assignments/tOld'], { cover: noted.ids, coverNames: noted.names }))); await s.go('rosters'); await s.page.waitForSelector('#ro-date');
+  await press(s, 'remindone', 'tOld'); await s.settle(); docs = await s.docsNow();
+  check(JSON.stringify(docs['assignments/tOld'].cover) === JSON.stringify(noted.ids) && !docs['standIns/tOld'] && Object.values(docs).some(m => m.roster === 'remind' && (m.turns || []).join() === 'tOld'), 'an older list that is still right is left alone, and nothing is written');
+  await finish(s);
+
+  // The church's rules don't know the lists yet: as it was before, for the rest of the session, and nobody sees an error
+  s = await session('linda.pillay@example.com', stepSeed()); await s.page.evaluate(() => { window.__fake.beforeStandIns = true; }); await s.go('rosters'); await s.page.waitForSelector('#ro-date');
+  await press(s, 'remindone', 'tTim'); await s.settle(); await press(s, 'remindone', 'tOld'); await s.settle(); docs = await s.docsNow();
+  const no = (await s.denied()).filter(x => /standIns/.test(x));
+  check(docs['assignments/tTim'].cover.join() === noted.ids.join() && docs['assignments/tTim'].coverNames.join() === noted.names.join() && docs['assignments/tOld'].cover.length > 0 && !Object.keys(docs).some(k => /^standIns\//.test(k)), 'older rules: the lists are kept on the places, as before');
+  check(no.filter(x => !/^list/.test(x)).length === 1 && !s.errs.length && !/permission/i.test(await s.page.textContent('body')), '…the database is asked once in the session, and nobody is told (' + no.length + ')');
+  await s.page.evaluate(() => { const l = window.__fake.denied; l.splice(0, l.length); }); await finish(s);
+
+  // The person's own phone: opened when they say they can't make it, for that place only
+  const cant = async (s, id) => { await s.page.waitForSelector('[data-act="rosters:reply"][data-id="' + id + '"][data-s="declined"]'); await s.page.click('[data-act="rosters:reply"][data-id="' + id + '"][data-s="declined"]'); };
+  s = await session('tim.jacobs@example.com', stepSeed(d => { d['standIns/tTim'] = stand; })); await s.go('me/serve'); await s.settle();
+  check((await gotten(s, 'tTim')) === 0 && !(await s.page.evaluate(() => window.__fake.listening().some(l => (l.list || l.doc || '').startsWith('standIns')))), 'a volunteer’s phone holds no list, and asks for none by itself');
+  await cant(s, 'tTim'); await s.page.waitForSelector('#modal [data-act="rosters:asknext"]');
+  check(/ask the next free person to take your place, one at a time/.test(await s.page.textContent('#modal')) && (await gotten(s, 'tTim')) === 1, 'I can’t make it: the list is asked for then, once, and the window is the one it always was');
+  await s.page.click('#modal [data-act="rosters:asknext"]'); await s.settle(); docs = await s.docsNow();
+  const nextAsk = docs['serveSwaps/tTim'] || {};
+  check(nextAsk.toId === 'p19' && nextAsk.toName === 'Sam Peters' && nextAsk.chain.join() === 'p19,p20,p10' && nextAsk.names.join() === 'Sam Peters,Kavi Govender,Jason Naidoo' && !JSON.stringify(nextAsk).includes('Clare'), 'Ask the next free person: the first is asked, three are in line with their names, and the fourth is in nobody’s request');
+  check(!('cover' in nextAsk.turn) && !('cover' in docs['assignments/tTim']) && docs['assignments/tTim'].status === 'declined' && (await gotten(s, 'tTim')) === 1, '…its copy of the place is the place as it is; the list isn’t asked for again');
+  check(Object.values(docs).some(m => m.roster === 'declined' && /Sam Peters/.test(m.body)), '…and the leader and the office are told who was asked');
+  await finish(s);
+  // An older phone that says no leaves the next name empty: the screens take it from the names beside the chain
+  const older = Object.assign({}, docs, { 'serveSwaps/tTim': Object.assign({}, nextAsk, { toId: 'p20', toName: '', asked: ['p19', 'p20'] }) });
+  s = await session('sam.peters@example.com', docs); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:takeno"][data-id="tTim"]'); await s.page.click('[data-act="rosters:takeno"][data-id="tTim"]'); await s.settle();
+  docs = await s.docsNow(); check(docs['serveSwaps/tTim'].toId === 'p20' && docs['serveSwaps/tTim'].toName === 'Kavi Govender' && docs['serveSwaps/tTim'].names.length === 3, 'Sam says no: Kavi is asked, by the name in the request');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', older); await s.go('me/serve'); await s.page.waitForSelector('.turn-more');
+  check(/Kavi Govender has until .* to answer/.test(await s.page.textContent('.turn-more')), 'a request whose name was left empty by an older phone still says who is asked');
+  await finish(s);
+  s = await session('kavi.govender@example.com', docs); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:takeyes"][data-id="tTim"]'); await s.page.click('[data-act="rosters:takeyes"][data-id="tTim"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/tTim'].personId === 'p20' && docs['assignments/tTim'].status === 'accepted' && !('cover' in docs['assignments/tTim']) && docs['serveSwaps/tTim'].status === 'taken', 'Kavi says yes: the place is his, and still carries no list');
+  await finish(s);
+
+  // Everyone in this position; a second tap while the list is on its way does nothing
+  const teamStep = more => stepSeed(d => { d['teams/welcome'].onDecline = 'team'; if (more) more(d); });
+  s = await session('tim.jacobs@example.com', teamStep(d => { d['standIns/tTim'] = stand; })); await s.go('me/serve'); await s.settle(); await s.page.evaluate(() => { window.__fake.slowGet = /^standIns\//; });
+  await cant(s, 'tTim'); const waits = await s.page.evaluate(() => { const b = document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'), was = b.disabled; b.click(); return was; });
+  check(waits && (await gotten(s, 'tTim')) === 1, 'while the list is on its way the button waits, and a second tap asks for nothing more');
+  // A slow connection: the window is there within half a second, says that it is loading, and becomes the real one
+  await s.page.waitForSelector('#modal .cv-wait [role="status"]', { timeout: 5000 }); const slowWin = await s.page.textContent('#modal');
+  check(/Can’t make it\?/.test(slowWin) && /Loading/.test(slowWin) && !(await s.page.$('#modal [data-act="rosters:declinego"]')), 'a slow connection: the window opens and says that it is loading – a tap is never met with silence');
+  if (process.env.SHOTS) { await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/cant-make-it-loading.png' }); }
+  await s.page.evaluate(() => { const b = document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'); b.disabled = false; b.click(); });   // the button as a page drawn again has it
+  check((await gotten(s, 'tTim')) === 1 && (await s.page.$$('#modal .cv-wait')).length === 1, '…tapped once more on a page drawn again: still one window, and nothing more is asked for');
+  await s.page.click('#modal [data-act="hub:close"] >> nth=0'); await s.page.evaluate(() => window.__fake.letGet()); await s.page.waitForFunction(() => !document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]').disabled); await s.settle();
+  check(!(await s.page.$('#modal .dialog')) && (await s.docsNow())['assignments/tTim'].status === 'pending', '…closed before the list came: it doesn’t open by itself, and nothing is answered');
+  // Answered Yes meanwhile (another date): the window stays away
+  await s.page.evaluate(() => { window.__fake.slowGet = /^standIns\//; }); await cant(s, 'tWait');
+  await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'rosters:reply'; b.dataset.id = 'tWait'; b.dataset.s = 'accepted'; document.querySelector('main').appendChild(b); b.click(); window.__fake.letGet(); }); await s.settle();
+  check(!(await s.page.$('#modal .dialog')) && (await s.docsNow())['assignments/tWait'].status === 'accepted', 'Yes tapped while the list is on its way: the window stays away');
+  await cant(s, 'tTim'); await s.page.waitForSelector('#modal input[name=cv-who][value="*"]');
+  check(!/Sam|Kavi|Jason/.test(await s.page.textContent('#modal')) && await s.page.isEnabled('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'), '“Ask everyone in this position” is offered, without a name');
+  await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['serveSwaps/tTim'].toIds.join() === 'p19,p20,p10,p15' && !('cover' in docs['serveSwaps/tTim'].turn) && !('names' in docs['serveSwaps/tTim']) && Object.values(docs).some(m => m.roster === 'cover' && m.to.length === 4), '…and sends: everyone on the list is asked');
+  await finish(s);
+
+  // Nobody noted, no answer, no signal, "View as": the leader is told, as when nobody is free
+  const leaderTold = async s => { const w = await s.page.textContent('#modal'); return /Your department leader, Clare Jacobs, will be told and will find someone\./.test(w) && !(await s.page.$('#modal input[name=cv-who]')); };
+  s = await session('tim.jacobs@example.com', teamStep(d => Object.assign(d['assignments/tOld'], oldList))); await s.go('me/serve'); await cant(s, 'tTim'); await s.page.waitForSelector('#modal [data-act="rosters:declinego"]');
+  check((await gotten(s, 'tTim')) === 1 && await leaderTold(s), 'nobody noted for this place: the window that tells the leader');
+  await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/tTim'].status === 'declined' && !docs['serveSwaps/tTim'] && Object.values(docs).some(m => m.roster === 'declined'), '…Send tells them, and nobody is asked');
+  await cant(s, 'tOld'); await s.page.waitForSelector('#modal input[name=cv-who][value="*"]');
+  check((await gotten(s, 'tOld')) === 0, 'a place that still carries its own list: as before, with nothing asked of the database');
+  await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['serveSwaps/tOld'].toIds.join() === 'p20' && JSON.stringify(docs['serveSwaps/tOld'].turn.cover) === '["p20"]' && JSON.stringify(docs['assignments/tOld'].cover) === '["p20"]', '…and the copy in the request is the place exactly as it is');
+  await finish(s);
+  // A department that tells its leader (as most do) never needs the list: the window is there in the same moment, and nothing is asked for
+  s = await session('tim.jacobs@example.com', stepSeed(d => { d['teams/welcome'].onDecline = 'leader'; d['standIns/tTim'] = stand; })); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]');
+  const atOnce = await s.page.evaluate(() => { document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]').click(); return !!document.querySelector('#modal [data-act="rosters:declinego"]'); });
+  check(atOnce && await leaderTold(s) && (await gotten(s, 'tTim')) === 0, 'a department that tells its leader: the window opens at once, and no list is asked for');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', teamStep(d => { d['standIns/tTim'] = stand; })); await s.go('me/serve'); await s.settle();
+  check(await s.page.evaluate(() => Store.standInSet([{ id: 'tTim', ids: ['p14'], names: ['x'], date: '' }])) === false && await s.page.evaluate(() => Store.standInsOld()) === false, 'a volunteer’s app never writes one');
+  await s.page.evaluate(() => { window.__fake.slowGet = /^standIns\//; }); const t0 = Date.now(); await cant(s, 'tTim'); await s.page.waitForSelector('#modal [data-act="rosters:declinego"]', { timeout: 20000 });
+  check(Date.now() - t0 >= 5500 && await leaderTold(s), 'no answer from the database in 6 seconds: the window opens all the same, and tells the leader');
+  await s.page.evaluate(() => { window.__fake.letGet(); Hub.closeModal(); }); await s.settle();
+  await s.page.context().setOffline(true); const none = await s.page.evaluate(() => Store.standIn('tTim')); await s.page.context().setOffline(false);
+  check(none === null && (await gotten(s, 'tTim')) === 1, 'no signal: no list, and nothing is asked for');
+  await finish(s);
+  s = await session('linda.pillay@example.com', stepSeed(d => { d['standIns/tTim'] = stand; })); await s.settle();
+  const asOffice = await s.page.evaluate(() => Store.standIn('tTim')), asOther = await s.page.evaluate(() => { Store.preview('member'); return Store.standIn('tTim').then(x => { Store.preview('admin'); return x; }); });
+  check(asOffice && asOffice.ids.length === 4 && asOther === null, 'the office may open one; “View as” opens none');
+  await finish(s);
+  }
   /* ---------- roster reminders (catch-up plan step 5; js/remind.js): each person's own app, into their own Messages ---------- */
   console.log('Roster reminders:');
   const Remind = require('../../js/remind.js');

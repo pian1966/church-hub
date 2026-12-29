@@ -324,6 +324,11 @@ const PATHS = [
     seed: () => Object.assign(base(), teamSeed(), { 'teams/tdept': { name: 'Music', rosteredBy: 'office', onDecline: 'next' }, 'assignments/nx1': readerTurn({ status: 'declined', cover: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'] }),
       'serveSwaps/nx1': { fromId: 'q4', fromName: 'Di Four', toId: 's1', toName: 'Sam Sender', serviceId: 'tsv', positionId: 'tp1', status: 'asked', createdAt: today, updatedAt: today } }),
     run: db => db('four@example.com').doc('serveSwaps/nx1').set(askNext()) },
+  { id: 'NXS', what: 'path NX with the list of who could step in where it is kept now (standIns): eight on it, three in the chain, and their names in the request', anchor: ['match /serveSwaps/{id}', '      allow update: if anyone() && (rosterer() || (chainAsking('],
+    seed: () => Object.assign(base(), teamSeed(), { 'teams/tdept': { name: 'Music', rosteredBy: 'office', onDecline: 'next' }, 'assignments/nx1': readerTurn({ status: 'declined' }),
+      'standIns/nx1': { ids: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'], names: ['Mo One', 'Mo Two', 'Mo Three', 'Mo Four', 'Mo Five', 'Mo Six', 'Mo Seven', 'Mo Eight'], date: today, updatedAt: today },
+      'serveSwaps/nx1': { fromId: 'q4', fromName: 'Di Four', toId: 's1', toName: 'Sam Sender', serviceId: 'tsv', positionId: 'tp1', status: 'asked', createdAt: today, updatedAt: today } }),
+    run: db => db('four@example.com').doc('serveSwaps/nx1').set(askNext({ chain: ['m1', 'm2', 'm3'], names: ['Mo One', 'Mo Two', 'Mo Three'] })) },
   // Phone notifications (push-data-opus): the same reply as A, with its queue note in the same write (each record's rule line is counted alone)
   { id: 'PA', what: 'the ordinary reply of path A, sent together with its queue note: the message', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => pushSeed(), run: db => replyQueued(db('four@example.com')) },

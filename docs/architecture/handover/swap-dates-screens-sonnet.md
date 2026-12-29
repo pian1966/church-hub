@@ -60,7 +60,7 @@ Never put it, or anything made from it, in a message, in the request or on anyon
    person's role, and `swapSaid` shows the answer or the refusal's own words: keep that. The words are still those of an ordinary request: `swapCard` and `swapLine`
    (`js/mod-rosters.js`), the To do line there, `js/mod-me.js` `swapBit` and "passed on", and `js/mod-messages.js` `rosterPart` read `serveSwaps` too. Where the record
    has `swap`, use `swapSee` for what they say (`swapLine` would say "You asked everyone in this position"). Never offer Yes when `can` is false.
-2. Never read `cover` or `coverNames` for a swap, and never write `serveSwaps`, `swapped` or two scheduled positions yourself.
+2. Never read who could step in for a swap (`Store.standIn`; on a date told before 29 Dec 2026 also `cover` and `coverNames`), and never write `serveSwaps`, `swapped` or two scheduled positions yourself.
 3. **Swap** is offered beside **I can't make it**, only when `swapDates(turnId).length` is not 0.
 4. A request that lapsed or no longer stands is not shown (`open` is false). The asker may ask again.
 5. Say who will be told: the other person, and once they agree the department leader and the church office.
@@ -97,7 +97,7 @@ Never put it, or anything made from it, in a message, in the request or on anyon
   Where the asker and the person asked share one sign-in, such a phone still shows the card to everyone on that sign-in, but the asker's own Yes there is
   refused (step 19c, `answersAsk`: whoever is named as having taken the place must be one of those asked), for an ordinary request to everyone too, and this
   version doesn't show an ordinary one to the person who asked it. On such an older phone anyone's "Sorry, I can't" on that sign-in still counts as the no.
-- **The asker can be on their own list.** A scheduled position keeps its list of who could step in (`cover`) when it changes hands, so the date someone
+- **The asker can be on their own list.** A scheduled position keeps its list of who could step in (its `standIns` record; on an older date `cover`) when it changes hands, so the date someone
   received in a swap often still lists them, and **Ask everyone in this position** (`askTeam`, `js/mod-rosters.js`) sends the whole list. The database never
   lets the asker be named as having taken their own request (the read of step 19c: `answersAsk`, `now.toId != was.fromId`), and the card is not shown to
   them. The screens (step 21) leave the asker out: `askTeam` asks only the others, and `coverDialog` offers the choice only when somebody else is on the list.

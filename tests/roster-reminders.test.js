@@ -589,6 +589,13 @@ srv.listen(0, '127.0.0.1', async () => {
     // A chain, with reminders off and on
     reset({ cfg: { remindOn: false } }); r = await run(WED);
     ok(doc('serveSwaps/tnFay').toId === 'p11' && doc('messages/chain_tnFay_2') && doc('serveSwaps/tnHal').status === 'needed' && JSON.stringify(doc('messages/needed_tnHal').to.slice().sort()) === '["p08","p09"]' && r.reads <= 12, 'reminders off: chains still move on, and the leaders are told (' + r.reads + ' reads)');
+    // An ask made since the list of who could step in has a record of its own: the names stand beside the chain, not in the copy of the turn
+    reset({ cfg: { remindOn: false } }); const old = doc('serveSwaps/tnFay');
+    put('serveSwaps/tnFay', Object.assign({}, old, { names: ['Zed Example', 'Yan Example', 'Xia Example'], turn: { teamId: 'tSound' } })); r = await run(WED);
+    ok(doc('serveSwaps/tnFay').toId === 'p11' && doc('serveSwaps/tnFay').toName === 'Yan Example' && doc('serveSwaps/tnFay').names.length === 3 && !PRIVATE.test(r.stdout), 'a chain with the names beside it: the next one’s name comes from there, and none is in the log');
+    reset({ cfg: { remindOn: false } }); r = await run(WED);
+    ok(doc('serveSwaps/tnFay').toName === 'Yan Example' && !('names' in doc('serveSwaps/tnFay')), 'an ask from before that: the name comes from its copy of the turn, as it always did');
+    ok(!/standIns/.test(fs.readFileSync(path.join(__dirname, '..', 'robot', 'roster-reminders.js'), 'utf8')), 'the robot never asks for the lists themselves');
     reset(); await run(WED - 20 * 6e4);   // 10:10: full; both chains moved on, Yan asked by email
     ok(doc('turnReminders/tnFay'), 'Yan is asked');
     put('serveSwaps/tnFay', Object.assign({}, doc('serveSwaps/tnFay'), { untilMs: WED + HOUR })); const f0 = (doc('robotStatus/reminders').again = 0, fullAt());

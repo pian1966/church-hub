@@ -262,16 +262,22 @@ team's leaders and the roster team get a message with their name. A role's "chil
 only – Church & Trellis keeps no check results.
 
 ## Taking someone's place, and "Are you away?" (0.108.0)
-- **Who could take your place** (`assignments.cover`, `coverNames`): when the roster team asks someone to serve, Church & Trellis
-  notes up to 8 people on the same team who are free that day and use the app – names only – on that person's own turn. Purpose:
-  so someone who can't make it can ask a team-mate themselves (as on the printed roster, which shows names). Only the person
-  whose turn it is (and the roster team) can read it. Nothing about why others are or aren't free is stored there.
+- **Who could take your place** (`standIns`, one for each turn): when the roster team asks someone to serve, or reminds them, Church & Trellis
+  notes up to 8 people on the same team who are free that day and use the app – names and record numbers only – in a record of its own beside that
+  turn. Purpose: so someone who can't make it can have a team-mate asked (as on the printed roster, which shows names). Only the person who has the
+  turn now and the roster team can open it: no team leader, no other volunteer, not the robot. No phone downloads it with the roster; the person's
+  phone asks for that one record at the moment they tap **I can't make it** (only in a department that asks others), and no screen shows the names. Nothing about why others are or aren't
+  free is stored there. It is deleted once the date is more than 7 days ago (the next time the church office opens Rosters), and someone whose
+  information is deleted comes off every one.
+  *Until 29 Dec 2026 the note stood on the turn itself (`assignments.cover`, `coverNames`), which travels to the phone of everyone who sees the
+  roster.* New notes never go there. One made before then stays on its turn until the church office's app has a new list for that turn, or
+  the date has passed (the owner's choice: nothing is moved or cleared at once).
 - **The ask** (`serveSwaps`, one per turn): who asked whom, for which turn, and the answer. Read by those two people and the roster
   team only. They may also ask everyone listed (`toIds`): those people see the ask, and the first to say yes gets the turn. The rules let someone ask only a person listed as free for that turn, and the person asked may only take the turn
   over (it becomes theirs, accepted) – nothing else about it.
 - **Two people swapping dates** (`serveSwaps` with `swap` and `untilMs`, `assignments.swapped`; step 19): the ask names the one person asked (`toIds`) and also holds the id of the
   other scheduled position and when the ask lapses, and the position given for it keeps the id of the first – ids and a time, no new personal information. The
-  copy of the turn in the ask leaves out who could take someone's place (`cover`). Each phone works out the dates from what it already holds: the
+  copy of the turn in the ask leaves out who could take someone's place (`cover`, on an older turn). Each phone works out the dates from what it already holds: the
   person's own days away, choices and record, and the published roster. Nobody's phone learns that someone else is away or taking a break: a no is only
   that person's id in the ask (`nos`), the asker's own phone tells them "can't swap" with no reason (worked out there, never stored), and the reason a person can't is shown only on their own phone. A swap that puts two people together who are kept apart is
   told only on the church office's phones, worked out there and never stored.
@@ -1153,8 +1159,8 @@ Email from the church to a group of its people. Switched on on 29 Dec 2026, afte
   for someone who had said no; no reason, name or date of serving. Only the staff can read it (they read every turn); cleared after 90 days.
 - **Offers to join** also go to that team's leaders, with the person's note, so they can say yes or not now.
 - **"Ask the next free person"** (0.142.6; `serveSwaps` with `mode: 'next'`, `docs/ROSTERING-PLAN.md` "Replacements"): when a team chose it, someone who can't
-  make a turn has the people free for it asked one at a time. The ask holds record numbers (who can't come, who may be asked, who was asked, who was involved
-  before), short names, the turn, its team and the time by which to answer – **never the reason**. Purpose: fill a turn without the leader chasing people,
+  make a turn has the people free for it asked one at a time. The ask holds record numbers (who can't come, who may be asked – 3 people at most, as nobody after
+  them is ever asked – who was asked, who was involved before), the names of those three, the turn, its team and the time by which to answer – **never the reason**. Purpose: fill a turn without the leader chasing people,
   and never ask anyone twice. Read by the person who can't come, the person asked now, that team's leaders and the roster team; the robot reads these asks
   only to move on one nobody answered in time, and prints counts only. Deleted only by the roster team (with the person, on erasure).
 - **Conflicts between positions, employed staff, and two yes-or-no boxes** (roster-conflicts-data, Dec 2026; `docs/architecture/handover/roster-conflicts-design.md`):

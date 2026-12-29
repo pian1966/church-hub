@@ -301,6 +301,25 @@ console.log('Ask the next free person');
   const prev = { fromId: 'p1', toId: 'p5', asked: ['p10', 'p4', 'p5'], before: ['p8'], toIds: [] };
   const again = R.chainStart(Object.assign({}, a, { personId: 'p5', cover: ['p10', 'p1', 'p8', 'p7', 'p4'] }), far, start, prev);
   ok(again.chain.join() === 'p7' && again.before.sort().join() === 'p1,p10,p4,p5,p8', 'when the turn changes hands, nobody asked before for it is asked again');
+
+  // Who could step in is a record of its own (Store.standIn), handed to chainStart; the turn carries nothing
+  const bare = Object.assign({}, a); delete bare.cover; delete bare.coverNames;
+  const list = { ids: ['p10', 'p4', 'p1', 'p5', 'p8'], names: ['Faith A', 'Sam P', 'Jason N', 'Lerato K', 'Lindiwe S'] };
+  let own = R.chainStart(bare, far, start, null, list);
+  ok(own.chain.join() === 'p10,p4,p5' && own.names.join() === 'Faith A,Sam P,Lerato K' && own.toId === 'p10' && own.toName === 'Faith A' && own.asked.join() === 'p10', 'from the list: only the three who can be asked, with their names in the same order');
+  own.turn = bare;
+  Object.assign(own, R.chainNext(own, far, start));
+  ok(own.toId === 'p4' && own.toName === 'Sam P' && own.names.length === 3, 'the next person’s name comes from the names in the ask');
+  Object.assign(own, R.chainNext(own, far, start)); const end = R.chainNext(own, far, start);
+  ok(own.toName === 'Lerato K' && end.status === 'needed' && end.toName === '', '…the third too; then it stops');
+  const later = R.chainStart(Object.assign({}, bare, { personId: 'p5' }), far, start, prev, { ids: ['p10', 'p1', 'p7', 'p5', 'p6'], names: ['Faith A', 'Jason N', 'Tim J', 'Lerato K', 'Nomsa D'] });
+  ok(later.chain.join() === 'p7,p6' && later.names.join() === 'Tim J,Nomsa D', 'cut to three after leaving out who was asked before, and the names stay in step');
+  const held = R.chainStart(a, far, start, null, { ids: a.cover, names: a.coverNames });
+  ok(held.chain.join() === 'p10,p4,p5' && !('names' in held) && held.toName === 'Faith A', 'a turn that still carries its list: three as well, and no names box, as its copy in the ask has them');
+  held.turn = a;
+  ok(R.chainNext(held, far, start).toName === 'Sam P' && R.askedName(held, 'p5') === 'Lerato K', '…and the next name comes from that copy');
+  ok(!('names' in sw) && R.askedName({ chain: ['p4'], names: [''], turn: {} }, 'p4') === '' && R.askedName(null, 'p4') === '', 'without a list it is as it always was; no name known is an empty one');
+  ok(R.chainStart(bare, far, start) === null && R.chainStart(bare, far, start, null, null) === null && R.chainStart(bare, far, start, null, { ids: ['p1'], names: ['Jason N'] }) === null, 'no list, or only the person who can’t come on it: nobody to ask');
 }
 
 console.log('Who’s serving with you');

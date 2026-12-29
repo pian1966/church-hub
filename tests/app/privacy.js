@@ -41,7 +41,10 @@ function places(data) {
       { id: 'az4', serviceId: next.id, positionId: 'tea', personId: 'p15', status: 'declined', state: 'published', source: 'manual', teamId: 'hosp', periodId: next.date.slice(0, 7), cover: ['p14', id], coverNames: ['Tim Jacobs', known] },
       // A reading they practised (js/order.js: the passage, then the end of the reader's record number): on a past place of theirs, and on one someone else took over
       { id: 'az5', serviceId: past.id, positionId: 'read', personId: id, status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: past.date.slice(0, 7), practised: 'Luke 2:1-7 ~' + id },
-      { id: 'az6', serviceId: next.id, positionId: 'read', personId: 'p15', status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: next.date.slice(0, 7), practised: 'Luke 2:1-7 ~' + id }],
+      { id: 'az6', serviceId: next.id, positionId: 'read', personId: 'p15', status: 'accepted', state: 'published', source: 'manual', teamId: 'welcome', periodId: next.date.slice(0, 7), practised: 'Luke 2:1-7 ~' + id },
+      // A place told since the lists of who could step in have a record of their own (standIns): the person is on that one
+      { id: 'az7', serviceId: next.id, positionId: 'sound', personId: 'p15', status: 'declined', state: 'published', source: 'manual', teamId: 'tech', periodId: next.date.slice(0, 7) }],
+    standIns: [{ id: 'az7', ids: ['p14', id, 'p16'], names: ['Tim Jacobs', known, 'Pat Example'], date: next.date, updatedAt: at }],
     groups: [{ id: 'gz1', name: 'Made-up serving group', kind: 'together', strength: 'must', memberIds: [id, 'p14', 'p15'], byId: id, byName: known, askedAt: at },
       { id: 'gz2', name: 'Made-up team', kind: 'lineup', teamId: 'welcome', memberIds: [id, 'p14'], seats: [{ p: 'door', id: id, n: 'Zazi T.' }, { p: 'door', id: 'p14', n: 'Tim J.' }], leaderId: id, times: [], every: 'monthly', order: 9 }],
     apart: [{ id: 'xz1', kind: 'apart', name: 'Made-up pair', memberIds: [id, 'p14'], note: '' }, { id: 'xz2', personId: id, otherId: 'p15', note: 'made up', createdAt: at }],
@@ -59,7 +62,8 @@ function places(data) {
     serveStops: [{ id: 'stoppedz1', personId: id, positionId: 'tea', kind: 'stop', status: 'waiting', createdAt: at, updatedAt: at },
       { id: 'stoppedz2', personId: id, positionId: 'door', kind: 'stop', byOffice: true, status: 'waiting', createdAt: at, updatedAt: at }],
     serveSwaps: [{ id: 'az2', fromId: id, fromName: known, toId: 'p14', toName: 'Tim Jacobs', serviceId: next.id, positionId: 'door', status: 'asked', turn: { id: 'az2', personId: id } },
-      { id: 'az4', mode: 'next', fromId: 'p15', fromName: 'Clare Jacobs', toId: 'p14', toName: 'Tim Jacobs', toIds: [], nos: [], chain: ['p14', id, 'p16'], asked: ['p14'], before: [], untilMs: Date.now() + 36e5, teamId: 'hosp', serviceId: next.id, positionId: 'tea', status: 'asked', turn: { id: 'az4', personId: 'p15', cover: ['p14', id], coverNames: ['Tim Jacobs', known] } }],
+      { id: 'az4', mode: 'next', fromId: 'p15', fromName: 'Clare Jacobs', toId: 'p14', toName: 'Tim Jacobs', toIds: [], nos: [], chain: ['p14', id, 'p16'], asked: ['p14'], before: [], untilMs: Date.now() + 36e5, teamId: 'hosp', serviceId: next.id, positionId: 'tea', status: 'asked', turn: { id: 'az4', personId: 'p15', cover: ['p14', id], coverNames: ['Tim Jacobs', known] } },
+      { id: 'az7', mode: 'next', fromId: 'p15', fromName: 'Clare Jacobs', toId: 'p14', toName: 'Tim Jacobs', toIds: [], nos: [], chain: ['p14', id, 'p16'], names: ['Tim Jacobs', known, 'Pat Example'], asked: ['p14'], before: [], untilMs: Date.now() + 36e5, teamId: 'tech', serviceId: next.id, positionId: 'sound', status: 'asked', turn: { id: 'az7', personId: 'p15' } }],
     awayAsks: [{ id: 'aaz1', from: day(1), to: day(60), people: [id, 'p14'], free: [id], away: [], fromId: 'p02', fromName: 'Thandi Mokoena' },
       { id: 'aaz2', from: day(1), to: day(60), people: ['p14'], free: [], away: [], fromId: id, fromName: known }],
     crews: [{ id: past.id, people: [id, 'p14'], list: [{ id: id, n: 'Zazi T.', p: 'door' }, { id: 'p14', n: 'Tim J.', p: 'door' }] }, { id: next.id, people: [id, 'p14'], list: [{ id: id, n: 'Zazi T.', p: 'door' }, { id: 'p14', n: 'Tim J.', p: 'door' }] }],
@@ -279,6 +283,8 @@ module.exports = async function (ctx) {
     check(!now['assignments/az2'] && !(g('crews/' + next).people || []).includes(WHO.id) && now['assignments/az3'], where + ': their coming places on the roster go, past ones stay');
     check(JSON.stringify([g('assignments/az3').cover, g('assignments/az3').coverNames, g('assignments/az3').personId]) === '[["p14"],["Tim Jacobs"],"p15"]', where + ': no longer on the list of who could take someone’s place');
     check(JSON.stringify([g('serveSwaps/az4').chain, g('serveSwaps/az4').asked, g('serveSwaps/az4').status]) === '[["p14","p16"],["p14"],"asked"]', where + ': … nor in line to be asked next; the ask itself goes on');
+    check(JSON.stringify([g('standIns/az7').ids, g('standIns/az7').names]) === '[["p14","p16"],["Tim Jacobs","Pat Example"]]' && JSON.stringify([g('serveSwaps/az7').chain, g('serveSwaps/az7').names, g('serveSwaps/az7').status]) === '[["p14","p16"],["Tim Jacobs","Pat Example"],"asked"]',
+      where + ': … off the list that is kept beside a place, and off the names in a request, the others’ names still in step');
     check(JSON.stringify(g('services/' + next).order.map(x => x.who || '')) === '["","p14"]' && g('services/' + next).orderOk && g('services/' + past).order[0].who === WHO.id, where + ': a coming service plan names nobody for what they were to lead; a past one is as it was');
     check((g('crews/' + past).list || []).filter(x => x.id === WHO.id)[0].n === 'Deleted person' && g('crews/' + past).people.length === 2, where + ': a past service keeps its list, without the name');
     check(JSON.stringify([g('eventSignups/evz1_p14').people, g('eventSignups/evz1_p14').names]) === '[["p14"],["Tim Jacobs"]]' && JSON.stringify([g('eventSignups/evz1_pz9').people, g('eventSignups/evz1_pz9').names, g('eventSignups/evz1_pz9').email]) === '[["pz8"],["Bheki Example"],""]',

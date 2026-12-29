@@ -104,6 +104,11 @@ module.exports = async function (ctx) {
     v = await open(make('e', [8])); v.over = () => [403, { error: { code: 403, status: 'PERMISSION_DENIED', message } }]; await v.tap(); t = await v.text();
     check(/have not been stopped/.test(t) && !/already been used/.test(t) && (await v.page.isEnabled('#stop')), 'a refusal in other words (“' + message + '”): not stopped, and the button stays'); await v.close();
   }
+  // The emulator's own words for a refusal by the rules, as its log prints them (tests/rules.test.mjs taps the button there)
+  for (const end of ['false', 'Null value error.']) {
+    v = await open(make('e', [8])); v.over = () => [403, { error: { code: 403, status: 'PERMISSION_DENIED', message: "\nfalse for 'update' @ L451, evaluation error at L455:24 for 'update' @ L455, false for 'update' @ L451, " + end + " for 'update' @ L455" } }]; await v.tap();
+    check(/already been used, or it is too old/.test(await v.text()) && !(await v.page.isVisible('#stop')), 'the emulator’s refusal (“… ' + end + '”) is read as the rules’ own no'); await v.close();
+  }
   // A browser from before 2018 has no AbortController: the tap still stops the emails
   v = await open(make('e', [1])); v.over = () => [200, {}]; await v.page.evaluate(() => { delete window.AbortController; }); await v.tap();
   check(/Done\./.test(await v.text()) && v.sent.length === 1 && !v.errs.length, 'an old browser without AbortController: the tap works'); await v.close();

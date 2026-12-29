@@ -101,12 +101,13 @@ var I18n = (function () {
       return r.json().catch(function () { return {}; }).then(function (j) { return refused(r.status, j && j.error) ? 'refused' : 'church'; });
     }).catch(function () { return 'network'; }).then(function (what) { clearTimeout(timer); return what; });
   }
-  /** Was it the rules that said no? Only in the words Google gave on the live database (29 Dec 2026): any other 403 – no such project, no database,
-   *  App Check – is not "already used", because then nothing was stopped. */
+  /** Was it the rules that said no? In the words Google gave on the live database (29 Dec 2026), or those of its emulator, which names the line of the
+   *  rule instead (tests/rules.test.mjs sends this page's own request there). Any other 403 – no such project, no database, App Check – is not
+   *  "already used", because then nothing was stopped. */
   function refused(status, e) {
     var said = String((e && e.message) || '');
     if (status === 404) return /no document to update/i.test(said);
-    return status === 403 && /^missing or insufficient permissions/i.test(said);
+    return status === 403 && (/^missing or insufficient permissions/i.test(said) || / for 'update' @ L\d+/.test(said));
   }
   /** The tap: each key that has no answer yet, one after the other (a line already withdrawn never holds up another). */
   function tap() {

@@ -3,7 +3,7 @@
   membership renewal offers its letter by email. The Store now gives the pages `mailQueue`, and the switch only the tests used is gone.
   Membership renewal: an email that is refused is told in words, with **Try again**, and never followed by "Reminder sent"; the email goes to the Church Partners the Message asks (not to someone accepted since),
   two people who share an address count as two, and **Print letters** leaves people out for email only when the letter did go by email (`settings.renewal.mailed`).
-  The stop page says "already been used" only for the refusal in Google's own words; any other refusal says that nothing was stopped. It works in browsers from before 2018 too.
+  The stop page says "already been used" only for a refusal by the database's rules (Google's own words, or its emulator's); any other refusal says that nothing was stopped. It works in browsers from before 2018 too.
   Two new help pages, and the setup tool has it on its list. No rules or access change.
 
 Roadmap:

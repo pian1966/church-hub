@@ -350,6 +350,7 @@ console.log('Two people swapped dates');
   ok(!N.swapNo(e2({ me: 's' }), NOW).length && !N.swapNo(e2({ me: 'o' }), NOW).length && !N.swapNo(e2({ me: '' }), NOW).length, '…nobody else, the one who said no included');
   ok(!N.swapNo(e2({ asks: [Object.assign({}, no, { nos: [] })] }), NOW).length && !N.swapNo(e2({ asks: [q] }), NOW).length && !N.swapNo(e2({ asks: [Object.assign({}, no, { swap: undefined })] }), NOW).length && !N.swapNo(e2({ asks: [] }), NOW).length, '…not while it waits, after a yes, once they ask again, or for an ordinary request to everyone');
   ok(!N.swapNo(e2({ today: '2027-02-08' }), NOW).length && !N.swapNo(e2({ assignments: [X, Y] }), NOW).length && !N.swapNo(e2({ services: [] }), NOW).length, '…nor once their date is over or someone else’s');
+  ok(N.swapNo(e2({ asks: [Object.assign({}, no, { nos: ['h'] })] }), NOW).length === 1, '…also when an older app wrote the no of someone else on the same sign-in');
   ok(N.work({ swapNo: e2() }, NOW).notes.map(m => m.about).join() === 'swapNo', '…and Notes.work takes it in');
 
   // Under "… have swapped dates": who may be overcommitted because of it. Monthly each; Thandi also has 28 February

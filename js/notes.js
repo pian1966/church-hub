@@ -361,8 +361,8 @@ var Notes = (function () {
   function swapNo(d, now) {
     var T = d.T || fill, turn = byId(d.assignments), svc = byId(d.services); if (!d.me) return [];
     return (d.asks || []).filter(function (q) {
-      var a = q && turn[q.id], s = a && svc[a.serviceId], to = RC().swapTo(q);
-      return !!q && !!q.swap && q.status === 'asked' && q.fromId === d.me && (q.nos || []).indexOf(to) >= 0 && !!a && a.personId === d.me && !!s && !s.cancelled && s.date >= d.today;
+      var a = q && turn[q.id], s = a && svc[a.serviceId];
+      return !!q && !!q.swap && q.status === 'asked' && q.fromId === d.me && (q.nos || []).length > 0 && !!a && a.personId === d.me && !!s && !s.cancelled && s.date >= d.today;
     }).map(function (q) {
       var name = { name: q.toName || T('Someone') };
       return local({ id: swapNoId(q.id, RC().swapTo(q), q.createdAt, d.me), kind: 'direct', groupId: '', audience: '', about: 'swapNo', aboutId: q.id, title: T('{name} can’t swap', name),

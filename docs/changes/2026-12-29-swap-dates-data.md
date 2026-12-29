@@ -6,7 +6,7 @@
   when the church office puts someone else on one of the dates. The church office and the department's leaders are told with the message there
   already is; the office's phones also work out a red note when the swap put two people together who are kept apart, and the asker's phone that the other can't swap. A switch for the church
   (`rosterConfig/main` `swapOn`), on by default. What two kinds of request had in common in the rules is now written once (`ownAsk`). Two people on one sign-in can swap, and one takes the other's
-  place as before (the order of an "or" in the rules matters: `docs/ARCHITECTURE.md`, Roles). Two paths added to `tools/rule-steps.mjs`. Three new fields: `swap`, `untilMs`, `swapped`. Handover: `docs/architecture/handover/swap-dates-screens-sonnet.md`.
+  place as before (the order of an "or" in the rules matters: `docs/ARCHITECTURE.md`, Roles). The department leader's own check in the rules looks at its cheapest condition first (same decisions, fewer steps). Two paths added to `tools/rule-steps.mjs`. Three new fields: `swap`, `untilMs`, `swapped`. Handover: `docs/architecture/handover/swap-dates-screens-sonnet.md`.
 
 Roadmap:
 - add under Phase 3 – Rostering and services: ⬜ Swapping dates between two people: the screens (step 21; the rules and data are built, `docs/architecture/handover/swap-dates-screens-sonnet.md`)

@@ -32,7 +32,7 @@
 
   /** Pastors see only counts of who can't make it, never the reason – unless they are chosen here (Andy, 28 Dec 2026: allowed, but
    *  only an Administrator may add one, is told first, and the list says so beside their name). A Pastor with the "settings" tick adds
-   *  no Pastor, themselves included. This is the screen's part: the database does not refuse it yet (claude/pastor-reason-rules-prompt.md). */
+   *  no Pastor, themselves included. The database refuses it too (firestore.rules, settings: hearersOk). */
   function isPastor(p) { return !!p && p.appRole === 'pastor'; }
   function mayHear(p) { return !isPastor(p) || H.can('*'); }
   /** Who hears when a volunteer can't make a turn (a message in Messages): Administrators and Roster coordinators always,

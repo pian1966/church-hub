@@ -4,12 +4,13 @@ When a message or a reminder is waiting in Church & Trellis, a phone can say so,
 sentences, with the church's name: "A message is waiting for you.", "A reminder about serving is waiting for you." or "Something is waiting for you."
 Never a name, a date or what it is about.
 
-Two small robots on GitHub send them:
+Small robots on GitHub send them:
 
 | Robot | What it does | How often |
 |---|---|---|
 | **Phone notifications** | looks whether a message has just gone to people | every 10 minutes, 07:00 to 20:00 |
 | **Roster reminders** (you may have it already) | reminders about serving: first the phone, then the email a few hours later, only if the person still hasn't answered | every hour |
+| **Pastoral care reminders** (the second step of the same robot) | for people who help with pastoral care: the phone, always "Something is waiting for you.", and the email straight after it, as always | every hour |
 
 This page is for the person who looks after the robots. It takes about 40 minutes, once. **Until it is done nothing breaks:** messages and emails go as they
 always did, and the robots' logs say what is missing.
@@ -29,6 +30,7 @@ The key has two halves. The public half stays in Church & Trellis. The private h
    Tap **Copy**. Don't send it to anyone, and don't paste it into a chat or a document.
 2. Open **https://github.com/pian1966/church-hub/settings/secrets/actions** → **New repository secret**.
 3. **Name:** `PUSH_KEY` – **Secret:** paste what you copied → **Add secret**.
+   This one secret serves all the robots; there is nothing more to add for pastoral care.
 4. Close the page in Church & Trellis. If you lost the private half before you pasted it, make a new key and paste that one.
 
 **Make a new key only when you must** (for example, someone else has seen the private half). Every phone then has to register again; each does so by itself the next time
@@ -85,6 +87,7 @@ The script emails the church's Google account two weeks before the key ends, and
   off exactly between the two, that one message may be announced a second time – never lost.
 - **One notification at a time.** Ten messages waiting still make one notification in a run. Someone who had Church & Trellis open when the message came gets none.
 - **Quiet hours** (Settings → Reminders) hold for notifications too: what falls inside waits until they end. A message more than a day old is no longer announced.
+  A concern or a referral in pastoral care is still **emailed** at once, at any hour; only the phone waits for the end of quiet hours, and stays silent if it was dealt with by then.
 - **A phone that no longer accepts notifications** (sold, reset, Church & Trellis removed) is taken off by the robot, and that reminder goes by email in the same run.
 - **The church office is told** when someone with a scheduled position to come switches the ones about serving off, so that you can phone them.
 - **What the logs say.** Anyone can read them, so they show counts only, for example `Phone notifications (done): 12 people nudged, 0 not reached, …`.
@@ -104,6 +107,8 @@ A message to 300 people, 120 of them with a phone, costs about 125 reads. The re
 hardly anyone would hear anything sooner: that is why the timer starts it once an hour.
 Two smaller things come on top: Google may count one more read for each question a robot asks (it looks up the robot's own permission), about 360 a day for both; and the pastoral care reminders, a second step
 of the hourly robot, read 1 record each time while they are off and about 3 while they are on.
+With notifications on, those reminders read one record more for each person they email (whether they have a phone switched on), and one for the quiet hours in a run that emails a concern or a referral: about 10 to 40 a day in a
+church of 500. With notifications off, or without `PUSH_KEY`, none.
 
 ## How to stop it
 - **For everyone:** tap **Switch notifications off** in **Settings → Reminders**. Reminders go by email at their own time again. Or delete the secret `PUSH_KEY`: the same happens.

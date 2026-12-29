@@ -1607,7 +1607,7 @@ I18n.add('st', {
     "They’ve left the church: hidden from lists, history kept": "Ba tlohetse kereke: ba patilwe manane, histori e bolokilwe",
     "Change the church’s settings": "Fetola disetting tsa kereke",
     "Give and take away app access (Basic access, Roster coordinator, Children’s ministry)": "Fa le ho tlosa phihlello ya app (Phihlello ya motheo, Mohokahanyi wa lenane, Tshebeletso ya bana)",
-    "Check changes members ask for, move people to the Bin and delete their information": "Hlahloba diphetoho tseo ditho di di kopang, isa batho Moqomong mme o hlakole tlhahisoleseding ya bona",
+    "Check changes members ask for, move people to the Bin and restore them": "Hlahloba diphetoho tseo ditho di di kopang, isa batho Moqomong mme o ba kgutlise",  // needs a fluent speaker
     "See and change ID numbers": "Bona le ho fetola dinomoro tsa ID",
     "Approve leave, book leave for others and change the leave settings": "Amohela phomolo, behela ba bang phomolo mme o fetole disetting tsa phomolo",
     "Manage rosters, teams and services": "Laola manane, dihlopha le ditshebeletso",
@@ -4864,6 +4864,8 @@ I18n.add('st', {
     "Ask an event organiser to take them off the lists of events.": "Kopa mohlophisi wa ketsahalo hore a ba tlose mananeng a diketsahalo.",  // needs a fluent speaker
     "You can restore people here. Only an Administrator can delete them for good.": "O ka kgutlisa batho mona. Ke Motsamaisi feela ya ka ba hlakolang ka ho sa feleng.",  // needs a fluent speaker
     "Deletions that are not finished": "Ho hlakola ho so kang ho phethelwa",  // needs a fluent speaker
+    "{n} deletion is not finished": "{n} ho hlakola ho so kang ho phethelwa",  // needs a fluent speaker
+    "{n} deletions are not finished": "{n} ho hlakola ho so kang ho phethelwa",  // needs a fluent speaker
     "Something may still name them: a part that stopped, notices or events that somebody else must delete first, or leave that still has to go to Elvanto. Run the deletion again: the window then says what is left.": "Lebitso la bona le ka nna la ba teng: karolo e emeng, ditsebiso kapa diketsahalo tseo motho e mong a lokelang ho di hlakola pele, kapa phomolo e ntseng e lokela ho ya ho Elvanto. Pheta ho hlakola: fensetere e tla bolela se setseng.",  // needs a fluent speaker
     "They sent many messages. Many phones will download these messages again. Best done in the evening.": "Ba rometse melaetsa e mengata. Difouno tse ngata di tla kopitsa melaetsa ena hape. Ho molemo ho etswa mantsiboya.",  // needs a fluent speaker
     "Run the deletion again": "Pheta ho hlakola",  // needs a fluent speaker
@@ -5193,6 +5195,7 @@ I18n.add('st', {
     "{n} person was brought in from Elvanto.": "Motho a {n} o tlisitswe ho tswa Elvanto.",
     "{n} people were brought in from Elvanto.": "Batho ba {n} ba tlisitswe ho tswa Elvanto.",
     "If an import went wrong, remove them and import again. People who have been given app access, are staff, or are you, are kept.": "Haeba ho kenya ho sa tsamaya hantle, ba tlose ebe o kenya hape. Batho ba fumanweng phihlello ya app, basebetsi, kapa wena, ba a sala.",
+    "If an import went wrong, ask an Administrator. Only an Administrator can remove the people it brought in.": "Haeba ho kenya ho sa tsamaya hantle, botsa Motsamaisi. Ke Motsamaisi feela ya ka tlosang batho ba kentsweng ke hona.",  // needs a fluent speaker
     "Update (matched by {how})": "Ntjhafatsa (ho tshwantshitswe ka {how})",
     "New": "E ntjha",
     "…and {n} more.": "…le ba bang ba {n}.",

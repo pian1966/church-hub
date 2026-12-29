@@ -139,7 +139,9 @@ cellphone numbers or PINs over and over). It is already used for AI search (`app
 1. In `js/firebase-config.js` set `appCheckFirestore: true` (every phone then loads Google's reCAPTCHA – a little more data).
 2. In Firebase → **App Check** → **APIs** → **Cloud Firestore**, watch "Verified requests" for a week. Don't click **Enforce** yet:
    the Elvanto robot and the email robot can't prove themselves to App Check, and enforcing would stop them (roadmap: give the
-   robots an App Check debug token first).
+   robots an App Check debug token first). Two parts of Church & Trellis itself send plain requests without this proof and would be refused
+   too, without a message: the page behind the link that stops group emails (`stop.html`), and the reminder about, and the deletion of,
+   an application to become a Church Partner that was never sent (`Store.draftEnd` in `js/store.js`). Give them the proof in the same step.
 
 ## If something goes wrong
 | You see | Do this |

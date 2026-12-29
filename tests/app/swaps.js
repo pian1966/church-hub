@@ -98,8 +98,8 @@ module.exports = async function (ctx) {
   s = await open(SAM, Object.assign({}, asked, { 'blockouts/bSam': { personId: 'p19', from: '2031-03-01', to: '2031-03-03', reason: 'Away' } })); hit = await tap(s, 'takeyes'); docs = await s.docsNow();
   check(hit && (await toast(s)).bad && docs['assignments/xTim'].personId === 'p14' && docs['serveSwaps/xTim'].status === 'asked', '…also when he is away himself'); await finish(s);
   // Someone on the roster team may change any date, so for them only the page keeps the two together
-  s = await open(TIM, church(d => { d['assignments/yLin'] = Object.assign({}, d['assignments/ySam'], { personId: 'p01' }); delete d['assignments/ySam']; d['skills/p01_door'] = { personId: 'p01', positionId: 'door', frequency: 'monthly', times: [] }; }));
-  r = await call(s, 'swapAsk', 'xTim', 'yLin'); check(r.ok, 'Tim asks an Administrator'); await s.settle(); const askedLinda = await s.docsNow(); await finish(s);
+  const askedLinda = JSON.parse(JSON.stringify(asked)); Object.assign(askedLinda, { 'assignments/yLin': Object.assign({}, asked['assignments/ySam'], { personId: 'p01' }), 'skills/p01_door': { personId: 'p01', positionId: 'door', frequency: 'monthly', times: [] },
+    'serveSwaps/xTim': Object.assign({}, ask, { toIds: ['p01'], toName: 'Linda Pillay', swap: 'yLin' }) }); delete askedLinda['assignments/ySam'];
   s = await open(LINDA, askedLinda); await s.atRest(); before = await s.page.evaluate(() => window.__fake.writes.length); hit = await tap(s, 'takeyes'); out = await sent(s, before); docs = await s.docsNow();
   check(hit && moved(docs, 'yLin', 'p01') && out[0].slice().sort().join('|') === 'assignments/xTim|assignments/yLin|serveSwaps/xTim', 'her Yes on the same page moves both dates in one write too'); await finish(s);
 

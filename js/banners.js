@@ -221,10 +221,14 @@ var Banners = (function () {
     if (!head || !eligible(head)) return false;
     slim(head, hash);
     if (plain(settings)) return false;
-    var key = keyOf(hash);
-    head.classList.add('hero', look(settings) === 'line' ? 'line' : 'wash', 'page-head');
-    head.style.setProperty('--tint', tintOf(key));
-    head.insertAdjacentHTML('afterbegin', '<span class="hero-bg" aria-hidden="true">' + svg(key) + '</span>');
+    // A season of the church year takes the place of the page's own picture and colours (a photo or initials in the heading stay)
+    var key = keyOf(hash), season = typeof Seasons !== 'undefined' ? Seasons.current(settings) : '';
+    if (season) head.classList.add('hero', 'sn', 'sn-' + season, 'page-head');
+    else {
+      head.classList.add('hero', look(settings) === 'line' ? 'line' : 'wash', 'page-head');
+      head.style.setProperty('--tint', tintOf(key));
+    }
+    head.insertAdjacentHTML('afterbegin', '<span class="hero-bg" aria-hidden="true">' + (season ? Seasons.svg(season) : svg(key)) + '</span>');
     return true;
   }
 

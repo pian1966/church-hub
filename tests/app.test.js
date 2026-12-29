@@ -110,6 +110,9 @@ function serve() {
 (async () => {
   const srv = await serve(), BASE = 'http://127.0.0.1:' + srv.address().port + '/index.html';
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}); let fails = 0;
+  // The tests run out of season, so that they don't change with the calendar; a test that wants a season sets window.HUB_NO_SEASONS = false
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async o => { const c = await newContext(o); await c.addInitScript(() => { window.HUB_NO_SEASONS = true; }); return c; };
   const check = (ok, msg) => { if (!ok) { fails++; if (process.env.GITHUB_ACTIONS) console.log('::error title=App test::' + String(msg).replace(/[\r\n]+/g, ' ').slice(0, 300)); } console.log((ok ? '  ✓ ' : '  ✗ ') + msg); };
   const fake = fs.readFileSync(path.join(__dirname, 'fake-firebase.js'), 'utf8');
 
@@ -219,7 +222,7 @@ function serve() {
   const ctx = { Serving, fs, path, vm, http, chromium, ROOT, sampleData, PNG, PNG2, CARD, seedDocs, serve, srv, BASE, browser, check, fake, demo, session, toSlot, roomInTodo, ROUTES, fillHome, tour, finish, TESTS };
   // The parts, in order (tests/app/*.js); each signs in afresh with the made-up church.
   const times = [];   // how long each part took
-  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'photo-adjust', 'household', 'languages', 'imports', 'roles', 'serving', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'order', 'songs', 'stand', 'place', 'petty', 'currency-symbol', 'changes', 'rostering', 'teams', 'dates', 'library-pages', 'conflicts', 'conflicts-screens', 'visits', 'visits-screens', 'leave-settings-look', 'profile-card-headers', 'menu-search', 'biolock', 'wallet-tooltips', 'manual', 'together', 'mail-store', 'getting-started', 'privacy', 'stop', 'mail', 'push', 'today'])) {
+  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'photo-adjust', 'household', 'languages', 'imports', 'roles', 'serving', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'order', 'songs', 'stand', 'place', 'petty', 'currency-symbol', 'changes', 'rostering', 'teams', 'dates', 'library-pages', 'conflicts', 'conflicts-screens', 'visits', 'visits-screens', 'leave-settings-look', 'profile-card-headers', 'menu-search', 'biolock', 'wallet-tooltips', 'manual', 'together', 'mail-store', 'getting-started', 'privacy', 'stop', 'mail', 'push', 'today', 'seasons'])) {
     const started = Date.now();
     await require('./app/' + part + '.js')(ctx);
     const secs = Math.round((Date.now() - started) / 1000); times.push({ part, secs });

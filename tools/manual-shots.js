@@ -70,6 +70,7 @@ async function run(opts) {
     if (opts.only && shot.id !== opts.only) continue;
     const label = shot.id + ' (' + (shot.who || 'volunteer') + ')', fail = m => { errors.push(label + ': ' + m); log('  ✗ ' + label + ': ' + m); };
     const context = await opts.browser.newContext({ serviceWorkers: 'block', viewport: { width: shot.width || W, height: shot.height || H }, deviceScaleFactor: 2, colorScheme: shot.dark ? 'dark' : 'light', locale: 'en-ZA', timezoneId: 'Africa/Johannesburg' });
+    await context.addInitScript(() => { window.HUB_NO_SEASONS = true; });   // the manual's pictures don't change with the church year
     const page = await context.newPage(), problems = [];
     if (spec.today) await page.clock.setFixedTime(new Date(spec.today));   // the robot always works on the day named in shots.json (the demo's dates are made from today's date)
     page.on('pageerror', e => problems.push(e.message));

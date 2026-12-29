@@ -429,7 +429,7 @@ var SetupKit = (function () {
       body: function (c) {
         return ol([
           open(c.app('settings/general'), 'Settings → General') + ' – check the church’s name and country, then give the spot where it meets as latitude and longitude (Church & Trellis checks it with OpenStreetMap, so even a church with no street address can be found by the churches that pray for it).',
-          open(c.app('settings/colours'), 'Appearance') + ' – choose the church’s colour and page pictures (each person can then choose their own under ' + ui('Me → Appearance') + ').',
+          open(c.app('settings/colours'), 'Appearance') + ' – choose the church’s colour and page pictures, and which seasons of the church year get a picture of their own (each person can then choose their own under ' + ui('Me → Appearance') + ').',
           open(c.app('settings/terminology'), 'Terminology (Church Words)') + ' – choose your kind of church, then change any word.'
         ]);
       } },

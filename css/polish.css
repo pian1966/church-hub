@@ -93,3 +93,175 @@ html[data-mode=dark] .pin-strip .pin-f { color: #DCCFBD; }
   .me-who.hero.slim h1 { max-width: none; }
 }
 @media print { .lead-i { display: none; } }
+
+/* ---------- Pictures for the church year (js/seasons.js draws them; js/banners.js puts one behind the heading) ---------- */
+.page-head.sn .hero-bg { background: none; }
+.page-head.hero.sn .hero-art { overflow: visible; }
+.page-head.hero.sn .lead { color: var(--lead); opacity: 1; }
+.page-head.hero.sn-advent, html[data-mode=dark] .page-head.hero.sn-advent { --soft: #2E1F4F; --tint: #6A4A92; --ttl: #FFF3D6; --lead: #EFE8F8; background: linear-gradient(100deg, #2E1F4F, #46306F 55%, #6A4A92); }
+.sn-prev.sn-advent { background: linear-gradient(100deg, #2E1F4F, #46306F 55%, #6A4A92); }
+.page-head.hero.sn-christmas, html[data-mode=dark] .page-head.hero.sn-christmas { --soft: #142B54; --tint: #2B5590; --ttl: #FFF3D6; --lead: #E6ECF8; background: linear-gradient(100deg, #142B54, #1B3A6E 55%, #2B5590); }
+.sn-prev.sn-christmas { background: linear-gradient(100deg, #142B54, #1B3A6E 55%, #2B5590); }
+.page-head.hero.sn-lent, html[data-mode=dark] .page-head.hero.sn-lent { --soft: #F4E9DA; --tint: #D9B79A; --ttl: #4E3524; --lead: #3F2D20; background: linear-gradient(100deg, #F4E9DA, #E9D3B8 55%, #D9B79A); }
+.sn-prev.sn-lent { background: linear-gradient(100deg, #F4E9DA, #E9D3B8 55%, #D9B79A); }
+.page-head.hero.sn-palm, html[data-mode=dark] .page-head.hero.sn-palm { --soft: #FFF6DA; --tint: #CDE5C4; --ttl: #2C4F2A; --lead: #233A22; background: linear-gradient(100deg, #FFF6DA, #EAF2D0 55%, #CDE5C4); }
+.sn-prev.sn-palm { background: linear-gradient(100deg, #FFF6DA, #EAF2D0 55%, #CDE5C4); }
+.page-head.hero.sn-friday, html[data-mode=dark] .page-head.hero.sn-friday { --soft: #26222B; --tint: #5B4247; --ttl: #F3E7DA; --lead: #E6DAD3; background: linear-gradient(100deg, #26222B, #3B323C 55%, #5B4247); }
+.sn-prev.sn-friday { background: linear-gradient(100deg, #26222B, #3B323C 55%, #5B4247); }
+.page-head.hero.sn-easter, html[data-mode=dark] .page-head.hero.sn-easter { --soft: #FFF3DC; --tint: #F6CFE0; --ttl: #5A2E4E; --lead: #46263D; background: linear-gradient(100deg, #FFF3DC, #FFE1C4 55%, #F6CFE0); }
+.sn-prev.sn-easter { background: linear-gradient(100deg, #FFF3DC, #FFE1C4 55%, #F6CFE0); }
+.page-head.hero.sn-ascension, html[data-mode=dark] .page-head.hero.sn-ascension { --soft: #E3F2FB; --tint: #8FC4E6; --ttl: #0F4766; --lead: #10384F; background: linear-gradient(100deg, #E3F2FB, #BFE0F3 55%, #8FC4E6); }
+.sn-prev.sn-ascension { background: linear-gradient(100deg, #E3F2FB, #BFE0F3 55%, #8FC4E6); }
+.page-head.hero.sn-pentecost, html[data-mode=dark] .page-head.hero.sn-pentecost { --soft: #FFF0D2; --tint: #F39A6B; --ttl: #7A1F12; --lead: #4A1A10; background: linear-gradient(100deg, #FFF0D2, #FFD0A0 55%, #F39A6B); }
+.sn-prev.sn-pentecost { background: linear-gradient(100deg, #FFF0D2, #FFD0A0 55%, #F39A6B); }
+.page-head.hero.sn-trinity, html[data-mode=dark] .page-head.hero.sn-trinity { --soft: #EAF3EC; --tint: #A8D0BC; --ttl: #1B463D; --lead: #193A33; background: linear-gradient(100deg, #EAF3EC, #CFE6D8 55%, #A8D0BC); }
+.sn-prev.sn-trinity { background: linear-gradient(100deg, #EAF3EC, #CFE6D8 55%, #A8D0BC); }
+.page-head.hero.sn-reformation, html[data-mode=dark] .page-head.hero.sn-reformation { --soft: #FBEFE0; --tint: #D99C86; --ttl: #6E1B1B; --lead: #4A2019; background: linear-gradient(100deg, #FBEFE0, #EFCFB2 55%, #D99C86); }
+.sn-prev.sn-reformation { background: linear-gradient(100deg, #FBEFE0, #EFCFB2 55%, #D99C86); }
+.page-head.hero.sn-saints, html[data-mode=dark] .page-head.hero.sn-saints { --soft: #FFF8E3; --tint: #EFC27F; --ttl: #6A4208; --lead: #4A3210; background: linear-gradient(100deg, #FFF8E3, #FBE3B4 55%, #EFC27F); }
+.sn-prev.sn-saints { background: linear-gradient(100deg, #FFF8E3, #FBE3B4 55%, #EFC27F); }
+html[data-mode=dark] .page-head.hero.sn-lent { --soft: #2A2019; --tint: #4A3626; --ttl: #F6E7D6; --lead: #F6E7D6; background: linear-gradient(100deg, #2A2019, #3A2B1F 55%, #4A3626); }
+html[data-mode=dark] .sn-prev.sn-lent { background: linear-gradient(100deg, #2A2019, #3A2B1F 55%, #4A3626); }
+html[data-mode=dark] .page-head.hero.sn-palm { --soft: #1B2717; --tint: #2F4428; --ttl: #E6F2D6; --lead: #E6F2D6; background: linear-gradient(100deg, #1B2717, #24341F 55%, #2F4428); }
+html[data-mode=dark] .sn-prev.sn-palm { background: linear-gradient(100deg, #1B2717, #24341F 55%, #2F4428); }
+html[data-mode=dark] .page-head.hero.sn-easter { --soft: #2F2030; --tint: #54324A; --ttl: #FBE3EF; --lead: #FBE3EF; background: linear-gradient(100deg, #2F2030, #42293A 55%, #54324A); }
+html[data-mode=dark] .sn-prev.sn-easter { background: linear-gradient(100deg, #2F2030, #42293A 55%, #54324A); }
+html[data-mode=dark] .page-head.hero.sn-ascension { --soft: #0F2434; --tint: #1F465F; --ttl: #DCEFFB; --lead: #DCEFFB; background: linear-gradient(100deg, #0F2434, #163347 55%, #1F465F); }
+html[data-mode=dark] .sn-prev.sn-ascension { background: linear-gradient(100deg, #0F2434, #163347 55%, #1F465F); }
+html[data-mode=dark] .page-head.hero.sn-pentecost { --soft: #331710; --tint: #66301F; --ttl: #FFE0D2; --lead: #FFE0D2; background: linear-gradient(100deg, #331710, #4A2117 55%, #66301F); }
+html[data-mode=dark] .sn-prev.sn-pentecost { background: linear-gradient(100deg, #331710, #4A2117 55%, #66301F); }
+html[data-mode=dark] .page-head.hero.sn-trinity { --soft: #12251F; --tint: #22453A; --ttl: #DCF0E7; --lead: #DCF0E7; background: linear-gradient(100deg, #12251F, #19332B 55%, #22453A); }
+html[data-mode=dark] .sn-prev.sn-trinity { background: linear-gradient(100deg, #12251F, #19332B 55%, #22453A); }
+html[data-mode=dark] .page-head.hero.sn-reformation { --soft: #2C1B17; --tint: #552C25; --ttl: #FBDFD6; --lead: #FBDFD6; background: linear-gradient(100deg, #2C1B17, #3F221D 55%, #552C25); }
+html[data-mode=dark] .sn-prev.sn-reformation { background: linear-gradient(100deg, #2C1B17, #3F221D 55%, #552C25); }
+html[data-mode=dark] .page-head.hero.sn-saints { --soft: #2D2310; --tint: #55411C; --ttl: #FDEBC4; --lead: #FDEBC4; background: linear-gradient(100deg, #2D2310, #3F3016 55%, #55411C); }
+html[data-mode=dark] .sn-prev.sn-saints { background: linear-gradient(100deg, #2D2310, #3F3016 55%, #55411C); }
+/* In the dark, the pictures drawn for daylight are turned down a little */
+html[data-mode=dark] :is(.sn-lent, .sn-palm, .sn-easter, .sn-ascension, .sn-pentecost, .sn-trinity, .sn-reformation, .sn-saints) .hero-art { filter: brightness(.72); }
+/* Words that are not the title or its introduction (Me: the line under the name) sit on the season's colours too */
+.page-head.hero.sn > div:not(.hero-bg):not(.btns) :is(.muted, small) { color: var(--lead); }
+/* On a phone the picture sits a little further right, clear of a long title */
+@media (max-width: 700px) { .page-head.hero.sn.slim .hero-art { right: -5px; } }
+/* Me on a computer: the name starts at the left, clear of the season's picture */
+@media (min-width: 701px) { .me-who.hero.sn { justify-content: flex-start; } }
+/* With the introduction open on a phone, no part of the picture runs on behind the words */
+.page-head.hero.sn.slim.lead-open .hero-art { overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.sn-list .set-row { align-items: center; gap: 12px; }
+.sn-prev { flex: none; position: relative; width: 76px; height: 44px; overflow: hidden; border-radius: 8px; }
+.sn-prev .hero-art { position: absolute; right: -6px; top: 0; width: 104px; height: 44px; }
+@media print { .page-head.hero.sn, html[data-mode=dark] .page-head.hero.sn { background: none; } .page-head.hero.sn h1, .page-head.hero.sn .lead { color: #000; } }
+/* The drawings' colours */
+.hero-art .sf-0E0C11 { fill: #0E0C11; }
+.hero-art .sf-132A4F { fill: #132A4F; }
+.hero-art .sf-17141B { fill: #17141B; }
+.hero-art .sf-1F5A38 { fill: #1F5A38; }
+.hero-art .sf-2F7A78 { fill: #2F7A78; }
+.hero-art .sf-2F7D4F { fill: #2F7D4F; }
+.hero-art .sf-3563A8 { fill: #3563A8; }
+.hero-art .sf-3A285E { fill: #3A285E; }
+.hero-art .sf-3C8C5A { fill: #3C8C5A; }
+.hero-art .sf-3F4B94 { fill: #3F4B94; }
+.hero-art .sf-4A2E20 { fill: #4A2E20; }
+.hero-art .sf-4A3530 { fill: #4A3530; }
+.hero-art .sf-4B8D46 { fill: #4B8D46; }
+.hero-art .sf-4B9A66 { fill: #4B9A66; }
+.hero-art .sf-4F8A4A { fill: #4F8A4A; }
+.hero-art .sf-5A3A1F { fill: #5A3A1F; }
+.hero-art .sf-5A3A27 { fill: #5A3A27; }
+.hero-art .sf-5B3F8A { fill: #5B3F8A; }
+.hero-art .sf-5FA052 { fill: #5FA052; }
+.hero-art .sf-6B4530 { fill: #6B4530; }
+.hero-art .sf-6B4A5E { fill: #6B4A5E; }
+.hero-art .sf-6BA35B { fill: #6BA35B; }
+.hero-art .sf-6FA35C { fill: #6FA35C; }
+.hero-art .sf-6FA98C { fill: #6FA98C; }
+.hero-art .sf-7A2A22 { fill: #7A2A22; }
+.hero-art .sf-7D563C { fill: #7D563C; }
+.hero-art .sf-7D5A3A { fill: #7D5A3A; }
+.hero-art .sf-7FAE62 { fill: #7FAE62; }
+.hero-art .sf-8A5A3C { fill: #8A5A3C; }
+.hero-art .sf-8A5C33 { fill: #8A5C33; }
+.hero-art .sf-8C3B2E { fill: #8C3B2E; }
+.hero-art .sf-8D63C9 { fill: #8D63C9; }
+.hero-art .sf-8E7262 { fill: #8E7262; }
+.hero-art .sf-8F6548 { fill: #8F6548; }
+.hero-art .sf-8FC0A6 { fill: #8FC0A6; }
+.hero-art .sf-A6281E { fill: #A6281E; }
+.hero-art .sf-A8496B { fill: #A8496B; }
+.hero-art .sf-A87B5C { fill: #A87B5C; }
+.hero-art .sf-A98B78 { fill: #A98B78; }
+.hero-art .sf-B67A0E { fill: #B67A0E; }
+.hero-art .sf-B7791F { fill: #B7791F; }
+.hero-art .sf-B98C6B { fill: #B98C6B; }
+.hero-art .sf-BFA28D { fill: #BFA28D; }
+.hero-art .sf-C98A1B { fill: #C98A1B; }
+.hero-art .sf-C98F68 { fill: #C98F68; }
+.hero-art .sf-C9A574 { fill: #C9A574; }
+.hero-art .sf-D63A33 { fill: #D63A33; }
+.hero-art .sf-D9391E { fill: #D9391E; }
+.hero-art .sf-D99A1C { fill: #D99A1C; }
+.hero-art .sf-E08A00 { fill: #E08A00; }
+.hero-art .sf-E2B48E { fill: #E2B48E; }
+.hero-art .sf-E3A21A { fill: #E3A21A; }
+.hero-art .sf-E58BB0 { fill: #E58BB0; }
+.hero-art .sf-EBD2B2 { fill: #EBD2B2; }
+.hero-art .sf-F08A1D { fill: #F08A1D; }
+.hero-art .sf-F1E0B8 { fill: #F1E0B8; }
+.hero-art .sf-F4FAFE { fill: #F4FAFE; }
+.hero-art .sf-F6EBD3 { fill: #F6EBD3; }
+.hero-art .sf-FFCF6B { fill: #FFCF6B; }
+.hero-art .sf-FFD257 { fill: #FFD257; }
+.hero-art .sf-FFD56B { fill: #FFD56B; }
+.hero-art .sf-FFD98A { fill: #FFD98A; }
+.hero-art .sf-FFE9A6 { fill: #FFE9A6; }
+.hero-art .sf-FFE9A8 { fill: #FFE9A8; }
+.hero-art .sf-FFF1C9 { fill: #FFF1C9; }
+.hero-art .sf-FFF3C4 { fill: #FFF3C4; }
+.hero-art .sf-FFF6D8 { fill: #FFF6D8; }
+.hero-art .sf-FFF6E2 { fill: #FFF6E2; }
+.hero-art .sf-FFF8EA { fill: #FFF8EA; }
+.hero-art .sf-FFF9DD { fill: #FFF9DD; }
+.hero-art .sf-FFF9EA { fill: #FFF9EA; }
+.hero-art .sf-FFFDF6 { fill: #FFFDF6; }
+.hero-art .sf-FFFFFF { fill: #FFFFFF; }
+.hero-art .sf-beam { fill: rgba(255,224,140,.22); }
+.hero-art .sf-dusk { fill: rgba(20,17,24,.45); }
+.hero-art .sf-mist { fill: rgba(255,255,255,.8); }
+.hero-art .sf-none { fill: none; }
+.hero-art .sf-ray { fill: rgba(255,246,200,.42); }
+.hero-art .sf-shine { fill: rgba(255,250,220,.6); }
+.hero-art .sf-veil { fill: rgba(255,255,255,.4); }
+.hero-art .ss-2B1E46 { stroke: #2B1E46; }
+.hero-art .ss-3E7D3A { stroke: #3E7D3A; }
+.hero-art .ss-4F8A4A { stroke: #4F8A4A; }
+.hero-art .ss-6B4A33 { stroke: #6B4A33; }
+.hero-art .ss-A98B78 { stroke: #A98B78; }
+.hero-art .ss-B67A0E { stroke: #B67A0E; }
+.hero-art .ss-B79A80 { stroke: #B79A80; }
+.hero-art .ss-C9A27C { stroke: #C9A27C; }
+.hero-art .ss-C9B8D6 { stroke: #C9B8D6; }
+.hero-art .ss-D9A66B { stroke: #D9A66B; }
+.hero-art .ss-D9BC8C { stroke: #D9BC8C; }
+.hero-art .ss-E0A01B { stroke: #E0A01B; }
+.hero-art .ss-E3C9A2 { stroke: #E3C9A2; }
+.hero-art .ss-wind { stroke: rgba(255,255,255,.75); }
+.hero-art .sp-0F2344 { stop-color: #0F2344; }
+.hero-art .sp-17141B { stop-color: #17141B; }
+.hero-art .sp-22406E { stop-color: #22406E; }
+.hero-art .sp-7FAE62 { stop-color: #7FAE62; }
+.hero-art .sp-8DBB78 { stop-color: #8DBB78; }
+.hero-art .sp-B5835D { stop-color: #B5835D; }
+.hero-art .sp-C6A871 { stop-color: #C6A871; }
+.hero-art .sp-C9735A { stop-color: #C9735A; }
+.hero-art .sp-C99F7C { stop-color: #C99F7C; }
+.hero-art .sp-C9A9C9 { stop-color: #C9A9C9; }
+.hero-art .sp-D9C08F { stop-color: #D9C08F; }
+.hero-art .sp-FFC65C { stop-color: #FFC65C; }
+.hero-art .sp-FFD978 { stop-color: #FFD978; }
+.hero-art .sp-FFE79A { stop-color: #FFE79A; }
+.hero-art .sp-FFF0CF { stop-color: #FFF0CF; }
+.hero-art .sp-FFF3B8 { stop-color: #FFF3B8; }
+.hero-art .sp-FFF3C4 { stop-color: #FFF3C4; }
+.hero-art .sp-FFF6CC { stop-color: #FFF6CC; }
+.hero-art .sp-FFFBE6 { stop-color: #FFFBE6; }
+.hero-art .sp-FFFFFF { stop-color: #FFFFFF; }

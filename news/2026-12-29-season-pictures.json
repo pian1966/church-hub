@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-29",
+  "who": ["everyone"],
+  "btn": [
+    "Me",
+    "Appearance"
+  ],
+  "text": {
+    "en": "Church seasons now have their own pictures at the top of each page. Switch them off under <b>Me → Appearance</b>.",
+    "af": "Die kerk se seisoene het nou hul eie prente bo-aan elke bladsy. Skakel hulle af onder <b>Ek → Voorkoms</b>.",
+    "zu": "Izinkathi zebandla manje zinezithombe zazo phezulu kwekhasi ngalinye. Zicishe ngaphansi kuka-<b>Mina → Ukubukeka</b>.",
+    "xh": "Amaxesha ebandla ngoku anemifanekiso yawo phezulu kwiphepha ngalinye. Wacime phantsi kuka-<b>Mna → Inkangeleko</b>.",
+    "st": "Dinako tsa kereke jwale di na le ditshwantsho tsa tsona ka hodima leqephe ka leng. Di time tlasa <b>Nna → Ponahalo</b>."
+  }
+}

@@ -630,7 +630,8 @@ export default async function (x) {
     await scene({ x: { status: 'pending' }, y: { status: 'pending' } }); await can(yes(mate));        // nobody had answered yet
     await scene({ y: { swapped: 'older' } }); await can(yes(mate));                                   // a turn that was swapped before
     // One half alone, or without marking the ask
-    await scene(); await cannot(yes(mate, { y: null })); await cannot(yes(mate, { x: null })); await cannot(yes(mate, { y: null, ask: null })); await cannot(yes(mate, { x: null, ask: null }));
+    await scene(); await cannot(yes(mate, { y: null })); await cannot(yes(mate, { x: null })); await cannot(yes(mate, { ask: null })); await cannot(yes(mate, { y: null, ask: null })); await cannot(yes(mate, { x: null, ask: null }));
+    await cannot(yes(mate, { ask: { status: 'declined' } })); await cannot(yes(mate, { ask: { status: 'asked' } }));
     // Nobody else, and to nobody else
     await cannot(yes(visitor)); await cannot(yes(vol)); await cannot(yes(user('nobody@example.com')));
     await cannot(yes(visitor, { x: { personId: 'p53' } })); await cannot(yes(vol, { y: null }));

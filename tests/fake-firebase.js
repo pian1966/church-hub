@@ -232,7 +232,8 @@
   /* Two people swap (firestore.rules trades, handsOver, and the last line of takesOver): x is the asker's turn, s the ask, s.swap the other turn */
   function trades(x, s, after) {
     var who = function (all, id) { return ((all || {})['assignments/' + id] || {}).personId; };
-    return s.status === 'asked' && nowMs() < s.untilMs && who(docs, x) === s.fromId && who(docs, s.swap) === s.toId && who(after, x) === s.toId && who(after, s.swap) === s.fromId;
+    return s.status === 'asked' && nowMs() < s.untilMs && who(docs, x) === s.fromId && who(docs, s.swap) === s.toId && who(after, x) === s.toId && who(after, s.swap) === s.fromId
+      && ((after || {})['serveSwaps/' + x] || {}).status === 'taken';
   }
   function handsOver(id, b, a, after) {
     var s = docs['serveSwaps/' + a.swapped];

@@ -683,11 +683,12 @@ service cloud.firestore {
       }
       // Two people swap (js/roster.js swapDates; swap: the turn the asker wants for this one). One write does all of it or nothing: the asker's
       // turn (x, also the ask's id) goes to the person asked (takesOver), and theirs, s.swap, to the asker (handsOver) - so both rules look
-      // at both turns before and after it, and the ask still waits and has not lapsed. swapped: x, so that the second finds the ask.
+      // at both turns before and after it, and at the ask: it still waits, has not lapsed, and is marked taken in this same write. swapped: x, so that the second finds the ask.
       function trades(x, s) {
         return s.status == 'asked' && nowMs() < s.untilMs
           && [turnData(x).personId, turnData(s.swap).personId] == [s.fromId, s.toId]
-          && [recAfter('assignments', x).personId, recAfter('assignments', s.swap).personId] == [s.toId, s.fromId];
+          && [recAfter('assignments', x).personId, recAfter('assignments', s.swap).personId] == [s.toId, s.fromId]
+          && recAfter('serveSwaps', x).status == 'taken';
       }
       function handsOver(id, was, now) {
         let s = rec('serveSwaps', now.swapped);

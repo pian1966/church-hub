@@ -246,9 +246,9 @@
     if (work && f && f.dataset.pid === work.pid) { work.vals = typed(); work.tick = ticked(); }
   }
   function saidSaved(text) { var e = byId('ap-saved'); if (e) { e.textContent = text; e.hidden = !text; } }
-  /** now: the page is being left, so don't wait. Otherwise one save every few seconds at most. */
-  function saveDraft(now) {
-    keepTyped(); if (!work || sending || !unsaved()) return;
+  /** now: the page is being left, so don't wait. Otherwise one save every few seconds at most. asIs: also when nothing was typed (carryOn). */
+  function saveDraft(now, asIs) {
+    keepTyped(); if (!work || sending || !(asIs || unsaved())) return;
     var p = S.get('people', work.pid), a = mine();
     if (!mayApply(p) || (a && a.status === 'waiting')) return;   // sent already (perhaps on another phone), or a Church Partner by now
     if (S.offline()) { saidSaved(T('Not saved yet – you are offline')); return; }
@@ -264,6 +264,9 @@
     if (!byId('app-form')) forget();   // saved after the page was left (back online)
   }
   function forget() { work = null; clearTimeout(saveTimer); saveTimer = null; }
+  /** Opening the form after the reminder counts as carrying on (the owner, 28 Dec 2026): the draft is saved once as it is, which takes the
+   *  reminder's mark off, so the days start again. Only here, on the person's own form; never offline or in "View as". */
+  function carryOn() { if (!S.offline() && !S.preview() && !S.quotaView()) saveDraft(true, true); }
   if (typeof window !== 'undefined') {
     window.addEventListener('hashchange', function () {   // before the next page is drawn (this file loads before the Hub starts)
       if (!work || !byId('app-form') || /^#\/people\/apply(\/|$)/.test(location.hash)) return;
@@ -282,10 +285,11 @@
   function dropDrafts(pid) { S.find('partnerApps', function (a) { return a.personId === pid && a.status === 'draft'; }).forEach(function (a) { S.remove('partnerApps', a.id, ''); }); }
   /* ---------- a draft that is never sent (membership 5; POPIA "The draft") ----------
    * 60 days after the person's last change an office phone sends them one reminder; after 90 days, and at least 25 days after that reminder, the
-   * draft is deleted, by their own app or an office phone. Every day is counted by the database's clock, never a phone's: Store.draftEnd asks
+   * draft is deleted, by their own app or an office phone. A change, or opening the form after the reminder (carryOn), starts the days again. Every day is counted by the database's clock, never a phone's: Store.draftEnd asks
    * the database for this one record, with the time it was last written and the time of the answer, and marks or deletes it only while it is still
    * exactly as it was then (stamp). So two phones never remind twice, and a change made at that very moment is never lost:
-   *   look(id) → { data: { status, remind }, changed, now (ms), stamp } or null; mark(id, stamp, remind) → the new stamp, or '' ; drop(id, stamp) → true or false
+   *   look(id) → { data: { status, remind }, changed, now (ms), stamp } or null; mark(id, stamp, remind) → the new stamp, or '' ; drop(id, stamp, line, target) → true or false,
+   * with the audit log's line in the same request: both or neither
    * The demo has no draftEnd: there nobody is reminded, nothing is deleted and the form says nothing about it. */
   var DAY = 864e5, REMIND_AFTER = 60, KEEP_DAYS = 90, NOTICE_DAYS = 25, TRY_AGAIN = 36e5, lookedAt = {}, sweeping = false;
   function draftsEnd() { return !!S.draftEnd && S.isLive() && H.isOn('messages'); }   // no Messages: nobody can be reminded, so nothing is deleted
@@ -343,9 +347,7 @@
     });
   }
   function endDraft(db, a, x) {
-    return db.drop(a.id, x.stamp).then(function (gone) {
-      if (gone) S.audit('Deleted an application to become a Church Partner that was started on ' + String(a.createdAt || '').slice(0, 10) + ' and never sent (reminded, and not changed for ' + KEEP_DAYS + ' days): ' + H.name(S.get('people', a.personId)), 'people/' + a.personId);
-    });
+    return db.drop(a.id, x.stamp, 'Deleted an application to become a Church Partner that was started on ' + String(a.createdAt || '').slice(0, 10) + ' and never sent (reminded, and not changed for ' + KEEP_DAYS + ' days): ' + H.name(S.get('people', a.personId)), 'people/' + a.personId);
   }
   function readApplicationDocument(id) {
     var d = S.get('applicationDocuments', id);
@@ -367,13 +369,14 @@
   function formHook() {
     var f = byId('app-form'), was = work, d = myDraft(), lost = unsaved();
     if (d) fillIn(Object.assign({ birthDate: '' }, d));
-    work = { pid: f.dataset.pid, base: typed(), vals: null, tick: null };
+    var opened = !!d && !(was && was.seen);   // the first time the draft is on this form, not when the page is only drawn again
+    work = { pid: f.dataset.pid, base: typed(), vals: null, tick: null, seen: !!d };
     if (was && lost) { fillIn(was.vals); work.base = was.base; }   // typed but not saved yet: the page was drawn again
     if (was && was.tick) { byId('ap-id').value = was.tick.id; TICKS.forEach(function (k) { if (byId(k)) byId(k).checked = was.tick[k]; }); }
     work.vals = typed(); work.tick = ticked();
     f.addEventListener('change', function () { saveDraft(); });   // a box was left, or an answer chosen
     f.addEventListener('input', function () { if (!S.offline()) saidSaved(''); });   // something new: “Saved” is no longer true of it
-    if (S.offline()) saidSaved(T('Not saved yet – you are offline')); else if (lost) saveDraft();
+    if (S.offline()) saidSaved(T('Not saved yet – you are offline')); else if (opened && d.remind) carryOn(); else if (lost) saveDraft();
     var id = document.getElementById('ap-id'), b = document.getElementById('ap-birth'); if (!id || !b || !window.Countries) return;
     id.addEventListener('input', function () {
       var d = Countries.birthFromId(id.value, idCountry(), H.today()), n = document.getElementById('ap-birth-n');

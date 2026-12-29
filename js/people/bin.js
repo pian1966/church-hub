@@ -46,8 +46,10 @@
     if (done) S.audit(hist ? 'Emptied from the Bin (' + why + '): ' + name + (known ? ' – served or took leave, so an anonymous record is kept' : ' – an anonymous record is kept, in case they took leave') : 'Deleted forever from the Bin (' + why + '): ' + name, 'people');
     return done;
   }
-  /** Deleted from the Bin, and something stopped or the app was closed before it was finished: once more, quietly, at the next sign-in. */
-  function halfDone() { return S.find('people', function (p) { return p.category === 'Deleted' && !!p.erasure && p.erasure.bin === true && p.erasure.again === true; }); }
+  /** Deleted from the Bin, and something stopped or the app was closed before it was finished: once more, quietly, at the next sign-in. After TRIES
+   *  such times (counted in its mark) it is left alone: To do and Privacy → Retention still say so, and an Administrator runs it there. */
+  var TRIES = 5;
+  function halfDone() { return S.find('people', function (p) { var e = p.category === 'Deleted' && p.erasure; return !!e && e.bin === true && e.again === true && !(e.tries >= TRIES); }); }
   /** On an Administrator's sign-in only (upgrades run there, js/app.js runUpgrades, and only there does the Store follow the rosters and everyone's leave for this: tracked; the Rector's
    *  phone holds everyone's leave as well, another Pastor's as a rule only their own): people in the Bin for more than 30 days are deleted – for good, so never from what this device
    *  happens to remember (step bin-cards-wait, 25 Dec 2026: somebody restored on another device was deleted by a phone that last looked before that).
@@ -84,7 +86,7 @@
       if (!ids.length) return;
       return S.whenSure(NEEDS).then(function (sure) {
         var p = sure && mayDelete() && halfDone().filter(function (x) { return x.id === ids[0]; })[0];
-        var done = p && S.byApp(function () { return window.PrivacyErase(p, { quiet: true }); });
+        var done = p && S.byApp(function () { return window.PrivacyErase(p, { quiet: true, byItself: true }); });
         return done && done.ended;
       }).catch(function (e) { console.warn('A deletion is not finished yet', e && (e.code || e.message)); }).then(function () { return again(ids.slice(1)); });
     };

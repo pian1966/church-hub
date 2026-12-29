@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-28",
+  "who": [
+    "admin",
+    "pastor"
+  ],
+  "app": "import",
+  "btn": [
+    "Remove everyone brought in from Elvanto"
+  ],
+  "text": {
+    "en": "Only an Administrator can now use <b>Remove everyone brought in from Elvanto</b>. Pastors who may import can still import.",
+    "af": "Slegs ’n Administrateur kan nou <b>Verwyder almal wat uit Elvanto ingebring is</b> gebruik. Pastore wat mag invoer, kan steeds invoer.",
+    "zu": "Manje umphathi kuphela ongasebenzisa <b>Susa bonke abalethwe besuka ku-Elvanto</b>. Abefundisi abavunyelwe ukungenisa basengangenisa.",
+    "xh": "Ngoku nguMlawuli kuphela onokusebenzisa <b>Susa bonke abaziswe besuka kwi-Elvanto</b>. Abefundisi abavunyelwe ukungenisa basenokungenisa.",
+    "st": "Jwale ke Motsamaisi feela ya ka sebedisang <b>Tlosa bohle ba tlisitsweng ho tswa Elvanto</b>. Baruti ba dumelletsweng ho kenya ba ntse ba ka kenya."
+  }
+}

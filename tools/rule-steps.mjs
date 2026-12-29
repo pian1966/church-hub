@@ -38,6 +38,9 @@
  * switched the serving notifications off), each the fourth person on one sign-in, were added by push-data-opus (js/push.js). Measured once then and far
  * from the limit, so not kept: a person saving five devices and their switches (281) and the robot taking one off (186).
  * PD (a Pastor's app takes the devices of someone marked as left off notifications) was added by push-leavers.
+ * SW (the yes to a swap of dates) and NX ("Ask the next free person" started over one's own earlier ask), each the fourth person on one sign-in,
+ * were added by swap-dates-data (step 19). Measured once then (29 Dec 2026), so not kept: an event sign-up of
+ * twelve people changed by the staff member who added it, the fourth person on one sign-in: 952, above this tool's 900 and under Firestore's 1,000.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -148,6 +151,10 @@ const planned = n => ({ date: today, time: '10:00', slot: '10:00', name: 'Mornin
   order: Array.from({ length: 40 }, (_, i) => ({ id: 'o' + i, k: 'song', t: 'Song ' + i, m: 5 + n, pos: 'tp1', key: 'G' })),
   orderLog: Array.from({ length: 30 * n }, (_, i) => ({ at: i, by: 'q4', id: 'o' + i, c: 'minutes', a: 5, b: 6 })) });
 const readerTurn = more => Object.assign({ serviceId: 'tsv', positionId: 'tp1', personId: 'q4', status: 'accepted', source: 'manual', state: 'published', periodId: ym, teamId: 'tdept', createdAt: today, updatedAt: today }, more);
+
+// Swapping dates (SW): q4 has sw2 and is asked by q3, who has sw1. Asking the next free person (NX): q4 can't come, and asked s1 before
+const askNext = more => Object.assign({ mode: 'next', status: 'asked', fromId: 'q4', fromName: 'Di Four', toId: 'm1', toName: 'Mo One', toIds: [], nos: [], chain: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'], asked: ['m1'], before: ['s1', 'q4'],
+  untilMs: Date.now() + 20 * 3600000, teamId: 'tdept', serviceId: 'tsv', positionId: 'tp1', turn: readerTurn({ status: 'declined' }), createdAt: today, updatedAt: today }, more);
 
 // Phone notifications (PA, PQ): a reply with its queue note
 const pushSeed = () => Object.assign(base(), { 'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q4'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } });
@@ -303,6 +310,20 @@ const PATHS = [
   { id: 'VA', what: 'a volunteer, the fourth person on one sign-in, ticks the reading of their scheduled position (as an answer is saved)', anchor: ['match /assignments/{id}', '      allow update: if anyone() && okAt() && changesTurn('],
     seed: () => Object.assign(base(), { 'rosterConfig/main': { draftsOn: true }, 'assignments/va1': readerTurn() }),
     run: db => db('four@example.com').doc('assignments/va1').set(readerTurn({ practised: 'Luke 2:1-14 ~q4', updatedAt: today + ' 11:00' })) },
+  // SW (swap-dates-data; 19b swap-dates-fixes): the one write of a yes – the asker's position (taken over), the other one (handed over) and the ask. Both
+  // positions pass the line of the anchor, so the figure is the dearer of the two: the asker's, sw1. The dearest way there is: the asker (q3) is on the same
+  // sign-in, and the person asked (q4) also leads the department and was the last to change who serves. Measured one by one (29 Dec 2026): sw1 772, sw2 731;
+  // an asker on another sign-in 731 and 731; the ask itself 521
+  { id: 'SW', what: 'the fourth person on one sign-in says yes to a swap of dates with the third: both scheduled positions and the request in one write', anchor: ['match /assignments/{id}', '      allow update: if anyone() && okAt() && changesTurn('],
+    seed: () => Object.assign(base(), teamSeed(), { 'services/tsv2': { date: today, time: '18:00', name: 'Evening' }, 'assignments/sw1': readerTurn({ personId: 'q3', updatedBy: 'q4' }), 'assignments/sw2': readerTurn({ serviceId: 'tsv2', updatedBy: 'q4' }),
+      'serveSwaps/sw1': { fromId: 'q3', fromName: 'Cy Four', toId: '', toName: 'Di Four', toIds: ['q4'], nos: [], serviceId: 'tsv', positionId: 'tp1', status: 'asked', turn: readerTurn({ personId: 'q3' }), swap: 'sw2',
+        untilMs: Date.now() + 2 * 86400000, createdAt: today, updatedAt: today } }),
+    run: db => batch(db('four@example.com'), [['update', 'assignments/sw1', { personId: 'q4', status: 'accepted', updatedAt: today, _at: at() }],
+      ['update', 'assignments/sw2', { personId: 'q3', status: 'accepted', swapped: 'sw1', updatedAt: today, _at: at() }], ['update', 'serveSwaps/sw1', { status: 'taken', toId: 'q4', toName: 'Di Four', updatedAt: today }]]) },
+  { id: 'NX', what: 'the fourth person on one sign-in starts "Ask the next free person" over their own earlier ask that still waits, with eight people free', anchor: ['match /serveSwaps/{id}', '      allow update: if anyone() && (rosterer() || (chainAsking('],
+    seed: () => Object.assign(base(), teamSeed(), { 'teams/tdept': { name: 'Music', rosteredBy: 'office', onDecline: 'next' }, 'assignments/nx1': readerTurn({ status: 'declined', cover: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'] }),
+      'serveSwaps/nx1': { fromId: 'q4', fromName: 'Di Four', toId: 's1', toName: 'Sam Sender', serviceId: 'tsv', positionId: 'tp1', status: 'asked', createdAt: today, updatedAt: today } }),
+    run: db => db('four@example.com').doc('serveSwaps/nx1').set(askNext()) },
   // Phone notifications (push-data-opus): the same reply as A, with its queue note in the same write (each record's rule line is counted alone)
   { id: 'PA', what: 'the ordinary reply of path A, sent together with its queue note: the message', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => pushSeed(), run: db => replyQueued(db('four@example.com')) },

@@ -538,7 +538,22 @@
         opt('watercolour', T('Soft watercolour'), '<span class="look-prev wash">' + art + '<i>' + T('Library') + '</i><u></u><u></u></span>') +
         opt('line', T('Warm line art'), '<span class="look-prev hero line">' + art + '<i>' + T('Library') + '</i><u></u><u></u></span>') +
         opt('plain', T('Plain (original)'), '<span class="look-prev"><i>' + T('Library') + '</i><u></u><u></u></span>') +
-      '</div></section>';
+      '</div></section>' + (window.Seasons ? renderSeasons(st, mine) : '');
+  }
+  /** Pictures for the church year (js/seasons.js): the church has a tick for each season (only the ones switched off are kept, in
+   *  settings.seasonsOff, so a season added later is on by itself); each person has one switch for this device. */
+  function renderSeasons(st, mine) {
+    var head = '<section class="panel" id="st-seasons" data-noauto><h2>' + T('Pictures for the church year') + '</h2>';
+    function row(label, small, box, before) { return '<label class="set-row">' + (before || '') + '<span class="set-l"><b>' + label + '</b><small>' + small + '</small></span><span class="set-c sw">' + box + '</span></label>'; }
+    if (mine) return head + '<div class="set-rows">' + row(T('Show them on this device'), T('On the church’s special days and seasons, a picture for the season takes the place of each page’s own picture. Plain pages never have one.'),
+      '<input type="checkbox" role="switch" data-act="me:myseasons"' + (S.pref('mySeasons') === 'off' ? '' : ' checked') + ' aria-label="' + esc(T('Pictures for the church year')) + '">') + '</div></section>';
+    var off = Array.isArray(st.seasonsOff) ? st.seasonsOff : [], today = H.today();
+    return head + '<p class="hint" style="margin-top:0">' + T('On the church’s special days and seasons, a picture for the season takes the place of each page’s own picture. Switch off any your church doesn’t mark. Plain pages never have one.') + '</p>' +
+      '<div class="set-rows sn-list">' + Seasons.LIST.map(function (s) {
+        var d = Seasons.dates(s[0], today, st), when = d.from === d.to ? H.fmt(d.from, true) : H.fmt(d.from, d.from.slice(0, 4) !== d.to.slice(0, 4)) + ' – ' + H.fmt(d.to, true);
+        return row(esc(T(s[1])), esc(when), '<input type="checkbox" role="switch" data-act="settings:season" data-v="' + s[0] + '"' + (off.indexOf(s[0]) >= 0 ? '' : ' checked') + ' aria-label="' + esc(T(s[1])) + '">',
+          '<span class="sn-prev sn-' + s[0] + '" aria-hidden="true">' + Seasons.svg(s[0]) + '</span>');
+      }).join('') + '</div></section>';
   }
   function renderTheme(st, mine) {
     var t = H.themeOf(st), hex = (mine && H.myColor()) || ((st.theme || {}).id === 'custom' ? st.theme.color : t.accent).toUpperCase(), shown = H.themeFrom(hex), hsv = toHsv(hex);
@@ -1080,6 +1095,12 @@
         S.setSettings({ seeOthers: see, seeCare: care, seeCareOwn: own, careOnPeople: ppl }, 'Who can see what (contact details): ' + say + '. Care groups: ' + (care.join(', ') || 'Administrators and Pastors only') +
           '; members see ' + (own ? 'everyone in their own group' : 'only the carers of their own group') + '; members ' + (ppl ? 'see' : 'don’t see') + ' a person’s care group on their page');
         S.resyncDirectory();   // everyone's shared contact details, as now allowed
+        H.render(); H.toast(T('Saved'));
+      },
+      season: function (el) {
+        var id = el.dataset.v, off = (S.settings().seasonsOff || []).filter(function (x) { return x !== id; });
+        if (!el.checked) off.push(id);
+        S.setSettings({ seasonsOff: off }, 'Appearance: pictures for the church year – ' + Seasons.nameOf(id) + (el.checked ? ' on' : ' off'));
         H.render(); H.toast(T('Saved'));
       },
       look: function (el) {

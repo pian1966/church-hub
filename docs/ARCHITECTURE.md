@@ -144,6 +144,9 @@ Modules never know which mode they are in (apart from `Store.isLive()` for sign-
 | Member | own details (can correct name and contact), own consent, own serving and away dates, offers to serve, own leave (if staff); the church directory |
 | No access | kept on the church records, can't sign in |
 
+**Order in the rules:** in an `a || b || c` of `firestore.rules`, an alternative that can stop with an error (a record that isn't there, a field a record doesn't
+have) must come after every alternative that may be true: the error spoils those after it. `tests/fake-firebase.js` can't show this, only the real rules on GitHub.
+
 Leave approval follows Leave Manager: Administrators approve.
 
 ### View as another role (Administrators and the Senior Pastor)

@@ -10,6 +10,7 @@ const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if 
 const R = require('../robot/robot.js');
 const V = require('../js/visits.js');
 const M = require('../robot/care-reminders.js');
+const Phone = require('./fixtures/push-phone.js');   // made-up phones and a made-up church's key
 // The church's clock is South Africa (UTC+2): sast(2027, 3, 8, 9) is Monday 8 March 2027, 09:00
 const sast = (y, m, d, h, min) => Date.UTC(y, m - 1, d, h - 2, min || 0);
 const MON9 = sast(2027, 3, 8, 9);
@@ -39,6 +40,9 @@ ok(/Liewe Vera/.test(M.texts([{ code: 'f_concern' }], [], { name: 'Vera' }, 'X',
 // ---- stand-in Google servers ----
 const DB = {}, forbidden = [], pointers = [], deletes = [];
 let TIME = MON9, stamp = 0, RACE = null, TROUBLE = null;
+// Phones: what reached the notification service (all of it: the address, the headers, the sealed letter opened with that phone's own keys), its answers, whose devices were opened
+const SVC = 'https://fcm.googleapis.com/fcm/send/', CH = Phone.church(), OTHER = Phone.church(), PHONES = {};
+let pushes = [], ANSWER = {}, opened = [], PUSH_RULES = 200, READS = 0, QUIET_DOWN = false;
 const put = (p, data) => { DB[p] = { data, updateTime: 't' + (++stamp) }; };
 const docJSON = (p) => ({ name: 'projects/demo/databases/(default)/documents/' + p, fields: R.toValue(DB[p].data).mapValue.fields, updateTime: DB[p].updateTime });
 const err = (code, status) => { const e = new Error(status); e.code = code; e.status = status; return e; };
@@ -53,12 +57,19 @@ function checkWrite(p, before, after) {
     const keys = Object.keys(after).filter(k => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
     if (keys.some(k => ['forTurn', 'forAt'].indexOf(k) < 0) || !about(id, after.forTurn)) throw err(403, 'PERMISSION_DENIED');
     pointers.push(id);
+  } else if (coll === 'pushTo') {   // the robot only takes entries out of subs
+    const had = (before || {}).subs || [];
+    if (!before || Object.keys(after).some(k => k !== 'subs' && JSON.stringify(after[k]) !== JSON.stringify(before[k])) || JSON.stringify(after.subs) !== JSON.stringify(had.filter(x => after.subs.indexOf(x) >= 0))) throw err(403, 'PERMISSION_DENIED');
   } else if (coll === 'careSent') { if (!/^\d{4}-\d{2}$/.test(id)) throw err(403, 'PERMISSION_DENIED'); }
   else if (coll !== 'robotStatus') { forbidden.push('write ' + p); throw err(403, 'PERMISSION_DENIED'); }
 }
 const srv = http.createServer((req, res) => {
-  let body = ''; req.on('data', c => body += c); req.on('end', () => {
+  let body = ''; const bits = []; req.on('data', c => { body += c; bits.push(c); }); req.on('end', () => {
     const u = new URL(req.url, 'http://x'), send = (code, j) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(j)); };
+    if (u.pathname.startsWith('/push/')) {
+      const to = decodeURIComponent(u.pathname.slice(6)), raw = Buffer.concat(bits); let letter = '?'; try { letter = Phone.open(raw, PHONES[to]); } catch (e) {}
+      pushes.push({ to: to.slice(SVC.length), letter, size: raw.length, headers: JSON.stringify(req.headers), mailsBefore: lines(mailFile).length }); res.writeHead(ANSWER[to] || 201); return res.end();
+    }
     if (u.pathname.endsWith('/accounts:signInWithPassword')) {
       const b = JSON.parse(body);
       return b.email === 'robot@example.com' && b.password === 'secret' ? send(200, { idToken: 'TOKEN' }) : send(400, { error: { message: 'INVALID_PASSWORD' } });
@@ -67,6 +78,7 @@ const srv = http.createServer((req, res) => {
     if (u.pathname.endsWith(':runQuery')) {
       const q = JSON.parse(body).structuredQuery, coll = q.from[0].collectionId, f = (q.where || {}).fieldFilter;
       if (coll !== 'careFlags' || !f || f.field.fieldPath !== 'open' || !R.fromValue(f.value)) { forbidden.push('query ' + coll); return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]); }
+      READS++;
       const hits = Object.keys(DB).filter(k => k.startsWith('careFlags/') && DB[k].data.open === true);
       return send(200, hits.length ? hits.map(k => ({ document: docJSON(k) })) : [{ readTime: 'x' }]);
     }
@@ -102,7 +114,10 @@ const srv = http.createServer((req, res) => {
       return send(200, { documents: Object.keys(DB).filter(k => k.startsWith(p + '/')).map(docJSON) });
     }
     if (req.method === 'GET') {
-      if (!MAY_GET.test(p)) { forbidden.push('get ' + p); return send(403, { error: { status: 'PERMISSION_DENIED' } }); }
+      READS++;
+      if (QUIET_DOWN && p === 'rosterConfig/main') return send(503, { error: { status: 'UNAVAILABLE' } });   // the quiet hours can't be read
+      if (p.startsWith('pushTo/')) { opened.push(p.split('/')[1]); if (PUSH_RULES !== 200) return send(PUSH_RULES, { error: { status: PUSH_RULES === 403 ? 'PERMISSION_DENIED' : 'UNAVAILABLE' } }); }
+      else if (!MAY_GET.test(p)) { forbidden.push('get ' + p); return send(403, { error: { status: 'PERMISSION_DENIED' } }); }
       if (p.startsWith('remindTo/')) {
         const d = DB[p], id = p.split('/')[1]; if (!d) return send(404, { error: { status: 'NOT_FOUND' } });
         if (!d.data.forTurn || !(TIME < d.data.forAt + 10 * 6e4) || !about(id, d.data.forTurn) || d.data.gone || d.data.stale) return send(403, { error: { status: 'PERMISSION_DENIED' } });
@@ -115,7 +130,7 @@ const srv = http.createServer((req, res) => {
 
 // ---- made-up church: care subjects with full names, a hospital and a ward (in records the robot may never read) ----
 function reset(o) {
-  Object.keys(DB).forEach(k => delete DB[k]); forbidden.length = 0; pointers.length = 0; deletes.length = 0; RACE = null; TROUBLE = null;
+  Object.keys(DB).forEach(k => delete DB[k]); forbidden.length = 0; pointers.length = 0; deletes.length = 0; RACE = null; TROUBLE = null; ANSWER = {}; PUSH_RULES = 200; QUIET_DOWN = false;
   put('settings/church', Object.assign({ churchName: 'St Example’s', modules: { visits: true, messages: true }, careRemindOn: true, careCoordIds: ['co', 'dep'], seniorPastorId: 'rec',
     careConcernIds: ['cw', 'pas2'], ministers: [{ id: 'rec', name: 'Rhoda Rector' }, { id: 'pas2', name: 'Paul Pastor' }], carePrayGroup: 'gPray', secretaryIds: ['sec'] }, (o || {}).st));
   put('rosterConfig/main', Object.assign({ remindOn: false }, (o || {}).cfg));
@@ -150,12 +165,12 @@ function reset(o) {
 const mailFile = path.join(os.tmpdir(), 'care-mail-' + process.pid + '.jsonl'), cfgPath = path.join(os.tmpdir(), 'care-reminders-config-' + process.pid + '.js');
 const lines = f => { try { return fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch (e) { return []; } };
 function run(now, extraEnv) {
-  TIME = now; try { fs.unlinkSync(mailFile); } catch (e) {}
+  TIME = now; pushes = []; opened = []; READS = 0; try { fs.unlinkSync(mailFile); } catch (e) {}
   const port = srv.address().port;
   return new Promise(resolve => execFile(process.execPath, [path.join(__dirname, '..', 'robot', 'care-reminders.js')], {
     env: Object.assign({}, process.env, { ROBOT_EMAIL: 'robot@example.com', ROBOT_PASSWORD: 'secret', FAKE_MAIL: mailFile, NOW: String(now), GMAIL_USER: '', GMAIL_APP_PASSWORD: '',
-      GITHUB_EVENT_NAME: '', FAKE_MAIL_SIGNIN: '', AUTH_URL: 'http://127.0.0.1:' + port + '/v1', FS_URL: 'http://127.0.0.1:' + port + '/v1', FIREBASE_CONFIG_FILE: cfgPath }, extraEnv || {})
-  }, (e, stdout) => resolve({ err: e, stdout, mails: lines(mailFile) })));
+      GITHUB_EVENT_NAME: '', PUSH_KEY: '', PUSH_PAUSE: '5', PUSH_URL: 'http://127.0.0.1:' + port + '/push', FAKE_MAIL_SIGNIN: '', AUTH_URL: 'http://127.0.0.1:' + port + '/v1', FS_URL: 'http://127.0.0.1:' + port + '/v1', FIREBASE_CONFIG_FILE: cfgPath }, extraEnv || {})
+  }, (e, stdout) => resolve({ err: e, stdout, mails: lines(mailFile), pushes: pushes.slice(), opened: opened.slice(), asked: READS })));
 }
 const doc = p => (DB[p] || {}).data;
 const to = (r, pid) => r.mails.filter(m => m.to === pid + '@example.org');
@@ -308,6 +323,73 @@ srv.listen(0, '127.0.0.1', async () => {
     reset({ st: { careRemindOn: false } });
     r = await run(MON9, { GITHUB_EVENT_NAME: 'workflow_dispatch' });
     ok(!r.err && /Gmail sign-in: it works/.test(r.stdout), 'a run started by hand checks the Gmail sign-in even while switched off');
+
+    console.log('Phone notifications (step push-care)');
+    const KEY = { PUSH_KEY: CH.secret }, nudged = x => x.pushes.map(p => p.to + ':' + p.letter).sort().join(), sentNow = () => Object.keys((doc('careSent/2027-03') || {}).sent || {});
+    const device = (pid, o, addr) => { const a = SVC + (addr || 'dev-' + pid); PHONES[a] = PHONES[a] || Phone.phone(); put('pushTo/' + pid, Object.assign({ subs: [Phone.entry(a, PHONES[a])], updatedAt: 'x' }, o)); return a; };
+    const church = (push, o) => { reset(Object.assign({}, o, { st: Object.assign({ push: Object.assign({ on: true, key: CH.key, wait: 3 }, push) }, (o || {}).st) })); ['vis', 'rec', 'gone', 'ghost', 'pt', 'v2'].forEach(p => device(p)); };
+    const flagsOnly = () => { Object.keys(DB).forEach(k => { if (/^careDue\//.test(k) && k !== 'careDue/_church') delete DB[k]; }); DB['careDue/_church'].data.items = []; };
+    reset(); const base = await run(MON9);
+    church(); r = await run(MON9, KEY);
+    ok(!r.err && nudged(r) === 'dev-rec:c,dev-vis:c', 'the visitor and the Rector are nudged, each once – the Rector gets two emails in this run and one nudge (' + nudged(r) + ')');
+    ok(JSON.stringify(r.mails) === JSON.stringify(base.mails), '… and every email goes in the same run, word for word as without notifications');
+    ok(r.pushes[0].mailsBefore < r.mails.findIndex(m => m.to === (r.pushes[0].to === 'dev-vis' ? 'vis' : 'rec') + '@example.org') + 1, '… the nudge before the email');
+    ok(r.pushes.every(p => p.letter === 'c') && new Set(r.pushes.map(p => p.size)).size === 1 && r.pushes.every(p => !NEVER.test(p.headers) && !/Vera|Rhoda|example\.org|topic|St Example|p19|careDue/i.test(p.headers)),
+      'a signal is the one letter c, sealed, always the same length; no word, name, initials, id or topic in its headers');
+    ok(!LOG_PRIVATE.test(r.stdout) && !NEVER.test(r.stdout) && !/dev-|fcm|googleapis/.test(r.stdout) && /Phone notifications: 2 people nudged, 0 not reached; 0 devices taken off\./.test(r.stdout), 'the public log: how many, nothing more');
+    const ps = doc('robotStatus/care');
+    ok(ps.nudged === 2 && ps.nudgeFailed === 0 && ps.devicesOff === 0 && !LOG_PRIVATE.test(JSON.stringify(Object.assign({}, ps, { lastRun: '' }))), 'robotStatus/care: counts only');
+    ok(r.opened.slice().sort().join() === 'cw,co,dep,h1,ld,pas2,rec,vis'.split(',').sort().join() && forbidden.length === 0, 'devices opened: only of the 8 people emailed, once each – never of someone who has left (gone), nor of anyone with nothing to be told');
+    ok(r.asked === base.asked + 8, 'reads: one more for each person emailed, and no other (' + base.asked + ' → ' + r.asked + ')');
+    r = await run(MON9 + 5 * 6e4, KEY); ok(!r.pushes.length && !r.mails.length && !r.opened.length, 'run again: nobody a second nudge, no device opened');
+
+    const same = async (name, push, env, st) => { church(push, { st }); const x = await run(MON9, env); const s = doc('robotStatus/care'); ok(!x.err && !x.pushes.length && !x.opened.length && x.asked === base.asked && x.stdout === base.stdout && JSON.stringify(x.mails) === JSON.stringify(base.mails) && s.nudged === undefined && !sentNow().some(k => /^held_/.test(k)), name); };
+    await same('notifications off in Settings: the same emails, log and reads as today', { on: false }, KEY);
+    await same('no PUSH_KEY: the same emails, log and reads as today', {}, {});
+    church(); r = await run(MON9, { PUSH_KEY: OTHER.secret }); ok(!r.err && !r.pushes.length && !r.opened.length && r.mails.length === 11 && /isn’t the church’s key/.test(r.stdout), 'a key that isn’t the church’s: nobody nudged, no device opened, every email');
+    church({}, { st: { careRemindOn: false } }); r = await run(MON9, KEY); ok(!r.pushes.length && !r.opened.length && r.asked === 1, 'pastoral care reminders off: nothing, for one read');
+    church(); r = await run(MON9, Object.assign({}, KEY, { FAKE_MAIL_SIGNIN: 'fail' })); ok(!r.pushes.length && !r.opened.length, 'Gmail refuses the sign-in: nothing is claimed, so nobody is nudged – nor again at every run');
+
+    church(); device('vis', { c: false }); device('rec', { r: false, m: false }); r = await run(MON9, KEY);
+    ok(nudged(r) === 'dev-rec:c' && to(r, 'vis').length === 1 && !/switch/i.test(r.stdout), 'the pastoral care switch off: no nudge, the email as ever, and nothing says so; the other two switches don’t count');
+    church(); put('pushTo/vis', { subs: ['', 'words'] }); r = await run(MON9, KEY); ok(nudged(r) === 'dev-rec:c' && to(r, 'vis').length === 1 && doc('pushTo/vis').subs.length === 2, 'an entry that is no device: no nudge, and it is left alone');
+    church(); const deadOne = SVC + 'dev-dead'; PHONES[deadOne] = Phone.phone(); DB['pushTo/vis'].data.subs.push(Phone.entry(deadOne, PHONES[deadOne])); ANSWER[deadOne] = 410; r = await run(MON9, KEY);
+    ok(doc('pushTo/vis').subs.length === 1 && /dev-vis\|/.test(doc('pushTo/vis').subs[0]) && doc('robotStatus/care').devicesOff === 1 && doc('robotStatus/care').nudged === 2 && r.mails.length === 11, 'a phone that no longer accepts is taken off; the person’s other phone stays and was nudged');
+    church(); ANSWER[SVC + 'dev-vis'] = 503; r = await run(MON9, KEY); ok(!r.err && doc('robotStatus/care').nudgeFailed === 1 && doc('pushTo/vis').subs.length === 1 && r.mails.length === 11, 'a service that is busy: counted, the phone kept, the email goes');
+    church(); device('rec', {}, 'dev-vis'); r = await run(MON9, KEY); ok(nudged(r) === 'dev-vis:c' && r.mails.length === 11, 'a phone two people share: one nudge');
+    church(); PUSH_RULES = 403; r = await run(MON9, KEY); ok(!r.err && !r.pushes.length && r.opened.length === 1 && r.mails.length === 11 && /latest rules published/.test(r.stdout), 'the rules for devices not published yet: asked once, every email goes');
+    church(); PUSH_RULES = 503; r = await run(MON9, KEY); const heldBack = r.mails; PUSH_RULES = 200; r = await run(MON9 + 36e5, KEY);
+    ok(heldBack.length === 1 && heldBack.length + r.mails.length === 11 && new Set(heldBack.concat(r.mails).map(m => m.to + m.text)).size === 11, 'database trouble at the devices: the email already claimed goes, the rest at the next run, nobody twice');
+
+    church(); RACE = { path: 'careSent/2027-03', left: 5, data: { sent: { 'u_vis_visit_2027-03-08_vis': 1, 'p19_late_2027-03-08_vis': 1, 'p25_late_2027-03-06_vis': 1 } } };
+    r = await run(MON9, KEY); ok(!to(r, 'vis').length && nudged(r) === 'dev-rec:c' && r.opened.indexOf('vis') < 0, 'another run claimed the visitor’s reminders first: no second email and no second nudge');
+    church(); TROUBLE = { n: 2 }; r = await run(MON9, KEY); const a1 = nudged(r); r = await run(MON9 + 6e4, KEY);
+    ok(a1.split(',').concat(nudged(r).split(',')).filter(x => x === 'dev-vis:c').length === 1, 'a claim whose answer was lost: over two runs the visitor is nudged once');
+
+    // Quiet hours: a flag's email goes at once, its notification waits
+    const NIGHT = sast(2027, 3, 8, 23), quiet = { cfg: { quietFrom: '21:00', quietTo: '07:00' } };
+    church({}, quiet); flagsOnly(); r = await run(NIGHT, KEY);
+    ok(!r.pushes.length && !r.opened.length && r.mails.length === 5 && sentNow().filter(k => /^held_flag_/.test(k)).length === 6, 'a concern at night: the emails at once, no phone makes a sound (the notifications are noted as waiting)');
+    r = await run(NIGHT + 36e5, KEY); ok(!r.pushes.length && !r.mails.length && !r.opened.length, '… nor an hour later');
+    r = await run(sast(2027, 3, 9, 7, 5), KEY); ok(nudged(r) === 'dev-rec:c' && !to(r, 'rec').length && !sentNow().some(k => /^held_/.test(k)), '… and once quiet hours end the Rector is nudged, once for the concern and the referral, with no second email');
+    r = await run(sast(2027, 3, 9, 8, 5), KEY); ok(!r.pushes.length && !r.mails.length, '… once');
+    church({}, quiet); flagsOnly(); await run(NIGHT, KEY); ['f1', 'f3'].forEach(f => { DB['careFlags/' + f].data.open = false; }); r = await run(sast(2027, 3, 9, 7, 5), KEY);
+    ok(!r.pushes.length, 'dealt with during the night: no nudge in the morning');
+    church({}, quiet); flagsOnly(); await run(NIGHT, KEY); r = await run(sast(2027, 3, 9, 6, 59), KEY);
+    ok(!r.pushes.length, 'a minute before quiet hours end: still nothing');
+    const all = doc('careSent/2027-03').sent, left = {}; Object.keys(all).forEach(k => { if (!/^held_/.test(k)) left[k] = all[k]; });
+    RACE = { path: 'careSent/2027-03', left: 0, data: { sent: left } }; r = await run(sast(2027, 3, 9, 7, 5), KEY);
+    ok(!RACE && !r.pushes.length && !r.opened.length, 'another run took the waiting notifications off the note first: they are its to send, never twice');
+    // The quiet hours can't be read (database trouble at that one record): no email waits for a notification
+    church({}, quiet); flagsOnly(); QUIET_DOWN = true; r = await run(sast(2027, 3, 9, 1), KEY);
+    ok(!r.err && r.mails.length === 5 && !r.pushes.length && !r.opened.length && sentNow().filter(k => /^held_flag_/.test(k)).length === 6, 'the quiet hours can’t be read: every email goes all the same, and the notifications wait');
+    put('careFlags/f6', { kind: 'concern', open: true, at: new Date(sast(2027, 3, 9, 1, 30)).toISOString(), by: 'vis' }); r = await run(sast(2027, 3, 9, 2), KEY);
+    ok(!r.err && r.mails.map(m => m.to).sort().join() === 'pas2@example.org,rec@example.org' && !r.pushes.length && !r.opened.length, '… nor does a new concern wait for the notifications that are waiting');
+    QUIET_DOWN = false; r = await run(sast(2027, 3, 9, 7, 5), KEY);
+    ok(nudged(r) === 'dev-rec:c' && !r.mails.some(m => /waiting|asked the church/.test(m.text)) && !sentNow().some(k => /^held_/.test(k)), '… and they are sent once the quiet hours can be read and are over, once');
+    // A concern about a minister: a pastor's phone stays as silent as their email, and the log says no more than for any concern
+    church(); flagsOnly(); device('cw'); device('pas2'); ['f1', 'f3'].forEach(f => delete DB['careFlags/' + f]); r = await run(MON9, KEY);
+    ok(nudged(r) === 'dev-cw:c' && r.opened.join() === 'cw' && !/minister|concern/i.test(r.stdout), 'a concern about a minister: only the concern contact who is no pastor is nudged; no pastor’s device is even opened');
   } catch (e) { console.log(e); fails++; }
   srv.close();
   console.log(fails ? '\n' + fails + ' care reminder robot test(s) failed' : '\nAll care reminder robot tests passed');

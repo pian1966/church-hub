@@ -203,10 +203,15 @@ The day's reminders go **once a day**, at the robot's first run after **07:00** 
 Reminders). One that could not go (the robot was off, Gmail failed) goes a day or two late – except the two that say *tomorrow*, which are never sent late; anything older is dropped, never sent late.
 "Is the list of concern contacts still right?" stays in Messages only.
 
+**Phone notifications** (`docs/PUSH-SETUP.md`): once the church has switched them on, someone who gets one of these emails and has a phone switched on for pastoral care is
+also nudged, just before the email: "Something is waiting for you.", never more. One for each person in a run. The email always goes too. In quiet hours a concern or a referral is
+emailed at once, and the phone waits until they end.
+
 ## What the robot reads
 Only the church's settings, the reminder timetables (codes, dates, ids and initials – no names or reasons), the list of flags still waiting
 (a kind and a time), its own notes of what went, and **one person's email address at a time** – only for a timetable that names that
-person, for 10 minutes, and never for someone who has left or died. It **never** reads the care list, visits, notes, needs, referrals,
+person, for 10 minutes, and never for someone who has left or died. With phone notifications on, also the devices of that one person, and the
+church's quiet hours. It **never** reads the care list, visits, notes, needs, referrals,
 returns, People or anyone's messages: the database rules refuse each of them.
 
 ## Switch it on

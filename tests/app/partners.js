@@ -400,9 +400,7 @@ module.exports = async function (ctx) {
     const reminders = d => Object.keys(d).filter(k => /^messages\/draft_/.test(k)).map(k => d[k]), logged = d => Object.values(d).filter(v => v && /never sent/.test(v.action || '')).map(v => v.action);
     // A stand-in for Store.draftEnd (docs/ARCHITECTURE.md), over the stand-in database; the real one is tried below and in tests/rules.test.mjs. written: how many days ago the database says the
     // record was last written, by its own clock; whatever is written after that counts as now
-    const open = async (who, docs, written, before, alone) => {
-      const x = await session(who, docs);
-      await x.page.evaluate(([path, written, DAY]) => {
+    const answers = (x, written) => x.page.evaluate(([path, written, DAY]) => {
         const f = window.__fake, db = window.__db = { ahead: 0, looks: 0, seen: JSON.stringify(f.docs[path]) }; db.now = () => Date.now() + db.ahead; db.at = db.now() - written * DAY;
         const stamp = () => { const t = JSON.stringify(f.docs[path]); if (t !== db.seen) { db.seen = t; db.at = db.now(); } return db.at + '|' + t; };
         Store.draftEnd = {
@@ -411,6 +409,8 @@ module.exports = async function (ctx) {
           drop: (id, s, action, target) => { if (stamp() !== s) return Promise.resolve(false); return firebase.firestore().doc('partnerApps/' + id).delete().then(() => { f.docs['audit/drop'] = { action, target }; return true; }); }
         };
       }, [PATH, written, DAY]);
+    const open = async (who, docs, written, before, alone) => {
+      const x = await session(who, docs); await answers(x, written);
       if (before) await x.page.evaluate(before);
       if (alone) await x.page.waitForFunction(() => !window.__fake.docs['partnerApps/d1'] || Object.keys(window.__fake.docs).some(k => /^messages\/draft_/.test(k)), null, { timeout: 15000 }).catch(() => {});
       else await x.page.evaluate(() => PeopleParts.draftsSweep());
@@ -490,12 +490,22 @@ module.exports = async function (ctx) {
 
     // Opening the form after the reminder is carrying on (the owner, 28 Dec 2026): one save, nothing typed, and the days start again
     { const marked = { changed: Date.now() - 61 * DAY, until: Date.now() + 29 * DAY, sent: true }, puts = y => y.page.evaluate(() => { window.__puts = 0; const f = Store.put; Store.put = function (c) { if (c === 'partnerApps') window.__puts++; return f.apply(this, arguments); }; });
-      x = await session(JASON, draft(61, { remind: marked })); await puts(x); await x.go('me'); await x.settle(); check(!!(await x.docsNow())[PATH].remind, 'reminded: signing in and the Me page alone change nothing');
+      x = await session(JASON, draft(61, { remind: marked })); await answers(x, 1); await puts(x); await x.go('me'); await x.settle(); check(!!(await x.docsNow())[PATH].remind, 'reminded: signing in and the Me page alone change nothing');
       await x.page.evaluate(() => { window.T18 = (s, v) => I18n.t(s, v); });
       await x.go('people/apply'); await x.page.waitForSelector('#app-form'); await x.settle(); d = await x.docsNow();
+      check(await x.page.evaluate(() => window.__db.looks) === 1, 'the form is opened: the database is asked once whether the mark is still there');
       check(!d[PATH].remind && d[PATH].status === 'draft' && d[PATH].story === 'As a teenager' && d[PATH].children === 'Anna' && d[PATH].createdAt === saved(66).slice(0, d[PATH].createdAt.length) && Date.now() - Date.parse(d[PATH].updatedAt.replace(' ', 'T') + 'Z') < 5 * 60000, 'the form is opened and nothing is typed: the reminder’s mark goes, the answers and the date it was started stay');
       check(await x.page.evaluate(() => T18('Kept until {date}, unless you change it.', { date: Hub.fmt(LeaveCore.iso(new Date(Date.now() + 90 * 864e5)), true) }).replace(/&nbsp;/g, ' ') === document.getElementById('ap-until').textContent.replace(/\u00a0/g, ' ')), '… and the form says 90 days from today');
-      await x.page.evaluate(() => { Hub.render(); Hub.render(); }); await x.go('me'); await x.go('people/apply'); await x.settle(); check(await x.page.evaluate(() => window.__puts) === 1, '… with one save, however often it is opened'); await finish(x);
+      await x.page.evaluate(() => { Hub.render(); Hub.render(); }); await x.go('me'); await x.go('people/apply'); await x.settle(); check(await x.page.evaluate(() => window.__puts) === 1 && await x.page.evaluate(() => window.__db.looks) === 1, '… with one save and one question, however often it is opened'); await finish(x);
+      // This phone still shows an older copy: the person has carried on somewhere else, was even reminded again since, sent it, or it is gone. Their newer answers stay
+      for (const [what, now] of [['carried on on another device', x => { delete x.remind; x.story = 'Typed on the laptop'; }], ['carried on there, and reminded again since', x => { x.remind = { changed: 5, until: 6, sent: true }; x.story = 'Typed on the laptop'; }], ['sent from another device', x => { delete x.remind; x.status = 'waiting'; }], ['deleted', null], ['the database can’t be asked', false]]) {
+        x = await session(JASON, draft(61, { remind: marked })); await answers(x, 1); await puts(x); const there = now ? copy(draft(61, { remind: marked })[PATH]) : null; if (now) now(there);
+        await x.page.evaluate(([t, fail]) => { Store.draftEnd.look = () => { window.__asked = 1; return fail ? Promise.reject(new Error('unavailable')) : Promise.resolve(t && { data: { status: t.status, remind: t.remind }, changed: Date.now(), now: Date.now(), stamp: 's' }); }; }, [there, now === false]);
+        await x.go('people/apply'); await x.page.waitForSelector('#app-form'); await x.settle(); await x.page.waitForTimeout(200);
+        check(await x.page.evaluate(() => window.__puts === 0 && window.__asked === 1) && !!(await x.docsNow())[PATH].remind, what + ': this phone’s older copy is not saved over it');
+        if (now === undefined || now === false) { await x.page.fill('#ap-serve', 'Tea'); await x.page.focus('#ap-kids'); await x.settle(); d = await x.docsNow(); check(d[PATH].serve === 'Tea' && !d[PATH].remind, '… and what the person types is saved as always'); }
+        await finish(x);
+      }
       x = await session(JASON, draft(10)); await puts(x); await x.go('people/apply'); await x.page.waitForSelector('#app-form'); await x.settle(); check(await x.page.evaluate(() => window.__puts) === 0, 'not reminded: opening the form saves nothing'); await finish(x);
       x = await session(JASON, draft(61, { remind: marked })); await puts(x); await x.page.context().setOffline(true); await x.page.waitForTimeout(200); await x.page.evaluate(() => Hub.go('people/apply')); await x.page.waitForSelector('#app-form');
       check(await x.page.evaluate(() => window.__puts) === 0, 'offline: opening it saves nothing'); await x.close();

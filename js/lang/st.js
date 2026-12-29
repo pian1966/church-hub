@@ -576,6 +576,7 @@ I18n.add('st', {
     "While you were offline, someone else changed the same thing. Choose what to keep for each.": "Ha o ne o sa hokelwa, motho e mong o fetotse ntho e tshwanang. Kgetha seo o tla se boloka ho e nngwe le e nngwe.",
     "Keep my choices": "Boloka dikgetho tsa ka",
     "Back online – sending your changes…": "O hokelwe hape – diphetoho tsa hao di a romelwa…",
+    "You’re offline, so nobody has been asked to take your place. Your answer is kept, and goes to your leader when you’re back online.": "Ha o a hokelwa, kahoo ha ho motho ya kopuweng ho nka sebaka sa hao. Karabo ya hao e bolokilwe, mme e tla ya ho moetapele wa hao ha o se o hokelwe hape.",   // needs a fluent speaker
     "You’re offline – this can only be changed once you’re back online.": "Ha o a hokelwa – sena se ka fetolwa feela ha o se o hokelwe hape.",
     "Changes that couldn’t be sent": "Diphetoho tse sa kgonang ho romelwa",
     "You no longer have permission to make this change.": "Ha o sa na tumello ya ho etsa phetoho ena.",

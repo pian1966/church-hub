@@ -43,7 +43,8 @@ To share again, switch it off – no questions asked. A church whose whole praye
 For: Everyone
 Also asked: Plain pages. Page pictures. Remove the header pictures. Line art. My own colour. Themes. Appearance.
 
-Every page has a picture at the top, in the colours of that part of the app. To choose your own, open **Me → Appearance**
+Every page has a picture at the top, in the colours of that part of the app. On a phone it is a slim strip, and the small **i** beside
+the title shows what the page is for. To choose your own, open **Me → Appearance**
 and pick **Soft watercolour**, **Warm line art** or **Plain (original)**. Only you see your choice, on the device you chose it on.
 To go back to your church's choice, tap **Use the church's theme**. Administrators and the Rector choose what everyone sees
 until they pick their own, under **Settings → Appearance → Page pictures**.

@@ -395,6 +395,7 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
   set once the message is saved. After 90 days, and 25 after `sent`, the draft is deleted, by the person's app or an office one. The
   person's next save takes `remind` off by itself (their app writes the whole record, and the rules allow them no such field), so the days start again.
   Opening the form after the reminder does the same with nothing typed (`carryOn`: one save, on the person's own form only, never offline or in "View as").
+  It first asks the database (`Store.draftEnd.look`, one read, only for a marked draft) and saves only while the very same mark is there: a phone may still show an older copy, and the person may have carried on elsewhere since.
   It asks for one read per draft that is due, once at each opening of the app. `Store.draftEnd` (live only, not in the demo): `look(id)` → `{ data: { status, remind }, changed,
   now, stamp }` or null (the database's own times, in ms), `mark(id, stamp, remind)` → the new stamp or `''`, `drop(id, stamp, line, target)` → true or false (the audit log's line goes in the same request: both or neither); the last two only
   if the record was not written since that look. The Firebase library gives none of these times, so `draftAsk` in
@@ -542,12 +543,16 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   the browser, or no answer in 3 seconds: the claim alone. A record changed again while it is being sent stays on the list, starting from what was sent. A clash is asked in the
   tab that holds the claim, which lets go when it has been hidden for a minute. **An entry sent already is
   never sent again** (`outGhost`): a tab that hasn't seen the shorter list yet can write its older one back, with or without the claim of the tab that sent it. Every change a
-  person makes gets an `id` (`Offline.idOf`); the tab that sent it notes that id and tells the other tabs by a road that doesn't go through the list (`BroadcastChannel`, `outTold`), well before
+  person makes gets an `id` (`Offline.idOf`); the tab that sent it notes that id and tells the other tabs by a road that doesn't go through the list (`BroadcastChannel`, `outTold`; only ids and
+  a short hash of the list's name, `Offline.brief`, never an address or what a change says), well before
   it lets the lock go, and every tab takes such an entry out. The same change made again has another id, so it is sent. A browser with no `BroadcastChannel`: the tab that sent it takes the
   entry out as soon as it sees it, and looks once more after a moment. A device that is full: the change stays in that tab only,
   while it is open (`outLoose`), and the person is told.
   A message takes its queue note (`pushQueue`) with it in the one write of the tab that sends it (`setDoc`), so a message sent once has one note, and one
   refused or thrown away has none. A notification switch or device waits as the change itself (an entry with `push`, no `mine`: `pushQueue()`, `pushSend()`).
+- **"Can you take my place?" with no signal** (`serveSwaps` never waits): what can't be done to the request takes its message with it (`askStays`), so nobody gets a message with nothing to
+  answer; a person who says "I can't make it" is told last that nobody has been asked. A yes, or "I can come after all", waits as the person's own answer; once it is sent, the tab that sent
+  it closes the request too (`askFollows`), so nobody else is asked.
 - **View-only** otherwise: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every other save as it does
   for "View as", and says so at once and again at the end of the tap (`noSignal`), so that a screen's own "Added" is never the last word about something that wasn't saved;
   a page that saves as you go has a small note of its own, so Leave's settings ask `S.offline()` first (`noSignal` in `js/mod-leave.js`). Audit entries and "read" marks are still queued and sent later.

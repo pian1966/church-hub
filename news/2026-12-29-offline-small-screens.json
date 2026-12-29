@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "admin",
+    "rosters",
+    "deptlead"
+  ],
+  "app": "rosters",
+  "text": {
+    "en": "With no signal, suggestions for the roster now stay on the page, so you can keep them once you are back online.",
+    "af": "Sonder ’n sein bly voorstelle vir die rooster nou op die bladsy, sodat jy hulle kan behou sodra jy weer aanlyn is.",
+    "zu": "Uma singekho isiginali, iziphakamiso zerosta manje zihlala ekhasini, ukuze uzigcine uma usuxhunyiwe futhi.",
+    "xh": "Xa kungekho siginali, iingcebiso zerosta ngoku zihlala kwiphepha, ukuze uzigcine xa uphinde waqhagamshelwa.",
+    "st": "Ha ho se na letshwao la marangrang, ditlhahiso tsa lenane jwale di dula leqepheng, e le hore o di boloke ha o se o hokelwe hape."
+  }
+}

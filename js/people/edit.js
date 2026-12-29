@@ -630,6 +630,7 @@
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="people:savedeath" data-id="' + p.id + '">' + T('Record') + '</button></div>', T('Record a death'));
       },
     savedeath: function (el) {
+        if (S.offline()) { H.toast(T('You’re offline – this can only be changed once you’re back online.'), true); return; }   // before anything: the window stays open. Their husband's or wife's own “Widowed” could wait, and go without the death
         var d = document.getElementById('dd-date').value, fun = document.getElementById('dd-funeral').value, err = document.getElementById('dd-err');
         if (!d || d > H.today()) { err.textContent = T('Please choose the date they died.'); err.hidden = false; return; }
         var p = JSON.parse(JSON.stringify(S.get('people', el.dataset.id))), name = H.name(p);

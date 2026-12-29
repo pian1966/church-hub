@@ -780,14 +780,15 @@ service cloud.firestore {
           && okStr(d, 'fromName', 120) && okStr(d, 'toName', 120);
       }
       // The person asked says yes (taken) or no (declined). When the whole team was asked, the one who took the turn is named
-      // (toId, always one of those asked: not somebody else on the same sign-in, like the asker; the turn is theirs already, or in this same
-      // write: a swap), or someone adds only themselves to those who can't (nos).
+      // (toId, always one of those asked: not somebody else on the same sign-in, like the asker - and never the asker, who can be on their own
+      // list, as a turn keeps its list of who is free when it changes hands; the turn is theirs already, or in this same write: a swap), or
+      // someone adds only themselves to those who can't (nos).
       function answersAsk(id, was, now) {
         let ids = myIds();
         return was.status == 'asked' && (was.get('toIds', []).size() == 0
           ? was.toId != '' && was.toId in ids && onlyChanges(['status', 'updatedAt']) && (now.status == 'taken' || (now.status == 'declined' && was.get('mode', '') != 'next'))
           : weAreIn(was.toIds)
-            && ((now.status == 'taken' && now.toId in was.toIds && now.toId in ids && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
+            && ((now.status == 'taken' && now.toId in was.toIds && now.toId != was.fromId && now.toId in ids && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
                 && recAfter('assignments', id).personId == now.toId && okStr(now, 'toName', 120))
               || (onlyChanges(['nos', 'updatedAt']) && now.nos is list && now.nos.hasAll(was.get('nos', []))
                 && now.nos.removeAll(was.get('nos', [])).hasOnly(ids))));

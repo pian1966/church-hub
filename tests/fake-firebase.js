@@ -1167,7 +1167,7 @@
           && ['fromName', 'toName'].every(function (k) { return a[k] === undefined || (typeof a[k] === 'string' && a[k].length <= 120); })) return true;
         if (b && mine(c, b.toId) && b.status === 'asked' && !(b.toIds || []).length && onlyChanges(b, a, ['status', 'updatedAt']) && (a.status === 'taken' || (a.status === 'declined' && b.mode !== 'next'))) return true;
         if (!b || !is(c, ANY) || b.status !== 'asked' || !meIn(c, b.toIds || [])) return false;   // the whole team was asked (firestore.rules answersTeamAsk)
-        return (onlyChanges(b, a, ['status', 'toId', 'toName', 'updatedAt']) && a.status === 'taken' && b.toIds.indexOf(a.toId) >= 0 && isMe(c, a.toId) && ((after || {})['assignments/' + id] || turn || {}).personId === a.toId && String(a.toName || '').length <= 120)
+        return (onlyChanges(b, a, ['status', 'toId', 'toName', 'updatedAt']) && a.status === 'taken' && b.toIds.indexOf(a.toId) >= 0 && a.toId !== b.fromId && isMe(c, a.toId) && ((after || {})['assignments/' + id] || turn || {}).personId === a.toId && String(a.toName || '').length <= 120)
           || (onlyChanges(b, a, ['nos', 'updatedAt']) && Array.isArray(a.nos) && (b.nos || []).every(function (x) { return a.nos.indexOf(x) >= 0; })
             && a.nos.filter(function (x) { return (b.nos || []).indexOf(x) < 0; }).every(function (x) { return isMe(c, x); }));
       } },

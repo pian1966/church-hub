@@ -97,6 +97,11 @@ Never put it, or anything made from it, in a message, in the request or on anyon
   Where the asker and the person asked share one sign-in, such a phone still shows the card to everyone on that sign-in, but the asker's own Yes there is
   refused (step 19c, `answersAsk`: whoever is named as having taken the place must be one of those asked), for an ordinary request to everyone too, and this
   version doesn't show an ordinary one to the person who asked it. On such an older phone anyone's "Sorry, I can't" on that sign-in still counts as the no.
+- **The asker can be on their own list.** A scheduled position keeps its list of who could step in (`cover`) when it changes hands, so the date someone
+  received in a swap often still lists them, and **Ask everyone in this position** (`askTeam`, `js/mod-rosters.js`) sends the whole list. The database never
+  lets the asker be named as having taken their own request (the read of step 19c: `answersAsk`, `now.toId != was.fromId`), and the card is not shown to
+  them. Still to do on the screens: `askTeam` should leave the asker out of the people it asks, and `coverDialog` should offer the choice only when somebody
+  else is on the list (today a list holding only the asker offers it, and the request then waits for nobody; their leader and the church office are told as always).
 - **A date that already carries `swapped`** naming the asker's date (only after the earlier request was deleted by hand) can't be handed over again: the yes is
   answered with "That date has just changed." The church office can still move the two people.
 - **Two people on one sign-in** may swap with each other: each request shows on the phone when it is switched to the person it is for.

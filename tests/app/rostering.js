@@ -2519,4 +2519,88 @@ module.exports = async function (ctx) {
       await finish(s);
     }
   }
+
+  /* ---------- a reminder sent from the person's own phone (step 23): Send on WhatsApp for the church office, Share for a leader ---------- */
+  console.log('Send on WhatsApp and Share:');
+  {
+    const seed = () => drafts(d => {
+      d['rosterPeriods/2031-01'].state = 'published'; d['assignments/dTim'].state = 'published';
+      // Tim leads Tech: Kavi and Sam's scheduled positions there are waiting for an answer
+      [['wKavi', 'sound', 'p20', 'tech'], ['wSam', 'sound', 'p19', 'tech'], ['wClare', 'door', 'p15', 'welcome'], ['wThandi', 'door', 'p21', 'welcome']].forEach(([id, positionId, personId, teamId]) => {
+        d['assignments/' + id] = { serviceId: 'svJan', positionId, personId, status: 'pending', state: 'published', teamId, periodId: '2031-01' };
+      });
+      d['people/p19'].mobile = '082 555 0199';                       // fits: 27825550199
+      delete d['people/p20'].mobile;                                 // no number
+      d['people/p15'].mobile = '555 0123';                           // no country code: WhatsApp can't use it
+      d['people/p21'].mobile = '082 555 0121'; d['people/p21'].familyRole = 'child';
+      d['people/p14'].mobile = '082 555 0114';
+    });
+    const rows = s => s.page.$$eval('#modal .ro-rem .item', els => els.map(e => ({ name: e.querySelector('b').textContent, wa: (e.querySelector('a.ro-wa') || {}).href || '', share: (e.querySelector('[data-act="rosters:washare"]') || {}).dataset ? e.querySelector('[data-act="rosters:washare"]').dataset.id : '' })));
+    const nameOf = (s, id) => s.page.evaluate(x => Hub.name(Store.get('people', x)), id);
+    const others = (s, text) => s.page.evaluate(t => Store.list('people').filter(p => [p.firstName, p.lastName, p.preferredName].some(n => n && new RegExp('\\b' + n + '\\b').test(t.replace((Store.settings() || {}).churchName, '')))).map(p => p.id), text);
+    const openOffice = async s => { await goJan(s); await s.page.click('.ro-sum [data-act="rosters:remind"]'); await s.page.waitForSelector('#modal .ro-rem'); };
+    const over = s => s.page.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('#modal .dialog, #modal .dialog *')].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
+    const shot = async (s, name) => { if (process.env.SHOTS) { await s.page.waitForTimeout(600); await s.page.screenshot({ path: process.env.SHOTS + '/' + name + '.png' }); } };
+
+    s = await session('linda.pillay@example.com', seed()); await openOffice(s);
+    const before = await s.atRest(); let list = await rows(s);
+    const of = async id => { const n = await nameOf(s, id); return list.find(r => r.name === n) || {}; };
+    const sam = await of('p19'), url = new URL(sam.wa || 'http://none'), words = url.searchParams.get('text') || '';
+    check(url.origin + url.pathname === 'https://wa.me/27825550199', 'the office: Send on WhatsApp beside someone with a cellphone number, addressed to it');
+    const church = await s.page.evaluate(() => Store.settings().churchName), when = await s.page.evaluate(() => Hub.fmt('2031-01-05', true));
+    check(words.includes(church) && words.includes(when + ', 09:30 – ') && words.includes(await s.page.evaluate(() => Store.get('positions', 'sound').name)) && /#\/me\/serve$/.test(words),
+      '…with the church’s name, the day, time and position, and the app at Me → Serving');
+    const link = words.slice(words.lastIndexOf('\n') + 1), named = await others(s, words);
+    check(!named.length && !/p\d\d|svJan|wSam/.test(words) && !/\?(?!c=)/.test(link), '…nobody’s name and no id: ' + link);
+    for (const [id, why] of [['p20', 'no number'], ['p15', 'a number with no country code'], ['p21', 'a child']]) { const r = await of(id); check(!!r.name && !r.wa, 'no button for ' + why); }
+    check(!(await s.page.$('#modal [data-act="rosters:washare"]')) && (await s.page.textContent('#modal')).split('This opens WhatsApp on your phone. Church & Trellis does not send it.').length === 2, 'the line under the buttons says it once, and the office has no Share');
+    await s.page.evaluate(() => document.querySelector('#modal').addEventListener('click', e => { if (e.target.closest('a.ro-wa')) e.preventDefault(); }));
+    await s.page.click('#modal a.ro-wa'); await s.page.waitForTimeout(200);
+    check((await s.atRest()) === before, 'opening WhatsApp records nothing: nobody is marked as reminded');
+    await finish(s);
+
+    // A Roster coordinator whose church doesn't show them cellphone numbers: the phone holds them, and there is still no button
+    const hidden = seed(); hidden['settings/church'].seeOthers = Object.assign({}, hidden['settings/church'].seeOthers, { rosters: [] });
+    s = await session('sipho.dlamini@example.com', hidden); await openOffice(s);
+    check((await rows(s)).length > 0 && !(await s.page.$('#modal a.ro-wa')), 'no button where People doesn’t show this person the number');
+    await finish(s);
+
+    s = await session('tim.jacobs@example.com', seed()); await s.go('rosters/team'); await s.page.waitForSelector('[data-act="rosters:lunanswered"]');
+    check(/2 people haven’t answered/.test(await s.page.textContent('.ro-month [data-line="unanswered"]')), 'a leader: how many of their department haven’t answered');
+    await s.page.evaluate(() => { window.__shared = []; Object.defineProperty(navigator, 'share', { configurable: true, value: d => { window.__shared.push(d); return Promise.resolve(); } }); });
+    await s.page.click('[data-act="rosters:lunanswered"]'); await s.page.waitForSelector('#modal .ro-rem');
+    const lead = await s.atRest(); list = await rows(s);
+    check(list.length === 2 && list.every(r => r.share && !r.wa) && !/wa\.me|tel:|555 ?0/.test(await s.page.innerHTML('#modal')), '…Share for each, and no number anywhere');
+    check((await s.page.textContent('#modal')).includes('This opens your phone’s share window. Church & Trellis does not send it.'), '…and says what Share does');
+    await s.page.click('#modal [data-act="rosters:washare"][data-id="p20"]');
+    let sent = await s.page.evaluate(() => window.__shared);
+    check(sent.length === 1 && Object.keys(sent[0]).join() === 'text' && sent[0].text.includes(await s.page.evaluate(() => Store.settings().churchName)) && sent[0].text.includes('09:30 – ') && /#\/me\/serve$/.test(sent[0].text) && !(await others(s, sent[0].text)).length && !/p\d\d|svJan|wKavi/.test(sent[0].text),
+      '…the same words through the phone’s share window, with no name and no id');
+    // No share window: the words are copied, and it says so
+    await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+    await s.page.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }); Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { window.__copied = t; return Promise.resolve(); } } }); });
+    await s.page.click('[data-act="rosters:lunanswered"]'); await s.page.waitForSelector('#modal .ro-rem');
+    check((await s.page.textContent('#modal')).includes('This copies the words for you to paste.'), 'without a share window it says the words are copied');
+    await s.page.click('#modal [data-act="rosters:washare"][data-id="p20"]'); await s.page.waitForSelector('text=Copied. Paste it into WhatsApp.');
+    check((await s.page.evaluate(() => window.__copied)) === sent[0].text, '…and they are');
+    check((await s.atRest()) === lead, 'sharing records nothing');
+    await finish(s);
+
+    // The words in each language, and both windows at 390px
+    for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
+      s = await session('linda.pillay@example.com', seed()); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang); await openOffice(s);
+      const got = new URL(await s.page.getAttribute('#modal a.ro-wa', 'href')).searchParams.get('text');
+      const want = await s.page.evaluate(() => [I18n.t('{church}: this is a reminder. You haven’t answered yet about serving:', { church: Store.settings().churchName }), I18n.t('Please answer here:')]);
+      check(got.startsWith(want[0]) && got.includes(want[1]) && (lang === 'en' || !/reminder|Please answer/.test(got)), lang + ': the words are in the sender’s language');
+      let wide = await over(s); check(wide <= 1, lang + ' at 390px: the office’s window fits' + (wide > 1 ? ' (+' + wide + ')' : '')); await shot(s, 'office-' + lang);
+      await finish(s);
+      s = await session('tim.jacobs@example.com', seed()); await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(l => I18n.set(l), lang);
+      await s.go('rosters/team'); await s.page.waitForSelector('[data-act="rosters:lunanswered"]');
+      if (process.env.SHOTS) await s.page.evaluate(() => document.querySelector('[data-line="unanswered"]').scrollIntoView({ block: 'center' }));
+      await shot(s, 'leader-page-' + lang);
+      await s.page.click('[data-act="rosters:lunanswered"]'); await s.page.waitForSelector('#modal .ro-rem');
+      wide = await over(s); check(wide <= 1, lang + ' at 390px: a leader’s window fits' + (wide > 1 ? ' (+' + wide + ')' : '')); await shot(s, 'leader-' + lang);
+      await finish(s);
+    }
+  }
 };

@@ -5727,6 +5727,14 @@ I18n.add('st', {
     "Scan to start": "Skena ho qala",
     "People still need access to sign in: invite them first, or give them access on their page.": "Batho ba ntse ba hloka phihlello ho kena: qala ka ho ba mema, kapa o ba fe phihlello leqepheng la bona.",
     "Remind them": "Ba hopotse",
+    "Send on WhatsApp": "Romela ka WhatsApp",   // needs a fluent speaker
+    "Share": "Arolelana",   // needs a fluent speaker
+    "This opens WhatsApp on your phone. Church & Trellis does not send it.": "Sena se bula WhatsApp founong ya hao. Church & Trellis ha e se romele.",   // needs a fluent speaker
+    "This opens your phone’s share window. Church & Trellis does not send it.": "Sena se bula fensetere ya ho arolelana ya founo ya hao. Church & Trellis ha e se romele.",   // needs a fluent speaker
+    "This copies the words for you to paste. Church & Trellis does not send it.": "Sena se kopitsa mantswe hore o a kenye moo o batlang. Church & Trellis ha e se romele.",   // needs a fluent speaker
+    "Copied. Paste it into WhatsApp.": "Ho kopitsitswe. Ho kenye ho WhatsApp.",   // needs a fluent speaker
+    "{church}: this is a reminder. You haven’t answered yet about serving:": "{church}: sena ke kgopotso. Ha o eso arabe mabapi le tshebeletso:",   // needs a fluent speaker
+    "Please answer here:": "Ka kopo araba mona:",   // needs a fluent speaker
     "{n} person is left out: already a Church Partner, a child, or no longer at the church.": "Motho {n} o siilwe: e se e le Molekane wa kereke, ngwana, kapa ha a sa le kerekeng.",
     "{n} people are left out: already Church Partners, children, or no longer at the church.": "Batho {n} ba siilwe: e se e le Balekane ba kereke, bana, kapa ha ba sa le kerekeng.",
     "{n} has no email address, so can’t get the email or sign in: {names}. Show them the QR code, or give them a paper form.": "{n} ha a na aterese ya imeile, ka hona a ke ke a fumana imeile kapa a kena: {names}. Ba bontshe khoutu ya QR, kapa o ba fe foromo ya pampiri.",

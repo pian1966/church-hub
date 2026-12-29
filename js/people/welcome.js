@@ -25,10 +25,11 @@
   function churchName() { return (S.settings() || {}).churchName || ''; }
 
   /** The church's own link, opening the welcome: this address (with ?c= when this church was opened by its own link). */
-  function startLink() {
+  function appLink(page) {
     var r = window.CHURCH_HUB_CHURCH || {}, q = r.projectId && (r.from === 'link' || r.from === 'device') ? '?c=' + r.projectId : '';
-    return location.origin + location.pathname.replace(/index\.html$/, '') + q + '#/start';
+    return location.origin + location.pathname.replace(/index\.html$/, '') + q + '#/' + page;
   }
+  function startLink() { return appLink('start'); }
   function greeting(name) { return T('Dear {name},', { name: name }); }
   function inviteText(name) {
     var c = churchName();
@@ -167,5 +168,5 @@
     }
   });
 
-  Object.assign(P, { inviteApp: inviteApp, welcomeLine: welcomeLine, renderWelcome: renderWelcome, welcomeTodo: todo, appWaiting: waiting, appInvitable: invitable, markAppInvited: markInvited });
+  Object.assign(P, { inviteApp: inviteApp, welcomeLine: welcomeLine, renderWelcome: renderWelcome, welcomeTodo: todo, appWaiting: waiting, appInvitable: invitable, markAppInvited: markInvited, waNumber: waNumber, appLink: appLink });
 })(window.PeopleParts);

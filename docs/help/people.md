@@ -288,7 +288,7 @@ Open **People → ☰ → Bin**. It is there when somebody is in the Bin. Tap **
 Only an Administrator can delete someone for good: tap **Delete forever** twice. It can't be undone. After 30 days the Bin does this by itself,
 when an Administrator opens Church & Trellis. A Pastor who may use the Bin can restore people, but has no **Delete forever** button.
 - If they served on a roster or took leave, an anonymous record stays. Otherwise the record goes too.
-- Messages they sent stay, as from **Deleted person**. An instruction that they must not collect someone else's child stays, with their name.
+- Messages they sent stay, as from **Deleted person**, until they are deleted like every message, two years after they were sent. An instruction that they must not collect someone else's child stays, with their name.
 - If something could not be deleted, a window says what is left: see
   [privacy.md](privacy.md), "How do I delete someone's information, and what stays?".
 

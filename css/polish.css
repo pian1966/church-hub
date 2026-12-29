@@ -25,9 +25,11 @@ html[data-mode=dark] .page-head.hero .menu-list .btn:hover:not(:disabled) { back
   :is(.page-head, .me-who).slim .hero-art { width: 42%; height: 56px; top: 3px; right: 8px; }
   :is(.page-head, .me-who).slim .lead { display: none; margin-top: 8px; }
   :is(.page-head, .me-who).slim.lead-open .lead { display: block; }
-  :is(.page-head, .me-who).slim .lead-i { display: inline-grid; place-items: center; position: relative; width: 22px; height: 22px; margin-left: 8px; padding: 0; border: 1.5px solid currentColor; border-radius: 50%; background: var(--soft, none); color: var(--ttl, var(--muted)); font: 700 13px/1 Georgia, serif; vertical-align: 2px; cursor: pointer; }
-  :is(.page-head, .me-who).slim .lead-i::after { content: ""; position: absolute; inset: -11px; }   /* easy to tap */
-  :is(.page-head, .me-who).slim .lead-i[aria-expanded=true] { background: var(--ttl, var(--ink)); color: var(--soft, var(--surface)); }
+  /* 44 pixels to tap, a small ring to see */
+  :is(.page-head, .me-who).slim .lead-i { display: inline-grid; place-items: center; position: relative; z-index: 0; width: 44px; height: 44px; margin: -11px -11px -11px -3px; padding: 0; border: 0; background: none; color: var(--ttl, var(--muted)); font: 700 13px/1 Georgia, serif; vertical-align: 2px; cursor: pointer; }
+  :is(.page-head, .me-who).slim .lead-i::before { content: ""; position: absolute; inset: 11px; z-index: -1; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50%; background: var(--soft, transparent); }
+  :is(.page-head, .me-who).slim .lead-i[aria-expanded=true] { color: var(--soft, var(--surface)); }
+  :is(.page-head, .me-who).slim .lead-i[aria-expanded=true]::before { border-color: var(--ttl, var(--ink)); background: var(--ttl, var(--ink)); }
   :is(.page-head, .me-who).slim .btns { gap: 6px 7px; }
   :is(.page-head, .me-who).slim .btns .btn { min-height: 40px; padding: 0 11px; font-size: 14px; }
   :is(.page-head, .me-who).slim .btns > .acts:not(.acts-row) { padding: 0 2px 2px; }
@@ -36,14 +38,14 @@ html[data-mode=dark] .page-head.hero .menu-list .btn:hover:not(:disabled) { back
   :is(.page-head, .me-who).slim > .row { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
   :is(.page-head, .me-who).slim > .row > :last-child { flex: 1 1 auto; min-width: 0; }
   .page-head.hero.slim > .row:not(.btns) { max-width: 100%; }
-  :is(.page-head, .me-who).slim > .row .avatar { width: 48px; height: 48px; font-size: 17px; }
+  :is(.page-head, .me-who).slim > .row .av { --s: 48px !important; }
   :is(.page-head, .me-who).slim > .row .name-row { max-width: 80%; }
   .page-head.hero.line.slim { --soft: #FFF9F2; }
   html[data-mode=dark] .page-head.hero.line.slim { --soft: #2A2420; }
   /* Me: the photo or initials, small, beside the name and the tags */
   .me-who.slim, .me-who.hero.slim { flex-direction: row; align-items: center; gap: 12px; }
   .me-who.slim > div:not(.hero-bg), .me-who.hero.slim > div:not(.hero-bg):not(.btns) { flex: 1 1 auto; width: auto; min-width: 0; max-width: none; }
-  .me-who.slim > .avatar { flex: none; width: 44px; height: 44px; font-size: 16px; }
+  .me-who.slim > .av { --s: 44px !important; flex: none; }
   .me-who.hero.slim h1 { max-width: none; }
 }
 @media print { .lead-i { display: none; } }

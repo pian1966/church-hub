@@ -814,7 +814,7 @@ module.exports = async function (ctx) {
     s = await session('linda.pillay@example.com', seed);
     await s.page.setViewportSize({ width: 390, height: 844 });
     const tall = () => s.page.$eval('main .page-head, main .me-who', h => Math.round(h.getBoundingClientRect().height));
-    for (const [lang, look, most] of [['en', 'watercolour', 149], ['en', 'line', 149], ['xh', 'watercolour', 151], ['xh', 'plain', 151]]) {
+    for (const [lang, look, most] of [['en', 'watercolour', 150], ['en', 'line', 150], ['xh', 'watercolour', 151], ['xh', 'plain', 151]]) {
       await s.page.evaluate(k => Store.setSettings({ look: k }), look); await speak(lang);
       const over = [];
       for (const r of ['home', 'people', 'messages', 'rosters', 'rosters/teams', 'rosters/setup', 'rosters/dates', 'leave', 'me', 'me/serve', 'serve', 'library/all', 'library/archives', 'events', 'board', 'market', 'care', 'groups', 'privacy', 'settings', 'support', 'usage', 'words', 'help', 'about']) {
@@ -825,7 +825,7 @@ module.exports = async function (ctx) {
     await s.page.evaluate(() => Store.setSettings({ look: 'watercolour' })); await speak('en'); await s.go('people'); const shut = await tall();
     check(await s.page.isHidden('main .page-head .lead') && await s.page.isVisible('main .page-head .lead-i'), 'the introduction waits behind an “i” beside the title');
     await s.page.click('main .page-head .lead-i'); check(await s.page.isVisible('main .page-head .lead') && await s.page.getAttribute('main .page-head .lead-i', 'aria-expanded') === 'true' && await tall() > shut, '…and a tap shows it');
-    await s.go('me'); check(await s.page.$eval('main .me-who .avatar', a => a.getBoundingClientRect().width <= 48) && await s.page.isVisible('main .me-chips'), 'Me keeps the initials, small, beside the name and the tags');
+    await s.go('me'); check(await s.page.$eval('main .me-who .av', a => a.getBoundingClientRect().width <= 48) && await s.page.isVisible('main .me-chips'), 'Me keeps the initials, small, beside the name and the tags');
     await s.page.setViewportSize({ width: 1280, height: 800 }); await s.go('people');
     check(await s.page.isVisible('main .page-head .lead') && await s.page.isHidden('main .page-head .lead-i') && await tall() > 170, 'a computer shows the picture and the introduction as before');
     await finish(s);

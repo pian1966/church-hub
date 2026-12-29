@@ -469,7 +469,22 @@ nobody connects a Google account, and what is in the meeting or the document sta
   screen shows it to them; in the same download. It goes when they serve there again (at the latest when a phone of the church office next opens the app), when their
   information is deleted, and after 30 days, or later while a published place of theirs is still on the roster. With no record (an older version of the app) the line says
   only "no longer serves as".
-- To do: how long messages are kept (ROADMAP) – until then Administrators, Pastors and senders can delete them.
+- **How long:** two years after a message was sent, as it is for keeping in touch and is not a record; then it is deleted, from the database and from
+  every phone. An Administrator's app does it, quietly, once a day when it is opened: at most 100 a day on a device, oldest first (`Store`
+  `messagesTidy`, `Msg.old`), so after a long time without an Administrator it can take some days more. Never a Pastor's or a member's app, never in
+  "View as", offline or from the device's own copy. Before two years Administrators, Pastors and the sender can delete a message by hand (the sender
+  not a welcome).
+  - A wrong clock never deletes a message early: "now" is never more than a day after the newest time the app has had from the database, and
+    the database's own time of the last change to the message (sent, received, opened) must be more than 90 days ago. So a message somebody first
+    opens in its last weeks stays up to 90 days longer. One whose date can't be read stays until someone deletes it by hand.
+  - A reply is judged by its own date. Why someone can't make it (`declineNotes`) goes with its message, if it has not gone after 90 days already.
+    The small note that tells the staff's other devices of a deletion (the message's id and the time, nothing else) goes after 90 days.
+  - Not deleted by itself: a **welcome to a department**. It is sent once, and the message being there is what stops a second one. An Administrator or
+    a Pastor can delete it by hand.
+  - Petty cash: the financial record is the entry, kept at least five years ("Petty cash"); an old message about it is only the notice.
+  - The note for phone notifications (`pushQueue`) goes long before: the robot deletes it once it has sent, or when it is a day old. A deletion makes
+    no new one, so nobody is notified of it.
+  - Audit log: one line for the day, only when some went, with how many – never a title, a name or an id.
 
 ## Leadership groups (the Council, elders, leaders)
 - Purpose: church governance – the congregation knowing who its office-bearers are and what each looks after. Basis:

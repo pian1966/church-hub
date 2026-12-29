@@ -91,6 +91,13 @@ For: Senders, Administrators
 **Messages → Sent** lists what you've sent (for Administrators and Pastors this tab is called **All messages**). You can delete your own messages (**Delete the message**), except a welcome to a department. Administrators and
 Pastors see every message sent in Church & Trellis and can delete any of them.
 
+## How long do messages stay?
+For: Everyone
+Also asked: Old messages. Are messages deleted by themselves? My message has gone. How long are messages kept?
+
+A message is deleted by itself two years after it was sent, for everyone it went to. It can stay a little longer, for example when someone opened
+it only recently. A welcome to a department stays until an Administrator or a Pastor deletes it. Keep anything you need longer somewhere else.
+
 ## How do I make a message group, like "Worship team leaders"?
 For: Administrators, Pastors
 

@@ -338,4 +338,86 @@ module.exports = async function (ctx) {
     check(one && still && errs.length === 0, 'the demo: an Administrator’s worked-out notice shows, and reading it is kept through a reload' + (errs.length ? ': ' + errs[0] : ''));
     await context.close();
   }
+
+  /* ---------- Messages are deleted two years after they were sent (js/store.js messagesTidy; docs/POPIA.md "Messages inside the app") ---------- */
+  console.log('Messages deleted after two years:');
+  {
+    const LINDA = 'linda.pillay@example.com', DAYS = 864e5, T0 = Date.now(), at = n => ({ seconds: Math.round((T0 - n * DAYS) / 1000) }), on = n => new Date(T0 - n * DAYS).toISOString().slice(0, 16).replace('T', ' ');
+    const LISTS = ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills', 'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away'];
+    const note = (id, ago, more) => Object.assign({ kind: 'people', groupId: '', audience: 'Tim Jacobs', title: 'Made up ' + id, body: 'Words of ' + id, fromId: 'p05', fromName: 'Sipho Dlamini', to: ['p14'], deliveredBy: ['p05', 'p14'], readBy: ['p05', 'p14'], createdAt: on(ago), updatedAt: on(ago), _at: at(ago - 1) }, more);
+    /** The church with these messages; every record of the big lists has its change time, as in a church that has used the app for a while. */
+    const church = msgs => { const x = seedDocs(); Object.keys(x).forEach(k => { const b = k.split('/'); if (b.length === 2 && LISTS.includes(b[0])) { if (b[0] === 'messages') delete x[k]; else x[k]._at = at(1); } });
+      x['settings/church'].push = { on: true, key: 'B' + 'A'.repeat(86) }; Object.keys(msgs).forEach(k => { x['messages/' + k] = msgs[k]; }); return x; };
+    const few = () => church({ old1: note('old1', 900), old2: note('old2', 731), dec: note('dec', 800, { kind: 'roster', roster: 'declined', turns: ['kGone'], fromId: 'p14', fromName: 'Tim Jacobs', to: ['p01'], deliveredBy: ['p14', 'p01'], readBy: ['p14', 'p01'] }),
+      reply: note('reply', 700, { kind: 'direct', replyTo: 'old1', audience: 'Linda Pillay', fromId: 'p14', fromName: 'Tim Jacobs', to: ['p01'], deliveredBy: ['p14', 'p01'], readBy: ['p14', 'p01'] }), young: note('young', 3), slowClock: note('slowClock', 2500, { _at: at(10) }), noDate: note('noDate', 900, { createdAt: 'some day' }),
+      welcome_k9: note('welcome_k9', 900, { kind: 'roster', roster: 'welcome', turns: ['k9'] }) });
+    const ALL = 'dec,noDate,old1,old2,reply,slowClock,welcome_k9,young', LEFT = 'noDate,reply,slowClock,welcome_k9,young';
+    const inDb = d => Object.keys(d).filter(k => /^messages\//.test(k)).map(k => k.slice(9)).sort().join();
+    const lines = d => Object.values(d).filter(x => x && x.action && /two years ago/.test(x.action)).map(x => x.action + '|' + x.target);
+    const tidy = p => p.page.evaluate(() => Store.live.messagesTidy());
+    /** The next opening on the same device: the database as it is (or as given), and what the device has a copy of. */
+    const keeps = p => p.page.addInitScript(() => { const F = window.__fake, db = sessionStorage.getItem('__db'); if (F && db) { Object.keys(F.docs).forEach(k => delete F.docs[k]); F.seed(JSON.parse(db)); F.cache = JSON.parse(sessionStorage.getItem('__copy')); }
+      if (F && sessionStorage.getItem('__slow')) F.fromCache = new RegExp(sessionStorage.getItem('__slow')); });
+    const again = async (p, o) => { await p.page.evaluate(x => { window.dispatchEvent(new Event('pagehide')); const now = JSON.stringify(window.__fake.docs); sessionStorage.setItem('__copy', now); sessionStorage.setItem('__db', x.db ? JSON.stringify(x.db) : now); sessionStorage.setItem('__slow', x.slow || ''); Object.keys(localStorage).filter(k => k.indexOf('church_hub_last_live:') === 0).forEach(k => localStorage.removeItem(k)); }, o || {});   // (away for longer than Firebase remembers: what it reads is charged)
+      await p.page.reload(); await p.page.waitForSelector('.app', { timeout: 15000 }); await p.settle(); await p.page.waitForTimeout(200); };
+
+    const d0 = few(); d0['declineNotes/dec'] = { fromId: 'p14', to: ['p01'], text: 'Away', createdAt: on(5), updatedAt: on(5) };   // (dated so that only its message takes it along)
+    s = await session(LINDA, d0); await keeps(s);
+    await s.page.waitForFunction(() => !window.__fake.docs['messages/old2'], null, { timeout: 30000 }); await s.settle(); docs = await s.docsNow();
+    check(inDb(docs) === LEFT, 'an Administrator opens the app: the messages of more than two years ago are gone, by themselves; a younger one, a reply, one from a phone with a wrong clock, one without a date and a welcome stay');
+    check(['old1', 'old2', 'dec'].every(id => docs['goneStaff/messages~' + id]) && !docs['declineNotes/dec'], '… each leaves its note for other devices, and why someone couldn’t make it goes too');
+    check(lines(docs).join() === 'Deleted 3 messages sent more than two years ago|messages', '… one line in the audit log, with how many and nothing else');
+    check(!Object.keys(docs).some(k => /^history\//.test(k) && /messages/.test(JSON.stringify(docs[k]))) && !(await s.page.evaluate(() => { const t = document.querySelector('.toast'); return !!t && t.offsetParent !== null && /message/i.test(t.textContent); })), '… no version, no word on the screen');
+    check(!Object.keys(docs).some(k => /^pushQueue\//.test(k)), '… and no note for phone notifications: nobody is nudged about a deletion');
+    await s.go('messages'); t = await s.text(); check(/A reply/.test(t) && /Words of reply/.test(t) && !/Words of old1/.test(t), 'a young reply to a message that has gone still shows, as “A reply”');
+    const more = JSON.parse(JSON.stringify(docs)); more['messages/late'] = note('late', 850);
+    await again(s, { db: more }); check(await tidy(s) === 0 && inDb(await s.docsNow()).includes('late'), 'opened again the same day: nothing more is deleted');
+    await s.go('privacy/retention'); check(/Messages are deleted two years after they were sent/.test(await s.text()), 'Privacy → Retention says so');
+    await finish(s);
+
+    // Never on another sign-in, in View as, offline, or by the device's copy alone
+    for (const [who, mail] of [['a Pastor', Object.keys(seedDocs()).find(k => k.startsWith('roles/') && seedDocs()[k].role === 'pastor').slice(6)], ['a member', 'tim.jacobs@example.com']]) {
+      s = await session(mail, few()); const role = await s.page.evaluate(() => Hub.user().appRole); await s.settle();
+      check((who === 'a Pastor') === (role === 'pastor') && await tidy(s) === 0 && inDb(await s.docsNow()) === ALL, who + '’s app deletes nothing'); await finish(s);
+    }
+    s = await session(LINDA, few()); await keeps(s);
+    await s.page.evaluate(() => Store.preview('member')); await s.settle(); check(await tidy(s) === 0, 'in View as: nothing');
+    await s.page.evaluate(() => Store.preview('admin')); await s.settle(); check(inDb(await s.docsNow()) === ALL && await tidy(s) === 3, '… and back as themselves they go'); await finish(s);
+    s = await session(LINDA, few()); await keeps(s);
+    await s.page.evaluate(() => Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false })); check(await tidy(s) === 0 && inDb(await s.docsNow()) === ALL, 'offline: nothing');
+    await s.page.evaluate(() => { delete window.navigator.onLine; }); await again(s, { slow: '^messages$' });
+    check(await tidy(s) === 0 && inDb(await s.docsNow()) === ALL, 'opened from the device’s own copy: nothing');
+    await s.page.evaluate(() => window.__fake.confirm()); await s.settle(); await s.page.evaluate(() => { window.__fake.failWrite = /^messages\/dec$/; });
+    check(await tidy(s) === 2 && inDb(await s.docsNow()) === 'dec,' + LEFT, '… and once the database has answered they go; one that fails stops nothing else');
+    await finish(s);
+    // The signal goes half-way
+    s = await session(LINDA, few()); await s.page.evaluate(() => { window.__fake.afterApply = ops => { if (ops.some(o => /^messages\//.test(o.path) && !o.data)) Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false }); }; });
+    check(await tidy(s) === 1 && inDb(await s.docsNow()).split(',').length === 7 && !(await s.page.evaluate(() => Object.keys(localStorage).some(k => /outbox/i.test(k) && /messages\//.test(localStorage.getItem(k) || '')))), 'the signal goes after the first: it stops, and nothing waits in the offline list');
+    await s.page.evaluate(() => { delete window.navigator.onLine; }); await finish(s);
+
+    // What it costs: 150 old messages; and what the phones of others read afterwards
+    const lots = {}; for (let i = 0; i < 150; i++) lots['m' + String(i).padStart(3, '0')] = note('m' + i, 1000 - i, { _at: at(500) }); lots.young = note('young', 3);
+    const before = church(lots);
+    s = await session(LINDA, before); await keeps(s); const by = () => s.page.evaluate(() => Object.assign({}, Store.stats().reads.by));
+    await s.page.evaluate(() => Store.live.stampOld()); await s.settle(); await s.page.evaluate(() => { window.__fake.writes.length = 0; window.__undo = History.undoSize(); }); let r0 = await by();
+    const n1 = await tidy(s); await s.settle(); let r1 = await by(), w = await s.page.evaluate(() => window.__fake.writes.filter(x => x.some(p => /^delete messages\//.test(p)))); const day1 = await s.docsNow();
+    check(n1 === 100 && inDb(day1).split(',').length === 51 && !day1['messages/m099'] && !!day1['messages/m100'], 'of 150 old messages 100 go on the first day, the oldest');
+    check(await s.page.evaluate(() => History.undoSize() === window.__undo), '… and Undo offers none of them');
+    check(w.length === 100 && w.every(x => x.length === 2 && x.some(p => /^goneStaff\/messages~/.test(p))), '… 100 deletes and 100 notes, each pair in one write');
+    check((r1.messages || 0) === (r0.messages || 0), '… and no message is read to find them'); console.log('    reads of the Administrator’s app during it: messages ' + ((r1.messages || 0) - (r0.messages || 0)) + ', deletion notes ' + ((r1.goneStaff || 0) - (r0.goneStaff || 0)));
+    await again(s); check(await s.page.evaluate(() => Store.list('messages').length) >= 51 && !(await s.page.evaluate(() => !!Store.get('messages', 'm000'))), 'the next opening, from the copy and what changed: those are still gone');
+    await s.page.evaluate(() => Object.keys(localStorage).filter(k => /messagesTidy/.test(k)).forEach(k => localStorage.setItem(k, '2020-01-01')));
+    check(await tidy(s) === 50 && inDb(await s.docsNow()) === 'young' && !(await s.page.evaluate(() => Store.list('messages').some(m => /^m\d/.test(m.id)))), 'the other 50 on the second day, and they leave the screen');
+    await finish(s);
+    const coord = Object.keys(before).find(k => k.startsWith('roles/') && before[k].role === 'rosters').slice(6);
+    for (const [who, mail] of [['a member', 'tim.jacobs@example.com'], ['a Roster coordinator', coord]]) {
+      s = await session(mail, before); await keeps(s); await again(s); const a = await by();
+      if (who === 'a member') { await s.go('messages'); check(/Words of m149/.test(await s.text()) || await s.page.evaluate(() => Store.list('messages').some(m => m.id === 'm000')), 'a member has the old messages…'); }
+      await again(s, { db: day1 }); const b = await by(); const diff = k => (b[k] || 0) - (a[k] || 0);
+      console.log('    ' + who + ', the next opening: messages ' + (a.messages || 0) + ' → ' + (b.messages || 0) + ', deletion notes ' + (a.goneStaff || 0) + ' → ' + (b.goneStaff || 0));
+      if (who === 'a member') check(!(await s.page.evaluate(() => Store.list('messages').some(m => m.id === 'm000'))) && !b.goneStaff, '… and at the next opening those deleted have left the Inbox, without reading a note');
+      else check(diff('goneStaff') >= 0 && diff('goneStaff') <= 201, 'a Roster coordinator reads each note, once or twice at most (' + diff('goneStaff') + ')');
+      await finish(s);
+    }
+  }
 };

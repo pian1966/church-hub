@@ -183,6 +183,31 @@
       return '<a class="pp-like-p" href="#/people/p/' + encodeURIComponent(p.id) + '">' + H.avatar(p, 24) + '<span>' + esc(H.name(p)) + '</span></a>';
     }).join('') + '</div>';
   }
+  /** The page's buttons: Add person, and everything else behind one ☰ (up to three show as buttons for whoever has no more than that).
+   * A number waiting stands beside its name in the menu; the ☰ then has a dot, and its tooltip says what is waiting. */
+  function headButtons() {
+    var office = H.can('*') || H.can('people.edit'), waiting = [], items = [];
+    function link(to, name, n) {
+      if (n) waiting.push(name + ': ' + n);
+      items.push('<a class="btn ghost" href="#/people/' + to + '">' + name + (n ? ' <span class="count">' + n + '</span>' : '') + '</a>');
+    }
+    if (canSeeAll()) {
+      link('families', T('Households'));
+      if (canDup()) link('duplicates', T('Find duplicates'));
+      if (H.can('*')) link('late', T('Late spouses'), lateSuggestions().length);
+      if (P.binLink()) items.push(P.binLink());   // what is in the Bin is not waiting for anyone: no dot
+      if (office) {
+        link('badges', T('Name badges'), P.badgesWaiting().length);
+        link('applications', T('Partnership applications'), P.appsWaiting().length);
+        link('welcome', T('Invitations to Church & Trellis'), P.appWaiting ? P.appWaiting().length : 0);
+        link('renewal', T('Membership renewal'));
+        if (window.NameScan && !S.preview()) items.push('<button class="btn ghost" data-act="people:scan">' + T('From a photo') + '</button>');
+      }
+    }
+    if (P.mailItem()) items.push(P.mailItem());   // Email a group, while email is switched on (js/people/mail.js)
+    var more = !items.length ? '' : H.menu(T('More'), items, waiting.length ? 'has-dot' : '', waiting.length ? T('More') + ' – ' + waiting.join(', ') : '');
+    return more + (canSeeAll() ? '<button class="btn primary" data-act="people:add">' + H.icon(H.ICON.plus, 18) + T('Add person') + '</button>' : '<a class="btn" href="#/people/p/' + H.user().id + '">' + T('My details') + '</a>');
+  }
   function renderList() {
     var filters = [['all', 'Everyone'], ['Church Partner', 'Church Partners'], ['Attender', 'Attenders'], ['roster', 'Roster Volunteers'], ['Staff', 'Staff'], ['child', 'Children']];
     if (canSeeAll()) filters.push(['deceased', 'Deceased']);   // people who have died are kept for the records, out of the other lists
@@ -198,9 +223,9 @@
       return matchesPerson(p, q);
     }).sort(SORTS[sortKey()].cmp);
     return '<div class="page-head"><div><h1>' + T('People') + '</h1><p class="lead">' + (canBasic() ? T('Everyone connected to the church: partners, attenders, staff and children.') : bare ? T('The names of the church’s Church Partners.') : T('People who agreed to be in the church directory.')) + '</p></div>' +
-      '<div class="btns">' + (canSeeAll() ? '<a class="btn" href="#/people/families">' + T('Households') + '</a>' + (canDup() ? '<a class="btn" href="#/people/duplicates">' + T('Find duplicates') + '</a>' : '') + (H.can('*') ? '<a class="btn" href="#/people/late">' + T('Late spouses') + (function (n) { return n ? ' <span class="count">' + n + '</span>' : ''; })(lateSuggestions().length) + '</a>' : '') + P.binLink() + (H.can('*') || H.can('people.edit') ? '<a class="btn" href="#/people/badges">' + T('Name badges') + (function (n) { return n ? ' <span class="count">' + n + '</span>' : ''; })(P.badgesWaiting().length) + '</a><a class="btn" href="#/people/applications">' + T('Partnership applications') + (function (n) { return n ? ' <span class="count">' + n + '</span>' : ''; })(P.appsWaiting().length) + '</a><a class="btn" href="#/people/welcome">' + T('Invitations to Church & Trellis') +(function (n) { return n ? ' <span class="count">' + n + '</span>' : ''; })(P.appWaiting ? P.appWaiting().length : 0) + '</a>' : '') + (window.NameScan && (H.can('*') || H.can('people.edit')) && !S.preview() ? '<button class="btn" data-act="people:scan">' + H.icon('M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 18) + T('From a photo') + '</button>' : '') + '<button class="btn primary" data-act="people:add">' + H.icon(H.ICON.plus, 18) + T('Add person') + '</button>' : '<a class="btn" href="#/people/p/' + H.user().id + '">' + T('My details') + '</a>') + '</div></div>' +
+      '<div class="btns">' + headButtons() + '</div></div>' +
       (H.can('*') ? renderStats() : '') +
-      '<div class="row pp-searchrow" style="margin-bottom:14px"><div class="pp-searchcol"><label class="search">' + H.icon(H.ICON.search, 18) + '<span class="sr">' + T('Search people') + '</span><input id="pp-q" type="search" placeholder="' + (bare ? T('Type part of their name') : T('Search by name, household, email or phone')) + '" value="' + esc(state.q) + '">' + (window.Voice ? Voice.button('#pp-q') : '') + '</label>' +
+      '<div class="row pp-searchrow" style="margin-bottom:14px"><div class="pp-searchcol"><label class="search">' + H.icon(H.ICON.search, 18) + '<span class="sr">' + T('Search people') + '</span><input id="pp-q" type="search" placeholder="' + (bare ? T('Type part of their name') : T('Search people')) + '" value="' + esc(state.q) + '">' + (window.Voice ? Voice.button('#pp-q') : '') + '</label>' +
         (canBasic() ? '<a class="adv-link" href="#/people/search">' + T('Advanced search') + '</a>' : '') + '</div>' +
       (filters.length > 1 ? '<div class="seg" role="group" aria-label="' + T('Show') + '">' + filters.map(function (f) { return '<button data-act="people:filter" data-f="' + f[0] + '" class="' + (state.f === f[0] ? 'on' : '') + '" aria-pressed="' + (state.f === f[0]) + '">' + T(f[1]) + '</button>'; }).join('') + '</div>' : '') + '</div>' +
       '<div class="row pp-sortrow"><p class="muted small" id="pp-count">' + (pick && shown.length ? '<label class="pp-tick pp-tickall"><input type="checkbox" id="pp-selall" aria-label="' + esc(T('Tick everyone shown')) + '"' + (shown.every(function (p) { return pick[p.id]; }) ? ' checked' : '') + '></label>' : '') + TN('{n} person', '{n} people', shown.length) + '</p>' +
@@ -221,6 +246,9 @@
       }).join('') + '</div>' : '<p class="empty">' + T('No one matches. Try another name, or clear the search.') + '</p>');
   }
 
+  /* js/mod-people.js still passes the page through these two. Both buttons are in headButtons now, so nothing is added here;
+   * take them out of js/mod-people.js and here together, once no other branch holds that file. */
+  P.mailLink = P.renewalLink = function (html) { return html; };
 
   Object.assign(P.actions, {
     filter: function (el) { state.f = el.dataset.f; H.render(); },

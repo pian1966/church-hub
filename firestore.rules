@@ -1494,7 +1494,8 @@ service cloud.firestore {
         && rec('people', resource.data.fromId).category == 'Deleted';
       // The sender may delete their own message, except a welcome to a team: it is sent once (its id says for whom), and deleting it
       // would let them send another
-      allow delete: if manager() || (anyone() && isMe(resource.data.get('fromId', '')) && resource.data.get('roster', '') != 'welcome');
+      allow delete: if manager() || (anyone() && isMe(resource.data.get('fromId', '')) && resource.data.get('roster', '') != 'welcome'
+        && (resource.data.kind != 'direct' || resource.data.to.size() < 2));
     }
     // Why someone can't make a turn (id = their "can't make it" message, which says only that they can't). Kept apart from the
     // message because Administrators and Pastors can open every message, and Pastors see only counts (decided 7 Dec 2026): read by

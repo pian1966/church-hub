@@ -2496,7 +2496,7 @@ await t('the stop page: its own request withdraws the line once, and a used link
 });
 
 // TRIAL of the Architect's design for a leader's message (NOT FOR MERGING): prints what the trial rules answer, in a process of its own; never fails
-try { (await import('node:child_process')).execFileSync('node', ['tests/trial-run.mjs'], { stdio: 'inherit', timeout: 9 * 60000 }); } catch (e) { console.log('TRIAL stopped: ' + (e && e.message || e)); }
+try { (await import('node:child_process')).execFileSync('node', ['tests/trial-run.mjs'], { stdio: 'inherit', timeout: 10 * 60000 }); } catch (e) { console.log('TRIAL stopped: ' + (e && e.message || e)); }
 
 await env.cleanup();
 console.log(failed ? `\n${failed} rule test(s) FAILED, ${passed} passed (TRIAL BRANCH: the run goes on so that the lab reads the size)` : `\nAll ${passed} rule tests passed`);

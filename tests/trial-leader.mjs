@@ -202,5 +202,18 @@ export default async function (x, tag) {
   await see('Q06 the leader asks for the young person\'s own record', () => user('zl@example.com').doc('people/zy').get());
   await see('Q07 the leader asks for the young person\'s details', () => user('zl@example.com').doc('details/zy').get());
   await see('Q08 the children\'s minister marks the message as read', () => user('zcm@example.com').doc('messages/zM').update({ readBy: ['zl', 'zcm'], deliveredBy: ['zl', 'zcm'] }));
-  await see('Q09 the leader deletes their message', () => user('zl@example.com').doc('messages/zMa').delete());
+  console.log('  ' + tag + ' D: deleting');
+  await seed({ 'messages/zD1': led('zl', ['zy', 'zcm'], 'ty', 'children'), 'messages/zD2': base('zy', ['zl', 'zcm'], { replyTo: 'zD1' }), 'messages/zD3': led('zl', ['zy', 'zcm'], 'ty', 'children'),
+    'messages/zD4': base('za', ['za', 'zl', 'zy'], { kind: 'care', groupId: 'zc' }),
+    'messages/zD5': { kind: 'library', groupId: '', fromId: 'zy', fromName: 'A zy', to: ['zlib', 'zcm'], title: '', body: 'A book?', audience: 'children', deliveredBy: [], readBy: [] },
+    'messages/zD6': base('zl', ['za'], { replyTo: 'zx' }) });
+  const del = (mail, id) => () => user(mail + '@example.com').doc('messages/' + id).delete();
+  await see('D01 the leader deletes the copied message', del('zl', 'zD1'));
+  await see('D02 the young person deletes their reply to both', del('zy', 'zD2'));
+  await see('D03 the children\'s minister deletes the leader\'s copied message', del('zcm', 'zD1'));
+  await see('D04 a Pastor deletes a copied message', del('zrec', 'zD3'));
+  await see('D05 a Care Group leader deletes their own message to the group', del('za', 'zD4'));
+  await see('D06 a child deletes their own message to the librarians', del('zy', 'zD5'));
+  await see('D07 an ordinary reply to one person, deleted by its sender', del('zl', 'zD6'));
+  await see('D08 the leader deletes their message to an adult', del('zl', 'zMa'));
 }

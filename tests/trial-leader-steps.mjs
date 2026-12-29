@@ -96,7 +96,9 @@ export default async function () {
   const per = 1000 / (cal + 1), top = cal + 1;
   console.log('  STEPS about ' + per.toFixed(2) + ' steps each');
   const steps = n => n < 0 ? 'FAILS' : Math.round(1000 - n * per);
-  const jobs = []; SETS.forEach(([, rules]) => PATHS.forEach(p => jobs.push(() => fits(rules, p, top))));
+  // main's rules only for the paths named (the others are known from run 2: A 802, P 641, P2 656, MI 674, BM 614)
+  const ONLY = { main: ['A', 'PO'] };
+  const jobs = [], at = {}; SETS.forEach(([name, rules]) => PATHS.forEach(p => { if (!ONLY[name] || ONLY[name].includes(p.id)) { at[name + p.id] = jobs.length; jobs.push(() => fits(rules, p, top)); } }));
   const got = await all(jobs);
-  PATHS.forEach((p, i) => console.log('  STEPS ' + p.id.padEnd(3) + SETS.map(([name], k) => ' ' + name + ' ' + String(steps(got[k * PATHS.length + i])).padStart(5)).join(' ') + '  ' + p.what));
+  PATHS.forEach(p => console.log('  STEPS ' + p.id.padEnd(3) + SETS.map(([name]) => ' ' + name + ' ' + String(name + p.id in at ? steps(got[at[name + p.id]]) : '-').padStart(5)).join(' ') + '  ' + p.what));
 }

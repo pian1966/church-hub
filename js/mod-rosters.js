@@ -418,11 +418,11 @@
   }
   /* Who could step in, as this phone asked for it: at the moment someone says they can't make a turn, for that turn only (S.standIn), kept until they
    * have answered the window. then(list): { ids, names }, or null when there is none. btn waits meanwhile, and a second tap does nothing. */
-  var stepIn = null, stepWait = '';
+  var stepIn = null, stepWait = '', stepShown = false;   // stepShown: the window that says it is loading has been opened for this one
   function whoCould(id, btn, then) {
     if (stepIn && stepIn.id === id) return then(stepIn.list);
     if (stepWait === id) return;
-    stepWait = id; if (btn) btn.disabled = true;
+    stepWait = id; stepShown = false; if (btn) btn.disabled = true;
     S.standIn(id).then(function (list) {
       if (btn) btn.disabled = false;
       if (stepWait !== id) return;   // another turn was tapped meanwhile
@@ -440,6 +440,15 @@
     return ids.indexOf(x.toId) >= 0 || ((x.toIds || []).some(function (id) { return ids.indexOf(id) >= 0; }) && !(x.nos || []).some(function (id) { return ids.indexOf(id) >= 0; }));
   }
   function swapMine(x) { var ids = S.myIds ? S.myIds() : [(H.user() || {}).id]; return ids.indexOf(x.toId) >= 0; }
+  /** The same window while the list is still on its way (a slow connection): a tap is never met with silence. Closed by the person: they changed
+   *  their mind, and it doesn't come back by itself. */
+  function waitDialog(a) {
+    stepShown = true;
+    H.modal(H.dialogHead(T('Can’t make it?'), turnText(a)) + '<div class="dlg-body cv-wait"><div class="quiet-load" role="status"><svg class="busy-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg>' +
+      '<p>' + T('Loading…') + '</p></div></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button></div>', T('Can’t make it?'));
+  }
+  /** Does this turn's team ask anybody else (the next free person, or everyone)? One that tells its leader never needs the list. */
+  function asksOthers(a) { return chainOn(a) || (!!a.teamId && R.onDecline(team(a.teamId)) === 'team'); }
   /** "I can't make it" in a team that tells its leader (or asks the whole team): no list of who is free, and one optional line. A team that tells its
    *  leader gets one sentence, the line and Send. A team that asks the whole team gets two choices: everyone in this position, or just the leader.
    *  The line goes only to the people who hear about it (S.saveDeclineNote), never onto the turn. */
@@ -3751,14 +3760,23 @@
         var a = S.get('assignments', el.dataset.id); if (!a || a.status === el.dataset.s) return;
         var sv = S.get('services', a.serviceId);
         state.awayMore = el.dataset.more ? el.dataset.more.split(',') : null;   // asked from the "already on the roster" window
-        // Can't make it, and others on the team are free that day: offer to ask one of them to take their place. Who they are is asked for now
+        // Can't make it, and others on the team are free that day: offer to ask one of them to take their place. Who they are is asked for now, and
+        // only where the team asks others: a team that tells its leader has its window at once
         if (el.dataset.s === 'declined' && sv && sv.date >= H.today() && H.isOn('messages') && !manager()) {
-          var me = H.user(), at = location.hash, box = document.getElementById('modal'), was = box && box.firstChild;
-          if (stepWait !== a.id) stepIn = null;
+          if (!asksOthers(a)) { coverDialog(a, false, null); return; }
+          if (stepWait === a.id) { waitDialog(a); return; }   // tapped again: nothing more is asked for, but it shows that it is working
+          var me = H.user(), at = location.hash, box = document.getElementById('modal'), was = box && box.firstChild, whose = a.personId, said = a.status;
+          // Gone elsewhere, another window opened, this one closed, or the turn answered or changed meanwhile: the window would only be in the way
+          var wanted = function () {
+            var b = S.get('assignments', a.id), now = box && box.firstChild, wait = !!document.querySelector('#modal .cv-wait');
+            return still(me) && location.hash === at && (stepShown ? wait : !now || now === was) && !!b && b.personId === whose && b.status === said;
+          };
+          stepIn = null;
+          var slow = setTimeout(function () { if (stepWait === a.id && wanted()) waitDialog(a); }, 400);
           whoCould(a.id, el, function (list) {
-            var b = S.get('assignments', a.id), now = box && box.firstChild;
-            // Gone elsewhere, another window opened, or the turn has changed while the list was fetched: this window would only be in the way
-            if (!still(me) || location.hash !== at || (now && now !== was) || !b || b.personId !== a.personId || b.status === 'declined') { state.awayMore = null; return; }
+            clearTimeout(slow);
+            var b = S.get('assignments', a.id);
+            if (!wanted()) { if (document.querySelector('#modal .cv-wait')) H.closeModal(); state.awayMore = null; return; }
             if (chainOn(b)) nextDialog(b, list); else coverDialog(b, b.teamId && R.onDecline(team(b.teamId)) === 'team', list);
           });
           return;

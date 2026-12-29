@@ -255,7 +255,7 @@ only – Church & Trellis keeps no check results.
   notes up to 8 people on the same team who are free that day and use the app – names and record numbers only – in a record of its own beside that
   turn. Purpose: so someone who can't make it can have a team-mate asked (as on the printed roster, which shows names). Only the person who has the
   turn now and the roster team can open it: no team leader, no other volunteer, not the robot. No phone downloads it with the roster; the person's
-  phone asks for that one record at the moment they tap **I can't make it**, and no screen shows the names. Nothing about why others are or aren't
+  phone asks for that one record at the moment they tap **I can't make it** (only in a department that asks others), and no screen shows the names. Nothing about why others are or aren't
   free is stored there. It is deleted once the date is more than 7 days ago (the next time the church office opens Rosters), and someone whose
   information is deleted comes off every one.
   *Until 29 Dec 2026 the note stood on the turn itself (`assignments.cover`, `coverNames`), which travels to the phone of everyone who sees the

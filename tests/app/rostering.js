@@ -1185,9 +1185,20 @@ module.exports = async function (ctx) {
   // Everyone in this position; a second tap while the list is on its way does nothing
   const teamStep = more => stepSeed(d => { d['teams/welcome'].onDecline = 'team'; if (more) more(d); });
   s = await session('tim.jacobs@example.com', teamStep(d => { d['standIns/tTim'] = stand; })); await s.go('me/serve'); await s.settle(); await s.page.evaluate(() => { window.__fake.slowGet = /^standIns\//; });
-  await cant(s, 'tTim'); const waits = await s.page.evaluate(() => { const b = document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'), was = b.disabled; b.disabled = false; b.click(); return was; });
-  check(waits && (await gotten(s, 'tTim')) === 1 && !(await s.page.$('#modal .dialog')), 'while the list is on its way the button waits, and a second tap asks for nothing more');
-  await s.page.evaluate(() => window.__fake.letGet()); await s.page.waitForSelector('#modal input[name=cv-who][value="*"]');
+  await cant(s, 'tTim'); const waits = await s.page.evaluate(() => { const b = document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'), was = b.disabled; b.click(); return was; });
+  check(waits && (await gotten(s, 'tTim')) === 1, 'while the list is on its way the button waits, and a second tap asks for nothing more');
+  // A slow connection: the window is there within half a second, says that it is loading, and becomes the real one
+  await s.page.waitForSelector('#modal .cv-wait [role="status"]', { timeout: 5000 }); const slowWin = await s.page.textContent('#modal');
+  check(/Can’t make it\?/.test(slowWin) && /Loading/.test(slowWin) && !(await s.page.$('#modal [data-act="rosters:declinego"]')), 'a slow connection: the window opens and says that it is loading – a tap is never met with silence');
+  await s.page.evaluate(() => { const b = document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'); b.disabled = false; b.click(); });   // the button as a page drawn again has it
+  check((await gotten(s, 'tTim')) === 1 && (await s.page.$$('#modal .cv-wait')).length === 1, '…tapped once more on a page drawn again: still one window, and nothing more is asked for');
+  await s.page.click('#modal [data-act="hub:close"] >> nth=0'); await s.page.evaluate(() => window.__fake.letGet()); await s.page.waitForFunction(() => !document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]').disabled); await s.settle();
+  check(!(await s.page.$('#modal .dialog')) && (await s.docsNow())['assignments/tTim'].status === 'pending', '…closed before the list came: it doesn’t open by itself, and nothing is answered');
+  // Answered Yes meanwhile (another date): the window stays away
+  await s.page.evaluate(() => { window.__fake.slowGet = /^standIns\//; }); await cant(s, 'tWait');
+  await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'rosters:reply'; b.dataset.id = 'tWait'; b.dataset.s = 'accepted'; document.querySelector('main').appendChild(b); b.click(); window.__fake.letGet(); }); await s.settle();
+  check(!(await s.page.$('#modal .dialog')) && (await s.docsNow())['assignments/tWait'].status === 'accepted', 'Yes tapped while the list is on its way: the window stays away');
+  await cant(s, 'tTim'); await s.page.waitForSelector('#modal input[name=cv-who][value="*"]');
   check(!/Sam|Kavi|Jason/.test(await s.page.textContent('#modal')) && await s.page.isEnabled('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'), '“Ask everyone in this position” is offered, without a name');
   await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
   check(docs['serveSwaps/tTim'].toIds.join() === 'p19,p20,p10,p15' && !('cover' in docs['serveSwaps/tTim'].turn) && !('names' in docs['serveSwaps/tTim']) && Object.values(docs).some(m => m.roster === 'cover' && m.to.length === 4), '…and sends: everyone on the list is asked');
@@ -1203,6 +1214,11 @@ module.exports = async function (ctx) {
   check((await gotten(s, 'tOld')) === 0, 'a place that still carries its own list: as before, with nothing asked of the database');
   await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
   check(docs['serveSwaps/tOld'].toIds.join() === 'p20' && JSON.stringify(docs['serveSwaps/tOld'].turn.cover) === '["p20"]' && JSON.stringify(docs['assignments/tOld'].cover) === '["p20"]', '…and the copy in the request is the place exactly as it is');
+  await finish(s);
+  // A department that tells its leader (as most do) never needs the list: the window is there in the same moment, and nothing is asked for
+  s = await session('tim.jacobs@example.com', stepSeed(d => { d['teams/welcome'].onDecline = 'leader'; d['standIns/tTim'] = stand; })); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]');
+  const atOnce = await s.page.evaluate(() => { document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]').click(); return !!document.querySelector('#modal [data-act="rosters:declinego"]'); });
+  check(atOnce && await leaderTold(s) && (await gotten(s, 'tTim')) === 0, 'a department that tells its leader: the window opens at once, and no list is asked for');
   await finish(s);
   s = await session('tim.jacobs@example.com', teamStep(d => { d['standIns/tTim'] = stand; })); await s.go('me/serve'); await s.settle();
   check(await s.page.evaluate(() => Store.standInSet([{ id: 'tTim', ids: ['p14'], names: ['x'], date: '' }])) === false && await s.page.evaluate(() => Store.standInsOld()) === false, 'a volunteer’s app never writes one');

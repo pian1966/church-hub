@@ -59,12 +59,15 @@ var UsageDatabase = (function () {
     var name = { w: T('saves'), d: T('deletions'), l: T('emailed sign-in links') };
     return l.also.length ? T('Close to the free limit too: {list}.', { list: l.also.map(function (k) { return name[k]; }).join(', ') }) : '';
   }
+  /** Said once: at the foot of the page – or in the verdict itself, when a day ran out though fewer reads than the limit were counted, which needs it there. */
+  function estimates() { return T('These are estimates that the app makes itself. The robots, the Firebase console and older versions of the app are not in them. Google’s own count is in the Firebase console, under Usage.'); }
+  function under(l) { return l.outs.some(function (o) { return l.days.some(function (d) { return d.date === o.date && d.r < A.LIMITS.r; }); }); }
   function verdict(l, now) {
     var mark = l.level === 'ok' ? '✓' : l.level === 'little' ? '…' : '!', lines = facts(l, now), why = cause(l), more = also(l);
     if (why) lines.push(why); if (more) lines.push(more);
     return '<section class="panel u-card ud-verdict ' + l.level + '"><h2><span class="ud-mark" aria-hidden="true">' + mark + '</span>' + esc(headline(l)) + '</h2>' +
       lines.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '<h3 class="u-sub">' + T('What to do next') + '</h3><ul class="ud-steps">' + l.steps.map(function (s) { return '<li>' + esc(STEPS[s]()) + '</li>'; }).join('') + '</ul>' +
-      (l.older && l.counted >= l.older ? '<p class="hint">' + esc(TN('{n} person’s app is an older version and isn’t counted yet, so the real number is higher.', '{n} people’s apps are an older version and aren’t counted yet, so the real number is higher.', l.older)) + '</p>' : '') + '</section>';
+      (l.older && !(l.level === 'little' && l.counted < l.older) ? '<p class="hint">' + esc(TN('{n} person’s app is an older version and isn’t counted yet, so the real number is higher.', '{n} people’s apps are an older version and aren’t counted yet, so the real number is higher.', l.older)) + '</p>' : '') + (under(l) ? '<p class="hint">' + esc(estimates()) + '</p>' : '') + '</section>';
   }
 
   /* ---------- the charts ---------- */
@@ -126,7 +129,7 @@ var UsageDatabase = (function () {
   function render(records, now) {
     var l = A.look(records, now), some = l.days.some(function (d) { return d.people; });
     return verdict(l, now) + (some ? '<div class="u-grid ud-grid">' + daysChart(l, now) + climbChart(l, now) + (l.people.length ? whoCard(l) + versionCard(l) : '') + otherCard(l) + '</div>' : '') +
-      '<p class="hint">' + T('These are estimates that the app makes itself. The robots, the Firebase console and older versions of the app are not in them. Google’s own count is in the Firebase console, under Usage.') + '</p>';
+      (under(l) ? '' : '<p class="hint">' + esc(estimates()) + '</p>');
   }
   return { render: render, pick: function (d) { chosen = d; } };
 })();

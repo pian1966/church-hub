@@ -585,7 +585,7 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   side: it never changes an answer or a promise, and a mistake in it is only a line in the console. `took` and `counted` remain for About → Speed check (which lists were downloaded).
 - **What counts as a read** (Google's pricing page): every record in an answer from the database; at least one for each question; the whole answer again for a listener that was cut off for more
   than 30 minutes (`GAP_MS`); and the rules' look-ups, `Allowance.LOOKUPS` = 1.15 for a question, a changed answer and a save (measured at 1 to 1.3). The device's own copy is free. A save or deletion counts
-  when the database has taken it, so one that waited for the signal counts once. A question refused because the allowance ran out isn't counted; the time is noted.
+  when the database has taken it, so one that waited for the signal counts once. A question refused because the allowance ran out isn't counted, nor what the screen had from the copy for it meanwhile; the time is noted.
 - **Several tabs** of one browser share one connection and each question is asked once. Each tab notes its open questions in `church_hub_asking` (short numbers, no names); the tab that has been open
   longest counts a question they share (`usePays`). Not on a shared computer, where every tab has its own connection.
 - **Where it waits and goes:** `church_hub_reads_day` in `localStorage`, per person (memory only on a shared computer), and from there with the person's usage record at its next write
@@ -593,6 +593,7 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   is taken off only once it is saved. So the time the allowance ran out, which can't be saved at that moment, goes with the first save that works. `noteWipe` clears all of it (sign-out, a wipe, a purge, the shared-computer tick).
 - **The day** runs from midnight to midnight in California (`Allowance.day`, from the time zone, so 10:00 in South Africa in their winter and 09:00 in their summer).
 - **Known gaps:** what Firebase's library does by itself isn't seen (looking a record up once more after a save; passing the lead between tabs; sending a save that was still in its own queue when the page closed);
+  a record that leaves an answer because it changed costs a read, which can't be told from a deletion (free); if the allowance runs out within two minutes of an opening, that opening's read for each question not answered yet is taken off again;
   counts since the last write are lost when somebody signs out; an older version of the app on another of the person's devices takes `q` off the record when it writes; a sign-in link asked for on one device and opened on another is counted only when somebody signs in on the first.
 - **What the page costs:** one read for each usage record, plus the look-up. It is fetched again after 5 minutes on Usage and 30 on a person's page (every minute before), or by Refresh; the tab itself reads nothing more.
 - `firestore.rules` didn't change: `okUse` checks the record's shape and the 35 days, not what is in a day.

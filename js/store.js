@@ -3368,7 +3368,7 @@ var Store = (function () {
     function useRead() {
       if (sharedComputer()) return useKept || (useKept = { p: {} });
       var o = null; try { o = JSON.parse(localStorage.getItem(USE_KEY) || 'null'); } catch (x) {}
-      return o && o.p ? o : { p: {} };
+      return o && o.p && typeof o.p === 'object' ? o : { p: {} };
     }
     function useWrite(o) {
       if (sharedComputer()) { useKept = o; return; }
@@ -3377,14 +3377,18 @@ var Store = (function () {
     /** What this tab has counted joins what waits on the device (and what was counted before anyone was signed in becomes theirs). */
     function usePut() {
       clearTimeout(useTimer); useTimer = null;
-      var o = useRead(), who = (session && session.personId) || '', mine = o.p[who] = o.p[who] || {}, today = pacificDay(Date.now()), old = Allowance.back(today, 34);
-      var join = function (from) { Object.keys(from).forEach(function (d) { if (d >= old) mine[d] = Allowance.add(mine[d] || {}, from[d]); }); };
-      if (o.day !== today) { o.day = today; o.n = 0; }
-      o.n += (useMem[today] || {}).r || 0; reads.today = Math.round(o.n);
-      join(useMem); useMem = {};
-      if (who && o.p['']) { join(o.p['']); delete o.p['']; }
-      Object.keys(mine).forEach(function (d) { if (d < old) delete mine[d]; });
-      useWrite(o); return o;
+      try {
+        var o = useRead(), who = (session && session.personId) || '', mine = o.p[who] = o.p[who] || {}, today = pacificDay(Date.now()), old = Allowance.back(today, 34);
+        var join = function (from) { Object.keys(from).forEach(function (d) { if (d >= old) mine[d] = Allowance.add(mine[d] || {}, from[d]); }); };
+        if (o.day !== today) { o.day = today; o.n = 0; }
+        o.n += (useMem[today] || {}).r || 0; reads.today = Math.round(o.n);
+        join(useMem); useMem = {};
+        if (who && o.p['']) { join(o.p['']); delete o.p['']; }
+        Object.keys(mine).forEach(function (d) { if (d < old) delete mine[d]; });
+        useWrite(o); return o;
+      } catch (x) {   // what waits can't be read (changed by hand, or by something else): it starts again, and is never in the app's way
+        console.warn('Counting', x && x.message); useMem = {}; var none = { p: {} }; useWrite(none); return none;
+      }
     }
     /** What may go with this person's usage record now ({ day: whole numbers }), or null: nothing, or another tab is just sending it. */
     function useTake(pid) {
@@ -3407,19 +3411,19 @@ var Store = (function () {
       useKept = null; try { localStorage.removeItem(USE_KEY); localStorage.removeItem(ASK_KEY); } catch (x) {}
     }
     function shortOf(id) { var h = 2166136261; for (var i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return (h >>> 0).toString(36); }
-    function askRead() { try { return JSON.parse(localStorage.getItem(ASK_KEY) || '{}') || {}; } catch (x) { return {}; } }
+    function askRead() { try { var o = JSON.parse(localStorage.getItem(ASK_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (x) { return {}; } }
     /** This tab's open questions, for the other tabs; ids: they have changed. Without a copy on the device each tab has its own connection. */
     function askTell(ids) {
       if (ids) useAsk = ids.map(shortOf);
       if (sharedComputer() || noCopy) return;
-      var o = askRead(), t = Date.now(); Object.keys(o).forEach(function (k) { if (!(t - o[k].t < TAB_GONE)) delete o[k]; });
+      var o = askRead(), t = Date.now(); Object.keys(o).forEach(function (k) { if (!(o[k] && t - o[k].t < TAB_GONE)) delete o[k]; });
       if (useAsk.length) o[tabName] = { t: t, s: tabBorn, q: useAsk }; else delete o[tabName];
       try { localStorage.setItem(ASK_KEY, JSON.stringify(o)); } catch (x) {}
     }
     function usePays(id) {
       if (sharedComputer() || noCopy) return true;
       var o = askRead(), t = Date.now(), q = shortOf(id);
-      return !Object.keys(o).some(function (k) { var x = o[k]; return k !== tabName && t - x.t < TAB_GONE && (x.s < tabBorn || (x.s === tabBorn && k < tabName)) && x.q.indexOf(q) >= 0; });
+      return !Object.keys(o).some(function (k) { var x = o[k]; return !!x && k !== tabName && t - x.t < TAB_GONE && (x.s < tabBorn || (x.s === tabBorn && k < tabName)) && Array.isArray(x.q) && x.q.indexOf(q) >= 0; });
     }
     var use = typeof Allowance === 'undefined' ? null : Allowance.meter({
       spend: useSpend, over: useOver, pays: usePays, open: askTell, online: function () { return !offlineNow(); },
@@ -9695,8 +9699,8 @@ var Store = (function () {
     usageAll: function () { return LIVE && !offline() ? Live.useAll().catch(function () { return null; }) : Promise.resolve(null); },
     usageSave: function (pid, build) { return LIVE && !offline() ? Live.useSave(pid, build) : Promise.resolve(false); },
     /** Database use counted on this device, to go with that record (js/usage-record.js): what waits, and whether it was saved. */
-    usageCounts: function (pid) { return LIVE ? Live.useTake(pid) : null; },
-    usageCounted: function (pid, sent, ok) { if (LIVE && sent) Live.useSent(pid, sent, ok); },
+    usageCounts: function (pid) { try { return LIVE ? Live.useTake(pid) : null; } catch (e) { console.warn('Counting', e && e.message); return null; } },   // never in the way of the usage record itself
+    usageCounted: function (pid, sent, ok) { try { if (LIVE && sent) Live.useSent(pid, sent, ok); } catch (e) { console.warn('Counting', e && e.message); } },
     /** No internet (live mode only): Church & Trellis shows the copy kept on this device. Stage 1's everyday changes may still be
      *  made (they wait on the device and are sent when back online – js/offline.js); everything else is view-only until then. */
     offline: offline, OFFLINE_MSG: OFFLINE_MSG,

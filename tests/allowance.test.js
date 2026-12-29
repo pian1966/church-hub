@@ -66,6 +66,12 @@ const wait = () => new Promise(r => setTimeout(r, 5));
   w = world(); w.pays = false; w.fs('collection', 'people').onSnapshot(() => {}, () => {}); w.ls[0][0](snap(500)); w.ls[0][0](snap(500, { changed: docs(1) })); w.is(0, 0, 'another tab on this device has the same question open: that tab counts it');
   w = world(); w.on = false; w.fs('collection', 'people').onSnapshot(() => {}, () => {}); w.ls[0][0](snap(500, { cache: true })); w.is(0, 0, 'without internet nothing is counted'); w.on = true; w.m.again(true); w.is(500, 1, '…until it is back');
   w = world(); w.fs('collection', 'people').onSnapshot(() => {}, () => {}); w.ls[0][1](Object.assign(new Error('x'), { code: 'resource-exhausted' })); ok(near(w.got.r, 0) && w.outs === 1 && w.got.a === 0, 'an open question refused because the allowance ran out is taken off again');
+  const used = () => Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' });
+  w = world(); w.fs('collection', 'people').onSnapshot(() => {}, () => {}); w.ls[0][0](snap(500, { cache: true })); w.ls[0][1](used());
+  ok(near(w.got.r, 0) && w.got.a === 0 && w.got.f === 0 && w.outs === 1, 'opened on a used-up day after a long time away: the screen had the whole list from the copy, the database refused, and nothing is counted');
+  const clock = Date.now; w = world(); w.fs('collection', 'people').onSnapshot(() => {}, () => {}); w.ls[0][0](snap(500, { cache: true }));
+  Date.now = () => clock() + 3 * 60000; w.ls[0][1](used()); Date.now = clock;
+  w.is(500, 1, 'the allowance runs out long after a question was asked and answered: what it cost then stays counted'); ok(w.outs === 1 && w.got.f === 500, '…and that it ran out is noted');
 
   w = world(); let go; w.save = () => new Promise(r => { go = r; }); w.fs('doc', 'a/b').set({}); await wait(); ok(w.got.w === 0, 'a save that waits for the signal isn’t counted yet'); go(); await wait(); ok(w.got.w === 1, '…but once, when the database has it');
   w = world(); const b = w.fs('batch'); b.set({}); b.update({}); b.delete({}); await b.commit(); await wait(); ok(w.got.w === 2 && w.got.d === 1 && near(w.got.r, L), 'a batch: one for each record, one look-up');
@@ -94,8 +100,12 @@ const wait = () => new Promise(r => setTimeout(r, 5));
   l = A.look(people(9, flat(900), { q: r => ({ f: r * 0.6 }) }), now); ok(l.cause.kind === 'downloads', 'big downloads everywhere');
   l = A.look(people(9, flat(900)), now); ok(l.cause.kind === 'many', 'spread over everyone: nothing stands out');
   l = A.look(people(2, flat(900), { q: { l: 2, w: 9000 } }), now); ok(l.also.join() === 'w,l' && l.steps.join() === 'links', 'saves and sign-in links have limits of their own');
+  const moved = { id: 'm', version: '1.0.0', days: { [today]: { n: 1, v: {}, q: { r: 10, x: '3.0.0' } }, [A.back(today, 2)]: { n: 1, v: {}, q: { r: 20, x: '2.0.0' } }, [A.back(today, 1)]: { n: 1, v: {}, q: { r: 30, x: '2.0.0' } } } };
+  l = A.look([moved], now); ok(l.people[0].version === '3.0.0' && l.people[0].r === 60 && l.versions.map(v => v.version + ' ' + v.r).join() === '2.0.0 50,3.0.0 10', 'someone who updated this week: the version beside their name is the one they have now, in whatever order the days are kept; each day’s reads stay with the version of that day');
   l = A.look(people(1, [100, 50]), now); ok(A.climb(l.days[13], now).length === 4 && A.climb(l.days[12], now).length === 8 && A.climb({ h: null }, now) === null, 'the climb: today only up to now');
   const demo = Usage.demo(Array.from({ length: 60 }, (_, i) => ({ id: 'q' + i, category: 'Church Partner' })), today, now, '0.164.0'); l = A.look(demo, now);
   ok(l.level !== 'little' && l.outs.length === 1 && l.older > 0 && l.busiest.r < 90000, 'the demo has something to show');
+  ok(l.people.length > 2 && l.people.every(p => { const r = demo.find(x => x.id === p.id), k = Object.keys(r.days).filter(d => r.days[d].q && d > A.back(today, 7)).sort().pop(); return p.version === r.days[k].q.x; }) && l.versions.reduce((n, v) => n + v.r, 0) === l.people.reduce((n, p) => n + p.r, 0),
+    '…and in it the version beside each name is that of their newest day, and the versions add up to the same reads as the people');
   console.log(fails ? fails + ' failed' : 'All passed'); process.exit(fails ? 1 : 0);
 })();

@@ -130,6 +130,7 @@ module.exports = async function (ctx) {
     check(chart.cols === 14 && chart.ran === 1 && /Ran out at about/.test(chart.says) && /50.000/.test(chart.limit) && chart.line && chart.rows === 14, '… a chart of 14 days against the free limit, the day it ran out marked and said in words, and the same as a table');
     await s.page.click('.ud-col[data-v="' + gday(4) + '"]'); await s.page.waitForSelector('.ud-col.on[data-v="' + gday(4) + '"]'); check(true, 'a tap on a day shows when its reads climbed');
     check(/estimates that the app makes itself/.test(text) && /Firebase console, under Usage/.test(text) && text.includes('Emailed sign-in links'), 'it says that these are estimates, and where Google’s own count is');
+    check(await s.page.evaluate(() => /estimates that the app makes itself/.test(document.querySelector('.ud-verdict').textContent) && document.body.textContent.split('estimates that the app makes itself').length === 2), '… once, and in the verdict itself, as the day it ran out shows fewer reads than the limit');
     await s.page.setViewportSize({ width: 390, height: 844 }); check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390), 'it fits a phone');
     await finish(s);
   }
@@ -163,6 +164,12 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('church_hub_reads_day')), o = JSON.parse(localStorage.getItem(k)); if (o.c) o.c.at -= 31000; localStorage.setItem(k, JSON.stringify(o)); });
   for (let i = 0; i < 20 && (await stored()).o === undefined; i++) { await flush(); await s.page.waitForTimeout(300); }   // the usage record starts a moment after the page is there
   check((await stored()).o === ran, '… and is sent when the database answers again, also after the page was opened anew');
+  // What waits on the device was spoilt (by hand, or by anything else): the usage record itself is saved all the same, and the counting starts again
+  await s.page.evaluate(() => Object.keys(localStorage).forEach(k => { if (k.startsWith('church_hub_reads_day')) localStorage.setItem(k, '{"p":"x","c":7}'); if (k.startsWith('church_hub_asking')) localStorage.setItem(k, '{"a":null,"b":5}'); }));
+  const w1 = await writes(); let went = false; for (let i = 0; i < 20 && !went; i++) { went = await flush(); if (!went) await s.page.waitForTimeout(300); }
+  await s.page.evaluate(() => window.dispatchEvent(new Event('online'))); await s.page.waitForTimeout(2500);   // a heartbeat: the tabs' list is looked at
+  const kept = await s.page.evaluate(() => { Store.stats(); const k = Object.keys(localStorage).find(x => x.startsWith('church_hub_reads_day')); return JSON.parse(localStorage.getItem(k) || '{}'); });
+  check(went === true && await writes() > w1 && !!kept.p && typeof kept.p === 'object', 'spoilt counts on the device never keep the usage record from being saved, and the counting starts again');
   await s.page.evaluate(() => Store.live.signOut()); await s.page.waitForSelector('.signin-card h1'); await s.page.waitForTimeout(2500);
   check(await s.page.evaluate(id => !Object.keys(localStorage).some(k => /church_hub_(reads_day|asking)/.test(k) && localStorage.getItem(k).includes(id)), tim), 'signing out leaves none of it on the device');
   check(!s.errs.length, 'no errors' + (s.errs.length ? ': ' + s.errs[0] : '')); s.errs.length = 0; await s.close();

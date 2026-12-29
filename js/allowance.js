@@ -120,7 +120,9 @@ var Allowance = (function () {
       if (n) reads(n, l.id, 1);   // also when it says it is from the copy: so it does of this device's own save, which the database has just sent back
     });
     var gone = safe(function (l, e) {
-      if (over(e)) { if (l.round) spend({ a: -1, r: -1 - LOOKUPS }, l.id); o.over(); }   // refused: not charged
+      // Refused: nothing was sent, so nothing of this asking is charged – also not what the screen had from the copy meanwhile (top). A question asked
+      // long ago was answered then, and that stays counted: the database says nothing more when nothing changed, so its round is still open
+      if (over(e)) { if (l.round && Date.now() - l.round.at <= CATCH_UP) spend({ a: -1, r: -l.paid - LOOKUPS, f: l.paid >= BIG ? -l.paid : 0 }, l.id); o.over(); }
       open = open.filter(function (x) { return x !== l; }); tell();
     });
     function follow(ref, f, args) {
@@ -212,7 +214,7 @@ var Allowance = (function () {
     var today = day(now), days = [], at = {}, who = [], ver = {}, week = {}, older = 0, i, from7 = back(today, WEEK - 1);
     for (i = SPAN - 1; i >= 0; i--) { var d = { date: back(today, i), r: 0, w: 0, d: 0, l: 0, people: 0, h: null, today: i === 0 }; at[d.date] = d; days.push(d); }
     (records || []).forEach(function (rec) {
-      var all = (rec && rec.days) || {}, mine = {}, seen = false, opened = false;
+      var all = (rec && rec.days) || {}, mine = {}, seen = false, opened = false, newest = '', has = '';
       Object.keys(all).forEach(function (k) {
         var q = all[k] && all[k].q; if (k >= from7 && all[k] && all[k].n > 0) opened = true;
         if (!q || !at[k]) return;
@@ -220,10 +222,10 @@ var Allowance = (function () {
         if (q.h) { x.h = x.h || [0, 0, 0, 0, 0, 0, 0, 0]; q.h.forEach(function (n, j) { if (j < SLOTS) x.h[j] += num(n); }); }
         if (typeof q.o === 'number' && (x.o === undefined || q.o < x.o)) x.o = q.o;
         if (k < from7) return;
-        seen = true; add(mine, q); add(week, q);
+        seen = true; add(mine, q); add(week, q); if (k >= newest) { newest = k; has = q.x || ''; }   // the version they have: that of the newest day, in whatever order the days come
         var v = q.x || rec.version || ''; ver[v] = ver[v] || { version: v, r: 0, people: 0, by: {} }; ver[v].r += num(q.r); if (!ver[v].by[rec.id]) { ver[v].by[rec.id] = 1; ver[v].people++; }
       });
-      if (seen) who.push({ id: rec.id, r: mine.r || 0, a: mine.a || 0, b: mine.b || 0, f: mine.f || 0, version: mine.x || rec.version || '' });
+      if (seen) who.push({ id: rec.id, r: mine.r || 0, a: mine.a || 0, b: mine.b || 0, f: mine.f || 0, version: has || rec.version || '' });
       else if (opened) older++;
     });
     var sum = week.r || 0, share = function (x) { x.share = sum ? x.r / sum : 0; return x; }, most = function (a, b) { return b.r - a.r || (String(a.id || a.version) < String(b.id || b.version) ? -1 : 1); };

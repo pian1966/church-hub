@@ -3334,6 +3334,7 @@
         H.toast(res.assignments.length ? TN('{n} suggestion ready – check and keep it', '{n} suggestions ready – check and keep them', res.assignments.length) : T('Nothing more can be filled automatically'));
       },
       lkeep: function () {
+        if (S.offline()) { H.toast(T('You’re offline – this can only be changed once you’re back online.'), true); return; }   // before anything: the suggestions stay on the page
         var kept = (state.lpreview || []).map(function (a) { return S.put('assignments', keepTurn(a, 'auto')); });
         S.audit('Kept ' + kept.length + ' roster suggestions for a team', 'assignments');
         state.lpreview = null; var asked = askedNow(kept), r = tell(kept, 'ask'); H.render();
@@ -3505,6 +3506,7 @@
        *  of them was published since the last one. */
       keep: function () {
         var p = state.preview; if (!p || p.saving) return;   // saving: Enter pressed again while a whole month is being saved
+        if (S.offline()) { H.toast(T('You’re offline – this can only be changed once you’re back online.'), true); return; }   // before anything: the suggestions stay on the page
         if (liveMonths(p).some(function (m) { return (p.warned || []).indexOf(m) < 0; })) { H.render(); H.toast(T('This roster is already published. Volunteers will see the change at once.')); return; }
         var save = function () {
           var kept = p.assignments.map(function (a) { return S.put('assignments', keepTurn(a, a.source || 'auto')); }), about = p.about, more = '';

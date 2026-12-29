@@ -29,6 +29,14 @@
     if (H.can('leave.manage')) a.role = 'Administrator';
     return a;
   }
+  /** No signal: a panel of Leave's settings that saves as you go says so itself, before it touches anything, as its own small "Saved" note would stand
+   *  beside the Store's words; then the page shows what is saved. keep: leave what is typed on the page. Everything else here is refused by Store.saveLeave. */
+  function noSignal(keep) {
+    if (!S.offline()) return false;
+    if (!keep) H.render();
+    H.toast(S.savesOffline() ? T('You’re offline – this can only be changed once you’re back online.') : T('You’re offline – Church & Trellis is view-only until you’re back online.'), true);
+    return true;
+  }
   function isLeaveAdmin() { return H.can('leave.manage'); }
   /** Everyone's leave (decided 4 Dec 2026): Administrators and the Rector only (firestore.rules leaveAll). Everyone else sees
    *  their own leave; the stand-in approver also sees the requests waiting while standing in. */
@@ -688,6 +696,7 @@
         H.download('leave-balances-' + C.lyLabel(y, ctx.S).replace('/', '-') + '.csv', csv(rows), 'text/csv');
       },
       savegeneral: function () {
+        if (noSignal()) return;
         var lv = S.leave(), open = picked('ls-open');
         if (!open) { H.toast(T('Tick at least one day the church is open'), true); return; }
         lv.settings.LeaveYearStartMonth = +document.getElementById('ls-start').value; lv.settings.OpenDays = open;
@@ -702,6 +711,7 @@
         var b = document.querySelector('[data-act="leave:saveterms"]'); if (b) b.click();
       },
       saveterms: function (el) {
+        if (noSignal(!!(el && el.dataset && el.dataset.review))) return;   // the copied terms stay, to be saved later
         // Saved as you go: the terms on the page. The copied terms waiting for review (#ls-review) are added only by their own Save button.
         var out = [], bad = '', rows = el && el.dataset && el.dataset.review ? '.ls-term' : '#ls-terms .ls-term';
         document.querySelectorAll(rows).forEach(function (r) {
@@ -726,6 +736,7 @@
       discardterms: function () { state.review = null; var box = document.getElementById('ls-review'); if (box) box.innerHTML = ''; },
       info: function (el) { H.toast(el.dataset.text || ''); },
       savelevels: function () {
+        if (noSignal()) return;
         var lv = S.leave(), bad = '';
         document.querySelectorAll('#ls-levels .ls-level').forEach(function (tr) {
           var l = lv.levels[+tr.dataset.i], wd = picked('ls-wd', tr);
@@ -763,6 +774,7 @@
       awayview: function (el) { state.away = el.dataset.v; H.render(); },
       month: function (el) { state.month = el.dataset.m; H.render(); },
       addrule: function (el) {
+        if (noSignal()) return;   // a blank rule is saved only once it has a name
         var lv = S.leave(); lv.rules = document.querySelector('.ls-rule') ? typedRules() : (lv.rules || []);
         lv.rules.push(JSON.parse(JSON.stringify(PRESETS[el.dataset.preset] || PRESETS.blank)));
         H.render(); var rows = document.querySelectorAll('.ls-rule'); if (rows.length) rows[rows.length - 1].scrollIntoView({ block: 'center' });
@@ -770,6 +782,7 @@
       },
       delrule: function (el) { var lv = S.leave(); lv.rules = typedRules(); lv.rules.splice(+el.dataset.i, 1); S.saveLeave('Removed a cover rule'); H.render(); H.toast(T('Removed')); },
       saverules: function () {
+        if (noSignal()) return;
         var rules = typedRules(), bad = rules.filter(function (r) { return !r.name || (r.from && !C.ruleDate(r.from, 2026)) || (r.to && !C.ruleDate(r.to, 2026)); })[0];
         if (bad) { H.toast(bad.name ? T('Check the From and To dates of “{name}”', { name: bad.name }) : T('Every rule needs a name.'), true); return; }
         var lv = S.leave(); lv.rules = rules; S.saveLeave('Saved the cover rules (' + rules.length + ')'); H.render(); H.toast(T('Saved'));
@@ -789,6 +802,7 @@
         S.saveLeave('Removed the stand-in approver'); S.setStandIn(was, '', ''); H.render(); H.toast(T('Removed'));
       },
       savetypes: function () {
+        if (noSignal()) return;
         var lv = S.leave(), bad = '';
         document.querySelectorAll('.ls-tname').forEach(function (inp) { var n = inp.value.trim(); if (!n) bad = T('Every kind of leave needs a name.'); else lv.types[+inp.dataset.i].name = n; });
         if (bad) { H.toast(bad, true); return; }

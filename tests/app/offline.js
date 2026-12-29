@@ -402,7 +402,12 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => !Object.keys(localStorage).some(k => k.indexOf('church_hub_waiting:') === 0)), 'nothing left waiting on the device');
   await finish(s);
 
+  await savedEarlier(ctx);
+  await onlyDecided(ctx);
+  await lastWords(ctx);
   await twoTabs(ctx);
+  await slowTabs(ctx);
+  await writtenBack(ctx);
 
   console.log('Opening Church & Trellis with no internet (sw.js, demo):');
   // Real "no internet": Church & Trellis comes from a web server of its own, which is switched off once the files are kept.
@@ -464,20 +469,9 @@ module.exports = async function (ctx) {
 /** Two tabs open at once: two pages of one browser share what is kept on the device. Each page has its own made-up database, so what is
  *  counted is what each page sent (window.__fake.writes). */
 async function twoTabs(ctx) {
-  const { check, seedDocs, session, BASE, fake } = ctx;
+  const { check, seedDocs, session } = ctx;
   const TIM = 'tim.jacobs@example.com', KEY = 'church_hub_waiting:demo-church-hub:';
-  const tab = async (s, email, docs) => {   // another tab of the same browser
-    const page = await s.page.context().newPage();
-    page.on('pageerror', e => s.errs.push('second tab: ' + e.message));
-    page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) s.errs.push('second tab: ' + m.text()); });
-    await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
-    await page.addInitScript(([src, seed, mail]) => {
-      window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test', googleWebClientId: '' };
-      (0, eval)(src); window.__fake.seed(seed); window.__fake.setUser({ email: mail, emailVerified: true });
-    }, [fake, docs, email]);
-    await page.goto(BASE); await page.waitForSelector('.app', { timeout: 15000 });
-    return page;
-  };
+  const tab = (s, email, docs) => anotherTab(ctx, s, email, docs);
   const sees = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 10000, polling: 50 }).then(() => true, () => false);
   const kept = (page, email) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), KEY + email);
   const bar = (page, words) => sees(page, w => ((document.querySelector('.offline-bar') || {}).textContent || '').includes(w), words);
@@ -603,6 +597,7 @@ async function twoTabs(ctx) {
   check(await bar(b, '1 change waiting to send'), 'a change waits, both tabs say so');
   await a.evaluate(() => { window.__out = Store.live.signOut(); });
   check(await empty(b, TIM) && await sees(b, () => !Store.waiting().length && !Store.list('blockouts').some(x => x.id === 'boBye')), 'signed out in one tab: nothing is left on the device, nor in the other tab');
+  await a.evaluate(() => window.__out);   // signed out altogether: until then the first tab still draws pages, and nobody is signed in any more
   await offline(s, false, [b]); await b.waitForTimeout(2500);
   check(await sum([a, b], '^blockouts/boBye$') === 0 && !(await kept(b, TIM)).length, '…and nothing is sent or put back afterwards');
   await finishTwo();
@@ -709,6 +704,7 @@ async function twoTabs(ctx) {
   check(!!(await a.evaluate(k => localStorage.getItem(k), PK)), 'a device is saved, a switch and a message wait');
   await a.evaluate(() => { window.__out = Store.live.signOut(); });
   check(await empty(b, LI) && await sees(b, () => !Store.waiting().length) && !(await b.evaluate(k => localStorage.getItem(k), PK)), 'signed out in one tab: the waiting message, the switch and the device’s own address are gone from the device');
+  await a.evaluate(() => window.__out);   // signed out altogether: until then the first tab still draws pages, and nobody is signed in any more
   await offline(s, false, [b]); await b.waitForTimeout(2500);
   check(await all('msBye') === '' && await sum([a, b], '^pushTo/') === sofar && !(await kept(b, LI)).length, '…and none of them is sent or put back afterwards');
   await finishTwo();
@@ -724,4 +720,418 @@ async function twoTabs(ctx) {
     check(no.length === 0, 'nothing refused by the security rules in either tab' + (no.length ? ': ' + no.slice(0, 3).join(' | ') : ''));
     check(s.errs.length === 0, 'no errors' + (s.errs.length ? ': ' + s.errs.slice(0, 3).join(' | ') : '')); await s.close();
   }
+}
+
+/** A record saved earlier (another day: the page has been opened again since) and changed offline: it waits with what the database had before,
+ *  also when it came in a part of its list (eventSignups:by, pettyEntries:mine, leaveRequests:all). */
+async function savedEarlier(ctx) {
+  const { check, finish, seedDocs, session } = ctx, KEY = 'church_hub_waiting:demo-church-hub:';
+  const sees = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 10000, polling: 50 }).then(() => true, () => false);
+  const kept = (page, email) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), KEY + email);
+  const off = async (s, on) => { if (on) await s.page.waitForLoadState('networkidle'); await s.page.context().setOffline(on); await sees(s.page, o => Store.offline() === o, on); };
+
+  console.log('A record saved earlier, then changed offline (Tim – member; Thandi – the Rector):');
+  const TIM = 'tim.jacobs@example.com', TH = 'thandi.mokoena@example.com';
+  let s = await session(TIM, seedDocs());
+  await sees(s.page, () => !!Store.get('eventSignups', 'ev1_p14'));
+  await off(s, true);
+  await s.page.evaluate(() => Store.put('eventSignups', Object.assign({}, Store.get('eventSignups', 'ev1_p14'), { guests: 2 })));
+  let l = await kept(s.page, TIM);
+  check(l.length === 1 && !!l[0].before && l[0].before.guests === 1 && l[0].mine.guests === 2, 'an event sign-up made earlier waits with what it was before');
+  await s.page.evaluate(() => { const d = window.__fake.docs['eventSignups/ev1_p14']; d.people = ['p14']; d.names = ['Tim Jacobs']; });   // the organiser took his wife off the list meanwhile
+  await off(s, false);
+  check(await sees(s.page, k => !localStorage.getItem(k), KEY + TIM), 'back online: it is sent');
+  let d = (await s.docsNow())['eventSignups/ev1_p14'];
+  check(d.guests === 2 && d.people.join() === 'p14', '…and what someone else changed meanwhile is not written over');
+  await finish(s);
+
+  const seed = seedDocs(), st = seed['settings/church'];
+  st.modules = Object.assign({}, st.modules, { petty: true, leave: true }); st.seniorPastorId = 'p02';
+  seed['pettyTins/pt1'].cash -= 4000;
+  seed['pettyEntries/peOld'] = { tin: 'pt1', type: 'spend', kind: 'cash', taken: 4000, amount: 0, what: 'Milk, last week', category: '', date: new Date().toISOString().slice(0, 10), by: 'p02', status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 0 };
+  seed['leaveRequests/OWN2'] = { staffId: 'p02', type: 'PSL', status: 'Pending', start: '2030-05-03', end: '2030-05-04', half: 'None', reason: 'Own' };
+  s = await session(TH, seed);
+  await sees(s.page, () => !!Store.get('pettyEntries', 'peOld') && Store.leave().requests.some(r => r.id === 'OWN2'));
+  await off(s, true);
+  const r = await s.page.evaluate(() => Store.pettySave(Object.assign({}, Store.get('pettyEntries', 'peOld'), { amount: 3500 }), { slip: 'data:image/png;base64,AAAA' }).then(() => 'ok', e => e.message));
+  await s.page.evaluate(() => { const q = Store.leave().requests.find(x => x.id === 'OWN2'); q.status = 'Cancelled'; q.cancelledBy = 'Thandi Mokoena'; Store.saveLeave('Cancelled leave'); });
+  l = await kept(s.page, TH);
+  const of = p => l.find(x => x.path === p) || {};
+  check(r === 'ok' && !!of('pettyEntries/peOld').before && of('pettyEntries/peOld').before.amount === 0, 'a petty cash spend made earlier waits with what it was before' + (r === 'ok' ? '' : ': ' + r));
+  check(!!of('leaveRequests/OWN2').before && of('leaveRequests/OWN2').before.status === 'Pending', 'so does her own leave request (the Rector holds everyone’s in a list of its own)');
+  await off(s, false);
+  check(await sees(s.page, k => !localStorage.getItem(k), KEY + TH) && !(await s.page.evaluate(() => Store.waiting().length)), 'back online: both are sent, and nothing says it couldn’t be');
+  d = await s.docsNow();
+  check(d['pettyEntries/peOld'].amount === 3500 && d['leaveRequests/OWN2'].status === 'Cancelled', '…and both reached the database');
+  await finish(s);
+}
+
+/** With no signal, what a screen says last must be true: "this can only be changed once you're back online", never "Added", "has been told", "Kept" or
+ *  "Saved" (the Architect's read of step O2, finding 2). Each of these is the screen's own button, and the words are read off the page once they have settled. */
+async function lastWords(ctx) {
+  const { check, finish, seedDocs, session } = ctx, KEY = 'church_hub_waiting:demo-church-hub:';
+  const today = new Date().toISOString().slice(0, 10), later = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const off = async (s, on) => { if (on) { await s.settle(); await s.page.waitForLoadState('networkidle'); } await s.page.context().setOffline(on); await s.page.waitForFunction(o => Store.offline() === o, on, { timeout: 10000, polling: 50 }); };
+  const act = (s, name, data) => s.page.evaluate(([n, x]) => { const b = document.createElement('button'); b.dataset.act = n; Object.assign(b.dataset, x); document.getElementById('main').appendChild(b); b.click(); b.remove(); }, [name, data || {}]);
+  const clear = s => s.page.evaluate(() => { ['toast', 'autosaved'].forEach(i => { const t = document.getElementById(i); if (t) { t.textContent = ''; t.className = ''; } }); });
+  /** Do it, and look at everything the app says on the page: the toast and the small note of a page that saves as you go. */
+  const says = async (s, email, what, go) => {
+    await clear(s); await go(); await s.page.waitForTimeout(150);
+    const w = await s.page.evaluate(() => ['toast', 'autosaved'].map(i => { const t = document.getElementById(i); return t && /show/.test(t.className) ? t.textContent.trim() : ''; }).filter(Boolean));
+    const waits = await s.page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]').map(x => x.path), KEY + email);
+    const ok = w.length > 0 && w.every(x => /this can only be changed once you’re back online/.test(x)) && !waits.length;
+    check(ok, what + ': it needs a signal, and that is all it says' + (ok ? '' : ' (' + (w.join(' | ') || 'nothing said') + (waits.length ? '; waiting: ' + waits.join(' ') : '') + ')'));
+  };
+  const church = () => { const d = seedDocs(), st = d['settings/church']; st.modules = Object.assign({}, st.modules, { leave: true, messages: true }); return d; };
+  const next = d => Object.keys(d).filter(k => k.startsWith('services/') && d[k].date > today).sort((a, b) => d[a].date < d[b].date ? -1 : 1).map(k => k.slice(9));
+
+  for (const [who, email] of [['Sipho – Roster coordinator', 'sipho.dlamini@example.com'], ['Linda – Administrator', 'linda.pillay@example.com']]) {
+    console.log('With no signal, the last words on the roster (' + who + '):');
+    const seed = church(), sv = seed['assignments/kTim'].serviceId; seed['assignments/kTim'].status = 'accepted';
+    const s = await session(email, seed); await s.go('rosters'); await off(s, true);
+    await says(s, email, 'add someone', () => act(s, 'rosters:pick', { s: sv, p: 'sound', person: 'p15' }));
+    await says(s, email, 'change who serves', () => act(s, 'rosters:pick', { s: sv, p: 'door', person: 'p15', r: 'kTim' }));
+    await says(s, email, 'take someone off', async () => { await act(s, 'rosters:slot', { id: 'kTim' }); const b = '#modal [data-act="rosters:remove"]'; await s.page.click(b); await s.page.click(b); });
+    await says(s, email, 'answer for someone', () => act(s, 'rosters:status', { id: 'kTim', s: 'declined' }));
+    check(await s.page.evaluate(() => { const a = Store.get('assignments', 'kTim'); return a.personId === 'p14' && a.status === 'accepted'; }), '…and Tim is still on the roster, as he answered');
+    await act(s, 'rosters:autofill'); await s.page.waitForSelector('[data-act="rosters:keep"]');
+    await says(s, email, 'Keep the suggestions', () => s.page.click('[data-act="rosters:keep"]'));
+    await off(s, false); await finish(s);
+  }
+
+  console.log('With no signal, the last words on My department (Tim, who leads Technical):');
+  const TIM = 'tim.jacobs@example.com';
+  let seed = church(), sv = next(seed)[2], ym = seed['services/' + sv].date.slice(0, 7), s;
+  const ahead = (d => { d.setMonth(d.getMonth() + 1, 1); return d.toISOString().slice(0, 7); })(new Date(ym + '-01T12:00:00Z'));   // the month after: a draft, with places to fill
+  seed['services/svAhead'] = { date: ahead + '-15', time: '08:00', slot: '08:00', name: '8am service' };
+  seed['rosterConfig/main'] = { draftsOn: true }; seed['rosterPeriods/' + ym] = { state: 'published', teams: {} }; seed['rosterPeriods/' + ahead] = { state: 'draft', teams: {} }; seed['rosterConfig/leaders'] = { by: { tech: 'p14' } };
+  seed['teams/tech'] = Object.assign({}, seed['teams/tech'], { rosteredBy: 'leaders', leaderIds: ['p14'] });
+  seed['teamPools/tech'] = { people: [{ id: 'p14', n: 'Tim J.' }, { id: 'p20', n: 'Kavi G.' }], away: [], groups: [], skills: [['p14', 'sound'], ['p20', 'sound'], ['p20', 'proj']].map(x => ({ id: 'k' + x.join(''), personId: x[0], positionId: x[1], frequency: 'weekly', times: [] })) };
+  seed['assignments/kLed'] = { serviceId: sv, positionId: 'sound', personId: 'p20', status: 'pending', state: 'published', teamId: 'tech', periodId: ym, source: 'manual' };
+  s = await session(TIM, seed); await s.go('rosters/team/tech'); await off(s, true);
+  await says(s, TIM, 'a leader adds someone', () => act(s, 'rosters:lpickgo', { id: 'tech', s: sv, p: 'proj', person: 'p20' }));
+  await says(s, TIM, 'a leader takes someone off', () => act(s, 'rosters:lremove', { id: 'kLed' }));
+  await s.page.waitForSelector('main [data-act="rosters:lfill"]'); await s.page.click('main [data-act="rosters:lfill"]');
+  await says(s, TIM, 'a leader keeps the suggestions', () => s.page.click('main [data-act="rosters:lkeep"]'));
+  check(await s.page.evaluate(() => !!Store.get('assignments', 'kLed')), '…and nobody was taken off');
+  await off(s, false); await finish(s);
+
+  console.log('With no signal, the last words in Leave’s settings (Linda – Administrator):');
+  const LI = 'linda.pillay@example.com'; seed = church();
+  s = await session(LI, seed); await s.go('leave/settings'); await s.page.waitForSelector('#ls-prorata'); const conf = JSON.stringify((await s.docsNow())['leave/config']);
+  const lv = () => s.page.evaluate(() => JSON.stringify([Store.leave().settings, Store.leave().rules, Store.leave().terms, Store.leave().types, Store.leave().levels, Store.leave().holidays, Store.leave().adjustments || []]));
+  await off(s, true); const before = await lv();
+  await says(s, LI, 'a tick that saves by itself', () => s.page.click('#ls-prorata'));
+  check(await s.page.evaluate(() => document.getElementById('ls-prorata').checked) === !/^false$/i.test(String(seed['leave/config'].settings.ProRata)) && !(await s.page.$('.just-saved')), '…the tick goes back to what is saved, and nothing lights up as saved');
+  await says(s, LI, 'a number typed for a category', async () => { await s.page.fill('.ls-ent', '7'); await s.page.waitForTimeout(1100); });
+  await says(s, LI, 'the name of a kind of leave', async () => { await s.page.fill('.ls-tname', 'Changed offline'); await s.page.waitForTimeout(1100); });
+  await says(s, LI, 'the school terms', () => act(s, 'leave:saveterms'));
+  await act(s, 'leave:copyterms', { y: seed['leave/config'].terms[0].start.slice(0, 4) }); const copied = await s.page.$$eval('#ls-review .ls-term', l => l.length);
+  await says(s, LI, 'the copied terms', () => s.page.evaluate(() => document.querySelector('#ls-review [data-act="leave:saveterms"]').click()));
+  check(copied > 0 && await s.page.$$eval('#ls-review .ls-term', l => l.length) === copied, '…which stay on the page, to be saved later');
+  await says(s, LI, 'a term taken out', () => s.page.evaluate(() => document.querySelector('#ls-terms [data-act="leave:delterm"]').click()));
+  await says(s, LI, 'the cover rules', () => act(s, 'leave:saverules'));
+  for (const p of ['sunday', 'blank']) await says(s, LI, 'a new cover rule (' + p + ')', () => act(s, 'leave:addrule', { preset: p }));
+  await says(s, LI, 'a cover rule removed', () => act(s, 'leave:delrule', { i: '0' }));
+  s.page.once('dialog', d => d.accept('Youth Worker')); await says(s, LI, 'a new category', () => act(s, 'leave:addlevel'));
+  await says(s, LI, 'a new kind of leave', async () => { await act(s, 'leave:addtype'); await s.page.fill('#nt-n', 'Study Leave'); await s.page.click('#modal [data-act="leave:savetype"]'); });
+  await says(s, LI, 'a day the church is closed', async () => { await s.page.fill('#ls-hd', later(50)); await s.page.fill('#ls-hn', 'Made-up day'); await s.page.click('[data-act="leave:addhol"]'); });
+  await says(s, LI, 'public holidays', () => act(s, 'leave:addsa', { y: '2040' }));
+  await says(s, LI, 'a public holiday removed', () => act(s, 'leave:delhol', { date: seed['leave/config'].holidays[0].date }));
+  for (const x of ['weeklydone', 'reminddone']) await says(s, LI, 'an email marked as sent (' + x + ')', () => act(s, 'leave:' + x));
+  await s.go('leave/approvals'); await s.page.waitForSelector('#si-who', { state: 'attached' });
+  await says(s, LI, 'a stand-in approver', async () => { await s.page.evaluate(([a, b]) => { const g = i => document.getElementById(i); g('si-who').value = [...g('si-who').options].map(o => o.value).filter(Boolean)[0]; g('si-from').value = a; g('si-to').value = b; }, [later(1), later(9)]); await act(s, 'leave:standin'); });
+  await s.go('leave/staff/p02'); await s.page.waitForSelector('#adj-d', { state: 'attached' });
+  await says(s, LI, 'an adjustment', async () => { await s.page.evaluate(() => { document.getElementById('adj-d').value = '2'; }); await s.page.evaluate(() => document.querySelector('[data-act="leave:addadj"]').click()); });
+  check(await lv() === before, 'the settings on her screen are as they were');
+  await off(s, false); await s.settle();
+  check(JSON.stringify((await s.docsNow())['leave/config']) === conf, '…and in the database too, once she is back online');
+  await finish(s);
+}
+
+/** Another tab of the same browser, signed in as the same person: a page of its own, with a made-up database of its own. */
+async function anotherTab({ BASE, fake }, s, email, docs) {
+  const page = await s.page.context().newPage();
+  page.on('pageerror', e => s.errs.push('second tab: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) s.errs.push('second tab: ' + m.text()); });
+  await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
+  await page.addInitScript(([src, seed, mail]) => {
+    window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test', googleWebClientId: '' };
+    (0, eval)(src); window.__fake.seed(seed); window.__fake.setUser({ email: mail, emailVerified: true });
+  }, [fake, docs, email]);
+  await page.goto(BASE); await page.waitForSelector('.app', { timeout: 15000 });
+  return page;
+}
+
+/** Two tabs on a device so slow that one tab sees what the other has kept only much later than the 50 to 150 ms it waits before it looks again
+ *  (the Architect's third read of step O1, finding A). Each page's own changes show at once; the other's only when the test has waited long enough. */
+async function slowTabs(ctx) {
+  const { check, seedDocs, session } = ctx, tab = (s, email, docs) => anotherTab(ctx, s, email, docs), TH = 'thandi.mokoena@example.com', KEY = 'church_hub_waiting:demo-church-hub:' + TH;
+  const sees = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 10000, polling: 50 }).then(() => true, () => false);
+  const wrote = async (pages, re) => { let n = 0; for (const p of pages) n += await p.evaluate(r => window.__fake.writes.filter(w => w.some(x => new RegExp(r).test(x))).length, re); return n; };
+  const day = new Date().toISOString().slice(0, 10);
+  const church = () => { const d = seedDocs(), st = d['settings/church']; st.modules = Object.assign({}, st.modules, { petty: true, visits: true }); st.seniorPastorId = 'p02'; return d; };
+  const offline = async (s, on, pages) => { if (on) for (const p of pages) await p.waitForLoadState('networkidle'); await s.page.context().setOffline(on); for (const p of pages) await sees(p, o => Store.offline() === o, on); };
+  const spend = (p, id) => p.evaluate(([i, d]) => Store.pettySave({ id: i, tin: 'pt1', type: 'spend', kind: 'cash', taken: 1000, amount: 0, what: 'Milk ' + i, category: '', date: d, by: 'p02', status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 0 })
+    .then(() => Store.visitSave({ pid: 'p19', day: d, kind: 'visit', where: 'home' }, null, null)), [id, day]);
+  // For ms from the first look after the signal returns, a page sees the list as it was then, with its own changes
+  const slow = (p, ms) => p.evaluate(([key, wait]) => {
+    const P = Storage.prototype, get = P.getItem, set = P.setItem, del = P.removeItem; let mine, till = 0;
+    const own = k => {
+      if (k !== key || !navigator.onLine) return false;
+      if (!till) { till = Date.now() + wait; setTimeout(() => window.dispatchEvent(new StorageEvent('storage', { key })), wait + 50); }   // the news of the other tab comes as late as the list itself
+      return till > Date.now();
+    };
+    mine = get.call(localStorage, key);
+    P.getItem = function (k) { return own(k) ? mine : get.call(this, k); };
+    P.setItem = function (k, v) { if (k === key) mine = v; return set.call(this, k, v); };
+    P.removeItem = function (k) { if (k === key) mine = null; return del.call(this, k); };
+    window.__quick = () => Object.assign(P, { getItem: get, setItem: set, removeItem: del });
+  }, [KEY, ms]);
+  const nothingWrong = async (s, pages) => {
+    const no = [].concat(...await Promise.all(pages.map(p => p.evaluate(() => window.__fake.denied))));
+    check(no.length === 0 && s.errs.length === 0, 'nothing refused, no errors' + (no.concat(s.errs).length ? ': ' + no.concat(s.errs).slice(0, 3).join(' | ') : ''));
+  };
+
+  console.log('Two tabs on a slow device: a spend and a visit are still sent once (Thandi – pastor)');
+  let seed = church(), s = await session(TH, seed), a = s.page, b = await tab(s, TH, seed);
+  await offline(s, true, [a, b]);
+  const visit = await spend(a, 'peSlow');
+  await sees(b, () => Store.waiting().length === 2);
+  await slow(a, 1200); await slow(b, 1200);
+  await offline(s, false, [a, b]);
+  check(await sees(a, k => !localStorage.getItem(k) && !Store.waiting().length, KEY, 15000) && await sees(b, () => !Store.waiting().length, null, 15000), 'the signal returns, each tab blind to the other for a moment: nothing is left waiting');
+  await a.waitForTimeout(2500);
+  const one = await wrote([a, b], '^pettyEntries/peSlow$'), two = await wrote([a, b], '^visits/' + visit + '$');
+  check(one === 1 && two === 1, 'the spend and the visit were each written exactly once (' + one + ', ' + two + ')');
+  for (const p of [a, b]) await p.evaluate(() => window.__quick());
+
+  // The lock is let go of again: the same tab, and the other one, can send the next change
+  await offline(s, true, [a, b]); await spend(b, 'peNext'); await sees(a, () => Store.waiting().length === 2); await offline(s, false, [a, b]);
+  check(await sees(a, k => !localStorage.getItem(k), KEY, 15000), 'the next changes are sent as usual');
+  await a.waitForTimeout(1500);
+  check(await wrote([a, b], '^pettyEntries/peNext$') === 1, '…once');
+
+  // A tab that is frozen with the lock in its hand, and will never let go: the change is held back for a while, never for ever
+  const c = await s.page.context().newPage(); await c.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort()); await c.goto(ctx.BASE.replace('index.html', 'js/version.js'));
+  await offline(s, true, [a, b]); await spend(a, 'peHeld'); await sees(b, () => Store.waiting().length === 2);
+  const names = (await a.evaluate(() => Store.waiting().map(x => x.path))).map(p => KEY + ':' + p);
+  await c.evaluate(l => Promise.all(l.map(n => new Promise(got => { navigator.locks.request(n, () => { got(); return new Promise(() => {}); }).catch(() => {}); }))), names);
+  for (const p of [a, b]) await p.evaluate(() => { Offline.CLAIM_MS = 4000; });   // the minute, shortened
+  await offline(s, false, [a, b]); await a.waitForTimeout(3500);
+  check(await wrote([a, b], '^pettyEntries/peHeld$') === 0, 'another tab holds the lock: the change is left to it');
+  check(await sees(a, k => !localStorage.getItem(k), KEY, 25000), '…but not for ever: it is taken over');
+  await a.waitForTimeout(1500);
+  check(await wrote([a, b], '^pettyEntries/peHeld$') === 1, '…and sent once');
+  await c.close(); await nothingWrong(s, [a, b]); await s.close();
+
+  console.log('Two tabs in a browser without such a lock, or where asking for it fails or is never answered');
+  for (const [what, locks] of [['none', 'undefined'], ['one that fails', '{ request: () => Promise.reject(new Error("not here")) }'], ['one that never answers', '{ request: () => new Promise(() => {}) }']]) {
+    seed = church(); s = await session(TH, seed); a = s.page; b = await tab(s, TH, seed);
+    for (const p of [a, b]) await p.evaluate(x => Object.defineProperty(navigator, 'locks', { configurable: true, value: (0, eval)('(' + x + ')') }), locks);
+    await offline(s, true, [a, b]); await spend(a, 'peNone'); await sees(b, () => Store.waiting().length === 2); await offline(s, false, [a, b]);
+    check(await sees(a, k => !localStorage.getItem(k), KEY, 20000) && await wrote([a, b], '^pettyEntries/peNone$') >= 1, 'a lock: ' + what + ' – the change is sent all the same, by the claim');
+    await nothingWrong(s, [a, b]); await s.close();
+  }
+}
+
+/** A tab that has not seen yet that a change was sent writes the list back as it last saw it, that change and all, and without the claim of the
+ *  tab that sent it (the Architect's read of step O2, finding 1; slowTabs meets it by chance, this one every time). It must not be sent again by
+ *  either tab – and a change the person makes afterwards, even one that says the same, is never taken for it. */
+async function writtenBack(ctx) {
+  const { check, seedDocs, session } = ctx, TH = 'thandi.mokoena@example.com', KEY = 'church_hub_waiting:demo-church-hub:' + TH;
+  const sees = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 10000, polling: 50 }).then(() => true, () => false);
+  const wrote = async (pages, re) => { let n = 0; for (const p of pages) n += await p.evaluate(r => window.__fake.writes.filter(w => w.some(x => new RegExp(r).test(x))).length, re); return n; };
+  const offline = async (s, on, pages) => { if (on) for (const p of pages) await p.waitForLoadState('networkidle'); await s.page.context().setOffline(on); for (const p of pages) await sees(p, o => Store.offline() === o, on); };
+  const day = new Date().toISOString().slice(0, 10);
+  const empty = k => !localStorage.getItem(k) && !Store.waiting().length;
+  const away = (p, note) => p.evaluate(n => { Store.put('blockouts', { id: 'bAgain', personId: 'p02', from: '2032-03-01', to: '2032-03-02', note: n }); }, note);
+  // The list as it was while the change waited, written back by a page; then every page tries to send
+  const back = async (p, list, pages) => {
+    await p.evaluate(([k, l]) => localStorage.setItem(k, l), [KEY, list]);
+    for (const x of pages) await x.evaluate(() => window.dispatchEvent(new Event('online')));
+    for (const x of pages) await sees(x, empty, KEY, 6000);
+    await p.waitForTimeout(3500);
+  };
+  for (const [what, gone] of [['', ''], [', in a browser that has no word between tabs', 'BroadcastChannel'], [', in one that has no lock between tabs either', 'BroadcastChannel locks']]) {
+    console.log('A sent change written back by another tab' + what + ' (Thandi – pastor)');
+    const seed = seedDocs(), st = seed['settings/church']; st.modules = Object.assign({}, st.modules, { petty: true, visits: true }); st.seniorPastorId = 'p02';
+    const s = await session(TH, seed), a = s.page;
+    if (gone) await a.context().addInitScript(g => { if (/Broad/.test(g)) window.BroadcastChannel = undefined; if (/locks/.test(g)) Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined }); }, gone);
+    if (gone) { await a.reload(); await a.waitForSelector('.app', { timeout: 15000 }); }
+    const b = await anotherTab(ctx, s, TH, seed);
+    await offline(s, true, [a, b]);
+    const visit = await a.evaluate(d => Store.pettySave({ id: 'peBack', tin: 'pt1', type: 'spend', kind: 'cash', taken: 1000, amount: 0, what: 'Milk', category: '', date: d, by: 'p02', status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 0 })
+      .then(() => Store.visitSave({ pid: 'p19', day: d, kind: 'visit', where: 'home' }, null, null)), day);
+    await away(a, 'Same words'); await sees(b, () => Store.waiting().length === 3);
+    const list = await a.evaluate(k => localStorage.getItem(k), KEY), all = '^(pettyEntries/peBack|visits/' + visit + '|blockouts/bAgain)$';
+    await b.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); });   // the other tab is behind this one: it sends 1.5 seconds later
+    await offline(s, false, [a, b]);
+    check(await sees(a, empty, KEY, 15000) && await sees(b, empty, KEY) && await wrote([a], all) === 3, 'the spend, the visit and the away date are sent by the tab she is looking at');
+    await back(b, list, [a, b]);
+    check(await a.evaluate(empty, KEY) && await b.evaluate(empty, KEY), 'the list comes back as it was before: nothing is left waiting, and nothing “couldn’t be sent”');
+    check(await wrote([a, b], all) === 3, '…and nothing was sent again (' + await wrote([a, b], all) + ' of 3)');
+    // The same words again, after other words in between: a change of its own
+    await away(a, 'Other words'); await offline(s, true, [a, b]); await away(a, 'Same words');
+    check(await a.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]').length, KEY) === 1, 'the same change made again waits like any other');
+    await offline(s, false, [a, b]); await sees(a, empty, KEY, 15000); await a.waitForTimeout(300);
+    check((await wrote([a, b], '^blockouts/bAgain$')) === 3 && (await s.docsNow())['blockouts/bAgain'].note === 'Same words', '…and is sent, not taken for the one from before');
+    if (!gone) {
+      await a.close();
+      await back(b, list, [b]);
+      check(await b.evaluate(empty, KEY) && await wrote([b], all) === 0, 'the tab that sent it is closed: the other one knows it too, and doesn’t send it');
+      await away(b, 'Other words'); await offline(s, true, [b]); await away(b, 'Same words'); await offline(s, false, [b]);
+      check(await sees(b, empty, KEY, 15000) && await b.evaluate(() => window.__fake.docs['blockouts/bAgain'].note) === 'Same words', '…but sends the same change when it is made again there');
+    }
+    const no = [].concat(...await Promise.all((gone ? [a, b] : [b]).map(p => p.evaluate(() => window.__fake.denied))));
+    check(!no.length && !s.errs.length, 'nothing refused, no errors' + (no.concat(s.errs).length ? ': ' + no.concat(s.errs).slice(0, 3).join(' | ') : ''));
+    await s.close();
+  }
+}
+
+/** Step O2: only what was decided waits (docs/OFFLINE-SAVING-PLAN.md). With no signal a person's own answer waits as it always did; the roster,
+ *  a team, leave approvals, leave settings and the access list need a signal – refused at once, with the usual words, and nothing half done. */
+async function onlyDecided(ctx) {
+  const { check, finish, seedDocs, session } = ctx, KEY = 'church_hub_waiting:demo-church-hub:';
+  const sees = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000, polling: 50 }).then(() => true, () => false);
+  const kept = (s, email) => s.page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]').map(x => x.path + (x.mine === null ? ' gone' : '')).sort(), KEY + email);
+  const off = async (s, on) => { if (on) { await s.settle(); await s.page.waitForLoadState('networkidle'); } await s.page.context().setOffline(on); await sees(s.page, o => Store.offline() === o, on); };
+  const sent = (s, email) => sees(s.page, k => !localStorage.getItem(k) && !Store.waiting().length, KEY + email);
+  const listen = s => s.page.evaluate(() => { window.__told = []; Store.onError(m => window.__told.push(m)); });
+  // How often "you're offline" was said since the last look. For one tap that is twice, whatever it tried: at once, and at the very end, over the screen's own words (Store noSignal)
+  const ONCE = 2, told = s => s.page.evaluate(async () => { await new Promise(r => setTimeout(r, 30)); const n = window.__told.filter(m => m === Store.OFFLINE_MSG).length; window.__told = []; return n; });
+  // What reached the made-up database since the last look (the audit log and the usage count aside: they are kept and sent later, as before)
+  const writes = s => s.page.evaluate(() => { const n = window.__seen || 0, w = window.__fake.writes; window.__seen = w.length; return [].concat(...w.slice(n)).filter(p => !/^(audit|appUse|history)\//.test(p)); });
+  const today = new Date().toISOString().slice(0, 10), later = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+  console.log('Offline, the roster needs a signal (Sipho – Roster coordinator):');
+  const SI = 'sipho.dlamini@example.com';
+  let seed = seedDocs(), s = await session(SI, seed), r, l, d;
+  const sipho = (Object.entries(seed).find(([k, v]) => k.startsWith('people/') && v.email === SI) || [''])[0].slice(7);
+  const sv = Object.keys(seed).filter(k => k.startsWith('services/') && seed[k].date > today).sort((a, b) => seed[a].date < seed[b].date ? -1 : 1).map(k => k.slice(9))[2];
+  const his = 'assignments/kSipho';
+  await s.close(); seed[his] = { serviceId: sv, positionId: 'door', personId: sipho, status: 'pending', source: 'manual' };
+  s = await session(SI, seed); await s.atRest(); await listen(s);
+  await off(s, true); await writes(s);
+  const turn = (extra) => Object.assign({ serviceId: sv, positionId: 'door', personId: 'p15', status: 'pending', source: 'manual' }, extra || {});
+  await s.page.evaluate(t => { window.__add = Store.put('assignments', t, 'Added to roster'); }, turn());
+  check(await told(s) === ONCE && !(await kept(s, SI)).length && await s.page.evaluate(() => !window.__add.id && !Store.list('assignments').some(a => a.personId === 'p15' && a.positionId === 'door' && a.source === 'manual' && !a.createdAt)), 'adding someone to the roster is refused, and says why');
+  await s.page.evaluate(() => Store.remove('assignments', 'kTim', 'Removed from roster'));
+  check(await told(s) === ONCE && !(await kept(s, SI)).length && await s.page.evaluate(() => !!Store.get('assignments', 'kTim')), 'taking someone off is refused, and they are still on it');
+  await s.page.evaluate(() => { const a = Store.get('assignments', 'kTim') || {}; a.status = 'accepted'; Store.put('assignments', a, 'Roster status changed'); });   // as the screen does: the copy is changed first
+  check(await told(s) === ONCE && !(await kept(s, SI)).length && await s.page.evaluate(() => (Store.get('assignments', 'kTim') || {}).status) === 'pending', 'answering for someone else is refused, and the screen’s copy is put back');
+  await s.page.evaluate(([t, me]) => { Store.put('assignments', Object.assign({}, t, { personId: me })); Store.put('assignments', Object.assign({}, Store.get('assignments', 'kSipho'), { personId: 'p15', status: 'pending' })); Store.remove('assignments', 'kSipho'); }, [turn(), sipho]);
+  check(!(await kept(s, SI)).length && await s.page.evaluate(me => (Store.get('assignments', 'kSipho') || {}).personId === me, sipho), 'nor may he put himself on, give his own place to someone, or take himself off: that is the roster too');
+  // Suggest keeps a whole month: not even the coordinator's own places of it
+  await told(s);
+  await s.page.evaluate(([t, me]) => { ['p15', me, 'p16'].forEach(p => Store.put('assignments', Object.assign({}, t, { personId: p, source: 'auto' }))); }, [turn(), sipho]);
+  check(await told(s) === ONCE && !(await kept(s, SI)).length, 'a month of suggestions is refused, and said once');
+  // The messages that go with a change of the roster: no "you're no longer needed" for a place that is still theirs
+  r = await s.page.evaluate(([v, me]) => ['ask', 'off', 'cancelled', 'back', 'offer', 'awayask'].map(k => { const m = Msg.rosterNote(k, ['p14'], ['kTim'], { id: me, firstName: 'Sipho', lastName: 'Dlamini' }, 'x', 'x'); return k + ':' + (Store.put('messages', m).id || ''); }).join(' '), [sv, sipho]);
+  check(!(await kept(s, SI)).length, 'nor does a message about it wait (' + r.replace(/:/g, '') + ')');
+  // A whole team, on or off a service
+  await told(s);
+  r = await s.page.evaluate(v => Promise.race([Store.putLineupOn('gbanda', v).then(() => 'saved', e => e.message), new Promise(x => setTimeout(() => x('no answer'), 1500))]), sv);
+  check(r === 'view only' && await told(s) === ONCE, 'a team on a service: refused at once (' + r + ')');
+  r = await s.page.evaluate(v => Promise.race([Store.takeLineupOff('gbanda', v).then(() => 'saved', e => e.message), new Promise(x => setTimeout(() => x('no answer'), 1500))]), sv);
+  check(r === 'view only' && await told(s) === ONCE, '…and off one');
+  l = await writes(s); check(!l.length, 'nothing was handed to the database, to go later by itself' + (l.length ? ': ' + l.slice(0, 4).join(' ') : ''));
+  // His own answer is his own
+  await s.page.evaluate(() => Store.put('assignments', Object.assign({}, Store.get('assignments', 'kSipho'), { status: 'accepted' }), 'Accepted a serving turn'));
+  check((await kept(s, SI)).join() === his, 'his own answer still waits');
+  await off(s, false);
+  check(await sent(s, SI) && (await s.docsNow())[his].status === 'accepted' && (await s.docsNow())['assignments/kTim'].status === 'pending', '…and is sent; nothing else arrives');
+  await finish(s);
+
+  console.log('Offline, a volunteer’s own answers wait as before (Tim – member):');
+  const TIM = 'tim.jacobs@example.com';
+  seed = seedDocs();
+  seed['assignments/kNo'] = { serviceId: sv, positionId: 'sound', teamId: 'tech', personId: 'p14', status: 'pending', source: 'manual', state: 'published' };
+  seed['assignments/kSwap'] = { serviceId: sv, positionId: 'proj', teamId: 'tech', personId: 'p15', status: 'declined', source: 'manual', state: 'published', cover: ['p14'], coverNames: ['Tim Jacobs'] };
+  seed['serveSwaps/kSwap'] = { fromId: 'p15', fromName: 'Clare Jacobs', toId: 'p14', toName: 'Tim Jacobs', serviceId: sv, positionId: 'proj', status: 'asked', turn: Object.assign({}, seed['assignments/kSwap']) };
+  seed['assignments/kTeam'] = Object.assign({}, seed['assignments/kSwap'], { positionId: 'sound', cover: ['p14', 'p20'], coverNames: ['Tim Jacobs', 'Kavi Govender'] });
+  seed['serveSwaps/kTeam'] = Object.assign({}, seed['serveSwaps/kSwap'], { toId: '', toName: '', toIds: ['p14', 'p20'], nos: [], positionId: 'sound', turn: Object.assign({}, seed['assignments/kTeam']) });
+  s = await session(TIM, seed); await listen(s); await s.go('rosters/mine');
+  await sees(s.page, () => !!Store.get('assignments', 'kNo') && !!Store.get('serveSwaps', 'kSwap') && !!Store.get('serveSwaps', 'kTeam'));
+  await off(s, true);
+  const act = (name, data) => s.page.evaluate(([n, x]) => { const b = document.createElement('button'); b.dataset.act = 'rosters:' + n; Object.assign(b.dataset, x); document.getElementById('main').appendChild(b); b.click(); }, [name, data]);
+  await act('reply', { id: 'kTim', s: 'accepted' });
+  check((await kept(s, TIM)).join() === 'assignments/kTim', 'yes to a schedule waits');
+  await act('reply', { id: 'kNo', s: 'declined' });
+  await s.page.fill('#cv-note', 'Made-up reason'); await s.page.click('#modal [data-act="rosters:declinego"]');
+  l = await kept(s, TIM);
+  check(l.includes('assignments/kNo') && l.filter(p => /^messages\//.test(p)).length === 1 && l.filter(p => /^declineNotes\//.test(p)).length === 1, '“I can’t make it” waits, with the message to the leader and the reason');
+  await s.page.evaluate(() => Store.put('assignments', Object.assign({}, Store.get('assignments', 'kTim'), { practised: '2030-01-01 ~p14' }), 'Practised a reading'));
+  check(await s.page.evaluate(k => JSON.parse(localStorage.getItem(k)).find(x => x.path === 'assignments/kTim').mine.practised, KEY + TIM) === '2030-01-01 ~p14', '“I’ve practised it” waits');
+  await s.page.evaluate(() => { Store.put('people', Object.assign({}, Store.get('people', 'p14'), { mobile: '083 000 0014', preferredName: 'Timmy' })); Store.put('blockouts', { personId: 'p14', from: '2031-06-01', to: '2031-06-02', note: '' }); });
+  check(await told(s) === 0, 'for none of it, nor for his own details and a day away, is he told that it needs a signal');
+  await act('takeyes', { id: 'kSwap' });
+  check((await kept(s, TIM)).includes('assignments/kSwap'), 'yes to taking someone’s place waits');
+  check(await s.page.textContent('#toast') === 'Thank you!', '…and the last words he sees are the thanks, though the request beside it (serveSwaps) is not kept');
+  check(await s.page.evaluate(() => { const a = Store.get('assignments', 'kSwap'); return a.personId === 'p14' && a.status === 'accepted'; }), '…and shows at once');
+  await act('takeno', { id: 'kTeam' }); await s.page.waitForTimeout(100);
+  check(/only be changed once you’re back online/.test(await s.page.textContent('#toast')), 'a no to a request the whole team got is kept nowhere, and that is what he is told');
+  await off(s, false); await sent(s, TIM); d = await s.docsNow();
+  check(d['assignments/kTim'].status === 'accepted' && d['assignments/kTim'].practised === '2030-01-01 ~p14' && d['assignments/kNo'].status === 'declined' && d['assignments/kSwap'].personId === 'p14' && d['assignments/kSwap'].status === 'accepted', 'back online: all four reached the database');
+  const why = Object.keys(d).filter(k => /^declineNotes\//.test(k) && d[k].text === 'Made-up reason');
+  check(why.length === 1 && (d[why[0].replace('declineNotes', 'messages')] || {}).roster === 'declined', '…with the message and the reason');
+  await finish(s);
+
+  console.log('Offline, approving leave and the leave settings need a signal (Thandi – the Rector, who approves leave):');
+  const TH = 'thandi.mokoena@example.com';
+  seed = seedDocs(); seed['settings/church'].seniorPastorId = 'p02'; seed['settings/church'].seniorCan = ['leave']; seed['settings/church'].modules = Object.assign({}, seed['settings/church'].modules, { leave: true }); seed['roles/' + TH].can = ['leave'];
+  seed['leaveRequests/ASK1'] = { staffId: 'p06', type: 'UL', status: 'Pending', start: later(40), end: later(42), half: 'None', reason: 'Made up', submitted: today };
+  seed['leaveRequests/OWN2'] = { staffId: 'p02', type: 'PSL', status: 'Pending', start: later(410), end: later(411), half: 'None', reason: 'Own', submitted: today };
+  s = await session(TH, seed); await listen(s); await s.go('leave/approvals'); await s.page.waitForSelector('[data-act="leave:decide"][data-id="ASK1"][data-d="Approved"]');
+  const conf = JSON.stringify((await s.docsNow())['leave/config']);
+  await off(s, true); await writes(s);
+  for (const [x, words] of [['Approved', 'Approve'], ['Declined', 'Decline']]) {
+    await s.page.click('[data-act="leave:decide"][data-id="ASK1"][data-d="' + x + '"]');
+    check(await told(s) === ONCE && !(await kept(s, TH)).length && await s.page.evaluate(() => Store.leave().requests.find(q => q.id === 'ASK1').status) === 'Pending', words + ': refused, and the request is still waiting on her screen');
+    check(/only be changed once you’re back online/.test(await s.page.textContent('#toast')) && !(await s.page.$('#le-to')), '…the last words she sees say so, and no email saying it was ' + x.toLowerCase() + ' is offered');
+  }
+  await s.page.evaluate(() => { const lv = Store.leave(); lv.settings.StandInID = 'p05'; lv.types[0].name = 'Changed offline'; Store.saveLeave('Changed kinds of leave'); });
+  check(await told(s) === ONCE && !(await kept(s, TH)).length && await s.page.evaluate(() => Store.leave().settings.StandInID !== 'p05' && Store.leave().types[0].name !== 'Changed offline'), 'leave settings: refused, and put back');
+  await s.page.evaluate(() => { const lv = Store.leave(); lv.adjustments = (lv.adjustments || []).concat([{ id: 'ADJ-x', staffId: 'p06', year: 2030, type: 'PSL', days: 2, note: '' }]); Store.saveLeave('Adjustment'); });
+  check(await told(s) === ONCE && !(await kept(s, TH)).length && await s.page.evaluate(() => !(Store.leave().adjustments || []).some(a => a.id === 'ADJ-x')), 'an adjustment: refused, and put back');
+  // Her own: asking, changing, cancelling
+  await s.page.evaluate(([a, b]) => { Store.leave().requests.push({ id: 'OWN3', staffId: 'p02', type: 'PSL', status: 'Pending', start: a, end: b, half: 'None', reason: 'Asked offline', submitted: a }); Store.saveLeave('Requested leave'); }, [later(420), later(421)]);
+  await s.page.evaluate(() => { const q = Store.leave().requests.find(x => x.id === 'OWN3'); q.reason = 'Changed offline'; Store.saveLeave('Changed leave'); });
+  await s.page.evaluate(() => { const q = Store.leave().requests.find(x => x.id === 'OWN2'); q.status = 'Cancelled'; q.cancelledBy = 'Thandi Mokoena'; Store.saveLeave('Cancelled leave'); });
+  check((await kept(s, TH)).join() === 'leaveRequests/OWN2,leaveRequests/OWN3', 'her own leave: asking, changing and cancelling wait');
+  check(await told(s) === 0, '…and nothing says that they need a signal');
+  // …but not approving it herself, nor somebody else's change beside hers
+  await told(s);
+  r = await s.page.evaluate(() => { const rq = Store.leave().requests, q = rq.find(x => x.id === 'OWN3'); q.status = 'Approved'; q.decidedBy = 'Thandi Mokoena'; try { Store.saveLeave('Approved leave'); return 'went on'; } catch (e) { return e.message; } });
+  check(r !== 'went on' && await s.page.evaluate(() => Store.leave().requests.find(x => x.id === 'OWN3').status) === 'Pending', 'approving her own needs a signal too (' + r + ')');
+  l = await writes(s); check(!l.length, 'nothing was handed to the database, to go later by itself' + (l.length ? ': ' + l.slice(0, 4).join(' ') : ''));
+  await off(s, false); await sent(s, TH); d = await s.docsNow();
+  check(d['leaveRequests/OWN3'].reason === 'Changed offline' && d['leaveRequests/OWN3'].status === 'Pending' && d['leaveRequests/OWN2'].status === 'Cancelled' && d['leaveRequests/ASK1'].status === 'Pending' && !d['leaveAdjustments/ADJ-x'] && JSON.stringify(d['leave/config']) === conf, 'back online: only her own requests arrive');
+  await finish(s);
+
+  console.log('Offline, a staff member’s own leave request waits (Lerato – staff):');
+  const LE = 'lerato.khumalo@example.com'; seed = seedDocs(); seed['settings/church'].modules = Object.assign({}, seed['settings/church'].modules, { leave: true });
+  s = await session(LE, seed); await s.go('leave'); await off(s, true);
+  await s.page.click('[data-act="leave:request"]'); await s.page.waitForSelector('#lf-type');
+  await s.page.selectOption('#lf-type', 'UL'); await s.page.fill('#lf-start', later(60)); await s.page.fill('#lf-end', later(62)); await s.page.fill('#lf-note', 'Asked in the hall');
+  await s.page.click('#modal [data-act="leave:send"]');
+  l = await kept(s, LE); check(l.length === 1 && /^leaveRequests\//.test(l[0]), 'asked with the form: it waits' + (l.length === 1 ? '' : ': ' + l.join(' ') + ' ' + await s.page.textContent('#lf-err').catch(() => '')));
+  await off(s, false); await sent(s, LE);
+  check(Object.values(await s.docsNow()).some(x => x && x.reason === 'Asked in the hall' && x.status === 'Pending'), '…and arrives');
+  await finish(s);
+
+  console.log('Offline, an Administrator’s own details (Linda): what follows from them waits, the access list never');
+  const LI = 'linda.pillay@example.com'; s = await session(LI, seedDocs()); await s.atRest(); await listen(s);
+  await off(s, true); await writes(s);
+  const me = x => s.page.evaluate(b => { Store.put('people', Object.assign({}, Store.get('people', 'p01'), b)); }, x);
+  await me({ email: 'linda.new@example.com' });
+  check(await told(s) === ONCE && !(await kept(s, LI)).length && await s.page.evaluate(() => Store.get('people', 'p01').email) === LI, 'the email address she signs in with needs a signal');
+  await me({ mobile: '083 000 0003', preferredName: 'Lin' });
+  check(await told(s) === 0, 'for her cellphone number and preferred name nothing says that a signal is needed');
+  l = await kept(s, LI);
+  check(l.includes('people/p01') && l.every(p => /^(people|details|directory|names|pickNames|contacts)\/p01$/.test(p)), 'her cellphone number and preferred name wait, with her own directory entries only (' + l.join(' ') + ')');
+  l = await writes(s); check(!l.length, 'neither the access list nor Settings is handed to the database' + (l.length ? ': ' + l.join(' ') : ''));
+  await off(s, false); await sent(s, LI); d = await s.docsNow();
+  check(d['people/p01'].mobile === '083 000 0003' && (d['pickNames/p01'] || {}).preferredName === 'Lin' && d['people/p01'].email === LI, 'back online: they arrive');
+  await finish(s);
 }

@@ -19,6 +19,25 @@ promise while letting people carry on working.
    On such a computer nothing about the church is kept on the device after signing out, and it can't save offline (it stays
    view-only without signal, as today). On by default for nobody; the choice is remembered on that device only.
 
+**Looked at again (25 Dec 2026, step O2; design: "Offline editing: stage 2 looked at again").** Point 2 above stands as it was decided on 1 Dec, but is no
+longer the plan:
+- **Stage 2 is not built as written.** Since 1 Dec most of those records set other things in motion the moment they are saved (the access list, the
+  directory, reminders, teams, version history). It became this smaller step: *only what was decided waits*. More waited than was ever decided, because the
+  roster and leave were let through as a whole.
+- **The church's answers:** changing the roster needs a signal; approving or declining leave needs a signal.
+- **Stage 3 is dropped.** What needs a signal today goes on needing one.
+- **What waits:** a person's own answer to a schedule, "I can't make it" with its message and reason, yes to taking someone's place, "I've practised it";
+  away dates; messages; one's own leave (asking, changing, cancelling); event sign-ups; one's own details (for an Administrator, or a Pastor who gives access,
+  not their own name or email address: those are in the access list too); one's own petty cash spend; a pastoral visit with its note; one's own notification switches.
+- **What never waits** (`Offline.NEVER` in `js/offline.js`; a test fails if one of these is let through): songs and their words; a Service plan, its Send and
+  Tell; services; petty cash approvals, pay-backs, top-ups, transfers and month end; consents; "Delete my information" requests and what the office does with
+  them; marking someone as left or died; merging duplicates; email to a group, and stopping one; access and roles, sign-in codes, Settings, imports; serving
+  requests and their answers; publishing or opening a roster, any change of it by the office or a leader, teams, conflicts, Keep apart and private requests;
+  leave approvals, adjustments and settings; Library loans and returns; Archive files; membership applications; prayer cards and anything else sent to the
+  Church & Trellis office; pastoral and medical notes typed on a person's page.
+- **The safety net:** every write made with no signal is asked `Offline.rides`. A kind that isn't named there is refused, and said once; it is never left to
+  Firebase's own queue, which would send it later over whatever is there by then.
+
 ## How it works
 - **Waiting to send** (`js/offline.js`, pure and tested; `js/store.js`): while offline, a save that may wait is not handed to the
   database. It goes on the device's list of changes waiting to send, with what the record looked like *before* the change (the
@@ -33,6 +52,7 @@ promise while letting people carry on working.
   - a box we both changed to the same thing → nothing to do;
   - a box we both changed differently → a **clash**: the person is asked ("Keep mine" / "Keep theirs", shown side by side).
   Then only the merged boxes are written. A new record (a message, a sign-up, a leave request) can't clash: it is simply sent.
+- **Several tabs:** one list for all of them; each change is sent by one tab, under the browser's own lock (`docs/ARCHITECTURE.md`, "Several tabs, one list").
 - **Refused:** if the database's rules refuse a waiting change (e.g. someone's access changed meanwhile), it is not lost silently:
   it stays on a short "Couldn't send" list with the reason, to copy or throw away.
 - **Telling people:** the offline bar says which things they can still change ("You're offline – your changes are kept and sent when
@@ -48,3 +68,4 @@ before someone else signs in; never on a shared or public computer). Nothing new
 
 ## Built so far
 - Stage 1 – see `docs/CHANGELOG.md` (0.127.0).
+- Step O1 (two tabs, one list) and step O2 (only what was decided waits) – Dec 2026.

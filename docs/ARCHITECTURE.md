@@ -513,8 +513,15 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   gets that note. Saved connections (`church_hub_church:`, not personal) stay.
 - **Hidden offline** (`js/app.js`): `ONLINE_ONLY` (Usage, Import, Subscription) leaves the menu, Home and All apps while offline (`opens()`), and the router sends a typed address home; "View as" (`viewAsOffered`), About → Updates, Archive previews and the Library's View / Info button are not drawn offline; the microphone and the AI already were.
 - **Changes that wait** (0.127.0, `docs/OFFLINE-SAVING-PLAN.md`): `blocked(c, obj)` lets a change through offline when
-  `Offline.mayWait(c, obj, me)` (stage 1: away dates, roster replies, messages, leave requests, event sign-ups, one's own details).
-  `write()` / `del()` then put it on the device's list (`queue`, kept in `localStorage` per church and sign-in, `church_hub_waiting:<projectId>:<email>`)
+  `Offline.mayWait(c, obj, me, before, gone)`: away dates, messages, event sign-ups, one's own details, one's own spend, a visit; of the roster only a person's own answer
+  (`myAnswer`), of leave only their own request (`myLeave`). `before` is the record as the database had it, looked for in every part of its list
+  (`knownAny`). `saveLeave` looks at what really changed: a request that isn't the person's own, an adjustment or a setting refuses the whole save, puts the
+  screens' copy back and (for a request) throws the usual words, which Leave's buttons show. A refused save of a scheduled position is put back too (`putBack`).
+  Messages the app writes beside a refused change ("you're no longer needed") don't wait either (`WITH_CHANGE`).
+  **The net under it** (step O2): offline, `write()`, `del()` and `patch()` take only what `Offline.rides(collection, id, me)` names – the kinds that wait, and
+  what follows from them (`names`, `pickNames`, `away`) – and refuse anything else, said once; nothing is left to Firestore's own queue except the audit log, "read" marks
+  and version history. `Offline.NEVER` lists what may never be let through (tested). New code that writes with a batch or `doc().set` of its own must ask `blocked()` with nothing in it.
+  `write()` / `del()` put what rides on the device's list (`queue`, kept in `localStorage` per church and sign-in, `church_hub_waiting:<projectId>:<email>`)
   with the record as last seen (`known`) instead of handing it to Firestore; `rebuild()` lays the list over `raw` (`overlaid`) so the
   screens show it. Back online (`online` event, or loading with a list), `sendWaiting()` fetches each record fresh and merges box by
   box (`Offline.merge`); a box both changed differently is a clash, settled in the app's "Someone else changed this too" window
@@ -528,14 +535,22 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   (`outHear`): new changes are laid over its screens, changes that have left are let go of. **Only one tab sends an entry**: the one whose claim
   it carries (`tab`, `until`: a minute, renewed every 20 seconds while sending; checked again after 50 to 150 ms, as two tabs can claim at the same
   moment). An entry another tab holds is skipped, and looked at again when the claim would have run out, so a closed tab holds nothing back for
-  much more than a minute. A record changed again while it is being sent stays on the list, starting from what was sent. A clash is asked in the
-  tab that holds the claim, which lets go when it has been hidden for a minute. An entry that comes back because another tab wrote an older list
-  a few milliseconds late is known by its claim and taken out again (`outGhost`). A device that is full: the change stays in that tab only,
+  much more than a minute. **The browser's own lock** (step O2, `outLock`, `navigator.locks`, one name for each entry): the claim alone is seen too late on a slow
+  device, and both tabs then sent. An entry is claimed and sent under its lock, which only one tab can have; a tab that doesn't get it leaves the entry and looks again after two
+  seconds. The lock is kept 1.5 seconds longer, so that the next tab sees the shorter list; let go of before a clash is asked; and taken over when the entry has had
+  no live claim for a minute though the lock is still held (a frozen tab), so such a tab holds a change back for about two minutes at most. No such lock in
+  the browser, or no answer in 3 seconds: the claim alone. A record changed again while it is being sent stays on the list, starting from what was sent. A clash is asked in the
+  tab that holds the claim, which lets go when it has been hidden for a minute. **An entry sent already is
+  never sent again** (`outGhost`): a tab that hasn't seen the shorter list yet can write its older one back, with or without the claim of the tab that sent it. Every change a
+  person makes gets an `id` (`Offline.idOf`); the tab that sent it notes that id and tells the other tabs by a road that doesn't go through the list (`BroadcastChannel`, `outTold`), well before
+  it lets the lock go, and every tab takes such an entry out. The same change made again has another id, so it is sent. A browser with no `BroadcastChannel`: the tab that sent it takes the
+  entry out as soon as it sees it, and looks once more after a moment. A device that is full: the change stays in that tab only,
   while it is open (`outLoose`), and the person is told.
   A message takes its queue note (`pushQueue`) with it in the one write of the tab that sends it (`setDoc`), so a message sent once has one note, and one
   refused or thrown away has none. A notification switch or device waits as the change itself (an entry with `push`, no `mine`: `pushQueue()`, `pushSend()`).
 - **View-only** otherwise: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every other save as it does
-  for "View as", with one message every few seconds. Audit entries and "read" marks are still queued and sent later.
+  for "View as", and says so at once and again at the end of the tap (`noSignal`), so that a screen's own "Added" is never the last word about something that wasn't saved;
+  a page that saves as you go has a small note of its own, so Leave's settings ask `S.offline()` first (`noSignal` in `js/mod-leave.js`). Audit entries and "read" marks are still queued and sent later.
   `js/app.js` shows the notice (`.offline-bar`) and redraws when the connection changes.
 - The demo works offline as it always did (saved in the browser).
 - Tests: `tests/app/offline.js` (the other parts block the service worker).

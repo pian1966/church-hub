@@ -934,7 +934,7 @@ var Hub = (function () {
     var tip = tipNow(), more = Tips.forPerson(tipCtx()).length > 1; if (!tip) return;
     modal(dialogHead(T('Did you know?')) + '<div class="dlg-body"><p class="tip-text" data-tip="' + esc(tip.id) + '">' + withButtons(tip, T(tip.text)) + '</p></div>' +
       '<div class="dlg-foot">' + (more ? '<button class="btn" data-act="hub:tipsall">' + T('All tips') + '</button><button class="btn" data-act="hub:tipnext">' + T('Another tip') + '</button>' : '') +
-      (tip.href ? '<a class="btn primary" href="' + esc(tip.href) + '" data-act="hub:close">' + T('Show me') + '</a>' : '') + '</div>', T('Did you know?'));
+      (tip.href ? '<a class="btn primary" href="' + esc(tip.href) + '">' + T('Show me') + '</a>' : '') + '</div>', T('Did you know?'));
   }
   /** Cards a module puts on everyone's Home (module.homeCard), in the order each gives itself (module.homeOrder): those from `from` up to, not including, `to`. */
   function homeCards(from, to) {

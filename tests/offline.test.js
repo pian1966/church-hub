@@ -247,6 +247,9 @@ console.log('A correction noted with no signal (step O3b)');
   const keep = { street: 'keep', city: 'keep', postcode: 'keep' };
   ok(JSON.stringify(Offline.noteOnto(P, n, keep).address) === JSON.stringify(P.address) && Offline.noteOnto(P, n, keep).mobile === '083 555 0199' && !Offline.noteSpot(P, n, keep), 'a box to be kept is left, and so is the spot');
   ok(!Offline.noteSpot(as({ address: { street: 'x' } }), n) && P.mobile === '082 555 0100' && P.address.street === '1 Old Road', 'no spot, nothing to take off; the person handed in is not changed');
+  const U = as({ mobile: '', mobileUnknown: true, emailUnknown: true }), u = Offline.noteOf(U, { mobile: '083 555 0199', city: 'Hilton' }, NOW);
+  ok(!('mobileUnknown' in Offline.noteOnto(U, u)) && Offline.noteOnto(U, u).emailUnknown === true, 'a mobile number laid on takes “Mobile not known” off, as typing one in Edit details does');
+  ok(Offline.noteOnto(U, u, { mobile: 'keep' }).mobileUnknown === true && Offline.noteOnto(U, { boxes: { city: 'Hilton' }, was: {} }).mobileUnknown === true, '…and only then: not with an address, nor when the number is left as it is');
   ok(Object.keys(only(P, Offline.noteOnto(P, { boxes: { email: 'x@example.com', active: false, appRole: 'admin' }, was: {} }))).length === 0, 'nothing else can be laid on, whatever a note says');
 }
 

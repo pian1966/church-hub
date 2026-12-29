@@ -268,7 +268,8 @@ var Offline = (function () {
     var a = (person || {}).address || {};
     return (!empty(a.lat) || !empty(a.lng)) && noteLays(person, note, choices).some(function (b) { return b === 'street' || b === 'city'; });
   }
-  /** A copy of the person with the note's boxes on it (those not kept as they are); every other box as it was, except the map spot (noteSpot). */
+  /** A copy of the person with the note's boxes on it (those not kept as they are); every other box as it was, except the map spot (noteSpot)
+   *  and, when a mobile number is laid on, the “Mobile not known” tick. */
   function noteOnto(person, note, choices) {
     var p = copy(person), lay = noteLays(person, note, choices), spot = noteSpot(person, note, choices);
     lay.forEach(function (b) {
@@ -276,6 +277,7 @@ var Offline = (function () {
       else { p.address = p.address || {}; p.address[b] = trimmed(note.boxes[b]); }
     });
     if (spot) { delete p.address.lat; delete p.address.lng; }
+    if (lay.indexOf('mobile') >= 0) delete p.mobileUnknown;   // “Mobile not known” is no longer true (as in Edit details)
     return p;
   }
 

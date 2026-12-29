@@ -915,6 +915,9 @@ async function noted(ctx) {
   check(await sees(s.page, () => /Keep 084 555 0003/.test(document.getElementById('modal').textContent)) && !(await s.page.$('#cn-ask .pchip.on')) && !!(await held(s)), 'changed once more before the choice was saved: asked again, with the newest value');
   await s.page.click('#cn-ask [data-v="use"]'); await tap(s, '#modal');
   check(await gone(s) && (await s.docsNow())['people/p20'].mobile === '083 555 0302', 'Use: written');
+  await s.page.evaluate(() => { window.__fake.docs['details/p20'].mobileUnknown = true; window.__fake.docs['people/p20'].mobile = ''; window.__fake.redeliver(); }); await sees(s.page, () => Store.get('people', 'p20').mobileUnknown === true);
+  await again('083 555 0302'); await sees(s.page, () => !!document.querySelector('.cn-row [data-act="people:cnsave"]')); await tap(s); await gone(s); t = await s.docsNow();
+  check(t['people/p20'].mobile === '083 555 0302' && !('mobileUnknown' in t['details/p20']), 'someone marked “Mobile not known”: the number is saved, and the mark goes');
   await again('083 555 0303'); await db(s, 'people/p20', { mobile: '083 555 0303' }, true); await sees(s.page, () => Store.get('people', 'p20').mobile === '083 555 0303');
   await mark(s); await tap(s); check(await toast(s, 'Already up to date.') && await gone(s), 'another Pastor saved the same number first: already up to date'); await s.settle(); r = await since(s); check(!r.records.length && r.people === 1 && r.details === 1, '…nothing written, and two reads counted');
 

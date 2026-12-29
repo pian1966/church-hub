@@ -192,6 +192,7 @@
       (H.can('privacy.manage') ? '<button class="btn" data-act="people:export" data-id="' + p.id + '">' + H.icon(H.ICON.download, 18) + T('Export their data') + '</button>' : '') +
       (canRecordDeath() && !deceased(p) && !me ? '<button class="btn" data-act="people:death" data-id="' + p.id + '">' + H.icon(IC.candle, 18) + T('Record a death') + '</button>' : '') +
       (P.mailPersonButton ? P.mailPersonButton(p) : '') + '</div></div>';
+    html += P.contactNoteCard(p.id);   // a correction noted with no signal, not saved yet (js/people/contact-note.js)
     if (p.mergedInto && S.get('people', p.mergedInto)) html += '<div class="note info" style="margin-bottom:16px">' + T('This was a duplicate record. It was merged into {link} and is kept only for the church’s records.', { link: '<a href="#/people/p/' + p.mergedInto + '">' + esc(H.name(S.get('people', p.mergedInto))) + '</a>' }) + '</div>';
     if (deceased(p) && canRecordDeath()) {
       html += '<div class="note info" style="margin-bottom:16px"><b>' + esc(T('{name} died on {date}.', { name: p.firstName, date: H.fmt(p.deceasedAt, true) })) + '</b> ' + T(!needsTidy(p) ? 'They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.' : 'They are out of the directory and won’t receive messages.') +
@@ -502,8 +503,10 @@
       S.find('guardians', function (l) { return l.adultId === id; }).length > 0 || S.find('noCollect', function (x) { return x.personId === id; }).length > 0 ||
       !!(lv && lv.requests.some(function (r) { return r.staffId === id && r.end >= d && (r.status === 'Pending' || r.status === 'Approved') && !r.synthetic; }));
   }
+  /** False: nothing was done, as there is no signal (most of it would be refused, and their days away taken out later by themselves). */
   function tidyDeath(id) {
-    var p = S.get('people', id); if (!p) return;
+    var p = S.get('people', id); if (!p) return false;
+    if (S.offline()) { H.toast(T('You’re offline – this can only be changed once you’re back online.'), true); return false; }
     var d = p.deceasedAt || H.today(), n = 0;
     if (window.CareUI) CareUI.place(p, '', false, 'After a death: ');
     if (window.LifeUI) LifeUI.leaveAll(p, 'After a death: ');
@@ -520,6 +523,7 @@
     S.find('noCollect', function (x) { return x.personId === id; }).forEach(function (x) { S.remove('noCollect', x.id); });
     p = JSON.parse(JSON.stringify(p)); p.appRole = 'none'; p.deathTidied = H.today();
     S.put('people', p, 'Took ' + H.name(p) + ' off rosters (' + n + ' turns), teams and sign-in after their death');
+    return true;
   }
 
   function exportPerson(p) {
@@ -590,7 +594,7 @@
         S.setPhoto(p.id, null, 'Removed the photo of ' + H.name(p)).then(function () { H.render(); H.toast(T('Photo removed')); });
       },
     export: function (el) { exportPerson(S.get('people', el.dataset.id)); },
-    tidydeath: function (el) { tidyDeath(el.dataset.id); H.render(); H.toast(T('Taken off rosters, departments, leave and sign-in')); },
+    tidydeath: function (el) { if (!tidyDeath(el.dataset.id)) return; H.render(); H.toast(T('Taken off rosters, departments, leave and sign-in')); },
     addhome: function (el) { homeDialog(el.dataset.id); },
     savehome: function (el) {
         var p = JSON.parse(JSON.stringify(S.get('people', el.dataset.id))), f = document.getElementById('hm-f').value; if (!f) return;

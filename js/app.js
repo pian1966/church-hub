@@ -422,13 +422,15 @@ var Hub = (function () {
   function bioAskOut() {
     var main = document.querySelector('#biolock .biolock-main'); if (!main) return;
     var menu = document.querySelector('#biolock details.menu'); if (menu) menu.open = false;
-    var unsent = Store.waiting().length, untold = window.RosterHelpers ? RosterHelpers.lateCount() : 0, pinNo = Store.live.isCodeSession();
+    var unsent = Store.waiting().length, untold = window.RosterHelpers ? RosterHelpers.lateCount() : 0, noted = Store.contactNoteCount(), pinNo = Store.live.isCodeSession();
     main.innerHTML = '<div class="biolock-card"><div class="biolock-ask" id="bio-out"><h1 style="text-align:center">' + T('Sign out of Church & Trellis?') + '</h1><p>' + (/^c\d/.test(pinNo) ? T('You’ll sign in again with your church number ({number}) and PIN.', { number: churchNumber(pinNo) }) :
       pinNo ? T('You’ll sign in again with your cellphone number and PIN.') : T('You will need to sign in again next time.')) + '</p>' +
       (unsent ? '<p class="note bad">' + esc(TN('{n} of your changes hasn’t been sent yet. If you sign out now it will be lost – connect to the internet first to send it.',
         '{n} of your changes haven’t been sent yet. If you sign out now they will be lost – connect to the internet first to send them.', unsent)) + '</p>' : '') +
       (untold ? '<p class="note bad">' + esc(TN('{n} roster change is still waiting for Send updates or Don’t tell them. Signing out forgets it, and nobody is told.',
         '{n} roster changes are still waiting for Send updates or Don’t tell them. Signing out forgets them, and nobody is told.', untold)) + '</p>' : '') +
+      (noted ? '<p class="note bad">' + esc(TN('{n} correction you noted with no signal hasn’t been saved yet. Signing out forgets it.',
+        '{n} corrections you noted with no signal haven’t been saved yet. Signing out forgets them.', noted)) + '</p>' : '') +
       '</div><div class="btns"><button class="btn" id="bio-out-cancel" data-act="hub:biolockstay">' + T('Cancel') + '</button><button class="btn primary" data-act="hub:signoutyes">' + T('Sign out') + '</button></div></div>';
     var c = document.getElementById('bio-out-cancel'); if (c) c.focus({ preventScroll: true });
   }
@@ -1374,13 +1376,14 @@ var Hub = (function () {
     window.scrollTo(0, k.y);
   }
   function autoNote(msg, bad) {
+    if (!bad && autoSaid === 'bad') return;   // something of this same save was refused, and the note says so: no “Saved” over it
     var n = document.getElementById('autosaved');
     if (!n) { n = document.createElement('div'); n.id = 'autosaved'; n.setAttribute('role', 'status'); document.body.appendChild(n); }
     var wf = words();
     n.innerHTML = '<span class="as-ic" aria-hidden="true">' + (bad ? '!' : '✓') + '</span><span>' + esc(bad ? (wf ? wf(String(msg)) : msg) : T('Saved')) + '</span>';
     n.className = ''; void n.offsetWidth;   // start the pop again, also when saving twice in a row
     n.className = 'show' + (bad ? ' bad' : '');
-    if (!bad && autoSaid !== 'bad') autoSaid = 'ok'; else autoSaid = 'bad';
+    autoSaid = bad ? 'bad' : 'ok';
     clearTimeout(autoNoteT); autoNoteT = setTimeout(function () { n.className = ''; }, bad ? 5000 : 2600);
   }
   /** The tick, choice or box just saved lights up green for a moment, so it is clear what was saved. */
@@ -1527,14 +1530,16 @@ var Hub = (function () {
     /** Signing out asks first (not in the demo, where it means "switch person"). */
     signout: function () {
       if (!Store.isLive()) return hubActions.signoutyes();
-      var unsent = Store.waiting().length, untold = window.RosterHelpers ? RosterHelpers.lateCount() : 0;
+      var unsent = Store.waiting().length, untold = window.RosterHelpers ? RosterHelpers.lateCount() : 0, noted = Store.contactNoteCount();
       var pinNo = Store.live.isCodeSession();
       modal(dialogHead(T('Sign out of Church & Trellis?')) + '<div class="dlg-body"><p style="margin:0">' + (/^c\d/.test(pinNo) ? T('You’ll sign in again with your church number ({number}) and PIN.', { number: churchNumber(pinNo) }) :
         pinNo ? T('You’ll sign in again with your cellphone number and PIN.') : T('You will need to sign in again next time.')) + '</p>' +
         (unsent ? '<p class="note bad">' + esc(TN('{n} of your changes hasn’t been sent yet. If you sign out now it will be lost – connect to the internet first to send it.',
           '{n} of your changes haven’t been sent yet. If you sign out now they will be lost – connect to the internet first to send them.', unsent)) + '</p>' : '') +
         (untold ? '<p class="note bad">' + esc(TN('{n} roster change is still waiting for Send updates or Don’t tell them. Signing out forgets it, and nobody is told.',
-          '{n} roster changes are still waiting for Send updates or Don’t tell them. Signing out forgets them, and nobody is told.', untold)) + '</p>' : '') + '</div>' +
+          '{n} roster changes are still waiting for Send updates or Don’t tell them. Signing out forgets them, and nobody is told.', untold)) + '</p>' : '') +
+        (noted ? '<p class="note bad">' + esc(TN('{n} correction you noted with no signal hasn’t been saved yet. Signing out forgets it.',
+          '{n} corrections you noted with no signal haven’t been saved yet. Signing out forgets them.', noted)) + '</p>' : '') + '</div>' +
         '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="hub:signoutyes">' + T('Sign out') + '</button></div>', T('Sign out'));
     },
     /** Someone sharing the sign-in: choose who is using Church & Trellis now. */
@@ -1935,7 +1940,7 @@ var Hub = (function () {
       '<div class="dlg-foot"><button class="btn primary" data-act="hub:clashdone">' + T('Keep my choices') + '</button></div>', T('Someone else changed this too'));
   }
   function onlineChanged() {
-    if (!Store.isLive() || !user) return;
+    if (!Store.isLive() || !user || !Store.settings()) return;   // signed out, or just signing out: there is no page to draw
     if (!Store.offline()) toast(Store.waiting().some(function (x) { return !x.error; }) ? T('Back online – sending your changes…') : T('Back online – you can make changes again.'));
     barRefresh();
     var a = document.activeElement;

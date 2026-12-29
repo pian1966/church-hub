@@ -86,10 +86,11 @@ async function run(opts) {
         const DEMO = opts.base + '?demo';
         // "leads": a department the person leads and rosters themselves. The demo church has none and its data is shared with the tests, so this one page gets it
         // added as the sample data is made (the file is changed on its way to the page; nothing on disk changes).
-        if (shot.leads) {
+        // "add": records a picture needs that the demo church doesn't have, added to the demo's lists in the same way (made-up people only).
+        if (shot.leads || shot.add) {
           await page.route(/\/js\/sample\.js/, async route => {
             const r = await route.fetch(), body = await r.text();
-            await route.fulfill({ response: r, body: body + '\n;(function (make) { makeSampleData = function () { var d = make(); d.teams.forEach(function (t) { if (t.id === ' + JSON.stringify(shot.leads) + ') { t.leaderIds = [' + JSON.stringify(id) + ']; t.rosteredBy = "leaders"; } }); return d; }; })(makeSampleData);\n' });
+            await route.fulfill({ response: r, body: body + '\n;(function (make) { makeSampleData = function () { var d = make(), add = ' + JSON.stringify(shot.add || {}) + '; d.teams.forEach(function (t) { if (t.id === ' + JSON.stringify(shot.leads || '') + ') { t.leaderIds = [' + JSON.stringify(id) + ']; t.rosteredBy = "leaders"; } }); Object.keys(add).forEach(function (k) { d[k] = (d[k] || []).concat(add[k]); }); return d; }; })(makeSampleData);\n' });
           });
         }
         await page.goto(DEMO); await page.selectOption('#si-any', id); await page.click('[data-act="hub:signinany"]');

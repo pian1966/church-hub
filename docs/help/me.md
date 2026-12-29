@@ -72,13 +72,13 @@ scheduled positions from today: the position and the church's name, the day and 
 Open the file if your phone does not open it by itself, and say yes to adding it. On an iPhone, if nothing happens in the app on your
 Home Screen, open Church & Trellis in Safari and tap it there.
 
-Your calendar does not update by itself. Tap again after a new roster. A scheduled position you said **I can't make it** to is sent
+Your calendar does not update by itself. Tap again after a new roster. A scheduled position you said **I can't make it** to, or swapped away, is sent
 marked cancelled. Calendars differ: check yours afterwards, and delete by hand anything old that stays, such as a date the church
 office took you off. The entries are then in your calendar, which may copy them to your Google or Apple account.
 
 ## I can't make a scheduled position I accepted. What do I do?
 For: Everyone
-Also asked: Swap my turn. Swap my scheduled position. Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.
+Also asked: Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.
 
 Tap **I can't make it** on the scheduled position (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
 and add the day: Church & Trellis shows a window that lists the scheduled position with **I can't make it**. What happens next depends on your department's setting, **When someone can't make it**.
@@ -92,9 +92,29 @@ and are free that day, are asked.
 
 **What you see under your scheduled position while someone is asked:** a line saying who has been asked now and until when, such as "… has until … to answer". If nobody takes it, the line says **Nobody could take your place. Your leader and the church office have been told.** If someone takes it, it says who is taking your place. While someone is being asked, you also see a button **I can come after all**: tap it, and the scheduled position is yours again and nobody else is asked. Only you and the church office can do this.
 
+## How do I swap a date with someone?
+For: Everyone who serves
+Also asked: Swap my turn. Swap my scheduled position. Swap Sundays. Change dates with someone. I can't do that Sunday but I can do another. Swap button is missing. Take back a swap request.
+
+On **Me → Serving** (or on the request in **Messages**), tap **Swap** on your scheduled position. **Which date could you do instead?** lists the dates you could have: the day and time, the service and who is on it. Tap a date. A window says what will happen; tap **Ask** and the person's name.
+
+Nothing changes until they say yes. Your request waits at the top of **Me** with **Take back**. They have three days to answer, or less when one of the two services is sooner. When they say yes, you serve on their date and they serve on yours, both already accepted, and your department leader and the church office are told. When they say no, you are told that they can't swap, with no reason, and your date stays yours. You may ask someone else.
+
+If your own plans change so that you could no longer take their date, for example you add that day to **Days away**, Church & Trellis takes your request back and tells you once.
+
+**No Swap button?** It shows only when someone could swap with you for that date. There is none for a date you got by swapping, a place as a learner, a team's date, a date you turned down, or when your church has switched swapping off. Use **I can't make it** instead.
+
+## Someone asked me to swap dates. How do I answer?
+For: Everyone who serves
+Also asked: Can we swap dates? Yes, swap. No thanks. Why is there no Yes button?
+
+You get a message, **Can we swap dates?**, and a card on **Me → Serving**. It says which date you would take and which of yours they would take. Tap **Yes, swap** or **No thanks**. After a yes you read **Done. You now serve on** and the new date.
+
+If you can't take their date (for example you are away that day), the card says why and only **No thanks** is there. Only you see that line. The other person is told just that you can't swap.
+
 ## Someone asked me to take their place. How do I answer?
 For: Everyone
-Also asked: Cover for someone. Swap a turn. Swap a scheduled position. Can you take my place? Yes, I'll do it. Can you take their place?
+Also asked: Cover for someone. Can you take my place? Yes, I'll do it. Can you take their place?
 
 You get a message, **Can you take my place?** (or, when your department asks the next free person, **Can you take [name]'s place?** with the name of the person who can't come), and a card on **Me → Serving** saying who asks and which service and position. Tap
 **Yes, I'll do it** – the scheduled position becomes yours (already accepted) and the person is thanked in **Messages** – or **Sorry, I can't**, and

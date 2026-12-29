@@ -712,6 +712,7 @@ module.exports = async function (ctx) {
   check(docs['teams/tech'].leaderIds.join() === 'p14' && docs['rosterConfig/leaders'].by.tech === 'p14', '…and Undo puts the leader back');
   await s.page.check('#rs-late'); await s.settle(); docs = await s.docsNow();
   check(docs['rosterConfig/main'].allowLeaderPostPublishEdits === true && await s.page.isChecked('#rs-late'), 'Set up: allow leaders to edit after publishing, saved at once');
+  check(await s.page.isChecked('#rs-swap'), '…with “People may swap dates between themselves” beside it, on until it is switched off');
   await finish(s);
 
   // The volunteer's "I can't make it" sheet
@@ -1650,7 +1651,7 @@ module.exports = async function (ctx) {
   s = await session('thandi.mokoena@example.com', rector); await s.go('rosters/teams'); await s.page.waitForSelector('.who-line');
   check(!(await s.page.$('main nav.seg')), 'the Senior Pastor without the tick sees no planners’ tabs');
   await s.page.click('.who-line a'); await s.page.waitForSelector('#setup-who .team-who');
-  check(!(await s.page.$('.setup-link')) && !(await s.page.$('#rs-late')) && !(await s.page.$('#cf-panel')) && !(await s.page.$('.rs-prep')) && !!(await s.page.$('#setup-who .team-when')) && !!(await s.page.$('main a[href="#/rosters/teams"]')), '…and on Set up only who rosters each department, with the way back');
+  check(!(await s.page.$('.setup-link')) && !(await s.page.$('#rs-late')) && !(await s.page.$('#rs-swap')) && !(await s.page.$('#cf-panel')) && !(await s.page.$('.rs-prep')) && !!(await s.page.$('#setup-who .team-when')) && !!(await s.page.$('main a[href="#/rosters/teams"]')), '…and on Set up only who rosters each department, with the way back');
   await finish(s);
   // a leader and a volunteer see what they saw before
   const led = seedDocs(); led['teams/welcome'] = Object.assign({}, led['teams/welcome'], { leaderIds: ['p14'], rosteredBy: 'leaders' }); led['rosterConfig/main'] = { draftsOn: true }; led['rosterConfig/leaders'] = { by: { welcome: 'p14' } }; led['teamPools/welcome'] = { people: [], skills: [], away: [], groups: [] };

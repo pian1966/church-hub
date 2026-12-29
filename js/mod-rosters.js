@@ -383,9 +383,11 @@
   }
   function swapOf(id) { return S.get('serveSwaps', id); }
   /** Is this ask for me? One person asked (toId), or the whole team (toIds) and I haven't said no. An ask to swap dates (swap): only for the person using
-   *  the app, not for someone else on the same sign-in, as only their own days away are known here (S.swapSee). */
+   *  the app, not for someone else on the same sign-in, as only their own days away are known here (S.swapSee). An ask to everyone is never for the
+   *  person who asked it, also when they share a sign-in with someone asked: that person sees it once the phone is switched to them. */
   function swapFor(x) {
     var u = H.user(); if (!u || !x) return false;
+    if ((x.toIds || []).length && x.fromId === u.id) return false;
     var ids = S.myIds && !x.swap ? S.myIds() : [u.id];
     return ids.indexOf(x.toId) >= 0 || ((x.toIds || []).some(function (id) { return ids.indexOf(id) >= 0; }) && !(x.nos || []).some(function (id) { return ids.indexOf(id) >= 0; }));
   }
@@ -394,7 +396,7 @@
    *  leader gets one sentence, the line and Send. A team that asks the whole team gets two choices: everyone in this position, or just the leader.
    *  The line goes only to the people who hear about it (S.saveDeclineNote), never onto the turn. */
   function coverDialog(a, wholeTeam) {
-    var team = !!wholeTeam && (a.cover || []).length > 0;   // someone to ask; with nobody free there is only the leader to tell
+    var team = !!wholeTeam && others(a).length > 0;   // someone else to ask; with nobody free there is only the leader to tell
     var tm = a.teamId ? S.get('teams', a.teamId) : null;
     var lead = tm ? (tm.leaderIds || []).map(function (id) { var x = person(id); return x ? H.name(x) : ''; }).filter(Boolean).join(', ') : '';   // the leaders this phone can name
     H.modal(H.dialogHead(T('Can’t make it?'), turnText(a)) + '<div class="dlg-body">' +
@@ -415,10 +417,13 @@
       '<p class="hint">' + T('Your department leader and the church office are told, and can see who you asked.') + '</p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:asknext" data-id="' + esc(a.id) + '">' + T('Send') + '</button></div>', T('Can’t make it?'));
   }
-  /** The whole team is asked (serveSwaps with toIds = the turn's cover): the first to say yes gets the turn. */
+  /** Who of a place's list of people who could step in can be asked: never the person who has it. A place keeps its list when it changes hands, so
+   *  after a swap the list often holds the person who now has it. */
+  function others(a) { return (a.cover || []).filter(function (x) { return x !== a.personId; }); }
+  /** The whole team is asked (serveSwaps with toIds = the turn's cover, without the person asking): the first to say yes gets the turn. */
   function askTeam(a) {
     var me = H.user(), turn = JSON.parse(JSON.stringify(a)); delete turn.id;
-    var ids = (a.cover || []).slice();
+    var ids = others(a);
     S.put('serveSwaps', { id: a.id, fromId: a.personId, fromName: Msg.nameOf(person(a.personId) || me), toId: '', toName: '', toIds: ids, nos: [], serviceId: a.serviceId, positionId: a.positionId, status: 'asked', turn: turn },
       'Asked the whole team to take their place on a serving turn');
     var m = Msg.rosterNote('cover', ids, [a.id], me, T('Can you take my place?'), T('{name} can’t make it and asks if anyone could take their place:', { name: Msg.nameOf(person(a.personId) || me) }) + '\n\n' + turnText(a));

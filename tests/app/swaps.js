@@ -84,7 +84,10 @@ module.exports = async function (ctx) {
   check(r.ok && !docs['serveSwaps/xTim'].nos.length && !(await s.page.evaluate(() => Store.list('messages').some(x => x.about === 'swapNo'))), '…and does: a new request, and the note goes'); await finish(s);
 
   /* ---------- the card's own Yes and No on Me ---------- */
-  const tap = async (s, act) => { await s.go('me'); await s.settle(); const b = await s.page.$('[data-act="rosters:' + act + '"]'); if (!b) return false; await b.click(); await s.page.waitForTimeout(300); await s.settle(); return true; };
+  /** Tap the button that is on the page at that moment: the app draws a page again when something arrives (a message marked as arrived, say), and a
+   *  button picked out a moment before would then be gone. */
+  const press = (s, act) => s.page.locator('[data-act="rosters:' + act + '"]').click();
+  const tap = async (s, act) => { await s.go('me'); await s.settle(); if (!(await s.page.locator('[data-act="rosters:' + act + '"]').count())) return false; await press(s, act); await s.page.waitForTimeout(300); await s.settle(); return true; };
   const toast = s => s.page.evaluate(() => { const t = document.getElementById('toast'); return { text: t.textContent.trim(), bad: /bad/.test(t.className) }; });
   const moved = (d, y, who) => d['assignments/xTim'].personId === who && d['assignments/xTim'].status === 'accepted' && d['assignments/' + y].personId === 'p14' && d['assignments/' + y].swapped === 'xTim' && d['serveSwaps/xTim'].status === 'taken' && d['serveSwaps/xTim'].toId === who;
   const sent = async (s, from) => (await s.page.evaluate(n => window.__fake.writes.slice(n), from)).filter(w => !/^appUse/.test(w[0]));
@@ -93,7 +96,7 @@ module.exports = async function (ctx) {
   check(notes(docs, 'covered').length === 1 && /have swapped dates/.test(notes(docs, 'covered')[0].title) && !keys(docs, 'messages/').some(k => /take your place|taking/.test(docs[k].title || '')), '…and everyone is told of a swap, not of a place taken'); await finish(s);
   s = await open(SAM, asked); await s.atRest(); before = await s.page.evaluate(() => window.__fake.writes.length); hit = await tap(s, 'takeno'); out = (await sent(s, before)).filter(w => !/^(audit|messages)/.test(w[0])); docs = await s.docsNow();
   check(hit && out.map(w => w.join('+')).join('|') === 'serveSwaps/xTim' && docs['serveSwaps/xTim'].nos.join() === 'p19' && docs['assignments/xTim'].personId === 'p14' && docs['assignments/ySam'].personId === 'p19' && !notes(docs, 'cover').some(x => x.fromId === 'p19') && (await toast(s)).text === 'Thanks for letting us know', '…“No thanks” changes only the request'); await finish(s);
-  s = await open(SAM, asked); await s.go('me'); await s.settle(); await s.page.evaluate(() => { window.__fake.docs['assignments/xTim'].personId = 'p20'; }); await (await s.page.$('[data-act="rosters:takeyes"]')).click(); await s.page.waitForTimeout(300); await s.settle(); docs = await s.docsNow(); let says1 = await toast(s);
+  s = await open(SAM, asked); await s.go('me'); await s.settle(); await s.page.evaluate(() => { window.__fake.docs['assignments/xTim'].personId = 'p20'; }); await press(s, 'takeyes'); await s.page.waitForTimeout(300); await s.settle(); docs = await s.docsNow(); let says1 = await toast(s);
   check(says1.bad && says1.text === 'That date has just changed. Please choose again.' && docs['assignments/ySam'].personId === 'p19' && docs['serveSwaps/xTim'].status === 'asked' && !notes(docs, 'covered').length, '…and when it is refused the page says why, and nobody is told anything'); await s.close();
   s = await open(SAM, Object.assign({}, asked, { 'blockouts/bSam': { personId: 'p19', from: '2031-03-01', to: '2031-03-03', reason: 'Away' } })); hit = await tap(s, 'takeyes'); docs = await s.docsNow();
   check(!hit && !!(await s.page.$('#main [data-act="rosters:takeno"]')) && docs['assignments/xTim'].personId === 'p14' && docs['serveSwaps/xTim'].status === 'asked', '…and when he is away himself there is no Yes to tap, only No thanks'); await finish(s);
@@ -102,6 +105,23 @@ module.exports = async function (ctx) {
     'serveSwaps/xTim': Object.assign({}, ask, { toIds: ['p01'], toName: 'Linda Pillay', swap: 'yLin' }) }); delete askedLinda['assignments/ySam'];
   s = await open(LINDA, askedLinda); await s.atRest(); before = await s.page.evaluate(() => window.__fake.writes.length); hit = await tap(s, 'takeyes'); out = await sent(s, before); docs = await s.docsNow();
   check(hit && moved(docs, 'yLin', 'p01') && out[0].slice().sort().join('|') === 'assignments/xTim|assignments/yLin|serveSwaps/xTim', 'her Yes on the same page moves both dates in one write too'); await finish(s);
+
+  /* ---------- Tim and Sam share one sign-in, and Tim asks everyone in the position (step 19c, ask-everyone-named) ---------- */
+  const shared = church(d => {
+    const r = d['roles/' + TIM]; delete d['roles/' + SAM]; d['people/p19'].email = TIM; d['roles/' + TIM] = Object.assign({}, r, { roles: ['member'], also: ['p19'], people: { p14: { name: 'Tim', role: 'member' }, p19: { name: 'Sam', role: 'member' } } });
+    Object.assign(d['assignments/xTim'], { cover: ['p19', 'p20'], coverNames: ['Sam Peters', 'Kavi Govender'], status: 'declined' });
+    d['serveSwaps/xTim'] = { fromId: 'p14', fromName: 'Tim Jacobs', toId: '', toName: '', toIds: ['p19', 'p20'], nos: [], serviceId: 'svX', positionId: 'door', status: 'asked', turn: Object.assign({}, d['assignments/xTim']), createdAt: 'x', updatedAt: 'x' };
+    d['messages/mAsk'] = { kind: 'roster', roster: 'cover', groupId: '', audience: '', title: 'Can you take my place?', body: 'Could anyone?', fromId: 'p14', fromName: 'Tim Jacobs', to: ['p19', 'p20'], turns: ['xTim'], deliveredBy: [], readBy: [], createdAt: new Date().toISOString(), updatedAt: 'x' };
+  });
+  const as = async (id, d) => { const s = await session(TIM, d); await s.page.waitForSelector('[data-act="hub:choose"][data-id="' + id + '"], .app'); const b = s.page.locator('[data-act="hub:choose"][data-id="' + id + '"]'); if (await b.count() && await b.isEnabled()) await b.click();
+    await s.page.waitForSelector('.app'); await wait(s, i => typeof Hub !== 'undefined' && !!Hub.user() && Hub.user().id === i && !!Store.get('serveSwaps', 'xTim') && !!Store.get('services', 'svX'), id); await s.settle(); return s; };
+  const cards = async s => { let n = 0; for (const p of ['me', 'me/serve', 'messages']) { await s.go(p); await s.settle(); n += (await s.page.$$('[data-act="rosters:takeyes"], [data-act="rosters:takeno"]')).length; } return n; };
+  s = await as('p14', shared);
+  check(await s.page.evaluate(() => Store.myIds().join() === 'p14,p19') && !(await cards(s)), 'one sign-in for the asker and someone asked: Tim sees no Yes and no “Sorry, I can’t” on his own request');
+  await s.go('me/serve'); check(/You asked everyone in this position to take your place/.test(await s.text()), '…only that he asked, and waits');
+  await s.go('home'); check(!/asks if you can take their place|ask if you can take their place/.test(await s.text()), '…and no line about it under To do'); await finish(s);
+  s = await as('p19', shared); check(await tap(s, 'takeyes'), 'the phone switched to Sam: he has the Yes'); docs = await s.docsNow();
+  check(docs['assignments/xTim'].personId === 'p19' && docs['serveSwaps/xTim'].status === 'taken' && docs['serveSwaps/xTim'].toId === 'p19' && notes(docs, 'covered').length === 1 && /^Sam Peters is taking Tim Jacobs’s place/.test(notes(docs, 'covered')[0].title), '…and it is Sam who takes Tim’s place'); await finish(s);
 
   /* ---------- something changed a moment before the yes ---------- */
   s = await open(SAM, asked); await s.page.evaluate(() => { window.__fake.docs['assignments/xTim'].personId = 'p20'; });
@@ -279,6 +299,19 @@ module.exports = async function (ctx) {
   await press(s, '#main [data-act="rosters:reply"][data-id="xTim"][data-s="declined"]'); await press(s, '#modal [data-act="rosters:asknext"], #modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
   check(docs['assignments/xTim'].status === 'declined' && !(docs['serveSwaps/xTim'] || {}).swap && !(await s.page.evaluate(() => Store.swapsBack().length)), 'I can’t make it on a date he asked to swap: the request goes first, then the usual way, with nothing left to explain');
   await finish(s);
+
+  /* ---------- the asker on their own list (a place keeps its list when it changes hands): never asked ---------- */
+  const listed = cover => church(d => { d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { onDecline: 'team' }); Object.assign(d['assignments/xTim'], { status: 'pending', cover: cover, coverNames: cover.map(() => 'Made up') }); });
+  const cantSheet = async d => { const x = await phone(TIM, d); await see(x, 'me/serve'); await press(x, '#main [data-act="rosters:reply"][data-id="xTim"][data-s="declined"]'); return x; };
+  s = await cantSheet(listed(['p14', 'p19', 'p20']));
+  check((await count(s, '#modal input[name=cv-who]')) === 2, 'others on the list besides him: he may ask everyone in the position');
+  await press(s, '#modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
+  const sentTo = notes(docs, 'cover').filter(x => x.fromId === 'p14');
+  check((docs['serveSwaps/xTim'] || {}).toIds.join() === 'p19,p20' && sentTo.length === 1 && sentTo[0].to.join() === 'p19,p20', '…and he is left out of the people asked, and out of the message'); await finish(s);
+  s = await cantSheet(listed(['p14']));
+  check(!!(await s.page.$('#modal [data-act="rosters:declinego"]')) && !(await s.page.$('#modal input[name=cv-who]')) && !/Ask everyone in this position/.test(await modal(s)), 'nobody but him on the list: no “Ask everyone in this position”');
+  await press(s, '#modal [data-act="rosters:declinego"]'); docs = await s.docsNow();
+  check(docs['assignments/xTim'].status === 'declined' && !docs['serveSwaps/xTim'], '…and his leader is told as always, with no request left waiting for nobody'); await finish(s);
 
   /* ---------- the church office and the department's leader ---------- */
   const office = () => apart(busy(copy(swapped)));

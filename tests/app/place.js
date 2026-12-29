@@ -16,6 +16,9 @@ module.exports = async function (ctx) {
     catch (e) { console.log('  (the message said: ' + JSON.stringify(await s.page.textContent('#st-gps-say')) + ' – asked for ' + JSON.stringify(text) + ')'); }
     return s.page.textContent('#st-gps-say'); };
 
+  // The app's own first jobs after signing in come first (the last starts at 8 seconds). Each saves something, and the page is then drawn again unless
+  // a box is being typed in: that empties the message under the numbers and the box itself, in the middle of a check
+  await s.atRest();
   await s.go('home'); await s.page.waitForSelector('#health-card');
   check((await s.page.textContent('#health-card')).includes('has not given where it is'), 'a church with no location has a Church health line asking for it');
   await s.go('settings/general'); await s.page.waitForSelector('#set-place'); await s.settle();
@@ -26,8 +29,9 @@ module.exports = async function (ctx) {
   check(sea.includes('does not place that spot on land') && !(await saved()), 'a spot in the sea is refused and nothing is saved');
   const other = await ask({ address: { country_code: 'ls', country: 'Lesotho' } }, 'Lesotho');
   check(other.includes('Lesotho') && !(await saved()), 'a spot in another country than the church’s is refused, naming the country');
-  await fillSpot('29.4833, 30.2333'); await s.page.click('[data-act="settings:saveplace"]'); await s.settle();
-  check((await s.page.textContent('#st-gps-say')).includes('Did you mean -29.4833, 30.2333') && !(await saved()), 'a missing minus sign is caught before OpenStreetMap is asked');
+  await fillSpot('29.4833, 30.2333'); const askedBefore = asked.length;
+  const minus = await ask({ address: { country_code: 'za', country: 'South Africa' } }, 'Did you mean'); await s.settle();   // settled: a question to OpenStreetMap, or a save, would have shown by now
+  check(minus.includes('Did you mean -29.4833, 30.2333') && !(await saved()) && askedBefore === 2 && asked.length === askedBefore, 'a missing minus sign is caught before OpenStreetMap is asked');
   await fillSpot('-29.4833, 30.2333'); answer.v = { address: { country_code: 'za', country: 'South Africa', state: 'KwaZulu-Natal', village: 'Mpophomeni' } };
   await s.page.click('[data-act="settings:saveplace"]'); await s.page.waitForSelector('#st-place-map', { timeout: 20000 }); await s.settle();
   let l = await saved();

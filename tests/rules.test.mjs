@@ -7,6 +7,8 @@
  *   npx firebase emulators:exec --only firestore --project demo-church-hub "node tests/rules.test.mjs"
  */
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import trialMargin from './trial-margin.mjs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
@@ -2499,4 +2501,26 @@ await t('the stop page: its own request withdraws the line once, and a used link
 
 await env.cleanup();
 console.log(failed ? `\n${failed} rule test(s) FAILED, ${passed} passed` : `\nAll ${passed} rule tests passed`);
+try {
+  const res = {};
+  for (const [name, file] of [['these', '../firestore.rules'], ['main', './trial-main.rules']]) {
+    const e2 = await initializeTestEnvironment({ projectId: 'demo-trial-' + name, firestore: { rules: readFileSync(new URL(file, import.meta.url), 'utf8') } });
+    const seed = docs => e2.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await RAW.set.call(ctx.firestore().doc(p), docs[p]); });
+    const user = email => e2.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore();
+    await seed({ 'roles/linda@example.com': { role: 'admin', personId: 'p01' } });
+    let ok = 0, bad = 0; const line = [];
+    const settle = p => p.then(() => true, e => { if (e.code !== 'permission-denied') throw e; return false; });
+    const say = want => async p => { const g = await settle(p); line.push(g ? 1 : 0); if (g === want) ok++; else { bad++; console.log('TRIAL ' + name + ' UNEXPECTED: ' + new Error().stack.split('\n').filter(l => /rules-margin/.test(l))[0]); } };
+    await margin({ t: async (n, f) => { try { await f(); } catch (e) { console.log('TRIAL ' + name + ' ERROR ' + n + ': ' + e); bad++; } }, can: say(true), cannot: say(false), user, seed });
+    console.log('TRIAL ' + name + ': rules-margin.mjs: ' + ok + ' as expected, ' + bad + ' not; answers ' + line.join(''));
+    res[name] = await trialMargin({ user, seed });
+    const v = Object.values(res[name]); console.log('TRIAL ' + name + ': matrix ' + v.length + ' requests, ' + v.filter(z => z === 1).length + ' allowed, ' + v.filter(z => z === 0).length + ' refused, ' + v.filter(z => z !== 1 && z !== 0).length + ' other');
+    await e2.cleanup();
+  }
+  const d = Object.keys(res.these).filter(k => res.these[k] !== res.main[k]);
+  console.log('TRIAL matrix differences: ' + d.length); d.slice(0, 60).forEach(k => console.log('TRIAL D ' + k + ': main ' + res.main[k] + ', these ' + res.these[k]));
+  for (const k of Object.keys(res.these).filter(k => /ygone self/.test(k) && res.these[k] === 1)) console.log('TRIAL gone+own allowed: ' + k);
+  const r = spawnSync(process.execPath, ['tools/rule-steps.mjs', 'tests/trial-main.rules'], { encoding: 'utf8', timeout: 420000, maxBuffer: 1e9 });
+  console.log('TRIAL STEPS\n' + String(r.stdout).split('\n').filter(l => /^([A-Z]\w{0,2}|Cal|Each)\b/.test(l)).map(l => 'TRIAL S ' + l).join('\n') + '\nTRIAL S end ' + r.status + ' ' + r.signal);
+} catch (e) { console.log('TRIAL FAILED TO RUN: ' + (e && e.stack || e)); }
 process.exit(failed ? 1 : 0);

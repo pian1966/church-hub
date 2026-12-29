@@ -358,6 +358,27 @@ const PATHS = [
       body: 'Di Four has switched off phone notifications about serving.', deliveredBy: [], readBy: [] }) }
 ];
 
+const R4 = role => ({ 'roles/four@example.com': Object.assign({ role, personId: 'q1', also: ['q2', 'q3', 'q4'] }, role === 'pastor' ? { can: ['settings'] } : {}) });
+const EA = ['match /eventSignups/{id}', '      allow update: if (robot()'], KA = ['match /settings/{doc}', '      allow update: if (admin()'];
+const chosen = ids => ({ 'settings/church': Object.assign({}, church, { rosterExtra: ['s1'], organisers: { events: ids } }) });
+const sen = more => ({ 'settings/church': Object.assign({}, church, { seniorPastorId: 'q4', rosterExtra: ['s1'], rosterTeam: ['c1', 's1'], keepers: { petty: ['s1'] } }, more) });
+const S = (id, what, role, seeds, by, was, set) => ({ id, what, anchor: EA, seed: () => Object.assign(base(), R4(role), { 'events/es1': eventOn }, seeds, { ['eventSignups/es1_' + by]: Object.assign({}, signedUp, { by }, was) }), run: db => db('four@example.com').doc('eventSignups/es1_' + by).update(set) });
+const K = (id, what, set, roles) => ({ id, what, anchor: KA, seed: () => Object.assign(base(), R4('pastor'), sen(), roles), run: db => db('four@example.com').doc('settings/church').update(set) });
+const G2 = { guests: 2, updatedAt: 'y' };
+const EXTRA = [
+  S('E2', 'an organiser by name (staff, 4th) who added it, event cancelled', 'rosters', Object.assign({}, chosen(['q4']), { 'events/es1': Object.assign({}, eventOn, { status: 'cancelled' }) }), 'x1', {}, G2),
+  S('E3', 'staff 4th, own and added by self, clears mailed', 'rosters', {}, 'q4', { mailed: ['3'] }, { mailed: [] }),
+  S('E4', 'member 4th, own, partners event, only partner of four', 'member', Object.assign({ 'events/es1': Object.assign({}, eventOn, { who: 'partners' }) }, ...['q1', 'q2', 'q3'].map(q => ({ ['people/' + q]: P('A', 'Four', { category: 'Attender' }) }))), 'q4', { addedBy: '' }, G2),
+  S('E5', 'ES with organisers chosen, not them', 'rosters', chosen(['s1']), 'x1', {}, G2),
+  S('E6', 'ES, only the time changes', 'rosters', {}, 'x1', {}, { updatedAt: 'y' }),
+  { id: 'EC', what: 'staff 4th adds someone', anchor: ['match /eventSignups/{id}', '      allow create: if (mine('], seed: () => Object.assign(base(), R4('rosters'), { 'events/es1': eventOn }), run: db => db('four@example.com').doc('eventSignups/es1_x1').set(signedUp) },
+  K('KL', 'KP, the level', { pettyLevel: 20000 }),
+  K('KF', 'KP, first of four', { keepers: { petty: ['c1'] } }, { 'roles/four@example.com': { role: 'pastor', personId: 'q4', also: ['q1', 'q2', 'q3'], can: ['settings'] } }),
+  K('KN', 'KP, without the tick', { keepers: { petty: ['c1'] } }, { 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'] } }),
+  K('KB', 'without the tick, librarians', { librarianIds: ['q1'], librarianReviewedAt: '2026-12-30T10:00:00.000Z' }, { 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'] } }),
+  K('KT', 'without the tick, attendees', { attendeeCan: ['names'] }, { 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'] } })
+];
+const keepP = PATHS.filter(p => ['A', 'ES', 'KP'].includes(p.id)); PATHS.length = 0; PATHS.push(...keepP, ...EXTRA);
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),
   { anchor: '    match /stepPad/{id} { allow write', seed: () => ({}), run: db => db('anyone@example.com').doc('stepPad/x').set({ a: 1 }) });
 const per = 1000 / (cal + 1);   // the cost of one term (the request itself costs next to nothing)

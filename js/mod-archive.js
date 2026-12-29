@@ -16,6 +16,7 @@
   var H = Hub, esc = H.esc, S = Store, T = I18n.t, TN = I18n.tn, A = Archive;
   var BOX = 'M3 5h18v4H3zM5 9v10h14V9M10 13h4';
   var PEN = 'M4 20h4L20 8l-4-4L4 16zM14 6l4 4';
+  var LINES = 'M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3';   // a page with lines: the summary
   var FOLDER = 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z';
   var state = { q: '', folder: '', yr: '', mo: 0, sel: {}, moving: [] };
   var previewUrl = '', previewObserver = null, previewTimer = 0;
@@ -198,13 +199,14 @@
     var f = state.folder ? A.cat(st, state.folder) : null;
     if (!f || !f.byDate) state.yr = '', state.mo = 0;
     var more = ['<button data-act="archive:storageinfo"><span aria-hidden="true">ⓘ</span> ' + T('Where are documents stored?') + '</button>'];
-    if (edit) more.push('<button data-act="archive:asks" role="menuitemcheckbox" aria-checked="' + asks() + '">' + (asks() ? '✓ ' : '') + T('Show a summary before saving') + '</button>');
+    // A setting, not something to do: a switch, always behind the ☰ ('keep'), never a button in the header
+    if (edit) more.push('<button data-act="archive:asks" class="menu-sw" role="menuitemcheckbox" aria-checked="' + asks() + '">' + H.icon(LINES, 16) + '<span class="grow">' + T('Show a summary before saving') + '</span><i aria-hidden="true"></i></button>');
     if (folderAdmin()) {
       more.unshift('<button data-act="archive:newfolder">' + H.icon(FOLDER, 16) + T(f ? 'New folder inside this one' : 'New folder') + '</button>');
       if (f) more.splice(1, 0, '<button data-act="archive:folder" data-id="' + esc(f.id) + '">' + H.icon(PEN, 16) + T('Change this folder') + '</button>');
     }
     var html = '<div class="page-head"><div><h1>' + T('Archives') + '</h1><p class="lead">' + T('The church’s records, kept safely in one place. Each record says who can see it.') + '</p></div>' +
-      '<div class="btns">' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + H.menu(T('More'), more) + '</div></div>' + tabs + (f ? '' : noticesCard());
+      '<div class="btns">' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + H.menu(T('More'), more, edit ? 'keep' : '') + '</div></div>' + tabs + (f ? '' : noticesCard());
     if (!all.length && !folderAdmin()) return html + '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('No records yet.') + '</p></div>';
     if (all.length) html += '<label class="search ar-search">' + H.icon(H.ICON.search, 18) + '<span class="sr">' + T('Search the archive') + '</span><input id="ar-q" type="search" placeholder="' + esc(T('Search the archive')) + '" value="' + esc(state.q) + '" autocomplete="off"></label>';
     html += '<div id="ar-browse">' + crumbs() + (!all.length && !f ? '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('No records yet.') + '</p>' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + '</div>' : '') + browse(all, edit) + '</div>';

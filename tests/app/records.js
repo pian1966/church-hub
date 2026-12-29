@@ -141,8 +141,9 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="archive:add"]'); await s.page.waitForSelector('#ar-title');
   check((await s.page.inputValue('#ar-cat')) === 'minutes' && (await s.page.inputValue('#ar-date')) === '2026-10-13', 'adding from inside a month starts with that folder and the date of its meeting');
   await click(s, '[data-act="hub:close"]'); await s.page.waitForFunction(() => !document.querySelector('#modal .overlay'));
+  check(await s.page.$eval('.page-head [data-act="archive:asks"]', b => !!b.closest('.menu-list') && b.getAttribute('role') === 'menuitemcheckbox' && b.getAttribute('aria-checked') === 'false'), 'Show a summary before saving is a switch behind ☰, not a button in the header');
   await click(s, '[data-act="archive:asks"]');
-  check(await s.page.evaluate(() => Store.pref('archiveAsk')) === 'on', 'the summary can be switched back on under More');
+  check(await s.page.evaluate(() => Store.pref('archiveAsk')) === 'on', 'the summary can be switched back on there');
   await click(s, '.ar-crumbs [data-folder=""]');
   const partner = await s.page.evaluate(() => { const p = Store.find('people', x => !x.staff && x.category === 'Church Partner' && x.active !== false)[0]; p.staff = { category: 'Staff' }; return p.id; });
   await click(s, '[data-act="archive:add"]'); await s.page.waitForSelector('#ar-title');

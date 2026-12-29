@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "deptlead",
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Messages"
+  ],
+  "text": {
+    "en": "Two people can now swap their dates between themselves. You are told in <b>Messages</b> when they do; there is nothing to approve.",
+    "af": "Twee mense kan nou self hul datums ruil. Jy hoor in <b>Boodskappe</b> wanneer hulle dit doen; daar is niks om goed te keur nie.",
+    "zu": "Abantu ababili sebengakwazi ukushintshisana ngezinsuku zabo. Utshelwa ku-<b>Imilayezo</b> uma bekwenza; akukho okumele ukugunyaze.",
+    "xh": "Abantu ababini banokutshintshisana ngemihla yabo ngoku. Uxelelwa ku-<b>Imiyalezo</b> xa besenza oko; akukho nto yakuyiphumeza.",
+    "st": "Batho ba babedi jwale ba ka fapanyetsana matsatsi a bona. O bolellwa ho <b>Melaetsa</b> ha ba etsa jwalo; ha ho letho leo o tlang ho le dumella."
+  }
+}

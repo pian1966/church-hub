@@ -2,7 +2,7 @@
 
 Written with step 19 (`swap-dates-data`) and changed by 19b (`swap-dates-fixes`: the shape of a request, the no, today's buttons), Claude Opus 5.6, 29 December 2026. This page is the whole list of what a screen may use. If a screen
 needs something that is not here, stop and say so: `js/store.js`, `js/roster.js`, `js/notes.js` and `firestore.rules` are not Sonnet's.
-No screen calls any of it yet, so nobody sees swapping until step 21.
+The screens that call it are built (step 21: `js/swap-ui.js`, with `css/swap.css`).
 
 **The owner's answers.** The list shows dates with names, and never a reason. A swap is done when the other person says yes; the department
 leader is told, not asked. "I can't make it" never lists who is free, and a volunteer never sees another volunteer's reason. Each phone checks
@@ -100,8 +100,7 @@ Never put it, or anything made from it, in a message, in the request or on anyon
 - **The asker can be on their own list.** A scheduled position keeps its list of who could step in (`cover`) when it changes hands, so the date someone
   received in a swap often still lists them, and **Ask everyone in this position** (`askTeam`, `js/mod-rosters.js`) sends the whole list. The database never
   lets the asker be named as having taken their own request (the read of step 19c: `answersAsk`, `now.toId != was.fromId`), and the card is not shown to
-  them. Still to do on the screens: `askTeam` should leave the asker out of the people it asks, and `coverDialog` should offer the choice only when somebody
-  else is on the list (today a list holding only the asker offers it, and the request then waits for nobody; their leader and the church office are told as always).
+  them. The screens (step 21) leave the asker out: `askTeam` asks only the others, and `coverDialog` offers the choice only when somebody else is on the list.
 - **A date that already carries `swapped`** naming the asker's date (only after the earlier request was deleted by hand) can't be handed over again: the yes is
   answered with "That date has just changed." The church office can still move the two people.
 - **Two people on one sign-in** may swap with each other: each request shows on the phone when it is switched to the person it is for.

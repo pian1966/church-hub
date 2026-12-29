@@ -17,7 +17,7 @@ var Polish = (function () {
     bell: 'M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0', gear: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
     users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 7M18 15c3 1 4 3 4 6',
     person: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
-    camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', cal: 'M8 3v4M16 3v4M3 9h18M5 5h14v16H5z',
+    swap: 'M5 8h14M15 4l4 4-4 4M19 16H5M9 12l-4 4 4 4', camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', cal: 'M8 3v4M16 3v4M3 9h18M5 5h14v16H5z',
     ban: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12', undo: 'M4 9h11a5 5 0 0 1 0 10h-3M8 5 4 9l4 4',
     stop: 'M6 6h12v12H6z', gift: 'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C9 7 7 3 9.500 3S12 7 12 7s0-4 2.500-4S15 7 12 7',
     heart: 'M12 20S3 14 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 14 12 20 12 20z', pause: 'M9 5v14M15 5v14',
@@ -32,6 +32,7 @@ var Polish = (function () {
   // What a button does → its icon. Matched against the action's name only (":save", never the part it belongs to); the first
   // match wins, so the particular come first.
   var RULES = [
+    [/:swapopen$/, 'swap'], [/:(swapback|swaplist)$/, 'undo'], [/:swapseen$/, 'check'], [/:(swapsee|swapmine)$/, 'go'], [/:swapcant$/, 'x'],
     [/:(rwrite|rstar)$/, 'star'], [/:rhide$/, 'eyeoff'], [/:rshow$/, 'eye'], [/:(rpost|rhidego)$/, 'check'], [/:rmore$/, 'plus'],
     [/:cfpos$/, 'ban'], [/:cfunlist$/, 'x'], [/:cfokay$/, 'check'], [/:prepareask$/, 'check'],
     [/:declinego$/, 'chat'], [/:sendlink$/, 'mail'], [/:pinstart$/, 'phone'],

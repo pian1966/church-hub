@@ -131,7 +131,7 @@
       return a.status !== 'declined' && !RosterCore.isCancelled(s) && list.some(function (w) { return RosterCore.awayOn(w, s.date, Serving.slotOf(s)); });
     });
     var html = head(T('Days away'), T('Days you can’t serve. You won’t be put on the roster on them.'),
-      '<button class="btn primary" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>', 'away');
+      '<button class="btn primary" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>', 'away') + (H.isOn('rosters') ? SwapUI.lost() : '');
     if (clashes.length) html += '<div class="note warn"><div class="grow"><b>' + TN('You’re on the roster on {n} day you’re away', 'You’re on the roster on {n} days you’re away', clashes.length) + '</b><div class="list" style="margin-top:8px">' + clashes.map(function (a) {
       var s = service(a.serviceId);
       return '<div class="item"><span class="grow"><b>' + esc(posName(a.positionId)) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time) + '</small></span><button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button></div>';
@@ -155,7 +155,7 @@
   /** Requests to take someone else's place that are for me. */
   function asksMe() {
     var RH = window.RosterHelpers, td = H.today();
-    return S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return RH && RH.swapFor(x) && (x.status === 'asked' || x.status === 'taken') && sv && sv.date >= td; })
+    return S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return RH && RH.swapFor(x) && (x.swap ? SwapUI.askedOpen(x.id) : x.status === 'asked' || x.status === 'taken') && sv && sv.date >= td; })
       .sort(function (a, b) { return Serving.byWhen(service(a.serviceId), service(b.serviceId)); });
   }
   /** My turns still waiting for an answer, soonest first. */
@@ -192,9 +192,9 @@
     var a = list[0], s = service(a.serviceId), p = pos(a.positionId), tm = p && team(p.teamId), month = H.mon()[LeaveCore.parse(s.date).getMonth()];
     return '<section class="panel answer-card svc-tint" style="' + RosterServices.svcStyle(s) + '"><h2>' + T('Can you serve?') + '</h2>' +
       '<p class="answer-what"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b>' + (tm ? ' <span class="muted">' + esc(tm.name) + '</span>' : '') + TeamsUI.withLine(a) + '<br>' + esc(turnWhen(a)) + '</p>' + learnLine(a) + planLink(a) +
-      '<div class="btns answer-btns">' + answerBtn(a, 'accepted', 'btn primary', T('Yes')) + answerBtn(a, 'declined', 'btn', T('I can’t make it')) + '</div>' + (window.RosterHelpers ? RosterHelpers.crewCard(a) : '') +
+      '<div class="btns answer-btns">' + answerBtn(a, 'accepted', 'btn primary', T('Yes')) + answerBtn(a, 'declined', 'btn', T('I can’t make it')) + SwapUI.button(a, 'btn') + '</div>' + (window.RosterHelpers ? RosterHelpers.crewCard(a) : '') +
       (list.length > 1 ? '<div class="answer-more"><p class="muted">' + T('Also waiting in {month}', { month: esc(month) }) + '</p>' + list.slice(1).map(function (b) {
-        return '<div class="answer-row"><span><b>' + esc((pos(b.positionId) || {}).name || '') + '</b> <small>' + esc(turnWhen(b)) + '</small>' + learnLine(b) + planLink(b) + '</span>' + answerBtn(b, 'declined', 'link', T('I can’t make it')) + '</div>';
+        return '<div class="answer-row"><span><b>' + esc((pos(b.positionId) || {}).name || '') + '</b> <small>' + esc(turnWhen(b)) + '</small>' + learnLine(b) + planLink(b) + '</span>' + answerBtn(b, 'declined', 'link', T('I can’t make it')) + SwapUI.button(b, 'link') + '</div>';
       }).join('') + '<button class="btn" data-act="me:yesall">' + esc(T('Yes to all in {month}', { month: month })) + '</button><p class="hint">' + esc(T('Answers your requests in {month} only.', { month: month })) + '</p></div>' : '') + '</section>';
   }
   /** One calm note when an offer was answered "Not now", with what they wrote. */
@@ -209,7 +209,7 @@
   function serveTop() {
     var RH = window.RosterHelpers, swaps = asksMe();
     return answerCard() + (swaps.length && RH ? '<div class="list" style="margin-bottom:14px">' + swaps.map(RH.swapCard).join('') + '</div>' : '') +
-      declinedCard() + (RH ? RH.myAsks().slice(0, 1).map(RH.askCard).join('') : '');
+      SwapUI.top() + declinedCard() + (RH ? RH.myAsks().slice(0, 1).map(RH.askCard).join('') : '');
   }
   /* ---------- "Still right?" once a year for days away that repeat ----------
    * A year after it was saved, or after this person last said Yes on this device (Store.pref: nothing new is kept in the database). One at a time. */
@@ -255,23 +255,22 @@
     var RH = window.RosterHelpers, u = me(), td = H.today();
     var inCard = cardTurns().concat(asksMe()).map(function (a) { return a.id; });
     var rest = turns.filter(function (a) { return inCard.indexOf(a.id) < 0; });
-    // My own turns that someone else is now taking (they are theirs now, so they aren't in my list any more)
-    var passed = S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return x.fromId === u.id && x.status === 'taken' && sv && sv.date >= td; });
+    var passed = passedOn();
     var why = !sk.length ? T('You’re not serving in a department yet.')
       : sk.every(function (k) { return RosterCore.freqsOf(k, pos(k.positionId), td).every(function (f) { return f === 'emergency'; }); }) ? T('You’re a backup, so you’ll only be asked when someone is needed.')
       : T('You’re not on the roster in the coming weeks.');
     if (rest.length || passed.length || !inCard.length) html += '<section class="block"><h2>' + T('Coming up') + '</h2>' +
       (rest.length || passed.length ? '<div class="list">' + rest.map(function (a) {
         var s = service(a.serviceId), x = slotOfTurn(s), p = pos(a.positionId), d = LeaveCore.parse(s.date);
-        return '<div class="item svc-tint turn" style="' + RosterServices.svcStyle(s) + '"><span class="me-cal" aria-hidden="true"><b>' + d.getDate() + '</b>' + esc(H.mon()[d.getMonth()]) + '</span>' +
+        return '<div class="item svc-tint turn" data-turn="' + esc(a.id) + '" style="' + RosterServices.svcStyle(s) + '"><span class="me-cal" aria-hidden="true"><b>' + d.getDate() + '</b>' + esc(H.mon()[d.getMonth()]) + '</span>' +
           '<span class="grow"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + TeamsUI.withLine(a) + learnLine(a) + planLink(a) + '</span>' +
           (RosterCore.isCancelled(s) ? '<span class="tag grey" title="' + esc(s.cancelReason || T('The service is not taking place this Sunday')) + '">' + T('Cancelled') + '</span>' :
-            a.status === 'pending' ? '<span class="btns">' + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + answerBtn(a, 'accepted', 'btn small ok', T('Yes')) + '</span>' :
-            '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + (a.status === 'accepted' ? T('Accepted') : T('You can’t make it')) + '</span>') +
+            a.status === 'pending' ? '<span class="btns">' + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + SwapUI.button(a, 'btn small') + answerBtn(a, 'accepted', 'btn small ok', T('Yes')) + '</span>' :
+            '<span class="sw-row"><span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + (a.status === 'accepted' ? T('Accepted') : T('You can’t make it')) + '</span>' + SwapUI.button(a, 'btn small') + '</span>') +
           (RosterCore.isCancelled(s) ? (s.cancelReason ? '<small class="muted" style="flex-basis:100%">' + esc(s.cancelReason) + '</small>' : '') : swapBit(a) + (RH ? RH.crewCard(a) : '')) + '</div>';
       }).join('') + passed.map(function (x) {
         var sv = service(x.serviceId), p = pos(x.positionId);
-        return '<div class="item svc-tint turn passed" style="' + RosterServices.svcStyle(sv) + '"><span class="grow"><b>' + esc(p ? p.name : '') + '</b><small>' + esc(H.fmt(sv.date, true)) + '</small><small class="me-offer">' + esc(RH.swapLine(x)) + '</small></span><span class="tag ok">' + T('Someone else is serving') + '</span></div>';
+        return '<div class="item svc-tint turn passed" style="' + RosterServices.svcStyle(sv) + '"><span class="grow"><b>' + esc(p ? p.name : '') + '</b><small>' + esc(H.fmt(sv.date, true)) + '</small><small class="me-offer">' + esc(RH.swapLine(x.sw)) + '</small></span><span class="tag ok">' + T('Someone else is serving') + '</span></div>';
       }).join('') + '</div>' : '<p class="empty">' + esc(why) + '</p>') + '</section>';
     html += calendarBit(turns, passed) + daysAway() + howIServe(sk, skillPos) + TeamsUI.meCards();
     // More options: by service, reminders, serving with family, more than one service a day, happy to cover
@@ -279,6 +278,18 @@
     html += '<details class="me-more" id="me-more"' + (moreOpen ? ' open' : '') + '><summary>' + T('More options') + '</summary>' + more + '</details>';
     if (H.can('serve.view')) html += '<section class="panel serve-link"><p style="margin-top:0">' + T('Would you like to help somewhere new?') + '</p><a class="btn" href="#/serve">' + T('See where you could help') + '</a></section>';
     return html;
+  }
+  /** My own dates that are someone else's now, from today: taken off me, or swapped away (the person who asked, and the person who said yes). */
+  function passedOn() {
+    var u = me(), t = H.today(), out = [];
+    S.list('serveSwaps').forEach(function (x) {
+      if (x.status !== 'taken') return;
+      var y = x.swap && x.toId === u.id ? S.get('assignments', x.swap) : null;
+      var give = x.fromId === u.id ? { id: x.id, serviceId: x.serviceId, positionId: x.positionId, sw: x } : y && y.personId !== u.id ? { id: x.swap, serviceId: y.serviceId, positionId: y.positionId, sw: x } : null;
+      var now = give && x.swap ? S.get('assignments', give.id) : null, sv = give && service(give.serviceId);
+      if (give && sv && sv.date >= t && !(now && now.personId === u.id)) out.push(give);
+    });
+    return out;
   }
   /* ----- Add to my calendar ----- */
   /** What goes in the calendar: my published scheduled positions from today, and, as said no to, those someone else took from me. */
@@ -293,9 +304,8 @@
   }
   /** The file is made here, from what the phone already holds, and handed to it (a download in the calendar's own file type). */
   function addToCalendar() {
-    var u = me(), t = H.today(); if (!u || S.preview()) return;
-    var passed = S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return x.fromId === u.id && x.status === 'taken' && sv && sv.date >= t; });
-    var text = Ics.file({ turns: calendarTurns(upcomingTurns(), passed), services: S.list('services'), positions: S.list('positions'),
+    var u = me(); if (!u || S.preview()) return;
+    var text = Ics.file({ turns: calendarTurns(upcomingTurns(), passedOn()), services: S.list('services'), positions: S.list('positions'),
       church: (S.settings() || {}).churchName, cancelled: T('Cancelled'), now: Date.now() });
     if (text) H.download('serving.ics', text, 'text/calendar');
   }
@@ -354,7 +364,7 @@
   function swapBit(a) {
     var RH = window.RosterHelpers, sw = RH && RH.swapOf(a.id);
     if (a.status !== 'declined') return '';
-    if (!sw) return '';
+    if (!sw || sw.swap) return '';   // a request to swap has its own card at the top (js/swap-ui.js)
     if (sw.mode === 'next') {
       if (RH.scheduleDue) RH.scheduleDue();
       var line = RH.swapLine(sw), before = Math.max(0, (sw.asked || []).length - 1);

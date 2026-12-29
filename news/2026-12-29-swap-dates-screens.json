@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "everyone"
+  ],
+  "app": "me",
+  "btn": [
+    "Swap",
+    "Me",
+    "Serving"
+  ],
+  "text": {
+    "en": "Can’t do your date but could do another? Tap <b>Swap</b> on it under <b>Me → Serving</b>, and ask the person who has that date.",
+    "af": "Kan jy nie op jou datum nie, maar wel op ’n ander? Tik <b>Verruil</b> daarop onder <b>Ek → Dien</b> en vra die een wat daardie datum het.",
+    "zu": "Awukwazi ngosuku lwakho kodwa ungakwazi ngolunye? Cindezela u-<b>Shintsha</b> kulo ngaphansi kuka-<b>Mina → Ukukhonza</b>, bese ucela onalolo suku.",
+    "xh": "Awukwazi ngomhla wakho kodwa ungakwazi ngomnye? Cofa u-<b>Tshintsha</b> kuwo phantsi kuka-<b>Mna → Ukukhonza</b>, uze ucele lowo unaloo mhla.",
+    "st": "Ha o kgone ka letsatsi la hao empa o ka kgona ka le leng? Tobetsa <b>Fetola</b> ho lona tlasa <b>Nna → Tshebeletso</b>, mme o kope ya nang le letsatsi leo."
+  }
+}

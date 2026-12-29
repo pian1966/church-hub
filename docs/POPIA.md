@@ -141,7 +141,8 @@ an application or became a Church Partner is removed by their own app the next t
 
 **How long a draft is kept.** 60 days after the person last changed it an Administrator's or Pastor's app sends them one message; after 90 days
 without a change, and at least 25 days after that message went out, it is deleted, by their own app or an office one. Opening the form after
-that message counts as carrying on, also when nothing is typed (the owner, 28 Dec 2026): the days start again. The days are counted by
+that message counts as carrying on, also when nothing is typed (the owner, 28 Dec 2026): the days start again. The app asks the
+database first whether the draft still has that message's mark, so that an older copy on one device is never saved over answers given on another. The days are counted by
 the database's clock, never a phone's, and a change made at the last moment wins. The audit log keeps one line: the name, the date it was started and
 that it was never sent, no answers; it is written in the same request as the deletion, so there is never one without the other. With Messages
 switched off, or for somebody who can no longer sign in, nobody can be reminded, so nothing is deleted. Two more are never reminded, so their
@@ -773,8 +774,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
   (**Delete forever**, and the Bin emptying itself after 30 days). **Only an Administrator** may start it, on every road (the owner, 24 and 25 Dec 2026): a Pastor with the Privacy tick still logs requests, exports and marks them
   as done, and reads that an Administrator deletes. A Pastor who may use the Bin moves people to it and restores
   them, and reads the same. Import's **Remove everyone brought in from Elvanto** is for Administrators only too (28 Dec 2026). The database says so as well
-  (`firestore.rules` people): only an Administrator's app removes a person's record or marks it as deleted, except that a Pastor who may use the Bin can still take
-  back somebody they have just added (**Undo**, within the hour). A deletion can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
+  (`firestore.rules` people): only an Administrator's app removes a person's record or marks it as deleted, except that a Pastor who may use the Bin can still remove
+  a record that was last saved within the hour, which is what **Undo** of somebody they have just added needs (the hour counts from the last save, not from when the person was added). A deletion can't be undone: no Undo is offered (the deletion clears the whole Undo list of that
   device) and no earlier version of their own record is kept.
 - **Run again:** should a part of it stop, the other parts still run, the window afterwards names what was left, and **Run the deletion again** is offered there and on the
   request while it is open. It finds everything by the person's record number, so it takes nothing of anyone else. A household that could not be deleted stays on their

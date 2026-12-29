@@ -59,6 +59,7 @@ const Remind = require('../js/remind.js');
 const Push = require('../js/push.js');
 const PushSend = require('./push-send.js');
 const RosterCore = require('../js/roster.js');
+const { churchId } = require('./mail-out.js');
 const log = (...a) => console.log(...a);
 
 const SMS_URL = process.env.SMS_URL || 'https://api.bulksms.com/v1';
@@ -88,12 +89,20 @@ function lineupName(team, id) {
   const v = ((team && team.lineupNames) || {})[id];
   return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 60).trim() : '';
 }
+/** Me → Serving in the app, the page every reminder email opens: the app's address, the church where the address alone doesn't say which, and the page.
+ *  Nothing about the person or the turn, ever: an email passed on gives nothing away, and an answer is only taken in the app, from who is signed in. */
+function servingLink(site, projectId) {
+  const id = churchId(site, projectId);
+  return String(site).trim().replace(/\/*$/, '/') + (id ? '?c=' + encodeURIComponent(id) : '') + '#/me/serve';
+}
 /**
- * What one person is told, from the turns in this run (items: [{ kind, svc, role, team, lineup }], in date order): { subject, text, sms }.
+ * What one person is told, from the turns in this run (items: [{ kind, svc, role, team, lineup, answered }], in date order): { subject, text, sms }.
+ * answered: they said yes to this turn already. link: servingLink – under "Answer now" while anything here is unanswered, else under "See my schedule".
+ * The emails are plain text, so the button is that word with the link on its own line. An SMS has no link (160 characters).
  * lineup: the name of the team (people who serve together) the turn is part of, from its department's lineupNames – "with Band A".
  * Never a reason, never anyone else: the church's name, the role, the day and time, and "open Church & Trellis to answer or change".
  */
-function texts(items, copy, church, lang) {
+function texts(items, copy, church, lang, link) {
   const T = words(lang), first = items[0];
   const roleOf = (it) => (it.role || T('Serving')) + (it.lineup ? ' ' + T('with {team}', { team: it.lineup }) : '');
   const line = (it) => {
@@ -112,7 +121,10 @@ function texts(items, copy, church, lang) {
     if (role.length > 12) role = role.slice(0, role.length - 2).trim(); else if (name.length > 12) name = name.slice(0, name.length - 2).trim(); else { sms = sms.slice(0, SMS_MAX); break; }
   }
   const subject = T('Reminder: {title}', { title: T('Serving') }) + (church ? ' – ' + church : '');
-  const text = (copy.name ? T('Dear {name},', { name: copy.name }) + '\n\n' : '') + items.map(line).join('\n') + '\n\n' + open + '\n' + SITE +
+  const to = link || servingLink(SITE, '');
+  const button = items.every(it => it.answered) ? open + '\n\n' + T('See my schedule') + ':\n' + to
+    : T('Answer now') + ':\n' + to + '\n' + T('Tap to say Yes or I can’t make it. If you are asked to sign in, it is only this once on this phone.');
+  const text = (copy.name ? T('Dear {name},', { name: copy.name }) + '\n\n' : '') + items.map(line).join('\n') + '\n\n' + button +
     '\n\n' + (church || '') + '\n\n' + T('You are getting this email because you serve at church. You can choose how you are reminded on your Me page in Church & Trellis.');
   return { subject, text, sms };
 }
@@ -425,7 +437,7 @@ function waitsNext(ctx, was, looked) {
 
 async function remind(ctx, c) {
   const { cfg, st, svcById, turnById, posById, teamById, prefs } = ctx;
-  const church = String(st.churchName || ''), fromName = process.env.MAIL_FROM_NAME || church || 'Church & Trellis';
+  const church = String(st.churchName || ''), fromName = process.env.MAIL_FROM_NAME || church || 'Church & Trellis', link = servingLink(SITE, Kit.firebaseConfig().projectId);
   const smses = [], failed = [];
   for (const p of byPerson(ctx, ctx.work)) {
     let copy;
@@ -445,9 +457,10 @@ async function remind(ctx, c) {
     if (!claimed) { if (c.stopped) break; continue; }
     const items = p.items.map(it => {
       const turn = turnById[it.turnId], pos = posById[turn.positionId] || {}, team = teamById[turn.teamId || pos.teamId] || {};
-      return { kind: it.kind, svc: svcById[turn.serviceId], role: pos.name || team.name || '', team: team.name || '', lineup: turn.lineupId ? lineupName(team, turn.lineupId) : '' };
+      return { kind: it.kind, svc: svcById[turn.serviceId], role: pos.name || team.name || '', team: team.name || '', lineup: turn.lineupId ? lineupName(team, turn.lineupId) : '',
+        answered: it.kind !== 'ask' && turn.status === 'accepted' };   // an ask is about someone else's turn: this person hasn't answered
     });
-    const msg = texts(items, copy, church, copy.lang), m = { p, to, msg, claimed, way };
+    const msg = texts(items, copy, church, copy.lang, link), m = { p, to, msg, claimed, way };
     if (way === 'sms') { smses.push(m); if (claimed.lost) break; continue; }
     // Email: sent straight after its own claim, so a run that stops later never leaves it claimed and unsent
     try { await sendMail(m.to, m.msg.subject, m.msg.text, fromName); c.sentMail++; }
@@ -616,4 +629,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.log('Robot error: ' + safe(e)); process.exit(1); });
-module.exports = { texts, plain, intl, clock, shortDay, words, safe, mailCheck, lineupName };
+module.exports = { texts, plain, intl, clock, shortDay, words, safe, mailCheck, lineupName, servingLink };

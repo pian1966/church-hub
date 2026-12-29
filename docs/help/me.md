@@ -212,7 +212,7 @@ in from **My details** – correct anything there first.
 
 Take your time: your answers are saved as you go, and the form says **Saved**. Tap **Finish later** to stop; your Me page then says that your
 application is not sent yet, with **Carry on**, and Home reminds you under To do. To throw it away, tap ☰ there and **Delete my draft**. If you change
-nothing for 60 days you get a message, and after 90 days what you filled in is deleted; the form says until when it is kept. Until you
+nothing for 60 days you get a message, and after 90 days what you filled in is deleted; the form says until when it is kept. Opening the form after that message is enough to start the days again. Until you
 send it, the church office sees only your name and the date you started, not your answers. Your ID number and the ticks are only kept when you
 send it, so you fill those in last. Without a connection nothing is saved until you are back online.
 
@@ -230,6 +230,7 @@ When the church office has switched reminders on, you are reminded before you se
 tap **More options** and find **How should we remind you?**:
 - **In Messages** is **Always on**, so you never miss a reminder.
 - **By email** is on unless you tap **Switch off** (and **Switch on** brings it back). The church office is told when you switch it off, so they can phone you.
+  Tap the link under *Answer now* in the email to open your request in Church & Trellis.
 - **By SMS** is only for people with no email address on their record. Tap **Send me an SMS reminder** to agree: it goes to the cellphone number the
   church has for you, the church pays for each one, and you can tap **Stop SMS reminders** at any time. If the church has no cellphone number for
   you, ask the office to add it first.

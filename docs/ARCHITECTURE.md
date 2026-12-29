@@ -394,8 +394,9 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
   office phone puts `remind` (`{ changed, until, sent }`) on the draft and sends one ordinary message (id `draft_<application>_<last change>`); `sent` is
   set once the message is saved. After 90 days, and 25 after `sent`, the draft is deleted, by the person's app or an office one. The
   person's next save takes `remind` off by itself (their app writes the whole record, and the rules allow them no such field), so the days start again.
-  It asks for one read per draft that is due, once a day per phone. `Store.draftEnd` (live only, not in the demo): `look(id)` → `{ data: { status, remind }, changed,
-  now, stamp }` or null (the database's own times, in ms), `mark(id, stamp, remind)` → the new stamp or `''`, `drop(id, stamp)` → true or false; the last two only
+  Opening the form after the reminder does the same with nothing typed (`carryOn`: one save, on the person's own form only, never offline or in "View as").
+  It asks for one read per draft that is due, once at each opening of the app. `Store.draftEnd` (live only, not in the demo): `look(id)` → `{ data: { status, remind }, changed,
+  now, stamp }` or null (the database's own times, in ms), `mark(id, stamp, remind)` → the new stamp or `''`, `drop(id, stamp, line, target)` → true or false (the audit log's line goes in the same request: both or neither); the last two only
   if the record was not written since that look. The Firebase library gives none of these times, so `draftAsk` in
   `js/store.js` sends plain requests to the database, as the signed-in person; the rules decide as always (`tests/rules.test.mjs`).
 - **Review** (People → Partnership applications, `#/people/applications/<id>`, and a Home to-do): Administrators and Pastors.
@@ -653,7 +654,7 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
     still more than 30 days in the Bin, and by the lists is still not active, is deleted. Whoever can't be asked for or deleted is left for the
     next opening and never holds up the others. The directory entries that follow are saved with it when the directory's lists stand too,
     otherwise they wait for them (`Store.byApp`). **Delete forever** by hand never waits; only an Administrator's app offers it. Both ways run `erase` in
-    `js/mod-privacy.js`, which removes the record itself, for someone without history, only when the database has answered everything (its mark `erasure`: `docs/POPIA.md` "Not finished");
+    `js/mod-privacy.js`, which removes the record itself, for someone without history, only when the database has answered everything (its mark `erasure`: `docs/POPIA.md` "Not finished"; run again by itself 5 times at most, `erasure.tries`);
     who keeps an anonymous record is one test for both ways (`hasHistory`: staff details, scheduled positions, `Store.leave()`), from what that phone holds. (On a phone that isn't given everyone's
     leave it always says yes; that phone deletes nobody.)
   - **The cards** (`syncAtOpening` in `js/mod-care.js` and `js/mod-life.js`): the settings, the person's own record, details and consents, their
@@ -770,7 +771,7 @@ Phase 1: Elvanto's People export (CSV) → column mapping → category mapping �
   Elvanto. No person is matched twice in one import, so two rows always stay two people. Re-importing updates, never doubles.
 - Children: under 18 by birthday; without a birthday, a relationship of Child/Son/Daughter. Birthdays without a year are kept as
   `birthDay` ("MM-DD"). Elvanto categories are mapped by the Administrator (non-members default to the Attender category).
-- "Remove everyone brought in from Elvanto" (Import page) clears a bad import, keeping people with app access, staff details or the current user.
+- "Remove everyone brought in from Elvanto" (Import page; Administrators only, in the rules too) clears a bad import, keeping people with app access, staff details or the current user.
 Later: direct import through the Elvanto API (server side, with the church's API key), including groups and departments.
 
 ## Hosting (target)

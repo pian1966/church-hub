@@ -524,6 +524,26 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { window.__no = false; }); shown = await empty(); await s.atRest(); docs = await s.docsNow();
   check(!shown && !docs['people/pnv'] && docs['messages/nv1'].fromName === 'Deleted person', '… tried again: done, and still nothing is shown'); await finishQuiet(s, 'the Bin emptying itself', /^delete care(Ill)?\/pnv/);
 
+  // What stops every time: the Bin runs it again by itself 5 times and no more. Home's To do says so all the while, to an Administrator, and leads to Retention (step deletion-last-mends)
+  s = await session('linda.pillay@example.com', seedB(0)); await s.atRest(); await refuse(s); await s.go('home');
+  const todo = () => s.page.evaluate(() => { Hub.go('home'); Hub.render(); const a = Array.from(document.querySelectorAll('main a[href="#/privacy/retention"]')).map(x => x.textContent.replace(/\s+/g, ' ').trim()); return a.join('|'); });
+  const mark = async () => ((await s.docsNow())['details/pnv'] || {}).erasure || {}, tries = async () => (await mark()).tries || 0;
+  check(await todo() === '', 'nothing unfinished: no line under To do');
+  await s.page.evaluate(d => { const p = JSON.parse(JSON.stringify(Store.get('people', 'pnv'))); p.binnedAt = d; Store.put('people', p); }, day(-40)); await s.settle();
+  await s.page.evaluate(() => { const w = window.PrivacyErase; window.__runs = 0; window.PrivacyErase = function () { window.__runs++; return w.apply(this, arguments); }; });
+  await empty(); await s.settle(); const seenTries = [await tries()];
+  check(/1 deletion is not finished/.test(await todo()), 'a deletion that is not finished: one line under To do, to Privacy → Retention (' + await todo() + ')');
+  for (let i = 0; i < 7; i++) { await empty(); await s.settle(); seenTries.push(await tries()); }
+  check(seenTries.join() === '0,1,2,3,4,5,5,5' && await s.page.evaluate(() => window.__runs) === 6, 'run again by itself 5 times, counted in its mark, and then left alone (' + seenTries.join() + ')');
+  { const kept = JSON.parse(JSON.stringify(await s.docsNow())); s.errs.length = 0; await s.close();
+    s = await session('linda.pillay@example.com', kept); await s.atRest(); check(await tries() === 5 && (await s.docsNow())['messages/nv1'].fromName === 'Nevlin Binned' && /1 deletion is not finished/.test(await todo()), 'the next sign-in leaves it alone too, and To do still says it');
+    await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.waitForTimeout(500);
+    for (const lang of ['af', 'zu', 'xh', 'st', 'en']) { await s.page.evaluate(l => new Promise(r => { const f = () => { Hub.render(); setTimeout(r, 300); }; const y = I18n.set(l); if (y && y.then) y.then(f, f); else f(); }), lang);
+      const t = await todo(), wide = await s.page.evaluate(() => Array.from(document.querySelectorAll('main .todo, main .todo *')).some(e => e.getBoundingClientRect().right > 391)); if (process.env.WIDE) console.log(await s.page.evaluate(() => Array.from(document.querySelectorAll('body *')).filter(e => e.getBoundingClientRect().right > 391).map(e => e.className + ':' + e.textContent + ' in ' + e.parentElement.parentElement.textContent.slice(0, 90))));
+      check(!!t && /^1 deletion/.test(t) === (lang === 'en') && !wide, '… in the reader’s language, and it fits a phone (' + lang + ': ' + t + ')'); }
+    await s.go('privacy/retention'); await s.page.click('#pv-unfinished [data-act="privacy:erase"][data-id="pnv"]'); await s.page.click('#pv-unfinished [data-act="privacy:erase"][data-id="pnv"]'); await s.atRest(); docs = await s.docsNow();
+    check(!docs['people/pnv'] && docs['messages/nv1'].fromName === 'Deleted person', '… and from Retention an Administrator finishes it'); await s.page.evaluate(() => Hub.closeModal()); check(await todo() === '', '… and the line goes'); await finishQuiet(s, 'five tries', /^delete care(Ill)?\/pnv/); }
+
   // Many messages to many people: one line before, on the Bin and on Privacy; not for fewer
   const many = n => ({ 'messages/nv2': { kind: 'people', groupId: '', audience: '', title: 'Many', body: 'x', fromId: 'pnv', fromName: 'Nevlin Binned', to: Array.from({ length: n }, (x, i) => 'q' + i), deliveredBy: [], readBy: [], createdAt: day(-3) + ' 09:00', updatedAt: day(-3) + ' 09:00' } });
   for (const [n, yes] of [[9999, true], [9998, false]]) {   // and the two the other message went to
@@ -545,7 +565,19 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'people:binforever'; b.dataset.id = 'pnv'; document.querySelector('main').appendChild(b); b.click(); b.click(); PrivacyErase(Store.get('people', 'pnv')); return PeopleParts.emptyBin(); }); await s.atRest(); docs = await s.docsNow();
   check(docs['people/pnv'].firstName === 'Nevlin' && docs['details/pnv'].binnedAt === day(-40) && docs['messages/nv1'].fromName === 'Nevlin Binned', '… no other road deletes them, and the Bin doesn’t empty itself there');
   await s.go('people/bin'); await s.page.click('[data-act="people:binrestore"][data-id="pnv"]'); await s.atRest(); docs = await s.docsNow();
-  check(docs['people/pnv'].active === true && docs['people/pnv'].category === 'Attender' && !docs['details/pnv'].binnedAt, '… and Restore works'); await finishQuiet(s, 'a Pastor and the Bin');
+  check(docs['people/pnv'].active === true && docs['people/pnv'].category === 'Attender' && !docs['details/pnv'].binnedAt, '… and Restore works');
+  // The database says the same (firestore.rules people). What an older copy of the app would still send is refused and said, and the person is back on the screen
+  check(!(await s.denied()).length, 'a Pastor and the Bin: nothing refused by the security rules');
+  await s.page.evaluate(() => { const old = { seconds: Date.now() / 1000 - 7200, nanoseconds: 0 }; ['pnv', 'pz8'].forEach(id => { window.__fake.docs['people/' + id]._at = old; }); });
+  const older = async (what, f) => { await s.page.evaluate(() => { document.getElementById('toast').textContent = ''; }); await s.page.evaluate(f); await s.settle(); await s.page.waitForTimeout(500);
+    const t = await s.page.evaluate(() => [document.getElementById('toast').textContent, (Store.get('people', 'pnv') || {}).firstName]); docs = await s.docsNow();
+    check((docs['people/pnv'] || {}).firstName === 'Nevlin' && /permission/.test(t[0]) && t[1] === 'Nevlin', what + ' is refused, with a plain message, and the person stays (' + t.join(' | ') + ')'); };
+  await older('marking a record as deleted from a Pastor’s app', () => { const p = Store.get('people', 'pnv'); Store.put('people', { id: 'pnv', firstName: 'Deleted', lastName: 'person', active: false, appRole: 'member', familyRole: 'adult', category: 'Deleted', deletedAt: '2026-12-28', familyId: p.familyId }); });
+  check(Object.keys(docs).some(k => /^history\//.test(k) && docs[k].rid === 'pnv' && ((docs[k].before || {}).address || {}).street === '9 Nevlin Lane'), '… and Version history has the record as it was, their address too');
+  // Undo of somebody just added stays, for a Pastor with the "people" tick
+  await s.page.evaluate(() => { Store.put('people', { id: 'pjust', firstName: 'Just', lastName: 'Added', familyRole: 'adult', category: 'Attender', active: true, appRole: 'none', familyId: 'fnv' }); }); await s.settle(); check(!!(await s.docsNow())['people/pjust'], 'a Pastor adds somebody');
+  const refused = (await s.denied()).length; await s.page.evaluate(() => HistoryUI.undo()); await s.settle(); docs = await s.docsNow();
+  check(!docs['people/pjust'] && !docs['details/pjust'] && (await s.denied()).length === refused, '… and Undo takes them out again, as before'); s.errs.length = 0; await s.close();
 
   /* ---------- asking for it on Me (js/my-privacy.js) ---------- */
   console.log('Me → My information: asking to be deleted:');

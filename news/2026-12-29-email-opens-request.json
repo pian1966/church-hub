@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-29",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": [],
+  "text": {
+    "en": "Reminder emails now have a button that opens the request.",
+    "af": "Herinnering-e-posse het nou ’n knoppie wat die versoek oopmaak.",
+    "zu": "Ama-imeyili esikhumbuzo manje anenkinobho evula isicelo.",
+    "xh": "Ii-imeyile zesikhumbuzo ngoku zineqhosha elivula isicelo.",
+    "st": "Di-imeile tsa kgopotso jwale di na le konopo e bulang kopo."
+  }
+}

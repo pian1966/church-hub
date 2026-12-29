@@ -452,6 +452,47 @@ module.exports = async function (ctx) {
     x = await open(LINDA, draft(90.1, reminded(90.1)), 30, () => { window.__fake.docs['partnerApps/d1'].status = 'waiting'; }); check(!!(await x.docsNow())[PATH], 'sent, but this phone has not heard of it yet: the database says so, and it stays'); await finish(x);
     x = await open(LINDA, draft(90.1, reminded(90.1)), 30, () => { window.__db.fail = true; }); check(!!(await x.docsNow())[PATH], 'the database can’t be asked: nothing is deleted'); await finish(x);
 
+    // The reminder also goes by email (membership step 6), to someone who agreed to email: once, never holding up the Message, the mark or the deletion
+    { const mails = d => Object.keys(d).filter(k => /^mailOut\/[^/]+$/.test(k) && k !== 'mailOut/day').map(k => Object.assign({ at: k }, d[k])), EMAIL = 'jason.naidoo@example.com';
+      const agree = (d, more, card) => { Object.keys(d).filter(k => /^consents\//.test(k) && d[k].personId === 'p10' && d[k].purpose === 'Email').forEach(k => delete d[k]); if (more) d['consents/cjason'] = Object.assign({ personId: 'p10', purpose: 'Email', given: true, date: '2026-01-01', method: 'form' }, more); Object.assign(d['people/p10'], { email: EMAIL }, card); return d; };
+      const half = (more) => ({ remind: Object.assign({ changed: Date.now() - 61 * DAY, until: Date.now() + 29 * DAY, sent: false }, more) });
+      const emailed = y => y.page.waitForFunction(() => Object.keys(window.__fake.docs).some(k => /^mailOut\/[^/]+$/.test(k) && window.__fake.docs[k].status === 'waiting'), null, { timeout: 8000 }).catch(() => {});
+      x = await open(LINDA, agree(draft(61), {}), 61); await emailed(x); await x.settle(); d = await x.docsNow(); let l = mails(d), msg = reminders(d)[0]; const list = l[0] && (d[l[0].at + '/to/0'] || {}).list || [];
+      check(l.length === 1 && l[0].status === 'waiting' && l[0].n === 1 && list.length === 1 && list[0].i === 'p10' && list[0].e === EMAIL && reminders(d).length === 1 && d[PATH].remind.sent === true, 'agreed to email: the Message and one email, to that person only');
+      check(!!l[0] && l[0].subject === msg.title && l[0].text === msg.body && !/Anna|teenager|Jason/.test(JSON.stringify(l[0])), '… the email says what the Message says, and nothing from the form');
+      const mail = l[0] && await x.page.evaluate(([s, p]) => MailOut.message(s, p, null, { name: 'Our church', site: 'https://app.example.org/' }), [l[0], list[0]]);
+      check(!!mail && new RegExp('<a [^>]*href="' + (await x.page.evaluate(() => location.origin + location.pathname.replace(/index\.html$/, ''))).replace(/[.?/]/g, '\\$&') + '#/people/apply"').test(mail.html) && /stop\.html#e\//.test(mail.headers['List-Unsubscribe']), '… with a link to the form that can be tapped, and the link that stops the emails');
+      await x.page.evaluate(() => PeopleParts.draftsSweep()); await x.settle(); check(mails(await x.docsNow()).length === 1, '… a second look sends nothing more');
+      await x.go('people/mail/sent'); await x.page.waitForSelector('.em-card'); t = await x.page.textContent('.em-card'); check(/Your application/.test(t) && /Partnership applications/.test(t) && /1 person/.test(t) && !/Jason/.test(t), 'under Sent the office sees what it was and that it went to 1 person, without the name'); await finish(x);
+      const both = copy(d);
+      x = await open(PIETER, copy(both), 1); await x.page.waitForTimeout(500); d = await x.docsNow(); check(mails(d).length === 1 && reminders(d).length === 1, 'another office phone opened later: no second email'); await finish(x);
+      { const o = copy(both), k = Object.keys(o).find(k => /^messages\/draft_/.test(k)); delete o[k]; x = await open(PIETER, o, 1); await x.page.waitForTimeout(500); check(mails(await x.docsNow()).length === 1, '… also when the Message was thrown away since'); await finish(x); }
+
+      for (const [what, more, card] of [['never agreed to email', null], ['stopped the emails', { withdrawnAt: '2026-06-01', stopKey: 'x'.repeat(22), k: 'x'.repeat(22) }], ['has no address', {}, { email: '' }]]) {
+        x = await open(LINDA, agree(draft(61), more, card), 61); await x.page.waitForTimeout(700); await x.settle(); d = await x.docsNow();
+        check(!mails(d).length && reminders(d).length === 1 && d[PATH].remind.sent === true, what + ': the Message only'); await finish(x);
+      }
+      { const o = agree(draft(61), {}); o['details/p10'] = Object.assign({}, o['details/p10'], { emailBounced: EMAIL }); x = await open(LINDA, o, 61); await x.page.waitForTimeout(700); d = await x.docsNow(); check(!mails(d).length && reminders(d).length === 1 && d[PATH].remind.sent === true, 'an address whose email came back: the Message only'); await finish(x); }
+
+      // Closed half way: marked and the Message there, but not yet marked as sent – the email had not gone, and another phone sends it
+      const gone = Object.keys(both).find(k => /^messages\/draft_/.test(k)), later = agree(draft(61, half({ changed: Number(gone.split('_').pop()) })), {}); later[gone] = both[gone];
+      x = await open(PIETER, copy(later), 1); await emailed(x); await x.settle(); d = await x.docsNow(); check(mails(d).length === 1 && reminders(d).length === 1 && d[PATH].remind.sent === true, 'the first phone was closed after the Message: another phone sends the email, and no second Message'); await finish(x);
+      // Two phones at that step, or the person carried on in that moment: the mark is refused, and only the one whose mark stands sends the email
+      const refuse = () => { const f = Store.draftEnd.mark; Store.draftEnd.mark = (id, s, r) => r.sent ? Promise.resolve('') : f(id, s, r); };
+      for (const [what, o] of [['just after the Message', agree(draft(61), {})], ['finishing what another phone began', copy(later)]]) {
+        x = await open(LINDA, o, o === undefined || o[PATH].remind ? 1 : 61, refuse); await x.page.waitForTimeout(700); d = await x.docsNow(); check(!mails(d).length && reminders(d).length === 1, 'another phone was first with “sent” (' + what + '): no email from this one'); await finish(x);
+      }
+      // Refused, or never answered
+      for (const [what, how] of [['refused', () => { Store.mailQueue = () => { window.__tried = (window.__tried || 0) + 1; return Promise.reject(Object.assign(new Error('no'), { code: 'failed' })); }; }], ['never answered', () => { Store.mailQueue = () => { window.__tried = (window.__tried || 0) + 1; return new Promise(() => {}); }; }], ['broken', () => { Store.mailQueue = () => { window.__tried = (window.__tried || 0) + 1; throw new Error('no'); }; }]]) {
+        x = await open(LINDA, agree(draft(61), {}), 61, how); await x.page.waitForTimeout(300); await x.page.evaluate(() => PeopleParts.draftsSweep()); d = await x.docsNow();
+        check(await x.page.evaluate(() => window.__tried) === 1 && !mails(d).length && reminders(d).length === 1 && d[PATH].remind.sent === true && !(await x.page.$('.toast.bad, #modal .note.bad')), 'the email is ' + what + ': the Message and the mark stand, nothing on the screen, and it is not tried again'); await finish(x);
+        if (what === 'refused') { const o = copy(d); o[PATH].remind.changed = Date.now() - 90.1 * DAY; o[PATH].remind.until = Date.now() - 0.1 * DAY; d = await end(PIETER, o, 30); check(!d[PATH], '… and the draft is deleted on its day all the same'); }
+      }
+      // A church that is opened by its own link: the way to the form names it, or an email opened on another device would lead to a different church
+      x = await open(LINDA, agree(draft(61), {}), 61, () => { window.CHURCH_HUB_CHURCH = { projectId: 'grace-church-1', from: 'link' }; }); await emailed(x); d = await x.docsNow(); l = mails(d);
+      check(!!l[0] && /\?c=grace-church-1#\/people\/apply$/.test(l[0].text), 'a church with a link of its own: the link in the email names the church'); await finish(x);
+    }
+
     // By itself, a moment after signing in
     x = await open(LINDA, draft(61), 61, null, true); check(reminders(await x.docsNow()).length === 1, 'the reminder goes by itself, a moment after an office phone opens'); await finish(x);
     x = await open(JASON, draft(90.1, reminded(90.1)), 30, null, true); check(!(await x.docsNow())[PATH], '… and so does the deletion, also on the person’s own phone'); await finish(x);

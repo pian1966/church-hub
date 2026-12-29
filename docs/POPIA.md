@@ -149,6 +149,17 @@ switched off, or for somebody who can no longer sign in, nobody can be reminded,
 draft stays until they delete it or are deleted themselves: somebody who has left the church, and an Administrator or Pastor with a draft of
 their own while no other Administrator or Pastor opens the app. The form says until when the draft is kept.
 
+**The same reminder by email** (29 Dec 2026; the owner's answer of 28 Dec 2026). When that message has gone, the same office app asks once for one email with the same words:
+the date the form was started, the date it will be deleted and the link to the form; no name, and nothing from the form. Purpose: somebody who seldom opens the app hears of it before
+their answers are deleted. Basis: their consent to **Email**, and everything under "Group email" holds for it too (who is left out, the link that stops the emails, the daily limit,
+the robot). Somebody who gets no email gets the message only. An address that two people share is read by both: whoever reads that mailbox can see that a form was started. An email that
+fails changes nothing about the message or the deletion, and is not tried again by itself. If the form is sent, changed or deleted in the few hours before the robot runs, the email may still arrive.
+*What the office sees:* under **Email a group → Sent**, "Your application", the group "Partnership applications", 1 person, and the Administrator or Pastor whose app asked for it (they did
+nothing themselves). No name, unless the email could not be sent: then the person's name is there, as for every email. The audit log has the subject, that group and "(1)", also without the name.
+*What stays behind:* the address and first name are under the send only until the robot has sent it. The send itself (the words with the two dates, the group, the numbers, and the person's record
+number only if the email failed) is kept for 90 days like every other, so it can outlive the draft. When the person is deleted they are taken out of an email that still waits;
+what is left of the send does not say who it was for, apart from that record number, which then leads to no name. The audit line stays.
+
 While it waits there is no
 **Withdraw** button: the person asks the church office, which stops it with **Not now**. The application and its answers then stay
 until the person taps **OK** on their Me page, or until their information is deleted; the church office has no button that deletes an

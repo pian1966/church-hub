@@ -293,7 +293,7 @@
   }
   function dropDrafts(pid) { S.find('partnerApps', function (a) { return a.personId === pid && a.status === 'draft'; }).forEach(function (a) { S.remove('partnerApps', a.id, ''); }); }
   /* ---------- a draft that is never sent (membership 5; POPIA "The draft") ----------
-   * 60 days after the person's last change an office phone sends them one reminder; after 90 days, and at least 25 days after that reminder, the
+   * 60 days after the person's last change an office phone sends them one reminder (a Message, and by email to who agreed to that: membership 6); after 90 days, and at least 25 days after that reminder, the
    * draft is deleted, by their own app or an office phone. A change, or opening the form after the reminder (carryOn), starts the days again. Every day is counted by the database's clock, never a phone's: Store.draftEnd asks
    * the database for this one record, with the time it was last written and the time of the answer, and marks or deletes it only while it is still
    * exactly as it was then (stamp). So two phones never remind twice, and a change made at that very moment is never lost:
@@ -346,14 +346,33 @@
   }
   function remindDraft(db, a, x, may) {
     var had = x.data.remind, changed = had ? had.changed : x.changed, id = 'draft_' + a.id + '_' + changed;
-    if (had && S.get('messages', id)) return db.mark(a.id, x.stamp, Object.assign({}, had, { sent: true }));   // it did go
+    if (had && S.get('messages', id)) return draftSent(db, a, x.stamp, had, may);   // it did go
     var r = { changed: changed, until: Math.max(changed + KEEP_DAYS * DAY, x.now + NOTICE_DAYS * DAY), sent: false };
     return db.mark(a.id, x.stamp, r).then(function (stamp) {
       if (!stamp || !may()) return;   // another phone was first, or the person changed it just now
-      tellPeople([a.personId], T('Your application'), T('You started the form to become a Church Partner on {date} and haven’t sent it. Carry on, or it will be deleted on {until}.',
-        { date: H.fmt(String(a.createdAt || dayOf(changed)).slice(0, 10), true), until: H.fmt(dayOf(r.until), true) }) + '\n\n' + applyLink(), id);
-      return S.whenSaved().then(function () { if (may() && S.get('messages', id)) return db.mark(a.id, stamp, Object.assign({}, r, { sent: true })); });
+      tellPeople([a.personId], T('Your application'), remindWords(a, r), id);
+      return S.whenSaved().then(function () { if (may() && S.get('messages', id)) return draftSent(db, a, stamp, r, may); });
     });
+  }
+  function remindWords(a, r) {
+    return T('You started the form to become a Church Partner on {date} and haven’t sent it. Carry on, or it will be deleted on {until}.',
+      { date: H.fmt(String(a.createdAt || dayOf(r.changed)).slice(0, 10), true), until: H.fmt(dayOf(r.until), true) }) + '\n\n' + applyLink();
+  }
+  /** The Message is in the database: 'sent' goes on the mark, and then the same words go by email (the owner, 28 Dec 2026). The database lets one phone
+   *  put 'sent' there, once for each reminder, and only that phone asks for the email: so there is never a second one. Should it be closed in that very
+   *  moment, or the email be refused, there is none, and the Message stands. First a short wait (a minute at most) until this phone's lists are the
+   *  database's own, as the Store refuses an email before that; closed while it waits, another phone does the rest an hour later. */
+  function draftSent(db, a, stamp, r, may) {
+    return (S.mailQueue && S.whenSure ? S.whenSure(['people', 'details', 'consents']) : Promise.resolve()).then(function () {
+      return may() ? db.mark(a.id, stamp, Object.assign({}, r, { sent: true })) : '';
+    }).then(function (mine) { if (mine) emailDraft(a, r); });
+  }
+  /** Who may get it (agreed to email, not stopped, an address that works, not under 18) is only ever the Store's and MailOut's answer. Nobody waits for it. */
+  function emailDraft(a, r) {
+    if (!window.MailOut || !S.mailQueue) return;
+    Promise.resolve().then(function () {
+      return S.mailQueue({ subject: T('Your application'), text: remindWords(a, r), lang: I18n.get(), group: { kind: 'ids', id: '', name: T('Partnership applications') } }, [a.personId], []);
+    }).catch(function (e) { if (!e || e.code !== 'nobody') console.warn('The reminder did not go by email', e && (e.code || e.message)); });
   }
   function endDraft(db, a, x) {
     return db.drop(a.id, x.stamp, 'Deleted an application to become a Church Partner that was started on ' + String(a.createdAt || '').slice(0, 10) + ' and never sent (reminded, and not changed for ' + KEEP_DAYS + ' days): ' + H.name(S.get('people', a.personId)), 'people/' + a.personId);
@@ -693,7 +712,10 @@
    * The form is on the person's own page, so they need to be able to sign in: inviting someone without access can give them
    * Basic access (Administrators, and Pastors who may give access). Their details get partnerInvited (the date), shown on
    * their page. The link is this Church & Trellis's address + #/people/apply; it is remembered through signing in (app.js). */
-  function applyLink() { return location.origin + location.pathname.replace(/index\.html$/, '') + '#/people/apply'; }
+  function applyLink() {   // with ?c= when this church was opened by its own link, as in js/people/welcome.js (startLink): it is read on other devices too
+    var r = window.CHURCH_HUB_CHURCH || {}, q = r.projectId && (r.from === 'link' || r.from === 'device') ? '?c=' + r.projectId : '';
+    return location.origin + location.pathname.replace(/index\.html$/, '') + q + '#/people/apply';
+  }
   function canGiveAccess() { return H.can('*') || H.can('access.manage'); }
   function signsIn(p) { return !!(p.email && p.appRole && p.appRole !== 'none'); }
   function partnerWord() { var w = (window.Wording && Wording.words(S.settings() || {}).partner) || []; return w[0] || T('Church Partner'); }

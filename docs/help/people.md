@@ -252,7 +252,8 @@ short reply (also when someone asks you to stop their application). The Council 
 the person's name, never their answers. **Accept** tells the person and the Council.
 
 A line such as "Jason Naidoo started on Thu 24 Dec, not sent yet" is someone still filling in the form. You see only the name and the date,
-and there is nothing to answer until they send it.
+and there is nothing to answer until they send it. If they change nothing for 60 days, Church & Trellis reminds them by itself: with a Message, and by email
+if they agreed to email. After 90 days the form is deleted.
 
 Then the certificate: tap **Print certificate** on the application, and **Certificate given** once the person has it. Until then your to-do
 list counts the new Church Partners still to receive theirs. People accepted before this was added are not counted.

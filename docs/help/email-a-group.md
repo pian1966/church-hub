@@ -33,6 +33,9 @@ For: Administrators and Pastors
 Tap **Sent**. Each email says how far it is. To stop one that is still going, tap ☰ and **Stop sending**; emails already sent cannot be
 taken back. If some could not be sent, **Send to these again** opens a new email to just those people, for you to check first.
 
+An email called "Your application" to **Partnership applications** is one that Church & Trellis sent by itself: the reminder to someone who
+started the form to become a Church Partner and has not sent it. It carries the name of the Administrator or Pastor whose app was open.
+
 ## An email came back. What do I do?
 For: Administrators and Pastors
 Also asked: Bounced email. Wrong address.

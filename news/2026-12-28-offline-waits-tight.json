@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-28",
+  "who": [
+    "admin",
+    "rosters",
+    "deptlead",
+    "senior"
+  ],
+  "text": {
+    "en": "Changing the roster, or approving someone’s leave, now needs a signal; everyone’s own answers and leave requests are still kept on their phone and sent later.",
+    "af": "Om die rooster te verander of iemand se verlof goed te keur, het nou ’n sein nodig; almal se eie antwoorde en verlofaansoeke word steeds op hul foon gehou en later gestuur.",
+    "zu": "Ukushintsha irosta, noma ukuvuma ikhefu lomuntu, manje kudinga isiginali; izimpendulo zomuntu siqu nezicelo zekhefu zisagcinwa ocingweni lwakhe bese zithunyelwa kamuva.",
+    "xh": "Ukutshintsha irosta, okanye ukuvuma ikhefu lomntu, ngoku kufuna isiginali; iimpendulo zomntu ngokwakhe nezicelo zekhefu zisagcinwa kwifowuni yakhe zize zithunyelwe kamva.",
+    "st": "Ho fetola lenane, kapa ho dumella phomolo ya motho, jwale ho hloka letshwao la marangrang; dikarabo tsa motho ka mong le dikopo tsa hae tsa phomolo di ntse di bolokwa fonong ya hae mme di romelwa hamorao."
+  }
+}

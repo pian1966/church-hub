@@ -351,6 +351,10 @@ new person is asked, and the first person's "You're on the roster" message is ta
 they get a short "No longer needed" note). You can also **Mark accepted** or **Mark "can't make it"** for someone who told
 you in person.
 
+Changing the roster needs a signal. Without one Church & Trellis says **You’re offline – this can only be changed once you’re back online.** and nothing is changed,
+and nobody is told anything. Suggestions you had not kept yet are put away if you try to keep them: fill the gaps again once you have a signal. A volunteer's own answer still works: it is kept on
+their phone and sent when they are back online.
+
 ## Someone has no email address. How do I record that they agreed to SMS reminders?
 For: Administrators, Pastors, Roster coordinators, Department leaders
 Also asked: Reminders for someone without the app. SMS agreement. They don't want SMS reminders any more.

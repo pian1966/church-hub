@@ -1257,6 +1257,85 @@ var RosterCore = (function () {
   /** A name the turn's cover list carries (coverNames, kept by the roster team's app), or ''. */
   function coverName(a, id) { var i = ((a && a.cover) || []).indexOf(id); return i >= 0 ? String(((a.coverNames || [])[i]) || '').slice(0, 120) : ''; }
 
+  /* ---------- two people swap their dates (step 19; the screens: docs/architecture/handover/swap-dates-screens-sonnet.md) ----------
+   * Someone who has a date they can't do gives it to another person in the same position, and takes theirs. The ask is the serveSwaps record of
+   * the asker's own place (its id), to one person (toId), with swap – the id of the place wanted for it – and untilMs, when it lapses.
+   * Each phone checks its own person and nobody else (the owner, 28 Dec 2026): what the asker's phone offers is worked out from what that phone
+   * holds about them and from the published roster, and the person asked is checked on their own phone. So nothing here ever says that someone
+   * else is away, and the list of who could step in (cover) is never read. firestore.rules (asksCover, trades) checks who holds each place. */
+  var SWAP_DAYS = 3;
+  /** When an ask to swap lapses: 3 days from now, or when the earlier of the two services starts, if that is sooner. */
+  function swapUntil(nowMs, oneMs, otherMs) {
+    return Math.min.apply(null, [nowMs + SWAP_DAYS * 24 * HOUR].concat([oneMs, otherMs].filter(function (x) { return x > 0; })));
+  }
+  /** Could this place change hands at all? Published, somebody's, not declined, not a learner's extra place, not part of a team's date, at a
+   *  service still to come that is not cancelled. svc: that service. */
+  function swappable(a, svc, nowMs) {
+    return !!a && !!svc && !!a.personId && !isDraft(a) && a.status !== 'declined' && a.trainee !== true && !a.lineupId && !isCancelled(svc) && serviceMs(svc) > nowMs;
+  }
+  /**
+   * A person's own half: could they take this place, giving away their own (givesId)? place: { id, serviceId, positionId, personId (who has it) }.
+   * data: what this person's phone holds; whatever it holds about anybody else is not looked at. Asks coverFor. Returns { ok, why }; why is one
+   * word for their own eyes only, and '' when they can:
+   *   'away', 'learning' (still learning the position), 'break', 'service' (they don't serve at that service), 'position' (no longer in that position),
+   *   'serving' (at that service already), 'day' (at another service that day, and no yes to several), 'no' (they said no to something at it),
+   *   'gone' (that service is not there, or cancelled).
+   */
+  function swapHalf(data, place, personId, givesId) {
+    var d = data || {}, off = {}, mine = function (x) { return x.personId === personId; };
+    var svc = place && byId(d.services)[place.serviceId]; if (!svc || isCancelled(svc)) return { ok: false, why: 'gone' };
+    (d.services || []).forEach(function (s) { if (isCancelled(s)) off[s.id] = 1; });
+    var own = { people: (d.people || []).filter(function (p) { return p.id === personId; }), skills: oneEach((d.skills || []).filter(mine)), away: (d.away || []).filter(mine), groups: [],
+      positions: d.positions || [], services: (d.services || []).filter(function (s) { return !off[s.id]; }), staffIds: (d.staffIds || []).filter(function (x) { return x === personId; }), rosterDouble: d.rosterDouble,
+      assignments: (d.assignments || []).filter(function (a) { return mine(a) && a.id !== givesId && a.id !== place.id && !isDraft(a) && !off[a.serviceId]; }) };
+    if (coverFor(own, place).indexOf(personId) >= 0) return { ok: true, why: '' };
+    var k = own.skills.filter(function (x) { return x.positionId === place.positionId; })[0], p = own.people[0], slot = slotOf(svc);
+    var here = own.assignments.filter(function (a) { return a.serviceId === svc.id; });
+    return { ok: false, why: !k || !p || p.active === false ? 'position' : k.trainee ? 'learning' : !servesAt(k, slot) ? 'service' : freqAt(k, slot, svc.date) === 'break' ? 'break'
+      : awayReason(own, personId, svc.date, slot) ? 'away' : here.some(function (a) { return a.status !== 'declined'; }) || place.personId === personId ? 'serving' : here.length ? 'no' : 'day' };
+  }
+  /** Does an ask to swap still stand: it waits, has not lapsed, and both places are still with the same two people, published, not declined
+   *  and at services that were not cancelled? data: { assignments, services, whole }; whole false: this phone does not hold everyone's places
+   *  (attendees, or the church doesn't show who is serving), so a place it doesn't hold is left to the database's rule. */
+  function swapStands(sw, data, nowMs) {
+    var d = data || {}, svc = byId(d.services), turn = byId(d.assignments);
+    if (!sw || !sw.swap || sw.status !== 'asked' || !(nowMs < sw.untilMs)) return false;
+    return [[sw.id, sw.fromId], [sw.swap, sw.toId]].every(function (x) {
+      var a = turn[x[0]]; if (!a) return d.whole === false;
+      return a.personId === x[1] && !isDraft(a) && a.status !== 'declined' && !isCancelled(svc[a.serviceId]);
+    });
+  }
+  /** May this person ask about their place now? prev: the serveSwaps record already there. Not while another ask is waiting, nor over one that is
+   *  not theirs to replace (someone else's, or a chain): the database would refuse it. One that lapsed, no longer stands or was answered no may go. */
+  function swapFree(prev, personId, data, nowMs) {
+    if (!prev) return true;
+    if (prev.mode === 'next' || prev.fromId !== personId) return false;
+    return prev.status === 'declined' || (prev.status === 'asked' && !!prev.swap && !swapStands(prev, data, nowMs));
+  }
+  /**
+   * The dates someone could swap one of their places for: [{ id (the other place), personId (who has it), serviceId, positionId, date }] in date
+   * order; [] when there is nothing to offer. Never a reason for one that is missing. turnId: their own place. data: what this phone holds –
+   * people, skills, away (days away and leave), services, positions, assignments, staffIds, rosterDouble – and swaps (the serveSwaps it holds).
+   * About the other person only what the published roster shows counts: nothing else of theirs at the asker's service, and a place at the same
+   * regular service, or one that shows they serve at the asker's.
+   */
+  function swapDates(data, turnId, personId, nowMs) {
+    var d = data || {}, svc = byId(d.services), shown = (d.assignments || []).filter(function (a) { return !isDraft(a); }), x = byId(shown)[turnId];
+    if (!x || x.personId !== personId || !swappable(x, svc[x.serviceId], nowMs) || !swapFree(byId(d.swaps)[turnId], personId, d, nowMs)) return [];
+    var slot = slotOf(svc[x.serviceId]), there = {}, seen = {};
+    shown.forEach(function (a) {
+      var s = svc[a.serviceId]; if (!s) return;
+      if (a.serviceId === x.serviceId) there[a.personId] = 1;   // on it, or said no to something at it
+      if (slotOf(s) === slot && a.status !== 'declined') seen[a.personId] = 1;
+    });
+    return shown.filter(function (y) {
+      var s = svc[y.serviceId];
+      return y.positionId === x.positionId && y.personId !== personId && y.serviceId !== x.serviceId && swappable(y, s, nowMs) && !there[y.personId]
+        && (slotOf(s) === slot || !!seen[y.personId]) && swapHalf(d, y, personId, turnId).ok;
+    }).map(function (y) { return { id: y.id, personId: y.personId, serviceId: y.serviceId, positionId: y.positionId, date: svc[y.serviceId].date }; })
+      .sort(function (a, b) { return byWhen(svc[a.serviceId], svc[b.serviceId]) || (a.id < b.id ? -1 : 1); });
+  }
+
   /* ---------- When a roster is due, and asking a team for their days away first (catch-up plan step 3; the owner's answers of 9 Dec 2026) ----------
    * One church-wide rhythm in rosterConfig/main (firestore.rules okRosterMain says the same): rosterEvery 'month' (the default), 'quarter',
    * 'half' (six months) or 'year',
@@ -1649,7 +1728,7 @@ var RosterCore = (function () {
     return { month: ym, state: periodState(periods, ym), waiting: waiting, twice: twice, empty: empty, ok: !waiting.length && !twice.length && !empty.length };
   }
 
-  return { draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
+  return { SWAP_DAYS: SWAP_DAYS, swapUntil: swapUntil, swapDates: swapDates, swapHalf: swapHalf, swapStands: swapStands, swapFree: swapFree, draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,

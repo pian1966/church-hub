@@ -33,7 +33,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const BYTES_PER_TOKEN = 260373 / 48450;
-// The last true reading: "Publish database rules" on main, run 52430431083 (29 Dec 2026, pull request 754's and the import's rules). Set both from the last run on
+// The last true reading: "Publish database rules" on main, run 52430431083 (29 Dec 2026, pull request 774). Set both from the last run on
 // main in every pull request that changes firestore.rules.
 export const TRUE_AT = { tokens: 45822, bytes: 239429 };
 /** The figure tests/access.test.js keeps at or under 247,000: the last true size, plus 6.0 bytes for each token since, or less 4.7 for each gone. */

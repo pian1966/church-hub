@@ -4,8 +4,44 @@ let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fails++; };
 
 console.log('What may be changed offline (stage 1)');
-ok(Offline.mayWait('assignments', { personId: 'x' }, 'me') && Offline.mayWait('messages', {}, 'me') && Offline.mayWait('leaveRequests', {}, 'me')
-  && Offline.mayWait('blockouts', {}, 'me') && Offline.mayWait('eventSignups', {}, 'me'), 'roster replies, messages, leave requests, away dates, event sign-ups');
+ok(Offline.mayWait('messages', {}, 'me') && Offline.mayWait('blockouts', {}, 'me') && Offline.mayWait('eventSignups', {}, 'me'), 'messages, away dates, event sign-ups');
+{ // The roster (the owner's answer of 25 Dec 2026: a signal is needed; a person's own answer still waits)
+  const W = (obj, before, gone) => Offline.mayWait('assignments', obj, ['me', 'spouse'], before, gone);
+  const mine = { serviceId: 's1', positionId: 'door', personId: 'me', status: 'pending' }, his = { ...mine, personId: 'x' };
+  ok(W({ ...mine, status: 'accepted' }, mine) && W({ ...mine, status: 'declined', declinedAt: 'x' }, mine) && W({ ...mine, practised: 'x' }, mine), 'your own answer to a schedule, “I can’t make it” and “I’ve practised it”');
+  ok(W({ ...mine, personId: 'spouse', status: 'accepted' }, { ...mine, personId: 'spouse' }), 'and that of someone sharing your sign-in');
+  ok(W({ ...his, personId: 'me', status: 'accepted' }, { ...his, status: 'declined' }) && W({ ...mine, status: 'accepted' }, null), 'taking someone’s place, also when this phone doesn’t hold the place yet');
+  ok(!W(his, null) && !W({ ...his, status: 'accepted' }, his) && !W(his, his), 'not adding someone, answering for someone else or changing their place');
+  ok(!W(mine, null) && !W({ ...mine, source: 'auto' }, null), 'not putting yourself on the roster, by hand or with Suggest');
+  ok(!W(his, mine) && !W({ ...mine, positionId: 'sound' }, mine) && !W({ ...mine, serviceId: 's2', status: 'accepted' }, mine), 'not giving your place to someone, nor moving it to another position or service');
+  ok(!W(mine, mine, true) && !W(his, his, true) && !W(undefined), 'not taking anyone off, nor a save that doesn’t say what it is about (a whole team)');
+}
+{ // Leave (the owner's answer of 25 Dec 2026: approving needs a signal)
+  const W = (obj, before, gone) => Offline.mayWait('leaveRequests', obj, 'me', before, gone);
+  const own = { staffId: 'me', status: 'Pending', decidedBy: '', reason: 'x' }, his = { ...own, staffId: 'x' };
+  ok(W(own, null) && W({ ...own, status: 'Approved', decidedBy: 'Auto-approved' }, null), 'asking for your own leave, also of a kind that needs no approval');
+  ok(W({ ...own, reason: 'y' }, own) && W({ ...own, status: 'Cancelled', cancelledBy: 'Me' }, own) && W({ ...own, status: 'Cancelled', decidedBy: 'Boss' }, { ...own, status: 'Approved', decidedBy: 'Boss' }), 'changing or cancelling it');
+  ok(!W({ ...his, status: 'Approved', decidedBy: 'Me' }, his) && !W({ ...his, status: 'Declined', decidedBy: 'Me' }, his) && !W(his, null) && !W({ ...his, status: 'Cancelled' }, his), 'not approving, declining, booking or cancelling someone else’s');
+  ok(!W({ ...own, status: 'Approved', decidedBy: 'Me' }, own) && !W(own, his) && !W(own, own, true) && !W(undefined), 'not approving your own, nor taking a request over');
+}
+{ // Messages the app writes for the church office beside a change that is refused
+  const W = roster => Offline.mayWait('messages', { kind: 'roster', roster }, 'me');
+  ok(['ask', 'off', 'cancelled', 'back', 'offer', 'awayask'].every(k => !W(k)), 'not the note about a change of the roster, a service or an offer: the change needs a signal, so its note does too');
+  ok(['declined', 'cover', 'covered', 'needed', 'remind', 'lead'].every(W), 'but a volunteer’s own notes, and those that change nothing');
+}
+{ // Every write made offline is asked: rides
+  const all = Object.keys(Offline.WAIT).concat(Object.keys(Offline.RIDES));
+  ok(all.every(c => Offline.rides(c)) && ['names', 'pickNames', 'away', 'declineNotes'].every(c => Offline.rides(c)), 'the kinds that wait, and what follows from them, may go on the waiting list');
+  ok(Offline.NEVER.length > 25 && Offline.NEVER.every(c => !all.includes(c) && !Offline.rides(c) && !Offline.mayWait(c, { id: 'me', personId: 'me', staffId: 'me', by: 'me' }, 'me')),
+    'nothing on the list of what must never wait is in WAIT or RIDES' + Offline.NEVER.filter(c => all.includes(c)).map(c => ': ' + c).join(''));
+  ok(!Offline.rides('something new') && !Offline.rides('constructor') && !Offline.mayWait('constructor', {}, 'me'), 'nor may anything nobody has decided about');
+  ok(Offline.rides('people', 'me', 'me') && !Offline.rides('people', 'x', 'me') && !Offline.rides('directory', 'x', ['me']) && !Offline.rides('pickNames', 'x', ['me']) && Offline.rides('assignments', 'a1', 'me'), 'of the kinds that are only ever a person’s own, only their own');
+}
+{ // Who may sign in is never moved by a change that waits
+  const card = { email: 'a@example.com', appRole: 'admin', active: true, firstName: 'A', lastName: 'B', mobile: '1' };
+  ok(!Offline.signInMoves(card, { ...card, mobile: '2', preferredName: 'C', reviewLangs: [] }) && Offline.signInMoves(card, { ...card, email: 'b@example.com' }) && Offline.signInMoves(card, { ...card, appRole: 'member' }) && Offline.signInMoves(null, card),
+    'an email address, a role or a name also changes the access list; a cellphone number doesn’t');
+}
 ok(Offline.mayWait('visits', { pid: 'x' }, 'me'), 'recording a pastoral visit (Store.visitSave asks this too, so nothing waits on a shared computer)');
 ok(Offline.mayWait('people', { id: 'me' }, 'me') && !Offline.mayWait('people', { id: 'someone' }, 'me'), 'your own details, not someone else’s (that is stage 2)');
 ok(Offline.mayWait('people', { id: 'spouse' }, ['me', 'spouse']), 'or someone sharing your sign-in');
@@ -151,6 +187,12 @@ console.log('One list for every open tab: each change is one operation on the li
   ok(Offline.mark(l, 'blockouts/b1', { error: 'failed', reason: 'Why', tries: 1 }, l[0])[0].reason === 'Why', 'refused: marked, with the reason');
   const newer = Offline.add(l, 'blockouts/b1', null, { from: '2032-01-01' }, at);
   ok(Offline.mark(newer, 'blockouts/b1', { error: 'failed' }, l[0]) === newer, 'changed again meanwhile: the refusal was about the older change');
+  // Which change is it (idOf): known again after it was sent, whatever claim it carries – and never mistaken for a later one that says the same
+  const once = Offline.add([], 'blockouts/b9', null, { from: '2032-01-01' }, at, 'w1')[0], again = Offline.add([], 'blockouts/b9', null, { from: '2032-01-01' }, at, 'w2')[0];
+  ok(Offline.idOf(Offline.claim([once], 'blockouts/b9', 'A', T).list[0]) === Offline.idOf(once) && Offline.idOf(Offline.mark([once], 'blockouts/b9', { error: 'failed' })[0]) === Offline.idOf(once), 'a claim or a refusal leaves it the same change');
+  ok(Offline.sameWait(once, again) && Offline.idOf(once) !== Offline.idOf(again) && Offline.idOf(Offline.add([once], 'blockouts/b9', null, { from: '2032-01-01' }, at, 'w3')[0]) === 'w3', 'made again in the same words: another change');
+  const old = { path: 'blockouts/b9', before: null, mine: { from: '2032-01-01' }, at, tries: 0 };
+  ok(Offline.idOf(old) === Offline.idOf({ ...old, tab: 'A', until: 1 }) && Offline.idOf(old) !== Offline.idOf({ ...old, mine: { from: '2033-01-01' } }), 'one that an older version left waiting is known by what it holds');
   ok(!Offline.add(Offline.mark(l, 'blockouts/b1', { error: 'failed' }), 'blockouts/b1', null, { from: '2033-01-01' }, at)[0].error, 'a refused change made again is tried again');
 }
 

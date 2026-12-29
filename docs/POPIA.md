@@ -889,8 +889,10 @@ This document describes POPIA; churches elsewhere should check the same points a
   computer of what the signed-in person may see (Firebase's offline copy in the browser's storage, `js/store.js`) – nothing more
   than they could see by opening Church & Trellis there while signed in. Safeguards: the copy is **wiped when they sign out**, when an
   Administrator takes their access away (the next time the device is online), and before anyone else signs in on that device;
-  offline, only everyday changes may wait on the device (from 0.127.0, `docs/OFFLINE-SAVING-PLAN.md`: away dates, roster replies,
-  messages, leave requests, event sign-ups, a person's own details); they are kept in the browser's storage for that sign-in only,
+  offline, only everyday changes may wait on the device (from 0.127.0, `docs/OFFLINE-SAVING-PLAN.md`: away dates, a person's own answer to a
+  schedule or yes to taking someone's place, messages, their own leave requests, event sign-ups, their own details, their own petty cash spend, a pastoral visit,
+  their notification switches). From 25 Dec 2026 nothing else can: changes of the roster, approving leave, leave settings, access, consents and the rest of
+  the plan's "What never waits" are refused without a signal, and are not left in Firebase's own queue either (`Offline.rides`, `Offline.NEVER`). What waits is kept in the browser's storage for that sign-in only,
   sent box by box when back online (a box someone else changed meanwhile is never overwritten without the person choosing), checked
   by the same database rules, and wiped at sign-out. Roster changes made after publishing that nobody has been told about yet (from
   0.139.1: record ids only, no names) are kept the same way, until Send updates or Don’t tell them. A **shared or public computer** ticked at sign-in keeps no copy at all. Phones' own screen lock and encryption protect it

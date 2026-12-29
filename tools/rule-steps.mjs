@@ -57,19 +57,20 @@ const BASE = BASE_FILE ? readFileSync(BASE_FILE, 'utf8') : '';
 const TERM = 'request.time != null';
 // A balanced tree of "&&" (Firebase refuses a long flat chain as too complex to evaluate safely)
 const tree = n => n <= 1 ? TERM : '(' + tree(n >> 1) + ' && ' + tree(n - (n >> 1)) + ')';
-const pad = n => n ? tree(n) + ' && ' : '';
+// only: pad for one record of the write (its id), when several go through the same rule line
+const pad = (n, only) => n ? (only ? "(id != '" + only + "' || " + tree(n) + ')' : tree(n)) + ' && ' : '';
 let told = false;
 let runs = 0;
 /** Put the padding after "allow …: if " on the first line that starts with anchor. */
-function padded(rules, anchor, n) {
+function padded(rules, anchor, n, only) {
   const [from, line] = Array.isArray(anchor) ? anchor : ['', anchor];   // [a line before it, the line] when the line itself isn't unique
   const at = rules.indexOf(line, rules.indexOf(from)); if (at < 0 || rules.indexOf(from) < 0) throw new Error('anchor not found: ' + line);
   const ifAt = rules.indexOf(': if ', at) + 5;
-  return rules.slice(0, ifAt) + pad(n) + rules.slice(ifAt);
+  return rules.slice(0, ifAt) + pad(n, only) + rules.slice(ifAt);
 }
 async function tryOnce(rules, path, n) {
   let env;
-  try { env = await initializeTestEnvironment({ projectId: 'steps-' + (++runs), firestore: { rules: padded(rules, path.anchor, n) } }); }
+  try { env = await initializeTestEnvironment({ projectId: 'steps-' + (++runs), firestore: { rules: padded(rules, path.anchor, n, path.only) } }); }
   catch (e) { if (!told) { told = true; console.log('  (the rules with ' + n + ' terms would not load: ' + String(e.message).slice(0, 200) + ')'); } return false; }
   try {
     await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); for (const [p, d] of Object.entries(path.seed())) await f.doc(p).set(d); });
@@ -155,6 +156,13 @@ const readerTurn = more => Object.assign({ serviceId: 'tsv', positionId: 'tp1', 
 // Swapping dates (SW): q4 has sw2 and is asked by s1, who has sw1. Asking the next free person (NX): q4 can't come, and asked s1 before
 const askNext = more => Object.assign({ mode: 'next', status: 'asked', fromId: 'q4', fromName: 'Di Four', toId: 'm1', toName: 'Mo One', toIds: [], nos: [], chain: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'], asked: ['m1'], before: ['s1', 'q4'],
   untilMs: Date.now() + 20 * 3600000, teamId: 'tdept', serviceId: 'tsv', positionId: 'tp1', turn: readerTurn({ status: 'declined' }), createdAt: today, updatedAt: today }, more);
+
+const swapSeed = (asker, leader) => Object.assign(base(), teamSeed(), { 'teams/tdept': { name: 'Music', rosteredBy: 'leaders', leaderIds: [leader] }, 'rosterConfig/leaders': { by: { tdept: leader }, lastTeam: 'tdept' }, 'services/tsv2': { date: today, time: '18:00', name: 'Evening' },
+  'assignments/sw1': readerTurn({ personId: asker }), 'assignments/sw2': readerTurn({ serviceId: 'tsv2' }), 'serveSwaps/sw1': { fromId: asker, fromName: 'Sam Sender', toId: '', toName: 'Di Four', toIds: ['q4'], nos: [], serviceId: 'tsv', positionId: 'tp1',
+    status: 'asked', turn: readerTurn({ personId: asker }), swap: 'sw2', untilMs: Date.now() + 2 * 86400000, createdAt: today, updatedAt: today },
+  'serveSwaps/sw2': { fromId: 'q4', fromName: 'Di Four', toId: asker, toName: 'Sam Sender', toIds: [], nos: [], serviceId: 'tsv2', positionId: 'tp1', status: 'declined', turn: readerTurn({ serviceId: 'tsv2' }), createdAt: today, updatedAt: today } });
+const swapYes = (db, asker) => batch(db('four@example.com'), [['update', 'assignments/sw1', { personId: 'q4', status: 'accepted', updatedAt: today, _at: at() }],
+  ['update', 'assignments/sw2', { personId: asker, status: 'accepted', swapped: 'sw1', updatedAt: today, _at: at() }], ['update', 'serveSwaps/sw1', { status: 'taken', toId: 'q4', toName: 'Di Four', updatedAt: today }]]);
 
 // Phone notifications (PA, PQ): a reply with its queue note
 const pushSeed = () => Object.assign(base(), { 'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q4'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } });
@@ -310,14 +318,10 @@ const PATHS = [
   { id: 'VA', what: 'a volunteer, the fourth person on one sign-in, ticks the reading of their scheduled position (as an answer is saved)', anchor: ['match /assignments/{id}', '      allow update: if anyone() && okAt() && changesTurn('],
     seed: () => Object.assign(base(), { 'rosterConfig/main': { draftsOn: true }, 'assignments/va1': readerTurn() }),
     run: db => db('four@example.com').doc('assignments/va1').set(readerTurn({ practised: 'Luke 2:1-14 ~q4', updatedAt: today + ' 11:00' })) },
-  // SW (swap-dates-data): the one write of a yes – the asker's position (taken over), the other one (handed over) and the ask. The anchor is the
-  // asker's position, sw1: the other one passes the same line and is the cheaper of the two (its own person is known at once; no leader is looked for)
-  { id: 'SW', what: 'the fourth person on one sign-in says yes to a swap of dates: both scheduled positions and the request in one write', anchor: ['match /assignments/{id}', '      allow update: if anyone() && okAt() && changesTurn('],
-    seed: () => Object.assign(base(), teamSeed(), { 'teams/tdept': { name: 'Music', rosteredBy: 'leaders', leaderIds: ['c1'] }, 'services/tsv2': { date: today, time: '18:00', name: 'Evening' },
-      'assignments/sw1': readerTurn({ personId: 's1' }), 'assignments/sw2': readerTurn({ serviceId: 'tsv2' }), 'serveSwaps/sw1': { fromId: 's1', fromName: 'Sam Sender', toId: 'q4', toName: 'Di Four', toIds: [], nos: [], serviceId: 'tsv', positionId: 'tp1',
-        status: 'asked', turn: readerTurn({ personId: 's1' }), swap: 'sw2', untilMs: Date.now() + 2 * 86400000, createdAt: today, updatedAt: today } }),
-    run: db => batch(db('four@example.com'), [['update', 'assignments/sw1', { personId: 'q4', status: 'accepted', updatedAt: today, _at: at() }],
-      ['update', 'assignments/sw2', { personId: 's1', status: 'accepted', swapped: 'sw1', updatedAt: today, _at: at() }], ['update', 'serveSwaps/sw1', { status: 'taken', updatedAt: today }]]) },
+  // TRIAL (19b): each record of the yes alone; the asker someone else (s1) or on the same sign-in (q3); the person asked a leader or not; an old ask about sw2
+  ...[['1', 's1', 'c1', 'sw1'], ['2', 's1', 'c1', 'sw2'], ['3', 'q3', 'c1', 'sw1'], ['4', 'q3', 'c1', 'sw2'], ['5', 'q3', 'q4', 'sw1'], ['6', 'q3', 'q4', 'sw2'], ['7', 's1', 'q4', 'sw1'], ['8', 's1', 'c1', ''], ['9', 'q3', 'c1', '']].map(([n, asker, leader, only]) => (
+    { id: 'S' + n, only, what: 'swap: asker ' + asker + ', leader ' + leader + ', the record ' + (only || 'serveSwaps/sw1'), anchor: only ? ['match /assignments/{id}', '      allow update: if anyone() && okAt() && changesTurn('] : ['match /serveSwaps/{id}', '      allow update: if anyone() && (rosterer() || (chainAsking('],
+      seed: () => swapSeed(asker, leader), run: db => swapYes(db, asker) })),
   { id: 'NX', what: 'the fourth person on one sign-in starts "Ask the next free person" over their own earlier ask that still waits, with eight people free', anchor: ['match /serveSwaps/{id}', '      allow update: if anyone() && (rosterer() || (chainAsking('],
     seed: () => Object.assign(base(), teamSeed(), { 'teams/tdept': { name: 'Music', rosteredBy: 'office', onDecline: 'next' }, 'assignments/nx1': readerTurn({ status: 'declined', cover: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'] }),
       'serveSwaps/nx1': { fromId: 'q4', fromName: 'Di Four', toId: 's1', toName: 'Sam Sender', serviceId: 'tsv', positionId: 'tp1', status: 'asked', createdAt: today, updatedAt: today } }),

@@ -229,10 +229,12 @@
       && isMe(c, d.updatedBy) && (d.askedAt === undefined || Number.isInteger(d.askedAt))
       && typeof d.personId === 'string' && !!d.personId && ['pending', 'accepted', 'declined'].indexOf(d.status) >= 0 && (d.reason === undefined || (typeof d.reason === 'string' && d.reason.length <= 300));
   }
-  /* Two people swap (firestore.rules trades, handsOver, and the last line of takesOver): x is the asker's turn, s the ask, s.swap the other turn */
+  /* Two people swap (firestore.rules trades, handsOver, and the last line of takesOver): x is the asker's turn, s the ask, s.swap the other turn.
+   * This copy can't show one thing: in the rules' "a || b", an a that stops with an error spoils a b that is true (tests/rules-rostering.mjs, two people on one sign-in) */
   function trades(x, s, after) {
     var who = function (all, id) { return ((all || {})['assignments/' + id] || {}).personId; };
-    return s.status === 'asked' && nowMs() < s.untilMs && who(docs, x) === s.fromId && who(docs, s.swap) === s.toId && who(after, x) === s.toId && who(after, s.swap) === s.fromId
+    var to = (s.toIds || [])[0];
+    return s.status === 'asked' && !(s.nos || []).length && nowMs() < s.untilMs && !!to && who(docs, x) === s.fromId && who(docs, s.swap) === to && who(after, x) === to && who(after, s.swap) === s.fromId
       && ((after || {})['serveSwaps/' + x] || {}).status === 'taken';
   }
   function handsOver(id, b, a, after) {
@@ -1160,12 +1162,12 @@
         if (mine(c, a.fromId) && a.status === 'asked' && onlyKeys(a, ['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'swap', 'untilMs', 'createdAt', 'updatedAt'])
           && (!b || (b.mode !== 'next' && b.fromId === a.fromId && ['asked', 'declined'].indexOf(b.status) >= 0))
           && !!turn && turn.personId === a.fromId && shownTurn(turn) && !(a.nos || []).length
-          && ('swap' in a ? !(a.toIds || []).length && (docs['assignments/' + a.swap] || {}).personId === a.toId && docs['assignments/' + a.swap].positionId === turn.positionId   // to swap: who holds the other turn
+          && ('swap' in a ? a.toId === '' && (a.toIds || []).length === 1 && (docs['assignments/' + a.swap] || {}).personId === a.toIds[0] && docs['assignments/' + a.swap].positionId === turn.positionId   // to swap: who holds the other turn
             : (a.toIds || []).length ? a.toId === '' && a.toIds.every(function (x) { return (turn.cover || []).indexOf(x) >= 0; }) : (turn.cover || []).indexOf(a.toId) >= 0)
           && ['fromName', 'toName'].every(function (k) { return a[k] === undefined || (typeof a[k] === 'string' && a[k].length <= 120); })) return true;
         if (b && mine(c, b.toId) && b.status === 'asked' && !(b.toIds || []).length && onlyChanges(b, a, ['status', 'updatedAt']) && (a.status === 'taken' || (a.status === 'declined' && b.mode !== 'next'))) return true;
         if (!b || !is(c, ANY) || b.status !== 'asked' || !meIn(c, b.toIds || [])) return false;   // the whole team was asked (firestore.rules answersTeamAsk)
-        return (onlyChanges(b, a, ['status', 'toId', 'toName', 'updatedAt']) && a.status === 'taken' && isMe(c, a.toId) && turn.personId === a.toId && String(a.toName || '').length <= 120)
+        return (onlyChanges(b, a, ['status', 'toId', 'toName', 'updatedAt']) && a.status === 'taken' && isMe(c, a.toId) && ((after || {})['assignments/' + id] || turn || {}).personId === a.toId && String(a.toName || '').length <= 120)
           || (onlyChanges(b, a, ['nos', 'updatedAt']) && Array.isArray(a.nos) && (b.nos || []).every(function (x) { return a.nos.indexOf(x) >= 0; })
             && a.nos.filter(function (x) { return (b.nos || []).indexOf(x) < 0; }).every(function (x) { return isMe(c, x); }));
       } },

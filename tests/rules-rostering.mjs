@@ -588,10 +588,12 @@ export default async function (x) {
     await cannot(vol.doc('serveSwaps/c58').set(ask({ chain: ['p54', 'p53'], before: ['p51'] }))); await can(vol.doc('serveSwaps/c58').set(ask({ chain: ['p53'], toId: 'p53', toName: 'A p53', asked: ['p53'], before: ['p51', 'p54'] })));
   });
 
-  /* ---------- two people swap their dates (step 19, swap-dates-data): the ask names the other turn (swap), and one write does all three or nothing ---------- */
+  /* ---------- two people swap their dates (step 19, swap-dates-data): the ask names the other turn (swap), and one write does all three or nothing.
+   * From 19b (swap-dates-fixes) the ask is one to everyone with one person in it (toId empty, toIds): a phone on an app from before swapping takes it for an
+   * ordinary ask, and nothing of its yes gets through. ---------- */
   const DAYS = 864e5;
   const place = (pid, o) => Object.assign({ serviceId: 'rjan', positionId: 'rswap', personId: pid, status: 'accepted', source: 'auto', state: 'published', periodId: '2027-01', teamId: 'rswt', createdAt: 'x', updatedAt: 'x' }, o);
-  const wish = (o) => Object.assign({ fromId: 'p51', fromName: 'A p51', toId: 'p54', toName: 'A p54', toIds: [], nos: [], serviceId: 'rjan', positionId: 'rswap', status: 'asked', turn: { personId: 'p51', state: 'published' }, swap: 'wy', untilMs: Date.now() + 3 * DAYS, createdAt: 'x', updatedAt: 'x' }, o);
+  const wish = (o) => Object.assign({ fromId: 'p51', fromName: 'A p51', toId: '', toName: 'A p54', toIds: ['p54'], nos: [], serviceId: 'rjan', positionId: 'rswap', status: 'asked', turn: { personId: 'p51', state: 'published' }, swap: 'wy', untilMs: Date.now() + 3 * DAYS, createdAt: 'x', updatedAt: 'x' }, o);
   // The scene: p51 holds wx (10 January), p54 holds wy (7 February), and p51 has asked p54; o: { x, y, ask, … } changes it, null leaves a record out
   const scene = async (o) => { const c = o || {};
     await seed({ 'teams/rswt': { name: 'Swaps', rosteredBy: 'leaders', leaderIds: ['p52'] }, 'positions/rswap': { teamId: 'rswt', name: 'Welcome' }, 'positions/rother': { teamId: 'rswt', name: 'Tea' },
@@ -601,27 +603,30 @@ export default async function (x) {
   const yes = (db, o) => { const c = o || {}, b = db.batch();
     if (c.x !== null) b.update(db.doc('assignments/wx'), Object.assign({ personId: 'p54', status: 'accepted', updatedAt: 'y' }, c.x));
     if (c.y !== null) b.update(db.doc('assignments/wy'), Object.assign({ personId: 'p51', status: 'accepted', swapped: 'wx', updatedAt: 'y' }, c.y));
-    if (c.ask !== null) b.update(db.doc('serveSwaps/wx'), Object.assign({ status: 'taken', updatedAt: 'y' }, c.ask));
+    if (c.ask !== null) b.update(db.doc('serveSwaps/wx'), Object.assign({ status: 'taken', toId: 'p54', toName: 'A p54', updatedAt: 'y' }, c.ask));
     return b.commit(); };
+  const ordinary = (o) => { const d = wish(Object.assign({ toId: 'p54', toIds: [] }, o)); delete d.swap; delete d.untilMs; return d; };   // an ask to one person to take the turn
+  /** A roster message about wx: the asker's to the person asked (none given), the reply, and what the church office and the leader are told. */
+  const say = (db, o) => db.doc('messages/sw' + Math.random().toString(36).slice(2, 8)).set(Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Can we swap?', fromId: 'p51', fromName: 'A p51', to: ['p54'], deliveredBy: [], readBy: [], roster: 'cover', turns: ['wx'], createdAt: 'x', updatedAt: 'x' }, o));
+  const reply = { fromId: 'p54', fromName: 'A p54', to: ['p51'], body: 'Yes' }, told = { roster: 'covered', fromId: 'p54', fromName: 'A p54', to: ['p01', 'p05', 'p52'], body: 'A p54 and A p51 have swapped' };
   await t('rosters: a swap – the ask names a date the person asked holds, in the same position; an ordinary ask is as it was', async () => {
     await scene({ ask: null });
     const ask = (db, o) => db.doc('serveSwaps/wx').set(wish(o)), none = (k) => { const d = wish(); delete d[k]; return d; };
-    await cannot(ask(vol, { swap: 'wz', toId: 'p53' }));                                              // another position
-    await cannot(ask(vol, { toId: 'p53' })); await cannot(ask(vol, { swap: 'wz' })); await cannot(ask(vol, { swap: 'gone' })); await cannot(ask(vol, { swap: '' }));   // not held by the person asked
-    await cannot(ask(vol, { toId: '', toIds: ['p54'] })); await cannot(ask(vol, { toIds: ['p54'] }));  // one person, never several
+    await cannot(ask(vol, { swap: 'wz', toIds: ['p53'] }));                                           // another position
+    await cannot(ask(vol, { toIds: ['p53'] })); await cannot(ask(vol, { swap: 'wz' })); await cannot(ask(vol, { swap: 'gone' })); await cannot(ask(vol, { swap: '' }));   // not held by the person asked
+    await cannot(ask(vol, { toIds: ['p54', 'p53'] })); await cannot(ask(vol, { toIds: [] })); await cannot(ask(vol, { toId: 'p54' })); await cannot(ask(vol, { toId: 'p54', toIds: [] }));   // one person, never several, and only in toIds
     await cannot(ask(vol, { nos: ['p54'] })); await cannot(ask(vol, { status: 'taken' })); await cannot(ask(vol, { note: 'I am away' })); await cannot(ask(vol, { fromId: 'p54' }));
-    await cannot(ask(mate, {})); await cannot(ask(mate, { fromId: 'p54', toId: 'p51', swap: 'wx' })); await cannot(ask(visitor, {})); await cannot(vol.doc('serveSwaps/wy').set(wish()));   // only for one's own turn
-    await cannot(vol.doc('serveSwaps/wx').set(none('swap')));                                         // an ordinary ask: only someone on the turn's list, as before
+    await cannot(ask(mate, {})); await cannot(ask(mate, { fromId: 'p54', toIds: ['p51'], swap: 'wx' })); await cannot(ask(visitor, {})); await cannot(vol.doc('serveSwaps/wy').set(wish()));   // only for one's own turn
+    await cannot(vol.doc('serveSwaps/wx').set(none('swap'))); await cannot(vol.doc('serveSwaps/wx').set(ordinary()));   // an ordinary ask: only someone on the turn's list, as before
     await can(ask(vol)); await can(mate.doc('serveSwaps/wx').get()); await cannot(visitor.doc('serveSwaps/wx').get());
     await can(ask(vol, { updatedAt: 'z' }));                                                          // asked again, over one that waits or was answered no
     await scene({ ask: null, x: { state: 'draft' } }); await cannot(ask(vol));
-    await scene({ ask: null, x: { cover: ['p53'] } }); await can(vol.doc('serveSwaps/wx').set(Object.assign(none('swap'), { toId: 'p53' }))); await cannot(vol.doc('serveSwaps/wx').set(none('swap')));
+    await scene({ ask: null, x: { cover: ['p53'] } }); await can(vol.doc('serveSwaps/wx').set(ordinary({ toId: 'p53' }))); await can(vol.doc('serveSwaps/wx').set(ordinary({ toId: '', toIds: ['p53'] }))); await cannot(vol.doc('serveSwaps/wx').set(none('swap'))); await cannot(vol.doc('serveSwaps/wx').set(ordinary()));
     // The message to the person asked, and nobody else
-    await scene(); const say = (db, o) => db.doc('messages/sw' + Math.random().toString(36).slice(2, 8)).set(Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Can we swap?', fromId: 'p51', fromName: 'A p51', to: ['p54'], deliveredBy: [], readBy: [], roster: 'cover', turns: ['wx'], createdAt: 'x', updatedAt: 'x' }, o));
-    await can(say(vol)); await cannot(say(vol, { to: ['p53'] })); await can(say(mate, { fromId: 'p54', fromName: 'A p54', to: ['p51'] }));
-    // The church office and the department's leaders are told by the person asked, with the message there already was
-    const told = { roster: 'covered', fromId: 'p54', fromName: 'A p54', to: ['p01', 'p05', 'p52'], body: 'A p54 and A p51 have swapped' };
-    await can(yes(mate)); await can(say(mate, told)); await cannot(say(mate, Object.assign({}, told, { to: ['p01', 'p53'] }))); await cannot(say(vol, Object.assign({}, told, { fromId: 'p51', fromName: 'A p51' })));
+    await scene();
+    await can(say(vol)); await cannot(say(vol, { to: ['p53'] })); await cannot(say(vol, { to: ['p54', 'p53'] })); await cannot(say(mate, reply)); await cannot(say(mate, told));   // before the yes the person asked can tell nobody anything about it
+    // After it: the asker, and the church office and the department's leaders, with the message there already was
+    await can(yes(mate)); await can(say(mate, reply)); await can(say(mate, told)); await cannot(say(mate, Object.assign({}, told, { to: ['p01', 'p53'] }))); await cannot(say(vol, Object.assign({}, told, { fromId: 'p51', fromName: 'A p51' })));
   });
   await t('rosters: a swap – the yes is one write: both dates change hands and the ask is taken, or nothing happens', async () => {
     await scene(); await can(yes(mate));
@@ -632,6 +637,7 @@ export default async function (x) {
     // One half alone, or without marking the ask
     await scene(); await cannot(yes(mate, { y: null })); await cannot(yes(mate, { x: null })); await cannot(yes(mate, { ask: null })); await cannot(yes(mate, { y: null, ask: null })); await cannot(yes(mate, { x: null, ask: null }));
     await cannot(yes(mate, { ask: { status: 'declined' } })); await cannot(yes(mate, { ask: { status: 'asked' } }));
+    await cannot(yes(mate, { ask: { toId: 'p53' } })); await cannot(yes(mate, { ask: { toId: '' } })); await cannot(yes(mate, { ask: { toId: 'p51' } })); await cannot(yes(mate, { ask: { toIds: ['p54', 'p53'] } })); await cannot(yes(mate, { ask: { nos: ['p54'] } }));
     // Nobody else, and to nobody else
     await cannot(yes(visitor)); await cannot(yes(vol)); await cannot(yes(user('nobody@example.com')));
     await cannot(yes(visitor, { x: { personId: 'p53' } })); await cannot(yes(vol, { y: null }));
@@ -648,12 +654,14 @@ export default async function (x) {
     await no({ x: { state: 'draft' } }); await no({ y: { state: 'draft' } }); await no({ y: { status: 'declined' } }); await no({ x: { status: 'declined' } });
     await no({ ask: { untilMs: Date.now() - 60000 } }); await no({ ask: { untilMs: 'later' } }); await no({ ask: { status: 'declined' } }); await no({ ask: { status: 'taken' } });
     await no({ x: { personId: 'p53' } }); await no({ y: { personId: 'p53' } }); await no({ y: { personId: 'p51' } }); await no({ x: { personId: 'p54' } });
-    await no({ ask: { swap: 'wz' } }); await no({ ask: { toId: 'p53' } }); await no({ ask: { fromId: 'p53' } });
+    await no({ ask: { swap: 'wz' } }); await no({ ask: { toIds: ['p53'] } }); await no({ ask: { fromId: 'p53' } }); await no({ ask: { nos: ['p54'] } }); await no({ ask: { toId: 'p54', toIds: [] } });
     const none = wish(); delete none.untilMs; await seed({ 'serveSwaps/wx': none }); await cannot(yes(mate)); const plain = wish(); delete plain.swap; await seed({ 'serveSwaps/wx': plain }); await cannot(yes(mate));
     // Taken back while it waited: by the person who asked, never by the one asked
     await scene(); await cannot(mate.doc('serveSwaps/wx').delete()); await can(vol.doc('serveSwaps/wx').delete()); await cannot(yes(mate, { ask: null })); await cannot(yes(mate));
-    // A no changes the ask only
-    await scene(); await cannot(vol.doc('serveSwaps/wx').update({ status: 'declined', updatedAt: 'y' })); await can(mate.doc('serveSwaps/wx').update({ status: 'declined', updatedAt: 'y' })); await cannot(yes(mate));
+    // A no changes the ask only: the person asked adds themselves to nos. It is final; the asker may ask again
+    const nope = (db, o) => db.doc('serveSwaps/wx').update(Object.assign({ nos: ['p54'], updatedAt: 'y' }, o));
+    await scene(); await cannot(nope(vol)); await cannot(nope(visitor)); await cannot(nope(mate, { nos: ['p54', 'p53'] })); await cannot(nope(mate, { nos: ['p51'] })); await cannot(nope(mate, { status: 'declined' })); await cannot(nope(mate, { nos: [], status: 'declined' }));
+    await can(nope(mate)); await cannot(yes(mate)); await cannot(yes(mate, { ask: { nos: [] } })); await cannot(nope(mate, { nos: [] })); await cannot(say(mate, reply)); await cannot(say(mate, told));
     await cannot(mate.doc('assignments/wx').update({ personId: 'p54', status: 'accepted', updatedAt: 'y' })); await cannot(mate.doc('assignments/wy').update({ personId: 'p51', status: 'accepted', swapped: 'wx', updatedAt: 'y' }));
     // Done, and the church office gave wx back to p51 (kept apart, say): the old ask opens nothing, though it still says taken
     await scene(); await can(yes(mate)); await can(rosters.doc('assignments/wx').update({ personId: 'p51', status: 'pending', updatedAt: 'z' }));
@@ -662,16 +670,54 @@ export default async function (x) {
     await scene({ y: { personId: 'p51' } }); await cannot(mate.doc('assignments/wx').update({ personId: 'p54', status: 'accepted', updatedAt: 'y' }));
   });
   await t('rosters: a swap – several people on one sign-in, a leader who swaps, a leader’s change to a turn that carries swapped, and the church’s switch', async () => {
-    await scene({ y: { personId: 'p57' }, ask: { toId: 'p57' } }); await can(yes(home, { x: { personId: 'p57' } }));   // the third of four
-    await scene({ y: { personId: 'p57' }, ask: { toId: 'p57' } }); await cannot(yes(home, { x: { personId: 'p56' } }));   // not someone else at home
+    await scene({ y: { personId: 'p57' }, ask: { toIds: ['p57'] } }); await can(yes(home, { x: { personId: 'p57' }, ask: { toId: 'p57' } }));   // the third of four
+    await scene({ y: { personId: 'p57' }, ask: { toIds: ['p57'] } }); await cannot(yes(home, { x: { personId: 'p56' }, ask: { toId: 'p56' } })); await cannot(yes(home, { x: { personId: 'p57' }, ask: { toId: 'p56' } }));   // not someone else at home
     // The department's own leader is asked: as a volunteer, no more
-    await scene({ y: { personId: 'p52' }, ask: { toId: 'p52' } }); await can(yes(lead2, { x: { personId: 'p52' } }));
-    await scene({ y: { personId: 'p52' }, x: { personId: 'p53' }, ask: { toId: 'p52' } }); await cannot(yes(lead2, { x: { personId: 'p52', status: 'pending', updatedBy: 'p52' }, y: { personId: 'p53' } }));
+    await scene({ y: { personId: 'p52' }, ask: { toIds: ['p52'] } }); await can(yes(lead2, { x: { personId: 'p52' }, ask: { toId: 'p52' } }));
+    await scene({ y: { personId: 'p52' }, x: { personId: 'p53' }, ask: { toIds: ['p52'] } }); await cannot(yes(lead2, { x: { personId: 'p52', status: 'pending', updatedBy: 'p52' }, y: { personId: 'p53' }, ask: { toId: 'p52' } }));
     // A leader changes who serves on a turn that was swapped (in a published month, when the church allows it): swapped goes with the person
     await scene({ y: { swapped: 'wx' } }); await seed({ 'rosterPeriods/2027-02': { state: 'published', teams: {} }, 'rosterConfig/main': { draftsOn: true, allowLeaderPostPublishEdits: true } });
     await can(lead2.doc('assignments/wy').set(place('p53', { serviceId: 'rfeb', periodId: '2027-02', swapped: 'wx', status: 'pending', updatedBy: 'p52' }))); await can(lead2.doc('assignments/wy').set(place('p51', { serviceId: 'rfeb', periodId: '2027-02', status: 'pending', updatedBy: 'p52' })));
     // The switch: the roster team's, never a volunteer's
     await can(rosters.doc('rosterConfig/main').set({ swapOn: false }, { merge: true })); await cannot(vol.doc('rosterConfig/main').set({ swapOn: true }, { merge: true })); await can(admin.doc('rosterConfig/main').set({ swapOn: true }, { merge: true }));
+  });
+
+  await t('rosters: a swap – a phone on an app from before swapping: nothing of its yes gets through, its no does, and the asker may ask again', async () => {
+    // What that app sends for an ask to everyone, in its order (js/mod-rosters.js answerSwap before 19b): the turn, the ask, the reply, the office
+    const place1 = (db) => db.doc('assignments/wx').update({ personId: 'p54', status: 'accepted', updatedAt: 'y' }), whole = (db) => db.doc('assignments/wx').set(place('p54', { updatedAt: 'y' }));
+    const taken = (db) => db.doc('serveSwaps/wx').update({ status: 'taken', toId: 'p54', toName: 'A p54', updatedAt: 'y' });
+    for (const o of [{}, { x: { cover: ['p54'] } }, { x: { status: 'pending' } }]) { await scene(o); await cannot(place1(mate)); await cannot(whole(mate)); await cannot(taken(mate)); await cannot(say(mate, reply)); await cannot(say(mate, told)); }
+    for (const one of [taken, (db) => say(db, reply), (db) => say(db, told), place1]) { await scene(); await cannot(one(mate)); }   // each alone
+    await scene(); await cannot(mate.doc('serveSwaps/wx').update({ status: 'taken', updatedAt: 'y' })); await cannot(mate.doc('serveSwaps/wx').update({ status: 'declined', updatedAt: 'y' }));   // nor as an ask to one person
+    await can(yes(mate));                                                                             // and none of it stood in the way of the real yes
+    // The asker's message to the one person asked; that person's no, with nobody but themselves
+    await scene(); await can(say(vol)); await can(mate.doc('serveSwaps/wx').update({ nos: ['p54'], updatedAt: 'y' }));
+    await cannot(yes(mate)); await cannot(taken(mate)); await can(vol.doc('serveSwaps/wx').set(wish({ updatedAt: 'z' }))); await can(yes(mate));   // asked again: a new ask, with nobody in nos
+  });
+  // These two show what tests/fake-firebase.js cannot: in the rules' "a || b", an a that stops with an error spoils a b that is true (29 Dec 2026: with
+  // handsOver before takesOver in changesTurn, the first of the ordinary asks here was refused by the real rules and allowed by the copy)
+  const HOMES = [['pair@example.com', 'p55', 'p54'], ['home@example.com', 'p56', 'p57']];
+  await t('rosters: two people on one sign-in – one takes the other’s turn, whatever its answer was, as before swapping', async () => {
+    for (const [mail, from, to] of HOMES) for (const status of ['accepted', 'pending', 'declined']) {
+      await scene({ ask: null, x: { personId: from, status, cover: [to] } }); const us = user(mail);
+      await can(us.doc('serveSwaps/wx').set(ordinary({ fromId: from, fromName: 'A ' + from, toId: to, toName: 'A ' + to, turn: { personId: from, state: 'published' } })));
+      await can(us.doc('assignments/wx').update({ personId: to, status: 'accepted', updatedAt: 'y' })); await can(us.doc('serveSwaps/wx').update({ status: 'taken', updatedAt: 'y' }));
+    }
+  });
+  await t('rosters: two people on one sign-in swap – asked and answered; each half alone is refused; an old ask about the other turn is in nobody’s way', async () => {
+    for (const [mail, from, to] of HOMES) {
+      const us = user(mail), ask = wish({ fromId: from, fromName: 'A ' + from, toIds: [to], toName: 'A ' + to, turn: { personId: from, state: 'published' } });
+      const ours = (o) => yes(us, Object.assign({ x: { personId: to }, y: { personId: from }, ask: { toId: to, toName: 'A ' + to } }, o)), set = async () => { await scene({ x: { personId: from }, y: { personId: to }, ask: null }); await can(us.doc('serveSwaps/wx').set(ask)); };
+      await set(); await cannot(ours({ y: null })); await cannot(ours({ x: null })); await cannot(ours({ ask: null })); await cannot(ours({ x: null, ask: null })); await cannot(ours({ y: null, ask: null })); await cannot(ours({ x: null, y: null })); await can(ours());
+      // An ask the other one made about their own turn (wy) before: to the asker, to someone else or to everyone, answered or not
+      const old = (o) => ordinary(Object.assign({ fromId: to, fromName: 'A ' + to, toId: from, toName: 'A ' + from, serviceId: 'rfeb', turn: { personId: to, state: 'published' } }, o));
+      for (const o of [{}, { status: 'declined' }, { status: 'taken' }, { toId: 'p53' }, { toId: 'p53', status: 'declined' }, { toId: '', toIds: ['p53', from] }]) { await set(); await seed({ 'serveSwaps/wy': old(o) }); await can(ours()); }
+      const wy = rosters.batch(); wy.delete(rosters.doc('serveSwaps/wy')); await can(wy.commit());
+    }
+    // The same for two people who don't share one
+    const mates = (o) => ordinary(Object.assign({ fromId: 'p54', fromName: 'A p54', toId: 'p51', toName: 'A p51', serviceId: 'rfeb', turn: { personId: 'p54', state: 'published' } }, o));
+    for (const o of [{}, { status: 'declined' }, { status: 'taken', fromId: 'p53', toId: 'p54' }]) { await scene(); await seed({ 'serveSwaps/wy': mates(o) }); await can(yes(mate)); }
+    await rosters.doc('serveSwaps/wy').delete();
   });
 
   await t('rosters: asking a team for days away – its own leaders, only their team, counts and names but never dates; nobody answers for another', async () => {

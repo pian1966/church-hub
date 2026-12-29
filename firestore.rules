@@ -682,12 +682,13 @@ service cloud.firestore {
           && (!('swap' in s) || (was.status != 'declined' && trades(id, s)));
       }
       // Two people swap (js/roster.js swapDates; swap: the turn the asker wants for this one). One write does all of it or nothing: the asker's
-      // turn (x, also the ask's id) goes to the person asked (takesOver), and theirs, s.swap, to the asker (handsOver) - so both rules look
-      // at both turns before and after it, and at the ask: it still waits, has not lapsed, and is marked taken in this same write. swapped: x, so that the second finds the ask.
+      // turn (x, also the ask's id) goes to the person asked (the only one in toIds; takesOver), and theirs, s.swap, to the asker (handsOver) - so
+      // both rules look at both turns before and after it, and at the ask: it still waits, the person asked has not said no (nos), it has not
+      // lapsed, and it is marked taken in this same write. swapped: x, so that the second finds the ask.
       function trades(x, s) {
-        return s.status == 'asked' && nowMs() < s.untilMs
-          && [turnData(x).personId, turnData(s.swap).personId] == [s.fromId, s.toId]
-          && [recAfter('assignments', x).personId, recAfter('assignments', s.swap).personId] == [s.toId, s.fromId]
+        return s.status == 'asked' && s.get('nos', []) == [] && nowMs() < s.untilMs
+          && [turnData(x).personId, turnData(s.swap).personId] == [s.fromId, s.toIds[0]]
+          && [recAfter('assignments', x).personId, recAfter('assignments', s.swap).personId] == [s.toIds[0], s.fromId]
           && recAfter('serveSwaps', x).status == 'taken';
       }
       function handsOver(id, was, now) {
@@ -713,12 +714,15 @@ service cloud.firestore {
       function seesRoster(st) {
         return st.get('crewView', true) == true && (st.get('attendeeCan', ['names', 'write']).hasAny(['names', 'directory']) || !attendee());
       }
-      // The roster team; the person's own answer; the team's leader; or someone taking the turn over. Only after anyone().
+      // The roster team; the person's own answer; the team's leader; someone giving the turn in a swap (only that sets swapped), or taking it over.
+      // Only after anyone(). In "a || b", an a that stops with an error spoils a b that is true: so handsOver, which stops when there is no
+      // such ask, comes last, and only for a change to swapped (two people on one sign-in, one taking the other's turn: takesOver).
       function changesTurn(id, was, now) {
         return rosterer() ? okTurnState(now)
-          : ((was.personId != '' && was.personId in myIds() && (answersTurn(was, now) || handsOver(id, was, now)))
+          : ((was.personId != '' && was.personId in myIds() && answersTurn(was, now))
             || (hasTeam(was) && leaderChanges(was, now))
-            || (exists(swapPath(id)) && takesOver(id, was, now)));
+            || ('swapped' in changed() ? was.personId != '' && was.personId in myIds() && handsOver(id, was, now)
+              : exists(swapPath(id)) && takesOver(id, was, now)));
       }
       function answersTurn(was, now) {
         return shownTurn(was) && onlyChanges(['status', 'declinedAt', 'practised', 'updatedAt']) && now.status in ['accepted', 'declined']
@@ -759,13 +763,14 @@ service cloud.firestore {
     // the roster team listed as free for it (the turn's cover); the person asked says yes (taken) or no (declined).
     match /serveSwaps/{id} {
       // Their own published turn; one person (toId), or the whole team (toIds, toId empty), but only people listed as free for it.
-      // To swap (swap: the other turn's id; untilMs: when the ask lapses, checked when it is answered): instead, the one person who
-      // holds that turn, in the same position. No list of who is free is ever looked at for a swap.
+      // To swap (swap: the other turn's id; untilMs: when the ask lapses, checked when it is answered): an ask to everyone with one person in it,
+      // the one who holds that turn, in the same position. So an app from before swapping, which takes it for an ordinary ask, can do nothing
+      // with its yes: the turn, the ask and both messages are refused. No list of who is free is ever looked at for a swap.
       function asksCover(id, d) {
         let turn = turnData(id);
         let team = d.get('toIds', []);
         return ownAsk(d, turn, ['swap']) && d.get('nos', []) == []
-          && ('swap' in d ? team == [] && [turnData(d.swap).personId, turnData(d.swap).positionId] == [d.toId, turn.positionId]
+          && ('swap' in d ? [d.toId, [turnData(d.swap).personId], turnData(d.swap).positionId] == ['', team, turn.positionId]
             : team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
       }
       // What every ask has: it waits, it is theirs, about their own published turn, and it holds nothing else (more: this kind's own boxes)
@@ -775,14 +780,14 @@ service cloud.firestore {
           && okStr(d, 'fromName', 120) && okStr(d, 'toName', 120);
       }
       // The person asked says yes (taken) or no (declined). When the whole team was asked, the one who took the turn is named
-      // (toId; the turn is theirs already), or someone adds only themselves to those who can't (nos).
+      // (toId; the turn is theirs already, or in this same write: a swap), or someone adds only themselves to those who can't (nos).
       function answersAsk(id, was, now) {
         let ids = myIds();
         return was.status == 'asked' && (was.get('toIds', []).size() == 0
           ? was.toId != '' && was.toId in ids && onlyChanges(['status', 'updatedAt']) && (now.status == 'taken' || (now.status == 'declined' && was.get('mode', '') != 'next'))
           : weAreIn(was.toIds)
             && ((now.status == 'taken' && now.toId != '' && now.toId in ids && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
-                && turnData(id).personId == now.toId && okStr(now, 'toName', 120))
+                && recAfter('assignments', id).personId == now.toId && okStr(now, 'toName', 120))
               || (onlyChanges(['nos', 'updatedAt']) && now.nos is list && now.nos.hasAll(was.get('nos', []))
                 && now.nos.removeAll(was.get('nos', [])).hasOnly(ids))));
       }

@@ -217,6 +217,17 @@ Roster coordinators, and by the team's own leaders while the team is set to "Tea
   `chainTries`, `chainBefore`. Rules: `firestore.rules` teams, serveSwaps (`startsChain`, `movesChain`, `stopsChain`), messages (`swapNote`, `neededNote`);
   the copy in `tests/fake-firebase.js`; checks in `tests/rules-rostering.mjs`. Screens (step 2, built): the setting `teamWhen` and the volunteer's `nextDialog` / `asknext`, `startChain`, `chainMove`, `chainStop`, `moveDue` and `chainView` in `js/mod-rosters.js`; the card in `js/mod-messages.js` (`rosterPart`, `rosterTitle`) and `js/mod-me.js` (`swapBit`); see `docs/architecture/handover/replacements-words.md`. Only the person who can't come and the roster team can stop a chain (the rules), so a team leader sees the list but has no stop button.
 
+## Swapping dates between two people (step 19: engine, rules, data and notes built; screens: step 21)
+Someone who can't do their date gives it to another person in the same position and takes theirs. It is done when the other person says yes; the
+department's leaders and the church office are told, not asked (the owner, 23 Dec 2026). Each phone checks its own person only (28 Dec 2026): no list of who
+is free is kept or read, so nobody learns that someone else is away. What a screen may call, how it works and its limits:
+`docs/architecture/handover/swap-dates-screens-sonnet.md`.
+- **The ask** is the turn's ordinary `serveSwaps` record to one person, with `swap` (the other turn) and `untilMs` (three days, or when the earlier service
+  starts). **The yes** is one write: the asker's turn to the person asked, theirs to the asker (with `swapped`), and the ask taken – all or nothing
+  (`firestore.rules` `trades`). Keep apart is looked at afterwards, on the church office's phones only (`js/notes.js` `swapApart`).
+- **Pure logic** (`js/roster.js`): `swapDates`, `swapHalf`, `swapStands`, `swapFree`, `swapUntil`. **Store**: `swapDates`, `swapAsk`, `swapYes`, `swapNo`, `swapBack`…
+  Tests: `tests/roster.test.js`, `tests/rules-rostering.mjs`, `tests/notes.test.js`, `tests/app/swaps.js`.
+
 ## Asking for days away before a roster is due (catch-up plan step 3, rules and data built; the owner's answers of 9 Dec 2026)
 **What the app did before (checked 9 Dec 2026).** Each month is its own record, `rosterPeriods/{yyyy-mm}` (draft → ready → published; no record = published).
 The roster team opens one month at a time (`Store.setRosterMonth`) and publishes one month at a time (`Store.publishRosterMonth`, which publishes that month's

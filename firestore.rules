@@ -1203,17 +1203,7 @@ service cloud.firestore {
         let gid = m.get('groupId', '');
         return !(to0 in mine) && (rt != ''
           ? got && ('reply' in on || ('write' in on && minister(to0)) || !attendee())
-          : ((m.to.size() == 1 && (gid == '' ? minister(to0) : lifeLeader(gid, to0))) || ledNote(m, to0, mine)) && ('write' in on || !attendee()));
-      }
-      function ledNote(m, to0, mine) {
-        let gid = m.get('aboutId', '');
-        let st = churchSettings();
-        let g1 = st.get('childMinisterIds', []).removeAll(mine);
-        let g2 = st.get('secretaryIds', []).removeAll(mine);
-        let g = g1.size() > 0 ? g1 : (g2.size() > 0 ? g2 : [st.get('seniorPastorId', '')].removeAll(mine.concat([''])));
-        let kid = minor(get(personRef(to0)).data, to0);
-        return rostersTeam(gid) && to0 in get(pettyRef('teamPools', gid)).data.get('ids', [])
-          && m.to == [to0].concat(kid ? g : []) && (!kid || g.size() > 0);
+          : (gid == '' ? minister(to0) : lifeLeader(gid, to0)) && ('write' in on || !attendee()));
       }
       // A reply checks the answered message once, with the ids okMessage already has (not meIn, which reads the sign-in again and
       // again: an ordinary reply from the fourth person on a shared sign-in went over Firestore's 1000 steps, also on main).
@@ -1224,9 +1214,10 @@ service cloud.firestore {
         let ids = mine.removeAll(['']);
         let o = answered(rt);
         let all = o.get('to', []);
-        let got = rt != '' && o.get('fromId', '') == m.to[0] && all.hasAny(ids)
-          && m.to == (all.size() > 1 && o.get('kind', '') == 'direct' ? [m.to[0]].concat(all).removeAll(ids) : [m.to[0]]);
-        return m.kind == 'direct' && ((got && o.get('kind', '') == 'library') || directOk(m, m.to[0], rt, got, ids));
+        let wide = all.size() > 1 && o.get('kind', '') == 'direct';
+        let got = rt != '' && o.get('fromId', '') == m.to[0] && all.hasAny(ids);
+        return m.kind == 'direct' && (wide ? got && m.to == [m.to[0]].concat(all).removeAll(ids)
+          : m.to.size() == 1 && ((got && o.get('kind', '') == 'library') || directOk(m, m.to[0], rt, got, ids)));
       }
       // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
       // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.
@@ -1384,17 +1375,24 @@ service cloud.firestore {
       // the children's ministers (childMinisterIds), the church secretary (secretaryIds), the Rector (seniorPastorId); none of them:
       // refused (decided 10 Dec 2026). Chosen in Settings, never guessed from roles or rosterExtra. Nothing rides on it. audience names
       // the group used ('children', 'secretary', 'rector'; '' for an adult), so nobody can label it as reaching a group it didn't.
+      function sentWith(m, mine, st, base, pid, label) {
+        let g1 = st.get('childMinisterIds', []).removeAll(mine);
+        let g2 = st.get('secretaryIds', []).removeAll(mine);
+        let kid = minor(get(personRef(pid)).data, pid);
+        let want = kid ? base.concat(g1.size() > 0 ? g1 : (g2.size() > 0 ? g2 : [st.get('seniorPastorId', '')].removeAll(mine.concat([''])))) : base;
+        return (!kid || want.size() > base.size())
+          && label == (kid ? (g1.size() > 0 ? 'children' : (g2.size() > 0 ? 'secretary' : 'rector')) : '')
+          && m.to.hasOnly(want) && m.to.hasAll(want) && m.to.size() == want.toSet().size();
+      }
       function libNote(m, mine) {
         let st = churchSettings();
         let lib = st.get('librarianIds', []).removeAll(mine);
-        let g1 = st.get('childMinisterIds', []).removeAll(mine);
-        let g2 = st.get('secretaryIds', []).removeAll(mine);
-        let kid = minor(get(personRef(m.fromId)).data, m.fromId);
-        let want = kid ? lib.concat(g1.size() > 0 ? g1 : (g2.size() > 0 ? g2 : [st.get('seniorPastorId', '')].removeAll(mine.concat([''])))) : lib;
-        return lib.size() > 0 && (!kid || want.size() > lib.size())
-          && m.get('audience', '') == (kid ? (g1.size() > 0 ? 'children' : (g2.size() > 0 ? 'secretary' : 'rector')) : '')
-          && m.to.hasOnly(want) && m.to.hasAll(want) && m.to.size() == want.toSet().size()
+        return lib.size() > 0 && sentWith(m, mine, st, lib, m.fromId, m.get('audience', ''))
           && !m.keys().hasAny(['roster', 'turns', 'aboutId', 'replyTo', 'showFrom', 'some']) && m.get('groupId', '') == '';
+      }
+      function ledNote(m, mine) {
+        let t = turnData(m.aboutId);
+        return shownTurn(t) && leadsTeam(t.teamId) && sentWith(m, mine, churchSettings(), [t.personId], t.personId, m.get('groupId', ''));
       }
       // Roster first (near the step limit); the librarians second, and always before mayWriteTo, where an Administrator or a
       // Pastor (manager) could otherwise send kind library to anyone - and so have the librarians' reply right.
@@ -1402,7 +1400,7 @@ service cloud.firestore {
         return m.kind == 'roster' ? mayRosterNote(m, id)
           : (m.kind == 'library' ? libNote(m, mine)
           : (m.kind == 'event' ? eventNote(m)
-          : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m, mine)))));
+          : (about in ['board', 'market', 'turn'] ? (about == 'turn' ? ledNote(m, mine) : aboutItem(m, mine)) : (about == 'study' ? studyNote(m) : mayWriteTo(m, mine)))));
       }
       // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
       // spaces and capitals aside - so nobody can send under someone else's name. Written with local names (let) to stay well inside
@@ -1423,7 +1421,7 @@ service cloud.firestore {
         let got = d.get('deliveredBy', []);
         return d.fromId != '' && d.fromId in mine
           && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
-          && (about == '' || (about in ['board', 'market'] && kind == 'direct')
+          && (about == '' || (about in ['board', 'market', 'turn'] && kind == 'direct')
             || (about == 'study' && kind == 'life') || (about == 'event' && kind == 'event'))
           && d.get('showFrom', 0) is int
           && kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event', 'library']

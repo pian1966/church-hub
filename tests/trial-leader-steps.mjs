@@ -4,6 +4,9 @@
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
+const at = () => firebase.firestore.FieldValue.serverTimestamp();
 const file = f => readFileSync(new URL(f, import.meta.url), 'utf8');
 const SETS = [['trial', file('../firestore.rules')], ['main', file('./trial-main.rules')]];
 ['trial-b.rules', 'trial-c.rules'].forEach(f => { if (existsSync(new URL('./' + f, import.meta.url))) SETS.push([f.replace('.rules', ''), file('./' + f)]); });
@@ -45,26 +48,35 @@ const P = (first, last, more) => Object.assign({ firstName: first, lastName: las
 const FOUR = { 'roles/four@example.com': { role: 'member', personId: 'q1', also: ['q2', 'q3', 'q4'] },
   'people/q1': P('Ada', 'Four'), 'people/q2': P('Bo', 'Four'), 'people/q3': P('Cy', 'Four'), 'people/q4': P('Di', 'Four') };
 const church = more => Object.assign({ churchName: 'Test church', seniorPastorId: 'r1', secretaryIds: ['s1'], childMinisterIds: ['cm1'], librarianIds: ['lb1'], attendeeCan: ['names', 'write'] }, more);
+const ym = today.slice(0, 7);
+const turn = (pid, more) => Object.assign({ serviceId: 'tsv', positionId: 'tp1', personId: pid, status: 'accepted', source: 'manual', state: 'published', periodId: ym, teamId: 'tdept', createdAt: today, updatedAt: today }, more);
 const base = more => Object.assign({ 'settings/church': church(), 'people/s1': P('Sam', 'Sender'), 'people/a1': P('Al', 'Adult'), 'details/a1': { birthDate: '1980-01-01' },
   'people/y1': P('Yo', 'Young', { category: 'Attender' }), 'details/y1': { birthDate: (yr - 12) + today.slice(4) }, 'people/cm1': P('Kay', 'Kidsmin'),
-  'teams/tdept': { name: 'Music', rosteredBy: 'leaders', leaderIds: ['q4'] }, 'teamPools/tdept': { ids: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'a1', 'y1', 'q4'] } }, FOUR, more);
+  'teams/tdept': { name: 'Music', rosteredBy: 'office', leaderIds: ['m1', 'm2', 'm3', 'q4'] }, 'assignments/ta': turn('a1'), 'assignments/ty': turn('y1') }, FOUR, more);
 const ANCHOR = "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl";
 const M = (from, name, to, more) => Object.assign({ kind: 'direct', groupId: '', fromId: from, fromName: name, to, body: 'Hello', title: '', audience: '', deliveredBy: [from], readBy: [from] }, more);
+const led = (to, t, label) => M('q4', 'Di Four', to, { about: 'turn', aboutId: t, groupId: label || '', audience: 'Yo Y.' });
 const four = db => db('four@example.com');
 const PATHS = [
   { id: 'A', what: 'the tool\'s path A: an ordinary reply, the fourth person on one sign-in', seed: () => base({ 'messages/m1': M('s1', 'Sam Sender', ['q4']) }),
     run: db => four(db).doc('messages/r1').set(M('q4', 'Di Four', ['s1'], { replyTo: 'm1' })) },
   { id: 'P', what: 'the tool\'s path P: under 18 (the fourth on one sign-in) to the librarians and the children\'s minister', seed: () => base({ 'details/q4': { birthDate: (yr - 12) + today.slice(4) } }),
     run: db => four(db).doc('messages/p1').set({ kind: 'library', fromId: 'q4', fromName: 'Di Four', to: ['lb1', 'cm1'], title: '', body: 'Is the book back yet?', audience: 'children', deliveredBy: ['q4'], readBy: ['q4'] }) },
+  { id: 'P2', what: 'the tool\'s path P as the tool has it: no children\'s minister, so the librarians and the secretary', seed: () => base({ 'settings/church': church({ childMinisterIds: [] }), 'details/q4': { birthDate: (yr - 12) + today.slice(4) } }),
+    run: db => four(db).doc('messages/p1').set({ kind: 'library', fromId: 'q4', fromName: 'Di Four', to: ['lb1', 's1'], title: '', body: 'Is the book back yet?', audience: 'secretary', deliveredBy: ['q4'], readBy: ['q4'] }) },
   { id: 'MI', what: 'a new message to a minister, the fourth person on one sign-in', seed: () => base({ 'people/r1': P('Rev', 'Rector', { appRole: 'pastor', category: 'Staff' }) }),
     run: db => four(db).doc('messages/mi1').set(M('q4', 'Di Four', ['r1'])) },
-  { id: 'LA', what: 'NEW: a leader (the fourth on one sign-in) to an adult on the list (who has a birth date)', seed: () => base(),
-    run: db => four(db).doc('messages/la1').set(M('q4', 'Di Four', ['a1'], { aboutId: 'tdept' })) },
+  { id: 'BM', what: 'a message about a Community board notice to the person who pinned it (the fourth on one sign-in)', seed: () => base({ 'board/b1': { personId: 's1', status: 'live', title: 'Help' } }),
+    run: db => four(db).doc('messages/bm1').set(M('q4', 'Di Four', ['s1'], { about: 'board', aboutId: 'b1' })) },
+  { id: 'LA', what: 'NEW: a leader (the fourth on one sign-in, the fourth leader) to an adult with a place (who has a birth date)', seed: () => base(),
+    run: db => four(db).doc('messages/la1').set(led(['a1'], 'ta')) },
   { id: 'LY', what: 'NEW: the same leader to someone under 18 (by birth date) and the children\'s minister', seed: () => base(),
-    run: db => four(db).doc('messages/ly1').set(M('q4', 'Di Four', ['y1', 'cm1'], { aboutId: 'tdept' })) },
+    run: db => four(db).doc('messages/ly1').set(led(['y1', 'cm1'], 'ty', 'children')) },
   { id: 'LF', what: 'NEW: the same, no children\'s minister or secretary: and the Rector', seed: () => base({ 'settings/church': church({ childMinisterIds: [], secretaryIds: [] }) }),
-    run: db => four(db).doc('messages/lf1').set(M('q4', 'Di Four', ['y1', 'r1'], { aboutId: 'tdept' })) },
-  { id: 'YR', what: 'NEW: a reply to a copied message by the fourth person on one sign-in, to its sender and the other person', seed: () => base({ 'messages/m1': M('s1', 'Sam Sender', ['q4', 'cm1'], { aboutId: 'tdept' }) }),
+    run: db => four(db).doc('messages/lf1').set(led(['y1', 'r1'], 'ty', 'rector')) },
+  { id: 'LQ', what: 'NEW: LF sent with its queue note in one write (the message)', seed: () => base({ 'settings/church': church({ childMinisterIds: [], secretaryIds: [] }) }),
+    run: db => { const d = four(db), b = d.batch(); b.set(d.doc('messages/lq1'), led(['y1', 'r1'], 'ty', 'rector')); b.set(d.doc('pushQueue/lq1'), { to: ['y1', 'r1'], due: 0, at: at() }); return b.commit(); } },
+  { id: 'YR', what: 'NEW: a reply to a copied message by the fourth person on one sign-in, to its sender and the other person', seed: () => base({ 'messages/m1': M('s1', 'Sam Sender', ['q4', 'cm1'], { about: 'turn', aboutId: 'ty', groupId: 'children' }) }),
     run: db => four(db).doc('messages/r1').set(M('q4', 'Di Four', ['s1', 'cm1'], { replyTo: 'm1' })) },
   { id: 'LR', what: 'NEW: the leader (fourth on one sign-in) answers a young person\'s reply, with the children\'s minister', seed: () => base({ 'messages/r0': M('y1', 'Yo Young', ['q4', 'cm1'], { replyTo: 'm0' }) }),
     run: db => four(db).doc('messages/r1').set(M('q4', 'Di Four', ['y1', 'cm1'], { replyTo: 'r0' })) }

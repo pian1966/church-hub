@@ -1,7 +1,8 @@
 /*
  * TRIALS of the Architect's design for a leader's message (step leader-message-design). NOT FOR MERGING.
  * They only print what the rules answer (ALLOWED / REFUSED); they never fail. Made-up people only (ids start with z).
- * x: { user(email), seed({ path: data | null }) }.  tag: printed in front of each line.
+ * The message: kind direct, about 'turn', aboutId = a scheduled position of the person, groupId = the group that also gets it ('' for an adult).
+ * x: { user(email), seed({ path: data | null }), now() }.  tag: printed in front of each line.
  */
 export default async function (x, tag) {
   const { user, seed } = x;
@@ -14,14 +15,15 @@ export default async function (x, tag) {
     console.log('    ' + tag + ' ' + label + ': ' + r);
   };
   const Z = (id, more) => Object.assign({ firstName: 'A', lastName: id, familyRole: 'adult', category: 'Church Partner', active: true }, more);
-  const yr = new Date().getUTCFullYear(), md = new Date().toISOString().slice(4, 10);
+  const yr = new Date().getUTCFullYear(), md = new Date().toISOString().slice(4, 10), ym = new Date().toISOString().slice(0, 7);
   const PEOPLE = {};
-  ['zl', 'zl2', 'za', 'zn', 'zcm', 'zcm2', 'zsec', 'zold', 'zlcm', 'zlib', 'zmem', 'zwife'].forEach(id => { PEOPLE['people/' + id] = Z(id); });
+  ['zl', 'zl2', 'za', 'zn', 'zcm', 'zcm2', 'zsec', 'zold', 'zlcm', 'zlib', 'zmem', 'zwife', 'zpar'].forEach(id => { PEOPLE['people/' + id] = Z(id); });
   Object.assign(PEOPLE, {
     'people/zrec': Z('zrec', { appRole: 'pastor', category: 'Staff' }),
     'people/zy': Z('zy', { category: 'Attender' }), 'details/zy': { birthDate: (yr - 15) + md },            // under 18 by birth date only
     'people/zk': Z('zk', { category: 'Child', familyRole: 'child' }),                                       // marked as a child, no details record
     'people/zy2': Z('zy2', { category: 'Attender' }), 'details/zy2': { birthDate: (yr - 16) + md },
+    'people/zy3': Z('zy3', { category: 'Attender' }), 'details/zy3': { birthDate: (yr - 14) + md },          // the child of zpar, on zpar's sign-in
     'people/z18': Z('z18', { category: 'Attender' }), 'details/z18': { birthDate: (yr - 18) + md },          // 18 today: an adult
     'people/zatt': Z('zatt', { category: 'Attender' }),                                                     // a leader who is an attendee
     'details/za': { birthDate: '1980-05-05' }
@@ -30,102 +32,131 @@ export default async function (x, tag) {
   ['zl', 'zl2', 'za', 'zn', 'zcm', 'zcm2', 'zsec', 'zold', 'zlcm', 'zlib', 'zmem', 'zy', 'zk', 'zatt', 'z18'].forEach(id => { ROLES['roles/' + id + '@example.com'] = { role: 'member', personId: id }; });
   ROLES['roles/zrec@example.com'] = { role: 'pastor', personId: 'zrec' };
   ROLES['roles/zhome@example.com'] = { role: 'member', personId: 'zwife', also: ['zmem', 'zn', 'zl'] };   // the leader fourth on a sign-in of four
-  const ST = more => Object.assign({ churchName: 'Trial church', attendeeCan: ['names', 'write', 'reply'], childMinisterIds: ['zcm'], secretaryIds: ['zsec'], seniorPastorId: 'zrec', librarianIds: ['zlib'], rosterTeam: [] }, more);
+  ROLES['roles/zpar@example.com'] = { role: 'member', personId: 'zpar', also: ['zy3'] };                  // a parent and a child on one sign-in
+  const ST = more => Object.assign({ churchName: 'Trial church', attendeeCan: ['names', 'write'], childMinisterIds: ['zcm'], secretaryIds: ['zsec'], seniorPastorId: 'zrec', librarianIds: ['zlib'], rosterTeam: [] }, more);
+  const turn = (pid, team, more) => Object.assign({ serviceId: 'zs', positionId: 'zp', personId: pid, status: 'accepted', source: 'manual', state: 'published', periodId: ym, teamId: team }, more);
   const TEAMS = {
-    'teams/zt': { name: 'Music', rosteredBy: 'leaders', leaderIds: ['zl', 'zlcm', 'zatt'] }, 'teamPools/zt': { ids: ['za', 'zcm', 'zk', 'zl', 'zy', 'z18'] },
-    'teams/zt2': { name: 'Sound', rosteredBy: 'leaders', leaderIds: ['zl2'] }, 'teamPools/zt2': { ids: ['zy2'] },
-    'teams/zt3': { name: 'Welcome', rosteredBy: 'office', leaderIds: ['zl'] }, 'teamPools/zt3': { ids: ['za', 'zy'] },      // rostered by the office, with a list left behind
-    'teams/zt4': { name: 'Tea', rosteredBy: 'office', leaderIds: ['zl'] },                                                    // rostered by the office, no list
-    'teams/zt5': { name: 'Flowers', rosteredBy: 'leaders', leaderIds: ['zmem'] }, 'teamPools/zt5': { ids: ['za', 'zy'] },   // zold led it once: no longer
+    'teams/zt': { name: 'Music', rosteredBy: 'leaders', leaderIds: ['zl', 'zlcm', 'zatt', 'zrec'] },
+    'teams/zt2': { name: 'Sound', rosteredBy: 'leaders', leaderIds: ['zl2'] },
+    'teams/zt3': { name: 'Welcome', rosteredBy: 'office', leaderIds: ['zl'] },                              // rostered by the church office
+    'teams/zt5': { name: 'Flowers', rosteredBy: 'leaders', leaderIds: ['zmem'] },                           // zold led it once: no longer
+    'assignments/ta': turn('za', 'zt'), 'assignments/ty': turn('zy', 'zt'), 'assignments/tk': turn('zk', 'zt'), 'assignments/t18': turn('z18', 'zt'), 'assignments/tcm': turn('zcm', 'zt'),
+    'assignments/tl': turn('zl', 'zt'), 'assignments/ty3': turn('zy3', 'zt'), 'assignments/ty2': turn('zy2', 'zt2'), 'assignments/to3a': turn('za', 'zt3'), 'assignments/to3y': turn('zy', 'zt3'),
+    'assignments/tdraft': turn('zy', 'zt', { state: 'draft' }), 'assignments/tdrafta': turn('za', 'zt', { state: 'draft' }), 'assignments/tdecl': turn('zy', 'zt', { status: 'declined' }),
+    'assignments/told': turn('za', 'zt5'), 'assignments/tgone': turn('za', 'zgone'), 'assignments/tempty': turn('', 'zt'),
+    'assignments/tnostate': { serviceId: 'zs', positionId: 'zp', personId: 'za', status: 'accepted', teamId: 'zt' },
+    'assignments/tnoteam': { serviceId: 'zs', positionId: 'zp', personId: 'za', status: 'accepted', state: 'published' },
     'careGroups/zg': { type: 'life', name: 'Tuesday', leaderIds: ['za'], memberIds: ['za', 'zl', 'zy'] },
     'careGroups/zc': { type: 'care', name: 'Hilltop', leaderIds: ['za'], memberIds: ['za', 'zl', 'zy'] }
   };
   await seed(Object.assign({}, PEOPLE, ROLES, TEAMS, { 'settings/church': ST() }));
   const church = more => seed({ 'settings/church': ST(more) });
   let n = 0;
-  const msg = (from, to, more) => Object.assign({ kind: 'direct', groupId: '', aboutId: 'zt', fromId: from, fromName: 'A ' + from, to, title: '', body: 'Made-up words', audience: 'Someone', deliveredBy: [from], readBy: [from] }, more);
-  const send = (mail, from, to, more) => () => user(mail + '@example.com').doc('messages/zm' + (++n)).set(msg(from, to, more));
+  const base = (from, to, more) => Object.assign({ kind: 'direct', groupId: '', fromId: from, fromName: 'A ' + from, to, title: '', body: 'Made-up words', audience: 'Someone', deliveredBy: [from], readBy: [from] }, more);
+  const led = (from, to, t, label, more) => base(from, to, Object.assign({ about: 'turn', aboutId: t, groupId: label || '' }, more));
+  const put = (mail, m) => () => user(mail + '@example.com').doc('messages/zm' + (++n)).set(m);
+  const L = (to, t, label, more) => put('zl', led('zl', to, t, label, more));
 
   console.log('  ' + tag + ' N: a new message from a department\'s leader');
-  await see('N01 to an adult on the list, alone', send('zl', 'zl', ['za']));
-  await see('N02 to an adult, with the children\'s minister added', send('zl', 'zl', ['za', 'zcm']));
-  await see('N03 to someone under 18 (birth date), alone', send('zl', 'zl', ['zy']));
-  await see('N04 under 18 + the children\'s minister', send('zl', 'zl', ['zy', 'zcm']));
-  await see('N05 under 18 + the secretary (a children\'s minister is chosen)', send('zl', 'zl', ['zy', 'zsec']));
-  await see('N06 under 18 + children\'s minister + secretary', send('zl', 'zl', ['zy', 'zcm', 'zsec']));
-  await see('N07 under 18 + children\'s minister + someone else', send('zl', 'zl', ['zy', 'zcm', 'zn']));
-  await see('N08 marked as a child, alone', send('zl', 'zl', ['zk']));
-  await see('N09 marked as a child + the children\'s minister', send('zl', 'zl', ['zk', 'zcm']));
-  await see('N10 the children\'s minister first, the young person second', send('zl', 'zl', ['zcm', 'zy']));
-  await see('N11 18 today, alone', send('zl', 'zl', ['z18']));
-  await see('N12 18 today + the children\'s minister', send('zl', 'zl', ['z18', 'zcm']));
-  await see('N13 someone not on the list', send('zl', 'zl', ['zn']));
-  await see('N14 someone on another department\'s list, naming my department', send('zl', 'zl', ['zy2', 'zcm']));
-  await see('N15 someone on another department\'s list, naming that department', send('zl', 'zl', ['zy2', 'zcm'], { aboutId: 'zt2' }));
-  await see('N16 as somebody else (the other leader\'s name)', send('zl', 'zl2', ['zy2', 'zcm'], { aboutId: 'zt2' }));
-  await see('N17 a department the office rosters, a list left behind', send('zl', 'zl', ['za'], { aboutId: 'zt3' }));
-  await see('N18 a department the office rosters, no list', send('zl', 'zl', ['za'], { aboutId: 'zt4' }));
-  await see('N19 a former leader', send('zold', 'zold', ['za'], { aboutId: 'zt5' }));
-  await see('N20 no department named', send('zl', 'zl', ['za'], { aboutId: '' }));
-  await see('N21 the department in groupId instead', send('zl', 'zl', ['za'], { aboutId: '', groupId: 'zt' }));
-  await see('N22 kind people', send('zl', 'zl', ['za'], { kind: 'people' }));
-  await see('N23 kind office', send('zl', 'zl', [], { kind: 'office' }));
-  await see('N24 kind group', send('zl', 'zl', ['za'], { kind: 'group', groupId: 'zt' }));
-  await see('N25 kind roster with the department as its turn', send('zl', 'zl', ['za'], { kind: 'roster', roster: 'lead', turns: ['zt'] }));
-  await see('N26 to themselves', send('zl', 'zl', ['zl']));
-  await see('N27 the leader fourth on a sign-in of four, to an adult', send('zhome', 'zl', ['za']));
-  await see('N28 the leader fourth on a sign-in of four, under 18 + children\'s minister', send('zhome', 'zl', ['zy', 'zcm']));
-  await see('N29 someone else on that sign-in (not a leader) to the adult', send('zhome', 'zmem', ['za']));   // the sign-in leads: as with every "one of us" check
-  await see('N30 an adult on the list who is the children\'s minister (as a volunteer), alone', send('zl', 'zl', ['zcm']));
-  await see('N31 an adult, twice', send('zl', 'zl', ['za', 'za']));
-  await see('N32 under 18, twice', send('zl', 'zl', ['zy', 'zy']));
-  await see('N33 under 18 + the leader', send('zl', 'zl', ['zy', 'zl']));
-  await see('N34 under 18 + an empty id', send('zl', 'zl', ['zy', '']));
-  await see('N35 with showFrom (sent later)', send('zl', 'zl', ['za'], { showFrom: 5 }));
-  await see('N36 a leader who is also the only children\'s minister... first with another children\'s minister', send('zlcm', 'zlcm', ['zy', 'zcm']));
+  await see('N01 to an adult with a place in my department, alone', L(['za'], 'ta'));
+  await see('N02 to an adult, with the children\'s minister added', L(['za', 'zcm'], 'ta'));
+  await see('N02b ... and labelled as copied', L(['za', 'zcm'], 'ta', 'children'));
+  await see('N02c an adult alone, labelled as copied', L(['za'], 'ta', 'children'));
+  await see('N03 to someone under 18 (birth date), alone', L(['zy'], 'ty'));
+  await see('N03b under 18 alone, labelled as copied', L(['zy'], 'ty', 'children'));
+  await see('N04 under 18 + the children\'s minister, labelled', L(['zy', 'zcm'], 'ty', 'children'));
+  await see('N04b under 18 + the children\'s minister, no label', L(['zy', 'zcm'], 'ty'));
+  await see('N04c under 18 + the children\'s minister, the wrong label', L(['zy', 'zcm'], 'ty', 'secretary'));
+  await see('N04d the children\'s minister first, the young person second', L(['zcm', 'zy'], 'ty', 'children'));
+  await see('N05 under 18 + the secretary (a children\'s minister is chosen)', L(['zy', 'zsec'], 'ty', 'secretary'));
+  await see('N06 under 18 + children\'s minister + secretary', L(['zy', 'zcm', 'zsec'], 'ty', 'children'));
+  await see('N07 under 18 + children\'s minister + someone else', L(['zy', 'zcm', 'zn'], 'ty', 'children'));
+  await see('N08 marked as a child, alone', L(['zk'], 'tk'));
+  await see('N09 marked as a child + the children\'s minister', L(['zk', 'zcm'], 'tk', 'children'));
+  await see('N10 a place they said no to: under 18 + children\'s minister', L(['zy', 'zcm'], 'tdecl', 'children'));
+  await see('N11 18 today, alone', L(['z18'], 't18'));
+  await see('N12 18 today + the children\'s minister', L(['z18', 'zcm'], 't18', 'children'));
+  await see('N13 somebody else, naming the adult\'s place', L(['zn'], 'ta'));
+  await see('N13b the adult and somebody else, naming the adult\'s place', L(['za', 'zn'], 'ta'));
+  await see('N14 a place in a department I don\'t lead', L(['zy2', 'zcm'], 'ty2', 'children'));
+  await see('N15 as somebody else (that department\'s leader)', put('zl', led('zl2', ['zy2', 'zcm'], 'ty2', 'children')));
+  await see('N17 a department the church office rosters: an adult', L(['za'], 'to3a'));
+  await see('N17b a department the church office rosters: under 18 alone', L(['zy'], 'to3y'));
+  await see('N17c a department the church office rosters: under 18 + children\'s minister', L(['zy', 'zcm'], 'to3y', 'children'));
+  await see('N19 a former leader', put('zold', led('zold', ['za'], 'told')));
+  await see('N20 no place named', put('zl', base('zl', ['za'], { about: 'turn' })));
+  await see('N20b an empty place id', L(['za'], ''));
+  await see('N20c a place that isn\'t there', L(['za'], 'tnone'));
+  await see('N20d a place nobody is on', L([''], 'tempty'));
+  await see('N21 a draft place: an adult', L(['za'], 'tdrafta'));
+  await see('N21b a draft place: under 18 + children\'s minister', L(['zy', 'zcm'], 'tdraft', 'children'));
+  await see('N21c a place from before drafts (no state)', L(['za'], 'tnostate'));
+  await see('N21d a place with no department', L(['za'], 'tnoteam'));
+  await see('N21e a place whose department is gone', L(['za'], 'tgone'));
+  await see('N22 kind people, about a place', put('zl', led('zl', ['za'], 'ta', '', { kind: 'people' })));
+  await see('N23 kind roster, about a place', put('zl', led('zl', ['za'], 'ta', '', { kind: 'roster', roster: 'lead', turns: ['ta'] })));
+  await see('N24 the same words without "about" (an ordinary direct message)', put('zl', base('zl', ['za'], { aboutId: 'ta' })));
+  await see('N26 their own place, to themselves', L(['zl'], 'tl'));
+  await see('N27 the leader fourth on a sign-in of four, to an adult', put('zhome', led('zl', ['za'], 'ta')));
+  await see('N28 the leader fourth on a sign-in of four, under 18 + children\'s minister', put('zhome', led('zl', ['zy', 'zcm'], 'ty', 'children')));
+  await see('N29 someone else on that sign-in (not a leader) to the adult', put('zhome', led('zmem', ['za'], 'ta')));
+  await see('N30 the children\'s minister\'s own place (as a volunteer), alone', L(['zcm'], 'tcm'));
+  await see('N31 an adult, twice', L(['za', 'za'], 'ta'));
+  await see('N32 under 18, twice', L(['zy', 'zy'], 'ty', 'children'));
+  await see('N33 under 18 + the leader', L(['zy', 'zl'], 'ty', 'children'));
+  await see('N34 under 18 + an empty id', L(['zy', ''], 'ty', 'children'));
+  await see('N34b under 18 + children\'s minister + an empty id', L(['zy', 'zcm', ''], 'ty', 'children'));
+  await see('N34c under 18 + children\'s minister twice', L(['zy', 'zcm', 'zcm'], 'ty', 'children'));
+  await see('N35 with showFrom (sent later)', L(['za'], 'ta', '', { showFrom: 5 }));
+  await see('N35b with replyTo', L(['za'], 'ta', '', { replyTo: 'zm1' }));
+  await see('N36 a Pastor who leads the department, about a place: under 18 alone', put('zrec', led('zrec', ['zy'], 'ty')));
+  await see('N36b a Pastor who leads the department, about a place: under 18 + children\'s minister', put('zrec', led('zrec', ['zy', 'zcm'], 'ty', 'children')));
+  await see('N36c a Pastor, an ordinary direct message to the young person (as today)', put('zrec', base('zrec', ['zy'])));
+  await see('N37 a parent\'s child on the parent\'s sign-in: + children\'s minister', L(['zy3', 'zcm'], 'ty3', 'children'));
   await church({ childMinisterIds: ['zcm', 'zcm2'] });
-  await see('N40 two children\'s ministers: both', send('zl', 'zl', ['zy', 'zcm', 'zcm2']));
-  await see('N41 two children\'s ministers: only the first', send('zl', 'zl', ['zy', 'zcm']));
-  await see('N42 two children\'s ministers: the other way round', send('zl', 'zl', ['zy', 'zcm2', 'zcm']));
+  await see('N40 two children\'s ministers: both', L(['zy', 'zcm', 'zcm2'], 'ty', 'children'));
+  await see('N41 two children\'s ministers: only the first', L(['zy', 'zcm'], 'ty', 'children'));
+  await see('N42 two children\'s ministers: the other way round', L(['zy', 'zcm2', 'zcm'], 'ty', 'children'));
   await church({ childMinisterIds: ['zlcm'] });
-  await see('N43 the leader is the only children\'s minister: with themselves as the copy', send('zlcm', 'zlcm', ['zy', 'zlcm']));
-  await see('N44 the leader is the only children\'s minister: alone', send('zlcm', 'zlcm', ['zy']));
-  await see('N45 the leader is the only children\'s minister: + the secretary', send('zlcm', 'zlcm', ['zy', 'zsec']));
+  const LC = (to, t, label) => put('zlcm', led('zlcm', to, t, label));
+  await see('N43 the leader is the only children\'s minister: with themselves as the copy', LC(['zy', 'zlcm'], 'ty', 'children'));
+  await see('N44 the leader is the only children\'s minister: alone', LC(['zy'], 'ty'));
+  await see('N45 the leader is the only children\'s minister: + the secretary', LC(['zy', 'zsec'], 'ty', 'secretary'));
   await church({ childMinisterIds: ['zlcm', 'zcm'] });
-  await see('N46 the leader is one of two children\'s ministers: + the other', send('zlcm', 'zlcm', ['zy', 'zcm']));
-  await see('N47 the leader is one of two children\'s ministers: + both', send('zlcm', 'zlcm', ['zy', 'zlcm', 'zcm']));
+  await see('N46 the leader is one of two children\'s ministers: + the other', LC(['zy', 'zcm'], 'ty', 'children'));
+  await see('N47 the leader is one of two children\'s ministers: + both', LC(['zy', 'zlcm', 'zcm'], 'ty', 'children'));
   await church({ childMinisterIds: [] });
-  await see('N50 no children\'s minister: + the secretary', send('zl', 'zl', ['zy', 'zsec']));
-  await see('N51 no children\'s minister: + the Rector', send('zl', 'zl', ['zy', 'zrec']));
-  await see('N52 no children\'s minister: alone', send('zl', 'zl', ['zy']));
+  await see('N50 no children\'s minister: + the secretary', L(['zy', 'zsec'], 'ty', 'secretary'));
+  await see('N51 no children\'s minister: + the Rector', L(['zy', 'zrec'], 'ty', 'rector'));
+  await see('N52 no children\'s minister: alone', L(['zy'], 'ty'));
   await church({ childMinisterIds: [], secretaryIds: [] });
-  await see('N53 nor a secretary: + the Rector', send('zl', 'zl', ['zy', 'zrec']));
-  await see('N54 nor a secretary: alone', send('zl', 'zl', ['zy']));
+  await see('N53 nor a secretary: + the Rector', L(['zy', 'zrec'], 'ty', 'rector'));
+  await see('N54 nor a secretary: alone', L(['zy'], 'ty'));
   await church({ childMinisterIds: [], secretaryIds: [], seniorPastorId: '' });
-  await see('N55 nobody chosen: alone', send('zl', 'zl', ['zy']));
-  await see('N56 nobody chosen: + an empty id', send('zl', 'zl', ['zy', '']));
-  await see('N57 nobody chosen: twice', send('zl', 'zl', ['zy', 'zy']));
-  await see('N58 nobody chosen: + anybody', send('zl', 'zl', ['zy', 'zn']));
-  await see('N59 nobody chosen: an adult, alone', send('zl', 'zl', ['za']));
+  await see('N55 nobody chosen: alone', L(['zy'], 'ty'));
+  await see('N55b nobody chosen: alone, labelled rector', L(['zy'], 'ty', 'rector'));
+  await see('N56 nobody chosen: + an empty id', L(['zy', ''], 'ty', 'rector'));
+  await see('N57 nobody chosen: twice', L(['zy', 'zy'], 'ty', 'rector'));
+  await see('N58 nobody chosen: + anybody', L(['zy', 'zn'], 'ty', 'rector'));
+  await see('N59 nobody chosen: an adult, alone', L(['za'], 'ta'));
   await seed({ 'settings/church': { churchName: 'Trial church', attendeeCan: ['names', 'write'] } });
-  await see('N60 the lists not there at all: under 18 alone', send('zl', 'zl', ['zy']));
-  await see('N61 the lists not there at all: an adult alone', send('zl', 'zl', ['za']));
+  await see('N60 the lists not there at all: under 18 alone', L(['zy'], 'ty'));
+  await see('N61 the lists not there at all: an adult alone', L(['za'], 'ta'));
   await church({ attendeeCan: ['names'] });
-  await see('N62 an attendee who leads, attendees may not write', send('zatt', 'zatt', ['za']));
-  await see('N63 a Church Partner who leads, attendees may not write', send('zl', 'zl', ['za']));
+  await see('N62 an attendee who leads, attendees may not write', put('zatt', led('zatt', ['za'], 'ta')));
+  await see('N63 a Church Partner who leads, attendees may not write', L(['za'], 'ta'));
+  await see('N63b the leader fourth on a sign-in of four, attendees may not write, under 18 + children\'s minister', put('zhome', led('zl', ['zy', 'zcm'], 'ty', 'children')));
   await church({});
-  await see('N64 an attendee who leads, attendees may write', send('zatt', 'zatt', ['za']));
 
   console.log('  ' + tag + ' R: replies');
-  // the leader's message to a young person and the children's minister, and to an adult; written without the rules
-  await seed({ 'messages/zM': msg('zl', ['zy', 'zcm']), 'messages/zMa': msg('zl', ['za']), 'messages/zMk': msg('zl', ['zk', 'zcm']),
-    'messages/zR': msg('zy', ['zl', 'zcm'], { replyTo: 'zM', aboutId: '' }),                   // the young person's reply, as it must be
-    'messages/zRp': msg('zy', ['zl'], { replyTo: 'zM', aboutId: '' }),                          // a private reply, as if written before these rules
-    'messages/zC': msg('za', ['za', 'zl', 'zy'], { kind: 'care', groupId: 'zc', aboutId: '' }), // a Care Group message
+  await seed({ 'messages/zM': led('zl', ['zy', 'zcm'], 'ty', 'children'), 'messages/zMa': led('zl', ['za'], 'ta'), 'messages/zM3': led('zl', ['zy3', 'zcm'], 'ty3', 'children'),
+    'messages/zR': base('zy', ['zl', 'zcm'], { replyTo: 'zM' }),                   // the young person's reply, as it must be
+    'messages/zRp': base('zy', ['zl'], { replyTo: 'zM' }),                          // a private reply, as if written before these rules
+    'messages/zC': base('za', ['za', 'zl', 'zy'], { kind: 'care', groupId: 'zc' }), // a Care Group message
     'messages/zL': { kind: 'library', groupId: '', fromId: 'zy', fromName: 'A zy', to: ['zlib', 'zcm'], title: '', body: 'A book?', audience: 'children', deliveredBy: [], readBy: [] } });
-  const re = (mail, from, to, rt, more) => send(mail, from, to, Object.assign({ replyTo: rt, aboutId: '' }, more));
+  const re = (mail, from, to, rt, more) => put(mail, base(from, to, Object.assign({ replyTo: rt }, more)));
   await see('R01 the young person replies to the leader alone', re('zy', 'zy', ['zl'], 'zM'));
-  await see('R02 the young person replies to the leader and the children\'s minister', re('zy', 'zy', ['zl', 'zcm'], 'zM'));
+  await see('R02 the young person (an attendee; attendees may not reply) replies to the leader and the children\'s minister', re('zy', 'zy', ['zl', 'zcm'], 'zM'));
   await see('R03 ... to the children\'s minister alone', re('zy', 'zy', ['zcm'], 'zM'));
   await see('R04 ... the children\'s minister first', re('zy', 'zy', ['zcm', 'zl'], 'zM'));
   await see('R05 ... and someone else', re('zy', 'zy', ['zl', 'zcm', 'zn'], 'zM'));
@@ -135,7 +166,7 @@ export default async function (x, tag) {
   await see('R09 the leader answers the young person\'s reply, with the children\'s minister', re('zl', 'zl', ['zy', 'zcm'], 'zR'));
   await see('R10 the leader answers a private reply of before, alone', re('zl', 'zl', ['zy'], 'zRp'));
   await see('R11 the leader replies to their own message', re('zl', 'zl', ['zy', 'zcm'], 'zM'));
-  await see('R12 someone it did not go to replies', re('zn', 'zn', ['zl', 'zy', 'zcm'], 'zM'));
+  await see('R12 someone it did not go to replies to everyone', re('zn', 'zn', ['zl', 'zy', 'zcm'], 'zM'));
   await see('R13 the adult replies to the leader alone', re('za', 'za', ['zl'], 'zMa'));
   await see('R14 the adult replies to the leader and someone else', re('za', 'za', ['zl', 'zcm'], 'zMa'));
   await see('R15 a reply to a Care Group message: to its sender alone', re('zl', 'zl', ['za'], 'zC'));
@@ -143,27 +174,33 @@ export default async function (x, tag) {
   await see('R17 a librarian replies to a child\'s message, alone', re('zlib', 'zlib', ['zy'], 'zL'));
   await see('R18 a librarian replies to a child\'s message, with the children\'s minister', re('zlib', 'zlib', ['zy', 'zcm'], 'zL'));
   await see('R19 the leader on the sign-in of four answers the reply with the children\'s minister', re('zhome', 'zl', ['zy', 'zcm'], 'zR'));
-  await church({ attendeeCan: ['names', 'write'] });
-  await see('R20 attendees may not reply: the young person (an attendee) replies to both', re('zy', 'zy', ['zl', 'zcm'], 'zM'));
-  await see('R21 attendees may not reply: the leader (a Church Partner) answers with the copy', re('zl', 'zl', ['zy', 'zcm'], 'zR'));
-  await church({});
+  await see('R22 the child on a parent\'s sign-in replies to the leader and the children\'s minister', re('zpar', 'zy3', ['zl', 'zcm'], 'zM3'));
+  await see('R23 the parent on that sign-in replies in their own name to both', re('zpar', 'zpar', ['zl', 'zcm'], 'zM3'));
+  await see('R24 a reply to everyone, as kind people', re('zy', 'zy', ['zl', 'zcm'], 'zM', { kind: 'people' }));
+  await see('R25 a reply to everyone that calls itself about a place', re('zy', 'zy', ['zl', 'zcm'], 'zM', { about: 'turn', aboutId: 'ty', groupId: 'children' }));
 
   console.log('  ' + tag + ' O: as before');
-  await see('O01 to a minister, alone', send('za', 'za', ['zrec'], { aboutId: '' }));
-  await see('O02 to a minister and someone else', send('za', 'za', ['zrec', 'zn'], { aboutId: '' }));
-  await see('O03 to the leader of my Midweek Group', send('zl', 'zl', ['za'], { aboutId: '', groupId: 'zg' }));
-  await see('O04 to the leader of my Midweek Group and someone else', send('zl', 'zl', ['za', 'zn'], { aboutId: '', groupId: 'zg' }));
-  await see('O05 to just anybody', send('za', 'za', ['zn'], { aboutId: '' }));
-  await see('O06 a Pastor to anybody', send('zrec', 'zrec', ['zy'], { aboutId: '' }));
+  await see('O01 to a minister, alone', put('za', base('za', ['zrec'])));
+  await see('O02 to a minister and someone else', put('za', base('za', ['zrec', 'zn'])));
+  await see('O03 to the leader of my Midweek Group', put('zl', base('zl', ['za'], { groupId: 'zg' })));
+  await see('O04 to the leader of my Midweek Group and someone else', put('zl', base('zl', ['za', 'zn'], { groupId: 'zg' })));
+  await see('O05 to just anybody', put('za', base('za', ['zn'])));
+  await see('O06 a Pastor to anybody', put('zrec', base('zrec', ['zy'])));
+  await see('O07 a child (attendee) to the librarians and the children\'s minister', () => user('zy@example.com').doc('messages/zlib1').set({ kind: 'library', fromId: 'zy', fromName: 'A zy', to: ['zlib', 'zcm'], title: '', body: 'A book?', audience: 'children', deliveredBy: ['zy'], readBy: ['zy'] }));
+  await see('O08 ... to the librarians alone', () => user('zy@example.com').doc('messages/zlib2').set({ kind: 'library', fromId: 'zy', fromName: 'A zy', to: ['zlib'], title: '', body: 'A book?', audience: '', deliveredBy: ['zy'], readBy: ['zy'] }));
+  await see('O09 an adult to the librarians alone', () => user('za@example.com').doc('messages/zlib3').set({ kind: 'library', fromId: 'za', fromName: 'A za', to: ['zlib'], title: '', body: 'A book?', audience: '', deliveredBy: ['za'], readBy: ['za'] }));
+  await see('O10 an adult to the librarians, labelled children', () => user('za@example.com').doc('messages/zlib4').set({ kind: 'library', fromId: 'za', fromName: 'A za', to: ['zlib'], title: '', body: 'A book?', audience: 'children', deliveredBy: ['za'], readBy: ['za'] }));
 
   console.log('  ' + tag + ' Q: the queue note and reading');
   await see('Q01 the copied message with its queue note, in one write', () => { const d = user('zl@example.com'), b = d.batch();
-    b.set(d.doc('messages/zq1'), msg('zl', ['zy', 'zcm'])); b.set(d.doc('pushQueue/zq1'), { to: ['zy', 'zcm'], due: 0, at: x.now() }); return b.commit(); });
+    b.set(d.doc('messages/zq1'), led('zl', ['zy', 'zcm'], 'ty', 'children')); b.set(d.doc('pushQueue/zq1'), { to: ['zy', 'zcm'], due: 0, at: x.now() }); return b.commit(); });
   await see('Q02 ... with a queue note for the young person only', () => { const d = user('zl@example.com'), b = d.batch();
-    b.set(d.doc('messages/zq2'), msg('zl', ['zy', 'zcm'])); b.set(d.doc('pushQueue/zq2'), { to: ['zy'], due: 0, at: x.now() }); return b.commit(); });
+    b.set(d.doc('messages/zq2'), led('zl', ['zy', 'zcm'], 'ty', 'children')); b.set(d.doc('pushQueue/zq2'), { to: ['zy'], due: 0, at: x.now() }); return b.commit(); });
   await see('Q03 the children\'s minister reads the message', () => user('zcm@example.com').doc('messages/zM').get());
   await see('Q04 someone else reads it', () => user('zn@example.com').doc('messages/zM').get());
   await see('Q05 the secretary (not copied) reads it', () => user('zsec@example.com').doc('messages/zM').get());
   await see('Q06 the leader asks for the young person\'s own record', () => user('zl@example.com').doc('people/zy').get());
   await see('Q07 the leader asks for the young person\'s details', () => user('zl@example.com').doc('details/zy').get());
+  await see('Q08 the children\'s minister marks the message as read', () => user('zcm@example.com').doc('messages/zM').update({ readBy: ['zl', 'zcm'], deliveredBy: ['zl', 'zcm'] }));
+  await see('Q09 the leader deletes their message', () => user('zl@example.com').doc('messages/zMa').delete());
 }

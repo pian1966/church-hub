@@ -1518,5 +1518,77 @@ console.log('Days away that repeat, and one service only (step away-patterns-dat
   ok(copy(many(1), '2027-01-01').length === 16 && copy(many(2), '2027-01-01').length <= 40 && copy(many(3), '2027-01-01').length === 40 && rule.test(copy(many(3), '2027-01-01').join(',')), 'the rule’s 40 stretches: every Sunday, or two days of every week, fit; three separate days of every week are cut to the nearest 40');
 }
 
+console.log('Two people swap their dates (step 19)');
+{
+  const NOW = Date.UTC(2027, 0, 20, 8), H1 = 36e5, D1 = 24 * H1;
+  const P = (id, more) => Object.assign({ id, firstName: id, lastName: 'Tester', active: true }, more), S = (id, date, time, more) => Object.assign({ id, date, time, name: time }, more);
+  const services = [S('jan8', '2027-01-03', '08:00'), S('feb', '2027-02-07', '10:00'), S('feb8', '2027-02-07', '08:00'), S('mid', '2027-02-14', '10:00'), S('mid8', '2027-02-14', '08:00'), S('late', '2027-02-21', '10:00'), S('late8', '2027-02-21', '08:00'), S('mar', '2027-03-07', '10:00')];
+  const A = (id, serviceId, personId, more) => Object.assign({ id, serviceId, personId, positionId: 'door', status: 'accepted', state: 'published' }, more);
+  const k = (personId, more) => Object.assign({ personId, positionId: 'door', frequency: 'monthly', times: [] }, more);
+  const positions = [{ id: 'door', name: 'Welcome', needed: 1 }, { id: 'tea', name: 'Tea', needed: 1 }, { id: 'drum', name: 'Drums', needed: 1, clash: ['door'] }];
+  // Thandi (t) has X on 7 February; Sipho (s) has 21 February, Una (u) 7 March, both at 10:00
+  const X = A('x', 'feb', 't'), Y = A('y', 'late', 's'), U = A('u', 'mar', 'u');
+  const base = (o) => Object.assign({ people: [P('t')], skills: [k('t')], away: [], positions, services, assignments: [X, Y, U], staffIds: [], swaps: [] }, o);
+  const dates = (o, id, who) => R.swapDates(base(o), id || 'x', who || 't', NOW).map(z => z.id).join();
+  ok(JSON.stringify(R.swapDates(base(), 'x', 't', NOW)) === JSON.stringify([{ id: 'y', personId: 's', serviceId: 'late', positionId: 'door', date: '2027-02-21' }, { id: 'u', personId: 'u', serviceId: 'mar', positionId: 'door', date: '2027-03-07' }]), 'her dates to swap for, in date order: which place, whose, when – and nothing else');
+  // 1. her own place
+  const mine = (o) => dates({ assignments: [Object.assign({}, X, o), Y, U] });
+  ok(!mine({ personId: 's' }) && !mine({ state: 'draft' }) && !mine({ status: 'declined' }) && !mine({ trainee: true }) && !mine({ lineupId: 'band' }) && dates({}, 'nothing') === '' && mine({ status: 'pending' }) === 'y,u', '1: only her own place, published, not declined, not a learner’s extra place nor a team’s; one she hasn’t answered is fine');
+  ok(!mine({ serviceId: 'jan8' }) && !dates({ services: services.map(s => s.id === 'feb' ? R.setCancelled(s, true, 'Flood') : s) }), '1: not once her service has started or was cancelled');
+  ok(R.swapDates(base(), 'x', 't', R.serviceMs(services[1]) - 1).length === 2 && !R.swapDates(base(), 'x', 't', R.serviceMs(services[1])).length, '1: …to the minute it starts');
+  const ask = (o) => Object.assign({ id: 'x', fromId: 't', toId: '', toIds: ['s'], nos: [], swap: 'y', status: 'asked', untilMs: NOW + H1 }, o), swaps = (o) => dates({ swaps: [ask(o)] });
+  ok(!swaps() && !swaps({ swap: undefined, untilMs: undefined }) && !swaps({ mode: 'next' }) && !swaps({ mode: 'next', status: 'stopped' }) && !swaps({ fromId: 'u', status: 'taken', toId: 't' }) && !swaps({ status: 'taken' }), '1: not while another ask waits on it, nor over one that isn’t hers to replace');
+  ok(swaps({ untilMs: NOW }) === 'y,u' && swaps({ status: 'declined' }) === 'y,u' && swaps({ nos: ['s'] }) === 'y,u' && swaps({ toIds: ['u'] }) === 'y,u' && dates({ swaps: [ask({ id: 'other' })] }) === 'y,u', '1: …one that lapsed, was answered no or stands no more is in nobody’s way');
+  // 2. the other place
+  const his = (o) => dates({ assignments: [X, Object.assign({}, Y, o), U] });
+  ok(his({ positionId: 'tea' }) === 'u' && his({ state: 'draft' }) === 'u' && his({ status: 'declined' }) === 'u' && his({ trainee: true }) === 'u' && his({ lineupId: 'band' }) === 'u' && his({ personId: '' }) === 'u' && his({ personId: 't' }) === 'u' && his({ status: 'pending' }) === 'y,u', '2: the same position, someone else’s, published, not declined, not a learner’s nor a team’s');
+  ok(his({ serviceId: 'gone' }) === 'u' && his({ serviceId: 'jan8' }) === 'u' && dates({ services: services.map(s => s.id === 'late' ? R.setCancelled(s, true) : s) }) === 'u' && his({ serviceId: 'feb' }) === 'u', '2: a service still to come, not cancelled, and not the one she is at');
+  // 3. her own half
+  ok(dates({ away: [{ personId: 't', from: '2027-02-20', to: '2027-02-22', reason: 'Away' }] }) === 'u' && dates({ skills: [k('t', { pause: { '*': '2027-03-01' } })] }) === 'u' && !dates({ skills: [] }) && !dates({ skills: [k('t', { trainee: true })] }), '3: only what she can do herself');
+  // 4. what the roster shows of the other person
+  ok(dates({ assignments: [X, Y, U, A('s2', 'feb', 's', { positionId: 'tea' })] }) === 'u' && dates({ assignments: [X, Y, U, A('s2', 'feb', 's', { positionId: 'tea', status: 'declined' })] }) === 'u' && dates({ assignments: [X, Y, U, A('s2', 'feb', 's', { positionId: 'tea', state: 'draft' })] }) === 'y,u', '4: not someone who already has a place at her service, or said no there (a draft says nothing)');
+  const at8 = (more) => dates({ assignments: [X, A('y', 'late8', 's'), U].concat(more || []) });
+  ok(at8() === 'u' && at8([A('s2', 'mar', 's', { positionId: 'tea' })]) === 'y,u' && at8([A('s2', 'mar', 's', { positionId: 'tea', state: 'draft' })]) === 'u' && at8([A('s2', 'mar', 's', { status: 'declined' })]) === 'u', '4: someone at another regular service only when the roster shows them at hers on some date');
+  // Nobody else's days away, choices or lists: the same answer whatever they are, also on a phone that holds them
+  const plain = JSON.stringify(R.swapDates(base(), 'x', 't', NOW)), peeked = [], spy = (o) => new Proxy(o, { get: (z, key) => { if (key === 'cover' || key === 'coverNames') peeked.push(key); return z[key]; } });
+  for (const o of [{ away: [{ personId: 's', from: '2027-02-07', to: '2027-02-07', reason: 'Away' }] }, { skills: [k('t'), k('s', { pause: { '*': '' } })] }, { skills: [k('t'), k('s', { times: ['08:00'] })] }, { people: [P('t'), P('s', { active: false })] },
+    { groups: [{ id: 'g', kind: 'apart', memberIds: ['t', 'u'] }, { id: 'h', kind: 'apart', memberIds: ['t', 's'] }] }, { assignments: [spy(Object.assign({}, X, { cover: ['u'], coverNames: ['Una'] })), spy(Object.assign({}, Y, { cover: [], coverNames: [] })), spy(Object.assign({}, U, { cover: ['s'] }))] }])
+    ok(JSON.stringify(R.swapDates(base(o), 'x', 't', NOW)) === plain, 'the same list whatever else that phone holds: ' + Object.keys(o)[0]);
+  ok(!peeked.length, '…and the list of who could step in is never even read');
+
+  console.log('Two people swap: a person’s own half, with the word for their own eyes');
+  // Sipho's phone: could he take Thandi's place on 7 February, giving his own away?
+  const half = (o, place, gives) => { const h = R.swapHalf(Object.assign({ people: [P('s')], skills: [k('s')], away: [], positions, services, assignments: [X, Y], staffIds: [] }, o), place || X, 's', gives || 'y'); return h.ok ? 'ok' : h.why; };
+  ok(half() === 'ok' && half({ skills: [k('s', { frequency: 'emergency' })] }) === 'ok', 'he can (for emergency only, too)');
+  ok(half({ away: [{ personId: 's', from: '2027-02-06', to: '2027-02-08', reason: 'Away' }] }) === 'away', 'a whole day away');
+  ok(half({ away: [{ personId: 's', from: '2027-02-07', to: '2027-02-07', slot: '10:00' }] }) === 'away' && half({ away: [{ personId: 's', from: '2027-02-07', to: '2027-02-07', slot: '08:00' }] }) === 'ok', 'away at that service only; at another one it doesn’t matter');
+  ok(half({ away: [{ personId: 's', from: '2027-01-03', to: '2027-01-03', every: 'month', nth: 1, weekday: 0 }] }) === 'away' && half({ away: [{ personId: 's', from: '2027-01-03', to: '2027-01-03', every: 'month', nth: 2, weekday: 0 }] }) === 'ok', 'a day away that repeats (the first Sunday; the second is another day)');
+  ok(half({ skills: [k('s', { pause: { '*': '' } })] }) === 'break' && half({ skills: [k('s', { pause: { '10:00': '2027-02-07' } })] }) === 'break' && half({ skills: [k('s', { pause: { '*': '2027-02-06' } })] }) === 'ok', 'a break, to its last day');
+  ok(half({ skills: [k('s', { trainee: true })] }) === 'learning', 'still learning');
+  ok(half({ skills: [k('s', { times: ['08:00'] })] }) === 'service' && half({ skills: [k('s', { times: ['08:00', '10:00'] })] }) === 'ok', 'he doesn’t serve at that service');
+  ok(half({ skills: [] }) === 'position' && half({ skills: [k('s', { positionId: 'tea' })] }) === 'position' && half({ people: [P('s', { active: false })] }) === 'position', 'no longer in that position');
+  const also = (serviceId, more) => ({ assignments: [X, Y, A('s2', serviceId, 's', Object.assign({ positionId: 'tea' }, more))] });
+  ok(half(also('feb')) === 'serving' && half(also('feb', { status: 'declined' })) === 'no' && half(also('feb', { state: 'draft' })) === 'ok', 'already at that service; he said no to something at it');
+  const dbl = { rosterDouble: true };
+  ok(half(Object.assign(also('feb8'), dbl)) === 'day' && half(Object.assign(also('feb8'), dbl, { people: [P('s', { serveMany: true })] })) === 'ok' && half(Object.assign(also('feb8', { status: 'declined' }), dbl)) === 'ok' && half(also('feb8')) === 'ok', 'another service that day: only with his yes to several services a day (while the church has that switched on, as for “Ask the next free person”)');
+  ok(half(Object.assign(also('feb'), dbl)) === 'ok' && half(Object.assign(also('feb', { positionId: 'drum' }), dbl)) === 'serving', '…and a second position there only when the two don’t conflict');
+  ok(half({ assignments: [X, A('y', 'feb8', 's')], rosterDouble: true }) === 'ok', 'the place he gives away doesn’t count: his was at 8:00 that same day');
+  ok(half({ services: services.map(s => s.id === 'feb' ? R.setCancelled(s, true) : s) }) === 'gone' && half({}, A('x', 'nowhere', 't')) === 'gone' && R.swapHalf({}, null, 's', 'y').why === 'gone', 'a service that was cancelled, or isn’t there');
+  ok(half(Object.assign(also('feb8'), dbl, { services: services.map(s => s.id === 'feb8' ? R.setCancelled(s, true) : s) })) === 'ok', 'a place at a cancelled service is not in the way');
+  ok(half({ away: [{ personId: 't', from: '2027-02-01', to: '2027-02-28' }], skills: [k('s'), k('t', { trainee: true })] }) === 'ok', 'nothing about her is looked at on his phone');
+
+  console.log('Two people swap: when an ask lapses, and whether it stands');
+  const one = R.serviceMs(services[1]), other = R.serviceMs(services[5]);
+  ok(R.swapUntil(NOW, one, other) === NOW + 3 * D1 && R.swapUntil(one - D1, one, other) === one && R.swapUntil(one - D1, other, one) === one && R.swapUntil(NOW, 0, 0) === NOW + 3 * D1, 'three days, or the start of the earlier service');
+  const st = (o, d, t) => R.swapStands(ask(o), Object.assign({ assignments: [X, Y], services }, d), t || NOW), with1 = (xx, yy) => ({ assignments: [Object.assign({}, X, xx), Object.assign({}, Y, yy)] });
+  ok(R.swapTo(ask()) === 's' && R.swapTo(ask({ toIds: [] })) === '' && R.swapTo(null) === '' && !st({ nos: ['s'] }) && !st({ toIds: [] }) && !st({ toIds: undefined, toId: 's' }), 'who is asked is the one person in toIds; their no is final');
+  ok(st() && !st({ status: 'taken' }) && !st({ status: 'declined' }) && !st({ swap: '' }) && !st({ untilMs: NOW }) && !st({ untilMs: undefined }) && !st({}, {}, NOW + 2 * H1), 'it waits, and has not lapsed');
+  ok(!st({}, with1({ personId: 'u' })) && !st({}, with1({}, { personId: 'u' })) && !st({}, with1({ status: 'declined' })) && !st({}, with1({}, { status: 'declined' })) && !st({}, with1({ state: 'draft' })) && !st({}, with1({}, { state: 'draft' })), '…both places still with the same two people, published and not declined');
+  ok(!st({}, { services: services.map(s => s.id === 'late' ? R.setCancelled(s, true) : s) }) && !st({}, { assignments: [Y] }) && st({}, { assignments: [Y], whole: false }) && !st({}, { assignments: [X], whole: true }), '…at services that go ahead; a phone that doesn’t hold everyone’s places leaves those to the database');
+  const both = (more) => !st({}, with1(more)) && !st({}, with1({}, more));
+  ok(both({ trainee: true }) && both({ lineupId: 'band' }) && both({ personId: '' }), '…and neither a learner’s extra place nor part of a team’s date: an asker with a changed app could name one');
+  ok(st({ untilMs: other + 9 * D1 }, {}, one - 1) && !st({ untilMs: other + 9 * D1 }, {}, one) && !st({ untilMs: other + 9 * D1 }, { assignments: [A('x', 'late', 't'), A('y', 'feb', 's')] }, one) && !st({}, { services: [] }), '…nor once either service has started, however late the ask says it lapses');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');
 process.exit(fails ? 1 : 0);

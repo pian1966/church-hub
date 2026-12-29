@@ -224,10 +224,22 @@
         : ['draft', 'ready'].indexOf(periodState(d.periodId)) >= 0 && d.state === 'draft' && d.status === 'pending');
   }
   function okLeaderTurn(c, d) {
-    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'practised', 'createdAt', 'updatedAt'])
+    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'practised', 'swapped', 'createdAt', 'updatedAt'])
       && (d.lineupId === undefined || (typeof d.lineupId === 'string' && d.lineupId.length <= 40))
       && isMe(c, d.updatedBy) && (d.askedAt === undefined || Number.isInteger(d.askedAt))
       && typeof d.personId === 'string' && !!d.personId && ['pending', 'accepted', 'declined'].indexOf(d.status) >= 0 && (d.reason === undefined || (typeof d.reason === 'string' && d.reason.length <= 300));
+  }
+  /* Two people swap (firestore.rules trades, handsOver, and the last line of takesOver): x is the asker's turn, s the ask, s.swap the other turn.
+   * This copy can't show one thing: in the rules' "a || b", an a that stops with an error spoils a b that is true (tests/rules-rostering.mjs, two people on one sign-in) */
+  function trades(x, s, after) {
+    var who = function (all, id) { return ((all || {})['assignments/' + id] || {}).personId; };
+    var to = (s.toIds || [])[0];
+    return s.status === 'asked' && !!s.nos && !s.nos.length && nowMs() < s.untilMs && !!to && who(docs, x) === s.fromId && who(docs, s.swap) === to && who(after, x) === to && who(after, s.swap) === s.fromId
+      && ((after || {})['serveSwaps/' + x] || {}).status === 'taken';
+  }
+  function handsOver(id, b, a, after) {
+    var s = docs['serveSwaps/' + a.swapped];
+    return onlyChanges(b, a, ['personId', 'status', 'swapped', 'updatedAt']) && shownTurn(b) && b.status !== 'declined' && a.status === 'accepted' && !!s && s.swap === id && trades(a.swapped, s, after);
   }
   /* Serving together (firestore.rules groups: asks, leaves) */
   function textOf(v, n, need) { return v === undefined ? !need : typeof v === 'string' && v.length <= n && (!need || v.length > 0); }
@@ -1072,7 +1084,7 @@
         var or = function (x, d) { return x === undefined ? d : x; }, sms = function (d) { return JSON.stringify([or(d.smsOn, false), or(d.smsLimit, 100)]); };
         return id === 'main' && rosterer(c) && onlyKeys(a, ['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
             'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'nudgeOn', 'nudgeBefore', 'nudgeAt', 'firstOn', 'firstBefore', 'lastOn', 'lastBefore',
-            'dayBeforeOn', 'dayBeforeAt', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
+            'dayBeforeOn', 'dayBeforeAt', 'swapOn', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
           && ['month', 'quarter', 'half', 'year'].indexOf(a.rosterEvery === undefined ? 'month' : a.rosterEvery) >= 0 && day(a.dueDay, 20) && day(a.promptDays, 10) && okReminders(a)
           && typeof now === 'boolean' && (now === was || (is(c, ['admin']) && now === true))
           && (sms(a) === sms(b || {}) || is(c, ['admin']));   // SMS cost money: Administrators only (firestore.rules okRosterMain)
@@ -1108,7 +1120,7 @@
       },
       // A list is judged by what was asked for, not by what happens to be there: once drafts are on, everyone else must ask for published turns
       list: function (c, filters) { return (!c.robot && (is(c, STAFF) || anyTeamLeader(c))) || !draftsOn() || filters.some(function (f) { return f[0] === 'state' && f[1] === '==' && f[2] === 'published'; }); },
-      write: function (c, op, id, b, a) {
+      write: function (c, op, id, b, a, after) {
         if (rosterer(c)) return op === 'delete' || okTurnState(a);
         if (!is(c, ANY)) return false;
         if (op === 'create') return okTurnState(a) && hasTeam(a) && a.status === 'pending' && okLeaderTurn(c, a) && leaderTurn(c, a);
@@ -1116,10 +1128,11 @@
         if (mine(c, b.personId) && shownTurn(b) && onlyChanges(b, a, ['status', 'declinedAt', 'practised', 'updatedAt']) && ['accepted', 'declined'].indexOf(a.status) >= 0
           && (a.declinedAt === undefined || (typeof a.declinedAt === 'string' && a.declinedAt.length <= 40))
           && (a.practised === undefined || (typeof a.practised === 'string' && a.practised.length <= 60))) return true;
+        if (mine(c, b.personId) && handsOver(id, b, a, after)) return true;
         var sw = docs['serveSwaps/' + id];   // taking someone's place (firestore.rules takesOver)
         if (sw && ((sw.toIds || []).length ? meIn(c, sw.toIds) : isMe(c, sw.toId)) && isMe(c, a.personId) && (a.personId === sw.toId || (sw.toIds || []).indexOf(a.personId) >= 0)
           && ['asked', 'taken'].indexOf(sw.status) >= 0 && b.personId === sw.fromId && a.status === 'accepted' && shownTurn(b)
-          && onlyChanges(b, a, ['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt'])) return true;
+          && onlyChanges(b, a, ['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt']) && (!('swap' in sw) || (b.status !== 'declined' && trades(id, sw, after)))) return true;
         return hasTeam(b) && okLeaderTurn(c, a) && ['serviceId', 'positionId', 'teamId', 'periodId', 'state', 'practised'].every(function (k) { return a[k] === b[k]; })
           && leaderTurn(c, b) && (a.status === 'pending' || (a.status === b.status && a.personId === b.personId));
       } },
@@ -1146,14 +1159,15 @@
           if (is(c, ANY) && isMe(c, b.fromId) && a.status === 'stopped' && onlyChanges(b, a, ['status', 'updatedAt']) && t.personId === b.fromId && t.status !== 'declined') return true;
         }
         if (is(c, ANY) && a && a.mode === 'next' && startsChain(c, id, a, b, turn)) return true;
-        if (mine(c, a.fromId) && a.status === 'asked' && onlyKeys(a, ['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+        if (mine(c, a.fromId) && a.status === 'asked' && onlyKeys(a, ['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'swap', 'untilMs', 'createdAt', 'updatedAt'])
           && (!b || (b.mode !== 'next' && b.fromId === a.fromId && ['asked', 'declined'].indexOf(b.status) >= 0))
           && !!turn && turn.personId === a.fromId && shownTurn(turn) && !(a.nos || []).length
-          && ((a.toIds || []).length ? a.toId === '' && a.toIds.every(function (x) { return (turn.cover || []).indexOf(x) >= 0; }) : (turn.cover || []).indexOf(a.toId) >= 0)
+          && ('swap' in a ? a.toId === '' && (a.toIds || []).length === 1 && (docs['assignments/' + a.swap] || {}).personId === a.toIds[0] && docs['assignments/' + a.swap].positionId === turn.positionId   // to swap: who holds the other turn
+            : (a.toIds || []).length ? a.toId === '' && a.toIds.every(function (x) { return (turn.cover || []).indexOf(x) >= 0; }) : (turn.cover || []).indexOf(a.toId) >= 0)
           && ['fromName', 'toName'].every(function (k) { return a[k] === undefined || (typeof a[k] === 'string' && a[k].length <= 120); })) return true;
         if (b && mine(c, b.toId) && b.status === 'asked' && !(b.toIds || []).length && onlyChanges(b, a, ['status', 'updatedAt']) && (a.status === 'taken' || (a.status === 'declined' && b.mode !== 'next'))) return true;
         if (!b || !is(c, ANY) || b.status !== 'asked' || !meIn(c, b.toIds || [])) return false;   // the whole team was asked (firestore.rules answersTeamAsk)
-        return (onlyChanges(b, a, ['status', 'toId', 'toName', 'updatedAt']) && a.status === 'taken' && isMe(c, a.toId) && turn.personId === a.toId && String(a.toName || '').length <= 120)
+        return (onlyChanges(b, a, ['status', 'toId', 'toName', 'updatedAt']) && a.status === 'taken' && isMe(c, a.toId) && ((after || {})['assignments/' + id] || turn || {}).personId === a.toId && String(a.toName || '').length <= 120)
           || (onlyChanges(b, a, ['nos', 'updatedAt']) && Array.isArray(a.nos) && (b.nos || []).every(function (x) { return a.nos.indexOf(x) >= 0; })
             && a.nos.filter(function (x) { return (b.nos || []).indexOf(x) < 0; }).every(function (x) { return isMe(c, x); }));
       } },

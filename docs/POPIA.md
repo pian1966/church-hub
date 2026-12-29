@@ -258,6 +258,12 @@ only – Church & Trellis keeps no check results.
 - **The ask** (`serveSwaps`, one per turn): who asked whom, for which turn, and the answer. Read by those two people and the roster
   team only. They may also ask everyone listed (`toIds`): those people see the ask, and the first to say yes gets the turn. The rules let someone ask only a person listed as free for that turn, and the person asked may only take the turn
   over (it becomes theirs, accepted) – nothing else about it.
+- **Two people swapping dates** (`serveSwaps` with `swap` and `untilMs`, `assignments.swapped`; step 19): the ask names the one person asked (`toIds`) and also holds the id of the
+  other scheduled position and when the ask lapses, and the position given for it keeps the id of the first – ids and a time, no new personal information. The
+  copy of the turn in the ask leaves out who could take someone's place (`cover`). Each phone works out the dates from what it already holds: the
+  person's own days away, choices and record, and the published roster. Nobody's phone learns that someone else is away or taking a break: a no is only
+  that person's id in the ask (`nos`), the asker's own phone tells them "can't swap" with no reason (worked out there, never stored), and the reason a person can't is shown only on their own phone. A swap that puts two people together who are kept apart is
+  told only on the church office's phones, worked out there and never stored.
 - **"Are you away?"** (`awayAsks`): the dates being planned, who was asked (ids) and who answered "free" or added days away. Each
   person may only add their own answer; the roster team sees the lists. Days away themselves are kept as before (`blockouts`:
   dates and a reason only the roster team sees; also days that repeat, such as every 3rd Sunday, or one service only – the same information, for the same people).

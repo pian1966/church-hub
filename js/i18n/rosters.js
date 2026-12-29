@@ -92,6 +92,19 @@ I18n.rows([
     ["{name} can’t take your place. You could ask someone else on Me → Serving:", "{name} kan nie jou plek inneem nie. Jy kan iemand anders vra op Ek → Dien:", "U-{name} akakwazi ukuthatha indawo yakho. Ungacela omunye ku-Mina → Ukukhonza:", "U-{name} akakwazi ukuthatha indawo yakho. Ungacela omnye ku-Mna → Ukukhonza:"],
     ["{name} is taking {other}’s place", "{name} neem {other} se plek in", "U-{name} uthatha indawo ka-{other}", "U-{name} uthatha indawo ka-{other}"],
     ["{name} is taking {other}’s place:", "{name} neem {other} se plek in:", "U-{name} uthatha indawo ka-{other}:", "U-{name} uthatha indawo ka-{other}:"],
+    // Two people swap their dates (js/store.js swapAsk…, js/notes.js swapApart)
+    ["That date has just changed. Please choose again.", "Daardie datum het pas verander. Kies asseblief weer.", "Lolo suku lusanda kushintsha. Sicela ukhethe futhi.", "Loo mhla usandul’ ukutshintsha. Nceda ukhethe kwakhona."],   // needs a fluent speaker
+    ["This request is no longer open.", "Hierdie versoek is nie meer oop nie.", "Lesi sicelo asisavuliwe.", "Esi sicelo asisavulekanga."],   // needs a fluent speaker
+    ["You can’t take that date.", "Jy kan nie daardie datum neem nie.", "Awukwazi ukuthatha lolo suku.", "Awukwazi ukuthatha loo mhla."],   // needs a fluent speaker
+    ["After the swap:", "Ná die ruil:", "Ngemva kokushintshisana:", "Emva kokutshintshisana:"],   // needs a fluent speaker
+    ["Can we swap dates?", "Kan ons datums ruil?", "Singashintshisana ngezinsuku?", "Singatshintshisana ngemihla?"],   // needs a fluent speaker
+    ["{name} would like to swap dates with you. Please answer by {time}.", "{name} wil graag datums met jou ruil. Antwoord asseblief teen {time}.", "U-{name} ufisa ukushintshisana nawe ngezinsuku. Sicela uphendule ngaphambi kuka-{time}.", "U-{name} unqwenela ukutshintshisana nawe ngemihla. Nceda uphendule phambi ko-{time}."],   // needs a fluent speaker
+    ["{name} has swapped dates with you", "{name} het datums met jou geruil", "U-{name} ushintshisane nawe ngezinsuku", "U-{name} utshintshisene nawe ngemihla"],   // needs a fluent speaker
+    ["{name} and {other} have swapped dates", "{name} en {other} het datums geruil", "U-{name} no-{other} bashintshisane ngezinsuku", "U-{name} no-{other} batshintshisene ngemihla"],   // needs a fluent speaker
+    ["{name} can’t swap", "{name} kan nie ruil nie", "U-{name} akakwazi ukushintshisana", "U-{name} akakwazi ukutshintshisana"],   // needs a fluent speaker
+    ["{name} can’t swap dates with you. You still have:", "{name} kan nie datums met jou ruil nie. Jy het steeds:", "U-{name} akakwazi ukushintshisana nawe ngezinsuku. Usenalolu suku:", "U-{name} akakwazi ukutshintshisana nawe ngemihla. Usenalo mhla:"],   // needs a fluent speaker
+    ["Please check: two people to keep apart", "Kyk asseblief: twee mense wat uitmekaar gehou word", "Sicela uhlole: abantu ababili okufanele bahlukaniswe", "Nceda ujonge: abantu ababini ekufuneka bahlulwe"],   // needs a fluent speaker
+    ["{name} and {other} have swapped dates. Please look at {date}:", "{name} en {other} het datums geruil. Kyk asseblief na {date}:", "U-{name} no-{other} bashintshisane ngezinsuku. Sicela ubheke u-{date}:", "U-{name} no-{other} batshintshisene ngemihla. Nceda ujonge u-{date}:"],   // needs a fluent speaker
     ["{name} asks if you can take their place", "{name} vra of jy hul plek kan inneem", "U-{name} ubuza ukuthi ungathatha indawo yakhe yini", "U-{name} ubuza ukuba ungathatha indawo yakhe"],
     ["Sorry, I can’t", "Jammer, ek kan nie", "Uxolo, angikwazi", "Uxolo, andikwazi"],
     ["Yes, I’ll do it", "Ja, ek sal dit doen", "Yebo, ngizokwenza", "Ewe, ndiza kuyenza"],

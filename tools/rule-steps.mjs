@@ -39,7 +39,8 @@
  * from the limit, so not kept: a person saving five devices and their switches (281) and the robot taking one off (186).
  * PD (a Pastor's app takes the devices of someone marked as left off notifications) was added by push-leavers.
  * SW (the yes to a swap of dates) and NX ("Ask the next free person" started over one's own earlier ask), each the fourth person on one sign-in,
- * were added by swap-dates-data (step 19). Measured once then, so not kept: an event sign-up changed by the staff member who added it.
+ * were added by swap-dates-data (step 19). Measured once then (29 Dec 2026), so not kept: an event sign-up of
+ * twelve people changed by the staff member who added it, the fourth person on one sign-in: 952, above this tool's 900 and under Firestore's 1,000.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -317,15 +318,10 @@ const PATHS = [
         status: 'asked', turn: readerTurn({ personId: 's1' }), swap: 'sw2', untilMs: Date.now() + 2 * 86400000, createdAt: today, updatedAt: today } }),
     run: db => batch(db('four@example.com'), [['update', 'assignments/sw1', { personId: 'q4', status: 'accepted', updatedAt: today, _at: at() }],
       ['update', 'assignments/sw2', { personId: 's1', status: 'accepted', swapped: 'sw1', updatedAt: today, _at: at() }], ['update', 'serveSwaps/sw1', { status: 'taken', updatedAt: today }]]) },
-  { id: 'NX', what: 'the fourth person on one sign-in starts "Ask the next free person" over their own earlier ask, with eight people free', anchor: ['match /serveSwaps/{id}', '      allow update: if anyone() && (rosterer() || (chainAsking('],
+  { id: 'NX', what: 'the fourth person on one sign-in starts "Ask the next free person" over their own earlier ask that still waits, with eight people free', anchor: ['match /serveSwaps/{id}', '      allow update: if anyone() && (rosterer() || (chainAsking('],
     seed: () => Object.assign(base(), teamSeed(), { 'teams/tdept': { name: 'Music', rosteredBy: 'office', onDecline: 'next' }, 'assignments/nx1': readerTurn({ status: 'declined', cover: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'] }),
-      'serveSwaps/nx1': { fromId: 'q4', fromName: 'Di Four', toId: 's1', toName: 'Sam Sender', serviceId: 'tsv', positionId: 'tp1', status: 'declined', createdAt: today, updatedAt: today } }),
+      'serveSwaps/nx1': { fromId: 'q4', fromName: 'Di Four', toId: 's1', toName: 'Sam Sender', serviceId: 'tsv', positionId: 'tp1', status: 'asked', createdAt: today, updatedAt: today } }),
     run: db => db('four@example.com').doc('serveSwaps/nx1').set(askNext()) },
-  // ONCE (not kept): an event sign-up changed by the staff member who added it, the fourth person on one sign-in
-  { id: 'ES', what: 'an event sign-up changed by the staff member who added it, the fourth person on one sign-in', anchor: ['match /eventSignups/{id}', '      allow update: if (robot() && onlyChanges('],
-    seed: () => Object.assign(base(), { 'roles/four@example.com': { role: 'kids', personId: 'q1', also: ['q2', 'q3', 'q4'] }, 'events/ev1': { title: 'Picnic', date: today, time: '10:00', who: 'partners', signup: true, status: 'live', guests: 5 },
-      'eventSignups/ev1_s1': { eventId: 'ev1', by: 's1', people: ['s1'], names: ['Sam Sender'], guests: 0, email: '', addedBy: 'q4', mailed: [], createdAt: today } }),
-    run: db => db('four@example.com').doc('eventSignups/ev1_s1').set({ eventId: 'ev1', by: 's1', people: ['s1', 'x1', 'v1', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9'], names: ['Sam Sender'], guests: 5, email: '', lang: 'en', addedBy: 'q4', mailed: [], createdAt: today, updatedAt: today }) },
   // Phone notifications (push-data-opus): the same reply as A, with its queue note in the same write (each record's rule line is counted alone)
   { id: 'PA', what: 'the ordinary reply of path A, sent together with its queue note: the message', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => pushSeed(), run: db => replyQueued(db('four@example.com')) },

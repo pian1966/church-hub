@@ -1596,12 +1596,12 @@ var Store = (function () {
     all('serveSwaps').filter(function (q) { return swapWaits(q) && q.fromId === who && t < q.untilMs; }).forEach(function (q) {
       var x = held('assignments', q.id), y = held('assignments', q.swap), stands = RosterCore.swapStands(q, d, t), key = q.id + '|' + q.untilMs;
       var why = x && x.personId === who && x.status === 'declined' ? 'declined' : !stands ? 'changed' : y ? RosterCore.swapHalf(d, y, who, q.id).why : '';
-      if (!why || swapTried[key + why]) return; swapTried[key + why] = 1;
+      if (!why || swapTried[key + why] >= 3) return; swapTried[key + why] = (swapTried[key + why] || 0) + 1;   // the database may know better than a list still on its way here: asked again after a later change, three times at most
       swapUndo(q, { skill: why === 'position' ? q.positionId : '', still: why === 'changed' ? function (places) { return RosterCore.swapStands(q, { services: all('services'), assignments: places }, Date.now()); } : null }).then(function (gone) {
         if (!gone || !user || user.id !== who) return;
         swapGone.push({ id: q.id, swap: q.swap, toId: q.toId, name: q.toName, serviceId: q.serviceId, otherServiceId: y ? y.serviceId : '', why: why, at: Date.now() });
         audit('A request to swap dates was taken back by the app', 'serveSwaps/' + q.id); changed();
-      }, function (e) { delete swapTried[key + why]; console.warn('swap not taken back', e && (e.code || e.message)); });
+      }, function (e) { console.warn('swap not taken back', e && (e.code || e.message)); });
     });
   }
   /** Requests this phone took back by itself, for the screen to say: [{ id, swap, toId, name, serviceId, otherServiceId, why, at }]; why: a word of

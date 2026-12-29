@@ -44,7 +44,7 @@ module.exports = async function (ctx) {
   let before = await s.page.evaluate(() => window.__fake.writes.length);
   r = await call(s, 'swapAsk', 'xTim', 'ySam'); docs = await s.docsNow();
   const ask = docs['serveSwaps/xTim'], askWrites = (await s.page.evaluate(n => window.__fake.writes.slice(n), before)).filter(w => !/^appUse/.test(w[0]));
-  check(r.ok && ask.fromId === 'p14' && ask.toId === 'p19' && ask.toName === 'Sam Peters' && ask.swap === 'ySam' && ask.status === 'asked' && ask.untilMs > Date.now() + 2.9 * 864e5 && ask.untilMs <= Date.now() + 3 * 864e5, 'the request: to Sam, naming his date, for three days');
+  check(r.ok && ask.fromId === 'p14' && ask.toId === '' && ask.toIds.join() === 'p19' && !ask.nos.length && ask.toName === 'Sam Peters' && ask.swap === 'ySam' && ask.status === 'asked' && ask.untilMs > Date.now() + 2.9 * 864e5 && ask.untilMs <= Date.now() + 3 * 864e5, 'the request: to everyone, with only Sam in it, naming his date, for three days');
   check(!/cover|p20|Kavi/.test(JSON.stringify(ask)), '…with no sign of who could step in, though the place itself has that list');
   let m = notes(docs, 'cover');
   check(m.length === 1 && m[0].to.join() === 'p19' && m[0].turns.join() === 'xTim' && /Can we swap dates\?/.test(m[0].title) && /After the swap:\n\nSam Peters: Door · Sun 2 Mar 2031, 09:30 · Morning service\nTim Jacobs: Door · Sun 16 Mar 2031, 09:30/.test(m[0].body), 'Sam is told in Messages: who would have which date');
@@ -58,7 +58,7 @@ module.exports = async function (ctx) {
   before = await s.page.evaluate(() => window.__fake.writes.length); r = await call(s, 'swapYes', 'xTim'); docs = await s.docsNow();
   const yesWrites = (await s.page.evaluate(n => window.__fake.writes.slice(n), before)).filter(w => !/^appUse/.test(w[0]));
   check(r.ok && yesWrites[0].slice().sort().join('|') === 'assignments/xTim|assignments/ySam|serveSwaps/xTim', 'his yes is one write: both dates and the request');
-  check(docs['assignments/xTim'].personId === 'p19' && docs['assignments/xTim'].status === 'accepted' && docs['assignments/ySam'].personId === 'p14' && docs['assignments/ySam'].status === 'accepted' && docs['assignments/ySam'].swapped === 'xTim' && docs['serveSwaps/xTim'].status === 'taken', '2 March is Sam’s, 16 March is Tim’s, both answered Yes');
+  check(docs['assignments/xTim'].personId === 'p19' && docs['assignments/xTim'].status === 'accepted' && docs['assignments/ySam'].personId === 'p14' && docs['assignments/ySam'].status === 'accepted' && docs['assignments/ySam'].swapped === 'xTim' && docs['serveSwaps/xTim'].status === 'taken' && docs['serveSwaps/xTim'].toId === 'p19' && docs['serveSwaps/xTim'].toName === 'Sam Peters', '2 March is Sam’s, 16 March is Tim’s, both answered Yes');
   check(await s.page.evaluate(() => Store.get('assignments', 'xTim').personId === 'p19' && Store.get('assignments', 'ySam').personId === 'p14' && !Store.swapsOpen().length), '…on his own phone at once');
   const told = notes(docs, 'covered'), back = notes(docs, 'cover').filter(x => x.to.join() === 'p14');
   check(back.length === 1 && /Sam Peters has swapped dates with you/.test(back[0].title), 'Tim is told');
@@ -72,11 +72,36 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => { const v = Store.swapSee('xTim'); return v.open && !v.can && v.why === 'away'; }), 'Sam is away on 2 March: his own phone says so');
   r = await call(s, 'swapYes', 'xTim'); docs = await s.docsNow();
   check(r.code === 'away' && docs['assignments/xTim'].personId === 'p14' && docs['assignments/ySam'].personId === 'p19' && docs['serveSwaps/xTim'].status === 'asked', '…he can’t say yes, and nothing has changed');
-  await call(s, 'swapNo', 'xTim'); docs = await s.docsNow(); m = notes(docs, 'cover').filter(x => x.to.join() === 'p14');
-  check(docs['serveSwaps/xTim'].status === 'declined' && docs['assignments/xTim'].personId === 'p14' && docs['assignments/ySam'].personId === 'p19' && !docs['assignments/ySam'].swapped && !notes(docs, 'covered').length, 'his no changes the request only; nobody else is told');
-  check(m.length === 1 && /Sam Peters can’t swap dates with you\. You still have:\n\nDoor · Sun 2 Mar/.test(m[0].body) && !/away|SECRET|because/i.test(m[0].title + m[0].body) && !/SECRET/.test(JSON.stringify(docs['serveSwaps/xTim'])) && !keys(docs, 'audit/').some(k => /SECRET|away/i.test(docs[k].action)), 'Tim hears that Sam can’t, with no reason anywhere');
-  await finish(s);
-  s = await open(TIM, docs); check((await dates(s)).length === 2 && !(await s.page.evaluate(() => Store.list('blockouts').length)), 'Tim may ask again: his list is the same, as his phone knows nothing of Sam’s days away'); await finish(s);
+  await call(s, 'swapNo', 'xTim'); docs = await s.docsNow();
+  check(docs['serveSwaps/xTim'].status === 'asked' && docs['serveSwaps/xTim'].nos.join() === 'p19' && docs['serveSwaps/xTim'].toId === '' && docs['assignments/xTim'].personId === 'p14' && docs['assignments/ySam'].personId === 'p19' && !docs['assignments/ySam'].swapped && !notes(docs, 'covered').length, 'his no adds him to those who can’t, on the request only; nobody else is told');
+  check(!notes(docs, 'cover').some(x => x.fromId === 'p19') && !/SECRET/.test(JSON.stringify(docs['serveSwaps/xTim'])) && !keys(docs, 'audit/').some(k => /SECRET|away/i.test(docs[k].action)) && !(await s.page.evaluate(() => Store.swapsOpen().length)) && (await call(s, 'swapYes', 'xTim')).code === 'closed', '…no message goes with it, no reason is anywhere, and it is final');
+  await finish(s); const said = docs;
+  s = await open(TIM, said); m = await s.page.evaluate(() => Store.list('messages').filter(x => x.about === 'swapNo'));
+  check(m.length === 1 && m[0].local === true && m[0].title === 'Sam Peters can’t swap' && /^Sam Peters can’t swap dates with you\. You still have:\n\nDoor · Sun 2 Mar 2031, 09:30 · Morning service$/.test(m[0].body), 'Tim’s own phone tells him that Sam can’t, with no reason');
+  await s.go('messages'); check(/Sam Peters can’t swap/.test(await s.text()), '…it shows in Messages'); await s.settle(); check(!Object.keys(await s.docsNow()).some(k => /dsn_/.test(k)), '…and is never written');
+  check((await dates(s)).length === 2 && !(await s.page.evaluate(() => Store.list('blockouts').length)) && await s.page.evaluate(() => { const v = Store.swapSee('xTim'); return v.status === 'declined' && !v.open && v.mine; }), 'Tim may ask again: his list is the same, as his phone knows nothing of Sam’s days away');
+  r = await call(s, 'swapAsk', 'xTim', 'ySam'); docs = await s.docsNow();
+  check(r.ok && !docs['serveSwaps/xTim'].nos.length && !(await s.page.evaluate(() => Store.list('messages').some(x => x.about === 'swapNo'))), '…and does: a new request, and the note goes'); await finish(s);
+
+  /* ---------- today's screens (before the buttons of step 21): the ordinary card, with its Yes and its No, on a request to swap ---------- */
+  const tap = async (s, act) => { await s.go('me'); await s.settle(); const b = await s.page.$('[data-act="rosters:' + act + '"]'); if (!b) return false; await b.click(); await s.page.waitForTimeout(300); await s.settle(); return true; };
+  const toast = s => s.page.evaluate(() => { const t = document.getElementById('toast'); return { text: t.textContent.trim(), bad: /bad/.test(t.className) }; });
+  const moved = (d, y, who) => d['assignments/xTim'].personId === who && d['assignments/xTim'].status === 'accepted' && d['assignments/' + y].personId === 'p14' && d['assignments/' + y].swapped === 'xTim' && d['serveSwaps/xTim'].status === 'taken' && d['serveSwaps/xTim'].toId === who;
+  const sent = async (s, from) => (await s.page.evaluate(n => window.__fake.writes.slice(n), from)).filter(w => !/^appUse/.test(w[0]));
+  s = await open(SAM, asked); await s.atRest(); before = await s.page.evaluate(() => window.__fake.writes.length); let hit = await tap(s, 'takeyes'), out = await sent(s, before); docs = await s.docsNow();
+  check(hit && moved(docs, 'ySam', 'p19') && out[0].slice().sort().join('|') === 'assignments/xTim|assignments/ySam|serveSwaps/xTim' && (await toast(s)).text === 'Thank you!', 'today’s Me page: a member’s Yes moves both dates and closes the request, in one write');
+  check(notes(docs, 'covered').length === 1 && /have swapped dates/.test(notes(docs, 'covered')[0].title) && !keys(docs, 'messages/').some(k => /take your place|taking/.test(docs[k].title || '')), '…and everyone is told of a swap, not of a place taken'); await finish(s);
+  s = await open(SAM, asked); await s.atRest(); before = await s.page.evaluate(() => window.__fake.writes.length); hit = await tap(s, 'takeno'); out = (await sent(s, before)).filter(w => !/^(audit|messages)/.test(w[0])); docs = await s.docsNow();
+  check(hit && out.map(w => w.join('+')).join('|') === 'serveSwaps/xTim' && docs['serveSwaps/xTim'].nos.join() === 'p19' && docs['assignments/xTim'].personId === 'p14' && docs['assignments/ySam'].personId === 'p19' && !notes(docs, 'cover').some(x => x.fromId === 'p19') && (await toast(s)).text === 'Thanks for letting us know', '…“Sorry, I can’t” changes only the request'); await finish(s);
+  s = await open(SAM, asked); await s.go('me'); await s.settle(); await s.page.evaluate(() => { window.__fake.docs['assignments/xTim'].personId = 'p20'; }); await (await s.page.$('[data-act="rosters:takeyes"]')).click(); await s.page.waitForTimeout(300); await s.settle(); docs = await s.docsNow(); let says1 = await toast(s);
+  check(says1.bad && says1.text === 'That date has just changed. Please choose again.' && docs['assignments/ySam'].personId === 'p19' && docs['serveSwaps/xTim'].status === 'asked' && !notes(docs, 'covered').length, '…and when it is refused the page says why, and nobody is told anything'); await s.close();
+  s = await open(SAM, Object.assign({}, asked, { 'blockouts/bSam': { personId: 'p19', from: '2031-03-01', to: '2031-03-03', reason: 'Away' } })); hit = await tap(s, 'takeyes'); docs = await s.docsNow();
+  check(hit && (await toast(s)).bad && docs['assignments/xTim'].personId === 'p14' && docs['serveSwaps/xTim'].status === 'asked', '…also when he is away himself'); await finish(s);
+  // Someone on the roster team may change any date, so for them only the page keeps the two together
+  s = await open(TIM, church(d => { d['assignments/yLin'] = Object.assign({}, d['assignments/ySam'], { personId: 'p01' }); delete d['assignments/ySam']; d['skills/p01_door'] = { personId: 'p01', positionId: 'door', frequency: 'monthly', times: [] }; }));
+  r = await call(s, 'swapAsk', 'xTim', 'yLin'); check(r.ok, 'Tim asks an Administrator'); await s.settle(); const askedLinda = await s.docsNow(); await finish(s);
+  s = await open(LINDA, askedLinda); await s.atRest(); before = await s.page.evaluate(() => window.__fake.writes.length); hit = await tap(s, 'takeyes'); out = await sent(s, before); docs = await s.docsNow();
+  check(hit && moved(docs, 'yLin', 'p01') && out[0].slice().sort().join('|') === 'assignments/xTim|assignments/yLin|serveSwaps/xTim', 'her Yes on the same page moves both dates in one write too'); await finish(s);
 
   /* ---------- something changed a moment before the yes ---------- */
   s = await open(SAM, asked); await s.page.evaluate(() => { window.__fake.docs['assignments/xTim'].personId = 'p20'; });
@@ -91,6 +116,8 @@ module.exports = async function (ctx) {
   check(!docs['serveSwaps/xTim'] && !notes(docs, 'cover').length && docs['assignments/xTim'].personId === 'p14' && (await dates(s)).length === 2, '…it goes, with the message Sam hadn’t opened'); await finish(s);
   s = await open(TIM, asked); await s.page.evaluate(() => { window.__fake.docs['serveSwaps/xTim'].status = 'taken'; });
   check((await call(s, 'swapBack', 'xTim')).code === 'closed' && !!(await s.docsNow())['serveSwaps/xTim'], 'one that Sam answered a moment ago is never taken back'); await finish(s);
+  s = await open(TIM, asked); await s.page.evaluate(() => { window.__fake.docs['serveSwaps/xTim'].nos = ['p19']; });
+  check((await call(s, 'swapBack', 'xTim')).code === 'closed' && !!(await s.docsNow())['serveSwaps/xTim'], '…nor one he said no to'); await finish(s);
 
   /* ---------- the request the app takes back by itself ---------- */
   const goes = async (d, what, change, arg, why) => {
@@ -127,6 +154,13 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { Store.put('assignments', Object.assign({}, Store.get('assignments', 'ySam'), { personId: 'p20', status: 'pending' })); Store.put('assignments', Object.assign({}, Store.get('assignments', 'xTim'), { personId: 'p14', status: 'pending' })); }); await s.settle(); docs = await s.docsNow();
   check(docs['assignments/ySam'].personId === 'p20' && !('swapped' in docs['assignments/ySam']) && !(await s.page.evaluate(() => Store.list('messages').some(x => x.about === 'swapApart'))) && docs['serveSwaps/xTim'].status === 'taken', 'the office moves them: the note goes, “swapped” goes with the person, and the answered request stays as it was');
   await finish(s);
+  // The place says that it was swapped: the note doesn't need the request
+  for (const [what, change] of [['deleted by Tim', d => { delete d['serveSwaps/xTim']; }], ['replaced by Sam’s “Ask the next free person”', d => { d['serveSwaps/xTim'] = { mode: 'next', status: 'asked', fromId: 'p19', fromName: 'Sam Peters', toId: 'p20', toName: 'Kavi Govender', toIds: [], nos: [], chain: ['p20'], asked: ['p20'], before: ['p14', 'p19'], teamId: 'welcome', serviceId: 'svX', positionId: 'door', untilMs: Date.now() + 36e5, turn: { personId: 'p19', state: 'published' }, createdAt: 'x', updatedAt: 'x' }; }]]) {
+    const d = apart(JSON.parse(JSON.stringify(swapped))); change(d); s = await open(LINDA, d);
+    const still = await s.page.evaluate(() => Store.list('messages').filter(x => x.about === 'swapApart').map(x => x.aboutId + ' ' + x.body.split('\n')[0]));
+    check(still.join() === 'xTim Sam Peters and Tim Jacobs have swapped dates. Please look at Sun 2 Mar 2031:', 'the request ' + what + ': the red note is still there');
+    await s.page.evaluate(() => { Store.put('assignments', Object.assign({}, Store.get('assignments', 'xTim'), { personId: 'p20', status: 'pending' })); }); check(!(await s.page.evaluate(() => Store.list('messages').some(x => x.about === 'swapApart'))), '…until Sam is moved'); await finish(s);
+  }
   for (const [who, email] of [['Sam', SAM], ['the department’s leader', CLARE], ['a Pastor without the roster tick', 'thandi.mokoena@example.com']]) {
     s = await open(email, apart(JSON.parse(JSON.stringify(swapped)))); await s.page.waitForTimeout(400);
     check(!(await s.page.evaluate(() => JSON.stringify(Store.list('messages').concat(Store.list('groups'))))).match(/kept apart|keep apart|Sam & Megan/i), who + ': no sign of it'); await finish(s);

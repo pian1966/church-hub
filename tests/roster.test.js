@@ -1536,9 +1536,9 @@ console.log('Two people swap their dates (step 19)');
   ok(!mine({ personId: 's' }) && !mine({ state: 'draft' }) && !mine({ status: 'declined' }) && !mine({ trainee: true }) && !mine({ lineupId: 'band' }) && dates({}, 'nothing') === '' && mine({ status: 'pending' }) === 'y,u', '1: only her own place, published, not declined, not a learner’s extra place nor a team’s; one she hasn’t answered is fine');
   ok(!mine({ serviceId: 'jan8' }) && !dates({ services: services.map(s => s.id === 'feb' ? R.setCancelled(s, true, 'Flood') : s) }), '1: not once her service has started or was cancelled');
   ok(R.swapDates(base(), 'x', 't', R.serviceMs(services[1]) - 1).length === 2 && !R.swapDates(base(), 'x', 't', R.serviceMs(services[1])).length, '1: …to the minute it starts');
-  const ask = (o) => Object.assign({ id: 'x', fromId: 't', toId: 's', swap: 'y', status: 'asked', untilMs: NOW + H1 }, o), swaps = (o) => dates({ swaps: [ask(o)] });
+  const ask = (o) => Object.assign({ id: 'x', fromId: 't', toId: '', toIds: ['s'], nos: [], swap: 'y', status: 'asked', untilMs: NOW + H1 }, o), swaps = (o) => dates({ swaps: [ask(o)] });
   ok(!swaps() && !swaps({ swap: undefined, untilMs: undefined }) && !swaps({ mode: 'next' }) && !swaps({ mode: 'next', status: 'stopped' }) && !swaps({ fromId: 'u', status: 'taken', toId: 't' }) && !swaps({ status: 'taken' }), '1: not while another ask waits on it, nor over one that isn’t hers to replace');
-  ok(swaps({ untilMs: NOW }) === 'y,u' && swaps({ status: 'declined' }) === 'y,u' && swaps({ toId: 'u' }) === 'y,u' && dates({ swaps: [ask({ id: 'other' })] }) === 'y,u', '1: …one that lapsed, was answered no or stands no more is in nobody’s way');
+  ok(swaps({ untilMs: NOW }) === 'y,u' && swaps({ status: 'declined' }) === 'y,u' && swaps({ nos: ['s'] }) === 'y,u' && swaps({ toIds: ['u'] }) === 'y,u' && dates({ swaps: [ask({ id: 'other' })] }) === 'y,u', '1: …one that lapsed, was answered no or stands no more is in nobody’s way');
   // 2. the other place
   const his = (o) => dates({ assignments: [X, Object.assign({}, Y, o), U] });
   ok(his({ positionId: 'tea' }) === 'u' && his({ state: 'draft' }) === 'u' && his({ status: 'declined' }) === 'u' && his({ trainee: true }) === 'u' && his({ lineupId: 'band' }) === 'u' && his({ personId: '' }) === 'u' && his({ personId: 't' }) === 'u' && his({ status: 'pending' }) === 'y,u', '2: the same position, someone else’s, published, not declined, not a learner’s nor a team’s');
@@ -1581,9 +1581,13 @@ console.log('Two people swap their dates (step 19)');
   const one = R.serviceMs(services[1]), other = R.serviceMs(services[5]);
   ok(R.swapUntil(NOW, one, other) === NOW + 3 * D1 && R.swapUntil(one - D1, one, other) === one && R.swapUntil(one - D1, other, one) === one && R.swapUntil(NOW, 0, 0) === NOW + 3 * D1, 'three days, or the start of the earlier service');
   const st = (o, d, t) => R.swapStands(ask(o), Object.assign({ assignments: [X, Y], services }, d), t || NOW), with1 = (xx, yy) => ({ assignments: [Object.assign({}, X, xx), Object.assign({}, Y, yy)] });
+  ok(R.swapTo(ask()) === 's' && R.swapTo(ask({ toIds: [] })) === '' && R.swapTo(null) === '' && !st({ nos: ['s'] }) && !st({ toIds: [] }) && !st({ toIds: undefined, toId: 's' }), 'who is asked is the one person in toIds; their no is final');
   ok(st() && !st({ status: 'taken' }) && !st({ status: 'declined' }) && !st({ swap: '' }) && !st({ untilMs: NOW }) && !st({ untilMs: undefined }) && !st({}, {}, NOW + 2 * H1), 'it waits, and has not lapsed');
   ok(!st({}, with1({ personId: 'u' })) && !st({}, with1({}, { personId: 'u' })) && !st({}, with1({ status: 'declined' })) && !st({}, with1({}, { status: 'declined' })) && !st({}, with1({ state: 'draft' })) && !st({}, with1({}, { state: 'draft' })), '…both places still with the same two people, published and not declined');
   ok(!st({}, { services: services.map(s => s.id === 'late' ? R.setCancelled(s, true) : s) }) && !st({}, { assignments: [Y] }) && st({}, { assignments: [Y], whole: false }) && !st({}, { assignments: [X], whole: true }), '…at services that go ahead; a phone that doesn’t hold everyone’s places leaves those to the database');
+  const both = (more) => !st({}, with1(more)) && !st({}, with1({}, more));
+  ok(both({ trainee: true }) && both({ lineupId: 'band' }) && both({ personId: '' }), '…and neither a learner’s extra place nor part of a team’s date: an asker with a changed app could name one');
+  ok(st({ untilMs: other + 9 * D1 }, {}, one - 1) && !st({ untilMs: other + 9 * D1 }, {}, one) && !st({ untilMs: other + 9 * D1 }, { assignments: [A('x', 'late', 't'), A('y', 'feb', 's')] }, one) && !st({}, { services: [] }), '…nor once either service has started, however late the ask says it lapses');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');

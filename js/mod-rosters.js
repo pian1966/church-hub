@@ -382,10 +382,11 @@
     return S.put('assignments', a);
   }
   function swapOf(id) { return S.get('serveSwaps', id); }
-  /** Is this ask for me? One person asked (toId), or the whole team (toIds) and I haven't said no. */
+  /** Is this ask for me? One person asked (toId), or the whole team (toIds) and I haven't said no. An ask to swap dates (swap): only for the person using
+   *  the app, not for someone else on the same sign-in, as only their own days away are known here (S.swapSee). */
   function swapFor(x) {
     var u = H.user(); if (!u || !x) return false;
-    var ids = S.myIds ? S.myIds() : [u.id];
+    var ids = S.myIds && !x.swap ? S.myIds() : [u.id];
     return ids.indexOf(x.toId) >= 0 || ((x.toIds || []).some(function (id) { return ids.indexOf(id) >= 0; }) && !(x.nos || []).some(function (id) { return ids.indexOf(id) >= 0; }));
   }
   function swapMine(x) { var ids = S.myIds ? S.myIds() : [(H.user() || {}).id]; return ids.indexOf(x.toId) >= 0; }
@@ -423,9 +424,11 @@
     var m = Msg.rosterNote('cover', ids, [a.id], me, T('Can you take my place?'), T('{name} can’t make it and asks if anyone could take their place:', { name: Msg.nameOf(person(a.personId) || me) }) + '\n\n' + turnText(a));
     if (!m.error && H.isOn('messages')) S.put('messages', m, 'Asked the whole team in Messages to take their place');
   }
-  /** The person asked answers: yes – the turn becomes theirs (accepted); no – the one who asked can ask someone else. */
+  /** The person asked answers: yes – the turn becomes theirs (accepted); no – the one who asked can ask someone else. An ask to swap dates goes to the
+   *  Store, whatever the person's role: both dates change hands in one write, or none does. Then the answer is a promise (swapSaid waits for it). */
   function answerSwap(id, yes) {
     var sw = swapOf(id), me = H.user(); if (!sw || sw.status !== 'asked') return;
+    if (sw.swap) return yes ? S.swapYes(id) : S.swapNo(id);
     if ((sw.toIds || []).length) {   // the whole team was asked: yes – the turn first, then the ask (who took it); no – only add myself to those who can't
       if (!yes) { S.put('serveSwaps', Object.assign({}, sw, { nos: (sw.nos || []).concat([me.id]) }), 'Said no to taking someone’s place'); return; }
       S.put('assignments', Object.assign({}, sw.turn, { id: sw.id, personId: me.id, status: 'accepted' }), 'Took someone’s place on a serving turn');
@@ -442,6 +445,13 @@
     if (!m.error) S.put('messages', m, 'Answered someone who asked them to take their place');
     if (yes) { var t = Msg.rosterNote('covered', R.hearsDecline(a, S.list('teams'), S.rosterTeam()), [sw.id], me, T('{name} is taking {other}’s place', { name: nm, other: sw.fromName }), T('{name} is taking {other}’s place:', { name: nm, other: sw.fromName }) + '\n\n' + line);
       if (!t.error) S.put('messages', t, 'Told the roster team someone is taking another’s place'); }
+  }
+  /** What the person reads once they answered: an ask to swap says what the database made of it, in its own words when it was refused.
+   *  btn waits meanwhile, so a second tap doesn't ask twice. */
+  function swapSaid(btn, done, text) {
+    if (!done || !done.then) { H.render(); H.toast(text); return; }
+    btn.disabled = true;
+    done.then(function () { H.render(); H.toast(text); }, function (e) { btn.disabled = false; H.render(); if (!e || e.message !== 'view only') H.toast((e && e.message) || T('That didn’t work – please try again'), true); });   // view only: the app has said why
   }
   /* ---------- "Ask the next free person" (teams/{id}.onDecline = 'next'): the screens. The rules and the clock are RosterCore.chainStart,
    * chainNext and chainDue (js/roster.js; firestore.rules says the same) – nothing here works out who may be asked or when. Each step is its own
@@ -3665,8 +3675,8 @@
         S.put('teams', Object.assign({}, t, { onDecline: el.dataset.v }), 'Team ' + t.name + ': when someone can’t make it – ' + el.dataset.v);
         H.closeModal(); H.render();
       },
-      takeyes: function (el) { answerSwap(el.dataset.id, true); H.render(); H.toast(T('Thank you!')); },
-      takeno: function (el) { answerSwap(el.dataset.id, false); H.render(); H.toast(T('Thanks for letting us know')); },
+      takeyes: function (el) { swapSaid(el, answerSwap(el.dataset.id, true), T('Thank you!')); },
+      takeno: function (el) { swapSaid(el, answerSwap(el.dataset.id, false), T('Thanks for letting us know')); },
       awayask: function (el) {
         var w = askWho(), tt = R.terms(H.today()), t = tt[1] || tt[0];
         if (el && el.dataset && el.dataset.f) t = { from: el.dataset.f, to: el.dataset.t };

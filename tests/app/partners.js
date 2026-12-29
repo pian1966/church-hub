@@ -690,7 +690,10 @@ module.exports = async function (ctx) {
   check(n > 3 && /No reminder for 2027 has been sent yet/.test(await s.text()), 'nothing sent yet: the page says so, with “Send the reminder”');
   await s.page.click('[data-act="people:rnsend"]'); await s.page.waitForSelector('[data-act="people:rngosend"]');
   let t2 = await s.page.textContent('#modal');
-  check(new RegExp('goes as a Message to ' + n + ' Church Partners').test(t2) && await s.page.isHidden('#rn-email') && !/by email/.test(await s.page.innerText('#modal')), 'the window says who gets it; email is not offered (group email is not built)');
+  check(new RegExp('goes as a Message to ' + n + ' Church Partners').test(t2), 'the window says who gets it');
+  const byMail = await s.page.evaluate(() => Store.mailWho({ kind: 'partners', id: '' }, { purpose: 'Email' }).to.reduce((sum, x) => sum + 1 + (x.also || []).length, 0));
+  await s.page.waitForSelector('#rn-email:not([hidden])', { timeout: 4000 }).catch(() => {});
+  check(byMail > 0 && new RegExp('and by email to ' + byMail + ' who agreed').test(await s.page.innerText('#modal')) && await s.page.isChecked('#rn-mail'), '… and, now that group email is on, offers it by email too, to those the Store says (' + byMail + ')');
   await s.page.click('[data-act="people:rngosend"]'); await s.settle(); docs = await s.docsNow();
   const set = docs['settings/church'].renewal, msg = docs['messages/renewal_2027'];
   check(set && set.year === 2027 && set.sentAt === '2027-01-12' && !!set.by, 'Send: the year, the date and who sent it are kept');
@@ -780,13 +783,47 @@ module.exports = async function (ctx) {
   check(maySend === !!(await s.page.$('[data-act="people:rnsend"]')) && (maySend || /An Administrator sends the reminder/.test(await s.text())), 'a Pastor: Send only with the settings tick');
   await s.close();
 
-  // Once group email is built, the window offers it too (stand-ins for the Store's two calls)
+  // The letter by email, with stand-ins for the Store's two calls
   s = await session('linda.pillay@example.com', seedDocs(), { date: '2027-01-12T10:00:00' }); await s.go('people/renewal'); await s.page.waitForSelector('[data-act="people:rnsend"]');
   await s.page.evaluate(() => { Store.mailWho = () => Promise.resolve({ to: [1, 2, 3] }); Store.mailQueue = (send, ids) => { window.__mail = { send, ids }; return Promise.resolve(); }; });
   await s.page.click('[data-act="people:rnsend"]'); await s.page.waitForSelector('#rn-email:not([hidden])', { timeout: 4000 }).catch(() => {});
   check(/and by email to 3 who agreed/.test(await s.page.innerText('#modal')), 'with group email: “and by email to 3 who agreed”, ticked');
   await s.page.click('[data-act="people:rngosend"]'); await s.settle();
   check(await s.page.evaluate(() => !!window.__mail && window.__mail.send.kind === 'renewal' && window.__mail.send.group.kind === 'partners' && /\{firstName\}/.test(window.__mail.send.text)), '… and the letter is queued, to be named for each person');
+  await s.close();
+
+  // The email is refused: told in words, never "Reminder sent"; the Message went, and nobody waits for an email that never came
+  const refusing = async (code, message) => {
+    const d = seedDocs(); d['people/p14'].appRole = 'none'; delete d['people/p14'].appFirstSeen;   // a Church Partner who agreed to email and doesn't sign in
+    Object.keys(d).filter(k => k.startsWith('consents/') && d[k].personId === 'p14' && d[k].purpose === 'Email').forEach(k => delete d[k]);
+    d['consents/cmade'] = { personId: 'p14', purpose: 'Email', given: true, date: '2026-01-01', method: 'form' };
+    d['people/p02'].partnerSince = '2027-01-12'; d['people/p02'].category = 'Church Partner';   // accepted the same day: not asked to renew
+    s = await session('linda.pillay@example.com', d, { date: '2027-01-12T10:00:00' }); await s.go('people/renewal'); await s.page.waitForSelector('[data-act="people:rnsend"]');
+    await s.page.evaluate(([code, message]) => {
+      window.__asked = []; window.__toasts = [];
+      new MutationObserver(() => window.__toasts.push(document.getElementById('toast').textContent)).observe(document.getElementById('toast'), { childList: true, subtree: true, characterData: true });
+      Store.mailWho = (g, o) => { window.__who = g; return { to: [{ i: 'p14' }, { i: 'p03', also: ['p04'] }] }; };
+      Store.mailQueue = (send, ids) => { window.__asked.push(ids); return window.__yes ? Promise.resolve({ id: 'x', n: 1 }) : Promise.reject(Object.assign(new Error(message), { code })); };
+    }, [code, message]);
+    await s.page.click('[data-act="people:rnsend"]'); await s.page.waitForSelector('#rn-email:not([hidden])', { timeout: 4000 }).catch(() => {});
+    check(/and by email to 3 who agreed/.test(await s.page.innerText('#modal')), 'two people who share an address count as two');
+    await s.page.click('[data-act="people:rngosend"]'); await s.page.waitForFunction(() => window.__asked.length); await s.page.waitForTimeout(500); await s.settle();
+    return { toasts: await s.page.evaluate(() => window.__toasts.join(' | ')), text: await s.page.innerText('body') };
+  };
+  const toPrint = () => s.page.evaluate(() => { window.__printed = ''; const was = PeopleParts.printOnly; PeopleParts.printOnly = h => { window.__printed = h; }; PeopleParts.actions.rnprint(); PeopleParts.printOnly = was; return /Tim Jacobs/.test(window.__printed); });
+  let no = await refusing('failed', 'This email wasn’t sent. Please try again.');
+  check(!/Reminder sent/.test(no.toasts) && /This email wasn’t sent/.test(no.text), 'the email is refused: said in words, and no “Reminder sent” ' + no.toasts);
+  docs = await s.docsNow();
+  check(!!docs['messages/renewal_2027'] && docs['settings/church'].renewal.year === 2027 && !docs['settings/church'].renewal.mailed && /The Message was sent/.test(no.text), '… the Message did go, and the window says so');
+  check(await s.page.evaluate(() => !window.__asked[0].includes('p02') && window.__asked[0].includes('p14')), 'the email goes to those the Message asks, not to someone accepted today');
+  check(await toPrint(), '… and Print letters still has whoever agreed to email and doesn’t sign in');
+  await s.page.evaluate(() => { window.__yes = true; });
+  await s.page.click('[data-act="people:rnmailagain"]', { timeout: 4000 }).catch(() => {}); await s.page.waitForTimeout(500); await s.settle(); docs = await s.docsNow();
+  check(await s.page.evaluate(() => window.__asked.length === 2 && /Reminder sent/.test(window.__toasts.join())) && docs['settings/church'].renewal.mailed === true && rows(docs, 'messages').filter(m => m.kind === 'partners' && /2027/.test(m.title)).length === 1, 'Try again sends the email only, and then it says “Reminder sent”');
+  check(!(await toPrint()), '… and those it went to need no printed letter');
+  await s.close();
+  no = await refusing('unsure', 'We can’t tell if this email is on its way. Look under Sent before you send it again.');
+  check(!/Reminder sent/.test(no.toasts) && /We can’t tell if this email is on its way/.test(no.text) && !!(await s.page.$('#modal a[href="#/people/mail/sent"]')) && !(await s.page.$('[data-act="people:rnmailagain"]')), 'when nobody can tell if it went: Look under Sent, and no Try again');
   await s.close();
 
   // The next January asks again

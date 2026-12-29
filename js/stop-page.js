@@ -86,7 +86,7 @@ var I18n = (function () {
   /** Marks one line of the consent register as withdrawn. → 'stopped'; 'refused' (used, withdrawn, gone or not its key: the database doesn't
    *  say which); 'church' (there is no such church, or it doesn't take this); 'network' (no answer, or not now). */
   function withdraw(key) {
-    var at = 'projects/' + church + '/databases/(default)/documents', stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, WAIT_MS);
+    var at = 'projects/' + church + '/databases/(default)/documents', stop = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (stop) stop.abort(); }, WAIT_MS);
     var body = { writes: [{
       update: { name: at + '/consents/' + key.id, fields: { withdrawnAt: { stringValue: today() }, stopKey: { stringValue: key.k } } },
       updateMask: { fieldPaths: ['withdrawnAt', 'stopKey'] },
@@ -95,17 +95,19 @@ var I18n = (function () {
     }] };
     // text/plain, as the Firebase library sends it: the browser then doesn't ask the database for permission first
     return fetch('https://firestore.googleapis.com/v1/' + at + ':commit', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body),
-      credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error', signal: stop.signal }).then(function (r) {
+      credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error', signal: stop ? stop.signal : undefined }).then(function (r) {
       if (r.ok) return 'stopped';
       if (r.status === 408 || r.status === 409 || r.status === 429 || r.status >= 500) return 'network';
       return r.json().catch(function () { return {}; }).then(function (j) { return refused(r.status, j && j.error) ? 'refused' : 'church'; });
     }).catch(function () { return 'network'; }).then(function (what) { clearTimeout(timer); return what; });
   }
-  /** Was it the rules that said no? A project that doesn't exist, or has no database, answers 403 too, but with other words and with details. */
+  /** Was it the rules that said no? In the words Google gave on the live database (29 Dec 2026), or those of its emulator, which names the line of the
+   *  rule instead (tests/rules.test.mjs sends this page's own request there). Any other 403 – no such project, no database, App Check – is not
+   *  "already used", because then nothing was stopped. */
   function refused(status, e) {
     var said = String((e && e.message) || '');
     if (status === 404) return /no document to update/i.test(said);
-    return status === 403 && !!e && (/^missing or insufficient permissions/i.test(said) || !(e.details || []).length);
+    return status === 403 && (/^missing or insufficient permissions/i.test(said) || / for 'update' @ L\d+/.test(said));
   }
   /** The tap: each key that has no answer yet, one after the other (a line already withdrawn never holds up another). */
   function tap() {

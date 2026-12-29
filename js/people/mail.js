@@ -1,7 +1,7 @@
 /* Church & Trellis – People: Email a group (Administrators and Pastors) and Email volunteers (Roster coordinators).
  *
- * #/people/mail is Write, #/people/mail/sent is Sent. Email to groups is switched off until the stop link has been
- * tried on the live database: the Store holds back `mailQueue`, and everything here shows only while it exists (on()).
+ * #/people/mail is Write, #/people/mail/sent is Sent. Everything here shows only while the
+ * Store gives `mailQueue` (on()): it does since 29 Dec 2026, when the stop link had been tried on the live database.
  *
  * This file never works out who gets an email: every number and name comes from Store.mailWho, and sending is
  * Store.mailQueue (the church office) or Store.mailOwn (a Roster coordinator). It never writes mailOut or mailRoll. */

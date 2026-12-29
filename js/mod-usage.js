@@ -23,7 +23,7 @@
     var keep = (/^#\/usage/.test(location.hash) ? 5 : 30) * 60000;
     if (live.asking || (!force && live.list && Date.now() - live.at < keep) || (!force && live.failed && Date.now() - live.at < 60000)) return;
     live.asking = true;
-    S.usageAll().then(function (list) {
+    (window.UsageRecord ? UsageRecord.saved() : Promise.resolve()).then(function () { return S.usageAll(); }).then(function (list) {
       live.asking = false; live.at = Date.now(); live.failed = !list; if (list) live.list = list;
       memo = { v: null, out: null };
       if (/^#\/(usage|people\/p\/)/.test(location.hash)) H.render();   // only the pages that show it

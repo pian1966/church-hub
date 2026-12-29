@@ -119,7 +119,7 @@
   function binLink() {
     if (!H.can('people.delete')) return '';
     var n = binned().length;
-    return n ? '<a class="btn" href="#/people/bin">' + H.icon(H.ICON.trash, 16) + T('Bin') + ' <span class="count">' + n + '</span></a>' : '';
+    return n ? '<a class="btn ghost" href="#/people/bin">' + H.icon(H.ICON.trash, 16) + T('Bin') + ' <span class="count">' + n + '</span></a>' : '';
   }
 
   Object.assign(P.actions, {

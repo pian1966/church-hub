@@ -218,5 +218,40 @@ console.log('Speed check: reads charged per list (Offline.cost)');
     && Offline.cost({ cache: false, docs: 1, changes: null }, st, true, t + 2) === 1, 'a single document: 1 per change from the database');
 }
 
+console.log('A correction noted with no signal (step O3b)');
+{
+  const P = { id: 'p20', firstName: 'Kavi', lastName: 'Govender', preferredName: '', mobile: '082 555 0100', email: 'kavi@example.com', birthDate: '1980-01-01', category: 'Church Partner', active: true,
+    address: { street: '1 Old Road', street2: '', city: 'Howick', postcode: '3290', province: 'KwaZulu-Natal', country: 'South Africa', lat: -29.4833, lng: 30.2333 } };
+  const as = o => Object.assign(JSON.parse(JSON.stringify(P)), o), home = o => as({ address: Object.assign({}, P.address, o) }), NOW = 1.8e12, DAY = 864e5;
+  ok(Offline.NOTE_BOXES.join() === 'preferredName,mobile,street,street2,city,postcode' && Offline.NOTE_DAYS === 30, 'six boxes, 30 days');
+  let n = Offline.noteOf(P, { preferredName: ' Kav ', mobile: '083 555 0199', street: '1 Old Road', city: 'Howick', postcode: '3290', email: 'x@example.com', birthDate: '1990-01-01', province: 'Gauteng', mobileUnknown: true }, NOW);
+  ok(JSON.stringify(n) === JSON.stringify({ id: 'p20', at: NOW, boxes: { preferredName: 'Kav', mobile: '083 555 0199' }, was: { preferredName: '', mobile: '082 555 0100' } }), 'a note holds only the changed boxes of the six, with what was there – never an email or another box, and no name');
+  ok(Offline.noteOf(P, { mobile: '', street: ' ', city: '' }, NOW) === null, 'an emptied box is not a change');
+  ok(Offline.noteOf(P, { mobile: ' 082 555 0100 ', street: '1 Old Road' }, NOW) === null && Offline.noteOf(P, {}, NOW) === null, 'nothing differs: no note');
+  ok(Offline.noteOf(P, { mobile: 'unknown' }, NOW) === null && Offline.noteOf(P, { mobile: '08 3' }, NOW) === null, 'a mobile number needs three digits in a row');
+  ok(!!Offline.noteOf(as({ address: undefined }), { street: '2 New Road' }, NOW), 'someone with no address yet can get one');
+  n.at = NOW - 30 * DAY; ok(!Offline.noteOld(n, NOW), '30 days ago: kept');
+  n.at--; ok(Offline.noteOld(n, NOW) && Offline.noteOld({ boxes: {} }, NOW), 'longer ago, or no date: old');
+  ok([null, { category: 'Deleted', mergedInto: 'p1' }, { mergedInto: 'p1', active: false }, { deceasedAt: '2026-01-01', active: false }, { category: 'Deceased' }, { deceased: true }, { active: false, binnedAt: '2026-01-01' }, { active: false }, P]
+    .map(Offline.noteState).join() === 'gone,gone,merged,died,died,died,bin,left,', 'gone, merged, died, in the Bin (always marked as left too), left, or nothing');
+  const how = (note, p) => Offline.notePlan(note, p).map(x => x.box + ':' + x.how).join();
+  n = Offline.noteOf(P, { mobile: '083 555 0199', street: '2 New Road', city: 'Hilton', postcode: '3245' }, NOW);
+  ok(how(n, P) === 'mobile:save,street:save,city:save,postcode:save', 'nobody touched them: all to be saved');
+  ok(how(n, Object.assign(home({ street: '2 New Road', city: 'Merrivale' }), { mobile: '083 555 0199' })) === 'mobile:done,street:done,city:ask,postcode:save', 'already what was typed: done; something else: ask – an address box by box');
+  ok(JSON.stringify(Offline.notePlan(n, as({ mobile: '084 555 0000' }))[0]) === JSON.stringify({ box: 'mobile', how: 'ask', now: '084 555 0000', typed: '083 555 0199' }), 'a question carries both values');
+  ok(Offline.notePlan({ boxes: { email: 'x@example.com', active: false, mobile: '083 555 0199', city: '' }, was: {} }, P).map(x => x.box).join() === 'mobile', 'a box that has no place in a note is never looked at, nor an empty one');
+  const only = (a, b) => Offline.changes(a, b);
+  const m = Offline.noteOf(P, { mobile: '083 555 0199', postcode: '3291' }, NOW), a = Offline.noteOnto(P, m);
+  ok(Object.keys(only(P, a)).join() === 'address,mobile' && Object.keys(only(P.address, a.address)).join() === 'postcode' && a.address.lat === P.address.lat && !Offline.noteSpot(P, m), 'laid on: only those boxes change, and another postal code leaves the map spot');
+  const b = Offline.noteOnto(P, n); ok(Object.keys(only(P.address, b.address)).join() === 'city,lat,lng,postcode,street' && !('lat' in b.address) && Offline.noteSpot(P, n), 'another street or town takes the map spot off');
+  const keep = { street: 'keep', city: 'keep', postcode: 'keep' };
+  ok(JSON.stringify(Offline.noteOnto(P, n, keep).address) === JSON.stringify(P.address) && Offline.noteOnto(P, n, keep).mobile === '083 555 0199' && !Offline.noteSpot(P, n, keep), 'a box to be kept is left, and so is the spot');
+  ok(!Offline.noteSpot(as({ address: { street: 'x' } }), n) && P.mobile === '082 555 0100' && P.address.street === '1 Old Road', 'no spot, nothing to take off; the person handed in is not changed');
+  const U = as({ mobile: '', mobileUnknown: true, emailUnknown: true }), u = Offline.noteOf(U, { mobile: '083 555 0199', city: 'Hilton' }, NOW);
+  ok(!('mobileUnknown' in Offline.noteOnto(U, u)) && Offline.noteOnto(U, u).emailUnknown === true, 'a mobile number laid on takes “Mobile not known” off, as typing one in Edit details does');
+  ok(Offline.noteOnto(U, u, { mobile: 'keep' }).mobileUnknown === true && Offline.noteOnto(U, { boxes: { city: 'Hilton' }, was: {} }).mobileUnknown === true, '…and only then: not with an address, nor when the number is left as it is');
+  ok(Object.keys(only(P, Offline.noteOnto(P, { boxes: { email: 'x@example.com', active: false, appRole: 'admin' }, was: {} }))).length === 0, 'nothing else can be laid on, whatever a note says');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll offline saving tests passed');
 process.exit(fails ? 1 : 0);

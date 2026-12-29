@@ -1,0 +1,6 @@
+- ✅ **With no signal, a correction is noted and saved later with one tap** (29 Dec 2026, branch and thread `offline-contact-note`, Opus 5.6, effort high; step O3b; the owner's answer B of 28 Dec, "one tap
+  later"): where there is no signal, Edit details on someone else's page opens a small window for Administrators and Pastors with Known as, Mobile and four address boxes. What they type is a note on their
+  phone, not a change: People shows the old details, and nothing waits or is sent by itself. Back online, Home and the person's page ask ("Save …'s new mobile number?"), and one tap looks the person up
+  afresh (2 reads) and runs the ordinary save. A box someone changed meanwhile is shown with both values; the same value already there saves nothing; a record that is gone, joined with another
+  or of someone who has died is never written to. Notes are forgotten after 30 days, at sign-out (a third line in both sign-out questions, a count only), on the shared-computer tick and when that person's information
+  is deleted; never kept on a shared or public computer or shown in View as. Personal information on a device: `docs/POPIA.md` "Data on devices". No rules or access change. The isiZulu, isiXhosa and Sesotho need a fluent speaker.

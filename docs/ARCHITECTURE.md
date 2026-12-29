@@ -396,8 +396,11 @@ hidden where neither exists (e.g. Firefox). The words heard are only put in the 
   application offers no Withdraw: the person asks the church office, which answers it with **Not now**.
 - **A draft that is never sent** (membership 5; `draftsSweep` in `js/people/apply.js`, a moment after signing in): 60 days after the last change an
   office phone puts `remind` (`{ changed, until, sent }`) on the draft and sends one ordinary message (id `draft_<application>_<last change>`); `sent` is
-  set once the message is saved. After 90 days, and 25 after `sent`, the draft is deleted, by the person's app or an office one. The
-  person's next save takes `remind` off by itself (their app writes the whole record, and the rules allow them no such field), so the days start again.
+  set once the message is saved. After 90 days, and 25 after `sent`, the draft is deleted, by the person's app or an office one.
+  **Also by email** (membership 6; `draftSent`, `emailDraft`): the phone whose mark `sent` the database accepted (one phone, once for each reminder) then calls `Store.mailQueue` with the same words for that
+  one person, so there is at most one email; who may get it is only ever `MailOut`'s answer. It first waits (`Store.whenSure`, a minute at most) for its own lists, as the Store refuses an email before that. Refused or failed: no email,
+  and nothing else changes. Closed after the mark and before the email: no email either, never two.
+  The person's next save takes `remind` off by itself (their app writes the whole record, and the rules allow them no such field), so the days start again.
   Opening the form after the reminder does the same with nothing typed (`carryOn`: one save, on the person's own form only, never offline or in "View as").
   It first asks the database (`Store.draftEnd.look`, one read, only for a marked draft) and saves only while the very same mark is there: a phone may still show an older copy, and the person may have carried on elsewhere since.
   It asks for one read per draft that is due, once at each opening of the app. `Store.draftEnd` (live only, not in the demo): `look(id)` → `{ data: { status, remind }, changed,

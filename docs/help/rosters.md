@@ -98,7 +98,7 @@ When you tap another choice you are asked first: tap **Change it** (or **Cancel*
 
 ## Someone can't make their scheduled position. What happens?
 For: Roster coordinators, Administrators
-Also asked: Declined a turn. Declined a scheduled position. Cover for a turn. Someone asked to swap. Take my place. Asked: who was asked.
+Also asked: Declined a turn. Declined a scheduled position. Cover for a turn. Take my place. Asked: who was asked.
 
 When someone taps **I can't make it**, you and the department's leaders get a message in **Messages** (with the line they wrote, if they wrote one).
 What happens next follows the department's setting, above. When the department asks the next free person, the scheduled position shows **Asked: …** with
@@ -260,6 +260,18 @@ On **Rosters → People and positions**, open the names under the role and tap t
 for that role will be removed. Tap **Yes, take them off**. In a published month, nobody is told until you choose **Send updates**.
 
 You can also do it from the person's page: **Edit volunteering**, then the **×** beside the position. This works differently: you are told how many draft places will be cleared and how many published ones stay until the person taps **I can't make it**, and the church office sees a line about it. Nobody is sent a message. Tap **Yes, take them off** to go ahead.
+
+## Can people swap their dates between themselves?
+For: Roster coordinators, Administrators, Pastors
+Also asked: Swap Sundays. Two people swapped. Switch off swapping. Please check a swap. May be overcommitted. Kept apart after a swap.
+
+Yes, on a published roster. Someone asks another person in the same position to swap; it happens when that person says yes. You are not asked to approve it. The church office and the department's leaders get a message that the two **have swapped dates**, with **Open** and the date to see it on the roster. A line in amber says when someone may now be overcommitted.
+
+If the swap puts together two people who should be kept apart, only the church office sees a note in red in **Messages** and a line under **To do** on **Home**. Nobody else is told.
+
+To change a swap, change who serves as usual (**Change person**).
+
+To switch swapping off, open **Rosters → Set up** and, under **Who rosters each department**, switch off **People may swap dates between themselves**. The **Swap** button goes everywhere. A request already sent can still be answered. Only the church office can change the switch.
 
 ## Can a department's leaders make their own roster?
 For: Roster coordinators, Administrators, Pastors

@@ -139,7 +139,7 @@ date-only blockouts but must keep working with `awayReason()`, `check()` and aut
 'year' (its two dates, every year), `until`; a pattern's `from` and `to` are its first time, so an older copy of the app sees one plain entry. What an entry means is worked out in one place (`js/roster.js` "days away"),
 and `awayReason(data, person, date, slot)` answers for a service. What screens may call: `docs/architecture/handover/away-patterns-screens-sonnet.md`.
 Also: a private `.ics` calendar link for published turns (prepared by the robot, not read live, to spare the daily reads); peer-to-peer swaps inside the
-same qualified position, validated by `check()` and `overcommitted()`, the leader told and nobody else; a reply-by date and "18 of 24 have answered".
+same qualified position, validated by `check()` and `overcommitted()`, the leader told and nobody else (built: "Swapping dates between two people", below); a reply-by date and "18 of 24 have answered".
 
 ## Phase 3 – delegation and reminders
 Leader extras: trainee sign-off workflow, a profile tag, an "all team leaders" message group, planning deadlines with gentle nudges. Reminders in the app
@@ -217,7 +217,7 @@ Roster coordinators, and by the team's own leaders while the team is set to "Tea
   `chainTries`, `chainBefore`. Rules: `firestore.rules` teams, serveSwaps (`startsChain`, `movesChain`, `stopsChain`), messages (`swapNote`, `neededNote`);
   the copy in `tests/fake-firebase.js`; checks in `tests/rules-rostering.mjs`. Screens (step 2, built): the setting `teamWhen` and the volunteer's `nextDialog` / `asknext`, `startChain`, `chainMove`, `chainStop`, `moveDue` and `chainView` in `js/mod-rosters.js`; the card in `js/mod-messages.js` (`rosterPart`, `rosterTitle`) and `js/mod-me.js` (`swapBit`); see `docs/architecture/handover/replacements-words.md`. Only the person who can't come and the roster team can stop a chain (the rules), so a team leader sees the list but has no stop button.
 
-## Swapping dates between two people (step 19: engine, rules, data and notes built; screens: step 21)
+## Swapping dates between two people (step 19: engine, rules, data and notes built; step 21: screens built)
 Someone who can't do their date gives it to another person in the same position and takes theirs. It is done when the other person says yes; the
 department's leaders and the church office are told, not asked (the owner, 23 Dec 2026). Each phone checks its own person only (28 Dec 2026): no list of who
 is free is kept or read, so nobody learns that someone else is away. What a screen may call, how it works and its limits:
@@ -228,6 +228,10 @@ is free is kept or read, so nobody learns that someone else is away. What a scre
   (`firestore.rules` `trades`). Keep apart is looked at afterwards, on the church office's phones only (`js/notes.js` `swapApart`).
 - **Pure logic** (`js/roster.js`): `swapDates`, `swapHalf`, `swapStands`, `swapFree`, `swapUntil`. **Store**: `swapDates`, `swapAsk`, `swapYes`, `swapNo`, `swapBack`…
   Tests: `tests/roster.test.js`, `tests/rules-rostering.mjs`, `tests/notes.test.js`, `tests/app/swaps.js`.
+- **Screens** (step 21: `js/swap-ui.js`, `css/swap.css`): **Swap** beside a person's own published scheduled position (Me, Me → Serving, Messages), the list of dates, one question
+  before it is sent, the card with **Yes, swap** / **No thanks** (never a Yes where their own phone says they can't), **Take back**, the sentence when the app took a request back,
+  the notes' way to the roster, the To do lines and the church's switch on **Rosters → Set up**. Not built: the person asked is not warned before the yes that the new date may
+  overcommit them, as the Store gives that to the church office and the leaders only (`swapSays`).
 
 ## Asking for days away before a roster is due (catch-up plan step 3, rules and data built; the owner's answers of 9 Dec 2026)
 **What the app did before (checked 9 Dec 2026).** Each month is its own record, `rosterPeriods/{yyyy-mm}` (draft → ready → published; no record = published).

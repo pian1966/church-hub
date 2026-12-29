@@ -2926,6 +2926,50 @@ I18n.add('st', {
     "{name} can’t swap dates with you. You still have:": "{name} ha a kgone ho fapanyetsana matsatsi le wena. O ntse o na le:",   // needs a fluent speaker
     "Please check: two people to keep apart": "Ka kopo hlahloba: batho ba babedi ba lokelang ho arohanngwa",   // needs a fluent speaker
     "{name} and {other} have swapped dates. Please look at {date}:": "{name} le {other} ba fapanyetsane matsatsi. Ka kopo sheba {date}:",   // needs a fluent speaker
+    "Which date could you do instead?": "Ke letsatsi lefe leo o ka le nkang ho e-na le lena?",   // needs a fluent speaker
+    "Your date: {date}": "Letsatsi la hao: {date}",   // needs a fluent speaker
+    "Nobody can swap with you for this date. Tap I can’t make it instead.": "Ha ho motho ya ka fapanyetsanang le wena ka letsatsi lena. Ho e-na le hoo, tobetsa Nke ke ka kgona.",   // needs a fluent speaker
+    "Swap with {name}?": "O fapanyetsane le {name}?",   // needs a fluent speaker
+    "{name} will be asked. If {name} says yes, you serve on {yours} and {name} serves on {mine}.": "{name} o tla kopuwa. Haeba {name} a dumela, wena o tla sebeletsa ka {yours}, mme {name} a sebeletse ka {mine}.",   // needs a fluent speaker
+    "Then your department leader and the church office are told.": "Ebe moetapele wa lefapha la hao le ofisi ya kereke ba a tsebiswa.",   // needs a fluent speaker
+    "You are away that day.": "O tla be o le siyo ka letsatsi leo.",   // needs a fluent speaker
+    "You are taking a break from this position.": "O phomotse boemong bona.",   // needs a fluent speaker
+    "You don’t serve at the {time} service.": "Ha o sebeletse tshebeletsong ya {time}.",   // needs a fluent speaker
+    "You are already serving at that service.": "O se o ntse o sebeletsa tshebeletsong eo.",   // needs a fluent speaker
+    "You are already serving that day.": "O se o ntse o sebeletsa ka letsatsi leo.",   // needs a fluent speaker
+    "You are still learning this position.": "O ntse o ithuta boemo bona.",   // needs a fluent speaker
+    "You no longer serve in this position.": "Ha o sa sebeletsa boemong bona.",   // needs a fluent speaker
+    "You said you can’t come to that service.": "O itse o ke ke wa kgona ho tla tshebeletsong eo.",   // needs a fluent speaker
+    "That service is not taking place.": "Tshebeletso eo ha e sa tla ba teng.",   // needs a fluent speaker
+    "Done. You now serve on {date}.": "Ho entswe. Jwale o sebeletsa ka {date}.",   // needs a fluent speaker
+    "You said no thanks.": "O itse tjhe, o a leboha.",   // needs a fluent speaker
+    "{name} asks to swap: you take {theirs}, {name} takes your {yours}.": "{name} o kopa ho fapanyetsana: wena o nka {theirs}, {name} o nka {yours} ya hao.",   // needs a fluent speaker
+    "{name} would like to swap dates with you.": "{name} o lakatsa ho fapanyetsana matsatsi le wena.",   // needs a fluent speaker
+    "Please answer by {time}.": "Ka kopo araba pele ho {time}.",   // needs a fluent speaker
+    "Yes, swap": "E, fapanyetsana",   // needs a fluent speaker
+    "You asked {name} to swap – waiting for an answer.": "O kopile {name} hore le fapanyetsane – re emetse karabo.",   // needs a fluent speaker
+    "Your {yours} for {theirs}": "{yours} ya hao bakeng sa {theirs}",   // needs a fluent speaker
+    "Your swap request to {name} was taken back, because you are now away on {date}.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe, hobane jwale o tla be o le siyo ka {date}.",   // needs a fluent speaker
+    "Your swap request to {name} was taken back, because you are already serving on {date}.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe, hobane o se o ntse o sebeletsa ka {date}.",   // needs a fluent speaker
+    "Your swap request to {name} was taken back, because you are now taking a break.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe, hobane jwale o phomotse.",   // needs a fluent speaker
+    "Your swap request to {name} was taken back, because you don’t serve at that service.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe, hobane ha o sebeletse tshebeletsong eo.",   // needs a fluent speaker
+    "Your swap request to {name} was taken back, because you no longer serve in that position.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe, hobane ha o sa sebeletsa boemong boo.",   // needs a fluent speaker
+    "Your swap request to {name} was taken back, because you are still learning that position.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe, hobane o ntse o ithuta boemo boo.",   // needs a fluent speaker
+    "Your swap request to {name} was taken back, because you said you can’t come to that service.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe, hobane o itse o ke ke wa kgona ho tla tshebeletsong eo.",   // needs a fluent speaker
+    "Your swap request to {name} was taken back, because that service is not taking place.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe, hobane tshebeletso eo ha e sa tla ba teng.",   // needs a fluent speaker
+    "Your swap request to {name} was taken back, because you said you can’t make your own date.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe, hobane o itse o ke ke wa kgona letsatsi la hao.",   // needs a fluent speaker
+    "Your swap request to {name} was taken back, because someone else has one of the two dates now.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe, hobane motho e mong jwale o na le le leng la matsatsi ao a mabedi.",   // needs a fluent speaker
+    "Your swap request to {name} was taken back.": "Kopo ya hao ya ho fapanyetsana ho {name} e hutsitswe.",   // needs a fluent speaker
+    "You swapped this date with {name}.": "O fapanyetsane letsatsi lena le {name}.",   // needs a fluent speaker
+    "Open {date}": "Bula {date}",   // needs a fluent speaker
+    "{name} may be overcommitted: {why}": "{name} a ka nna a ba le boikarabelo bo bongata haholo: {why}",   // needs a fluent speaker
+    "See the date": "Bona letsatsi",   // needs a fluent speaker
+    "{n} person asks to swap dates with you": "Motho a le {n} o kopa ho fapanyetsana matsatsi le wena",   // needs a fluent speaker
+    "{n} people ask to swap dates with you": "Batho ba {n} ba kopa ho fapanyetsana matsatsi le wena",   // needs a fluent speaker
+    "Please check a swap: two people to keep apart": "Ka kopo hlahloba phapanyetsano: batho ba babedi ba lokelang ho arohanngwa",   // needs a fluent speaker
+    "People may swap dates between themselves": "Batho ba ka fapanyetsana matsatsi ka bobona",   // needs a fluent speaker
+    "Someone can ask another person in the same position to swap dates. It happens when that person says yes, and the department leader and the church office are told.": "Motho a ka kopa e mong ya boemong bo tshwanang hore ba fapanyetsane matsatsi. Ho etsahala ha motho eo a dumela, mme moetapele wa lefapha le ofisi ya kereke ba a tsebiswa.",   // needs a fluent speaker
+    "Your request was taken back.": "Kopo ya hao e hutsitswe.",   // needs a fluent speaker
     "{name} can’t take your place.": "{name} ha a kgone ho nka sebaka sa hao.",
     "Planning the roster for {dates}": "Ho rerwa lenane la {dates}",
     "Thank you – you said you’re free.": "Re a leboha – o itse o lokolohile.",

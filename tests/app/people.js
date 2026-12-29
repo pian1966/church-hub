@@ -73,6 +73,27 @@ module.exports = async function (ctx) {
   await s.page.click('button[data-f="all"]'); await s.page.waitForTimeout(300);
   await finish(s);
 
+  console.log('People: one main button, the rest behind ☰:');
+  {
+    const HEAD = 'main .page-head .btns', LINKS = ['families', 'duplicates', 'late', 'badges', 'applications', 'welcome', 'renewal'];
+    const seen = () => s.page.$$eval(HEAD + ' .btn', b => b.filter(x => x.offsetParent && !x.closest('.menu-list')).length);
+    const inMenu = () => s.page.$$eval(HEAD + ' .menu-list a', a => a.map(x => x.getAttribute('href').split('/').pop()).join());
+    const docs2 = seedDocs(); docs2['details/p15'].badgeWanted = '2026-12-01';   // Clare waits for a name badge
+    s = await session('linda.pillay@example.com', docs2); await s.go('people'); await s.settle();
+    check(await seen() === 2 && await s.page.isVisible(HEAD + ' > [data-act="people:add"].primary'), 'an Administrator’s People header has two buttons: ☰ and Add person');
+    check(await inMenu() === LINKS.join() && !!(await s.page.$(HEAD + ' .menu-list [data-act="people:scan"]')), 'everything else is behind ☰');
+    check(await s.page.$eval(HEAD + ' details.menu', d => d.classList.contains('has-dot')) && /Name badges: 1/.test(await s.page.$eval(HEAD + ' details.menu > summary', x => x.getAttribute('aria-label'))), 'someone waits for a badge: the ☰ has a dot, and says why');
+    for (const l of LINKS) { await s.go('people'); await s.page.click(HEAD + ' details.menu > summary'); await s.page.click(HEAD + ' .menu-list a[href="#/people/' + l + '"]'); await s.page.waitForSelector('main .page-head h1'); check(await s.page.evaluate(() => location.hash) === '#/people/' + l, 'People → ☰ opens ' + l); }
+    await s.go('people'); check(await s.page.getAttribute('#pp-q', 'placeholder') === 'Search people', 'the search box says “Search people”');
+    await finish(s);
+    s = await session('pieter.vanwyk@example.com', seedDocs()); await s.go('people'); await s.settle();
+    check(await seen() === 2 && await inMenu() === LINKS.filter(l => l !== 'late').join(), 'a Pastor has the same, without Late spouses');
+    await finish(s);
+    s = await session('tim.jacobs@example.com', seedDocs()); await s.go('people');
+    check(await seen() === 1 && !(await s.page.$(HEAD + ' details.menu')) && /My details/.test(await s.page.textContent(HEAD)), 'a member sees My details only');
+    await finish(s);
+  }
+
   console.log('Roster coordinator and member – no access to children’s responsible adults:');
   s = await session('sipho.dlamini@example.com', seedDocs());
   await s.go('people/p/p13'); t = await s.text();

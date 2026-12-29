@@ -5185,6 +5185,30 @@ var Store = (function () {
         fs.collection('gone').limit(500).get().then(function (snap) { drop('gone', snap, function (g) { return GONE_TIER[g.c] === 'gone'; }); }, function () {})
       ])).then(function () { return n; });
     }
+    /** Administrators, once a day: messages sent more than two years ago are deleted, at most 100 a day, quietly (Msg.old says which; docs/POPIA.md
+     *  "Messages inside the app"). It reads nothing: the page holds every message, and it goes by them only once the database itself has answered for
+     *  that list this session (serverSeen: the whole list; knows: what changed, and every deletion), never by the device's copy alone. One after
+     *  another, each as an ordinary delete (delDoc: with its note for other devices, a "can't make it" reason with it), never waiting: with the signal
+     *  gone, or another person or "View as" on the page, it stops, and the next day goes on. A refusal, or one that has gone already, stops nothing
+     *  else. Resolves how many went. */
+    function messagesTidy() {
+      var sure = function () { return !previewRole && !!session && is('admin') && ready && !quotaLoad && !offlineNow() && !!(serverSeen.messages || knows.messages); };
+      if (!sure() || typeof Msg === 'undefined') return Promise.resolve(0);
+      var k = here('church_hub_pref_messagesTidy'), day = now().slice(0, 10);
+      try { if (localStorage.getItem(k) === day) return Promise.resolve(0); localStorage.setItem(k, day); } catch (e) { /* private window */ }
+      var gen = subGen, ats = atOf.messages || {}, n = 0;
+      var dbNow = Object.keys(atMax).reduce(function (t, x) { return Math.max(t, atMax[x] || 0); }, goneUpTo);   // the database's times only, never this device's clock
+      var ids = Msg.old(all('messages'), function (id) { return ats[id] === 0 ? Infinity : ats[id]; }, Date.now(), dbNow, 100);   // 0: this device's own change to it is still on its way
+      var step = function () {
+        if (!ids.length || gen !== subGen || !sure()) return n;
+        var id = ids.shift(), p = 'messages/' + id, was = known(p); if (was === null) return step();   // deleted meanwhile, here or elsewhere
+        lastWrite = Date.now(); local[p] = null;
+        return delDoc(p, true, was).then(function () { n++; if (was.roster === 'declined') dropDeclineNote(id); }, function (e) {
+          delete local[p]; if (overQuota(e)) ids = []; console.warn('An old message was not deleted', e && e.code);
+        }).then(step);
+      };
+      return Promise.resolve(step()).then(function () { if (n) { audit('Deleted ' + n + (n === 1 ? ' message' : ' messages') + ' sent more than two years ago', 'messages'); rebuildSoon(true); } return n; });
+    }
     if (typeof window !== 'undefined') window.addEventListener('pagehide', function () { if (session && ready) syncSave(); });
 
     function subscribe() {
@@ -6058,7 +6082,7 @@ var Store = (function () {
       // kept in step automatically (that could take people out of the directory), and changes wait until it starts again (blocked())
       if (quotaLoad) return onState({ stage: 'ready', person: meP, email: session.email, role: role() });
       syncSave();
-      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld(); goneTidy(); declineTidy(); startPastors(); } }, 8000);
+      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld().then(function () { if (ready && session) messagesTidy(); }); goneTidy(); declineTidy(); startPastors(); } }, 8000);
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
       // The church office's app: draft places of someone who stopped, dropped that service or is on a break (Store.clearDrafts asks again itself)
       if (rosterer()) setTimeout(function () { if (ready && session) clearDrafts(); }, 1200);
@@ -7744,7 +7768,7 @@ var Store = (function () {
     return { claimCode: claimCode, confirmCode: confirmCode, begin: begin, signInPin: signInPin, cancelCode: cancelCode, isCodeSession: isCodeSession, codeGive: codeGive, devicesOf: devicesOf, deviceRemove: deviceRemove, codesDrop: codesDrop,
       choose: choose, household: household, boot: boot, google: google, emailLink: emailLink, finishEmailLink: finishEmailLink, isEmailLink: isEmailLink, pendingEmail: pendingEmail, signOut: signOut, setup: setup, setRobot: setRobot,
       stats: function () { var o = JSON.parse(JSON.stringify(stats)); o.reads = JSON.parse(JSON.stringify(reads)); o.reads.reset = quotaReset(); o.reads.lists = JSON.parse(JSON.stringify(sizes)); o.reads.changedOnly = Object.keys(mode).filter(function (k) { return mode[k] === 'delta'; }).sort(); o.reads.stamps = stampOn; return o; },
-      stampOld: stampOld,
+      stampOld: stampOld, messagesTidy: messagesTidy,
       quotaView: function () { return !!session && quotaLoad; }, quotaReset: quotaReset,
       loaded: function () { return !!session && ready && !quotaLoad; },   // every list plan() asks for has arrived (not opened from the copy for the day's allowance)
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
@@ -9829,7 +9853,7 @@ var Store = (function () {
     onRemoteChange: function (fn) { remoteListeners.push(fn); }, onError: function (fn) { errorListeners.push(fn); },
     onLeaveChange: function (fn) { leaveHooks.push(fn); },
     setRobot: function (email, uid, oldEmail) { if (blocked()) return Promise.resolve(); return LIVE ? Live.setRobot(email, uid, oldEmail) : Promise.resolve(); },
-    live: { stampOld: function () { return Live.stampOld(); }, claimCode: Live.claimCode, confirmCode: Live.confirmCode, begin: Live.begin, signInPin: Live.signInPin, cancelCode: Live.cancelCode, isCodeSession: Live.isCodeSession,
+    live: { stampOld: function () { return Live.stampOld(); }, messagesTidy: function () { return Live.messagesTidy(); }, claimCode: Live.claimCode, confirmCode: Live.confirmCode, begin: Live.begin, signInPin: Live.signInPin, cancelCode: Live.cancelCode, isCodeSession: Live.isCodeSession,
       choose: Live.choose, household: Live.household, boot: Live.boot, google: Live.google, emailLink: Live.emailLink, finishEmailLink: Live.finishEmailLink, isEmailLink: Live.isEmailLink, pendingEmail: Live.pendingEmail,
       signOut: Live.signOut,
       setup: Live.setup, session: Live.session } };

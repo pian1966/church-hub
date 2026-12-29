@@ -90,7 +90,7 @@ module.exports = async function (ctx) {
     window.firebase.appCheck.ReCaptchaV3Provider = function (k) { this.k = k; }; window.firebase.appCheck.ReCaptchaEnterpriseProvider = function (k) { this.k = k; };
   });
   await s.go('people');
-  await s.page.click('[data-act="people:scan"]'); await s.page.waitForSelector('.ns-file', { state: 'attached' });
+  await s.page.click('main .page-head details.menu summary'); await s.page.click('[data-act="people:scan"]'); await s.page.waitForSelector('.ns-file', { state: 'attached' });
   check(/from Google Photos or your gallery/.test(await s.page.textContent('#modal')), 'Choose a photo says it can come from Google Photos');
   check(/goes to Google’s Gemini AI to read the handwriting\. Church & Trellis doesn’t keep it/.test(await s.page.textContent('#modal')), 'it says where the photo goes, and that Church & Trellis doesn’t keep it');
   await s.page.setInputFiles('.ns-file >> nth=0', PNG); await s.page.waitForSelector('.ns-list', { timeout: 10000 });

@@ -1213,10 +1213,8 @@ service cloud.firestore {
         let rt = m.get('replyTo', '');
         let ids = mine.removeAll(['']);
         let o = answered(rt);
-        let all = o.get('to', []);
-        let wide = all.size() > 1 && o.get('kind', '') == 'direct';
-        let got = rt != '' && o.get('fromId', '') == m.to[0] && all.hasAny(ids);
-        return m.kind == 'direct' && (wide ? got && m.to == [m.to[0]].concat(all).removeAll(ids)
+        let got = rt != '' && o.get('fromId', '') == m.to[0] && o.get('to', []).hasAny(ids);
+        return m.kind == 'direct' && (got && o.to.size() > 1 && o.kind == 'direct' ? m.to == [m.to[0]].concat(o.to).removeAll(ids)
           : m.to.size() == 1 && ((got && o.get('kind', '') == 'library') || directOk(m, m.to[0], rt, got, ids)));
       }
       // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
@@ -1461,8 +1459,8 @@ service cloud.firestore {
       // cash petty_; js/notes.js) and of the "switched off" notes (ro_) are kept for them: nobody may take one first with another message
       // (offNote ties ro_ to its own id). Checked here, not in okMessage, to stay inside the step limit.
       allow create: if anyone() && okAt()
-        && (!id.matches('^(chain|needed|rr|rl|ro|pc|petty)_.*') || (request.resource.data.get('kind', '') == 'roster' && request.resource.data.get('roster', '') == 'remindoff'))
-        && okMessage(request.resource.data, id);
+        && (!id.matches('^(chain|needed|rr|rl|ro|pc|petty)_.*') || (nd().get('kind', '') == 'roster' && nd().get('roster', '') == 'remindoff'))
+        && okMessage(nd(), id);
       // Pastoral care (pc_): no words; a code, an id or a date, one person; id tested first
       function pcNote(m, id) {
         let to0 = m.to[0];
@@ -1476,17 +1474,17 @@ service cloud.firestore {
             || m.care == 'clist' && id.matches('pc_clist_(in|out|same)_[0-9]+_' + to0) && admin());
       }
       function pcHelp(n, to0, w) { return to0 == n.who && (pcTeam(w) || isMe(n.createdBy) || pcNamed(w, pcEntry(n.pid)) || pcLeads(w, n.gid)); }
-      allow create: if id.matches('pc_[a-z0-9]+_.+') && anyone() && okAt() && pcNote(request.resource.data, id);
-      allow create: if robot() && okAt() && robotNote(request.resource.data, id);
+      allow create: if id.matches('pc_[a-z0-9]+_.+') && anyone() && okAt() && pcNote(nd(), id);
+      allow create: if robot() && okAt() && robotNote(nd(), id);
       allow get: if robot() && (resource == null ? id.matches('^(chain|needed)_.+') : resource.data.get('fromId', '') == 'robot');
       allow update: if stampOnly();
       allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy']) && okAt()
-        && request.resource.data.get('deliveredBy', []) is list
-        && request.resource.data.get('deliveredBy', []).hasAll(resource.data.get('deliveredBy', []))
-        && request.resource.data.get('deliveredBy', []).removeAll(resource.data.get('deliveredBy', [])).hasOnly(myIds())
-        && request.resource.data.get('readBy', []) is list
-        && request.resource.data.readBy.hasAll(resource.data.get('readBy', []))
-        && request.resource.data.readBy.removeAll(resource.data.get('readBy', [])).hasOnly(myIds());
+        && nd().get('deliveredBy', []) is list
+        && nd().get('deliveredBy', []).hasAll(resource.data.get('deliveredBy', []))
+        && nd().get('deliveredBy', []).removeAll(resource.data.get('deliveredBy', [])).hasOnly(myIds())
+        && nd().get('readBy', []) is list
+        && nd().readBy.hasAll(resource.data.get('readBy', []))
+        && nd().readBy.removeAll(resource.data.get('readBy', [])).hasOnly(myIds());
       // After a deletion (js/mod-privacy.js): an Administrator takes the sender's name off, only when the sender's own record says it was
       // deleted. fromName becomes these words and nothing else, and the title is the title as it was with that name replaced by them: so
       // nobody can use this to change what a message says, who sent it or who it went to. Last, so that no other change pays for it (nd and

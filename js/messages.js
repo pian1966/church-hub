@@ -292,6 +292,31 @@ var Msg = (function () {
   /** The sender, Administrators and Pastors; a welcome to a team only Administrators and Pastors, as it is sent once (firestore.rules messages). */
   function mayDelete(m, who) { return !!who.manager || (m.fromId === who.id && m.roster !== 'welcome'); }
 
+  /* ---------- deleted two years after they were sent ---------- */
+  var KEEP_DAYS = 730, QUIET_DAYS = 90, DAY = 864e5;
+  /** When a message was sent, as its own words say (createdAt: 'yyyy-mm-dd HH:MM' or an ISO time; UTC unless it says otherwise). NaN: it can't be read. */
+  function sentAt(m) {
+    var t = m && m.createdAt, x = typeof t === 'string' ? /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d(?::\d\d(?:\.\d{1,9})?)?)(Z|[+-]\d\d:\d\d)?)?$/.exec(t) : null;
+    if (!x || new Date(Date.UTC(+x[1], +x[2] - 1, +x[3])).toISOString().slice(0, 10) !== x[1] + '-' + x[2] + '-' + x[3]) return NaN;   // 31 February
+    return Date.parse(x[1] + '-' + x[2] + '-' + x[3] + 'T' + (x[4] || '00:00') + (x[5] || 'Z'));
+  }
+  /**
+   * The messages that go because they were sent more than two years ago: their ids, oldest first, at most max (js/store.js messagesTidy; docs/POPIA.md
+   * "Messages inside the app"). No clock alone may make one go early: "now" is the device's clock, but never more than a day after dbNow, the newest
+   * time this app has had from the database (none: nothing goes); and the database's own stamp of the last change (stampOf(id), milliseconds;
+   * undefined or null: there is none) must be more than 90 days old, so that a message from a phone that thought it was 2020 isn't gone the next day.
+   * Never one whose date can't be read, never a note the phone worked out itself (local), and never a welcome to a department: it is sent once, and
+   * the message being there is what says so (js/mod-messages.js joinedPart, Store.noteOnce, firestore.rules skillNote).
+   */
+  function old(messages, stampOf, deviceNow, dbNow, max) {
+    if (!(dbNow > 0) || !(deviceNow > 0) || !(max > 0)) return [];
+    var t = Math.min(deviceNow, dbNow + DAY), sentBefore = t - KEEP_DAYS * DAY, quietBefore = t - QUIET_DAYS * DAY;
+    return (messages || []).filter(function (m) { return !!m && !!m.id && !m.local && m.roster !== 'welcome'; })
+      .map(function (m) { return { id: m.id, at: sentAt(m) }; })
+      .filter(function (x) { var s = x.at < sentBefore ? stampOf(x.id) : 0; return x.at < sentBefore && (s === undefined || s === null || s < quietBefore); })
+      .sort(function (a, b) { return a.at - b.at || (a.id < b.id ? -1 : 1); }).slice(0, max).map(function (x) { return x.id; });
+  }
+
   /* ---------- message groups ---------- */
   /** Add someone to a group, as a leader or not (a copy), or null when nothing changes. name: their name, kept for leaders. */
   function placeIn(g, pid, leader, name) {
@@ -310,7 +335,7 @@ var Msg = (function () {
     return JSON.stringify(x) === JSON.stringify(g) ? null : x;
   }
 
-  return { arrived: arrived, selfNote: selfNote, officeNotice: officeNotice, ATTENDEE_CAN: ATTENDEE_CAN, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, attendeeCan: attendeeCan, partnerLevel: partnerLevel, mayWrite: mayWrite, mayReply: mayReply, reply: reply, isMinister: isMinister,
+  return { old: old, KEEP_DAYS: KEEP_DAYS, QUIET_DAYS: QUIET_DAYS, arrived: arrived, selfNote: selfNote, officeNotice: officeNotice, ATTENDEE_CAN: ATTENDEE_CAN, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, attendeeCan: attendeeCan, partnerLevel: partnerLevel, mayWrite: mayWrite, mayReply: mayReply, reply: reply, isMinister: isMinister,
     counts: counts, KINDS: KINDS, rosterNote: rosterNote, MAX_TURNS: MAX_TURNS, MAX_BODY: MAX_BODY, MAX_TITLE: MAX_TITLE, recipients: recipients, libraryData: libraryData, libraryTo: libraryTo, libraryWho: libraryWho, audiences: audiences, maySend: maySend, make: make,
     inbox: inbox, sent: sent, isUnread: isUnread, unread: unread, status: status, MARK_STYLES: MARK_STYLES, markStyle: markStyle, seen: seen, readers: readers, inApp: inApp, mayDelete: mayDelete, nameOf: nameOf, placeIn: placeIn, takeOut: takeOut, leads: leads };
 })();

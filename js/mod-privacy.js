@@ -83,6 +83,7 @@
     var stale = S.find('people', function (p) { return p.active !== false && (p.updatedAt || p.createdAt || '9') < cutoff && !S.find('assignments', function (a) { return a.personId === p.id; }).length; });
     var row = function (p, why) { return '<div class="item" style="flex-wrap:wrap">' + H.avatar(p, 32) + '<span class="grow">' + '<a class="name-chip" href="#/people/p/' + esc(p.id) + '">' + esc(H.name(p)) + '</a>' + '<small>' + esc(why) + '</small></span>' + (S.isAdmin() ? eraseBtn(p) + thinkFirst(p) : '') + '</div>'; };
     return head() + tabs('retention') + '<p class="muted">' + T('{law} says information should not be kept longer than needed. Review these people: delete their information, or keep them if they’re still connected.', { law: esc(law().short) }) + '</p>' +
+      '<p class="hint" id="pv-messages">' + T('Messages are deleted two years after they were sent, except a welcome to a department.') + '</p>' +
       (S.isAdmin() ? '' : '<p class="note pv-who">' + esc(adminDeletes()) + '</p>') +
       unfinishedBlock() +
       '<section class="block"><h2>' + T('People who have left or died') + '</h2>' + (left.length ? '<div class="list">' + left.slice().sort(H.byName).map(function (p) { return row(p, p.deceasedAt ? T('Died {date}', { date: H.fmt(p.deceasedAt, true) }) : T('Marked as left {date}', { date: p.archivedAt ? H.fmt(p.archivedAt, true) : '' }).trim()); }).join('') + '</div>' : '<p class="empty">' + T('No one has been marked as left.') + '</p>') + '</section>' +

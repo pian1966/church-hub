@@ -193,6 +193,7 @@ console.log('One list for every open tab: each change is one operation on the li
   ok(Offline.sameWait(once, again) && Offline.idOf(once) !== Offline.idOf(again) && Offline.idOf(Offline.add([once], 'blockouts/b9', null, { from: '2032-01-01' }, at, 'w3')[0]) === 'w3', 'made again in the same words: another change');
   const old = { path: 'blockouts/b9', before: null, mine: { from: '2032-01-01' }, at, tries: 0 };
   ok(Offline.idOf(old) === Offline.idOf({ ...old, tab: 'A', until: 1 }) && Offline.idOf(old) !== Offline.idOf({ ...old, mine: { from: '2033-01-01' } }), 'one that an older version left waiting is known by what it holds');
+  ok(/^h[0-9a-z]{1,11}$/.test(Offline.idOf(old)) && Offline.brief('a') !== Offline.brief('b') && Offline.brief('a') === Offline.brief('a'), '…by a short hash, which says nothing of what it holds');
   ok(!Offline.add(Offline.mark(l, 'blockouts/b1', { error: 'failed' }), 'blockouts/b1', null, { from: '2033-01-01' }, at)[0].error, 'a refused change made again is tried again');
 }
 

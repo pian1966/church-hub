@@ -242,6 +242,7 @@ module.exports = async function (ctx) {
   await twoTabs(ctx);
   await slowTabs(ctx);
   await writtenBack(ctx);
+  await saysItRight(ctx);
 
   console.log('Opening Church & Trellis with no internet (sw.js, demo):');
   // Real "no internet": Church & Trellis comes from a web server of its own, which is switched off once the files are kept.
@@ -967,5 +968,127 @@ async function onlyDecided(ctx) {
   l = await writes(s); check(!l.length, 'neither the access list nor Settings is handed to the database' + (l.length ? ': ' + l.join(' ') : ''));
   await off(s, false); await sent(s, LI); d = await s.docsNow();
   check(d['people/p01'].mobile === '083 000 0003' && (d['pickNames/p01'] || {}).preferredName === 'Lin' && d['people/p01'].email === LI, 'back online: they arrive');
+  await finish(s);
+}
+
+/** Step O2b: with no signal a screen asks for one before it does anything, "Saved" never stands beside a refusal, a request to take someone's place
+ *  and its message go together or not at all, and the tabs never tell each other an address or what a change says. */
+async function saysItRight(ctx) {
+  const { check, finish, seedDocs, session } = ctx, KEY = 'church_hub_waiting:demo-church-hub:', NEEDS = /this can only be changed once you’re back online/;
+  const SI = 'sipho.dlamini@example.com', LI = 'linda.pillay@example.com', TIM = 'tim.jacobs@example.com';
+  const today = new Date().toISOString().slice(0, 10);
+  const sees = (p, fn, arg, ms) => p.waitForFunction(fn, arg, { timeout: ms || 10000, polling: 50 }).then(() => true, () => false);
+  const off = async (s, on) => { if (on) { await s.settle(); await s.page.waitForLoadState('networkidle'); } await s.page.context().setOffline(on); await sees(s.page, o => Store.offline() === o, on); };
+  const kept = (s, email) => s.page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]').map(x => x.path).sort(), KEY + email);
+  const sent = (s, email) => sees(s.page, k => !localStorage.getItem(k) && !Store.waiting().length, KEY + email, 15000);
+  const act = (s, name, data) => s.page.evaluate(([n, x]) => { const b = document.createElement('button'); b.dataset.act = n; Object.assign(b.dataset, x); document.getElementById('main').appendChild(b); b.click(); }, [name, data || {}]);
+  const toast = async s => { await s.page.waitForTimeout(100); return s.page.textContent('#toast'); };
+  const listen = s => s.page.evaluate(() => { window.__told = 0; Store.onError(m => { if (m === Store.OFFLINE_MSG) window.__told++; }); });
+  const told = s => s.page.evaluate(async () => { await new Promise(r => setTimeout(r, 30)); const n = window.__told; window.__told = 0; return n; });
+  const next = d => Object.keys(d).filter(k => k.startsWith('services/') && d[k].date > today).sort((a, b) => d[a].date < d[b].date ? -1 : 1).map(k => k.slice(9));
+  const logged = async (s, re) => Object.values(await s.docsNow()).filter(v => v && re.test(v.action || '')).length;
+  let s, d, l, seed;
+
+  console.log('Keep of Suggest with no signal: the suggestions stay (Sipho – Roster coordinator; Tim, who leads Technical)');
+  s = await session(SI, seedDocs()); await s.go('rosters'); await act(s, 'rosters:autofill'); await s.page.waitForSelector('main [data-act="rosters:keep"]');
+  await off(s, true); await s.page.click('main [data-act="rosters:keep"]');
+  check(NEEDS.test(await toast(s)) && !!(await s.page.$('main [data-act="rosters:keep"]')), 'he is told that it needs a signal, and the suggestions are still on the page');
+  await off(s, false); await s.settle();
+  check(await logged(s, /^Kept \d+/) === 0, '…and the audit log has no “Kept” line');
+  await s.page.click('main [data-act="rosters:keep"]'); await s.settle();
+  check(await logged(s, /^Kept \d+/) === 1 && !(await s.page.$('main [data-act="rosters:keep"]')), 'back online the very same suggestions can be kept');
+  await finish(s);
+  seed = seedDocs();
+  const ym = seed['services/' + next(seed)[2]].date.slice(0, 7), ahead = (x => { x.setMonth(x.getMonth() + 1, 1); return x.toISOString().slice(0, 7); })(new Date(ym + '-01T12:00:00Z'));
+  Object.assign(seed, { 'services/svAhead': { date: ahead + '-15', time: '08:00', slot: '08:00', name: '8am service' }, 'rosterConfig/main': { draftsOn: true }, 'rosterConfig/leaders': { by: { tech: 'p14' } },
+    ['rosterPeriods/' + ym]: { state: 'published', teams: {} }, ['rosterPeriods/' + ahead]: { state: 'draft', teams: {} }, 'teams/tech': Object.assign({}, seed['teams/tech'], { rosteredBy: 'leaders', leaderIds: ['p14'] }),
+    'teamPools/tech': { people: [{ id: 'p14', n: 'Tim J.' }, { id: 'p20', n: 'Kavi G.' }], away: [], groups: [], skills: [['p14', 'sound'], ['p20', 'sound'], ['p20', 'proj']].map(x => ({ id: 'k' + x.join(''), personId: x[0], positionId: x[1], frequency: 'weekly', times: [] })) } });
+  s = await session(TIM, seed); await s.go('rosters/team/tech'); await s.page.waitForSelector('main [data-act="rosters:lfill"]'); await s.page.click('main [data-act="rosters:lfill"]'); await s.page.waitForSelector('main [data-act="rosters:lkeep"]');
+  await off(s, true); await s.page.click('main [data-act="rosters:lkeep"]');
+  check(NEEDS.test(await toast(s)) && !!(await s.page.$('main [data-act="rosters:lkeep"]')), 'a leader’s suggestions stay too');
+  await off(s, false); await s.settle(); check(await logged(s, /^Kept \d+/) === 0, '…and nothing is logged as kept'); await finish(s);
+
+  console.log('A page that saves as you go: no “Saved” beside a refusal (Linda – Administrator)');
+  s = await session(LI, seedDocs()); await s.go('settings/church'); await s.page.waitForSelector('[data-act="settings:name"]', { state: 'attached' });
+  await s.page.evaluate(() => { window.__notes = []; new MutationObserver(() => { const n = document.getElementById('autosaved'); if (n && /show/.test(n.className)) window.__notes.push(n.textContent); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); });
+  const type = async v => { await s.page.evaluate(() => { window.__notes = []; }); const box = s.page.locator('section:has([data-act="settings:name"]) input[type=text], section:has([data-act="settings:name"]) input:not([type])').first(); await box.fill(v); await box.blur(); await s.page.waitForTimeout(1200); return s.page.evaluate(() => window.__notes.slice()); };
+  await off(s, true); l = await type('Changed offline');
+  check(l.length > 0 && l.every(x => NEEDS.test(x)), 'with no signal the small note says that it needs one, and never “Saved” (' + [...new Set(l)].join(' | ') + ')');
+  await off(s, false); await s.settle(); l = await type('Changed online');
+  check(l.some(x => /Saved/.test(x)) && !l.some(x => NEEDS.test(x)), 'with a signal it says “Saved” as before');
+  // Nobody is signed in any more, or only just: no page is drawn when the signal comes back
+  const drawn = await s.page.evaluate(() => { const f = Store.settings, m = document.getElementById('main'); m.dataset.mark = '1'; m.firstElementChild.dataset.mark = '1'; Store.settings = () => null; try { window.dispatchEvent(new Event('online')); } finally { Store.settings = f; } return !document.querySelector('#main > [data-mark]'); });
+  check(!drawn, 'signing out as the signal returns: no page is drawn');
+  await finish(s);
+
+  console.log('Bigger actions ask for a signal before they do anything (Linda – Administrator)');
+  seed = seedDocs();
+  seed['blockouts/bTim'] = { personId: 'p14', from: '2031-06-01', to: '2031-06-02', note: '' };
+  Object.assign(seed['people/p14'], { elvantoId: 'aaaa-0014' });
+  s = await session(LI, seed); await s.atRest(); await s.page.evaluate(() => { window.__was = JSON.stringify([Store.list('people'), Store.list('blockouts'), Store.list('assignments')]); });
+  await off(s, true);
+  for (const [what, name, data] of [['Fix a duplicate', 'people:fixdo', { keep: 'p15', drop: 'p14' }], ['Take off everything after a death', 'people:tidydeath', { id: 'p14' }], ['Remove everyone brought in from Elvanto', 'import:unimport', {}]]) {
+    await act(s, name, data); if (name === 'import:unimport') await s.page.evaluate(() => { const b = [...document.querySelectorAll('#main > [data-act="import:unimport"]')].pop(); if (b) b.click(); });
+    await s.page.waitForTimeout(300);
+    check(NEEDS.test(await toast(s)) && !(await kept(s, LI)).length && await s.page.evaluate(() => JSON.stringify([Store.list('people'), Store.list('blockouts'), Store.list('assignments')]) === window.__was), what + ': it needs a signal; nothing is changed and nothing waits');
+  }
+  await off(s, false); await s.settle(); d = await s.docsNow();
+  check(!!d['blockouts/bTim'] && d['blockouts/bTim'].personId === 'p14' && d['people/p14'].active !== false && !(await logged(s, /Duplicate:|after their death|brought in from Elvanto/)), '…also once she is back online');
+  await finish(s);
+
+  console.log('“Can you take my place?” with no signal: the request and its message go together (Tim – member)');
+  seed = seedDocs(); const sv = next(seed)[2], hours = n => Date.now() + n * 36e5;
+  const place = (id, who, x) => { seed['assignments/' + id] = Object.assign({ serviceId: sv, positionId: 'proj', teamId: 'tech', personId: who, status: 'declined', source: 'manual', state: 'published', cover: ['p14', 'p20'], coverNames: ['Tim Jacobs', 'Kavi Govender'] }, x); };
+  const ask = (id, x) => { const a = seed['assignments/' + id]; seed['serveSwaps/' + id] = Object.assign({ fromId: a.personId, fromName: 'Someone', toId: '', toName: '', toIds: [], nos: [], serviceId: sv, positionId: a.positionId, status: 'asked', turn: Object.assign({}, a) }, x); };
+  const chain = (asked, more) => Object.assign({ mode: 'next', chain: ['p14', 'p20'], asked, before: [], toId: asked[asked.length - 1], untilMs: hours(5), teamId: 'tech' }, more);
+  seed['teams/tech'] = Object.assign({}, seed['teams/tech'], { onDecline: 'next' });
+  place('kOne', 'p15'); ask('kOne', { toId: 'p14', toName: 'Tim Jacobs' });
+  place('kTeam', 'p15', { positionId: 'sound' }); ask('kTeam', { toIds: ['p14', 'p20'] });
+  place('kNoOne', 'p15'); ask('kNoOne', { toId: 'p14', toName: 'Tim Jacobs' });
+  place('kNoNext', 'p15'); ask('kNoNext', chain(['p14']));
+  place('kBack', 'p14', { cover: ['p20', 'p15'], coverNames: ['Kavi Govender', 'Clare Jacobs'] }); ask('kBack', chain(['p20'], { chain: ['p20', 'p15'] }));
+  seed['teams/all'] = { name: 'Made-up department', onDecline: 'team', leaderIds: ['p02'], sort: 9 }; seed['positions/helper'] = { name: 'Helper', teamId: 'all', need: 1, min: 0, sort: 9 };
+  place('kAskNext', 'p14', { status: 'pending', cover: ['p20'], coverNames: ['Kavi Govender'] }); place('kAskAll', 'p14', { status: 'pending', teamId: 'all', positionId: 'helper', cover: ['p20'], coverNames: ['Kavi Govender'] });
+  s = await session(TIM, seed); await s.go('rosters/mine'); await listen(s);
+  await sees(s.page, () => ['kOne', 'kTeam', 'kNoOne', 'kNoNext', 'kBack'].every(i => !!Store.get('serveSwaps', i))); await s.atRest();
+  const before = await s.docsNow(), mine = Object.keys(before).filter(k => /^messages\//.test(k));
+  await off(s, true);
+  for (const id of ['kNoOne', 'kNoNext']) {
+    await act(s, 'rosters:takeno', { id });
+    check(NEEDS.test(await toast(s)) && !(await kept(s, TIM)).length, 'a no (' + (id === 'kNoOne' ? 'one person was asked' : 'one after the other') + '): it needs a signal, and no message waits without it');
+  }
+  // "I can't make it", asking the next free person, and asking the whole team: the answer waits, nobody is asked, and he is told so
+  for (const [id, go] of [['kAskNext', () => act(s, 'rosters:asknext', { id: 'kAskNext' })], ['kAskAll', async () => { await act(s, 'rosters:reply', { id: 'kAskAll', s: 'declined' }); await s.page.click('#modal [data-act="rosters:declinego"]'); }]]) {
+    await go(); const w = await toast(s), on = await kept(s, TIM);
+    check(/nobody has been asked to take your place/.test(w) && on.includes('assignments/' + id) && !(await s.page.evaluate(() => Store.waiting().some(x => (x.mine || {}).roster === 'cover'))), id + ': his answer waits, no “Can you take my place?” does, and the last words say that nobody has been asked (' + w + ')');
+  }
+  await told(s); const sofar = (await kept(s, TIM)).length;
+  // Nobody answered in time: the app looks by itself, again and again
+  await told(s);
+  await s.page.evaluate(() => { const f = Store.list, late = Object.assign({}, Store.get('serveSwaps', 'kBack'), { untilMs: Date.now() - 1000 }); Store.list = c => c === 'serveSwaps' ? [late] : f(c); for (let i = 0; i < 3; i++) RosterHelpers.moveDue(); Store.list = f; });
+  check((await kept(s, TIM)).length === sofar && await told(s) === 0, 'time ran out for the one who was asked: with no signal the app’s own tries leave no message waiting, and say nothing');
+  for (const id of ['kOne', 'kTeam']) await act(s, 'rosters:takeyes', { id });
+  check(await toast(s) === 'Thank you!' && (await kept(s, TIM)).filter(p => /^assignments\/k(One|Team)$/.test(p)).length === 2, 'two times yes: the answers wait, as before');
+  await act(s, 'rosters:chainstop', { id: 'kBack' });
+  check((await kept(s, TIM)).includes('assignments/kBack'), '“I can come after all” waits too');
+  await off(s, false); await sent(s, TIM); await s.settle(); await s.page.waitForTimeout(300); d = await s.docsNow();
+  check(d['assignments/kOne'].personId === 'p14' && d['serveSwaps/kOne'].status === 'taken' && d['assignments/kTeam'].personId === 'p14' && d['serveSwaps/kTeam'].status === 'taken' && d['serveSwaps/kTeam'].toId === 'p14' && !!d['serveSwaps/kTeam'].toName, 'back online: the places are his, and the requests say so: nobody else is asked');
+  check(d['assignments/kBack'].status === 'accepted' && d['serveSwaps/kBack'].status === 'stopped', '…and the asking for his own place has stopped');
+  check(['kNoOne', 'kNoNext'].every(i => d['serveSwaps/' + i].status === 'asked'), '…while the two he said no to with no signal are still open');
+  const fresh = Object.keys(d).filter(k => /^messages\//.test(k) && !mine.includes(k)).map(k => d[k]);
+  check(fresh.length > 0 && fresh.every(m => m.roster === 'declined' ? /^kAsk/.test(m.turns[0]) : /^k(One|Team|Back)$/.test(m.turns[0])), 'the only new messages are about the places he took, and to the leaders that he can’t make two others (' + fresh.map(m => m.roster + ' ' + m.turns).join(', ') + ')');
+  check(!d['serveSwaps/kAskNext'] && !d['serveSwaps/kAskAll'] && d['assignments/kAskNext'].status === 'declined' && d['assignments/kAskAll'].status === 'declined', '…whose answers arrived');
+  await act(s, 'rosters:takeno', { id: 'kNoNext' }); await s.settle(); d = await s.docsNow();
+  check(d['serveSwaps/kNoNext'].toId === 'p20' && Object.values(d).some(m => m && m.roster === 'cover' && (m.turns || []).join() === 'kNoNext'), 'with a signal a no asks the next person, with the message');
+  await finish(s);
+
+  console.log('What the tabs tell each other (Tim): a short hash, never an address or what a change says');
+  s = await session(TIM, seedDocs());
+  const ear = await s.page.context().newPage(); await ear.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort()); await ear.goto(ctx.BASE.replace('index.html', 'js/version.js'));
+  await ear.evaluate(n => { window.__heard = []; new BroadcastChannel(n).onmessage = e => window.__heard.push(JSON.stringify(e.data)); }, KEY + 'sent');
+  await off(s, true);
+  await s.page.evaluate(k => { Store.put('blockouts', { personId: 'p14', from: '2031-06-01', to: '2031-06-02', note: 'Madeupword' }); localStorage.setItem(k, JSON.stringify(JSON.parse(localStorage.getItem(k)).map(x => { delete x.id; return x; }))); window.dispatchEvent(new StorageEvent('storage', { key: k })); }, KEY + TIM);
+  await off(s, false); await sent(s, TIM); await sees(ear, () => window.__heard.length > 0); l = await ear.evaluate(() => window.__heard);
+  check(l.length > 0 && l.every(x => x.length < 200 && !/@|example|Madeup|p14|blockouts|2031/.test(x)), 'an entry an older version left waiting: ' + l.join(' '));
   await finish(s);
 }

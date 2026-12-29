@@ -765,7 +765,7 @@ service cloud.firestore {
       // Their own published turn; one person (toId), or the whole team (toIds, toId empty), but only people listed as free for it.
       // To swap (swap: the other turn's id; untilMs: when the ask lapses, checked when it is answered): an ask to everyone with one person in it,
       // the one who holds that turn, in the same position. So an app from before swapping, which takes it for an ordinary ask, can do nothing
-      // with its yes: the turn, the ask and both messages are refused. No list of who is free is ever looked at for a swap.
+      // with a member's yes: the turn, the ask and both messages are refused. No list of who is free is ever looked at for a swap.
       function asksCover(id, d) {
         let turn = turnData(id);
         let team = d.get('toIds', []);

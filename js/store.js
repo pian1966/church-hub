@@ -1450,7 +1450,7 @@ var Store = (function () {
    * checks its own person only (the owner, 28 Dec 2026): nothing here looks at another person's days away or choices, or at the list of who could
    * step in (cover), and Keep apart is looked at afterwards, on the church office's phones (js/notes.js swapApart). A request is the serveSwaps
    * record of the asker's place, with swap (the other place) and untilMs (when it lapses). It is addressed as one to everyone with a single person in it
-   * (toIds; toId and the place itself only with their yes), so that a phone on an app from before swapping can do nothing with its ordinary Yes: the
+   * (toIds; toId and the place itself only with their yes), so that a phone on an app from before swapping can do nothing with a member’s ordinary Yes: the
    * database refuses all of it. A no is that person in nos. Nothing of it waits offline: it needs a signal. */
   /** The church's switch (rosterConfig/main swapOn): on, unless the church office switches it off. */
   function swapOn() { return rosterConfig().swapOn !== false; }

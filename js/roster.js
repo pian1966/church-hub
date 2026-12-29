@@ -1260,7 +1260,7 @@ var RosterCore = (function () {
   /* ---------- two people swap their dates (step 19; the screens: docs/architecture/handover/swap-dates-screens-sonnet.md) ----------
    * Someone who has a date they can't do gives it to another person in the same position, and takes theirs. The ask is the serveSwaps record of
    * the asker's own place (its id), with swap – the id of the place wanted for it – and untilMs, when it lapses. It is written as an ask to everyone with
-   * one person in it (toIds, toId empty until they say yes): an app from before swapping takes it for an ordinary ask, and the database then refuses its
+   * one person in it (toIds, toId empty until they say yes): an app from before swapping takes it for an ordinary ask, and the database then refuses a member's
    * yes whole. A no is that person in nos, and final.
    * Each phone checks its own person and nobody else (the owner, 28 Dec 2026): what the asker's phone offers is worked out from what that phone
    * holds about them and from the published roster, and the person asked is checked on their own phone. So nothing here ever says that someone

@@ -224,7 +224,7 @@ is free is kept or read, so nobody learns that someone else is away. What a scre
 `docs/architecture/handover/swap-dates-screens-sonnet.md`.
 - **The ask** is the turn's `serveSwaps` record, written as one to everyone with a single person in it (`toIds`; `toId` empty until the yes), with `swap` (the other
   turn) and `untilMs` (three days, or when the earlier service starts). So a phone on an app from before swapping, which takes it for an ordinary ask, can do nothing
-  wrong with its Yes: the database refuses all of it. **A no** is that person in `nos`; the asker's own phone works out the note (`js/notes.js` `swapNo`). **The yes** is one write: the asker's turn to the person asked, theirs to the asker (with `swapped`), and the ask taken – all or nothing
+  wrong with a member's Yes: the database refuses all of it. **A no** is that person in `nos`; the asker's own phone works out the note (`js/notes.js` `swapNo`). **The yes** is one write: the asker's turn to the person asked, theirs to the asker (with `swapped`), and the ask taken – all or nothing
   (`firestore.rules` `trades`). Keep apart is looked at afterwards, on the church office's phones only (`js/notes.js` `swapApart`).
 - **Pure logic** (`js/roster.js`): `swapDates`, `swapHalf`, `swapStands`, `swapFree`, `swapUntil`. **Store**: `swapDates`, `swapAsk`, `swapYes`, `swapNo`, `swapBack`…
   Tests: `tests/roster.test.js`, `tests/rules-rostering.mjs`, `tests/notes.test.js`, `tests/app/swaps.js`.

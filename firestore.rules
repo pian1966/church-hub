@@ -258,15 +258,15 @@ service cloud.firestore {
     // ---------- church settings ----------
     match /settings/{doc} {
       function pettySettingsSame() {
-        return request.resource.data.get('pettyLevel', null) == resource.data.get('pettyLevel', null)
-          && request.resource.data.get('pettySelfApprove', null) == resource.data.get('pettySelfApprove', null)
-          && request.resource.data.get('keepers', {}).get('petty', null) == resource.data.get('keepers', {}).get('petty', null);
+        return nd().get('pettyLevel', null) == resource.data.get('pettyLevel', null)
+          && nd().get('pettySelfApprove', null) == resource.data.get('pettySelfApprove', null)
+          && nd().get('keepers', {}).get('petty', null) == resource.data.get('keepers', {}).get('petty', null);
       }
       // Older versions kept brochure wording here. Keep it private until an Administrator moves it to brochures/church.
       allow read: if admin()
         || (anyone() && !resource.data.keys().hasAny(['brochures']))
         || (robot() && !resource.data.keys().hasAny(['brochures']));
-      allow create: if admin() && !request.resource.data.keys().hasAny(['brochures']) && pcSet(request.resource.data, {});
+      allow create: if admin() && !nd().keys().hasAny(['brochures']) && pcSet(nd(), {});
       allow delete: if admin();
       // Pastoral care: concern contacts change with careConcernOk (today, by the writer); an Administrator, not a pastor
       function pcSet(d, w) {
@@ -275,8 +275,8 @@ service cloud.firestore {
             || d.get('careConcernIds', []).size() <= 5 && d.careConcernOk.keys().hasOnly(['on', 'by']) && isMe(d.careConcernOk.by) && !isRole(['pastor'])
               && d.careConcernOk.on == request.time.year() * 10000 + request.time.month() * 100 + request.time.day());
       }
-      allow create, update: if doc == 'careLeads' && isRole(['admin', 'pastor']) && okAt() && request.resource.data.keys().hasOnly(['ids', 'updatedAt', '_at'])
-        && request.resource.data.ids.size() <= 200;
+      allow create, update: if doc == 'careLeads' && isRole(['admin', 'pastor']) && okAt() && nd().keys().hasOnly(['ids', 'updatedAt', '_at'])
+        && nd().ids.size() <= 200;
       // A Pastor with "settings" may change everything except what Pastors can do, what the Senior Pastor can do,
       // and who the Senior Pastor is (only an Administrator sets those)
       // The Senior Pastor may choose the librarians and record the review date, and what attendees may do, and change nothing else here
@@ -286,32 +286,46 @@ service cloud.firestore {
             || ('pastor' in w.r && d.diff(resource.data).affectedKeys().hasOnly(['carers', '_at'])))
           && d.get('careCoordIds', []).size() <= 2 && d.get('careRemindOn', false) is bool && d.get('carers', {}).diff(resource.data.get('carers', {})).affectedKeys().hasOnly(['visits']);
       }
+      // Who is told why someone can't serve (Andy, 28 Dec 2026): only an Administrator adds a Pastor. The app saves two lists: rosterExtra,
+      // the people chosen, and rosterTeam, which the rules read (Administrators, Roster coordinators and rosterExtra). A Pastor with
+      // "settings" may add one person to rosterExtra: nobody on their own sign-in, and nobody whose record says pastor. Anyone else new in
+      // rosterTeam must be on rosterExtra (whoever was on it already was let in there), or be an Administrator or Roster coordinator by their
+      // record: the Pastor's phone works the list out again, and may know one the saved list lacks (two at most). Taking off is always
+      // allowed. No record: refused, as get stops with an error - so this stands last in its branch, and looks nobody up unless
+      // someone is added. "Is it me?" never rests on appRole, which a Pastor may write.
+      function added(k) { return nd().get(k, []).removeAll(resource.data.get(k, [])); }
+      function hears(x, i, roles, yes) { return x.size() <= i || (!isMe(x[i]) && (rec('people', x[i]).get('appRole', '') in roles) == yes); }
+      function hearersOk() {
+        let x = added('rosterExtra');
+        let y = added('rosterTeam').removeAll(nd().get('rosterExtra', []));
+        return x.size() < 2 && y.size() < 3 && hears(x, 0, ['pastor'], false) && hears(y, 0, ['admin', 'rosters'], true) && hears(y, 1, ['admin', 'rosters'], true);
+      }
       allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['carers', 'communionIds', 'careRemindOn', 'careCoordIds', '_at'])
         && doc == 'church' && pcBy(request.resource.data, pcWho());
-      allow update: if (admin() && !request.resource.data.keys().hasAny(['brochures']) && pcSet(request.resource.data, resource.data)) || (may('settings')
-        && pcSet(request.resource.data, resource.data) && !changed().hasAny(['careCoordIds', 'careConcernIds', 'careConcernOk'])
+      allow update: if (admin() && !nd().keys().hasAny(['brochures']) && pcSet(nd(), resource.data)) || (may('settings')
+        && pcSet(nd(), resource.data) && !changed().hasAny(['careCoordIds', 'careConcernIds', 'careConcernOk'])
         && kept('pastorCan', [])
         && kept('seniorCan', [])
         && kept('seniorPastorId', '')
-        && request.resource.data.get('brochures', null) == resource.data.get('brochures', null)
-        && pettySettingsSame())
+        && nd().get('brochures', null) == resource.data.get('brochures', null)
+        && pettySettingsSame() && hearersOk())
         || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
           && changed().hasOnly(['librarianIds', 'librarianReviewedAt'])
-          && request.resource.data.get('librarianIds', []) is list
-          && request.resource.data.get('librarianReviewedAt', '') is string
-          && request.resource.data.get('librarianReviewedAt', '').size() >= 20
-          && request.resource.data.get('librarianReviewedAt', '').size() <= 40)
+          && nd().get('librarianIds', []) is list
+          && nd().get('librarianReviewedAt', '') is string
+          && nd().get('librarianReviewedAt', '').size() >= 20
+          && nd().get('librarianReviewedAt', '').size() <= 40)
         || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
           && changed().hasOnly(['attendeeCan'])
-          && request.resource.data.attendeeCan is list && request.resource.data.attendeeCan.hasOnly(['names', 'directory', 'write', 'reply', 'board']))
+          && nd().attendeeCan is list && nd().attendeeCan.hasOnly(['names', 'directory', 'write', 'reply', 'board']))
         // Petty cash: only Administrators and the Rector change the second-approver level, the own-spend switch and the Keepers
         || (rector() && changed().hasOnly(['pettyLevel', 'pettySelfApprove', 'keepers'])
-          && request.resource.data.get('pettyLevel', 50000) is int && request.resource.data.get('pettyLevel', 50000) >= 0
-          && request.resource.data.get('pettySelfApprove', false) is bool
-          && request.resource.data.get('keepers', {}).diff(resource.data.get('keepers', {})).affectedKeys().hasOnly(['petty']));
+          && nd().get('pettyLevel', 50000) is int && nd().get('pettyLevel', 50000) >= 0
+          && nd().get('pettySelfApprove', false) is bool
+          && nd().get('keepers', {}).diff(resource.data.get('keepers', {})).affectedKeys().hasOnly(['petty']));
       // Find a Midweek Group (settings/lifeList, 16 Dec 2026): the listed groups, no members, never a home's street; kept by the apps of
       // Administrators and Pastors. Read like every record here. Late in this block, so no other write of the settings pays for it.
-      allow create, update: if doc == 'lifeList' && manager() && onlyKeys(['groups', 'updatedAt']) && request.resource.data.groups is map;
+      allow create, update: if doc == 'lifeList' && manager() && onlyKeys(['groups', 'updatedAt']) && nd().groups is map;
       // The prayer card's history and key: a Pastor with "settings" may be the first to send it (changing it is the rule above)
       allow create: if doc == 'prayerCards' && may('settings') && onlyKeys(['key', 'ownerId', 'cards', 'sent', 'updatedAt']);
     }

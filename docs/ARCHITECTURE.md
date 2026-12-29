@@ -1019,7 +1019,8 @@ The design is `docs/PASTORAL-VISITS-PLAN.md`; the handovers are `docs/architectu
   haven't replied (the services on screen; `RosterCore.byPerson` groups the turns, one message per person), and `'declined'`
   when a volunteer says they can't make it – to `settings.rosterTeam` (`Store.rosterTeam()`: Administrators, Roster
   coordinators and `settings.rosterExtra`, chosen under Settings → Church Services; kept by Administrators like
-  `settings.ministers`, `Store.setRosterExtra`). `turns` holds the assignment ids: the inbox shows them in the reader's
+  `settings.ministers`, `Store.setRosterExtra`). Only an Administrator adds a Pastor to either list: the screen's `mayHear`
+  (`js/mod-settings.js`) and the rules' `hearersOk` (`match /settings`). `turns` holds the assignment ids: the inbox shows them in the reader's
   language with Accept / Can't make it (the volunteer) or their status and Open the roster (the team). Rules: ask/remind by
   `rosterer()`, declined only to the people in `rosterTeam`. People who can't sign in are counted, not messaged. (0.112.0) `'cancelled'` / `'back'`: the planner ticks "Let the people serving know" when cancelling a service or putting it back – one message per person (`turns` = their turns at that service), by `rosterer()` too; the heading and the warm words are made in the reader's language from the service (`RosterHelpers.cancelNote`).
 - Loading (`plan()` in `js/store.js`): Administrators and Pastors load all `messages` and `msgGroups`; everyone else the

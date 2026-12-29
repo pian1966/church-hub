@@ -78,10 +78,17 @@ module.exports = async function (ctx) {
   }
   await s.page.fill('.cg-q[data-for="st-rteam"]', 'clare'); await s.page.click('#st-rteam [data-act="settings:rtadd"][data-id="p15"]'); await s.settle();
   check(await extraNow() === 'p15', '…but can still add someone who is not a Pastor');
+  // The same change sent straight through the Store, past the screen: the database refuses it, and nothing is saved (step pastor-reason-rules)
+  const told = async () => { const c = (await s.docsNow())['settings/church']; return JSON.stringify([c.rosterExtra, c.rosterTeam]); }, before = await told();
+  check(before === JSON.stringify([['p15'], ['p01', 'p05', 'p15']]), 'the two lists the database holds: the person chosen, and the team with them in it');
+  for (const [i, id, who] of [[1, 'p02', 'themselves'], [2, 'p03', 'another Pastor']]) {
+    await s.page.evaluate(x => { Store.setRosterExtra(['p15', x], 'x'); }, id); await s.settle(); await s.page.waitForTimeout(300);
+    check(await told() === before && (await s.denied()).length === i, 'a Pastor with the Settings tick who adds ' + who + ' past the screen is refused by the database, and nothing is saved');
+  }
   await s.page.evaluate(() => { Store.setSettings({ pastorCan: ['settings', 'rosters', 'privacy'] }, 'x'); }); await s.settle(); await s.page.waitForTimeout(300);
   docs = await s.docsNow();
   check(JSON.stringify(docs['settings/church'].pastorCan) === '["settings","rosters"]', '…but not what Pastors can do (the rules refuse it)');
-  check((await s.denied()).length === 1, 'that one refused change is the only thing refused'); await s.close();
+  check((await s.denied()).length === 3, 'that change and the two Pastors added past the screen are the only things refused'); await s.close();
 
   console.log('The Senior Pastor (Rector) and the other Pastors:');
   s = await session('linda.pillay@example.com', docs); await s.go('settings/pastors');

@@ -58,7 +58,8 @@ To have it deleted you can also tap **Ask for my information to be deleted** the
 
 If it is deleted, your details go from every list. Some things stay, most of them without your name: past rosters, leave and library
 loans. The church must keep some records as they are: petty cash, the audit log, minutes and contracts, and what protects someone:
-what a pastor holds, or an instruction about who must not collect a child. Messages you sent stay too, without your name as the sender.
+what a pastor holds, or an instruction about who must not collect a child. Messages you sent stay too, without your name as the sender,
+until they are deleted like every message, two years after they were sent (a welcome to a department stays).
 
 ## Who gives consent for a child?
 For: Everyone, Children's ministry
@@ -84,6 +85,7 @@ Also asked: POPIA checklist. Information Officer. Audit log.
   information** (only an Administrator) and **Mark done**. Overdue requests are flagged. If the person started the form to become a Church
   Partner and has not sent it, the export says only that, and when; they can see their answers themselves on the form (**Me → Carry on**).
 - **Retention** – **How long we keep information**, and people who have left or died who are due for review.
+  Messages are deleted by themselves two years after they were sent, except a welcome to a department. Keep anything you need longer somewhere else.
 - **Breaches** – **Record an incident**: what happened, who was affected, and when the regulator and people affected were
   told.
 - **Audit log** – who viewed or changed sensitive information, and when.
@@ -113,7 +115,7 @@ Their details, consents, days away, coming places on the roster, notices and lis
 off the lists of coming events. Past rosters, leave and library loans stay as **Deleted person**. Petty cash, the audit log, Archive
 documents and what a pastor holds for safeguarding stay as recorded. An instruction that they must
 not collect a child stays with their name; Children's ministry removes it on the child's page when it is no longer needed. Messages they sent stay, as
-from **Deleted person**; what a message says is not changed, so delete one under **Messages** if it names them. Earlier versions of groups and
+from **Deleted person**; what a message says is not changed, so delete one under **Messages** if it names them (every message but a welcome to a department goes two years after it was sent). Earlier versions of groups and
 events with their name in them go from **Version history** too.
 
 ## A printed list with phone numbers was lost. What do I do?

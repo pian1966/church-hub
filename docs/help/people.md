@@ -48,7 +48,7 @@ Married couples and partners normally share one home address. When you change so
 Tap **Yes, change … address** to give them the same address, or **No, leave it** to keep them different this time. Tap
 **Keep both addresses** when the two should always have their own (for example one is in a care home): Church & Trellis
 never asks about that couple again. The **Latitude and longitude** go across with the address. If both of them have them and the two spots
-are more than 100 metres apart, the couple is listed too. Nothing changes unless you say yes. Under **People** → **Households**, **Couples with
+are more than 100 metres apart, the couple is listed too. Nothing changes unless you say yes. Under **People → ☰ → Households**, **Couples with
 different addresses** lists every couple whose addresses don't match, and your to-do list on People counts them. On that list, only
 the part that differs (the street, the town or the postcode, for example) is shown in **bold**, so you can see at a glance what to fix.
 The **Church health tests** card on your Home counts these couples too, and tapping that line opens the same list.
@@ -119,7 +119,7 @@ opens with the message ready, greeting them by name; tap Send there. People with
 **Give a sign-in code** (Administrators). **Show the QR code** gives the same link for a notice slide or the welcome desk.
 
 The link opens a welcome on the sign-in screen and, on an Android phone, **Get the app for Android**; on an iPhone it says
-how to **Add to Home Screen**. **People → Invitations** lists who was invited but hasn't signed in yet (with **Remind** and
+how to **Add to Home Screen**. **People → ☰ → Invitations to Church & Trellis** lists who was invited but hasn't signed in yet (with **Remind** and
 **Remind all**) and who has started; Home reminds you a week after an invitation. Advanced search has a **Usage** group
 (Administrators and Pastors): **Using Church & Trellis** (Signed in, Invited – not signed in yet, or Not invited yet),
 **Has been invited**, **Date invited** and **First signed in**, **How much they use it** (Not on the app
@@ -154,7 +154,7 @@ confirm**.
 For: Administrators, Pastors
 Also asked: Swap household names. Wrong order of names. Change who is named first. Rename a household.
 
-On **People**, tap **Households**, find the household and tap **Rename**. Under **Name after the adults**, tick **Swap the order** (it shows the new name) and tap **Save**. The name still follows the adults in the household. To give a household a name of its own, choose **Use this name** instead.
+On **People**, tap **☰ → Households**, find the household and tap **Rename**. Under **Name after the adults**, tick **Swap the order** (it shows the new name) and tap **Save**. The name still follows the adults in the household. To give a household a name of its own, choose **Use this name** instead.
 
 ## How do I add or change someone's photo?
 For: Everyone
@@ -166,7 +166,7 @@ Open the person and tap **Add photo** or **Change photo**. On a computer you can
 For: Administrators, Pastors
 Also asked: Someone is in twice. Merge two people.
 
-**People → Find duplicates** lists people who are probably or possibly the same. Choose **Same person: fix…** to keep one
+**People → ☰ → Find duplicates** lists people who are probably or possibly the same. Choose **Same person: fix…** to keep one
 record (gaps are filled, nothing is overwritten) or **Not the same person**. The sensitivity slider (Administrators) makes
 it find more or fewer.
 
@@ -212,7 +212,7 @@ If the church has switched on AI (Settings → Apps), the question is understood
 For: Administrators, Pastors
 Also asked: From a photo. Visitor cards. Scan a connect card. Read handwriting. Add new people from a sheet.
 
-Yes. On **People**, tap **From a photo** (**Add people from a photo**) and take a photo of the visitor cards or a welcome sheet (or choose one
+Yes. On **People**, tap **☰ → From a photo** (**Add people from a photo**) and take a photo of the visitor cards or a welcome sheet (or choose one
 from your gallery or Google Photos). Church & Trellis reads the names – and any phone numbers and email addresses – and shows each one for
 you to check; **nobody is added until you've checked them**. New people are added to People as an Attender, in a household of their own;
 add more details later. Reading photos needs AI: an Administrator switches it on in **Settings → Apps**; the photo goes to Google's
@@ -237,7 +237,7 @@ Church Partner dates, or filling gaps). **Undo** puts everyone back.
 For: Administrators, Pastors
 Also asked: Partnership application. Accept a new member. Print a membership certificate. Who still needs a certificate? Someone wants to stop their application.
 
-Open the application from your to-do list on Home, or under **People → Partnership applications**. Tap **Accept**, or **Not now** with a
+Open the application from your to-do list on Home, or under **People → ☰ → Partnership applications**. Tap **Accept**, or **Not now** with a
 short reply (also when someone asks you to stop their application). The Council and the church secretary have already had a message with
 the person's name, never their answers. **Accept** tells the person and the Council.
 
@@ -251,7 +251,7 @@ list counts the new Church Partners still to receive theirs. People accepted bef
 For: Administrators, Pastors
 Also asked: Renew membership. Renewal letter. Who has not renewed? Mark someone as renewed. January reminder.
 
-Open **People** and tap **Membership renewal**. An Administrator taps **Send the reminder** (a Pastor may, if they may change
+Open **People** and tap **☰ → Membership renewal**. An Administrator taps **Send the reminder** (a Pastor may, if they may change
 settings): every Church Partner gets the renewal letter in Messages, and their **Me** page asks them to renew. A reminder sent in
 December is for the next year. In January, until it is sent, Administrators have a to-do on Home.
 
@@ -283,7 +283,7 @@ old rosters and leave still add up.
 For: Administrators, Pastors
 Also asked: Delete forever. Empty the Bin. Who can delete someone for good? I moved the wrong person to the Bin.
 
-Open **People → Bin**. The button is there when somebody is in the Bin. Tap **Restore** to bring them back.
+Open **People → ☰ → Bin**. It is there when somebody is in the Bin. Tap **Restore** to bring them back.
 
 Only an Administrator can delete someone for good: tap **Delete forever** twice. It can't be undone. After 30 days the Bin does this by itself,
 when an Administrator opens Church & Trellis. A Pastor who may use the Bin can restore people, but has no **Delete forever** button.

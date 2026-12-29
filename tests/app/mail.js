@@ -69,7 +69,7 @@ module.exports = async function (ctx) {
   /* ---------- a Roster coordinator before any Administrator's app has kept the list ---------- */
   let s = await open(ROSTERS, church());
   await switchOn(s); await s.go('people');
-  check(await count(s, 'main a[href="#/people/mail"]') === 1 && /Email volunteers/.test(await main(s)), 'a Roster coordinator has People → ☰ → Email volunteers');
+  check(await count(s, 'main a[href="#/people/mail"]') === 1 && /Email volunteers/.test(await main(s)), 'a Roster coordinator has People → Email volunteers');
   await goMail(s);
   check(/needs to open Church & Trellis once/.test(await main(s)) && !await count(s, '[data-act="people:mailsend"]') && !await count(s, '#em-subject'), 'with no list yet she is told who must open the app first, and cannot send');
   await finish(s);
@@ -78,8 +78,8 @@ module.exports = async function (ctx) {
   s = await open(OFFICE, church());
   await s.page.waitForFunction(() => !!window.__fake.docs['mailRoll/all'], null, { timeout: 20000 });
   await switchOn(s); await s.page.setViewportSize(PHONE); await s.go('people');
-  await tap(s, 'main .page-head details.menu.keep summary');
-  check(/Email a group/.test(await s.page.textContent('main .page-head details.menu.keep')), 'an Administrator has People → ☰ → Email a group');
+  await tap(s, 'main .page-head details.menu summary');
+  check(/Email a group/.test(await s.page.textContent('main .page-head details.menu')), 'an Administrator has People → ☰ → Email a group');
   await tap(s, 'main a[href="#/people/mail"]'); await goMail(s);
   check(await count(s, '[data-act="people:mailsend"][disabled]') === 1, 'no group chosen: nothing can be sent');
   await tap(s, '[data-act="people:mailpick"][data-k="partners"]');

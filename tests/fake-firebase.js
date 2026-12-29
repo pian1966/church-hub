@@ -191,14 +191,16 @@
   function chainAsking(d) { return d.mode === 'next' && d.status === 'asked'; }
   function late(d) { return nowMs() > (d.untilMs || 0); }
   function sameList(x, y) { return JSON.stringify(x || []) === JSON.stringify(y || []); }
+  /** Who is listed as free for a turn: its own list while it still carries one, else its stand-in record (firestore.rules free). */
+  function free(id, turn) { return (turn.cover || []).length ? turn.cover : (docs['standIns/' + id] || {}).ids || []; }
   function startsChain(c, id, d, was, turn) {
     var ch = d.chain, bf = d.before || [], tid = turn && turn.teamId;
     var earlier = was ? [].concat(was.before || [], was.asked || [], was.toIds || [], [was.fromId, was.toId || '']).filter(Boolean) : [];
     return d.status === 'asked' && !!d.fromId && isMe(c, d.fromId) && !!turn && turn.personId === d.fromId && shownTurn(turn)
-      && onlyKeys(d, ['mode', 'fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'chain', 'asked', 'before', 'untilMs', 'teamId', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+      && onlyKeys(d, ['mode', 'fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'chain', 'names', 'asked', 'before', 'untilMs', 'teamId', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
       && ['fromName', 'toName'].every(function (k) { return d[k] === undefined || (typeof d[k] === 'string' && d[k].length <= 120); })
       && typeof tid === 'string' && !!tid && d.teamId === tid && (docs['teams/' + tid].onDecline || 'leader') === 'next'
-      && Array.isArray(ch) && ch.length > 0 && ch.length <= 8 && ch.every(function (x) { return (turn.cover || []).indexOf(x) >= 0; }) && ch.indexOf(d.fromId) < 0
+      && Array.isArray(ch) && ch.length > 0 && ch.length <= 8 && ch.every(function (x) { return free(id, turn).indexOf(x) >= 0; }) && ch.indexOf(d.fromId) < 0
       && Array.isArray(bf) && bf.length <= 60 && !ch.some(function (x) { return bf.indexOf(x) >= 0; })
       && sameList(d.asked, [ch[0]]) && d.toId === ch[0] && sameList(d.toIds, []) && sameList(d.nos, []) && okUntil(d.untilMs)
       && (!was || (earlier.every(function (x) { return bf.indexOf(x) >= 0; })
@@ -1172,7 +1174,7 @@
           && (!b || (b.mode !== 'next' && b.fromId === a.fromId && ['asked', 'declined'].indexOf(b.status) >= 0))
           && !!turn && turn.personId === a.fromId && shownTurn(turn) && !(a.nos || []).length
           && ('swap' in a ? a.toId === '' && (a.toIds || []).length === 1 && (docs['assignments/' + a.swap] || {}).personId === a.toIds[0] && docs['assignments/' + a.swap].positionId === turn.positionId   // to swap: who holds the other turn
-            : (a.toIds || []).length ? a.toId === '' && a.toIds.every(function (x) { return (turn.cover || []).indexOf(x) >= 0; }) : (turn.cover || []).indexOf(a.toId) >= 0)
+            : (a.toIds || []).length ? a.toId === '' && a.toIds.every(function (x) { return free(id, turn).indexOf(x) >= 0; }) : free(id, turn).indexOf(a.toId) >= 0)
           && ['fromName', 'toName'].every(function (k) { return a[k] === undefined || (typeof a[k] === 'string' && a[k].length <= 120); })) return true;
         if (b && mine(c, b.toId) && b.status === 'asked' && !(b.toIds || []).length && onlyChanges(b, a, ['status', 'updatedAt']) && (a.status === 'taken' || (a.status === 'declined' && b.mode !== 'next'))) return true;
         if (!b || !is(c, ANY) || b.status !== 'asked' || !meIn(c, b.toIds || [])) return false;   // the whole team was asked (firestore.rules answersTeamAsk)
@@ -1180,6 +1182,8 @@
           || (onlyChanges(b, a, ['nos', 'updatedAt']) && Array.isArray(a.nos) && (b.nos || []).every(function (x) { return a.nos.indexOf(x) >= 0; })
             && a.nos.filter(function (x) { return (b.nos || []).indexOf(x) < 0; }).every(function (x) { return isMe(c, x); }));
       } },
+    standIns: { read: function (c, id) { return rosterer(c) || (!!id && !!docs['assignments/' + id] && mine(c, docs['assignments/' + id].personId)); },   // a list (no id): the roster team only
+      write: function (c) { return rosterer(c); } },
     crews: { read: function (c, id, d) { return rosterer(c) || rector(c) || (is(c, ANY) && !!d && meIn(c, d.people || []) && (docs['settings/church'] || {}).crewView !== false); },
       write: function (c) { return rosterer(c); } },
     awayAsks: { read: function (c, id, d) { return rosterer(c) || rector(c) || (is(c, ANY) && !!d && (meIn(c, d.people || []) || leadsAsk(c, d))); },   // a team's leaders: their team's asks (firestore.rules)

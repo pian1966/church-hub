@@ -50,8 +50,8 @@
     stat: function () { return canBasic() ? TN('{n} person', '{n} people', S.find('people', function (p) { return p.active !== false; }).length) + ' · ' + TN('{n} household', '{n} households', S.list('families').length) : T('Church directory'); },
     /** Administrators' and Pastors' apps tell the Council of a new application (js/people/apply.js). */
     signedIn: function () { P.applySoon(); P.mailSoon(); },
-    /** Administrators' Home: the Church health card (js/health-ui.js). */
-    homeCard: function () { return window.HealthUI ? HealthUI.card() : ''; },
+    /** Corrections noted with no signal (js/people/contact-note.js); Administrators' Home: the Church health card (js/health-ui.js). */
+    homeCard: function () { return P.contactNoteCard() + (window.HealthUI ? HealthUI.card() : ''); },
     todos: function (u) {
       var mineToo = P.myDraft() ? [{ text: T('Finish your application to become a Church Partner'), href: '#/people/apply', tag: 'Me' }] : [];
       if (!H.can('*') && !H.can('people.view') && !canChildren()) return mineToo;

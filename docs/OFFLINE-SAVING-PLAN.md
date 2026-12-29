@@ -38,6 +38,11 @@ longer the plan:
 - **The safety net:** every write made with no signal is asked `Offline.rides`. A kind that isn't named there is refused, and said once; it is never left to
   Firebase's own queue, which would send it later over whatever is there by then.
 
+**Staff corrections of someone else's contact details do not wait; they are noted** (the owner's answer B, 28 Dec 2026, "one tap later"; step O3b). With no signal, **Edit details** on
+someone else's page opens a small window for an Administrator or a Pastor: known as, mobile and four address boxes. What is typed is a note on that device and nothing else: never on the list
+of waiting changes, and never saved by itself. Back online Home and the person's page ask, and one tap on **Save** looks the person up afresh (2 reads) and runs the ordinary save. A box someone changed
+meanwhile is shown with both values; a record that is gone, joined with another or of someone who has died is never written to. Kept for 30 days at most, and wiped wherever the waiting list is.
+
 ## How it works
 - **Waiting to send** (`js/offline.js`, pure and tested; `js/store.js`): while offline, a save that may wait is not handed to the
   database. It goes on the device's list of changes waiting to send, with what the record looked like *before* the change (the
@@ -69,3 +74,4 @@ before someone else signs in; never on a shared or public computer). Nothing new
 ## Built so far
 - Stage 1 – see `docs/CHANGELOG.md` (0.127.0).
 - Step O1 (two tabs, one list) and step O2 (only what was decided waits) – Dec 2026.
+- Step O3b (a correction noted, saved with one tap) – Dec 2026.

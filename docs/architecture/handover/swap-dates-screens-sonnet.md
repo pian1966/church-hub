@@ -2,7 +2,7 @@
 
 Written with step 19 (`swap-dates-data`) and changed by 19b (`swap-dates-fixes`: the shape of a request, the no, today's buttons), Claude Opus 5.6, 29 December 2026. This page is the whole list of what a screen may use. If a screen
 needs something that is not here, stop and say so: `js/store.js`, `js/roster.js`, `js/notes.js` and `firestore.rules` are not Sonnet's.
-No screen calls any of it yet, so nobody sees swapping until step 21.
+The screens that call it are built (step 21: `js/swap-ui.js`, with `css/swap.css`).
 
 **The owner's answers.** The list shows dates with names, and never a reason. A swap is done when the other person says yes; the department
 leader is told, not asked. "I can't make it" never lists who is free, and a volunteer never sees another volunteer's reason. Each phone checks
@@ -94,10 +94,13 @@ Never put it, or anything made from it, in a message, in the request or on anyon
 - **Phones on an app from before this version** show a request as "… asks if you can take their place". A member's Yes there is refused whole (the date, the request
   and both messages), their "Sorry, I can't" works. For an Administrator or a Roster coordinator on such a phone the database can't refuse it: the asker's date becomes
   theirs, they keep their own, and everyone is told that they took the place.
-  One corner is left, found in the second read (29 December 2026): where the asker and the person asked share one sign-in, such a phone shows the card to
-  everyone on that sign-in, the asker included. The asker's own Yes there closes the request (nothing moves, the church office reads "… is taking …'s place" with
-  the same name twice, and that date can't be asked about again); anyone's "Sorry, I can't" there counts as the no. An ordinary request to everyone has had the
-  same corner all along. The rules can close it (`answersAsk`: whoever is named must be one of those asked): a small step of its own, before step 21 goes live.
+  Where the asker and the person asked share one sign-in, such a phone still shows the card to everyone on that sign-in, but the asker's own Yes there is
+  refused (step 19c, `answersAsk`: whoever is named as having taken the place must be one of those asked), for an ordinary request to everyone too, and this
+  version doesn't show an ordinary one to the person who asked it. On such an older phone anyone's "Sorry, I can't" on that sign-in still counts as the no.
+- **The asker can be on their own list.** A scheduled position keeps its list of who could step in (`cover`) when it changes hands, so the date someone
+  received in a swap often still lists them, and **Ask everyone in this position** (`askTeam`, `js/mod-rosters.js`) sends the whole list. The database never
+  lets the asker be named as having taken their own request (the read of step 19c: `answersAsk`, `now.toId != was.fromId`), and the card is not shown to
+  them. The screens (step 21) leave the asker out: `askTeam` asks only the others, and `coverDialog` offers the choice only when somebody else is on the list.
 - **A date that already carries `swapped`** naming the asker's date (only after the earlier request was deleted by hand) can't be handed over again: the yes is
   answered with "That date has just changed." The church office can still move the two people.
 - **Two people on one sign-in** may swap with each other: each request shows on the phone when it is switched to the person it is for.

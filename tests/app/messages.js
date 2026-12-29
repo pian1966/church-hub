@@ -420,4 +420,13 @@ module.exports = async function (ctx) {
       await finish(s);
     }
   }
+
+  // A request to swap dates that was taken back after the message arrived: the message says so, with nothing to tap
+  const gone = seedDocs(), when = new Date(Date.now() - 36e5).toISOString().slice(0, 16).replace('T', ' ');
+  const sv = Object.keys(gone).filter(k => /^services\//.test(k)).map(k => k.slice(9))[0];
+  gone['assignments/gone1'] = { serviceId: sv, positionId: 'door', personId: 'p14', status: 'accepted', state: 'published', teamId: 'welcome', periodId: gone['services/' + sv].date.slice(0, 7), source: 'auto', createdAt: when, updatedAt: when };
+  gone['messages/ask1'] = { kind: 'roster', roster: 'cover', groupId: '', audience: 'Sam Peters', title: 'Can we swap dates?', body: 'Made up words', fromId: 'p14', fromName: 'Tim Jacobs', to: ['p19'], deliveredBy: ['p19'], readBy: [], turns: ['gone1'], createdAt: when, updatedAt: when };
+  s = await session('sam.peters@example.com', gone); await s.go('messages'); await s.settle();
+  check((await s.text()).includes('This request is no longer open.') && !(await s.page.$('#main [data-act="rosters:takeyes"]')), 'a request to swap that is gone: the message says it is no longer open');
+  await finish(s);
 };

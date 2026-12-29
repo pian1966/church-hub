@@ -44,16 +44,33 @@ If nobody can take your place, a line says so: *Nobody could take your place.* Y
 
 Open **Me → Days away** and add the day, as on [Days away](#/volunteer/days-away). After **Save**, a window lists it with **I can't make it**. Tap it.
 
+## Swap a date
+
+If you can't do your date but could do another, you can swap with someone who does the same job. Tap **Swap** on your scheduled position.
+
+![A request waiting. Swap is ringed.](img/me-swap.png)
+
+1. **Which date could you do instead?** lists the dates you could have: the day and time, the service and who is on it. Tap one.
+2. Read what will happen, then tap **Ask** and the person's name.
+
+![The list of dates. The first date is ringed.](img/swap-dates.png)
+
+Nothing changes until they say yes. Your request waits at the top of **Me** with **Take back**. They have three days, or less when one of the two services is sooner. When they say yes, you serve on their date and they serve on yours. Your department leader and the church office are told. When they say no, you are told that they can't swap, with no reason, and your date stays yours.
+
+There is no **Swap** button when nobody could swap with you for that date, on a date you got by swapping, or when your church has switched swapping off. Use **I can't make it** instead.
+
+## Someone asks to swap with you
+
+You get a message, **Can we swap dates?**, and a card on **Me** that says which date you would take and which of yours they would take. Tap **Yes, swap** or **No thanks**. If you can't take their date, for example because you are away that day, the card says why, only to you, and there is only **No thanks**.
+
+![A request to swap. Yes, swap is ringed.](img/swap-asked.png)
+
 ## Someone asks you to take their place
 
 You get a message, **Can you take my place?**, and a card on **Me → Serving** that says who asks, and for which service and position.
 
 - Tap **Yes, I'll do it** and the scheduled position becomes yours. It is already accepted. The person is thanked in **Messages**, and the church office is told.
 - Tap **Sorry, I can't** and they can ask someone else.
-
-## Swapping
-
-There is no swap button. To swap, tap **I can't make it**, or ask the other person to tap it on theirs. Whoever says yes takes the place.
 
 ## Who is told
 

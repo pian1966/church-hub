@@ -52,6 +52,7 @@ module.exports = async function (ctx) {
   offersSeed['serveOffers/so1'] = Object.assign({}, offersSeed['serveOffers/so1'], { times: ['10:00'] });
   s = await session('sipho.dlamini@example.com', offersSeed);
   await tour(s, 'rosters');
+  await s.go('rosters/setup'); check(!!(await s.page.$('#rs-swap')), 'a Roster coordinator has the switch for swapping dates');
   check(await s.page.evaluate(() => !Store.find('consents', () => true).some(c => c.personId !== 'p05')), 'can’t see other people’s consent records');
   await s.page.evaluate(() => Store.put('assignments', { serviceId: Store.list('services')[5].id, positionId: 'door', personId: 'p20', status: 'pending', source: 'manual' }, 'Added to roster'));
   await s.settle(); docs = await s.docsNow();

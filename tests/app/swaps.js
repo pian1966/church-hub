@@ -111,7 +111,7 @@ module.exports = async function (ctx) {
     d['messages/mAsk'] = { kind: 'roster', roster: 'cover', groupId: '', audience: '', title: 'Can you take my place?', body: 'Could anyone?', fromId: 'p14', fromName: 'Tim Jacobs', to: ['p19', 'p20'], turns: ['xTim'], deliveredBy: [], readBy: [], createdAt: new Date().toISOString(), updatedAt: 'x' };
   });
   const as = async (id, d) => { const s = await session(TIM, d); await s.page.waitForSelector('[data-act="hub:choose"][data-id="' + id + '"], .app'); const b = await s.page.$('[data-act="hub:choose"][data-id="' + id + '"]'); if (b && await b.isEnabled()) await b.click();
-    await s.page.waitForSelector('.app'); await wait(s, i => typeof Store !== 'undefined' && !!Store.user() && Store.user().id === i && !!Store.get('serveSwaps', 'xTim') && !!Store.get('services', 'svX'), id); await s.settle(); return s; };
+    await s.page.waitForSelector('.app'); await wait(s, i => typeof Hub !== 'undefined' && !!Hub.user() && Hub.user().id === i && !!Store.get('serveSwaps', 'xTim') && !!Store.get('services', 'svX'), id); await s.settle(); return s; };
   const cards = async s => { let n = 0; for (const p of ['me', 'me/serve', 'messages']) { await s.go(p); await s.settle(); n += (await s.page.$$('[data-act="rosters:takeyes"], [data-act="rosters:takeno"]')).length; } return n; };
   s = await as('p14', shared);
   check(await s.page.evaluate(() => Store.myIds().join() === 'p14,p19') && !(await cards(s)), 'one sign-in for the asker and someone asked: Tim sees no Yes and no “Sorry, I can’t” on his own request');

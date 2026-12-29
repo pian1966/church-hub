@@ -21,8 +21,20 @@ module.exports = async function (ctx) {
   check(mine.length === 1 && mine[0].status === 'waiting' && mine[0].personId === 'p14' && mine[0].kind === 'offer' && mine[0].name === 'Tim', 'pinned: saved as waiting for a keeper, with his first name');
   check(/Waiting for a keeper/.test(await s.text()), 'his own note shows “Waiting for a keeper”');
   await s.go('home'); t = await s.text();
-  check(/Latest on the Community board/.test(t) && await s.page.$$eval('.cm-home .note', n => n.length) === 3, 'Home shows the latest 3 notices');
-  await s.go('me'); check(/Latest on the Community board/.test(await s.text()), '…and so does Me');
+  check(/Community board/.test(await s.page.textContent('.pins h2')) && await s.page.$$eval('.pins .pin-strip', n => n.length) === 3 && !(await s.page.$('main .cork')), 'Home shows the latest 3 notices as pinned strips');
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.page.evaluate(() => { window.__t = Store.list('board').map(x => [x.id, x.title]); Store.list('board').forEach(x => { x.title = 'A very long title that goes on for more than one line, so that nobody has to guess what it is about'; }); Hub.render(); });
+  check(await s.page.$$eval('.pin-strip b', b => b.length === 3 && b.every(e => /what it is about$/.test(e.textContent) && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1 && getComputedStyle(e).webkitLineClamp === 'none')) && await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a long title wraps and is never cut off');
+  await s.page.evaluate(() => { window.__t.forEach(([id, title]) => { Store.get('board', id).title = title; }); Hub.render(); }); await s.page.setViewportSize({ width: 1280, height: 720 });
+  for (const mode of ['light', 'dark']) {   // every text on the board: 4.5 to 1 or more against what is behind it
+    const worst = await s.page.evaluate(m => { const root = document.documentElement, was = root.getAttribute('data-mode'); root.setAttribute('data-mode', m);
+      const lum = c => { const v = c.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, rgb = x => x.match(/[\d.]+/g).slice(0, 3).map(Number), ratio = (a, b) => { const p = lum(a), q = lum(b); return (Math.max(p, q) + .05) / (Math.min(p, q) + .05); };
+      const out = []; document.querySelectorAll('.pin-strip').forEach(e => { const back = rgb(getComputedStyle(e).backgroundColor); e.querySelectorAll(':scope > *').forEach(x => out.push(ratio(rgb(getComputedStyle(x).color), back))); });
+      const box = document.querySelector('.pins'); getComputedStyle(box).backgroundImage.match(/rgb\([^)]+\)/g).map(rgb).forEach(e => out.push(ratio(rgb(getComputedStyle(box.querySelector('h2')).color), e), ratio(rgb(getComputedStyle(box.querySelector('.pins-h a')).color), e)));
+      root.setAttribute('data-mode', was); return Math.min(...out); }, mode);
+    check(worst >= 4.5, 'the pinned notes are easy to read, ' + mode + ' (' + worst.toFixed(1) + ' to 1 at the least)');
+  }
+  await s.go('me'); check(!!(await s.page.$('.pins .pin-strip')), '…and so does Me');
   await s.go('market'); t = await s.text();
   check(/Pine bookshelf/.test(t) && /R450/.test(t) && /Free/.test(t) && !/Electric kettle/.test(t), 'the Marketplace shows live listings with their prices, not one waiting');
   await s.page.click('[data-act="market:list"]'); await s.page.waitForSelector('#mk-title');
@@ -176,7 +188,7 @@ module.exports = async function (ctx) {
   await s.page.click('.note-in[data-id="bn1"]'); await s.page.waitForSelector('.dlg-body .note');
   check(!(await s.page.$('[data-act="board:contact"]')) && !(await s.page.$('[data-act="board:report"]')), '…and nothing to write to the poster or report');
   await s.page.keyboard.press('Escape');
-  await s.go('home'); check(/Latest on the Community board/.test(await s.text()), '…and Home shows the latest notices');
+  await s.go('home'); check(!!(await s.page.$('.pins .pin-strip')), '…and Home shows the latest notices');
   await s.page.click('[data-act="board:hidecard"]'); await s.settle();
   check(!/Latest on the Community board/.test(await s.text()), '…and “Hide this from my Home” works for an attendee too');
   await s.go('board'); t = await s.text();

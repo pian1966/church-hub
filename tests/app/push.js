@@ -484,9 +484,9 @@ module.exports = async function (ctx) {
   const robots = { 'robotStatus/push': { lastRun: ago(3), lastWork: ago(0), nudgeFailed: 1, devicesOff: 0 }, 'robotStatus/reminders': { lastRun: ago(0), nudgeFailed: 1, devicesOff: 1 } };
   s = await session(LINDA, seed(true, robots)); await home(s);
   check(await sees(s, '#health-card', '2 phone notifications could not be delivered') && /1 phone was taken off/.test(await say(s, '#health-card')) && /has not run for more than a day/.test(await say(s, '#health-card')), 'Church health: failed, taken off and the robot not running'); await finish(s);
-  s = await session(LINDA, seed(false, robots)); await home(s); await s.page.waitForSelector('#health-card'); await s.settle();
+  s = await session(LINDA, seed(false, robots)); await s.go('people'); await s.page.waitForSelector('#pp-stats #health-card', { state: 'attached' }); await s.settle();   // where the tests always are
   check(!/phone notification|taken off|has not run/.test(await say(s, '#health-card')), '…nothing while notifications are off'); await finish(s);
-  s = await session(LINDA, seed(true)); await home(s); await s.page.waitForSelector('#health-card'); await s.settle();
+  s = await session(LINDA, seed(true)); await s.go('people'); await s.page.waitForSelector('#pp-stats #health-card', { state: 'attached' }); await s.settle();   // where the tests always are
   check(!/phone notification|taken off|has not run/.test(await say(s, '#health-card')), '…and nothing before the robots have a record'); await finish(s);
 
   // 390px, English, isiXhosa and Sesotho: nothing runs off the screen

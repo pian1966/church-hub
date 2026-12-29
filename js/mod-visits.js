@@ -49,6 +49,7 @@
     id: 'visits', name: 'Pastoral care', desc: 'The care list, visits and their notes, needs, and the communion round', icon: HEART, tint: '#A8496B', optIn: true, show: show,
     render: render, actions: actions, after: function (p) { VisitsMap.after(p); },
     // Everyone signed in may say "Someone is unwell"; the card is on Home and on Me
+    homeOrder: 30,
     homeCard: function () { return VisitsOverview.homeCard() + VisitsUI.homeCard() + VisitsSettings.homeCard(); },
     stat: function () { var n = P.openEntries().length; return can('list') ? (n ? TN('{n} person on the care list', '{n} people on the care list', n) : T('Nobody on the care list yet')) : onlyOne() && can('round') ? T('Communion round') : onlyOne() && can('ill') ? T('Seriously ill') : T('Record a visit'); }
   });

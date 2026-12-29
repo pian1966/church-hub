@@ -1,4 +1,4 @@
-/* Church & Trellis – the Church health card on Administrators' Home (rules: js/health.js; words: js/i18n/health.js; test: tests/app/health.js).
+/* Church & Trellis – the Church health card on Administrators' Home, and always in People → Church at a glance (rules: js/health.js; words: js/i18n/health.js; test: tests/app/health.js).
  * It shows what is worth a look – each check with something to look at, with how often it is worth looking (every week,
  * every 2 weeks, every month) – and how many others are all clear. It is worked out when Home is shown (kept until anything
  * changes), only on the Administrator's own device, and shows counts: names stay on the pages it links to. */
@@ -100,9 +100,11 @@
   }
   function link(c) { return c.first && /^(marriage|unreachable)$/.test(c.id) ? '#/people/p/' + c.first : c.href; }
 
-  function card() {
+  /** Home: only when there is something to look at. all: also when everything is clear (People → Church at a glance, where the tests are always). */
+  function card(all) {
     if (!H.can('*') || typeof Health === 'undefined') return '';
     var list = results().concat(remindChecks(), careMailChecks(), pushChecks()), look = list.filter(function (c) { return c.count > 0; }), clear = list.length - look.length;
+    if (!look.length && !all) return '';
     return '<section class="panel health-card" id="health-card"><h2>' + T('Church health tests') + '</h2>' +
       (look.length ? '<ul class="todo">' + look.map(function (c) {
         return '<li><a href="' + esc(link(c)) + '"><span class="dot" style="--c:' + TINT + '"></span><span class="grow">' + esc(line(c)) + '</span><span class="tag" style="--c:' + TINT + '">' + esc(T(CADENCE[c.cadence])) + '</span></a></li>';

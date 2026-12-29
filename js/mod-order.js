@@ -512,7 +512,7 @@
     id: 'order', name: 'Service plan', desc: 'Plan each service, send it to the people serving, and print it', tint: '#6A4C93', optIn: true, roles: [], perm: 'order.view',   // roles: [] – only who js/access.js allows
     icon: ICON,
     stat: function () { return T('Plan each service, send it to the people serving, and print it'); },
-    homeCard: card,
+    homeCard: card, homeOrder: 15,   // you are serving this week
     render: render,
     // The last ones are the Songs screens' own buttons (js/songs-ui.js): order:song-…
     actions: Object.assign({

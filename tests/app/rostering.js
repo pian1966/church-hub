@@ -1488,8 +1488,9 @@ module.exports = async function (ctx) {
 
   // Church health: nothing until the robot has written robotStatus/reminders
   s = await session('linda.pillay@example.com', screenSeed());
-  await s.go('home'); await s.page.waitForSelector('#health-card');
-  check(!/reminder|SMS/i.test(await s.page.textContent('#health-card')), 'Church health: no reminder lines until robotStatus/reminders exists');
+  // Read where the tests always are (People → Church at a glance): Home shows the card only when there is something to look at
+  await s.go('people'); await s.page.waitForSelector('#pp-stats #health-card', { state: 'attached' });
+  check(!/reminder|SMS/i.test(await s.page.textContent('#pp-stats #health-card')), 'Church health: no reminder lines until robotStatus/reminders exists');
   await finish(s);
   s = await session('linda.pillay@example.com', Object.assign(screenSeed(), { 'robotStatus/reminders': { lastRun: new Date().toISOString(), sentMail: 3, sentSms: 1, failed: 2, noCopy: 1, smsLeft: 4, smsOn: true, chainsMoved: 0, mailWaiting: 0, smsWaiting: 0, reads: 10, state: 'ran' } }));
   await s.go('home'); await s.page.waitForSelector('#health-card');

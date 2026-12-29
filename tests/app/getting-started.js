@@ -27,6 +27,7 @@ module.exports = async function (ctx) {
   let s = await session('linda.pillay@example.com', emptyChurch()), c = await home(s, 'services');
   check(c && c.title === 'Getting started with rosters' && c.count === '0 of 7 done' && c.next === 'services', 'an empty church: the card says 0 of 7 done, and Services is next');
   check(c && c.button === 'Service dates' && c.href === '#/rosters/dates' && c.primaries === 1 && c.all === '#/rosters/make', '…with one main button to the right screen, and See all steps to Make a roster');
+  check(await s.page.evaluate(() => { const top = q => document.querySelector(q).getBoundingClientRect().top, next = document.querySelector('main .page-head').nextElementSibling; return next.id === 'gs-card' && top('main .page-head') < top('#gs-card') && top('#gs-card') < top('#home-todo'); }), 'a new church: the card stands directly under the greeting, above To do');
   await s.page.click('#gs-all'); await s.page.waitForSelector('.mk-list');
   const rows = await s.page.evaluate(() => [...document.querySelectorAll('.mk-step')].map(r => r.className.replace('panel mk-step gs-', '') + ' ' + r.querySelector('b').textContent));
   check(rows.join('|') === 'todo Services|todo Departments and positions|todo People|confirm Who rosters|todo Ask who’s away|todo Fill the roster|todo Check and publish', 'See all steps opens Make a roster with all seven; Who rosters says Confirm, not a tick');

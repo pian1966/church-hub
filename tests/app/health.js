@@ -3,6 +3,8 @@
 'use strict';
 module.exports = async function (ctx) {
   const { check, finish, seedDocs, session } = ctx;
+  /** Where the tests always are, also when all is clear: People → Church at a glance. */
+  const always = async s => { await s.go('people'); await s.page.waitForSelector('#pp-stats #health-card', { state: 'attached' }); return s.page.textContent('#pp-stats #health-card'); };
   console.log('Church health card:');
   // An adult with no email and no mobile, and a group without a leader, are worth a look
   let seed = seedDocs();
@@ -21,15 +23,24 @@ module.exports = async function (ctx) {
   await finish(s);
 
   // Put right, the line goes; Pastors do not see the card
-  seed = seedDocs(); s = await session('linda.pillay@example.com', seed); await s.go('home'); await s.page.waitForSelector('#health-card');
-  card = await s.page.textContent('#health-card'); check(!card.includes('has no email address or mobile number'), 'when nothing is wrong with an item it is not listed'); await finish(s);
+  seed = seedDocs(); s = await session('linda.pillay@example.com', seed); card = await always(s); check(!card.includes('has no email address or mobile number'), 'when nothing is wrong with an item it is not listed'); await finish(s);
   s = await session('thandi.mokoena@example.com', seedDocs()); await s.go('home'); await s.page.waitForSelector('main h1');
   check(!(await s.page.$('#health-card')), 'a Pastor does not see the Church health card');
   await finish(s);
+  // All clear: no card on Home; the tests are still in People → Church at a glance
+  s = await session('linda.pillay@example.com', seedDocs()); await s.go('home'); await s.page.waitForSelector('main h1');
+  // Every test set to one thing to look at, then to none: the made-up church's own answers change with the date
+  await s.page.evaluate(() => { const run = Health.run; window.__n = 1; Health.run = d => run(d).map(c => Object.assign({}, c, { count: window.__n })); Store.version = () => 'n' + window.__n; Hub.render(); });
+  check(!!(await s.page.$('#health-card')), 'something to look at: the card is on Home');
+  await s.page.evaluate(() => { window.__n = 0; Hub.render(); });
+  check(!(await s.page.$('#health-card')), 'all clear: no card on Home');
+  await s.go('people'); await s.page.click('#pp-stats > summary');
+  check(/All clear/.test(await s.page.textContent('#pp-stats #health-card')), '…and People → Church at a glance still has the tests, saying all clear');
+  await finish(s);
 
   // Petty cash lines: only once it is switched on
-  s = await session('linda.pillay@example.com', seedDocs()); await s.go('home'); await s.page.waitForSelector('#health-card');
-  check(!/petty cash/i.test(await s.page.textContent('#health-card')), 'with Petty cash off, the card says nothing about it');
+  s = await session('linda.pillay@example.com', seedDocs());
+  check(!/petty cash/i.test(await always(s)), 'with Petty cash off, the card says nothing about it');
   await finish(s);
   seed = seedDocs(); seed['settings/church'].modules.petty = true;
   s = await session('linda.pillay@example.com', seed); await s.go('home'); await s.page.waitForSelector('#health-card a[href="#/petty/spends"]');
@@ -51,6 +62,6 @@ module.exports = async function (ctx) {
   const to = await s.page.$$eval('#health-card li a', a => a.filter(x => /pastoral care/.test(x.textContent) && /remind/.test(x.textContent)).map(x => x.getAttribute('href')).join());
   check(to === '#/settings/reminders,#/people', '… each opening the page to put it right (' + to + ')');
   await finish(s);
-  seed['settings/church'].careRemindOn = false; s = await session('linda.pillay@example.com', seed); await s.go('home'); await s.page.waitForSelector('#health-card'); await s.settle();
+  seed['settings/church'].careRemindOn = false; s = await session('linda.pillay@example.com', seed); await always(s); await s.settle();
   check(!/pastoral care reminder|helps with pastoral care/.test(await s.page.textContent('#health-card')), 'with those reminders off, neither line is there'); await finish(s);
 };

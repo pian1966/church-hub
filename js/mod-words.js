@@ -27,6 +27,27 @@
   /** Use what checkers approved, on every screen (called by the app before drawing). */
   function useApproved() { langs().forEach(function (l) { var d = wordsDoc(l[0]); I18n.override(l[0], d ? d.words : {}); }); }
 
+  /* The extra languages (all but Sesotho) are translated in one go before Church & Trellis is released (docs/RELEASE.md). An Administrator
+   * sees here how many texts are still in English there. Japanese stands for all of them (it was added last, so has the most waiting);
+   * the count is kept on this device for each version, so its file is fetched once per version. */
+  var langGap = null;
+  function langsWaiting() {
+    if (langGap !== null) return langGap;
+    var v = (typeof ChurchHubVersion !== 'undefined' && ChurchHubVersion.version) || '', kept = S.pref('langsGap').split('|');
+    if (kept.length === 2 && kept[0] === v) return (langGap = +kept[1] || 0);
+    langGap = 0;
+    I18n.load('ja', function () {
+      langGap = I18n.english().filter(function (en) { return !I18n.word('ja', en, true); }).length;
+      S.pref('langsGap', v + '|' + langGap);
+      if (langGap && /^#\/words/.test(location.hash) && !document.querySelector('#modal .overlay')) H.render();
+    });
+    return 0;
+  }
+  function langsNote() {
+    var n = H.can('*') && !S.preview() ? langsWaiting() : 0; if (!n) return '';
+    return '<div class="note info" id="langs-note"><b>' + T('Not every language is up to date') + '</b><p style="margin:4px 0 0">' +
+      TN('{n} text is still in English in the {count} extra languages (German, French, Portuguese and the others). English, Afrikaans, isiZulu, isiXhosa and Sesotho are complete.', '{n} texts are still in English in the {count} extra languages (German, French, Portuguese and the others). English, Afrikaans, isiZulu, isiXhosa and Sesotho are complete.', n, { count: I18n.MORE.filter(function (m) { return !m[4] && m[0] !== 'st'; }).length }) + '</p></div>';
+  }
   function head() {
     return '<div class="page-head"><div><h1>' + T('Translations') + '</h1><p class="lead">' + T('Help Church & Trellis read well in your language: suggest better wording for any text, and someone who speaks it checks it.') + '</p></div></div>';
   }
@@ -67,7 +88,7 @@
     I18n.load(code, function () { if (location.hash.indexOf('#/words') === 0 && chosen() === code && !document.querySelector('#modal .overlay')) refreshList(); });
     var mine = S.find('wordIdeas', function (w) { return u && w.personId === u.id; }).sort(function (a, b) { return a.createdAt < b.createdAt ? 1 : -1; });
     var STATUS = { waiting: ['', 'Waiting to be checked'], used: ['ok', 'In use – thank you'], declined: ['grey', 'Not used'] };
-    return head() + tabs('') +
+    return head() + tabs('') + langsNote() +
       '<section class="panel"><div class="row" style="flex-wrap:wrap;gap:12px;align-items:flex-end">' +
       '<label class="field" style="margin:0">' + T('Language') + langSelect('w-lang', code) + '</label>' +
       '<label class="field" style="margin:0;flex:1;min-width:200px">' + T('Find a text') + '<input id="w-q" type="search" value="' + esc(st.q) + '" placeholder="' + esc(T('Type a few words, in English or in your language')) + '"></label></div>' +

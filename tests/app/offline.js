@@ -955,8 +955,9 @@ async function noted(ctx) {
   check(await toast(s, 'no room to keep it') && !!(await s.page.$('#cn-f')) && await s.page.evaluate(() => Store.contactNotes().map(n => n.id).join()) === 'p21', 'no room: said, the window stays, nothing kept in memory'); await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
   await s.page.evaluate(() => { Storage.prototype.setItem = window.__set; }); await off(s, false);
   // 31 days later, at the next opening
+  await s.go('help'); await s.page.waitForSelector('main textarea, main input'); await s.settle();   // a page that shows no notes
   await s.page.evaluate(k => { const n = Object.keys(localStorage).find(x => x.startsWith(k)), l = JSON.parse(localStorage.getItem(n)); l[0].at -= 31 * 864e5; localStorage.setItem(n, JSON.stringify(l)); }, NOTES);
-  await s.go('help'); await s.page.reload(); await s.page.waitForSelector('.app'); await s.go('home'); await s.page.waitForSelector('.cn-row'); t = await s.page.textContent('.cn-card');
+  await s.page.reload(); await s.page.waitForSelector('.app'); await s.go('home'); await s.page.waitForSelector('.cn-row'); t = await s.page.textContent('.cn-card');
   check(/1 correction you noted more than 30 days ago was removed without being saved/.test(t) && !/0309|Nkosi/.test(t) && !(await held(s)), '31 days: removed at the next opening, and said without a name or a value');
   await s.page.click('[data-act="people:cnold"]'); check(!(await s.page.$('.cn-row')), '…once');
   // The shared-computer tick, and signing out

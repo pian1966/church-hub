@@ -73,3 +73,28 @@
 .u-seen { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; font-size: 12.5px; }
 .u-vsend { margin: 14px 0 0; }
 @media (max-width: 480px) { .u-vrow { grid-template-columns: minmax(70px, 40%) 1fr auto; } .u-seen small { max-width: 11ch; } }
+
+/* Usage → Database use (js/usage-database.js): one hue for the reads; a day it ran out is hatched and carries a cross, and is said in words */
+html[data-mode=dark] .u-grid, html[data-mode=dark] .ud-verdict { --u-on: #3FA89D; }
+.u-tabs { margin-bottom: 16px; }
+.ud-verdict { margin-bottom: 16px; border-left: 5px solid var(--line-strong); }
+.ud-verdict h2 { font-size: 20px; display: flex; align-items: center; gap: 10px; } .ud-verdict p { margin: 8px 0 0; max-width: 75ch; }
+.ud-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 16px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-strong); }
+.ud-verdict.ok { border-left-color: var(--ok); } .ud-verdict.ok .ud-mark { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+.ud-verdict.near, .ud-verdict.better { border-left-color: var(--warn); } .ud-verdict.near .ud-mark, .ud-verdict.better .ud-mark { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.ud-verdict.out { border-left-color: var(--bad); } .ud-verdict.out .ud-mark { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+.ud-steps { margin: 0; padding-left: 20px; max-width: 75ch; } .ud-steps li + li { margin-top: 6px; }
+.ud-chart { position: relative; display: flex; gap: 2px; height: 220px; }
+.ud-col { flex: 1; min-width: 0; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: var(--muted); cursor: pointer; display: flex; flex-direction: column; border-radius: 8px; }
+.ud-col:disabled { cursor: default; } .ud-col:not(:disabled):hover, .ud-col:focus-visible { background: var(--surface-2); }
+.ud-bar { flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+.ud-bar i { position: relative; display: block; width: 72%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--u-on); }
+.ud-col.now .ud-bar i { opacity: .55; }
+.ud-col.ran .ud-bar i { background: repeating-linear-gradient(45deg, var(--bad) 0 4px, var(--surface) 4px 6px); outline: 1px solid var(--bad); outline-offset: -1px; }
+.ud-bar em { position: absolute; left: 50%; top: -18px; transform: translateX(-50%); font-style: normal; font-weight: 700; font-size: 13px; color: var(--bad); background: var(--surface); padding: 0 2px; line-height: 16px; z-index: 2; }
+.ud-key { font-weight: 700; color: var(--bad); }
+.ud-col small { height: 24px; line-height: 24px; font-size: 11.5px; text-align: center; border-radius: 6px; } .ud-col.on small { background: var(--ink); color: var(--surface); font-weight: 700; }
+.ud-limit { position: absolute; left: 0; right: 0; bottom: calc(24px + (100% - 24px) * var(--at) / 100); border-top: 2px dashed var(--ink); pointer-events: none; z-index: 1; }
+.ud-limit b { position: absolute; left: 0; bottom: 3px; font-size: 12px; font-weight: 600; background: var(--surface); padding: 0 4px 0 0; line-height: 16px; }
+.ud-line { width: 100%; height: auto; display: block; } .ud-lim { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; } .ud-txt { font-size: 11.5px; fill: var(--muted); } .ud-hit { fill: transparent; }
+.ud-who a { color: var(--ink); } @media (min-width: 900px) { .ud-grid { grid-template-columns: 1fr 1fr; } }

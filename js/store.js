@@ -57,6 +57,23 @@ var Store = (function () {
     toldOffline = setTimeout(function () { var say = offlineSure || !(had || keptNow); toldOffline = 0; offlineSure = false; if (say) tell(OFFLINE_MSG); }, 0);
     tell(OFFLINE_MSG);
   }
+  /** No signal, and somebody was asked to take a place (serveSwaps, which never waits): what can't be done to the request takes its message with it, or
+   *  someone would later get "Can you take my place?", "A place is needed" or "… can't take your place" beside a request that says otherwise. True: this
+   *  save is dropped without a word – such a message, and the move the app tries by itself when nobody answered in time (moveDue, js/mod-rosters.js:
+   *  the request is known by its mode, and the person asked isn't this one). A person's own no is still told that it needs a signal (blocked).
+   *  A new request, made with "I can't make it" (askTeam, startChain): that answer waits, the asking is not done, and that is said last, over the screen's
+   *  own "we've asked …". (Not on a shared computer, where nothing waits: blocked says so.) */
+  var askNo = {}, ASK_LATER = 'You’re offline, so nobody has been asked to take your place. Your answer is kept, and goes to your leader when you’re back online.';
+  function askStays(c, obj) {
+    if (c === 'messages') return (obj.roster === 'cover' || obj.roster === 'needed') && (obj.turns || []).some(function (id) { return askNo[id]; });
+    if (c !== 'serveSwaps' || previewRole || !obj.id) return false;
+    var was = get(c, obj.id), open = !!was && was.status === 'asked', moves = open && was.mode === 'next' && obj.mode === 'next' && (obj.status === 'asked' || obj.status === 'needed');
+    var asks = !moves && obj.status === 'asked' && same((was || {}).nos || [], obj.nos || []);   // not: "not me", beside the others who can't (nos)
+    if (!moves && !asks && !(open && obj.status === 'declined')) return false;   // yes, or "can come after all": the answer itself waits, and the request follows it (Live askFollows)
+    askNo[obj.id] = 1; setTimeout(function () { delete askNo[obj.id]; }, 0);   // for this same moment only
+    if (asks && keptNow) { setTimeout(function () { tell(say(ASK_LATER)); }, 0); return true; }
+    return moves && myIds().indexOf(was.toId) < 0;
+  }
   var offlineSure = false, keptNow = false;   // keptNow: something the person did in this same tap is on the waiting list
   function keptOne() { keptNow = true; setTimeout(function () { keptNow = false; }, 0); }
 
@@ -190,6 +207,7 @@ var Store = (function () {
   /** Nothing to write now, and nothing to tell anyone either (a view-only preview, offline, or the day's allowance used up). */
   function quietNo() { return previewing() || offline() || (LIVE && Live.quotaView()); }
   function put(c, obj, auditText) {
+    if (LIVE && offline() && askStays(c, obj)) return obj;
     if (blocked(real(c), obj)) { if (c === 'assignments' && LIVE && offline()) Live.putBack(c, obj); return obj; }
     if (/^(mail(Out|To|Roll)|songs)$/.test(c)) { tell('That didn’t work – please try again'); return obj; }   // an email to a group is saved with mailQueue or mailOwn, a song with songSave
     if (c === 'apart') { tell('That didn’t work – please try again'); return obj; }   // a Keep apart group is saved as groups, a request with askApart
@@ -4180,7 +4198,17 @@ var Store = (function () {
       if (d === undefined) return Promise.resolve(outSent(x));
       lastWrite = Date.now(); stats.writes++;
       local[x.path] = d === null ? null : d;
-      return (d === null ? delDoc(x.path, there, x.before) : setDoc(x.path, d)).then(function () { return outSent(x); }, function (e) { return refused(x, e); });
+      return (d === null ? delDoc(x.path, there, x.before) : setDoc(x.path, d)).then(function () { askFollows(x.path, d); return outSent(x); }, function (e) { return refused(x, e); });
+    }
+    /** An answer that waited is in the database, and somebody was still being asked to take that place: the request follows, as it does at once with a
+     *  signal (answerSwap and chainStop, js/mod-rosters.js), so that nobody else is asked. Quiet: the answer is what counts, and the rules may say no. */
+    function askFollows(path, d) {
+      var id = path.split('/')[1], ids = myIds(), sw = /^assignments\//.test(path) && d && d.status === 'accepted' && ids.indexOf(d.personId) >= 0 ? held('serveSwaps', id) : null, to = null;
+      if (!sw || sw.status !== 'asked') return;
+      if (sw.fromId === d.personId) { if (sw.mode === 'next') to = { status: 'stopped' }; }                       // they can come after all
+      else if (sw.toId === d.personId) to = { status: 'taken' };                                               // the one who was asked
+      else if (!sw.toId && (sw.toIds || []).indexOf(d.personId) >= 0) to = { status: 'taken', toId: d.personId, toName: Msg.nameOf(get('people', d.personId) || user) };   // the first of the whole team
+      if (to) quietWrite('serveSwaps/' + id, Object.assign({}, sw, to, { updatedAt: now() })).then(function (ok) { if (ok && ready) rebuildSoon(false); });
     }
     function refused(x, e, reason) {
       if (!reason && (offlineNow() || (e && e.code === 'unavailable'))) throw e;   // the signal went again: stop, and try again later

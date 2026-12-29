@@ -88,6 +88,8 @@ told. Whoever is asked answers with one tap: if they say **Yes, I'll do it**, th
 you're told. Only people who use Church & Trellis, who can do your position
 and are free that day, are asked.
 
+**With no signal,** your answer is kept on your phone and goes to your leader when you're back online, but nobody is asked to take your place: Church & Trellis says so.
+
 **What you see under your scheduled position while someone is asked:** a line saying who has been asked now and until when, such as "… has until … to answer". If nobody takes it, the line says **Nobody could take your place. Your leader and the church office have been told.** If someone takes it, it says who is taking your place. While someone is being asked, you also see a button **I can come after all**: tap it, and the scheduled position is yours again and nobody else is asked. Only you and the church office can do this.
 
 ## Someone asked me to take their place. How do I answer?

@@ -15,7 +15,9 @@ Someone serving twice on one day (8:00 and 10:00) gets one message listing both.
 reminders off on their Me page, the roster team gets a note in Messages so they can phone them.
 
 - **In Messages – always, nothing to set up.** Each person's own Church & Trellis puts the reminder in their Messages.
-- **By email** – from the church's Gmail, in each person's own language.
+- **By email** – from the church's Gmail, in each person's own language. While someone still has to answer, the email has **Answer now** and a link that opens
+  **Me → Serving**, where their request is on top; someone who has said yes to everything in it gets **See my schedule** instead. They answer inside
+  Church & Trellis, signed in: no answer is taken from the link, and it holds nothing about them, so an email passed on gives nothing away.
 - **By SMS** – only for someone who has **no email address** on People and has **agreed to SMS**, through the church's BulkSMS account,
   and never more than the monthly limit in Settings (100 until you change it).
 

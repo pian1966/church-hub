@@ -163,7 +163,8 @@
   if (ready()) {
     S.onVersion(seen);
     // Versions older than 90 days are cleared out once a day by an Administrator's app (Store.historyTidy decides; quiet)
-    setInterval(function () { S.historyTidy(); }, 3600000); setTimeout(function () { S.historyTidy(); }, 60000);
+    var tidy = function () { S.historyTidy(); };
+    setInterval(function () { S.awake(tidy); }, 3600000); setTimeout(function () { S.awake(tidy); }, 60000);
   }
 
   /** A button for a record's page: HistoryUI.button('people', id, name) – '' when history isn't available. */

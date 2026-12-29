@@ -45,7 +45,7 @@ robot/robot.js            the Elvanto robot (GitHub Actions, every 15 min): does
 js/app.js                 shell: sign-in, roles, router, Home, module registry, UI helpers (search matching, photos and
                           "Choose the face", the turning cross for long jobs, downloads)
 js/mod-*.js               one file per module: me, people, rosters, leave, care, messages, privacy, import, settings, words (Translations)
-js/people/*.js            the People module in parts: core, directory, profile, edit, households, search (mod-people.js puts them together)
+js/people/*.js            the People module in parts: core, directory, profile, edit, households, search, contact-note… (mod-people.js puts them together)
 android/                  the Android app: the installed website, a Trusted Web Activity (docs/ANDROID.md)
 manifest.webmanifest      home-screen icon and name (iPhone "Add to Home Screen", Android browsers)
 sw.js                     service worker: keeps Church & Trellis's files on the device so it opens without the internet (see Offline)
@@ -551,6 +551,13 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   for "View as", and says so at once and again at the end of the tap (`noSignal`), so that a screen's own "Added" is never the last word about something that wasn't saved;
   a page that saves as you go has a small note of its own, so Leave's settings ask `S.offline()` first (`noSignal` in `js/mod-leave.js`). Audit entries and "read" marks are still queued and sent later.
   `js/app.js` shows the notice (`.offline-bar`) and redraws when the connection changes.
+- **A correction noted, not waiting** (step O3b, Dec 2026; `js/people/contact-note.js`): with no signal, the action `people:edit` on someone who is not on this sign-in opens a small window
+  for an Administrator or a Pastor (`Store.contactNoteMay`). The note `{ id, at, boxes, was }` holds only the changed boxes of `Offline.NOTE_BOXES` and never a name. It is **never on the waiting
+  list** and has nothing to do with it: a name of its own in `localStorage` (`church_hub_contact:<projectId>:<email>:<person>`), read afresh each time and never kept in memory. The rules are pure
+  (`Offline.noteOf`, `noteOld`, `noteState`, `notePlan`, `noteLays`, `noteOnto`, `noteSpot`); the Store has `contactNotes`, `contactNoteKeep`, `contactNoteDrop`, `contactNoteTold` (removed for age, 30 days), `contactNoteCount`
+  (the sign-out questions: a count only) and `contactNoteSave`. That one runs only on the person's tap: it reads the card and the private part from the server (`Live.personNow`, 2 reads), does
+  nothing for a record that is gone, merged or of someone who has died, refuses while this device's copy is behind (the ordinary save writes whole records from it), asks about a box
+  changed meanwhile, and then calls the ordinary `put('people', …)`. The note goes once the database has the save (`Live.personKept`). Wiped by `contactNoteWipe` in `reset`, `outClear`, `wipe`, `setShared` and `purge`.
 - The demo works offline as it always did (saved in the browser).
 - Tests: `tests/app/offline.js` (the other parts block the service worker).
 

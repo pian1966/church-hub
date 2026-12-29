@@ -97,7 +97,7 @@ var Store = (function () {
     save(); rememberAll();
     return outdated && !fresh;
   }
-  function reset(sampleFactory) { if (LIVE) return; clearTried = {}; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); lateWipe('demo'); noteWipe('demo'); save(); changed(); }
+  function reset(sampleFactory) { if (LIVE) return; clearTried = {}; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); lateWipe('demo'); noteWipe('demo'); contactNoteWipe('demo'); save(); changed(); }
   function snapLeave() { leaveSnap = {}; ((db && db.leave && db.leave.requests) || []).forEach(function (r) { if (!r.synthetic) leaveSnap[r.id] = JSON.stringify(r); }); }
 
   function all(c) { return (db && db[c]) || []; }
@@ -185,6 +185,95 @@ var Store = (function () {
     var start = LATE_KEY + (email ? email + ':' : '');
     Object.keys(lateHere).forEach(function (k) { if (k.indexOf(start) === 0) delete lateHere[k]; });
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(start) === 0) localStorage.removeItem(k); }); } catch (e) { /* private window */ }
+  }
+
+  /* ---------- a correction of someone else's contact details, noted with no signal (step O3b; rules: js/offline.js "a correction noted";
+   * screens: js/people/contact-note.js; docs/OFFLINE-SAVING-PLAN.md) ----------
+   * A note is not a change: it is never on the waiting list, in Firestore's queue, the audit log, the version history or a message, and nothing
+   * saves it but the person's own tap (contactNoteSave), which runs the ordinary save. It is kept in this browser's storage for one church, one
+   * sign-in and one person on it (as rosterLate), for 30 days at most, and read from there afresh every time, so that open tabs agree. Never on a
+   * shared or public computer, never in View as, never in memory. No name in it: the screens look the person up. */
+  var CONTACT_KEY = here('church_hub_contact:'), contactOld = 0, contactBusy = {};
+  function contactKey() { return LIVE && user && Live.session() && lateOnDevice() ? CONTACT_KEY + Live.session().email + ':' + user.id : ''; }
+  /** An Administrator or a Pastor themselves (not View as), on a device of their own. */
+  function contactStaff() { return !previewRole && !!contactKey() && ['admin', 'pastor'].indexOf(Live.session().role) >= 0; }
+  function contactRead() {
+    var l = []; try { l = JSON.parse(localStorage.getItem(contactKey()) || '[]'); } catch (e) { l = []; }
+    return (Array.isArray(l) ? l : []).filter(function (n) { return n && n.id && n.boxes; });
+  }
+  /** False: the device had no room, and holds what it held before. */
+  function contactWrite(list) {
+    try { if (list.length) localStorage.setItem(contactKey(), JSON.stringify(list)); else localStorage.removeItem(contactKey()); return true; } catch (e) { return false; }
+  }
+  /** May a correction be noted about this person: by staff, about someone who is not on this sign-in, and whose record is an ordinary one? */
+  function contactNoteMay(personId) { return contactStaff() && !!personId && myIds().indexOf(personId) < 0 && Offline.noteState(get('people', personId)) === ''; }
+  /** This person's notes, oldest first. Those of more than 30 days ago are removed here (contactNoteTold says how many). */
+  function contactNotes() {
+    if (!contactStaff()) return [];
+    var l = contactRead(), t = Date.now(), keep = l.filter(function (n) { return !Offline.noteOld(n, t); });
+    if (keep.length < l.length && contactWrite(keep)) contactOld += l.length - keep.length;
+    return keep.filter(function (n) { return myIds().indexOf(n.id) < 0; }).sort(function (a, b) { return a.at - b.at; });
+  }
+  /** How many were removed for their age since this was last asked. */
+  function contactNoteTold() { var n = contactOld; contactOld = 0; return n; }
+  /** For the sign-out question: how many would be forgotten. A number only, so also while viewing as another role. */
+  function contactNoteCount() { var t = Date.now(); return contactKey() ? contactRead().filter(function (n) { return !Offline.noteOld(n, t); }).length : 0; }
+  /** Keep what was typed ({ box: text }, the six boxes). A second note about the same person takes the place of the first, but goes on from what
+   *  the first one started from (`was`, `at`). → true: kept; null: nothing to keep (an earlier note goes); false: refused, or no room for it. */
+  function contactNoteKeep(personId, typed) {
+    if (!contactNoteMay(personId)) return false;
+    var l = contactNotes(), first = l.filter(function (n) { return n.id === personId; })[0], rest = contactRead().filter(function (n) { return n.id !== personId; }), from = copy(get('people', personId));
+    if (first) Object.keys(first.was || {}).forEach(function (b) { if (b === 'mobile' || b === 'preferredName') from[b] = first.was[b]; else { from.address = from.address || {}; from.address[b] = first.was[b]; } });
+    var note = Offline.noteOf(from, typed, first ? first.at : Date.now());
+    if (!note) { if (first) contactWrite(rest); return null; }
+    return contactWrite(rest.concat([note]));
+  }
+  function contactNoteDrop(personId) { if (contactStaff()) contactWrite(contactRead().filter(function (n) { return n.id !== personId; })); }
+  /** Forget them: of one sign-in (email), about one person (pid: in every sign-in's notes on this device), or all of them. */
+  function contactNoteWipe(email, pid) {
+    var start = CONTACT_KEY + (email ? email + ':' : ''); if (!pid) contactOld = 0;
+    try {
+      Object.keys(localStorage).filter(function (k) { return k.indexOf(start) === 0; }).forEach(function (k) {
+        var left = []; if (pid) try { left = JSON.parse(localStorage.getItem(k) || '[]').filter(function (n) { return n && n.id !== pid; }); } catch (e) { left = []; }
+        localStorage.removeItem(k); if (left.length) localStorage.setItem(k, JSON.stringify(left));
+      });
+    } catch (e) { /* private window */ }
+  }
+  /**
+   * The person taps Save, online. Two reads: the card and the private part as the database has them now. Then the ordinary save, put('people', …),
+   * or nothing. choices: { box: 'keep' | 'use' }, for boxes somebody changed meanwhile; seen: { box: the value
+   * they chose against }, so that one changed once more is asked about again. Promise of what happened; the note stays unless it says it went:
+   *   { no } refused (said already: no signal, View as, the day's allowance)   { wait } can't be sure just now: try again in a moment (sent: [boxes] – handed over, no answer yet)
+   *   { gone } the record is no longer there; the note went   { merged, typed: boxes } joined with another record; the note went   { died }
+   *   { ask: [{ box, now, typed }] } changed meanwhile: a choice is needed for each   { same } nothing to save; the note went
+   *   { saved: [boxes], spot: the map spot was taken off, state: 'left' | 'bin' | '' } saved; the note went
+   */
+  function contactNoteSave(personId, choices, seen) {
+    if (contactBusy[personId]) return contactBusy[personId];   // a second tap while the first is on its way
+    if (blocked()) return Promise.resolve({ no: true });
+    var key = contactKey(), find = function () { return contactStaff() && contactKey() === key ? contactNotes().filter(function (n) { return n.id === personId; })[0] : null; };
+    if (!find()) return Promise.resolve({ no: true });
+    var done = function (out) { contactNoteDrop(personId); return out; };
+    var go = Live.personNow(personId).then(function (r) {
+      var note = find(); if (!note || blocked()) return { no: true };   // thrown away in another tab, signed out, or the signal went
+      var state = Offline.noteState(r.person);
+      if (state === 'gone') return done({ gone: true });
+      if (state === 'merged') return done({ merged: true, typed: copy(note.boxes) });
+      if (state === 'died') return { died: true };
+      var here = copy(get('people', personId)); if (!here || r.behind(here)) return { wait: true };   // the save writes whole records from this device's copy
+      var plan = Offline.notePlan(note, r.person), ask = plan.filter(function (x) { return x.how === 'ask' && (['keep', 'use'].indexOf((choices || {})[x.box]) < 0 || (seen && seen[x.box] !== x.now)); });
+      if (ask.length) return { ask: ask.map(function (x) { return { box: x.box, now: x.now, typed: x.typed }; }) };
+      var lay = Offline.noteLays(here, note, choices), spot = Offline.noteSpot(here, note, choices); if (!lay.length) return done({ same: true });
+      var p = Offline.noteOnto(here, note, choices);
+      put('people', p, 'Updated details of ' + p.firstName + ' ' + p.lastName);
+      return Live.personKept(personId, function (x) { return lay.every(function (b) { return Offline.noteBox(x, b) === Offline.noteBox(p, b); }); }).then(function (ok) {
+        if (!ok) return ok === null ? { wait: true, sent: lay } : { no: true };   // null: handed over, no answer yet; false: the database refused it (said already)
+        if (find()) contactNoteDrop(personId);
+        return { saved: lay, spot: spot, state: state };
+      });
+    }).catch(function (e) { console.warn('A noted correction was not saved', e && e.code); return { wait: true }; });
+    contactBusy[personId] = go; go.then(function () { delete contactBusy[personId]; });
+    return go;
   }
 
   /** Nothing to write now, and nothing to tell anyone either (a view-only preview, offline, or the day's allowance used up). */
@@ -2008,6 +2097,7 @@ var Store = (function () {
     lifeAsksDrop(function (a) { return a.personId !== personId; });   // their requests to join a Midweek Group
     dropStops(all('serveStops').filter(function (o) { return o.personId === personId; }));
     noteWipe('', personId);   // what this device kept about their worked-out notes
+    contactNoteWipe('', personId);   // and a correction noted about them, whoever noted it here
     var own = !!user && (user.id === personId || (LIVE && !!Live.session() && Live.session().household.some(function (h) { return h.personId === personId; })));
     if (own) { officeOut(); pushForget(); }
     try { if (own && typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'purge'); } catch (x) {}   // their own deletion: nothing of theirs stays on this device
@@ -3881,6 +3971,7 @@ var Store = (function () {
       try { if (typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'wipe'); } catch (x) {}   // the fingerprint and face lock belongs to this sign-in (js/biolock.js)
       try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf(here('church_hub_covers:')) === 0 || k.indexOf(here('church_hub_remind:')) === 0) localStorage.removeItem(k); }); } catch (x) {}
       coverSeen = null; photoForget(); songForget(); noteWipe();   // read or hidden worked-out notes (noteSeen) go with the rest
+      contactNoteWipe();
       syncForget();   // what this device remembers of each list ("download only what changed") is only true beside the copy
       if (!session) outClear();
       if (!fs || !fs.clearPersistence) return Promise.resolve();
@@ -3997,7 +4088,7 @@ var Store = (function () {
     function outTell() { var n = outbox.length; outListeners.forEach(function (fn) { try { fn(n); } catch (x) { console.error(x); } }); }
     function outClear(email) {
       try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(OUT_KEY) === 0 && (!email || k === OUT_KEY + email)) localStorage.removeItem(k); }); } catch (x) {}
-      lateWipe(email); noteWipe(email);
+      lateWipe(email); noteWipe(email); contactNoteWipe(email);
       outLoose = {}; outDone = {}; outKeep([]); outTell();
     }
     /** Sent: no tab may send these again (ids: Offline.idOf). The other tabs are told at once, well before the lock of this entry is free (LOCK_REST), so a
@@ -4197,6 +4288,7 @@ var Store = (function () {
       if (on) { if (session) pushLeave(); else pushForget(); }   // no notifications on a shared or public computer
       if (on) officeOut();   // the office's sign-in too: on a shared computer it is only ever for one browser tab (Store.officeSignIn)
       if (on) { syncForget(); photoForget(); songForget(); }   // …and what it remembers of each list ("download only what changed"), of the photos and of the songs
+      if (on) contactNoteWipe();
       if (on) noteWipe();   // a shared or public computer keeps nothing about worked-out notes (noteSeen keeps them in memory there)   // never a fingerprint and face lock on a shared or public computer
       if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
       var others = on ? othersOut() : null;
@@ -4297,6 +4389,30 @@ var Store = (function () {
     function keepEmail(email) {
       try { if (EMAIL_OLD) localStorage.removeItem(EMAIL_OLD); if (email) localStorage.setItem(EMAIL_KEY, email); else localStorage.removeItem(EMAIL_KEY); } catch (x) {}
     }
+    /* ---------- for contactNoteSave (step O3b) ---------- */
+    /** Someone as the database has them this moment: { person: card and private part together (null: no card), behind(p) }. Two reads.
+     *  behind: is what this device holds – what it knows of the database (known), or the screens' copy p – not the same? Asked just before saving. */
+    function personNow(id) {
+      var paths = ['people/' + id, 'details/' + id];
+      return Promise.all(paths.map(function (p) { return doc(p).get({ source: 'server' }); })).then(function (s) {
+        took('people', 1); took('details', 1);
+        var is = s.map(function (x) { return x.exists ? plain('', x.id, x.data()) : null; }), whole = Object.assign({}, is[1] || {}, is[0] || {}, { id: id });
+        var differs = function (a, b) { return Object.keys(Offline.changes(a, b)).some(function (k) { return SHARED_BOXES.indexOf(k) < 0; }); };   // stamps aside (Offline.SKIP)
+        return { person: is[0] ? whole : null, behind: function (p) {
+          var mine = split(p), theirs = split(whole);
+          return paths.some(function (x, i) { return Object.keys(Offline.changes(known(x), is[i])).length > 0; }) || differs(mine.card, theirs.card) || differs(mine.det, theirs.det);
+        } };
+      });
+    }
+    var SHARED_BOXES = ['shareAddress', 'shareSpouse', 'birthDay', 'weddingDay'];   // laid on the screens' copy from the directory (rebuildAll)
+    /** Has the save just made reached the database? right(person): is it as it should be? true; false: refused; null: no answer within 10 seconds. */
+    function personKept(id, right) {
+      var late = false, timer = null;
+      return Promise.race([fs.waitForPendingWrites(), new Promise(function (r) { timer = setTimeout(function () { late = true; r(); }, 10000); })])
+        .then(function () { clearTimeout(timer); return new Promise(function (r) { setTimeout(r, 300); }); })   // a refused save has left this device's copy by then
+        .then(function () { return late || offlineNow() ? null : right(Object.assign({}, known('details/' + id) || {}, known('people/' + id) || {})); });
+    }
+
     /** Counts every change of who is signed in. A look-up that was started for an earlier sign-in (a slow network, then the person signed out or
      *  switched account) must not open Church & Trellis when it finally answers: it checks its number first. */
     var authGen = 0;
@@ -7567,7 +7683,7 @@ var Store = (function () {
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       pushGet: pushGet, pushSet: pushSet, pushQueue: pushQueue, pushSeen: pushSeen, pushDelete: pushDelete,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
-      put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, waits: waits, putBack: putBack, leaveSetMoved: leaveSetMoved, leaveBack: function () { rebuild(); }, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
+      put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, personNow: personNow, personKept: personKept, waits: waits, putBack: putBack, leaveSetMoved: leaveSetMoved, leaveBack: function () { rebuild(); }, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { var x = Offline.find(outbox, path); outChange(function (l) { return Offline.takeOut(l, path); }); if (x) outLet(x); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
@@ -9213,6 +9329,8 @@ var Store = (function () {
     roundMake: roundMake, roundTick: roundTick, careMonthCounts: careMonthCounts, careMonthSave: careMonthSave, careCouncilSave: careCouncilSave, careRecount: careRecount, careRecountSave: careRecountSave, careRecountUndo: careRecountUndo, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, lifeList: lifeList, syncLifeList: syncLifeList, lifeAsk: lifeAsk, lifeAskWithdraw: lifeAskWithdraw, lifeAnswer: lifeAnswer, lifeAsks: lifeAsks, lifeTidy: lifeTidy, careConcernSave: careConcernSave,
     careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, planSave: planSave, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
+    // A correction noted with no signal, saved with one tap (js/people/contact-note.js); never the waiting list
+    contactNoteMay: contactNoteMay, contactNotes: contactNotes, contactNoteKeep: contactNoteKeep, contactNoteDrop: contactNoteDrop, contactNoteTold: contactNoteTold, contactNoteCount: contactNoteCount, contactNoteSave: contactNoteSave,
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders
     reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, openDue: openDue, mayOpenEarly: mayOpenEarly, openEarly: openEarly, startDrafts: startDrafts, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
     acceptJoin: acceptJoin, removeServices: removeServices,

@@ -585,6 +585,36 @@ I18n.add('st', {
     "{n} of your changes haven’t been sent yet. If you sign out now they will be lost – connect to the internet first to send them.": "{n} tsa diphetoho tsa hao ha di eso romelwe. Ha o tswa jwale di tla lahleha – hokela inthaneteng pele ho di romela.",
     "{n} roster change is still waiting for Send updates or Don’t tell them. Signing out forgets it, and nobody is told.": "Phetoho e {n} ya lenane e sa emetse Romela lintlafatso kapa Se ba tsebise. Ho tswa ho tla e lebala, mme ha ho motho ya tsebiswang.",
     "{n} roster changes are still waiting for Send updates or Don’t tell them. Signing out forgets them, and nobody is told.": "Diphetoho tsa lenane tse {n} di sa emetse Romela lintlafatso kapa Se ba tsebise. Ho tswa ho tla di lebala, mme ha ho motho ya tsebiswang.",
+    "{n} correction you noted with no signal hasn’t been saved yet. Signing out forgets it.": "Tokiso e {n} eo o e ngotseng o se na letshwao la marangrang ha e so bolokwe. Ho tswa ho tla e lebala.",   // needs a fluent speaker
+    "{n} corrections you noted with no signal haven’t been saved yet. Signing out forgets them.": "Ditokiso tse {n} tseo o di ngotseng o se na letshwao la marangrang ha di so bolokwe. Ho tswa ho tla di lebala.",   // needs a fluent speaker
+    "Note a correction for {name}": "Ngola tokiso ya {name}",   // needs a fluent speaker
+    "There is no signal. Type what has changed. Nothing is saved yet: when you are back online, Church & Trellis will ask you to save it.": "Ha ho letshwao la marangrang. Ngola se fetohileng. Ha ho letho le bolokwang ha jwale: ha o hokelwe hape, Church & Trellis e tla o kopa hore o se boloke.",   // needs a fluent speaker
+    "Type what has changed. Nothing is saved until you tap Save.": "Ngola se fetohileng. Ha ho letho le bolokwang ho fihlela o tobetsa Boloka.",   // needs a fluent speaker
+    "Keep this note": "Boloka ntlha ena",   // needs a fluent speaker
+    "Noted on this phone. Not saved yet.": "E ngotswe fonong ena. Ha e so bolokwe.",   // needs a fluent speaker
+    "This phone has no room to keep it. Please write it down.": "Fono ena ha e na sebaka sa ho e boloka. Ka kopo e ngole pampiring.",   // needs a fluent speaker
+    "Noted on this phone. You can save it when you are back online.": "E ngotswe fonong ena. O ka e boloka ha o hokelwe hape.",   // needs a fluent speaker
+    "Save {name}’s new mobile number?": "Boloka nomoro e ntjha ya selefouno ya {name}?",   // needs a fluent speaker
+    "Save {name}’s new address?": "Boloka aterese e ntjha ya {name}?",   // needs a fluent speaker
+    "Save the name {name} is known by?": "Boloka lebitso leo {name} a tsejwang ka lona?",   // needs a fluent speaker
+    "Save {name}’s new details?": "Boloka dintlha tse ntjha tsa {name}?",   // needs a fluent speaker
+    "Throw away this note? Nothing was saved.": "Lahla ntlha ena? Ha ho letho le bolokilweng.",   // needs a fluent speaker
+    "The map spot of the old address was taken off.": "Sebaka sa mmapeng sa aterese ya kgale se tlositswe.",   // needs a fluent speaker
+    "The map spot of the old address will be taken off.": "Sebaka sa mmapeng sa aterese ya kgale se tla tloswa.",   // needs a fluent speaker
+    "This was changed while you had no signal.": "Sena se fetotswe ha o ne o se na letshwao la marangrang.",   // needs a fluent speaker
+    "Keep {value}": "Boloka {value}",   // needs a fluent speaker
+    "Use {value}": "Sebedisa {value}",   // needs a fluent speaker
+    "Leave it empty": "E tlohele e se na letho",   // needs a fluent speaker
+    "Already up to date.": "E se e ntse e ntjhafaditswe.",   // needs a fluent speaker
+    "This person’s record is no longer there, so this note can’t be saved.": "Rekoto ya motho enwa ha e sa le teng, kahoo ntlha ena e ke ke ya bolokwa.",   // needs a fluent speaker
+    "That person’s record is no longer there. Your note was removed.": "Rekoto ya motho eo ha e sa le teng. Ntlha ya hao e tlositswe.",   // needs a fluent speaker
+    "This record was joined with another. Your note was removed. You had typed:": "Rekoto ena e kopantswe le e nngwe. Ntlha ya hao e tlositswe. O ne o ngotse:",   // needs a fluent speaker
+    "{name} has since died.": "{name} o se a hlokahetse ho tloha moo.",   // needs a fluent speaker
+    "{name} has since been marked as left.": "{name} o se a tshwauwe e le ya tlohileng kerekeng.",   // needs a fluent speaker
+    "{name} is in the Bin.": "{name} o ka hara Moqomo.",   // needs a fluent speaker
+    "Church & Trellis is still catching up. Try again in a moment.": "Church & Trellis e sa ntse e fumana diphetoho tsa morao. Leka hape ka mora nakwana.",   // needs a fluent speaker
+    "{n} correction you noted more than 30 days ago was removed without being saved.": "Tokiso e {n} eo o e ngotseng matsatsi a fetang 30 a fetileng e tlositswe e sa bolokwa.",   // needs a fluent speaker
+    "{n} corrections you noted more than 30 days ago were removed without being saved.": "Ditokiso tse {n} tseo o di ngotseng matsatsi a fetang 30 a fetileng di tlositswe di sa bolokwa.",   // needs a fluent speaker
     "This is a shared or public computer – don’t keep a copy on it": "Ena ke khomphutha e arolelanwang kapa ya setjhaba – o se ke wa boloka kopi ho yona",
     "Tick this on a computer other people use too, such as the church office, a library or an internet café. Nothing is kept on it after you sign out, and it can’t save changes offline.": "Kgetha sena khomphuthareng eo batho ba bang le bona ba e sebedisang, jwalo ka ofisi ya kereke, laeborari kapa khefi ya inthanete. Ha ho letho le bolokwang ho yona ka mora hore o tswe, mme e ke ke ya boloka diphetoho o sa hokelwa.",
     "A scheduled position": "Sebaka se lenaneng",

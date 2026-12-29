@@ -557,4 +557,26 @@ module.exports = async function (ctx) {
   check(fit.w <= 400 && fit.scroll <= fit.w && fit.left >= 0 && fit.right <= fit.w, 'at phone width the lock fits with one big Unlock button and no sideways scrolling');
   check(fit.dark === 'dark' && /rgb\((\d+), (\d+), (\d+)\)/.test(fit.bg) && Math.max.apply(null, fit.bg.match(/\d+/g).slice(0, 3).map(Number)) < 80, 'in dark mode the lock is dark (it follows the theme)');
   await finish(s);
+
+  console.log('Locked, with a correction noted where there was no signal (step O3b; Linda – administrator):');
+  {
+    ({ s, auth } = await capable({}, 'linda.pillay@example.com'));
+    await s.settle(); await s.page.waitForLoadState('networkidle'); await s.page.context().setOffline(true); await s.go('people/p/p20'); await s.page.click('.edit-main'); await s.page.waitForSelector('#cn-f');
+    await s.page.fill('#cn-mobile', '083 555 0777'); await s.page.click('[data-act="people:cnkeep"]'); await s.page.context().setOffline(false);
+    await s.go('me'); await s.page.waitForSelector('#bio-on', { state: 'attached' }); await s.page.evaluate(() => document.getElementById('bio-on').click());
+    await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock:demo-church-hub'), null, { timeout: 8000 }).catch(() => {});
+    await s.go('home'); await auth.verified(false); await reopen(s);
+    const readable = () => s.page.evaluate(() => {   // what can be seen or reached: everything that isn't under the lock
+      const row = document.querySelector('.cn-row'), box = row && row.getBoundingClientRect(), top = box && document.elementFromPoint(box.x + box.width / 2, Math.min(innerHeight - 5, Math.max(5, box.y + 5)));
+      return { lock: document.getElementById('biolock').textContent, row: !!row && !row.closest('[inert]'), top: !!top && !!top.closest('.cn-row') };
+    });
+    let seen = await readable();
+    check(await locked(s) && !/Kavi|0777/.test(seen.lock) && !seen.row && !seen.top, 'neither the name nor the number can be read or reached');
+    await s.page.click('#biolock details.menu summary'); await s.page.click('#biolock [data-act="hub:biolockout"]'); await s.page.waitForSelector('#biolock #bio-out'); seen = await readable();
+    check(/1 correction you noted with no signal hasn’t been saved yet/.test(seen.lock) && !/Kavi|0777/.test(seen.lock), 'the sign-out question on the lock says how many, and no more');
+    await s.page.click('[data-act="hub:signoutyes"]'); await s.page.waitForSelector('.signin-card', { timeout: 8000 });
+    check(await s.page.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('church_hub_contact:'))), 'signing out there forgets it too');
+    s.errs = s.errs.filter(x => !/ERR_INTERNET_DISCONNECTED/.test(x));   // the browser's own, for the page's small icon while the signal was off
+    await finish(s);
+  }
 };

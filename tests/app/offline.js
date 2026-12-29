@@ -237,6 +237,7 @@ module.exports = async function (ctx) {
   await finish(s);
 
   await savedEarlier(ctx);
+  await noted(ctx);
   await onlyDecided(ctx);
   await lastWords(ctx);
   await twoTabs(ctx);
@@ -821,6 +822,172 @@ async function writtenBack(ctx) {
     check(!no.length && !s.errs.length, 'nothing refused, no errors' + (no.concat(s.errs).length ? ': ' + no.concat(s.errs).slice(0, 3).join(' | ') : ''));
     await s.close();
   }
+}
+
+/** Step O3b: with no signal an Administrator or a Pastor notes a correction of someone else's contact details; back online one tap runs the ordinary save. */
+async function noted(ctx) {
+  const { check, finish, seedDocs, session } = ctx, TH = 'thandi.mokoena@example.com', NOTES = 'church_hub_contact:demo-church-hub:';
+  const sees = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000, polling: 50 }).then(() => true, () => false);
+  const off = async (s, on) => { if (on) { await s.settle(); await s.page.waitForLoadState('networkidle'); } await s.page.context().setOffline(on); await sees(s.page, o => Store.offline() === o, on); };
+  const held = s => s.page.evaluate(k => Object.keys(localStorage).filter(x => x.startsWith(k)).map(x => localStorage.getItem(x)).join(''), NOTES);
+  const toast = (s, words) => sees(s.page, w => ((document.querySelector('#toast.show') || {}).textContent || '').includes(w), words);
+  const main = s => s.page.textContent('#main');
+  // What a save or a read did since mark(): records written (the usage count and the audit log apart), audit lines, versions, reads counted
+  const mark = s => s.page.evaluate(() => { const D = window.__fake.docs; window.__m = { w: window.__fake.writes.length, a: Object.keys(D).filter(k => k.startsWith('audit/')), r: Object.assign({}, Store.stats().reads.by), g: (window.__fake.serverGets['people/p20'] || 0) + (window.__fake.serverGets['details/p20'] || 0) }; });
+  const since = s => s.page.evaluate(() => {
+    const F = window.__fake, all = [].concat(...F.writes.slice(window.__m.w)).filter(p => !p.startsWith('appUse/')), r = Store.stats().reads.by;
+    return { all, records: all.filter(p => !/^(audit|history)\//.test(p)).sort(), versions: all.filter(p => p.startsWith('history/')).length,
+      audit: Object.keys(F.docs).filter(k => k.startsWith('audit/') && !window.__m.a.includes(k)).map(k => F.docs[k].action).filter(x => !/^Viewed /.test(x)), server: (F.serverGets['people/p20'] || 0) + (F.serverGets['details/p20'] || 0) - window.__m.g, people: (r.people || 0) - (window.__m.r.people || 0), details: (r.details || 0) - (window.__m.r.details || 0) };
+  });
+  const db = (s, path, boxes, tell) => s.page.evaluate(([p, b, t]) => { if (b) Object.assign(window.__fake.docs[p], b); else delete window.__fake.docs[p]; if (t) window.__fake.redeliver(); }, [path, boxes, tell]);
+  const open = async (s, id) => { await s.go('people/p/' + id); await s.page.click('.edit-main[data-id="' + id + '"]'); };
+  /** Notes these boxes about someone with no signal, through the buttons. */
+  const note = async (s, id, boxes) => { await open(s, id); await s.page.waitForSelector('#cn-f'); for (const b in boxes) await s.page.fill('#cn-' + b, boxes[b]); await s.page.click('[data-act="people:cnkeep"]'); await sees(s.page, () => !document.getElementById('cn-f')); };
+  const tap = (s, where) => s.page.click((where || '.cn-row') + ' [data-act="people:cnsave"]');
+  const gone = s => sees(s.page, k => !Object.keys(localStorage).some(x => x.startsWith(k)), NOTES);
+  const seed = () => {
+    const d = seedDocs();
+    d['details/p20'] = Object.assign({}, d['details/p20'], { address: { street: '1 Old Road', street2: '', city: 'Howick', postcode: '3290', province: 'KwaZulu-Natal', country: 'South Africa', lat: -29.4833, lng: 30.2333 } });
+    d['people/p20'].mobile = '082 555 0100';
+    d['settings/church'].seeOthers = Object.assign({}, d['settings/church'].seeOthers, { member: ['mobile', 'address'] });
+    d['careGroups/cgN'] = { name: 'Made-up group', leaderIds: ['p17'], memberIds: ['p17', 'p20'], names: { p17: 'Megan Smith', p20: 'Kavi Govender' } };
+    d['careGroups/cgN/share/p20'] = { firstName: 'Kavi', lastName: 'Govender', ok: true, mobile: '082 555 0100' };
+    Object.keys(d).filter(k => k.startsWith('consents/') && d[k].personId === 'p20' && d[k].purpose === 'Church directory').forEach(k => delete d[k]);
+    d['consents/cN'] = { personId: 'p20', purpose: 'Church directory', given: true, date: '2026-01-01', method: 'Made up' };
+    d['consents/cG'] = { personId: 'p20', purpose: 'Care group', given: true, date: '2026-01-01', method: 'Made up' };
+    return d;
+  };
+
+  console.log('No signal: a correction noted, and saved with one tap (Thandi – pastor):');
+  let s = await session(TH, seed()), r, t; await s.atRest();
+  await off(s, true); await mark(s);
+  await open(s, 'p20');
+  check(await sees(s.page, () => !!document.getElementById('cn-f')) && !(await s.page.$('#pf')), 'Edit details on someone else opens the small window, not the edit window');
+  t = await s.page.textContent('#modal');
+  check(/Note a correction for Kavi Govender/.test(t) && /There is no signal/.test(t) && (await s.page.$$('#cn-f input')).length === 6, '…with six boxes, and says that nothing is saved yet');
+  await s.page.click('[data-act="people:cnkeep"]');
+  check(await sees(s.page, () => !document.getElementById('cn-f')) && !(await held(s)), 'nothing changed: it closes and keeps nothing');
+  await open(s, 'p20'); await s.page.fill('#cn-mobile', 'none'); await s.page.click('[data-act="people:cnkeep"]');
+  check(/doesn’t look right/.test(await s.page.textContent('#cn-err')) && !(await held(s)), 'a mobile number with no digits is asked again');
+  await s.page.fill('#cn-mobile', '083 555 0199'); await s.page.click('[data-act="people:cnkeep"]');
+  check(await toast(s, 'Noted on this phone. Not saved yet.'), 'kept: “Noted on this phone. Not saved yet.”');
+  check(/082 555 0100/.test(await s.page.textContent('dl.kv')) && !/083 555 0199/.test(await s.page.textContent('dl.kv')) && await s.page.evaluate(() => Store.get('people', 'p20').mobile) === '082 555 0100', 'People still shows the old number');
+  check(/082 555 0100 → 083 555 0199/.test(await s.page.textContent('.cn-row')) && !(await s.page.$('[data-act="people:cnsave"]')), '…with the note on their page, and no Save');
+  await s.go('home'); check(/082 555 0100 → 083 555 0199/.test(await s.page.textContent('.cn-row')) && /when you are back online/.test(await s.page.textContent('.cn-row')), 'and on Home');
+  check(JSON.stringify(Object.keys(JSON.parse(await held(s))[0]).sort()) === '["at","boxes","id","was"]' && !/Kavi|Govender/.test(await held(s)), 'what is kept: whose record, when, and the boxes – no name');
+  r = await since(s);
+  check(!r.records.length && !r.versions && !r.audit.length && !r.people && !r.details && await s.page.evaluate(() => !Store.waiting().length && !Object.keys(localStorage).some(k => k.startsWith('church_hub_waiting:'))), 'nothing on the waiting list, no write, no audit line, no version, no read' + (r.records.concat(r.audit).length ? ': ' + r.records.concat(r.audit).join(' ') : ''));
+  await s.page.click('.cn-row [data-act="people:cnedit"]'); check(await s.page.inputValue('#cn-mobile') === '083 555 0199', 'Change opens it with what was typed'); await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  // Signing out would forget it
+  await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'hub:signout'; document.getElementById('main').appendChild(b); b.click(); });
+  t = await s.page.textContent('#modal'); check(/1 correction you noted with no signal hasn’t been saved yet/.test(t) && !/Kavi|0199/.test(t), 'signing out warns, with a count only'); await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await off(s, false); await s.settle();
+  check(await sees(s.page, () => /Save Kavi Govender’s new mobile number\?/.test((document.querySelector('.cn-row') || {}).textContent || '')), 'back online, Home asks');
+  await s.page.waitForTimeout(2500); r = await since(s);
+  check(!r.records.length && !r.audit.length && !!(await held(s)), 'and saves nothing by itself' + (r.records.length ? ': ' + r.records.join(' ') : ''));
+  await mark(s); await tap(s);
+  check(await toast(s, 'Saved') && await gone(s), 'Save: saved, and the note is gone'); await s.settle();
+  r = await since(s); const d = await s.docsNow(); console.log('    one tap: reads people ' + r.people + ', details ' + r.details + '; writes ' + r.all.map(p => p.replace(/^(history|audit)\/.*/, '$1')).join(' '));
+  check(r.server === 2, 'two records asked of the database: the card and the private part (' + r.server + ')');
+  check(d['people/p20'].mobile === '083 555 0199' && d['directory/p20'].mobile === '083 555 0199' && d['careGroups/cgN/share/p20'].mobile === '083 555 0199', 'the number is in the database, in the directory and on the group card (' + [d['people/p20'].mobile, d['directory/p20'].mobile, d['careGroups/cgN/share/p20'].mobile].join(', ') + ')');
+  check(r.records.every(p => /^(people|details|directory|names|pickNames|contacts)\/p20$|^careGroups\/cgN\/share\/p20$/.test(p)) && r.versions === 1 && r.audit.join() === 'Updated details of Kavi Govender', 'what the ordinary save writes, one version and one audit line, and no more (' + r.records.join(' ') + ')');
+  check(!(await s.page.$('.cn-row')), 'Home no longer asks');
+
+  // Mobile and address in one note; the map spot of the old address
+  await off(s, true); await note(s, 'p20', { mobile: '083 555 0200', street: '2 New Road', city: 'Hilton' }); await note(s, 'p20', { mobile: '083 555 0201' });
+  t = JSON.parse(await held(s)); check(t.length === 1 && t[0].boxes.mobile === '083 555 0201' && t[0].was.mobile === '083 555 0199' && t[0].boxes.street === '2 New Road', 'a second note takes the place of the first, and goes on from what that one started from');
+  await off(s, false); await s.go('home'); await sees(s.page, () => !!document.querySelector('[data-act="people:cnsave"]'));
+  check(/new details\?/.test(await s.page.textContent('.cn-row')) && /map spot of the old address will be taken off/.test(await s.page.textContent('.cn-row')), 'more than one box: “new details?”, and that the map spot goes');
+  await mark(s); await tap(s); check(await toast(s, 'map spot of the old address was taken off') && await gone(s), 'one tap saves both'); await s.settle();
+  r = await since(s); t = (await s.docsNow())['details/p20'].address;
+  check(t.street === '2 New Road' && t.city === 'Hilton' && t.postcode === '3290' && t.province === 'KwaZulu-Natal' && !('lat' in t) && r.versions === 1 && r.audit.length === 1, 'one ordinary save; the other address boxes stay');
+
+  // The office changed the number meanwhile
+  const again = async (typed) => { await off(s, true); await note(s, 'p20', { mobile: typed }); await off(s, false); };
+  await again('083 555 0301'); await db(s, 'people/p20', { mobile: '084 555 0001' }, true); await sees(s.page, () => Store.get('people', 'p20').mobile === '084 555 0001');
+  await mark(s); await tap(s); await s.page.waitForSelector('#cn-ask'); t = await s.page.textContent('#modal');
+  check(/changed while you had no signal/.test(t) && /Keep 084 555 0001/.test(t) && /Use 083 555 0301/.test(t), 'changed meanwhile: both values are shown');
+  await s.page.click('#cn-ask [data-v="keep"]'); await tap(s, '#modal'); check(await toast(s, 'Already up to date.') && await gone(s), 'Keep: the note goes');
+  await s.settle(); r = await since(s); check(!r.records.length && !r.audit.length && (await s.docsNow())['people/p20'].mobile === '084 555 0001', '…and nothing is written');
+  await again('083 555 0302'); await db(s, 'people/p20', { mobile: '084 555 0002' }, true); await sees(s.page, () => Store.get('people', 'p20').mobile === '084 555 0002');
+  await tap(s); await s.page.waitForSelector('#cn-ask'); await s.page.click('#cn-ask [data-v="use"]');
+  await db(s, 'people/p20', { mobile: '084 555 0003' }, true); await sees(s.page, () => Store.get('people', 'p20').mobile === '084 555 0003'); await tap(s, '#modal');
+  check(await sees(s.page, () => /Keep 084 555 0003/.test(document.getElementById('modal').textContent)) && !(await s.page.$('#cn-ask .pchip.on')) && !!(await held(s)), 'changed once more before the choice was saved: asked again, with the newest value');
+  await s.page.click('#cn-ask [data-v="use"]'); await tap(s, '#modal');
+  check(await gone(s) && (await s.docsNow())['people/p20'].mobile === '083 555 0302', 'Use: written');
+  await again('083 555 0303'); await db(s, 'people/p20', { mobile: '083 555 0303' }, true); await sees(s.page, () => Store.get('people', 'p20').mobile === '083 555 0303');
+  await mark(s); await tap(s); check(await toast(s, 'Already up to date.') && await gone(s), 'another Pastor saved the same number first: already up to date'); await s.settle(); r = await since(s); check(!r.records.length && r.people === 1 && r.details === 1, '…nothing written, and two reads counted');
+
+  // This device's copy is behind the database: never saved over it
+  await again('083 555 0304'); await db(s, 'people/p20', { category: 'Attender' }); await mark(s); await tap(s);
+  check(await toast(s, 'still catching up') && !(await since(s)).records.length && !!(await held(s)), 'this phone’s copy is behind: “still catching up”, nothing written, the note kept');
+  await s.page.evaluate(() => window.__fake.redeliver()); await sees(s.page, () => Store.get('people', 'p20').category === 'Attender');
+  // The database refuses, and the signal goes at the tap
+  await s.page.evaluate(() => { window.__fake.failWrite = /^people\/p20$/; }); await tap(s);
+  await s.page.waitForTimeout(800); check(!!(await held(s)) && (await s.docsNow())['people/p20'].mobile === '083 555 0303', 'the save is refused by the database: the note stays');
+  await s.page.evaluate(() => { window.__fake.failWrite = null; }); s.errs.length = 0; await s.settle();
+  await mark(s); await off(s, true);
+  r = await s.page.evaluate(() => Store.contactNoteSave('p20', {}).then(x => JSON.stringify(x))); check(r === '{"no":true}' && !!(await held(s)) && !(await since(s)).people, 'the signal goes again at the tap: refused, the note kept, no read');
+  await off(s, false);
+  // Marked as left meanwhile: the choice stays theirs, and only the boxes are written
+  await db(s, 'people/p20', { active: false }, true); await sees(s.page, () => Store.get('people', 'p20').active === false); await s.go('home'); await s.go('people/p/p20');
+  check(/has since been marked as left/.test(await s.page.textContent('.cn-row')) && !!(await s.page.$('.cn-row [data-act="people:cndrop"]')), 'marked as left meanwhile: the row says so');
+  await tap(s); check(await gone(s), '…Save still works'); await s.settle(); t = (await s.docsNow())['people/p20']; check(t.mobile === '083 555 0304' && t.active === false && t.category === 'Attender', '…and they stay marked as left');
+  await db(s, 'people/p20', { active: true }, true); await sees(s.page, () => Store.get('people', 'p20').active === true);
+  // Merged, died, deleted, found out only when the record is read
+  await again('083 555 0305'); await db(s, 'details/p20', { mergedInto: 'p21' }); await mark(s); await tap(s); await s.page.waitForSelector('#modal .cn-box');
+  check(/joined with another/.test(await s.page.textContent('#modal')) && /083 555 0305/.test(await s.page.textContent('#modal')) && await gone(s) && !(await since(s)).records.length, 'merged: nothing written, the note goes, and what was typed is shown once');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.page.evaluate(() => { delete window.__fake.docs['details/p20'].mergedInto; });
+  await again('083 555 0306'); await db(s, 'details/p20', { deceasedAt: '2026-12-01' }); await mark(s); await tap(s);
+  check(await sees(s.page, () => /has since died/.test((document.querySelector('.cn-row') || {}).textContent || '')) && !(await s.page.$('.cn-row [data-act="people:cnsave"], .cn-row [data-act="people:cnedit"]')) && !(await since(s)).records.length, 'died: nothing written, and only Throw away is offered');
+  await s.page.click('.cn-row [data-act="people:cndrop"]'); check(/Nothing was saved/.test(await s.page.textContent('#modal')) && !!(await held(s)), 'Throw away asks once'); await s.page.click('[data-act="people:cndropyes"]'); check(await gone(s) && !(await s.page.$('.cn-row')), '…and forgets it');
+  await s.page.evaluate(() => { delete window.__fake.docs['details/p20'].deceasedAt; });
+  await off(s, true); await note(s, 'p21', { mobile: '083 555 0307' }); await off(s, false); await s.page.evaluate(() => { window.__p21 = window.__fake.docs['people/p21']; }); await db(s, 'people/p21', null); await mark(s); await tap(s);
+  await s.page.waitForSelector('#modal .dialog'); t = await s.page.textContent('#modal');
+  check(/record is no longer there/.test(t) && !/0307|Nkosi/.test(t) && await gone(s) && !(await since(s)).records.length, 'deleted: nothing written, the note goes, and it is said without a value or a name');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]'); await s.page.evaluate(() => { window.__fake.docs['people/p21'] = window.__p21; });
+  // Deleting that person's information on this device
+  await off(s, true); await note(s, 'p20', { mobile: '083 555 0308' }); await note(s, 'p21', { mobile: '083 555 0309' }); await off(s, false); await s.settle();
+  await s.page.evaluate(() => Store.purge('p20')); t = JSON.parse(await held(s)); check(t.length === 1 && t[0].id === 'p21', 'deleting that person’s information here takes the note about them, and no other'); await s.settle(); s.errs.length = 0;
+  // A device with no room keeps nothing, not in memory either
+  await s.page.evaluate(k => { const set = Storage.prototype.setItem; window.__set = set; Storage.prototype.setItem = function (n, v) { if (n.startsWith(k)) throw new Error('QuotaExceededError'); return set.call(this, n, v); }; }, NOTES);
+  await off(s, true); await open(s, 'p17'); await s.page.fill('#cn-mobile', '083 555 0310'); await s.page.click('[data-act="people:cnkeep"]');
+  check(await toast(s, 'no room to keep it') && !!(await s.page.$('#cn-f')) && await s.page.evaluate(() => Store.contactNotes().map(n => n.id).join()) === 'p21', 'no room: said, the window stays, nothing kept in memory'); await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  await s.page.evaluate(() => { Storage.prototype.setItem = window.__set; }); await off(s, false);
+  // 31 days later, at the next opening
+  await s.page.evaluate(k => { const n = Object.keys(localStorage).find(x => x.startsWith(k)), l = JSON.parse(localStorage.getItem(n)); l[0].at -= 31 * 864e5; localStorage.setItem(n, JSON.stringify(l)); }, NOTES);
+  await s.go('help'); await s.page.reload(); await s.page.waitForSelector('.app'); await s.go('home'); await s.page.waitForSelector('.cn-row'); t = await s.page.textContent('.cn-card');
+  check(/1 correction you noted more than 30 days ago was removed without being saved/.test(t) && !/0309|Nkosi/.test(t) && !(await held(s)), '31 days: removed at the next opening, and said without a name or a value');
+  await s.page.click('[data-act="people:cnold"]'); check(!(await s.page.$('.cn-row')), '…once');
+  // The shared-computer tick, and signing out
+  await off(s, true); await note(s, 'p21', { mobile: '083 555 0311' });
+  // Another sign-in's notes on the same browser go with the tick too
+  await s.page.evaluate(k => { localStorage.setItem(k + 'someone@example.com:p01', '[{"id":"p21","at":1,"boxes":{"mobile":"083"},"was":{}}]'); }, NOTES);
+  await off(s, false); await s.page.evaluate(() => Store.setSharedComputer(true)); check(!(await held(s)), 'the shared-computer tick: gone, every sign-in’s');
+  await off(s, true); await open(s, 'p21'); check(!(await s.page.$('#cn-f')) && !!(await s.page.$('#pf')) && await s.page.evaluate(() => !Store.contactNoteMay('p21') && !Store.contactNoteKeep('p21', { mobile: '083 555 0312' })) && !(await held(s)), 'on a shared or public computer nothing can be noted');
+  await s.page.evaluate(() => Hub.closeModal()); await off(s, false); await s.page.evaluate(() => Store.setSharedComputer(false));
+  // Her own details, and those of someone on her sign-in
+  await off(s, true); await s.go('people/p/p02'); await s.page.click('.edit-main'); check(!!(await s.page.$('#pf')) && !(await s.page.$('#cn-f')), 'her own details: the edit window, as before'); await s.page.evaluate(() => Hub.closeModal());
+  check(await s.page.evaluate(() => { const x = Store.live.session().household; x.push({ personId: 'p29' }); const m = Store.contactNoteMay('p29'); x.pop(); return m === false && Store.contactNoteMay('p29'); }), 'nor for someone who shares her sign-in');
+  await note(s, 'p21', { mobile: '083 555 0313' }); await off(s, false); s.errs.length = 0;
+  await s.page.evaluate(() => Store.live.signOut()); await s.page.waitForSelector('.signin-card', { timeout: 15000 });
+  check(!(await held(s)) && !(await s.page.evaluate(() => JSON.stringify(Object.assign({}, localStorage)).includes('0313'))), 'signing out: nothing of it is left in this browser');
+  await s.close();
+
+  console.log('No signal: nobody else can note a correction');
+  for (const [who, id] of [['tim.jacobs@example.com', 'a member'], ['sipho.dlamini@example.com', 'a Roster coordinator']]) {
+    s = await session(who, seed()); await off(s, true); await s.go('people/p/p20');
+    check(await s.page.evaluate(() => !Store.contactNoteMay('p20') && Store.contactNoteKeep('p20', { mobile: '083 555 0400' }) === false && !Store.contactNotes().length) && !(await held(s)) && !(await s.page.$('.cn-row, #cn-f')), id + ': refused, nothing kept');
+    await s.close();
+  }
+  s = await session('linda.pillay@example.com', seed()); await s.atRest(); await off(s, true); await note(s, 'p20', { preferredName: 'Kav' }); await off(s, false);
+  check(/Save the name Kavi Govender is known by\?/.test(await s.page.textContent('.cn-row').catch(() => '')), 'an Administrator can too');
+  await s.page.evaluate(() => Store.preview('pastor')); await s.settle(); await s.go('home');
+  check(!(await s.page.$('.cn-row')) && await s.page.evaluate(() => !Store.contactNotes().length && !Store.contactNoteMay('p21') && Store.contactNoteKeep('p21', { mobile: '083 555 0401' }) === false) && !(await held(s)).includes('0401'), 'View as: not shown, nothing noted');
+  r = await s.page.evaluate(() => Store.contactNoteSave('p20', {}).then(x => JSON.stringify(x))); check(r === '{"no":true}' && !!(await held(s)), '…nothing saved, and the note is still there');
+  await s.page.evaluate(() => Store.preview('admin')); await s.settle(); await s.go('home'); check(await sees(s.page, () => !!document.querySelector('.cn-row')), '…back to herself, it is shown again');
+  await s.settle(); check(s.errs.every(x => /ERR_INTERNET_DISCONNECTED/.test(x)), 'no errors but the browser’s own, asking for the page’s small icon while the signal was off'); s.errs.length = 0;
+  await finish(s);
 }
 
 /** Step O2: only what was decided waits (docs/OFFLINE-SAVING-PLAN.md). With no signal a person's own answer waits as it always did; the roster,

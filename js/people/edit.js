@@ -401,7 +401,10 @@
     },
     unknown: function (el) { nkShow(el.dataset['for'], true); },   // “Not known” beside Email / Mobile (or in the error card)
     known: function (el) { nkShow(el.dataset['for'], false); },    // “Add it”
-    edit: function (el) { editDialog(S.get('people', el.dataset.id)); var f = el.dataset.focus && document.getElementById(el.dataset.focus); if (f) { f.focus(); f.scrollIntoView({ block: 'center' }); } },
+    edit: function (el) {
+      if (S.offline() && P.contactNoteDialog && S.contactNoteMay(el.dataset.id)) return P.contactNoteDialog(el.dataset.id);   // no signal, someone else: a note, saved later with one tap (js/people/contact-note.js)
+      editDialog(S.get('people', el.dataset.id)); var f = el.dataset.focus && document.getElementById(el.dataset.focus); if (f) { f.focus(); f.scrollIntoView({ block: 'center' }); }
+    },
     consent: function (el) { consentDialog(S.get('people', el.dataset.id)); },
     save: function () { H.autoForget(); savePerson(false); },   // Add person, or Done: everything checked, then the window closes
     autosave: function () { savePerson(true); }
@@ -658,5 +661,5 @@
       }
   });
 
-  Object.assign(P, { consentDialog: consentDialog, countrySelect: countrySelect, dupMatches: dupMatches, dupWarn: dupWarn, editDialog: editDialog, lateSpouseField: lateSpouseField, regionControl: regionControl, staffFields: staffFields, typedPerson: typedPerson, wireCountry: wireCountry });
+  Object.assign(P, { consentDialog: consentDialog, countrySelect: countrySelect, dupMatches: dupMatches, dupWarn: dupWarn, editDialog: editDialog, lateSpouseField: lateSpouseField, regionControl: regionControl, spouseAddressOffer: spouseAddressOffer, staffFields: staffFields, typedPerson: typedPerson, wireCountry: wireCountry });
 })(PeopleParts);

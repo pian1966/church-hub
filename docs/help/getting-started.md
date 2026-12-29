@@ -189,21 +189,22 @@ For: Everyone
 Also asked: What is the to-do list? What's new? Did you know? Coming up. Why does Home look different from someone else's?
 Go: home
 
-Home is the first page you see, and it is different for each person, because it shows what concerns you:
-- **To do** – things that need you, such as requests to reply to, unread messages, or (for staff) requests waiting for an
-  answer. **Nothing needs you right now.** means you're up to date.
+Home is the first page you see, and it is different for each person, because it shows what concerns you. What needs you comes first:
+- **To do** – things that need you, your own first: a serving request to answer is always at the top, then unread messages, then (for staff)
+  requests waiting for an answer. It shows the first four; tap **Show … more** under them for the rest. **Nothing needs you right now.** means you're up to date.
 - **A birthday or anniversary card** – on your own birthday, or wedding anniversary, a warm card with a few falling petals greets you here and on your **Me** page.
+- **Getting started with rosters** – for Administrators and Roster coordinators, under the greeting until the church's first roster is published
+  (see below).
+- Cards that ask you for something, such as a study in your group today, or asking volunteers when they'll be away.
+- **Coming up** – events at church you can sign up for (**Events**).
+- **What's new** – a short line for each change in Church & Trellis that you would notice. You only see the ones that concern
+  you, so an Administrator and a member see different lists. **Got it** puts it away until you sign in again.
+- The latest notices from the **Community board**, if your church has it. A **prayer card** of another church to pray for does not show yet: the prayer circle is not open.
 - **Church health tests** – for Administrators only: a short list of things in the church's records worth a look, each marked **Weekly**,
   **Every 2 weeks** or **Monthly** for how often it is worth looking. Tap a line to go and put it right. It shows counts, not
-  names. **All clear** means nothing needs a look.
-- **Coming up** – events at church you can sign up for (**Events**).
-- **Getting started with rosters** – for Administrators and Roster coordinators, until the church's first roster is published
-  (see below).
-- **What's new** – a short line for each change in Church & Trellis that you would notice. You only see the ones that concern
-  you, so an Administrator and a member see different lists.
-- **Did you know?** – a tip about something useful you may not have found yet, chosen for what you can do. It changes each time you sign in.
-- Your **apps** as cards (for example **Rosters**, **Messages**, **Library**), and – if your church has it – the latest notices
-  from the **Community board**. A **prayer card** of another church to pray for does not show yet: the prayer circle is not open.
+  names. When all is clear, the card is not on Home; you can always find the tests on **People**, under **Church at a glance**.
+- **Did you know?** – a tip about something useful you may not have found yet, on one line. Tap it to read all of it, or for **Another tip** and **All tips**. It changes each time you sign in.
+- Your **apps** as cards (for example **Rosters**, **Messages**, **Library**).
 
 If something you expect isn't on Home, the part of Church & Trellis may be switched off, or your access doesn't include it –
 see **Why can't I see a page or button that someone else can?** below.

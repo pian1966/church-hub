@@ -314,5 +314,37 @@ N.provide('over', () => null); N.provide('leaveCheck', () => null);
   ok(N.work({ together: d({ me: 'p9', office: true, waiting: [{ createdAt: '2027-03-09 08:00' }] }) }, NOW).notes.map(m => m.about).join() === 'togetherTell,apartAsk', 'Notes.work takes them in');
 }
 
+/* ---------- two people swapped dates (step 19) ---------- */
+console.log('Two people swapped dates');
+{
+  const NOW = Date.parse('2027-02-01T08:00:00Z'), A = (id, serviceId, personId, more) => Object.assign({ id, serviceId, personId, positionId: 'door', status: 'accepted', state: 'published' }, more);
+  // Thandi (t) had x on 7 February, Sipho (s) y on 21 February; they swapped. Mandla (m) is on Tea on both days
+  const people = [['t', 'Thandi'], ['s', 'Sipho'], ['m', 'Mandla'], ['o', 'Office']].map(([id, firstName]) => ({ id, firstName, lastName: 'Tester', active: true }));
+  const services = [{ id: 'feb', date: '2027-02-07', time: '10:00', name: 'Morning' }, { id: 'late', date: '2027-02-21', time: '10:00', name: 'Morning' }, { id: 'mar', date: '2027-02-28', time: '10:00', name: 'Morning' }];
+  const q = { id: 'x', fromId: 't', fromName: 'Thandi Tester', toId: 's', toName: 'Sipho Tester', swap: 'y', status: 'taken', updatedAt: '2027-01-31 18:00' };
+  const X = A('x', 'feb', 's'), Y = A('y', 'late', 't', { swapped: 'x' }), tea = [A('m1', 'feb', 'm', { positionId: 'tea' }), A('m2', 'late', 'm', { positionId: 'tea' })];
+  const G = (...ids) => ({ id: 'g' + ids.join(''), kind: 'apart', name: ids.join(' & '), memberIds: ids });
+  const d = (o) => Object.assign({ me: 'o', today: '2027-02-01', swaps: [q], assignments: [X, Y].concat(tea), services, positions: [{ id: 'door', name: 'Welcome' }, { id: 'tea', name: 'Tea' }], people, groups: [G('s', 'm')] }, o);
+  let n = N.swapApart(d(), NOW);
+  ok(n.length === 1 && n[0].id === 'dsx_x_202701311800_o' && n[0].id === N.swapApartId('x', q.updatedAt, 'o') && n[0].about === 'swapApart' && n[0].aboutId === 'x' && n[0].level === 'bad' && n[0].local === true && n[0].to.join() === 'o' && n[0].fromId === 'robot', 'Sipho is now beside someone he is kept apart from: one red note, about the place he took');
+  ok(n[0].body === 'Sipho Tester and Thandi Tester have swapped dates. Please look at 2027-02-07:\n\ns & m: Sipho Tester & Mandla Tester are both serving, but should be kept apart.', '…who swapped, which date, and RosterCore.check’s own words');
+  ok(N.swapApart(d({ groups: [G('t', 'm')] }), NOW).map(x => x.aboutId).join() === 'y' && N.swapApart(d({ groups: [G('s', 'm'), G('t', 'm')] }), NOW).length === 2, 'the same for the person who asked, on the other date');
+  ok(!N.swapApart(d({ groups: [] }), NOW).length && !N.swapApart(d({ groups: [G('s', 't')] }), NOW).length && !N.swapApart(d({ groups: [G('m', 'o')] }), NOW).length, 'none when nobody is kept apart from them there');
+  ok(!N.swapApart(d({ swaps: [Object.assign({}, q, { status: 'asked' })] }), NOW).length && !N.swapApart(d({ swaps: [Object.assign({}, q, { swap: undefined })] }), NOW).length && !N.swapApart(d({ me: '' }), NOW).length, 'only for a swap that was made');
+  ok(!N.swapApart(d({ assignments: [A('x', 'feb', 't'), Y].concat(tea) }), NOW).length && !N.swapApart(d({ assignments: [Object.assign({}, X, { status: 'declined' }), Y].concat(tea) }), NOW).length && !N.swapApart(d({ assignments: [X, Y] }), NOW).length && !N.swapApart(d({ today: '2027-02-08' }), NOW).length
+    && !N.swapApart(d({ services: services.map(s => Object.assign({}, s, { cancelled: true })) }), NOW).length, 'it goes once either of them is moved or said no, the service is over, or was cancelled');
+  ok(!N.swapApart(d({ people: people.concat([]), groups: [G('s', 'm')], assignments: [X, Y, Object.assign({}, tea[0], { status: 'declined' })] }), NOW).length, '…or the other one said no');
+  ok(N.work({ swaps: d() }, NOW).notes.map(m => m.about).join() === 'swapApart', 'Notes.work takes it in');
+
+  // Under "… have swapped dates": who may be overcommitted because of it. Monthly each; Thandi also has 28 February
+  const skills = ['t', 's'].map(personId => ({ personId, positionId: 'door', frequency: 'monthly', times: [] })), e = (o) => Object.assign({ people, skills, services, positions: [{ id: 'door', name: 'Welcome' }], assignments: [X, Y, A('z', 'mar', 't')], groups: [] }, o);
+  let w = N.swapOver(e(), X, Y);
+  ok(w.length === 1 && w[0].personId === 't' && w[0].why === 'Only 7 days after they last served at Welcome – they asked for one every 28 days', 'Thandi, whose new date is a week before another: RosterCore.overcommitted’s own words');
+  ok(!N.swapOver(e({ assignments: [X, Y] }), X, Y).length, 'nothing when the swap makes nobody busier');
+  ok(!N.swapOver(e({ services: services.concat([{ id: 'mar2', date: '2027-02-28', time: '17:00' }]), assignments: [X, Y, A('z', 'mar', 's', { positionId: 'tea' }), A('z2', 'mar2', 's', { positionId: 'tea' })] }), X, Y).length, '…nor for what was so before it');
+  ok(!N.swapOver(e({ people: people.filter(p => p.id !== 't') }), X, Y).length && !N.swapOver(e(), null, Y).length, '…nor about someone this phone knows nothing of');
+  ok(!N.swapOver(e({ staffIds: ['t'] }), X, Y).length, '…nor employed staff, as everywhere');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll notes tests passed');
 process.exit(fails ? 1 : 0);

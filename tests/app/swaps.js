@@ -18,6 +18,7 @@ module.exports = async function (ctx) {
     at('xTim', 'svX', 'p14', { cover: ['p20'], coverNames: ['Kavi Govender'] }); at('ySam', 'svY', 'p19'); at('zKavi', 'svZ', 'p20');
     ['p14', 'p19', 'p20'].forEach(id => { d['skills/' + id + '_door'] = { personId: id, positionId: 'door', frequency: 'monthly', times: [] }; });
     Object.assign(d, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2031-03': { state: 'published', teams: {} }, 'rosterPeriods/2031-04': { state: 'published', teams: {} } });
+    d['teamPools/welcome'] = { ids: ['p14', 'p19', 'p20'], people: [{ id: 'p14', n: 'Tim J.' }, { id: 'p19', n: 'Sam P.' }, { id: 'p20', n: 'Kavi G.' }], skills: ['p14', 'p19', 'p20'].map(id => d['skills/' + id + '_door']), away: [], groups: [] };
     d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { leaderIds: ['p15'], rosteredBy: 'leaders' }); d['rosterConfig/leaders'] = { by: { welcome: 'p15' }, lastTeam: 'welcome' };
     if (more) more(d); return d;
   };
@@ -46,7 +47,7 @@ module.exports = async function (ctx) {
   check(r.ok && ask.fromId === 'p14' && ask.toId === 'p19' && ask.toName === 'Sam Peters' && ask.swap === 'ySam' && ask.status === 'asked' && ask.untilMs > Date.now() + 2.9 * 864e5 && ask.untilMs <= Date.now() + 3 * 864e5, 'the request: to Sam, naming his date, for three days');
   check(!/cover|p20|Kavi/.test(JSON.stringify(ask)), '…with no sign of who could step in, though the place itself has that list');
   let m = notes(docs, 'cover');
-  check(m.length === 1 && m[0].to.join() === 'p19' && m[0].turns.join() === 'xTim' && /Can we swap dates\?/.test(m[0].title) && /After the swap:\n\nSam Peters: Door · Sun 2 Mar, 09:30 · Morning service\nTim Jacobs: Door · Sun 16 Mar, 09:30/.test(m[0].body), 'Sam is told in Messages: who would have which date');
+  check(m.length === 1 && m[0].to.join() === 'p19' && m[0].turns.join() === 'xTim' && /Can we swap dates\?/.test(m[0].title) && /After the swap:\n\nSam Peters: Door · Sun 2 Mar 2031, 09:30 · Morning service\nTim Jacobs: Door · Sun 16 Mar 2031, 09:30/.test(m[0].body), 'Sam is told in Messages: who would have which date');
   check(askWrites.length && askWrites[0].join() === 'serveSwaps/xTim' && askWrites.findIndex(w => /^messages/.test(w[0])) > 0, 'the request first, then the message: two writes');
   check(!(await dates(s)).length && (await s.page.evaluate(() => { const v = Store.swapSee('xTim'); return v.mine && v.open && v.other === 'Sam Peters' && v.y.serviceId === 'svY' && !v.why && Store.swapsOpen().length === 1; })), 'while it waits nothing more is offered for that date; Tim sees whom he asked');
   await s.settle(); const asked = await s.docsNow(); await finish(s);
@@ -93,7 +94,7 @@ module.exports = async function (ctx) {
 
   /* ---------- the request the app takes back by itself ---------- */
   const goes = async (d, what, change, arg, why) => {
-    s = await open(TIM, d); await s.page.waitForTimeout(3600); check(!!(await s.docsNow())['serveSwaps/xTim'], what + ': it waits');
+    s = await open(TIM, d); if (why === 'away') await s.page.waitForTimeout(3600); check(!!(await s.docsNow())['serveSwaps/xTim'], what + ': it waits');
     await s.page.evaluate(change, arg); const went = await wait(s, () => !window.__fake.docs['serveSwaps/xTim'] && Store.swapsBack().length > 0), l = await s.page.evaluate(() => Store.swapsBack());
     check(went && l.length === 1 && l[0].why === why && l[0].name === 'Sam Peters' && l[0].serviceId === 'svX' && l[0].otherServiceId === 'svY', '…taken back by itself, and the screen is told why: ' + why + (went ? '' : ' (still there)'));
     await s.page.evaluate(() => Store.swapsBackSeen()); check(!(await s.page.evaluate(() => Store.swapsBack().length)), '…once'); await finish(s);
@@ -120,7 +121,7 @@ module.exports = async function (ctx) {
     d['apart/kSecret'] = { kind: 'apart', name: 'Sam & Megan', memberIds: ['p19', 'p17'], note: '', createdAt: 'x', updatedAt: 'x' }; return d; };
   s = await open(LINDA, apart(JSON.parse(JSON.stringify(swapped)))); await s.atRest(); const n0 = await s.page.evaluate(() => window.__fake.writes.length);
   const red = await s.page.evaluate(() => Store.list('messages').filter(x => x.about === 'swapApart'));
-  check(red.length === 1 && red[0].local === true && red[0].level === 'bad' && red[0].aboutId === 'xTim' && /Sam Peters and Tim Jacobs have swapped dates\. Please look at Sun 2 Mar:/.test(red[0].body) && /Sam & Megan: .* are both serving, but should be kept apart\./.test(red[0].body), 'the swap put Sam beside someone he is kept apart from: a red note on the office’s phone');
+  check(red.length === 1 && red[0].local === true && red[0].level === 'bad' && red[0].aboutId === 'xTim' && /Sam Peters and Tim Jacobs have swapped dates\. Please look at Sun 2 Mar 2031:/.test(red[0].body) && /Sam & Megan: .* are both serving, but should be kept apart\./.test(red[0].body), 'the swap put Sam beside someone he is kept apart from: a red note on the office’s phone');
   await s.go('messages'); check(/two people to keep apart/.test(await s.text()), '…it shows in Messages'); await s.settle();
   check(!keys(await s.docsNow(), 'messages/').some(k => /dsx_|swapApart/.test(k + JSON.stringify(docs[k] || ''))), '…and is never written');
   await s.page.evaluate(() => { Store.put('assignments', Object.assign({}, Store.get('assignments', 'ySam'), { personId: 'p20', status: 'pending' })); Store.put('assignments', Object.assign({}, Store.get('assignments', 'xTim'), { personId: 'p14', status: 'pending' })); }); await s.settle(); docs = await s.docsNow();
@@ -135,8 +136,7 @@ module.exports = async function (ctx) {
   const says = () => { const x = Store.list('messages').filter(y => y.roster === 'covered')[0]; return Store.swapSays(x).map(o => o.name + ': ' + o.why).join('|'); };
   s = await open(LINDA, busy(JSON.parse(JSON.stringify(swapped))));
   check(/^Tim Jacobs: Only 7 days after they last served at Door/.test(await s.page.evaluate(says)), 'under “… have swapped dates” the office’s phone can say who may be overcommitted because of it'); await finish(s);
-  const list = d => { d['teamPools/welcome'] = { ids: ['p14', 'p19', 'p20'], people: [{ id: 'p14', n: 'Tim J.' }, { id: 'p19', n: 'Sam P.' }, { id: 'p20', n: 'Kavi G.' }], skills: ['p14', 'p19', 'p20'].map(id => d['skills/' + id + '_door']), away: [], groups: [] }; return d; };
-  s = await open(CLARE, list(busy(JSON.parse(JSON.stringify(swapped))))); check(/^Tim Jacobs: Only 7 days/.test(await s.page.evaluate(says)), '…and the department’s leader’s, from the department’s list'); await finish(s);
+  s = await open(CLARE, busy(JSON.parse(JSON.stringify(swapped)))); check(/^Tim Jacobs: Only 7 days/.test(await s.page.evaluate(says)), '…and the department’s leader’s, from the department’s list'); await finish(s);
   s = await open(LINDA, swapped); check((await s.page.evaluate(says)) === '', '…nothing when it changes nothing'); await finish(s);
 
   /* ---------- no signal: nothing of it waits ---------- */

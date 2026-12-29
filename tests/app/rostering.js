@@ -1190,6 +1190,7 @@ module.exports = async function (ctx) {
   // A slow connection: the window is there within half a second, says that it is loading, and becomes the real one
   await s.page.waitForSelector('#modal .cv-wait [role="status"]', { timeout: 5000 }); const slowWin = await s.page.textContent('#modal');
   check(/Can’t make it\?/.test(slowWin) && /Loading/.test(slowWin) && !(await s.page.$('#modal [data-act="rosters:declinego"]')), 'a slow connection: the window opens and says that it is loading – a tap is never met with silence');
+  if (process.env.SHOTS) { await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/cant-make-it-loading.png' }); }
   await s.page.evaluate(() => { const b = document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'); b.disabled = false; b.click(); });   // the button as a page drawn again has it
   check((await gotten(s, 'tTim')) === 1 && (await s.page.$$('#modal .cv-wait')).length === 1, '…tapped once more on a page drawn again: still one window, and nothing more is asked for');
   await s.page.click('#modal [data-act="hub:close"] >> nth=0'); await s.page.evaluate(() => window.__fake.letGet()); await s.page.waitForFunction(() => !document.querySelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]').disabled); await s.settle();

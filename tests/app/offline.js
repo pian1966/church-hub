@@ -105,12 +105,16 @@ async function rests(ctx) {
   const { check, finish, seedDocs, session } = ctx, LINDA = 'linda.pillay@example.com', TIM = 'tim.jacobs@example.com', HOUR = 3600;
   // Every record with a change time, so that the lists are on "only what changed", as at a church
   const timed = docs => { const n = {}; Object.keys(docs).forEach(k => { const b = k.split('/'); if (b.length === 2 && !['settings', 'roles', 'leave', 'photos'].includes(b[0])) docs[k]._at = { seconds: Math.round(Date.now() / 1000) - HOUR - 120 * (n[b[0]] = (n[b[0]] || 0) + 1) }; }); return docs; };
+  // Another Church & Trellis tab in this browser, as far as this one can tell: a page of the same website that holds a tab's lock
+  const otherTab = async (p, church) => { const o = await p.context().newPage(); await o.goto(new URL('js/version.js', p.url()).href);
+    await o.evaluate(c => new Promise(r => navigator.locks.request('church_trellis_tab:' + c + ':other', () => { r(); return new Promise(() => {}); })), church || 'demo-church-hub'); return o; };
   const tab = async (email, docs, opts) => {
     const s = await session(email, docs, opts), p = s.page;
     // Back after half an hour the page looks for a newer version: answered here, also while the test has no internet
     await p.route('**/js/version.js?t=*', r => r.fulfill({ contentType: 'text/javascript', body: "var ChurchHubVersion = { version: '0.0.1' };" }));
-    await s.atRest(); await p.clock.install();
+    await s.atRest(); await p.clock.install(); const second = opts && opts.alone ? null : await otherTab(p);
     const t = {
+      second,
       s, p, go: ms => p.clock.fastForward(ms),
       hide: on => p.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, on),
       now: () => p.evaluate(() => { const F = window.__fake; return { net: F.net, log: F.netLog.join(), lists: F.listening().length, asked: F.asked, off: F.whileOff.slice(), resting: Store.resting(), sure: Store.isSure(['people', 'consents']), writes: F.writes.length, bar: !!document.querySelector('.offline-bar'), offline: Store.offline() }; }),
@@ -218,13 +222,43 @@ async function rests(ctx) {
   check(!!(await t.s.docsNow())['assignments/f2'], 'he really stops while the tab rests: the tab does nothing about it'); await t.back(); await t.fresh(); await t.go(5000);
   check(await t.until(() => !window.__fake.docs['assignments/f2']), '… and on coming back his draft place is cleared, as it would have been'); await finish(t.s);
 
+  console.log('… a tab on its own does not rest:');
+  t = await tab(TIM, timed(seedDocs()), { alone: true }); const own = await t.now(); await t.hide(true);
+  // The question about other tabs is answered between two steps of the clock (never a sleep: the page is asked the same itself, and that comes after)
+  const onward = async (ms, times) => { for (let i = 0; i < times; i++) { await t.go(ms); await t.p.evaluate(() => navigator.locks.query().then(() => new Promise(r => setTimeout(r, 0)))); } };
+  await onward(121000, 30); n = await t.now();
+  check(own.lists > 5 && n.net && n.log === '' && !n.resting && n.asked === own.asked && n.lists === own.lists, 'hidden for an hour with no other tab open: it stays connected, and asks nothing again');
+  await t.back(); n = await t.now(); check(n.asked === own.asked && !n.resting && n.sure, '… also not on coming back');
+  const far = await otherTab(t.p, 'another-church'); await t.hide(true); await onward(121000, 4); check((await t.now()).net, 'a tab of another church does not count'); await far.close();
+  const near = await otherTab(t.p); let gone = false; for (let i = 0; i < 6 && !gone; i++) { await onward(121000, 1); gone = await t.p.waitForFunction(() => Store.resting() && !window.__fake.net, null, { timeout: 400, polling: 20 }).then(() => true, () => false); }
+  check(gone, 'another tab of this church is opened: the hidden one rests soon after'); await t.back(); check(await t.fresh(), '… and catches up'); await near.close();
+  await t.p.evaluate(() => { navigator.locks.query = () => Promise.reject(new Error('no')); }); check(await t.rest(), 'a browser that can’t say which tabs are open: it rests'); await t.back(); await t.fresh(); await finish(t.s);
+
+  console.log('… the library’s notes that a question was answered (firestore_targets_…):');
+  t = await tab(TIM, timed(seedDocs()));
+  const KEY = 'firestore/[DEFAULT]/demo_church/', mark = () => t.p.evaluate(k => { ['11', '12'].forEach(n => localStorage.setItem('firestore_targets_' + k + '_' + n, '{"state":"current","updateTimeMs":1}')); localStorage.setItem('firestore_targets_odd_13', '{"state":"current","updateTimeMs":1}');
+    localStorage.setItem('firestore_clients_' + k + '_abc', '{"activeTargetIds":[12],"updateTimeMs":1}'); localStorage.setItem('firestore_clients_odd_abc', 'not to be read'); localStorage.setItem('firestore_targets_other_12', '{"state":"current","updateTimeMs":1}'); }, KEY);
+  const marks = () => t.p.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('firestore_targets_') === 0).map(k => k.replace(/.*_/, '') + (k.indexOf('other') > 0 ? 'x' : '')).sort().join());
+  await mark(); const all4 = await marks(); await t.rest(); await t.until(() => !localStorage.getItem('firestore_targets_other_12'));
+  check(all4 === '11,12,12x,13' && await marks() === '12,13', 'at rest: a note that no open tab’s record names is removed; one that is named stays, and so does one whose record can’t be read');
+  await mark(); await t.back(); check(await marks() === '12,13' && await t.fresh(), 'on coming back: the same, before anything is asked');
+  await mark();
+  await t.p.reload(); await t.p.waitForSelector('.app', { timeout: 8000 }); check(await marks() === '12,13', 'at an opening: the same'); await finish(t.s);
+
+  console.log('… changes that wait are sent on coming back:');
+  t = await tab(TIM, timed(seedDocs())); await t.rest();
+  await t.p.evaluate(() => localStorage.setItem('church_hub_waiting:demo-church-hub:tim.jacobs@example.com', JSON.stringify([{ path: 'blockouts/bWait', before: null, mine: { personId: 'p14', from: '2032-01-01', to: '2032-01-02', reason: 'waited' }, at: '2026-12-28 09:00', tries: 0 }])));
+  await t.p.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'church_hub_waiting:demo-church-hub:tim.jacobs@example.com' })));
+  const waited = await t.p.evaluate(() => Store.waiting().length === 1 && !window.__fake.docs['blockouts/bWait']);
+  await t.back(); check(waited && await t.until(() => !!window.__fake.docs['blockouts/bWait'] && !Store.waiting().length), 'one that another tab left while this one rested is sent when it has caught up'); await finish(t.s);
+
   console.log('… opened in the background, and a shared computer (Tim – member):');
   t = await tab(TIM, timed(seedDocs())); const his = (await t.now()).lists; check(his > 5 && await t.rest() && (await t.now()).lists === 0, 'a member’s tab rests too');
   await t.elsewhere((db, x, at) => { db['people/p14'] = Object.assign({}, db['people/p14'], { mobile: '0829998888', _at: at }); }); await t.back();
   check(await t.fresh() && (await t.now()).lists === his && await t.p.evaluate(() => Store.get('people', 'p14').mobile === '0829998888'), '… and catches up when he is back');
   await t.p.evaluate(() => Store.setSharedComputer(true)); await t.hide(true); await t.go(121000); await t.go(600000);
   check((await t.now()).net && (await t.now()).lists === his, 'a shared or public computer never rests: it keeps no copy, so coming back would download everything'); await t.back(); await t.p.evaluate(() => Store.setSharedComputer(false)); await finish(t.s);
-  const s2 = await session(TIM, timed(seedDocs())); await s2.page.addInitScript(() => Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })); await s2.page.clock.install(); await s2.page.reload(); await s2.page.waitForSelector('.app', { timeout: 8000 });
+  const s2 = await session(TIM, timed(seedDocs())); await s2.page.addInitScript(() => Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })); await s2.page.clock.install(); await s2.page.reload(); await s2.page.waitForSelector('.app', { timeout: 8000 }); await otherTab(s2.page);
   check(await s2.page.evaluate(() => window.__fake.net && !Store.resting() && window.__fake.listening().length > 5), 'a page opened in the background finishes loading');
   let slept = false; await s2.page.clock.fastForward(121000);
   for (let i = 0; i < 6 && !slept; i++) { slept = await s2.page.waitForFunction(() => Store.resting() && !window.__fake.net && !window.__fake.listening().length, null, { timeout: 400, polling: 20 }).then(() => true, () => false); if (!slept) await s2.page.clock.fastForward(11000); }

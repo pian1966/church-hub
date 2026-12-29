@@ -3242,7 +3242,7 @@ var Store = (function () {
 
     /* ---------- a tab nobody is looking at rests (step tabs-rest, 28 Dec 2026; docs/ARCHITECTURE.md "A tab nobody is looking at rests") ----------
      * With several tabs open and none on screen, Firebase's library passes the lead from tab to tab all day, and each time every list is asked for
-     * again. So a tab that has been hidden for 2 minutes lets go of all its lists (letAllGo) and then of the connection (disableNetwork, which also
+     * again. So a tab that has been hidden for 2 minutes, while another Church & Trellis tab is open (tabOthers), lets go of all its lists (letAllGo) and then of the connection (disableNetwork, which also
      * makes it give up the lead at once: a tab on screen takes it). On screen again it asks the same questions once more (wake) – Firebase sends
      * only what changed – while the page goes on showing what it had.
      * Letting go of the lists is what makes this safe, not only cheap. With the connection off alone, the library doesn't tell a tab that wasn't in
@@ -3300,7 +3300,38 @@ var Store = (function () {
       if (resting && !restTimer) restSoon(REST_QUIET * 2);
     }
     /** Never an error: a tab whose copy was wiped by another tab (signing out there) has a library that has stopped. */
-    function connect(on) { netOff = !on; try { (on ? fs.enableNetwork() : fs.disableNetwork()).catch(function () {}); } catch (e) { console.warn('Connection', e && e.code); } }
+    function connect(on) { netOff = !on; try { return (on ? fs.enableNetwork() : fs.disableNetwork()).catch(function () {}); } catch (e) { console.warn('Connection', e && e.code); return Promise.resolve(); } }
+    /* Is another Church & Trellis tab of this church open in this browser? Only then is there a lead to pass on, and only then does a tab rest: on its
+     * own it would gain nothing, and pay for every question again each time somebody comes back. Each tab holds a lock of its own name for as long as
+     * it is open (the browser gives it back when the tab closes or crashes); nobody ever waits for one, so it keeps no tab from being frozen.
+     * A browser without locks: yes, as nobody can tell. A tab that still runs a version from before this holds none, and isn't counted. */
+    var TAB_KEY = here('church_trellis_tab') + ':', tabName = TAB_KEY + Date.now().toString(36) + Math.random().toString(36).slice(2), tabHeld = false;
+    function tabHold() {
+      if (tabHeld || typeof navigator === 'undefined' || !navigator.locks) return;
+      tabHeld = true; try { navigator.locks.request(tabName, function () { return new Promise(function () {}); }).catch(function () {}); } catch (e) { /* a page that may keep nothing */ }
+    }
+    function tabOthers() {
+      try {
+        if (!navigator.locks || !navigator.locks.query) return Promise.resolve(true);
+        return navigator.locks.query().then(function (q) { return (q.held || []).some(function (l) { return l.name !== tabName && l.name.indexOf(TAB_KEY) === 0; }); }, function () { return true; });
+      } catch (e) { return Promise.resolve(true); }
+    }
+    /* Firebase's library notes for each question in localStorage that the database has answered it (firestore_targets_<key>_<number>), for the other tabs.
+     * When a tab that isn't in the lead is the last to let go of a question, it leaves that note behind (13.1.0); the next tab to ask while
+     * another's same question is still unanswered then gets this device's old copy as the database's answer. So the notes of questions that no
+     * tab has open (firestore_clients_<key>_<tab>: activeTargetIds) are removed: when this tab has let go, and before it asks anything. The library does
+     * the same when the leading tab lets go, and other tabs take no notice of it. A key with a record that can't be read is left alone. */
+    function marksTidy() {
+      try {
+        var C = 'firestore_clients_', M = 'firestore_targets_', open = {}, odd = {}, names = Object.keys(localStorage);
+        names.forEach(function (k) {
+          if (k.indexOf(C) !== 0) return;
+          var key = k.slice(C.length, k.lastIndexOf('_') + 1), ids = null; try { ids = JSON.parse(localStorage.getItem(k)).activeTargetIds; } catch (e) {}
+          if (Array.isArray(ids)) ids.forEach(function (id) { open[key + id] = 1; }); else odd[key] = 1;
+        });
+        names.forEach(function (k) { var x = k.slice(M.length); if (k.indexOf(M) === 0 && !open[x] && !odd[x.slice(0, x.lastIndexOf('_') + 1)]) localStorage.removeItem(k); });
+      } catch (e) { /* nothing kept here */ }
+    }
     function mayRest() { return !!(fs && fs.disableNetwork && session && ready && !noCopy && !sharedComputer()); }
     function restSoon(ms) { clearTimeout(restTimer); restTimer = hiddenTab() ? setTimeout(function () { restTimer = null; restLook(); }, ms) : null; }
     /** Hidden long enough: once everything on its way has been saved, let go. Without internet nothing is waited for: what couldn't be sent waits on
@@ -3308,14 +3339,21 @@ var Store = (function () {
     function restLook() {
       if (!hiddenTab() || !mayRest() || (resting && netOff)) return;   // still loading: whenLoaded asks again
       if (Date.now() - usedAt < REST_QUIET) return restSoon(REST_QUIET);   // an upload in several steps, a question on its way
-      var gen = ++restGen, n = uses, late = null;
+      var gen = ++restGen;
+      (resting ? Promise.resolve(true) : tabOthers()).then(function (others) {
+        if (gen !== restGen || !hiddenTab() || !mayRest()) return;
+        if (others) restNow(gen); else restSoon(REST_AFTER);   // on its own: it goes on as it is, and looks again
+      });
+    }
+    function restNow(gen) {
+      var n = uses, late = null;
       var saved = offlineNow() ? Promise.resolve(true) : Promise.race([Promise.resolve().then(function () { return fs.waitForPendingWrites(); }).then(function () { return true; }, function () { return false; }), new Promise(function (r) { late = setTimeout(function () { r(false); }, SAVE_WAIT); })]);
       saved.then(function (all) {
         clearTimeout(late);
         if (gen !== restGen || !hiddenTab() || !mayRest()) return;
         if (n !== uses || (!all && !offlineNow())) return restSoon(REST_QUIET);
         if (!resting) letAllGo();
-        if (!offlineNow()) connect(false);
+        if (!offlineNow()) connect(false).then(marksTidy);   // once the library has let go too
         else restSoon(REST_AFTER);
       });
     }
@@ -3332,7 +3370,7 @@ var Store = (function () {
       clearTimeout(restTimer); restTimer = null; restGen++;
       if (netOff) connect(true);
       if (!resting) return;
-      resting = false; backAt = Date.now();
+      resting = false; backAt = Date.now(); marksTidy();
       lines.slice().forEach(function (l) { try { l.start(); } catch (e) { console.warn('Not listening', e && e.code); } });
       heartbeat(); caughtUp();
     }
@@ -3343,6 +3381,7 @@ var Store = (function () {
         if (resting || catching() || !backAt || !session || !ready) return;
         if (rebuildTimer) return setTimeout(look, 100);   // the answers are about to be put together
         backAt = 0; syncSave(); lookSoon();
+        if (outbox.length) sendWaiting();   // changes made offline: the internet may have come back while every tab was hidden
         changed(); leaveOpenSoon(); if (is('admin', 'pastor') && !previewRole) mailSoon(true);
         backJobs.splice(0).forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
       }, 0);
@@ -4239,7 +4278,7 @@ var Store = (function () {
         // App Check for the database too (rules review S1/S2), only when the church switches it on in firebase-config.js
         // (appCheckFirestore: true – docs/FIREBASE-SETUP.md "App Check"): every phone then loads Google's reCAPTCHA, which costs data
         if (cfg.appCheckFirestore && cfg.appCheckKey) appCheck().catch(function (x) { console.warn('App Check', x && x.message); });
-        auth = fb.auth(); openDb();
+        auth = fb.auth(); openDb(); tabHold();
         if (!leaveAsked()) return signInNow();
         // "Shared or public computer" was ticked on another church's page: this church signs out here first, and nothing of it is shown
         signOut().then(function () { Church.left(localStorage, HERE); signInNow(); }, function () { onState({ stage: 'error', message: 'Church & Trellis couldn’t connect. Check your internet connection and refresh the page.' }); });
@@ -5025,6 +5064,7 @@ var Store = (function () {
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {}; fromServer = {}; apartSeen = {};
       heard = {}; liveGone = {}; knows = {}; tried = {}; newestGone = {}; openGone = null; openSmall = {}; inPlan = {}; answered = {}; dirDue = null; dirOver = false; sureEnd(); sureOver = false;
+      marksTidy();
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;

@@ -4,7 +4,7 @@
  * once a year. From then until the year ends each Church Partner has a card on Me: check your details, then "My details are
  * right – renew". That is one line in the consent register, the same whether the person tapped it or told the office:
  *   { personId, purpose: 'Membership renewal', given: true, date, method: 'Changed in the app' | 'Told the church office', recordedBy }
- * settings.renewal = { year, sentAt, by (person id) }: the reminder last sent. A renewal counts for that year when it is dated
+ * settings.renewal = { year, sentAt, by (person id), mailed (true: the letter also went by email) }: the reminder last sent. A renewal counts for that year when it is dated
  * from 1 January of it (or from the day it was sent, when that was earlier) to 31 December. Sent in December, it is for the
  * year about to start. Someone accepted as a Church Partner since then has only just joined and is not asked.
  * Nothing happens by itself to someone who does not renew: the office sees who has not, reminds them and decides. No screen
@@ -16,6 +16,7 @@
   var PURPOSE = 'Membership renewal', BY_OFFICE = TX('Told the church office'), state = P.state;
   var HOW = TX('To renew, open Me in Church & Trellis: check your details, then tap My details are right – renew. If you don’t use Church & Trellis, tell the church office.');
   var HOW_LETTER = TX('To renew, check that your details are right and tell the church office.');
+  var again = null;     // the email that was refused, for Try again
   var copied = false;   // one batch of dates each time the page is opened
 
   function canReview() { return H.can('*') || H.can('people.edit'); }   // Administrators and Pastors
@@ -77,12 +78,12 @@
     S.put('messages', m, why);
     return true;
   }
-  /* Group email is offered only once it is built (MailOut, and the Store's mailWho and mailQueue). */
+  /* The letter by email too: offered while email to groups is on (MailOut, and the Store's mailWho and mailQueue). */
   function emailReady() { return !!(window.MailOut && S.mailWho && S.mailQueue); }
   function getsEmail(p) { return emailReady() && !!p.email && P.hasConsent(p.id, 'Email') && String(p.emailBounced || '').toLowerCase() !== p.email.toLowerCase(); }
   function signsIn(p) { return H.isOn('messages') && !!p.appRole && p.appRole !== 'none' && !!p.appFirstSeen; }
-  /** Printed letters: for those who have not renewed and neither sign in nor get the email. */
-  function lettersFor(list, r) { return list.filter(function (p) { return !renewal(p.id, r) && !signsIn(p) && !getsEmail(p); }); }
+  /** Printed letters: for those who have not renewed and neither sign in nor got the email (only when this reminder did go by email). */
+  function lettersFor(list, r) { return list.filter(function (p) { return !renewal(p.id, r) && !signsIn(p) && !(r.mailed && getsEmail(p)); }); }
 
   /* ---------- the office's page ---------- */
   function renderRenewal() {
@@ -124,15 +125,33 @@
       '<details class="sub"><summary>' + T('Read the letter') + '</summary><p data-own-words><b>' + esc(subject(year, T('friends'))) + '</b></p><p data-own-words style="white-space:pre-line">' + esc(body(year, T('friends'))) + '</p></details>' +
       (H.can('*') || H.can('settings.manage') ? '<p><a href="#/settings/emails" data-act="hub:close">' + T('Change the wording') + '</a></p>' : '') +
       '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="people:rngosend">' + T('Send') + '</button></div>', title);
-    if (emailReady()) Promise.resolve(S.mailWho({ kind: 'partners', id: '' }, { purpose: 'Email' })).then(function (w) {
-      var n = w ? (Array.isArray(w.to) ? w.to.length : +w.to || 0) : 0, row = document.getElementById('rn-email');
+    // Those the Message asks, not everyone in the group: someone accepted since the reminder began has nothing to renew
+    if (emailReady()) Promise.resolve(S.mailWho({ kind: 'ids', id: '', ids: ids.map(function (p) { return p.id; }) }, { purpose: 'Email' })).then(function (w) {
+      var n = ((w && w.to) || []).reduce(function (sum, x) { return sum + 1 + (x.also || []).length; }, 0), row = document.getElementById('rn-email');
       if (row && n) { row.querySelector('span').textContent = T('and by email to {n} who agreed', { n: n }); row.hidden = false; }
     }, function () { /* not offered */ });
   }
-  function sendEmail(year) {
-    var group = { kind: 'partners', id: '', name: 'Church Partners' };
-    return S.mailQueue({ kind: 'renewal', subject: filled(P.templateOf('renewal').subject, year), text: filled(P.templateOf('renewal').text, year) + '\n\n' + T(HOW), lang: I18n.get(), group: group },
-      MailOut.members(group, { people: S.list('people'), today: H.today() }), []);
+  function sendEmail(year, ids) {
+    return S.mailQueue({ kind: 'renewal', subject: filled(P.templateOf('renewal').subject, year), text: filled(P.templateOf('renewal').text, year) + '\n\n' + T(HOW), lang: I18n.get(), group: { kind: 'partners', id: '', name: 'Church Partners' } }, ids, []);
+  }
+  /** The letter by email, after the rest of the reminder. "Reminder sent" only once the Store has taken it; a refusal is told in the Store's words and
+   *  stays on the screen. messaged: the Message went (said in the window); quiet: it was refused, and that has been said. */
+  function emailLetter(year, ids, messaged, quiet) {
+    var mail;   // the email's own answer: H.busy also waits for whatever else is being saved, and that must not look like a refused email
+    H.busy(null, function () { mail = Promise.resolve().then(function () { return sendEmail(year, ids); }); return mail.catch(function () {}); }).then(function () { return mail; }, function () { return mail; }).then(function () {
+      var r = last();
+      if (r && r.year === year) S.setSettings({ renewal: Object.assign({}, r, { mailed: true }) });   // refused: only a letter too many is printed
+      H.render(); if (!quiet) H.toast(T('Reminder sent'));
+    }, function (e) {
+      var unsure = !!e && e.code === 'unsure', title = T('Send the reminder');
+      again = { year: year, ids: ids, messaged: messaged, quiet: quiet };
+      H.render();
+      H.modal(H.dialogHead(title, T('Membership renewal') + ' ' + year) + '<div class="dlg-body">' + (messaged ? '<p style="margin-top:0">' + T('The Message was sent.') + '</p>' : '') +
+        '<p class="note bad" role="alert">' + esc(T((e && e.code && e.message) || TX('This email wasn’t sent. Please try again.'))) + '</p>' +
+        (unsure ? '' : '<p>' + T('If it still doesn’t work, write to the Church Partners under Email a group, or print letters.') + '</p>') + '</div>' +
+        '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button>' +
+        (unsure ? '<a class="btn primary" data-act="hub:close" href="#/people/mail/sent">' + T('Look under Sent') + '</a>' : '<button class="btn primary" data-act="people:rnmailagain">' + T('Try again') + '</button>') + '</div>', title);
+    });
   }
   function printLetters() {
     var r = running(); if (!r || !canReview()) return;
@@ -194,10 +213,15 @@
       // The Message goes only once the settings are saved: offline or refused, the Store has said why and nothing is sent
       S.setSettings({ renewal: { year: year, sentAt: H.today(), by: H.user().id } }, 'Sent the membership renewal reminder for ' + year).then(function () {
         var ok = !H.isOn('messages') || !ids.length || send(ids, year, 'renewal_' + year);
-        if (email) sendEmail(year);
-        H.render(); if (ok) H.toast(T('Reminder sent'));
+        H.render();
+        if (email) emailLetter(year, ids, ok && H.isOn('messages') && !!ids.length, !ok);
+        else if (ok) H.toast(T('Reminder sent'));
       }, function () { H.render(); });
       H.render();
+    },
+    rnmailagain: function () {
+      var a = again; again = null; H.closeModal();
+      if (a && maySend() && emailReady()) emailLetter(a.year, a.ids, a.messaged, a.quiet);
     },
     rnremind: function () {
       var r = running(); if (!r || !canReview()) return;

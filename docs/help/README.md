@@ -31,6 +31,8 @@ church (not for developers), in plain English, and are meant to be used two ways
 | [messages.md](messages.md) | Reading and sending messages inside Church & Trellis, and the roster reminders in them |
 | [notifications.md](notifications.md) | Phone notifications: switching on and off, what one says, iPhone and the older Android app, late ones, and for Administrators the church's key |
 | [people.md](people.md) | For staff: adding and editing people, households, children, duplicates, searching, a death |
+| [email-a-group.md](email-a-group.md) | For Administrators and Pastors: emailing a group, who is left out and why, the link that stops the emails, what was sent, an email that came back, this week's notices, following up a message |
+| [email-the-people-who-serve.md](email-the-people-who-serve.md) | For Roster coordinators: emailing the people who serve, who gets it, the church office's copy, why one waits |
 | [bible-reading.md](bible-reading.md) | Bible reading: starting M'Cheyne's plan, ticking the day's readings, how it's going and catching up, changing the start date or stopping, who can see it |
 | [private-on-this-phone.md](private-on-this-phone.md) | Me → Keep it private on this phone: the optional fingerprint, face or screen-lock on one phone or computer; when it asks, what if it fails (Use another way to sign in), why it may be hidden, what is and is not kept, and its honest limit |
 | [my-information.md](my-information.md) | Me → My information: who to ask about your information, asking for it to be deleted, what the church must keep, what happens after sending, withdrawing |

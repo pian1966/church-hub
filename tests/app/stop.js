@@ -99,6 +99,14 @@ module.exports = async function (ctx) {
   check(stopped(after, 7) && v.sent.length === n + 1 && /^\s*Done\./.test(await v.text()) && !/newest one/.test(await v.text()), 'the next tap sends only the other one, and it is done'); await v.close();
   before = after; v = await open(make('e', [8], 'en', 'made-up-church-gone')); await v.tap();
   check(/could not reach the church this link belongs to, so the emails have not been stopped/.test(await v.text()) && !changed(before, await docs(HOME)) && v.sent.every(r => r.url().includes('/made-up-church-gone/')), 'a church that can’t be reached: it says so, and writes nothing anywhere else'); await v.close();
+  // Any other "no" of Google's is not "already used": nothing was stopped, and it says so
+  for (const message of ['Requests to this API must use an API key.', 'App Check token is invalid.', '']) {
+    v = await open(make('e', [8])); v.over = () => [403, { error: { code: 403, status: 'PERMISSION_DENIED', message } }]; await v.tap(); t = await v.text();
+    check(/have not been stopped/.test(t) && !/already been used/.test(t) && (await v.page.isEnabled('#stop')), 'a refusal in other words (“' + message + '”): not stopped, and the button stays'); await v.close();
+  }
+  // A browser from before 2018 has no AbortController: the tap still stops the emails
+  v = await open(make('e', [1])); v.over = () => [200, {}]; await v.page.evaluate(() => { delete window.AbortController; }); await v.tap();
+  check(/Done\./.test(await v.text()) && v.sent.length === 1 && !v.errs.length, 'an old browser without AbortController: the tap works'); await v.close();
   const kept = { church_hub_current: OTHER, ['church_hub_church:' + OTHER]: JSON.stringify({ apiKey: 'made-up', projectId: OTHER }), church_hub_pref_lang: 'af' };
   const device = p => p.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])));
   const keptNow = JSON.stringify(Object.keys(kept).sort().map(k => [k, kept[k]]));

@@ -4,7 +4,8 @@ An Administrator or a Pastor writes an email to a group in Church & Trellis, or 
 small robot on GitHub then sends it from the church's Gmail, **one email to each person**, never a shared list. This page is for the
 person who looks after that robot.
 
-*The page in the app where an email is written comes in a later update. Until then the robot runs, finds nothing and says so.*
+**It is on.** Administrators and Pastors write under **People → ☰ → Email a group**, Roster coordinators under **People → Email volunteers**. The yearly
+renewal letter (**People → ☰ → Membership renewal**) and the weekly notices go the same way. When nothing waits, the robot runs, finds nothing and says so.
 
 ## Setting it up
 **If event reminders or roster reminders already go out by email, there is nothing to set up.** This robot uses the same four secrets.
@@ -50,7 +51,7 @@ If one looks wrong:
 - **The whole email was stopped before it began:** its attachment did not arrive complete, or is over 3 MB. Write it again and attach the file again.
 
 ## The first time: send one to yourself
-Do this once the page in the app is there, before the first real email.
+Do this once, before the first real email.
 1. Send an email to one person: yourself, at a **Gmail** address of your own.
 2. Look at it in Gmail. Is there an **Unsubscribe** button beside the sender's name? Gmail decides that by itself. If there is one, tap it and note where it leads:
    it should open the church's own page with **Stop these emails**.

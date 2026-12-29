@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "everyone"
+  ],
+  "app": "me",
+  "btn": [
+    "Me",
+    "Change my choices",
+    "Archives"
+  ],
+  "text": {
+    "en": "You can now get the weekly notices in the app: open <b>Me</b>, then <b>Change my choices</b>. Past notices are under <b>Archives</b>.",
+    "af": "Jy kan nou die weeklikse kennisgewings in die app kry: maak <b>Ek</b> oop en kies dan <b>Verander my keuses</b>. Vorige kennisgewings is onder <b>Argiewe</b>.",
+    "zu": "Manje ungathola izaziso zamasonto onke ku-app: vula <b>Mina</b>, bese uthi <b>Shintsha ukukhetha kwami</b>. Izaziso ezedlule zingaphansi <b>kwezingobo zomlando</b>.",
+    "xh": "Ngoku ungafumana izaziso zeveki kwi-app: vula <b>Mna</b>, uze ukhethe <b>Tshintsha ukhetho lwam</b>. Izaziso ezidlulileyo ziphantsi <b>koovimba beerekhodi</b>.",
+    "st": "Jwale o ka fumana ditsebiso tsa beke le beke ho app: bula <b>Nna</b>, ebe o kgetha <b>Fetola dikgetho tsa ka</b>. Ditsebiso tse fetileng di ka tlasa <b>Polokelo ya ditokomane</b>."
+  }
+}

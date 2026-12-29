@@ -1,5 +1,5 @@
-/* Church & Trellis – browser test, part: the pages Email a group and Email volunteers (js/people/mail.js). Email to groups is switched off
- * until Store.mailSwitchOn(), which only the tests call: without it nobody sees any of it. The Store itself is tested in tests/app/mail-store.js,
+/* Church & Trellis – browser test, part: the pages Email a group and Email volunteers (js/people/mail.js). They show while
+ * Store.mailQueue is there (on since 29 Dec 2026); the checks of "not switched on" take it away. The Store itself is tested in tests/app/mail-store.js,
  * who may do what in the database in tests/rules.test.mjs. One part of tests/app.test.js (PARTS=mail). */
 'use strict';
 module.exports = async function (ctx) {
@@ -25,7 +25,7 @@ module.exports = async function (ctx) {
     return d;
   }
   const open = async (email, docs, opts) => { const s = await session(email, docs, opts); await s.page.waitForTimeout(2500); await s.settle(); return s; };
-  const switchOn = s => s.page.evaluate(() => { Store.mailSwitchOn(); Hub.render(); });
+  const switchOff = s => s.page.evaluate(() => { delete Store.mailQueue; Hub.render(); });
   const goMail = async (s, tab) => { await s.go('people/mail' + (tab ? '/' + tab : '')); await s.page.waitForSelector('#em-page'); await s.page.waitForFunction(() => !/Loading…/.test(document.querySelector('#em-page').textContent), null, { timeout: 15000 }); };
   const main = s => s.page.evaluate(() => document.querySelector('main').textContent);
   const count = (s, sel) => s.page.evaluate(q => document.querySelectorAll(q).length, sel);
@@ -57,6 +57,8 @@ module.exports = async function (ctx) {
   delete off['settings/church'].emailOffice;
   for (const [email, who] of [[OFFICE, 'an Administrator'], [ROSTERS, 'a Roster coordinator']]) {
     const s = await open(email, clone(off));
+    check(await s.page.evaluate(() => typeof Store.mailQueue === 'function'), 'the Store gives the pages mailQueue: email is on, for ' + who);
+    await switchOff(s);
     await s.go('people'); const a = await count(s, 'main a[href="#/people/mail"]');
     await s.go('people/mail'); const b = await count(s, '#em-page'); await s.go('people/mail/sent'); const c = await count(s, '#em-page');
     await s.go('people/p/p14'); const d = await count(s, '[data-act="people:mailbounce"], [data-act="people:mailworks"]');
@@ -68,7 +70,7 @@ module.exports = async function (ctx) {
 
   /* ---------- a Roster coordinator before any Administrator's app has kept the list ---------- */
   let s = await open(ROSTERS, church());
-  await switchOn(s); await s.go('people');
+  await s.go('people');
   check(await count(s, 'main a[href="#/people/mail"]') === 1 && /Email volunteers/.test(await main(s)), 'a Roster coordinator has People → Email volunteers');
   await goMail(s);
   check(/needs to open Church & Trellis once/.test(await main(s)) && !await count(s, '[data-act="people:mailsend"]') && !await count(s, '#em-subject'), 'with no list yet she is told who must open the app first, and cannot send');
@@ -77,7 +79,7 @@ module.exports = async function (ctx) {
   /* ---------- the office: write, preview, send ---------- */
   s = await open(OFFICE, church());
   await s.page.waitForFunction(() => !!window.__fake.docs['mailRoll/all'], null, { timeout: 20000 });
-  await switchOn(s); await s.page.setViewportSize(PHONE); await s.go('people');
+  await s.page.setViewportSize(PHONE); await s.go('people');
   await tap(s, 'main .page-head details.menu summary');
   check(/Email a group/.test(await s.page.textContent('main .page-head details.menu')), 'an Administrator has People → ☰ → Email a group');
   await tap(s, 'main a[href="#/people/mail"]'); await goMail(s);
@@ -168,7 +170,7 @@ module.exports = async function (ctx) {
   full['settings/church'].mailDaily = 50;
   full['mailOut/mlahead'] = { kind: 'group', subject: 'Made up, waiting', text: 'Hello', lang: 'en', group: { kind: 'serving', id: '', name: 'Everyone who serves' }, by: 'p01', byName: 'Linda Pillay', n: 50, of: 50, file: null, status: 'waiting', why: '', sent: 0, fail: [], days: {}, cur: '', createdAt: now };
   for (const n of [0, 1]) { const list = Array.from({ length: 25 }, (_, i) => ({ i: 'made' + n + '_' + i, e: 'made' + n + '_' + i + '@example.com', n: 'Made', k: 'x.y' })); full['mailOut/mlahead/to/' + n] = { list, e: list.map(x => x.e) }; }
-  s = await open(OFFICE, full); await switchOn(s); await goMail(s);
+  s = await open(OFFICE, full); await goMail(s);
   await tap(s, '[data-act="people:mailpick"][data-k="partners"]'); await write(s, 'Made up', 'Hello');
   await tap(s, '[data-act="people:mailsend"]'); await s.page.waitForSelector('#modal [data-act="people:mailgo"]');
   let said2 = await s.page.textContent('#modal .dlg-body');
@@ -188,16 +190,18 @@ module.exports = async function (ctx) {
   await finish(s);
 
   // Membership renewal offers “and by email” once email is on: its send is taken by the real Store
-  s = await session(OFFICE, church(), { date: '2027-01-12T10:00:00' }); await s.page.waitForTimeout(2500); await s.settle(); await switchOn(s);
+  s = await session(OFFICE, church(), { date: '2027-01-12T10:00:00' }); await s.page.waitForTimeout(2500); await s.settle();
   await s.go('people/renewal'); await tap(s, '[data-act="people:rnsend"]'); await s.page.waitForSelector('#rn-email:not([hidden])', { timeout: 8000 });
   await tap(s, '[data-act="people:rngosend"]'); await s.page.waitForFunction(() => Object.keys(window.__fake.docs).some(k => /^mailOut\/[^/]+$/.test(k) && window.__fake.docs[k].status === 'waiting'), null, { timeout: 15000 }); await s.settle();
   docs = await s.docsNow(); key = sends(docs)[0];
   check(docs[key].group.kind === 'partners' && /2027/.test(docs[key].subject) && listed(docs, key).length === docs[key].n && docs[key].n > 0, 'Membership renewal by email: a send to the Church Partners, waiting for the robot (' + docs[key].n + ')');
+  await s.page.waitForFunction(() => (window.__fake.docs['settings/church'].renewal || {}).mailed === true, null, { timeout: 15000 }).catch(() => {});
+  check((await s.docsNow())['settings/church'].renewal.mailed === true && await s.page.textContent('#toast') === 'Reminder sent' && !await count(s, '#modal > *'), '… and it says “Reminder sent” once the email is taken');
   await finish(s);
 
   /* ---------- a Roster coordinator, now that there is a list ---------- */
   s = await open(ROSTERS, clone(kept));
-  await switchOn(s); await s.page.setViewportSize(PHONE); await goMail(s);
+  await s.page.setViewportSize(PHONE); await goMail(s);
   const kinds = await s.page.evaluate(() => [...document.querySelectorAll('[data-act="people:mailpick"], [data-act="people:mailopen"]')].map(x => x.getAttribute('data-k')));
   check(kinds.length > 1 && kinds.every(k => k === 'serving' || k === 'department'), 'she sees only volunteer chips: everyone who serves and the departments ' + [...new Set(kinds)]);
   await tap(s, '[data-act="people:mailpick"][data-k="department"][data-id="welcome"]');
@@ -251,7 +255,7 @@ module.exports = async function (ctx) {
   many['mailOut/mle'] = base('Made-up E hers, too many', { by: 'p05', byName: 'Sipho Dlamini', rc: true, n: 99, of: 99 });
   many['mailOut/mlf'] = base('Made-up F hers, waiting', { by: 'p05', byName: 'Sipho Dlamini', rc: true, status: 'waiting', sent: 0, n: 3, of: 3 });
   s = await open(OFFICE, many);
-  await switchOn(s); await s.page.setViewportSize(PHONE); await goMail(s, 'sent');
+  await s.page.setViewportSize(PHONE); await goMail(s, 'sent');
   const card = subject => s.page.evaluate(n => { const c = [...document.querySelectorAll('.em-card')].filter(x => x.querySelector('h2').textContent === n)[0]; return c ? c.textContent : ''; }, subject);
   check(/5 of 30 sent/.test(await card('Made-up A going')), 'a send on its way: how many of how many');
   check(/Not sent: its file could not be used/.test(await card('Made-up B bad file')), 'a file that could not be used says so');
@@ -291,7 +295,7 @@ module.exports = async function (ctx) {
   // switched off: the new choice is not offered and saved notices are not shown
   const offWeek = weeklyChurch();
   offWeek['settings/church'].notices = [{ date: today, title: 'Made-up notices', text: 'Hello' }];
-  s = await open(OFFICE, offWeek);
+  s = await open(OFFICE, offWeek); await switchOff(s);
   await s.go('people/p/p02'); let t2 = await main(s);
   await s.go('library/archives'); const offCard = await count(s, '.ar-notices');
   check(!t2.includes(APP) && t2.includes('Would like to receive') && !offCard, 'email not switched on: the choice of notices as a Message is not offered, and Archives shows none');
@@ -299,7 +303,7 @@ module.exports = async function (ctx) {
 
   s = await open(OFFICE, weeklyChurch());
   await s.page.waitForFunction(() => !!window.__fake.docs['mailRoll/all'], null, { timeout: 20000 });
-  await switchOn(s); await s.page.setViewportSize(PHONE);
+  await s.page.setViewportSize(PHONE);
   await s.go('people/p/p02');
   check((await main(s)).includes(APP), 'switched on: “Would like to receive” offers the weekly notices as a Message too');
   await goMail(s, 'notices');
@@ -341,7 +345,7 @@ module.exports = async function (ctx) {
   await finish(s);
 
   s = await open(ATTENDER, clone(after));
-  await switchOn(s); await s.page.setViewportSize(PHONE); await s.go('library/archives');
+  await s.page.setViewportSize(PHONE); await s.go('library/archives');
   t2 = await main(s);
   check(await count(s, '.ar-notices') === 1 && /A made-up braai on Saturday/.test(t2) && !/has not shared any documents/.test(t2), 'an attendee reads the past notices under Library → Archives');
   for (const lang of ['en', 'xh', 'st']) {
@@ -351,7 +355,7 @@ module.exports = async function (ctx) {
   await finish(s);
 
   s = await open(OFFICE, clone(after));
-  await switchOn(s); await s.page.setViewportSize(PHONE);
+  await s.page.setViewportSize(PHONE);
   for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
     await s.page.evaluate(l => { Store.pref('lang', l); I18n.set(l); }, lang); await s.page.waitForFunction(l => I18n.get() === l, lang);
     const bad = [];
@@ -363,7 +367,7 @@ module.exports = async function (ctx) {
   await finish(s);
 
   s = await open(ROSTERS, clone(after));
-  await switchOn(s); await goMail(s);
+  await goMail(s);
   const tabs = await s.page.textContent('.em-tabs'); await goMail(s, 'notices'); const n1 = await count(s, '.em-item, [data-act="people:mailweek"]'); await goMail(s, 'follow');
   check(!/notices|Follow up/.test(tabs) && !n1 && !await count(s, '[data-act="people:mailfollow"]'), 'a Roster coordinator sees neither This week’s notices nor Follow up');
   await finish(s);
@@ -371,7 +375,7 @@ module.exports = async function (ctx) {
   /* ---------- nobody else ---------- */
   for (const [email, who] of [[MEMBER, 'a member'], [KIDS, 'Children’s ministry'], [ATTENDER, 'an attendee']]) {
     const x = await open(email, clone(kept));
-    await switchOn(x); await x.go('people'); const a = await count(x, 'main a[href="#/people/mail"]');
+    await x.go('people'); const a = await count(x, 'main a[href="#/people/mail"]');
     await x.go('people/mail'); const b = await count(x, '#em-page, #em-subject, [data-act="people:mailsend"]'); await x.go('people/mail/sent'); const c = await count(x, '.em-card');
     check(!a && !b && !c, who + ' cannot open the page');
     await finish(x);
@@ -382,7 +386,7 @@ module.exports = async function (ctx) {
   const words = [...new Set([...part.matchAll(/mailErr\('[a-z-]+', '([^']+)'/g)].map(m => m[1]).concat([...part.match(/var MAIL_WHY = \{(.*)\};/)[1].matchAll(/'([^']+)'/g)].map(m => m[1])))];
   for (const [email, docs0, who] of [[OFFICE, many, 'the office'], [ROSTERS, hersDocs, 'a Roster coordinator']]) {
     const x = await open(email, clone(docs0));
-    await switchOn(x); await x.page.setViewportSize(PHONE);
+    await x.page.setViewportSize(PHONE);
     for (const lang of ['en', 'af', 'zu', 'xh', 'st']) {
       await x.page.evaluate(l => { Store.pref('lang', l); I18n.set(l); }, lang);
       await x.page.waitForFunction(l => I18n.get() === l, lang);

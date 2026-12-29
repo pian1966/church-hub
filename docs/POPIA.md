@@ -40,7 +40,7 @@ read are `site/terms.html`. *Not legal advice.*
 - **Gender** (Female / Male / not recorded): ordinary personal information, kept with the private details (Administrators, Pastors, the person; Children's ministry for children). Read from Elvanto's Gender column.
 - **Date accepted as Church Partner** and **Partnership last updated**: private details, Administrators and Pastors (and the person).
 - **Volunteering** is kept as their serving (Rosters positions, with the services they serve at), so rostering uses it; Administrators and roster coordinators change it.
-- **Would like to receive** (Weekly Church Notices by email; prayer needs and missionary updates by WhatsApp or email; "Who is Jesus" on WhatsApp) is in the **consent register**, so it records when and how each choice was made and can be withdrawn (POPIA s11, s69 for electronic messages). A choice never ticked isn't recorded as a "no". Members change their own under **Change my choices**. Once email to groups is switched on there is one more choice: **Weekly Church Notices (in Church & Trellis)**, to get the weekly notices as a Message; only those who ticked it, and can sign in, get it.
+- **Would like to receive** (Weekly Church Notices by email or in Church & Trellis; prayer needs and missionary updates by WhatsApp or email; "Who is Jesus" on WhatsApp) is in the **consent register**, so it records when and how each choice was made and can be withdrawn (POPIA s11, s69 for electronic messages). A choice never ticked isn't recorded as a "no". Members change their own under **Change my choices**. Once email to groups is switched on there is one more choice: **Weekly Church Notices (in Church & Trellis)**, to get the weekly notices as a Message; only those who ticked it, and can sign in, get it.
 
 ## Home address, middle name and maiden name
 - **Home address** (street, line 2, town, postcode, province, country), **middle name** and **maiden name** (a woman's surname before she married; the box appears for women who are or were married): private details – Administrators and Pastors, and the person themself (Children's ministry for children). Purpose: pastoral visits and keeping records correct. Brought across from Elvanto's Home Address columns (provinces tidied, e.g. KZN → KwaZulu-Natal); a province or country on its own isn't kept as an address. Elvanto's mailing address isn't used.
@@ -1058,7 +1058,7 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   church's own Google account, whose sharing the church decides. Never a note, who leads, or an item for the team; a name only if someone typed it into an item's title. The robot's public log holds counts only.
 
 ## Group email (Dec 2026; `js/mailout.js`, `js/store.js` "email to a group", `robot/mail-out.js`, `firestore.rules` mailOut, mailRoll and consents)
-Email from the church to a group of its people. (The records, rules and pages are in place; nothing is sent until email is switched on in the app.)
+Email from the church to a group of its people. Switched on on 29 Dec 2026, after the link that stops the emails had been tried on the church's own database.
 
 - **Purpose and basis.** Keeping in touch with people who asked for it. The basis is each person's own consent (s11(1)(a), s69): **Email**, or for the weekly
   notices the choice "Weekly Church Notices (via Email)". It is checked again for every send, never once and for all.

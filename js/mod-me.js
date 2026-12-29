@@ -605,7 +605,7 @@
   /* ---------- module ---------- */
   /** Appearance: each person's own colour and page pictures, kept on this device (like Light / Dark). Until they choose, they see the church's. */
   function renderThemes() {
-    var st = S.settings() || {}, TP = window.ThemePicker, own = H.myColor() || H.myLook();
+    var st = S.settings() || {}, TP = window.ThemePicker, own = H.myColor() || H.myLook() || S.pref('mySeasons');
     return head(T('Appearance'), T('Choose your own colour and page pictures. Only you see them, on this device.'), '', 'themes') +
       (TP ? TP.theme(st, true) + TP.look(st, true) : '') +
       '<section class="panel"><p class="hint" style="margin-top:0">' + (own ? T('You are using your own theme.') : T('You are using the church’s theme.')) + '</p>' +
@@ -639,7 +639,8 @@
         var d = el && el.dataset && el.dataset.v, v = d === 'plain' || d === 'line' ? d : 'watercolour';
         S.pref('myLook', v); H.render(); H.toast(T('Saved'));
       },
-      'mytheme-reset': function () { S.pref('myColor', ''); S.pref('myLook', ''); H.applyTheme(H.themeFor(S.settings())); H.render(); H.toast(T('Saved')); },
+      myseasons: function (el) { S.pref('mySeasons', el.checked ? '' : 'off'); H.render(); H.toast(T('Saved')); },
+      'mytheme-reset': function () { S.pref('myColor', ''); S.pref('myLook', ''); S.pref('mySeasons', ''); H.applyTheme(H.themeFor(S.settings())); H.render(); H.toast(T('Saved')); },
       change: function (el) { changeWindow(el.dataset.p); },
       how: function (el) { var k = record(el.dataset.p); if (!k) return; how = { pid: el.dataset.p, st: ServeChoice.start({ pos: pos(el.dataset.p), skill: k }), note: '' }; howWindow(); },
       choose: function (el) {

@@ -654,7 +654,7 @@ var Hub = (function () {
   /** The theme in use: the person's own colour if they chose one, otherwise the church's. */
   function themeFor(st) { var c = myColor(); return c ? themeFrom(c) : themeOf(st); }
   /** The church's settings with the person's own page pictures laid over them (for drawing the picture at the top of a page). */
-  function lookSettings(st) { var l = myLook(); if (!l) return st; var o = {}; for (var k in (st || {})) o[k] = st[k]; o.look = l; return o; }
+  function lookSettings(st) { var l = myLook(), off = Store.pref('mySeasons') === 'off'; if (!l && !off) return st; var o = {}; for (var k in (st || {})) o[k] = st[k]; if (l) o.look = l; if (off) o.noSeasons = true; return o; }
   /** Light or dark: each person's own choice on each device (Store.pref('mode'): 'light', 'dark' or '' = same as the device). */
   function modeChoice() { return Store.pref('mode') || ''; }
   function isDark() {

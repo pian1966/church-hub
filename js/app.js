@@ -576,7 +576,7 @@ var Hub = (function () {
   /** One-off data upgrades (module.upgrade), run when an Administrator signs in. */
   /** Modules may do something for everyone once they are signed in (e.g. keep their care group card up to date). */
   function signedInHooks() { var u = user; setTimeout(function () { if (!u || !user || user.id !== u.id) return; u = user; modules.forEach(function (m) { if (m.signedIn) { try { m.signedIn(u); } catch (e) { console.error('signedIn', m.id, e); } } }); }, 1500); }
-  function runUpgrades() { tipShown = null; tipClosed = false; signedInHooks(); if (!can('*')) return; modules.forEach(function (m) { if (m.upgrade) { try { m.upgrade(user); } catch (e) { console.error('upgrade', m.id, e); } } }); }
+  function runUpgrades() { tipShown = null; tipClosed = newsClosed = false; signedInHooks(); if (!can('*')) return; modules.forEach(function (m) { if (m.upgrade) { try { m.upgrade(user); } catch (e) { console.error('upgrade', m.id, e); } } }); }
   /** Is this app switched on (Settings → Apps)? Most are on until switched off; a few (optIn, e.g. Life groups) are off until switched on. */
   function isOn(id) {
     var on = ((Store.settings() || {}).modules || {}), m = moduleById(id);

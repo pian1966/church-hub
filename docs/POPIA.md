@@ -1437,8 +1437,8 @@ downloading is written to the audit log (dates only, and whether drafts were inc
   its records and on the app, its plan, app version, which parts of the app it uses (`reports/`, turned by the office robot into
   `counts/`, `monthly/`, `modules/`). Never a name, email address, date or anything else about any of the church's people –
   except a photo on a prayer card, when the church has ticked that everyone in it agreed (the prayer circle, above).
-- **Registering and the daily counts from the app** (step `office-counts`, Dec 2026; `js/office-report.js`; switched off until the owner
-  says go: `OfficeReport.LIVE`). An Administrator opens Subscription → **Register your church**, sees exactly what is sent (the church's name
+- **Registering and the daily counts from the app** (step `office-counts`, Dec 2026; `js/office-report.js`; switched on 29 Dec 2026 with
+  the owner's yes: `OfficeReport.LIVE`). An Administrator opens Subscription → **Register your church**, sees exactly what is sent (the church's name
   and country, the Google address and a contact address) and types the church's **number of official members** – a number only, kept in the
   church's own settings with the day and who registered it (a person's id, not the Google address: everyone who signs in can read the
   settings). Once the owner has confirmed the church, a device signed in to the office as that Google account sends the counts, once a day at

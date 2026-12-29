@@ -105,14 +105,14 @@ export default async function () {
   console.log('  STEPS about ' + per.toFixed(2) + ' steps each');
   const steps = n => n < 0 ? 'FAILS' : Math.round(1000 - n * per);
   // main's rules only for the paths named (the others are known from run 2: A 802, P 641, P2 656, MI 674, BM 614)
-  const ONLY = { main: [], trial: ['P', 'MI', 'BM', 'LA', 'LY', 'LF', 'LQ', 'YR', 'LR'] };   // A, P2 and PO: the finer measure below; main: A 802, P 641, P2 656, PO 680, MI 674, BM 614 (runs 2 and 4)
+  const ONLY = { main: [], trial: ['LA', 'LY', 'LF', 'LQ'] };   // run 6: only the leader's own message changed   // A, P2 and PO: the finer measure below; main: A 802, P 641, P2 656, PO 680, MI 674, BM 614 (runs 2 and 4)
   const jobs = [], at = {}; SETS.forEach(([name, rules]) => PATHS.forEach(p => { if (!ONLY[name] || ONLY[name].includes(p.id)) { at[name + p.id] = jobs.length; jobs.push(() => fits(rules, p, top)); } }));
   const got = await all(jobs);
   PATHS.forEach(p => console.log('  STEPS ' + p.id.padEnd(3) + SETS.map(([name]) => ' ' + name + ' ' + String(name + p.id in at ? steps(got[at[name + p.id]]) : '-').padStart(5)).join(' ') + '  ' + p.what));
   // the finer measure: terms and marks, for the paths that must not get dearer by more than 10, and for the calibration itself
   const calPath = { anchor: '    match /stepPad/{id} { allow write', seed: () => ({}), run: db => db('anyone@example.com').doc('stepPad/x').set({ a: 1 }) };
   const calRules = first.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {');
-  const FINE = ['A', 'P2', 'PO'], fj = [() => fine(calRules, calPath, top)];
+  const FINE = [], fj = [() => fine(calRules, calPath, top)];
   SETS.forEach(([, rules]) => PATHS.forEach(p => { if (FINE.includes(p.id)) fj.push(() => fine(rules, p, top)); }));
   const fg = await all(fj); let fi = 1;
   console.log('  FINE calibration: ' + fg[0].n + ' terms fit; with one fewer, ' + fg[0].k + ' marks fit in a term of their own');

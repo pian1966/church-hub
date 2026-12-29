@@ -1390,7 +1390,7 @@ service cloud.firestore {
       }
       function ledNote(m, mine) {
         let t = turnData(m.aboutId);
-        return shownTurn(t) && leadsTeam(t.teamId) && sentWith(m, mine, churchSettings(), [t.personId], t.personId, m.get('groupId', ''));
+        return shownTurn(t) && leadsTeam(t.teamId) && sentWith(m, mine.concat([t.personId]), churchSettings(), [t.personId], t.personId, m.get('groupId', ''));
       }
       // Roster first (near the step limit); the librarians second, and always before mayWriteTo, where an Administrator or a
       // Pastor (manager) could otherwise send kind library to anyone - and so have the librarians' reply right.

@@ -139,6 +139,13 @@ export default async function (x, tag) {
   await see('N57 nobody chosen: twice', L(['zy', 'zy'], 'ty', 'rector'));
   await see('N58 nobody chosen: + anybody', L(['zy', 'zn'], 'ty', 'rector'));
   await see('N59 nobody chosen: an adult, alone', L(['za'], 'ta'));
+  await church({ childMinisterIds: ['zy'] });
+  await see('N70 the young person is the only children\'s minister: alone, labelled children', L(['zy'], 'ty', 'children'));
+  await see('N71 the young person is the only children\'s minister: + the secretary', L(['zy', 'zsec'], 'ty', 'secretary'));
+  await church({ childMinisterIds: ['zy', 'zcm'] });
+  await see('N72 the young person is one of two children\'s ministers: + the other', L(['zy', 'zcm'], 'ty', 'children'));
+  await church({ childMinisterIds: [], secretaryIds: [], seniorPastorId: 'zy' });
+  await see('N73 the young person is the only one chosen at all: alone, labelled rector', L(['zy'], 'ty', 'rector'));
   await seed({ 'settings/church': { churchName: 'Trial church', attendeeCan: ['names', 'write'] } });
   await see('N60 the lists not there at all: under 18 alone', L(['zy'], 'ty'));
   await see('N61 the lists not there at all: an adult alone', L(['za'], 'ta'));

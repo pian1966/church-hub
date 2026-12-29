@@ -326,12 +326,14 @@ var Store = (function () {
     if (c === 'people' && !LIVE) employedMark(obj);   // the employed mark follows the staff details in the same save (live: Live.putPerson)
     var arr = all(c), i = arr.findIndex(function (x) { return x.id === obj.id; }), prev = i >= 0 ? copy(arr[i]) : null;
     var was = keepsHistory(c) ? lastSaved(c, obj.id, prev) : null;   // before Live.put, which changes what "the database holds"
+    var had = c === 'assignments' && !brandNew ? lastSaved(c, obj.id, prev) : null;
     obj.updatedAt = now();
     if (i >= 0) arr[i] = obj; else { obj.createdAt = obj.createdAt || now(); arr.push(obj); }
     if (LIVE) Live.put(c, obj, prev);
     if (auditText) audit(auditText, c + '/' + obj.id);
     if (keepsHistory(c)) { versioned(c, was, obj); remember(c, obj); }
     if (c === 'skills') dropStops(stopsOf(obj.personId, obj.positionId));   // they serve there again
+    if (had && had.personId !== obj.personId) swapsDrop([obj.id]);   // the church office put someone else there: nobody can swap it any more
     save(); changed();
     remindAfter(c, obj, prev, was);
     if (c === 'people') mailGone(was || prev, obj);   // died, left, in the Bin, merged: out of every email to a group that still waits
@@ -363,6 +365,7 @@ var Store = (function () {
       if (LIVE) Live.dropDeclineNote(id);
     }
     if (auditText) audit(auditText, c + '/' + id);
+    if (c === 'assignments') swapsDrop([id]);
     save(); changed();
     if (c === 'blockouts' && prev && prev.personId) { try { syncAwayDates(prev.personId); } catch (e) { console.error('reminders', e); } }   // their dates away, for reminders
     if (c === 'careGroups' && careOn() && (isAdmin() || isPastor())) setTimeout(careLeadsSync, 0);   // every Care Group leader (Pastoral care)
@@ -418,6 +421,9 @@ var Store = (function () {
     }
     // When they said no, so late ones can be counted; the reason is never kept on the turn
     if (a.status !== 'declined') delete a.declinedAt; else if (!a.declinedAt && rosterConfig().draftsOn) a.declinedAt = now();
+    // It came by a swap (swapped: the place given for it): someone else put there by the office or a leader has nothing to do with that. A person
+    // taking the place over themselves may change nothing else on it (firestore.rules takesOver)
+    if (a.swapped && !brandNew && (office || a.status === 'pending')) { var before = lastSaved('assignments', a.id, get('assignments', a.id)); if (before && before.personId !== a.personId) delete a.swapped; }
     whoSet(a, brandNew, office);
     askedWhen(a, brandNew, office);
   }
@@ -1439,6 +1445,183 @@ var Store = (function () {
     return { me: user.id, items: items, T: I ? I.t : null, TN: I ? I.tn : null, nameOf: function (id) { var p = get('people', id); return p ? Msg.nameOf(p) : ''; },
       posName: function (id) { return (get('positions', id) || {}).name || ''; }, slotNames: function (ids) { return ids.slice().sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }).map(function (id) { return Serving.slotLabel(id, st); }); } };
   }
+  /* ---------- two people swap their dates (step 19; docs/architecture/handover/swap-dates-screens-sonnet.md) ----------
+   * The rules of it are RosterCore's (swapDates, swapHalf, swapStands) and firestore.rules' (serveSwaps asksCover, assignments trades). Each phone
+   * checks its own person only (the owner, 28 Dec 2026): nothing here looks at another person's days away or choices, or at the list of who could
+   * step in (cover), and Keep apart is looked at afterwards, on the church office's phones (js/notes.js swapApart). A request is the serveSwaps
+   * record of the asker's place, with swap (the other place) and untilMs (when it lapses). Nothing of it waits offline: it needs a signal. */
+  /** The church's switch (rosterConfig/main swapOn): on, unless the church office switches it off. */
+  function swapOn() { return rosterConfig().swapOn !== false; }
+  function setSwapOn(on) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    db.rosterConfig = Object.assign({}, db.rosterConfig, { swapOn: !!on });
+    audit('Volunteers may ' + (on ? '' : 'not ') + 'swap dates between themselves', 'rosterConfig/main');
+    save(); changed();
+    return LIVE ? Live.rosterSwitch({ swapOn: !!on }) : Promise.resolve();
+  }
+  /** Does this phone hold everyone's published places, with names? Not when the church doesn't show who is serving, nor for an attendee who may
+   *  not see names. */
+  function rosterWhole() {
+    if (!user || previewRole || (settings() || {}).crewView === false) return false;
+    if (LIVE) return Live.rosterWhole();
+    return ['admin', 'pastor', 'rosters', 'kids'].indexOf(user.appRole) >= 0 || Msg.partnerLevel(user) || Msg.attendeeCan(settings()).some(function (x) { return x === 'names' || x === 'directory'; });
+  }
+  /** What the engine is given: this person's own record, choices, days away and leave – nobody else's, whatever this phone holds – and the roster. */
+  function swapData() {
+    var me = user.id, mine = function (x) { return x.personId === me; }, ex = rosterExtras(), gone = function (from, to, more) { return Object.assign({ personId: me, from: from, to: to || from, reason: 'Away' }, more); };
+    return { people: all('people').filter(function (p) { return p.id === me; }), skills: all('skills').filter(mine), positions: all('positions'), services: all('services'), assignments: all('assignments'),
+      away: all('blockouts').filter(mine).map(function (b) { return gone(b.from, b.to, RosterCore.awayMore(b)); }).concat(all('away').filter(mine).map(function (a) { return gone(a.from, a.to); }),
+        ((db.leave || {}).requests || []).filter(function (q) { return q.staffId === me && q.status === 'Approved'; }).map(function (q) { return gone(q.start, q.end); })),
+      staffIds: ex.staffIds, rosterDouble: ex.rosterDouble, swaps: all('serveSwaps'), whole: rosterWhole() };
+  }
+  function swapName(id) { var p = get('people', id) || get('pickNames', id); return p ? Msg.nameOf(p) || p.name || '' : ''; }
+  /** The dates the person using the app could swap this place of theirs for: [{ id, personId, name, serviceId, positionId, date }] in date order;
+   *  [] when there is nothing to offer. Never a reason for a date that is missing. Reads nothing: it is worked out from what the phone holds. */
+  function swapDates(turnId) {
+    if (!swapOn() || !partOn('rosters') || !rosterWhole()) return [];
+    return RosterCore.swapDates(swapData(), turnId, user.id, Date.now()).map(function (x) { x.name = swapName(x.personId); return x; }).filter(function (x) { return !!x.name; });
+  }
+  var SWAP_SAYS = { changed: 'That date has just changed. Please choose again.', closed: 'This request is no longer open.', failed: 'That didn’t work – please try again' };
+  /** A refusal: e.code – 'changed', 'closed', 'failed', or why the person can't take the date (RosterCore.swapHalf) – and e.message, to show. */
+  function swapStop(code) { var e = new Error(say(SWAP_SAYS[code] || 'You can’t take that date.')); e.code = code; return Promise.reject(e); }
+  function swapRefused(e) { console.warn('swap', e && (e.code || e.message)); return swapStop(e && (e.code === 'permission-denied' || e.code === 'not-found') ? 'changed' : 'failed'); }
+  function swapWaits(x) { return !!x && !!x.swap && x.status === 'asked'; }
+  function swapKeep(x) { db.serveSwaps = all('serveSwaps').filter(function (y) { return y.id !== x.id; }).concat([x]); }
+  /** "Welcome · Sun 7 Feb, 10:00 · Morning service" */
+  function swapLine(a) {
+    var sv = get('services', a.serviceId), po = get('positions', a.positionId); if (!sv || !po) return '';
+    return po.name + ' · ' + (typeof Hub !== 'undefined' && Hub.fmt ? Hub.fmt(sv.date, true) : sv.date) + ', ' + sv.time + ' · ' + sv.name;
+  }
+  /** Who has which date once they have swapped, a line each – the same in every message about it. x, y: the asker's place and the other. */
+  function swapLines(q, x, y) { return say('After the swap:') + '\n\n' + q.toName + ': ' + swapLine(x) + '\n' + q.fromName + ': ' + swapLine(y); }
+  /** One message, with the roster notes there already are ('cover' between the two, 'covered' to the church office and the leaders). */
+  function swapTell(note, to, q, title, body) {
+    if (!partOn('messages')) return null;
+    var m = Msg.rosterNote(note, to, [q.id], user, title, body); return m.error ? null : put('messages', m);
+  }
+  /**
+   * Ask for a swap: turnId, the person's own place; otherId, the one they want for it (one swapDates gives). The request first, then the message
+   * to the person asked: two writes. Resolves the request; rejects with e.code and e.message.
+   */
+  function swapAsk(turnId, otherId) {
+    if (blocked()) return refuse('view only');
+    var y = swapDates(turnId).filter(function (d) { return d.id === otherId; })[0], x = held('assignments', turnId), who = user.id, t = now(); if (!x || !y) return swapStop('changed');
+    var turn = copy(x); ['id', 'cover', 'coverNames'].forEach(function (k) { delete turn[k]; });   // never who could step in
+    var until = RosterCore.swapUntil(Date.now(), RosterCore.serviceMs(get('services', x.serviceId)), RosterCore.serviceMs(get('services', y.serviceId)));
+    var q = { id: turnId, fromId: who, fromName: Msg.nameOf(user).slice(0, 120), toId: y.personId, toName: y.name.slice(0, 120), toIds: [], nos: [], serviceId: x.serviceId, positionId: x.positionId, status: 'asked', turn: turn,
+      swap: y.id, untilMs: until, createdAt: t, updatedAt: t };
+    return (LIVE ? Live.swapAsk(q) : Promise.resolve()).then(function () {
+      if (!user || user.id !== who) return q;
+      swapKeep(q); audit('Asked someone to swap dates', 'serveSwaps/' + q.id);
+      var at = new Date(until + 120 * 60000).toISOString();   // the church's clock, as RosterCore.serviceMs reads it
+      swapTell('cover', [q.toId], q, say('Can we swap dates?'), say('{name} would like to swap dates with you. Please answer by {time}.', { name: q.fromName, time: (typeof Hub !== 'undefined' && Hub.fmt ? Hub.fmt(at.slice(0, 10), true) : at.slice(0, 10)) + ', ' + at.slice(11, 16) }) + '\n\n' + swapLines(q, x, y));
+      save(); changed(); return copy(q);
+    }, swapRefused);
+  }
+  /** The request goes, while the database says it is still waiting (Live.swapBack), and its message with it when it wasn't opened yet. Resolves true
+   *  when it went. check: what must be true of it as the database has things now. */
+  function swapUndo(q, check) {
+    var who = user.id;
+    return (LIVE ? Live.swapBack(q, check || {}) : Promise.resolve(true)).then(function (gone) {
+      if (!gone || !user || user.id !== who) return !!gone;
+      db.serveSwaps = all('serveSwaps').filter(function (x) { return x.id !== q.id; });
+      all('messages').filter(function (m) { return m.kind === 'roster' && m.roster === 'cover' && m.fromId === who && q.fromId === who && (m.turns || []).join() === q.id && (m.to || []).join() === q.toId && (m.readBy || []).indexOf(q.toId) < 0; })
+        .forEach(function (m) { remove('messages', m.id); });
+      save(); changed(); return true;
+    });
+  }
+  /** Take back a request of one's own that nobody has answered. Resolves true; rejects with 'closed' when it was answered or is gone. */
+  function swapBack(turnId) {
+    if (blocked()) return refuse('view only');
+    var q = held('serveSwaps', turnId); if (!swapWaits(q) || q.fromId !== user.id) return swapStop('closed');
+    return swapUndo(q).then(function (gone) { if (!gone) return swapStop('closed'); audit('Took back a request to swap dates', 'serveSwaps/' + q.id); return true; }, swapRefused);
+  }
+  /** One request to swap that is about the person using the app, for a screen – or null: { id, mine (they asked; else they were asked), otherId, other
+   *  (name), status, untilMs, x (the asker's place), y (the other), open (it can still be answered), can, why }. can, why: only when they were asked and
+   *  it is open – could they take x; if not the word why (RosterCore.swapHalf), for their own eyes only. */
+  function swapSee(turnId) {
+    var q = held('serveSwaps', turnId); if (!q || !q.swap || !user || previewRole || [q.fromId, q.toId].indexOf(user.id) < 0) return null;
+    var d = swapData(), mine = q.fromId === user.id, open = RosterCore.swapStands(q, d, Date.now()), place = held('assignments', q.id) || Object.assign({}, q.turn, { id: q.id }), other = held('assignments', q.swap);
+    var h = open && !mine ? RosterCore.swapHalf(d, place, user.id, q.swap) : { ok: false, why: '' };
+    return { id: q.id, mine: mine, otherId: mine ? q.toId : q.fromId, other: (mine ? q.toName : q.fromName) || swapName(mine ? q.toId : q.fromId), status: q.status, untilMs: q.untilMs,
+      x: { id: q.id, serviceId: q.serviceId, positionId: q.positionId }, y: { id: q.swap, serviceId: other ? other.serviceId : '', positionId: q.positionId }, open: open, can: h.ok, why: h.why };
+  }
+  /** Those that are open now, the person's own and the ones sent to them. */
+  function swapsOpen() { return all('serveSwaps').filter(swapWaits).map(function (q) { return swapSee(q.id); }).filter(function (v) { return v && v.open; }); }
+  /**
+   * The person asked says yes. Their own half is looked at again; then one write takes the asker's place for them, gives theirs to the asker and
+   * marks the request taken – all or nothing. Then the asker is told, and the church office and the department's leaders with the message 'covered'.
+   * Resolves the request; rejects with e.code: a word for why they can't, 'changed' when something is no longer as it was, or 'closed'.
+   */
+  function swapYes(turnId) {
+    if (blocked()) return refuse('view only');
+    var v = swapSee(turnId), q = held('serveSwaps', turnId), who = user.id, t = now(); if (!v || v.mine || q.status !== 'asked') return swapStop('closed');
+    if (!v.open) return swapStop(Date.now() < q.untilMs ? 'changed' : 'closed');
+    if (!v.can) return swapStop(v.why);
+    return (LIVE ? Live.swapYes(q, t) : Promise.resolve()).then(function () {
+      var done = Object.assign({}, q, { status: 'taken', updatedAt: t }); if (!user || user.id !== who) return done;
+      var x = Object.assign({}, copy(held('assignments', q.id) || q.turn), { id: q.id, personId: q.toId, status: 'accepted', updatedAt: t }), y = Object.assign({}, copy(held('assignments', q.swap)), { id: q.swap, personId: q.fromId, status: 'accepted', swapped: q.id, updatedAt: t });
+      db.assignments = all('assignments').filter(function (a) { return a.id !== x.id && a.id !== y.id; }).concat([x, y]); swapKeep(done);
+      audit('Swapped dates with someone', 'serveSwaps/' + q.id);
+      var names = { name: q.toName, other: q.fromName }, lines = swapLines(q, x, y);
+      swapTell('cover', [q.fromId], q, say('{name} has swapped dates with you', names), lines);
+      swapTell('covered', RosterCore.hearsDecline(x, all('teams'), rosterTeam()).filter(function (id) { return id !== q.fromId; }), q, say('{name} and {other} have swapped dates', names), lines);
+      save(); changed(); return done;
+    }, swapRefused);
+  }
+  /** The person asked says no: only the request changes, and the asker is told, with no reason. Resolves true. */
+  function swapNo(turnId) {
+    if (blocked()) return refuse('view only');
+    var q = held('serveSwaps', turnId), who = user.id, t = now(); if (!swapWaits(q) || q.toId !== who) return swapStop('closed');
+    return (LIVE ? Live.swapNo(q, t) : Promise.resolve()).then(function () {
+      if (!user || user.id !== who) return true;
+      swapKeep(Object.assign({}, q, { status: 'declined', updatedAt: t })); audit('Said no to swapping dates', 'serveSwaps/' + q.id);
+      swapTell('cover', [q.fromId], q, say('{name} can’t swap', { name: q.toName }), say('{name} can’t swap dates with you. You still have:', { name: q.toName }) + '\n\n' + swapLine(q));
+      save(); changed(); return true;
+    }, function (e) { return e && e.code === 'permission-denied' ? swapStop('closed') : swapRefused(e); });
+  }
+  /* A request of one's own that can't go ahead any more is taken back by the asker's own phone: they are away then, on a break, no longer serve there
+   * (whatever they changed, here or on another device), said no to their own place, or one of the two places changed hands. A moment after anything
+   * changes; nothing is read unless there is one to take back. Told to the screens through swapsBack; kept in memory only. */
+  var swapGone = [], swapTimer = null, swapTried = {};
+  function swapSoon() {
+    if (!user || previewRole || !all('serveSwaps').some(function (q) { return swapWaits(q) && q.fromId === user.id; })) return;
+    clearTimeout(swapTimer); swapTimer = setTimeout(function () { awake(swapSweep); }, 3000);
+  }
+  listeners.push(swapSoon); remoteListeners.push(swapSoon);
+  function swapSweep() {
+    if (!user || previewRole || offline() || (LIVE && !Live.swapSure())) return;
+    var d = swapData(), t = Date.now(), who = user.id;
+    all('serveSwaps').filter(function (q) { return swapWaits(q) && q.fromId === who && t < q.untilMs; }).forEach(function (q) {
+      var x = held('assignments', q.id), y = held('assignments', q.swap), stands = RosterCore.swapStands(q, d, t), key = q.id + '|' + q.untilMs;
+      var why = x && x.personId === who && x.status === 'declined' ? 'declined' : !stands ? 'changed' : y ? RosterCore.swapHalf(d, y, who, q.id).why : '';
+      if (!why || swapTried[key + why]) return; swapTried[key + why] = 1;
+      swapUndo(q, { skill: why === 'position' ? q.positionId : '', still: why === 'changed' ? function (places) { return RosterCore.swapStands(q, { services: all('services'), assignments: places }, Date.now()); } : null }).then(function (gone) {
+        if (!gone || !user || user.id !== who) return;
+        swapGone.push({ id: q.id, swap: q.swap, toId: q.toId, name: q.toName, serviceId: q.serviceId, otherServiceId: y ? y.serviceId : '', why: why, at: Date.now() });
+        audit('A request to swap dates was taken back by the app', 'serveSwaps/' + q.id); changed();
+      }, function (e) { delete swapTried[key + why]; console.warn('swap not taken back', e && (e.code || e.message)); });
+    });
+  }
+  /** Requests this phone took back by itself, for the screen to say: [{ id, swap, toId, name, serviceId, otherServiceId, why, at }]; why: a word of
+   *  RosterCore.swapHalf, 'declined' (they said no to their own place) or 'changed' (someone else has one of the two dates now). */
+  function swapsBack() { return user ? swapGone.slice() : []; }
+  function swapsBackSeen() { swapGone = []; }
+  /** The church office changed who serves (or took them off): a request to swap that waits and names one of these places goes. */
+  function swapsDrop(ids) {
+    if (!rosterOffice()) return;
+    all('serveSwaps').filter(function (q) { return swapWaits(q) && (ids.indexOf(q.id) >= 0 || ids.indexOf(q.swap) >= 0); }).forEach(function (q) { swapUndo(q).catch(function (e) { console.warn('swap request not removed', e && (e.code || e.message)); }); });
+  }
+  /** What the reader's own phone can add under the message "… have swapped dates" (m, roster 'covered'): who may be overcommitted because of it,
+   *  [{ personId, name, why }] (Notes.swapOver). Only on the church office's and the department's leaders' phones; [] otherwise. */
+  function swapSays(m) {
+    var id = m && m.roster === 'covered' && (m.turns || [])[0], x = id && held('assignments', id), y = x && all('assignments').filter(function (a) { return a.swapped === id; })[0];
+    if (!y || !user || previewRole) return [];
+    var rest = { positions: all('positions'), services: all('services'), assignments: all('assignments'), groups: all('groups').filter(function (g) { return g.kind === 'lineup'; }) }, pool = get('teamPools', x.teamId);
+    var d = rosterOffice() ? Object.assign(rest, { people: all('people'), skills: all('skills'), staffIds: staffIds() }) : pool ? RosterCore.fromPool(pool, rest) : null;
+    return d ? Notes.swapOver(d, x, y).map(function (o) { return { personId: o.personId, name: swapName(o.personId), why: o.why }; }) : [];
+  }
   /* ---------- conflicts between positions, employed staff, happy to cover, several services a day ----------
    * docs/architecture/handover/roster-conflicts-design.md. Conflicts are kept on the two positions (clash: [ids]); employed staff are worked
    * out, never stored; happy to cover (serveDouble) and several services a day (serveMany) are two yes-or-no boxes on the person's own record
@@ -1995,7 +2178,7 @@ var Store = (function () {
       var turns = all('assignments').filter(function (a) { return a.serviceId === id; }).map(function (a) { return a.id; });
       if (!turns.length) { remove('services', id, 'Removed a service'); return Promise.resolve(); }
       return (LIVE ? Live.dropTurns(turns) : Promise.resolve()).then(function () {
-        db.assignments = all('assignments').filter(function (a) { return turns.indexOf(a.id) < 0; });
+        db.assignments = all('assignments').filter(function (a) { return turns.indexOf(a.id) < 0; }); swapsDrop(turns);
         return one(id);   // someone may have been added meanwhile
       });
     };
@@ -2065,6 +2248,8 @@ var Store = (function () {
     if (partOn('rosters')) d.unmatched = unmatchedData();   // the church office: scheduled positions that no longer match
     if (partOn('rosters') && Notes.TOGETHER_LIVE) d.together = { me: me, office: rosterOffice(), officeIds: rosterOfficeIds(), groups: all('groups').filter(function (g) { return g.kind === 'together'; }),
       waiting: apartAsks().map(function (x) { return { createdAt: x.createdAt }; }), personOf: function (id) { return get('people', id); }, nameOf: nameOf, T: T };   // serving together, and private requests (js/notes.js)
+    var swapped = partOn('rosters') && rosterOffice() ? all('serveSwaps').filter(function (q) { return !!q.swap && q.status === 'taken'; }) : [];   // two people swapped: are two now together who are kept apart?
+    if (swapped.length) d.swaps = { me: me, today: serveDay(), swaps: swapped, assignments: all('assignments'), services: all('services'), positions: all('positions'), people: all('people'), groups: list('groups').filter(function (g) { return g.kind === 'apart'; }), T: T, fmtDate: fmt };
     var asked = cardReviewAsked(); if (asked) d.cardReview = { me: me, round: asked.round, T: T };   // answers to prayer, in June and December
     if (partOn('petty') && typeof Petty !== 'undefined') {
       var st = settings() || {}, ap = pettyApprovers(), alive = function (p) { return p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; };
@@ -4025,6 +4210,44 @@ var Store = (function () {
       lastWrite = Date.now(); stats.writes += 1 + dropIds.length;
       return b.commit().then(function () { local[p] = clean(k); dropIds.forEach(function (id) { local['serveOffers/' + id] = null; }); });
     }
+    /* Two people swap dates (Store.swapAsk, swapYes, swapNo, swapBack). Each is refused as the database refuses it: the shared part says so. */
+    function swapDone(p, n) { lastWrite = Date.now(); stats.writes += n; return p.catch(function (e) { if (overQuota(e)) quotaTell(); throw e; }); }
+    function swapAsk(q) { var p = 'serveSwaps/' + q.id; return swapDone(doc(p).set(clean(q)), 1).then(function () { local[p] = clean(q); }); }
+    function swapNo(q, t) { var p = 'serveSwaps/' + q.id; return swapDone(doc(p).update({ status: 'declined', updatedAt: t }), 1).then(function () { delete local[p]; }); }
+    /** The yes: the asker's place, the other place and the request, in one write (firestore.rules trades looks at all three). */
+    function swapYes(q, t) {
+      var b = fs.batch(), x = 'assignments/' + q.id, y = 'assignments/' + q.swap, s = 'serveSwaps/' + q.id;
+      b.update(doc(x), stamped(x, { personId: q.toId, status: 'accepted', updatedAt: t }));
+      b.update(doc(y), stamped(y, { personId: q.fromId, status: 'accepted', swapped: q.id, updatedAt: t }));
+      b.update(doc(s), { status: 'taken', updatedAt: t });
+      return swapDone(b.commit(), 3).then(function () { [x, y, s].forEach(function (p) { delete local[p]; }); });
+    }
+    /** A request goes only while the database itself says it is the one meant and still waits – never one answered a moment ago. check.still: also
+     *  only when, with both places as the database has them, it no longer stands; check.skill: only when the database holds no record of this
+     *  person in that position. Resolves true when it went. One read, or three (still), and their records in positions (skill). */
+    function swapBack(q, check) {
+      var p = 'serveSwaps/' + q.id, went = false;
+      var first = check.skill ? fs.collection('skills').where('personId', '==', q.fromId).get({ source: 'server' }).then(function (l) { took('skills', size(l)); return !l.docs.some(function (k) { return (k.data() || {}).positionId === check.skill; }); }) : Promise.resolve(true);
+      return first.then(function (go) {
+        if (!go) return false;
+        return swapDone(fs.runTransaction(function (tx) {
+          went = false;
+          return tx.get(doc(p)).then(function (s) {
+            took('serveSwaps', 1);
+            var d = s.exists ? s.data() || {} : {}; if (d.status !== 'asked' || d.swap !== q.swap || d.toId !== q.toId || d.untilMs !== q.untilMs) return null;
+            return check.still ? Promise.all([q.id, q.swap].map(function (id) { return tx.get(doc('assignments/' + id)); })) : [];
+          }).then(function (l) {
+            if (!l) return;
+            if (check.still) { took('assignments', l.length); if (check.still(l.map(function (s, i) { return s.exists ? Object.assign({}, s.data(), { id: i ? q.swap : q.id }) : null; }).filter(Boolean))) return; }
+            went = true; tx.delete(doc(p));
+          });
+        }), 1).then(function () { if (went) local[p] = null; return went; }, function (e) { if (e && e.code === 'permission-denied') return false; throw e; });   // gone already: a record that isn't there can't be read
+      });
+    }
+    /** Everyone's published places are on this phone: the staff's and leaders' whole list, or the published ones of someone who may see names. */
+    function rosterWhole() { return !!session && ready && (is('admin', 'pastor', 'rosters', 'kids') ? !!raw.assignments : !!(raw['assignments:pub'] || raw['assignments:all'])); }
+    /** May the app take back a request by itself now? Not while the page is still being filled, or shows a kept copy only. */
+    function swapSure() { return !!session && ready && !stale() && !quotaLoad && !offlineNow() && !rebuildTimer; }
     /** Stopping: each record with its note for other devices (delDoc) – the last of them in one write with the record of the stop, which tells the
      *  church office, so neither is ever there without the other – then the requests about it (not needed for the stop to stand). */
     function serveStop(ids, dropIds, stop) {
@@ -8011,7 +8234,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
-      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, swapAsk: swapAsk, swapYes: swapYes, swapNo: swapNo, swapBack: swapBack, swapSure: swapSure, rosterWhole: rosterWhole, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       pushGet: pushGet, pushSet: pushSet, pushQueue: pushQueue, pushSeen: pushSeen, pushDelete: pushDelete,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
@@ -9672,6 +9895,8 @@ var Store = (function () {
     // How someone serves (docs/architecture/handover/per-service-frequency-screens-sonnet.md): a screen never writes skills itself
     servePlan: servePlan, serveChange: serveChange, takeBreak: takeBreak, endBreak: endBreak, stopServing: stopServing, joinServing: joinServing, answerServing: answerServing, addServing: addServing, setServing: setServing, setLearning: setLearning,
     clearDrafts: clearDrafts, unmatched: unmatched, unmatchedNotes: unmatchedNotes,
+    // Two people swap their dates (docs/architecture/handover/swap-dates-screens-sonnet.md)
+    swapOn: swapOn, setSwapOn: setSwapOn, swapDates: swapDates, swapAsk: swapAsk, swapBack: swapBack, swapSee: swapSee, swapsOpen: swapsOpen, swapYes: swapYes, swapNo: swapNo, swapsBack: swapsBack, swapsBackSeen: swapsBackSeen, swapSays: swapSays,
     // Teams (groups with kind 'lineup'; docs/architecture/handover/teams-design.md, teams-screens-sonnet.md)
     staffIds: staffIds, rosterExtras: rosterExtras, setConflict: setConflict, setServeMany: setServeMany, setServeDouble: setServeDouble, mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout,
     // Serving together, Keep apart and private requests (docs/architecture/handover/serving-together-privacy-screens-sonnet.md)

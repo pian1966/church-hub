@@ -36,6 +36,9 @@
  *     (id sw_<group>_<reader>); for the church office, someone named who can't be told in the app (swo_<group>_<person>_<reader>), and that
  *     a private request waits, naming nobody (ap_<reader>). None is made while TOGETHER_LIVE is false: step S4 switches it on with the
  *     screens, so no note points to a button that isn't there. Never stored;
+ *   - two people who swapped dates (step 19): on the church office's phones only, as they alone hold the Keep apart groups – a red note when the
+ *     swap put someone at a service with somebody they should be kept apart from. Worked out from the request (serveSwaps, swap) and
+ *     RosterCore.check; it goes by itself once one of them is moved. Id dsx_<the place>_<when they swapped>_<reader>; never stored;
  *   - a notice on the Community board or a listing in the Marketplace that has ended (js/community.js): for its poster only, for 14 days or
  *     until it is put up again or taken down. js/community-ui.js hands over the reader's own ones (provide), and nothing while the part is off.
  *     Id ce_<part>_<notice>_<when it ended>_<reader>, so ending a second time makes a new note. Never stored;
@@ -345,6 +348,44 @@ var Notes = (function () {
     return [local({ id: apartAskId(d.me), kind: 'direct', groupId: '', audience: '', about: 'apartAsk', aboutId: '', title: T('Private request'), body: T('A private request about serving is waiting.'),
       fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, Math.min(at, now))];
   }
+  /* ---------- two people swapped dates (step 19; js/roster.js swapDates) ---------- */
+  function swapApartId(turnId, at, me) { return 'dsx_' + turnId + '_' + digits(at) + '_' + me; }
+  /**
+   * For the church office: a swap put someone at a service with somebody they should be kept apart from. Nobody could know at the moment of
+   * the swap: only these phones hold the Keep apart groups. d = { me, today, swaps (the requests that were taken), assignments, services,
+   * positions, people, groups (Keep apart groups), T, fmtDate }. One note for each of the two places, while it is so and the service is still
+   * to come; level 'bad': shown in red. aboutId: the place.
+   */
+  function swapApart(d, now) {
+    var T = d.T || fill, out = [], turn = byId(d.assignments), svc = byId(d.services); if (!d.me) return out;
+    (d.swaps || []).forEach(function (q) {
+      if (!q || !q.swap || q.status !== 'taken') return;
+      [[q.id, q.toId], [q.swap, q.fromId]].forEach(function (x) {
+        var a = turn[x[0]], s = a && svc[a.serviceId]; if (!a || a.personId !== x[1] || a.status === 'declined' || !s || s.cancelled || s.date < d.today) return;
+        var with1 = (d.groups || []).filter(function (g) { return g.kind === 'apart' && (g.memberIds || []).indexOf(x[1]) >= 0; }); if (!with1.length) return;
+        var says = RC().check({ people: d.people, positions: d.positions, services: [s], assignments: d.assignments, groups: with1 }, [s.id]).filter(function (l) { return l.level === 'bad' && !l.personId; });
+        if (!says.length) return;
+        out.push(local({ id: swapApartId(a.id, q.updatedAt, d.me), kind: 'direct', groupId: '', audience: '', about: 'swapApart', aboutId: a.id, level: 'bad', title: T('Please check: two people to keep apart'),
+          body: T('{name} and {other} have swapped dates. Please look at {date}:', { name: q.toName || '', other: q.fromName || '', date: d.fmtDate ? d.fmtDate(s.date) : s.date }) + '\n\n' + says.map(function (l) { return l.text; }).join('\n'),
+          fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, R().msOf(q.updatedAt) || now));
+      });
+    });
+    return out;
+  }
+  /**
+   * What the reader's phone can add under the message that two people swapped: who may be overcommitted because of it. d: the engine's data as
+   * that phone holds it; x and y: the two places as they are now. RosterCore.overcommitted decides; only what it did not say before the swap
+   * counts. Returns [{ personId, why }], [] when nothing.
+   */
+  function swapOver(d, x, y) {
+    if (!x || !y) return [];
+    var was = Object.assign({}, d, { assignments: (d.assignments || []).map(function (a) { return a.id === x.id ? Object.assign({}, a, { personId: y.personId }) : a.id === y.id ? Object.assign({}, a, { personId: x.personId }) : a; }) });
+    var now = RC().overcommitted(d), before = RC().overcommitted(was), here = byId(d.people), out = [];
+    [x.personId, y.personId].forEach(function (id) {
+      if (here[id]) (now[id] || []).filter(function (w) { return (before[id] || []).indexOf(w) < 0; }).forEach(function (w) { out.push({ personId: id, why: w }); });   // someone this phone knows nothing of is left out
+    });
+    return out;
+  }
   /** Parts of the notes that only the screens can work out (what the Rosters part holds) are given here by name and called with noteData's answer. */
   var providers = {};
   function provide(name, fn) { providers[name] = fn; }
@@ -404,12 +445,12 @@ var Notes = (function () {
 
   /* ---------- everything, and the one list ---------- */
   /** All the notes this phone works out for its person: { notes, lowSince }. d = { roster, events, office, teams, newLeader, unmatched, petty, together (serving together and
-   *  private requests), cardReview (answers to prayer) } – each part's data
+   *  private requests), swaps (two people swapped dates), cardReview (answers to prayer) } – each part's data
    *  as above, or missing when that part is off (or Messages is). */
   function work(d, now) {
     d = d || {}; var t = now === undefined ? Date.now() : now, out = [], low = {};
     var take = function (fn, part) { if (!part) return; try { var r = fn(part, t); out = out.concat(r.notes || r); if (r.lowSince) low = r.lowSince; } catch (e) { if (typeof console !== 'undefined') console.error('notes', e); } };
-    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(newLeader, d.newLeader); take(unmatched, d.unmatched); take(petty, d.petty); take(together, d.together); take(cantTell, d.together); take(apartAsks, d.together); take(cardReview, d.cardReview);
+    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(newLeader, d.newLeader); take(unmatched, d.unmatched); take(petty, d.petty); take(together, d.together); take(cantTell, d.together); take(apartAsks, d.together); take(swapApart, d.swaps); take(cardReview, d.cardReview);
     var ov = d.over !== undefined ? d.over : providers.over ? providers.over(d, t) : null; take(over, ov);
     var lc = d.leaveCheck !== undefined ? d.leaveCheck : providers.leaveCheck ? providers.leaveCheck(d, t) : null; take(leaveCheck, lc);
     var en = d.ended !== undefined ? d.ended : providers.ended ? providers.ended(d, t) : null; take(ended, en);
@@ -443,7 +484,7 @@ var Notes = (function () {
     return extra.length ? s.concat(extra) : s;
   }
 
-  return { TOGETHER_LIVE: true, together: together, togetherId: togetherId, cantTell: cantTell, cantTellId: cantTellId, apartAsks: apartAsks, apartAskId: apartAskId,
+  return { TOGETHER_LIVE: true, swapApart: swapApart, swapApartId: swapApartId, swapOver: swapOver, together: together, togetherId: togetherId, cantTell: cantTell, cantTellId: cantTellId, apartAsks: apartAsks, apartAskId: apartAskId,
     SHOW_DAYS: SHOW_DAYS, LEAD_DAYS: LEAD_DAYS, newLeader: newLeader, newLeaderId: newLeaderId, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, unmatched: unmatched, unmatchedId: unmatchedId, unmatchedText: unmatchedText, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, ended: ended, endedId: endedId, order: order, planId: planId, readingId: readingId, cardReview: cardReview, cardReviewId: cardReviewId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

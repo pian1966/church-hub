@@ -2901,6 +2901,18 @@ I18n.add('st', {
     "You’re serving": "O a sebeletsa",
     "You asked {name} to take your place – waiting for their answer.": "O kopile {name} ho nka sebaka sa hao – re emetse karabo ya hae.",
     "{name} is taking your place.": "{name} o nka sebaka sa hao.",
+    "That date has just changed. Please choose again.": "Letsatsi leo le sa tswa fetoha. Ka kopo kgetha hape.",   // needs a fluent speaker
+    "This request is no longer open.": "Kopo ena ha e sa buleha.",   // needs a fluent speaker
+    "You can’t take that date.": "O ka se nke letsatsi leo.",   // needs a fluent speaker
+    "After the swap:": "Kamora phapanyetsano:",   // needs a fluent speaker
+    "Can we swap dates?": "Na re ka fapanyetsana matsatsi?",   // needs a fluent speaker
+    "{name} would like to swap dates with you. Please answer by {time}.": "{name} o lakatsa ho fapanyetsana matsatsi le wena. Ka kopo araba pele ho {time}.",   // needs a fluent speaker
+    "{name} has swapped dates with you": "{name} o fapanyetsane matsatsi le wena",   // needs a fluent speaker
+    "{name} and {other} have swapped dates": "{name} le {other} ba fapanyetsane matsatsi",   // needs a fluent speaker
+    "{name} can’t swap": "{name} ha a kgone ho fapanyetsana",   // needs a fluent speaker
+    "{name} can’t swap dates with you. You still have:": "{name} ha a kgone ho fapanyetsana matsatsi le wena. O ntse o na le:",   // needs a fluent speaker
+    "Please check: two people to keep apart": "Ka kopo hlahloba: batho ba babedi ba lokelang ho arohanngwa",   // needs a fluent speaker
+    "{name} and {other} have swapped dates. Please look at {date}:": "{name} le {other} ba fapanyetsane matsatsi. Ka kopo sheba {date}:",   // needs a fluent speaker
     "{name} can’t take your place.": "{name} ha a kgone ho nka sebaka sa hao.",
     "Planning the roster for {dates}": "Ho rerwa lenane la {dates}",
     "Thank you – you said you’re free.": "Re a leboha – o itse o lokolohile.",

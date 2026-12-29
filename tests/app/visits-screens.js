@@ -483,7 +483,7 @@ module.exports = async function (ctx) {
   // the pastor: Overview, graphs, health lines
   const reqs = [];
   s = await session('thandi.mokoena@example.com', two, phone); s.page.on('request', r => reqs.push(r.url()));
-  await s.page.waitForTimeout(2500); await s.settle();   // the app at rest after signing in (as `open` in mail.js): a pastor's app asks for waiting emails then, and draws the page again
+  await s.atRest();   // the app's own first jobs after signing in are done: one of them, 5 to 6 seconds in, drew the page again and closed the pin's window on the map before its button was pressed
   await s.go('visits/overview'); await s.page.waitForTimeout(1200); t = await s.text(); await shot(s, 'overview');
   check(['Visited this month', 'Follow-ups due', 'Seriously ill', 'Not visited in a while'].every(x => t.includes(x)) && await s.page.locator('.v-ov-card').count() === 4, 'the Overview shows its four cards');
   check(await s.page.locator('.v-ov-cards .v-ov-n').first().textContent() !== '…', '… with the counts filled in from the summary records');

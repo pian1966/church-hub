@@ -122,8 +122,8 @@ Always use these buttons. Don't type the tick into the Firebase console.
 
 ---
 
-**What happens next (Claude's side):** your page with the real figures is built (`office.html`). Still to come: a church registering
-itself and sending its counts (they wait until you have confirmed it), the robot checking a church's own public card in place of your click, and licences and payments, if they are wanted.
+**What happens next (Claude's side):** your page with the real figures is built (`office.html`), and an Administrator can
+register a church under **Subscription → Register your church** (its counts wait until you have confirmed it). Still to come: the robot checking a church's own public card in place of your click, and licences and payments, if they are wanted.
 
 **If you stop using it:** deleting the office project in Firebase removes everything in it. Churches keep working – nothing about
 their people was ever there, except a photo on a prayer card, when the church had ticked that everyone in it agreed.

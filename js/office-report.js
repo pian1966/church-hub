@@ -4,7 +4,7 @@
  * refuses any other field). Pure (no screen, no Store): tested with node tests/office-report.test.js.
  * Used by js/store.js (officeRegister, officeMembers, officeReport) and js/mod-support.js (Subscription → Register your church).
  *
- * LIVE: the one switch for registering a church on its own page and for the daily counts. While false nothing here talks to the office
+ * LIVE: the one switch for registering a church on its own page and for the daily counts; on since 29 Dec 2026 (the owner's yes). While false nothing here talks to the office
  * and nobody sees the page. It is apart from the prayer circle's switch (Coffee.CIRCLE_LIVE): either may be on without the other.
  * Read each time as OfficeReport.LIVE, so a test can switch it.
  */
@@ -13,7 +13,7 @@ var OfficeReport = (function () {
   var node = typeof require === 'function' && typeof module !== 'undefined';
   var A = node ? require('./access.js') : Access, C = node ? require('./coffee.js') : Coffee, U = node ? require('./usage.js') : Usage,
     W = node ? require('./countries.js') : Countries;
-  var LIVE = false, MAX = 1000000, MOST = 100000;
+  var LIVE = true, MAX = 1000000, MOST = 100000;
   // Of the older parts (Access.APPS), those that are off until switched on; the newer ones say so themselves (Access.PARTS optIn)
   var OPT_IN = ['life', 'leaders', 'library', 'archive'];
 

@@ -87,3 +87,16 @@ Also asked: Hidden prayer card. Persecution. Keep us hidden. Show our church's n
 
 Yes. In countries where following Jesus is dangerous, a church's card starts hidden: other churches see only "a church in" a wide
 region – never its name, town, country or photo. You can turn **Keep us hidden** off yourselves; you are warned first.
+
+## How do we register our church with Church & Trellis?
+For: Administrators
+Also asked: Register your church. Number of official members. What does Church & Trellis know about us? What is sent once a day? Your church is registered.
+
+Use a web browser for this, not the Android app. Open **Subscription** and tap **Register your church**. The page shows exactly what registering sends: your church's name and country, the Google address you sign in with and a contact address. Tap **Sign in with Google** and
+choose a Google account that belongs to the church, not to one person: it becomes your church's only account with Church & Trellis's office. Type how many official
+members your church has – only the number, never a name – and tap **Register your church**.
+
+The owner of Church & Trellis then confirms your church. **No counts are sent before that**; until then the page says it is waiting. After that, a device that is signed
+in there with that Google account sends a few counts once a day, when an Administrator opens Church & Trellis on it. Open **What is sent once a day** on the page to see
+each one. They are numbers and choices for the church as a whole, never a name, an address or a note. To change the number of members later, open the page again with
+**See or change it**, type the new number and tap **Save**.

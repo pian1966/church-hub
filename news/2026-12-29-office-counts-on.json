@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "admin"
+  ],
+  "app": "support",
+  "btn": [
+    "Subscription",
+    "Register your church"
+  ],
+  "text": {
+    "en": "You can now register your church with Church & Trellis, under <b>Subscription → Register your church</b>. The counts it then sends are for the church as a whole, never about a person.",
+    "af": "Jy kan nou julle kerk by Church & Trellis registreer, onder <b>Intekening → Registreer julle kerk</b>. Die getalle wat dit dan stuur, is vir die kerk as geheel, nooit oor ’n persoon nie.",
+    "zu": "Manje ungabhalisa isonto lakho ku-Church & Trellis, ngaphansi kuka-<b>Ukubhalisa → Bhalisa isonto lakho</b>. Izinombolo ezithunyelwa ngemva kwalokho zingezesonto lonke, azikho ezimayelana nomuntu.",
+    "xh": "Ngoku ungabhalisa icawe yakho kwi-Church & Trellis, phantsi kwe-<b>Umrhumo → Bhalisa icawe yakho</b>. Amanani athunyelwa emva koko ngawecawe iyonke, akukho namnye umntu ochazwayo.",
+    "st": "Jwale o ka ngodisa kereke ya lona ho Church & Trellis, tlasa <b>Peeletso → Ngodisa kereke ya lona</b>. Dipalo tse romelwang ka mora moo ke tsa kereke yohle, e seng tsa motho."
+  }
+}

@@ -164,7 +164,9 @@ function serve() {
     // job starts at 8 seconds) and a moment after any change. atRest waits until those have landed and gives the whole database as text,
     // so that "nothing changed" never depends on what happened to arrive meanwhile. appUse is left out: the usage count, saved every minute.
     const atRest = async () => {
-      await page.waitForFunction(() => performance.now() > 10000, null, { timeout: 30000 });
+      // counted from the moment the church was loaded, not from the page's: on a busy computer that alone can take some seconds, and then the
+      // last job (an Administrator's app gives older records their change time) comes later too
+      await page.waitForFunction(() => { const m = (typeof Store !== 'undefined' && Store.stats && Store.stats().marks) || {}; return performance.now() > Math.max(10000, (m.ready || 0) + 10000); }, null, { timeout: 30000 });
       for (let i = 0, last = ''; i < 15; i++) {
         await settle(); const docs = await docsNow();
         const now = JSON.stringify(Object.keys(docs).filter(k => !k.startsWith('appUse/')).sort().map(k => [k, docs[k]]));

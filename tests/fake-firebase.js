@@ -506,6 +506,15 @@
   function pettySeesAll(c) { return pettyBoss(c) || councilMember(c); }
   function pettyLevel() { var v = (docs['settings/church'] || {}).pettyLevel; return v === undefined ? 50000 : v; }
   function pettySelfOk(t) { return typeof t.selfApprove === 'boolean' ? t.selfApprove : (docs['settings/church'] || {}).pettySelfApprove === true; }
+  /** Who is told why someone can't serve (firestore.rules hearersOk): a Pastor with "settings" adds one person to rosterExtra, nobody on their own
+   *  sign-in and no Pastor; anyone else new in rosterTeam is an Administrator or Roster coordinator by their record, two at most. No record: refused. */
+  function hearersOk(c, b, a) {
+    var list = function (d, k) { return d[k] === undefined ? [] : d[k]; }, lists = [list(a, 'rosterExtra'), list(b, 'rosterExtra'), list(a, 'rosterTeam'), list(b, 'rosterTeam')];
+    if (!lists.every(Array.isArray)) return false;
+    var less = function (x, y) { return x.filter(function (id) { return y.indexOf(id) < 0; }); }, x = less(lists[0], lists[1]), y = less(less(lists[2], lists[3]), lists[0]);
+    var hears = function (roles, yes) { return function (id) { var p = docs['people/' + id]; return !isMe(c, id) && !!p && (roles.indexOf(p.appRole === undefined ? '' : p.appRole) >= 0) === yes; }; };
+    return x.length < 2 && y.length < 3 && x.every(hears(['pastor'], false)) && y.every(hears(['admin', 'rosters'], true));
+  }
   function pettySettingsSame(b, a) {
     return JSON.stringify(a.pettyLevel) === JSON.stringify(b.pettyLevel) && JSON.stringify(a.pettySelfApprove) === JSON.stringify(b.pettySelfApprove)
       && JSON.stringify((a.keepers || {}).petty) === JSON.stringify((b.keepers || {}).petty);
@@ -972,7 +981,7 @@
         if (op !== 'delete' && id === 'lifeList' && is(c, ['admin', 'pastor']) && onlyKeys(a, ['groups', 'updatedAt']) && isMap(a.groups)) return true;   // Find a Midweek Group (firestore.rules, last in the block)
         if (op !== 'delete' && id === 'careLeads' && is(c, ['admin', 'pastor']) && onlyKeys(a, ['ids', 'updatedAt', '_at']) && Array.isArray(a.ids) && a.ids.length <= 200) return true;   // every Care Group leader (firestore.rules)
         if (op === 'create' && id === 'prayerCards' && may(c, 'settings') && onlyKeys(a, ['key', 'ownerId', 'cards', 'sent', 'updatedAt'])) return true;   // the prayer card's history, made by a Pastor (firestore.rules)
-        return is(c, ['admin']) ? op === 'delete' || (!Object.prototype.hasOwnProperty.call(a || {}, 'brochures') && pcSet(c, a, b)) : (op === 'update' && may(c, 'settings') && JSON.stringify(a.pastorCan || []) === JSON.stringify(b.pastorCan || []) && JSON.stringify(a.seniorCan || []) === JSON.stringify(b.seniorCan || []) && (a.seniorPastorId || '') === (b.seniorPastorId || '') && JSON.stringify(a.brochures) === JSON.stringify(b.brochures) && pettySettingsSame(b, a)
+        return is(c, ['admin']) ? op === 'delete' || (!Object.prototype.hasOwnProperty.call(a || {}, 'brochures') && pcSet(c, a, b)) : (op === 'update' && may(c, 'settings') && JSON.stringify(a.pastorCan || []) === JSON.stringify(b.pastorCan || []) && JSON.stringify(a.seniorCan || []) === JSON.stringify(b.seniorCan || []) && (a.seniorPastorId || '') === (b.seniorPastorId || '') && JSON.stringify(a.brochures) === JSON.stringify(b.brochures) && pettySettingsSame(b, a) && hearersOk(c, b, a)
           && pcSet(c, a, b) && !changed(b, a).some(function (k) { return ['careCoordIds', 'careConcernIds', 'careConcernOk'].indexOf(k) >= 0; }))
         // Pastoral care: the coordinator and the Rector choose the visitors and communion assistants and switch the reminders; the Rector the coordinator
         || (op === 'update' && id === 'church' && (pcCoord(c) || rector(c) || is(c, ['pastor'])) && onlyChanges(b, a, rector(c) ? ['carers', 'communionIds', 'careRemindOn', 'careCoordIds', '_at'] : pcCoord(c) ? ['carers', 'communionIds', 'careRemindOn', '_at'] : ['carers', '_at'])

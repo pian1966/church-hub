@@ -4821,6 +4821,7 @@ I18n.add('st', {
     "Save notice": "Boloka tsebiso",
     "How long we keep information": "Re boloka tlhahisoleseding nako e kae",
     "Review people who have left or been inactive after": "Hlahloba batho ba tsamaileng kapa ba sa sebetseng kamora",
+    "Messages are deleted two years after they were sent, except a welcome to a department.": "Melaetsa e hlakolwa dilemo tse pedi ka mora hore e romelwe, ntle le molaetsa wa kamohelo lefapheng.",  // needs a fluent speaker
     "Staff leave records are kept as employment records.": "Direkoto tsa phomolo ya basebetsi di bolokwa jwalo ka direkoto tsa mosebetsi.",
     "When someone asks to see, correct or delete their information, or objects to how it’s used.": "Ha motho a kopa ho bona, ho lokisa kapa ho hlakola tlhahisoleseding ya hae, kapa a hanyetsa kamoo e sebediswang kateng.",
     "Log a request": "Ngola kopo",

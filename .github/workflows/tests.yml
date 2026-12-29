@@ -121,6 +121,8 @@ jobs:
         run: node tests/rules-true-size.test.js
       - name: Generic brochure branding
         run: node tests/brochure.test.js
+      - name: The ids of new records, and the names Store gives back
+        run: node tests/ids.test.js && node tests/store-names.test.js
       - name: Languages
         run: node tests/i18n.test.js
       - name: Advanced people search

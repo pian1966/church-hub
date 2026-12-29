@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-29",
+  "who": [
+    "admin",
+    "pastor"
+  ],
+  "app": "people",
+  "btn": [
+    "People",
+    "Add person"
+  ],
+  "text": {
+    "en": "<b>People</b> is calmer: <b>Add person</b> is the one button at the top, and everything else, such as households and name badges, is under <b>☰</b>.",
+    "af": "<b>Mense</b> is rustiger: <b>Voeg persoon by</b> is die een hoofknoppie, en al die res, soos huishoudings en naamkaartjies, is onder <b>☰</b>.",
+    "zu": "Ikhasi elithi <b>Abantu</b> selilula: <b>Engeza umuntu</b> yinkinobho eyodwa enkulu, konke okunye, njengamakhaya namabheji egama, kungaphansi kwe-<b>☰</b>.",
+    "xh": "Iphepha elithi <b>Abantu</b> lilula ngoku: <b>Yongeza umntu</b> liqhosha elinye eliphambili, konke okunye, njengamakhaya neebheji zamagama, kuphantsi kwe-<b>☰</b>.",
+    "st": "Leqephe la <b>Batho</b> le bonolo jwale: <b>Eketsa motho</b> ke konopo e le nngwe ya sehlooho, mme tse ding kaofela, jwalo ka malapa le dibeche tsa mabitso, di tlasa <b>☰</b>."
+  }
+}

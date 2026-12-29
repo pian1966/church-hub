@@ -546,10 +546,10 @@
   }
 
   /* ---------- the other ways in ---------- */
-  /** People's list: a ☰ at the end of the heading's buttons (nothing in that box is a div, so its end is the first of these two). */
-  function headLink(html) {
+  /** People's list: an item for the heading's ☰ (js/people/directory.js, headButtons), or nothing. */
+  function headItem() {
     sync();
-    return may() ? html.replace('</div></div>', H.menu(T('More'), ['<a class="btn ghost" data-act="people:mailopenpage" href="#/people/mail">' + title() + '</a>'], 'keep') + '</div></div>') : html;
+    return may() ? '<a class="btn ghost" data-act="people:mailopenpage" href="#/people/mail">' + title() + '</a>' : '';
   }
   /** Advanced search: those ticked, or everyone found. */
   function searchButton() { return may() && office() ? '<button type="button" class="btn small" data-act="people:advmail">' + T('Email these people') + '</button>' : ''; }
@@ -587,7 +587,7 @@
     S.need('mailOut').then(function () { if (S.list('mailOut').some(waitingForAddress) && !onPage()) H.render(); }, function () { /* the To do line waits for the next visit */ });
   }
 
-  Object.assign(P, { mailOn: on, renderMail: renderMail, mailAfter: after, mailLink: headLink, mailSearchButton: searchButton, mailThese: these, mailPersonButton: personButton, mailTodo: todo, mailSoon: soon });
+  Object.assign(P, { mailOn: on, renderMail: renderMail, mailAfter: after, mailItem: headItem, mailSearchButton: searchButton, mailThese: these, mailPersonButton: personButton, mailTodo: todo, mailSoon: soon });
   Object.assign(P.actions, {
     mailopenpage: function () { /* the link itself opens the page */ },
     mailpick: function (el) {

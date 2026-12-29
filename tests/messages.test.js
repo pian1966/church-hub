@@ -209,5 +209,25 @@ const on = M.officeNotice('partnerApp', { id: 'p16', firstName: 'Hope', lastName
 ok(on.kind === 'office' && on.about === 'partnerApp' && on.to.length === 0 && on.fromId === 'p16' && on.readBy.join() === 'p16' && M.officeNotice('other', { id: 'x' }, 't', 'b').error, 'a partnership application tells the office (Administrators and Pastors)');
 const ln = M.officeNotice('lifeAsk', { id: 'p16', firstName: 'Hope', lastName: 'Ndlovu' }, 'Asking to join a group', 'Hope Ndlovu asked to join Tuesday group');
 ok(ln.kind === 'office' && ln.about === 'lifeAsk' && ln.to.length === 0 && ln.fromId === 'p16', 'asking to join a Midweek Group tells the office too');
+
+{ // Deleted two years after they were sent (Msg.old; js/store.js messagesTidy)
+  const D = 864e5, NOW = Date.parse('2028-12-29T10:00:00Z'), day = n => new Date(NOW - n * D).toISOString().slice(0, 16).replace('T', ' ');
+  const msg = (id, ago, more) => Object.assign({ id, kind: 'staff', to: ['a'], fromId: 'b', createdAt: typeof ago === 'number' ? day(ago) : ago }, more);
+  const go = (list, o) => { o = Object.assign({ stamp: () => NOW - 400 * D, dev: NOW, db: NOW, max: 100 }, o); return M.old(list, o.stamp, o.dev, o.db, o.max).join(); };
+  ok(M.KEEP_DAYS === 730 && M.QUIET_DAYS === 90, 'two years and 90 days, in one place');
+  ok(go([msg('young', 729), msg('old', 731)]) === 'old', 'a day under two years stays, a day over goes');
+  ok(go([msg('m2', 800), msg('m3', 750), msg('m1', 900)]) === 'm1,m2,m3' && go([msg('m2', 800), msg('m3', 750), msg('m1', 900)], { max: 2 }) === 'm1,m2', 'oldest first, never more than the most');
+  ok(go([msg('a', 731), msg('b', 100), msg('c', 728)], { dev: NOW + 1095 * D }) === 'a', 'a device three years ahead deletes nothing extra');
+  ok(go([msg('a', 731)], { dev: NOW - 1095 * D }) === '', 'a device three years behind deletes less');
+  ok(go([msg('a', 5000)], { db: 0 }) === '' && go([msg('a', 5000)], { db: undefined }) === '', 'no time from the database: nothing goes');
+  const wrong = [msg('x', '2020-01-01 08:00')];
+  ok(go(wrong, { stamp: () => NOW - 10 * D }) === '' && go(wrong, { stamp: () => NOW - 89 * D }) === '' && go(wrong, { stamp: () => NOW - 91 * D }) === 'x', 'dated 2020 by a wrong clock: stays until the database’s own stamp is more than 90 days old');
+  ok(go([msg('a', 731)], { stamp: () => undefined }) === 'a' && go([msg('a', 731)], { stamp: () => Infinity }) === '', 'no stamp counts as old; a change still on its way does not');
+  ok(go([undefined, null, '', 'yesterday', '2020-13-01 08:00', '2020-02-31 08:00', '2020-01-01 08:00 oops', 1577836800000, { seconds: 1 }].map((c, i) => ({ id: 'u' + i, createdAt: c }))) === '', 'a missing or unreadable date: never');
+  ok(go([msg('i', '2020-01-01T08:00:00.000Z'), msg('r', '2020-01-02T08:00'), msg('d', '2020-01-03')]) === 'i,r,d', 'every way the app and its robot have written a date is read');
+  ok(go([msg('l', 900, { local: true })]) === '', 'a note the phone worked out itself: never');
+  ok(go([msg('o', 740), msg('re', 700, { kind: 'direct', replyTo: 'o' })]) === 'o', 'a reply is judged by its own date');
+  ok(go([msg('welcome_k1', 900, { kind: 'roster', roster: 'welcome', turns: ['k1'] }), msg('j', 900, { kind: 'roster', roster: 'joined', turns: ['k1', 'po'] })]) === 'j', 'a welcome to a department stays: it says that it was sent');
+}
 if (fails) { console.log('\n' + fails + ' test(s) FAILED'); process.exit(1); }
 console.log('\nAll message tests passed');

@@ -568,11 +568,14 @@
     soonTimer = setTimeout(function () {
       soonTimer = null;
       if (Date.now() - due > 3000) return applySoon();
-      if (quiet()) return;
-      if (H.isOn('messages')) S.find('partnerApps', untold).forEach(tellCouncil);
-      syncCerts();
-      draftsSweep();
+      S.awake(applyNow);   // a tab that rested: once it is back and has the latest records
     }, 3000);
+  }
+  function applyNow() {
+    if (quiet()) return;
+    if (H.isOn('messages')) S.find('partnerApps', untold).forEach(tellCouncil);
+    syncCerts();
+    draftsSweep();
   }
   S.onChange(applySoon);
 

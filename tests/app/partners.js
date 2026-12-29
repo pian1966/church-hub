@@ -617,7 +617,7 @@ module.exports = async function (ctx) {
   await s.page.uncheck('.adv-sel[value="p10"]'); await s.settle();
   await s.page.click('[data-act="people:advbadges"]'); await s.settle(); docs = await s.docsNow();
   check(['p10', 'p11', 'p12', 'p13'].every(id => docs['details/' + id] && docs['details/' + id].badgeWanted), 'the 4 found go on the list of name badges to print');
-  await s.go('people'); check(/Name badges\s*4/.test(await s.page.textContent('a[href="#/people/badges"]')), '… shown on the Name badges button at the top of People, to print them all at the end');
+  await s.go('people'); check(/Name badges\s*4/.test(await s.page.textContent('a[href="#/people/badges"]')), '… shown beside Name badges under ☰ at the top of People, to print them all at the end');
   await s.go('people/search'); await s.page.waitForSelector('#adv');
   if (!(await s.page.$('[data-act="people:advinvite"]'))) await s.page.click('[data-act="people:advrun"]');
   await s.page.waitForSelector('[data-act="people:advinvite"]');
@@ -684,7 +684,7 @@ module.exports = async function (ctx) {
   // In January, nothing sent yet: an Administrator's To do line, the button at the top of People, and the page
   s = await session('linda.pillay@example.com', seedDocs(), { date: '2027-01-12T10:00:00' }); await s.go('home');
   check(/Send the membership renewal reminder/.test(await s.text()), 'January: Administrators have “Send the membership renewal reminder” to do');
-  await s.go('people'); check(await s.page.isVisible('a[href="#/people/renewal"]'), 'People: a Membership renewal button');
+  await s.go('people'); await s.page.click('main .page-head details.menu summary'); check(await s.page.isVisible('a[href="#/people/renewal"]'), 'People → ☰: Membership renewal');
   await s.page.click('a[href="#/people/renewal"]'); await s.page.waitForSelector('[data-act="people:rnsend"]');
   const n = await s.page.evaluate(() => Msg.recipients('partners', '', { people: Store.list('people') }).filter(id => Store.get('people', id).familyRole !== 'child').length);
   check(n > 3 && /No reminder for 2027 has been sent yet/.test(await s.text()), 'nothing sent yet: the page says so, with “Send the reminder”');

@@ -1485,6 +1485,49 @@ var RosterCore = (function () {
     return out;
   }
 
+  /* ---------- the roster on small pages (docs/ARCHITECTURE.md "The roster on small pages") ----------
+   * rosterPages/{yyyy-mm} = { v: 1, t: { id of the scheduled position: line }, _at }: a copy of the published roster for phones to read instead of every
+   * scheduled position. A line is 'service|position|person|t|team': record numbers only ('t': learning; empty parts at the end are left off). Never a
+   * name, an answer, a reason or that somebody said no: such a place has no line. assignments/{id} stays the real record. These are the only ways a line
+   * is made and read. */
+  /** The line of one scheduled position, or '' when it may not be on a page: only one that says it is published (one with no state doesn't), with a
+   *  person, who hasn't said no. */
+  function pageLine(a) {
+    if (!a || a.state !== 'published' || !a.personId || a.status === 'declined' || !a.serviceId || !a.positionId) return '';
+    var l = [a.serviceId, a.positionId, a.personId, a.trainee === true ? 't' : '', a.lineupId || ''];
+    return l.some(function (x) { return typeof x !== 'string' || x.indexOf('|') >= 0; }) ? '' : l.join('|').replace(/\|+$/, '');
+  }
+  /** A scheduled position as a page tells of it: marked brief, and with no status, because the page doesn't know the answer. positions: the church's
+   *  (a list, or by id), for its department. null: not a line. */
+  function pageTurn(id, line, ym, positions) {
+    var p = typeof line === 'string' ? line.split('|') : []; if (!id || !p[0] || !p[1] || !p[2]) return null;
+    var pos = (Array.isArray(positions) ? byId(positions) : positions || {})[p[1]] || {};
+    var a = { id: id, serviceId: p[0], positionId: p[1], personId: p[2], teamId: pos.teamId || '', periodId: ym, state: 'published', brief: true };
+    if (p[3] === 't') a.trainee = true; if (p[4]) a.lineupId = p[4];
+    return a;
+  }
+  /** What the pages should say: { 'yyyy-mm': { id: line } }. The month is that of the service's own date; without its service there is no line. */
+  function pagesWant(assignments, services) {
+    var svc = byId(services), out = {};
+    (assignments || []).forEach(function (a) {
+      var l = pageLine(a), s = l && svc[a.serviceId], ym = s ? monthOf(s.date) : ''; if (!/^\d{4}-\d{2}$/.test(ym)) return;
+      (out[ym] = out[ym] || {})[a.id] = l;
+    });
+    return out;
+  }
+  /** Line by line, what is different: want as pagesWant gives it, have the pages as they are ({ 'yyyy-mm': { t } }). [{ ym, id, line: what it should be
+   *  ('' = comes off), was: what it is ('' = not there) }], in order of month and id. */
+  function pagesDiff(want, have) {
+    var out = [], w = want || {}, h = have || {}, months = {};
+    Object.keys(w).concat(Object.keys(h)).forEach(function (ym) { if (/^\d{4}-\d{2}$/.test(ym)) months[ym] = 1; });
+    Object.keys(months).sort().forEach(function (ym) {
+      var a = w[ym] || {}, b = (h[ym] || {}).t || {}, ids = {};
+      Object.keys(a).concat(Object.keys(b)).forEach(function (id) { ids[id] = 1; });
+      Object.keys(ids).sort().forEach(function (id) { var x = a[id] || '', y = b[id] || ''; if (x !== y) out.push({ ym: ym, id: id, line: x, was: y }); });
+    });
+    return out;
+  }
+
   /* ---------- drafts and team leaders (docs/ROSTERING-PLAN.md; firestore.rules says the same) ----------
    * The screens ask these functions – they never work out for themselves who sees a draft or who may change a month. */
   /** The month (yyyy-mm) a date is in: the id of its rosterPeriods record. */
@@ -1739,10 +1782,10 @@ var RosterCore = (function () {
     return { month: ym, state: periodState(periods, ym), waiting: waiting, twice: twice, empty: empty, ok: !waiting.length && !twice.length && !empty.length };
   }
 
-  return { SWAP_DAYS: SWAP_DAYS, swapUntil: swapUntil, swapTo: swapTo, swapDates: swapDates, swapHalf: swapHalf, swapStands: swapStands, swapFree: swapFree, draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
+  return { pageLine: pageLine, pageTurn: pageTurn, pagesWant: pagesWant, pagesDiff: pagesDiff, SWAP_DAYS: SWAP_DAYS, swapUntil: swapUntil, swapTo: swapTo, swapDates: swapDates, swapHalf: swapHalf, swapStands: swapStands, swapFree: swapFree, draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, askedName: askedName, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, awayRepeats: awayRepeats, awayTimes: awayTimes, awayTouches: awayTouches, awayOn: awayOn, awayNext: awayNext, awayCovers: awayCovers, awayWhole: awayWhole, awayMore: awayMore, awayTidy: awayTidy, awayText: awayText, slotOf: slotOf, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
-    DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,
+    DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, ymAdd: ymAdd, dueFor: dueFor, nextDue: nextDue, askTime: askTime, nextRoster: nextRoster, openable: openable, ROSTER_MONTHS: ROSTER_MONTHS, rosterLength: rosterLength, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,
     freqAt: freqAt, servesAt: servesAt, commitOf: commitOf, freqsOf: freqsOf, onBreak: onBreak, notRegular: notRegular, stale: stale, staleParts: staleParts, LINEUP_EVERY: LINEUP_EVERY, IF_AWAY: IF_AWAY, lineupWeek: lineupWeek, lineupDays: lineupDays, lineupsOf: lineupsOf, lineupLast: lineupLast,
     lineupDue: lineupDue, lineupSeats: lineupSeats, placeLineup: placeLineup, lineupWithout: lineupWithout, lineupIssues: lineupIssues,

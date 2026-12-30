@@ -2417,7 +2417,7 @@ await life({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), ros
 
 // Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
 // Last, as they switch drafts on for the whole test church, which can't be undone.
-const rosteringX = { t, can, cannot, at: stampNow, time: ms => firebase.firestore.Timestamp.fromMillis(ms), del: () => firebase.firestore.FieldValue.delete(), keep: KEEP, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+const rosteringX = { t, can, cannot, at: stampNow, time: ms => firebase.firestore.Timestamp.fromMillis(ms), del: () => firebase.firestore.FieldValue.delete(), FieldPath: firebase.firestore.FieldPath, docId: firebase.firestore.FieldPath.documentId(), keep: KEEP, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) };
 await rostering(rosteringX);

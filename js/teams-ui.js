@@ -415,7 +415,10 @@
       var ps = S.find('skills', function (k) { return k.personId === u.id && (pos(k.positionId) || {}).teamId === dp.id; }).map(function (k) { return k.positionId; });
       var ids = Object.keys(dp.lineupNames || {});
       var me = myIds(), free = ids.filter(function (id) { var g = S.get('groups', id); return !g || !(g.memberIds || []).some(function (m) { return me.indexOf(m) >= 0; }); });   // a team I am not in comes first
-      aw = { dept: dp.id, positionId: ps[0], team: free.length ? free[0] : '', withIds: [], note: '' }; askWindow();
+      aw = { dept: dp.id, positionId: ps[0], team: free.length ? free[0] : '', withIds: [], note: '' };
+      // Who served here in the past 12 months, for "Who would you like to serve with?": a phone on the roster pages fetches those months now
+      if (!S.rosterOnPages() || S.rosterBackHas()) return askWindow();
+      var mine = aw; el.disabled = true; S.rosterBack().then(function () { el.disabled = false; if (aw === mine) askWindow(); });
     },
     taskpos: function (el) { if (aw) { aw.note = (document.getElementById('ta-note') || {}).value || aw.note; aw.positionId = el.dataset.v; askWindow(); } },
     taskteam: function (el) { if (aw) { aw.note = (document.getElementById('ta-note') || {}).value || aw.note; aw.team = el.dataset.v; aw.withIds = []; askWindow(); } },

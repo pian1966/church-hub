@@ -20,7 +20,7 @@ const expect = want => p => { const at = where(); return settled(p).then(got => 
   const people = { admin: ['linda@example.com', 'p01'], pastor: ['thandi@example.com', 'p02'], kids: ['grace@example.com', 'p04'], rosters: ['sipho@example.com', 'p05'] }, as = {};
   for (const r of Object.keys(people)) { const [email, pid] = people[r]; F.seed({ ['roles/' + email]: { role: r, personId: pid }, ['people/' + pid]: { firstName: 'A', lastName: pid, category: 'Staff' } }); as[r] = user(email); }
   const t = async (name, fn) => { const was = fails; here = 0; await fn(); console.log((fails > was ? '  ✗ ' : '  ✓ ') + name + ' (' + here + ')'); };
-  const x = { t, can: expect(true), cannot: expect(false), user, seed: async d => F.seed(d), time: ms => window.firebase.firestore.Timestamp.fromMillis(ms), at: () => window.firebase.firestore.FieldValue.serverTimestamp(), del: () => window.firebase.firestore.FieldValue.delete(), as };
+  const x = { t, can: expect(true), cannot: expect(false), user, seed: async d => F.seed(d), time: ms => window.firebase.firestore.Timestamp.fromMillis(ms), at: () => window.firebase.firestore.FieldValue.serverTimestamp(), del: () => window.firebase.firestore.FieldValue.delete(), FieldPath: window.firebase.firestore.FieldPath, docId: window.firebase.firestore.FieldPath.documentId(), as };
   await (await import('./rules-rostering.mjs')).default(x);
   await (await import('./rules-teams-read.mjs')).default(x);   // the Architect's own requests about teams (the read of step T2)
   await (await import('./rules-conflicts-read.mjs')).default(x);   // the Architect's own requests about roster conflicts (the read of step T8a)

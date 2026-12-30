@@ -46,6 +46,9 @@
  * OW (an organiser's own event sign-up once the ordinary way for one's own says no: it is tried first, then the organiser's) was added by
  * signin-four-lookups (30 Dec 2026), the dearest shape found: the last thing the ordinary way asks before "may they see the event" says no, and the
  * organiser is the only Church Partner of four. It goes through the same rule as ES and is dearer than every way of the staff member who added it.
+ * RP (an attendee, the fourth person on one sign-in, asks for the roster pages) and RL (a department's leader, the fourth person on theirs, takes
+ * someone off a published position: the position, its note and its line on the month's page in one write) were added by roster-pages-data
+ * (docs/architecture/handover/roster-pages-design.md). RL's anchor is the page's own line; the position and its note pass theirs in the same write.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -171,6 +174,8 @@ const eventOn = { title: 'Breakfast', date: today, time: '07:30', who: 'all', si
 const signedUp = { eventId: 'es1', by: 'x1', people: TWELVE.slice(0, 11).concat('x1'), names: TWELVE.map(() => 'Made up'), guests: 1, email: '', lang: 'en', mailed: [], addedBy: 'q4', createdAt: today, updatedAt: today };
 const ownSignUp = Object.assign({}, signedUp, { by: 'q4', people: TWELVE, addedBy: '' });   // OW
 
+// A month's page of the roster (RP, RL): 1,200 lines, far more than a month has
+const rosterPage = () => ({ v: 1, t: Object.fromEntries([['rl1', 'tsv|tp1|m1']].concat(Array.from({ length: 1199 }, (_, i) => ['rx' + i, 'tsv|tp1|m2']))), _at: at() });
 const PATHS = [
   { id: 'A', what: 'an ordinary reply in Messages, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => Object.assign(base(), { 'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q4'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } }),
@@ -359,6 +364,16 @@ const PATHS = [
     seed: () => Object.assign(base(), { 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'], can: ['settings'] },
       'settings/church': Object.assign({}, church, { seniorPastorId: 'q4', rosterExtra: ['s1'], rosterTeam: ['c1', 's1'], keepers: { petty: ['s1'] } }) }),
     run: db => db('four@example.com').doc('settings/church').update({ keepers: { petty: ['c1'] } }) },
+  // The published roster on small pages (roster-pages-data)
+  { id: 'RP', what: 'an attendee, the fourth person on one sign-in, asks for the roster pages from this month on', anchor: ['match /rosterPages/{id}', '      allow read: if staff()'],
+    seed: () => Object.assign(base(), { 'people/q1': P('Ada', 'Four', { category: 'Attender' }), 'people/q2': P('Bo', 'Four', { category: 'Attender' }), 'people/q3': P('Cy', 'Four', { category: 'Attender' }),
+      'people/q4': P('Di', 'Four', { category: 'Attender' }), ['rosterPages/' + ym]: rosterPage(), 'rosterPages/now': { v: 1, mark: at(), months: [ym], full: at(), _at: at() } }),
+    run: db => db('four@example.com').collection('rosterPages').where(firebase.firestore.FieldPath.documentId(), '>=', ym).get() },
+  { id: 'RL', what: 'a department’s leader, the fourth person on one sign-in, takes someone off a published position: the position, its note and its line on the page of 1,200', anchor: ['match /rosterPages/{id}', '      allow update: if anyone() && changed()'],
+    seed: () => Object.assign(base(), teamSeed(), { 'rosterConfig/main': { draftsOn: true, allowLeaderPostPublishEdits: true }, ['rosterPeriods/' + ym]: { state: 'published', teams: {} },
+      'services/tsv': { date: today, time: '23:59', name: 'Evening' }, 'assignments/rl1': readerTurn({ personId: 'm1' }), ['rosterPages/' + ym]: rosterPage() }),
+    run: db => { const d = db('four@example.com'), b = d.batch(); b.delete(d.doc('assignments/rl1')); b.set(d.doc('goneStaff/assignments~rl1'), { c: 'assignments', id: 'rl1', personId: 'm1', teamId: 'tdept', by: 'q4', _at: at() });
+      b.update(d.doc('rosterPages/' + ym), new firebase.firestore.FieldPath('t', 'rl1'), firebase.firestore.FieldValue.delete(), '_at', at()); return b.commit(); } },
   { id: 'PO', what: 'the note that the fourth person on one sign-in switched the serving notifications off', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { rosterTeam: ['c1', 's1'] }), 'pushTo/q4': { subs: [], r: false }, 'rosterConfig/main': { draftsOn: true },
       'services/tsv': { date: today, time: '23:59', name: 'Evening' }, 'assignments/po1': readerTurn() }),

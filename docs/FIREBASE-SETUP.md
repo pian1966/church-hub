@@ -93,6 +93,15 @@ These decide who can see what (POPIA). Without them nobody can use Church & Trel
 Whenever `firestore.rules` changes on GitHub, repeat this step – or let GitHub do it for you after every merge: see
 **RULES-AUTOPUBLISH.md** (a one-time setup of about 10 minutes). A church with its own copy always does this: step 11.
 
+**One index for the roster** (once, about 3 minutes; made for Christ Church Howick on 30 December 2026). With it, phones ask only which scheduled positions
+changed. Without it everything works as before, but each phone fetches the whole roster every time, which uses up the free allowance.
+1. In Firebase, go to **Firestore** → **Indexes** → **Composite** → **Create index**.
+2. **Collection ID:** `assignments`.
+3. **Fields:** first `state` – **Ascending**; then **Add field**: `_at` (with the line in front) – **Ascending**.
+4. **Query scope:** **Collection** → **Create**. It's ready when it shows **Enabled**.
+
+(The roster reminders have an index of their own on the same collection: `docs/ROSTER-REMINDERS.md` step 5. Keep both.)
+
 ## Step 8 – Only let the church's website use the key
 1. Open **https://console.cloud.google.com/apis/credentials** (signed in as the church's account) and choose the
    Church & Trellis project in the project picker at the top.

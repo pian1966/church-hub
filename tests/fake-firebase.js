@@ -1147,6 +1147,15 @@
         return hasTeam(b) && okLeaderTurn(c, a) && ['serviceId', 'positionId', 'teamId', 'periodId', 'state', 'practised'].every(function (k) { return a[k] === b[k]; })
           && leaderTurn(c, b) && (a.status === 'pending' || (a.status === b.status && a.personId === b.personId));
       } },
+    rosterPages: { read: function (c) { return is(c, STAFF) || (is(c, ANY) && (docs['settings/church'] || {}).crewView !== false && (attendeeMay(c, 'names') || attendeeMay(c, 'directory'))) || anyTeamLeader(c); },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete') return false;
+        if (rosterer(c) && /^(now|20[0-9][0-9]-(0[1-9]|1[0-2]))$/.test(id) && onlyKeys(a, ['v', 't', 'mark', 'months', 'full', 'off', '_at']) && (a.t === undefined || isMap(a.t)) && Object.keys(a.t || {}).length <= 1500
+          && (a.mark === undefined || tsMs(a.mark) <= nowMs()) && isTs(a._at)) return true;
+        if (op !== 'update' || !is(c, ANY) || !onlyChanges(b, a, ['t', '_at']) || !isTs(a._at) || !isMap(b.t) || !isMap(a.t)) return false;   // one line out, and only when that place is gone after this write
+        var out = Object.keys(b.t).filter(function (k) { return !(k in a.t); });
+        return out.length === 1 && onlyChanges(b.t, a.t, out) && !(after || {})['assignments/' + out[0]];
+      } },
     declineNotes: { read: function (c, id, d) { return is(c, ['admin']) || (is(c, ANY) && !!d && (meIn(c, d.to) || isMe(c, d.fromId))); },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return is(c, ['admin', 'pastor']) || (is(c, ANY) && (meIn(c, b.to) || isMe(c, b.fromId)));
@@ -1640,6 +1649,7 @@
     if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes', 'songs'].indexOf(s[0]) >= 0) return false;
     if ((F.beforeStandIns || F.olderRules) && s[0] === 'standIns') return false;   // F.beforeStandIns: the rules from before the lists of who could step in had a record of their own
     if (F.beforePush && (s[0] === 'pushTo' || s[0] === 'pushQueue')) return false;   // F.beforePush: the rules from before phone notifications – neither list is known
+    if (F.beforePages && s[0] === 'rosterPages') return false;   // F.beforePages: the rules from before the roster pages
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').read(ctx(), s[5], data, s[1], s[3]);
@@ -1650,6 +1660,7 @@
     var s = path.split('/');
     if ((F.beforeStandIns || F.olderRules) && s[0] === 'standIns') return false;
     if (F.beforePush && (s[0] === 'pushTo' || s[0] === 'pushQueue')) return false;   // the rules from before phone notifications (see canRead)
+    if (F.beforePages && s[0] === 'rosterPages') return false;
     if (F.beforeLeavers && op === 'delete' && s[0] === 'pushTo') { var who = ctx(); return mine(who, s[1]) || may(who, 'people'); }   // …and from before step push-leavers: a Pastor without "people" can't
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
@@ -1764,6 +1775,8 @@
     var docs = from || F.docs;
     var out = Object.keys(docs).filter(function (k) { return parentOf(k) === q.coll && matches(q, docs[k], k); });
     // Like Firestore, a query is refused if it could return anything the reader may not see.
+    // F.noIndex: the index for "published, and changed since" (docs/FIREBASE-SETUP.md) was never made
+    if (F.noIndex && !from && q.coll === 'assignments' && q.filters.some(function (f) { return f[0] === '_at'; }) && q.filters.some(function (f) { return f[0] === 'state'; })) throw Object.assign(new Error('The query requires an index.'), { code: 'failed-precondition' });
     var pol = POLICY[q.coll]; if (pol && pol.list && !pol.list(ctx(), q.filters, q.lim)) throw denied('list ' + q.coll + ' ' + JSON.stringify(q.filters));
     var bad = out.filter(function (k) { return !canRead(k, docs[k]); });
     if (bad.length) throw denied('list ' + q.coll + ' ' + JSON.stringify(q.filters) + ' (e.g. ' + bad[0] + ')');
@@ -1788,7 +1801,7 @@
         l.last = now; snap.docChanges = function () { return changes; };
         l.cb(snap);
       }
-    } catch (e) { if (e.code === 'permission-denied') { l.dead = true; if (l.err) l.err(e); } else throw e; }
+    } catch (e) { if (e.code === 'permission-denied' || e.code === 'failed-precondition') { l.dead = true; if (l.err) l.err(e); } else throw e; }
   }
   /** What the app is listening to now: { list (or doc), since: only what changed after a time, part: with another condition, n: how many records
    *  the question holds – what Firebase charges again (at least one) when the device wakes after a long sleep }. Allows nothing: only looks. */
@@ -1830,6 +1843,7 @@
   /** Checks every write against the rules, then saves them all – or none (returns the refusal). */
   function applyNow(ops) {
     var keep = function (x) { return JSON.parse(JSON.stringify(x, function (k, v) { return v && v.__serverTs ? { __serverTs: true } : v; })); };
+    var missing = ops.some(function (o) { return o.pairs && docs[o.path] === undefined; });
     ops.forEach(function (o) {   // merged with (or laid on) the record as it is when it is saved, not when the batch was put together
       if (o.merge) o.data = mergeIn(JSON.parse(JSON.stringify(docs[o.path] || {})), o.merge);
       else if (o.pairs) o.data = pairsOn(JSON.parse(JSON.stringify(docs[o.path] || {})), o.pairs);
@@ -1842,6 +1856,8 @@
       if (op === 'delete' && before === undefined && canWrite('delete', o.path, {}, null, afterDocs)) continue;
       if (!canWrite(op, o.path, before, after, afterDocs)) return denied(op + ' ' + o.path + deletionRequest(ops));
     }
+    // An update of a record that isn't there fails, and everything written with it (as in Firestore, once the rules have said yes)
+    if (missing) return Object.assign(new Error('No document to update'), { code: 'not-found' });
     ops.forEach(function (o) { if (o.data) docs[o.path] = serverTs(keep(o.data)); else delete docs[o.path]; });
     return null;
   }
@@ -1929,7 +1945,7 @@
   F.anonCount = 0; F.accounts = {};
   function GoogleAuthProvider() {} GoogleAuthProvider.prototype.setCustomParameters = function () {};
   GoogleAuthProvider.credential = function (idToken) { return { providerId: 'google.com', idToken: idToken }; };
-  var firestoreFn = function () { return fs; }; firestoreFn.Timestamp = { fromMillis: function (ms) { return { seconds: ms / 1000 }; } }; firestoreFn.FieldPath = FieldPath; firestoreFn.FieldValue = { serverTimestamp: function () { return { __serverTs: true }; }, increment: function (n) { return { __inc: n }; }, arrayUnion: function () { return { __union: Array.prototype.slice.call(arguments) }; }, delete: function () { return { __delete: true }; } };
+  var firestoreFn = function () { return fs; }; firestoreFn.Timestamp = { fromMillis: function (ms) { return { seconds: ms / 1000 }; } }; firestoreFn.FieldPath = FieldPath; FieldPath.documentId = function () { return '__name__'; }; firestoreFn.FieldValue = { serverTimestamp: function () { return { __serverTs: true }; }, increment: function (n) { return { __inc: n }; }, arrayUnion: function () { return { __union: Array.prototype.slice.call(arguments) }; }, delete: function () { return { __delete: true }; } };
   var authFn = function () { return auth; }; authFn.GoogleAuthProvider = GoogleAuthProvider;
   authFn.EmailAuthProvider = { credential: function (email, password) { return { providerId: 'password', email: email, password: password }; } };
   authFn.Auth = { Persistence: { LOCAL: 'local', SESSION: 'session', NONE: 'none' } };

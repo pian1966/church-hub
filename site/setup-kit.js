@@ -357,6 +357,18 @@ var SetupKit = (function () {
         ]) + note('You paste them by hand only this once. Later in this setup GitHub takes over, so that the rules always change together with the website.');
       } },
 
+    { id: 'fb-index', chapter: 'database', title: 'Make one index for the roster', mins: 3,
+      why: 'With it, people’s phones fetch only what changed on the roster. It keeps the church inside Google’s free allowance for longer. Without it everything works, but each phone fetches much more.',
+      body: function (c) {
+        return ol([
+          (c.projectId ? open(c.fb('firestore/databases/-default-/indexes'), 'Open the indexes page') : 'Open ' + ui('Firestore') + ' → ' + ui('Indexes')) + '.',
+          'On the ' + ui('Composite') + ' tab, click ' + ui('Create index') + '.',
+          'Collection ID: ' + copy('assignments') + '.',
+          'First field: ' + copy('state') + ', ' + ui('Ascending') + '. Add another field: ' + copy('_at') + ' (with the line in front), ' + ui('Ascending') + '.',
+          'Query scope: ' + ui('Collection') + '. Click ' + ui('Create') + '. After a few minutes it says ' + ui('Enabled') + '.'
+        ]);
+      } },
+
     { id: 'fb-key', chapter: 'database', title: 'Let only the church’s website use it', mins: 3,
       why: 'This stops other websites from borrowing the church’s database address.',
       body: function (c) {

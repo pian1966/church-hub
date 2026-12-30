@@ -183,6 +183,7 @@
     if (office) sets.push({ d: data(''), dept: '' });
     else if (H.can('rosters.lead')) S.list('teams').filter(function (t) { return H.can('rosters.lead', t.id); }).forEach(function (t) { sets.push({ d: data(t.id), dept: t.id }); });
     if (!sets.length) return null;
+    if (!office && help.back && !sets.every(function (x) { return help.back(x.dept); })) return null;   // a leader's phone is still fetching the past months: said when it is sure
     sets.forEach(function (x) {
       var d = x.d; if (!d) return;
       var over = R.overcommitted(d), svc = {}, posOf = {};

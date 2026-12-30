@@ -95,6 +95,8 @@ isn't made yet". Make the index once, so the second way is ready. If you made it
 4. **Fields:** first `state` – **Ascending**; then click **Add field**: `periodId` – **Ascending**.
 5. **Query scope:** **Collection** → **Create**. It takes a few minutes to build. When it shows **Enabled**, it's ready.
 
+There is a second index on `assignments`, with `state` and `_at`: the app itself uses that one (`docs/FIREBASE-SETUP.md` step 7). Keep both.
+
 ## Step 6 – Try it
 1. Open **https://github.com/pian1966/church-hub/actions** → **Roster reminders** (left) → **Run workflow** → **Run workflow**.
 2. After a minute a **green tick** means it worked. Click the run, then **remind**, then the step **Move on unanswered asks and send the

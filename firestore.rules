@@ -780,6 +780,21 @@ service cloud.firestore {
       allow update: if anyone() && okAt() && changesTurn(id, resource.data, request.resource.data);
       allow update: if stampOnly();
     }
+    // The published roster on a page for each month (js/roster.js pageLine): record numbers only. Read by whoever may read everyone's published
+    // turns above. Written by the church office; anyone's app may take out one line, once its turn is gone after the same write. Never deleted.
+    match /rosterPages/{id} {
+      function seesPages(st) {
+        return st.get('crewView', true) == true && (st.get('attendeeCan', ['names', 'write']).hasAny(['names', 'directory']) || !attendee());
+      }
+      function takesOut(was, now) {
+        let out = was.keys().removeAll(now.keys());
+        return out.size() == 1 && now.diff(was).affectedKeys().hasOnly(out) && !existsAfter(pettyRef('assignments', out[0]));
+      }
+      allow read: if staff() || (anyone() && seesPages(churchSettings())) || anyTeamLeader();
+      allow create, update: if rosterer() && id.matches('^(now|20[0-9][0-9]-(0[1-9]|1[0-2]))$') && onlyKeys(['v', 't', 'mark', 'months', 'full', 'off', '_at'])
+        && nd().get('t', {}) is map && nd().get('t', {}).size() <= 1500 && nd().get('mark', request.time) <= request.time && nd()._at == request.time;
+      allow update: if anyone() && changed().hasOnly(['t', '_at']) && nd()._at == request.time && takesOut(resource.data.t, nd().t);
+    }
     // Someone who can't make a turn asks someone else to take their place (id = the turn's id). They may only ask people
     // the roster team listed as free for it (standIns; an older turn's own cover); the person asked says yes (taken) or no (declined).
     match /serveSwaps/{id} {

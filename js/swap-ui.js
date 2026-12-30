@@ -187,7 +187,12 @@
   }
 
   var actions = {
-    swapopen: function (el) { listWindow(el.dataset.id); },
+    // First who said no at that service and who served there before: a phone on the roster pages asks for that only now (Store.swapReady)
+    swapopen: function (el) {
+      var id = el.dataset.id; if (!S.rosterOnPages()) return listWindow(id);
+      el.disabled = true;
+      S.swapReady(id).then(function (ok) { el.disabled = false; if (ok) listWindow(id); else H.toast(T('That didn’t work – please try again'), true); });
+    },
     swaplist: function (el) { listWindow(el.dataset.id); },   // Back, from the question
     swappick: function (el) { confirmWindow(el.dataset.id, el.dataset.with); },
     swapask: function (el) {

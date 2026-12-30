@@ -1609,5 +1609,31 @@ console.log('Two people swap their dates (step 19)');
   ok(st({ untilMs: other + 9 * D1 }, {}, one - 1) && !st({ untilMs: other + 9 * D1 }, {}, one) && !st({ untilMs: other + 9 * D1 }, { assignments: [A('x', 'late', 't'), A('y', 'feb', 's')] }, one) && !st({}, { services: [] }), '…nor once either service has started, however late the ask says it lapses');
 }
 
+{
+  console.log('The roster on small pages');
+  const pub = (id, o) => Object.assign({ id, serviceId: 'sv1', positionId: 'door', personId: 'p1', status: 'accepted', state: 'published', reason: 'Fair scheduling', practised: 'Luke 2~p1', updatedBy: 'p9' }, o);
+  const L = o => R.pageLine(pub('a', o));
+  ok(L() === 'sv1|door|p1' && L({ trainee: true }) === 'sv1|door|p1|t' && L({ lineupId: 'band' }) === 'sv1|door|p1||band' && L({ trainee: true, lineupId: 'band' }) === 'sv1|door|p1|t|band', 'a line: service, position, person, learning, team – empty ones at the end are left off');
+  ok(L({ status: 'pending' }) === L() && L({ status: undefined }) === L(), 'whether they answered is not on it');
+  ok(['draft', undefined, '', 'Published', true].every(state => L({ state }) === ''), 'only a place that says published: never a draft, nor one with no state');
+  ok(L({ status: 'declined' }) === '' && L({ personId: '' }) === '' && L({ personId: undefined }) === '' && L({ serviceId: '' }) === '' && L({ positionId: '' }) === '' && R.pageLine(null) === '', 'someone who said no, nobody on it, no service or position: no line');
+  ok(L({ personId: 'p1|t' }) === '' && L({ lineupId: 5 }) === '' && L({ trainee: 'yes' }) === 'sv1|door|p1', 'a record number that would break the line is left out');
+  const back = (l, pos) => R.pageTurn('a', l, '2027-01', pos || [{ id: 'door', teamId: 'welcome' }]);
+  ok(JSON.stringify(back('sv1|door|p1')) === JSON.stringify({ id: 'a', serviceId: 'sv1', positionId: 'door', personId: 'p1', teamId: 'welcome', periodId: '2027-01', state: 'published', brief: true }), 'read back: the place, marked brief, its department from the position');
+  ok(!('status' in back(L())) && back(L({ trainee: true, lineupId: 'band' })).trainee === true && back(L({ trainee: true, lineupId: 'band' })).lineupId === 'band' && !('trainee' in back(L({ lineupId: 'band' }))), '…with no answer on it, learning and team when they are there');
+  ok(back('sv1|door|p1', { door: { teamId: 'x' } }).teamId === 'x' && back('sv1|gone|p1').teamId === '' && back('') === null && back('sv1|door') === null && back(7) === null, 'positions by id too; a position that is gone; what is no line');
+  ok([{}, { trainee: true }, { lineupId: 'band' }, { trainee: true, lineupId: 'band' }].every(o => R.pageLine(back(L(o))) === L(o)), 'a line read back makes the same line');
+  const services = [{ id: 'sv1', date: '2027-01-31' }, { id: 'sv2', date: '2027-02-07' }];
+  const turns = [pub('a', { periodId: '2026-12' }), pub('b', { serviceId: 'sv2' }), pub('c', { state: 'draft' }), pub('d', { status: 'declined' }), pub('e', { serviceId: 'gone' }), pub('f', { state: undefined }), pub('g', { personId: '' })];
+  const want = R.pagesWant(turns, services);
+  ok(JSON.stringify(want) === JSON.stringify({ '2027-01': { a: 'sv1|door|p1' }, '2027-02': { b: 'sv2|door|p1' } }), 'the pages: by the month of the service’s own date, whatever the place says; no line without its service');
+  ok(R.pagesDiff(want, { '2027-01': { t: { a: 'sv1|door|p1' } }, '2027-02': { t: { b: 'sv2|door|p1' } }, now: { months: [] } }).length === 0 && R.pagesDiff({}, {}).length === 0, 'the same: nothing to write');
+  const d = R.pagesDiff(want, { '2027-01': { t: { a: 'sv1|door|p2', z: 'sv1|door|p3' } }, '2027-03': { t: { y: 'sv9|door|p1' } } });
+  ok(JSON.stringify(d) === JSON.stringify([{ ym: '2027-01', id: 'a', line: 'sv1|door|p1', was: 'sv1|door|p2' }, { ym: '2027-01', id: 'z', line: '', was: 'sv1|door|p3' }, { ym: '2027-02', id: 'b', line: 'sv2|door|p1', was: '' }, { ym: '2027-03', id: 'y', line: '', was: 'sv9|door|p1' }]),
+    'line by line: another person, one too many, one missing, and a page that should be empty');
+  const moved = R.pagesDiff(R.pagesWant([pub('a')], [{ id: 'sv1', date: '2027-02-28' }]), { '2027-01': { t: { a: 'sv1|door|p1' } } });
+  ok(moved.map(x => x.ym + ' ' + (x.line ? 'on' : 'off')).join() === '2027-01 off,2027-02 on', 'a service moved to another month: off one page and onto the other');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');
 process.exit(fails ? 1 : 0);

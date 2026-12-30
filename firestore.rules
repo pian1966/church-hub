@@ -122,12 +122,10 @@ service cloud.firestore {
     // Church Partner access or an attendee (see the top of this file): an attendee has only Basic access and none of the
     // people on this sign-in is a Church Partner or on the staff (their category).
     function personRef(pid) { return /databases/$(database)/documents/people/$(pid); }
-    // One look-up a person: Firestore allows a request 10, exists() and get() each count, and get() gives null for a record that is not there
-    // (four people on one sign-in took 8, so the next record was one too many: signin-four-lookups, 30 Dec 2026).
-    function partnerPerson(pid) {
-      let p = get(personRef(pid));
-      return p != null && p.data.get('category', '') in ['Church Partner', 'Staff'];
-    }
+    // One look-up a person, so no exists(): Firestore allows a request 10, exists() and get() each count, and four people on one sign-in took
+    // 8, so the next record was one too many (signin-four-lookups, 30 Dec 2026). With no such record this is an error, not a no: ask it (and
+    // !attendee()) only where a yes beside it still counts - in "a || b" - or where a no refuses anyway; never as the question of "? :".
+    function partnerPerson(pid) { return get(personRef(pid)).data.get('category', '') in ['Church Partner', 'Staff']; }
     // Only after anyone(). The access-list entry is read once (Firestore allows only so many steps per check).
     function attendee() {
       let d = access();
@@ -2301,19 +2299,20 @@ service cloud.firestore {
           && okStr(d, 'email', 200) && okStr(d, 'lang', 10)
           && mailedOk(d) && d.get('addedBy', '') is string;
       }
-      // The event (e: null once it is deleted) is on, takes sign-ups, and allows this many guests
-      function takes(d, e) { return e != null && e.data.signup == true && e.data.status == 'live' && d.get('guests', 0) <= e.data.get('guests', 0); }
+      // The event is on, takes sign-ups, and allows this many guests
+      function takes(d, e) { return e.signup == true && e.status == 'live' && d.get('guests', 0) <= e.get('guests', 0); }
       // Signing up (or changing it): only while the event is on and takes sign-ups, and never changing what the robot noted. Whether they may
-      // see the event comes last: it may look up all four people on a sign-in, and an organiser is looked up once more after a no here
+      // see the event is asked last and only after a yes ("? :" stops at once when the event is deleted, "&&" works the rest out first): it
+      // may look up all four people on a sign-in, and an organiser's own sign-up looks them up again after a no here (rule-steps.mjs OW)
       function mayJoin(d) {
-        let e = get(eventRef(d.eventId));
-        return takes(d, e) && (d.get('email', '') == '' || e.data.get('email', false) == true) && seesEvent(e.data);
+        let e = get(eventRef(d.eventId)).data;
+        return takes(d, e) && (d.get('email', '') == '' || e.get('email', false) == true) ? seesEvent(e) : false;
       }
       // Staff adding people (e.g. from a paper sign-up sheet; js/events.js add): in the person's own name, marked with who
       // added them, with no email address; while the event is on and takes sign-ups (after the closing date too)
       // (asked only after staff(), with addedBy one of this sign-in)
       function mayAdd(d) {
-        return d.get('email', '') == '' && d.get('mailed', []).size() == 0 && takes(d, get(eventRef(d.eventId)));
+        return d.get('email', '') == '' && d.get('mailed', []).size() == 0 && takes(d, get(eventRef(d.eventId)).data);
       }
       // Someone changes a sign-up: the person themselves, an organiser, or the staff member who added it - in this order: the last
       // reads the event and who added it, and stops with an error when either is not there (an organiser may still change it then). Who is

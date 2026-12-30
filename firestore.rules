@@ -122,7 +122,12 @@ service cloud.firestore {
     // Church Partner access or an attendee (see the top of this file): an attendee has only Basic access and none of the
     // people on this sign-in is a Church Partner or on the staff (their category).
     function personRef(pid) { return /databases/$(database)/documents/people/$(pid); }
-    function partnerPerson(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('category', '') in ['Church Partner', 'Staff']; }
+    // One look-up a person: Firestore allows a request 10, exists() and get() each count, and get() gives null for a record that is not there
+    // (four people on one sign-in took 8, so the next record was one too many: signin-four-lookups, 30 Dec 2026).
+    function partnerPerson(pid) {
+      let p = get(personRef(pid));
+      return p != null && p.data.get('category', '') in ['Church Partner', 'Staff'];
+    }
     // Only after anyone(). The access-list entry is read once (Firestore allows only so many steps per check).
     function attendee() {
       let d = access();
@@ -2260,14 +2265,16 @@ service cloud.firestore {
     // see every sign-up and write to everyone coming. Everyone signed in sees the events for everyone; Church Partners and
     // staff also those for Church Partners. A person signs up themselves (and people in their household); the email robot
     // reads the sign-ups to send reminders by email to those who asked, and notes which it sent (mailed).
+    // Only after anyone() (every caller asks it first; asking again took steps). Administrators and Pastors are never attendees.
     function organises() {
       let st = churchSettings();
       let chosen = st.get('organisers', {});
-      return anyone() && ('events' in chosen ? meIn(chosen.get('events', [])) && !attendee()
-        : isRole(['admin', 'pastor']) || (meIn(st.get('rosterExtra', [])) && !attendee()));
+      return ('events' in chosen ? meIn(chosen.get('events', []))
+        : myRoles().hasAny(['admin', 'pastor']) || meIn(st.get('rosterExtra', []))) && !attendee();
     }
     function okDay(s) { return s is string && s.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
-    function seesEvent(d) { return anyone() && (d.who == 'all' || !attendee() || organises()); }
+    // An organiser is never an attendee, so organises() adds nobody here
+    function seesEvent(d) { return anyone() && (d.who == 'all' || !attendee()); }
     match /events/{id} {
       function okClock(s) { return s is string && (s == '' || s.matches('[0-2][0-9]:[0-5][0-9]')); }
       function okEvent(d) {
@@ -2280,8 +2287,8 @@ service cloud.firestore {
           && d.status in ['live', 'cancelled'] && d.get('byId', '') is string && okStr(d, 'byName', 100);
       }
       allow read: if robot() || seesEvent(resource.data);
-      allow create, update: if organises() && okEvent(nd());
-      allow delete: if organises();
+      allow create, update: if anyone() && organises() && okEvent(nd());
+      allow delete: if anyone() && organises();
     }
     match /eventSignups/{id} {
       function eventRef(id) { return /databases/$(database)/documents/events/$(id); }
@@ -2294,19 +2301,19 @@ service cloud.firestore {
           && okStr(d, 'email', 200) && okStr(d, 'lang', 10)
           && mailedOk(d) && d.get('addedBy', '') is string;
       }
-      // Signing up (or changing it): only while the event is on and takes sign-ups, and never changing what the robot noted
+      // The event (e: null once it is deleted) is on, takes sign-ups, and allows this many guests
+      function takes(d, e) { return e != null && e.data.signup == true && e.data.status == 'live' && d.get('guests', 0) <= e.data.get('guests', 0); }
+      // Signing up (or changing it): only while the event is on and takes sign-ups, and never changing what the robot noted. Whether they may
+      // see the event comes last: it may look up all four people on a sign-in, and an organiser is looked up once more after a no here
       function mayJoin(d) {
-        let e = get(eventRef(d.eventId)).data;
-        return e.signup == true && e.status == 'live' && seesEvent(e) && d.get('guests', 0) <= e.get('guests', 0)
-          && (d.get('email', '') == '' || e.get('email', false) == true);
+        let e = get(eventRef(d.eventId));
+        return takes(d, e) && (d.get('email', '') == '' || e.data.get('email', false) == true) && seesEvent(e.data);
       }
       // Staff adding people (e.g. from a paper sign-up sheet; js/events.js add): in the person's own name, marked with who
       // added them, with no email address; while the event is on and takes sign-ups (after the closing date too)
       // (asked only after staff(), with addedBy one of this sign-in)
       function mayAdd(d) {
-        let e = get(eventRef(d.eventId)).data;
-        return d.get('email', '') == '' && d.get('mailed', []).size() == 0
-          && e.signup == true && e.status == 'live' && d.get('guests', 0) <= e.get('guests', 0);
+        return d.get('email', '') == '' && d.get('mailed', []).size() == 0 && takes(d, get(eventRef(d.eventId)));
       }
       // Someone changes a sign-up: the person themselves, an organiser, or the staff member who added it - in this order: the last
       // reads the event and who added it, and stops with an error when either is not there (an organiser may still change it then). Who is
@@ -2318,13 +2325,13 @@ service cloud.firestore {
           || organises()
           || (staff() && b.addedBy in us && d.addedBy in us && d.by == b.by && mayAdd(d)));
       }
-      allow read: if robot() || (anyone() && (isMe(resource.data.by) || meIn(resource.data.people))) || organises() || staff();
+      allow read: if robot() || (anyone() && (isMe(resource.data.by) || meIn(resource.data.people))) || (anyone() && organises()) || staff();
       allow create: if (mine(nd().by) && okSignup(nd())
         && nd().get('mailed', []).size() == 0 && mayJoin(nd()))
         || (okSignup(nd()) && staff() && isMe(nd().get('addedBy', '')) && mayAdd(nd()));
       allow update: if (robot() && onlyChanges(['mailed', 'updatedAt']) && mailedOk(nd()))
         || (anyone() && changesSignup(nd()));
-      allow delete: if (mine(resource.data.by)) || organises() || (staff() && isMe(resource.data.get('addedBy', '')));
+      allow delete: if anyone() && (isMe(resource.data.by) || organises() || (staff() && isMe(resource.data.get('addedBy', ''))));
     }
     // ---------- Petty cash (js/petty.js; docs/PETTY-CASH-PLAN.md; POPIA "Petty cash") ----------
     // Tins of cash for staff spends. pettyTins/{id}: name, kind, users (who may use it), float, low, selfApprove, colour, active,

@@ -46,7 +46,8 @@
  * OW (an organiser's own event sign-up once the ordinary way for one's own says no: it is tried first, then the organiser's) was added by
  * signin-four-lookups (30 Dec 2026), the dearest shape found: the last thing the ordinary way asks before "may they see the event" says no, and the
  * organiser is the only Church Partner of four. It goes through the same rule as ES and is dearer than every way of the staff member who added it.
- * RB and RM (reporting a Community board notice and a Marketplace listing) and RK (a keeper keeps a reported listing up: the dearest change to one)
+ * RB and RM (reporting a Community board notice and a Marketplace listing) and RK (a keeper keeps a reported listing up, as the app saves it: the dearest
+ * of a keeper's decisions there)
  * were added by report-steps (30 Dec 2026), which asks the report first: a listing took 988 for one person and ran out for four, a notice up to 964.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */

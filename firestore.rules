@@ -42,8 +42,9 @@ service cloud.firestore {
     // rules of the paths tools/rule-steps.mjs measures then: a call costs a step. Give kept and unchanged a real default, never null.
     // rules-room-4 (24 Dec 2026) added nd, the record as it becomes, and nowMs, the time now, in 190 places - again not in Messages,
     // Pastoral care, or a block or function that a path measured by tools/rule-steps.mjs then went through: those write both out on purpose.
-    // Since 30 Dec 2026 measured paths also go through two blocks that do use these helpers: the church's settings (KP) and event sign-ups
-    // (ES, OW). Leave the helpers there, but measure a change to those blocks, or to a helper they use, with tools/rule-steps.mjs.
+    // Since 30 Dec 2026 measured paths also go through blocks that do use these helpers: the church's settings (KP), event sign-ups
+    // (ES, OW), and the Community board and Marketplace (RB, RM). Leave the helpers there, but measure a change to those
+    // blocks, or to a helper they use, with tools/rule-steps.mjs.
     // tools/rules-size.mjs --check proves every change stands for the text it replaced.
     // ---------- shared checks, written once to keep the compiled size down (tools/rules-size.mjs --expand puts them back) ----------
     // m.k, if there, is text of at most n characters
@@ -2223,12 +2224,16 @@ service cloud.firestore {
       return d.status == 'waiting' && d.get('note', '') == '' && d.get('renews', 0) == 0 && d.get('reports', []).size() == 0
         && in31Days(d.endsAt) && communityPerson() && isMe(d.personId) && okCommunity(p, d);
     }
-    // A change to a notice or listing (then checked whole by okCommunity). Either the poster's: a change goes back to the keepers;
-    // or sorted / sold, renewed (twice at most), or a lower price. Or a keeper decides (and may clear reports); anyone who sees a
-    // live one may add themselves to its reports.
+    // A change to a notice or listing (then checked whole by okCommunity). Either a report: anyone who sees a live one may add themselves
+    // to its reports. Or the poster's: a change goes back to the keepers; or sorted / sold, renewed (twice at most), or a lower price. Or a
+    // keeper decides (and may clear reports).
+    // The report is asked first and the keeper last (report-steps, 30 Dec 2026): it stood after both, and a listing ran out of the 1,000
+    // steps for most shared sign-ins. c is what changed, worked out once; it needs no okAt(), as okCommunity takes no _at. "'reports' in d"
+    // and "is list" are no extra rules: without them a keeper who mends or takes off that box would pay for an error in the report's way, and
+    // run out of steps.
     function changesItem(p, b, d) {
       let c = changed().difference(['_at'].toSet());
-      return ((c.hasOnly(['reports', 'updatedAt']) && b.status == 'live' && 'reports' in d && d.reports.hasAll(b.get('reports', []))
+      return ((c.hasOnly(['reports', 'updatedAt']) && b.status == 'live' && 'reports' in d && b.get('reports', []) is list && d.reports.hasAll(b.get('reports', []))
           && d.reports.removeAll(b.get('reports', [])).hasOnly(myIds()) && communityPerson())
         || (d.personId == b.personId && (
           (d.status == 'waiting' && in31Days(d.endsAt) && d.get('renews', 0) == b.get('renews', 0) && d.get('reports', []).size() == 0

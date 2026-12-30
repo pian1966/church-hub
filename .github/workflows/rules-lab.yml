@@ -166,7 +166,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [steps-0, steps-1, steps-2, steps-3, asks-v4-0, asks-v4-1, asks-v4-2, asks-v4-3, asks-v4-4, asks-v4-5, callers-main, callers-v4]
+        what: [steps-0, steps-1, steps-2, steps-3, asks-v5-0, asks-v5-1, asks-v5-2, asks-v5-3, asks-v5-4, asks-v5-5, callers-v5, tool]
     steps:
       - uses: actions/checkout@v5
 
@@ -184,7 +184,7 @@ jobs:
           W='${{ matrix.what }}'
           F() { echo "$W" | cut -d- -f$1; }
           case "$W" in
-            steps-*) C="node tests/trial/steps.mjs $(F 2) 4 v4" ;;
+            steps-*) C="node tests/trial/steps.mjs $(F 2) 4 v5" ;;
             asks-*) C="node tests/trial/run-asks.mjs $(F 2) $(F 3) 6" ;;
             callers-*) C="node tests/trial/run-callers.mjs $(F 2) tests/trial/$(F 2).rules" ;;
             tool) C="node tools/rule-steps.mjs tests/trial/main.rules" ;;

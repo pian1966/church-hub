@@ -2229,10 +2229,11 @@ service cloud.firestore {
     // keeper decides (and may clear reports).
     // The report is asked first and the keeper last (report-steps, 30 Dec 2026): it stood after both, and a listing ran out of the 1,000
     // steps for most shared sign-ins. c is what changed, worked out once; it needs no okAt(), as okCommunity takes no _at. "'reports' in d"
-    // is no extra rule: without it a keeper who takes that box off would pay for an error in the report's way, and run out of steps.
+    // and "is list" are no extra rules: without them a keeper who mends or takes off that box would pay for an error in the report's way, and
+    // run out of steps.
     function changesItem(p, b, d) {
       let c = changed().difference(['_at'].toSet());
-      return ((c.hasOnly(['reports', 'updatedAt']) && b.status == 'live' && 'reports' in d && d.reports.hasAll(b.get('reports', []))
+      return ((c.hasOnly(['reports', 'updatedAt']) && b.status == 'live' && 'reports' in d && b.get('reports', []) is list && d.reports.hasAll(b.get('reports', []))
           && d.reports.removeAll(b.get('reports', [])).hasOnly(myIds()) && communityPerson())
         || (d.personId == b.personId && (
           (d.status == 'waiting' && in31Days(d.endsAt) && d.get('renews', 0) == b.get('renews', 0) && d.get('reports', []).size() == 0

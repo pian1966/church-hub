@@ -9,7 +9,7 @@
  * tools/rule-steps.mjs counts the steps of the dearest report (RB, RM). x is described in tests/rules-rostering.mjs. Made-up people only (ids start with y).
  */
 export default async function (x) {
-  const { t, can, cannot, user, seed } = x;
+  const { t, can, cannot, user, seed, del } = x;
   const IDS = ['ya', 'yb', 'yc', 'yd'], DAY = 86400000, now = Date.now(), long = n => 'x'.repeat(n);
   // The sign-in: a letter for each person – P a Church Partner, S on the staff, A an attender, - no record at all
   const sign = async (who, role) => {
@@ -73,6 +73,7 @@ export default async function (x) {
           await can(change(p, { reports: ['yq'] }, { reports: [], by: 'Y', decidedAt: 5, note: '', updatedAt: 'y' }));                       // kept up, as the app saves it
           await can(change(p, { reports: ['yq'] }, { status: 'declined', reports: [], by: 'Y', decidedAt: 5, note: 'Sorry' })); await can(change(p, { status: 'waiting' }, { status: 'live', by: 'Y', decidedAt: 5, endsAt: now + 30 * DAY }));
           await can(change(p, {}, { reports: [me] })); await can(change(p, { personId: me, reports: ['yq'] }, { reports: [] }));
+          await can(change(p, { reports: ['yq'] }, { reports: del() })); await can(change(p, { reports: 'yq' }, { reports: [], updatedAt: 'y' }));   // the box taken off, and one that held text put right: no error may cost them their steps
           await cannot(change(p, { reports: ['yq'] }, { reports: [], title: 'x' })); await cannot(change(p, { status: 'done', reports: ['yq'] }, { reports: [] }));
         }
       }

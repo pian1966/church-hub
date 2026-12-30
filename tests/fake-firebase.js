@@ -441,6 +441,7 @@
         if (op === 'delete') return (is(c, ANY) && isMe(c, b.personId)) || keepsPart(c, p);
         if (op === 'create') return communityPerson(c) && isMe(c, a.personId) && okCommunity(p, a) && a.status === 'waiting' && in31(a.endsAt) && !a.note && !(a.renews || 0) && !(a.reports || []).length;
         if (!okCommunity(p, a)) return false;
+        if ('_at' in b) { b = Object.assign({}, b); delete b._at; }   // firestore.rules changesItem: an old _at may go with any change (okCommunity takes no new one)
         var poster = is(c, ANY) && isMe(c, b.personId) && a.personId === b.personId && (
           (a.status === 'waiting' && in31(a.endsAt) && (a.renews || 0) === (b.renews || 0) && !(a.reports || []).length && !a.by && !a.decidedAt)
           || (b.status === 'live' && a.status === 'done' && onlyChanges(b, a, ['status', 'doneAt', 'updatedAt']))

@@ -2433,7 +2433,7 @@ await push(rosteringX);   // phone notifications (step push-data-opus): pushTo, 
 await margin(rosteringX);   // event sign-ups and the church's settings, every kind of person (step rule-steps-margin), with its own made-up people and settings
 await four(Object.assign({}, rosteringX, {   // a sign-in shared by four people (step signin-four-lookups), with its own made-up people and settings; null: no such record
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await (docs[p] === null ? RAW.delete.call(ctx.firestore().doc(p)) : ctx.firestore().doc(p).set(docs[p])); }) }));
-await report(Object.assign({}, rosteringX, {   // reporting a listing or a notice from a shared sign-in (step report-steps), with its own made-up people and settings; null: no such record
+await report(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX, {   // reporting a listing or a notice from a shared sign-in (step report-steps), with its own made-up people and settings; null: no such record
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await (docs[p] === null ? RAW.delete.call(ctx.firestore().doc(p)) : ctx.firestore().doc(p).set(docs[p])); }) }));
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });

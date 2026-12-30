@@ -2227,16 +2227,17 @@ service cloud.firestore {
     // or sorted / sold, renewed (twice at most), or a lower price. Or a keeper decides (and may clear reports); anyone who sees a
     // live one may add themselves to its reports.
     function changesItem(p, b, d) {
-      return (d.personId == b.personId && (
+      let c = changed().difference(['_at'].toSet());
+      return ((c.hasOnly(['reports', 'updatedAt']) && b.status == 'live' && 'reports' in d && d.reports.hasAll(b.get('reports', []))
+          && d.reports.removeAll(b.get('reports', [])).hasOnly(myIds()) && communityPerson())
+        || d.personId == b.personId && (
           (d.status == 'waiting' && in31Days(d.endsAt) && d.get('renews', 0) == b.get('renews', 0) && d.get('reports', []).size() == 0
             && d.get('by', '') == '' && d.get('decidedAt', 0) == 0)   // back to a keeper with no earlier approval left on it
-          || (b.status == 'live' && d.status == 'done' && onlyChanges(['status', 'doneAt', 'updatedAt']))
-          || (b.status == 'live' && onlyChanges(['endsAt', 'renews', 'updatedAt']) && d.get('renews', 0) == b.get('renews', 0) + 1 && in31Days(d.endsAt))
-          || (p == 'market' && b.status == 'live' && onlyChanges(['price', 'updatedAt']) && d.get('price', 0) < b.get('price', 0)))
+          || (b.status == 'live' && d.status == 'done' && c.hasOnly(['status', 'doneAt', 'updatedAt']))
+          || (b.status == 'live' && c.hasOnly(['endsAt', 'renews', 'updatedAt']) && d.get('renews', 0) == b.get('renews', 0) + 1 && in31Days(d.endsAt))
+          || (p == 'market' && b.status == 'live' && c.hasOnly(['price', 'updatedAt']) && d.get('price', 0) < b.get('price', 0)))
           && mine(b.personId)
-        || (onlyChanges(['status', 'note', 'by', 'decidedAt', 'endsAt', 'reports', 'updatedAt']) && d.status in ['live', 'change', 'declined'] && in31Days(d.endsAt) && keepsPart(p))
-        || (b.status == 'live' && onlyChanges(['reports', 'updatedAt']) && d.reports.hasAll(b.get('reports', []))
-          && d.reports.removeAll(b.get('reports', [])).hasOnly(myIds()) && communityPerson()))
+        || (c.hasOnly(['status', 'note', 'by', 'decidedAt', 'endsAt', 'reports', 'updatedAt']) && d.status in ['live', 'change', 'declined'] && in31Days(d.endsAt) && keepsPart(p)))
         && okCommunity(p, d);
     }
     match /board/{id} {

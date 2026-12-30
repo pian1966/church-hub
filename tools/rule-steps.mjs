@@ -243,6 +243,9 @@ const PATHS = [
     seed: () => Object.assign(base(), LAST_ONLY, { ['roles/' + PIN4]: FOUR['roles/four@example.com'], 'board/r1': noticeUp() }), run: reported('board/r1') },
   { id: 'RM', what: 'the same person reports a Marketplace listing with every box filled', anchor: ['match /market/{id}', '      allow update: if changesItem('],
     seed: () => Object.assign(base(), LAST_ONLY, { ['roles/' + PIN4]: FOUR['roles/four@example.com'], 'market/r1': listingUp() }), run: reported('market/r1') },
+  { id: 'RK', what: 'the church secretary (a keeper while none is chosen), the only Church Partner of four on one sign-in, keeps a reported listing up', anchor: ['match /market/{id}', '      allow update: if changesItem('],
+    seed: () => Object.assign(base(), LAST_ONLY, { 'settings/church': Object.assign({}, church, { rosterExtra: ['q4'] }), 'market/r1': listingUp() }),
+    run: db => db('four@example.com').doc('market/r1').update({ reports: [], note: '', by: 'Di', decidedAt: 2, updatedAt: today + ' 11:00' }) },
   // N: Find a Midweek Group (find-group-opus-55): the fourth person on one sign-in asks to join a group in the list
   { id: 'N', what: 'the fourth person on one sign-in asks to join a Midweek Group in the list', anchor: "      allow create: if mine(request.resource.data.personId) && onlyKeys(['groupId'",
     seed: () => Object.assign(base(), { 'settings/lifeList': { groups: { lg1: { name: 'Tuesday group', day: 2, time: '19:00', freq: 'weekly', where: { home: true, town: 'Hilton' }, leaders: 'Lee' } }, updatedAt: today },

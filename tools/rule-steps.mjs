@@ -43,6 +43,9 @@
  * twelve people changed by the staff member who added it, the fourth person on one sign-in: 952, above this tool's 900 and under Firestore's 1,000.
  * ES (that same sign-up) and KP (the Senior Pastor with the "settings" tick chooses the petty cash Keepers, 961), each the fourth person on one
  * sign-in, were added by rule-steps-margin (30 Dec 2026), which made both lighter. Each is a write of one record, so that record is the anchor.
+ * OW (an organiser's own event sign-up once the ordinary way for one's own says no: it is tried first, then the organiser's) was added by
+ * signin-four-lookups (30 Dec 2026), the dearest shape found: the last thing the ordinary way asks before "may they see the event" says no, and the
+ * organiser is the only Church Partner of four. It goes through the same rule as ES and is dearer than every way of the staff member who added it.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -166,6 +169,7 @@ const replyQueued = d => batch(d, [['set', 'messages/r1', { kind: 'direct', repl
 // Event sign-ups (ES): twelve people, the most one sign-up may hold, added by q4 from a paper sheet
 const eventOn = { title: 'Breakfast', date: today, time: '07:30', who: 'all', signup: true, guests: 5, email: true, status: 'live', byId: 'c1', byName: 'Made up', createdAt: today, updatedAt: today };
 const signedUp = { eventId: 'es1', by: 'x1', people: TWELVE.slice(0, 11).concat('x1'), names: TWELVE.map(() => 'Made up'), guests: 1, email: '', lang: 'en', mailed: [], addedBy: 'q4', createdAt: today, updatedAt: today };
+const ownSignUp = Object.assign({}, signedUp, { by: 'q4', people: TWELVE, addedBy: '' });   // OW
 
 const PATHS = [
   { id: 'A', what: 'an ordinary reply in Messages, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
@@ -347,6 +351,10 @@ const PATHS = [
   { id: 'ES', what: 'staff (not an organiser), the fourth person on one sign-in, change an event sign-up of 12 people that they added', anchor: ['match /eventSignups/{id}', '      allow update: if (robot()'],
     seed: () => Object.assign(base(), { 'roles/four@example.com': { role: 'rosters', personId: 'q1', also: ['q2', 'q3', 'q4'] }, 'events/es1': eventOn, 'eventSignups/es1_x1': signedUp }),
     run: db => db('four@example.com').doc('eventSignups/es1_x1').set(Object.assign({}, signedUp, { guests: 2, updatedAt: today + ' 11:00' })) },
+  { id: 'OW', what: 'the church secretary, the fourth person on one sign-in and its only Church Partner, asks for emails on her own sign-up of 12 people, for an event without them', anchor: ['match /eventSignups/{id}', '      allow update: if (robot()'],
+    seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { rosterExtra: ['q4'] }), 'people/q1': P('Ada', 'Four', { category: 'Attender' }), 'people/q2': P('Bo', 'Four', { category: 'Attender' }),
+      'people/q3': P('Cy', 'Four', { category: 'Attender' }), 'events/es1': Object.assign({}, eventOn, { who: 'partners', email: false }), 'eventSignups/es1_q4': ownSignUp }),
+    run: db => db('four@example.com').doc('eventSignups/es1_q4').set(Object.assign({}, ownSignUp, { email: 'di@example.com', updatedAt: today + ' 11:00' })) },
   { id: 'KP', what: 'the Senior Pastor with the "settings" tick, the fourth person on one sign-in, chooses the petty cash Keepers', anchor: ['match /settings/{doc}', '      allow update: if (admin()'],
     seed: () => Object.assign(base(), { 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'], can: ['settings'] },
       'settings/church': Object.assign({}, church, { seniorPastorId: 'q4', rosterExtra: ['s1'], rosterTeam: ['c1', 's1'], keepers: { petty: ['s1'] } }) }),

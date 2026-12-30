@@ -470,7 +470,7 @@
   /** Events (firestore.rules organises, okEvent, seesEvent, okSignup, mayJoin). */
   function organises(c) {
     var st = docs['settings/church'] || {}, chosen = st.organisers || {};
-    return is(c, ANY) && (Object.prototype.hasOwnProperty.call(chosen, 'events') ? meIn(c, chosen.events || []) && !attendee(c) : (is(c, ['admin', 'pastor']) || (meIn(c, st.rosterExtra || []) && !attendee(c))));
+    return is(c, ANY) && (Object.prototype.hasOwnProperty.call(chosen, 'events') ? meIn(c, chosen.events || []) : (is(c, ['admin', 'pastor']) || meIn(c, st.rosterExtra || []))) && !attendee(c);
   }
   function okEvent(d) {
     var str = function (v, n) { return v === undefined || (typeof v === 'string' && v.length <= n); }, day = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/, clock = /^[0-2][0-9]:[0-5][0-9]$/;
@@ -480,7 +480,7 @@
       && (!d.closes || day.test(d.closes)) && Number.isInteger(d.guests || 0) && (d.guests || 0) >= 0 && (d.guests || 0) <= 10
       && (d.email === undefined || typeof d.email === 'boolean') && ['live', 'cancelled'].indexOf(d.status) >= 0 && str(d.byName, 100);
   }
-  function seesEvent(c, d) { return is(c, ANY) && !!d && ((d.who || 'all') === 'all' || !attendee(c) || organises(c)); }
+  function seesEvent(c, d) { return is(c, ANY) && !!d && ((d.who || 'all') === 'all' || !attendee(c)); }
   function okSignup(id, d) {
     return onlyKeys(d, ['eventId', 'by', 'people', 'names', 'guests', 'email', 'lang', 'mailed', 'addedBy', 'createdAt', 'updatedAt']) && typeof d.eventId === 'string' && typeof d.by === 'string'
       && id === d.eventId + '_' + d.by && Array.isArray(d.people) && d.people.length > 0 && d.people.length <= 12 && Array.isArray(d.names || []) && (d.names || []).length <= 12
@@ -489,7 +489,7 @@
   }
   function mayJoin(c, d) {
     var e = docs['events/' + d.eventId];
-    return !!e && e.signup === true && e.status === 'live' && seesEvent(c, e) && (d.guests || 0) <= (e.guests || 0) && (!d.email || e.email === true);
+    return !!e && e.signup === true && e.status === 'live' && (d.guests || 0) <= (e.guests || 0) && (!d.email || e.email === true) && seesEvent(c, e);
   }
   function staffer(c) { return is(c, ['admin', 'pastor', 'rosters', 'kids']); }
   function mayAdd(c, d) {

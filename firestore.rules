@@ -39,9 +39,11 @@ service cloud.firestore {
     // written out on purpose (msgRef, the sender's own record in okMessage, the service in dayNote: the paths nearest the step limit).
     // 0.160.18 (rules-room-3) added listUpTo, between, textLike, okNewStr, changed, kept, rec, recAfter, mineOld, mineNew and listedIn
     // below (and unchanged inside pettyEntries) for checks written out in about 160 places. Not in Messages, Pastoral care or the
-    // rules of the paths tools/rule-steps.mjs measures: a call costs a step. Give kept and unchanged a real default, never null.
+    // rules of the paths tools/rule-steps.mjs measures then: a call costs a step. Give kept and unchanged a real default, never null.
     // rules-room-4 (24 Dec 2026) added nd, the record as it becomes, and nowMs, the time now, in 190 places - again not in Messages,
-    // Pastoral care, or a block or function that a path measured by tools/rule-steps.mjs goes through: those write both out on purpose.
+    // Pastoral care, or a block or function that a path measured by tools/rule-steps.mjs then went through: those write both out on purpose.
+    // Since 30 Dec 2026 measured paths also go through two blocks that do use these helpers: the church's settings (KP) and event sign-ups
+    // (ES, OW). Leave the helpers there, but measure a change to those blocks, or to a helper they use, with tools/rule-steps.mjs.
     // tools/rules-size.mjs --check proves every change stands for the text it replaced.
     // ---------- shared checks, written once to keep the compiled size down (tools/rules-size.mjs --expand puts them back) ----------
     // m.k, if there, is text of at most n characters
@@ -122,7 +124,10 @@ service cloud.firestore {
     // Church Partner access or an attendee (see the top of this file): an attendee has only Basic access and none of the
     // people on this sign-in is a Church Partner or on the staff (their category).
     function personRef(pid) { return /databases/$(database)/documents/people/$(pid); }
-    function partnerPerson(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('category', '') in ['Church Partner', 'Staff']; }
+    // One look-up a person, so no exists(): Firestore allows a request 10, exists() and get() each count, and four people on one sign-in took
+    // 8, so the next record was one too many (signin-four-lookups, 30 Dec 2026). With no such record this is an error, not a no: ask it (and
+    // !attendee()) only where a yes beside it still counts - in "a || b" - or where a no refuses anyway; never as the question of "? :".
+    function partnerPerson(pid) { return get(personRef(pid)).data.get('category', '') in ['Church Partner', 'Staff']; }
     // Only after anyone(). The access-list entry is read once (Firestore allows only so many steps per check).
     function attendee() {
       let d = access();
@@ -731,8 +736,8 @@ service cloud.firestore {
         return st.get('crewView', true) == true && (st.get('attendeeCan', ['names', 'write']).hasAny(['names', 'directory']) || !attendee());
       }
       // The roster team; the person's own answer; the team's leader; someone giving the turn in a swap (only that sets swapped), or taking it over.
-      // Only after anyone(). In "a || b", an a that stops with an error spoils a b that is true: so handsOver, which stops when there is no
-      // such ask, comes last, and only for a change to swapped (two people on one sign-in, one taking the other's turn: takesOver).
+      // Only after anyone(). handsOver, which stops with an error when there is no such ask, comes last, and only for a change to swapped (two
+      // people on one sign-in, one taking the other's turn: takesOver). An error does not undo a yes beside it, but costs steps (docs/ARCHITECTURE.md).
       function changesTurn(id, was, now) {
         return rosterer() ? okTurnState(now)
           : ((was.personId != '' && was.personId in myIds() && answersTurn(was, now))
@@ -2260,14 +2265,16 @@ service cloud.firestore {
     // see every sign-up and write to everyone coming. Everyone signed in sees the events for everyone; Church Partners and
     // staff also those for Church Partners. A person signs up themselves (and people in their household); the email robot
     // reads the sign-ups to send reminders by email to those who asked, and notes which it sent (mailed).
+    // Only after anyone() (every caller asks it first; asking again took steps). Administrators and Pastors are never attendees.
     function organises() {
       let st = churchSettings();
       let chosen = st.get('organisers', {});
-      return anyone() && ('events' in chosen ? meIn(chosen.get('events', [])) && !attendee()
-        : isRole(['admin', 'pastor']) || (meIn(st.get('rosterExtra', [])) && !attendee()));
+      return ('events' in chosen ? meIn(chosen.get('events', []))
+        : myRoles().hasAny(['admin', 'pastor']) || meIn(st.get('rosterExtra', []))) && !attendee();
     }
     function okDay(s) { return s is string && s.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
-    function seesEvent(d) { return anyone() && (d.who == 'all' || !attendee() || organises()); }
+    // An organiser is never an attendee, so organises() adds nobody here
+    function seesEvent(d) { return anyone() && (d.who == 'all' || !attendee()); }
     match /events/{id} {
       function okClock(s) { return s is string && (s == '' || s.matches('[0-2][0-9]:[0-5][0-9]')); }
       function okEvent(d) {
@@ -2280,8 +2287,8 @@ service cloud.firestore {
           && d.status in ['live', 'cancelled'] && d.get('byId', '') is string && okStr(d, 'byName', 100);
       }
       allow read: if robot() || seesEvent(resource.data);
-      allow create, update: if organises() && okEvent(nd());
-      allow delete: if organises();
+      allow create, update: if anyone() && organises() && okEvent(nd());
+      allow delete: if anyone() && organises();
     }
     match /eventSignups/{id} {
       function eventRef(id) { return /databases/$(database)/documents/events/$(id); }
@@ -2294,23 +2301,25 @@ service cloud.firestore {
           && okStr(d, 'email', 200) && okStr(d, 'lang', 10)
           && mailedOk(d) && d.get('addedBy', '') is string;
       }
-      // Signing up (or changing it): only while the event is on and takes sign-ups, and never changing what the robot noted
+      // The event is on, takes sign-ups, and allows this many guests
+      function takes(d, e) { return e.signup == true && e.status == 'live' && d.get('guests', 0) <= e.get('guests', 0); }
+      // Signing up (or changing it): only while the event is on and takes sign-ups, and never changing what the robot noted. Whether they may
+      // see the event is asked last and only after a yes ("? :" stops at once when the event is deleted, "&&" works the rest out first): it
+      // may look up all four people on a sign-in, and an organiser's own sign-up looks them up again after a no here (rule-steps.mjs OW)
       function mayJoin(d) {
         let e = get(eventRef(d.eventId)).data;
-        return e.signup == true && e.status == 'live' && seesEvent(e) && d.get('guests', 0) <= e.get('guests', 0)
-          && (d.get('email', '') == '' || e.get('email', false) == true);
+        return takes(d, e) && (d.get('email', '') == '' || e.get('email', false) == true) ? seesEvent(e) : false;
       }
       // Staff adding people (e.g. from a paper sign-up sheet; js/events.js add): in the person's own name, marked with who
       // added them, with no email address; while the event is on and takes sign-ups (after the closing date too)
       // (asked only after staff(), with addedBy one of this sign-in)
       function mayAdd(d) {
-        let e = get(eventRef(d.eventId)).data;
-        return d.get('email', '') == '' && d.get('mailed', []).size() == 0
-          && e.signup == true && e.status == 'live' && d.get('guests', 0) <= e.get('guests', 0);
+        return d.get('email', '') == '' && d.get('mailed', []).size() == 0 && takes(d, get(eventRef(d.eventId)).data);
       }
       // Someone changes a sign-up: the person themselves, an organiser, or the staff member who added it - in this order: the last
       // reads the event and who added it, and stops with an error when either is not there (an organiser may still change it then). Who is
-      // asking is looked up once (us): the last way took 952 of the 1,000 steps (30 Dec 2026, rule-steps-margin; tools/rule-steps.mjs ES).
+      // asking is looked up once (us): the last way took 952 of the 1,000 steps (30 Dec 2026, rule-steps-margin; tools/rule-steps.mjs ES), and
+      // an organiser's own sign-up, when the first way says no, up to 940 or ran out (signin-four-lookups; OW).
       function changesSignup(d) {
         let us = myIds().removeAll(['']);
         let b = resource.data;
@@ -2318,13 +2327,13 @@ service cloud.firestore {
           || organises()
           || (staff() && b.addedBy in us && d.addedBy in us && d.by == b.by && mayAdd(d)));
       }
-      allow read: if robot() || (anyone() && (isMe(resource.data.by) || meIn(resource.data.people))) || organises() || staff();
+      allow read: if robot() || (anyone() && (isMe(resource.data.by) || meIn(resource.data.people))) || (anyone() && organises()) || staff();
       allow create: if (mine(nd().by) && okSignup(nd())
         && nd().get('mailed', []).size() == 0 && mayJoin(nd()))
         || (okSignup(nd()) && staff() && isMe(nd().get('addedBy', '')) && mayAdd(nd()));
       allow update: if (robot() && onlyChanges(['mailed', 'updatedAt']) && mailedOk(nd()))
         || (anyone() && changesSignup(nd()));
-      allow delete: if (mine(resource.data.by)) || organises() || (staff() && isMe(resource.data.get('addedBy', '')));
+      allow delete: if anyone() && (isMe(resource.data.by) || organises() || (staff() && isMe(resource.data.get('addedBy', ''))));
     }
     // ---------- Petty cash (js/petty.js; docs/PETTY-CASH-PLAN.md; POPIA "Petty cash") ----------
     // Tins of cash for staff spends. pettyTins/{id}: name, kind, users (who may use it), float, low, selfApprove, colour, active,

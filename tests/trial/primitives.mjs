@@ -12,8 +12,11 @@ const T = {
 };
 // how many look-ups fit: n people looked up one way
 const ids = n => Array.from({ length: n }, (_, i) => 'p' + i);
-for (const n of [5, 6, 9, 10, 11]) { T['exists and get of ' + n + ' records'] = ids(n).map(i => 'two("' + i + '")').join(' || ') + ' || true'; T['one get of ' + n + ' records'] = ids(n).map(i => 'one("' + i + '")').join(' || ') + ' || true';
-  T['one get of ' + n + ' records, none there'] = ids(n).map(i => 'one("no' + i + '")').join(' || ') + ' || true'; T['one get twice of ' + n + ' records'] = ids(n).map(i => '(one("' + i + '") || one("' + i + '"))').join(' || ') + ' || true'; }
+// (!(...): running out makes it an error, so a no; the first look-ups of a request without a sign-in are these)
+for (const n of [5, 6, 10, 11]) { const any = f => '!(' + ids(n).map(f).join(' || ') + ')';
+  T['exists and get of ' + n + ' records'] = any(i => 'two("' + i + '")'); T['one get of ' + n + ' records'] = any(i => 'one("' + i + '")');
+  T['one get of ' + n + ' records, none there'] = any(i => 'one("no' + i + '")'); T['one get twice of ' + n + ' records'] = any(i => '(one("' + i + '") || one("' + i + '"))');
+  T['running out (' + n + ' records) || true'] = any(i => 'two("' + i + '")') + ' || true'; }
 const names = Object.keys(T);
 const rules = `rules_version = '2';
 service cloud.firestore { match /databases/{database}/documents {
@@ -27,4 +30,4 @@ const env = await initializeTestEnvironment({ projectId: 'demo-prim', firestore:
 await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); await f.doc('people/a').set({ c: 'P' }); for (const i of ids(12)) await f.doc('people/' + i).set({ c: 'A' }); });
 const d = env.unauthenticatedContext().firestore();
 for (let i = 0; i < names.length; i++) { let r; try { await d.doc('t' + i + '/x').get(); r = 'yes'; } catch (e) { r = 'no   ' + String(e.message).replace(/\s+/g, ' ').replace(/[{}]/g, '#').slice(0, 260); } console.log('PR ' + names[i].padEnd(46) + ' ' + r); }
-await env.cleanup(); process.exit(0);
+await env.cleanup(); await new Promise(go => process.stdout.write('', () => setTimeout(go, 3000))); process.exit(0);

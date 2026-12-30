@@ -22,4 +22,4 @@ for (let i = 0; i < keys.length; i += 400) console.log('CR ' + label + ' ' + i +
 keys.filter(k => out[k].startsWith('X:')).slice(0, 40).forEach(k => console.log('CX ' + label + ' ' + k + ' ' + out[k]));
 console.log('CQ ' + label + ' done');
 await env.cleanup();
-process.exit(0);
+await new Promise(go => process.stdout.write('', () => setTimeout(go, 3000))); process.exit(0);

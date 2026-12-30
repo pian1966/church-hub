@@ -211,4 +211,4 @@ console.log('TS calibration ' + cal + ' terms fit, about ' + per.toFixed(2) + ' 
 const got = await all(mine.map(j => async () => { const q = Object.assign({}, j.p); const n = await fits(RULES[j.r], q, top); return { n, why: q.why }; }));
 mine.forEach((j, i) => { const g = got[i]; console.log('TS ' + j.p.id.padEnd(5) + j.r.padEnd(5) + String(g.n < 0 ? 'FAILS' : Math.round(1000 - g.n * per)).padStart(6) + '  ' + j.p.what + (g.n < 0 ? '  [' + String(g.why).replace(/[{}]/g, '#').slice(-330) + ']' : '')); });
 console.log('TS done');
-process.exit(0);
+await new Promise(go => process.stdout.write('', () => setTimeout(go, 3000))); process.exit(0);

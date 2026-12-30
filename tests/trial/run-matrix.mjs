@@ -26,4 +26,4 @@ const odd = keys.filter(k => out[k].startsWith('X:')); odd.slice(0, 40).forEach(
 await pastor({ user, seed, del: () => firebase.firestore.FieldValue.delete(), union: (...v) => firebase.firestore.FieldValue.arrayUnion(...v) }, 'TP ' + label);
 console.log('TQ ' + label + ' done');
 await env.cleanup();
-process.exit(0);
+await new Promise(go => process.stdout.write('', () => setTimeout(go, 3000))); process.exit(0);

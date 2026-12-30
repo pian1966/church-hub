@@ -166,9 +166,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [prims, probe-emu, callers-main, callers-head, callers-null, callers2-main, callers2-head, callers2-null, matrix-main, matrix-head, matrix-null,
-               mine-main-0, mine-main-1, mine-main-2, mine-head-0, mine-head-1, mine-head-2, mine-null-0, mine-null-1, mine-null-2,
-               steps-0, steps-1, steps-2, steps-3, steps-4, steps-5, steps-6, steps-7, tool-null]
+        what: [steps2, rulestest-main, rulestest-null]
     steps:
       - uses: actions/checkout@v5
 
@@ -194,6 +192,8 @@ jobs:
             mine-*) C="node tests/trial/run-mine.mjs $(echo "$W" | cut -d- -f2) $R $(echo "$W" | cut -d- -f3)" ;;
             steps-*) C="node tests/trial/mysteps.mjs $(echo "$W" | cut -d- -f2) 8" ;;
             tool-null) cp tests/trial/null.rules firestore.rules; C="node tools/rule-steps.mjs tests/trial/head.rules" ;;
+            steps2) C="node tests/trial/mysteps.mjs 0 1 ^S" ;;
+            rulestest-*) cp $R firestore.rules; C="node tests/rules.test.mjs" ;;
           esac
           npx firebase emulators:exec --only firestore --project demo-church-hub "$C"
 

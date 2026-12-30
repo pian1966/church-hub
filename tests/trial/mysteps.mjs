@@ -248,8 +248,27 @@ PATHS2.push(
   ONE2('R36', 'a couple, the 2nd the only Church Partner: reports a notice', BDU, 'board/b1', { cats: [AT, PT], run: rep1 }),
   ONE2('R37', 'a couple, the 2nd the only Church Partner: reports a Marketplace listing', MKU, 'market/b1', { cats: [AT, PT], run: rep1 })
 );
+
+// second round: a Marketplace listing as the app saves it (no phone box; a price, a photo count), reported
+const listing = (by, status) => ({ kind: 'sale', title: 'Made up', body: 'Made up', personId: by, name: 'Made', status, endsAt: Date.now() + 20 * 86400000, renews: 0, note: '', by: '', decidedAt: 0, doneAt: 0, reports: [], createdAt: 'x', updatedAt: 'x', price: 100, photos: 1 });
+const MK = (id, what, cats, me, more) => ({ id, on: [], what, anchor: MKU, seed: () => Object.assign(base(more), signX('member', cats), { 'market/b1': listing('x1', 'live') }), run: db => who(db).doc('market/b1').update({ reports: [me] }) });
+const BD = (id, what, cats, me, more) => ({ id, on: [], what, anchor: BDU, seed: () => Object.assign(base(more), signX('member', cats), { 'board/b1': item('x1', 'live') }), run: db => who(db).doc('board/b1').update({ reports: [me] }) });
+PATHS2.push(
+  MK('S01', 'a Church Partner alone reports a Marketplace listing', [PT], 'q1'),
+  MK('S02', 'a couple, both Church Partners: the first reports a Marketplace listing', [PT, PT], 'q1'),
+  MK('S03', 'the same couple: the second reports it', [PT, PT], 'q2'),
+  MK('S04', 'a couple, the 2nd the only Church Partner: she reports it', [AT, PT], 'q2'),
+  MK('S05', 'three Church Partners on one sign-in: the third reports it', [PT, PT, PT], 'q3'),
+  MK('S06', 'four Church Partners on one sign-in: the fourth reports it', FOURP, 'q4'),
+  MK('S07', 'an attender alone reports a Marketplace listing (refused)', [AT], 'q1'),
+  BD('S08', 'a couple, both Church Partners: the second reports a notice', [PT, PT], 'q2'),
+  BD('S09', 'four Church Partners: the fourth reports a notice', FOURP, 'q4'),
+  BD('S10', 'the 4th the only Church Partner reports a notice (the builder\'s 964)', LAST, 'q4'),
+  BD('S11', 'the same, keepers chosen by name (not them)', LAST, 'q4', { keepers: { board: ['s1'], market: ['s1'] } })
+);
 PATHS.push(...PATHS2); for (let i = PATHS.length; i--;) if (/^(K|F1[2-6]|F21)/.test(PATHS[i].id)) PATHS.splice(i, 1);
 PATHS.forEach(p => { p.on = ['H', 'M', 'N']; });
+if (process.argv[4]) for (let i = PATHS.length; i--;) if (!new RegExp(process.argv[4]).test(PATHS[i].id)) PATHS.splice(i, 1);
 const [shard, of] = process.argv.slice(2, 4).map(Number);
 const jobs = []; PATHS.forEach(p => p.on.forEach(r => jobs.push({ p, r })));
 const mine = jobs.filter((j, i) => i % (of || 1) === (shard || 0));

@@ -6475,7 +6475,7 @@ var Store = (function () {
       return !rp.key ? !!raw['assignments:all'] : ledTeams().length ? leaderHeld() : rosterWhole();
     }
     /** The roster has just come: the screen is drawn at once (once), as the news of an opening can hold the ordinary redraw back for some seconds. */
-    function rosterDraw() { if (rp.drawn || !rp.key || !rosterHere()) return; rp.drawn = true; rebuildWantsRemote = false; clearTimeout(remoteTimer); setTimeout(function () { if (session) toldRemote(); }, 0); }
+    function rosterDraw() { if (rp.drawn || !rp.key || !rosterHere()) return; rp.drawn = true; rebuildWantsRemote = false; clearTimeout(remoteTimer); Promise.resolve().then(function () { if (session) toldRemote(); }); }   // not a timer: at an opening those wait behind everything else
     /** Resolves once the roster is here in one of the two ways, at the latest after 10 seconds. */
     function rosterReady() {
       return new Promise(function (done) { var t = Date.now(); (function look() { if (!session || !rp.key || (rosterWhole() && !rebuildTimer) || Date.now() - t > 10000) return done(!!session && rosterWhole()); setTimeout(look, 60); })(); });

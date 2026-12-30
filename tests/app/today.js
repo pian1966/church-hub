@@ -41,7 +41,7 @@ module.exports = async function (ctx) {
     call: [...document.querySelectorAll('.td-call')].map(a => a.getAttribute('href')), wa: [...document.querySelectorAll('.td-wa')].map(a => a.getAttribute('href')),
     find: document.querySelectorAll('.td-find').length
   }));
-  const card = async s => { await s.go('rosters/mine'); await s.go('home'); await wait(s, () => !!document.querySelector('main h1')); await s.page.waitForTimeout(300);
+  const card = async s => { await s.go('rosters/mine'); await s.go('home'); await wait(s, () => !!document.querySelector('main h1') && Store.rosterHere()); await s.page.waitForTimeout(300);   // no card before the roster is here
     return s.page.evaluate(() => { const c = document.getElementById('td-card'); return c ? { line: c.querySelector('.td-go b').textContent, href: c.querySelector('.td-go').getAttribute('href'), need: c.classList.contains('need') } : null; }); };
   const linkOn = async (s, route) => { await s.go(route); await s.page.waitForTimeout(150); return !!(await s.page.$('main .td-link a[href="#/rosters/today"]')); };
   /** Call and WhatsApp in the whole page, however they are drawn. */

@@ -155,3 +155,60 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1
+
+  # TRIAL ONLY (the Architect's read of pull request 806): the read's own requests and step counts, on the emulator only. No key, no publish. Never for main.
+  trials:
+    name: Trials (${{ matrix.what }})
+    needs: changes
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [prims, probe-emu, callers-main, callers-head, callers-null, callers2-main, callers2-head, callers2-null, matrix-main, matrix-head, matrix-null,
+               mine-main-0, mine-main-1, mine-main-2, mine-head-0, mine-head-1, mine-head-2, mine-null-0, mine-null-1, mine-null-2,
+               steps-0, steps-1, steps-2, steps-3, steps-4, steps-5, steps-6, steps-7, tool-null]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+
+      - name: Install test tools
+        run: npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
+
+      - name: The trials
+        run: |
+          W='${{ matrix.what }}'
+          R="tests/trial/$(echo "$W" | cut -d- -f2).rules"
+          case "$W" in
+            prims) C="node tests/trial/primitives.mjs" ;;
+            probe-emu) C="node tests/trial/probe-emu.mjs" ;;
+            callers-*) C="node tests/trial/run-callers.mjs $(echo "$W" | cut -d- -f2) $R" ;;
+            callers2-*) C="node tests/trial/run-callers2.mjs $(echo "$W" | cut -d- -f2) $R" ;;
+            matrix-*) C="node tests/trial/run-matrix.mjs $(echo "$W" | cut -d- -f2) $R" ;;
+            mine-*) C="node tests/trial/run-mine.mjs $(echo "$W" | cut -d- -f2) $R $(echo "$W" | cut -d- -f3)" ;;
+            steps-*) C="node tests/trial/mysteps.mjs $(echo "$W" | cut -d- -f2) 8" ;;
+            tool-null) cp tests/trial/null.rules firestore.rules; C="node tools/rule-steps.mjs tests/trial/head.rules" ;;
+          esac
+          npx firebase emulators:exec --only firestore --project demo-church-hub "$C"
+
+  # TRIAL ONLY: the probe blocks of the trial rules, asked of the live lab without a sign-in, once the lab job has published them. No key. Never for main.
+  probe:
+    name: Probe (live lab)
+    needs: lab
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+
+      - name: Ask the live lab
+        run: bash tests/trial/probe-live.sh

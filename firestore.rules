@@ -2964,5 +2964,31 @@ service cloud.firestore {
         && okNewStr('id', 100);
       allow update, delete: if false;
     }
+    // TRIAL ONLY (the read of pull request 806): what the live service does with an error beside an answer. No record is kept here. NEVER FOR MAIN.
+    match /zzprobe/{root} {
+      function R(id) { return /databases/$(database)/documents/zzpeople/$(id); }
+      function bad(id) { return get(R(id)).data.get('c', '') == 'P'; }
+      function one(id) { let p = get(R(id)); return p != null && p.data.get('c', '') == 'P'; }
+      match /t00/{x} { allow get: if true; }
+      match /t01/{x} { allow get: if false; }
+      match /t02/{x} { allow get: if get(R('no')) == null; }
+      match /t03/{x} { allow get: if bad('no'); }
+      match /t04/{x} { allow get: if bad('no') || request.auth == null; }
+      match /t05/{x} { allow get: if request.auth == null || bad('no'); }
+      match /t06/{x} { allow get: if !(bad('no') && request.auth != null); }
+      match /t07/{x} { allow get: if !(request.auth != null && bad('no')); }
+      match /t08/{x} { allow get: if !bad('no'); }
+      match /t09/{x} { allow get: if request.auth != null || bad('no') || request.auth == null; }
+      match /t10/{x} { allow get: if (bad('no') ? true : true); }
+      match /t11/{x} { allow get: if !one('no'); }
+      match /t12/{x} { allow get: if !(request.auth == null && !bad('n1') && !bad('n2') && !(request.auth == null)); }
+      match /t13/{x} { allow get: if !(request.auth == null && !bad('n1')) || request.auth == null; }
+      match /t14/{x} { allow get: if (bad('no') ? true : false) || request.auth == null; }
+      match /t15/{x} { allow get: if !(one('a0') || one('a1') || one('a2') || one('a3') || one('a4') || one('a5') || one('a6') || one('a7') || one('a8') || one('a9')); }
+      match /t16/{x} { allow get: if !(one('a0') || one('a1') || one('a2') || one('a3') || one('a4') || one('a5') || one('a6') || one('a7') || one('a8') || one('a9') || one('a10')); }
+      match /t17/{x} { allow get: if exists(R('no')) == false; }
+      match /t18/{x} { allow get: if !(one('a0') || one('a1') || one('a2') || one('a3') || one('a4') || one('a5') || one('a0') || one('a1') || one('a2') || one('a3') || one('a4') || one('a5')); }
+      match /t19/{x} { allow get: if !(request.auth == null && !bad('n1') && !(request.auth != null)); }
+    }
   }
 }

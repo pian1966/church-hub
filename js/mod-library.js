@@ -500,9 +500,10 @@
   function showValue() { var v = S.pref(showKey()); return SHOW.indexOf(v) < 0 ? SHOW[0] : v; }
   function perPage() { var v = showValue(); return v === 'all' ? Infinity : +v; }
   function restartList() { shownFor = showKey() + showValue(); listN = perPage(); }
-  function showControl() {
+  // The same box twice: above the list, and under it beside Show more
+  function showControl(id) {
     var now = showValue();
-    return '<label class="lib-show">' + T('Show') + ' <select id="lib-show" data-plain>' + SHOW.map(function (v) {
+    return '<label class="lib-show">' + T('Show') + ' <select id="' + (id || 'lib-show') + '" data-plain>' + SHOW.map(function (v) {
       return '<option value="' + v + '"' + (v === now ? ' selected' : '') + '>' + (v === 'all' ? T('All') : v) + '</option>';
     }).join('') + '</select></label>';
   }
@@ -519,10 +520,22 @@
     moreButton(); loadCovers();
     var first = list.children[from], title = first && first.querySelector('.lib-title'); if (title) title.focus({ preventScroll: true });   // the keyboard goes on from the first new one
   }
+  /** Under the list: Show more while there is more, and the box, also once All is drawn (not for a list of 20 or fewer). */
   function moreButton() {
     var box = document.getElementById('lib-more'), left = hits.length - listN; if (!box) return;
-    box.hidden = left <= 0;
-    box.innerHTML = left <= 0 ? '' : '<button type="button" class="btn" data-act="library:more">' + T('Show {n} more', { n: Math.min(perPage(), left) }) + '</button> <span class="muted small">' + T('{n} of {total}', { n: listN, total: hits.length }) + '</span>';
+    box.hidden = hits.length <= +SHOW[0];
+    box.innerHTML = box.hidden ? '' : (left <= 0 ? '' : '<button type="button" class="btn" data-act="library:more">' + T('Show {n} more', { n: Math.min(perPage(), left) }) + '</button> <span class="muted small">' + T('{n} of {total}', { n: listN, total: hits.length }) + '</span> ') + showControl('lib-show-end');
+  }
+  /** Chosen under the list: what is on screen stays and more is added up to the number; a smaller number starts again from the top. */
+  function showFromEnd(value) {
+    var list = document.getElementById('lib-list'), top = document.getElementById('lib-show'), before = Math.min(listN, hits.length);
+    S.pref(showKey(), value); if (top) top.value = value;
+    var smaller = Math.min(perPage(), hits.length) < before;
+    restartList(); if (!smaller) listN = Math.max(listN, before);
+    applySearch();
+    var box = document.getElementById('lib-show-end'), head = document.getElementById('lib-books');
+    if (smaller && head) head.scrollIntoView();
+    if (box) box.focus({ preventScroll: true });
   }
   function applySearch() {
     hits = catalogue.all.filter(isHit);
@@ -1204,6 +1217,7 @@
     document.addEventListener('toggle', function (ev) { if (ev.target.classList && ev.target.classList.contains('lib-more')) moreFilters = ev.target.open; }, true);
     document.addEventListener('change', function (ev) {
       if (ev.target.id === 'lib-show') { S.pref(showKey(), ev.target.value); searchAgain(); }
+      if (ev.target.id === 'lib-show-end') showFromEnd(ev.target.value);
       if (ev.target.id === 'lib-filter-kind') { filters.kind = ev.target.value; searchAgain(); }
       if (ev.target.id === 'lib-filter-borrower') { filters.borrower = ev.target.value; searchAgain(); }
       if (ev.target.id === 'lib-filter-since' || ev.target.id === 'lib-filter-before') { filters[ev.target.id.slice(11)] = ev.target.value; searchAgain(); }

@@ -2230,13 +2230,13 @@ service cloud.firestore {
       let c = changed().difference(['_at'].toSet());
       return ((c.hasOnly(['reports', 'updatedAt']) && b.status == 'live' && 'reports' in d && d.reports.hasAll(b.get('reports', []))
           && d.reports.removeAll(b.get('reports', [])).hasOnly(myIds()) && communityPerson())
-        || d.personId == b.personId && (
+        || (d.personId == b.personId && (
           (d.status == 'waiting' && in31Days(d.endsAt) && d.get('renews', 0) == b.get('renews', 0) && d.get('reports', []).size() == 0
             && d.get('by', '') == '' && d.get('decidedAt', 0) == 0)   // back to a keeper with no earlier approval left on it
-          || (b.status == 'live' && d.status == 'done' && c.hasOnly(['status', 'doneAt', 'updatedAt']))
-          || (b.status == 'live' && c.hasOnly(['endsAt', 'renews', 'updatedAt']) && d.get('renews', 0) == b.get('renews', 0) + 1 && in31Days(d.endsAt))
-          || (p == 'market' && b.status == 'live' && c.hasOnly(['price', 'updatedAt']) && d.get('price', 0) < b.get('price', 0)))
-          && mine(b.personId)
+          || (b.status == 'live' && ((d.status == 'done' && c.hasOnly(['status', 'doneAt', 'updatedAt']))
+            || (c.hasOnly(['endsAt', 'renews', 'updatedAt']) && d.get('renews', 0) == b.get('renews', 0) + 1 && in31Days(d.endsAt))
+            || (p == 'market' && c.hasOnly(['price', 'updatedAt']) && d.get('price', 0) < b.get('price', 0)))))
+          && mine(b.personId))
         || (c.hasOnly(['status', 'note', 'by', 'decidedAt', 'endsAt', 'reports', 'updatedAt']) && d.status in ['live', 'change', 'declined'] && in31Days(d.endsAt) && keepsPart(p)))
         && okCommunity(p, d);
     }

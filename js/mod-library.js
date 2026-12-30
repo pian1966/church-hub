@@ -401,13 +401,14 @@
       return '<button type="button" class="lib-sortby' + (active ? ' on' : '') + '" data-act="library:sort" data-k="' + f[0] + '" aria-pressed="' + active + '">' + T(f[1]) + (active ? ((f[0] === 'borrows' || f[0] === 'rated' ? sortDir < 0 : sortDir > 0) ? ' ▲' : ' ▼') : '') + '</button>';
     }
     var sortBar = '<div class="lib-sort"><h2 class="lib-head">' + T('Sort by') + '</h2><div class="lib-sortbar">' + sortFields.map(sortButton).join('') + '</div></div>';
-    // One list of items: each shows its own loans (librarians), so nothing appears twice. Only the first STEP are drawn, then Show more
+    // One list of items: each shows its own loans (librarians), so nothing appears twice. Only as many as this person chose are drawn, then Show more
+    if (showKey() + showValue() !== shownFor) restartList();   // the first drawing, or someone else on this device; otherwise Show more keeps its place
     catalogue = { edit: edit, loans: allLoans, all: items.map(function (b) { return facts(b, edit, allLoans, dup); }) }; hits = catalogue.all.filter(isHit);
     return html + '<section class="panel" id="lib-books">' + sortBar + '<div class="row lib-books-head"><span class="muted small grow" id="lib-count">' + TN('{n} item', '{n} items', books.length) + '</span>' +
       (edit ? '<button class="btn small" id="lib-dup-review" data-act="library:duplicates"' + (catalogueTab === 'duplicates' ? '' : ' hidden') + '>' + T('Review duplicates') + '</button>' : '') +
       // Choosing books for covers (More → Select books missing covers): tick boxes on the rows, and these two buttons
       (edit && selecting ? '<button class="btn small primary" data-act="library:coversselected" id="lib-covers-selected">' + T('Find covers for selected') + ' (<span id="lib-selected-count">0</span>)</button>' +
-        '<button class="btn small" data-act="library:selectdone">' + T('Cancel') + '</button>' : '') + '</div>' +
+        '<button class="btn small" data-act="library:selectdone">' + T('Cancel') + '</button>' : '') + showControl() + '</div>' +
       '<div class="list" id="lib-list" style="margin-top:8px">' + listNow() + '</div><p id="lib-more"></p><p class="empty" id="lib-none" hidden>' + T('Nothing matches.') + '</p>' +
       (back.length ? '<details class="sub" id="lib-recent" style="margin-top:10px"><summary>' + T('Recently returned') + '</summary><div class="list">' + back.map(function (l) {
         return '<div class="item"><span class="grow">' + titleLink(l.title, l.bookId) + (l.lost ? ' <span class="tag bad">' + T('Lost') + '</span>' : '') + '<small>' + who(l) + ' · ' + esc(H.fmt(l.out, true) + ' – ' + H.fmt(l.back, true)) + (l.returnNote ? ' · ' + esc(l.returnNote) : '') + '</small></span>' + rowMenu(l.title, [purgeButton('loan', l.id)]) + '</div>'; }).join('') +
@@ -474,8 +475,9 @@
     var words = esc(T('Clear {name}', { name: T(label) }));
     return '<button type="button" class="icon-btn ghost lib-x" data-act="library:filterclear" data-k="' + key + '" aria-label="' + words + '" title="' + words + '"' + (filters[key] ? '' : ' style="visibility:hidden"') + '>×</button>';
   }
-  /* ---------- the list: worked out from all the items, drawn STEP at a time ---------- */
-  var STEP = 30, listN = STEP, hits = [], drawn = '', catalogue = { edit: false, loans: [], all: [] };
+  /* ---------- the list: worked out from all the items, drawn a few at a time (or all of them) ---------- */
+  // How many at first, and how many more each time: 20, 50 or all – each person's own choice, kept on this device
+  var SHOW = ['20', '50', 'all'], shownFor = '', listN = 0, hits = [], drawn = '', catalogue = { edit: false, loans: [], all: [] };
   /** One and the same loan has to fit the borrower and both dates: since includes that day, before does not. */
   function lentWithin(x, name) {
     var since = filters.since, before = filters.before;
@@ -494,15 +496,25 @@
     return catalogueTab === 'all' ? x.here : catalogueTab === 'onLoan' ? x.lent : catalogueTab === 'overdue' ? x.late : catalogueTab === 'duplicates' ? x.dup : x.status === catalogueTab;
   }
   function isHit(x) { return inTab(x) && matches(x); }
+  function showKey() { var u = me(); return 'libShow_' + (u ? u.id : ''); }
+  function showValue() { var v = S.pref(showKey()); return SHOW.indexOf(v) < 0 ? SHOW[0] : v; }
+  function perPage() { var v = showValue(); return v === 'all' ? Infinity : +v; }
+  function restartList() { shownFor = showKey() + showValue(); listN = perPage(); }
+  function showControl() {
+    var now = showValue();
+    return '<label class="lib-show">' + T('Show') + ' <select id="lib-show" data-plain>' + SHOW.map(function (v) {
+      return '<option value="' + v + '"' + (v === now ? ' selected' : '') + '>' + (v === 'all' ? T('All') : v) + '</option>';
+    }).join('') + '</select></label>';
+  }
   function rowsFrom(from) { return hits.slice(from, listN).map(function (x) { return bookRow(x.b, catalogue.edit, catalogue.loans, x.dup); }).join(''); }
   /** Which items the list shows, in order: the same again means it needn't be drawn again. */
   function listKey() { return hits.slice(0, listN).map(function (x) { return x.b.id; }).join('|'); }
   function listNow() { drawn = listKey(); return rowsFrom(0); }
-  /** Something else was asked for (a search, a filter, a tab, another order): the list starts again at the first STEP. */
-  function searchAgain() { listN = STEP; applySearch(); }
+  /** Something else was asked for (a search, a filter, a tab, another order, another number to show): the list starts again from the top. */
+  function searchAgain() { restartList(); applySearch(); }
   function showMore() {
     var list = document.getElementById('lib-list'), from = listN; if (!list || hits.length <= from) return;
-    listN += STEP; drawn = listKey();
+    listN += perPage(); drawn = listKey();
     list.insertAdjacentHTML('beforeend', rowsFrom(from));
     moreButton(); loadCovers();
     var first = list.children[from], title = first && first.querySelector('.lib-title'); if (title) title.focus({ preventScroll: true });   // the keyboard goes on from the first new one
@@ -510,7 +522,7 @@
   function moreButton() {
     var box = document.getElementById('lib-more'), left = hits.length - listN; if (!box) return;
     box.hidden = left <= 0;
-    box.innerHTML = left <= 0 ? '' : '<button type="button" class="btn" data-act="library:more">' + T('Show {n} more', { n: Math.min(STEP, left) }) + '</button> <span class="muted small">' + T('{n} of {total}', { n: listN, total: hits.length }) + '</span>';
+    box.innerHTML = left <= 0 ? '' : '<button type="button" class="btn" data-act="library:more">' + T('Show {n} more', { n: Math.min(perPage(), left) }) + '</button> <span class="muted small">' + T('{n} of {total}', { n: listN, total: hits.length }) + '</span>';
   }
   function applySearch() {
     hits = catalogue.all.filter(isHit);
@@ -1179,16 +1191,19 @@
   }
 
   if (typeof document !== 'undefined') {
+    var typing = 0;   // with All, the whole list is drawn again for a search: wait for a pause in the typing
     document.addEventListener('input', function (ev) {
       var field = { 'lib-filter-q': 'q', 'lib-filter-title': 'title', 'lib-filter-author': 'author', 'lib-filter-cat': 'cat', 'lib-filter-subcat': 'subcat', 'lib-filter-isbn': 'isbn', 'lib-filter-since': 'since', 'lib-filter-before': 'before' }[ev.target.id];
       if (field) {
         filters[field] = ev.target.value;
-        searchAgain();
+        clearTimeout(typing);
+        if (field === 'q' && showValue() === 'all') typing = setTimeout(searchAgain, 300); else searchAgain();
       }
       if (ev.target.id === 'lib-report-filter') { reportFilter = ev.target.value; applyReportSearch(); }
     });
     document.addEventListener('toggle', function (ev) { if (ev.target.classList && ev.target.classList.contains('lib-more')) moreFilters = ev.target.open; }, true);
     document.addEventListener('change', function (ev) {
+      if (ev.target.id === 'lib-show') { S.pref(showKey(), ev.target.value); searchAgain(); }
       if (ev.target.id === 'lib-filter-kind') { filters.kind = ev.target.value; searchAgain(); }
       if (ev.target.id === 'lib-filter-borrower') { filters.borrower = ev.target.value; searchAgain(); }
       if (ev.target.id === 'lib-filter-since' || ev.target.id === 'lib-filter-before') { filters[ev.target.id.slice(11)] = ev.target.value; searchAgain(); }
@@ -1563,7 +1578,7 @@
       tab: function (el) {
         if (['all', 'onLoan', 'overdue', 'duplicates', 'available', 'damaged', 'repairing', 'withdrawn', 'lost', 'removed'].indexOf(el.dataset.tab) < 0) return;
         if (!librarian() && ['overdue', 'duplicates', 'withdrawn', 'lost', 'removed'].indexOf(el.dataset.tab) >= 0) return;
-        catalogueTab = el.dataset.tab; listN = STEP; H.render(); applySearch();
+        catalogueTab = el.dataset.tab; restartList(); H.render(); applySearch();
       },
       lost: function (el) {
         var l = S.get('loans', el.dataset.id); if (!l || !librarian()) return;
@@ -1649,7 +1664,7 @@
       sort: function (el) {
         if (!sortFieldsValid(el.dataset.k)) return;
         if (sortKey === el.dataset.k) sortDir *= -1; else { sortKey = el.dataset.k; sortDir = 1; }
-        listN = STEP; H.render(); applySearch();
+        restartList(); H.render(); applySearch();
       },
       more: showMore,
       filterclear: function (el) {

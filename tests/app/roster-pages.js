@@ -112,6 +112,11 @@ module.exports = async function (ctx) {
   if (other !== 'p19') { await finish(s); s = await open(Object.keys(docs).find(k => k.startsWith('roles/') && docs[k].personId === other).slice(6), docs); }
   r = await ev(s, async x => { const v = Store.swapSee(x); if (!v.can) return v.why || 'closed'; try { await Store.swapYes(x); return 'yes'; } catch (e) { return e.code; } }, x0); await s.settle(); docs = await s.docsNow();
   check(['yes', 'serving', 'position', 'service', 'day', 'no', 'learning'].includes(r) && (r !== 'yes' || (docs['assignments/' + x0].personId === other && !('brief' in docs['assignments/' + x0]) && docs['assignments/' + x0].source === 'auto')) && pagesIn(docs) === P0, 'the person asked answers from their own phone (' + r + '): the real places move, no page is written'); await finish(s);
+  // someone takes a place they were asked to take
+  const asks = JSON.parse(JSON.stringify(start)); asks['serveSwaps/' + tims.id] = { fromId: 'p14', fromName: 'Tim Jacobs', toId: 'p19', toName: 'Sam Peters', serviceId: tims.serviceId, positionId: 'door', status: 'asked', turn: Object.assign({}, start['assignments/' + tims.id]), createdAt: today, updatedAt: today };
+  s = await open(SAM, asks); await ev(s, id => { const b = document.createElement('button'); b.dataset.act = 'rosters:takeyes'; b.dataset.id = id; document.querySelector('main').appendChild(b); b.click(); }, tims.id); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/' + tims.id].personId === 'p19' && docs['serveSwaps/' + tims.id].status === 'taken' && pagesIn(docs) === P0, 'someone takes another’s place: no page is written…'); await finish(s);
+  s = await open(KAVI, docs); r = await seen(s); check(r.includes([tims.id, tims.serviceId, 'door', 'p19'].join()) && !r.includes([tims.id, tims.serviceId, 'door', 'p14'].join()), '…and another member’s phone shows who took it'); await finish(s);
   s = await open(TIM, JSON.parse(JSON.stringify(start)));
   check(await ev(s, () => { const a = Store.list('assignments').find(x => x.brief), n = window.__fake.writes.length; const c = JSON.parse(JSON.stringify(a)); c.status = 'accepted'; Store.put('assignments', c); Store.remove('assignments', a.id); return window.__fake.writes.length === n && !!Store.get('assignments', a.id); }), 'a line of a page is never saved back or deleted as if it were the place'); await finish(s);
   // consent withdrawn: the name goes, whatever the page says
@@ -202,7 +207,10 @@ module.exports = async function (ctx) {
   await ev(s, id => { window.__n = window.__fake.writes.length; Store.remove('assignments', id); }, c1.id); await s.settle(); docs = await s.docsNow(); check(!lineIn(docs, c1.id) && (await ev(s, () => window.__fake.writes.slice(window.__n).filter(w => w.some(p => /assignments/.test(p)))[0].length)) === 3, 'the office takes someone off: their line goes in the same write');
   // a month published, and published again
   await ev(s, () => Store.publishRosterMonth(Store.get('services', Store.get('assignments', 'dr1').serviceId).date.slice(0, 7))); await wait(s, () => Object.keys(window.__fake.docs).some(k => /^rosterPages\/2/.test(k) && !!(window.__fake.docs[k].t || {}).dr1)); await s.settle(); docs = await s.docsNow();
-  check(!!lineIn(docs, 'dr1') && docs['rosterPages/now'].mark.seconds < docs['assignments/dr1']._at.seconds, 'a month is published: its page at once, with the mark left as it was, so nobody misses it'); const paged1 = docs;
+  check(!!lineIn(docs, 'dr1') && docs['rosterPages/now'].mark.seconds < docs['assignments/dr1']._at.seconds, 'a month is published: its page at once, with the mark left as it was, so nobody misses it');
+  await ev(s, sid => { Store.put('assignments', { id: 'dr2', serviceId: sid, positionId: 'greet', personId: 'p22', status: 'pending', state: 'draft', source: 'manual', teamId: 'welcome', periodId: Store.get('services', sid).date.slice(0, 7) }); }, svId(4, 0)); await s.settle(); check(!lineIn(await s.docsNow(), 'dr2'), 'a new draft in it: not on the page…');
+  await ev(s, () => Store.publishRosterMonth(Store.get('services', Store.get('assignments', 'dr1').serviceId).date.slice(0, 7))); await wait(s, () => Object.keys(window.__fake.docs).some(k => /^rosterPages\/2/.test(k) && !!(window.__fake.docs[k].t || {}).dr2)); await s.settle(); docs = await s.docsNow();
+  check(!!lineIn(docs, 'dr2') && !wrong(docs).length, '…until the month is published again'); const paged1 = docs;
   await ev(s, () => { window.__fake.docs['rosterPages/now'].extra = 0; }); await finish(s);
 
   // the check mends what is wrong, and leaves alone what somebody else has just taken off

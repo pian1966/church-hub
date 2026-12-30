@@ -1526,6 +1526,8 @@ var Store = (function () {
     if (LIVE) return Live.rosterWhole();
     return ['admin', 'pastor', 'rosters', 'kids'].indexOf(user.appRole) >= 0 || Msg.partnerLevel(user) || Msg.attendeeCan(settings()).some(function (x) { return x === 'names' || x === 'directory'; });
   }
+  /** Is the roster here that a screen about everybody counts from (Serving today)? In the demo always. */
+  function rosterHere() { return !LIVE || Live.rosterHere(); }
   /** What the engine is given: this person's own record, choices, days away and leave – nobody else's, whatever this phone holds – and the roster. */
   function swapData() {
     var me = user.id, mine = function (x) { return x.personId === me; }, ex = rosterExtras(), gone = function (from, to, more) { return Object.assign({ personId: me, from: from, to: to || from, reason: 'Away' }, more); };
@@ -6319,7 +6321,7 @@ var Store = (function () {
      * since: the mark the question for what changed was asked from. back: pages of earlier months, fetched when a screen needs them (backFrom: from
      * which month they are all here); at: places fetched whole, by id; gone: places this device deleted, whose line may still be on a page. */
     var rp = rpNew(), PAGES = 'rosterPages', SINCE = 'assignments:since', SINCE_MOST = 20;
-    function rpNew() { return { mode: '', why: '', key: '', whole: null, from: '', since: 0, asked: false, sure: false, keep: false, copying: false, back: {}, backFrom: '', at: {}, atWhen: {}, gone: {}, asks: {} }; }
+    function rpNew() { return { mode: '', why: '', key: '', whole: null, from: '', since: 0, asked: false, sure: false, keep: false, copying: false, drawn: false, back: {}, backFrom: '', at: {}, atWhen: {}, gone: {}, asks: {} }; }
     function monthNow() { return RosterCore.monthOf(RosterCore.churchDay(Date.now())); }
     function timeOf(ms) { return fb.firestore.Timestamp.fromMillis(ms); }
     function pageId() { return fb.firestore.FieldPath.documentId(); }
@@ -6466,6 +6468,14 @@ var Store = (function () {
       if (raw['assignments:all'] || !rp.key) return !!(raw['assignments:all'] || raw.assignments);
       return rosterWhole() && !!raw['assignments:drafts'] && !!raw['assignments:no'] && ledTeams().every(function (t) { return !!raw['assignments:dept:' + t]; });
     }
+    /** Is everything here that a screen about the whole roster counts from? Until then it says nothing rather than something wrong ("2 places need someone"). */
+    function rosterHere() {
+      if (!session || !ready) return false;
+      if (is('admin', 'pastor', 'rosters', 'kids')) return !!raw.assignments;
+      return !rp.key ? !!raw['assignments:all'] : ledTeams().length ? leaderHeld() : rosterWhole();
+    }
+    /** The roster has just come: the screen is drawn at once (once), as the news of an opening can hold the ordinary redraw back for some seconds. */
+    function rosterDraw() { if (rp.drawn || !rp.key || !rosterHere()) return; rp.drawn = true; rebuildWantsRemote = false; clearTimeout(remoteTimer); setTimeout(function () { if (session) toldRemote(); }, 0); }
     /** Resolves once the roster is here in one of the two ways, at the latest after 10 seconds. */
     function rosterReady() {
       return new Promise(function (done) { var t = Date.now(); (function look() { if (!session || !rp.key || (rosterWhole() && !rebuildTimer) || Date.now() - t > 10000) return done(!!session && rosterWhole()); setTimeout(look, 60); })(); });
@@ -6798,8 +6808,9 @@ var Store = (function () {
     function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; sureEnd(); unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); restEnd(); clearTimeout(pc.timer); pc = pcNew(); rp = rpNew(); clearTimeout(remoteTimer); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; mailForget(); }
     function remoteChanged() {
       clearTimeout(remoteTimer);
-      remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);
+      remoteTimer = setTimeout(toldRemote, 300);
     }
+    function toldRemote() { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }
     /* ---------- the audit log: only under Privacy → Audit log, a page at a time (it was 1,000 records on every sign-in) ----------
      * auditPage(false): the newest AUDIT_PAGE entries; auditPage(true): the next page ("Load more"). Asked once, not listened to:
      * entries written on this device are added as they are written (auditEntry); others' appear when the page is opened again. */
@@ -7252,6 +7263,7 @@ var Store = (function () {
       if (outbox.length) { var real = raw; raw = overlaid(real); try { rebuildAll(); } finally { raw = real; } }
       else rebuildAll();
       var ms = Date.now() - t0; stats.rebuilds++; stats.rebuildMs += ms; if (ms > stats.slowestRebuild) stats.slowestRebuild = ms;
+      rosterDraw();
       lookSoon();   // the directory's check, or a screen, was waiting for these records to be put together
     }
     function rebuildAll() {
@@ -8842,7 +8854,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
-      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, swapAsk: swapAsk, swapYes: swapYes, swapNo: swapNo, swapBack: swapBack, swapSure: swapSure, rosterWhole: rosterWhole, onPages: onPages, rosterBack: rosterBack, rosterAt: rosterAt, rosterMonths: rosterMonths, rosterHas: rosterHas, rosterMonthOf: rosterMonthOf, pagesPublished: pagesPublished, rosterPagesCheck: pagesCheck, rosterPagesOff: rosterPagesOff, rosterPagesState: rosterPagesState, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, rosterHere: rosterHere, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, swapAsk: swapAsk, swapYes: swapYes, swapNo: swapNo, swapBack: swapBack, swapSure: swapSure, rosterWhole: rosterWhole, onPages: onPages, rosterBack: rosterBack, rosterAt: rosterAt, rosterMonths: rosterMonths, rosterHas: rosterHas, rosterMonthOf: rosterMonthOf, pagesPublished: pagesPublished, rosterPagesCheck: pagesCheck, rosterPagesOff: rosterPagesOff, rosterPagesState: rosterPagesState, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       pushGet: pushGet, pushSet: pushSet, pushQueue: pushQueue, pushSeen: pushSeen, pushDelete: pushDelete,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
@@ -10518,7 +10530,7 @@ var Store = (function () {
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
     libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost, libraryLoanPurge: libraryLoanPurge, booksPatch: booksPatch, setCovers: setCovers, libraryOutSync: libraryOutSync,
     // The published roster on small pages (docs/architecture/handover/roster-pages-design.md; the functions above say what each gives)
-    rosterBack: rosterBack, rosterAt: rosterAt, rosterMonths: rosterMonths, rosterHas: rosterHas, rosterBackHas: rosterBackHas, rosterMonthOf: rosterMonthOf, rosterOnPages: rosterOnPages, swapReady: swapReady,
+    rosterBack: rosterBack, rosterAt: rosterAt, rosterMonths: rosterMonths, rosterHas: rosterHas, rosterBackHas: rosterBackHas, rosterMonthOf: rosterMonthOf, rosterOnPages: rosterOnPages, rosterHere: rosterHere, swapReady: swapReady,
     rosterPagesCheck: rosterPagesCheck, rosterPagesOff: rosterPagesOff, rosterPagesState: rosterPagesState,
     libraryPagesBuild: libraryPagesBuild, libraryPagesOff: libraryPagesOff, libraryCatalogueCheck: libraryCatalogueCheck, libraryPagesState: libraryPagesState, onLibraryPages: onLibraryPages,
     libraryStats: libraryStats, isLibrarian: librarianNow, reviewAllowed: reviewAllowed, reviewsFor: reviewsFor, myReview: myReview, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide,

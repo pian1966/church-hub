@@ -38,7 +38,7 @@ jobs:
     outputs:
       touched: ${{ steps.scope.outputs.touched }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
         with: { fetch-depth: 2 }
 
       - name: Does this change touch the rules?
@@ -71,12 +71,12 @@ jobs:
       group: rules-lab
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v6
         with: { node-version: 22 }
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
 
       - name: Install test tools
@@ -166,14 +166,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [steps-0, steps-1, steps-2, steps-3, asks-v5-0, asks-v5-1, asks-v5-2, asks-v5-3, asks-v5-4, asks-v5-5, callers-v5, tool]
+        what: [steps-0, steps-1, steps-2, steps-3, asks-v6-0, asks-v6-1, asks-v6-2, asks-v6-3, asks-v6-4, asks-v6-5, callers-v6]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v6
         with: { node-version: 22 }
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
 
       - name: Install test tools
@@ -184,7 +184,7 @@ jobs:
           W='${{ matrix.what }}'
           F() { echo "$W" | cut -d- -f$1; }
           case "$W" in
-            steps-*) C="node tests/trial/steps.mjs $(F 2) 4 v5" ;;
+            steps-*) C="node tests/trial/steps.mjs $(F 2) 4 v6" ;;
             asks-*) C="node tests/trial/run-asks.mjs $(F 2) $(F 3) 6" ;;
             callers-*) C="node tests/trial/run-callers.mjs $(F 2) tests/trial/$(F 2).rules" ;;
             tool) C="node tools/rule-steps.mjs tests/trial/main.rules" ;;

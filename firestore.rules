@@ -2241,7 +2241,7 @@ service cloud.firestore {
           || (b.status == 'live' && ((d.status == 'done' && c.hasOnly(['status', 'doneAt', 'updatedAt']))
             || (c.hasOnly(['endsAt', 'renews', 'updatedAt']) && d.get('renews', 0) == b.get('renews', 0) + 1 && in31Days(d.endsAt))
             || (p == 'market' && c.hasOnly(['price', 'updatedAt']) && d.get('price', 0) < b.get('price', 0)))))
-          && mine(b.personId))
+          && mineOld())
         || (c.hasOnly(['status', 'note', 'by', 'decidedAt', 'endsAt', 'reports', 'updatedAt']) && d.status in ['live', 'change', 'declined'] && in31Days(d.endsAt) && keepsPart(p)))
         && okCommunity(p, d);
     }

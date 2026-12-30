@@ -785,6 +785,7 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   wrote the pages meanwhile (a transaction on `now`). `mark` moves only to the newest change this phone has heard, 20 quiet seconds later. Nothing is written until a line differs or 15 changes have gathered.
 - **The first time** it makes every page, reads them back, compares, and only then writes `now`; until then nobody uses them. **Publishing** a month writes its page straight after, and leaves `mark` alone. `Store.rosterPagesOff(true)` (Administrators) sends everyone back to the
   whole list; switching on again checks every page first. `Store.rosterPagesState()` says how it stands.
+- **While it is still coming** (`Store.rosterHere`) Serving today says nothing rather than a wrong number; the moment the roster is whole the screen is drawn once more, at once (`rosterDraw`).
 - Never listen to a page with `onSnapshot` directly (only `listen` / `follow`), or it isn't rested and cut off with the others.
 
 ## Phone apps and prompts

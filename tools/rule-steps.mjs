@@ -378,7 +378,7 @@ const EXTRA = [
   K('KB', 'without the tick, librarians', { librarianIds: ['q1'], librarianReviewedAt: '2026-12-30T10:00:00.000Z' }, { 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'] } }),
   K('KT', 'without the tick, attendees', { attendeeCan: ['names'] }, { 'roles/four@example.com': { role: 'pastor', personId: 'q1', also: ['q2', 'q3', 'q4'] } })
 ];
-const keepP = PATHS.filter(p => ['A', 'ES', 'KP'].includes(p.id)); PATHS.length = 0; PATHS.push(...keepP, ...EXTRA);
+const keepP = PATHS.filter(p => ['A', 'ES', 'KP'].includes(p.id)); PATHS.length = 0; PATHS.push(...keepP.filter(p => p.id !== 'A'), ...EXTRA.filter(p => !['EC', 'KB', 'KT'].includes(p.id)));
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),
   { anchor: '    match /stepPad/{id} { allow write', seed: () => ({}), run: db => db('anyone@example.com').doc('stepPad/x').set({ a: 1 }) });
 const per = 1000 / (cal + 1);   // the cost of one term (the request itself costs next to nothing)

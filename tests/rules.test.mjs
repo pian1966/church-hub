@@ -2514,13 +2514,13 @@ try {
     await margin({ t: async (n, f) => { try { await f(); } catch (e) { console.log('TRIAL ' + name + ' ERROR ' + n + ': ' + e); bad++; } }, can: say(true), cannot: say(false), user, seed });
     console.log('TRIAL ' + name + ': rules-margin.mjs: ' + ok + ' as expected, ' + bad + ' not; answers ' + line.join(''));
     res[name] = await trialMargin({ user, seed });
-    const v = Object.values(res[name]); console.log('TRIAL ' + name + ': matrix ' + v.length + ' requests, ' + v.filter(z => z === 1).length + ' allowed, ' + v.filter(z => z === 0).length + ' refused, ' + v.filter(z => z !== 1 && z !== 0).length + ' other');
+const v = Object.values(res[name]), c = {}; v.forEach(z => c[z] = (c[z] || 0) + 1); console.log('TRIAL ' + name + ': matrix ' + v.length + ' requests: ' + JSON.stringify(c));
     await e2.cleanup();
   }
-  const d = Object.keys(res.these).filter(k => res.these[k] !== res.main[k]);
-  console.log('TRIAL matrix differences: ' + d.length); d.slice(0, 60).forEach(k => console.log('TRIAL D ' + k + ': main ' + res.main[k] + ', these ' + res.these[k]));
-  for (const k of Object.keys(res.these).filter(k => /ygone self/.test(k) && res.these[k] === 1)) console.log('TRIAL gone+own allowed: ' + k);
-  const r = spawnSync(process.execPath, ['tools/rule-steps.mjs', 'tests/trial-main.rules'], { encoding: 'utf8', timeout: 420000, maxBuffer: 1e9 });
+  const kinds = {}; for (const k of Object.keys(res.these)) if (res.these[k] !== res.main[k]) { const w = 'main ' + res.main[k] + ', these ' + res.these[k]; (kinds[w] = kinds[w] || []).push(k); }
+  for (const w of Object.keys(kinds)) { console.log('TRIAL KIND ' + w + ': ' + kinds[w].length); kinds[w].forEach(k => console.log('TRIAL D ' + w + ' | ' + k)); }
+  Object.keys(res.these).filter(k => res.these[k] === 'LIMIT').forEach(k => console.log('TRIAL STILL LIMIT ' + k + ' (main ' + res.main[k] + ')'));
+  const r = spawnSync(process.execPath, ['tools/rule-steps.mjs', 'tests/trial-main.rules'], { encoding: 'utf8', timeout: 570000, maxBuffer: 1e9 });
   console.log('TRIAL STEPS\n' + String(r.stdout).split('\n').filter(l => /^([A-Z]\w{0,2}|Cal|Each)\b/.test(l)).map(l => 'TRIAL S ' + l).join('\n') + '\nTRIAL S end ' + r.status + ' ' + r.signal);
 } catch (e) { console.log('TRIAL FAILED TO RUN: ' + (e && e.stack || e)); }
 process.exit(failed ? 1 : 0);

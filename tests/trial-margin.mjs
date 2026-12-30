@@ -1,7 +1,7 @@
 // TRIAL ONLY: every person x every sign-up x every change, the answer written down (rules-margin.mjs has the expected ones)
 export default async function ({ user, seed }) {
   const out = {}, as = id => user(id + '@example.com');
-  const ask = async (k, f) => { try { await f(); out[k] = 1; } catch (e) { out[k] = e.code === 'permission-denied' ? 0 : 'ERR ' + e.code; } };
+  const ask = async (k, f) => { try { await f(); out[k] = 1; } catch (e) { out[k] = /maximum of 1.?000 expr/.test(e.message) ? 'LIMIT' : e.code === 'permission-denied' ? 0 : 'ERR ' + e.code; } };
   const su = (e, by, o) => Object.assign({ eventId: e, by, people: [by], names: ['Y'], guests: 0, email: '', lang: 'en', mailed: [], createdAt: 'x', updatedAt: 'x' }, o);
   const who = ['yrobot', 'yadm', 'ypas', 'ysent4', 'yros', 'yros4', 'ykid', 'ymem', 'yorg', 'yorg4', 'yatt', 'ynobody'];
   const sets = { more: { guests: 1 }, much: { guests: 7 }, mail: { mailed: ['3'] }, unmail: { mailed: [] }, email: { email: 'y@example.com' }, over: { addedBy: 'yros' }, none: { updatedAt: 'y' }, bad: { secret: 1 } };

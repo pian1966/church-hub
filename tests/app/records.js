@@ -1327,7 +1327,7 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', manySeed); await s.page.setViewportSize({ width: 390, height: 844 });
   const openList = async () => { await s.go('library/all'); await s.page.waitForSelector('.lib-book', { state: 'attached' }); await s.settle(); };
   const shelf = () => s.page.evaluate(() => ({ drawn: document.querySelectorAll('.lib-book').length, all: +document.getElementById('lib-count').textContent.match(/\d+/)[0], chosen: document.getElementById('lib-show').value,
-    more: document.getElementById('lib-more').hidden ? '' : document.getElementById('lib-more').textContent, wide: document.documentElement.scrollWidth > window.innerWidth }));
+    more: (document.querySelector('#lib-more button') || {}).textContent || '', end: (document.getElementById('lib-show-end') || {}).value || '', wide: document.documentElement.scrollWidth > window.innerWidth }));
   await openList(); let n = await shelf();
   check(n.all >= 75 && n.drawn === 20 && n.chosen === '20' && /^Show 20 more/.test(n.more) && !n.wide, 'everyone starts with 20, and Show 20 more');
   await s.page.selectOption('#lib-show', '50'); n = await shelf();
@@ -1335,7 +1335,13 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="library:more"]'); n = await shelf();
   check(n.drawn === Math.min(100, n.all), 'Show more adds the next ones');
   await s.page.selectOption('#lib-show', 'all'); n = await shelf();
-  check(n.drawn === n.all && !n.more, 'All: everything is drawn and there is no button');
+  check(n.drawn === n.all && !n.more && n.end === 'all', 'All: everything is drawn, no button, and the box is still under the list');
+  await s.page.selectOption('#lib-show-end', '20'); n = await shelf();
+  check(n.drawn === 20 && n.chosen === '20' && n.end === '20', 'the box under the list: 20 starts again from the top, and the box above agrees');
+  await s.page.click('[data-act="library:more"]'); await s.page.selectOption('#lib-show-end', '50'); n = await shelf();
+  check(n.drawn === 50 && n.chosen === '50', '…50 keeps what is there and adds up to fifty');
+  await s.page.selectOption('#lib-show-end', 'all'); n = await shelf();
+  check(n.drawn === n.all && n.chosen === 'all', '…and All draws everything');
   await s.page.fill('#lib-filter-q', 'shelf book 07'); await s.page.waitForFunction(() => document.querySelectorAll('.lib-book').length === 1);
   check((await shelf()).all === 1, 'with All, the search follows after a pause in the typing');
   await s.page.fill('#lib-filter-q', '');

@@ -39,9 +39,11 @@ service cloud.firestore {
     // written out on purpose (msgRef, the sender's own record in okMessage, the service in dayNote: the paths nearest the step limit).
     // 0.160.18 (rules-room-3) added listUpTo, between, textLike, okNewStr, changed, kept, rec, recAfter, mineOld, mineNew and listedIn
     // below (and unchanged inside pettyEntries) for checks written out in about 160 places. Not in Messages, Pastoral care or the
-    // rules of the paths tools/rule-steps.mjs measures: a call costs a step. Give kept and unchanged a real default, never null.
+    // rules of the paths tools/rule-steps.mjs measures then: a call costs a step. Give kept and unchanged a real default, never null.
     // rules-room-4 (24 Dec 2026) added nd, the record as it becomes, and nowMs, the time now, in 190 places - again not in Messages,
-    // Pastoral care, or a block or function that a path measured by tools/rule-steps.mjs goes through: those write both out on purpose.
+    // Pastoral care, or a block or function that a path measured by tools/rule-steps.mjs then went through: those write both out on purpose.
+    // Since 30 Dec 2026 measured paths also go through two blocks that do use these helpers: the church's settings (KP) and event sign-ups
+    // (ES, OW). Leave the helpers there, but measure a change to those blocks, or to a helper they use, with tools/rule-steps.mjs.
     // tools/rules-size.mjs --check proves every change stands for the text it replaced.
     // ---------- shared checks, written once to keep the compiled size down (tools/rules-size.mjs --expand puts them back) ----------
     // m.k, if there, is text of at most n characters
@@ -734,8 +736,8 @@ service cloud.firestore {
         return st.get('crewView', true) == true && (st.get('attendeeCan', ['names', 'write']).hasAny(['names', 'directory']) || !attendee());
       }
       // The roster team; the person's own answer; the team's leader; someone giving the turn in a swap (only that sets swapped), or taking it over.
-      // Only after anyone(). In "a || b", an a that stops with an error spoils a b that is true: so handsOver, which stops when there is no
-      // such ask, comes last, and only for a change to swapped (two people on one sign-in, one taking the other's turn: takesOver).
+      // Only after anyone(). handsOver, which stops with an error when there is no such ask, comes last, and only for a change to swapped (two
+      // people on one sign-in, one taking the other's turn: takesOver). An error does not undo a yes beside it, but costs steps (docs/ARCHITECTURE.md).
       function changesTurn(id, was, now) {
         return rosterer() ? okTurnState(now)
           : ((was.personId != '' && was.personId in myIds() && answersTurn(was, now))
@@ -2316,7 +2318,8 @@ service cloud.firestore {
       }
       // Someone changes a sign-up: the person themselves, an organiser, or the staff member who added it - in this order: the last
       // reads the event and who added it, and stops with an error when either is not there (an organiser may still change it then). Who is
-      // asking is looked up once (us): the last way took 952 of the 1,000 steps (30 Dec 2026, rule-steps-margin; tools/rule-steps.mjs ES).
+      // asking is looked up once (us): the last way took 952 of the 1,000 steps (30 Dec 2026, rule-steps-margin; tools/rule-steps.mjs ES), and
+      // an organiser's own sign-up, when the first way says no, up to 940 or ran out (signin-four-lookups; OW).
       function changesSignup(d) {
         let us = myIds().removeAll(['']);
         let b = resource.data;

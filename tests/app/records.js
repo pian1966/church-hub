@@ -1320,4 +1320,27 @@ module.exports = async function (ctx) {
   const due14 = await s.page.evaluate(() => Library.addDays(Hub.today(), 14));
   check(await s.page.inputValue('#lib-due') === due14, 'a new loan is due two weeks from today');
   await finish(s);
+
+  console.log('How many items the Library list shows:');
+  const manySeed = on(seedDocs());
+  for (let i = 0; i < 75; i++) manySeed['books/many' + String(i).padStart(2, '0')] = { kind: 'Book', title: 'Shelf book ' + String(i).padStart(2, '0'), author: '', cat: '', subcat: '', copies: 1, out: 0, how: '', from: '', acquired: '', shelf: '', isbn: '', note: '', createdAt: '2026-10-01 08:00', updatedAt: '2026-10-01 08:00' };
+  s = await session('tim.jacobs@example.com', manySeed); await s.page.setViewportSize({ width: 390, height: 844 });
+  const openList = async () => { await s.go('library/all'); await s.page.waitForSelector('.lib-book', { state: 'attached' }); await s.settle(); };
+  const shelf = () => s.page.evaluate(() => ({ drawn: document.querySelectorAll('.lib-book').length, all: +document.getElementById('lib-count').textContent.match(/\d+/)[0], chosen: document.getElementById('lib-show').value,
+    more: document.getElementById('lib-more').hidden ? '' : document.getElementById('lib-more').textContent, wide: document.documentElement.scrollWidth > window.innerWidth }));
+  await openList(); let n = await shelf();
+  check(n.all >= 75 && n.drawn === 20 && n.chosen === '20' && /^Show 20 more/.test(n.more) && !n.wide, 'everyone starts with 20, and Show 20 more');
+  await s.page.selectOption('#lib-show', '50'); n = await shelf();
+  check(n.drawn === 50 && n.more.startsWith('Show ' + Math.min(50, n.all - 50) + ' more'), '50: fifty are drawn, and the button adds up to 50');
+  await s.page.click('[data-act="library:more"]'); n = await shelf();
+  check(n.drawn === Math.min(100, n.all), 'Show more adds the next ones');
+  await s.page.selectOption('#lib-show', 'all'); n = await shelf();
+  check(n.drawn === n.all && !n.more, 'All: everything is drawn and there is no button');
+  await s.page.fill('#lib-filter-q', 'shelf book 07'); await s.page.waitForFunction(() => document.querySelectorAll('.lib-book').length === 1);
+  check((await shelf()).all === 1, 'with All, the search follows after a pause in the typing');
+  await s.page.fill('#lib-filter-q', '');
+  await s.page.reload(); await s.page.waitForSelector('.app'); await openList(); n = await shelf();
+  check(n.chosen === 'all' && n.drawn === n.all, 'the choice is remembered on this device');
+  check(await s.page.evaluate(() => Store.pref('libShow_p14') === 'all' && !Store.pref('libShow_p15')), '…for this person only');
+  await finish(s);
 };

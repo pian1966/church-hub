@@ -1350,6 +1350,8 @@ details.lib-more { margin-top: 12px; }
 details.lib-more > summary { cursor: pointer; font-weight: 600; color: var(--accent-ink); font-size: 14px; }
 details.lib-more[open] > summary { margin-bottom: 12px; }
 .lib-books-head { align-items: center; }
+.lib-show { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.lib-books-head .lib-show select { width: auto; min-width: 72px; min-height: 40px; margin: 0; padding: 6px 10px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 9px; }
 /* An item's loans, under it in the one list (librarians): who has it, and Returned */
 .lib-loans { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; }
 .lib-loan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line-2); }

@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-30",
+  "who": ["everyone"],
+  "app": "library",
+  "btn": ["Library", "Show"],
+  "text": {
+    "en": "In the <b>Library</b> you can now choose how many items the list shows: 20, 50 or all of them. Use the <b>Show</b> box above the list.",
+    "af": "In die <b>Biblioteek</b> kan jy nou kies hoeveel items die lys wys: 20, 50 of almal. Gebruik die <b>Wys</b>-blokkie bo die lys.",
+    "zu": "<b>Emtapweni wezincwadi</b> manje ungakhetha ukuthi uhlu lubonisa izinto ezingaki: 20, 50 noma zonke. Sebenzisa ibhokisi elithi <b>Bonisa</b> ngenhla kohlu.",
+    "xh": "<b>Kwithala leencwadi</b> ngoku ungakhetha ukuba uluhlu lubonisa izinto ezingaphi: 20, 50 okanye zonke. Sebenzisa ibhokisi ethi <b>Bonisa</b> ngaphezu koluhlu.",
+    "st": "<b>Laeborari</b>: jwale o ka kgetha hore lenane le bontsha dintho tse kae: 20, 50 kapa kaofela. Sebedisa lebokoso la <b>Bontsha</b> ka hodima lenane."
+  }
+}

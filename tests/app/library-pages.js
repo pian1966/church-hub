@@ -48,7 +48,7 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   check(r.by.books === 701 && (await ev(s, () => Store.libraryPagesState().mode)) === 'books', 'before any pages: the Library opens from books, as today (701 read)');
   before.member = await view(s);
   check(before.member.rows > 600 && before.member.items.split('"id":').length - 1 === 701 && before.member.items.includes('"id":"xb001","out":1'), '…every item is there, with what is on loan');
-  check(before.member.drawn === 30, 'only the first 30 are drawn');
+  check(before.member.drawn === 20, 'only the first 20 are drawn');
   await finish(s);
   s = await session(ATTENDEE, start); await open(s); before.attendee = await view(s); await finish(s);
   s = await session(LIBRARIAN, start); await open(s); await s.page.waitForTimeout(1800); await s.settle();
@@ -374,20 +374,20 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   await ev(s, () => { const h = document.getElementById('lib-how'); h.value = 'Donated'; h.dispatchEvent(new Event('change', { bubbles: true })); });
   check(!(await ev(s, () => document.getElementById('lib-from-hint').hidden)) && (await ev(s, () => document.getElementById('lib-from-hint').textContent)).includes('Shown to everyone who opens this item'), '…and the note appears when it is marked Donated');
   await finish(s);
-  // 30 at a time: Show more adds 30, a book opened and closed leaves the place as it was, a new question starts again at 30
+  // 20 at a time: Show more adds 20, a book opened and closed leaves the place as it was, a new question starts again at 20
   const rowsNow = () => ev(s, () => document.querySelectorAll('.lib-book').length), titles = () => s.page.$$eval('.lib-book', r => r.map(x => x.dataset.title));
   s = await session(LIBRARIAN, sent); await s.page.setViewportSize({ width: 390, height: 844 });
   await s.page.route(/googleapis\.com|openlibrary\.org|google\.com\/books/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); await open(s);
-  const all = await listed(s), first30 = await titles();
-  check(first30.length === 30 && all > 600 && /Show 30 more\s*30 of /.test(await s.page.textContent('#lib-more')), '30 items at first, with Show 30 more; the count still says all of them');
+  const all = await listed(s), first20 = await titles();
+  check(first20.length === 20 && all > 600 && /Show 20 more\s*20 of /.test(await s.page.textContent('#lib-more')), '20 items at first, with Show 20 more; the count still says all of them');
   check((await s.page.$$eval('main .page-head .btns .btn', b => b.filter(x => x.offsetParent && !x.closest('.menu-list')).length)) === 2, 'a librarian’s header has two buttons');
-  await s.page.click('[data-act="library:more"]'); const sixty = await titles();
-  check(sixty.length === 60 && sixty.slice(0, 30).join('|') === first30.join('|') && new Set(await s.page.$$eval('.lib-book', r => r.map(x => x.dataset.id))).size === 60, 'Show more adds the next 30, under the ones already there');
-  await s.page.locator('.lib-book').nth(55).scrollIntoViewIfNeeded(); await s.page.waitForTimeout(150);
-  const at = await ev(s, () => window.scrollY); await s.page.locator('.lib-book').nth(55).locator('.lib-title').click(); await s.page.waitForSelector('#rv-box'); await ev(s, () => { Hub.closeModal(); Hub.render(); });
-  check(await rowsNow() === 60 && Math.abs(await ev(s, () => window.scrollY) - at) < 60, 'a book opened and closed: the same place in the list');
-  await click(s, '[data-act="library:sort"][data-k="author"]'); check(await rowsNow() === 30, 'another order starts again at 30');
-  await click(s, '[data-act="library:more"]'); await click(s, '[data-act="library:tab"][data-tab="available"]'); check(await rowsNow() === 30 && (await listed(s)) > 600, '…and so does another tab, its count still the full number');
+  await s.page.click('[data-act="library:more"]'); const forty = await titles();
+  check(forty.length === 40 && forty.slice(0, 20).join('|') === first20.join('|') && new Set(await s.page.$$eval('.lib-book', r => r.map(x => x.dataset.id))).size === 40, 'Show more adds the next 20, under the ones already there');
+  await s.page.locator('.lib-book').nth(35).scrollIntoViewIfNeeded(); await s.page.waitForTimeout(150);
+  const at = await ev(s, () => window.scrollY); await s.page.locator('.lib-book').nth(35).locator('.lib-title').click(); await s.page.waitForSelector('#rv-box'); await ev(s, () => { Hub.closeModal(); Hub.render(); });
+  check(await rowsNow() === 40 && Math.abs(await ev(s, () => window.scrollY) - at) < 60, 'a book opened and closed: the same place in the list');
+  await click(s, '[data-act="library:sort"][data-k="author"]'); check(await rowsNow() === 20, 'another order starts again at 20');
+  await click(s, '[data-act="library:more"]'); await click(s, '[data-act="library:tab"][data-tab="available"]'); check(await rowsNow() === 20 && (await listed(s)) > 600, '…and so does another tab, its count still the full number');
   await find(s, 'zzz'); check(await rowsNow() === 0 && await s.page.isVisible('#lib-none') && await s.page.isHidden('#lib-more'), 'nothing found: it says so, without Show more');
   await finish(s);
   s = await session(MEMBER, sent); await s.page.route(/googleapis\.com|openlibrary\.org|google\.com\/books/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); await open(s);

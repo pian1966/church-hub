@@ -63,7 +63,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.touched == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     # One publish to the lab at a time. A half-finished publish is worse than a queue, so a running one is never cancelled.
     # (GitHub keeps only the newest waiting run of a group: a third pull request arriving while two wait replaces the second,
     # whose check shows as cancelled - re-run it from the pull request's Checks tab.)

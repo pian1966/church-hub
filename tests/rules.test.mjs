@@ -2520,7 +2520,7 @@ const v = Object.values(res[name]), c = {}; v.forEach(z => c[z] = (c[z] || 0) + 
   const kinds = {}; for (const k of Object.keys(res.these)) if (res.these[k] !== res.main[k]) { const w = 'main ' + res.main[k] + ', these ' + res.these[k]; (kinds[w] = kinds[w] || []).push(k); }
   for (const w of Object.keys(kinds)) { console.log('TRIAL KIND ' + w + ': ' + kinds[w].length); kinds[w].forEach(k => console.log('TRIAL D ' + w + ' | ' + k)); }
   Object.keys(res.these).filter(k => res.these[k] === 'LIMIT').forEach(k => console.log('TRIAL STILL LIMIT ' + k + ' (main ' + res.main[k] + ')'));
-  const r = spawnSync(process.execPath, ['tools/rule-steps.mjs', 'tests/trial-main.rules'], { encoding: 'utf8', timeout: 570000, maxBuffer: 1e9 });
+  const r = spawnSync(process.execPath, ['tools/rule-steps.mjs', 'tests/trial-main.rules'], { encoding: 'utf8', timeout: 1200000, maxBuffer: 1e9 });
   console.log('TRIAL STEPS\n' + String(r.stdout).split('\n').filter(l => /^([A-Z]\w{0,2}|Cal|Each)\b/.test(l)).map(l => 'TRIAL S ' + l).join('\n') + '\nTRIAL S end ' + r.status + ' ' + r.signal);
 } catch (e) { console.log('TRIAL FAILED TO RUN: ' + (e && e.stack || e)); }
 process.exit(failed ? 1 : 0);

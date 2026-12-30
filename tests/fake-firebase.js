@@ -989,9 +989,9 @@
         || (op === 'update' && id === 'church' && (pcCoord(c) || rector(c) || is(c, ['pastor'])) && onlyChanges(b, a, rector(c) ? ['carers', 'communionIds', 'careRemindOn', 'careCoordIds', '_at'] : pcCoord(c) ? ['carers', 'communionIds', 'careRemindOn', '_at'] : ['carers', '_at'])
           && (a.careCoordIds || []).length <= 2 && onlyChanges(b.carers || {}, a.carers || {}, ['visits']) && (a.careRemindOn === undefined || typeof a.careRemindOn === 'boolean'))
         // the Senior Pastor may choose the librarians and record the review date, and change nothing else here
-        || (op === 'update' && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && onlyChanges(b, a, ['librarianIds', 'librarianReviewedAt']) && Array.isArray(a.librarianIds || []) && typeof a.librarianReviewedAt === 'string' && a.librarianReviewedAt.length >= 20 && a.librarianReviewedAt.length <= 40)
+        || (op === 'update' && onlyChanges(b, a, ['librarianIds', 'librarianReviewedAt']) && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && Array.isArray(a.librarianIds || []) && typeof a.librarianReviewedAt === 'string' && a.librarianReviewedAt.length >= 20 && a.librarianReviewedAt.length <= 40)
         // ... and what attendees may do (Settings -> Attendees)
-        || (op === 'update' && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && onlyChanges(b, a, ['attendeeCan']) && Array.isArray(a.attendeeCan) && a.attendeeCan.every(function (x) { return ['names', 'directory', 'write', 'reply', 'board'].indexOf(x) >= 0; }))
+        || (op === 'update' && onlyChanges(b, a, ['attendeeCan']) && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && Array.isArray(a.attendeeCan) && a.attendeeCan.every(function (x) { return ['names', 'directory', 'write', 'reply', 'board'].indexOf(x) >= 0; }))
         // Petty cash: only Administrators and the Rector change the level, the own-spend switch and the Keepers
         || (op === 'update' && rector(c) && onlyChanges(b, a, ['pettyLevel', 'pettySelfApprove', 'keepers']) && onlyChanges(b.keepers || {}, a.keepers || {}, ['petty'])
           && (a.pettyLevel === undefined || (Number.isInteger(a.pettyLevel) && a.pettyLevel >= 0)) && (a.pettySelfApprove === undefined || typeof a.pettySelfApprove === 'boolean')); } },

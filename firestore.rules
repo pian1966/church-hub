@@ -309,14 +309,16 @@ service cloud.firestore {
         && kept('seniorPastorId', '')
         && nd().get('brochures', null) == resource.data.get('brochures', null)
         && pettySettingsSame() && hearersOk())
-        || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
-          && changed().hasOnly(['librarianIds', 'librarianReviewedAt'])
+        // The Senior Pastor's own two: what changed is asked before who asks, so a save of something else passes them by cheaply
+        // (choosing the petty cash Keepers, below, took 961 of the 1,000 steps: 30 Dec 2026, rule-steps-margin)
+        || (changed().hasOnly(['librarianIds', 'librarianReviewedAt'])
+          && isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
           && nd().get('librarianIds', []) is list
           && nd().get('librarianReviewedAt', '') is string
           && nd().get('librarianReviewedAt', '').size() >= 20
           && nd().get('librarianReviewedAt', '').size() <= 40)
-        || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
-          && changed().hasOnly(['attendeeCan'])
+        || (changed().hasOnly(['attendeeCan'])
+          && isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
           && nd().attendeeCan is list && nd().attendeeCan.hasOnly(['names', 'directory', 'write', 'reply', 'board']))
         // Petty cash: only Administrators and the Rector change the second-approver level, the own-spend switch and the Keepers
         || (rector() && changed().hasOnly(['pettyLevel', 'pettySelfApprove', 'keepers'])
@@ -2300,21 +2302,28 @@ service cloud.firestore {
       }
       // Staff adding people (e.g. from a paper sign-up sheet; js/events.js add): in the person's own name, marked with who
       // added them, with no email address; while the event is on and takes sign-ups (after the closing date too)
+      // (asked only after staff(), with addedBy one of this sign-in)
       function mayAdd(d) {
         let e = get(eventRef(d.eventId)).data;
-        return staff() && isMe(d.get('addedBy', '')) && d.get('email', '') == '' && d.get('mailed', []).size() == 0
+        return d.get('email', '') == '' && d.get('mailed', []).size() == 0
           && e.signup == true && e.status == 'live' && d.get('guests', 0) <= e.get('guests', 0);
+      }
+      // Someone changes a sign-up: the person themselves, an organiser, or the staff member who added it - in this order: the last
+      // reads the event and who added it, and stops with an error when either is not there (an organiser may still change it then). Who is
+      // asking is looked up once (us): the last way took 952 of the 1,000 steps (30 Dec 2026, rule-steps-margin; tools/rule-steps.mjs ES).
+      function changesSignup(d) {
+        let us = myIds().removeAll(['']);
+        let b = resource.data;
+        return okSignup(d) && ((b.by in us && d.by == b.by && kept('mailed', []) && mayJoin(d))
+          || organises()
+          || (staff() && b.addedBy in us && d.addedBy in us && d.by == b.by && mayAdd(d)));
       }
       allow read: if robot() || (anyone() && (isMe(resource.data.by) || meIn(resource.data.people))) || organises() || staff();
       allow create: if (mine(nd().by) && okSignup(nd())
         && nd().get('mailed', []).size() == 0 && mayJoin(nd()))
-        || (okSignup(nd()) && mayAdd(nd()));
+        || (okSignup(nd()) && staff() && isMe(nd().get('addedBy', '')) && mayAdd(nd()));
       allow update: if (robot() && onlyChanges(['mailed', 'updatedAt']) && mailedOk(nd()))
-        || (mine(resource.data.by) && okSignup(nd()) && nd().by == resource.data.by
-          && kept('mailed', []) && mayJoin(nd()))
-        || (organises() && okSignup(nd()))
-        || (staff() && isMe(resource.data.get('addedBy', '')) && okSignup(nd()) && nd().by == resource.data.by
-          && mayAdd(nd()));
+        || (anyone() && changesSignup(nd()));
       allow delete: if (mine(resource.data.by)) || organises() || (staff() && isMe(resource.data.get('addedBy', '')));
     }
     // ---------- Petty cash (js/petty.js; docs/PETTY-CASH-PLAN.md; POPIA "Petty cash") ----------

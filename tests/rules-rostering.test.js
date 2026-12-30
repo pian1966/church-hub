@@ -14,7 +14,7 @@ const wrap = (email, o) => new Proxy(o, { get: (x, k) => typeof x[k] !== 'functi
 const user = email => ({ doc: p => wrap(email, db.doc(p)), collection: c => wrap(email, db.collection(c)), batch: () => wrap(email, db.batch()) });
 let fails = 0, here = 0;
 const settled = p => Promise.resolve(p).then(() => true, e => { if (e.code !== 'permission-denied') throw e; return false; });
-const where = () => ((new Error().stack.split('\n').find(l => /rules-(rostering|teams-read|conflicts-read|employed|employed-read|serving-read|opens-read|together-read|push|margin)\.mjs/.test(l)) || '').match(/mjs:(\d+)/) || [])[1];
+const where = () => ((new Error().stack.split('\n').find(l => /rules-(rostering|teams-read|conflicts-read|employed|employed-read|serving-read|opens-read|together-read|push|margin|four)\.mjs/.test(l)) || '').match(/mjs:(\d+)/) || [])[1];
 const expect = want => p => { const at = where(); return settled(p).then(got => { here++; if (got !== want) { fails++; console.log('    ✗ line ' + at + ': ' + (want ? 'refused, but should be allowed' : 'allowed, but should be refused')); } }); };
 (async () => {
   const people = { admin: ['linda@example.com', 'p01'], pastor: ['thandi@example.com', 'p02'], kids: ['grace@example.com', 'p04'], rosters: ['sipho@example.com', 'p05'] }, as = {};
@@ -31,6 +31,7 @@ const expect = want => p => { const at = where(); return settled(p).then(got => 
   await (await import('./rules-together-read.mjs')).default(x);   // the Architect's own requests about Keep apart, a private request and leaving a serving group (the read of step S2)
   await (await import('./rules-push.mjs')).default(x);   // phone notifications (step push-data-opus): pushTo, pushQueue, and the note about them
   await (await import('./rules-margin.mjs')).default(x);   // event sign-ups and the church's settings, every kind of person (step rule-steps-margin)
+  await (await import('./rules-four.mjs')).default(x);   // a sign-in shared by four people (step signin-four-lookups)
   console.log(fails ? `\n${fails} FAILED` : '\nAll draft-roster and team-leader checks passed');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

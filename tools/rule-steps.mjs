@@ -46,6 +46,8 @@
  * OW (an organiser's own event sign-up once the ordinary way for one's own says no: it is tried first, then the organiser's) was added by
  * signin-four-lookups (30 Dec 2026), the dearest shape found: the last thing the ordinary way asks before "may they see the event" says no, and the
  * organiser is the only Church Partner of four. It goes through the same rule as ES and is dearer than every way of the staff member who added it.
+ * RB and RM (reporting a Community board notice and a Marketplace listing) and RK (a keeper keeps a reported listing up: the dearest change to one)
+ * were added by report-steps (30 Dec 2026), which asks the report first: a listing took 988 for one person and ran out for four, a notice up to 964.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -79,7 +81,8 @@ async function tryOnce(rules, path, n) {
   try {
     await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); for (const [p, d] of Object.entries(path.seed())) await f.doc(p).set(d); });
     const db = email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore();
-    await path.run(db);
+    const pin = email => env.authenticatedContext('uid-' + email, { email, email_verified: false }).firestore();   // a number and PIN: never a verified address
+    await path.run(db, pin);
     return true;
   } catch (e) { return false; } finally { await env.cleanup(); }
 }
@@ -171,6 +174,16 @@ const eventOn = { title: 'Breakfast', date: today, time: '07:30', who: 'all', si
 const signedUp = { eventId: 'es1', by: 'x1', people: TWELVE.slice(0, 11).concat('x1'), names: TWELVE.map(() => 'Made up'), guests: 1, email: '', lang: 'en', mailed: [], addedBy: 'q4', createdAt: today, updatedAt: today };
 const ownSignUp = Object.assign({}, signedUp, { by: 'q4', people: TWELVE, addedBy: '' });   // OW
 
+// A notice and a listing of somebody else's with every box filled (RB, RM, RK), and a sign-in of four on which the fourth is the only Church Partner. The
+// report is sent from a sign-in with a number and PIN, the dearest kind of "signed in".
+const PIN4 = '0820000000-1@pin.church-hub.invalid', x = n => 'x'.repeat(n);
+const LAST_ONLY = { 'people/q1': P('Ada', 'Four', { category: 'Attender' }), 'people/q2': P('Bo', 'Four', { category: 'Attender' }), 'people/q3': P('Cy', 'Four', { category: 'Attender' }) };
+const pinned = more => Object.assign({ title: x(80), personId: 'x1', name: x(60), status: 'live', endsAt: Date.now() + 20 * 86400000, renews: 2, note: x(300), by: x(60), decidedAt: 1, doneAt: 0, reports: ['s1'],
+  createdAt: today, updatedAt: today }, more);
+const noticeUp = () => pinned({ kind: 'thanks', body: x(600), phone: x(30) });
+const listingUp = () => pinned({ kind: 'free', body: x(1000), price: 100, offer: true, condition: x(20), category: x(20), area: x(60), photos: 3, thumb: x(60000) });
+const reported = path => (db, pin) => pin(PIN4).doc(path).update({ reports: ['s1', 'q4'], updatedAt: today + ' 11:00' });
+
 const PATHS = [
   { id: 'A', what: 'an ordinary reply in Messages, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => Object.assign(base(), { 'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q4'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } }),
@@ -226,6 +239,10 @@ const PATHS = [
     run: db => db('four@example.com').doc('board/m1').set({ kind: 'need', title: 'Looking for a plumber', body: 'A dripping tap, made-up notice', phone: '',
       personId: 'q4', name: 'Di', status: 'waiting', endsAt: Date.now() + 30 * 86400000, renews: 0, note: '', by: '', decidedAt: 0, doneAt: 0, reports: [],
       createdAt: today + ' 10:00', updatedAt: today + ' 10:00' }) },
+  { id: 'RB', what: 'the only Church Partner of four on one sign-in (a number and PIN) reports a Community board notice', anchor: ['match /board/{id}', '      allow update: if changesItem('],
+    seed: () => Object.assign(base(), LAST_ONLY, { ['roles/' + PIN4]: FOUR['roles/four@example.com'], 'board/r1': noticeUp() }), run: reported('board/r1') },
+  { id: 'RM', what: 'the same person reports a Marketplace listing with every box filled', anchor: ['match /market/{id}', '      allow update: if changesItem('],
+    seed: () => Object.assign(base(), LAST_ONLY, { ['roles/' + PIN4]: FOUR['roles/four@example.com'], 'market/r1': listingUp() }), run: reported('market/r1') },
   // N: Find a Midweek Group (find-group-opus-55): the fourth person on one sign-in asks to join a group in the list
   { id: 'N', what: 'the fourth person on one sign-in asks to join a Midweek Group in the list', anchor: "      allow create: if mine(request.resource.data.personId) && onlyKeys(['groupId'",
     seed: () => Object.assign(base(), { 'settings/lifeList': { groups: { lg1: { name: 'Tuesday group', day: 2, time: '19:00', freq: 'weekly', where: { home: true, town: 'Hilton' }, leaders: 'Lee' } }, updatedAt: today },

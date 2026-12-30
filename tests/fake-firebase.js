@@ -448,7 +448,7 @@
           || (b.status === 'live' && onlyChanges(b, a, ['endsAt', 'renews', 'updatedAt']) && (a.renews || 0) === (b.renews || 0) + 1 && in31(a.endsAt))
           || (p === 'market' && b.status === 'live' && onlyChanges(b, a, ['price', 'updatedAt']) && (a.price || 0) < (b.price || 0)));
         var before = b.reports || [], after = a.reports || [];
-        return (onlyChanges(b, a, ['reports', 'updatedAt']) && b.status === 'live' && before.every(function (x) { return after.indexOf(x) >= 0; })
+        return (onlyChanges(b, a, ['reports', 'updatedAt']) && b.status === 'live' && Array.isArray(before) && before.every(function (x) { return after.indexOf(x) >= 0; })
             && after.filter(function (x) { return before.indexOf(x) < 0; }).every(function (x) { return c.ids.indexOf(x) >= 0; }) && communityPerson(c))   // a report first, as firestore.rules
           || poster || (onlyChanges(b, a, ['status', 'note', 'by', 'decidedAt', 'endsAt', 'reports', 'updatedAt']) && ['live', 'change', 'declined'].indexOf(a.status) >= 0 && in31(a.endsAt) && keepsPart(c, p));
       } };

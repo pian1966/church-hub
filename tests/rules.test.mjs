@@ -1159,12 +1159,15 @@ await t('library: members reserve one copy atomically; librarians approve or rej
     tx.set(db.member.doc('loans/claim3'), rejected);
     tx.update(ref, { out: snap.data().out + 1, lastClaimId: 'claim3' });
   }));
-  await can(db.rosters.runTransaction(async tx => {
+  const turnDown = mirror => db.rosters.runTransaction(async tx => {
     const loanRef = db.rosters.doc('loans/claim3'), bookRef = db.rosters.doc('books/claim2');
     const book = await tx.get(bookRef);
     tx.update(loanRef, { status: 'rejected', verifiedAt: '2026-11-10T12:20:00.000Z', verifiedBy: 'p05', back: '2026-11-10', mobile: '' });
     tx.update(bookRef, { out: book.data().out - 1 });
-  }));
+    if (mirror) tx.set(db.rosters.doc('libraryStats/out'), { o: {}, last: 'claim2', at: firebase.firestore.FieldValue.serverTimestamp() });
+  });
+  await cannot(turnDown(false));   // the lock (library-final-lock): not without the record of what is on loan…
+  await can(turnDown(true));       // …in the same write
   await can(read(db.member, 'loans/claim3'));
   await can(db.rosters.doc('libraryDuplicateIgnores/cv-b::cv-f').set({ pair: 'cv-b::cv-f' }));
   await can(read(db.rosters, 'libraryDuplicateIgnores/cv-b::cv-f'));

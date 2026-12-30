@@ -2309,14 +2309,14 @@ service cloud.firestore {
           && e.signup == true && e.status == 'live' && d.get('guests', 0) <= e.get('guests', 0);
       }
       // Someone changes a sign-up: the person themselves, an organiser, or the staff member who added it - in this order: the last
-      // reads the event, and stops with an error once that is deleted, when an organiser may still change it. Who is asking is
-      // looked up once (us): the last way took 952 of the 1,000 steps (30 Dec 2026, rule-steps-margin; tools/rule-steps.mjs ES).
+      // reads the event and who added it, and stops with an error when either is not there (an organiser may still change it then). Who is
+      // asking is looked up once (us): the last way took 952 of the 1,000 steps (30 Dec 2026, rule-steps-margin; tools/rule-steps.mjs ES).
       function changesSignup(d) {
         let us = myIds().removeAll(['']);
         let b = resource.data;
         return okSignup(d) && ((b.by in us && d.by == b.by && kept('mailed', []) && mayJoin(d))
           || organises()
-          || (staff() && b.get('addedBy', '') in us && d.get('addedBy', '') in us && d.by == b.by && mayAdd(d)));
+          || (staff() && b.addedBy in us && d.addedBy in us && d.by == b.by && mayAdd(d)));
       }
       allow read: if robot() || (anyone() && (isMe(resource.data.by) || meIn(resource.data.people))) || organises() || staff();
       allow create: if (mine(nd().by) && okSignup(nd())

@@ -1508,7 +1508,12 @@
     // The Library: everyone reads the books; librarians write; a loan is read by the librarians and its borrower
     books: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a, after) {
-        if (librarian(c)) return op === 'delete' || (typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150);
+        if (op === 'delete') return librarian(c);
+        // The lock (firestore.rules outKept): a librarian's write sets or changes the number on loan only with the mirror, libraryStats/out,
+        // written in this same write (its time is this write's) to the same number; it can still be the librarian's own request, below
+        var num = function (o, k) { return o && o[k] !== undefined ? o[k] : 0; }, m = (after || {})['libraryStats/out'];
+        var outKept = num(a, 'out') === num(b, 'out') || (!!m && !!m.at && m.at.__serverTs === true && isMap(m.o) && num(m.o, id) === num(a, 'out'));
+        if (librarian(c) && typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150 && outKept) return true;
         if (!is(c, ANY) || op !== 'update' || !onlyChanges(b, a, ['out', 'lastClaimId'])) return false;
         var l = after && after['loans/' + a.lastClaimId];
         return !!l && !docs['loans/' + a.lastClaimId] && l.bookId === id && l.status === 'pending' && l.back === '' && isMe(c, l.personId) &&

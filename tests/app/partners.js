@@ -68,6 +68,8 @@ module.exports = async function (ctx) {
   await s.page.fill('.ap-dl[data-i="1"]', 'Statement of faith'); await s.page.fill('.ap-du[data-i="1"]', 'example.org/faith');
   await s.page.click('[data-act="people:appdocssave"]');
   check(/must start with https/.test(await s.page.textContent('#ap-docerr')), 'Documents to read: a link must be a web address');
+  await s.page.evaluate(() => { document.activeElement.blur(); Hub.render(); });
+  check(await s.page.inputValue('.ap-du[data-i="1"]') === 'example.org/faith' && await s.page.inputValue('.ap-dl[data-i="1"]') === 'Statement of faith' && /must start with https/.test(await s.page.textContent('#ap-docerr')), 'the page drawn again after a refused link: what was typed and why it was refused stay');
   await s.page.fill('.ap-du[data-i="1"]', 'https://example.org/faith');
   await s.page.click('[data-act="people:appdocssave"]'); await s.settle();
   for (let i = 0; i < 20; i++) { docs = await s.docsNow(); const x = docs['settings/church'].partnerApp || {}; if ((x.links || []).length === 2) break; await s.page.waitForTimeout(150); }   // wait for the save (it failed now and then)

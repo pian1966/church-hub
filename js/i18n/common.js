@@ -183,6 +183,8 @@ I18n.rows([
     ['Consent', 'Toestemming', 'Imvume', 'Imvume'],
     ['What you have agreed to, as {law} requires.', 'Waartoe jy ingestem het, soos {law} vereis.', 'Lokho okuvumile, njengoba i-{law} idinga.', 'Oko uvumileyo kuko, njengoko i-{law} ifuna.'],
     ['Not asked yet', 'Nog nie gevra nie', 'Akakabuzwa', 'Akakabuzwa'],
+    ['Emails stopped on {date}', 'E-posse gestop op {date}', 'Ama-imeyili amiswe ngomhla ka-{date}', 'Ii-imeyile zinqunyanyisiwe ngomhla we-{date}'],
+    ['Emails stopped', 'E-posse gestop', 'Ama-imeyili amisiwe', 'Ii-imeyile zinqunyanyisiwe'],
     ['Yes', 'Ja', 'Yebo', 'Ewe'],
     ['No', 'Nee', 'Cha', 'Hayi'],
     ['Changed in the app', 'In die toep verander', 'Kushintshwe ku-app', 'Kutshintshwe kwi-app'],

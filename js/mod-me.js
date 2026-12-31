@@ -114,7 +114,9 @@
       H.menu(T('More'), ['<button class="btn" data-act="hub:notice">' + T('Privacy notice') + '</button>']), 'consent');
     var purposes = child ? ['Church records', 'Photos', 'Children’s medical notes'] : PURPOSES;
     html += '<div class="list">' + purposes.map(function (pur) {
-      var c = cf(p.id, pur), no = c && !c.given;
+      var c = cf(p.id, pur), no = c && !c.given, st = window.PeopleHelpers && PeopleHelpers.stoppedBy(p.id, pur);
+      if (st) return '<div class="item"><span class="grow"><b>' + esc(T(PP ? PP.purposeName(pur) : pur)) + '</b> ' + (PP ? PP.purposeTip(pur) : '') +
+        '<small class="muted">' + esc(PeopleHelpers.stoppedWords(st)) + '</small></span><span class="tag grey">' + T('No') + '</span></div>';
       return '<div class="item"><span class="grow"><b>' + esc(T(PP ? PP.purposeName(pur) : pur)) + '</b> ' + (PP ? PP.purposeTip(pur) : '') +
         (no && PP ? '<small class="muted">' + esc(PP.purposeWithout(pur)) + '</small>' : '') + '</span>' +
         (c ? (c.given ? '<span class="tag ok">' + T('Yes') + '</span>' : '<span class="tag grey">' + T('No') + '</span>') : '<span class="tag grey">' + T('Not asked yet') + '</span>') + '</div>';

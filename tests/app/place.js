@@ -27,6 +27,12 @@ module.exports = async function (ctx) {
   await fillSpot('-29.4833 30.2333');
   const sea = await ask({ error: 'Unable to geocode' }, 'does not place');
   check(sea.includes('does not place that spot on land') && !(await saved()), 'a spot in the sea is refused and nothing is saved');
+  const redraw = () => s.page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); Hub.render(); });
+  await redraw();
+  check(await s.page.inputValue('#st-gps') === '-29.4833 30.2333' && (await s.page.textContent('#st-gps-say')).includes('does not place that spot on land'), 'the page drawn again just after “Check and save”: the numbers and the message stay');
+  await s.go('home'); await s.go('settings/general'); await s.page.waitForSelector('#set-place');
+  check(await s.page.inputValue('#st-gps') === '' && !(await s.page.textContent('#st-gps-say')), 'leaving the page forgets them');
+  await fillSpot('-29.4833 30.2333');
   const other = await ask({ address: { country_code: 'ls', country: 'Lesotho' } }, 'Lesotho');
   check(other.includes('Lesotho') && !(await saved()), 'a spot in another country than the church’s is refused, naming the country');
   await fillSpot('29.4833, 30.2333'); const askedBefore = asked.length;

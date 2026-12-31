@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-31",
+  "who": [
+    "everyone"
+  ],
+  "app": "me",
+  "btn": [
+    "Me",
+    "Consent"
+  ],
+  "text": {
+    "en": "If you stop the emails with the link in an email, <b>Me → Consent</b> now says that you stopped them, and when.",
+    "af": "As jy die e-posse met die skakel in ’n e-pos stop, sê <b>Ek → Toestemming</b> nou dat jy dit gestop het, en wanneer.",
+    "zu": "Uma umisa ama-imeyili ngesixhumanisi esikwi-imeyili, <b>Mina → Imvume</b> manje ithi uwamisile, futhi nini.",
+    "xh": "Ukuba unqumamisa ii-imeyile ngekhonkco elikwi-imeyile, <b>Mna → Imvume</b> ngoku ithi uzinqumamisile, kwaye nini.",
+    "st": "Haeba o emisa di-imeile ka lehokelo le imeileng, <b>Nna → Tumello</b> jwale e re o di emisitse, le hore neng."
+  }
+}

@@ -309,7 +309,7 @@
   function setsDates(c) { return is(c, ['admin', 'rosters', 'pastor']) || secretary(c); }
   /** The secretary: chosen in Settings, and a Church Partner herself (checks only her own record: Firestore's steps). */
   function secretary(c) { var ex = (docs['settings/church'] || {}).rosterExtra || []; return is(c, ANY) && c.ids.some(function (id) { return id && ex.indexOf(id) >= 0 && partnerPerson(id); }); }
-  /** "Let the people serving know" from a Pastor or the church secretary (firestore.rules messages dayNote). */
+  /** "Let the people serving know" from a Pastor, the roster office or the church secretary (firestore.rules messages dayNote). */
   function dayNote(c, a) {
     var t = docs['assignments/' + a.turns[0]], s = t && docs['services/' + t.serviceId];
     return a.to.length === 1 && a.turns.length === 1 && !!s && t.personId === a.to[0] && shownTurn(t) && t.status !== 'declined' && (s.cancelled === true) === (a.roster === 'cancelled') && setsDates(c);
@@ -1350,7 +1350,8 @@
         if (a.kind === 'office') return attendeeMay(c, 'write');   // the Office's notices about applications and requests are worked out on their phones (js/notes.js)
         if (a.kind === 'roster') {   // ask / remind / off / cancelled / back: roster coordinators; declined: to the roster team only (settings.rosterTeam)
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
-          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : a.roster === 'awayask' ? awayNote(c, a, after) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }
+          if (a.roster === 'cancelled' || a.roster === 'back') return dayNote(c, a) || rosterer(c);   // in this order, as in the rules (their steps)
+          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask') { if (rosterer(c)) return true; return a.roster === 'awayask' ? awayNote(c, a, after) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }
           if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a, id);
           if (a.roster === 'remindoff') return offNote(id, a);   // someone switched reminders off: to the roster team (firestore.rules offNote)
           if (a.roster === 'cover') { var sw = (after || {})['serveSwaps/' + a.turns[0]] || docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))

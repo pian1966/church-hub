@@ -154,7 +154,8 @@ is worked out), or of the 10 look-ups of other records allowed for one record or
 `exists()` and `get()` of one record count as two; the same `get()` again counts nothing): then every
 alternative that still needs a look-up refuses. An error also costs steps, as the
 rest of its `&&` is worked out before it gives up (an event that was deleted cost 179 steps more than a cancelled one). So put what is cheap and what usually decides first, and
-what looks up people or can stop with an error last. `tests/fake-firebase.js` can't show any of this, only the real rules on GitHub (`tools/rule-steps.mjs`).
+what looks up people or can stop with an error last. Asking who somebody is again (`isRole`, `rosterer()`, `also()`) costs steps every time, so in a dear rule
+ask it once and keep it (`let`), or ask it after the way most people come (in Messages: `dayNote` before `rosterer()`). `tests/fake-firebase.js` can't show any of this, only the real rules on GitHub (`tools/rule-steps.mjs`).
 
 Leave approval follows Leave Manager: Administrators approve.
 

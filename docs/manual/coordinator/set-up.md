@@ -43,4 +43,4 @@ Under each department, **When someone can't make it** is **Tell my leader**, **A
 
 The **Set up** tab is for the church office. Volunteers do not see the private requests, the groups kept apart or the conflicts.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

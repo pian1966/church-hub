@@ -496,7 +496,8 @@ var SetupKit = (function () {
       how: function (c) { return ol([open(c.app('people'), 'Open People') + ' → ' + ui('Add person') + '. Couples sharing one email can share a sign-in.']); } },
     { id: 'partners', group: 'people', title: 'Church Partners and the membership application', mods: ['me'], since: '0.70',
       what: 'Invite people to become Church Partners, with your declaration and documents to read.',
-      how: function (c) { return ol([open(c.app('settings/application'), 'Membership application') + ' – write the declaration and add the documents.', open(c.app('people/applications'), 'Applications') + ' – invite people and answer their applications.']); } },
+      how: function (c) { return ol([open(c.app('settings/application'), 'Membership application') + ' – write the declaration and add the documents.', open(c.app('people/applications'), 'Applications') + ' – invite people and answer their applications.',
+        open(c.app('settings/templates'), 'Settings → Templates') + ' – word the certificate and the yearly renewal letter.']); } },
     { id: 'care', group: 'groups', title: 'Care Groups', mods: ['care', 'groups'], since: '0.1',
       what: 'Every person cared for: a carer for each group, so no one falls through the cracks.',
       how: function (c) { return ol([open(c.app('groups'), 'Open Groups') + ' → ' + ui('Care Groups') + ' → add a group and its carer.']); } },
@@ -718,9 +719,7 @@ var SetupKit = (function () {
   /** Not in Church & Trellis yet – shown so the church knows what is coming. Move an item to GROW when it is built. */
   var COMING = [
     { title: 'Set up in about a minute', what: 'One address for every church, and a setup that makes the database for you – no Firebase or GitHub screens.' },
-    { title: 'The Android app for every church', what: 'Today the Android app is for one church; soon any church can use it.' },
-    { title: 'A care board', what: 'Who needs a visit – including who is seriously ill in hospital or at home – sent to the right Care Group leaders, the church secretary and the pastors, so no one falls through the cracks.' },
-    { title: 'Sunday’s Bible passage', what: 'The passage being preached, on the service outline.' }
+    { title: 'The Android app for every church', what: 'Today the Android app is for one church; soon any church can use it.' }
   ];
 
   /* ---------- progress ---------- */

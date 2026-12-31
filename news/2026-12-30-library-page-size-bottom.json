@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-30",
+  "who": [
+    "everyone"
+  ],
+  "app": "library",
+  "btn": [
+    "Library",
+    "Show"
+  ],
+  "text": {
+    "en": "The <b>Show</b> box (20, 50 or all) is now also under the list in the <b>Library</b>.",
+    "af": "Die <b>Wys</b>-blokkie (20, 50 of almal) is nou ook onder die lys in die <b>Biblioteek</b>.",
+    "zu": "Ibhokisi elithi <b>Bonisa</b> (20, 50 noma zonke) manje selikhona nangaphansi kohlu <b>emtapweni wezincwadi</b>.",
+    "xh": "Ibhokisi ethi <b>Bonisa</b> (20, 50 okanye zonke) ngoku ikwangaphantsi koluhlu <b>kwithala leencwadi</b>.",
+    "st": "Lebokoso la <b>Bontsha</b> (20, 50 kapa kaofela) jwale le boetse le ka tlasa lenane <b>laeboraring</b>."
+  }
+}

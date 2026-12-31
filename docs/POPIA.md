@@ -1452,7 +1452,7 @@ downloading is written to the audit log (dates only, and whether drafts were inc
 **The same roster on small pages** (30 Dec 2026; `rosterPages`): so that phones fetch less, the published roster is also kept as one page a month, with record numbers only – which person, position and service, whether they are
 learning, and the team they serve in. No name, contact detail, answer or reason, never a draft, and nobody who said no. Read by exactly the people who may read everyone's scheduled positions (nobody else when “Volunteers see who
 else is serving” is off); written by the church office's app. A name still comes only from the names list, so somebody who withdraws “Church directory”, leaves or dies shows nowhere, whatever a page says. A position taken off leaves the
-page in the same write. When a person is deleted their coming positions leave the pages; past ones stay as a number without a name, as the past positions themselves do.
+page in the same write (when the church office deletes a whole service: straight after, before the service itself goes). When a person is deleted their coming positions leave the pages; past ones stay as a number without a name, as the past positions themselves do.
 
 
 

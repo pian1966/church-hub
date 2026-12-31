@@ -777,7 +777,9 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 - **A member or leader reads** the pages from this month on (a leader: last month) and `now` in one question, and what changed since: `state == 'published' && _at > now.mark` (this needs the index
   `assignments`: `state`, `_at`; `docs/FIREBASE-SETUP.md`). `rosterNow` lays them over each other: pages, then what was fetched whole, then what changed since, then a leader's own lists, then **the person's own list, which always wins** –
   a line of a page that names the reader is never used. So a yes, no, swap or change needs no page write. A turn that is **deleted** can't be heard that way: its line leaves the page in the same write (`delDoc`), by whoever deletes it;
-  if the page refuses, the turn is deleted without it.
+  if the page refuses, the turn is deleted without it. When the office deletes a **service**, the lines of all its turns go in one write, after the turns and before the service (`pageWithout`), so that Undo never brings it back with
+  people who are no longer on it. A line can stay for a while when the phone that deletes doesn't know the page (an older copy of the app, a leader's phone that went back to the whole list, an office phone in its
+  first half-minute), or when the page refuses: an office phone's next look takes it off.
 - **A turn from a page is marked `brief`** and has no `status`: never show an answer for it. `Store.put` and `remove` refuse one. Whoever needs more asks first, and waits: `Store.swapReady` (Swap: who said no at that service, and the past 12 months),
   `rosterAt` (one service's turns whole), `rosterMonths` / `rosterHas` (the pages of earlier months, for printing), `rosterBack` / `rosterBackHas` (the past 12 months, or back to the day a leader's oldest team was made, 24 at most), `rosterMonthOf` (a leader's department in an earlier month).
 - **A department's leader** also keeps, whole: their own departments' turns from this month on, every draft, and the coming turns somebody said no to. Compared with the whole list, Fill the gaps, Who could serve, overcommitted and whose turn it is give the same.

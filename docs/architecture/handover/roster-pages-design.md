@@ -36,7 +36,7 @@ that is the only change that touches a page in the same write. "Folded in": the 
 | A member says yes | No; the page doesn't say who answered | – |
 | A member says no; two people swap; someone takes a place | No; folded in | At once |
 | "Ask the next free person" | No; the robot moves only the request | When someone says yes |
-| A service is deleted | No; without its service a line is never shown; folded away later | At once |
+| A service is deleted (the office) | Just after: once its places are gone and before the service goes, their lines come off that month's page in one write. A page that refuses, or isn't there, never stops the deletion | At once; if the service is put back with Undo, nobody is on it |
 | A service is cancelled or moved | No; that is on the service's own record | At once |
 | A person is deleted, has died, or a duplicate is joined | Their coming places are taken off one by one | At once; their name also leaves the names list |
 | Someone is marked as left | No; as before their places stay until the office takes them off, their name goes | At once |

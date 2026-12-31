@@ -2276,17 +2276,19 @@ var Store = (function () {
   /** Delete services (the roster team). Each one's turns go first, drafts too, and the service only once they are all gone – so no turn
    *  is ever left pointing at a service that isn't there. Not one batch: every turn leaves its own note for the other devices
    *  (goneNote), which takes a look-up each, and Firestore allows 20 in a batch. If it stops halfway the service is still there:
-   *  press again. Rejects when something couldn't be deleted. */
+   *  press again. Their lines on the month's roster page go in one write in between (Live.pageWithout), or Undo would bring the service
+   *  back with people who are no longer on it. Rejects when something couldn't be deleted. */
   function removeServices(ids) {
     if (blocked('services')) return refuse('view only');
     if (!rosterOffice()) return refuse('Only the roster team can change this.');
     var one = function (id) {
-      var turns = all('assignments').filter(function (a) { return a.serviceId === id; }).map(function (a) { return a.id; });
+      var list = all('assignments').filter(function (a) { return a.serviceId === id; }), turns = list.map(function (a) { return a.id; }), sv = get('services', id);
       if (!turns.length) { remove('services', id, 'Removed a service'); return Promise.resolve(); }
       return (LIVE ? Live.dropTurns(turns, true) : Promise.resolve()).then(function () {
         db.assignments = all('assignments').filter(function (a) { return turns.indexOf(a.id) < 0; }); swapsDrop(turns);
-        return one(id);   // someone may have been added meanwhile
-      });
+        // also of who said no: their line may still be on the page (it goes when the office's app next looks). A draft never has one
+        return LIVE && sv ? Live.pageWithout(sv.date, list.filter(function (a) { return !RosterCore.isDraft(a); }).map(function (a) { return a.id; })) : null;
+      }).then(function () { return one(id); });   // someone may have been added meanwhile
     };
     return Promise.all(ids.map(one)).then(function () { return ids.length; });
   }
@@ -5551,7 +5553,7 @@ var Store = (function () {
       // if the note is refused anyway, the record is still deleted (other devices catch up at their next full load).
       // had: whether it existed, when the caller has already marked it deleted here (del)
       // was: the record, when the caller has it (a team leader's turn: the note then also says who was on it, see takenOff)
-      // noPage: a place of a service that is being deleted: without its service its line is never shown, and it is folded away later
+      // noPage: a place of a service that is being deleted: the lines of all its places go together, in a write of their own (pageWithout)
       var there = had === undefined ? known(path) !== null : had, b = path.split('/'), off = there ? takenOff(b, was) : null;
       var withNote = function (more, ym) {
         var w = fs.batch();
@@ -6529,6 +6531,15 @@ var Store = (function () {
       if (rosterer()) { var ym = monthOfTurn(was); return pagesNote().on === true && (pagesNote().months || []).indexOf(ym) >= 0 ? ym : ''; }
       var P = Object.assign({}, rp.back, onPages() ? raw[PAGES] : {});
       return Object.keys(P).filter(function (m) { return m !== 'now' && !!(P[m].t || {})[b[1]]; })[0] || '';
+    }
+    /** The church office deletes a service (removeServices): its places are gone (dropTurns, noPage), so now their lines go from its month's page, in one
+     *  write for all of them. Always resolves: a page that refuses or isn't there never stops the deletion, and the office's next look puts it right. */
+    function pageWithout(date, ids) {
+      return Promise.resolve().then(function () {
+        var ym = RosterCore.monthOf(date); if (!ids.length || pagesNote().on !== true || (pagesNote().months || []).indexOf(ym) < 0) return;
+        var ref = doc(PAGES + '/' + ym), args = []; ids.forEach(function (id) { args.push(fpath('t', id), fvDel()); }); args.push('_at', serverTime()); lastWrite = Date.now();
+        return ref.update.apply(ref, args).then(function () { stats.writes++; });
+      }).catch(function (e) { console.warn('The roster page follows in a moment', e && (e.code || e.message)); });
     }
 
     /* ---------- the church office's app keeps the pages right ----------
@@ -8858,7 +8869,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
-      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, rosterHere: rosterHere, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, swapAsk: swapAsk, swapYes: swapYes, swapNo: swapNo, swapBack: swapBack, swapSure: swapSure, rosterWhole: rosterWhole, onPages: onPages, rosterBack: rosterBack, rosterAt: rosterAt, rosterMonths: rosterMonths, rosterHas: rosterHas, rosterMonthOf: rosterMonthOf, pagesPublished: pagesPublished, rosterPagesCheck: pagesCheck, rosterPagesOff: rosterPagesOff, rosterPagesState: rosterPagesState, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, rosterHere: rosterHere, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, swapAsk: swapAsk, swapYes: swapYes, swapNo: swapNo, swapBack: swapBack, swapSure: swapSure, rosterWhole: rosterWhole, onPages: onPages, rosterBack: rosterBack, rosterAt: rosterAt, rosterMonths: rosterMonths, rosterHas: rosterHas, rosterMonthOf: rosterMonthOf, pagesPublished: pagesPublished, rosterPagesCheck: pagesCheck, rosterPagesOff: rosterPagesOff, rosterPagesState: rosterPagesState, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, pageWithout: pageWithout, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       pushGet: pushGet, pushSet: pushSet, pushQueue: pushQueue, pushSeen: pushSeen, pushDelete: pushDelete,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,

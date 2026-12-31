@@ -214,6 +214,22 @@ module.exports = async function (ctx) {
   check(!!lineIn(docs, 'dr2') && !wrong(docs).length, '…until the month is published again'); const paged1 = docs;
   await ev(s, () => { window.__fake.docs['rosterPages/now'].extra = 0; }); await finish(s);
 
+  // the office deletes a service: its lines leave the page before the service goes, or Undo would bring the service back with people who are no longer on it
+  const gone1 = svId(3, 0), gm = R.monthOf(dateOf(3)), onPage = (d, sid) => keys(d, 'rosterPages/2').reduce((n, k) => n + Object.values(d[k].t || {}).filter(l => l.startsWith(sid + '|')).length, 0);
+  const delSvc = (s, sid) => ev(s, id => { window.__n = window.__fake.writes.length; const b = document.createElement('button'); b.dataset.act = 'rosters:delsvcgo'; b.dataset.s = id; document.querySelector('main').appendChild(b); b.click(); b.remove(); }, sid);
+  const svcGone = (s, sid) => wait(s, id => !window.__fake.docs['services/' + id], sid), noNew = s => ev(s, () => { window.__fake.denied = window.__fake.denied.filter(x => !/rosterPages/.test(x)); });
+  s = await open(SIPHO, paged(church(), d => { const a = list(d, 'assignments').find(x => x.serviceId === gone1 && x.status !== 'declined' && x.personId !== 'p14'); Object.assign(d['assignments/' + a.id], { status: 'declined', _at: { seconds: secs - 60 } }); }));   // one of them said no a minute ago: the page doesn't know yet
+  await look(s); docs = await s.docsNow(); const lines0 = onPage(docs, gone1); await delSvc(s, gone1); const went = await svcGone(s, gone1); docs = await s.docsNow();
+  r = (await ev(s, () => window.__fake.writes.slice(window.__n))).map((w, i) => [i, w]); const pw = r.filter(x => x[1].some(p => /^rosterPages\//.test(p))), last = f => Math.max(...r.filter(x => x[1].some(f)).map(x => x[0]));
+  check(went && lines0 > 2 && !list(docs, 'assignments').some(a => a.serviceId === gone1) && onPage(docs, gone1) === 0, 'the office deletes a service: no page holds a line of it any more (' + lines0 + ' before, ' + onPage(docs, gone1) + ' after), nor of somebody who had just said no');
+  check(pw.length === 1 && pw[0][1].join() === 'rosterPages/' + gm && pw[0][0] > last(p => /^delete assignments\//.test(p)) && last(p => /^delete assignments\//.test(p)) > 0 && pw[0][0] < last(p => p === 'delete services/' + gone1), '…in one write, after its places and before the service itself (' + pw.length + ')');
+  await s.page.click('#undo-bar [data-undo]'); await wait(s, id => !!window.__fake.docs['services/' + id], gone1); docs = JSON.parse(JSON.stringify(await s.docsNow()));
+  // a page that may not be changed, or isn't there, never stops a service from being deleted
+  await ev(s, () => { window.__fake.beforePages = true; }); await delSvc(s, svId(4, 0)); check(await svcGone(s, svId(4, 0)) && await ev(s, () => window.__fake.denied.some(x => /rosterPages/.test(x))), 'a page that refuses never stops a service from being deleted'); await ev(s, () => { window.__fake.beforePages = false; });
+  await ev(s, m => { delete window.__fake.docs['rosterPages/' + m]; }, R.monthOf(dateOf(8))); await delSvc(s, svId(8, 0)); check(await svcGone(s, svId(8, 0)) && !(await s.docsNow())['rosterPages/' + R.monthOf(dateOf(8))], '…nor one that isn’t there'); await noNew(s); await finish(s);
+  s = await open(TIM, docs); r = await ev(s, id => [Store.rosterOnPages(), !!Store.get('services', id), Store.list('assignments').filter(a => a.serviceId === id).length], gone1);
+  check(r[0] && r[1] && r[2] === 0, 'Undo brings the service back: a member sees nobody on it (' + r[2] + ')'); await finish(s);
+
   // the check mends what is wrong, and leaves alone what somebody else has just taken off
   const mendable = JSON.parse(JSON.stringify(paged1)); delete mendable['rosterPages/now'].extra; const m0 = R.monthOf(dateOf(6)), onM = Object.keys(mendable['rosterPages/' + m0].t);
   const t = mendable['rosterPages/' + m0].t, real = JSON.parse(JSON.stringify(t)); t[onM[0]] = t[onM[0]].replace(/\|p\d+/, '|p99'); delete t[onM[1]]; t.ghost = real[onM[2]]; delete t[onM[3]]; delete mendable['assignments/' + onM[3]];

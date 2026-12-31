@@ -159,7 +159,10 @@ var Health = (function () {
       line('pushStopped', msg && at(msg.lastRun) && now - at(msg.lastRun) > 864e5 ? 1 : 0)];
   }
 
-  var Health = { run: run, careMail: careMail, push: push, rosterGone: rosterGone, marriage: marriage, unreachable: unreachable, noLeader: noLeader, lateDeclines: lateDeclines, thinTeams: thinTeams, trainees: trainees, retention: retention, isGone: isGone };
+  /** The roster on small pages (Store.rosterPagesState): only the one thing somebody must do by hand, a missing database index. */
+  function rosterPages(why) { return why === 'index' ? [{ id: 'rosterPages', cadence: 'weekly', count: 1, first: '', href: '#/rosters/setup/pages' }] : []; }
+
+  var Health = { run: run, careMail: careMail, push: push, rosterPages: rosterPages, rosterGone: rosterGone, marriage: marriage, unreachable: unreachable, noLeader: noLeader, lateDeclines: lateDeclines, thinTeams: thinTeams, trainees: trainees, retention: retention, isGone: isGone };
   if (typeof module !== 'undefined' && module.exports) { module.exports = Health; }
   return Health;
 })();

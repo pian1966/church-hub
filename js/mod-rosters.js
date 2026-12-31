@@ -1730,6 +1730,49 @@
     return '<section class="panel rs-prep"><h2>' + T('Prepare existing rosters') + '</h2><p class="hint">' + (on ? T('Done – drafts are on. You can run this again safely.') : T('Run this once to turn on drafts. Every scheduled position already on the roster stays as it is, and nobody is told anything.')) +
       '</p><button class="btn' + (on ? '' : ' primary') + '" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button></section>';
   }
+  /* ---------- How phones load the roster (Set up; Administrators): the roster on small pages (docs/ARCHITECTURE.md), looked at and switched off here ---------- */
+  var INDEX_GUIDE = 'https://github.com/pian1966/church-hub/blob/main/docs/ROSTER-REMINDERS.md#the-index-the-app-uses';
+  /** "today at 09:12" or "on 30 Dec at 09:12", for the time this device last looked. */
+  function checkedWords(pages, iso) {
+    var t = new Date(iso), two = function (n) { return ('0' + n).slice(-2); }, day = t.getFullYear() + '-' + two(t.getMonth() + 1) + '-' + two(t.getDate()), o = { pages: pages, date: H.fmt(day, true), time: two(t.getHours()) + ':' + two(t.getMinutes()) };
+    return day === H.today() ? T('{pages}, last checked today at {time}', o) : T('{pages}, last checked on {date} at {time}', o);
+  }
+  function pagesCard(open) {
+    if (!H.can('*') || S.preview()) return '';
+    var st = S.rosterPagesState(), n = st.months.length, button = function (act, label, cls) { return '<button type="button" class="btn' + (cls || '') + '" data-act="rosters:' + act + '">' + label + '</button>'; };
+    var line, extra = '', btns = button('pagescheck', T('Check the roster pages'));
+    if (st.on) {
+      var pages = TN('On {n} small page', 'On {n} small pages', n);
+      line = st.checked ? checkedWords(pages, st.checked) : pages;
+      btns += button('pagesoff', T('Use the old way of loading'));
+    } else if (st.why === 'index') {
+      line = T('One thing is missing: a database index');
+      extra = '<p><a href="' + INDEX_GUIDE + '" target="_blank" rel="noopener">' + T('See the steps') + '</a></p>';
+    } else if (st.why === 'off') {
+      line = T('Switched off: phones load the roster the old way.');
+      btns = button('pageson', T('Use the pages again'), ' primary');
+    } else if (st.why === 'rules') line = T('The database rules are older than the app. Publish the newest rules first.');
+    else if (st.why === 'drafts') { line = T('Not on yet: draft rosters have to be switched on first (Prepare existing rosters).'); btns = ''; }
+    else line = T('Not made yet. The church office’s app makes the pages by itself while it is open.');
+    return '<details class="panel" id="setup-pages"' + (open ? ' open' : '') + '><summary><b>' + T('How phones load the roster') + '</b></summary>' +
+      '<p class="hint">' + T('Members’ phones read the published roster from a few small pages, so they use much less of the free allowance.') + '</p>' +
+      '<p class="pg-state">' + esc(line) + '</p>' + extra + (btns ? '<div class="btns">' + btns + '</div>' : '') + '</details>';
+  }
+  if (typeof document !== 'undefined') document.addEventListener('toggle', function (e) { if (e.target && e.target.id === 'setup-pages') state.pagesOpen = e.target.open; }, true);
+  /** Say how a look or a switch went, and draw the box again. */
+  function pagesDone(el, p, done) {
+    el.disabled = true;
+    var failed = function () { el.disabled = false; H.toast(T('That didn’t work – please try again'), true); };
+    p.then(function (r) {
+      el.disabled = false;
+      if (r.ok && !r.why) H.toast(done);
+      else if (r.ok && r.why === 'off') H.toast(T('Switched off: phones load the roster the old way.'));
+      else if (r.why === 'later') H.toast(T('Not just now – please try again in a minute'), true);
+      else if (r.why === 'demo') H.toast(T('The demo has no database, so there are no pages.'));
+      H.render();
+    }, failed);
+  }
+
   function renderSetup(deptId) {
     var mgr = manager(), d = R.dueSettings(config()), every = LENGTHS.filter(function (x) { return x[0] === d.every; })[0];
     var html = head(T('Set up'), T('How rosters work at your church. Set these once and change them when you need to.')) + tabs('setup') +
@@ -1738,9 +1781,11 @@
       (H.can('rosters.publish') ? setupLink('type="button" data-act="rosters:rhythm"', 'button', T('How often rosters are made'), T('How long each roster is, when it is due, and when leaders are reminded.'), T(every[1])) : '') +
       whoCard() +
       (mgr ? setupLink('href="#/rosters/together"', 'a', T('Serving together'), T('Families and friends who serve at the same service, and people kept apart.')) : '') +
-      ConflictsUI.panel() + prepareCard() +
+      ConflictsUI.panel() + prepareCard() + pagesCard(state.pagesOpen || deptId === 'pages') +
       (mgr && !GettingStarted.show(GettingStartedCard.data()) ? setupLink('href="#/rosters/make"', 'a', T('Make a roster'), T('The seven steps from an empty church to a published roster.')) : '') + '</div>';
-    // Came from a department's card: its row is brought into view
+    // From Church health: the box about the roster pages is opened and brought into view. From a department's card: its row
+    if (deptId === 'pages') setTimeout(function () { var box = document.getElementById('setup-pages'); if (box) box.scrollIntoView({ block: 'center' }); }, 0);
+    else
     if (deptId) setTimeout(function () { var row = [].filter.call(document.querySelectorAll('.setup-dept'), function (x) { return x.dataset.dept === deptId; })[0]; if (row) row.scrollIntoView({ block: 'center' }); }, 0);
     return html;
   }
@@ -2274,7 +2319,7 @@
       }).join('') + '</div>' : '<p class="muted">' + T('There are no services between these dates.') + '</p>') +
       (dr ? '<p style="margin:14px 0 6px"><b>' + T('Drafts') + '</b></p><div class="pchips" id="ro-pdr">' + chip(pr.drafts, 'rosters:printdrafts', '', esc(T('Include drafts')), '(' + dr + ')') + '</div>' +
         '<p class="hint" style="margin:6px 0 0">' + (pr.drafts ? T('Every page says DRAFT, and each name not yet published is marked. Please don’t pin it up.') : T('Names not yet published are left out.')) + '</p>' : '') +
-      '<p class="hint" id="ro-pn" style="margin-top:10px">' + (!here ? esc(pr.failed === ask ? T('That didn’t work – please try again') : T('Loading…')) : n ? esc(TN('{n} page', '{n} pages', n)) : esc(choices.length ? T('Nobody is on the roster for these services yet.') : '')) + '</p>';
+      '<p class="hint" id="ro-pn" style="margin-top:10px">' + (!here ? esc(S.offline() ? T('This month isn’t on your phone. Connect to the internet and try again.') : pr.failed === ask ? T('That didn’t work – please try again') : T('Fetching {month} …', { month: monthName(months.filter(function (m) { return !S.rosterHas([m]); })[0]) })) : n ? esc(TN('{n} page', '{n} pages', n)) : esc(choices.length ? T('Nobody is on the roster for these services yet.') : '')) + '</p>';
     ['ro-pgo', 'ro-pdl'].forEach(function (id) { var b = document.getElementById(id); if (b) b.disabled = !n; });
   }
   if (typeof document !== 'undefined') document.addEventListener('change', function (e) {
@@ -3710,6 +3755,9 @@
         printParts();
       },
       printdrafts: function () { var pr = state.print; if (!pr) return; pr.drafts = !pr.drafts; printParts(); },
+      pagescheck: function (el) { pagesDone(el, S.rosterPagesCheck(true), T('Checked: the roster pages are up to date.')); },
+      pagesoff: function (el) { if (H.confirmBtn(el, T('Click again to use the old way'))) pagesDone(el, S.rosterPagesOff(true), ''); },
+      pageson: function (el) { pagesDone(el, S.rosterPagesOff(false), T('The roster pages are on again.')); },
       printpdf: function () { downloadRoster(); },
       printgo: function () { printRoster(); },
       slot: function (el) {

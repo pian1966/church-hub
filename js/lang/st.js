@@ -4107,6 +4107,58 @@ I18n.add('st', {
     "Nobody is on the app yet.": "Ha ho motho ya sebelisang app hajwale.",
     "See the numbers": "Sheba dinomoro",
     "Database use": "Tshebeliso ya database",
+    "on a new device": "sesebedisweng se setjha",   // needs a fluent speaker
+    "after signing in again": "kamora ho kena hape",   // needs a fluent speaker
+    "after another account on this device": "kamora akhaonto e nngwe sesebedisweng sena",   // needs a fluent speaker
+    "after 14 days without one": "kamora matsatsi a 14 ntle le hona",   // needs a fluent speaker
+    "after View as": "kamora Sheba jwalo ka",   // needs a fluent speaker
+    "on a shared computer": "khomphuteng e arolelanwang",   // needs a fluent speaker
+    "after a change of role": "kamora phetoho ya karolo",   // needs a fluent speaker
+    "because the copy on the device looked wrong": "hobane kopi e sesebedisweng e ne e shebahala e fosahetse",   // needs a fluent speaker
+    "{n} new device": "sesebediswa se setjha se {n}",   // needs a fluent speaker
+    "{n} new devices": "disebediswa tse ntjha tse {n}",   // needs a fluent speaker
+    "{n} after signing in again": "{n} kamora ho kena hape",   // needs a fluent speaker
+    "{n} after another account on this device": "{n} kamora akhaonto e nngwe sesebedisweng sena",   // needs a fluent speaker
+    "{n} after 14 days without one": "{n} kamora matsatsi a 14 ntle le hona",   // needs a fluent speaker
+    "{n} after View as": "{n} kamora Sheba jwalo ka",   // needs a fluent speaker
+    "{n} on a shared computer": "{n} khomphuteng e arolelanwang",   // needs a fluent speaker
+    "{n} after a change of role": "{n} kamora phetoho ya karolo",   // needs a fluent speaker
+    "{n} because the copy on the device looked wrong": "{n} hobane kopi e sesebedisweng e ne e shebahala e fosahetse",   // needs a fluent speaker
+    "and {n} other": "le e nngwe e {n}",   // needs a fluent speaker
+    "and {n} others": "le tse ding tse {n}",   // needs a fluent speaker
+    "{n} full download today: {list}.": "Ho jarolla ka botlalo ha {n} kajeno: {list}.",   // needs a fluent speaker
+    "{n} full downloads today: {list}.": "Ho jarolla ka botlalo ha {n} kajeno: {list}.",   // needs a fluent speaker
+    "No full downloads today.": "Ha ho na ho jarolla ka botlalo kajeno.",   // needs a fluent speaker
+    "{n} in the last 7 days, {how}.": "Ha {n} matsatsing a 7 a fetileng, {how}.",   // needs a fluent speaker
+    "{n} in the last 7 days, most of them {how}.": "Ha {n} matsatsing a 7 a fetileng, boholo {how}.",   // needs a fluent speaker
+    "{n} in the last 7 days: {list}.": "Ha {n} matsatsing a 7 a fetileng: {list}.",   // needs a fluent speaker
+    "{n} full download, {how}": "ho jarolla ka botlalo ha {n}, {how}",   // needs a fluent speaker
+    "{n} full downloads, {how}": "ho jarolla ka botlalo ha {n}, {how}",   // needs a fluent speaker
+    "A full download fetches everything afresh. It uses far more of the free allowance than an ordinary opening.": "Ho jarolla ka botlalo ho lata tsohle botjha. Ho sebedisa karolo ya mahala e kgolo haholo ho feta ho bula ho tlwaelehileng.",   // needs a fluent speaker
+    "Stay signed in. If you use two accounts, keep them in two separate browser profiles.": "Dula o kene. Haeba o sebedisa diakhaonto tse pedi, di boloke diprofaeleng tse pedi tsa sebatli tse arohaneng.",   // needs a fluent speaker
+    "This month isn’t on your phone. Connect to the internet and try again.": "Kgwedi ena ha e yo founong ya hao. Hokela inthaneteng o leke hape.",   // needs a fluent speaker
+    "Fetching {month} …": "Ho latwa {month} …",   // needs a fluent speaker
+    "Fetching earlier months …": "Ho latwa dikgwedi tse fetileng …",   // needs a fluent speaker
+    "{pages}, last checked today at {time}": "{pages}, ho qetetse ho hlahlojwa kajeno ka {time}",   // needs a fluent speaker
+    "{pages}, last checked on {date} at {time}": "{pages}, ho qetetse ho hlahlojwa ka {date} ka {time}",   // needs a fluent speaker
+    "On {n} small page": "Leqepheng le lenyane le {n}",   // needs a fluent speaker
+    "On {n} small pages": "Maqepheng a manyane a {n}",   // needs a fluent speaker
+    "Check the roster pages": "Hlahloba maqephe a lenane",   // needs a fluent speaker
+    "Click again to use the old way": "Tobetsa hape ho sebedisa mokgwa wa kgale",   // needs a fluent speaker
+    "One thing is missing: a database index": "Ho haella ntho e le nngwe: index ya database",   // needs a fluent speaker
+    "See the steps": "Sheba mehato",   // needs a fluent speaker
+    "Switched off: phones load the roster the old way.": "E tingwe: difouno di jarolla lenane ka mokgwa wa kgale.",   // needs a fluent speaker
+    "Use the pages again": "Sebedisa maqephe hape",   // needs a fluent speaker
+    "The database rules are older than the app. Publish the newest rules first.": "Melao ya database ke ya kgale ho feta app. Phatlalatsa melao e metjha pele.",   // needs a fluent speaker
+    "Not on yet: draft rosters have to be switched on first (Prepare existing rosters).": "Ha e eso butswe: mananeo a moralo a tlameha ho bulwa pele (Lokisa mananeng a seng a ntse a le teng).",   // needs a fluent speaker
+    "Not made yet. The church office’s app makes the pages by itself while it is open.": "Ha a eso etswe. App ya ofisi ya kereke e iketsetsa maqephe ha e ntse e butswe.",   // needs a fluent speaker
+    "How phones load the roster": "Kamoo difouno di jarollang lenane",   // needs a fluent speaker
+    "Members’ phones read the published roster from a few small pages, so they use much less of the free allowance.": "Difouno tsa ditho di bala lenane le phatlaladitsweng maqepheng a manyane a mmalwa, kahoo di sebedisa karolo ya mahala e nyane haholo.",   // needs a fluent speaker
+    "Not just now – please try again in a minute": "E seng hona jwale – ka kopo leka hape kamora motsotso",   // needs a fluent speaker
+    "The demo has no database, so there are no pages.": "Demo ha e na database, kahoo ha ho maqephe.",   // needs a fluent speaker
+    "Checked: the roster pages are up to date.": "Ho hlahlobilwe: maqephe a lenane a ntjhafetse.",   // needs a fluent speaker
+    "The roster pages are on again.": "Maqephe a lenane a butswe hape.",   // needs a fluent speaker
+    "The roster loads the slow way: a database index is missing": "Lenane le jarolla ka mokgwa o liehang: ho haella index ya database",   // needs a fluent speaker
     "This could not be fetched. Tap Refresh to try again.": "Sena se hlolehile ho fumanwa. Tobetsa Nchafatsa ho leka hape.",
     "Someone no longer in People": "Motho ya seng a le ho Batho",
     "The free allowance is running out": "Kabelo ya mahala e a fela",

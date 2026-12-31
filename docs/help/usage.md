@@ -30,6 +30,7 @@ Open **Usage** and tap **Database use**. Google lets a church fetch 50,000 recor
 
 - **Reads each day** – the last 14 days against the free limit. A day on which the allowance ran out has a cross. Tap a day to see **When the reads climbed**.
 - **Whose app reads the most** and **Which version reads the most** – the last 7 days. A person's name there says how the app is used on their phone or computer, not that they did anything wrong. The most common cause is Church & Trellis open in several tabs on a computer: keep one open and close the others.
+- At the top, one sentence says how many **full downloads** there were today, or in the last 7 days, and why. A full download fetches everything afresh and uses far more of the free allowance than an ordinary opening. Under **Whose app reads the most**, a name shows how many there were on that person's phone or computer, and why; Administrators and Pastors can see this. Most are after signing in again, so stay signed in, and keep two accounts in two separate browser profiles.
 - **Saves, deletions and sign-in links** – each has a free limit of its own. Only 5 sign-in links a day can be emailed for free.
 
 **See the numbers** shows a chart as a table. Google starts the allowance again at midnight in California, which is 10:00 in South Africa (09:00 from March to November).

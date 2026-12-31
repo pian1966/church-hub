@@ -191,7 +191,8 @@
     swapopen: function (el) {
       var id = el.dataset.id; if (!S.rosterOnPages()) return listWindow(id);
       el.disabled = true;
-      S.swapReady(id).then(function (ok) { el.disabled = false; if (ok) listWindow(id); else H.toast(T('That didn’t work – please try again'), true); });
+      if (!S.rosterBackHas() && !S.offline()) H.toast(T('Fetching earlier months …'));
+      S.swapReady(id).then(function (ok) { el.disabled = false; if (ok) listWindow(id); else H.toast(S.offline() ? T('This month isn’t on your phone. Connect to the internet and try again.') : T('That didn’t work – please try again'), true); });
     },
     swaplist: function (el) { listWindow(el.dataset.id); },   // Back, from the question
     swappick: function (el) { confirmWindow(el.dataset.id, el.dataset.with); },

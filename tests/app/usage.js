@@ -189,6 +189,30 @@ module.exports = async function (ctx) {
   check(!s.errs.length, 'no errors' + (s.errs.length ? ': ' + s.errs[0] : '')); s.errs.length = 0; await s.close();
 
   // The demo (?demo): made-up usage, so the version list can be seen – by an Administrator and a Pastor, never by a member
+  // Database use: the sentence about full downloads (js/usage-database.js), from made-up counts
+  s = await session('linda.pillay@example.com', seedDocs()); await s.go('usage'); await s.page.waitForSelector('main h1');
+  const full = (days, lang) => s.page.evaluate(async ([days, lang]) => {
+    const now = Date.now(), day = i => Allowance.back(Allowance.day(now), i);
+    const rec = days.map((d, k) => ({ id: 'p0' + (k + 2), version: '1.0.0', days: Object.fromEntries(Object.entries(d).map(([ago, y]) => [day(+ago), { n: 1, q: { r: 100, y } }])) }));
+    const was = I18n.get(); if (lang && I18n.set(lang) !== lang) { await new Promise(ok => I18n.onLoad(ok)); I18n.set(lang); }
+    const box = document.createElement('div'); box.innerHTML = UsageDatabase.render(rec, now); if (lang) I18n.set(was);
+    const t = sel => [...box.querySelectorAll(sel)].map(e => e.textContent).join(' | ');
+    return { line: t('.ud-full'), hint: t('.ud-fullhint'), steps: t('.ud-steps li'), who: t('.ud-who small') };
+  }, [days, lang || '']);
+  let f = await full([{ 0: { s: 1 } }]);
+  check(f.line === '1 full download today: 1 after signing in again.' && /fetches everything afresh/.test(f.hint), 'Database use: one full download today, in one sentence with a short hint (' + f.line + ')');
+  check(/two separate browser profiles/.test(f.steps) && /1 full download, after signing in again/.test(f.who), '… most after signing in: the next step says to stay signed in; the name’s line says the same');
+  f = await full([{ 0: { n: 1, s: 2 } }]);
+  check(f.line === '3 full downloads today: 2 after signing in again, 1 new device.' && /3 full downloads, after signing in again, on a new device/.test(f.who), '… several reasons, most first; beside a name at most two (' + f.line + ')');
+  f = await full([{ 0: { n: 5, d: 4, w: 3, c: 1, r: 1 } }]);
+  check(f.line === '14 full downloads today: 5 new devices, 4 after 14 days without one, 3 because the copy on the device looked wrong and 2 others.' && !/browser profiles/.test(f.steps), '… at most three reasons, then “and others” (' + f.line + ')');
+  f = await full([{ 1: { s: 4, n: 1 } }]);
+  check(f.line === 'No full downloads today. 5 in the last 7 days, most of them after signing in again.', '… none today: the last 7 days (' + f.line + ')');
+  f = await full([{ 1: {} }]);
+  check(!f.line && !f.hint && !/full download/.test(f.who), '… none at all: nothing');
+  for (const lang of ['af', 'zu', 'xh', 'st']) { f = await full([{ 0: { n: 1, s: 2 } }], lang); check(!!f.line && !/full download|new device|signing/.test(f.line + f.who), '… in ' + lang + ': ' + f.line); }
+  await finish(s);
+
   for (const [who, id] of [['an Administrator', 'p01'], ['a Pastor', 'p02'], ['a member', 'p14']]) {
     const context = await ctx.browser.newContext({ serviceWorkers: 'block' }), page = await context.newPage(), errs = [];
     page.on('pageerror', e => errs.push(e.message));

@@ -1,6 +1,7 @@
 /* Church & Trellis – words for the Church health card on Home (js/health-ui.js).
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part as it is. Test: node tests/i18n.test.js */
 I18n.rows([
+    ['The roster loads the slow way: a database index is missing', 'Die rooster laai op die stadige manier: ’n databasisindeks ontbreek', 'Uhlu lulayisha ngendlela ehamba kancane: kushoda inkomba yedathabheysi', 'Uludwe lulayisha ngendlela ecothayo: kusilele isalathiso sedathabheysi'],   // zu, xh: needs a fluent speaker
     ['Church health tests', 'Kerkgesondheidstoetse', 'Ukuhlolwa kwempilo yebandla', 'Uvavanyo lwempilo yebandla'],
     ['Weekly', 'Weekliks', 'Njalo ngesonto', 'Rhoqo ngeveki'],
     ['Monthly', 'Maandeliks', 'Njalo ngenyanga', 'Rhoqo ngenyanga'],

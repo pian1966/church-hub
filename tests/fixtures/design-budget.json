@@ -1,0 +1,34 @@
+{
+  "drawings": {
+    "css/community.css": "the corkboard, the paper notes and the photo cards",
+    "css/polish.css": "the pictures and colours of the church year",
+    "css/templates.css": "the certificate and the letters, for paper"
+  },
+  "files": {
+    "css/biolock.css": {"colours": 1, "sizes": 3, "corners": 2},
+    "css/celebrate.css": {"colours": 0, "sizes": 3, "corners": 1},
+    "css/conflicts.css": {"colours": 1, "sizes": 2, "corners": 0},
+    "css/design.css": {"colours": 9, "sizes": 4, "corners": 4},
+    "css/events.css": {"colours": 3, "sizes": 10, "corners": 6},
+    "css/getting-started.css": {"colours": 0, "sizes": 5, "corners": 2},
+    "css/help.css": {"colours": 0, "sizes": 7, "corners": 4},
+    "css/history.css": {"colours": 2, "sizes": 2, "corners": 2},
+    "css/hub.css": {"colours": 250, "sizes": 40, "corners": 28},
+    "css/library-reviews.css": {"colours": 3, "sizes": 5, "corners": 2},
+    "css/mail.css": {"colours": 0, "sizes": 1, "corners": 0},
+    "css/name-scan.css": {"colours": 5, "sizes": 5, "corners": 4},
+    "css/order.css": {"colours": 2, "sizes": 4, "corners": 2},
+    "css/petty.css": {"colours": 15, "sizes": 14, "corners": 8},
+    "css/prayer.css": {"colours": 3, "sizes": 0, "corners": 2},
+    "css/reading.css": {"colours": 17, "sizes": 6, "corners": 3},
+    "css/serve.css": {"colours": 2, "sizes": 4, "corners": 1},
+    "css/songs.css": {"colours": 1, "sizes": 5, "corners": 2},
+    "css/stand.css": {"colours": 11, "sizes": 7, "corners": 0},
+    "css/swap.css": {"colours": 0, "sizes": 3, "corners": 1},
+    "css/teams.css": {"colours": 2, "sizes": 5, "corners": 6},
+    "css/today.css": {"colours": 0, "sizes": 4, "corners": 1},
+    "css/together.css": {"colours": 0, "sizes": 1, "corners": 0},
+    "css/usage.css": {"colours": 5, "sizes": 13, "corners": 11},
+    "css/visits.css": {"colours": 35, "sizes": 13, "corners": 12}
+  }
+}

@@ -203,33 +203,38 @@ A browser test, `tests/app/design.js`, measures every screen against the rules i
 
 - **What it visits:** the demo church with every part switched on, at 390 px, as an Administrator, a Pastor, a Roster
   coordinator and a volunteer in English, and as an Administrator and a volunteer in isiXhosa (the longest words). Every page
-  in the menu, every tab, and the first page of each kind linked from a page: about 500 screens. Out of season, like the other tests.
+  in the menu, every tab (four levels deep), and the first page of each kind linked from a page (two levels, at most 14 kinds in a
+  part): about 500 screens. Out of season, like the other tests, and always on the same day (the one in `docs/manual/shots.json`).
 - **What it measures on each:**
 
   | Rule | Fails when |
   |---|---|
-  | One main button | more than one solid main button outside a window, or more than one in a window |
-  | The heading's buttons | more than two buttons besides ☰, or ☰ not last, or the main button not first |
-  | Tabs | a tab row with more than four tabs; a tab row on more than one row in English; a tab row that slides in English |
-  | The heading's height | on a phone the content starts more than 220 px down (160 px for the heading itself) |
-  | Nothing wider than the phone | anything sticks out past 390 px, in English or isiXhosa |
-  | Nothing floats over a button | something fixed covers a button after the page has settled |
-  | Long lists | more than 60 rows drawn in one list |
-  | Empty | two "nothing here" blocks on one screen |
-  | Touch | a button or link under 36 px high |
-  | Reading | the main button's writing under 4.5 to 1 against its fill |
+  | One main button (`main`) | more than one solid main button outside a window; or not exactly one at the foot of a window (one window is opened: People → Add person) |
+  | The heading's buttons (`head`) | more than two buttons besides ☰, or ☰ not last, or the main button not first, as the eye reads them |
+  | Tabs (`tabs`, `rows`, `slide`) | a tab row with more than four tabs; tabs on more than one row, in either language; a tab row that slides, in English |
+  | The heading's height (`start`) | the content starts more than 220 px below the top of the page: under the heading, and under the tabs that follow it |
+  | Nothing wider than the phone (`wide`) | anything sticks out past 390 px, in English or isiXhosa |
+  | Nothing floats over a button (`over`) | something fixed covers the middle of a button in sight (not the bottom bar, the Undo bar or a short message). Home and Me are given 2.5 seconds to settle first |
+  | Long lists (`long`) | more than 60 rows drawn in one list |
+  | Empty (`empty`) | two "nothing here" blocks on one screen |
+  | Touch (`touch`) | a button under 36 px high (not in a menu's list, and not a link inside a sentence) |
+  | Reading (`contrast`) | the main button's writing under 4.5 to 1 against its fill |
+- **It sees what it looks for:** each run also measures one made-up screen that breaks all twelve, and fails if one is missed.
 - **Told, not failed** (printed with the run, for the owner's eye): the number of controls open at once and the page's
   length in phone screens. They are judged per screen in that screen's own step.
 - **Today's exceptions:** `tests/fixtures/design-exceptions.json`, one line for each screen and rule that is broken today,
-  made by the test itself the first time (`DESIGN_WRITE=1`). A screen that breaks a rule and is not on the list fails. A line
+  `who|language|address|rule`, made by the test itself (`DESIGN_WRITE=1 PARTS=design node tests/app.test.js`). A screen that breaks a rule and is not on the list fails. A line
   whose screen now keeps the rule also fails, with "take this line off": so the list is always exactly today's.
 - **Only shorter:** the quick `checks` job compares the list with main's: a pull request may take lines off, never add one
   (`tests/design-exceptions.test.js`, which passes when main's copy can't be read). The same test holds
-  `tests/fixtures/design-budget.json`: for each style file, how many loose colour codes, text sizes and corners it has
-  outside the measures; no number may rise. Drawing files are named there and not counted.
-- **Where it runs:** list **H** of the eight browser lists in `.github/workflows/tests.yml`, the shortest (7 to 8 minutes; the
-  longest, D, takes 19). **Cost:** the six sweeps took 2 minutes 43 seconds on the Architect's machine; allow 4 to 5 minutes
-  on GitHub, which brings H to about 12.
+  `tests/fixtures/design-budget.json`: for each style file, how many different loose colour codes, text sizes and corners it has
+  outside the measures; no number may rise, and each is exactly what the file has (`DESIGN_WRITE=1 node tests/design-exceptions.test.js`
+  lowers them). A new style file may have none. Not counted: what is only for paper (`@media print`), and the files named there as
+  drawings: the corkboard and photo cards (`css/community.css`), the church year (`css/polish.css`), the certificate and letters (`css/templates.css`).
+- **The same on every computer:** the app's own letters (Inter) come from `tests/fixtures/font`, the clock stands still and nothing
+  moves. Without that, one computer finds a screen 1 px too tall that another does not.
+- **Where it runs:** list **G** of the eight browser lists in `.github/workflows/tests.yml`, the shortest since list H was also given
+  the roster pages (31 Dec 2026). **Cost:** about 2 minutes on the builder's machine.
 - **When a builder adds a screen:** nothing to do; the test finds it through the menu and its links. A page that can only
   be reached by a button is added to the short list `EXTRA` at the top of the test.
 

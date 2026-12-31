@@ -46,7 +46,7 @@
     return may.change ? '<button class="btn small" data-act="rosters:group" data-id="' + esc(g.id) + '">' + T('Edit') + '</button>' : '';
   }
   /** The quiet link that opens the private request. */
-  function askLink() { return '<p class="tg-quiet"><button type="button" class="link" data-act="rosters:tgask">' + T('Rather not serve with someone?') + '</button></p>'; }
+  function askLink() { return '<p class="tg-quiet"><button type="button" class="btn quiet" data-act="rosters:tgask">' + T('Rather not serve with someone?') + '</button></p>'; }
 
   /* ---------- Me → Serving: Serve with family or friends ---------- */
   function meBlock() {

@@ -801,7 +801,6 @@ main { flex: 1 0 auto; display: flex; flex-direction: column; }   /* so the line
 .dept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
 .dept { border-top: 3px solid var(--svc-line); background: var(--surface-2); border-radius: 0; padding: 10px 12px 12px; }
 .dept.off { border-top-color: var(--line); }
-.dept .link.small { font-size: 13px; }
 .svc-page .hint + .dept-grid { margin-top: 12px; }
 @media (max-width: 560px) {
   .svc-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -2107,6 +2106,7 @@ details.menu > summary::-webkit-details-marker { display: none; }
 .date-row .acts-row { gap: 0; }
 .ro-all { margin: 8px 0 0; }
 #sv-stopper > summary { min-height: 40px; padding: 10px 0; box-sizing: border-box; }
+#sms-rec > summary, .lother > summary, .crew > summary, .away-svc > summary, .away-dept > summary { min-height: 40px; padding-block: 8px; box-sizing: border-box; }
 .cf-panel .find-box.has-mic > .mic-btn { width: 36px; height: 36px; margin-top: -18px; }
 
 /* Roster reminders (Settings → Reminders, Me → Serving) */

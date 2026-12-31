@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-31",
+  "who": [
+    "everyone"
+  ],
+  "app": "me",
+  "btn": [
+    "Me"
+  ],
+  "text": {
+    "en": "On a phone, tap your own photo or initials at the top right to open Me.",
+    "af": "Op ’n foon: tik op jou eie foto of voorletters regs bo om Ek oop te maak.",
+    "zu": "Efonini, thepha isithombe sakho noma izinhlamvu zokuqala zegama lakho phezulu kwesokudla ukuze uvule Mina.",
+    "xh": "Efowunini, cofa ifoto yakho okanye oonobumba bokuqala begama lakho phezulu ekunene ukuze uvule Mna.",
+    "st": "Fonong, tobetsa foto ya hao kapa ditlhaku tsa pele tsa lebitso la hao hodimo ka ho le letona ho bula Nna."
+  }
+}

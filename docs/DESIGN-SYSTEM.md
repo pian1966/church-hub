@@ -2,7 +2,7 @@
 
 **31 Dec 2026 (step polish-2, Claude Fable 5.2, effort high). The owner chose on 31 Dec 2026:** at most four short tabs, the rest
 inside a tab or behind ☰; Settings on a phone as a list of sections with coloured icons; a person's own picture or initials at
-the top right opens Me. Built so far: the measures and the buttons (step 2a). The other steps are in the project document `claude/polish-build-prompts.md`.
+the top right opens Me. Built so far: the measures and the buttons (step 2a), headings, tabs and the phone's two bars (step 2b). The other steps are in the project document `claude/polish-build-prompts.md`.
 Read all of this before you build or change a screen. `CLAUDE.md` "Screen layout" still holds; where this page says more, this page wins.
 The older brief is `docs/architecture/COHESION-PLAN.md`.
 
@@ -76,7 +76,8 @@ Today the style files hold 564 different colour codes, 75 text sizes and 38 corn
 | **Icon only** | A square with an icon and a tooltip | A row's actions (up to three), ☰ | `icon-btn`, made by `Hub.menu` | – |
 
 - **Order in a heading:** main button, then at most one ordinary button, then ☰ (`Hub.menu(T('More'), […])`) last. On a phone
-  they sit in the heading strip under the title.
+  they sit in the heading strip under the title. `css/design.css` puts them in this order whatever order the screen wrote them in; write
+  them in the same order all the same, so that the keyboard goes the way the eye does.
 - **Colour of the main button** (`--main`, `--main-on`; worked out in one pure function with a test for every colour): the
   church's colour with white writing. Where white would be hard to read (orange, gold) the button is a little deeper. A very
   light colour keeps its colour and gets dark writing. In the dark the button is a light shade with dark writing. Writing on
@@ -91,7 +92,8 @@ Today the style files hold 564 different colour codes, 75 text sizes and 38 corn
 `page-head` (made slim on phones by `js/banners.js`):
 
 - **A phone:** the strip with the picture, the title and the "i" (the one-line introduction opens under it). If the page has
-  buttons they sit under the title inside the strip. No buttons: 54 px. With buttons: about 100 px. Never taller than 160 px.
+  buttons they sit under the title inside the strip. The title and its "i" keep to three quarters of the strip; a longer title wraps, and
+  where they reach the picture it fades out beside them. No buttons: 54 px. With buttons: about 100 px. Never taller than 160 px.
 - **A computer:** title, one-line introduction, the buttons under it, the picture on the right, as today.
 - Tabs come **under** the heading, never inside it. A way back (`crumb`) comes above it.
 - **A person's page:** the photo or initials (48 px), the name and the tags in the strip; then **Edit details** (main),
@@ -106,7 +108,7 @@ One look, one row: the pale track with a white pill (`nav.seg`, links with an ad
 - **Aim for three, never more than four.** Short names: one word where the language allows.
 - On a phone the tabs share the width and have no icons.
 - **The fallback for long languages:** if the names can't fit, the row slides sideways, its end fades to show there is more,
-  and the tab that is open is brought into view. It never wraps onto a second row.
+  and the tab that is open is brought into view (`rows` in `js/polish.js`, for every `.seg`; a screen does nothing for it). It never wraps onto a second row.
 - What is not a tab:
   - **A filter** (Everyone, Church Partners, Attenders …) is one box that opens a list (`<select>`), beside the sort box.
   - **A view of the same thing** (Wallchart, Calendar, List) is a small `seg` of buttons inside the page. At most three.

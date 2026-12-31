@@ -3,6 +3,7 @@
  *     four or more go behind a ☰.
  *   • Icons: every button and tab that has a clear meaning gets one, chosen from what it does (data-act), so it works in every language.
  *   • Tooltips: a soft bubble on hover or keyboard focus, and on a long press on a phone.
+ *   • Tabs on one row: a row that is too long slides, fades at the end that has more, and shows the open tab (css/design.css).
  *   • Drag to reorder: Polish.sortable(…) – a handle with a finger or mouse, or the arrow keys.
  * Loads before app.js. Nothing here reads or changes church records. */
 var Polish = (function () {
@@ -143,9 +144,51 @@ var Polish = (function () {
       if (!name && href.charAt(0) === '#') { var bits = href.replace(/^#\/?/, '').split('/').filter(Boolean); name = TABS[bits[bits.length - 1]] || ''; }
       if (name) el.insertAdjacentHTML('afterbegin', svg(name, 16));
     });
+    root.querySelectorAll('nav.seg > a.on:not([aria-current])').forEach(function (el) { el.setAttribute('aria-current', 'page'); });   // which tab is open, for a screen reader
     // A button that is only a picture says what it does when pointed at
     root.querySelectorAll('button[aria-label]:not([title]), a[aria-label]:not([title])').forEach(function (el) {
       if (words(el).length <= 2) el.setAttribute('title', el.getAttribute('aria-label'));
+    });
+  }
+
+  /* ---------- Tabs on one row ----------
+   * .seg never wraps (css/design.css). Where its names can't fit, the row slides sideways: more-left and more-right say which end has
+   * more (it fades), and the open tab is brought into sight when the page is drawn. A page drawn again leaves the row where the person
+   * slid it to. The arrow keys go from one tab to the next; Tab goes through them and on, as in any row of links. */
+  var slid = {}, sizes = null;
+  function rowOf(seg) { var f = seg.firstElementChild; return (seg.closest('#modal') ? 'modal ' : '') + (f ? f.getAttribute('href') || f.getAttribute('data-act') || words(f) : ''); }
+  function openTab(seg) { return seg.querySelector(':scope > .on, :scope > [aria-current=page]'); }
+  function edges(seg) {
+    var most = seg.scrollWidth - seg.clientWidth, at = seg.scrollLeft;
+    seg.classList.toggle('more-left', most > 1 && at > 1); seg.classList.toggle('more-right', most > 1 && at < most - 1);
+  }
+  function place(seg) {
+    if (!seg.isConnected || !seg.clientWidth) return;
+    var on = openTab(seg), key = rowOf(seg), was = slid[key], now = { page: location.hash, tab: on ? words(on) : '', wide: seg.clientWidth };
+    if (seg.scrollWidth - seg.clientWidth > 1) {
+      if (was) seg.scrollLeft = was.at;
+      if (on && !(was && was.page === now.page && was.tab === now.tab && was.wide === now.wide)) {
+        var s = seg.getBoundingClientRect(), t = on.getBoundingClientRect(), room = 40;   // 40: the part that fades
+        if (t.left < s.left + room || t.right > s.right - room) seg.scrollLeft += t.width > s.width - 2 * room ? t.left - s.left - room : (t.left + t.right - s.left - s.right) / 2;
+      }
+    }
+    now.at = seg.scrollLeft; slid[key] = now; edges(seg);
+  }
+  function rows(root) {
+    root.querySelectorAll('.seg:not([data-row])').forEach(function (seg) { seg.setAttribute('data-row', ''); if (sizes) sizes.observe(seg); else place(seg); });
+  }
+  function wireRows() {
+    if (window.ResizeObserver) sizes = new ResizeObserver(function (l) { l.forEach(function (e) { if (e.target.isConnected) place(e.target); else sizes.unobserve(e.target); }); });   // also when it is first seen, and before it is painted
+    document.addEventListener('scroll', function (ev) {
+      var seg = ev.target; if (!seg.classList || !seg.classList.contains('seg')) return;
+      var was = slid[rowOf(seg)]; if (was) was.at = seg.scrollLeft;
+      edges(seg);
+    }, true);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { document.querySelectorAll('.seg').forEach(function (seg) { delete slid[rowOf(seg)]; place(seg); }); });   // the names have another width now
+    document.addEventListener('keydown', function (ev) {
+      var d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (!d || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+      var tab = ev.target.closest && ev.target.closest('nav.seg > a, nav.seg > button'), to = tab && (d > 0 ? tab.nextElementSibling : tab.previousElementSibling);
+      if (to) { ev.preventDefault(); to.focus(); }
     });
   }
 
@@ -262,9 +305,9 @@ var Polish = (function () {
     var waiting = false;
     new MutationObserver(function () {
       if (waiting) return; waiting = true;
-      Promise.resolve().then(function () { waiting = false; decorate(document.body); if (tipFor && !tipFor.isConnected) hideTip(); });
+      Promise.resolve().then(function () { waiting = false; decorate(document.body); rows(document.body); if (tipFor && !tipFor.isConnected) hideTip(); });
     }).observe(document.documentElement, { childList: true, subtree: true });
-    wireTips(); wireSort();
+    wireTips(); wireRows(); wireSort();
   }
   return { svg: svg, hold: hold, count: count, actions: actions, withIcons: withIcons, sortable: sortable };
 })();

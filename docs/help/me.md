@@ -1,7 +1,7 @@
 # The Me page – your details, days away and serving
 
-**Me** is everyone's own page: **My details**, **Consent**, **Days away** and **Serving**. On a phone it is the first tab
-for members. Your own details come first on the page and your groups (your Care Group, then your Midweek Groups) come last.
+**Me** is everyone's own page: **My details**, **Consent**, **Days away** and **Serving**. On a phone, tap your own photo or
+initials at the top right to open it from any page; for members it is also in the bar at the bottom. Your own details come first on the page and your groups (your Care Group, then your Midweek Groups) come last.
 A request waiting for your answer is at the top of **Me**. **Serving** is the one place for everything about your own serving:
 your schedule, your days away, and under **How I serve** each position with how often and at which services (8am, 10am, 5pm).
 The rarer choices, such as reminders and serving with family, are under **More options**. To find

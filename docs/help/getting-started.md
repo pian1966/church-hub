@@ -281,6 +281,7 @@ Church & Trellis shows each person only what their kind of access allows, so two
    decides how much. You can apply under **Become a Church Partner** on your **Me** page.
 4. **The part is switched off.** An Administrator can switch parts on or off under **Settings → Apps**.
 5. **On a phone**, only the main parts are in the tabs at the bottom – tap **All apps** for the rest.
+   Your own photo or initials at the top right open **Me**. Where a row of tabs fades at its end, slide it sideways to see the rest.
 
 If none of these explains it, **write to the Office** (**Messages**).
 

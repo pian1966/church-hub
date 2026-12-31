@@ -1331,7 +1331,7 @@ service cloud.firestore {
       function dayNote(k, t, to0) {
         return t.personId == to0 && shownTurn(t) && t.status != 'declined'
           && (get(/databases/$(database)/documents/services/$(t.serviceId)).data.get('cancelled', false) == true) == (k == 'cancelled')
-          && (myRoles().hasAny(['pastor', 'admin', 'rosters']) || secretary());
+          && (myRoles().hasAny(['pastor']) || secretary());
       }
       // "Are you away soon?" (awayask) from a team's leader: about their own team's ask (turns = [its id]), to people it asked
       function awayNote(m, tn) {
@@ -1366,7 +1366,8 @@ service cloud.firestore {
               && ((tn.size() == 1 && weAreIn([k == 'declined' ? turnData(tn[0]).get('personId', '') : get(swapPath(tn[0])).data.get('toId', '')])) || rosterer())
           : (k == 'cover' ? swapNote(m)
           : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k, mid)
-          : (k in ['cancelled', 'back'] ? (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0])) || rosterer()
+          : (k in ['cancelled', 'back'] ? myRoles().hasAny(['admin', 'rosters']) || (myRoles().hasAny(['pastor']) && 'rosters' in access().get('can', []))
+            || (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0]))
           : (k in ['remind', 'awayask'] ? rosterer() || (k == 'awayask' && awayNote(m, tn))
           : (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0])
           : (k == 'remindoff' ? offNote(m, mid) : leaderNote(m, k, mid))))))));

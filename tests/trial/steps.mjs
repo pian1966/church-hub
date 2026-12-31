@@ -5,7 +5,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
 firebase.setLogLevel('silent');
-const [shard, of] = process.argv.slice(2, 4).map(Number), labels = process.argv[4].split(','), only = new RegExp(process.argv[5] || '.');
+const [shard, of] = process.argv.slice(2, 4).map(Number), labels = process.argv[4].split(','), only = new RegExp(process.argv[5] === 'pick' ? '^(S01|S13|S15|C0[1468]|MC0[125]|MC1[34]|MS01|R07|R13)$' : process.argv[5] || '.');
 const RULES = {}; labels.forEach(l => { RULES[l] = readFileSync(new URL('./' + l + '.rules', import.meta.url), 'utf8'); });
 const TERM = 'request.time != null', tree = n => n <= 1 ? TERM : '(' + tree(n >> 1) + ' && ' + tree(n - (n >> 1)) + ')', pad = n => n ? tree(n) + ' && ' : '';
 let runs = 0;
@@ -104,6 +104,8 @@ add('MC09', 'a Roster coordinator, as MC01', EV(PT, { cats: 'AAAP', role: 'roste
 add('MC10', 'a member who is also Roster coordinator (roles as a list), as MC01', EV(PT, { cats: 'AAAP', role: 'member', a: { roles: ['member', 'rosters'] }, m: told('k9') }));
 add('MC11', 'an Administrator, as MC01', EV(PT, { cats: 'AAAP', role: 'admin', a: { roles: ['admin'] }, m: told('k9') }));
 add('MC12', 'MC01, back on about a cancelled service', EV(PT, { cats: 'AAAP', m: told('k1', { roster: 'back' }) }));
+add('MC13', 'a Pastor without the rosters tick, 4th of four, a number and PIN, roles as a list, known-as name, every box: cancelled, true', EV(PT, { cats: 'AAAP', a: { roles: ['pastor'] }, m: told() }));
+add('MC14', 'MC01 with three roles in the list', EV(PT, { cats: 'AAAP', a: { roles: ['member', 'kids', 'pastor'], can: ['settings', 'access', 'people', 'idnumbers', 'leave', 'privacy', 'import', 'words', 'rosters'] }, m: told('k9') }));
 add('MS01', 'S13 with 40 names in rosterExtra, the secretary the last', Object.assign({ cats: 'AAAP', st: { rosterExtra: Array.from({ length: 36 }, (v, i) => 'z' + i).concat(['q1', 'q2', 'q3', 'q4']) }, m: told() }, MOST));
 add('MS02', 'S13, back on', Object.assign({ cats: 'AAAP', st: ALL, m: told('k2', { roster: 'back' }) }, MOST));
 add('MS03', 'S14, back on', Object.assign({ cats: 'XXXP', st: ALL, m: told('k2', { roster: 'back' }) }, MOST));

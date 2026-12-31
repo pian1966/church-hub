@@ -34,7 +34,7 @@ A published month is changed by the church office, unless it has switched on lea
 
 ## On the day
 
-On the day of a service, tap **Serving today** on your page. It shows your department with each person's answer, and the empty places. See *Serving today*.
+On the day of a service, tap **Serving today** on your page. It shows your department with each person's answer, and the empty places. **Message** beside a name writes to that person inside the app. See *Serving today*.
 
 ## When someone can't make it
 

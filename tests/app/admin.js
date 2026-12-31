@@ -111,10 +111,10 @@ module.exports = async function (ctx) {
   await s.go('people/p/p02'); await s.page.click('[data-act="people:edit"]'); await s.page.selectOption('#pf-cat', 'Church Partner'); await s.page.click('[data-act="people:save"]'); await s.settle();
   docs = await s.docsNow(); tt = await s.text();
   check(docs['people/p02'].category === 'Church Partner' && docs['details/p02'].staff && tt.includes('Church Partner') && tt.includes('Staff · '), 'a staff member can be a Church Partner too (both shown)');
-  await s.go('people'); await s.page.click('[data-act="people:filter"][data-f="Staff"]'); tt = await s.text();
+  await s.go('people'); await s.page.selectOption('#pp-filter', 'Staff'); tt = await s.text();
   check(tt.includes('Mokoena, Thandi'), 'and still appears under Staff');
-  await s.page.click('[data-act="people:filter"][data-f="Church Partner"]'); check((await s.text()).includes('Mokoena, Thandi'), 'and under Church Partners');
-  await s.page.click('[data-act="people:filter"][data-f="all"]');
+  await s.page.selectOption('#pp-filter', 'Church Partner'); check((await s.text()).includes('Mokoena, Thandi'), 'and under Church Partners');
+  await s.page.selectOption('#pp-filter', 'all');
   // ID numbers: Administrators only, every view logged
   await s.go('people/p/p15'); await s.page.click('[data-act="people:editid"]'); await s.page.fill('#idn-v', '8001015009087'); await s.page.click('[data-act="people:saveid"]'); await s.settle();
   docs = await s.docsNow();
@@ -311,9 +311,9 @@ module.exports = async function (ctx) {
   await s.page.click('#modal [data-act="people:voldone"]');
   await s.go('people'); let tDead = await s.text();
   check(!tDead.includes('Merwe, Johan'), 'someone who has died is not in the Everyone list');
-  await s.page.click('[data-act="people:filter"][data-f="deceased"]'); tDead = await s.text();
-  check(tDead.includes('van der Merwe, Johan') && tDead.includes('Died ') && !tDead.includes('Jacobs, Tim'), 'the Deceased button lists people who have died, with the date');
-  await s.page.click('[data-act="people:filter"][data-f="all"]');
+  await s.page.selectOption('#pp-filter', 'deceased'); tDead = await s.text();
+  check(tDead.includes('van der Merwe, Johan') && tDead.includes('Died ') && !tDead.includes('Jacobs, Tim'), 'the Deceased choice lists people who have died, with the date');
+  await s.page.selectOption('#pp-filter', 'all');
   // Family names: named after the adults, follow changes, can be given an own name
   await s.go('people/families'); let famText = await s.text();
   check(famText.includes('Tim & Clare Jacobs') && famText.includes('Jason & Priya Naidoo') && famText.includes('Thandi Mokoena'), 'families are named after their adults');

@@ -95,6 +95,7 @@ I18n.rows([
     ['Directory', 'Gids', 'Uhlu', 'Uluhlu'],
     ['Show', 'Wys', 'Bonisa', 'Bonisa'],
     ['Sort by', 'Sorteer volgens', 'Hlela ngo', 'Lungelelanisa nge'],
+    ['Choose several', 'Kies verskeie', 'Khetha abaningana', 'Khetha abaliqela'],
     ['Late spouse', 'Oorlede eggenoot', 'Owashada naye ongasekho', 'Iqabane elingasekhoyo'],
     ['Going by their household', 'Volgens hul huishouding', 'Ngokwekhaya labo', 'Ngokwekhaya labo'],
     ['Choose them if they live apart, or to be sure. Otherwise Church & Trellis works it out from the household.', 'Kies hulle as hulle apart woon, of om seker te maak. Andersins werk Church & Trellis dit uit volgens die huishouding.', 'Bakhethe uma behlala ngokwehlukana, noma ukuze uqiniseke. Uma kungenjalo i-Church & Trellis iyakuthola ngokwekhaya.', 'Bakhethe ukuba bahlala ngokwahlukeneyo, okanye ukuze uqiniseke. Ukuba akunjalo i-Church & Trellis iyakufumanisa ngokwekhaya.'],

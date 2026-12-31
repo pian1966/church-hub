@@ -25,7 +25,7 @@ module.exports = async function (ctx) {
   let s = await session('sipho.dlamini@example.com', seed()), docs;
   await s.go('rosters'); await s.page.waitForSelector('nav.seg a[href="#/rosters/dates"]');
   await open(s);
-  check((await s.page.$$('.page-head .btn.primary')).length === 1 && !!(await row(s, 'dBusy', 'editdate')) && !!(await row(s, 'dBusy', 'cancelsvc')), 'Roster coordinator: the Service dates tab, one main button, change and cancel on each date');
+  check((await s.page.$$('.page-head .btn.main')).length === 1 && !!(await row(s, 'dBusy', 'editdate')) && !!(await row(s, 'dBusy', 'cancelsvc')), 'Roster coordinator: the Service dates tab, one main button, change and cancel on each date');
   await s.page.click('[data-act="rosters:adddates"]'); await s.page.click('#sv-n [data-n="4"]');
   const slot = await s.page.$eval('#sv-slot', e => e.value);
   await s.page.click('#modal [data-act="rosters:addsvc"]'); await s.settle(); docs = await s.docsNow();

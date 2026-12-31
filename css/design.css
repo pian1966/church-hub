@@ -98,12 +98,9 @@ html:not([data-mode=dark]) .page-head:is(.sn-advent, .sn-christmas, .sn-friday) 
 .btn.choice.on { border-color: var(--accent); background: var(--accent-soft); }
 .btn.choice b { display: inline-flex; align-items: center; gap: 6px; }
 .btn.ar-del { color: var(--bad); }
-.btn.edit-main { min-height: 48px; padding: 0 20px; color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
-.btn.edit-main:hover:not(:disabled) { border-color: var(--accent); }
 .btn svg { flex: none; opacity: .75; }
 /* One button type size on a person's page and in Edit details (the small buttons and the "Not known" chips matched nothing before) */
-.profile-btns .btn, .badge-line .btn, #pf .btn, #pf .chip-unknown { font-family: inherit; font-size: 14.5px; font-weight: 600; }
-.btn.edit-main svg { opacity: 1; }
+.profile-btns .btn, #pf .btn, #pf .chip-unknown { font-family: inherit; font-size: 14.5px; font-weight: 600; }
 .btn.is-busy { opacity: .7; cursor: progress; }
 .ro-sum .btn { white-space: normal; max-width: 100%; text-align: center; line-height: 1.3; padding-block: 6px; }   /* long words in another language wrap */
 .team-who .btn { white-space: normal; max-width: 100%; text-align: left; line-height: 1.25; padding-block: 8px; }

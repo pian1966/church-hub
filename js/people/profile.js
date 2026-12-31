@@ -125,7 +125,7 @@
   }
   /** The photo at the top of their page. For those who may change it, a picture can also be dragged onto it. */
   function photoSpot(p) {
-    var av = H.avatar(p, p.photo ? 96 : 64);
+    var av = H.avatar(p, 48);
     return canPhoto(p) ? '<span class="photo-drop" data-id="' + esc(p.id) + '">' + av + '</span>' : av;
   }
   /** The photo under the files being dragged (null for anything else, such as dragged text). */
@@ -177,21 +177,32 @@
       // 🎂 / 💍 only where this page already shows the birthday or the anniversary (see the rows below)
       (window.CelebrateUI ? ' ' + (full ? CelebrateUI.tag(p, { birthday: !!(p.birthDate || p.birthDay), anniversary: !child }) : child && canChildren() && p.birthDate ? CelebrateUI.tag(p, { anniversary: false }) :
         !child && p.inDirectory ? CelebrateUI.tag(p) : '') : '');   // the directory carries the day only for those who agreed
+    // The heading (docs/DESIGN-SYSTEM.md "A person's page"): photo or initials, name and tags; Edit details, Message, and ☰ with everything else
+    var edit = full || H.can('people.edit') ? '<button class="btn main edit-main" data-act="people:edit" data-id="' + p.id + '">' + H.icon(IC.edit, 18) + T('Edit details') + '</button>' : '';
+    // Messages: Administrators and Pastors write to this one person (adults still in the church)
+    var message = window.Msg && (H.can('*') || H.can('people.edit')) && p.familyRole !== 'child' && p.active !== false && p.category !== 'Deceased' && p.id !== (H.user() || {}).id ?
+      '<a class="btn" href="#/messages/send/people/' + esc(p.id) + '">' + H.icon('M4 5h16v11H9l-5 4z', 18) + T('Message') + '</a>' : '';
+    // What the badge, invitation and welcome lines say goes in the first card; their buttons go behind ☰
+    var lines = [P.badgeLine && P.badgeLine(p), P.inviteLine && P.inviteLine(p), P.welcomeLine && P.welcomeLine(p)].filter(Boolean);
+    var says = lines.map(function (l) { return l.say ? '<p class="badge-line">' + l.say + '</p>' : ''; }).join('');
+    var rest = [groupKinds(p).length ? '<button class="btn" data-act="people:groups" data-id="' + p.id + '">' + H.icon(H.ICON.people, 18) + T('Groups') + '</button>' : '',
+      canPhoto(p) ? '<button class="btn" data-act="people:photo" data-id="' + p.id + '">' + H.icon(IC.camera, 18) + T(p.photo ? 'Change photo' : 'Add photo') + '</button>' : '',
+      canPhoto(p) && p.photo ? '<button class="btn" data-act="people:nophoto" data-id="' + p.id + '">' + H.icon(H.ICON.trash, 18) + T('Remove photo') + '</button>' : '',
+      leaveButton(p)
+    ].concat(lines.map(function (l) { return l.act; }), [
+      window.HistoryUI && (full || H.can('people.edit')) ? HistoryUI.button('people', p.id, H.name(p)) : '',
+      H.can('privacy.manage') ? '<button class="btn" data-act="people:export" data-id="' + p.id + '">' + H.icon(H.ICON.download, 18) + T('Export their data') + '</button>' : '',
+      canRecordDeath() && !deceased(p) && !me ? '<button class="btn" data-act="people:death" data-id="' + p.id + '">' + H.icon(IC.candle, 18) + T('Record a death') + '</button>' : '',
+      P.mailPersonButton ? P.mailPersonButton(p) : ''
+    ]).filter(Boolean);
+    // Someone's only action stays a plain button; otherwise it is all behind ☰
+    var more = !rest.length ? '' : rest.length === 1 && !message ? rest[0] : H.menu(T('More'), rest, 'keep');
     var html = '<div class="crumb-bar"><a class="crumb" href="#/people">' + H.icon(H.ICON.back, 16) + T('People') + '</a>' +
       '</div>' +
-      '<div class="page-head"><div class="row">' + photoSpot(p) + '<div><div class="name-row"><h1>' + esc(H.name(p)) + '</h1></div><div class="row" style="margin-top:6px">' + tags + '</div>' + (P.badgeLine ? P.badgeLine(p) : '') + (P.inviteLine ? P.inviteLine(p) : '') + (P.welcomeLine ? P.welcomeLine(p) : '') + '</div></div>' +
-      '<div class="btns profile-btns">' + (full || H.can('people.edit') ? '<button class="btn edit-main" data-act="people:edit" data-id="' + p.id + '">' + H.icon(IC.edit, 18) + T('Edit details') + '</button>' : '') + (groupKinds(p).length ? '<button class="btn" data-act="people:groups" data-id="' + p.id + '">' + H.icon(H.ICON.people, 18) + T('Groups') + '</button>' : '') +
-      (canPhoto(p) ? '<button class="btn" data-act="people:photo" data-id="' + p.id + '">' + H.icon(IC.camera, 18) + T(p.photo ? 'Change photo' : 'Add photo') + '</button>' +
-        (p.photo ? '<button class="btn" data-act="people:nophoto" data-id="' + p.id + '">' + H.icon(H.ICON.trash, 18) + T('Remove photo') + '</button>' : '') +
-        '<input type="file" id="pp-photo" data-id="' + p.id + '" accept="image/*" hidden>' : '') +
-      leaveButton(p) +
-      // Messages: Administrators and Pastors write to this one person (adults still in the church)
-      (window.Msg && (H.can('*') || H.can('people.edit')) && p.familyRole !== 'child' && p.active !== false && p.category !== 'Deceased' && p.id !== (H.user() || {}).id ?
-        '<a class="btn" href="#/messages/send/people/' + esc(p.id) + '">' + H.icon('M4 5h16v11H9l-5 4z', 18) + T('Send a message') + '</a>' : '') +
-      (window.HistoryUI && (full || H.can('people.edit')) ? HistoryUI.button('people', p.id, H.name(p)) : '') +
-      (H.can('privacy.manage') ? '<button class="btn" data-act="people:export" data-id="' + p.id + '">' + H.icon(H.ICON.download, 18) + T('Export their data') + '</button>' : '') +
-      (canRecordDeath() && !deceased(p) && !me ? '<button class="btn" data-act="people:death" data-id="' + p.id + '">' + H.icon(IC.candle, 18) + T('Record a death') + '</button>' : '') +
-      (P.mailPersonButton ? P.mailPersonButton(p) : '') + '</div></div>';
+      '<div class="page-head"><div class="row">' + photoSpot(p) + '<div><div class="name-row"><h1>' + esc(H.name(p)) + '</h1></div><div class="row pp-head-tags">' + tags + '</div></div></div>' +
+      '<div class="btns profile-btns">' + edit + message + more + '</div>' +
+      // outside ☰, so that a dropped picture and the menu's button both find it
+      (canPhoto(p) ? '<input type="file" id="pp-photo" data-id="' + p.id + '" accept="image/*" hidden>' : '') + '</div>';
     html += P.contactNoteCard(p.id);   // a correction noted with no signal, not saved yet (js/people/contact-note.js)
     if (p.mergedInto && S.get('people', p.mergedInto)) html += '<div class="note info" style="margin-bottom:16px">' + T('This was a duplicate record. It was merged into {link} and is kept only for the church’s records.', { link: '<a href="#/people/p/' + p.mergedInto + '">' + esc(H.name(S.get('people', p.mergedInto))) + '</a>' }) + '</div>';
     if (deceased(p) && canRecordDeath()) {
@@ -209,7 +220,7 @@
       '<div class="btns"><button class="btn primary" data-act="people:anotheryes" data-id="' + esc(p.id) + '">' + T('Yes') + '</button><button class="btn" data-act="people:anotherno">' + T('Not now') + '</button></div></section>';
     var head = html, col = { a: '', b: '', c: '' }; html = '';
     // Contact (left out when there's nothing this person may see, e.g. a young child for Children's ministry)
-    var contact = '<section class="panel"><h2>' + T('Contact and details') + '</h2><dl class="kv">' +
+    var contact = '<section class="panel"><h2>' + T('Contact and details') + '</h2>' + says + '<dl class="kv">' +
       (p.preferredName ? '<dt>' + F('Known as') + '</dt><dd>' + esc(p.preferredName) + '</dd>' : '') +
       (full && p.middleName ? '<dt>' + F('Middle name') + '</dt><dd>' + esc(p.middleName) + '</dd>' : '') +
       (full && p.maidenName ? '<dt>' + F('Maiden name') + '</dt><dd>' + esc(p.maidenName) + '</dd>' : '') +
@@ -247,7 +258,7 @@
         '<span class="kv-sub"><button class="link" data-act="people:givecode" data-id="' + p.id + '">' + T('Give a sign-in code') + '</button> · ' +
         '<button class="link" data-act="people:phones" data-id="' + p.id + '">' + T('Cellphone sign-in') + '</button></span>' : '') + '</dd>' : '') +
       '</dl></section>';
-    if (/<dt>/.test(contact)) html += contact;
+    if (says || /<dt>/.test(contact)) html += contact;
     // Households (where they live) – a child can live in more than one
     var hs = HS.householdsOf(p), canEditHomes = H.can('*') || H.can('people.edit');
     if ((canBasic() || me) && (hs.length || canEditHomes)) {

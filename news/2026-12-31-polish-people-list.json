@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-31",
+  "who": ["admin", "pastor"],
+  "app": "people",
+  "btn": ["People", "Choose several"],
+  "text": {
+    "en": "To tick several people in <b>People</b>, tap ☰ and <b>Choose several</b>. Who to show is now one box above the list.",
+    "af": "Om verskeie mense in <b>Mense</b> te merk, tik ☰ en <b>Kies verskeie</b>. Wie om te wys, is nou een blokkie bo die lys.",
+    "zu": "Ukuze umake abantu abaningana ku-<b>Abantu</b>, thepha ☰ bese ukhetha <b>Khetha abaningana</b>. Ukuthi kuboniswe bani manje kuyibhokisi elilodwa ngaphezu kohlu.",
+    "xh": "Ukuze uphawule abantu abaliqela ku-<b>Abantu</b>, cofa ☰ uze ukhethe <b>Khetha abaliqela</b>. Ukuba kuboniswe bani ngoku yibhokisi enye ngaphezu koluhlu.",
+    "st": "Ho tshwaya batho ba mmalwa ho <b>Batho</b>, tobetsa ☰ ebe o kgetha <b>Kgetha ba mmalwa</b>. Hore ho bontshwe bomang jwale ke lebokose le le leng ka hodima lenane."
+  }
+}

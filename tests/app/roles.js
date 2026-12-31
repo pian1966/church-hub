@@ -22,7 +22,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="people:saveconsent"]'); await s.settle();
   docs = await s.docsNow(); check(!!docs['directory/p27'] && !docs['directory/p27'].mobile && !docs['directory/p27'].email, 'Contact details consent lists their name only (the default)');
   // A Pastor records a death: Thabo (married to Ayanda)
-  await s.go('people/p/p21'); await s.page.click('[data-act="people:death"]'); await s.page.fill('#dd-note', 'Family would like a visit.'); await s.page.click('[data-act="people:savedeath"]'); await s.settle();
+  await s.go('people/p/p21'); await s.more(); await s.page.click('[data-act="people:death"]'); await s.page.fill('#dd-note', 'Family would like a visit.'); await s.page.click('[data-act="people:savedeath"]'); await s.settle();
   docs = await s.docsNow();
   check(docs['people/p21'].category === 'Deceased' && docs['details/p22'].maritalStatus === 'Widowed' && !docs['directory/p21'] && docs['notes/p21'], 'a Pastor can record a death (with a pastoral note); the directory follows');
   check(!docs['details/p21'].deathTidied, 'rosters and sign-in are left for the Administrator to finish');
@@ -36,7 +36,7 @@ module.exports = async function (ctx) {
   await s.go('people'); check((await s.text()).includes('Aisha'), 'sees the children');
   await s.go('people/p/p12'); await s.page.click('[data-act="people:medical"]'); await s.page.fill('#md-a', 'Nuts and bee stings'); await s.page.click('[data-act="people:savemedical"]'); await s.settle();
   docs = await s.docsNow(); check(docs['medical/p12'] && docs['medical/p12'].allergies === 'Nuts and bee stings', 'editing medical notes saves them');
-  await s.go('people/p/p12'); await s.page.setInputFiles('#pp-photo', PNG); await s.page.waitForSelector('#crop-ok'); await s.page.click('#crop-ok'); await s.page.waitForSelector('[data-act="people:nophoto"]'); await s.settle(); docs = await s.docsNow();
+  await s.go('people/p/p12'); await s.page.setInputFiles('#pp-photo', PNG); await s.page.waitForSelector('#crop-ok'); await s.page.click('#crop-ok'); await s.page.waitForSelector('[data-act="people:nophoto"]', { state: 'attached' }); await s.settle(); docs = await s.docsNow();
   check(docs['photos/p12'] && docs['people/p12'].photo, 'Children’s ministry can add a child’s photo');
   await s.go('people/p/p15'); check(!(await s.page.$('[data-act="people:photo"]')), 'but not an adult’s');
   await s.go('people/p/p16'); await s.page.click('[data-act="people:medical"]'); await s.page.fill('#md-a', 'Penicillin'); await s.page.click('[data-act="people:savemedical"]');
@@ -69,7 +69,8 @@ module.exports = async function (ctx) {
     window.print = () => { window.__printed = { html: document.getElementById('print-only').innerHTML, cls: document.getElementById('print-only').className, on: document.documentElement.classList.contains('printing') }; };
     Hub.download = (name, text, type) => { window.__downloaded = { name, text, type }; };
   });
-  const openPrint = async () => { if (!(await s.page.isVisible('[data-act="rosters:print"]'))) await s.page.click('.page-head details.menu > summary'); await s.page.click('.page-head [data-act="rosters:print"]'); await s.page.waitForSelector('#ro-pr .pchip'); };
+  const openPrint = async () => { await s.page.click('.page-head details.menu > summary'); await s.page.click('.page-head .menu-list [data-act="rosters:print"]');   // Rosters keeps Print behind ☰
+    await s.page.waitForSelector('#ro-pr .pchip'); };
   await openPrint();
   check((await s.page.$$('[data-act="rosters:printweeks"]')).length === 6 && !!(await s.page.$('[data-act="rosters:printweeks"][data-w="6"].on')) && !!(await s.page.$('[data-act="rosters:printshape"][data-v="landscape"].on')) && !!(await s.page.$('[data-act="rosters:printsheet"].on')),
     'Print or download the roster: 1 month to a year (6 weeks to begin with), portrait or landscape (landscape to begin with), every service chosen');
@@ -129,7 +130,7 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('th.svc-col.cx')) && /Cancelled/.test(await s.page.textContent('th.svc-col.cx')) && /Cancelled: Public holiday/.test(await s.page.textContent('td.cx .vt')), 'Rosters: the service is a narrow column marked Cancelled, with its reason written down the side');
   const cw = await s.page.evaluate(() => { const th = document.querySelector('th.svc-col.cx').getBoundingClientRect(), vt = document.querySelector('td.cx .vt').getBoundingClientRect(); return { w: th.width, vtw: vt.width, vth: vt.height, add: document.querySelectorAll('td.cx [data-act]').length }; });
   check(cw.w < 100 && cw.vth > cw.vtw * 4 && cw.add === 0, 'Rosters: narrow (' + Math.round(cw.w) + 'px), the text runs up the column, nobody can be added');
-  await s.page.click('[data-act="rosters:print"]').catch(async () => { await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:print"]'); }); await s.page.waitForSelector('#ro-pr .pchip');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('.page-head .menu-list [data-act="rosters:print"]'); await s.page.waitForSelector('#ro-pr .pchip');
   await s.page.evaluate(d => { const el = document.getElementById('ro-pstart'); el.value = d; el.dispatchEvent(new Event('change', { bubbles: true })); }, sv2);
   await s.page.click('[data-act="rosters:printgo"]'); await s.page.waitForFunction(() => window.__printed, null, { timeout: 5000 });
   printed = await s.page.evaluate(() => window.__printed);
@@ -210,7 +211,7 @@ module.exports = async function (ctx) {
   docs = await s.docsNow(); check(docs['people/p14'].mobile === '082 999 0000' && docs['directory/p14'] && !docs['directory/p14'].mobile, 'can correct own phone number (others still see their name only)');
   await s.go('people/p/p14'); check(!!(await s.page.$('[data-act="people:showid"]')) && !(await s.page.$('[data-act="people:editid"]')), 'a member can see their own ID number but not change it');
   await s.go('people/p/p15'); check(!(await s.page.$('[data-act="people:showid"]')) && !(await s.text()).includes('Church office notes'), 'and never someone else’s, nor church office notes');
-  await s.go('people/p/p14'); await s.page.setInputFiles('#pp-photo', PNG); await s.page.waitForSelector('#crop-ok'); await s.page.click('#crop-ok'); await s.page.waitForSelector('[data-act="people:nophoto"]'); await s.settle();
+  await s.go('people/p/p14'); await s.page.setInputFiles('#pp-photo', PNG); await s.page.waitForSelector('#crop-ok'); await s.page.click('#crop-ok'); await s.page.waitForSelector('[data-act="people:nophoto"]', { state: 'attached' }); await s.settle();
   docs = await s.docsNow();
   check(/^data:image\/jpeg;base64,/.test((docs['photos/p14'] || {}).data || '') && docs['people/p14'].photo && docs['directory/p14'].photo === docs['people/p14'].photo, 'a member can add their own photo (made small, and the directory knows there is one)');
   check(await s.page.$('.page-head .av.pic') !== null, 'their photo shows on their page');
@@ -223,7 +224,7 @@ module.exports = async function (ctx) {
   check(z1 > 1.5 && p1[2] < 100 && p2[2] > 150, 'adding a photo first asks to choose the face: zoom in, and drag to move (orange → blue under the same spot)');
   await s.page.click('[data-act="hub:close"]');
   await s.go('people/p/p15'); check(!(await s.page.$('[data-act="people:photo"]')), 'a member can’t add photos of other people');
-  await s.go('people/p/p14'); await s.page.click('[data-act="people:nophoto"]'); await s.settle(); docs = await s.docsNow();
+  await s.go('people/p/p14'); await s.more(); await s.page.click('[data-act="people:nophoto"]'); await s.settle(); docs = await s.docsNow();
   check(!docs['photos/p14'] && !docs['people/p14'].photo, 'and can remove it');
   await s.go('rosters/away'); await s.page.click('[data-act="rosters:addaway"]');
   const ticks = await s.page.$$('.aw-d'); await ticks[1].check(); await ticks[3].check();

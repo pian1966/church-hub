@@ -50,7 +50,7 @@
     H.modal(H.dialogHead(T('Conflicts with'), p.name + (dn ? ' · ' + dn : '')) + '<div class="dlg-body cf-win">' +
       '<p class="hint" style="margin-top:0">' + esc(T('Tap each position that one person can’t do at the same service as {position}. Tap again to clear it. It is saved as you go.', { position: p.name })) + '</p>' +
       (body || '<p class="empty">' + T('There are no other positions yet.') + '</p>') + '</div>' +
-      '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Done') + '</button></div>', T('Conflicts with'));
+      '<div class="dlg-foot"><button class="btn main" data-act="hub:close">' + T('Done') + '</button></div>', T('Conflicts with'));
   }
   /** The pairs that conflict, each once: [[position, position]]. */
   function pairs() {
@@ -70,7 +70,7 @@
       return '<div class="item cf-pair"><span class="grow"><b>' + esc(label) + '</b><small>' + esc(dn[0] === dn[1] ? dn[0] : dn.join(' · ')) + '</small></span>' +
         H.menu('⋯', ['<button data-act="rosters:cfremove" data-a="' + esc(x[0].id) + '" data-b="' + esc(x[1].id) + '">' + T('Remove this conflict') + '</button>'], 'row-menu', T('More for {pair}', { pair: label })) + '</div>';
     }).join('') + '</div>' : '<p class="empty">' + T('No conflicts yet. Add one when two positions can’t be done by the same person at the same service.') + '</p>';
-    return html + '<div class="btns" style="margin-top:12px"><button class="btn primary" data-act="rosters:cfadd">' + H.icon(H.ICON.plus, 18) + T('Add a conflict') + '</button></div></section>';
+    return html + '<div class="btns" style="margin-top:12px"><button class="btn soft" data-act="rosters:cfadd">' + H.icon(H.ICON.plus, 18) + T('Add a conflict') + '</button></div></section>';
   }
   /** For Administrators: the switch of section 8, and the Happy to cover list. */
   function adminBlock() {
@@ -100,7 +100,7 @@
       '<label class="field req">' + T('Position') + '<select id="cf-a" data-plain><option value="">' + T('Choose a position') + '</option>' + opts + '</select></label>' +
       '<label class="field req">' + T('Conflicts with') + '<select id="cf-b" data-plain><option value="">' + T('Choose a position') + '</option>' + opts + '</select></label>' +
       '<p id="cf-err" class="note bad" hidden></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:cfaddgo">' + T('Add conflict') + '</button></div>', T('Add a conflict'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:cfaddgo">' + T('Add conflict') + '</button></div>', T('Add a conflict'));
   }
 
   /* ---------- 7.2 Me → Serving ---------- */
@@ -155,7 +155,7 @@
     var title = about.kind === 'conflict' ? T('These positions conflict') : T('More than one service that day');
     H.modal(H.dialogHead(title, po.name + ' · ' + H.fmt(sv.date, true)) + '<div class="dlg-body"><p class="cf-ask">' + esc(about.text) + '</p>' +
       '<p class="hint">' + (about.kind === 'conflict' ? T('You can do this, but the roster will mark them.') : T('You can do this. They can say yes to it themselves on their Me page.')) + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" ' + attrs + ' data-s="' + esc(d.s) + '" data-p="' + esc(d.p) + '" data-person="' + esc(d.person) + '">' + T('Okay') + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" ' + attrs + ' data-s="' + esc(d.s) + '" data-p="' + esc(d.p) + '" data-person="' + esc(d.person) + '">' + T('Okay') + '</button></div>', title);
   }
   /** After Suggest: every double-up it made, and each last resort in words. res: autoFill's answer; name(id): how to name a person where this is shown. */
   function suggestLines(res, name) {
@@ -256,7 +256,7 @@
     },
     cftakeoff: function () {
       H.modal(H.dialogHead(T('Take yourself off?')) + '<div class="dlg-body"><p>' + T('Take yourself off? Only the church office can put you back on.') + '</p></div>' +
-        '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:cftakeoffgo">' + T('Take me off') + '</button></div>', T('Take yourself off?'));
+        '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:cftakeoffgo">' + T('Take me off') + '</button></div>', T('Take yourself off?'));
     },
     cftakeoffgo: function () {
       var u = H.user(); if (!u) return H.closeModal();

@@ -151,6 +151,8 @@
       var ppTick = function (ev) { if (ev.target.classList.contains('pp-sel') || ev.target.id === 'pp-selall') P.pickChanged(ev.target); };
       if (ppl && state.pick) ppl.addEventListener('change', ppTick);
       var ppAll = document.getElementById('pp-selall'); if (ppAll) ppAll.addEventListener('change', ppTick);
+      var flt = document.getElementById('pp-filter'); if (flt) flt.addEventListener('change', function () { state.f = flt.value; H.render(); });
+      [].forEach.call(document.querySelectorAll('select.pp-sortsel'), function (s) { s.addEventListener('change', function () { P.sortBy(s.value); }); });
       var res = document.getElementById('adv-result');
       if (res && state.adv) res.addEventListener('change', function (ev) {
         var t = ev.target, sel = state.adv.sel || (state.adv.sel = {});

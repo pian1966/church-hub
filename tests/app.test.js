@@ -181,7 +181,9 @@ function serve() {
       }
       throw new Error('the app never came to rest');
     };
-    return { page, errs, ready, docsNow, denied, go, text, settle, atRest, close: () => context.close() };
+    // A person's page keeps everything but Edit details and Message under its ☰: open it, as a person would, before using what is in it
+    const more = async () => { await settle(); const t = page.locator('main .profile-btns details.menu:not([open]) > summary'); if (await t.count()) await t.click(); };
+    return { page, errs, ready, docsNow, denied, go, text, settle, atRest, more, close: () => context.close() };
   }
   /** The same church with no notice or listing waiting for a keeper, for a check of one line under To do on an Administrator's Home. So that the check is
    *  about that line alone. */

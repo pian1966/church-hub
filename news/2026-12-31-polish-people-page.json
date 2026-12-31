@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-31",
+  "who": ["admin", "pastor"],
+  "app": "people",
+  "btn": ["Edit details", "Message"],
+  "text": {
+    "en": "On a person’s page, <b>Edit details</b> and <b>Message</b> are at the top, and everything else is under ☰.",
+    "af": "Op ’n persoon se bladsy is <b>Wysig besonderhede</b> en <b>Boodskap</b> bo, en al die ander dinge is onder ☰.",
+    "zu": "Ekhasini lomuntu, <b>Hlela imininingwane</b> no-<b>Umlayezo</b> ziphezulu, konke okunye kungaphansi kuka-☰.",
+    "xh": "Kwiphepha lomntu, <b>Hlela iinkcukacha</b> no-<b>Umyalezo</b> ziphezulu, yonke enye into iphantsi kwe-☰.",
+    "st": "Leqepheng la motho, <b>Fetola dintlha</b> le <b>Molaetsa</b> di hodimo, tse ding kaofela di tlasa ☰."
+  }
+}

@@ -157,7 +157,7 @@
     H.modal(H.dialogHead(T('Message {name}', { name: esc(name) }), T('{name} reads it in Messages, inside the app.', { name: esc(name) })) +
       '<div class="dlg-body"><label class="field req">' + T('Your message') + '<textarea id="td-words" rows="5" maxlength="' + Msg.MAX_BODY + '"></textarea></label>' +
       '<div id="td-say" role="status" aria-live="polite"></div></div>' +
-      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" id="td-send" data-act="rosters:todaysend" data-id="' + esc(t.id) + '" data-name="' + esc(name) + '">' +
+      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn main" id="td-send" data-act="rosters:todaysend" data-id="' + esc(t.id) + '" data-name="' + esc(name) + '">' +
       H.icon(MSG, 16) + '<span>' + T('Send') + '</span></button></div>', T('Message {name}', { name: name }));
     var box = document.getElementById('td-words'); if (box) box.focus();
   }

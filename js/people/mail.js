@@ -565,7 +565,7 @@
   function personButton(p) {
     if (!may() || !office() || !p.email || p.familyRole === 'child' || !living(p)) return '';
     var back = bounced(p);
-    return H.menu(T('More'), ['<button type="button" class="btn ghost" data-act="people:' + (back ? 'mailworks' : 'mailbounce') + '" data-id="' + esc(p.id) + '">' + (back ? T('Email is working again') : T('Email came back')) + '</button>'], 'keep');
+    return '<button type="button" class="btn" data-act="people:' + (back ? 'mailworks' : 'mailbounce') + '" data-id="' + esc(p.id) + '">' + (back ? T('Email is working again') : T('Email came back')) + '</button>';
   }
   function setBounced(id, back) {
     var p = S.get('people', id); if (!p || !may() || !office()) return;

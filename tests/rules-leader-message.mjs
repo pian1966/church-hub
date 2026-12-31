@@ -234,6 +234,18 @@ export default async function (x) {
     await cannot(re('zy', 'zy', ['zcm', 'zl', 'zl'], 'zc2')); await cannot(re('zy', 'zy', ['zcm', 'zl', ''], 'zc2')); await cannot(re('zy', 'zy', ['zcm', 'zl', 'zy'], 'zc2'));   // X3 nobody twice, nobody empty, not oneself
     await can(re('zrec', 'zrec', ['zy'], 'zc2'));   // X4 a Pastor writes to anyone, as today
   });
+  // A shared conversation is known by its record: more than one person, and about (the first message) or replyTo (every answer). So none that a leader started may ever be without both
+  await t('…and nobody can take a conversation out of that: no message to several without what marks it, and the mark can never be taken off', async () => {
+    const gone = () => user('zl@example.com').doc('messages/zM');
+    for (const more of [{ about: '' }, { groupId: '' }]) await cannot(put('zl', base('zl', ['zy', 'zcm'], more)));   // X8 a first message to several without about turn
+    for (const more of [{ replyTo: '' }, {}]) { await cannot(put('zy', base('zy', ['zl', 'zcm'], more))); await cannot(put('zcm', base('zcm', ['zl', 'zy'], more))); await cannot(put('zl', base('zl', ['zy', 'zcm'], more))); }   // X9 an answer to several without replyTo
+    const m = led('zl', ['zy', 'zcm'], 'ty', 'children'), bare = Object.assign({}, m); delete bare.about;
+    await cannot(gone().set(bare)); await cannot(gone().set(Object.assign({}, m, { about: '' }))); await cannot(gone().update({ about: 'x' })); await cannot(gone().update({ to: ['zy'] })); await cannot(gone().set(Object.assign({}, m, { to: ['zy'] })));   // X10 the sender
+    await cannot(user('zy@example.com').doc('messages/zM').update({ about: '' })); await cannot(user('zcm@example.com').doc('messages/zc1').update({ replyTo: '' })); await cannot(user('zrec@example.com').doc('messages/zM').update({ about: '' })); await cannot(user('zrec@example.com').doc('messages/zM').update({ to: ['zy'] }));   // X11 the others, a Pastor too
+    await seed({ 'messages/zp1': base('zrec', ['zl', 'zy'], { replyTo: 'zM' }), 'messages/zp2': base('zrec', ['zl', 'zy'], { replyTo: '' }), 'messages/zp3': base('zrec', ['zl', 'zy']) });
+    await cannot(re('zl', 'zl', ['zrec'], 'zp1')); await can(re('zl', 'zl', ['zrec', 'zy'], 'zp1')); await cannot(re('zl', 'zl', ['zrec'], 'zp2')); await can(re('zl', 'zl', ['zrec', 'zy'], 'zp2'));   // X12 a Pastor's answer in one keeps it whole; an empty replyTo counts too
+    await can(re('zl', 'zl', ['zrec'], 'zp3')); await cannot(re('zl', 'zl', ['zy'], 'zp3'));   // X13 a Pastor's own message to several, made outside the app without either: answered to the Pastor alone, as before this step
+  });
   await t('…what a leader\'s message may not carry, and who else can\'t send one', async () => {
     for (const more of [{ about: 'turns' }, { about: 'Turn' }, { about: 'rota' }, { about: ['turn'] }, { groupId: ['children'] }, { kind: 'care' }, { kind: 'life' }, { kind: 'event' }, { kind: 'library' }, { kind: 'office', to: [] }]) await cannot(L(['za'], 'ta', '', more));   // X5 a new word, or another kind
     await seed({ 'roles/zadm@example.com': { role: 'admin', personId: 'zadm' }, 'people/zadm': Z('zadm', { category: 'Staff' }), 'roles/zros@example.com': { role: 'rosters', personId: 'zros' }, 'people/zros': Z('zros', { category: 'Staff' }) });

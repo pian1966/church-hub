@@ -9,7 +9,23 @@ For: Everyone with People
 Also asked: Look up a phone number. Search for a family.
 
 Type in **Search people** – a name, household, email or phone. Every word you type must appear, in any order ("andr pi"
-finds Andrew Pike). **Sort by** first name, known-as name or surname. Members use the **Directory**.
+finds Andrew Pike). The box above the list chooses who to show (**Everyone**, **Church Partners**, **Children** and so on), and
+**Sort by** beside it sorts by first name, known-as name or surname. The list starts with 30 people: tap **Show 30 more** at the
+bottom for more (the search still looks through everyone). Members use the **Directory**.
+
+## Where are the buttons on a person's page?
+For: Everyone with People
+Also asked: Where is Groups? Where is Version history? Where is Add photo? How do I record a death?
+
+Under the name there is **Edit details** and **Message**. Everything else you may do for that person is under **☰** beside them:
+**Groups**, their photo, **Leave**, **Version history** and the rest. When there is only one other thing to do, it is a button of its own.
+
+## How do I choose several people at once?
+For: Administrators, Pastors
+Also asked: Where are the tick boxes? Select people. Change many people.
+
+On **People**, tap **☰ → Choose several**. A tick box appears beside each name, with **Tick everyone shown** above the list and
+what you can do with them at the bottom. Tap **Done** to stop.
 
 ## How do I add a new person?
 For: Administrators, Pastors
@@ -118,10 +134,10 @@ the email address on their record. People who share an email address share one s
 For: Administrators, Pastors
 Also asked: Send the app to the church. Invite a Care Group. Get people signed in. Who hasn't started yet? Remind them.
 
-- **One person:** open their page → **Invite to Church & Trellis**.
+- **One person:** open their page, tap **☰** and **Invite to Church & Trellis**.
 - **A group** (a Care Group, a Midweek Group, a serving department, all the Attenders…): **People → Advanced search**, find them
   (e.g. **Care Group** is …), then **Invite everyone found to Church & Trellis** (or tick some first). On the People list,
-  **Select** people and choose **Invite to Church & Trellis**.
+  tap **☰ → Choose several**, tick people and choose **Invite to Church & Trellis**.
 
 Anyone with an email address who can't sign in yet is given **Basic access** (untick it if you'd rather not). Send the
 message as **one email** (everyone in Bcc), or open **Or send it by WhatsApp** and tap **WhatsApp** for each person – WhatsApp
@@ -170,7 +186,7 @@ On **People**, tap **☰ → Households**, find the household and tap **Rename**
 For: Everyone
 Also asked: Drag and drop a picture. Upload a photo. Profile picture.
 
-Open the person and tap **Add photo** or **Change photo**. On a computer you can also drag a picture from a folder onto their photo (the round picture at the top of their page). Administrators and Pastors can change anyone's photo, Children's ministry a child's, and adults their own.
+Open the person and tap **☰**, then **Add photo** or **Change photo** (when it is the only extra button, it is shown without ☰). On a computer you can also drag a picture from a folder onto their photo (the round picture at the top of their page). Administrators and Pastors can change anyone's photo, Children's ministry a child's, and adults their own.
 
 ## How do I find and merge duplicates?
 For: Administrators, Pastors
@@ -279,7 +295,7 @@ To change the letter, tap **Change the wording** in the send window, or open **S
 ## Someone has died. What do I do?
 For: Administrators, Pastors
 
-Open the person → **Record a death**: the date, the funeral or memorial (if known), an optional pastoral note, and whether
+Open the person, tap **☰** and **Record a death**: the date, the funeral or memorial (if known), an optional pastoral note, and whether
 to change their spouse to Widowed. They stay on the records as *Deceased* and leave the directory; the blocks of information on their page turn grey. Then **Finish: take off
 rosters, departments, leave and sign-in** (Administrators; it's on the To do list). Pastors get "Care for the family of …" on
 their to-do list for 8 weeks. Made a mistake? **Recorded by mistake?** undoes it.

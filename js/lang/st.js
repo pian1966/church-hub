@@ -1873,6 +1873,7 @@ I18n.add('st', {
     "Directory": "Bukana",
     "Show": "Bontsha",
     "Sort by": "Hlophisa ka",
+    "Choose several": "Kgetha ba mmalwa",
     "ID number": "Nomoro ya boitsebiso",
     "Only you and the church Administrators can see it.": "Ke wena feela le batsamaisi ba kereke ba ka e bonang.",
     "Spouse": "Molekane",

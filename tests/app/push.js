@@ -94,7 +94,7 @@ module.exports = async function (ctx) {
   };
   const open = async (who, d) => { const x = await session(who, d); await x.settle(); await run(x, () => { window.__told = []; Store.onError(m => window.__told.push(m)); }); return x; };
   const quiet = async x => !(await run(x, () => window.__told.length || Object.keys(window.__fake.serverGets).some(k => /^pushTo/.test(k)) || window.__fake.listening().some(l => /pushTo/.test(l.doc || l.list)))) && !audits(await x.docsNow()).length;
-  const died = async x => { await x.go('people/p/p21'); await x.page.click('[data-act="people:death"]'); await x.page.click('[data-act="people:savedeath"]'); await x.settle(); return x.docsNow(); };
+  const died = async x => { await x.go('people/p/p21'); await x.more(); await x.page.click('[data-act="people:death"]'); await x.page.click('[data-act="people:savedeath"]'); await x.settle(); return x.docsNow(); };
   const pushWrites = x => run(x, () => window.__fake.writes.filter(w => w.some(p => /^(delete )?push/.test(p))).length);
   for (const [who, name] of [[THANDI, 'a Pastor without the tick for people'], [LINDA, 'an Administrator']]) {
     s = await open(who, church(true)); docs = await died(s);

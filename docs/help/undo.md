@@ -20,7 +20,7 @@ Also asked: Undo. I made a mistake. I changed the wrong person. I deleted someth
 For: Administrators, Pastors
 Also asked: Version history. Restore an old version. See who changed someone's details. What did it say before. Go back in time.
 
-- Open the person's page and tap **Version history**.
+- Open the person's page, tap **☰** and **Version history**.
 - Each change is listed, newest first: when it was made, who made it, and **What changed** (tap it to see the old and new details).
 - **Go back to before this** puts back everything that change changed, as it was before. Later changes to other details stay as they are.
 - **Put this back** (beside one detail) puts back only that detail and leaves everything else as it is now.

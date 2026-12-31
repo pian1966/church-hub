@@ -119,9 +119,33 @@
   }
 
   function sortKey() { if (!state.sort) state.sort = SORTS[Store.pref('peopleSort')] ? Store.pref('peopleSort') : 'last'; return state.sort; }
+  function option(v, label, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(label) + '</option>'; }
   function sortSwitch() {
-    return '<div class="row pp-sort"><span class="muted small" id="pp-sort-l">' + T('Sort by') + '</span><div class="seg small" role="group" aria-labelledby="pp-sort-l">' +
-      Object.keys(SORTS).map(function (k) { var on = sortKey() === k; return '<button data-act="people:sort" data-k="' + k + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + T(SORTS[k].label) + '</button>'; }).join('') + '</div></div>';
+    return '<div class="pp-sort"><span class="muted small">' + T('Sort by') + '</span><select class="pp-sortsel" aria-label="' + esc(T('Sort by')) + '">' +
+      Object.keys(SORTS).map(function (k) { return option(k, T(SORTS[k].label), sortKey() === k); }).join('') + '</select></div>';
+  }
+  /** The list and Advanced search share the sort box. */
+  function sortBy(k) { state.sort = k; Store.pref('peopleSort', state.sort); if (state.adv) { state.adv.sort = 'name'; state.adv.dir = 1; } H.render(); }
+
+  /* ---------- 30 people at a time, and back to the same place ---------- */
+  var PAGE = 30;   // then Show more, as the Library does (docs/DESIGN-SYSTEM.md "Lists")
+  var LIST = /#\/people\/?$/, PERSON = /#\/people\/p\//;
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    // Leaving the list for a person: remember how far down the list was
+    document.addEventListener('click', function (ev) {
+      var a = ev.target.closest && ev.target.closest('a[href^="#/people/p/"]');
+      if (a && LIST.test(location.hash)) state.place = { y: window.scrollY };
+    }, true);
+    // …and coming back from them (or from someone else in their household) goes there; from anywhere else the list starts at the top again
+    window.addEventListener('hashchange', function (ev) {
+      var from = String(ev.oldURL || ''), to = String(ev.newURL || '');
+      if (PERSON.test(to)) return;
+      if (LIST.test(to)) {
+        if (PERSON.test(from) && state.place) { var y = state.place.y; setTimeout(function () { window.scrollTo(0, y); }, 0); }   // after the app has gone to the top
+        else state.limit = 0;
+      }
+      state.place = null;
+    });
   }
   /** The name as the list is sorted, with the other first name in brackets when they go by a different one. */
   function listName(p) {
@@ -205,7 +229,10 @@
       }
     }
     if (P.mailItem()) items.push(P.mailItem());   // Email a group, while email is switched on (js/people/mail.js)
-    var more = !items.length ? '' : H.menu(T('More'), items, waiting.length ? 'has-dot' : '', waiting.length ? T('More') + ' – ' + waiting.join(', ') : '');
+    if (canPick() && !state.choosing && state.f !== 'deceased') items.push('<button class="btn ghost" data-act="people:choosemany">' + H.icon(H.ICON.check, 16) + T('Choose several') + '</button>');
+    // More than one thing: always ☰ ('keep'). Someone with only one action keeps it as a plain button
+    var cls = [items.length > 1 ? 'keep' : '', waiting.length ? 'has-dot' : ''].join(' ').trim();
+    var more = !items.length ? '' : H.menu(T('More'), items, cls, waiting.length ? T('More') + ' – ' + waiting.join(', ') : '');
     return (canSeeAll() ? '<button class="btn primary" data-act="people:add">' + H.icon(H.ICON.plus, 18) + T('Add person') + '</button>' : '<a class="btn" href="#/people/p/' + H.user().id + '">' + T('My details') + '</a>') + more;
   }
   function renderList() {
@@ -214,24 +241,29 @@
     if (!canBasic()) filters = [['all', T('Directory')]];
     var bare = P.namesOnly();   // an attendee: Church Partners' names only (Settings → Attendees)
     if (!filters.some(function (f) { return f[0] === state.f; })) state.f = 'all';
-    if (!canPick()) state.pick = null; else if (!state.pick) state.pick = {};   // Administrators and the Senior Pastor: tick boxes on the list
-    var dead = state.f === 'deceased', q = state.q.trim().toLowerCase(), pick = dead ? null : state.pick;
+    // Administrators and the Senior Pastor: tick boxes, only after "Choose several" in ☰. The ticks are kept until Done
+    if (!canPick()) { state.pick = null; state.choosing = false; } else if (!state.pick) state.pick = {};
+    var dead = state.f === 'deceased', q = state.q.trim().toLowerCase(), pick = dead || !state.choosing ? null : state.pick;
     var list = dead ? S.find('people', function (p) { return (deceased(p) || p.category === 'Deceased') && !p.mergedInto && !p.binnedAt; }) : visiblePeople();
     var onRoster = {}; if (state.f === 'roster') S.list('skills').forEach(function (k) { onRoster[k.personId] = 1; });   // Roster Volunteers: the people on the serving teams, who appear on the rosters
     var shown = list.filter(function (p) {
       if (!dead && (state.f === 'child' ? p.familyRole !== 'child' : state.f === 'roster' ? !onRoster[p.id] : state.f === 'Staff' ? !(p.staff || p.category === 'Staff') : (state.f !== 'all' && p.category !== state.f))) return false;
       return matchesPerson(p, q);
     }).sort(SORTS[sortKey()].cmp);
+    var asked = [state.f, q, sortKey()].join('|');
+    if (state.asked !== asked) { state.asked = asked; state.limit = 0; }   // another filter, search or order: from the first 30 again
+    var drawn = shown.slice(0, Math.max(PAGE, state.limit || 0)), left = shown.length - drawn.length;
+    state.found = shown.map(function (p) { return p.id; });   // "Tick everyone shown" means everyone found, drawn or not
     return '<div class="page-head"><div><h1>' + T('People') + '</h1><p class="lead">' + (canBasic() ? T('Everyone connected to the church: partners, attenders, staff and children.') : bare ? T('The names of the church’s Church Partners.') : T('People who agreed to be in the church directory.')) + '</p></div>' +
       '<div class="btns">' + headButtons() + '</div></div>' +
       (H.can('*') ? renderStats() : '') +
       '<div class="row pp-searchrow" style="margin-bottom:14px"><div class="pp-searchcol"><label class="search">' + H.icon(H.ICON.search, 18) + '<span class="sr">' + T('Search people') + '</span><input id="pp-q" type="search" placeholder="' + (bare ? T('Type part of their name') : T('Search people')) + '" value="' + esc(state.q) + '">' + (window.Voice ? Voice.button('#pp-q') : '') + '</label>' +
-        (canBasic() ? '<a class="adv-link" href="#/people/search">' + T('Advanced search') + '</a>' : '') + '</div>' +
-      (filters.length > 1 ? '<div class="seg" role="group" aria-label="' + T('Show') + '">' + filters.map(function (f) { return '<button data-act="people:filter" data-f="' + f[0] + '" class="' + (state.f === f[0] ? 'on' : '') + '" aria-pressed="' + (state.f === f[0]) + '">' + T(f[1]) + '</button>'; }).join('') + '</div>' : '') + '</div>' +
-      '<div class="row pp-sortrow"><p class="muted small" id="pp-count">' + (pick && shown.length ? '<label class="pp-tick pp-tickall"><input type="checkbox" id="pp-selall" aria-label="' + esc(T('Tick everyone shown')) + '"' + (shown.every(function (p) { return pick[p.id]; }) ? ' checked' : '') + '></label>' : '') + TN('{n} person', '{n} people', shown.length) + '</p>' +
-        sortSwitch() + '</div>' +
+        (canBasic() ? '<a class="adv-link" href="#/people/search">' + T('Advanced search') + '</a>' : '') + '</div></div>' +
+      '<div class="pp-filters">' + (filters.length > 1 ? '<select id="pp-filter" aria-label="' + esc(T('Show')) + '">' + filters.map(function (f) { return option(f[0], T(f[1]), state.f === f[0]); }).join('') + '</select>' : '') + sortSwitch() + '</div>' +
+      '<div class="pp-countrow"><p class="muted small" id="pp-count">' + (pick && shown.length ? '<label class="pp-tick pp-tickall"><input type="checkbox" id="pp-selall" aria-label="' + esc(T('Tick everyone shown')) + '"' + (shown.every(function (p) { return pick[p.id]; }) ? ' checked' : '') + '></label>' : '') + TN('{n} person', '{n} people', shown.length) + '</p>' +
+        (pick ? '<button type="button" class="btn quiet small" data-act="people:choosedone">' + T('Done') + '</button>' : '') + '</div>' +
       (pick ? (P.bulkUndoNote ? P.bulkUndoNote() : '') + pickBar() : '') + soundsLike(list, shown, bare) +
-      (shown.length ? '<div class="list" id="pp-list">' + shown.map(function (p) {
+      (shown.length ? '<div class="list" id="pp-list">' + drawn.map(function (p) {
         if (bare && !isMe(p)) return '<div class="item pp-row pp-name"><span class="grow"><b>' + listName(p) + '</b></span></div>';   // a name, nothing more
         var fam = familyOf(p), tags = '';
         if (p.familyRole === 'child') tags += '<span class="tag" style="--c:#0E7490">' + T('Child') + (age(p) !== '' ? ', ' + age(p) : '') + '</span>';
@@ -243,11 +275,14 @@
         var inner = H.avatar(p) + '<span class="grow"><b>' + listName(p) + '</b><small>' + esc([canBasic() || isMe(p) ? householdNames(p).join(' + ') : '', (P.seeTier() !== 'member' || isMe(p)) && P.mayShare(p, 'mobile') ? p.mobile : ''].filter(Boolean).join(' · ')) + '</small></span>' + (tags ? '<span class="pp-tags">' + tags + '</span>' : '');
         if (pick) return '<div class="item pp-row pickable' + (pick[p.id] ? ' on' : '') + '"><label class="pp-tick"><input type="checkbox" class="pp-sel" value="' + p.id + '"' + (pick[p.id] ? ' checked' : '') + ' aria-label="' + esc(T('Tick {name}', { name: H.name(p) })) + '"></label><a class="pp-link" href="#/people/p/' + p.id + '">' + inner + '</a></div>';
         return '<a class="item pp-row" href="#/people/p/' + p.id + '">' + inner + '</a>';
-      }).join('') + '</div>' : '<p class="empty">' + T('No one matches. Try another name, or clear the search.') + '</p>');
+      }).join('') + '</div>' + (left > 0 ? '<p class="pp-showmore"><button type="button" class="btn quiet" data-act="people:more">' + T('Show {n} more', { n: Math.min(PAGE, left) }) + '</button></p>' : '') :
+        '<p class="empty">' + T('No one matches. Try another name, or clear the search.') + '</p>');
   }
 
   Object.assign(P.actions, {
-    filter: function (el) { state.f = el.dataset.f; H.render(); },
+    more: function () { state.limit = Math.max(PAGE, state.limit || 0) + PAGE; H.render(); },
+    choosemany: function () { state.choosing = true; state.pick = {}; H.render(); },
+    choosedone: function () { state.choosing = false; state.pick = {}; H.render(); },
     pickclear: function () { if (state.pick) { state.pick = {}; H.render(); } },
     pickbadges: function () {
       var list = picked(); if (!list.length) return;
@@ -257,7 +292,6 @@
     pickapp: function () { var list = picked(); if (list.length && P.inviteApp) P.inviteApp(list.map(function (p) { return p.id; })); },
     pickinvite: function () { var list = picked(); if (list.length && P.invite) P.invite(list.map(function (p) { return p.id; })); },
     pickchange: function () { var list = picked(); if (list.length && P.canBulk && P.canBulk()) P.bulkDialog(list.map(function (p) { return p.id; })); },
-    sort: function (el) { state.sort = el.dataset.k; Store.pref('peopleSort', state.sort); if (state.adv) { state.adv.sort = 'name'; state.adv.dir = 1; } H.render(); }
   });
 
   /** The people ticked on the list (still at the church or not – whoever was ticked). */
@@ -265,15 +299,14 @@
   /** A tick on the list (or Tick everyone shown): keep it, and update the bar without redrawing (the search box keeps its place). */
   function pickChanged(box) {
     var sel = state.pick; if (!sel) return;
-    var boxes = [].slice.call(document.querySelectorAll('.pp-sel'));
-    (box.id === 'pp-selall' ? boxes : [box]).forEach(function (b) {
-      b.checked = box.checked; if (b.checked) sel[b.value] = 1; else delete sel[b.value];
-      b.closest('.pp-row').classList.toggle('on', b.checked);
-    });
+    var boxes = [].slice.call(document.querySelectorAll('.pp-sel')), every = state.found || [];
+    if (box.id === 'pp-selall') every.forEach(function (id) { if (box.checked) sel[id] = 1; else delete sel[id]; });   // everyone found, also below Show more
+    else if (box.checked) sel[box.value] = 1; else delete sel[box.value];
+    boxes.forEach(function (b) { b.checked = !!sel[b.value]; b.closest('.pp-row').classList.toggle('on', b.checked); });
     var n = Object.keys(sel).length, c = document.getElementById('pp-pickn'), bar = document.getElementById('pp-pickbar'), all = document.getElementById('pp-selall');
     if (c) c.textContent = TN('{n} person selected', '{n} people selected', n);
     if (bar) bar.hidden = !n;
-    if (all) all.checked = boxes.length > 0 && boxes.every(function (b) { return b.checked; });
+    if (all) all.checked = every.length > 0 && every.every(function (id) { return sel[id]; });
   }
-  Object.assign(P, { pickChanged: pickChanged, canPick: canPick, AGE_BANDS: AGE_BANDS, bars: bars, listName: listName, matchesPerson: matchesPerson, pct: pct, renderList: renderList, renderStats: renderStats, sortKey: sortKey, sortSwitch: sortSwitch, tidyDeathDates: tidyDeathDates, tidyIdNames: tidyIdNames });
+  Object.assign(P, { pickChanged: pickChanged, canPick: canPick, AGE_BANDS: AGE_BANDS, bars: bars, listName: listName, matchesPerson: matchesPerson, pct: pct, renderList: renderList, renderStats: renderStats, sortKey: sortKey, sortSwitch: sortSwitch, sortBy: sortBy, tidyDeathDates: tidyDeathDates, tidyIdNames: tidyIdNames });
 })(PeopleParts);

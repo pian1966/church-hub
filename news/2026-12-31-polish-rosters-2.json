@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-31",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters", "Set up"],
+  "text": {
+    "en": "On Rosters → Set up, each department is now one row that says who rosters it. Tap a row to change it.",
+    "af": "Op Roosters → Stel op is elke departement nou een ry wat sê wie die rooster opstel. Tik op ’n ry om dit te verander.",
+    "zu": "Ku-Uhlelo lokusebenza → Setha, umnyango ngamunye manje ungumugqa owodwa osho ukuthi ubani owenza uhlelo lwawo. Thinta umugqa ukuze uwushintshe.",
+    "xh": "Kwi-Uludwe lomsebenzi → Seka, isebe ngalinye ngoku lingumgca omnye oxela ukuba ngubani owenza uludwe lwalo. Cofa umgca ukuze uwutshintshe.",
+    "st": "Ho Manane a tshebeletso → Hlophisa, lefapha ka leng jwale ke mola o le mong o bolelang hore na ke mang ya etsang lenane la lona. Tobetsa mola ho o fetola."
+  }
+}

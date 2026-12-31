@@ -1741,6 +1741,7 @@ I18n.add('st', {
     "Filter by": "Sefa ka",
     "More filters": "Disefi tse ding",
     "Clear all": "Hlakola tsohle",
+    "Reverse the order": "Fetola tatellano",
     "Search title, author or ISBN": "Batla sehlooho, mongodi kapa ISBN",
     "Keeping in touch": "Ho buisana",
     "Growing in faith": "Ho hola tumelong",

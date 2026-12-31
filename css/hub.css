@@ -1166,16 +1166,18 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .code-slip.print h1 { font-size: 20pt; margin: 4pt 0 8pt; }
 
 /* Library: cover pictures (js/mod-library.js) and the policy */
-.lib-q { width: 100%; margin-top: 14px; padding: 12px 14px; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: inherit; }
-.lib-head { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lib-find { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.lib-q { flex: 4 1 260px; min-width: 0; min-height: 44px; padding: 10px 12px; font: inherit; font-size: 16px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); color: inherit; }
+.lib-box { display: flex; flex-direction: column; gap: 2px; flex: 1 1 120px; min-width: 0; font-size: var(--t-xs); font-weight: 600; color: var(--muted); }
+.lib-box select { width: 100%; min-height: 44px; padding: 8px 10px; font-size: var(--t-md); font-weight: 400; color: var(--ink); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); text-overflow: ellipsis; }
+.lib-order { display: flex; align-items: flex-end; gap: 4px; flex: 1 1 160px; min-width: 0; }
+.btn.lib-dir { flex: none; min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+/* On a phone the librarians' menu is just ☰, so that it stands beside Add to the library in every language; its name is still read out */
+@media (max-width: 700px) { .menu.lib-tools > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+.lib-filtering { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; }
+.lib-filtering > .lib-more { flex: 1 1 200px; min-width: 0; }
 .lib-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .lib-filters .field { margin: 0; }
-.lib-more { margin-top: 14px; }
-.lib-more > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--accent); }
-.lib-sort { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line-2); }
-.lib-sortbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 12px; background: var(--line-2); }
-.lib-sortby { border: 0; border-radius: 9px; padding: 7px 12px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
-.lib-sortby.on { background: var(--surface); color: inherit; box-shadow: 0 1px 3px #0002; }
 @media (max-width: 700px) { .lib-filters { grid-template-columns: 1fr; } }
 .lib-filter { display: flex; align-items: flex-end; gap: 4px; min-width: 0; }
 .lib-filter .field { flex: 1; min-width: 0; }
@@ -1186,7 +1188,7 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .lib-cover { width: 40px; height: 54px; flex: 0 0 auto; border-radius: 4px; display: inline-grid; place-items: center; color: var(--muted, #888);
   background: color-mix(in srgb, var(--muted, #888) 12%, var(--surface, #fff)); background-size: cover; background-position: center; margin-right: 4px; }
 .lib-cover.pic { color: transparent; }
-.lib-title { background: var(--accent-soft); border: 0; border-radius: 6px; padding: 2px 8px; font: inherit; font-size: 15.5px; color: var(--accent-ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.lib-title { min-height: 36px; background: var(--accent-soft); border: 0; border-radius: 6px; padding: 2px 8px; font: inherit; font-size: 15.5px; color: var(--accent-ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .lib-title:hover, .lib-title:focus-visible { text-decoration: underline; }
 .lib-cover-pick { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .lib-cover-now { width: 72px; min-height: 96px; display: grid; place-items: center; border: 1px dashed var(--line, #ccc); border-radius: 6px; text-align: center; }
@@ -1283,12 +1285,7 @@ details.menu[open] > summary { background: var(--surface-2); }
   padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(29,27,25,.14); }
 /* Library: tabs under the title, one toolbar for status, search and sorting, nothing shown that's empty */
 .lib-section { margin: 0 0 16px; }
-.lib-toolbar .lib-tabs { gap: 6px; }
-.lib-toolbar .pchip { border-style: solid; }
-.lib-n { font-weight: 500; opacity: .7; }
-details.lib-more { margin-top: 12px; }
-details.lib-more > summary { cursor: pointer; font-weight: 600; color: var(--accent-ink); font-size: 14px; }
-details.lib-more[open] > summary { margin-bottom: 12px; }
+details.lib-more > summary { cursor: pointer; font-weight: 600; color: var(--accent-ink); font-size: 14px; min-height: 36px; line-height: 36px; overflow-wrap: anywhere; }
 .lib-books-head { align-items: center; }
 #lib-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #lib-more[hidden] { display: none; }

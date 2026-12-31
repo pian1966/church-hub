@@ -49,7 +49,7 @@ var ReviewsUI = (function () {
   function mayWrite(book) { return !!book && !book.removed && S.reviewAllowed(); }
   function writeButton(book, has) {
     if (!mayWrite(book)) return '';
-    return '<button type="button" class="btn small primary" data-act="library:rwrite" data-id="' + esc(book.id) + '">' + H.icon(STAR, 16) + (has ? T('Change my review') : T('Write a review')) + '</button>';
+    return '<button type="button" class="btn small soft" data-act="library:rwrite" data-id="' + esc(book.id) + '">' + H.icon(STAR, 16) + (has ? T('Change my review') : T('Write a review')) + '</button>';
   }
   var STAR = 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z';
   function boxHead(book, has) {
@@ -130,8 +130,8 @@ var ReviewsUI = (function () {
         '<small class="muted rv-count" id="rv-count"></small></label>' +
       '<p class="note rv-notice">' + T('Your full name, your stars and your comment will be shown to everyone who signs in to Church & Trellis at {church}. You can change or delete your review at any time. A librarian may hide or remove a review that is unhelpful or inappropriate. If you leave the church, your review stays but your name is taken off it.', { church: church }) + '</p>' +
       (sharedSignIn() && p ? '<p class="small"><b>' + esc(T('Posting as {name}', { name: H.name(p) })) + '</b></p>' : '') + '</div>' +
-      '<div class="dlg-foot">' + (was && (lib || !was.hidden) ? '<button class="btn ghost" type="button" data-act="library:rdelete" data-rid="' + esc(was.id) + '" data-back="1">' + H.icon(H.ICON.trash, 16) + T('Delete my review') + '</button><span class="grow"></span>' : '') +
-      '<button class="btn" data-act="library:rback">' + T('Cancel') + '</button><button class="btn primary save" data-act="library:rpost">' + H.icon(H.ICON.check, 16) + T('Post with my name') + '</button></div>', T('Write a review'));
+      '<div class="dlg-foot">' + (was && (lib || !was.hidden) ? '<button class="btn quiet" type="button" data-act="library:rdelete" data-rid="' + esc(was.id) + '" data-back="1">' + H.icon(H.ICON.trash, 16) + T('Delete my review') + '</button><span class="grow"></span>' : '') +
+      '<button class="btn" data-act="library:rback">' + T('Cancel') + '</button><button class="btn main" data-act="library:rpost">' + H.icon(H.ICON.check, 16) + T('Post with my name') + '</button></div>', T('Write a review'));
     var box = document.getElementById('rv-text');
     function count() { var n = box.value.length; document.getElementById('rv-count').textContent = T('{n} of {max} characters', { n: n, max: L.REVIEW_MAX }); }
     box.addEventListener('input', count); count();
@@ -230,7 +230,7 @@ var ReviewsUI = (function () {
       var rid = el.dataset.rid, id = el.dataset.book;
       H.modal(H.dialogHead(T('Hide this review'), (S.get('books', id) || {}).title) + '<div class="dlg-body"><p>' + T('It stays, but only the librarians and its writer will see it, and its rating stops counting. Its writer can still change it, but not delete it.') + '</p>' +
         '<label class="field">' + T('A note for the other librarians') + '<textarea id="rv-why" rows="2" maxlength="200" data-own-words></textarea></label></div>' +
-        '<div class="dlg-foot"><button class="btn" data-act="library:rhidecancel" data-book="' + esc(id) + '">' + T('Cancel') + '</button><button class="btn primary save" data-act="library:rhidego" data-rid="' + esc(rid) + '" data-book="' + esc(id) + '">' + H.icon(H.ICON.check, 16) + T('Hide') + '</button></div>', T('Hide this review'));
+        '<div class="dlg-foot"><button class="btn" data-act="library:rhidecancel" data-book="' + esc(id) + '">' + T('Cancel') + '</button><button class="btn main" data-act="library:rhidego" data-rid="' + esc(rid) + '" data-book="' + esc(id) + '">' + H.icon(H.ICON.check, 16) + T('Hide') + '</button></div>', T('Hide this review'));
     },
     rhidecancel: function (el) { H.closeModal(); if (document.getElementById('rv-tab-list')) return; ctx.open(el.dataset.book); },
     rhidego: function (el) {

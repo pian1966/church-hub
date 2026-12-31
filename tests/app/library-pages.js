@@ -30,9 +30,9 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   // What a person sees: the items as the screens get them (catalogue boxes and the number on loan), the status tabs and their counts, the rows
   const view = s => ev(s, () => ({
     items: JSON.stringify(Store.list('books').map(b => Object.assign(Library.pageEntry(b), { id: b.id, out: +b.out || 0 })).sort((a, b) => a.id < b.id ? -1 : 1)),
-    tabs: [...document.querySelectorAll('#lib-controls [data-act="library:tab"]')].map(t => t.dataset.tab + ':' + ((t.querySelector('.lib-n') || {}).textContent || '')).join(','),
+    tabs: [...document.querySelectorAll('#lib-filter-status option')].map(o => o.value + ':' + ((o.textContent.match(/\((\d+)\)$/) || [])[1] || '')).join(','),
     rows: +(document.getElementById('lib-count').textContent.match(/\d+/) || [0])[0], drawn: document.querySelectorAll('.lib-book').length,   // how many items the list holds, and how many of them are on the page
-    sorted: (() => { const b = document.querySelector('[data-act="library:sort"][data-k="author"]'); if (b) b.click(); return [...document.querySelectorAll('.lib-book')].slice(0, 30).map(r => r.dataset.title).join('|'); })()
+    sorted: (() => { const b = document.getElementById('lib-sort'); if (b) { b.value = 'author'; b.dispatchEvent(new Event('change', { bubbles: true })); } return [...document.querySelectorAll('.lib-book')].slice(0, 30).map(r => r.dataset.title).join('|'); })()
   }));
   const listed = s => ev(s, () => +(document.getElementById('lib-count').textContent.match(/\d+/) || [0])[0]);
   const find = async (s, words) => { await s.page.fill('#lib-filter-q', words); await s.page.waitForTimeout(50); };   // an item further down is found by the search
@@ -386,8 +386,8 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   await s.page.locator('.lib-book').nth(35).scrollIntoViewIfNeeded(); await s.page.waitForTimeout(150);
   const at = await ev(s, () => window.scrollY); await s.page.locator('.lib-book').nth(35).locator('.lib-title').click(); await s.page.waitForSelector('#rv-box'); await ev(s, () => { Hub.closeModal(); Hub.render(); });
   check(await rowsNow() === 40 && Math.abs(await ev(s, () => window.scrollY) - at) < 60, 'a book opened and closed: the same place in the list');
-  await click(s, '[data-act="library:sort"][data-k="author"]'); check(await rowsNow() === 20, 'another order starts again at 20');
-  await click(s, '[data-act="library:more"]'); await click(s, '[data-act="library:tab"][data-tab="available"]'); check(await rowsNow() === 20 && (await listed(s)) > 600, '…and so does another tab, its count still the full number');
+  await s.page.selectOption('#lib-sort', 'author'); check(await rowsNow() === 20, 'another order starts again at 20');
+  await click(s, '[data-act="library:more"]'); await s.page.selectOption('#lib-filter-status', 'available'); check(await rowsNow() === 20 && (await listed(s)) > 600, '…and so does another tab, its count still the full number');
   await find(s, 'zzz'); check(await rowsNow() === 0 && await s.page.isVisible('#lib-none') && await s.page.isHidden('#lib-more'), 'nothing found: it says so, without Show more');
   await finish(s);
   s = await session(MEMBER, sent); await s.page.route(/googleapis\.com|openlibrary\.org|google\.com\/books/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); await open(s);

@@ -40,7 +40,7 @@
     H.modal(H.dialogHead(T('Loan period'), T('How long a loan lasts. It applies to new loans only: items already out keep their dates.')) +
       '<div class="dlg-body"><div class="lib-periods" role="group" aria-label="' + esc(T('Loan period')) + '">' + list.map(function (d) {
         return '<button type="button" class="ro-chip' + (d === periodPick ? ' on' : '') + '" data-act="library:periodpick" data-n="' + d + '" aria-pressed="' + (d === periodPick) + '">' + esc(periodText(d)) + '</button>';
-      }).join('') + '</div></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="library:periodsave">' + T('Save') + '</button></div>', T('Loan period'));
+      }).join('') + '</div></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="library:periodsave">' + T('Save') + '</button></div>', T('Loan period'));
   }
   function borrowerNames(activeLoans) {
     var names = Object.create(null);
@@ -100,7 +100,7 @@
       '<label class="field">' + T('Note') + '<textarea id="lib-backnote" rows="3" maxlength="300"></textarea></label>' +
       '<label class="check"><input type="checkbox" id="lib-backdamaged"> ' + T('It came back damaged') + '</label>' +
       '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-      '<button class="btn save" data-act="library:backsave" data-id="' + esc(l.id) + '">' + T('Returned') + '</button></div>', T('Returned'));
+      '<button class="btn main" data-act="library:backsave" data-id="' + esc(l.id) + '">' + T('Returned') + '</button></div>', T('Returned'));
   }
   function cover(b, big) {
     return '<span class="lib-cover' + (big ? ' big' : '') + '"' + (b.cover ? ' data-cover="' + esc(b.id) + '" data-v="' + esc(b.cover) + '"' : '') + ' aria-hidden="true">' + (b.cover ? '' : H.icon(BOOKS, big ? 28 : 18)) + '</span>';
@@ -118,7 +118,7 @@
     return '<span class="lib-loan" data-loan="' + esc(l.id) + '"><span class="grow"><small>' + who(l) + ' · ' + esc(T('Lent {date}', { date: H.fmt(l.out, true) })) + ' · ' + esc(held(l)) + ' · ' + due(l) +
       (remind ? ' <span class="tag warn">' + T('Reminder due') + '</span>' : '') + (l.reminded ? ' · ' + esc(T('Reminded {date}', { date: H.fmt(l.reminded, true) })) : '') + '</small></span>' +
       '<span class="rec-acts">' + (L.daysOut(l, H.today()) >= L.REMIND_DAYS ? '<button class="btn small" data-act="library:remind" data-id="' + esc(l.id) + '">' + T('Send a reminder') + '</button>' : '') +
-      '<button class="btn small primary" data-act="library:back" data-id="' + esc(l.id) + '">' + H.icon(H.ICON.check, 16) + T('Returned') + '</button>' +
+      '<button class="btn small soft" data-act="library:back" data-id="' + esc(l.id) + '">' + H.icon(H.ICON.check, 16) + T('Returned') + '</button>' +
       rowMenu(l.title, ['<button data-act="library:lost" data-id="' + esc(l.id) + '" title="' + esc(T('It won’t come back')) + '">' + T('Lost') + '</button>', purgeButton('loan', l.id)]) + '</span></span>';
   }
   /** What the search, the filters and the status tabs ask about an item, worked out from the records (not from the page, which shows only some). */
@@ -263,13 +263,13 @@
     var x = libAudience(), lt = Msg.libraryTo(x.from, x.d);
     if (lt.extra === 'none') {   // under 18 and nobody to send it with: nothing is sent
       H.modal(H.dialogHead(T('Message the librarians')) + '<div class="dlg-body"><p id="lib-msg-grownup">' + T('Please speak to a parent or a leader at church about this.') + '</p></div>' +
-        '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Message the librarians'));
+        '<div class="dlg-foot"><button class="btn main" data-act="hub:close">' + T('Close') + '</button></div>', T('Message the librarians'));
       return;
     }
     H.modal(H.dialogHead(T('Message the librarians')) + '<div class="dlg-body"><p class="hint" style="margin-top:0">' + T('Sent to {who}; any of them can read it and reply to you.', { who: Msg.libraryWho(lt.extra, lt.n, T) }) + '</p>' +
       '<label class="field">' + T('Subject') + '<input id="lib-msg-title" maxlength="' + Msg.MAX_TITLE + '"></label>' +
       '<label class="field req">' + T('Message') + '<textarea id="lib-msg-body" rows="5" maxlength="' + Msg.MAX_BODY + '"></textarea></label><p id="lib-msg-err" class="note bad" hidden></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="library:asklibssend">' + T('Send') + '</button></div>', T('Message the librarians'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="library:asklibssend">' + T('Send') + '</button></div>', T('Message the librarians'));
     var b = document.getElementById('lib-msg-body'); if (b) b.focus();
   }
   function askLibrariansSend() {
@@ -301,11 +301,14 @@
         // Administrators only: back to loading every item one by one (and forward again). Rarely needed, so it waits in the menu
         .concat(S.isAdmin() && pagesNow.on ? ['<button data-act="library:pagesoff">' + T('Use the old way of loading') + '</button>'] : [])
         .concat(S.isAdmin() && !pagesNow.on && pagesNow.off ? ['<button data-act="library:pageson">' + T('Use the catalogue pages again') + '</button>'] : []);
+    // One main button and ☰. Someone without the librarians' jobs: one plain button, and ☰ only when there is more than one thing
+    var rest = chooses() ? more : policyActions ? [policyActions] : [];
+    var plainOnes = (ask + rest.join('')).replace(/class="btn small"/g, 'class="btn"');
+    if (!ask && plainOnes) plainOnes = plainOnes.split('<button ').length > 2 ? H.menu(T('More'), rest, 'keep') : plainOnes;
+    else if (ask) plainOnes = ask.replace('<button ', '<button class="btn" ') + (rest.length ? H.menu(T('More'), rest, 'keep') : '');
     return '<div class="page-head"><div><h1>' + T('Library') + '</h1><p class="lead">' + (edit ? T('The church’s library: add books, DVDs and more, lend them and mark them as returned. Only librarians and the borrower see who has what.') : T('The church’s library. To borrow something, ask a librarian.')) + '</p></div>' +
-      (edit || more.length || ask ? '<div class="btns">' + (!edit && ask ? ask.replace('<button ', '<button class="btn" ') : '') + (edit ? '<button class="btn primary" data-act="library:add">' + H.icon(H.ICON.plus, 16) + T('Add to the library') + '</button>' : '') +
-        (edit ? H.menu(T('Librarian tools'), tools.concat(more)) :
-        // Members only have the policy: a plain button rather than a menu with one thing in it
-          chooses() ? (more.length ? H.menu(T('More'), more) : '') : policyActions) + '</div>' : '') + '</div>';
+      (edit ? '<div class="btns"><button class="btn main" data-act="library:add">' + H.icon(H.ICON.plus, 16) + T('Add to the library') + '</button>' + H.menu(T('Librarian tools'), tools.concat(more), 'keep lib-tools') + '</div>' :
+        plainOnes ? '<div class="btns">' + plainOnes + '</div>' : '') + '</div>';
   }
   /** Items I have borrowed: a tab of its own, before Library and Archives. */
   function borrowedPage() {
@@ -345,7 +348,7 @@
     var html = pageHead();
     html += sectionTabs('library');
     if (!all.length) return html + '<div class="empty lib-empty"><p>' + T('Nothing in the library yet.') + '</p>' +
-      (edit ? '<div class="btns" style="justify-content:center"><button class="btn primary" data-act="library:add">' + H.icon(H.ICON.plus, 16) + T('Add to the library') + '</button><button class="btn" data-act="library:import">' + T('Import a list') + '</button></div>' : '') + '</div>';
+      (edit ? '<div class="btns" style="justify-content:center"><button class="btn soft" data-act="library:add">' + H.icon(H.ICON.plus, 16) + T('Add to the library') + '</button><button class="btn quiet" data-act="library:import">' + T('Import a list') + '</button></div>' : '') + '</div>';
     // How many items in each status. "All" is everything still in the library; items taken out are under their own tabs.
     var tabCounts = { all: books.length, onLoan: 0, overdue: 0, available: 0, damaged: 0, repairing: 0, withdrawn: 0, lost: 0, removed: 0 };
     items.forEach(function (b) {
@@ -360,7 +363,7 @@
     if (edit && pending.length) html += '<section class="panel" id="lib-pending"><div class="row"><h2 class="grow" style="margin:0">' + T('Waiting for approval') + '</h2><span class="muted small">' + TN('{n} item', '{n} items', pending.length) + '</span></div>' +
       '<div class="list" style="margin-top:8px">' + pending.map(function (l) {
         return '<div class="item rec-item"><span class="grow">' + titleLink(l.title, l.bookId) + '<small>' + who(l) + ' · ' + esc(T('Requested {date}', { date: H.fmt(l.out, true) })) + '</small></span>' +
-          '<span class="rec-acts"><button class="btn small save" data-act="library:verify" data-id="' + esc(l.id) + '">' + T('Approve') + '</button><button class="btn small" data-act="library:reject" data-id="' + esc(l.id) + '">' + T('Reject') + '</button></span></div>';
+          '<span class="rec-acts"><button class="btn small ok" data-act="library:verify" data-id="' + esc(l.id) + '">' + T('Approve') + '</button><button class="btn small" data-act="library:reject" data-id="' + esc(l.id) + '">' + T('Reject') + '</button></span></div>';
       }).join('') + '</div></section>';
     // Search, sort and filters, under the status tabs
     // Librarians see every status (so they know where to look); members only the ones that matter to them
@@ -371,21 +374,23 @@
     if (edit) sortFields.push(['borrower', 'Borrower'], ['borrowed', 'Borrowed on']);
     function field(key, label, control) { return '<div class="lib-filter"><label class="field">' + T(label) + control + '</label>' + filterCross(key, label) + '</div>'; }
     var anyFilter = Object.keys(filters).some(function (key) { return !!filters[key]; });
-    var extra = ['subcat', 'kind', 'isbn', 'borrower', 'since', 'before'].some(function (key) { return !!filters[key]; });
-    // Status tabs and one search box; then "Filter by", with the less used filters folded under "More filters"
-    html += '<section class="panel lib-toolbar" id="lib-controls"><div class="lib-tabs" role="tablist" aria-label="' + esc(T('Library')) + '">' + tabs.map(function (t) {
-      var active = catalogueTab === t[0];
-      return '<button type="button" class="pchip' + (active ? ' on' : '') + '" data-act="library:tab" data-tab="' + t[0] + '" role="tab" aria-selected="' + active + '">' +
-        esc(T(t[1])) + ' <span class="lib-n">' + tabCounts[t[0]] + '</span></button>';
-    }).join('') + '</div>' +
-      '<input id="lib-filter-q" class="lib-q" type="search" value="' + esc(filters.q) + '" placeholder="' + esc(T('Search title, author or ISBN')) + '" aria-label="' + esc(T('Search title, author or ISBN')) + '" autocomplete="off"></section>' +
-      '<section class="panel" id="lib-filtering"><div class="row"><h2 class="lib-head grow">' + T('Filter by') + '</h2>' +
-      '<button class="link" type="button" data-act="library:filtersclear"' + (anyFilter ? '' : ' hidden') + '>' + T('Clear all') + '</button></div>' +
+    // One box for the status (each with its number), one for the order with its direction, beside the search; every other filter is folded away
+    var up = sortKey === 'borrows' || sortKey === 'rated' ? sortDir < 0 : sortDir > 0, turn = esc(T('Reverse the order'));
+    function box(label, id, options, chosen) {
+      return '<label class="lib-box">' + esc(T(label)) + '<select id="' + id + '" data-plain>' + options.map(function (o) {
+        return '<option value="' + o[0] + '"' + (o[0] === chosen ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('') + '</select></label>';
+    }
+    html += '<section class="panel lib-toolbar" id="lib-controls"><div class="lib-find">' +
+      '<input id="lib-filter-q" class="lib-q" type="search" value="' + esc(filters.q) + '" placeholder="' + esc(T('Search title, author or ISBN')) + '" aria-label="' + esc(T('Search title, author or ISBN')) + '" autocomplete="off">' +
+      box('Status', 'lib-filter-status', tabs.map(function (t) { return [t[0], T(t[1]) + ' (' + tabCounts[t[0]] + ')']; }), catalogueTab) +
+      '<span class="lib-order">' + box('Sort by', 'lib-sort', sortFields.map(function (f) { return [f[0], T(f[1])]; }), sortKey) +
+      '<button type="button" class="btn lib-dir" data-act="library:sortdir" aria-label="' + turn + '" title="' + turn + '">' + (up ? '▲' : '▼') + '</button></span></div>' +
+      '<div class="lib-filtering"><details class="lib-more"' + (moreFilters ? ' open' : '') + '><summary>' + T('More filters') + '<span id="lib-inuse">' + esc(inUse()) + '</span></summary>' +
       '<div class="lib-filters">' +
         field('title', 'Title', filterSelect('title', items)) +
         field('author', 'Author', filterSelect('author', items)) +
-        field('cat', 'Category', filterSelect('cat', items)) + '</div>' +
-      '<details class="lib-more"' + (moreFilters || extra ? ' open' : '') + '><summary>' + T('More filters') + '</summary><div class="lib-filters">' +
+        field('cat', 'Category', filterSelect('cat', items)) +
         field('subcat', 'Subcategory', filterSelect('subcat', items)) +
         field('kind', 'Media type', '<select id="lib-filter-kind"><option value="">' + T('All') + '</option>' + L.KINDS.map(function (k) { return '<option value="' + esc(k) + '"' + (filters.kind === k ? ' selected' : '') + '>' + esc(T(k)) + '</option>'; }).join('') + '</select>') +
         field('isbn', 'ISBN', filterSelect('isbn', items)) +
@@ -394,25 +399,38 @@
           }).join('') + '</select>') +
           field('since', 'Borrowed since', '<input id="lib-filter-since" type="date" value="' + esc(filters.since) + '">') +
           field('before', 'Borrowed before', '<input id="lib-filter-before" type="date" value="' + esc(filters.before) + '">') : '') +
-      '</div></details></section>';
-    // "Sort by", at the head of the list: every choice as a button
-    function sortButton(f) {
-      var active = sortKey === f[0];
-      return '<button type="button" class="lib-sortby' + (active ? ' on' : '') + '" data-act="library:sort" data-k="' + f[0] + '" aria-pressed="' + active + '">' + T(f[1]) + (active ? ((f[0] === 'borrows' || f[0] === 'rated' ? sortDir < 0 : sortDir > 0) ? ' ▲' : ' ▼') : '') + '</button>';
-    }
-    var sortBar = '<div class="lib-sort"><h2 class="lib-head">' + T('Sort by') + '</h2><div class="lib-sortbar">' + sortFields.map(sortButton).join('') + '</div></div>';
+      '</div></details>' +
+      '<button class="btn small quiet" type="button" data-act="library:filtersclear"' + (anyFilter ? '' : ' hidden') + '>' + T('Clear all') + '</button></div></section>';
     // One list of items: each shows its own loans (librarians), so nothing appears twice. Only as many as this person chose are drawn, then Show more
     if (showKey() + showValue() !== shownFor) restartList();   // the first drawing, or someone else on this device; otherwise Show more keeps its place
     catalogue = { edit: edit, loans: allLoans, all: items.map(function (b) { return facts(b, edit, allLoans, dup); }) }; hits = catalogue.all.filter(isHit);
-    return html + '<section class="panel" id="lib-books">' + sortBar + '<div class="row lib-books-head"><span class="muted small grow" id="lib-count">' + TN('{n} item', '{n} items', books.length) + '</span>' +
+    return html + '<section class="panel" id="lib-books"><div class="row lib-books-head"><span class="muted small grow" id="lib-count">' + TN('{n} item', '{n} items', books.length) + '</span>' +
       (edit ? '<button class="btn small" id="lib-dup-review" data-act="library:duplicates"' + (catalogueTab === 'duplicates' ? '' : ' hidden') + '>' + T('Review duplicates') + '</button>' : '') +
       // Choosing books for covers (More → Select books missing covers): tick boxes on the rows, and these two buttons
-      (edit && selecting ? '<button class="btn small primary" data-act="library:coversselected" id="lib-covers-selected">' + T('Find covers for selected') + ' (<span id="lib-selected-count">0</span>)</button>' +
+      (edit && selecting ? '<button class="btn small soft" data-act="library:coversselected" id="lib-covers-selected">' + T('Find covers for selected') + ' (<span id="lib-selected-count">0</span>)</button>' +
         '<button class="btn small" data-act="library:selectdone">' + T('Cancel') + '</button>' : '') + showControl() + '</div>' +
       '<div class="list" id="lib-list" style="margin-top:8px">' + listNow() + '</div><p id="lib-more"></p><p class="empty" id="lib-none" hidden>' + T('Nothing matches.') + '</p>' +
       (back.length ? '<details class="sub" id="lib-recent" style="margin-top:10px"><summary>' + T('Recently returned') + '</summary><div class="list">' + back.map(function (l) {
         return '<div class="item"><span class="grow">' + titleLink(l.title, l.bookId) + (l.lost ? ' <span class="tag bad">' + T('Lost') + '</span>' : '') + '<small>' + who(l) + ' · ' + esc(H.fmt(l.out, true) + ' – ' + H.fmt(l.back, true)) + (l.returnNote ? ' · ' + esc(l.returnNote) : '') + '</small></span>' + rowMenu(l.title, [purgeButton('loan', l.id)]) + '</div>'; }).join('') +
         '</div><p class="hint">' + T('Returned loans are removed after a year.') + '</p></details>' : '') + '</section>';
+  }
+  /** Which of the folded filters are in use, said on the folded line. */
+  var FOLDED = [['title', 'Title'], ['author', 'Author'], ['cat', 'Category'], ['subcat', 'Subcategory'], ['kind', 'Media type'], ['isbn', 'ISBN'], ['borrower', 'Borrower'], ['since', 'Borrowed since'], ['before', 'Borrowed before']];
+  function inUse() {
+    var names = FOLDED.filter(function (f) { return !!filters[f[0]]; }).map(function (f) { return T(f[1]); });
+    return names.length ? ': ' + names.join(', ') : '';
+  }
+  /** The list in another order (the Sort by box and its direction button). The page is drawn again; the keyboard stays where it was. */
+  function reorder(key, dir, back) {
+    sortKey = key; sortDir = dir; restartList(); H.render(); applySearch();
+    var el = document.querySelector(back); if (el) el.focus({ preventScroll: true });
+  }
+  /** The Status box. Only the choices this person is offered. */
+  function chooseStatus(tab) {
+    if (['all', 'onLoan', 'overdue', 'duplicates', 'available', 'damaged', 'repairing', 'withdrawn', 'lost', 'removed'].indexOf(tab) < 0) return;
+    if (!librarian() && ['overdue', 'duplicates', 'withdrawn', 'lost', 'removed'].indexOf(tab) >= 0) return;
+    catalogueTab = tab; restartList(); H.render(); applySearch();
+    var el = document.getElementById('lib-filter-status'); if (el) el.focus({ preventScroll: true });
   }
   /** A filter's drop-down: every value the listed items have, once each (findables() in js/app.js narrows it as you type). */
   function filterSelect(key, items) {
@@ -524,7 +542,7 @@
   function moreButton() {
     var box = document.getElementById('lib-more'), left = hits.length - listN; if (!box) return;
     box.hidden = hits.length <= +SHOW[0];
-    box.innerHTML = box.hidden ? '' : (left <= 0 ? '' : '<button type="button" class="btn" data-act="library:more">' + T('Show {n} more', { n: Math.min(perPage(), left) }) + '</button> <span class="muted small">' + T('{n} of {total}', { n: listN, total: hits.length }) + '</span> ') + showControl('lib-show-end');
+    box.innerHTML = box.hidden ? '' : (left <= 0 ? '' : '<button type="button" class="btn quiet" data-act="library:more">' + T('Show {n} more', { n: Math.min(perPage(), left) }) + '</button> <span class="muted small">' + T('{n} of {total}', { n: listN, total: hits.length }) + '</span> ') + showControl('lib-show-end');
   }
   /** Chosen under the list: what is on screen stays and more is added up to the number; a smaller number starts again from the top. */
   function showFromEnd(value) {
@@ -554,6 +572,7 @@
     [].forEach.call(document.querySelectorAll('.lib-x'), function (x) { x.style.visibility = filters[x.dataset.k] ? '' : 'hidden'; });
     var filtersClear = document.querySelector('[data-act="library:filtersclear"]');
     if (filtersClear) filtersClear.hidden = !Object.keys(filters).some(function (key) { return !!filters[key]; });
+    var used = document.getElementById('lib-inuse'); if (used) used.textContent = inUse();
     var recent = document.getElementById('lib-recent'); if (recent) recent.hidden = catalogueTab !== 'all' && catalogueTab !== 'onLoan';
     var none = document.getElementById('lib-none'); if (none) none.hidden = hits.length > 0;
     var count = document.getElementById('lib-count'); if (count) count.textContent = TN('{n} item', '{n} items', hits.length);
@@ -730,7 +749,7 @@
     var found = coverBatch.filter(function (x) { return x.data && !x.saved; });
     var rows = coverBatch.map(function (x) {
       var preview = x.data ? '<img class="lib-cover-preview" src="' + esc(x.data) + '" alt="' + esc(T('Cover of {name}', { name: x.book.title })) + '">' : '';
-      var save = x.data && !x.saved ? '<button class="btn small save" data-act="library:coversave" data-id="' + esc(x.book.id) + '">' + T('Save this cover') + '</button>' : '';
+      var save = x.data && !x.saved ? '<button class="btn small soft" data-act="library:coversave" data-id="' + esc(x.book.id) + '">' + T('Save this cover') + '</button>' : '';
       var other = x.data && !x.saved && !x.last && !coverBatchRunning ? '<button class="btn small" data-act="library:coveranother" data-id="' + esc(x.book.id) + '">' + T('Show another cover') + '</button>' : '';
       return '<div class="item lib-cover-result">' + preview + '<span class="grow"><b data-own-words>' + esc(x.book.title) + '</b><small>' + esc(x.status) + '</small></span><span class="rec-acts">' + other + save + '</span></div>';
     }).join('');
@@ -741,7 +760,7 @@
     var hadAct = had && had.getAttribute('data-act'), hadId = had && had.getAttribute('data-id');
     H.modal('<div id="lib-cover-batch">' + H.dialogHead(T('Find book covers'), T('Preview each cover before saving it to the library.')) +
       '<div class="dlg-body"><p id="lib-cover-progress" class="hint">' + esc(coverBatch.progress || '') + '</p><div id="lib-cover-results" class="list">' + rows + '</div></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="' + (coverBatchRunning ? 'library:coversclose' : 'hub:close') + '">' + (coverBatchRunning ? T('Cancel search') : T('Close')) + '</button><button class="btn save" data-act="library:coverssaveall"' + (found.length && !coverBatchRunning ? '' : ' disabled') + '>' + T('Save all found covers') + ' (' + found.length + ')</button></div></div>', T('Find book covers'), true);
+      '<div class="dlg-foot"><button class="btn" data-act="' + (coverBatchRunning ? 'library:coversclose' : 'hub:close') + '">' + (coverBatchRunning ? T('Cancel search') : T('Close')) + '</button><button class="btn main" data-act="library:coverssaveall"' + (found.length && !coverBatchRunning ? '' : ' disabled') + '>' + T('Save all found covers') + ' (' + found.length + ')</button></div></div>', T('Find book covers'), true);
     if (open) return;
     var box = document.querySelector('#modal .dialog'); if (!box) return;
     var again = hadAct ? box.querySelector('[data-act="' + hadAct + '"]' + (hadId ? '[data-id="' + CSS.escape(hadId) + '"]' : '')) : null;
@@ -831,7 +850,7 @@
       // every spelling found (two, three, four…) with the titles using it, so the right one can be chosen knowing which books it is on
       return '<div class="lib-author-group"><p>' + T('Which spelling is right?') + '</p>' + g.names.map(function (n) {
         return '<div class="lib-author-name"><button class="btn small" data-act="library:authoruse" data-key="' + esc(g.key) + '" data-name="' + esc(n.name) + '" data-own-words>' + esc(n.name + ' (' + n.count + ')') + '</button>' + titleList(n.titles || []) + '</div>'; }).join('') +
-        '<div class="btns"><button class="btn small ghost" data-act="library:authorignore" data-key="' + esc(g.key) + '">' + T('Different people') + '</button></div></div>';
+        '<div class="btns"><button class="btn small quiet" data-act="library:authorignore" data-key="' + esc(g.key) + '">' + T('Different people') + '</button></div></div>';
     }).join('');
     H.modal(H.dialogHead(T('Check author names'), T('Names that look like one author written in different ways. The titles under each spelling show which books use it. Tap the right spelling to use it on all their items.')) +
       '<div class="dlg-body"><div class="lib-duplicate-list">' + (rows || '<p class="empty">' + T('No author names to check.') + '</p>') + '</div></div>' +
@@ -847,7 +866,7 @@
   function approveDialog(book) {
     H.modal(H.dialogHead(T('Check the summary'), book.title) + '<div class="dlg-body"><p id="lib-sum-state" class="muted" role="status">' + T('Writing a summary…') + '</p>' +
       '<label class="field">' + T('Summary') + '<textarea id="lib-sum" rows="7" maxlength="1500"></textarea></label></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Skip') + '</button><button class="btn save" data-act="library:summaryok" data-id="' + esc(book.id) + '">' + T('Approve') + '</button></div>', T('Check the summary'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Skip') + '</button><button class="btn main" data-act="library:summaryok" data-id="' + esc(book.id) + '">' + T('Approve') + '</button></div>', T('Check the summary'));
     var box = document.getElementById('lib-sum');
     function done(note, words) {
       var state = document.getElementById('lib-sum-state'); if (!state || document.getElementById('lib-sum') !== box) return;
@@ -864,7 +883,7 @@
     H.modal(H.dialogHead(T('Write missing summaries'), TN('{n} item has no summary', '{n} items have no summary', todo.length)) + '<div class="dlg-body"><p>' +
       T('AI writes a short summary for each one and saves it, marked as not yet checked. Only the book’s details are sent. Keep this window open; you can stop and carry on later.') +
       '</p><p id="lib-run" role="status"></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button>' +
-      '<button class="btn save" data-act="library:summariesgo"' + (todo.length ? '' : ' disabled') + '>' + T('Start') + '</button></div>', T('Write missing summaries'));
+      '<button class="btn main" data-act="library:summariesgo"' + (todo.length ? '' : ' disabled') + '>' + T('Start') + '</button></div>', T('Write missing summaries'));
   }
   function runSummaries() {
     if (!librarian() || !S.aiReady()) return;
@@ -925,7 +944,7 @@
           T('Makes the details (title, author, category…) the same on both items. They stay two separate items, each with its own copies and loans, and this pair won’t be suggested again.')) +
         btnTip('<button class="btn small" data-act="library:duplicatesame" data-key="' + esc(pair.key) + '">' + T('Same book') + '</button>',
           T('These are the same book. Combines them into one item: keeps the one with more details, adds the copies together and moves any loans across. The other one leaves the library but stays in the reports.')) +
-        btnTip('<button class="btn small ghost" data-act="library:duplicateignore" data-key="' + esc(pair.key) + '">' + T('Ignore this suggestion') + '</button>',
+        btnTip('<button class="btn small quiet" data-act="library:duplicateignore" data-key="' + esc(pair.key) + '">' + T('Ignore this suggestion') + '</button>',
           T('These are different items. This pair won’t be suggested again.')) + '</div></div>';
     }).join('');
     H.modal(H.dialogHead(T('Suggested Duplicates'), T('These pairs may be the same book. “Same book” combines the two into one item; “Make the details match” keeps them as two items.')) +
@@ -949,7 +968,7 @@
       '<li>' + esc(m.moved ? TN('{n} loan moves to it', '{n} loans move to it', m.moved) : T('There are no loans to move.')) + '</li>' +
       (filled.length ? '<li>' + esc(T('Filled in from the other item: {what}', { what: filled.join(', ') })) + '</li>' : '') +
       '<li>' + esc(T('The other item is taken out of the library. It stays in the reports and can be put back.')) + '</li>' + RV.mergeNote(m.reviewsHidden) + '</ul></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="library:duplicates">' + T('Back') + '</button><button class="btn save" data-act="library:duplicatemerge" data-key="' + esc(key) + '">' + T('Combine into one item') + '</button></div>', T('Combine into one item'));
+      '<div class="dlg-foot"><button class="btn" data-act="library:duplicates">' + T('Back') + '</button><button class="btn main" data-act="library:duplicatemerge" data-key="' + esc(key) + '">' + T('Combine into one item') + '</button></div>', T('Combine into one item'));
   }
   function duplicateEditDialog(key) {
     if (!librarian()) return;
@@ -963,7 +982,7 @@
       '<label class="field">' + T('Category') + '<input id="lib-dup-cat" maxlength="60" value="' + esc(b.cat || '') + '"></label></div>' +
       '<label class="field">' + T('Subcategory') + '<input id="lib-dup-subcat" maxlength="60" value="' + esc(b.subcat || '') + '"></label>' +
       '<label class="field">' + T('ISBN / Code') + '<input id="lib-dup-isbn" maxlength="20" value="' + esc(b.isbn || '') + '"></label></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="library:duplicates">' + T('Back') + '</button><button class="btn save" data-act="library:duplicatesave" data-key="' + esc(key) + '">' + T('Apply to both items') + '</button></div>', T('Make the details match'));
+      '<div class="dlg-foot"><button class="btn" data-act="library:duplicates">' + T('Back') + '</button><button class="btn main" data-act="library:duplicatesave" data-key="' + esc(key) + '">' + T('Apply to both items') + '</button></div>', T('Make the details match'));
   }
   /** The three catalogue jobs, each asked about first: check it (librarians), go back to the old way of loading, or use the pages again (Administrators). */
   function pagesDialog(kind) {
@@ -973,7 +992,7 @@
       on: [T('Use the catalogue pages again'), T('The Library will load from the catalogue pages again, so it opens with much less data. Each phone changes the next time it opens the Library.'), T('Use the pages'), 'library:pagesgo']
     }[kind];
     H.modal(H.dialogHead(words[0]) + '<div class="dlg-body"><p>' + words[1] + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="' + words[3] + '"' + (kind === 'check' ? '' : ' data-way="' + kind + '"') + '>' + words[2] + '</button></div>', words[0]);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="' + words[3] + '"' + (kind === 'check' ? '' : ' data-way="' + kind + '"') + '>' + words[2] + '</button></div>', words[0]);
   }
   function bookInfoDialog(book, fresh) {
     var terms = [book.title, book.author].filter(Boolean).join(' '), encoded = encodeURIComponent(terms);
@@ -1020,7 +1039,7 @@
     H.modal(H.dialogHead(T('Request to borrow'), book.title) + '<div class="dlg-body"><p>' + T('A librarian will verify your checkout. The copy is reserved while you wait.') + '</p>' +
       (!mobile ? '<label class="field req">' + T('Mobile number') + '<input id="lib-request-mobile" type="tel" maxlength="30" autocomplete="tel"></label>' : '') +
       '<p id="lib-request-error" class="note bad" role="alert" hidden></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="library:requestsubmit" data-id="' + esc(book.id) + '">' + T('Send checkout request') + '</button></div>', T('Request to borrow'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="library:requestsubmit" data-id="' + esc(book.id) + '">' + T('Send checkout request') + '</button></div>', T('Request to borrow'));
   }
 
   function form(b) {
@@ -1036,7 +1055,7 @@
         '<label class="btn small">' + T('Choose a picture') + '<input id="lib-pic" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>' +
         '<label class="btn small">' + T('Take a photo') + '<input id="lib-cam" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden></label>' +
         '<button type="button" class="btn small" data-act="library:coversearch">' + T('Find a cover online') + '</button>' +
-        '<button type="button" class="btn small ghost" id="lib-cover-rm" data-act="library:coverrm" hidden>' + T('Remove the picture') + '</button></div><small class="muted">' + T('JPEG, PNG or WebP; pictures are resized before saving.') + '</small></div></div>' +
+        '<button type="button" class="btn small quiet" id="lib-cover-rm" data-act="library:coverrm" hidden>' + T('Remove the picture') + '</button></div><small class="muted">' + T('JPEG, PNG or WebP; pictures are resized before saving.') + '</small></div></div>' +
         '<div id="lib-cover-choices" class="lib-cover-choices" aria-live="polite" hidden></div></div>' +
       '<label class="field">' + T('Category') + '<input id="lib-cat" maxlength="60" list="lib-cats" value="' + esc(b.cat || '') + '"><datalist id="lib-cats">' + cats.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></label>' +
       '<label class="field">' + T('Subcategory') + '<input id="lib-subcat" maxlength="60" list="lib-subcats" value="' + esc(b.subcat || '') + '"><datalist id="lib-subcats"></datalist></label>' +
@@ -1049,7 +1068,7 @@
       '<label class="field">' + T('Summary') + '<textarea id="lib-summary" rows="4" maxlength="1500">' + esc(b.summary || '') + '</textarea>' +
       (b.summaryAi ? '<small class="muted">' + T('Written by AI. Saving marks it as checked.') + '</small>' : '') + '</label>' +
       '<label class="field">' + T('Note') + '<textarea id="lib-note" rows="2" maxlength="500">' + esc(b.note || '') + '</textarea></label></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="library:save" data-id="' + esc(b.id || '') + '">' + T('Save') + '</button></div>', T('Add to the library'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="library:save" data-id="' + esc(b.id || '') + '">' + T('Save') + '</button></div>', T('Add to the library'));
     // Warn the librarian, while typing, of items with a similar title
     var titleBox = document.getElementById('lib-title'), similar = document.getElementById('lib-similar');
     function warnSimilar() {
@@ -1123,13 +1142,13 @@
         '<label class="field req">' + T('Mobile number') + '<input id="lib-mob" type="tel" maxlength="30" autocomplete="off"></label>' +
         (H.can('people.edit') ? '<label class="check"><input type="checkbox" id="lib-mob-save" checked><span>' + T('Also save it in their details') + '</span></label>' : '') +
         '<p id="lib-err" class="note bad" hidden></p></div><div class="dlg-foot"><button class="btn" data-act="library:lend" data-id="' + esc(b.id) + '">' + T('Back') + '</button>' +
-        '<button class="btn save" data-act="library:lendto" data-b="' + esc(b.id) + '" data-id="' + esc(p.id) + '">' + T('Lend') + '</button></div>';
+        '<button class="btn main" data-act="library:lendto" data-b="' + esc(b.id) + '" data-id="' + esc(p.id) + '">' + T('Lend') + '</button></div>';
     } else {
       body += '<label class="field req" style="margin-bottom:6px">' + T('Who is borrowing it') + '</label>' + finder('lib-lend', everyone(), 'library:lendto', { b: b.id }, null, T('Type part of their name'), { keep: false }) +
         '<details class="sub" style="margin-top:12px"' + (step && step.visitor ? ' open' : '') + '><summary>' + T('Someone not on the church’s list') + '</summary>' +
         '<label class="field req">' + T('Name') + '<input id="lib-vname" maxlength="100" autocomplete="off"></label>' +
         '<label class="field req">' + T('Mobile number') + '<input id="lib-vmob" type="tel" maxlength="30" autocomplete="off"></label>' +
-        '<button class="btn save" data-act="library:lendvisitor" data-b="' + esc(b.id) + '">' + T('Lend') + '</button></details>' +
+        '<button class="btn main" data-act="library:lendvisitor" data-b="' + esc(b.id) + '">' + T('Lend') + '</button></details>' +
         '<p id="lib-err" class="note bad" hidden></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button></div>';
     }
     H.modal(H.dialogHead(T('Lend'), b.title) + '<div class="dlg-body">' + body, T('Lend'));
@@ -1175,10 +1194,10 @@
         '<details class="sub" id="lib-pol-prev-box"><summary>' + T('Preview') + '</summary><div id="lib-pol-prev" class="lib-doc" data-own-words>' + L.policyHtml(p.text || '') + '</div></details></div>' +
       '<div class="field"><span>' + T('Or attach a file (PDF, Word or a picture)') + '</span><div class="btns"><label class="btn small">' + T('Choose a file') +
         '<input id="lib-pol-file" type="file" accept=".pdf,.doc,.docx,.txt,.odt,image/*" hidden></label><span id="lib-pol-name" class="muted small"></span>' +
-        '<button type="button" class="btn small ghost" id="lib-pol-rm" data-act="library:policynofile" hidden>' + T('Remove the file') + '</button></div></div>' +
+        '<button type="button" class="btn small quiet" id="lib-pol-rm" data-act="library:policynofile" hidden>' + T('Remove the file') + '</button></div></div>' +
       '<p id="lib-pol-err" class="note bad" hidden></p></div>' +
-      '<div class="dlg-foot">' + (policy ? '<button class="btn ghost" data-act="library:policydel">' + T('Remove the policy') + '</button>' : '') +
-      '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="library:policysave">' + T('Save') + '</button></div>', T('Library policy'));
+      '<div class="dlg-foot">' + (policy ? '<button class="btn quiet" data-act="library:policydel">' + T('Remove the policy') + '</button>' : '') +
+      '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="library:policysave">' + T('Save') + '</button></div>', T('Library policy'));
     showPolicyFile();
     var box = document.getElementById('lib-pol'), prev = document.getElementById('lib-pol-prev');   // the preview follows what is typed
     if (box && prev) box.addEventListener('input', H.pause(function () { prev.innerHTML = L.policyHtml(box.value); }, 200));
@@ -1218,6 +1237,8 @@
     document.addEventListener('change', function (ev) {
       if (ev.target.id === 'lib-show') { S.pref(showKey(), ev.target.value); searchAgain(); }
       if (ev.target.id === 'lib-show-end') showFromEnd(ev.target.value);
+      if (ev.target.id === 'lib-filter-status') chooseStatus(ev.target.value);
+      if (ev.target.id === 'lib-sort' && sortFieldsValid(ev.target.value)) reorder(ev.target.value, 1, '#lib-sort');
       if (ev.target.id === 'lib-filter-kind') { filters.kind = ev.target.value; searchAgain(); }
       if (ev.target.id === 'lib-filter-borrower') { filters.borrower = ev.target.value; searchAgain(); }
       if (ev.target.id === 'lib-filter-since' || ev.target.id === 'lib-filter-before') { filters[ev.target.id.slice(11)] = ev.target.value; searchAgain(); }
@@ -1237,8 +1258,8 @@
     H.modal(H.dialogHead(T('Take out of the library'), b.title) + '<div class="dlg-body"><p class="muted small" style="margin-top:0">' + T('It stays in the reports, and can be put back if it turns up.') + '</p>' +
       '<label class="field req">' + T('Why') + '<select id="lib-why">' + L.REASONS.map(function (r) { return '<option value="' + esc(r) + '"' + (r === why ? ' selected' : '') + '>' + esc(T(r)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field">' + T('Note') + '<input id="lib-whynote" maxlength="200"></label>' +
-      (lent ? '' : '<details class="sub"><summary>' + T('Added by mistake?') + '</summary><p class="small">' + T('Delete it completely, as if it had never been added.') + '</p><button class="btn small ghost" data-act="library:del" data-id="' + esc(b.id) + '">' + H.icon(H.ICON.trash, 16) + T('Delete') + '</button></details>') + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="library:removesave" data-id="' + esc(b.id) + '">' + T('Take out') + '</button></div>', T('Take out of the library'));
+      (lent ? '' : '<details class="sub"><summary>' + T('Added by mistake?') + '</summary><p class="small">' + T('Delete it completely, as if it had never been added.') + '</p><button class="btn small quiet" data-act="library:del" data-id="' + esc(b.id) + '">' + H.icon(H.ICON.trash, 16) + T('Delete') + '</button></details>') + '</div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="library:removesave" data-id="' + esc(b.id) + '">' + T('Take out') + '</button></div>', T('Take out of the library'));
   }
   /* ---------- importing a list (CSV) ---------- */
   var importDraft = null;
@@ -1247,7 +1268,7 @@
     H.modal(H.dialogHead(T('Import a list'), T('A spreadsheet saved as CSV, with a heading on each column: Title (needed), and any of Author, Type, Category, Subcategory, Copies, Shelf, ISBN, Date acquired, How acquired, Donated by, Note. A list you have imported before can be imported again: only new items are added, and details an item was missing (such as a subcategory or ISBN) are filled in. Nothing already filled in is changed.')) + '<div class="dlg-body">' +
       '<div class="btns"><label class="btn">' + T('Choose a file') + '<input id="lib-csv" type="file" accept=".csv,text/csv,text/plain" hidden></label><span id="lib-csv-name" class="muted small"></span></div>' +
       '<div id="lib-csv-plan" class="note" hidden></div><p id="lib-csv-err" class="note bad" hidden></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" id="lib-csv-go" data-act="library:importgo" disabled>' + T('Import') + '</button></div>', T('Import a list'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" id="lib-csv-go" data-act="library:importgo" disabled>' + T('Import') + '</button></div>', T('Import a list'));
     var inp = document.getElementById('lib-csv');
     inp.addEventListener('change', function () {
       var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
@@ -1386,7 +1407,7 @@
     H.modal(H.dialogHead(T('Review the librarians'), T('Please check that everyone listed is still serving as a librarian.')) +
       '<div class="dlg-body"><ul class="small">' + names.map(function (name) { return '<li>' + esc(name) + '</li>'; }).join('') + '</ul></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="library:reviewedit">' + T('Edit / Remove Librarians') + '</button>' +
-      '<button class="btn save" data-act="library:reviewconfirm">' + T('Confirm All Still Active') + '</button></div>', T('Review the librarians'));
+      '<button class="btn main" data-act="library:reviewconfirm">' + T('Confirm All Still Active') + '</button></div>', T('Review the librarians'));
   }
   function libsDialog() {
     var ids = ((S.settings() || {}).librarianIds || []).slice(), finder = window.CareUI && CareUI.finder;
@@ -1589,11 +1610,6 @@
         if (L.outCount(b, loans())) { H.toast(T('This is on loan. Mark it as returned or lost first.'), true); return; }
         removeDialog(b, 'Withdrawn');
       },
-      tab: function (el) {
-        if (['all', 'onLoan', 'overdue', 'duplicates', 'available', 'damaged', 'repairing', 'withdrawn', 'lost', 'removed'].indexOf(el.dataset.tab) < 0) return;
-        if (!librarian() && ['overdue', 'duplicates', 'withdrawn', 'lost', 'removed'].indexOf(el.dataset.tab) >= 0) return;
-        catalogueTab = el.dataset.tab; restartList(); H.render(); applySearch();
-      },
       lost: function (el) {
         var l = S.get('loans', el.dataset.id); if (!l || !librarian()) return;
         if (!H.confirmBtn(el, T('Lost?'))) return;
@@ -1675,11 +1691,7 @@
         var w = window.open(blobUrl(policy.type, policy.data), '_blank', 'noopener'); if (!w) saveAs(policy.name, policy.type, policy.data);
       },
       lend: function (el) { var b = S.get('books', el.dataset.id); if (b && librarian()) lendDialog(b); },
-      sort: function (el) {
-        if (!sortFieldsValid(el.dataset.k)) return;
-        if (sortKey === el.dataset.k) sortDir *= -1; else { sortKey = el.dataset.k; sortDir = 1; }
-        restartList(); H.render(); applySearch();
-      },
+      sortdir: function () { reorder(sortKey, -sortDir, '[data-act="library:sortdir"]'); },
       more: showMore,
       filterclear: function (el) {
         var key = el.dataset.k, input = document.getElementById('lib-filter-' + key);
@@ -1703,7 +1715,7 @@
           '<label class="field">' + T('Message') + '<textarea id="lib-rem" rows="5" maxlength="600">' + esc(reminderText(l)) + '</textarea></label>' +
           (app ? '<p class="hint">' + T('They also see it in Church & Trellis, on their To do list and the Library page.') + '</p>' : '') + '</div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-          (num ? '<button class="btn" data-act="library:remindsend" data-how="sms" data-id="' + esc(l.id) + '">' + T('By SMS') + '</button><button class="btn save" data-act="library:remindsend" data-how="wa" data-id="' + esc(l.id) + '">' + T('By WhatsApp') + '</button>' : '') +
+          (num ? '<button class="btn" data-act="library:remindsend" data-how="sms" data-id="' + esc(l.id) + '">' + T('By SMS') + '</button><button class="btn main" data-act="library:remindsend" data-how="wa" data-id="' + esc(l.id) + '">' + T('By WhatsApp') + '</button>' : '') +
           (app ? '<button class="btn' + (num ? '' : ' save') + '" data-act="library:remindsend" data-how="app" data-id="' + esc(l.id) + '">' + T('In Church & Trellis only') + '</button>' : '') + '</div>', T('Send a reminder'));
       },
       remindsend: function (el) {

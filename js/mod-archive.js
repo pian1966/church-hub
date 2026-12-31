@@ -126,8 +126,8 @@
       '<span class="grow ar-body"><b data-own-words>' + esc(r.title) + '</b>' + (where ? '<small class="ar-where-tag">' + H.icon(FOLDER, 13) + ' ' + esc(place(r.cat, r.date)) + '</small>' : '') +
       '<small class="ar-meta">' + bits.map(esc).join(' · ') + '</small>' + (r.note ? (window.RichText && RichText.formatted(r.note) ? '<div class="rich small ar-note" data-own-words>' + RichText.html(r.note) + '</div>' : '<small class="ar-note" data-own-words>' + esc(r.note) + '</small>') : '') +
       (edit ? '<small class="ar-tags"><span class="tag grey">' + H.icon(r.access === 'church' ? H.ICON.eye : H.ICON.lock, 12) + ' ' + esc(r.access === 'church' ? T('The whole church') : accessText(r)) + '</span>' + (r.shownTo ? ' <span class="tag grey">' + esc(T('Shown to {name}', { name: r.aboutName })) + '</span>' : '') + '</small>' : '') + '</span><span class="rec-acts">' +
-      (mayPreview(r) && !S.offline() ? '<button class="btn small primary" data-act="archive:preview" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.eye, 16) + T('Preview') + '</button>' : '') +
-      (A.embedUrl(r.link) && !S.offline() ? '<button class="btn small primary" data-act="archive:linkpreview" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.eye, 16) + T('Preview') + '</button>' : '') +
+      (mayPreview(r) && !S.offline() ? '<button class="btn small soft" data-act="archive:preview" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.eye, 16) + T('Preview') + '</button>' : '') +
+      (A.embedUrl(r.link) && !S.offline() ? '<button class="btn small soft" data-act="archive:linkpreview" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.eye, 16) + T('Preview') + '</button>' : '') +
       (r.file ? '<button class="btn small" data-act="archive:open" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.download, 16) + T('Download') + '</button>' : '') +
       (A.link(r.link) ? '<a class="btn small" href="' + esc(A.link(r.link)) + '" target="_blank" rel="noopener noreferrer" data-act="archive:link" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.link, 16) + T('Open the link') + '</a>' : '') +
       (edit && mayChange(r) ? '<button class="icon-btn ghost" data-act="archive:edit" data-id="' + esc(r.id) + '" aria-label="' + esc(T('Edit {name}', { name: r.title })) + '" title="' + esc(T('Edit')) + '">' + H.icon(PEN, 16) + '</button>' +
@@ -187,7 +187,7 @@
     if (edit && f.byDate && state.yr && !state.mo) html += gaps(all, f.id, state.yr);
     if (tiles.length) html += '<div class="cards ar-tiles' + (cal ? ' ar-cals' : '') + '">' + tiles.join('') + '</div>';
     if (recs.length) html += '<div class="list ar-docs">' + recs.map(function (r) { return item(r, edit, false, true); }).join('') + '</div>';
-    if (!tiles.length && !recs.length) html += '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('Nothing in this folder yet.') + '</p>' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + '</div>';
+    if (!tiles.length && !recs.length) html += '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('Nothing in this folder yet.') + '</p>' + (edit ? '<button class="btn soft" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + '</div>';
     return html;
   }
   function page(tabs) {
@@ -206,15 +206,15 @@
       if (f) more.splice(1, 0, '<button data-act="archive:folder" data-id="' + esc(f.id) + '">' + H.icon(PEN, 16) + T('Change this folder') + '</button>');
     }
     var html = '<div class="page-head"><div><h1>' + T('Archives') + '</h1><p class="lead">' + T('The church’s records, kept safely in one place. Each record says who can see it.') + '</p></div>' +
-      '<div class="btns">' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + H.menu(T('More'), more, edit ? 'keep' : '') + '</div></div>' + tabs + (f ? '' : noticesCard());
+      '<div class="btns">' + (edit ? '<button class="btn main" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + H.menu(T('More'), more, more.length > 1 ? 'keep' : '') + '</div></div>' + tabs + (f ? '' : noticesCard());
     if (!all.length && !folderAdmin()) return html + '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('No records yet.') + '</p></div>';
     if (all.length) html += '<label class="search ar-search">' + H.icon(H.ICON.search, 18) + '<span class="sr">' + T('Search the archive') + '</span><input id="ar-q" type="search" placeholder="' + esc(T('Search the archive')) + '" value="' + esc(state.q) + '" autocomplete="off"></label>';
-    html += '<div id="ar-browse">' + crumbs() + (!all.length && !f ? '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('No records yet.') + '</p>' + (edit ? '<button class="btn primary" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + '</div>' : '') + browse(all, edit) + '</div>';
+    html += '<div id="ar-browse">' + crumbs() + (!all.length && !f ? '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + T('No records yet.') + '</p>' + (edit ? '<button class="btn soft" data-act="archive:add">' + H.icon(H.ICON.plus, 16) + T('Add a record') + '</button>' : '') + '</div>' : '') + browse(all, edit) + '</div>';
     html += '<div id="ar-results" class="list" hidden>' + A.list(all, '', '').map(function (r) { return item(r, edit, true, true); }).join('') + '</div>';
     html += '<p class="empty" id="ar-none" hidden>' + T('Nothing matches.') + '</p>';
     // ticks for records that have gone (or may no longer be changed here) are forgotten
     Object.keys(state.sel).forEach(function (id) { if (!all.some(function (r) { return r.id === id && mayChange(r); })) delete state.sel[id]; });
-    return html + (edit ? '<div class="ar-selbar" id="ar-selbar" role="status" hidden><b id="ar-selcount"></b><button class="btn small primary" data-act="archive:movesel">' + H.icon(FOLDER, 16) + T('Move to…') + '</button><button class="btn small ghost" data-act="archive:untick">' + T('Untick all') + '</button></div>' : '');
+    return html + (edit ? '<div class="ar-selbar" id="ar-selbar" role="status" hidden><b id="ar-selcount"></b><button class="btn small soft" data-act="archive:movesel">' + H.icon(FOLDER, 16) + T('Move to…') + '</button><button class="btn small quiet" data-act="archive:untick">' + T('Untick all') + '</button></div>' : '');
   }
   /** The bar for the ticked records. */
   function showTicked() {
@@ -300,7 +300,7 @@
     body.hidden = val('ar-access') !== 'body';
     about.hidden = !((c && c.person) || val('ar-about'));
   }
-  function foot(id) { return '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="archive:save" data-id="' + esc(id || '') + '">' + T('Save') + '</button>'; }
+  function foot(id) { return '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="archive:save" data-id="' + esc(id || '') + '">' + T('Save') + '</button>'; }
   /** Under the date: the folder it will land in, so a wrong date is noticed while typing. */
   function showWhere() {
     var w = document.getElementById('ar-where'), c = A.cat(S.settings(), val('ar-cat')); if (!w) return;
@@ -366,7 +366,7 @@
         '<iframe id="ar-doc-preview" class="ar-preview-frame" src="' + esc(embed) + '" title="' + esc(r.title) + '" loading="eager" referrerpolicy="no-referrer"></iframe>') +
       '<p class="hint">' + T('If you cannot see the document, check its sharing settings or open it in Google Docs.') + '</p></div>' +
       '<div class="dlg-foot"><a class="btn" href="' + esc(A.link(r.link)) + '" target="_blank" rel="noopener noreferrer" data-act="archive:link" data-id="' + esc(r.id) + '">' + T('Open in Google Docs') + '</a>' +
-      '<button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Preview'), true);
+      '<button class="btn main" data-act="hub:close">' + T('Close') + '</button></div>', T('Preview'), true);
     var dialog = document.querySelector('#modal .dialog'), modal = document.getElementById('modal'), frame = document.getElementById('ar-doc-preview');
     if (dialog) dialog.classList.add('ar-preview-dialog');
     if (frame) frame.addEventListener('load', function () {
@@ -416,12 +416,12 @@
         : '<pre class="ar-preview-text">' + esc(text) + '</pre>';
     } else {
       body = '<div class="ar-preview-unsupported"><p>' + T('Inline preview is not available for this file type') + '</p>' +
-        '<button class="btn primary" data-act="archive:previewdownload" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.download, 16) + T('Download file') + '</button></div>';
+        '<button class="btn main" data-act="archive:previewdownload" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.download, 16) + T('Download file') + '</button></div>';
     }
     var meta = [catName(r.cat), H.fmt(r.date, true), r.file.name + ' (' + A.sizeText(r.file.size) + ')'].filter(Boolean).map(esc).join(' · ');
     H.modal(H.dialogHead(T('Preview'), r.title) + '<div class="dlg-body ar-preview-body"><p class="ar-preview-meta">' + meta + '</p>' + body + '</div>' +
       '<div class="dlg-foot">' + (!unsupported ? '<button class="btn" data-act="archive:previewdownload" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.download, 16) + T('Download') + '</button>' : '') +
-      '<button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Preview'), true);
+      '<button class="btn main" data-act="hub:close">' + T('Close') + '</button></div>', T('Preview'), true);
     var dialog = document.querySelector('#modal .dialog');
     if (dialog) dialog.classList.add('ar-preview-dialog');
     if (previewUrl) {
@@ -466,13 +466,13 @@
       '<h3 class="ar-check-h">' + T('Here’s what Church & Trellis is about to do') + '</h3><ul class="ar-plan">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
       (asks() && !share ? '<label class="set-row ar-noask"><span class="set-l"><b>' + T('Don’t show this summary again') + '</b><small>' + T('Save straight away from now on. Church & Trellis will still ask when a date looks wrong. You can switch it back on under More.') + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" id="ar-noask" aria-label="' + esc(T('Don’t show this summary again')) + '"></span></label>' : '');
     formEl.hidden = true; box.hidden = false; keyNote(true);
-    ft.innerHTML = (share ? '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' : '') + '<button class="btn" data-act="archive:back">' + T('Go back and change it') + '</button><button class="btn primary save" data-act="archive:save" data-id="' + esc(old ? old.id : '') + '" data-sure="1">' + T(share ? 'Share with the whole church' : warns.length ? 'Save anyway' : 'Save') + '</button>';
-    var first = ft.querySelector('.save'); if (first) first.focus();
+    ft.innerHTML = (share ? '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' : '') + '<button class="btn" data-act="archive:back">' + T('Go back and change it') + '</button><button class="btn main" data-act="archive:save" data-id="' + esc(old ? old.id : '') + '" data-sure="1">' + T(share ? 'Share with the whole church' : warns.length ? 'Save anyway' : 'Save') + '</button>';
+    var first = ft.querySelector('[data-act="archive:save"]'); if (first) first.focus();
   }
   /** The "shaded boxes" key means nothing on the summary. */
   function keyNote(hide) { var k = document.querySelector('#modal .req-key'); if (k) k.hidden = hide; }
   function back() {
-    var box = document.getElementById('ar-check'), formEl = document.getElementById('ar-form'), ft = document.getElementById('ar-foot'), sv = ft && ft.querySelector('.save'); if (!box) return;
+    var box = document.getElementById('ar-check'), formEl = document.getElementById('ar-form'), ft = document.getElementById('ar-foot'), sv = ft && ft.querySelector('[data-act="archive:save"]'); if (!box) return;
     box.hidden = true; formEl.hidden = false; ft.innerHTML = foot(sv ? sv.dataset.id : ''); keyNote(false);
   }
 
@@ -488,7 +488,7 @@
       '<label class="set-row"><span class="set-l"><b>' + T('Sort by year and month') + '</b><small>' + T('Church & Trellis puts each document into a year and a month by its date – for meetings held every month. Nobody has to make the year and month folders.') + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" id="af-bydate"' + (c.byDate ? ' checked' : '') + ' aria-label="' + esc(T('Sort by year and month')) + '"></span></label>' +
       '<p id="af-err" class="note bad" hidden></p></div>' +
       '<div class="dlg-foot">' + (isNew ? '' : '<button class="btn ar-del" data-act="archive:folderdel" data-id="' + esc(c.id) + '"' + (used || inner ? ' disabled title="' + esc(T('Move or delete what is in it first.')) + '"' : '') + '>' + H.icon(H.ICON.trash, 16) + T('Delete') + '</button><span class="grow"></span>') +
-      '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="archive:foldersave" data-id="' + esc(c.id) + '">' + T('Save') + '</button></div>', isNew ? T('New folder') : T('Change this folder'));
+      '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="archive:foldersave" data-id="' + esc(c.id) + '">' + T('Save') + '</button></div>', isNew ? T('New folder') : T('Change this folder'));
   }
   function storageDialog() {
     if (!canAccess()) return;
@@ -628,10 +628,10 @@
         H.render(); var h = document.querySelector('.ar-crumbs [aria-current]') || document.querySelector('h1'); if (h && h.focus) h.focus();
       },
       usedate: function (el) {
-        var d = document.getElementById('ar-date'), sv = document.querySelector('#ar-foot .save'); if (!d || !sv) return;
+        var d = document.getElementById('ar-date'), sv = document.querySelector('#ar-foot [data-act="archive:save"]'); if (!d || !sv) return;
         d.value = el.dataset.date; showWhere(); back();
         H.toast(T('Date changed to {date}', { date: fmtDate(el.dataset.date) }));
-        var again = document.querySelector('#ar-foot .save'); if (again) { again.dataset.review = '1'; again.click(); }   // show the summary again with the new date
+        var again = document.querySelector('#ar-foot [data-act="archive:save"]'); if (again) { again.dataset.review = '1'; again.click(); }   // show the summary again with the new date
       },
       back: function () { back(); },
       asks: function () { S.pref('archiveAsk', asks() ? 'off' : 'on'); H.render(); H.toast(asks() ? T('Church & Trellis will show a summary before saving') : T('Church & Trellis will save straight away (it still asks about a date that looks wrong)')); },

@@ -1,0 +1,198 @@
+# The shared design: how every screen looks and works
+
+**Draft, 31 Dec 2026 (step polish-2, Claude Fable 5.2).** Three points wait for the owner's answer and are marked **Open**.
+Read all of this before you build or change a screen. `CLAUDE.md` "Screen layout" still holds; where this page says more, this page wins.
+The older brief is `docs/architecture/COHESION-PLAN.md`.
+
+The app is warm and has its own character. That stays. What changes is **order and sameness**: every screen puts the same
+things in the same place, shows what is used most, and keeps the rest one step down.
+
+## The nine rules (the check measures them, see "The check")
+
+1. What needs the person comes first. News, tips and pictures come after.
+2. **One main button** on a screen, always first in the heading.
+3. At most **two buttons and a ☰** in a heading.
+4. At most **four tabs, on one row**, in all five languages.
+5. Common jobs within 2 taps of the bottom bar. Occasional ones under ☰. Once-only ones in Settings or Set up.
+6. One line of explanation at most. The rest goes behind the "i" or in Help.
+7. Long lists show about 30, then **Show more**.
+8. Nothing floats over a button.
+9. Empty and "all clear" cards hide themselves.
+
+## Where shared styles live
+
+**`css/design.css`** is the one place for everything on this page. It loads straight after `css/hub.css` and before every other
+style file. `css/hub.css` keeps the frame of the app (menu, top bar, bottom bar) and the older styles of single parts;
+a part's own file (`css/petty.css` …) holds only what no other part has.
+
+Moving there, one small step at a time:
+- The shared steps (2a to 2c) each move **their** part (buttons; tabs and headings; lists, cards and tags) out of
+  `css/hub.css` and `css/polish.css` into `css/design.css`, unchanged in look except where this page says so.
+- A screen's own step deletes that screen's own copies and overrides.
+- Nothing else moves. No step rewrites `css/hub.css` as a whole.
+- Two lists that may only get shorter keep it honest: the screens that still break a rule (`tests/fixtures/design-exceptions.json`),
+  and how many loose colours, text sizes and corners each style file still has (`tests/fixtures/design-budget.json`).
+
+## Measures
+
+Use the names, never a new number. Drawings (page pictures, season pictures, the corkboard, service colours, initials) keep
+their own colours and are not counted.
+
+| What | Names | Values |
+|---|---|---|
+| Corners | `--r-sm` `--r-md` `--r-lg` `--r-full` | 8 px (tags, small things) · 12 px (buttons, boxes, rows) · 16 px (cards, windows, the heading strip) · round (chips, initials) |
+| Text | `--t-xs` `--t-sm` `--t-md` `--t-body` `--t-lg` `--t-xl` `--t-title` | 12 (tags, small capitals) · 13 (hints, second lines) · 14 (buttons, tabs) · 15 (reading) · 18 (a card's title) · 22 (a window's or section's title) · 24 on a phone, 28 on a computer (the page's title) |
+| Weights | – | 400 reading · 600 names, buttons, tabs · 700 titles |
+| Space | `--s1` … `--s6` | 4 · 8 · 12 · 16 · 24 · 32 px |
+| Touch | – | 44 px high for anything tapped; 40 px in a tight row; never under 36 px |
+| Shadows | `--shadow` `--shadow-pop` | cards · menus and windows |
+
+Colours, all with a light and a dark value (`css/hub.css` `:root` has most today):
+
+| For | Names |
+|---|---|
+| Page and cards | `--bg` `--surface` `--surface-2` |
+| Writing | `--ink` `--muted` |
+| Lines | `--line` `--line-2` `--line-strong` |
+| The church's colour (set by `applyTheme` in `js/app.js`) | `--accent` `--accent-ink` `--accent-soft` `--accent-on`, and new: `--main` `--main-on` (the solid button) |
+| Good, careful, wrong, for your information | `--ok` `--ok-soft` · `--warn` `--warn-soft` · `--bad` `--bad-soft` · `--info` `--info-soft` (new: today's blue note is written out by hand) |
+| Something to fix (the opposite of the church's colour) | `--alert` `--alert-soft` `--alert-ink` |
+| The menu | `--side` `--side-2` `--side-ink` `--side-muted` |
+
+Today the style files hold 564 different colour codes, 75 text sizes and 38 corners (about a third are drawings and printing).
+
+## Buttons
+
+| Kind | Looks like | Use it for | Class | Replaces |
+|---|---|---|---|---|
+| **Main** | Solid, in the church's colour | The one thing this screen is for. One per screen, one per window | `btn main` | the pale `btn primary` in a heading, `btn save` and `btn primary` at the foot of a window |
+| **Card button** | Pale shade of the church's colour (today's look) | The one thing a card asks for ("I'll be there"). One per card | `btn soft` | `btn primary` inside a card |
+| **Ordinary** | White with a thin edge | Everything else that is offered openly | `btn` | – |
+| **Quiet** | Words only | Cancel, Show more, Back | `btn quiet` | `link` used as a button, `btn ghost` outside a menu |
+| **Yes** | Solid green | The yes of a yes-or-no answer (Approve, Yes) beside an ordinary no | `btn ok` | – |
+| **Dangerous** | Red writing; solid red only for the last tap | Deleting and what can't be undone. Behind ☰ or ⋯, never open on every row | `btn danger` | – |
+| **Icon only** | A square with an icon and a tooltip | A row's actions (up to three), ☰ | `icon-btn`, made by `Hub.menu` | – |
+
+- **Order in a heading:** main button, then at most one ordinary button, then ☰ (`Hub.menu(T('More'), […])`) last. On a phone
+  they sit in the heading strip under the title.
+- **Colour of the main button** (`--main`, `--main-on`; worked out in one pure function with a test for every colour): the
+  church's colour with white writing. Where white would be hard to read (orange, gold) the button is a little deeper. A very
+  light colour keeps its colour and gets dark writing. In the dark the button is a light shade with dark writing. Writing on
+  the button is always at least 4.5 to 1.
+- **While the app moves over:** `btn primary` directly in a heading's `.btns`, and `btn primary` or `btn save` in `.dlg-foot`,
+  are drawn solid without touching the screens. Anywhere else `btn primary` stays pale. New code writes `btn main` and
+  `btn soft`. A screen's own step renames what is left in its files.
+- Never two solid buttons side by side, except Yes beside nothing else solid.
+
+## The page heading
+
+`page-head` (made slim on phones by `js/banners.js`):
+
+- **A phone:** the strip with the picture, the title and the "i" (the one-line introduction opens under it). If the page has
+  buttons they sit under the title inside the strip. No buttons: 54 px. With buttons: about 100 px. Never taller than 160 px.
+- **A computer:** title, one-line introduction, the buttons under it, the picture on the right, as today.
+- Tabs come **under** the heading, never inside it. A way back (`crumb`) comes above it.
+- **A person's page:** the photo or initials (48 px), the name and the tags in the strip; then **Edit details** (main),
+  **Message**, and ☰ with everything else (name badge, invitation, groups, photo, version history, export, a death …).
+  About 155 px instead of 380 to 520.
+- Settings are not actions: a switch goes inside ☰ (`menu-sw`) or in Settings, not among the buttons.
+
+## Tabs
+
+One look, one row: the pale track with a white pill (`nav.seg`, links with an address each).
+
+- **Aim for three, never more than four.** Short names: one word where the language allows.
+- On a phone the tabs share the width and have no icons.
+- **The fallback for long languages:** if the names can't fit, the row slides sideways, its end fades to show there is more,
+  and the tab that is open is brought into view. It never wraps onto a second row.
+- What is not a tab:
+  - **A filter** (Everyone, Church Partners, Attenders …) is one box that opens a list (`<select>`), beside the sort box.
+  - **A view of the same thing** (Wallchart, Calendar, List) is a small `seg` of buttons inside the page. At most three.
+  - **Something to do** (Write) is a button.
+  - **Set-up and once-only pages** go under ☰.
+- **Open (question 1):** where the extra tabs go. Proposed: into ☰ or into the tab they belong to (choice A).
+- The names for every screen that has more than four tabs today, in all five languages, are in the table at the end
+  (added when question 1 is answered).
+
+## Lists, rows, cards, tags and chips
+
+- **A card** (`panel`): white, `--r-lg`, 16 px inside on a phone. A title (`--t-lg`), one line of explanation at most, and at
+  most one card button. Cards that ask the person for something come before cards that tell.
+- **A list** (`list` of `item`): one row is a picture, initials or icon; a name (600); one line under it (`--t-sm`, grey);
+  and at the right a tag or an arrow. 60 px high. The whole row is tapped. A row's own actions: up to three icon buttons
+  (`Hub.menu('⋯', …, 'row-menu', label)`), four or more behind ⋯.
+- **Tick boxes** appear only after **Choose several** in ☰. They are not on every row all the time.
+- **A long list** shows 30, then **Show more** (`btn quiet`), as the Library does.
+- **A tag** (`tag`) says what something is (Church Partner, Draft, No consent). It is small, has `--r-sm` corners and can't be
+  tapped. Colour only where it warns or confirms: `tag ok`, `tag warn`, `tag bad`; otherwise grey.
+- **A chip** (`chip`) can be tapped: a choice, a person's name (`Hub.nameChip`), a place on the roster. Round ends.
+- **A list of sections** (Settings on a phone, **Open, question 2**): a list whose rows have a small coloured icon, a name,
+  one line, and an arrow.
+- **Numbers** (`stat`): a figure with a few words. At most four in a row of two on a phone.
+
+## Empty and "all clear"
+
+- A page with nothing yet shows **one** friendly block (`empty`): a few words and the main button. Never two.
+- A card with nothing to say is not drawn. "All clear" is said once, in one grey line, only where its absence would worry
+  (To do on Home).
+- No empty sections, no empty tabs, no filter that finds nothing by design.
+
+## Forms
+
+- One column on a phone. `field` with its label above the box; `field req` shades what must be filled in (no red stars, never "(optional)").
+- A hint is one short line under the label. Anything longer goes behind an "i".
+- A plain `<select>` everywhere (`findables()` turns it into a box you can type in). `class="findable"` for a list of names.
+- Dates through `js/datebox.js`.
+- **Save** is the main button, last at the foot; **Cancel** is quiet, before it.
+- A page that saves as you go has no Save button and says "Saved" in a small line.
+
+## Choosing people
+
+- **One person:** `<select class="findable">`, with the microphone and "Sounds like".
+- **Several:** the find box with the chosen people under it as chips (`Hub.nameChip`), each with a ✕.
+- **A place on the roster:** Rosters' own picker. Other parts open it, they don't build another.
+
+## Windows and confirmations
+
+- A window is `Hub.modal(Hub.dialogHead(title, oneLine) + '<div class="dlg-body">…</div><div class="dlg-foot">…</div>')`.
+  One main button, at the right of the foot, with Cancel before it.
+- A window is for one job. A second window never opens on top of the first: the first is replaced.
+- **Undo instead of asking**, wherever the change can be put back (`js/history.js`).
+- **A second tap** (`Hub.confirmBtn`) for small things that can't be put back.
+- **A window that says what will happen**, with a red last button, for what is big or can't be undone (a death, deleting a person).
+
+## Messages after saving
+
+- **Done:** a toast (`Hub.toast`), about three seconds, with the tick. A few words: "Saved", not a sentence.
+- **Done, and can be put back:** the Undo bar.
+- **Something the person must read or do:** a note on the page (`note info`, `note warn`, `note bad`), beside what it is about.
+- **Something went wrong:** `Hub.toast(msg, true)`, in plain words, saying what to do next.
+- Never a browser's own `alert`.
+
+## Dark, the three looks, the church year
+
+- Every colour comes from the names above, so dark needs no rules of its own. A rule that begins `html[data-mode=dark]` in a
+  part's own file is a sign that a loose colour was used.
+- The three looks (Soft watercolour, Warm line art, Plain) and the season pictures change only the heading strip. Buttons,
+  tabs, cards and lists are the same in all of them.
+- The main button on a season's strip keeps its own colours; the check reads its contrast on every season.
+
+## Reading, keyboard and screen readers
+
+- Writing against its background: at least 4.5 to 1 (3 to 1 for a title of 24 px or more). The check reads it.
+- Everything can be reached and worked with the keyboard, in the order it is seen. The ring round what has focus stays.
+- An icon-only button has a name (`aria-label`) and a tooltip. Tabs say which one is open (`aria-current="page"`).
+- Nothing is told by colour alone: a tag has words, a warning has an icon or words.
+- Text can be made bigger in the phone's settings without anything being cut off: no fixed heights on boxes that hold words.
+- Less motion when the device asks for it.
+
+## The bottom bar and the top bar (phones)
+
+- The bottom bar: Home, three places chosen by what the person does, and **All apps**. Names on one line; a long name is cut with "…".
+- **Open (question 3):** where Me is for coordinators and Administrators. Proposed: the person's own picture at the top
+  right opens Me, for everyone, and the second **All apps** button there goes (choice A).
+
+## The check
+
+Written in full when the open questions are answered: a browser test that visits every screen as four kinds of person,
+measures the nine rules, and fails on anything that is not on the list of today's exceptions; the list may only get shorter.

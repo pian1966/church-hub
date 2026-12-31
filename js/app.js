@@ -841,6 +841,12 @@ var Hub = (function () {
   /** A module's count (e.g. unread messages): a small number on its menu entry and phone tab. */
   function badgeOf(m) { try { return m && m.badge ? +m.badge(user) || 0 : 0; } catch (e) { return 0; } }
   function badge(n) { return n > 0 ? '<span class="badge" aria-label="' + esc(T('{n} new', { n: n })) + '">' + (n > 99 ? '99+' : n) + '</span>' : ''; }
+  /** The person's own photo or initials at the top right of a phone: opens Me. Nothing where Me is switched off or can't be opened. */
+  function meLink(active) {
+    var m = moduleById('me'); if (!m || !opens(m)) return '';
+    var word = esc(T(m.name));
+    return '<a href="#/me" class="me-link" aria-label="' + word + '" title="' + word + '"' + (active === 'me' ? ' aria-current="page"' : '') + '>' + avatar(user, 40) + '</a>';
+  }
   function shell(mod, body) {
     var active = mod ? (mod.inGroups ? 'groups' : mod.id) : 'home', s = Store.settings();
     // Phone tab bar: members get "Me" (their details, days away, serving) first; staff get their working areas first.
@@ -857,7 +863,7 @@ var Hub = (function () {
       '<div class="main-col">' +
       '<header class="top"><a href="#/home" class="brand small"><span class="mark">' + brandMark(16) + '</span><b>Church <span class="amp">&amp;</span> Trellis</b></a>' +
       '<span class="top-r">' + (viewAsOffered() ? '<button class="icon-btn" data-act="hub:viewaspick" aria-label="' + esc(T('View as another role')) + '" title="' + esc(T('View as another role')) + '">' + icon(ICON.eye) + '</button>' : '') +
-      '<button class="icon-btn" data-act="hub:menu" aria-label="' + T('All apps') + '">' + icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z') + '</button></span></header>' +
+      meLink(active) + '</span></header>' +
       (s.demo ? '<div class="demo" role="status"><span class="demo-icon" aria-hidden="true">🚧</span> <span><b>' + T('Demo mode — any changes will not be saved.') + '</b> <button class="link" data-act="hub:reset">' + T('Reset demo') + '</button> · <button class="link" data-act="hub:signout">' + T('Switch person') + '</button></span></div>' : '') +
       '<div id="offline-slot">' + updateBar() + offlineBar() + '</div>' +
       (Store.preview() ? '<div class="viewas" role="status">' + icon(ICON.eye, 18) + '<span>' + T('Viewing as {role} – this is what they see. Nothing you do here is saved.', { role: '<b>' + esc(viewingAs()) + '</b>' }) + '</span>' +
@@ -865,8 +871,9 @@ var Hub = (function () {
       '<main id="main" tabindex="-1"><div class="page-body">' + body + '</div>' + improveLink(mod) + '</main></div>' +
       '<nav class="tabbar" aria-label="' + T('Quick menu') + '">' + tabs.map(function (id) {
         var m = id === 'home' ? { name: 'Home', icon: ICON.home } : moduleById(id);
-        return '<a href="#/' + id + '" class="' + (id === active ? 'on' : '') + '"><span class="tab-ic">' + icon(m.icon, 22) + badge(id === 'home' ? 0 : badgeOf(m)) + '</span><span>' + esc(T(m.name)) + '</span></a>';
-      }).join('') + '<button data-act="hub:menu">' + icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 22) + '<span>' + T('All apps') + '</span></button></nav>' +
+        var word = esc(T(m.name)), n = id === 'home' ? 0 : badgeOf(m);   // a long name is cut with "…" (css/hub.css): the whole of it is in the tooltip and for a screen reader
+        return '<a href="#/' + id + '" class="' + (id === active ? 'on' : '') + '" title="' + word + '" aria-label="' + word + (n > 0 ? ', ' + esc(T('{n} new', { n: n })) : '') + '"><span class="tab-ic">' + icon(m.icon, 22) + badge(n) + '</span><span>' + word + '</span></a>';
+      }).join('') + '<button data-act="hub:menu" title="' + esc(T('All apps')) + '" aria-label="' + esc(T('All apps')) + '">' + icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 22) + '<span>' + T('All apps') + '</span></button></nav>' +
       '</div>';
   }
 

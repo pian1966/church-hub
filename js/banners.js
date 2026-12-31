@@ -199,7 +199,7 @@ var Banners = (function () {
   /** Is this heading a page's own title (not a person's page, a form or a message with a "back" link)? */
   function eligible(head) { return !!head && !head.querySelector('.crumb') && !head.classList.contains('hero') && !head.closest('.dialog, dialog, .modal, [role=dialog]'); }
 
-  /** On phones the heading is a slim strip, in every look: the title, the buttons and a small picture (css/polish.css, .slim). Its introduction
+  /** On phones the heading is a slim strip, in every look: the title, the buttons and a small picture (css/design.css, .slim). Its introduction
    *  waits behind a small "i" beside the title. Home's line is only the date, so it has none. Computers show all of it, as before. */
   var openAt = '';   // the page whose introduction is open: a redraw of the same page keeps it
   function slim(head, hash) {
@@ -220,7 +220,7 @@ var Banners = (function () {
     var head = root && root.querySelector('main .page-head, main .me-who');
     if (!head || !eligible(head)) return false;
     slim(head, hash);
-    if (plain(settings)) return false;
+    if (plain(settings)) { oneLine(head); return false; }
     // A season of the church year takes the place of the page's own picture and colours (a photo or initials in the heading stay)
     var key = keyOf(hash), season = typeof Seasons !== 'undefined' ? Seasons.current(settings) : '';
     if (season) head.classList.add('hero', 'sn', 'sn-' + season, 'page-head');
@@ -229,7 +229,20 @@ var Banners = (function () {
       head.style.setProperty('--tint', tintOf(key));
     }
     head.insertAdjacentHTML('afterbegin', '<span class="hero-bg" aria-hidden="true">' + (season ? Seasons.svg(season) : svg(key)) + '</span>');
+    oneLine(head); makeRoom(head);
     return true;
+  }
+  /** On a phone: a title that takes two lines only because its "i" needs room is written a size smaller (.snug) if it then fits on one. */
+  function oneLine(head) {
+    var h1 = head.querySelector('h1'), i = head.querySelector('.lead-i'); if (!h1 || !i || !i.offsetWidth || h1.getClientRects().length < 2) return;
+    head.classList.add('snug'); if (h1.getClientRects().length > 1) head.classList.remove('snug');
+  }
+  /** On a phone a long title and its "i" reach the picture: the picture then fades out beside them (--clear: how much of it), so the "i" never stands on it. */
+  function makeRoom(head) {
+    var art = head.querySelector('.hero-art'), end = head.querySelector('.lead-i'); if (!art || !end || !end.offsetWidth) return;
+    var a = art.getBoundingClientRect(), over = end.getBoundingClientRect().right - 12 + 4 - a.left;   // 12: the ring stands 12 in from the edge of what can be tapped
+    if (over < a.width * 0.2) return;   // nothing is drawn in the first fifth
+    head.classList.add('long'); art.style.setProperty('--clear', Math.round(over) + 'px');
   }
 
   return { decorate: decorate, keyOf: keyOf, plain: plain, look: look, svg: svg, TINT: TINT, tintOf: tintOf, sceneOf: sceneOf, SCENE: SCENE };

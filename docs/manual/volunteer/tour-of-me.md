@@ -4,13 +4,13 @@
 
 ## What is it for?
 
-On **Me** you see your details, what you have agreed to, your days away and your serving. Open it from the bar at the bottom of your phone.
+On **Me** you see your details, what you have agreed to, your days away and your serving. Open it from the bar at the bottom of your phone, or tap your own photo or initials at the top right.
 
 ![The Me page. The Serving tab is ringed.](img/me-volunteer.png)
 
 ## The tabs
 
-Under your name there are five tabs.
+Under your name there are five tabs, on one row. Slide the row sideways to see the last ones.
 
 - **My details**: your name, email and cellphone number. Tap **Change my details** to correct them.
 - **Consent**: what you have agreed to, such as being in the church directory. Tap **Change my choices** to give or take back a choice.

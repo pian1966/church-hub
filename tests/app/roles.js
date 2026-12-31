@@ -854,6 +854,42 @@ module.exports = async function (ctx) {
     await finish(s);
   }
 
+  console.log('On a phone: tabs on one row, the heading’s order, own initials open Me:');
+  {
+    const seed = seedDocs(); seed['settings/church'].modules = Object.assign({}, seed['settings/church'].modules, { board: true, events: true });
+    const phone = async who => { s = await session(who, seed); await s.page.setViewportSize({ width: 390, height: 844 }); };
+    // A tab row as it looks: how many tabs, on how many lines, how high, whether it slides and fades, and whether the open tab is in sight
+    const row = () => s.page.$eval('main nav.seg', n => {
+      const k = [...n.children], b = n.getBoundingClientRect(), o = n.querySelector('.on').getBoundingClientRect();
+      return { n: k.length, lines: new Set(k.map(x => Math.round(x.getBoundingClientRect().top))).size, high: Math.round(b.height), slides: n.scrollWidth > n.clientWidth + 1, left: n.classList.contains('more-left'), right: n.classList.contains('more-right'), open: o.left >= b.left - 1 && o.right <= b.right + 1, icons: [...n.querySelectorAll('svg')].filter(x => x.getBoundingClientRect().width).length };
+    });
+    await phone('linda.pillay@example.com');
+    check(await s.page.isVisible('.top .me-link') && await s.page.textContent('.top .me-link') === 'LP' && await s.page.getAttribute('.top .me-link', 'aria-label') === 'Me' && !(await s.page.$('.top [data-act="hub:menu"]')) && await s.page.isVisible('.top [data-act="hub:viewaspick"]') && await s.page.isVisible('.tabbar [data-act="hub:menu"]'), 'an Administrator: own initials at the top right beside View as; All apps only in the bottom bar');
+    await s.page.click('.top .me-link'); await s.page.waitForSelector('main .me-who'); check(await s.page.evaluate(() => location.hash) === '#/me', '…and they open Me');
+    let r = await row(); check(r.n === 5 && r.lines === 1 && r.high <= 48 && !r.icons && r.slides && r.right && !r.left && r.open, 'Me’s five tabs stand on one row, without icons; the end that has more fades (' + JSON.stringify(r) + ')');
+    await s.go('me/themes'); await s.page.waitForSelector('main nav.seg.more-left'); r = await row(); check(r.lines === 1 && r.left && !r.right && r.open, 'the last tab open: the row has slid to it (' + JSON.stringify(r) + ')');
+    await s.page.$eval('main nav.seg', n => { n.scrollLeft = 0; }); await s.page.waitForTimeout(80); await s.page.evaluate(() => Hub.render()); await s.page.waitForTimeout(80);
+    check(await s.page.$eval('main nav.seg', n => n.scrollLeft) === 0, 'slid back by hand, it stays there when the page is drawn again');
+    await s.page.focus('main nav.seg a:first-child'); for (let i = 0; i < 6; i++) await s.page.keyboard.press('ArrowRight');
+    check(await s.page.evaluate(() => { const n = document.querySelector('main nav.seg'); return document.activeElement === n.lastElementChild && document.activeElement.getBoundingClientRect().right <= n.getBoundingClientRect().right + 1 && location.hash === '#/me/themes'; }), 'the arrow keys go along the tabs, in sight, and open nothing by themselves');
+    await s.page.keyboard.press('Tab'); check(await s.page.evaluate(() => !document.activeElement.closest('nav.seg')), '…and Tab goes on to the page');
+    const seen = sel => s.page.$$eval(sel, l => l.filter(x => x.getBoundingClientRect().width).map(x => { const b = x.getBoundingClientRect(); return { t: x.textContent.trim() || x.getAttribute('aria-label') || x.title, y: Math.round(b.top / 8), x: b.left }; }));
+    const sight = l => l.slice().sort((a, b) => a.y - b.y || a.x - b.x).map(x => x.t).join(' | ');
+    await s.go('people'); let b = await seen('main .page-head .btns > .btn, main .page-head .btns summary');
+    check(b.length === 2 && b[0].t === 'Add person' && sight(b) === b.map(x => x.t).join(' | ') && b[0].y === b[1].y, 'People: Add person first, then ☰, on one row, for the eye and the keyboard (' + sight(b) + ')');
+    await s.go('board'); b = await seen('main .page-head .btns .btn'); check(/^Pin a notice \|/.test(sight(b)), 'Community board: the main button first, whatever order the page wrote (' + sight(b) + ')');
+    await speak('xh'); const bar = await s.page.$$eval('.tabbar > *', l => l.map(x => [x.lastElementChild.getBoundingClientRect().height, x.title, x.lastElementChild.textContent]));
+    check(new Set(bar.map(x => x[0])).size === 1 && bar[0][0] < 24 && bar.every(x => x[1] === x[2]), 'isiXhosa: the bottom bar’s names keep to one line, the whole name in the tooltip');
+    await s.go('rosters'); const i = await s.page.evaluate(() => { const h = document.querySelector('main .page-head').getBoundingClientRect(), r = document.querySelector('main .lead-i').getBoundingClientRect(); return (r.right - 12 - h.left) / h.width; });
+    check(i <= 0.76, 'isiXhosa: Rosters’ title and its “i” keep to three quarters of the strip (' + i.toFixed(2) + ')');
+    await speak('en'); await s.page.evaluate(() => Store.setSettings({ modules: Object.assign({}, Store.settings().modules, { me: false }) })); await s.go('home');
+    check(!(await s.page.$('.top .me-link')), 'Me switched off: no initials at the top'); await finish(s);
+    await phone('tim.jacobs@example.com');
+    check(await s.page.textContent('.top .me-link') === 'TJ' && !(await s.page.$('.top button')), 'a member: only their own initials at the top right');
+    await s.page.click('.top .me-link'); await s.page.waitForSelector('main .me-who'); check(await s.page.evaluate(() => location.hash) === '#/me' && await s.page.isVisible('.tabbar a.on[href="#/me"]'), '…which open Me, still in the bottom bar too'); await finish(s);
+    s = await session('', seed); await s.page.waitForSelector('[data-act="hub:sendlink"]'); check(!(await s.page.$('.me-link')), 'nobody signed in: no such link'); await finish(s);
+  }
+
   console.log('Icons that say what the button does (js/polish.js):');
   const iconOf = (s, sel) => s.page.$eval(sel + ' svg path', p => p.getAttribute('d')).catch(() => ''), drawn = (s, name) => s.page.evaluate(n => (Polish.svg(n).match(/ d="([^"]+)"/) || [])[1], name);
   const hasIcon = async (s, sel, name) => { const d = await iconOf(s, sel); return !!d && d === await drawn(s, name); };

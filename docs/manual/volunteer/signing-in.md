@@ -60,7 +60,7 @@ If you are signing in on a computer that other people use too, such as the churc
 
 ## After you sign in
 
-You arrive on **Home**. The bar at the bottom of your phone takes you around: **Home**, **Me**, **Messages**, **People**, and **All apps** for everything else. **Me** is your own page, where you see when you are serving.
+You arrive on **Home**. The bar at the bottom of your phone takes you around: **Home**, **Me**, **Messages**, **People**, and **All apps** for everything else. **Me** is your own page, where you see when you are serving. You can also tap your own photo or initials at the top right to open it.
 
 ![The Home page. The Me button at the bottom is ringed.](img/home-volunteer.png)
 

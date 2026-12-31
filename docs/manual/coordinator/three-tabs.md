@@ -1,6 +1,6 @@
 # Finding your way in Rosters
 
-**Rosters** has a tab for each kind of job.
+**Rosters** has a tab for each kind of job, on one row. On a phone, slide the row sideways to see the last one.
 
 ![Rosters, as a roster coordinator sees it. People and positions is ringed.](img/who-coordinator.png)
 

@@ -7,8 +7,8 @@
 .tg-why { white-space: pre-wrap; }
 .tg-quiet { margin: 14px 0 0; }
 .tg-quiet .link { font-weight: 500; text-align: left; padding: 6px 0; }
+.tg-str .seg { align-self: flex-start; }
+@media (max-width: 420px) { .tg-str .seg button { padding-inline: 8px; } }   /* both answers in sight on a phone */
 .tg-said { font-size: 15px; line-height: 1.5; margin: 0; }
-.tg-str .seg { align-self: flex-start; max-width: 100%; }
-.tg-str .seg button { flex: 1 1 auto; justify-content: center; }   /* on a narrow phone each choice takes its own whole line */
 .tg-will { margin: 12px 0 0; }
 .me-family { scroll-margin-top: 80px; }

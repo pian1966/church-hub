@@ -43,13 +43,17 @@ async function http(url, opt, tries = 5) {
     catch (e) { if (i >= tries) throw e; await new Promise(z => setTimeout(z, 200 * (i + 1))); }
   }
 }
-/** true: done; false: refused by the rules; anything else stops the run. */
+/** true: done; false: refused by the rules; an emulator fault (500) is asked again, up to six times, and told. Anything else stops the run. */
+let faults = 0;
 async function ask(url, opt, what) {
   asked++;
-  const r = await http(url, opt);
-  if (r.s === 200) return true;
-  if (r.s === 403 && /PERMISSION_DENIED/.test(r.t)) return false;
-  throw new Error(what + ': ' + r.s + ' ' + r.t.slice(0, 300));
+  for (let i = 0; ; i++) {
+    const r = await http(url, opt);
+    if (r.s === 200) return true;
+    if (r.s === 403 && /PERMISSION_DENIED/.test(r.t)) return false;
+    if (r.s >= 500 && i < 6) { faults++; console.log('FAULT ' + what + ' try ' + (i + 1) + ': ' + r.s + ' ' + r.t.slice(0, 120) + ' | ' + String(opt.body || url).slice(0, 400)); await new Promise(z => setTimeout(z, 500 * (i + 1))); continue; }
+    throw new Error(what + ': ' + r.s + ' ' + r.t.slice(0, 300) + ' | ' + String(opt.body || url).slice(0, 600));
+  }
 }
 const head = tok => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok });
 const commit = (p, writes, tok, what) => ask(docsUrl(p) + ':commit', { method: 'POST', headers: head(tok), body: JSON.stringify({ writes }) }, what);
@@ -166,4 +170,5 @@ for (const v of VARIANTS) {
 }
 console.log('SUMMARY shard ' + SHARD + '/' + SHARDS + ' ' + JSON.stringify(count, null, 1));
 notes.forEach(n => console.log('NOTE ' + n));
+console.log('emulator faults asked again: ' + faults);
 console.log('requests ' + asked + ', seconds ' + Math.round((Date.now() - started) / 1000));

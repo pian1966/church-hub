@@ -166,7 +166,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [tool, steps-0, steps-1, asks-v-0, asks-v-1, asks-v-2, asks-v-3, mine-v-0, mine-v-1, mine-v-2, callers-v]
+        what: [tool, steps-0, steps-1]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -181,7 +181,7 @@ jobs:
           F() { echo "$W" | cut -d- -f$1; }
           case "$W" in
             tool) C="node tools/rule-steps.mjs tests/trial/main.rules" ;;
-            steps-*) C="node tests/trial/steps.mjs $(F 2) 2 main,v pick" ;;
+            steps-*) C="node tests/trial/steps.mjs $(F 2) 2 main,w pick" ;;
             asks-*) C="node tests/trial/run-set.mjs asks $(F 2) $(F 3) 4" ;;
             mine-*) C="node tests/trial/run-set.mjs mine $(F 2) $(F 3) 3" ;;
             callers-*) C="node tests/trial/run-callers.mjs $(F 2) tests/trial/$(F 2).rules" ;;

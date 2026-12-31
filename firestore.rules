@@ -36,7 +36,7 @@ service cloud.firestore {
     // it was repeated: pettyRef(c, id) is the address of any record (outside settings, which stay as they were), existing helpers
     // stand where their bodies were written out, and a check repeated inside one block is a helper in that block. 0.158.x
     // (one-shape-notes-1) did the same in Messages, Pastoral care and the reminder robot's records; three addresses in Messages stay
-    // written out on purpose (msgRef, the sender's own record in okMessage, the service in dayNote: the paths nearest the step limit).
+    // written out on purpose (the message being answered in mayDirect, the sender's own record in okMessage, the service in dayNote: the paths nearest the step limit).
     // 0.160.18 (rules-room-3) added listUpTo, between, textLike, okNewStr, changed, kept, rec, recAfter, mineOld, mineNew and listedIn
     // below (and unchanged inside pettyEntries) for checks written out in about 160 places. Not in Messages, Pastoral care or the
     // rules of the paths tools/rule-steps.mjs measures then: a call costs a step. Give kept and unchanged a real default, never null.
@@ -1220,11 +1220,8 @@ service cloud.firestore {
       function mayTrackMessage(m) { return meIn(m.get('to', [])) || (m.kind == 'office' && manager() && !isMe(m.fromId)); }
       // One look-up each for the person a message goes to and for the message being answered, so no exists() (as partnerPerson, above): four people
       // on one sign-in need their own in the 10 a request has (messages-shared-steps, 31 Dec 2026). No such record is an error, not a no: ask
-      // these only where a yes beside it still counts, or where a no refuses anyway.
+      // these (minister, and o and got in mayDirect) only where a yes beside it still counts, or where a no refuses anyway - never under a "not".
       function minister(pid) { return get(personRef(pid)).data.get('appRole', '') == 'pastor'; }
-      function msgRef(id) { return /databases/$(database)/documents/messages/$(id); }
-      // The message being answered (replyTo), read once for both the librarians' reply and an ordinary one ({} when this is not a reply)
-      function answered(rt) { return rt != '' ? get(msgRef(rt)).data : {}; }
       // A leader of a Midweek Group (life group) this sign-in is in
       function lifeLeader(gid, pid) {
         let g = careOf(gid);
@@ -1251,7 +1248,7 @@ service cloud.firestore {
       function mayDirect(m, mine) {
         let rt = m.get('replyTo', '');
         let ids = mine.removeAll(['']);
-        let o = answered(rt);
+        let o = rt != '' ? get(/databases/$(database)/documents/messages/$(rt)).data : {};   // the message being answered, read once ({}: not a reply)
         let got = o.get('fromId', '') == m.to[0] && o.get('to', []).hasAny(ids);   // no reply: o is {} and this is no
         return m.kind == 'direct' && (got && o.to.size() > 1 && o.kind == 'direct' && o.keys().hasAny(['about', 'replyTo']) ? m.to == [m.to[0]].concat(o.to).removeAll(ids)
           : m.to.size() == 1 && ((got && o.get('kind', '') == 'library') || directOk(m, m.to[0], rt, got, ids)));
@@ -1379,7 +1376,7 @@ service cloud.firestore {
         return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && attendeeMay('write'))
           || manager()
           || mayDirect(m, mine)
-          || ((m.kind == 'care' || m.kind == 'life') && meIn(get(careRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(careRef(m.groupId)).data.get('memberIds', [])))
+          || ((m.kind == 'care' || m.kind == 'life') && meIn(careOf(m.groupId).get('leaderIds', [])) && m.to.hasOnly(careOf(m.groupId).get('memberIds', [])))
           || (m.kind == 'group' && meIn(get(pettyRef('msgGroups', m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(pettyRef('msgGroups', m.groupId)).data.get('memberIds', []).concat(get(pettyRef('msgGroups', m.groupId)).data.get('leaderIds', []))))
           || (m.kind == 'leaders' && meIn(get(pettyRef('leaderBodies', m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(pettyRef('leaderBodies', m.groupId)).data.get('memberIds', []))));
       }

@@ -54,4 +54,4 @@ You can also send one yourself: **Send on WhatsApp** beside a name opens WhatsAp
 
 A department leader has the same line on the department's roster, with **Share** beside each name and no numbers.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

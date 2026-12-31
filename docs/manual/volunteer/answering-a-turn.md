@@ -76,4 +76,4 @@ You get a message, **Can you take my place?**, and a card on **Me → Serving** 
 
 Your department leader and the church office are told when you cannot come. The person who takes your place is told, and so are you.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

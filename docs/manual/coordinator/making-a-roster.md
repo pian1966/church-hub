@@ -38,4 +38,4 @@ Tap **Start a draft for** the month, at the top of **Roster**. The roster then g
 
 While a draft is open, the card at the top offers **Ask who’s away** when people haven't given days away. Everyone serving who uses the app is asked to add their days away, or to say they are free.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

@@ -40,4 +40,4 @@ On the day of a service, tap **Serving today** on your page. It shows your depar
 
 You and the church office get a message. You can choose what happens for your department, under **When someone can’t make it**. The person who can’t come may add one line, which you and the church office can read.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

@@ -68,4 +68,4 @@ Under **My teams** on **Me → Serving** you see your team, who you serve with, 
 
 Being in a team does not change how often you chose to serve. A break or days away always come first.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

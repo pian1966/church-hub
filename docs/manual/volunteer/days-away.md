@@ -62,4 +62,4 @@ The church office may ask everyone before a new term's roster is made. You get a
 - Staff leave that has been approved is added by itself, with a tag, *From Leave*.
 - If you are already on the roster, the church is told only when you tap **I can't make it**.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

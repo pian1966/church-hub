@@ -694,6 +694,118 @@ export default async function (x) {
     if (await outOf('bkC') !== 6 || (await peek('books/bkC')).out !== 6) throw new Error('bkC should have 6 copies out');
   });
 
+  /* The final lock (library-reads-design.md, job 2; firestore.rules match /books, outKept): a librarian's write sets or changes the number on
+     loan only together with the mirror, written in the same write to the same number. A member's request is as before. */
+  const lent = (lid, bid, more) => ['set', 'loans/' + lid, Object.assign({ bookId: bid, title: 'A book', personId: 'p71', name: 'Ben Other', mobile: '082 000 0001', visitor: false, out: '2026-12-30', due: '2027-01-20', back: '' }, more)];
+  const outTo = (bid, n) => ['update', 'books/' + bid, { out: n }];
+  const once = bid => ['merge', 'libraryStats/borrows', { n: { [bid]: inc(1) }, updatedAt: '2026-12-30 10:00' }];   // one more time borrowed, as the app sends it with a lend
+  const made = (bid, n) => ['set', 'libraryStats/out', { o: n ? { [bid]: n } : {}, last: bid, at: at() }];             // the mirror where there was none yet
+  const both = async (bid, book, mir, what) => { const b = await peek('books/' + bid), o = await outOf(bid); if (((b || {}).out || 0) !== book || o !== mir) throw new Error(bid + ' is ' + (b || {}).out + ' with the mirror at ' + o + ', not ' + book + ' / ' + mir + ' (' + what + ')'); };
+  await seed({ 'settings/church': church, 'books/bkL': { title: 'Holiness', copies: 5, out: 0 }, 'books/bkM': { title: 'Desiring God', copies: 5, out: 0 }, 'books/bkN': { title: 'A book with no number yet', copies: 2 } });
+
+  await t('library, the lock: a librarian’s save that changes the number on loan without the mirror is refused – a lend, a whole record with an old number, one that drops the number', async () => {
+    await cannot(write(lib, [outTo('bkL', 1)])); await cannot(write(admin, [outTo('bkL', 1)]));
+    await cannot(write(lib, [lent('lnK1', 'bkL'), outTo('bkL', 1), once('bkL')]));                                          // a lend, as a copy without the mirror sends it
+    if (await peek('loans/lnK1')) throw new Error('a refused lend left its loan behind');
+    // A member asks to borrow; a librarian's phone that has not heard of it saves the whole record it holds, with the old number
+    await can(write(reader, ask('p70', 'bkL', 'lnK2', 1).concat([mirror('bkL', 1)])));
+    await cannot(write(lib, [['set', 'books/bkL', { title: 'Holiness (a new title)', copies: 5, out: 0 }]]));
+    await cannot(write(lib, [['set', 'books/bkL', { title: 'Holiness (a new title)', copies: 5 }]]));                       // no number at all counts as 0
+    await cannot(write(lib, [['update', 'books/bkL', { out: del() }]]));
+    await both('bkL', 1, 1, 'the request is still there');
+    if ((await peek('books/bkL')).lastClaimId !== 'lnK2') throw new Error('the request should still be named on the book');
+  });
+
+  await t('library, the lock: with the mirror in the same write at the same number it is accepted; at another number, for another item, or at another time, refused', async () => {
+    await cannot(write(lib, [outTo('bkL', 2), mirror('bkL', 3)])); await cannot(write(lib, [outTo('bkL', 2), mirror('bkL', 1)]));
+    await cannot(write(lib, [outTo('bkL', 2), mirror('bkM', 2)]));                                                         // another item's number
+    await cannot(write(lib, [outTo('bkL', 2), ['paths', 'libraryStats/out', [fp('o', 'bkL'), 2, 'last', 'bkL', 'at', '2026-12-30 10:00']]]));
+    await cannot(write(lib, [outTo('bkL', 0), mirror('bkL', 1)]));
+    await cannot(write(lib, [outTo('bkL', 2), outTo('bkM', 1), mirror('bkL', 2)]));                                        // two items, one of them not in the mirror
+    await can(write(lib, [outTo('bkL', 2), mirror('bkL', 2)]));
+    await both('bkL', 2, 2, 'both moved');
+    await can(write(lib, [outTo('bkL', 0), mirror('bkL', del())]));                                                        // nothing out: its entry goes, and counts as 0
+    await both('bkL', 0, undefined, 'back to none');
+    await can(write(admin, [outTo('bkL', 2), outTo('bkM', 1), ['paths', 'libraryStats/out', [fp('o', 'bkL'), 2, fp('o', 'bkM'), 1, 'last', 'bkM', 'at', at()]]]));   // two items at once, both in the mirror
+    await both('bkM', 1, 1, 'two at once');
+  });
+
+  await t('library, the lock: a mirror already at that number, but written at another time, doesn’t open it', async () => {
+    await can(write(lib, [mirror('bkL', 3)]));                                                                             // the mirror alone, a moment before
+    await cannot(write(lib, [outTo('bkL', 3)])); await cannot(write(lib, [lent('lnK3', 'bkL'), outTo('bkL', 3), once('bkL')]));
+    await both('bkL', 2, 3, 'only the mirror moved');
+    await can(write(lib, [outTo('bkL', 3), mirror('bkL', 3)]));                                                            // the catalogue check puts the book right: the mirror again, at the number it had
+    await both('bkL', 3, 3, 'put right');
+  });
+
+  await t('library, the lock: lending, a return and a request turned down, as the app sends them, are accepted', async () => {
+    await can(write(lib, [lent('lnK4', 'bkM'), outTo('bkM', 2), mirror('bkM', 2), once('bkM')]));
+    await can(write(lib, [lent('lnK4', 'bkM', { back: '2026-12-30', mobile: '' }), outTo('bkM', 1), mirror('bkM', 1)]));
+    await can(write(reader, ask('p70', 'bkM', 'lnK5', 2).concat([mirror('bkM', 2)])));
+    await can(write(lib, [['update', 'loans/lnK5', { status: 'rejected', verifiedAt: '2026-12-30T10:00:00Z', verifiedBy: 'p77', back: '2026-12-30', mobile: '' }], outTo('bkM', 1), mirror('bkM', 1)]));
+    // The last copy lost: the loan, the book taken out, and its entry in the mirror gone
+    await can(write(lib, [lent('lnK4', 'bkM', { back: '2026-12-30', lost: true }), ['update', 'books/bkM', { out: 0, copies: 4 }], mirror('bkM', del())]));
+    await both('bkM', 0, undefined, 'after all of them');
+  });
+
+  await t('library, the lock: a member’s request is as before – with the mirror, and without it from an older copy; a librarian’s own older one too; nothing else opens for a member', async () => {
+    await can(write(reader, ask('p70', 'bkM', 'lnK6', 1).concat([mirror('bkM', 1)])));
+    await can(write(reader, ask('p70', 'bkM', 'lnK7', 2)));                                                                // an older copy: no mirror
+    await both('bkM', 2, 1, 'the older copy’s request');
+    await can(write(lib, ask('p77', 'bkM', 'lnK8', 3)));                                                                   // Lyn, a librarian, asks for herself from an older copy
+    await cannot(write(reader, [outTo('bkM', 0)])); await cannot(write(reader, [outTo('bkM', 0), mirror('bkM', 0)])); await cannot(write(reader, [outTo('bkM', 4), mirror('bkM', 4)]));
+    await cannot(write(pastor, [outTo('bkM', 2), mirror('bkM', 2)]));                                                      // a Pastor who is not a librarian
+    await cannot(write(lib, [['set', 'loans/lnK9', ask('p77', 'bkM', 'lnK9', 4)[0][2]], ['update', 'books/bkM', { out: 4, lastClaimId: 'lnK9', title: 'Another title' }]]));   // a request and a librarian's save in one
+    await both('bkM', 3, 1, 'after the refusals');
+  });
+
+  await t('library, the lock: a save that leaves the number alone is accepted without the mirror; so is a new item at 0, or with no number – at 1 it is refused, but with the mirror', async () => {
+    const saves = async odd => {
+      await can(write(lib, [['update', 'books/bkM', { title: 'Desiring God (revised)' }]]));
+      await can(write(lib, [['set', 'books/bkM', Object.assign({}, await peek('books/bkM'), { title: 'Desiring God' })]]));    // the whole record, the number as it is
+      await can(write(lib, [['update', 'books/bkN', { title: 'Still no number' }]])); await can(write(lib, [outTo('bkN', 0)]));
+      await can(write(lib, [['update', 'books/bkN', { out: del() }]]));
+      await can(write(lib, [['set', 'books/bkNew', { title: 'A new one', copies: 1, out: 0 }], ['set', 'books/bkNew2', { title: 'Another new one', copies: 1 }]]));
+      await cannot(write(lib, [['set', 'books/' + odd, { title: 'New, and out already', copies: 1, out: 1 }]]));
+      await can(write(lib, [['delete', 'books/bkNew'], ['delete', 'books/bkNew2']]));
+    };
+    await saves('bkNew3');
+    await can(write(lib, [['set', 'books/bkNew3', { title: 'New, and out already', copies: 1, out: 1 }], mirror('bkNew3', 1)]));
+    await seed({ 'libraryStats/out': null }); await saves('bkNew4');                                                               // the same where there is no mirror at all
+  });
+
+  await t('library, the lock: where there is no mirror yet, a librarian’s first lend makes it; without it the lend is refused; a member can still ask to borrow', async () => {
+    await seed({ 'libraryStats/out': null, 'books/bkL': { title: 'Holiness', copies: 5, out: 0 } });
+    await cannot(write(lib, [lent('lnM1', 'bkL'), outTo('bkL', 1), once('bkL')]));
+    await cannot(write(lib, [lent('lnM1', 'bkL'), outTo('bkL', 1), made('bkL', 0), once('bkL')])); await cannot(write(lib, [lent('lnM1', 'bkL'), outTo('bkL', 1), made('bkM', 1), once('bkL')]));
+    await can(write(reader, ask('p70', 'bkL', 'lnM2', 1)));                                                                // the app sends no mirror with a member's request here
+    if (await peek('libraryStats/out')) throw new Error('a member’s request should not have made the mirror');
+    await can(write(lib, [lent('lnM1', 'bkL'), outTo('bkL', 2), made('bkL', 2), once('bkL')]));
+    await both('bkL', 2, 2, 'the first lend');
+    await seed({ 'libraryStats/out': null });
+    await can(write(lib, [outTo('bkL', 0), made('bkL', 0)]));                                                              // the first change is to none: an empty mirror
+    await both('bkL', 0, undefined, 'the first change is a return');
+  });
+
+  await t('library, the lock: deleting an item is as before – a librarian may, on loan or not, without the mirror; a member may not', async () => {
+    await can(write(lib, [outTo('bkL', 1), mirror('bkL', 1)]));
+    await cannot(write(reader, [['delete', 'books/bkL']])); await can(write(lib, [['delete', 'books/bkL']]));
+    await cannot(write(lib, [['set', 'books/bkL', { title: 'Holiness', copies: 5, out: 1 }]]));                            // made again: at 0, or with the mirror
+    await can(write(lib, [['set', 'books/bkL', { title: 'Holiness', copies: 5, out: 0 }], mirror('bkL', del())]));
+  });
+
+  await t('library, the lock: four people on one sign-in, the fourth a librarian, lend, take back and turn a request down inside the database’s limits', async () => {
+    await seed({ 'settings/church': Object.assign({}, church, { librarianIds: ['p83'] }) });
+    await cannot(write(four, [lent('lnQ1', 'bkL'), outTo('bkL', 1), once('bkL')]));
+    await can(write(four, [lent('lnQ1', 'bkL'), outTo('bkL', 1), mirror('bkL', 1), once('bkL')]));
+    await can(write(four, [lent('lnQ1', 'bkL', { back: '2026-12-30', mobile: '' }), outTo('bkL', 0), mirror('bkL', del())]));
+    await can(write(reader, ask('p70', 'bkL', 'lnQ2', 1).concat([mirror('bkL', 1)])));
+    await can(write(four, [['update', 'loans/lnQ2', { status: 'rejected', back: '2026-12-30', mobile: '' }], outTo('bkL', 0), mirror('bkL', del())]));
+    await can(write(four, ask('p81', 'bkL', 'lnQ3', 1)));                                                                  // one of the four asks from an older copy: the librarian's half says no first
+    await both('bkL', 1, undefined, 'after all of them');
+    await seed({ 'settings/church': church });
+  });
+
   // Messages to the librarians (kind library; js/messages.js, firestore.rules libNote): anyone signed in writes to exactly the librarians
   // in the settings (the sender's own sign-in left out); only they, the sender, Administrators and Pastors read it; a librarian it reached
   // answers the sender privately. Librarians here: Lyn (p77), Zoe (p84) and Di (p83, an attendee on the four-person sign-in).

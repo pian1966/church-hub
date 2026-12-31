@@ -219,6 +219,84 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   check(!r.by.books && (await ev(s, () => Store.libraryPagesState().on)), 'switched on again: the next opening reads the pages');
   await finish(s);
 
+  // The final lock (job 2): the database lets a librarian change a book's number on loan only together with the mirror, in the same write
+  console.log('Library on a few pages – the lock on the number on loan:');
+  const wrote = (s, n, p) => ev(s, ([from, path]) => window.__fake.writes.slice(from).filter(w => w.includes(path)), [n, p]);
+  const count = s => ev(s, () => window.__fake.writes.length);
+  const gave = (s, id) => ev(s, i => Store.libraryReturn(i, '', false, ''), id);
+  // A member asks to borrow, behind this page's back (as an older copy of the app sends it: no mirror)
+  const asked = (s, bid, lid) => ev(s, async ([b, l]) => {
+    const F = window.__fake, db = firebase.firestore(), me = firebase.auth().currentUser, w = db.batch();
+    F.setUser({ email: 'tim.jacobs@example.com', emailVerified: true });
+    w.set(db.doc('loans/' + l), { bookId: b, title: 'A book', personId: 'p14', name: 'Tim Jacobs', mobile: '082 000 1518', visitor: false, out: '2026-12-30', due: '2027-01-20', back: '', note: '', status: 'pending', requestedAt: '2026-12-30T10:00:00Z' });
+    w.update(db.doc('books/' + b), { out: 1, lastClaimId: l });
+    const done = w.commit(); F.setUser(me); await done;
+  }, [bid, lid]);
+  const ld = JSON.parse(JSON.stringify(d3)), loanOf = (bid, name) => ({ bookId: bid, title: 'A book', personId: '', name, mobile: '072 555 0101', visitor: true, out: '2026-12-20', due: '2027-01-10', back: '' });
+  ld['libraryStats/out'].at = secs(900); ld['libraryStats/out'].o = Object.assign({}, ld['libraryStats/out'].o, { xb007: 1, xb008: 1 });
+  ld['loans/lk6'] = loanOf('xb006', 'Made Up One');                                          // on loan, but neither the book nor the mirror says so
+  ld['books/xb007'].out = 1;                                                                  // nothing on loan, but both say 1
+  ld['loans/lk8'] = loanOf('xb008', 'Made Up Two'); ld['books/xb008'].out = 0;               // the mirror is right, the book is not
+  // (one item at a time: the stand-in's transactions don't start again when two of them meet, as the database's do)
+  for (const [id, want] of [['xb006', 1], ['xb007', 0]]) {
+    const one = JSON.parse(JSON.stringify(ld)); if (!want) delete one['loans/lk6']; else { delete one['libraryStats/out'].o.xb007; one['books/xb007'].out = 0; }
+    s = await session(LIBRARIAN, one); await open(s); await s.page.waitForTimeout(1800); await s.settle(); docs = await s.docsNow();
+    check(docs['books/' + id].out === want && outOf(docs, id) === want, 'the catalogue check still puts a book and the mirror right together, ' + (want ? 'up' : 'down'));
+    if (want) await finish(s);
+  }
+  let nK = await count(s);
+  await ev(s, () => Store.libraryOutSync(['xb008'])); await s.settle(); docs = await s.docsNow();
+  let wK = await wrote(s, nK, 'books/xb008');
+  check(docs['books/xb008'].out === 1 && outOf(docs, 'xb008') === 1 && wK.length === 1 && wK[0].join() === 'books/xb008,libraryStats/out', '“Same book”: a book’s number is put right although the mirror was right already – the mirror goes with it in the same write');
+  nK = await count(s); await ev(s, () => Store.libraryOutSync(['xb008'])); await s.settle();
+  check(!(await wrote(s, nK, 'books/xb008')).length && !(await wrote(s, nK, 'libraryStats/out')).length, '…and with both right nothing is written');
+  // An older copy of the app: a whole record with the number it remembers, and a lend in separate saves without the mirror
+  const oldRec = JSON.parse(JSON.stringify(docs['books/xb009']));
+  await asked(s, 'xb009', 'lnK9');
+  const oldSave = await ev(s, async ([rec]) => {
+    const db = firebase.firestore(), tell = p => p.then(() => 'saved', e => e.code);
+    return [await tell(db.doc('books/xb009').set(Object.assign({}, rec, { title: 'From an older copy' }))), await tell(db.doc('books/xb011').update({ out: 1 }))];
+  }, [oldRec]);
+  await s.settle(); docs = await s.docsNow();
+  check(oldSave.join() === 'permission-denied,permission-denied' && docs['books/xb009'].out === 1 && docs['books/xb009'].lastClaimId === 'lnK9' && docs['books/xb009'].title === oldRec.title && docs['loans/lnK9'].status === 'pending' && docs['books/xb011'].out === 0,
+    'an older copy’s whole record with an old number is refused, and the member’s request is still there; so is its lend without the mirror');
+  await ev(s, () => { window.__fake.denied.length = 0; });   // those two refusals are on purpose
+  // Each change reads the mirror once, as it did when this phone already held it
+  const outGets = () => ev(s, () => window.__fake.serverGets['libraryStats/out'] || 0), g0 = await outGets(), lk1 = await lend('xb012', 'Read Once'); await s.settle();
+  check((await outGets()) - g0 === 1, 'lending reads the mirror once (no read more than before)');
+  await gave(s, lk1); await s.settle(); await finish(s);
+
+  // The pages switched off: the mirror is still kept
+  s = await session(ADMIN, docs); await open(s); await ev(s, () => Store.libraryPagesOff()); await s.settle();
+  const lk2 = await lend('xb012', 'Old Way'); await s.settle(); docs = await s.docsNow();
+  check(!/^refused/.test(lk2) && (await ev(s, () => Store.libraryPagesState().mode)) === 'books' && docs['books/xb012'].out === 1 && outOf(docs, 'xb012') === 1, 'with the pages switched off, lending still writes the mirror');
+  await gave(s, lk2); await s.settle(); docs = await s.docsNow();
+  check(docs['books/xb012'].out === 0 && outOf(docs, 'xb012') === 0, '…and so does a return');
+  await finish(s);
+
+  // No mirror yet (a church whose catalogue was never put on pages): a member's request does without; a librarian's change makes it
+  s = await session(MEMBER, libSeed()); await open(s);
+  const req = await ev(s, async () => { try { await Store.requestLibraryLoan('xb013', { bookId: 'xb013', title: 'Extra title 13', personId: 'p14', name: 'Tim Jacobs', mobile: '082 000 1518', visitor: false, out: Hub.today(), due: Hub.today(), back: '', note: '' }); return 'requested'; } catch (e) { return e.code || e.message; } });
+  await s.settle(); docs = await s.docsNow();
+  check(req === 'requested' && docs['books/xb013'].out === 1 && !docs['libraryStats/out'], 'no mirror yet: a member can ask to borrow, and doesn’t make one');
+  await finish(s);
+  const noMirror = docs, pend = Object.keys(docs).filter(k => /^loans\//.test(k) && docs[k].bookId === 'xb013')[0].slice(6);
+  s = await session(LIBRARIAN, noMirror); await open(s); nK = await count(s);
+  const lk3 = await lend('xb014', 'First Ever'); await s.settle(); docs = await s.docsNow(); wK = await wrote(s, nK, 'books/xb014');
+  check(!/^refused/.test(lk3) && docs['books/xb014'].out === 1 && JSON.stringify(docs['libraryStats/out'].o) === '{"xb014":1}' && docs['libraryStats/out'].last === 'xb014' && !!docs['libraryStats/out'].at && wK.length === 1 && wK[0].length === 4 && wK[0].includes('libraryStats/out'),
+    'no mirror yet: the first lend makes it, in the same write');
+  await gave(s, lk3); await s.settle(); docs = await s.docsNow();
+  check(docs['books/xb014'].out === 0 && outOf(docs, 'xb014') === 0 && !pagesOf(docs).length, '…a return moves it, and the Library still opens the old way');
+  await finish(s);
+  for (const [what, id, fn] of [['a request turned down', 'xb013', i => Store.verifyLibraryLoan(i, false, Hub.today(), 'p17')], ['a return', 'xb001', () => Store.libraryReturn('la1', '', false, '')],
+    ['a lost item', 'xb001', () => Store.libraryLost('la1', '')], ['deleting a loan', 'xb001', () => Store.libraryLoanPurge('la1', '')], ['“Same book”', 'xb013', () => Store.libraryOutSync(['xb013'])]]) {
+    const seed = JSON.parse(JSON.stringify(noMirror)); if (what === '“Same book”') seed['books/xb013'].out = 0;   // its loan is there, its number is not
+    s = await session(LIBRARIAN, seed); await open(s); await ev(s, fn, pend); await s.settle(); docs = await s.docsNow();
+    const want = what === '“Same book”' ? 1 : 0;
+    check(docs['books/' + id].out === want && !!docs['libraryStats/out'] && outOf(docs, id) === want && docs['libraryStats/out'].last === id, 'no mirror yet: ' + what + ' makes it too');
+    await finish(s);
+  }
+
   console.log('Library on a few pages – a move that doesn’t check out:');
   s = await session(ADMIN, libSeed());
   await ev(s, () => {

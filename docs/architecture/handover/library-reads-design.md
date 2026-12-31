@@ -289,6 +289,15 @@ function outMirrored(id) {
 The members' branch (`onlyChanges(['out', 'lastClaimId']) && validLibraryClaim(id)`) stays as it is, so a member on an
 older copy can always still ask to borrow.
 
+> **As built, 30 Dec 2026 (branch `library-final-lock`).** The sketch above used names the rules no longer have. The lock is `outKept(was)` inside
+> `match /books/{id}`: a librarian's write leaves the number as it was (`was`: 0 for a new item), or the mirror is written in the same write, at
+> that write's own time, to the same number. The look-up of the mirror comes only after the "or", so a save that leaves the number alone never
+> needs it, also where there is no mirror. The members' branch, reading and deleting did not change. An item taken off the mirror counts as 0.
+> **The mirror is now written always** (section 4.3): every change of a book's number reads it inside the transaction (`mirrorGet`), pages on or
+> off, and a librarian's change makes the record where there is none yet (`mirrorMove`, `make`); a member's request never makes it and needs no
+> mirror. `outSet` writes the mirror with every change of the book's number, also when the mirror was already right.
+> **Still to do from this job: reopening the Library for 1 read** (section 8; `js/store.js` only, no rules).
+
 ## 6. Moving the existing data once, safely – and going back
 
 **Nothing is moved away.** The move only *adds* the pages and the mirror; `books/{id}` is not changed (apart from
@@ -526,6 +535,9 @@ The heaviest writing day imaginable – importing 700 items, 500 summaries and 5
 the lock on `out` (section 5) with its tests and fake copy, the mirror written always (section 4.3); reopening for 1 read
 (section 8) with its tests. F2 from the
 ratings design (erasing a person and their returned loans) may ride along.
+
+> **30 Dec 2026:** the lock is built, with its tests, and the mirror is written always (the note under "Job 2 – the lock" in section 5). Not built, each
+> a job of its own: reopening for 1 read, and F2.
 
 Not to be done: no change to how reviews, scores or borrow counts work; no `_at` on `books`; no deleting of `books/{id}`.
 

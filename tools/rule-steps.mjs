@@ -49,6 +49,8 @@
  * RB and RM (reporting a Community board notice and a Marketplace listing) and RK (a keeper keeps a reported listing up, as the app saves it: the dearest
  * of a keeper's decisions there)
  * were added by report-steps (30 Dec 2026), which asks the report first: a listing took 988 for one person and ran out for four, a notice up to 964.
+ * LL (a librarian, the fourth person on one sign-in, lends an item: the loan, the book, the mirror of what is on loan and the times borrowed in
+ * one write, counted on the book) was added by library-final-lock (docs/architecture/handover/library-reads-design.md, job 2).
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -335,6 +337,13 @@ const PATHS = [
   { id: 'LA', what: 'a librarian, the fourth person on one sign-in, hides a review: the review and its score in one write', anchor: ['match /bookReviews/{rid}', '      allow update: if librarian()'],
     seed: () => libSeed({ 'settings/church': Object.assign({}, church, { librarianIds: ['q4'] }), 'people/w1': P('Wes', 'Writer'), 'bookReviews/w1~bk2': reviewOf('w1', 'Wes Writer', 4) }),
     run: db => { const d = db('four@example.com'); return scored(d, b => b.update(d.doc('bookReviews/w1~bk2'), { hidden: true, hiddenBy: 'q4', hiddenAt: at() }), -4, -1, 'w1~bk2'); } },
+  { id: 'LL', what: 'a librarian, the fourth person on one sign-in, lends an item: the loan, the book, the mirror and the times borrowed in one write', anchor: ['match /books/{id}', '      allow update: if (librarian()'],
+    seed: () => libSeed({ 'settings/church': Object.assign({}, church, { librarianIds: ['q4'] }), 'libraryStats/out': { o: { bk7: 1 }, last: 'bk7', at: at() }, 'libraryStats/borrows': { n: { bk2: 3 }, since: today } }),
+    run: db => { const d = db('four@example.com'), b = d.batch();
+      b.set(d.doc('loans/ll1'), { bookId: 'bk2', title: 'Mere Christianity', personId: 's1', name: 'Sam Sender', mobile: '082 000 0001', visitor: false, out: today, due: today, back: '', note: '', createdAt: today, updatedAt: today });
+      b.update(d.doc('books/bk2'), { out: 1 });
+      b.update(d.doc('libraryStats/out'), new firebase.firestore.FieldPath('o', 'bk2'), 1, 'last', 'bk2', 'at', at());
+      b.set(d.doc('libraryStats/borrows'), { n: { bk2: inc(1) }, updatedAt: today }, { merge: true }); return b.commit(); } },
   { id: 'PL', what: 'a service planner, the fourth person on one sign-in, saves a plan of 40 items with its log of changes', anchor: ['match /services/{id}', '      allow update: if anyone() && meIn('],
     seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { rosterExtra: ['s1'], keepers: { order: ['q4'] } }), 'services/tsv': planned(0) }),
     run: db => db('four@example.com').doc('services/tsv').set(planned(1)) },

@@ -729,6 +729,16 @@
             "text": "Write",
             "exact": true
           }
+        },
+        {
+          "click": {
+            "text": "A group, the Office or someone else"
+          }
+        },
+        {
+          "click": {
+            "text": "Office staff read it and can reply"
+          }
         }
       ],
       "ring": {

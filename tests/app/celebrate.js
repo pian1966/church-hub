@@ -86,7 +86,7 @@ module.exports = async function (ctx) {
   const href = await s.page.$eval('.cel-week-card a.btn', e => e.getAttribute('href'));
   check(/^#\/messages\/send\/people\/p1[45],p1[45]\/anniversary$/.test(href), 'the anniversary button on Home goes to both of the couple');
   await s.page.click('.cel-week-card a.btn'); await s.page.waitForSelector('#ms-body');
-  check(!(await s.page.$('.ms-pick')) && /Tim and Clare|Clare and Tim/.test(await s.page.textContent('#ms-reach')) && /anniversary/i.test(await s.page.inputValue('#ms-body')), '…opens a message to both, with the anniversary words ready');
+  check(!(await s.page.$('.ms-pick')) && /Tim Jacobs and Clare Jacobs|Clare Jacobs and Tim Jacobs/.test(await s.page.textContent('#ms-reach')) && /anniversary/i.test(await s.page.inputValue('#ms-body')), '…opens a message to both, with the anniversary words ready');
   await s.page.click('[data-act="messages:send"]'); await s.page.waitForSelector('#modal .overlay'); await s.page.click('[data-act="messages:sendnow"]'); await s.settle();
   check(Object.values(await s.docsNow()).some(d => d.kind === 'people' && d.to.slice().sort().join() === 'p14,p15'), '…and it is sent to both');
   await finish(s);

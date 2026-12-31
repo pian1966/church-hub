@@ -18,10 +18,21 @@ module.exports = async function (ctx) {
   await s.page.fill('.cg-q[data-for="m-' + mg + '"]', 'clare'); await s.page.press('.cg-q[data-for="m-' + mg + '"]', 'Enter'); await s.settle(); await s.page.waitForTimeout(200); docs = await s.docsNow();
   check(docs['msgGroups/' + mg].memberIds.join() === 'p14,p15' && docs['msgGroups/' + mg].leaderIds.join() === 'p14', 'an Administrator sets up a message group with a leader and members');
   await s.go('messages/send');
+  // A new message starts as one to a single person: the search box first, groups and the Office one tap away
+  check(await s.page.$eval('#ms-to', e => e.value) === 'one' && !!(await s.page.$('.cg-q[data-for="ms-one"]')) && !(await s.page.$('#ms-some')) && !(await s.page.$('.ms-pick')), 'a new message starts as one to a single person, with a search box first');
+  await s.page.fill('#ms-body', 'Hello'); await s.page.click('[data-act="messages:send"]');
+  check((await s.page.textContent('#ms-err')).includes('Choose who it’s for'), 'with nobody chosen it asks who it is for');
+  await s.page.fill('#ms-body', '');
+  await s.page.fill('.cg-q[data-for="ms-one"]', 'tim jac'); await s.page.waitForSelector('.cg-hits[data-for="ms-one"] .cg-pick');
+  check((await s.page.textContent('.cg-hits[data-for="ms-one"] .cg-pick b')) === 'Tim Jacobs', 'people are found and listed by name and surname');
+  await s.page.click('.cg-hits[data-for="ms-one"] .cg-pick'); await s.settle();
+  check((await s.page.textContent('#ms-to-btn')).includes('Tim Jacobs') && (await s.page.textContent('#ms-reach')).includes('Only Tim Jacobs will see it') && !(await s.page.$('.ms-pick')), 'the person chosen is shown by name and surname, with no checklist');
+  await s.page.click('#ms-to-btn'); await s.page.waitForSelector('#modal .ms-choose'); await s.page.click('#modal .ms-aud[data-key="one"]'); await s.settle();
+  check(!!(await s.page.$('.cg-q[data-for="ms-one"]')) && !(await s.page.$('#ms-to-btn .ms-ini')), '“One person” in the list goes back to the search');
   const opts = await choices(s);
-  check(opts[0] === 'office' && opts.includes('people') && opts.includes('staff') && opts.includes('partners') && opts.includes('group/' + mg), 'they can write to the Office, people they choose, the staff, the Church Partners and every group');
+  check(opts[0] === 'one' && opts[1] === 'office' && opts.includes('people') && opts.includes('staff') && opts.includes('partners') && opts.includes('group/' + mg), 'they can write to the Office, people they choose, the staff, the Church Partners and every group');
   await s.page.click('#ms-to-btn'); await s.page.waitForSelector('#modal .ms-choose');
-  check(await s.page.$$eval('#modal .ms-card', c => c.length) === 4 && (await s.page.textContent('#modal .ms-card[data-key="staff"]')).includes('8 people') && !!(await s.page.$('#ms-aud-find')), '“Who is this for?” shows big cards for the Office, chosen people, the staff and the Church Partners, with how many people, and a search');
+  check(await s.page.$$eval('#modal .ms-card', c => c.length) === 5 && (await s.page.textContent('#modal .ms-card[data-key="staff"]')).includes('8 people') && !!(await s.page.$('#ms-aud-find')), '“Who is this for?” shows big cards for the Office, chosen people, the staff and the Church Partners, with how many people, and a search');
   await s.page.fill('#ms-aud-find', 'welc'); await s.page.waitForTimeout(300);
   check(await s.page.$$eval('#modal .ms-choose .ms-aud:not([hidden])', b => b.map(x => x.dataset.key).join()) === 'group/' + mg, 'typing part of a name narrows the choices');
   await s.page.fill('#ms-aud-find', ''); await s.page.waitForTimeout(300);
@@ -39,6 +50,8 @@ module.exports = async function (ctx) {
   t = await s.text();
   check(t.includes('Staff meeting') && t.includes('Read by 0 of 7') && !!(await s.page.$('.msg-body a[href="https://example.com/agenda"]')), 'Sent shows it, how many have read it, and web addresses as links');
   check(Object.values(docs).some(d => d.action && /Sent a message to the staff \(8 people\)/.test(d.action)), 'sending is in the audit log (not what it says)');
+  await s.go('messages/send');
+  check(await s.page.$eval('#ms-to', e => e.value) === 'one' && !!(await s.page.$('.cg-q[data-for="ms-one"]')), 'after sending to a group, the next new message starts with one person again');
   // To one person, from their page; then to people ticked on a checklist
   await s.go('people/p/p14'); await s.page.click('a[href="#/messages/send/people/p14"]'); await s.page.waitForSelector('#ms-body');
   check(await s.page.$eval('#ms-to', e => e.value) === 'people' && !(await s.page.$('.ms-pick')) && (await s.page.textContent('#ms-reach')).includes('Only Tim Jacobs will see it'), '“Send a message” on a person’s page: straight to them by name, no checklist');
@@ -80,7 +93,8 @@ module.exports = async function (ctx) {
   check(t.includes('Please be at the door by 9:15.') && t.includes('From Linda Pillay') && t.includes('To Welcome team') && !!(await s.page.$('.msg.new')), 'the inbox shows the message, who it is from and to, marked as new');
   check(docs['messages/m2'].readBy.join() === 'p01,p14' && !(await s.page.$('a[href="#/messages"] .badge')), 'opening the inbox marks it read (for the sender to see) and the count goes');
   await s.go('messages/send');
-  check((await choices(s)).join() === 'office,direct/p03,direct/p02,group/mgW', 'a group leader (a Church Partner) can write to the Office, the ministers and their own group');
+  check(await s.page.$eval('#ms-to', e => e.value) === 'one' && await s.page.$$eval('.ms-one-list .ms-rowbtn', b => b.map(x => x.dataset.key).join()) === 'direct/p03,direct/p02', 'a member’s new message starts with the people they may write to, and no one else');
+  check((await choices(s)).join() === 'one,office,direct/p03,direct/p02,group/mgW', 'a group leader (a Church Partner) can write to the Office, the ministers and their own group');
   await pick(s, 'office'); await s.page.fill('#ms-body', 'Could the office please call me?');
   await s.page.click('[data-act="messages:send"]'); await s.page.waitForSelector('#modal .overlay'); await s.page.click('[data-act="messages:sendnow"]'); await s.settle();
   docs = await s.docsNow(); officeMessage = Object.entries(docs).find(([k, d]) => /^messages\//.test(k) && d.kind === 'office');
@@ -128,7 +142,7 @@ module.exports = async function (ctx) {
   // A carer writes to their care group from the Me page
   s = await session('clare.jacobs@example.com', seed); await s.go('me');
   await s.page.click('#my-care a[href="#/messages/send/care/cgM"]'); await s.page.waitForSelector('#ms-to-btn');
-  check(await s.page.$eval('#ms-to', e => e.value) === 'care/cgM' && (await choices(s)).length === 4, 'a carer: “Send the group a message” on the Me page opens a message to their care group, with the Office and the ministers also available');
+  check(await s.page.$eval('#ms-to', e => e.value) === 'care/cgM' && (await choices(s)).length === 5, 'a carer: “Send the group a message” on the Me page opens a message to their care group, with the Office and the ministers also available');
   await s.page.fill('#ms-body', 'Prayer meeting moved to Wednesday.'); await s.page.click('[data-act="messages:send"]'); await s.page.waitForSelector('#modal .overlay');
   await s.page.click('[data-act="messages:sendnow"]'); await s.settle(); docs = await s.docsNow();
   check(Object.values(docs).some(d => d.kind === 'care' && d.groupId === 'cgM' && d.fromId === 'p15' && d.to.join() === 'p15,p17'), 'their message goes to the care group');
@@ -176,7 +190,7 @@ module.exports = async function (ctx) {
   check(t.includes('Welcome to the church!') && t.includes('Thanks for helping.'), 'an attendee receives messages');
   check(!!(await s.page.$('[data-act="messages:reply"][data-id="mA"]')) && !(await s.page.$('[data-act="messages:reply"][data-id="mB"]')), 'they may reply to a minister, but not to other messages');
   await s.go('messages/send');
-  check((await choices(s)).join() === 'office,direct/p03,direct/p02,direct/p15/lgA', 'they may write to the Office, the ministers and their Midweek Group leader');
+  check((await choices(s)).join() === 'one,office,direct/p03,direct/p02,direct/p15/lgA', 'they may write to the Office, the ministers and their Midweek Group leader');
   await pick(s, 'direct/p15/lgA'); await s.page.waitForTimeout(200);
   check((await s.page.textContent('#ms-reach')).includes('Only Clare Jacobs will see it.'), 'a message to one person says only they will see it');
   await s.page.fill('#ms-body', 'May I join?'); await s.page.click('[data-act="messages:send"]'); await s.page.waitForSelector('#modal .overlay');

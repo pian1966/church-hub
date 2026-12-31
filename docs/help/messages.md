@@ -65,13 +65,15 @@ For: Administrators, Pastors, carers, group leaders
 Also asked: Send a notice to staff. Message all Church Partners. Message one person.
 
 1. Open **Messages → Write** (carers and leaders can also use **Send the group a message** on their Me page).
-2. Tap the **To** box: **Who is this for?** opens, with big cards for the **Office**, the **Librarians**, **Chosen people**,
-   **Staff** and **Church Partners** (those you may write to), and lists of groups below, each saying how many people it reaches (type in the search box to find one).
-   Choose who it's for: **Chosen people** (tick them one by one), **Staff**, **Church Partners**, a care group, a midweek group
-   or a message group. To leave some people out, choose **Only some of them** and untick them.
+2. A new message starts with **one person**: type part of their name and tap them. Administrators and Pastors can find
+   anyone who may be written to; others see the ministers and their own Midweek Group leaders.
+   For anyone else, tap **A group, the Office or someone else**: **Who is this for?** opens, with big cards for **One person**, the
+   **Office**, the **Librarians**, **Chosen people**, **Staff** and **Church Partners** (those you may write to), and lists of groups
+   below, each saying how many people it reaches (type in the search box to find one).
+   **Chosen people** lets you tick several people one by one. To leave some people out of a group, choose **Only some of them** and untick them.
 3. Write a **Subject** and the **Message**, then **Send**. Church & Trellis confirms how many people it goes to.
 
-To message one person, open their page in **People** and tap **Send a message**.
+You can also open one person’s page in **People** and tap **Send a message**.
 Please don't put private or medical details in a message to a group.
 
 ## Will people who join a group later see older messages?

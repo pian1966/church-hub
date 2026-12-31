@@ -48,4 +48,4 @@ A team shows as a button under each date. Tap it to put the whole team on that d
 
 In a draft, only the people who may see drafts. Nobody is told until you publish.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

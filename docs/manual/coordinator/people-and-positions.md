@@ -38,4 +38,4 @@ A team, such as a band, is a few people in one department who serve together. Ta
 
 When you tap **Yes** for someone new to a position, they get a welcome message. **Not now** sends your reply. Adding someone yourself sends no message, so tell them. Nobody is told when you rename something or change a team.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

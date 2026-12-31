@@ -32,4 +32,4 @@ The church office has the whole page: Administrators, Roster coordinators, and a
 
 A **Department leader** sees their own department with the answers, and the other departments as names only. There are no phone buttons. **Find someone** shows only while they may change that month's roster.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

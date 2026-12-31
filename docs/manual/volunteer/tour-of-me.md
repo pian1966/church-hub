@@ -48,4 +48,4 @@ Some things are under *Kept by the church office*, such as your household. Only 
 - A change to **Consent** takes effect at once.
 - Nobody else is told when you look around **Me**.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

@@ -34,4 +34,4 @@ If your church has switched on phone notifications, the same place also has *Not
 
 Tap **Messages** at the bottom of your phone. **Inbox** shows what you have been sent. If a message is a request, answer it there with **Yes** or **I can't make it**, or on **Me**.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

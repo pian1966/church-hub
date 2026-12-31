@@ -30,4 +30,4 @@ A window says how many people were told. A message is waiting for them, which do
 
 Only the church office publishes. A department's leaders mark their department ready.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

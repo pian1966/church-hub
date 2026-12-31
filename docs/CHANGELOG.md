@@ -4,6 +4,820 @@ Finished work, moved here from `docs/ROADMAP.md` so the roadmap stays short. Nob
 Church Hub; it is the history. Each weekly release adds a "Release …" section at the top, newest line first (`tools/release.js`;
 never add to this file in an ordinary pull request). In the older sections below, the newest entries are at the bottom.
 
+## Release 0.165 – 31 Dec 2026
+- ✅ **A new message starts with one person** (31 Dec 2026, branch and thread `messages-one-person`, Sonnet 5.6, effort medium):
+  **Messages → Write** opens with a search for one person (for those who may only write to the ministers and their group leaders, a
+  short list of them), with groups and the Office one tap away. Leaders and others with nobody to choose start as before. A message
+  to two or three people shows each by name and surname, and the list for ticking people also finds them by their first name.
+  No rules, data or access change.
+- ✅ **Five small faults mended** (31 Dec 2026, branch and thread `small-mends-31-dec`, Sonnet 5.6, effort medium): the audit log shows
+  times on the reader’s own clock (it showed them two hours early in South Africa); a consent stopped with the link in an email says
+  “Emails stopped on” that date, on the person’s page and on Me; Email a group says “1 person you chose”; on Partnership applications
+  the “Documents to read” boxes, and why a link was refused, stay when the page is drawn again (the applicant’s own form already did);
+  Where your church is keeps the numbers and the message too. No rules, Store or access change.
+- ✅ **Choose how many items the Library list shows** (30 Dec 2026, branch and thread `library-page-size`, step 18.9, Sonnet 5.6,
+  effort medium): a small **Show** box above the list offers 20, 50 or All. Everyone starts with 20 (it was 30). The choice is
+  remembered for each person on that device. No rules, data or access change.
+- ✅ **The Show box is under the Library list too** (30 Dec 2026, branch and thread `library-page-size-bottom`, Sonnet 5.6,
+  effort medium): beside **Show more**, the same 20, 50 or All choice as above the list. No rules, data or access change.
+- ✅ **Report to the keepers works on a shared sign-in** (30 Dec 2026, branch and thread `report-steps`, Opus 5.6, effort high): Firestore stops a request after 1,000
+  steps, and the security rules asked "is this a report?" last, after everything the poster and a keeper may do. Reporting a Marketplace listing took 988 steps for a
+  Church Partner alone and ran out for four people, or for a couple whose first person is not a Church Partner: "Thank you" appeared, then a refusal, and the keepers
+  never heard. The report is asked first now, and what changed is worked out once: a listing takes at most 689 steps and a notice 587, in the dearest shape found. Both
+  are watched (`tools/rule-steps.mjs`, RM and RB), and so is a keeper who keeps a reported listing up (RK). Who may do what is as it was: `tests/rules-report.mjs` asks it
+  on the real rules and on the copy. `docs/ARCHITECTURE.md` "Order in the rules" now says that Firebase's live service was measured too, and what the 10 look-ups are for.
+- ✅ **Security rules: two ways that were too near Firestore's limit made lighter, and watched from now on** (30 Dec 2026, branch and thread `rule-steps-margin`,
+  Opus 5.6, effort medium): Firestore refuses a request whose rules take more than 1,000 steps, and our own line is 900. A staff member changing an event sign-up they
+  added took 952, and the Senior Pastor with the "settings" tick choosing the petty cash Keepers took 961, each as the fourth person on one sign-in. Now the
+  sign-up rule looks up who is asking once, and the settings rule asks what changed before it asks who the Senior Pastor is. They take 772 and 713 now. Who may do what is as the rules always said;
+  a few changes to one's own sign-up that the rules allow, but that ran out of steps and were refused, now go through (an organiser after the event is gone, say):
+  `tests/rules-margin.mjs` asks every kind of person about every way, on the real rules and on the copy. `tools/rule-steps.mjs` measures both (ES and KP).
+- ✅ **Security rules: four people on one sign-in can do what the rules mean them to do** (30 Dec 2026, branch and thread `signin-four-lookups`, Opus 5.6, effort high):
+  Firestore lets one request look up 10 other records, and finding out whether anyone on a sign-in is a Church Partner took two look-ups for each person. With no Church
+  Partner among the first three, the next record was one too many and the request was refused: four attendees could not see the names Settings lets attendees see, and
+  a fourth person who was the only Church Partner could not sign up for an event for Church Partners, or do anything as an organiser. It takes one look-up a person now.
+  An organiser changing their own event sign-up once the ordinary way is closed (the event cancelled or deleted, more guests than it allows) took 904 to 940 of the
+  1,000 steps, or ran out of them; it is well under our line of 900 now and watched (`tools/rule-steps.mjs`, OW). Who may do what is as the rules always said:
+  `tests/rules-four.mjs` asks it on the real rules and on the copy. What `docs/ARCHITECTURE.md` says about errors in "a || b" is corrected.
+- ✅ **A request to everyone: only someone who was asked can be named as having taken the place** (29 Dec 2026, branch and thread `ask-everyone-named`,
+  Opus 5.6, effort medium; Rostering step 19c): where two people share one sign-in, the one who asked everyone in the position could tap Yes on their own
+  request: nothing moved, the church office read “… is taking …’s place” with the same name twice, and the date couldn't be asked about again. The database
+  now refuses it (`firestore.rules` `answersAsk`), also for a request to swap dates on a phone with an older version, and the card is no longer shown to the
+  person who asked (`js/mod-rosters.js` `swapFor`). Everyone who was asked answers as before. Nobody can see anything they could not see before.
+  Added in the Architect's read (Fable 5.2, effort high): the person who asked can be on their own list (a scheduled position keeps its list of who could
+  step in when it changes hands), so the database also refuses the asker by name (`now.toId != was.fromId`), on a sign-in of their own too.
+- ✅ **Who could step in no longer travels to every volunteer's phone** (29 Dec 2026, branch and thread `cover-lists`, Opus 5.6, effort high): when the church
+  office tells someone about a scheduled position, the note of who is free that day goes into a record of its own (`standIns`), which only the person who has
+  that position now and the church office can open. Their phone asks for it when they tap **I can't make it** in a department that asks others (one that tells its leader never needs it); on a slow connection the window says it is loading. “Ask
+  the next free person” now carries three names at most (nobody after the third is ever asked), a note is deleted a week after its date, and a deletion
+  request takes the person off every one. A date told before this step keeps its note until the office has a new one for it or the date has passed.
+  Rules: one new record, and requests are checked against it (true size 241,257, was 240,929).
+- ✅ **The email's button opens your request** (29 Dec 2026, branch and thread `email-opens-request`, Opus 5.6, effort medium): a roster reminder email to someone who still has
+  to answer now says Answer now, with a link that opens Me → Serving, and one line about Yes, I can't make it and signing in; someone who has said yes gets See my schedule instead.
+  The link is the same for everyone in a church (address, church where needed, page): no name, id or key, and no answer is taken from it. SMS unchanged. No rules, access or reads change.
+- ✅ **The reminder for a Church Partner form that was started and not sent also goes by email** (29 Dec 2026, branch and thread `membership-draft-email`, Opus 5.6, effort medium): after 60 days the person gets the
+  Message as before, and one email with the same words if they agreed to email (`draftSent` and `emailDraft` in `js/people/apply.js`, through `Store.mailQueue`). Only the phone whose "sent" mark the database accepted asks for it, so
+  there is never a second one; a refused email changes nothing about the Message or the deletion. The link to the form (also in invitations, the poster and the QR code) now names the church where it is opened by a link of its own (`?c=`).
+  No rules or access change.
+- ✅ **Messages are deleted after two years** (29 Dec 2026, branch and thread `messages-two-years`, Opus 5.6, effort medium): a message goes two years after
+  it was sent, deleted quietly by an Administrator's app when it is opened, at most 100 a day, oldest first, without reading anything more. A device
+  with a wrong clock can't delete one early. A "can't make it" reason goes with its message. A welcome to a department stays, as the message is what
+  stops a second one. One audit line a day with how many. Privacy → Retention, Help and the privacy text say so. No rules or access change;
+  nothing is two years old before November 2028.
+- ✅ **Registering a church with Church & Trellis's office is switched on** (29 Dec 2026, branch and thread `office-counts-on`, Opus 5.6, effort medium):
+  Administrators now find **Register your church** on Subscription (`OfficeReport.LIVE`). Once the owner has confirmed the church, the Google account that
+  registered it sends counts for the church as a whole, once a day at most, never anything about a person. With its help answer, a What's new line for
+  Administrators, and the setup tool's item moved from what is coming to what can be switched on. The prayer circle stays off. No rules change; no reads
+  added in the church's own database (in the office, two reads and one write a day a church).
+- ✅ **With no signal, a correction is noted and saved later with one tap** (29 Dec 2026, branch and thread `offline-contact-note`, Opus 5.6, effort high; step O3b; the owner's answer B of 28 Dec, "one tap
+  later"): where there is no signal, Edit details on someone else's page opens a small window for Administrators and Pastors with Known as, Mobile and four address boxes. What they type is a note on their
+  phone, not a change: People shows the old details, and nothing waits or is sent by itself. Back online, Home and the person's page ask ("Save …'s new mobile number?"), and one tap looks the person up
+  afresh (2 reads) and runs the ordinary save. A box someone changed meanwhile is shown with both values; the same value already there saves nothing; a record that is gone, joined with another
+  or of someone who has died is never written to. Notes are forgotten after 30 days, at sign-out (a third line in both sign-out questions, a count only), on the shared-computer tick and when that person's information
+  is deleted; never kept on a shared or public computer or shown in View as. Personal information on a device: `docs/POPIA.md` "Data on devices". No rules or access change. The isiZulu, isiXhosa and Sesotho need a fluent speaker.
+- ✅ **Offline: the screens say it right** (29 Dec 2026, branch and thread `offline-small-screens`, Opus 5.6, effort medium; step O2b): with no signal, Keep of Suggest (the office's and a leader's)
+  asks for one first: the suggestions stay on the page and nothing is logged as kept. On pages that save as you go the small "Saved" no longer stands beside a refusal. Fix a duplicate, recording a death, taking someone
+  off everything after it and Remove everyone brought in from Elvanto ask for a signal before they do anything. "Can you take my place?" never goes without its request: a person who says
+  "I can't make it" is told that nobody has been asked, and the leader's message doesn't say otherwise, a no needs a signal and leaves no message waiting, the app's own tries when time ran out leave none either, and after a yes (or "I can come after
+  all") that waited, the request is closed as soon as the answer is sent. The tabs of one browser tell each other only ids and a short hash. No page is drawn when the signal returns in the moment
+  of signing out. Opening an unfinished Church Partner form after its reminder asks the database first (one read), so an older copy on one device is never saved over newer answers from another.
+  No rules change. The isiZulu, isiXhosa and Sesotho lines need a fluent speaker.
+- ✅ **The database refuses a Pastor who adds a Pastor to the people told why someone can't serve** (29 Dec 2026, branch and thread
+  `pastor-reason-rules`, Opus 5.6, effort high): the database's part of `pastor-reason-warning` (Andy's decision, 28 Dec 2026). A Pastor with
+  the "settings" tick may add one person at a time to `settings.rosterExtra`: nobody on their own sign-in, nobody whose record says Pastor, and
+  nobody without a record. `settings.rosterTeam`, the list the rules read, is guarded too: anyone new in it must be on `rosterExtra`, or be an
+  Administrator or Roster coordinator by their record (at most two: the Pastor's phone works the list out again, and may know one the saved
+  list lacks). Taking anyone off, and every other setting, saves as before; Administrators are untouched. `firestore.rules` `match /settings`
+  (`hearersOk`) and its copy; checks "told why" in `tests/rules-rostering.mjs`, run on both. To make room, the block writes `nd()` for the
+  record as it becomes in 22 places (the same decisions, proved with `tools/rules-size.mjs --check`). No Store or screen change.
+- ✅ **Home starts with what needs me** (29 Dec 2026, branch and thread `polish-home`, Opus 5.6, effort medium): To do was two to three and a half phone screens down. The order is now the greeting, Getting started while it
+  shows, the person's own birthday card, To do, what asks the person for something, Coming up, What's new, the other cards, the tip, Apps; each module gives its card an order number (`homeOrder`). To do lists
+  the person's own things first, a serving request before anything else: four lines, then Show more. The tip is one line that opens. The Community board on Home and Me is "Pinned notes": the latest three
+  notices in full on paper strips. How many texts wait for translation moved from Home to Translations. Church health tests are on Home only when there is something to look at, and always under People →
+  Church at a glance. On a phone the round arrows show only after scrolling. No rules or access change.
+- ✅ **Icons that say what the button does** (29 Dec 2026, branch and thread `polish-icons`, Opus 5.6, effort medium): Yes to a serving request has a tick and I can't make it a ✕
+  (both had a speech bubble: they are one action, so the icon now goes by the answer the button carries). Email me a link has an envelope, Sign in with my number a phone, and other email buttons an
+  envelope. Send on "Can't make it?" keeps its speech bubble. In the Archives, Show a summary before saving is a setting, so it left the header: a switch behind ☰. Nothing about signing in, answering or
+  saving changed. No rules or access change.
+- ✅ **The Library shows 30 items at a time** (29 Dec 2026, branch and thread `polish-library`, Opus 5.6, effort medium): every item was drawn at
+  once, so 495 books made a phone page 189 screens long. The first 30 are drawn now, then Show 30 more. Searching, filtering, sorting and the status tabs are worked out from
+  the records and still cover every item; the counts give the full number, and a new search starts again at 30. A book opened and closed leaves the place as it was. Lend is an ordinary
+  small button, and Librarians and the policy are in Librarian tools, so the header has two buttons. The ISBN filter, which did nothing when chosen, works. No rules or access change.
+- ✅ **People: one main button, the rest behind ☰** (29 Dec 2026, branch and thread `polish-people`, Opus 5.6, effort medium): an Administrator's
+  People page had nine buttons at the top. Now Add person is the main button, and Households, Find duplicates, Late spouses, the Bin, Name badges, Partnership applications,
+  Invitations, Membership renewal, From a photo (and Email a group, once email is on) are under ☰, for exactly the people who had them. A number waiting
+  stands beside its name; the ☰ then has a dot, and its tooltip says what is waiting. The search box says Search people. New stylesheet `css/polish.css`
+  for this round of polish. No rules or access change.
+- ✅ **Changes after publishing in one short bar** (29 Dec 2026, branch and thread `polish-roster-changes`, Opus 5.6, effort medium): the bar listed every change and could push
+  the whole roster off the screen. It now says the month and how many changes, that nobody has been told yet, and has Send updates and Don't tell them; Show list opens the same list in place. With three
+  changes or fewer the list is open. Whether it is open is remembered only until the page is left. How many people can't sign in still shows before sending. Nothing changes in who is told or when.
+- ✅ **On phones, a page's picture is a slim strip** (29 Dec 2026, branch and thread `polish-slim-header`, Opus 5.6, effort medium): the header took 160 to 530 pixels of a phone; on the
+  main pages it is now about 55 without buttons and 100 to 150 with them. The title is on the left, the page's own picture small on the right, the buttons under the title. The introduction waits behind an
+  "i" beside the title. Me and a person's page keep the photo or initials, small, beside the name and the tags. The same in Soft watercolour, Warm line art and Plain, light and dark. Computers are
+  unchanged. No rules or access change.
+- ✅ **Phone notifications can be switched on** (29 Dec 2026, branch and thread `push-screens`, Sonnet 5.6, effort medium): Me → Serving → How should we remind you? has
+  Notifications on this phone (one switch, what it says before the phone asks, the Serving, Messages and Pastoral care choices, My devices); Home asks once; Settings → Reminders →
+  Notifications on phones for Administrators (the church's key, shown once; the wait before an email); Church health lines; the church office's note says phone notifications, not email;
+  a help page. Another device can be seen but only removed on that device. No rules, Store, robot or access change.
+- ✅ **Usage → Database use** (29 Dec 2026, branch and thread `reads-usage-page`, Opus 5.6, effort high; the owner's decisions, 26 Dec 2026): Administrators and Pastors see
+  whether Google's free daily allowance is enough for the church, in plain words with what to do next, and below it a chart of the last 14 days against the limit (the days it ran out marked), when in the
+  day the reads climbed, whose app and which version read the most, and saves, deletions and emailed sign-in links. The verdicts are fixed rules. Every open app counts what it asks of the database in one place
+  (`js/allowance.js`, put round the database in `openDb`), and the numbers go with the person's own usage record, on no write of their own; what can't be saved because the allowance ran out waits on the
+  device and goes later. Two tabs count a question once. People on an older version are said to be not counted yet, never zero. The Usage page now fetches its records again after 5 minutes, and a person's page after 30 (it
+  was every minute); About → Speed check's figure for today is the whole count now. No rules or access change.
+  After the Architect's read (Fable 5.2, effort high): on a used-up day an opening that the database refuses counts nothing (it counted the device's own copy as a download); the version beside a name is the one
+  that person has now; spoilt counts on a device can never keep the usage record from being saved; and the note that these are estimates stands in the verdict when a day ran out with fewer reads counted than the limit.
+- ✅ **Pictures for the church year** (29 Dec 2026, branch and thread `season-pictures`, Sonnet 5.6): eleven season pictures behind
+  every page's heading, on by themselves on the right dates. A church switches any season off under Settings → Appearance; a person
+  switches them off on their device under Me → Appearance. No rules or access change, no new database read.
+- ✅ **Send a reminder from your own phone** (29 Dec 2026, branch and thread `send-on-whatsapp`, Sonnet 5.6, effort medium): under **Remind them**, the church
+  office has **Send on WhatsApp** beside each person who hasn't answered and whose cellphone number it may see (never a child, never a number WhatsApp can't use),
+  and a department's leader has **Share** and no number (the words are copied where there is no share window). The words carry the church's name, the day, time,
+  position and the link to Me → Serving. Church & Trellis sends nothing, reads nothing and records nothing. No rules, Store, roster engine or access change.
+- ✅ **Email to groups is switched on** (29 Dec 2026, branch and thread `sending-switch-on`, Opus 5.6, effort medium; the owner tried the link that stops the emails on the church's own
+  database that morning): Administrators and Pastors have **Email a group**, with the weekly notices, following up a message and what was sent; Roster coordinators have **Email volunteers**; the yearly
+  membership renewal offers its letter by email. The Store now gives the pages `mailQueue`, and the switch only the tests used is gone.
+  Membership renewal: an email that is refused is told in words, with **Try again**, and never followed by "Reminder sent"; the email goes to the Church Partners the Message asks (not to someone accepted since),
+  two people who share an address count as two, and **Print letters** leaves people out for email only when the letter did go by email (`settings.renewal.mailed`).
+  The stop page says "already been used" only for a refusal by the database's rules (Google's own words, or its emulator's); any other refusal says that nothing was stopped. It works in browsers from before 2018 too.
+  Usage: opened just after signing in, it could leave out the Administrator or Pastor looking at it for five minutes, because it asked for everyone's records while their own was still being saved. It waits for
+  that now (`UsageRecord.saved`). It was there before; the redraw after the app asks for the waiting emails brought it out.
+  Two new help pages, and the setup tool has it on its list. No rules or access change.
+- ✅ **Two checks that failed now and then on GitHub made steady** (29 Dec 2026, branch and thread `steady-place-check`, Opus 5.6,
+  effort medium; tests only, nothing in the app changed): "a missing minus sign is caught before OpenStreetMap is asked"
+  (`tests/app/place.js`) and "Plan a round: a picked household opens the route in Google or Apple Maps"
+  (`tests/app/visits-screens.js`). In both, one of the app's own first saves after signing in drew the page again in the middle of the
+  check. They now wait for those saves first (`atRest`), and the first one also proves that OpenStreetMap was not asked.
+- ✅ **Two unsteady offline tests** (29 Dec 2026, branch and thread `steady-tests-5`, Opus 5.6, effort medium): the tests' stand-in database
+  accepted a transaction with no signal, which the real one refuses, so a notification switch could be sent early. It now refuses it, and a
+  new check covers a signal that goes halfway through sending. Another test looked before the app sends, and now waits for it. Nothing in
+  the app changed.
+- ✅ **Waiting until the app is at rest, on a slow start too** (29 Dec 2026, branch and thread `steady-tests-6`, Opus 5.6, effort medium):
+  the tests' shared wait counted from the opening of the page, so on a busy computer the app's own last start-up job could land after it. It
+  now counts from the moment the church is loaded. Nothing in the app changed.
+- ✅ **Swapping dates: the data and the rules** (29 Dec 2026, branch and thread `swap-dates-data`, Opus 5.6; Rostering steps 19 and 19b): two people can
+  swap their scheduled positions between themselves, whole or not at all. Nobody sees it yet: the screens are step 21. Each phone checks its own
+  person only, and no list of who is free is kept or read (`RosterCore.swapDates`, `swapHalf`). The yes is one write for both dates and the request
+  (`firestore.rules` `trades`, `handsOver`); a request is written as one to everyone with a single person in it, so a phone on an older version, which
+  takes it for an ordinary one, can do nothing wrong with a member’s Yes, and today's Yes and No buttons already answer it as a swap; it lapses after three days, is taken back by the asker's own phone when their plans change, and goes
+  when the church office puts someone else on one of the dates. The church office and the department's leaders are told with the message there
+  already is; the office's phones also work out a red note when the swap put two people together who are kept apart, and the asker's phone that the other can't swap. A switch for the church
+  (`rosterConfig/main` `swapOn`), on by default. What two kinds of request had in common in the rules is now written once (`ownAsk`). Two people on one sign-in can swap, and one takes the other's
+  place as before (the order of an "or" in the rules matters: `docs/ARCHITECTURE.md`, Roles). The department leader's own check in the rules looks at its cheapest condition first (same decisions, fewer steps). Two paths added to `tools/rule-steps.mjs`. Three new fields: `swap`, `untilMs`, `swapped`. Handover: `docs/architecture/handover/swap-dates-screens-sonnet.md`.
+- ✅ **Swapping a date with someone: the screens** (29 Dec 2026, branch and thread `swap-dates-screens`, Sonnet 5.6, effort high): **Swap** on your own
+  published date, a list of the dates you could do instead, one question, and the other person answers **Yes, swap** or **No thanks** on Me or in Messages. A request
+  waits with **Take back**; no screen says who is free or why someone can't. The church office and the department's leaders are told and can open the date on the roster; the
+  church office switches swapping on or off under Rosters → Set up. No rules, Store or access change.
+- ✅ **The sign-in link carries the church, and the shared-computer tick is for every church on the device** (28 Dec 2026, branch and thread `church-link-store`,
+  Opus 5.6, effort high): groundwork for a second church on one device; nothing changes for a church today. A church opened by its own link gets sign-in emails whose link
+  ends in `?c=<projectId>`, and the email being checked is kept with its church. Ticking "shared or public computer" signs every other church on the device out and removes
+  what was kept for it, changes not yet sent included. A sign-out clears names from before 0.160.15 (on someone's own phone, not changes that were never sent). `Church.save` says so when the device was full.
+  No rules, access or reads change.
+- ✅ **The last mends of deletions** (28 Dec 2026, branch and thread `deletion-last-mends`, Opus 5.6, effort high; step 24.2e): the tick for Pastors says what it gives (the Bin and restoring, not
+  deleting). The database's rules follow "only an Administrator deletes for good": only their app removes a person's record or marks it as deleted; a Pastor who may use the Bin can still take back
+  somebody they have just added. Import's **Remove everyone brought in from Elvanto** is for Administrators only. Home's To do names a deletion that is not finished. The Bin runs one again by itself
+  5 times at most. A record goes only once the leave lists have answered. An application that was never sent is deleted together with its line in the audit log, in one request, and opening the form after
+  the reminder starts the days again. **Rules change.** `docs/POPIA.md`, `docs/FIREBASE-SETUP.md` (App Check) and Help say so.
+- ✅ **A church can register with Church & Trellis's office, and its counts go to the owner's dashboard once a day – built, switched off**
+  (28 Dec 2026, branch and thread `office-counts`, Opus 5.6, effort high): Subscription gets **Register your church** for Administrators:
+  it shows exactly what is sent and asks for the number of official members. Works with the prayer circle on or off. Once the owner has
+  confirmed the church, the Google account that registered it sends counts for the church as a whole, once a day at most, never anything about a
+  person. Off until the owner says go (`OfficeReport.LIVE`): until then nobody sees it and nothing talks to the office. The Google address now goes
+  to the office exactly as Google gives it. No rules change; no reads added in the church's own database.
+- ✅ **Offline: only what was decided waits** (28 Dec 2026, branch and thread `offline-waits-tight`, Opus 5.6, effort high; step O2; the owner's answers of 25 Dec): with no signal, a person's own
+  things wait as before (their answer to a schedule, taking someone's place, away dates, messages, own leave, event sign-ups, own details, own spend, a visit). Changing the roster, by hand, with
+  Suggest or a whole team, approving or declining leave, leave adjustments and leave settings now need a signal and say so, as the last words on the screen (never "Added", "has been told", "Kept" or "Saved"); until now they waited, or were left in Firebase's own queue, by accident. A
+  message that goes with such a change ("you're no longer needed") doesn't wait either. An Administrator's own name and email address need a signal, as the access list is saved with them. A safety net
+  under every write: a kind of record nobody has decided about never waits, and a list of what never may is tested. Three mends besides: a record saved earlier and changed offline (a petty cash spend, an event
+  sign-up, a leave request) waits with what it was before, so a spend is sent and someone else's change to a sign-up is not written over; two tabs on a slow device no longer both send a spend or
+  a visit (the browser's own lock between tabs, with the claim kept where a browser has none; and a change that was sent is known by an id of its own, which the tabs tell each other, so that a tab
+  that writes an older list back doesn't bring it back to be sent again); and two checks of the browser test wait for the first tab to have signed out. No rules change, no new
+  reads. The isiZulu, isiXhosa and Sesotho of the What's new line need a fluent speaker.
+- ✅ **Only an Administrator may let a Pastor read why someone can't serve, after a warning** (28 Dec 2026, branch and thread
+  `pastor-reason-warning`, Opus 5.6, effort low): Settings → Church Services → Who hears about roster replies. Adding a Pastor first says
+  that they will read the reasons people give, and the list says so beside a Pastor's name (also one who became a Pastor later). A Pastor
+  with the "settings" tick can add other people, but no Pastor, themselves included. Andy's answers, 28 Dec 2026. The screen's part only:
+  no rules, Store or access change.
+- ✅ **Phone notifications, step 10: the pastoral care robot nudges too** (28 Dec 2026, branch and thread `push-care`, Opus 5.6, effort medium): where the pastoral care robot emails someone, it first nudges their phone, if they have one switched on
+  for pastoral care. The phone always says "Something is waiting for you", never more, and the email goes as before. One nudge for each person in a run; the note that stops a second email stops a second nudge. In the church's quiet hours a concern
+  is still emailed at once, but the phone waits until they end. The public log and `robotStatus/care` hold counts only. The workflow hands the robot the secret `PUSH_KEY`, the same one: nothing new to set up. One read more for each person emailed;
+  while notifications are off or there is no key, the emails, the log and the reads are what they were. No rules change, no screen.
+  From the Architect's read (Fable 5.2): when the quiet hours can't be read, the email no longer waits for the next run – it goes, and the phone waits.
+- ✅ **The slides robot rests in the last hour before a service** (28 Dec 2026, branch and thread `service-slides-3`, Opus 5.6, effort medium; waiting for the
+  Architect's read): from an hour before a service starts until it is over, its Google Slides file is left alone, whatever changed in the plan and also when the
+  robot is started by hand (the owner's answer; until now only during the service). By South African time, also past midnight. A service without a time: all of its
+  day. Two services with one file: around both. One cancelled or taken back in that hour: its file waits until it would have been over. The words beside
+  **Open the slides**, the help page and `docs/SERVICE-SLIDES.md` say that a change in the last hour is made in Google Slides by hand. The robot also asks for
+  yesterday's services (a few more reads a run). No rules or access change.
+- ✅ **Tests that work on any day of the year** (28 Dec 2026, branch and thread `steady-tests-3`, Opus 5.6, effort medium): some roster tests
+  failed on Sundays and in the last days of a month, because the made-up church's next Sunday then falls elsewhere. The app was right each
+  time. The tests now go to the service's date first, start from an empty next month where that matters, and expect "was due" once a roster's
+  date has passed. No check was removed. Nothing in the app changed.
+- ✅ **Tests that work around New Year** (28 Dec 2026, branch and thread `steady-tests-4`, Opus 5.6, effort medium): one test looked for next
+  week's leave in this year's list, one for last month's library loans in a report that starts on 1 January, and two for a line under To do
+  that January's membership renewal line pushed off Home, which shows eight. The app was not changed.
+- ✅ **A tab nobody is looking at rests** (28 Dec 2026, branch and thread `tabs-rest`, Opus 5.6, effort high; the owner's yes, 27 Dec 2026): Church &
+  Trellis left open in several tabs with none on screen used most of 500,000 database reads a day, because Firebase's library passed the lead from tab to tab and asked for
+  every list again each time. A tab hidden for 2 minutes, while another Church & Trellis tab is open in the same browser, now finishes its saves, lets go of its lists and of the connection, and asks once for what changed when somebody
+  comes back; meanwhile the page shows what it had. Until every list has been answered again nothing is cleared, opened, tidied or sent by the old ones,
+  and the app's own timers wait (`Store.awake`). It is never "offline" for the person. A tab on its own never rests (it has no lead to pass on, and would pay for every question at each return), nor does a shared computer. Changes that wait are also sent on coming back. Also: the screens are not drawn once more
+  after signing out (`remoteTimer`). No rules or access change.
+- ✅ **Two new records never get the same id** (29 Dec 2026, branch `tabs-rest`, Opus 5.6, effort high): an id was the time in milliseconds and 4 random letters,
+  and "Keep these" on a roster makes up to 10 scheduled positions in one millisecond. Two could get the same id, and the second was then written over the first, with no
+  word to anyone. Ids now have 10 random letters, always the same length, and one tab never gives the same id twice (`uid` in `js/store.js`, `tests/ids.test.js`).
+  Older ids stay as they are.
+- ✅ **Old tabs offer "Update now"** (27 Dec 2026, branch and thread `update-offer`, Opus 5.6, effort medium): a tab left open for days kept
+  running old code, because the app looked for a new version only when it opened, once a day on each device. Now a tab also looks when
+  someone comes back to it after 30 minutes or more, at most once an hour, and shows the same bar. × closes it for that version only.
+  The page is never loaded again by itself. It reads one small file on the website: no database reads, no rules or access change.
+- ✅ **Bold in What's new** (26 Dec 2026, branch and thread `news-bold`, Sonnet 5.6, effort low): Home → What's new and the tips no
+  longer show `<b>` marks as text; they show as bold, and all other HTML stays escaped. No rules or access change.
+- ✅ **The thank-you after Answers to prayer fits on a phone** (25 Dec 2026, branch and thread `answers-thanks-phone`, Sonnet 5.6, effort
+  medium): the thank-you panel and the small "Amen" line had the same class name and styled each other. The panel (`sp-amen-panel`) ran off the
+  side of a phone screen; it now fits, with its words in the usual text colour. The small line "Amen – thank you for praying." had wrongly taken
+  the panel's box; it is now the small green line with a tick that was designed. No rules or access change.
+- ✅ **Days away that repeat, and for one service only: the data and the engine** (25 Dec 2026, branch and thread `away-patterns-data`, Opus 5.6, effort high): nobody can add one yet (the screens are the next
+  step). A day away (`blockouts`) may now be for one service (`slot`) or repeat: a weekday of every month (`every`, `nth`, `weekday`) or the same dates every year, with an optional last day (`until`). Everything that
+  asks who is away goes through `RosterCore.awayReason`, now with the service: Fill the gaps, the picker, the check before publishing, the cover list and a leader's page, who sees "Away at 8am" and never why. Older records
+  read exactly as before. The reminder robot's dates stay plain dates: the whole days of the next 16 weeks. The lists of days away say a pattern in words; the demo has three. No rules or access change, no reads added.
+  Handover: `docs/architecture/handover/away-patterns-screens-sonnet.md`; the roadmap line “Repeating away dates…” stays open until the screens are built.
+- ✅ **Days away that repeat, or for one service only: choosing them** (25 Dec 2026, branch and thread `away-patterns-screens`, Sonnet 5.6, effort high): **Add days away** has a **More options** fold –
+  one service only (the services that person serves at), every month (1st to last, and the weekday) or every year – and a line that says in words what was chosen. The plain window is as before. A pattern is listed
+  as its plain line, and removing it removes all of it. A year after it was saved, **Me** asks **Still right?** (**Yes** is remembered on that device only). One service says **Away at 8am** on Away dates, when choosing
+  who serves and on a department leader's page, which never shows a reason. No rules, access, Store or engine change, and no reads added.
+- ✅ **Emptying the Bin and a person's own group cards wait for the database** (25 Dec 2026, branch and thread `bin-cards-wait`, Opus 5.6, effort high;
+  waiting for the Architect's read): two things the app does by itself when it opens worked from the phone's own older copy. Somebody restored from
+  the Bin on one device could be deleted for good by another Administrator's phone that had last looked before that; and details somebody had just
+  said their Care Group or Midweek Group may not see could go back on their card from their other phone. Now both wait until the database itself has
+  answered every list they work from, and just before each deletion the person's own record is asked for once more. Without an answer within a
+  minute, or without a connection, it is left for the next opening. Somebody with leave in their name now also keeps an anonymous record when the Bin
+  empties itself, as the page says (the check looked for leave in the wrong place). **Delete forever** by hand, on an Administrator's or the Rector's
+  phone, now keeps it too: both ways use the same test (the owner's yes, 25 Dec 2026). What people do themselves is otherwise unchanged. No rules or access change.
+- ✅ **The Bin follows the same rules as "Delete their information"** (25 Dec 2026, branch and thread `bin-deletion-rules`, Opus 5.6, effort medium): only an
+  Administrator deletes for good, by **Delete forever** or by the Bin emptying itself; a Pastor who may use the Bin still sees it and restores. The Bin runs the same deletion as
+  Privacy for everybody: an instruction that they must not collect someone else's child stays with the name, messages come from "Deleted person", earlier versions go. For someone
+  who never served or took leave the record itself goes last. What is left is named in the window; the Bin emptying itself is quiet and tries again at the next sign-in. Privacy →
+  Retention lists deletions that are not finished, with **Run the deletion again**. A line warns before a deletion that makes many phones download messages again. No **Reply** on
+  a deleted person's message, and a name is never read as a pattern. No rules change.
+- ✅ **A nameless record always stays on a Pastor's phone** (25 Dec 2026, branch and thread `bin-nameless-record`, Opus 5.6, effort medium; waiting for
+  the Architect's read): **Delete forever** in People → Bin keeps an anonymous "Deleted person" for somebody who served on a roster or took leave. A
+  Pastor who isn't the Senior Pastor isn't given other people's leave, so on their phone somebody with leave only was removed whole and the page didn't
+  say so. That phone now always keeps the anonymous record, and the Bin says so beside each person (the owner's yes, 25 Dec 2026). A test person deleted
+  there leaves an empty "Deleted person" too. On a phone each line in the Bin is now readable, with its buttons below the words. For an Administrator and the Senior Pastor nothing changes in what is deleted. No
+  rules or access change.
+- ✅ **Add to my calendar for serving** (25 Dec 2026, branch and thread `calendar-button`, Sonnet 5.6, effort medium): **Me → Serving** has **Add to my calendar** under
+  **Coming up**. The calendar file is made on the phone (`js/ics.js`) from the person's own published scheduled positions from today: position, church, day, time, 90 minutes,
+  no names. One they can't make (also when someone else took it) and a cancelled service are marked cancelled; the same id each time, so adding again updates where the calendar
+  allows it. Nothing is kept or sent, and no reads, writes, rules or access change. Which calendars update or show the cancelled mark is not yet tried on real phones.
+- ✅ **Service dates to the end of the roster** (25 Dec 2026, branch and thread `dates-to-roster-end`, Sonnet 5.6, effort medium): **Add services**
+  has chips instead of a list, with **To the end of {months}** for the roster being made, and says what it will add; **Rosters** says when the open
+  roster has weeks with no service, and **Make a roster** ticks Services only when it has dates to its end. No rules or access change.
+- ✅ **A started application that is never sent** (25 Dec 2026, branch and thread `membership-draft-end`, Opus 5.6, effort medium; membership 5): an Administrator's **Export their data** for somebody
+  else leaves out the answers of an application that was not sent and says only that it was started, and when; an export of one's own record has everything. After 60 days without a change
+  the first office phone sends the person one message, and after 90 days (at least 25 after that message) the draft is deleted; the form says until when it is kept. Every day is counted by the database's
+  clock, and a mark or deletion is refused when the draft was changed since (`Store.draftEnd`, plain requests to the database). No rules or access change. `docs/POPIA.md` and Help say so.
+- ✅ **An application at the person's own pace** (25 Dec 2026, branch and thread `membership-own-pace`, Opus 5.6, effort high; membership 4): the form to become a Church Partner is saved as a
+  draft when a box or the page is left, and sent when the person is ready. Me says it is not sent yet, with **Carry on** and, under ☰, **Delete my draft**; Home has a line under To do. The ID number and the
+  ticks moved to the end and are kept only when it is sent. Administrators and Pastors see one line, the name and the date started, never the answers. An application is dated the day it was
+  sent, so the Council is also told of one that was started long before. Sending while offline no longer says "Sent". **Database rules change:** a person may change their own application while it is
+  a draft, and send it; never once it is sent. New in `docs/POPIA.md`: the draft.
+- ✅ **Music stand** (25 Dec 2026, branch and thread `music-stand`, Sonnet 5.6, effort high): a service's songs full screen on a
+  tablet or phone, each in its planned key, with page turns by tap, swipe or a Bluetooth foot pedal, half-page turns, words or
+  numbers, text size, a dark stage, the screen kept awake, and songs already on the device working without a connection. No rules,
+  data or access-code change; nothing is written.
+- ✅ **Offline, two tabs open at once** (25 Dec 2026, branch and thread `offline-two-tabs`, Opus 5.6, effort high; step O1): the changes that wait on a device with no signal are now one list for
+  every open tab. Before, each tab kept a list of its own and wrote it over the other's, so a change made in one tab could be lost when that tab was closed; and with the signal back every
+  open tab sent every change. Now each tab reads the list on the device before it changes it and hears what the other tabs did, and only one tab sends each change. A tab that was closed while sending
+  holds a change back for about a minute at most. What may wait, the words and the shared computer tick are as before. No rules or access change, no new reads.
+- ✅ **Prayer cards: sharing an answer with the churches that prayed – the rules, the robot and the data** (25 Dec 2026, branch and thread
+  `prayer-cards-thanks-data`, Opus 5.6, effort high): the office takes an answer to prayer a church ticks (`thanks/`), the owner checks it, and the
+  office robot gives it, on a Monday, to the churches that were given that request to pray for, and takes it down again. The robot now notes each week which card each
+  church was shown. No screens yet, and switched off (`Coffee.THANKS_LIVE`): nobody sees anything new. The office's rules changed and must be
+  published again (`docs/OFFICE-SETUP.md` step 6); the churches' own rules did not. After the Architect's read (25 Dec 2026): the small id an answer carries at a
+  church is made with a secret only the robot has, and an answer that is no longer ticked is taken back as soon as the registered person opens
+  Answers to prayer, not only when they tap Send. After the second read: the page is told only once that something was put
+  right, so that it can't go on drawing itself again (each time reading the church's record).
+- ✅ **Prayer cards: sharing an answer with the churches that prayed – the screens** (25 Dec 2026, branch and thread `prayer-cards-thanks-screens`,
+  Sonnet 5.6, effort medium): the tick, the preview, Send and where an answer stands on Answers to prayer; take it back on past cards; the answers
+  a church receives on Home and Churches to pray for; the owner's Answers to check on `office.html`, where removing a church's card now removes its
+  answers first. Still switched off (`Coffee.THANKS_LIVE`): nobody sees anything new. No rules or access change.
+- ✅ **A deletion takes the name off messages and out of earlier versions** (25 Dec 2026, branch and thread `privacy-deletion-messages`, Opus 5.6, effort high): after
+  **Delete their information**, messages the person sent come from "Deleted person" (also where a subject held the name; what they say stays), and earlier versions of groups,
+  leadership groups, events, Midweek Group links and their household that carry the name go; the deletion makes no new version. What the database refuses is named in the
+  window and done when it is run again. Rules: one narrow door for an Administrator on a deleted person's messages; a request to be deleted can only be about the person in its
+  id; a department's leader can't set or take off a reader's "I've practised it".
+- ✅ **Phone notifications, step 1: the data and the rules** (25 Dec 2026, branch and thread `push-data-opus`, Opus 5.6, effort high): nothing shows and nothing is sent yet. A person's devices (at most five)
+  and three switches – serving, messages, pastoral care – are kept in `pushTo`, which only they and the robot can read, not even an Administrator; a message for other people takes a note without words with it in the
+  same write (`pushQueue`), only while the church has notifications on; and `js/remind.js` knows the order for a reminder: a nudge, then the email three hours later only for someone who hasn't answered. The church office
+  is told when the serving notifications of someone with a coming scheduled position stop, never about the other switches. New `js/push.js`; `docs/POPIA.md` "Phone notifications (push)"; three handovers for the next steps.
+  Rules change: `pushTo`, `pushQueue`, and the way `push` in the "switched off" note.
+  The Architect's read (Fable 5.2) added two safeguards in the Store: at a church whose rules are older than its app, an Administrator who deletes someone for good is told nothing about devices (there are none to
+  delete), and a message is saved as it always was when `js/push.js` has not loaded.
+- ✅ **Phone notifications, step 4: the phone's part** (25 Dec 2026, branch and thread `push-device`, Opus 5.6, effort medium): still nothing shows, because no screen offers it and no robot sends yet. `sw.js` can now show
+  one of three fixed sentences in the person's language, under the church's name (always the plain one for pastoral care), count one more on the app's icon while the app is closed, and open Messages when it is tapped.
+  New `js/push-device.js`: what this phone or computer can do, asking the phone's own question only after a tap, registering the device, confirming it once a month, taking it off at sign-out or when the phone's settings
+  say no, the number of unread Messages on the icon, and making the church's key for an Administrator (the private half is handed over once and kept nowhere). A white icon for Android's status bar. No rules change;
+  the database is asked nothing more when the app is opened, except once a month for someone with notifications on.
+- ✅ **Phone notifications: someone who has died or left is taken off at once** (25 Dec 2026, branch and thread `push-leavers`, Opus 5.6, effort high; waiting for the Architect's read): when any Pastor or
+  Administrator records a death or marks someone as left, that person's devices are deleted with it, unread, and nobody is told anything about a phone (the owner's answer). Before, a Pastor needed the tick for people. The rules allow
+  it only while the person's own record says so. The phone of someone who shares their sign-in no longer brings the devices back when it is renewed. The note that tells the robot of a new message can now be made only
+  together with that message, so never twice and never for an old one. A message to the church office leaves such a note too, with nobody in it; who the office is (the record numbers of the Administrators and Pastors, `officeReaders`) is kept in the church's settings only while notifications are on (the owner's yes). Nothing shows and nothing is sent.
+  Rules change: `pushTo` (delete) and `pushQueue` (create).
+  The Architect's read (28 Dec 2026, Fable 5.2): a device is not saved again either for someone whose category alone says Former member (the same test as the rules and the reminders by email), and the rule
+  tests also try a record that says `active: true` in so many words. The rules are untouched.
+- ✅ **Phone notifications, step 5: the robot sends them** (25 Dec 2026, branch and thread `push-robot`, Opus 5.6, effort high): nothing is sent until a church switches notifications on and gives GitHub its key (`PUSH_KEY`); until
+  then the reminder robot does what it did, for the same reads. `robot/push-send.js` seals one letter for one device by the web's own standard, with no new package. The reminder robot nudges first and emails after the wait only without an
+  answer; a phone that no longer accepts is taken off and the email goes in the same run. The new `robot/push-queue.js` (workflow Phone notifications) nudges about messages every 10 minutes from 07:00 to 20:00, for one read when nothing waits.
+  A small free Google script (`tools/robot-timer.gs`) starts both on time, as GitHub's own timer starts an hourly job only a few times a day; it is worth setting up now, for the emails too. The owner's clicks: `docs/PUSH-SETUP.md`. A made-up church of 500
+  costs about 20 reads a day more for reminders and about 200 for messages. No rules change, no screen.
+  The Architect's read (28 Dec 2026, Fable 5.2): the two roadmap lines this file asked for are left out, as step push-leavers has built both; `docs/PUSH-SETUP.md` says more exactly what somebody with the timer's key could do.
+- ✅ **Publishing a roster again asks nobody twice, and Send updates forgets nobody** (25 Dec 2026, branch and thread `rosters-ask-once`,
+  Opus 5.6, effort medium): when a month was put back to draft and is published again, by anyone on any device, only new places are asked
+  about, and people added later who were never told. This is read from the scheduled position itself (`askedAt`): someone put on a
+  published roster and not told yet carries a time that never comes (`NOT_ASKED` in `js/mod-rosters.js`) until the database has accepted
+  their message, so they also get no "you haven't answered" reminder before anyone has asked them; the other reminders stay. **Send
+  updates** and publishing clear each line only once its message is saved; a refused one stays with a plain sentence and is not counted
+  as told, and two quick taps send once. Offline, Send updates now waits instead of sending later. One more small write for each late change
+  and one when the person is told; no more reads. No rules, access or Store change.
+- ✅ **“Don’t tell them” means no message now, and the reminders still come** (25 Dec 2026, branch and thread `rosters-quiet-reminds`,
+  Opus 5.6, effort medium; the owner's answer 22): someone put on a published roster with **Don’t tell them** now carries the time of that
+  choice (`askedAt`, through `markAsked` in `js/mod-rosters.js`) instead of `NOT_ASKED`. So the week-before reminder ("You haven't answered
+  yet") counts as for anyone who was asked, and publishing the month again doesn't ask them. Nobody is sent a message at that moment. The
+  window says so when reminders are on. A place still waiting under **Send updates** is as before. Offline the choice waits, as it is now a
+  save: one small write for each such place, no more reads. No rules, access or Store change.
+- ✅ **Weekly notices and following up a message, ready for when email is switched on** (25 Dec 2026, branch and thread `sending-notices`,
+  Sonnet 5.6, effort high): People → Email a group gets **This week's notices** (the template, last week's words to keep or change; an email
+  to those who chose email, a Message to those who chose the new choice in the app, and kept under Library → Archives for everyone) and
+  **Follow up a message** (email those who have not opened one). All of it stays hidden while email is switched off. No rules, Store or
+  access change.
+- ✅ **Email a group and Email volunteers, the pages (email to a group, step 5; not switched on)** (25 Dec 2026, branch and thread `sending-screens`, Sonnet 5.6,
+  effort high): People → ☰ → Email a group for Administrators and Pastors (Write and Sent, groups as chips, who is left out and why, parents for under-18s, an attachment
+  also from the Archive, Preview, Stop sending, Send to these again), Email volunteers for Roster coordinators (people who serve only, numbers but no names), Email these
+  people in Advanced search, Email came back on a person's page and its To do line. Everything shows only while `Store.mailQueue` exists, so nobody sees it yet.
+  New words in five languages, including every refusal of the Store. No database rule, access, Store or rules-file change; reads only when the page is opened.
+- ✅ **Email to a group, step 3b: the page that stops the emails** (25 Dec 2026, branch and thread `sending-stop-page`, Opus 5.6, effort medium): `stop.html`, the small page the link at
+  the end of every group email opens. One tap stops the emails without signing in, for everyone the link names; opening the page reads and writes nothing. It talks only to the church the link
+  names, says so when it can't reach it, and keeps nothing on the device. In five languages. A new help answer: "How do I stop the church's emails?". No rules or access change (the rule came with step 3).
+  Nobody gets such a link until the sending screens are built.
+- ✅ **Slides for each service, made from the Service plan** (25 Dec 2026, branch and thread `service-slides`, Opus 5.6, effort high; step 21.5): a robot on GitHub puts the next plan that was
+  sent into the church's own Google Slides file for that regular service, in the church's theme: songs with their words, readings and the other items. Links under Service plan → Set up; **Open the slides** on
+  the plan. Without a CCLI licence number only public-domain words. It reads the songs only when a plan changed, writes nothing to the database, and its public log holds counts only. Set up:
+  `docs/SERVICE-SLIDES.md`. No rules or access change. isiZulu, isiXhosa and Sesotho words need a fluent speaker.
+- ✅ **The slides robot makes fewer files again, and is more careful with other people's** (25 Dec 2026, branch and thread `service-slides-2`, Opus 5.6, effort medium;
+  waiting for the Architect's read): the robot now makes a service's Google Slides again only when something that is on the slides changed. Another key of a
+  song, or a title in the plan that the song's own title hides, leaves the file and any change by hand in it alone (the owner's answer). Files made before this are recognised and not made again. A file with
+  one slide is taken over only when that slide is empty, as in a new presentation; with words, a picture or speaker notes on it, it is refused like a file
+  with more slides. Until a church has set the robot up, a run ends with one plain line, no yellow warning. `docs/SERVICE-SLIDES.md` says which problems
+  turn a run red, and to share the files with the robot by its address, never with anyone who has the link. No rules or access change.
+- ✅ **Serving today: one page for the day of a service** (25 Dec 2026, branch and thread `serving-today`, Sonnet 5.6, effort high):
+  who is on, their answer (yes, not answered, said no) and the empty places, per service and position, published rosters only and
+  never a reason. The church office (Administrators, Roster coordinators, a Pastor with the rosters tick) sees everything, with Call
+  and WhatsApp only where People would show them that cellphone number; a department leader sees their own department with answers
+  and the others as names; nobody else has the page. Find someone opens the picker that
+  already exists. A card on Home on the day (Hide for today) and a link on Rosters. No rules, access, data or database-read change.
+  Not built: a Message button for department leaders – today's rules don't let a leader who isn't an Administrator or Pastor write to a
+  member, so it needs a decision and a rules change.
+- ✅ **Songs: where they are kept, and four small mends** (25 Dec 2026, branch and thread `songs-data`, Opus 5.6, effort high; step 21.2): the song library has its place in the database, a few
+  pages of about 40 songs each (`songs/p0001…`), and the Store's functions for the coming Songs screens. A phone asks for songs only when a page needs them, then only for what changed, and keeps them
+  for use without a connection. Administrators, Pastors, Roster coordinators and the service planners keep the songs (`order.songs`); everyone signed in may read them. The demo has six
+  public-domain hymns. Also: **I've practised it** is there in departments whose own leaders make the roster, and for a leader's own reading; **Save** on a service plan writes the plan only, so
+  somebody else's change to the service is neither undone nor in the way, and a plan that could not be saved stays on the page, which says so; deleting a person takes their key off the songs; and the Library's
+  star scores are kept within tidier limits. **Database rules change:** `songs` is new; one word more in the leaders' roster rule, one more limit on the star scores. New in `docs/POPIA.md`: a singer's key.
+- ✅ **The song library on screen** (25 Dec 2026, branch and thread `songs-screens`, Sonnet 5.6, effort high): Service plan has a
+  Songs tab for planners and for people with a position in a music department. A song's words and chords in any key, with capo,
+  numbers or words only; adding, changing and importing ChordPro files; choosing a song for a plan with the singer's key; the set
+  list; the CCLI report; and the licence numbers and music departments under Set up. No rules or access change. isiZulu, isiXhosa
+  and Sesotho words need a fluent speaker.
+- ✅ **A short starter set** (25 Dec 2026, branch and thread `starter-set-short`, Sonnet 5.6, effort medium): **Use the starter departments** adds
+  4 departments and 10 positions (Welcome, Music, Children, Tea) instead of 8 and 30, lists them by name first, and has one Undo for the lot.
+  A new church's first sign-in no longer adds made-up demo departments, so it starts empty. The Elvanto import still adds the full set. No rules or access change.
+- ✅ **Steady tests, unsaved work kept, and June in Sesotho** (25 Dec 2026, branch and thread `steady-tests-2`, Opus 5.6, effort medium): some checks
+  failed on slow computers, and four of them were right: when a change from another phone arrived, the page was drawn again and a colour not yet saved
+  (Settings → Appearance, Me → Appearance), a column being dragged (Advanced search) or a name being said into the microphone was lost, and choosing
+  another person on a shared sign-in at that moment gave an error. All four are mended. The other checks now wait until the app is at rest; the
+  robots' tests no longer share one settings file between two runs on a computer. June in Sesotho is written in full, **Phupjane** (it was "Jan", so
+  1 June read as 1 January, and a date box took it for January); Shona and siSwati had two months with the same short name; a date box reads back its
+  own text in every language, which a new test checks. No rules or access change.
+- ✅ **The Android app no longer crashes when it opens, and GitHub opens it before it can be published** (24 Dec 2026, branch and
+  thread `android-open-crash`, Sonnet 5.6, effort medium; begun on Opus 5.6): the app now declares a screen that Google's library
+  always reaches for. Every Android build installs the app on an emulator and opens it twice; a crash stops the run before there is
+  anything to download. No rules or access change.
+- ✅ **The Architect's approval without the owner's clicks** (24 Dec 2026, branch and thread `architect-approval-by-chat`, Opus 5.6; the owner's
+  yes, 24 Dec; nothing in the app changes): the chat that runs a run sheet may approve and merge a pull request after a separate Architect's
+  read says it is safe and every check is green (`CLAUDE.md`, "Approving after the Architect's read"). The Thread gate now takes an approval
+  for one commit only: a later commit locks Merge again ("changed since the Architect read") and takes the old label off.
+- ✅ **A day away on a day you are already on the roster says so** (24 Dec 2026, branch and thread `away-already-rostered`, Sonnet 5.6): after Save, a window lists each published place on those days with **I can't make it** (nothing is taken off by itself), Add days away tags those days *on the roster*, the saved message now says who won't be asked, and the church office's *Please check* line names the date and time. Screens only: no rules or access change.
+- ✅ **The fingerprint and face lock is kept for each church** (24 Dec 2026, branch and thread `biolock-per-church`, Opus 5.6, effort high): groundwork in
+  `js/biolock.js` only, for a phone that will one day hold two churches; nobody has to set the lock up again and nothing looks different. The lock's small
+  record now carries the church's project id, so signing out of one church no longer takes the lock off for another; the shared-computer tick removes every
+  church's. A lock from before is put under its own church's name at the next unlock; the old name is kept in step until the lock is removed, so a page of the
+  older version that is still open keeps its lock too. It stays in use as it is on a full device, and beside an older copy of `js/church.js`. Signing out of
+  the demo no longer takes a church's lock off on the same device. No rules, access or reads change.
+- ✅ **Ended notices say so, and go up again in one tap** (24 Dec 2026, branch and thread `board-ended-notices`, Opus 5.6; the prompt named Sonnet 5.6): a notice on the
+  Community board or a listing in the Marketplace whose 30 days are over is labelled **Ended** for its poster, under My notices or My
+  listings (no longer on the Board tab), with the day it will be deleted. **Put it up again** puts it straight back for 30 days and counts
+  as a renewal; after two renewals it goes to a keeper, unchanged. The poster is told for 14 days on Home's To do and by a worked-out note
+  in Messages (`Notes.ended`, never stored). Lowering the price of an ended listing now goes to a keeper: it used to say "it stays up"
+  while nobody could see it. A notice can have its own last day
+  (**Take it down after**, up to 30 days ahead; kept in `endsAt`), so one for an event comes down by itself. On someone else's notice or listing,
+  **Report to the keepers** and a keeper's **Take it down** are in words, not only pictures. No rules, Store or access change.
+- ✅ **Keepers see exactly what was changed** (24 Dec 2026, branch and thread `board-what-changed`, Opus 5.6): under **Waiting for approval**, on the
+  Community board and in the Marketplace, each one says whether it is new, was already up and changed, is to go up again after its time was
+  over, was changed after a keeper asked (with what the keeper wrote), or is sent again after it was declined; then each changed box, what it
+  said before and what it says now. A reported one says that it is still up and unchanged. The keepers' To do line counts new and changed ones
+  apart. The record is kept in the item's `note` while it waits (`Community.changes`, at most 300 letters) and the keeper's decision removes it.
+  No rules, Store or access change.
+- ✅ **Brochures and help pages checked against the app** (24 Dec 2026, branch and thread `brochures-help-check`, Sonnet 5.6, effort medium):
+  claims that were not true are corrected or removed – the prayer circle and paying online are not open yet, members cannot change their
+  address or household themselves, only people and households come across from another system, and several Settings paths, the number of
+  languages and a few button names were out of date. Wording only; no app, rules or access change.
+- ✅ **Songs, step 1: the ChordPro engine** (24 Dec 2026, branch and thread `chordpro-engine`, Sonnet 5.6, effort high): new
+  `js/chordpro.js` reads a chord chart in ChordPro, changes its key (spelled to suit the new key), works out capo shapes and Nashville
+  numbers, lays it out as data for a screen and as words only for slides, and writes it back. Code only: no screen uses it yet, so
+  nothing people see changes. No rules, access or reads.
+- ✅ **What a device keeps, made safe for a second church, part 1** (24 Dec 2026, branch and thread `church-keeps`, Opus 5.6, effort medium):
+  groundwork in `js/church.js` only; nothing changes for a church today. A church's connection is not saved on a full device while it is unknown whose
+  the names from before 0.160.15 are; such names whose church is never opened again are removed after more than 56 days, counted so that a wrong
+  clock can't shorten it; and there are helpers to clear old names at a sign-out and other churches' names on a shared computer
+  (`js/store.js` calls them in step 19.3). No rules, access or reads change.
+- ✅ **Delete my information, on Me** (24 Dec 2026, branch and thread `delete-my-information`, Opus 5.6, effort medium): a card **My information** says who the
+  Information Officer is and lets an adult ask for their information to be deleted. Nothing is deleted by asking: Administrators get a To do line and **Asked in the app** under
+  Privacy → Requests, with **Log this request**. The person sees Sent, then Received, and can withdraw. New help page. No rules change and no added reads.
+- ✅ **The office's own check of the church directory waits for the database** (24 Dec 2026, branch and thread `directory-check-waits`, Opus 5.6; waiting
+  for the Architect's read): an Administrator's or a Pastor's app checks everyone's directory entry when it opens. On a slow connection it could do
+  so from its own older copy: somebody who had just said no was put back in the directory and the names, and somebody who had just agreed was
+  taken out. Now everything the app does to the directory by itself at an opening, on the office's phones and on a person's own, waits until the
+  database has answered every list it works from; without an answer within a minute it leaves it to the next opening. What people save
+  themselves is unchanged. Also: when the Rector takes back somebody's approved leave, the days away now leave every other phone at once
+  (no deletion note was left, so roster makers could see that person as away for up to 14 days). From the Architect's read (Fable 5.2): the
+  check also waits for each place's deletion notes to answer, so that somebody deleted for good on another device in the very seconds of
+  an opening is not put back in the directory. No rules or access change.
+- ✅ **A terms page for churches, and the two promises in writing** (24 Dec 2026, branch and thread `every-church-terms`, Sonnet 5.6, effort high): `site/terms.html`, a draft until a lawyer has checked it, linked from the foot of the website. The website no longer says records are "never shared with third parties", and a new church's starting privacy notice says its information is not sold or passed on. `docs/POPIA.md` says who is responsible. No rules or access change.
+- ✅ **Make a roster: the seven steps on one page** (24 Dec 2026, branch and thread `first-roster-checklist-a`, Sonnet 5.6, effort high):
+  a checklist for the roster team, each step with a tick, **Confirm** or nothing, why it matters, and the screen that does it: services,
+  departments and positions (with how people join), people (add them, who can't sign in, Still learning or Signed off), who rosters,
+  asking who's away (who will be asked, how, the reply-by date, whether a leader already asked), fill the roster (**Start a draft** first)
+  and **Check and publish**. It opens from **See all steps** on the Home card, from a **Make a roster** link on the Roster tab until
+  the first roster is published, and from **Set up** after that. A Roster tab with no service dates or no positions points there instead
+  of showing an empty grid. No rules, access, engine, data-layer or new reads.
+- ✅ **Publishing a roster says who will be told, and what comes next** (24 Dec 2026, branch and thread `first-roster-checklist-b`,
+  Sonnet 5.6, effort high): **Check and publish** now says how many people will be told in Messages, how many can't sign in, and whether
+  reminders follow, and also warns about people away, overcommitted, kept apart or not able to sign in. The button is **Publish roster**,
+  or **Publish anyway** with warnings open. Afterwards one window shows who was told and the next steps. Publishing now takes out only
+  the months the window names, and nobody is messaged about a cancelled or past service. No rules, access, engine or data-layer change.
+- ✅ **The Department leader's page, five mends** (24 Dec 2026, branch and thread `leader-page-mend`, Sonnet 5.6, effort high): after
+  Fill the gaps for me, Keep these and Discard sit under the month and the page goes to them; Mark my department ready is also there
+  when the church office has marked the roster ready; the page opens on the first month the leader can work on, and a month that is out
+  says Published only; "church office" instead of "roster coordinator"; someone placed on a day they are away shows Away. One new line
+  tells a leader who has never marked a roster ready whose job is what. No rules or access change.
+- ✅ **Library and Archives: four small fixes** (24 Dec 2026, branch and thread `library-archive-tidy`, Sonnet 5.6, effort medium):
+  Administrators choose the church's loan period (Librarian tools → Loan period; new loans only; three weeks if not chosen;
+  `settings.libraryLoanDays`); **Archives** is left off the Library menu for someone who has nothing to open there
+  (`settings.archiveShared`, a yes or no kept by Administrators' apps, so nothing more is read to find out); deleting an archive
+  record asks one question that names it; **Move to…** on a record or several ticked records, with one Undo. No rules, access or
+  Store change.
+  Roadmap: the lines "Archive: fix the delete confirmation" and "Library: hide “Archives” from the Library menu" are done.
+- ✅ **Simpler rules for the Library's star ratings** (24 Dec 2026, branch and thread `library-stars-simpler`, run sheet 3 step 18.1,
+  Opus 5.6, effort high; the owner's decision): the security rules no longer prove every star average, which makes room for other parts of
+  the app. Who may post, change, hide, show, delete and read a review is exactly as before. A write may change one item's score, to two
+  whole numbers. The apps keep the stars right instead: the phone that opens an item's reviews puts a wrong score right, the full
+  **Check the catalogue** recounts every item, and the screens never show more than 5 stars or fewer than 1. Rules change (45,421 tokens
+  to 44,744); nobody sees more or less than before. The rules and the app may go live in either order.
+- ✅ **Membership: told, accepted and the certificate** (24 Dec 2026, branch and thread `membership-accepted`, Opus 5.6, effort medium): the Council
+  and the church secretary get one message, with the name only, when someone applies to become a Church Partner; the person and the Council get one
+  on Accept. The application gains Print certificate and Certificate given; until it is given there is a to-do for Administrators and Pastors, a line on
+  the person’s Me page and a card in Leadership for the Council (`certs` on its record). A waiting application no longer offers Withdraw: the church
+  office stops it. No rules change; the Council and the secretary learn a name they did not see before (POPIA.md). After the
+  Architect's read: Accept while offline sends nothing and says so; a name leaves the Council's list also on a phone that had emptied it before; a change of
+  that list alone has no Undo (`js/history.js`).
+- ✅ **Membership renewal in January** (24 Dec 2026, branch and thread `membership-renewal`, Sonnet 5.6, effort high): People →
+  Membership renewal sends Church Partners one message with the renewal letter; their Me page asks them to check their details and
+  renew with one tap; the office sees who has and has not, reminds them, prints letters and marks as renewed someone who told the
+  office. A To do line in January until it is sent. The renewal is a line in the consent register; its date is copied to
+  "Partnership last updated". Email is offered only once group email is built. Nothing happens by itself to someone who does not
+  renew. No rules change.
+- ✅ **Templates in Settings** (24 Dec 2026, branch and thread `membership-templates`, Sonnet 5.6, effort medium): Settings → Email templates is now
+  Settings → Templates (same address), with cards for the certificate of membership (new, with preview), the membership form’s declaration and
+  declaration of loyalty (moved from People → Partnership applications, which now links here), the membership renewal letter (new), the weekly notices
+  (new) and the name badge layout; the birthday, anniversary and welcome emails are unchanged below. Kept in `settings.templates`. No rules or access change.
+- ✅ **The owner confirms each church before it counts** (24 Dec 2026, branch and thread `office-rules-fix`, Opus 5.6, effort high; many churches 4b, from the Architect's read of the office's
+  rules): on Church & Trellis's own page (`office.html`) a new part, **Churches to confirm**, shows who registered a church, when, and its contact address, with **Confirm this church**,
+  **Remove this registration** (asked twice) and **Find a church by its id**. Nothing a church sends is accepted or counted before it is confirmed; a prayer card from a church not confirmed yet
+  shows no photo and can't be sent out. The office's rules (`office/firestore.rules`): only the owner sets `verified` or removes a registration (never a confirmed one); an owner's address can't
+  stand for a church; a report's lists hold only short part names; licences are closed until something issues one; a church reading its own entry costs one read, not two. The office robot reads
+  confirmed churches only, one record that fails no longer stops the others (the run ends red), its public log says only how much work was done, and long text is cut by whole characters. The
+  owner's page signs in under a name of its own, apart from the church app. **The owner publishes `office/firestore.rules` again by hand** (`docs/OFFICE-SETUP.md` step 6). Nothing changes for a church.
+- ✅ **The service plan in Messages and on Me** (24 Dec 2026, branch and thread `order-notes`, Opus 5.6, effort medium; step 20.4): someone on the
+  roster of a service whose plan was sent gets a note in Messages, from 7 days before until it starts, that the plan is ready, and one for each time a
+  change was told, with the changes in plain words. A reader who has the button **I've practised it** and hasn't tapped it is asked 2 days before
+  whether they have practised (only while reminders are on). Nothing for a draft, a cancelled service or someone who said no, and nobody is told of
+  their own change. **Me → Serving** has a **Service plan** button beside each such scheduled position. The notes are worked out on the reader's phone
+  (`Notes.order`) and never written; the window that sends a plan says so ("No email is sent"); no rules, reads or access change. Who has the tick button is now one pure function, `Order.mayTick`.
+- ✅ **Service planners, and "I've practised it"** (24 Dec 2026, branch and thread `order-planners`, Opus 5.6, effort high; step 20.3): an Administrator
+  chooses service planners (Service plan → Set up), such as worship leaders. They put a plan together just as the church office does and never
+  send it, and can't change a date, a time or a cancellation: the database refuses it too. Someone who said yes to reading ticks **I've practised it**
+  beside their own reading, and the planners see ✓; a changed passage, or someone else taking the place, has no tick. Also, from the
+  Architect's read of 20.2: someone serving can't print a draft, emptying a sent plan asks first, the church's own Bible link must be https, and
+  the button says **Use as our usual plan**. Database rules: two additions, 45,365 tokens to 45,421 (true size before: 237,377 bytes). Not yet in a
+  department whose leaders make its roster: that needs one word in `firestore.rules` (`okLeaderTurn`) and one in `js/store.js` (`whoSet`).
+- ✅ **Service planning, step 1: the rules of an order of service** (24 Dec 2026, branch and thread `order-rules`, Opus 5.6, effort medium):
+  new `js/order.js` works out what a new order starts with (the usual order of the same service, with communion or without), each item's
+  time and the end, what changed since it was sent, in plain words, whose part is whose, what the congregation may see, and the link to a
+  passage. Code only: no screen uses it yet, so nothing people see changes. No rules, access or reads.
+- ✅ **Service plan: plan each service, send it, see it and print it** (24 Dec 2026, branch and thread `order-screens`, Sonnet 5.6,
+  effort high; step 20.2): a new app under Church family and serving, straight after Rosters, off until an Administrator switches it on.
+  Planners (who may set service dates) build the plan with items, times, who leads and notes, start it from the usual one or
+  another Sunday, **Save** once for a whole session and **Send to the people serving**; later changes are listed in words and either
+  told or kept quiet. People serving see their part; Home shows This Sunday to everyone else (never a note, a team item or a draft).
+  Two printed sheets, a Set up tab for the church's Bible translation (a link only, no Bible text) and two demo plans. A new Sunday
+  no longer takes over last week's song and sermon titles. No rules, Store or database change: notes and drafts are hidden by the
+  screens only.
+- ✅ **Undo never throws a service plan away** (24 Dec 2026, branch and thread `order-undo`, Opus 5.6, effort medium; step 20.2c): after
+  Save, **Send to the people serving** or **Tell the people serving** no Undo is offered any more – it took back the Save and the Send
+  together, and left the people serving with an old plan. A changed time or venue and a cancellation keep their Undo. They no longer join
+  with a plan saved within the same 10 minutes, so their Undo cannot put an older plan back over a newer one; a service just added can be
+  undone only until it has a plan. Every version is still kept. The map in `CLAUDE.md` and `docs/POPIA.md` now have Service plan too. No
+  rules, Store or access change.
+- ✅ **Pastoral care: the small faults put right** (24 Dec 2026, branch and thread `pastoral-small-faults`, Opus 5.6, effort medium).
+  `Store.setSettings` now returns a promise: kept when the database has taken the change, refused when it has not, and then the boxes go
+  back to what the database has. Pastoral care's settings, its team and its reminders switch say "Saved" only then. Record a visit waits at
+  most 5 seconds for the visit's follow-on save, which goes on by itself. A communion round with nobody on it and no ticks can be made
+  again in the same month (people are only ever added, ticks never written). The monthly summary counts the people whose care ended in that
+  month (asked for by the day they were closed: one read each, at least one, and only when a summary is prepared), and is not prepared when
+  the month's counts cannot be read. Church health has two lines from the care robot's counts: could not be sent, address missing. The care
+  robot's log counts only the old notes it really deleted. The Pastoral care browser tests wait for their data. No rules or access change.
+- ✅ **Small fixes on People** (24 Dec 2026, branch and thread `people-small-fixes`, Sonnet 5.6, effort medium): on a person’s page the line
+  saying who may see a section now sits under its heading; a picture can be dragged onto the photo (computers, same checks and save as the
+  button); after adding someone the page offers to add another person to the same household; a household’s names can be shown the other way
+  round (Households → Rename). No rules or access change.
+- ✅ **Design: sharing answers to prayer with the churches that prayed** (24 Dec 2026, branch and thread
+  `prayer-cards-thanks-design`, Fable 5.2, effort high): documents only – `docs/architecture/handover/prayer-cards-thanks-design.md`.
+  A church ticks an answer, sees exactly what will go and sends it; the owner reads each one; on Monday the office robot gives it to
+  the churches that were shown that very request (known from a weekly record the robot starts keeping, because `rounds` holds only
+  the last date); it shows on Home that week and on Churches to pray for for four weeks. A hidden church's answer carries no name and
+  no id, and going hidden, leaving the circle or having the card removed takes a church's answers down within a day. The churches'
+  own rules do not change. With the owner's yes-or-no questions and the build prompts for steps 6a to 6c. Nothing is built; no
+  rules, code or tests changed.
+- ✅ **What a deletion removes and keeps** (24 Dec 2026, branch and thread `privacy-deletion-keeps`, Opus 5.6, effort high): a new browser test puts a
+  made-up person into every list of the app, deletes their information and lists what still holds them, in the demo and live. "Delete their information" (and the
+  Bin, for someone who served) now also takes them out of Care Groups, Midweek Groups, leadership, message and church groups, coming rosters, events and the lists of who
+  could take a place; deletes their notices, listings and a household only they were in; and takes the name off loans, past sign-ups and past services. The deletion no
+  longer leaves a full earlier version of the person in Version history, nor an Undo. Warnings first for staff and for library items still out; afterwards a short
+  "Still to do by hand". The table of what goes and what stays is in `docs/POPIA.md`. No rules or access change.
+- ✅ **The deletion of someone's information, mended** (24 Dec 2026, branch and thread `privacy-deletion-mends`, Opus 5.6, effort medium): only an Administrator can start
+  **Delete their information**; a Pastor with the Privacy tick reads who does. A deletion that stopped half-way finishes its other parts, names what was left and can be run
+  again from the same request. A husband's or wife's directory entry loses the name at once. A "must not collect" instruction on someone else's child stays, with the name
+  only. **Still to do by hand** also names messages, a job in Settings that needs someone new, and parts of the app that are switched off. No rules change.
+- ✅ **Deletion notes are read once** (24 Dec 2026, branch and thread `reads-gone-notes`, Opus 5.6, effort high; waiting for the Architect's read):
+  at each opening a device asks only for what was deleted since its last opening. Before, one list nobody had touched for weeks made every
+  opening read every deletion note since then again: with 500 notes about 497 reads more for an Administrator or a Pastor and 448 for a Roster
+  coordinator, every time; now 2 or 3 in all. The mark moves on only on the database's own answer, for each list apart. And a record deleted on
+  this device no longer comes back on its own screen when another change arrives. No rules or access change, no new question to the database.
+  The Architect's read (Fable 5.2, effort high) added one thing: a list's mark moves on only to a note of its own place (or the public place's,
+  asked first), never to a newer note of a place answered later.
+- ✅ **The church directory on members' phones: only what changed** (24 Dec 2026, branch and thread `reads-members-directory`, Opus 5.6; waiting for
+  the Architect's read): the phone of someone with Basic access downloaded the whole church directory and the list of names at every opening. Now
+  it opens them from its own copy and asks only for what changed and who was taken out, like every other list; the same for everyone's days away
+  (the Rector) and every adult's name (a Midweek Group's leader who is a Roster coordinator or in Children's ministry). In a made-up church of 1,231 people a
+  volunteer's reopening costs 89 reads instead of 841. Someone who withdraws leaves other phones at once, and is not shown from a phone's copy while
+  the database can be reached. A person's photo is asked for once for each version, no longer at every visit. Put right on the way: an attendee who
+  withdrew their consent on their own phone stayed in the directory, because that phone doesn't hold it; now their entry goes. From the
+  Architect's read (Fable 5.2): with Care Groups in the directory, a phone that still held its owner's "yes" could put them back in the directory
+  at its next opening, after they had said no on another device; a phone now only brings an entry up to date that is there, and never makes one
+  at an opening. No rules or access change.
+- ✅ **Pages left open stop downloading everything again** (24 Dec 2026, branch and thread `reads-open-pages`, Opus 5.6; waiting for the Architect's
+  read): Firebase charges everything a page listens to again when the computer has slept for more than 30 minutes. A page that opened with a full
+  download (the first time, every 14 days, after a change of access) used to listen to whole lists for as long as it stayed open; now it goes on
+  with only what changed, like any other page, without a flicker. What somebody else deletes now leaves an open page at once, no longer only at the next
+  opening. And after many records of one list are saved together, only those of the last 15 seconds before the newest are read again at the next
+  openings (it was a minute; deletion notes keep their minute). A change the database refuses puts the record back as it was. About → Speed
+  check counts a wake by what it really costs. No rules or access change.
+  The Architect's read (Fable 5.2) changed no code. It made the changed checks in `tests/app/changes.js` exact again (every list is still downloaded
+  in full at a first opening; each place's notes are counted, not bounded by a round number; what a first opening could not know of is still asked
+  for once) and added checks: a deletion heard of before the page goes over, a record deleted and put back in that moment, lists answered from the
+  device's copy first, and a shared or public computer.
+- ✅ **The reminder robot’s messages reach Administrators and Pastors at once** (24 Dec 2026, branch and thread `robot-message-stamp`, Opus 5.6,
+  effort medium): when “Ask the next free person” runs out of time, the hourly robot writes “Can you take their place?” or “A place is needed”.
+  Those two messages now carry the database’s own time of change (`_at`), so a device that downloads only what changed gets them the next time
+  the app is opened or looks for changes. Before, an Administrator or a Pastor could wait up to 14 days, until a full download. No other robot
+  creates a record in such a list. No rules or access change, and no extra reads by the robot.
+- ✅ **Actions with consequences ask first** (24 Dec 2026, branch and thread `rostering-confirmations`, Sonnet 5.6, effort high):
+  changing a department between **Office** and **Department leaders**, removing a department leader, changing **When someone can't
+  make it** (on Set up and on a leader's own page) and removing a special service now open a window saying what changes, for whom,
+  what stays and whether anyone gets a message, with **Cancel** and a button that names the action. Taking someone off a position under
+  **Edit volunteering** now says how many draft places will be cleared and how many published ones stay. **How people join** says that
+  people already waiting stay waiting. No rules, access, engine or data-layer change, and no new reads.
+  Also a fix on the Rosters summary: after tapping a line that goes to a place in the grid, a change arriving no longer jumps the grid
+  back to its top left corner and loses the highlight.
+- ✅ **Help and manuals for the new way of rostering** (24 Dec 2026, branch and thread `rostering-help`, Sonnet 5.6, effort medium): the
+  Roster coordinator manual now has a page with pictures for each part (the tabs, People and positions, Set up, making a roster, Fill the
+  gaps, check and publish, changes after publishing, department leaders); the volunteer manual uses the screens' words; help answers on
+  draft, ready and published and on Department and Band leaders; a few sentences corrected in the setup tool, website and brochure. Words
+  and pictures only: no change to how anything works.
+- ✅ **Fill the gaps says what matters first** (24 Dec 2026, branch and thread `rosters-fill-suggestions`, Sonnet 5.6, effort medium):
+  “7 places filled · 2 still empty”, with the rest under **See details**. The button says **Keep these** unless keeping would tell
+  someone now. Each empty place has **Add a person to this position** and **Ask someone directly**; Emergency fill moved from ☰ to
+  the foot of that list. On a computer, side by side, fit, month and quarter are in one **View** menu. The engine, rules and data are
+  unchanged.
+- ✅ **One tap fills the whole roster while it is a draft** (24 Dec 2026, branch and thread `rosters-fill-whole-draft`, step 13a, Opus 5.6):
+  the main button on Rosters names what it fills, **Fill all of January** (or **Fill January to March**), and fills every coming service of
+  that roster, whatever is on the screen, and nothing outside it. **One week at a time** beside it does the next week with empty places,
+  then offers the next. The bar says which dates, and that nobody is told until you publish; on a published roster it says first that
+  volunteers will see the change at once. The grid starts at the first service of the draft; back at published dates the summary keeps to
+  the draft and says so. Inside a longer roster, a month that was never opened is left out: it reads as published, so names there would
+  show at once. Suggestions stay while you move along the dates. If someone else publishes those dates while the screen could not be redrawn,
+  the first tap on **Keep these** only shows the warning; and Enter pressed twice saves a big month once. No rules, engine or access change.
+- ✅ **Don’t tell them asks first** (24 Dec 2026, branch and thread `rosters-quiet-asks-first`, Sonnet 5.6, effort medium): on a
+  published roster, **Don’t tell them** now opens a window saying who will not be told, with an amber line when someone was newly asked
+  to serve or was taken off after saying yes, and **Send updates instead** as the main button. One or two small corrections still take
+  one tap. One person listed for two services on a day has the time on each line. No rules or access change.
+- ✅ **One summary at the top of the Roster tab, and a leader’s page that starts with their own job** (24 Dec 2026, branch and thread
+  `rosters-summary`, Sonnet 5.6, effort high): one card names the roster and its stage, has one next step, and lists only what needs
+  doing (empty positions, days away, departments, places that no longer match, unsent changes, unanswered requests, clashes), each
+  opening its place. The roster team gets a To do line when a department is marked ready. A department’s leader sees their month and
+  whether they marked it ready first, and can change **When someone can’t make it** for their own department. No rules, access or
+  data change.
+- ✅ **Room in the security rules, round 4** (24 Dec 2026, branch and thread `rules-room-4`, Opus 5.6, effort high; section A of
+  `claude/rounds-7-on-plan-fable.md`; waiting for the Architect's read; nothing anyone sees or may do changes): the record as it becomes
+  (`nd`, 182 places) and the server's time in milliseconds (`nowMs`, 8 places) are written once on the database level of `firestore.rules`.
+  Messages, Pastoral care, and every block and function a measured path goes through are as they were. 45,733 tokens to 45,365; true size
+  243,615 bytes to 237,377 (Rules lab), so 9,623 left under 247,000. The size test (`tests/access.test.js`) now counts from the last true size, `TRUE_AT` in
+  `tools/rules-size.mjs`, still at most 247,000; every later pull request that changes the rules sets it (`docs/RULES-AUTOPUBLISH.md`).
+- ✅ **Email to a group, step 3: the record, its database rules and the Store** (24 Dec 2026, branch and thread `sending-record`, Opus 5.6, effort high): the place a group
+  email waits in, with its lists of 25 and its attachment; the list of who may be emailed, which Administrators’ and Pastors’ apps keep for Roster coordinators; the rule by which the link in an
+  email withdraws one agreement without signing in; and the Store’s functions (`mailWho`, `mailQueue`, `mailOwn`, `mailStop`, `mailLeft`, `mailTidy`). People who died, left or withdrew are taken out of emails that
+  still wait. New in `docs/POPIA.md` and `docs/ARCHITECTURE.md`: “Group email”. **Database rules change:** `mailOut` and `mailRoll` are new, and `consents` has two more lines. Nothing on a screen changes and
+  nothing is sent yet: the stop page and the screens come next.
+- ✅ **Email to a group, step 4: the robot that sends it** (24 Dec 2026, branch and thread `sending-robot`, Opus 5.6, effort high): a robot on GitHub
+  sends each waiting email from the church’s Gmail, one to each person, in lists of 25 and at most 300 a day, with an attachment if there is one
+  and always with the link that stops the emails. A list that was broken off is never sent twice. The church office gets a copy of a Roster
+  coordinator’s email before anyone else does; at a church with no office address in Settings her email waits (the owner’s answer). Its public log
+  shows counts only. Nothing is sent yet: the record in the database and the screens come next. No database rule or access change.
+- ✅ **Email to a group, step 4b: the robot made surer** (24 Dec 2026, branch and thread `sending-robot-2`, Opus 5.6, effort medium): when Gmail
+  turns away five emails in a row, the robot stops with a red cross; only those five are marked as not sent, everyone else waits for the next run
+  and nobody gets an email twice. A refused copy to the church office is a red cross too. An email that gets no answer is given up after two
+  minutes instead of ten. The day’s count is read more strictly, and a very long first name is cut at 80 letters. Nothing is sent yet: the record
+  in the database and the screens come next. No database rule or access change.
+- ✅ **Email to a group, step 4c: an email Gmail refuses is set aside** (24 Dec 2026, branch and thread `sending-robot-3`, Opus 5.6, effort medium):
+  when Gmail has turned away five emails of a send in a row, and turns away its first five again at the next run, the robot stops that send, gives one
+  red cross with a count, and goes on with the next one in the same run. Before, it tried five more people at every run and every later email waited.
+  Nobody who was not tried is marked as not sent. If even one email goes out in between, it counts afresh. Nothing is sent yet: the record in the
+  database and the screens come next. No database rule or access change.
+- ✅ **Email to a group, step 4d: a fault at Gmail that passes does not set an email aside** (24 Dec 2026, branch and thread `sending-robot-4`, Opus 5.6,
+  effort medium): when Gmail answers "try again later" (a code that begins with 4), the email waits for the next run, however long the fault lasts.
+  Only refusals that are final (a code that begins with 5) count towards setting it aside: five in a row, at two runs one after the other. One "try
+  later" among the five, and it waits. Nothing is sent yet. No database rule or access change.
+- ✅ **Saved searches (email to a group, step 2)** (24 Dec 2026, branch and thread `sending-saved-searches`, Sonnet 5.6, effort medium):
+  after an Advanced search, ☰ → Save this search keeps it by name in Settings (`settings.smartLists`, 30 at most); saved searches are chips
+  above the filters for anyone who may see every field they use; Rename and Delete under the chip’s ☰, for those who may save settings.
+  Because everyone who signs in can read Settings, a search with anything typed, a person’s or household’s name or one person’s own exact
+  date can’t be saved. `PeopleParts.savedSearches()` gives each as `{ id, name, ids }` for group email (step 5), never anyone who has died
+  or left. No database rule, access or data layer change; no extra reads.
+- ✅ **Email to a group, step 1: the rules for who gets it** (24 Dec 2026, branch and thread `sending-who`, Opus 5.6, effort medium):
+  the groups an email can go to and who is in each, who is always left out and why (no agreement, no working address, died or left,
+  under 18), one email for two people who share an address, the lists, the daily limit, and the email’s last lines saying how to stop it.
+  Only rules and their tests: no screen, nothing is sent yet, and no database rule, access or data change.
+- ✅ **Email to a group, step 1b: who may send, and the link that stops the emails** (24 Dec 2026, branch and thread `sending-who-2`,
+  Opus 5.6, effort medium): the rules brought into line with the owner’s answers. Roster coordinators may email people who serve and nobody
+  else, and what one asks for is checked by the church office’s app. Every email ends with a link that stops the emails without signing in
+  (`js/stoplink.js`), also for two people who share an address; an email without its link is never sent, and nobody is asked to reply STOP.
+  Only rules and their tests: no screen, nothing is sent yet, and no database rule, access or data change.
+- ✅ **Email to a group, step 1c: a Roster coordinator’s own app works out who gets her email** (24 Dec 2026, branch and thread `sending-who-3`,
+  Opus 5.6, effort medium): the rules brought into line with the owner’s answer that her email must not wait for the church office’s app. The
+  office’s apps keep a list of the adults who may be emailed; her app sends only to people on it, and looks once more just before sending. New
+  checks for the robot: never an address a list doesn’t name, never a list of more than 25, never an attachment of another size than the send
+  says; and the church office gets a copy of every email she sends. Only rules and their tests: no screen, nothing is sent yet, and no
+  database rule, access or data change.
+- ✅ **Stopped, taken off, and a new leader** (24 Dec 2026, branch and thread `serving-notices-mend`, Opus 5.6, effort medium; Rostering step 13f): the church office's line about someone who
+  stopped serving stays 30 days, not 14. When the office took someone off a position on their page and they still have coming places, the line says "was taken off", with the same counts:
+  the office's app leaves a small record that it was the office (`byOffice`) in the same write (`Store.takeOff`), so every phone of the office can tell the two apart, also one that was closed. With no
+  record (an older version of the app) the line says "no longer serves as", never a guess; so does the line on a department leader's page. Someone made a department leader gets one message, worked out on their own phone:
+  "You are now a leader of …", what a leader does there, and Open your department; from `teams.leadSince`, written with the choice, for 30 days. No rules or access change.
+- ✅ **The setup tool is ready for a church we help** (24 Dec 2026, branch and thread `setup-tool-outside-church`, Sonnet 5.6, effort high):
+  letting GitHub publish the church's website and its database rules are now steps before anyone joins (the rules step spells out every
+  click with the church's own links); new steps to read the terms and tick that they have been read, and to send the website's address to
+  whoever is helping; China, North Korea, Iran, Eritrea and Afghanistan are not served, and the first step says kindly why; Google's,
+  Firebase's and GitHub's screens brought up to date. No rules or access change.
+- ✅ **The trial page for automatic setup, and the guide to Church & Trellis's Google identity** (24 Dec 2026, branch and thread `setup-trial-page`,
+  Opus 5.6, effort medium; tasks 001 and 002; waiting for the Architect's read; nothing in the app changes): `docs/HUB-IDENTITY.md`, the owner's clicks for
+  the "Allow" window and its client id; `tools/trial/`, a page that tries every automatic setup step on a throw-away Google project it makes and
+  deletes itself; `docs/architecture/SPIKE-RESULTS.md`, the table its results go in. The page keeps Google's permission in one variable, sends it only
+  to Google (the browser enforces it too), and can act only on the project made in that visit (`tests/trial.test.js`, with a stand-in for Google).
+- ✅ **Finished pull requests may share a lift** (24 Dec 2026, branch and thread `share-a-lift`, Opus 5.6, effort medium; the owner's yes,
+  24 Dec; nothing in the app changes): the chat that runs a run sheet may bring two to four finished pull requests into one branch, test them
+  once and merge them together, also after an Architect's read, once it has proved that every line is what the Architect read (`CLAUDE.md`,
+  "Sharing a lift"). No GitHub setting, workflow or gate change.
+- ✅ **Songs, step 2: the song library's rules** (24 Dec 2026, branch and thread `songs-rules`, Opus 5.6, effort medium): new `js/songs.js`
+  works out how songs are kept on pages, a singer's key, how often each song is sung, the CCLI report, a service's set list and the words
+  for its slides (without a CCLI licence number, public-domain words only), and reads a song from a ChordPro or words-only file, asking
+  what a capo in the file means. Code only: no screen uses it yet, so nothing people see changes. No rules, access or reads.
+- ✅ **The church office is told whenever someone stops serving** (24 Dec 2026, branch and thread `stopped-serving-notice`, Opus 5.6, effort medium; Rostering step 11b): when a volunteer stops
+  serving in a position by their own choice, the church office gets one line in Messages and Home's To do, also when the person had no coming places ("Thandi stopped serving as Reader.").
+  With places it is still today's one line with its counts. The person's own app leaves a record of the stop (`serveOffers/stopped…`: who, which position, when) in the same write, as the
+  rules already allow; nothing is guessed from deletion notes. No line when the office took someone off a position with no places, for someone who left or died, or when they serve there
+  again. It goes after 14 days. Me → Serving → Stop serving here now always says "The church office is told." No rules or access change.
+- ✅ **The new Android app deletes what the old one left on the phone** (23 Dec 2026, branch and thread `android-clear-old-copy`,
+  Sonnet 5.6, effort medium): the first time it opens after the update, the old app's sign-in, offline copy of church records,
+  waiting changes, caches and photos are deleted, and backups leave them out. No rules or access change.
+- ✅ **Getting started with rosters on Home, and a setup tool that says what it knows** (23 Dec 2026, branch and thread `getting-started-card`, Sonnet 5.6, effort high): until a church's first roster is published, Administrators and Roster coordinators see a card on Home with how many of seven steps are done, the next one and a button to the right screen; **See all steps** lists them, and a hidden card comes back from **Help**. The setup tool shows **Technical setup** and **People setup** apart, says **Confirm** for any tick it cannot check, hands over to the app at the end, lists Serving in the order of the seven steps and uses the buttons' names as they are now. No rules, access, data or new reads.
+- ✅ **The Library checks note is checked in fewer steps** (23 Dec 2026, branch and thread `library-checks-note-steps`, Opus 5.6, effort high): one change in
+  `firestore.rules`, inside `match /libraryChecks/{id}`: each list is filled up to ten with empty lines first, so that no line needs its own "is it
+  there?" (`okTen`, `okCheckLines`). Saved by the fourth person on one sign-in with ten lines of each, the note takes 754 of Firestore's 1,000 steps; it
+  took 910, over our own line of 900. The note may hold exactly what it could, and nobody's rights change: 23 new checks in `tests/rules-library.mjs`
+  passed on the old wording first. Every other measured path is the same. 45,697 tokens to 45,733; true size (Rules lab) 243,511 bytes to 243,615.
+- ✅ **Choose the pastoral care people where Settings says "Nobody chosen", and clearer words** (23 Dec 2026, branch and thread
+  `pastoral-choose-people`, Sonnet 5.6, effort high): under Settings → Pastoral care → Who does what, each line has a Choose or Change button
+  that opens a window on the same page for the coordinator and deputy (Administrators and the Rector; adults who are Church Partners or on the
+  staff), the pastoral visitors (Administrators, Pastors, the coordinator and deputy) and the secretary (Administrators, and Pastors with the
+  settings tick); saved at once, with Undo. Before this, no screen could choose the coordinator or deputy. An empty concern contacts list
+  offers Choose people; Access and roles lists the coordinator and visitors among the jobs. "Close their care" is now "Take off the care list"
+  and "Reopen their care" is "Put back on the care list", and the window says what happens next. No rules, access or data change.
+- ✅ **Pastoral care: saves that stopped half-way, and the safeguarding lock** (23 Dec 2026, branch and thread `pastoral-saves-fix`,
+  Sonnet 5.6, effort medium): a visitor added on the Team tab now gets their Team record, and adding or taking off a visitor shows at once with
+  Undo; the other choices under Settings → Pastoral care that save by themselves (communion assistants, times, the map and so on) show Undo
+  again instead of stopping with an error. The red "Kept for safeguarding" lock on the care list shows to pastors only (owner's decision,
+  23 Dec 2026). Screens only: no rules or data change, so what a phone is sent is as before.
+- ✅ **A slimmer People and positions, several people added at once, and one tap to hand a department to a leader** (23 Dec 2026, branch and thread `people-and-positions`, Sonnet 5.6, effort high): a position's row shows its name, services, who can fill it and **Add**; its settings (how many, how people join, what it involves, conflicts, rename, delete) are one window, and a department has its own. **Add** takes a tick-list with one "how often". **Let a leader roster** a department is one confirmation and one save. A request about one service names it. Edit volunteering changes one position at a time. Teams stay out of sight until a department has people in positions. No rules, access or data change.
+- ✅ **Join with one question at most, and Me → Serving in three plain choices** (23 Dec 2026, branch and thread
+  `per-service-frequency-screens`, Sonnet 5.6, effort high; rostering step 6): Serve's button says Join (or Ask to join) and opens one window:
+  "You'll usually be asked about once a month" with Change, the services as chips, one summary line and what happens next. Me → Serving shows
+  "How I serve" in plain words, and Change offers three things: how often or where (one for any of the services, or different for each), take a
+  break (one service or the whole position; 4 weeks, 3 months, until I say or a date) with I'm back, and stop serving here. Every window says
+  before the tap what starts now and what goes to the church office. Reminders, serving with family and the rarer switches are under More
+  options. No rules, access or data change.
+- ✅ **Every prayer card a church makes is kept** (23 Dec 2026, branch and thread `prayer-cards-history-data`, Opus 5.6, effort medium; the
+  owner's decision of 21 Dec 2026): changing the prayer card no longer loses the old one, whether or not the prayer circle is switched on.
+  The words, whether there was a photo (never the old photo), the day and who saved it go into the church's own record
+  (`settings/prayerCards`), for ever. The card a church has now is kept when it is replaced or when someone who may change it opens its
+  page, and so is one changed on an older copy of the app (then "who saved it" stays empty). An earlier day's card is never changed. The demo
+  church has eight earlier cards. No screen shows the list yet. Nothing goes to Church & Trellis's office. No rules or access change.
+- ✅ **Our past prayer cards** (23 Dec 2026, branch and thread `prayer-cards-history-screens`, Sonnet 5.6, effort medium): Subscription →
+  Prayer card for your church has a folded section under the form that lists the church's earlier cards, newest first and by year, read
+  only, for Administrators and Pastors with the "settings" tick. The demo church now has a card in use. No rules, Store or access change.
+- ✅ **Answers to prayer: the June and December reminder, data** (23 Dec 2026, branch and thread `prayer-cards-review-data`, Opus 5.6, effort medium;
+  the owner's decisions of 21 Dec 2026): twice a year the church will be asked which of its own prayer points were answered. Built: which points are
+  asked (`Coffee.reviewDue`), the answers kept with the card they belong to (`Store.cardReview`, `cardReviewSave`), who is asked – whoever wrote the
+  card, else the Senior Pastor, else the Administrators (`Store.cardReviewAsked`) – and the reminder in Messages, worked out on the phone and never
+  stored. **Held back** (`Coffee.REVIEW_LIVE`) until the page is built, so nobody sees anything yet and no phone reads anything for it. No email: the
+  security rules don't allow the robot one. Nothing leaves the church. No rules or access change.
+- ✅ **Answers to prayer: the page** (23 Dec 2026, branch and thread `prayer-cards-review-screens`, Sonnet 5.6, effort medium): in June and
+  December whoever wrote the church's prayer card sees **Answers to prayer** on Home and in Messages and marks each prayer point Answered, Partly
+  answered or Still praying, with a thank-you line; Our past prayer cards shows them (the card in use too, once it has an answer). The reminder is
+  switched on (`Coffee.REVIEW_LIVE`); the December 2026 round is open until 31 May. Nothing is shared with other churches. No rules or access change.
+- ✅ **A private request can't name someone who shares a sign-in with the church office** (23 Dec 2026, branch and thread
+  `private-request-shared-sign-in`, Opus 5.6, effort medium; step S2b of the Serving together and Keep apart design): a husband or wife who
+  signs in with the same email address as an Administrator, a Roster coordinator or a Pastor with the roster tick could have read a private
+  request about themselves. Such a request is now refused, with a sentence that says why. Administrators' apps keep who these people are in
+  Settings (`rosterOfficeShares`, record numbers only) beside who the church office is, in the same write. While a phone has not received
+  both lists, no private request is sent. No screen sends one yet (step S4). No rules change.
+- ✅ **The Android app is rebuilt as the installed website** (23 Dec 2026, branch and thread `push-android-twa`, Sonnet 5.6, effort
+  medium): a Trusted Web Activity on app.churchandtrellis.com, Android level 36, able to receive notifications, with the Play
+  Store bundle and the website's link file (`.well-known/assetlinks.json`). A merge only builds it; members get it when the owner
+  runs "Build Android app". No rules, data or access change.
+- ✅ **A device keeps its memory on a used-up day** (23 Dec 2026, branch and thread `reads-keep-memory`, Opus 5.6, effort high; the plan is
+  the Architect's `claude/reads-again-design-fable.md`, step 1): Church & Trellis is on Firebase's free plan (50,000 records read a day), and
+  an Administrator's or Pastor's device that was opened after the day's allowance ran out forgot what it already had, so its next opening
+  downloaded everything again (about 7,000 records instead of about 100) – one bad day caused the next. Now what a device remembers of a list
+  changes only when the database itself has answered; a refused or interrupted download leaves it as it was. The whole check of every list is
+  every 14 days instead of 3 (the owner's yes), and on a shared sign-in each person's memory is kept when someone else uses the device.
+  Safer too: signing out now really clears what the device remembers of the lists; a short list must be complete on the device or it is
+  downloaded again; and records others deleted while a page was open are always asked for at the next opening. No rules or access change, no
+  new database reads, nothing to see on the screens.
+- ✅ **The reminder robot reads far less** (23 Dec 2026, branch and thread `robot-fewer-reads`, Opus 5.6, effort medium): the hourly robot read every
+  coming service, every department and, with reminders on, every published scheduled position, choice and note at every run. Now it reads the
+  roster only when a reminder can have become due (`Remind.fullDue`: a reminder time, the end of quiet hours, a month published, changed settings,
+  24 hours, a run by hand), and for a service that starts before the next such reading (`Remind.nearDay`). It asks only for the services, scheduled
+  positions, notes and choices it needs. A run with nothing to do costs 5 reads. In a made-up church of 500 a week with reminders on went from
+  about 93,000 reads to about 5,300, with the same emails in the same hours. People get the same reminders; someone put on an already published
+  roster after that day's reminder time gets a due one at the next reminder time or within 24 hours, not within the hour. One rule line: the robot may read its
+  own record `robotStatus/reminders`, no other robot's. Until that rule is published it reads fully at every daytime run.
+- ✅ **Rosters has three tabs: Roster, People and positions, Set up** (23 Dec 2026, branch and thread `rosters-three-tabs`, Sonnet 5.6,
+  effort high): Departments is renamed People and positions; a new Set up page holds Services, how often rosters are made (its own window,
+  with a line saying when the next roster is due and opens), who rosters each department (with what happens when someone can't make it and
+  Allow leaders to edit after publishing), Serving together, Conflicts and Prepare existing rosters. Away dates is reached from a Days away
+  link on the roster. Roster settings… is gone from the ☰ menu. Service dates keeps its own tab for those who set dates, and old addresses
+  still work. No rules, access or data change.
+- ✅ **Keep apart is private to the church office, and the groundwork for private requests and leaving a serving group** (23 Dec 2026,
+  branch and thread `serving-together-privacy-data`, Opus 5.6, effort high; step S2 of the Serving together and Keep apart design): Keep
+  apart groups move from `groups` to a new list, `apart`, that only the church office may read or write (Administrators, Roster coordinators,
+  a Pastor with the roster tick). The move happens by itself the first time someone in the church office opens the updated app; an
+  Administrator's app also deletes the groups' earlier versions. The two people in one, department leaders, other Pastors and Children's
+  ministry are no longer sent it, and the department lists no longer carry it: the church office's check before publishing finds a clash. A
+  together group now records who asked for it and when; only the asker and the church office may change it, and anyone in it may take
+  themselves out. A member may send the church office a private request not to serve with someone, which nobody else can read, the sender
+  included. The screens for these come in step S4. Rules, Store, engine and notes; new browser part `together`.
+- ✅ **Serving together: the screens** (23 Dec 2026, branch and thread `serving-together-privacy-screens`, Sonnet 5.6, effort high):
+  someone named in a serving group sees a note and can **Leave this group**; each group says who asked; a volunteer can ask the
+  church office privately not to serve with someone (**Rather not serve with someone?**), and nothing about that request stays on
+  their phone; the church office answers under **Private requests** on **Serving together** (**Keep them apart** or **Not now**).
+  The three worked-out notes are switched on. No change to the rules, the Store or what anyone may read.
+- ✅ **Pastoral care: Count again, and a Council report that keeps its words** (23 Dec 2026, branch and thread `visits-screens-data-leftovers`, Opus 5.6,
+  effort medium; items 13 to 15 of `docs/architecture/handover/visits-screens-opus.md`): on Reports, pastors and the coordinator can count a month's visits
+  again – the difference first, then **Use the new counts**, with Undo (`Store.careRecount`). The Council report's three boxes and the fuel fund figure save by
+  themselves and are kept with that half-year (`Store.careCouncilSave`, `careStats/council-…`). A visit counts under the household (`Visits.household`,
+  `familyId` first), and one recorded late no longer puts the last date back. Church health's line on Care Group leaders' lists counts only lists that are
+  really wrong: a pastor's phone loads `settings/careLeads`, and other phones know their own leaders from their Care Groups. No rules or access change.
+
 ## Release 0.164 – 23 Dec 2026
 - ✅ **A weekly release does the shared chores once** (23 Dec 2026, branch and thread `weekly-release`, Sonnet 5.6, effort medium;
   step 2c of `claude/no-version-clashes-design.md`): `node tools/release.js` raises the middle number, moves the lines in

@@ -27,4 +27,4 @@ You can add away dates for someone who told you in person. Approved staff leave 
 
 Under **Service dates**, tap **Add services** to add the coming weeks. You can add 4, 8 or 13 weeks, or choose to go to the end of the roster’s last month; a line says which dates will be added. Beside a date you can **Change time or venue** or **Cancel this service…**. Nobody is sent a message about a new time or venue, so tell the people serving yourself.
 
-Checked against version 0.164.0.
+Checked against version 0.165.0.

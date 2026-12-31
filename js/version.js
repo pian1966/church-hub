@@ -5,9 +5,9 @@
  * version: three numbers (major.minor.patch; the third is 0 here), date: YYYY-MM-DD, time: HH:MM in South African time (UTC+2),
  * each on a line of its own. About shows them as SAST for everyone. */
 var ChurchHubVersion = {
-  version: '0.164.0',
-  date: '2026-12-23',
-  time: '12:36',
+  version: '0.165.0',
+  date: '2026-12-31',
+  time: '08:39',
   developer: 'Stone Table Tech Solutions',
   repo: 'pian1966/church-hub'
 };

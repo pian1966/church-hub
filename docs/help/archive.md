@@ -86,7 +86,7 @@ Tap the bin on the record. Church & Trellis names the record and asks: **Delete*
 ## Where are the archive documents kept?
 For: Administrators, Council members
 
-Tap **Where are documents stored?** in the Archives header for the church's note about its physical and digital storage
+Tap **Where are documents stored?** in the Archives header (or behind the ☰ there) for the church's note about its physical and digital storage
 locations. The placeholder wording is in the Archive language strings and can be replaced with the church's details.
 
 ## Can I add my own categories?

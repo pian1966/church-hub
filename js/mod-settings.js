@@ -27,7 +27,7 @@
       '<div class="two" style="margin-top:12px"><label class="field">' + T('Day') + '<select id="sl-day">' + DAYS.map(function (d, i) { return '<option value="' + i + '">' + esc(T(d)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field req">' + T('Time') + '<input id="sl-time" type="time" value="09:30"></label></div>' +
       '<div class="two"><label class="field req">' + T('Name') + '<input id="sl-label" placeholder="' + esc(T('e.g. 9:30am, or Youth service')) + '"></label><label class="field">' + T('Campus or venue') + '<input id="sl-venue" placeholder="' + esc(T('Leave empty for the church itself')) + '"></label></div>' +
-      '<button class="btn small" data-act="settings:addslot">' + H.icon(H.ICON.plus, 16) + T('Add a service') + '</button></section>';
+      '<button class="btn small soft" data-act="settings:addslot">' + H.icon(H.ICON.plus, 16) + T('Add a service') + '</button></section>';
   }
 
   /** Pastors see only counts of who can't make it, never the reason – unless they are chosen here (Andy, 28 Dec 2026: allowed, but
@@ -65,7 +65,7 @@
   function renderDatesPointer() {
     if (!H.isOn('rosters')) return '';
     return '<section class="panel" id="st-dates"><h2>' + T('Service dates') + '</h2><p class="hint" style="margin-top:0">' + T('Upcoming Sundays and special services are added, changed and cancelled under Rosters → Service dates.') + '</p>' +
-      '<a class="btn" href="#/rosters/dates">' + T('Open Service dates') + '</a></section>';
+      '<a class="btn soft" href="#/rosters/dates">' + T('Open Service dates') + '</a></section>';
   }
   /** Settings is a set of pages, one per topic, with the list of topics (and a search) down the left – on phones a strip
    *  across the top. Each: [id, title, short description, group, icon, extra words the search finds it by]. */
@@ -112,42 +112,71 @@
       }).join('') + '</div>' +
       '<p class="hint">' + T('Everyone always sees their own details, the rosters they are on and the messages sent to them.') + '</p>' +
       '<p class="hint">' + T('Whatever is ticked here, attendees can always write to the librarians, tell the church office when they can’t make a service they are scheduled for, and apply to become a Church Partner.') + '</p>' +
-      '<button class="btn save" data-act="settings:attendees">' + T('Save') + '</button></section>';
+      '<button class="btn soft" data-act="settings:attendees">' + T('Save') + '</button></section>';
   }
+  var SEARCH_ICON = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4';
+  /** What the search looks through for one section: its name and line, in English and in the person's language, and its extra words. */
+  function searchWords(x) { return [x[1], x[2], T(x[1]), T(x[2]), x[5]].join(' ').toLowerCase(); }
   /** The list of topics: grouped, with a search box that narrows it as you type (Enter opens the first one). */
   function setNav(a) {
-    return '<nav class="set-nav" aria-label="' + esc(T('Settings')) + '"><label class="set-q"><span class="sr">' + T('Search settings') + '</span>' + H.icon('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4', 16) +
+    return '<nav class="set-nav" aria-label="' + esc(T('Settings')) + '"><label class="set-q"><span class="sr">' + T('Search settings') + '</span>' + H.icon(SEARCH_ICON, 16) +
       '<input id="set-q" type="search" autocomplete="off" placeholder="' + esc(T('Search settings')) + '"></label>' +
       GROUPS.map(function (g) {
         var mine = shown().filter(function (x) { return x[3] === g[0]; }); if (!mine.length) return '';
         return '<div class="set-grp"><p class="set-gl">' + esc(T(g[1])) + '</p>' + mine.map(function (x) {
-          var k = [x[1], x[2], T(x[1]), T(x[2]), x[5]].join(' ').toLowerCase();
+          var k = searchWords(x);
           return '<a href="#/settings/' + x[0] + '" class="set-link' + (x[0] === a ? ' on' : '') + '"' + (x[0] === a ? ' aria-current="page"' : '') + ' data-k="' + esc(k) + '">' + H.icon(x[4], 18) + '<span>' + esc(T(x[1])) + '</span></a>';
         }).join('') + '</div>';
       }).join('') + '<p class="set-none muted small" hidden>' + T('No settings match that.') + '</p></nav>';
   }
+  /** A phone (700px and under) at #/settings: only this list of the sections, as docs/DESIGN-SYSTEM.md "A list of sections" says.
+   *  It is in the page beside the topic list and General, and css/hub.css shows the one or the other by the window's width, so that
+   *  turning the phone draws nothing again and nothing typed is lost. Each section keeps one of the theme colours, in order. */
+  function setList() {
+    var mine = shown(), order = [];
+    GROUPS.forEach(function (g) { order = order.concat(SECTIONS.filter(function (x) { return x[3] === g[0]; })); });
+    return '<div class="set-phone"><label class="set-q"><span class="sr">' + T('Search settings') + '</span>' + H.icon(SEARCH_ICON, 16) +
+      '<input type="search" autocomplete="off" placeholder="' + esc(T('Search settings')) + '"></label>' +
+      GROUPS.map(function (g) {
+        var here = mine.filter(function (x) { return x[3] === g[0]; }); if (!here.length) return '';
+        return '<div class="set-grp"><p class="sec-gl">' + esc(T(g[1])) + '</p><div class="list sections">' + here.map(function (x) {
+          return '<a class="item" href="#/settings/' + x[0] + '" data-k="' + esc(searchWords(x)) + '"><span class="sec-ico" style="--c:' + H.THEMES[order.indexOf(x) % H.THEMES.length].accent + '">' + H.icon(x[4], 20) + '</span>' +
+            '<span class="grow"><b>' + esc(T(x[1])) + '</b><small>' + esc(T(x[2])) + '</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>';
+        }).join('') + '</div></div>';
+      }).join('') + '<p class="set-none muted small" hidden>' + T('No settings match that.') + '</p></div>';
+  }
   /** One topic's page: the topic list, then its title, what it's for, and its panels. A topic with one panel shows the
-   *  title once (the panel's own heading is dropped). */
-  function layout(a, body) {
+   *  title once (the panel's own heading is dropped). home: the address names no topic, so a phone shows the list instead. */
+  function layout(a, body, home) {
     var x = sectionOf(a), one = (body.match(/<section class="panel/g) || []).length === 1;
     if (one) body = body.replace(/<h2>[\s\S]*?<\/h2>/, '');
-    return '<div class="page-head"><div><h1>' + T('Settings') + '</h1></div></div>' +
-      '<div class="set-wrap">' + setNav(x[0]) + '<div class="set-main" id="set-' + x[0] + '"><header class="set-head"><h2>' + esc(T(x[1])) + '</h2><p>' + esc(T(x[2])) + '</p></header>' + body + '</div></div>';
+    return '<div class="set-page' + (home ? ' set-home' : '') + '">' + (home ? '' : '<a class="crumb set-back" href="#/settings">‹ ' + T('Settings') + '</a>') +
+      '<div class="page-head"><div><h1>' + T('Settings') + '</h1></div></div>' +
+      (home ? setList() : '') +
+      '<div class="set-wrap">' + setNav(x[0]) + '<div class="set-main" id="set-' + x[0] + '"><header class="set-head"><h2>' + esc(T(x[1])) + '</h2><p>' + esc(T(x[2])) + '</p></header>' + body + '</div></div></div>';
   }
   if (typeof document !== 'undefined') {
+    // the search of either list: the topics down the left (.set-link) or the phone's sections (.item)
+    var listOf = function (el) { return el && el.matches && el.matches('.set-q input') ? el.closest('.set-nav, .set-phone') : null; };
     document.addEventListener('input', function (ev) {
-      if (!ev.target || ev.target.id !== 'set-q') return;
+      var list = listOf(ev.target);
+      if (!list) {
+        // something typed on General at #/settings: from now on that is the page open, so a phone turned upright keeps it in sight
+        var home = ev.target && ev.target.closest && ev.target.closest('.set-home .set-main');
+        if (home) { home.closest('.set-home').classList.remove('set-home'); history.replaceState(null, '', '#/settings/general'); }
+        return;
+      }
       var q = ev.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean), any = false;
-      [].forEach.call(document.querySelectorAll('.set-grp'), function (g) {
+      [].forEach.call(list.querySelectorAll('.set-grp'), function (g) {
         var shown = 0;
-        [].forEach.call(g.querySelectorAll('.set-link'), function (l) { var k = l.dataset.k, hit = q.every(function (w) { return k.indexOf(w) >= 0; }); l.hidden = !hit; if (hit) shown++; });
+        [].forEach.call(g.querySelectorAll('[data-k]'), function (l) { var k = l.dataset.k, hit = q.every(function (w) { return k.indexOf(w) >= 0; }); l.hidden = !hit; if (hit) shown++; });
         g.hidden = !shown; if (shown) any = true;
       });
-      var none = document.querySelector('.set-none'); if (none) none.hidden = any;
+      var none = list.querySelector('.set-none'); if (none) none.hidden = any;
     });
     document.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Enter' || !ev.target || ev.target.id !== 'set-q') return;
-      var first = document.querySelector('.set-link:not([hidden])'); if (first) { ev.preventDefault(); location.hash = first.getAttribute('href'); }
+      var list = ev.key === 'Enter' && listOf(ev.target); if (!list) return;
+      var first = list.querySelector('[data-k]:not([hidden])'); if (first) { ev.preventDefault(); location.hash = first.getAttribute('href'); }
     });
   }
   /** Terminology (Church Words): a ready-made set for the kind of church, and any word renamed (js/wording.js). Full-width page. */
@@ -158,7 +187,7 @@
       T('These role names are suggested for the selected church tradition. They do not give app access; set access separately.') + '</p>' +
       '<div class="pc-list">' + roles.map(function (r) {
         return '<label class="check"><input type="checkbox" class="st-minister-role" value="' + esc(r.id) + '"' + (on.indexOf(r.id) >= 0 ? ' checked' : '') + '><span>' + esc(T(r.name)) + '</span></label>';
-      }).join('') + '</div><button class="btn small" data-autosave data-act="settings:ministerroles">' + T('Save') + '</button></section>';
+      }).join('') + '</div><button class="btn small soft" data-autosave data-act="settings:ministerroles">' + T('Save') + '</button></section>';
   }
   function renderTerminology(st) {
     var w = st.wording || {}, cur = Wording.SETS[w.set] ? w.set : 'general', words = Wording.words(st);
@@ -180,7 +209,7 @@
         return '<tr><td><b>' + esc(t[1][0]) + '</b><br><span class="muted small">' + esc(T(t[2])) + '</span></td>' +
           '<td data-label="' + esc(T('Your word')) + '">' + adminChoice + '<input class="wd-1" data-k="' + t[0] + '" value="' + esc(words[t[0]][0]) + '" aria-label="' + esc(T('Your word for {word}', { word: t[1][0] })) + '"></td>' +
           '<td data-label="' + esc(T('More than one')) + '"><input class="wd-2" data-k="' + t[0] + '" value="' + esc(words[t[0]][1]) + '" aria-label="' + esc(T('Your word for {word}', { word: t[1][1] })) + '"></td></tr>';
-      }).join('') + '</tbody></table></div><button class="btn small" data-autosave data-act="settings:savewords">' + T('Save wording') + '</button></section>' + rolesPanel(st);
+      }).join('') + '</tbody></table></div><button class="btn small soft" data-autosave data-act="settings:savewords">' + T('Save wording') + '</button></section>' + rolesPanel(st);
   }
   /* ---------- Settings → Templates: the certificate, the membership form, the renewal letter and the weekly notices ----------
    * Each is a card with its own window; the emails below them are as they were. The certificate, renewal letter and notices are
@@ -189,7 +218,7 @@
   function tplCard(id, title, say, body) {
     return '<section class="panel" id="tpl-' + id + '"><h2>' + esc(title) + '</h2><p class="hint" style="margin-top:0">' + esc(say) + '</p>' + body + '</section>';
   }
-  function tplEdit(kind) { return '<button class="btn small" data-act="settings:tpl" data-k="' + kind + '">' + T('Change the wording') + '</button>'; }
+  function tplEdit(kind) { return '<button class="btn small soft" data-act="settings:tpl" data-k="' + kind + '">' + T('Change the wording') + '</button>'; }
   function renderTemplates() {
     var P = window.PeopleParts; if (!P || !P.templateOf) return '';
     var st = S.settings() || {}, own = function (x) { return '<p data-own-words>' + x + '</p>'; };
@@ -199,13 +228,13 @@
       var pa = st.partnerApp || {};
       html += tplCard('form', T('Membership form'), T('The declaration and the declaration of loyalty that people agree to when they apply.'),
         '<p><span class="tag grey">' + (pa.loyalty ? T('With a declaration of loyalty') : T('No declaration of loyalty')) + '</span></p><div class="btns">' + tplEdit('form') +
-        '<button class="btn small ghost" data-ic="" data-act="settings:tplgo" data-to="ap-req">' + T('What it takes') + '</button>' +
-        '<button class="btn small ghost" data-ic="" data-act="settings:tplgo" data-to="ap-docs">' + T('Documents to read') + '</button></div>');
+        '<button class="btn small quiet" data-ic="" data-act="settings:tplgo" data-to="ap-req">' + T('What it takes') + '</button>' +
+        '<button class="btn small quiet" data-ic="" data-act="settings:tplgo" data-to="ap-docs">' + T('Documents to read') + '</button></div>');
     }
     html += tplCard('renewal', T('Membership renewal letter'), T('The yearly letter asking members to renew.'), own('<b>' + esc(ren.subject) + '</b>') + tplEdit('renewal'));
     html += tplCard('notices', T('Weekly notices'), T('The title, headings and words that stay the same each week.'),
       '<p data-own-words>' + news.headings.map(function (h) { return '<span class="tag grey">' + esc(h) + '</span> '; }).join('') + '</p>' + tplEdit('notices'));
-    if (H.can('*') && H.isOn('people')) html += tplCard('badges', T('Name badges'), T('The size of each badge and how they sit on the page.'), '<a class="btn small" href="#/people/badges/layout">' + T('Badge layout') + '</a>');
+    if (H.can('*') && H.isOn('people')) html += tplCard('badges', T('Name badges'), T('The size of each badge and how they sit on the page.'), '<a class="btn small soft" href="#/people/badges/layout">' + T('Badge layout') + '</a>');
     return html;
   }
   function formatBox(id, label, value, rows, max, hint) {
@@ -218,7 +247,7 @@
   }
   function tplWindow(kind, title, body) {
     H.modal(H.dialogHead(title) + '<div class="dlg-body">' + body + '<p id="tpl-err" class="note bad" role="alert" hidden></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="settings:tplsave" data-k="' + kind + '">' + T('Save') + '</button></div>', title, kind === 'certificate');
+      '<div class="dlg-foot"><button class="btn quiet" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="settings:tplsave" data-k="' + kind + '">' + T('Save') + '</button></div>', title, kind === 'certificate');
   }
   /** What the certificate window holds now (saved or not), for the preview and for Save. */
   function certTyped() {
@@ -230,8 +259,8 @@
     if (kind === 'form') {
       var pa = (S.settings() || {}).partnerApp || {};
       tplWindow(kind, T('Membership form'),
-        '<p class="hint" style="margin-top:0">' + T('{church} becomes your church’s name.') + '</p><div class="btns" style="margin-bottom:8px"><button type="button" class="btn small ghost" data-act="settings:tpldecl" data-k="general">' + T('General wording') + '</button>' +
-        '<button type="button" class="btn small ghost" data-act="settings:tpldecl" data-k="reach">REACH South Africa</button></div>' +
+        '<p class="hint" style="margin-top:0">' + T('{church} becomes your church’s name.') + '</p><div class="btns" style="margin-bottom:8px"><button type="button" class="btn small" data-act="settings:tpldecl" data-k="general">' + T('General wording') + '</button>' +
+        '<button type="button" class="btn small" data-act="settings:tpldecl" data-k="reach">REACH South Africa</button></div>' +
         '<label class="field">' + T('Declaration on the form') + '<textarea id="tpl-decl" rows="7" maxlength="3000" data-own-words>' + esc(pa.declaration || P.DECL.general) + '</textarea></label>' +
         '<label class="field">' + T('Declaration of loyalty') + '<textarea id="tpl-loyalty" rows="4" maxlength="3000" data-own-words>' + esc(pa.loyalty || '') + '</textarea><small>' + T('Leave it empty if your church does not ask for one.') + '</small></label>');
       return;
@@ -317,7 +346,7 @@
           '<label class="field req">' + T('Message body') + '<textarea id="em-body-' + k + '" rows="5">' + esc(tmpl.body) + '</textarea></label>' +
           '</section>';
       }).join('') +
-      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-autosave data-act="settings:saveemails">' + T('Save email templates') + '</button>' +
+      '<div class="btns" style="margin-top:16px"><button class="btn soft" data-autosave data-act="settings:saveemails">' + T('Save email templates') + '</button>' +
       '<button class="btn" data-act="settings:resetemails">' + T('Reset to defaults') + '</button></div></div>';
   }
 
@@ -331,9 +360,9 @@
   function renderGeneral(st) {
     var cur = currencyRow(st);
     return '<section class="panel"><h2>' + T('Church') + '</h2><div class="set-rows">' +
-      '<div class="set-row"><label class="set-l req" for="st-name"><b>' + T('Church name') + '</b></label><div class="set-c"><input id="st-name" value="' + esc(st.churchName) + '"></div></div>' +
+      '<div class="set-row"><label class="set-l req" for="st-name"><b>' + T('Church name') + '</b></label><div class="set-c"><input id="st-name" aria-required="true" value="' + esc(st.churchName) + '"></div></div>' +
       '<div class="set-row"><label class="set-l req" for="st-country"><b>' + T('Country') + '</b><small>' + T('Sets the usual country for addresses (with its provinces, states or counties) and which privacy law the Privacy pages follow.') + '</small></label>' +
-        '<div class="set-c"><select id="st-country">' + Countries.grouped().map(function (g) {
+        '<div class="set-c"><select id="st-country" required aria-required="true">' + Countries.grouped().map(function (g) {
           return '<optgroup label="' + esc(g.continent) + '">' + g.countries.map(function (x) { return '<option value="' + x.code + '"' + (x.code === Countries.church(st).code ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</optgroup>';
         }).join('') + '</select></div></div>' +
       '<div class="set-row"><label class="set-l" for="st-currency"><b>' + T('Currency') + '</b><small>' + T('Shows before every amount in Church & Trellis – Petty cash, the Subscription page and reports.') + '</small></label>' +
@@ -344,7 +373,7 @@
         }).join('') + '</select>' +
         (cur.confirmed ? '' : '<p class="hint">' + T('We suggest {symbol} ({code}) for {country}, based on the country above. Choose it below to confirm, or pick a different one.', { symbol: cur.suggested.sym.trim(), code: cur.suggested.code, country: Countries.church(st).name }) + '</p>') +
         '</div></div></div>' +
-      '<button class="btn small" data-autosave data-act="settings:name">' + T('Save') + '</button></section>' + renderPlace(st);
+      '<button class="btn small soft" data-autosave data-act="settings:name">' + T('Save') + '</button></section>' + renderPlace(st);
   }
   var hiding = false;
   var pendingPlace = null;   // a spot OpenStreetMap accepted, waiting for the church to look at it on the map and confirm   // the "are you sure?" panel for keeping the location from other churches is open
@@ -368,18 +397,18 @@
       if (hiding && !loc.hidden) {
         privacy += '<div class="note warn" id="st-place-ask"><b>' + T('Before you hide where you are') + '</b><p>' + T('Churches pray best when they know your place – the area, the distance, what life is like there. Please keep your location hidden only where being found could put people in danger.') + '</p><p>' + T('You will be asked again every 90 days whether it is still needed. Why does your church need this?') + '</p><div class="btns">' +
           Object.keys(P.REASONS).map(function (k) { return '<button class="btn" data-act="settings:placehide" data-reason="' + k + '">' + T(P.REASONS[k]) + '</button>'; }).join('') +
-          '<button class="btn ghost" data-act="settings:placehidecancel">' + T('Cancel – keep sharing') + '</button></div></div>';
+          '<button class="btn quiet" data-act="settings:placehidecancel">' + T('Cancel – keep sharing') + '</button></div></div>';
       }
-      if (loc.hidden && P.reviewDue(st, today)) privacy += '<div class="note warn"><b>' + T('Is this still needed?') + '</b><p>' + T('It is 90 days since this was last looked at. Does your church still need to keep its location from other churches?') + '</p><div class="btns"><button class="btn" data-act="settings:placekeep">' + T('Yes, keep it hidden') + '</button><button class="btn primary" data-act="settings:placeshare">' + T('Share it again') + '</button></div></div>';
+      if (loc.hidden && P.reviewDue(st, today)) privacy += '<div class="note warn"><b>' + T('Is this still needed?') + '</b><p>' + T('It is 90 days since this was last looked at. Does your church still need to keep its location from other churches?') + '</p><div class="btns"><button class="btn" data-act="settings:placekeep">' + T('Yes, keep it hidden') + '</button><button class="btn soft" data-act="settings:placeshare">' + T('Share it again') + '</button></div></div>';
       if (cardHidden && !loc.hidden) privacy += '<p class="hint">' + T('Your whole prayer card is kept hidden, so your location is not shown to other churches either.') + '</p>';
     }
     return '<section class="panel" id="set-place"><h2>' + T('Where your church is') + '</h2>' +
       '<p class="hint" style="margin-top:0">' + T('Many churches – especially small rural ones – have no street address. Give the spot where your church meets as two numbers (latitude and longitude). Church & Trellis checks it with OpenStreetMap, so that other churches can pray for you knowing your place and your area.') + '</p>' +
       '<div class="set-rows"><div class="set-row"><label class="set-l req" for="st-gps"><b>' + T('Latitude and longitude') + '</b><small>' + T('e.g. -29.4833, 30.2333') + '</small></label>' +
-        '<div class="set-c"><input id="st-gps" value="' + esc(placeTyped !== null ? placeTyped : loc ? Countries.gpsText(loc.lat, loc.lng) : '') + '" placeholder="' + esc(T('e.g. -29.4833, 30.2333')) + '" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div></div></div>' +
+        '<div class="set-c"><input id="st-gps" aria-required="true" value="' + esc(placeTyped !== null ? placeTyped : loc ? Countries.gpsText(loc.lat, loc.lng) : '') + '" placeholder="' + esc(T('e.g. -29.4833, 30.2333')) + '" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div></div></div>' +
       '<p class="hint' + (placeSaid && placeSaid.bad ? ' bad' : '') + '" id="st-gps-say" role="status">' + (placeSaid ? esc(placeSaid.text) : say) + '</p>' +
       '<p class="hint">' + H.tip(T('Latitude and longitude are two numbers that mark an exact spot on the map, like -29.4833, 30.2333. In Google Maps, press and hold on the church (or the gate, or the tree where you meet) and tap the numbers at the top to copy them. In Apple Maps, press and hold to drop a pin, swipe up and tap Copy Coordinates. If you are standing there, tap the blue dot first. South of the equator the first number has a minus sign, and west of Greenwich the second one does. A church with no building can use the place where people gather.')) + ' ' + T('How do I find these numbers?') + '</p>' +
-      (pendingPlace ? confirmPanel(pendingPlace) : '<button class="btn small" data-act="settings:saveplace">' + T('Check and save') + '</button>') + privacy + '</section>';
+      (pendingPlace ? confirmPanel(pendingPlace) : '<button class="btn small soft" data-act="settings:saveplace">' + T('Check and save') + '</button>') + privacy + '</section>';
   }
   /** The window for the church to confirm the pin by eye (OpenStreetMap, shown in the app). Nothing is saved until it is confirmed. */
   function confirmPanel(p) {
@@ -387,7 +416,7 @@
       '<p class="hint">' + T('Look at the map. The pin should be on your church – or on the gate or the tree where you meet. If it is not, change the numbers.') + '</p>' +
       '<iframe id="st-place-map" title="' + esc(T('Map of where your church is')) + '" src="' + esc(ChurchPlace.embedUrl(p.lat, p.lng)) + '" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:260px;border:1px solid var(--line-2);border-radius:12px"></iframe>' +
       '<p class="hint">' + T('Map: OpenStreetMap') + ' · <a href="' + esc(ChurchPlace.mapUrl(p.lat, p.lng)) + '" target="_blank" rel="noopener">' + T('Open it larger') + '</a></p>' +
-      '<div class="btns"><button class="btn primary" data-act="settings:placeconfirm">' + T('Yes, that’s our church – save it') + '</button>' +
+      '<div class="btns"><button class="btn soft" data-act="settings:placeconfirm">' + T('Yes, that’s our church – save it') + '</button>' +
       '<button class="btn" data-act="settings:placeundo">' + T('No, change the numbers') + '</button></div></div>';
   }
   /** Apps: each part of Church & Trellis with a switch. Switching off hides it for everyone; nothing is deleted. */
@@ -451,7 +480,7 @@
     return '<section class="panel" id="rm-care"><h2>' + T('Pastoral care reminders') + '</h2>' +
       '<p class="hint" style="margin-top:0">' + T('Church & Trellis emails each person the pastoral care reminders that are theirs, once a day, with initials only – never a name, a place or a reason. A concern or a referral is emailed at any hour, saying only that something is waiting. Reminders in Messages don’t need this.') + '</p>' +
       '<p style="margin:0 0 8px"><span class="tag ' + (on ? 'ok' : 'grey') + '">' + (on ? T('On') : T('Off')) + '</span> ' +
-      '<button class="btn small" data-act="settings:careremind" data-v="' + (on ? 'off' : 'on') + '">' + (on ? T('Switch reminders off') : T('Switch reminders on')) + '</button></p>' +
+      '<button class="btn small soft" data-act="settings:careremind" data-v="' + (on ? 'off' : 'on') + '">' + (on ? T('Switch reminders off') : T('Switch reminders on')) + '</button></p>' +
       '<p class="hint">' + T('Before you switch this on, the robot must be set up as in ROSTER-REMINDERS.md: its sign-in and the Gmail secrets.') + '</p></section>';
   }
   /** Settings → Reminders → Notifications on phones (js/push-ui.js; Administrators). */
@@ -462,7 +491,7 @@
     var html = '<section class="panel" id="rm-on"><h2>' + T('Roster reminders') + '</h2>' +
       '<p class="hint" style="margin-top:0">' + T('Church & Trellis reminds people who are serving: in Messages always, and by email or SMS when they have chosen it on their Me page.') + '</p>' +
       '<p style="margin:0 0 8px"><span class="tag ' + (on ? 'ok' : 'grey') + '">' + (on ? T('On') : T('Off')) + '</span> ' +
-      '<button class="btn small" data-act="settings:remindtoggle" data-v="' + (on ? 'off' : 'on') + '">' + (on ? T('Switch reminders off') : T('Switch reminders on')) + '</button></p>' +
+      '<button class="btn small soft" data-act="settings:remindtoggle" data-v="' + (on ? 'off' : 'on') + '">' + (on ? T('Switch reminders off') : T('Switch reminders on')) + '</button></p>' +
       '<p class="hint">' + T('Before you switch this on, the church’s setup steps in ROSTER-REMINDERS.md must be done: the database index, and the Gmail and BulkSMS secrets.') + '</p></section>';
     var num = function (id, v, max) { return '<label class="field req">' + T('Days before the service') + '<input id="' + id + '" type="number" inputmode="numeric" min="1" max="' + max + '" value="' + v + '"></label>'; };
     var tm = function (id, v, lab) { return '<label class="field req">' + lab + '<input id="' + id + '" type="time" value="' + esc(v) + '"></label>'; };
@@ -473,7 +502,7 @@
       }).join('') +
       '<h3 style="margin:14px 0 4px">' + T('Quiet hours') + '</h3><div class="two">' + tm('rm-quietFrom', cfg.quietFrom, T('No reminders from')) + tm('rm-quietTo', cfg.quietTo, T('until')) + '</div>' +
       '<p class="hint">' + T('A reminder that falls in quiet hours waits until they end.') + ' ' + T('Someone who never answers can get up to four messages for one service.') + '</p>' +
-      '<p id="rm-err" class="note bad" hidden></p><p style="margin:10px 0 0"><button class="btn primary" data-act="settings:remindsave">' + T('Save') + '</button></p></section>';
+      '<p id="rm-err" class="note bad" hidden></p><p style="margin:10px 0 0"><button class="btn soft" data-act="settings:remindsave">' + T('Save') + '</button></p></section>';
     html += '<section class="panel" id="rm-eg"><h2>' + T('What this does') + '</h2><p class="hint" style="margin-top:0">' + T('From what is saved, for a service at 10:00.') + '</p>' +
       remindExample(nextSunday(today), cfg) + remindExample(goodFriday(today), cfg) + '</section>';
     if (H.can('rosters.sms')) {
@@ -483,7 +512,7 @@
         '<label class="check"><input type="checkbox" id="rm-smsOn"' + (cfg.smsOn ? ' checked' : '') + '><span><b>' + T('Send reminders by SMS') + '</b></span></label>' +
         '<label class="field req">' + T('Most SMS each month') + '<input id="rm-smsLimit" type="number" inputmode="numeric" min="0" max="' + Remind.SMS_MAX + '" value="' + cfg.smsLimit + '"></label>' +
         (left !== null ? '<p class="hint">' + esc(TN('{n} SMS left this month, at the robot’s last run.', '{n} SMS left this month, at the robot’s last run.', left)) + '</p>' : '') +
-        '<p id="rm-sms-err" class="note bad" hidden></p><p style="margin:10px 0 0"><button class="btn small" data-act="settings:smssave">' + T('Save SMS settings') + '</button></p></section>';
+        '<p id="rm-sms-err" class="note bad" hidden></p><p style="margin:10px 0 0"><button class="btn small soft" data-act="settings:smssave">' + T('Save SMS settings') + '</button></p></section>';
     }
     return html + pushPanel() + renderCareRemind();
   }
@@ -519,7 +548,7 @@
     else if (a === 'access') body = renderAccessPage(st, parts && MERGED[parts[0]]); else if (a === 'services') {
       body = renderSlots() + renderDatesPointer() + renderRosterTeam(st) + renderCrewView(st);
     } else body = renderGeneral(st);
-    return layout(a, body);
+    return layout(a, body, !(parts && parts[0]));
   }
 
   /** Who can see what: each access level, what it can use, which of other people's contact details it sees
@@ -585,7 +614,7 @@
             '<input id="st-th-c" class="th-hexin" value="' + esc(hex) + '" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="characters" inputmode="text"></div>' +
         '</div><code id="th-hex" hidden>' + esc(hex) + '</code></div>' +
       '<p class="hint" id="th-dark"' + (shown.light ? '' : ' hidden') + '>' + T('Writing on buttons will be dark, so it stays easy to read.') + '</p>' +
-      (mine ? '<button class="btn save" data-act="me:mytheme">' + T('Save my colour') + '</button>' : '<button class="btn save" data-act="settings:theme">' + T('Save the church’s colour') + '</button>') + '</section>';
+      (mine ? '<button class="btn soft" data-act="me:mytheme">' + T('Save my colour') + '</button>' : '<button class="btn soft" data-act="settings:theme">' + T('Save the church’s colour') + '</button>') + '</section>';
   }
   /** Colours as hue (0–360), saturation and brightness (0–1), for the picker. */
   function toHsv(hex) {
@@ -687,7 +716,7 @@
         return n ? '<p class="hint care-hidden">' + TN('{n} person in a Care Group isn’t in the church directory, so Church Partners don’t see them on the Care Groups page.', '{n} people in Care Groups aren’t in the church directory, so Church Partners don’t see them on the Care Groups page.', n) +
           ' <button class="btn small" data-act="settings:carehidden">' + T('Show them') + '</button></p>' : '';
       })((H.can('*') || H.can('settings.manage')) && care.indexOf('member') >= 0 ? careHidden().length : 0) +
-      '<button class="btn small" data-autosave data-act="settings:see">' + T('Save') + '</button></section></div>';
+      '<button class="btn small soft" data-autosave data-act="settings:see">' + T('Save') + '</button></section></div>';
     return html;
   }
 
@@ -722,8 +751,8 @@
         var x = Access.summary(k, st, share), ps = byKind[k] || [], v = KIND_VIEW[k];
         return '<article class="acc-card" style="--c:' + KIND_TINT[k] + '" data-k="' + k + '"><header><span class="acc-ic">' + H.icon(KIND_ICON[k], 18) + '</span><b>' + esc(kindLabel(k)) + '</b><span class="acc-n">' + whoHas(ps, k) + '</span></header>' +
           '<p class="acc-h">' + T('Sees') + '</p>' + lines(x.see) + '<p class="acc-h">' + T('Can') + '</p>' + lines(x.can) +
-          '<div class="acc-act">' + (view && v && H.viewChoices().indexOf(v) >= 0 ? '<button class="btn small ghost" data-act="hub:viewas" data-r="' + v + '">' + H.icon(H.ICON.eye, 14) + T('View as') + '</button>' : '') +
-          (edit && KIND_PANEL[k] ? '<button class="btn small ghost" data-act="settings:jump" data-to="' + KIND_PANEL[k] + '">' + T('Change') + '</button>' : '') + '</div></article>';
+          '<div class="acc-act">' + (view && v && H.viewChoices().indexOf(v) >= 0 ? '<button class="btn small quiet" data-act="hub:viewas" data-r="' + v + '">' + H.icon(H.ICON.eye, 14) + T('View as') + '</button>' : '') +
+          (edit && KIND_PANEL[k] ? '<button class="btn small quiet" data-act="settings:jump" data-to="' + KIND_PANEL[k] + '">' + T('Change') + '</button>' : '') + '</div></article>';
       }).join('') + '</div></section>';
   }
   /** People with a job in one part of the app – chosen in that part, listed here so everything about access is in one place. */
@@ -816,7 +845,7 @@
         pastors.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === senior ? ' selected' : '') + '>' + esc(H.name(p)) + '</option>'; }).join('') + '</select>' +
         '<small>' + T('The Pastor who leads the church can have more than the others. The other Pastors are then called Assistant Pastors.') + '</small></label>' +
       ticks + '<p class="hint">' + T('Approving leave can be ticked for the Senior Pastor only: everyone’s leave is seen only by Administrators and the Senior Pastor.') + '</p>' +
-      (admin ? '<div class="btns"><button class="btn small" data-autosave data-act="settings:pastorcan">' + T('Save') + '</button><button class="btn small ghost" data-act="settings:pastorall">' + T('Tick everything') + '</button></div>' +
+      (admin ? '<div class="btns"><button class="btn small soft" data-autosave data-act="settings:pastorcan">' + T('Save') + '</button><button class="btn small quiet" data-act="settings:pastorall">' + T('Tick everything') + '</button></div>' +
         '<p class="hint">' + T('Pastors get the change the next time they open Church & Trellis.') + (Store.isLive() ? ' ' + T('If you have changed the database rules file, publish it again first (FIREBASE-SETUP step 7).') : '') + '</p>'
         : '<p class="hint">' + T('Only an Administrator can change this.') + '</p>') + '</section>';
   }
@@ -888,9 +917,9 @@
       '<label class="field req">' + T('Message') + '<textarea id="em-send-body" rows="10">' + esc(body) + '</textarea></label>' +
       '</div>' +
       '<div class="dlg-foot" style="justify-content:space-between">' +
-      '<button class="btn ghost" data-act="settings:dismissemail" data-id="' + esc(ev.id) + '">' + T('Don’t send today') + '</button>' +
-      '<div><button class="btn" data-act="hub:close">' + T('Cancel') + '</button> ' +
-      '<button class="btn primary" data-act="settings:sendemailnow" data-id="' + esc(ev.id) + '">' + T('Open email') + '</button></div>' +
+      '<button class="btn quiet" data-act="settings:dismissemail" data-id="' + esc(ev.id) + '">' + T('Don’t send today') + '</button>' +
+      '<div><button class="btn quiet" data-act="hub:close">' + T('Cancel') + '</button> ' +
+      '<button class="btn main" data-act="settings:sendemailnow" data-id="' + esc(ev.id) + '">' + T('Open email') + '</button></div>' +
       '</div>';
 
     H.modal(html, T('Send email'));
@@ -912,6 +941,8 @@
       return H.can('settings.manage') || H.isRector() || remindOk() || careRemindOk() ? render(parts) : '<p class="empty">' + T('Only Administrators can change settings.') + '</p>';
     },
     after: function () {
+      // the box a list is chosen in (findables) stands in for its select: it says "required" too
+      [].forEach.call(document.querySelectorAll('.set-c select[required]'), function (s) { var i = s.parentNode.querySelector('.find-in'); if (i) i.setAttribute('aria-required', 'true'); });
       var on = document.querySelector('.set-link.on');   // phones: the topic strip shows the open topic
       if (on && window.matchMedia && matchMedia('(max-width: 860px)').matches && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
       var ws = document.getElementById('wd-set');
@@ -1052,7 +1083,7 @@
         var n = on.indexOf('board') >= 0 && was.indexOf('board') < 0 ? boardNotices() : 0;
         if (n) {   // switching the board on for attendees: say what they will be able to read, and let the church think again
           H.modal(H.dialogHead(T('Let attendees see the board?'), '') + '<div class="dlg-body"><p>' + esc(T('{n} notices are on the board now. They were pinned when only Church Partners could see them. Attendees will be able to read them, with the names and any phone numbers on them.', { n: n })) + '</p></div>' +
-            '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="settings:attendeesgo" data-on="' + esc(on.join(',')) + '">' + T('Let attendees see the board') + '</button></div>', T('Let attendees see the board?'));
+            '<div class="dlg-foot"><button class="btn quiet" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="settings:attendeesgo" data-on="' + esc(on.join(',')) + '">' + T('Let attendees see the board') + '</button></div>', T('Let attendees see the board?'));
           return;
         }
         S.setAttendeeCan(on, 'What attendees may do: ' + (on.join(', ') || 'nothing beyond their own page and messages'));
@@ -1224,7 +1255,7 @@
         if (isPastor(p) && !el.dataset.sure) {   // a Pastor would read the reasons people give: say so first
           var ask = T('{name} is a Pastor', { name: H.name(p) });
           H.modal(H.dialogHead(ask, '') + '<div class="dlg-body"><p>' + esc(T('If you add them, they are told when someone can’t serve, and can read the reason that person gives. It may be about health or family.')) + '</p><p>' + esc(T('Pastors don’t see these reasons otherwise.')) + '</p></div>' +
-            '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="settings:rtadd" data-sure="1" data-id="' + esc(p.id) + '">' + esc(T('Add {name}', { name: H.name(p) })) + '</button></div>', ask);
+            '<div class="dlg-foot"><button class="btn quiet" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="settings:rtadd" data-sure="1" data-id="' + esc(p.id) + '">' + esc(T('Add {name}', { name: H.name(p) })) + '</button></div>', ask);
           return;
         }
         if (el.dataset.sure) H.closeModal();

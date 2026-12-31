@@ -4,7 +4,7 @@
   --side: #14302B; --side-2: #1F433C; --side-ink: #E9E2DB; --side-muted: #B7ADA4;
   --accent: #24584D; --accent-ink: #1B463D; --accent-soft: #E1EEE9;
   --ok: #1F6B3A; --ok-soft: #DFF3E6; --warn: #7A5300; --warn-soft: #FFF1CC; --bad: #9B1C1C; --bad-soft: #FDE2E2; --away: #E9E5E1;
-  --radius: 14px; --shadow: 0 1px 2px rgba(29,27,25,.04), 0 4px 16px rgba(29,27,25,.05);
+  --radius: var(--r-lg); --shadow: 0 1px 2px rgba(29,27,25,.04), 0 4px 16px rgba(29,27,25,.05);
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); background: var(--bg);
 }
 * { box-sizing: border-box; }
@@ -61,18 +61,13 @@ main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 28px 32px 96px; 
 .lead { margin: 6px 0 0; color: var(--muted); font-size: 15px; max-width: 70ch; }
 .crumb { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 600; text-decoration: none; margin-bottom: 8px; }
 .block { margin-bottom: 26px; }
-.block > h2, .panel > h2 { font-size: 18px; margin: 0 0 10px; }
+.block > h2 { font-size: 18px; margin: 0 0 10px; }
 .band + .band { margin-top: 28px; }
 .band-head { margin: 0 0 12px; padding: 0 0 6px; font-size: 18px; font-weight: 700; color: var(--accent); border-bottom: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 .side .nav-head { margin: 14px 0 4px; padding: 10px 12px 0; border-top: 1px solid #ffffff24; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--side-muted); }
 /* A group's name inside its card, and a heading above a run of cards: same family of sizes as the card headings (they used to fall back to the browser's 24px) */
 .cg-head h2, .my-care > .row > h2 { font-size: 18px; }
 h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
-.panel + .panel { margin-top: 16px; }
-/* A person who has died (js/people/profile.js): their information blocks are grey. Setting --surface on the block greys
-   everything inside that uses it too (lists, boxes), without touching the rest of the page. */
-.deceased .panel { --surface: #ECEAE6; --surface-2: #E4E1DC; --line-2: #DAD5CF; background: var(--surface); border-color: #DAD5CF; box-shadow: none; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
@@ -81,7 +76,6 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 .pos-head .grow { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .pos-head .btn { flex: 0 0 auto; }
 .muted { color: var(--muted); } .small { font-size: 13px; }
-.empty { color: var(--muted); background: var(--surface-2); border: 1px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center; margin: 0; }
 .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
 
 /* ---------- controls ---------- */
@@ -114,15 +108,7 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 
 /* ---------- bits ---------- */
 .av { --c: var(--accent); --s: 36px; width: var(--s); height: var(--s); border-radius: 50%; background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: var(--c); display: inline-grid; place-items: center; font-weight: 700; font-size: calc(var(--s) * .36); flex: 0 0 auto; }
-.tag { --c: #6B625A; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; color: color-mix(in srgb, var(--c) 82%, var(--tag-ink)); background: color-mix(in srgb, var(--c) 13%, var(--surface)); white-space: nowrap; }
-.tag.ok { --c: #1F8A4C; } .tag.warn { --c: #B7791F; } .tag.bad { --c: #C0392B; } .tag.grey { --c: #6B625A; }
 .dot { --c: var(--accent); width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: 0 0 auto; }
-.note { border-radius: 12px; padding: 12px 14px; font-size: 14px; margin: 0 0 14px; }
-.note.warn { background: var(--warn-soft); color: var(--warn); }
-.note.bad { background: var(--bad-soft); color: var(--bad); }
-.note.info { background: #E6EEF7; color: #1E4E8C; }
-.note.ok { background: var(--ok-soft); color: var(--ok); }
-.note ul { margin: 6px 0 0; padding-left: 18px; }
 .locked { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
 
 /* ---------- Home ---------- */
@@ -137,8 +123,7 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 .appcard b { font-size: 15.5px; } .appcard > span:last-child { color: var(--muted); font-size: 13px; }
 @media (max-width: 520px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .appcard { min-height: 120px; padding: 14px; } }
 
-/* ---------- lists ---------- */
-.list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+/* ---------- lists (.list and .item are in css/design.css) ---------- */
 /* A table that becomes one card per row on a phone (each box labelled from data-label) */
 @media (max-width: 560px) {
   table.stack-phone thead { display: none; }
@@ -149,10 +134,6 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
   table.stack-phone td[data-label]::before { content: attr(data-label); display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 4px 0 2px; }
   table.stack-phone td input, table.stack-phone td select { width: 100%; }
 }
-/* A row whose text would be squeezed by its buttons on a phone: the buttons drop below the text instead */
-@media (max-width: 560px) { .item.wrap-phone { flex-wrap: wrap; row-gap: 8px; } .item.wrap-phone > .grow { flex: 1 1 200px; min-width: 200px; } }
-.item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; color: var(--ink); text-decoration: none; min-height: 60px; }
-.item + .item { border-top: 1px solid var(--line-2); }
 /* Leave: wallchart, month calendar, year planner */
 .lv-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; } .lv-nav b { min-width: 150px; text-align: center; }
 .lv-wall { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
@@ -186,9 +167,6 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
 .lv-pm-grid i { font-style: normal; font-size: 10.5px; text-align: center; padding: 3px 0; border-radius: 4px; color: var(--muted); }
 .lv-pm-grid i.lv-on { background: var(--c); color: #fff; font-weight: 700; } .lv-pm-grid i.lv-today { outline: 2px solid var(--accent); }
 @media (max-width: 600px) { .lv-cal-cell { min-height: 56px; } .lv-chip { font-size: 9.5px; padding: 0 4px; } }
-/* A person's name as a chip that opens their page (Care groups) */
-.name-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 3px 11px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-weight: 600; font-size: 13.5px; text-decoration: none; overflow-wrap: anywhere; }
-.name-chip:hover, .name-chip:focus-visible { border-color: var(--accent); color: var(--accent-ink); }
 /* Saving as you go: the panel's own save button is hidden; a small note says "Saved" */
 [data-autosave] { display: none !important; }
 /* Saving as you go (js/app.js autoNote): a large green "Saved" at the bottom centre, and the tick or box that was saved glows */
@@ -213,16 +191,11 @@ h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
   .pp-row .grow { flex: 1 1 0; }
   .pp-row .pp-tags { flex: 1 0 100%; max-width: none; justify-content: flex-start; padding-left: 48px; }   /* in line with the name (36px picture + 12px gap) */
 }
-a.item:hover, button.item:hover { background: var(--surface-2); }
-button.item { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
-.item b { display: block; font-size: 14.5px; } .item small { display: block; color: var(--muted); font-size: 13px; }
 .kv { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr);   /* labels take only the width the longest one needs (any language), never more than 45% */ gap: 8px 14px; font-size: 14.5px; margin: 0; }
 .map-link { display: inline-grid; place-items: center; width: 26px; height: 26px; margin: -4px 0 -4px 2px; border-radius: 8px; color: var(--accent-ink); vertical-align: middle; }
 .map-link:hover, .map-link:focus-visible { background: var(--surface-2); }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
-.stat span { color: var(--muted); font-size: 13px; } .stat b { display: block; font-size: 28px; line-height: 1.1; margin-top: 2px; }
 
 /* ---------- roster matrix ---------- */
 .matrix-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
@@ -293,8 +266,6 @@ button.item { width: 100%; border: 0; background: transparent; text-align: left;
 .am-list .pchip { border-style: solid; max-width: 100%; text-align: left; } .am-list .pchip[hidden] { display: none; }
 .am-list .pchip.on::before { content: "✓"; }
 #am-err:empty { display: none; }
-.empty p { margin: 0 0 10px; } .empty p:last-child { margin: 0; }
-.empty .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .tm-group-link { margin: 10px 0 0; }
 .item.turn .grow { display: flex; flex-direction: column; gap: 1px; }
 .item.turn .me-cal { background: var(--svc-soft); color: var(--svc-ink); }
@@ -349,7 +320,6 @@ html[data-mode=dark] .chip.over .nm { color: #FF9C8A; text-decoration-color: #FF
 
 /* ---------- leave ---------- */
 .bal { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color: var(--accent); } .stat.warn b { color: #B45309; }
 .lv-bars { display: flex; align-items: flex-end; gap: 6px; height: 170px; padding-top: 10px; }
 .lv-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--muted); }
 .lv-bars.two .lv-bar span { min-height: 2.6em; line-height: 1.3; text-align: center; }
@@ -883,12 +853,10 @@ html[data-mode=dark] { color-scheme: dark;
   --ok: #6FCF97; --ok-soft: #1B3326; --warn: #E8BE66; --warn-soft: #362C16; --bad: #F2908A; --bad-soft: #3B1E1E; --away: #2C2723;
   --req-bg: #2C2218; --req-line: #A47A4C; --req-mark: #EBB97F;
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35); }
-html[data-mode=dark] .deceased .panel { --surface: #2A2724; --surface-2: #26231F; --line-2: #3A3530; border-color: #3A3530; }
 html[data-mode=dark] .demo { background: #451A03; color: #FEF3C7; border-image: repeating-linear-gradient(-45deg, #D97706 0 10px, #111827 10px 20px) 4; }
 html[data-mode=dark] .demo .link { color: #FDE68A; }
 html[data-mode=dark] .viewas { background: #33290F; color: #F3DC9B; border-bottom-color: #5E4C1C; }
 html[data-mode=dark] .offline-bar { background: #1B2636; color: #BCD0EC; border-bottom-color: #2F4260; }
-html[data-mode=dark] .note.info, html[data-mode=dark] .chip.auto { background: #1B2636; color: #BCD0EC; }
 html[data-mode=dark] .bar, html[data-mode=dark] .chip.declined { background: #2B2521; }
 html[data-mode=dark] .appcard:hover { border-color: #5A5047; }
 html[data-mode=dark] .cg-hit { background: #3A3112; box-shadow: 0 0 0 2px #6B5A1E inset; }
@@ -1238,8 +1206,6 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .lib-info-links { margin: 12px 0 0; }
 .lib-policy-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; max-height: 60vh; overflow: auto; }
 /* chips that open a page (a person's midweek and leadership groups, their library books) */
-a.tag.tag-link { text-decoration: none; cursor: pointer; }
-a.tag.tag-link:hover, a.tag.tag-link:focus-visible { outline: 2px solid color-mix(in srgb, var(--c) 45%, transparent); outline-offset: 1px; }
 @media (max-width: 600px) {
   .lib-duplicate-pair { grid-template-columns: 1fr; }
   .lib-duplicate-pair > .btns { grid-column: 1; }
@@ -2227,7 +2193,6 @@ html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([
 .photo-drop.drag { outline: 3px dashed var(--accent); outline-offset: 4px; }
 .photo-drop.drag > .av { filter: brightness(1.12); }
 /* A title followed by an "i" help mark keeps the mark on the same line */
-.item b:has(+ .tip) { display: inline; }
 /* The Care card on a person's page: an even, calm gap between its words and its buttons */
 .v-care-panel > .row { margin-bottom: 4px; }
 .v-care-panel > p { margin: 8px 0 0; }

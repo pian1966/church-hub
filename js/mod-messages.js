@@ -56,18 +56,25 @@
   /** The message text, safe to show, with web addresses made into links. */
   function bodyHtml(s) { return esc(s).replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)'"]/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'; }); }
 
+  // Three tabs at most (docs/DESIGN-SYSTEM.md "Messages"): Write is the main button in the heading, Message groups is behind ☰
   function tabs(active) {
     var t = [['', T('Inbox')]];
-    // Like email: Inbox, Write, Sent first; what only Administrators and Pastors have comes last
-    if (audiences().length) t.push(['send', T('Write')], ['sent', T('Sent')]);
-    if (manager()) t.push(['all', T('All messages')], ['groups', T('Message groups')]);
+    if (audiences().length) t.push(['sent', T('Sent')]);
+    if (manager()) t.push(['all', T('All messages')]);
     if (t.length < 2) return '';
     return '<nav class="seg me-tabs" aria-label="' + esc(T('Messages')) + '">' + t.map(function (x) {
       var on = x[0] === active, n = x[0] === '' ? unreadCount() : 0;
       return '<a href="#/messages' + (x[0] ? '/' + x[0] : '') + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(x[1]) + (n ? ' (' + n + ')' : '') + '</a>';
     }).join('') + '</nav>';
   }
-  function head(lead, active) { return '<div class="page-head"><div><h1>' + T('Messages') + '</h1><p class="lead">' + lead + '</p></div></div>' + tabs(active); }
+  function title(text, lead, btns) { return '<div class="page-head"><div><h1>' + esc(text) + '</h1><p class="lead">' + lead + '</p></div>' + (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>'; }
+  function head(lead, active) {
+    var btns = (audiences().length ? '<a class="btn main" href="#/messages/send">' + H.icon(BUBBLE, 16) + T('Write') + '</a>' : '') +
+      (manager() ? H.menu(T('More'), ['<a class="btn" href="#/messages/groups">' + T('Message groups') + '</a>'], 'keep') : '');
+    return title(T('Messages'), lead, btns) + tabs(active);
+  }
+  /** Write and Message groups are pages of their own: the way back to Messages above the title, and no tabs. */
+  function inner(text, lead) { return '<a class="crumb msg-crumb" href="#/messages">' + H.icon(H.ICON.back, 16) + T('Messages') + '</a>' + title(text, lead); }
 
   /** A reply shows a line of what it answers ("Replying to: Sunday – Please bring…"), when that message is still here. */
   function listed(a) { return a.length < 2 ? a.join('') : a.length === 2 ? T('{a} and {b}', { a: a[0], b: a[1] }) : T('{list} and {last}', { list: a.slice(0, -1).join(', '), last: a[a.length - 1] }); }
@@ -118,7 +125,7 @@
       '<label class="field req">' + T('Your reply') + '<textarea id="ms-reply" rows="5" maxlength="' + Msg.MAX_BODY + '"></textarea></label>' +
       '<p id="ms-rerr" class="note bad" hidden></p>' +
       '<p class="hint">' + T('Please don’t put private or medical details in a message to a group.') + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="messages:replysend" data-id="' + esc(m.id) + '">' + H.icon(BUBBLE, 16) + T('Send') + '</button></div>', T('Reply'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="messages:replysend" data-id="' + esc(m.id) + '">' + H.icon(BUBBLE, 16) + T('Send') + '</button></div>', T('Reply'));
     var box = document.getElementById('ms-reply'); if (box) box.focus();
   }
 
@@ -135,7 +142,7 @@
       var isNew = Msg.isUnread(m, u.id, manager()) || justRead[m.id];
       var reply = Msg.mayReply(m, who(), data()) ? '<button class="btn small" data-act="messages:reply" data-id="' + esc(m.id) + '">' + T('Reply') + '</button>' : '';
       var pc = m.about === 'petty' && window.PettyUI ? PettyUI.note(m) : m.kind === 'visits' && window.VisitsUI ? VisitsUI.note(m) : null;   // Petty cash (js/mod-petty.js): in the reader's language, with the way to it
-      var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'lifeAsk' ? lifeAskPart(m) : m.about === 'teamAsk' && window.TeamsUI ? TeamsUI.askNote(m) : m.about === 'overcommitted' && window.ConflictsUI ? ConflictsUI.overNote(m) : (m.about === 'together' || m.about === 'togetherTell' || m.about === 'apartAsk') && window.TogetherUI ? TogetherUI.note(m) : m.about === 'unmatched' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>' : m.about === 'newLeader' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small primary" href="#/rosters/team/' + encodeURIComponent(m.aboutId) + '">' + T('Open your department') + '</a></p>' : m.about === 'leaveCheck' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/leave/check">' + T('See which') + '</a></p>' : (m.about === 'boardEnded' || m.about === 'marketEnded') && window.CommunityUI ? CommunityUI.endedNote(m) : m.about === 'cardReview' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/support/answers">' + T('Look back') + '</a></p>' : m.about === 'order' ? orderPart(m) : m.about === 'swapNo' ? SwapUI.noNote(m) : m.about === 'swapApart' ? SwapUI.apartNote(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
+      var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'lifeAsk' ? lifeAskPart(m) : m.about === 'teamAsk' && window.TeamsUI ? TeamsUI.askNote(m) : m.about === 'overcommitted' && window.ConflictsUI ? ConflictsUI.overNote(m) : (m.about === 'together' || m.about === 'togetherTell' || m.about === 'apartAsk') && window.TogetherUI ? TogetherUI.note(m) : m.about === 'unmatched' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>' : m.about === 'newLeader' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small soft" href="#/rosters/team/' + encodeURIComponent(m.aboutId) + '">' + T('Open your department') + '</a></p>' : m.about === 'leaveCheck' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/leave/check">' + T('See which') + '</a></p>' : (m.about === 'boardEnded' || m.about === 'marketEnded') && window.CommunityUI ? CommunityUI.endedNote(m) : m.about === 'cardReview' ? '<p class="msg-body">' + esc(m.body || '') + '</p><p style="margin:8px 0 0"><a class="btn small" href="#/support/answers">' + T('Look back') + '</a></p>' : m.about === 'order' ? orderPart(m) : m.about === 'swapNo' ? SwapUI.noNote(m) : m.about === 'swapApart' ? SwapUI.apartNote(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
         : pc ? '<p class="msg-body">' + bodyHtml(pc.body) + '</p><p style="margin:8px 0 0">' + pc.open + '</p>' : '';
       return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : m.about === 'lifeAsk' ? T('Asking to join a group') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
         '<div class="msg-who">' + (m.kind === 'visits' ? T('From {name}', { name: 'Church & Trellis' }) : T('From {name}', { name: esc(m.fromId === 'robot' ? 'Church & Trellis' : sender(m)) }) + ' · ' + T('To {who}', { who: audLong(m) })) + '</div>' +
@@ -146,7 +153,7 @@
    *  from the study itself (so a changed link shows here too). '' when the study is gone (the message's own words show). */
   function studyPart(m) {
     var st = S.get('studies', m.aboutId); if (!st || !window.Studies) return '';
-    var btn = function (url, label, primary) { var a = Studies.about(url); return a.ok ? '<a class="btn small' + (primary ? ' primary' : '') + '" href="' + esc(a.url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>' + (a.site ? '' : '<small class="muted" style="display:block;width:100%">' + esc(a.host) + ' · ' + T('Check this link before you open it.') + '</small>') : ''; };
+    var btn = function (url, label, primary) { var a = Studies.about(url); return a.ok ? '<a class="btn small' + (primary ? ' soft' : '') + '" href="' + esc(a.url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>' + (a.site ? '' : '<small class="muted" style="display:block;width:100%">' + esc(a.host) + ' · ' + T('Check this link before you open it.') + '</small>') : ''; };
     var k = Studies.state(st, Date.now()), soon = k === 'soon' || k === 'live';
     return '<p class="msg-body">' + esc(H.fmt(st.date) + ' · ' + st.time) + (st.topic ? '<br><b>' + esc(st.topic) + '</b>' : '') + (k === 'past' ? '<br><span class="muted small">' + T('This study is over – the notes are still here.') + '</span>' : '') + '</p>' +
       '<div class="btns" style="margin-top:8px">' + (st.meet && k !== 'past' ? btn(st.meet, T(soon ? 'Join now' : 'Join the meeting'), true) : '') + (st.notes ? btn(st.notes, T('Open the notes'), k === 'past' || !st.meet) : '') + '</div>';
@@ -175,7 +182,7 @@
    *  the way to the event (where people can add it to their calendar, or say they can't come after all). */
   function eventPart(m) {
     var ev = H.isOn('events') ? S.get('events', m.aboutId) : null;
-    return '<p class="msg-body">' + bodyHtml(m.body) + '</p>' + (ev ? '<p style="margin:8px 0 0"><a class="btn small primary" href="#/events/e/' + encodeURIComponent(ev.id) + '">' + T('Open the event') + '</a></p>' : '');
+    return '<p class="msg-body">' + bodyHtml(m.body) + '</p>' + (ev ? '<p style="margin:8px 0 0"><a class="btn small soft" href="#/events/e/' + encodeURIComponent(ev.id) + '">' + T('Open the event') + '</a></p>' : '');
   }
   /** Someone applied to become a Church Partner (sent to the Office from Me → Apply: Administrators and Pastors read it).
    *  Shown in the reader's language, with the way to the application. */
@@ -215,7 +222,7 @@
     if (!may) return '';
     var sent = S.find('messages', function (x) { return x.roster === 'welcome' && (x.turns || [])[0] === m.turns[0]; }).length;
     return '<p class="msg-body">' + bodyHtml(m.body) + '</p><p style="margin:8px 0 0">' + (sent ? '<span class="tag ok">' + T('Welcome sent') + '</span>' :
-      '<button class="btn small primary" data-act="rosters:welcome" data-id="' + esc(m.turns[0]) + '" data-p="' + esc(po.id) + '" data-to="' + esc(m.fromId) + '">' + T('Send a welcome') + '</button>') + '</p>';
+      '<button class="btn small soft" data-act="rosters:welcome" data-id="' + esc(m.turns[0]) + '" data-p="' + esc(po.id) + '" data-to="' + esc(m.fromId) + '">' + T('Send a welcome') + '</button>') + '</p>';
   }
   /** A reminder to a team's leader: who still hasn't said yes, each with the way to remind them (a message from the leader to that person). */
   function unansweredPart(m) {
@@ -268,8 +275,9 @@
       var line = '<span class="grow"><b>' + esc(po.name) + '</b><small>' + esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small>' + (window.TeamsUI ? TeamsUI.withLine(a) : '') + '</span>';
       if (team) return '<div class="item">' + line + '<span class="tag ' + (a.status === 'declined' ? 'grey' : 'ok') + '">' + esc(T(a.status === 'declined' ? 'Said no' : a.status === 'accepted' ? 'Accepted' : 'Waiting')) + '</span></div>';
       if (!u || a.personId !== u.id) return '';
-      var act = a.status === 'pending' && sv.date >= t ? '<button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button>' + SwapUI.button(a, 'btn small') + '<button class="btn small ok" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="accepted">' + T('Yes') + '</button>'
-        : '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + esc(T(a.status === 'accepted' ? 'Accepted' : a.status === 'declined' ? 'Said no' : 'Waiting')) + '</span>' + SwapUI.button(a, 'btn small');
+      var ask = a.status === 'pending' && sv.date >= t, swap = SwapUI.button(a, 'btn small');
+      var btns = ask ? '<button class="btn small ok" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="accepted">' + T('Yes') + '</button><button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button>' + swap : swap;
+      var act = (ask ? '' : '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + esc(T(a.status === 'accepted' ? 'Accepted' : a.status === 'declined' ? 'Said no' : 'Waiting')) + '</span>') + (btns ? '<span class="btns turn-ask">' + btns + '</span>' : '');
       return '<div class="item">' + line + act + '</div>';
     }).filter(Boolean);
     if (!rows.length) return '';
@@ -377,7 +385,7 @@
   }
   function renderSend(pre) {
     var as = audiences();
-    if (!as.length) return head(T('Messages from the church to you and the groups you are in.'), 'send') + '<p class="empty">' + T('You can read the messages the church sends you here.') + '</p>';
+    if (!as.length) return inner(T('Write'), T('Messages from the church to you and the groups you are in.')) + '<p class="empty">' + T('You can read the messages the church sends you here.') + '</p>';
     // #/messages/send/people/<personId>[/birthday|/anniversary]: a message straight to that one person, with ready-made words for a birthday or an anniversary
     var pp = /^people\/([^\/]+)(?:\/(birthday|anniversary|update))?$/.exec(pre || '');
     if (pp && as.some(function (a) { return a.kind === 'people'; })) {
@@ -395,12 +403,12 @@
       var one = folks(cur), shown = one.length ? { kind: 'direct', personId: one[0].id, name: folksName(one, true) } : cur;
       to = '<div class="field req">' + T('To') + toButton(shown) + '<input type="hidden" id="ms-to" value="' + esc(key(cur)) + '"></div><p class="hint" id="ms-reach" style="margin:-6px 0 16px">' + esc(reach(cur)) + '</p>' + (one.length ? '' : checklist(cur));
     }
-    return head(canOne(as) ? T('Send a message to one person, a group or the Office. Office staff can read messages to the Office and reply.') : T('Send a message to a group or the Office. Office staff can read messages to the Office and reply.'), 'send') +
-      '<section class="panel">' + H.reqKey() + to +
+    return inner(T('Write'), canOne(as) ? T('Send a message to one person, a group or the Office. Office staff can read messages to the Office and reply.') : T('Send a message to a group or the Office. Office staff can read messages to the Office and reply.')) +
+      '<section class="panel msg-write">' + H.reqKey() + to +
       '<label class="field">' + T('Subject') + '<input id="ms-title" maxlength="' + Msg.MAX_TITLE + '" value="' + esc(draft.title) + '" placeholder="' + esc(T('e.g. No meeting this Tuesday')) + '"></label>' +
       '<label class="field req">' + T('Message') + '<textarea id="ms-body" maxlength="' + Msg.MAX_BODY + '">' + esc(draft.body) + '</textarea></label>' +
       '<p id="ms-err" class="note bad" hidden></p>' +
-      '<div class="btns"><button class="btn primary" data-act="messages:send">' + H.icon(BUBBLE, 16) + T('Send') + '</button></div></section>' +
+      '<div class="btns"><button class="btn main" data-act="messages:send">' + H.icon(BUBBLE, 16) + T('Send') + '</button></div></section>' +
       '<p class="hint">' + T('Please don’t put private or medical details in a message to a group.') + '</p>';
   }
   /* "Who is this for?": the choices as big cards (the Office, chosen people, the staff, the Church Partners) and short
@@ -620,11 +628,11 @@
       .sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
   }
   function renderGroups() {
-    if (!manager()) return head('', 'groups') + '<p class="empty">' + T('Only Administrators and Pastors can set up message groups.') + '</p>';
+    if (!manager()) return inner(T('Message groups'), '') + '<p class="empty">' + T('Only Administrators and Pastors can set up message groups.') + '</p>';
     var gs = groups(), finder = window.CareUI && CareUI.finder;
-    return head(T('Groups you can send messages to, besides Care Groups, the staff and Church Partners – for example Worship team leaders or the Alpha team. Leaders can send messages to their own group.'), 'groups') +
-      '<section class="panel"><h2>' + T('Add a message group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="mg-new" placeholder="' + esc(T('e.g. Worship team leaders')) + '"></label><button class="btn primary" data-act="messages:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' +
-      (gs.length ? '<div class="grid2">' + gs.map(function (g) {
+    return inner(T('Message groups'), T('Groups you can send messages to, besides Care Groups, the staff and Church Partners – for example Worship team leaders or the Alpha team. Leaders can send messages to their own group.')) +
+      '<section class="panel"><h2>' + T('Add a message group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="mg-new" placeholder="' + esc(T('e.g. Worship team leaders')) + '"></label><button class="btn soft" data-act="messages:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' +
+      (gs.length ? '<div class="grid2 msg-groups">' + gs.map(function (g) {
         var ms = (g.memberIds || []).map(function (id) { return S.get('people', id) || { id: id, firstName: T('Someone'), lastName: '' }; }).sort(function (a, b) {
           var la = Msg.leads(g, a.id) ? 0 : 1, lb = Msg.leads(g, b.id) ? 0 : 1; return la - lb || H.name(a).localeCompare(H.name(b)); });
         return '<section class="panel"><div class="row cg-head"><div class="grow"><h2 style="margin:0">' + esc(g.name) + '</h2><span class="muted small">' + TN('{n} person', '{n} people', ms.length) + '</span></div><span class="cg-tools">' +
@@ -678,7 +686,7 @@
         if (m.kind === 'direct' && !m.audience) m.audience = personName(a.personId, a);
         H.modal(H.dialogHead(T('Send this message?'), m.kind === 'people' || m.kind === 'direct' ? audLong(m) : audName(a.kind, a.name)) + '<div class="dlg-body"><p>' + (m.kind === 'office' || m.kind === 'library' ? esc(reach(a)) : m.kind === 'direct' ? esc(T('Only {name} will see it.', { name: m.audience })) : esc(TN('It goes to {n} person.', 'It goes to {n} people.', n))) + '</p>' +
           (m.title ? '<p><b>' + esc(m.title) + '</b></p>' : '') + '<p class="msg-body">' + bodyHtml(m.body) + '</p></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="messages:sendnow">' + T('Send') + '</button></div>', T('Send this message?'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="messages:sendnow">' + T('Send') + '</button></div>', T('Send this message?'));
         pending = m;
       },
       sendnow: function () {
@@ -726,7 +734,7 @@
       rename: function (el) {
         var g = S.get('msgGroups', el.dataset.id); if (!g) return;
         H.modal(H.dialogHead(T('Rename {name}', { name: g.name })) + '<div class="dlg-body"><label class="field req">' + T('Name') + '<input id="mg-name" value="' + esc(g.name) + '"></label></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="messages:saverename" data-id="' + esc(g.id) + '">' + T('Save') + '</button></div>', T('Rename'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="messages:saverename" data-id="' + esc(g.id) + '">' + T('Save') + '</button></div>', T('Rename'));
       },
       saverename: function (el) {
         var g = JSON.parse(JSON.stringify(S.get('msgGroups', el.dataset.id) || null)), n = document.getElementById('mg-name').value.trim(); if (!g || !n) return;

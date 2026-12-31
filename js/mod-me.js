@@ -620,7 +620,7 @@
   /** Appearance: each person's own colour and page pictures, kept on this device (like Light / Dark). Until they choose, they see the church's. */
   function renderThemes() {
     var st = S.settings() || {}, TP = window.ThemePicker, own = H.myColor() || H.myLook() || S.pref('mySeasons');
-    return '<a class="crumb" href="#/me">' + H.icon(H.ICON.back, 16) + T('Me') + '</a><div class="page-head me-head"><div><h1>' + esc(T('Appearance')) + '</h1><p class="lead">' + T('Choose your own colour and page pictures. Only you see them, on this device.') + '</p></div></div>' +
+    return '<a class="crumb me-crumb" href="#/me">' + H.icon(H.ICON.back, 16) + T('Me') + '</a><div class="page-head me-head"><div><h1>' + esc(T('Appearance')) + '</h1><p class="lead">' + T('Choose your own colour and page pictures. Only you see them, on this device.') + '</p></div></div>' +
       (TP ? TP.theme(st, true) + TP.look(st, true) : '') +
       '<section class="panel"><p class="hint" style="margin-top:0">' + (own ? T('You are using your own theme.') : T('You are using the church’s theme.')) + '</p>' +
       '<button class="btn" data-act="me:mytheme-reset"' + (own ? '' : ' disabled') + '>' + T('Use the church’s theme') + '</button></section>';

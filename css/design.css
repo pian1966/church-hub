@@ -291,3 +291,16 @@ a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color
   .answer-card .answer-btns .btn { flex: 1 1 auto; padding: 0 var(--s2); }
   .item.me-turn > :is(.turn-ask, .sw-row:has(.btn)) { flex: 0 0 100%; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--s2); }
 }
+:is(.me-crumb, .msg-crumb) { min-height: 36px; }
+
+/* ---------- Messages (js/mod-messages.js) ---------- */
+.msg-chat, .msg-legend, .msg-write { max-width: 660px; }   /* about 70 letters a line on a computer */
+.msg-chat .msg { max-width: min(88%, 560px); }
+.msg-turns .item > .turn-ask { flex: 0 0 100%; gap: var(--s2); }
+.msg-chat button.msg-status { justify-content: center; min-width: 36px; min-height: 36px; margin: -10px -8px -10px -4px; }
+.msg-groups .icon-btn { width: 36px; height: 36px; }
+.msg-read > summary { padding: 9px 0; margin: -6px 0; }   /* 36 px to tap */
+.msg-chat .row-menu > summary, .msg-chat .row-menu > .icon-btn { min-width: 36px; min-height: 36px; }
+
+/* The colour circles on Me → Appearance (drawn by js/mod-settings.js): 36 px to tap */
+.me-crumb ~ #st-theme .th-sw { width: 36px; height: 36px; }

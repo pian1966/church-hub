@@ -1243,8 +1243,10 @@ service cloud.firestore {
       // A librarian answers a message to the librarians (kind library) that reached them - decided before what attendees may do
       // (never to oneself: a sender's sign-in is never on its to).
       // A personal message that went to more than one person is a shared conversation (a leader, someone under 18 and who is responsible
-      // for children, ledNote; the first one always carries about, every answer replyTo): a reply goes to its sender and everyone it went to, in that order, without the replier's own sign-in - never
+      // for children, ledNote): a reply goes to its sender and everyone it went to, in that order, without the replier's own sign-in - never
       // to one of them alone. Nothing about attendees is asked: a young person may always answer there (the owner, 30 Dec 2026).
+      // It is known by about or replyTo as well: the first one always has about (ledNote), every answer replyTo (no got without it), and
+      // nobody can take either off (the updates below) - so none a leader started can turn private.
       function mayDirect(m, mine) {
         let rt = m.get('replyTo', '');
         let ids = mine.removeAll(['']);
@@ -1442,7 +1444,7 @@ service cloud.firestore {
       // Roster first (near the step limit); the librarians second, and always before mayWriteTo, where an Administrator or a
       // Pastor (manager) could otherwise send kind library to anyone - and so have the librarians' reply right.
       // The last way out (ledNote) is reached only for about turn, because okMessage lets no other word through there: a new word for about
-      // needs a line of its own here. It is asked before mayWriteTo for the same reason as the librarians: a Pastor who leads must copy too.
+      // needs a line of its own here. A message about turn never reaches mayWriteTo, so a Pastor who leads must copy like anyone.
       function maySendTo(m, id, about, mine) {
         return m.kind == 'roster' ? mayRosterNote(m, id)
           : (m.kind == 'library' ? libNote(m, mine)

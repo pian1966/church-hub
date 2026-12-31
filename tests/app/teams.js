@@ -256,7 +256,7 @@ module.exports = async function (ctx) {
   const mw = await modalText(s);
   check(/New team/.test(mw) && /Who is in it\?/.test(mw) && /Which services\?/.test(mw) && /How often\?/.test(mw) && /If someone is away/.test(mw) && /Band leader/.test(mw) && /Find a stand-in/.test(mw) && /Certain Sundays/.test(mw), 'New team: one window with who, services, how often, if someone is away and the team leader');
   check(/^Worship team/.test(await s.page.inputValue('#tm-name')) && (await s.page.locator('.pchip[data-act="rosters:tmevery"].on').textContent()).trim() === 'Every 2 weeks' && await s.page.locator('.tm-opt.on', { hasText: 'Find a stand-in' }).count() === 1, '…with a suggested name, Every 2 weeks and Find a stand-in already chosen');
-  check(await s.page.locator('#modal .btn.primary[data-act="rosters:tmcreate"]').isDisabled(), '…and Create team waits until someone and a service are chosen');
+  check(await s.page.locator('#modal .btn.main[data-act="rosters:tmcreate"]').isDisabled(), '…and Create team waits until someone and a service are chosen');
   await tap(s, '#modal .pchip[data-act="rosters:tmseat"][data-p="keys"]');
   await tap(s, '#modal .pchip[data-act="rosters:tmseat"][data-p="guitar"]');
   await tap(s, '#modal .pchip[data-act="rosters:tmseat"][data-p="vocals"]');

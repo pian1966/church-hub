@@ -1946,9 +1946,15 @@ service cloud.firestore {
           && getAfter(bookPath).data.out <= resource.data.get('copies', 1)
           && resource.data.get('removed', '') == '' && resource.data.get('repairing', false) == false;
       }
+      // The lock (library-reads-design.md, job 2): a librarian's write may set or change the number on loan only together with the
+      // mirror, libraryStats/out, written in this same write (its time is this write's) to the same number. was: the number before.
+      function outKept(was) {
+        return nd().get('out', 0) == was
+          || (recAfter('libraryStats', 'out').at == request.time && recAfter('libraryStats', 'out').o.get(id, 0) == nd().get('out', 0));
+      }
       allow read: if anyone();
-      allow create: if librarian() && okReqStr(nd().title, 150);
-      allow update: if (librarian() && okReqStr(nd().title, 150))
+      allow create: if librarian() && okReqStr(nd().title, 150) && outKept(0);
+      allow update: if (librarian() && okReqStr(nd().title, 150) && outKept(resource.data.get('out', 0)))
         || (anyone() && onlyChanges(['out', 'lastClaimId']) && validLibraryClaim(id));
       allow delete: if librarian();
     }

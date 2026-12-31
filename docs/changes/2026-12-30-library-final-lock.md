@@ -6,6 +6,5 @@
   borrow is as before, from every copy of the app. A librarian's app from before 0.144.7 is refused when it lends until it is closed and opened again.
 
 Roadmap:
-- done: ⬜ Library: books saved whole
-- done: ⬜ **Library: opening it costs one read per book, per person
+- done: 🟡 Library: the final lock in the database rules (and reopening for 1 read)
 - add under Phase 6 – Member app and extras: ⬜ Library: opening it again later in the visit, or another day, for 1 read (today 4: the catalogue's pages are fetched whole each time). `js/store.js` only, no rules; `docs/architecture/handover/library-reads-design.md` section 8

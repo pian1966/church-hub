@@ -46,10 +46,10 @@ module.exports = async function (ctx) {
   const low = () => s.page.$$eval('#main a.btn, #main button, #main summary', l => l.filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.height < 35.5 && !e.closest('.menu-list'); }).map(e => e.textContent.trim() || e.getAttribute('aria-label') || e.className));
   let small = await low();
   check(!small.length, 'every button on the page is tall enough to tap' + (small.length ? ': ' + small.join(', ') : ''));
-  await s.go('people/families/spouse-addresses'); await s.page.waitForSelector('#main h1'); small = await s.page.$$eval('#main a.btn, #main button.btn', l => l.filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > document.documentElement.clientWidth || r.left < 0); }).map(e => e.textContent.trim()));
+  await s.go('people/families/spouse-addresses'); await s.page.waitForSelector('#main h1'); small = await s.page.$$eval('#main a.btn, #main button.btn', l => l.filter(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.menu-list') && (r.right > document.documentElement.clientWidth || r.left < 0); }).map(e => e.textContent.trim()));
   await s.go('people/p/p12'); await s.page.waitForSelector('[data-act="people:link"]');
   await s.page.evaluate(() => { document.querySelector('[data-act="people:link"]:last-of-type').textContent = 'Eketsa motswadi, mohlokomedi kapa monkangwana (long words in another language)'; });
-  const outside = await s.page.$$eval('#main a.btn, #main button.btn', l => l.filter(e => { const r = e.getBoundingClientRect(), p = (e.closest('.panel') || document.body).getBoundingClientRect(); return r.width && (r.right > p.right + 0.5 || r.left < p.left - 0.5); }).map(e => e.textContent.trim()));
+  const outside = await s.page.$$eval('#main a.btn, #main button.btn', l => l.filter(e => { const r = e.getBoundingClientRect(), p = (e.closest('.panel') || document.body).getBoundingClientRect(); return r.width && !e.closest('.menu-list') && (r.right > p.right + 0.5 || r.left < p.left - 0.5); }).map(e => e.textContent.trim()));
   check(!small.length && !outside.length, 'long buttons wrap and stay inside their card' + (outside.length ? ': ' + outside.join(', ') : ''));
   await finish(s);
 

@@ -1,0 +1,11 @@
+import fs from 'node:fs'; import vm from 'node:vm'; import callers from './callers.mjs';
+const [file, outFile] = process.argv.slice(2);
+const window = {}, ctx = vm.createContext({ window, console, setTimeout, Promise }); vm.runInContext(fs.readFileSync(file, 'utf8'), ctx);
+const F = window.__fake, db = window.firebase.firestore();
+const wrap = (email, o) => new Proxy(o, { get: (x, k) => typeof x[k] !== 'function' ? x[k] : (...a) => { F.setUser({ email, emailVerified: true, uid: 'uid-' + email }); const r = x[k](...a.map(v => (v && v.__raw) || v)); return r && typeof r === 'object' && typeof r.then !== 'function' ? wrap(email, r) : r; }, has: (x, k) => k === '__raw' || k in x });
+const user = email => ({ doc: p => wrap(email, db.doc(p)), collection: c => wrap(email, db.collection(c)) });
+const out = await callers({ user, seed: async d => F.seed(d), why: () => '0', at: () => window.firebase.firestore.FieldValue.serverTimestamp() });
+const keys = Object.keys(out).sort(); const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+console.log('requests', keys.length, 'keyhash', hash(keys.join('|')), 'allowed', keys.filter(k => out[k] === '1').length, 'odd', keys.filter(k => out[k][0] === 'X').slice(0, 5).map(k => k + ' ' + out[k]));
+const by = {}; keys.forEach(k => { const p = k.split(' '), g = p[0] + ' ' + p[p.length - 1]; by[g] = by[g] || [0, 0]; by[g][out[k] === '1' ? 0 : 1]++; }); console.log(Object.keys(by).map(g => g + ' ' + by[g].join('/')).join('; '));
+if (outFile) fs.writeFileSync(outFile, JSON.stringify({ keys, vals: keys.map(k => out[k]) }));

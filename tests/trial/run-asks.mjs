@@ -11,14 +11,13 @@ let open; await new Promise(go => { env.withSecurityRulesDisabled(ctx => { open 
 const seed = async docs => { const b = open.batch(); for (const p of Object.keys(docs)) docs[p] === null ? b.delete(open.doc(p)) : b.set(open.doc(p), docs[p]); await b.commit(); };
 const known = {}, user = email => known[email] = known[email] || env.authenticatedContext('uid-' + email, { email, email_verified: !/@pin/.test(email) }).firestore();
 // 1 allowed; L out of steps, S out of look-ups, B both; E stopped by an error, 0 a plain no (the first of each message is printed)
-const MSG = {}, why = e => { const m = String(e.message).replace(/\s+/g, ' '), l = /maximum of 1000/.test(m), s = /Service call error/.test(m);
-  const k = l && s ? 'B' : l ? 'L' : s ? 'S' : /evaluation error|undefined|Null value|error\./i.test(m.replace(/evaluation error at L\d+:\d+ for '\w+' @ L\d+,?/g, '')) ? 'E' : '0'; if (!MSG[k]) MSG[k] = m; return k; };
+const MSG = new Map(), why = e => { const m = String(e.message).replace(/\s+/g, ' ').replace(/^7 PERMISSION_DENIED: ?/, '').trim(), k = m.replace(/\bw[1-4]\b/g, 'w#').replace(/\bt\d_\d+\b/g, 't#'); if (!MSG.has(k)) MSG.set(k, MSG.size); return 'm' + MSG.get(k); };
 const t0 = Date.now(), FV = firebase.firestore.FieldValue;
 const out = await asks({ user, seed, why, at: () => FV.serverTimestamp(), del: () => FV.delete() }, +part, +parts);
 const keys = Object.keys(out).sort(), hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 console.log('AQ ' + label + ' requests ' + keys.length + ' keyhash ' + hash(keys.join('|')) + ' allowed ' + keys.filter(k => out[k] === '1').length + ' seconds ' + Math.round((Date.now() - t0) / 1000));
-for (const k of Object.keys(MSG)) console.log('AM ' + label + ' ' + k + ' ' + MSG[k].replace(/[{}]/g, '#').slice(0, 900));
-for (let i = 0; i < keys.length; i += 4000) console.log('AR ' + label + ' ' + i + ' ' + keys.slice(i, i + 4000).map(k => out[k].startsWith('X:') ? 'X' : out[k]).join(''));
+for (const [m, n] of MSG) console.log('AM ' + label + ' m' + n + ' ' + m.replace(/[{}]/g, '#').slice(0, 1500));
+for (let i = 0; i < keys.length; i += 800) console.log('AR ' + label + ' ' + i + ' ' + keys.slice(i, i + 800).map(k => out[k].startsWith('X:') ? 'X' : out[k]).join(' '));
 keys.filter(k => out[k].startsWith('X:')).slice(0, 40).forEach(k => console.log('AX ' + label + ' ' + k + ' ' + out[k]));
 console.log('AQ ' + label + ' done');
 await env.cleanup();

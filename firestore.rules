@@ -1249,7 +1249,7 @@ service cloud.firestore {
         let rt = m.get('replyTo', '');
         let ids = mine.removeAll(['']);
         let o = answered(rt);
-        let got = rt != '' && m.to.size() == 1 && o.get('fromId', '') == m.to[0] && o.get('to', []).hasAny(ids);
+        let got = o.get('fromId', '') == m.to[0] && o.get('to', []).hasAny(ids);   // no reply: o is {} and this is no
         return m.kind == 'direct' && m.to.size() == 1 && ((got && o.get('kind', '') == 'library') || directOk(m, m.to[0], rt, got, ids));
       }
       // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
@@ -1318,7 +1318,9 @@ service cloud.firestore {
       }
       // "Let the people serving know" (cancelled, back) from the others who set service dates - a Pastor or the church secretary, as
       // services setsDates: one person, about their own published turn (not if they said no), and only what is true of the service now.
-      // Only reached from "allow create: if anyone() && ...", so neither asks again whether they are signed in (fewer steps).
+      // Only reached from "allow create: if anyone() && ...", so neither asks again whether they are signed in (fewer steps). Asked before
+      // rosterer() (mayRosterNote): that asks three times who is signed in, which left the fourth person on one sign-in too few steps to be
+      // the secretary. The roster office is named here too, so what is true of the service costs them no more than this.
       function secretary() {
         let ex = churchSettings().get('rosterExtra', []);
         let i = me();
@@ -1378,8 +1380,8 @@ service cloud.firestore {
           || (m.kind == 'leaders' && meIn(get(pettyRef('leaderBodies', m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(pettyRef('leaderBodies', m.groupId)).data.get('memberIds', []))));
       }
       // Roster messages are checked on their own (fewer steps: Firestore allows only so many per request). A roster message is near
-      // Firestore's 1000 steps for some sign-ins (a cancelled service told by the church secretary; the kept-id check on the allow line took
-      // the last few steps until dayNote stopped asking twice whether they are signed in): a new kind goes last.
+      // Firestore's 1000 steps for some sign-ins (tools/rule-steps.mjs watches a cancelled service told by the church secretary, SN, and a
+      // reply, RE): a new kind goes last.
       // A message about a notice or listing is checked on its own as well (aboutItem): fewer steps.
       // This week's links for a Midweek Group (about study): from its leaders or co-leaders (or Administrators and Pastors), to its members
       function studyNote(m) {

@@ -6,7 +6,7 @@
  * run twice so firestore.rules and its copy can't drift apart:
  *   tests/rules.test.mjs             against Google's Firestore emulator (the real rules; on GitHub – only these can show the limits)
  *   tests/rules-rostering.test.js    against tests/fake-firebase.js (the copy the browser test uses; a quick test)
- * tools/rule-steps.mjs counts the steps of the dearest of each (RE, SC). x is described in tests/rules-rostering.mjs. Made-up people only (ids start with u).
+ * tools/rule-steps.mjs counts the steps of the dearest of each (RE, SN). x is described in tests/rules-rostering.mjs. Made-up people only (ids start with u).
  */
 export default async function (x) {
   const { t, can, cannot, user, seed } = x;

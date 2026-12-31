@@ -54,6 +54,10 @@
  * RP (an attendee, the fourth person on one sign-in, asks for the roster pages) and RL (a department's leader, the fourth person on theirs, takes
  * someone off a published position: the position, its note and its line on the month's page in one write) were added by roster-pages-data
  * (docs/architecture/handover/roster-pages-design.md). RL's anchor is the page's own line; the position and its note pass theirs in the same write.
+ * RE (a reply, with what a church lets attendees do as it is at first, when the fourth person is the only Church Partner of four and the first one replies)
+ * and SN (the church secretary, the fourth of four and their only Church Partner, tells someone their service is cancelled) were added by
+ * messages-shared-steps (31 Dec 2026): before it RE was refused for its look-ups (11 of the 10) and SN for its steps. Both in the dearest shape found: a
+ * number and PIN, a sender who goes by a known-as name, and for SN all four named in Settings (rosterExtra), so that each one's record is looked up.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -196,6 +200,16 @@ const PATHS = [
   { id: 'A', what: 'an ordinary reply in Messages, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => Object.assign(base(), { 'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q4'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } }),
     run: db => db('four@example.com').doc('messages/r1').set({ kind: 'direct', replyTo: 'm1', fromId: 'q4', fromName: 'Di Four', to: ['s1'], body: 'Thank you', title: '', groupId: '', audience: '',
+      deliveredBy: ['q4'], readBy: ['q4'] }) },
+  { id: 'RE', what: 'a reply from the first person on one sign-in of four (a number and PIN), the fourth the only Church Partner', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
+    seed: () => Object.assign(base(), LAST_ONLY, { ['roles/' + PIN4]: FOUR['roles/four@example.com'], 'people/q1': P('Adaline', 'Four', { preferredName: 'Ada', category: 'Attender' }),
+      'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q1'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } }),
+    run: (db, pin) => pin(PIN4).doc('messages/r1').set({ kind: 'direct', replyTo: 'm1', fromId: 'q1', fromName: 'Ada Four', to: ['s1'], body: 'Thank you', title: '', groupId: '', audience: '',
+      deliveredBy: ['q1'], readBy: ['q1'] }) },
+  { id: 'SN', what: 'the church secretary, the fourth and only Church Partner on one sign-in (a number and PIN), tells someone their service is cancelled', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
+    seed: () => Object.assign(base(), LAST_ONLY, { ['roles/' + PIN4]: FOUR['roles/four@example.com'], 'people/q4': P('Diana', 'Four', { preferredName: 'Di' }), 'settings/church': Object.assign({}, church, { rosterExtra: ['q1', 'q2', 'q3', 'q4'] }),
+      'services/sn': { date: today, time: '10:00', name: 'Morning', cancelled: true }, 'assignments/sn': readerTurn({ serviceId: 'sn', personId: 's1' }) }),
+    run: (db, pin) => pin(PIN4).doc('messages/sn1').set({ kind: 'roster', roster: 'cancelled', turns: ['sn'], fromId: 'q4', fromName: 'Di Four', to: ['s1'], body: 'The service is cancelled', title: '', groupId: '', audience: '',
       deliveredBy: ['q4'], readBy: ['q4'] }) },
   { id: 'B', what: 'write 1 by a Council member (the fourth on one sign-in): the visit, its note, a Concern and its flag', anchor: '      allow create: if signedIn() && okAt() && okNew(',
     seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['v1'] }), 'careGroups/g1': { name: 'Hilltop', leaderIds: ['l1'], memberIds: ['l1', 'x1'] },

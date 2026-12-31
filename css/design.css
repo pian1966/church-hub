@@ -1,0 +1,118 @@
+/* Church & Trellis: the one place for shared styles (loads straight after css/hub.css, before every other style file).
+ * What each thing looks like and when to use it: docs/DESIGN-SYSTEM.md. A style that several parts use goes here; a part's own
+ * file (css/petty.css …) holds only what no other part has. Use the names below, never a new number. */
+
+/* ---------- measures (docs/DESIGN-SYSTEM.md "Measures") ---------- */
+:root {
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-full: 999px;
+  --t-xs: 12px; --t-sm: 13px; --t-md: 14px; --t-body: 15px; --t-lg: 18px; --t-xl: 22px; --t-title: 28px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --shadow-pop: 0 10px 30px rgba(29,27,25,.14);
+  --info: #1E4E8C; --info-soft: #E6EEF7;
+  --main: var(--accent-ink); --main-on: #fff;   /* the solid button; js/app.js applyTheme sets both (js/main-colour.js works them out) */
+  --main-deep: color-mix(in srgb, var(--main) 92%, #000);   /* the same under the mouse */
+}
+html[data-mode=dark] { --shadow-pop: 0 10px 30px rgba(0,0,0,.5); --info: #BCD0EC; --info-soft: #1B2636; --main-deep: color-mix(in srgb, var(--main) 92%, #fff); }
+@media (max-width: 700px) { :root { --t-title: 24px; } }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 600; font-size: 14.5px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn:hover { border-color: #B9AEA3; }
+/* The card button: a pale shade of the church's colour. btn primary and btn save look like this wherever they are not the main button (below) */
+.btn.primary, .btn.save, .btn.soft { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--surface)); color: var(--accent-ink); }
+:is(.btn.primary, .btn.save, .btn.soft):is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 60%, var(--surface)); }
+.btn.danger, .btn.primary.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn.small { min-height: 36px; padding: 0 12px; font-size: 13.5px; border-radius: 10px; }
+.btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.big-btn, #si-form .btn { width: 100%; }
+/* Pressable buttons: a button sits a hair above the page (a soft shadow and a lighter top edge), and when it is pressed it sinks,
+ * the shadow tightens, and it lets go again – so it feels like something you push. Flat inside menus; still when it is disabled
+ * or when the person has asked their device for less motion. Drawn with CSS only: no pictures, no data. */
+.btn { box-shadow: 0 1px 0 rgba(29,27,25,.06), 0 2px 5px rgba(29,27,25,.07), inset 0 1px 0 rgba(255,255,255,.55); transition: transform .08s ease, box-shadow .08s ease, background-color .15s ease, border-color .15s ease; }
+.btn:hover:not(:disabled) { box-shadow: 0 1px 0 rgba(29,27,25,.07), 0 3px 8px rgba(29,27,25,.10), inset 0 1px 0 rgba(255,255,255,.6); }
+.btn:active:not(:disabled) { transform: translateY(1.5px) scale(.985); box-shadow: 0 0 0 rgba(29,27,25,0), inset 0 2px 4px rgba(29,27,25,.14); }
+.btn:disabled, .menu-list .btn, .menu-list > button, .menu-list > a { box-shadow: none; }
+.menu-list .btn:active, .menu-list > button:active, .menu-list > a:active { transform: none; }
+html[data-mode=dark] .btn { box-shadow: 0 1px 0 rgba(0,0,0,.35), 0 2px 5px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.07); }
+html[data-mode=dark] .btn:hover:not(:disabled) { box-shadow: 0 1px 0 rgba(0,0,0,.4), 0 3px 8px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.09); }
+html[data-mode=dark] .btn:active:not(:disabled) { box-shadow: 0 0 0 rgba(0,0,0,0), inset 0 2px 4px rgba(0,0,0,.45); }
+html[data-mode=dark] .btn:disabled, html[data-mode=dark] .menu-list .btn { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:active:not(:disabled) { transform: none; } }
+html[data-mode=dark] .btn:hover { border-color: #6A5F55; }
+html[data-mode=dark] .btn.ok { background: #237A4B; border-color: #237A4B; color: #fff; }
+/* A quiet button: words only (Cancel, Show more, Back) */
+.btn.quiet { background: transparent; border-color: transparent; color: var(--accent-ink); }
+.btn.quiet, .btn.quiet:hover:not(:disabled), .btn.quiet:active:not(:disabled), html[data-mode=dark] .btn.quiet, html[data-mode=dark] .btn.quiet:is(:hover, :active):not(:disabled) { box-shadow: none; }
+.btn.quiet:hover { border-color: transparent; text-decoration: underline; }
+.icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; cursor: pointer; color: var(--ink); flex: 0 0 auto; }
+.icon-btn.ghost { background: transparent; border-color: transparent; color: inherit; }
+/* In the dark, the buttons on a page's picture stand out from it */
+html[data-mode=dark] .page-head.hero .btn { background: color-mix(in srgb, #fff 9%, var(--soft)); border-color: color-mix(in srgb, #fff 22%, transparent); color: var(--ink); }
+html[data-mode=dark] .page-head.hero .btn:hover:not(:disabled) { background: color-mix(in srgb, #fff 16%, var(--soft)); border-color: color-mix(in srgb, #fff 38%, transparent); }
+
+/* The main button: solid, in the church's colour. One per screen, one per window.
+ * While the app moves over (docs/DESIGN-SYSTEM.md "Buttons"), btn primary directly in a page's heading, and btn primary or btn save
+ * at the foot of a window, are drawn as the main button without touching the screens. New code writes btn main. */
+:is(.btn.main,
+  :is(.page-head, .me-who) .btns > .btn.primary:not(.danger), .page-head > .btn.primary:not(.danger),
+  .dlg-foot > :is(.btn.primary, .btn.save):not(.danger)) {
+  background: var(--main); border-color: var(--main); color: var(--main-on);
+  box-shadow: 0 1px 0 rgba(29,27,25,.06), 0 2px 6px color-mix(in srgb, var(--main) 32%, transparent), inset 0 1px 0 rgba(255,255,255,.18); }
+:is(.btn.main,
+  :is(.page-head, .me-who) .btns > .btn.primary:not(.danger), .page-head > .btn.primary:not(.danger),
+  .dlg-foot > :is(.btn.primary, .btn.save):not(.danger)):is(:hover, :focus-visible):not(:disabled) {
+  background: var(--main-deep); border-color: var(--main-deep);
+  box-shadow: 0 1px 0 rgba(29,27,25,.07), 0 3px 10px color-mix(in srgb, var(--main) 40%, transparent), inset 0 1px 0 rgba(255,255,255,.2); }
+:is(.btn.main,
+  :is(.page-head, .me-who) .btns > .btn.primary:not(.danger), .page-head > .btn.primary:not(.danger),
+  .dlg-foot > :is(.btn.primary, .btn.save):not(.danger)):active:not(:disabled) { box-shadow: 0 0 0 rgba(29,27,25,0), inset 0 2px 4px rgba(29,27,25,.28); }
+:is(.btn.main,
+  :is(.page-head, .me-who) .btns > .btn.primary:not(.danger), .page-head > .btn.primary:not(.danger),
+  .dlg-foot > :is(.btn.primary, .btn.save):not(.danger)):disabled { box-shadow: none; }
+:is(.btn.main,
+  :is(.page-head, .me-who) .btns > .btn.primary:not(.danger), .page-head > .btn.primary:not(.danger),
+  .dlg-foot > :is(.btn.primary, .btn.save):not(.danger)) svg { opacity: 1; }
+
+/* A heading's button that stands there by itself, without a row of buttons (Leave): in front of the picture, not behind it */
+.page-head.hero > .btn { position: relative; z-index: 1; }
+/* On the night-blue, purple and Good Friday headings a church's dark colour would sink into the picture: a thin light edge */
+html:not([data-mode=dark]) .page-head:is(.sn-advent, .sn-christmas, .sn-friday) :is(.btns > .btn, .page-head > .btn):is(.main, .primary:not(.danger)) { border-color: color-mix(in srgb, #fff 55%, var(--main)); }
+
+/* From here on the order matters: these only win by coming after the rules above */
+.btn.pi-ask { white-space: normal; max-width: 100%; text-align: left; padding-top: 6px; padding-bottom: 6px; }   /* Me → My information: its long words wrap on a phone, in every language */
+/* Long words wrap, in every language */
+.pos-set .btn { white-space: normal; max-width: 100%; line-height: 1.25; padding-block: 8px; }
+.dlg-foot .btn { white-space: normal; max-width: 100%; padding-block: 10px; line-height: 1.25; text-align: center; }
+.crop-new .btn { min-height: 44px; }
+
+/* A menu's items (☰ and ⋯; Hub.menu): plain rows, whatever kind of button was put in */
+.menu-list > button, .menu-list > a, .menu-list .btn { display: flex; align-items: center; gap: 8px; width: 100%; justify-content: flex-start; text-align: left; padding: 9px 12px;
+  min-height: 40px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: none; }
+.menu-list > button > svg { flex: none; }
+.menu-list > button:hover, .menu-list > a:hover, .menu-list .btn:hover { background: var(--surface-2); }
+.menu-list .menu-danger, .menu-list > button.menu-danger { color: var(--bad); }
+
+/* Buttons with something of their own */
+.btn.choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px 14px; height: auto; white-space: normal; }
+.btn.choice.on { border-color: var(--accent); background: var(--accent-soft); }
+.btn.choice b { display: inline-flex; align-items: center; gap: 6px; }
+.btn.ar-del { color: var(--bad); }
+.btn.edit-main { min-height: 48px; padding: 0 20px; color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+.btn.edit-main:hover:not(:disabled) { border-color: var(--accent); }
+.btn svg { flex: none; opacity: .75; }
+/* One button type size on a person's page and in Edit details (the small buttons and the "Not known" chips matched nothing before) */
+.profile-btns .btn, .badge-line .btn, #pf .btn, #pf .chip-unknown { font-family: inherit; font-size: 14.5px; font-weight: 600; }
+.btn.edit-main svg { opacity: 1; }
+.btn.is-busy { opacity: .7; cursor: progress; }
+.ro-sum .btn { white-space: normal; max-width: 100%; text-align: center; line-height: 1.3; padding-block: 6px; }   /* long words in another language wrap */
+.team-who .btn { white-space: normal; max-width: 100%; text-align: left; line-height: 1.25; padding-block: 8px; }
+/* Actions instead of "More" (js/polish.js; the row they sit in is in css/hub.css) */
+.btn.act { min-height: 36px; padding: 0 12px; font-size: 13.5px; font-weight: 600; border-radius: 999px; gap: 6px; }
+.btn.act.menu-danger, .act-ic.menu-danger:hover, .act-ic.menu-danger:focus-visible { color: var(--bad); }
+.act-ic { width: 34px; height: 34px; min-height: 34px; padding: 0; display: inline-grid; place-items: center; color: var(--muted); }
+.act-ic:hover { color: inherit; }
+.act-ic[data-sure] { width: auto; padding: 0 10px; font-size: 13px; font-weight: 700; }
+/* Leave → Settings: "Add …" */
+.btn.ls-add { border-style: dashed; border-color: color-mix(in srgb, var(--tone) 55%, var(--line-strong)); background: var(--ls-field); color: var(--ls-ink); }
+.btn.ls-add:hover, .btn.ls-add:focus-visible { background: color-mix(in srgb, var(--tone) 14%, var(--ls-field)); }

@@ -2,7 +2,7 @@
 
 **31 Dec 2026 (step polish-2, Claude Fable 5.2, effort high). The owner chose on 31 Dec 2026:** at most four short tabs, the rest
 inside a tab or behind ☰; Settings on a phone as a list of sections with coloured icons; a person's own picture or initials at
-the top right opens Me. Nothing here is built yet: the steps are in the project document `claude/polish-build-prompts.md`.
+the top right opens Me. Built so far: the measures and the buttons (step 2a). The other steps are in the project document `claude/polish-build-prompts.md`.
 Read all of this before you build or change a screen. `CLAUDE.md` "Screen layout" still holds; where this page says more, this page wins.
 The older brief is `docs/architecture/COHESION-PLAN.md`.
 
@@ -178,7 +178,8 @@ One look, one row: the pale track with a white pill (`nav.seg`, links with an ad
   part's own file is a sign that a loose colour was used.
 - The three looks (Soft watercolour, Warm line art, Plain) and the season pictures change only the heading strip. Buttons,
   tabs, cards and lists are the same in all of them.
-- The main button on a season's strip keeps its own colours; the check reads its contrast on every season.
+- The main button on a season's strip keeps its own colours, with a thin light edge on the dark strips (Advent, Christmas, Good
+  Friday); the check reads its contrast on every season.
 
 ## Reading, keyboard and screen readers
 

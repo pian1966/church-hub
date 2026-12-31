@@ -10,7 +10,7 @@ edits neither: it writes its own small file in `docs/changes/` ("Rules" below), 
 ## Which file does what
 | Area | Code | Words (`T('…')`) | Tests |
 |---|---|---|---|
-| Shell: sign-in, roles, router, Home, UI helpers | `js/app.js` | `js/i18n/common.js` | `tests/app/admin.js`, `signin.js` |
+| Shell: sign-in, roles, router, Home, UI helpers; shared styles (`css/design.css`: the measures and the buttons, as `docs/DESIGN-SYSTEM.md` says; the frame and older styles are still in `css/hub.css`) and the solid main button's colour (`--main`, `--main-on`, set by `applyTheme`) | `js/app.js`, `css/design.css`, `css/hub.css`, `js/main-colour.js` (rules) | `js/i18n/common.js` | `tests/app/admin.js`, `signin.js`, `tests/main-colour.test.js` |
 | Actions under buttons or ☰, icons on buttons and tabs, tooltips, drag to reorder | `js/polish.js` | `js/i18n/common.js` | `tests/app/roles.js` |
 | Data layer (demo or Firestore), who may ask for what (`plan()`) | `js/store.js`, `js/firebase-config.js` | – | `tests/rules.test.mjs`, `tests/fake-firebase.js` |
 | Which church a page talks to (`?c=<projectId>`, remembered on the device; loads before `firebase-config.js`) | `js/church.js` | – | `tests/church.test.js`, `tests/app/signin.js` |
@@ -121,7 +121,7 @@ A session should say which tier it is running at, and stop and ask if the task's
   (`js/people/*.js` share helpers through `PeopleParts`; add a new file to `index.html` before `js/mod-people.js`).
   Data goes through `Store` only, never localStorage directly.
 - Rules files (`mailout`, `stoplink`, `order`, `roster`, `today`, `ics`, `leave-import`, `elvanto-import`, `elvanto-sync`, `households`, `people-search`, `duplicates`, `countries`,
-  `privacy-law`, `wording`, `serving`, `roster-pdf`, `remind`, `push`, `care`, `messages`, `access`, `badges`, `leaders`, `archive`, `library`, `community`, `studies`, `events`, `name-list`, `sesotho`, `tips`, `coffee`, `church`, `celebrate`, `health`, `usage`, `allowance`, `history`, `petty`, `petty-report`, `offline`, `biolock`, `visits`, `notes`, `leave-check`, `getting-started`, `chordpro`, `songs`, `office-report`, `office/office-rules.js`, `office/circle-rules.js`, and `site/setup-kit.js`) stay pure and tested: run their `node tests/<name>.test.js` before committing.
+  `privacy-law`, `wording`, `serving`, `roster-pdf`, `remind`, `push`, `care`, `messages`, `access`, `badges`, `leaders`, `archive`, `library`, `community`, `studies`, `events`, `name-list`, `sesotho`, `tips`, `coffee`, `church`, `celebrate`, `health`, `usage`, `allowance`, `history`, `petty`, `petty-report`, `offline`, `biolock`, `visits`, `notes`, `leave-check`, `getting-started`, `chordpro`, `songs`, `office-report`, `main-colour`, `office/office-rules.js`, `office/circle-rules.js`, and `site/setup-kit.js`) stay pure and tested: run their `node tests/<name>.test.js` before committing.
   Test data is made up (`tests/fixtures`); never add a real export to the repository.
 - Advanced search only offers fields a role may see – never medical/pastoral notes or collection restrictions.
 - Member-facing text goes through `T('…')` with a line `[English, Afrikaans, isiZulu, isiXhosa]` in the `js/i18n/<area>.js` of the part

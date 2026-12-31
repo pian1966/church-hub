@@ -77,7 +77,7 @@ Also asked: Send a notice to staff. Message all Church Partners. Message one per
    **Chosen people** lets you tick several people one by one. To leave some people out of a group, choose **Only some of them** and untick them.
 3. Write a **Subject** and the **Message**, then **Send**. Church & Trellis confirms how many people it goes to.
 
-You can also open one person’s page in **People** and tap **Send a message**.
+You can also open one person’s page in **People** and tap **Message**.
 Please don't put private or medical details in a message to a group.
 
 ## Will people who join a group later see older messages?

@@ -1,7 +1,7 @@
 # Settings and setup (for Administrators)
 
 Only Administrators can change settings, unless they let Pastors (see *What Pastors can do*). Use **Search settings**
-at the top of Settings to jump to one.
+at the top of Settings to jump to one. On a phone, Settings opens as a list of sections: tap one to open it, and tap **Settings** above its title to come back.
 
 ## How do I switch an app on or off?
 For: Administrators

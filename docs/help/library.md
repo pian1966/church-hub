@@ -8,13 +8,13 @@ until then).
 For: Everyone
 Also asked: Library rules. How long can I keep a book?
 
-Open **Library** and tap the compact **Library policy** button in the header (librarians: under **Librarian tools**). Tap **Read the policy** to read it as a page. If it is
+Open **Library** and tap the compact **Library policy** button in the header, or behind the ☰ there (librarians: under **Librarian tools**, which on a phone is the ☰ button beside **Add to the library**). Tap **Read the policy** to read it as a page. If it is
 a file, tap **Open** (a PDF or picture) or **Download**.
 
 ## How do I add or change the library's policy?
 For: Librarians, the Senior Pastor
 
-On **Library**, tap **Librarian tools**, then **Add the policy** (or **Edit library policy**); if you are not a librarian yourself, the button is in the header. Paste the words in, or tap **Choose a file**
+On **Library**, tap **Librarian tools**, then **Add the policy** (or **Edit library policy**); if you are not a librarian yourself, the button is in the header or behind its ☰. Paste the words in, or tap **Choose a file**
 to attach a PDF, a Word document or a picture (at most 600 KB). A plain text file is put straight into the box. Everyone
 who signs in can read it.
 
@@ -22,8 +22,8 @@ who signs in can read it.
 For: Everyone
 Also asked: Is a book available? Find a book. Books by an author. Show more books at once. Books per page. See the whole list.
 
-Open **Library** to browse the church's books, DVDs and other media. Type in the **Search title, author or ISBN** box, or use **Filter by**: title, author and category, with
-subcategory, media type and ISBN under **More filters** (tap a box and type to narrow its list; each list shows only what your other filters leave; tap the **×** beside a box to clear just that one, or **Clear all** for everything). Choose the order under **Sort by**, including **Most borrowed** and **Highest rated**. The list starts with 20 items: tap the box beside **Show** above the list to see 20, 50 or **All** at a time (your choice is remembered on that phone or computer), or tap the button under the list to see more. The same **Show** box is under the list too. Each item shows **Available** or **On loan**, its shelf if the church filled
+Open **Library** to browse the church's books, DVDs and other media. Type in the **Search title, author or ISBN** box, or choose from the **Status** box beside it (**All**, **Available**, **On loan** and so on, each with its number). Under **More filters** are title, author, category,
+subcategory, media type and ISBN (tap a box and type to narrow its list; each list shows only what your other filters leave; tap the **×** beside a box to clear just that one, or **Clear all** for everything). When one of these filters is in use, the folded line says which. Choose the order under **Sort by**, including **Most borrowed** and **Highest rated**; the small button with the arrow turns the order round. The list starts with 20 items: tap the box beside **Show** above the list to see 20, 50 or **All** at a time (your choice is remembered on that phone or computer), or tap the button under the list to see more. The same **Show** box is under the list too. Each item shows **Available** or **On loan**, its shelf if the church filled
 that in, and – once someone has rated it – its rating and how many people rated it, with how many times it has been borrowed.
 
 ## How do I borrow a book?
@@ -117,7 +117,7 @@ shelf. For a donated item, what you write in **From** is shown to everyone who o
 **Find missing covers**. Check the preview and save an individual cover or all the covers found. The search uses the ISBN
 first, then the title and author. A missing match or a service limit does not stop the rest of the batch.
 Librarians see a **Library checks** card on Home that says how many possible duplicates and author names spelt more than one way were found; it is kept up to date by itself, about once a week and after a new item is added. Tap a line to open it.
-Use **Find duplicates** (under **Librarian tools**) to review items with similar titles or the same ISBN; Church & Trellis also warns you while you type the title of a new item. Librarians also have a **Duplicates** tab beside **All**, with **Review duplicates**. Point at a button to see what it does. **Same book** combines the two into one item: the one with more details is kept, the copies are added together, any loans move across, and the other leaves the library but stays in the reports; if the other item has reviews, you are told before you confirm that they will no longer show (reviews cannot move to another item). **Make the details match** gives both the same title, author and other details but keeps them as two items. **Ignore this suggestion** hides a false match. The **Reports** also have a **Duplicates** tab, and every report shows each item's author, category, subcategory, ISBN and shelf as well as its title. Tap a book's title to see its details, such as author, category, ISBN, shelf and summary, with a Google Books preview and
+Use **Find duplicates** (under **Librarian tools**) to review items with similar titles or the same ISBN; Church & Trellis also warns you while you type the title of a new item. Librarians can also choose **Duplicates** in the **Status** box, which brings up **Review duplicates**. Point at a button to see what it does. **Same book** combines the two into one item: the one with more details is kept, the copies are added together, any loans move across, and the other leaves the library but stays in the reports; if the other item has reviews, you are told before you confirm that they will no longer show (reviews cannot move to another item). **Make the details match** gives both the same title, author and other details but keeps them as two items. **Ignore this suggestion** hides a false match. The **Reports** also have a **Duplicates** tab, and every report shows each item's author, category, subcategory, ISBN and shelf as well as its title. Tap a book's title to see its details, such as author, category, ISBN, shelf and summary, with a Google Books preview and
 direct search links.
 
 ## Can I search for someone who borrowed a book?
@@ -186,7 +186,7 @@ lost, acquired and taken out in that time. **Download as a spreadsheet** saves i
 For: Administrators, the Senior Pastor
 
 Administrators always are. An Administrator or the Senior Pastor can choose any number of additional librarians: open
-**Library → Librarian tools → Librarians** (the Senior Pastor: **Library → Librarians**), type part of the person's name and pick them. Someone who cannot yet sign in can be given Basic
+**Library → Librarian tools → Librarians** (the Senior Pastor: **Library → Librarians**, which may be behind the ☰), type part of the person's name and pick them. Someone who cannot yet sign in can be given Basic
 access as part of this choice. Every librarian gets the same library tools, including book-cover search and saving.
 Administrators are reminded every six months to check the list. They can confirm that everyone is still active, or open the
 list to add or remove people.

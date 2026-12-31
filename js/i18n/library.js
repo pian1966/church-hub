@@ -5,6 +5,7 @@ I18n.rows([
     ["Filter by", "Filter volgens", "Hlunga ngokuthi", "Hluza ngokwe"],
     ["More filters", "Nog filters", "Izihlungi ezengeziwe", "Izihluzi ezongezelelweyo"],
     ["Clear all", "Maak alles skoon", "Sula konke", "Cima konke"],
+    ["Reverse the order", "Keer die volgorde om", "Phendula ukulandelana", "Guqula ulandelelwano"],
     ["Search title, author or ISBN", "Soek titel, outeur of ISBN", "Sesha isihloko, umbhali noma i-ISBN", "Khangela isihloko, umbhali okanye i-ISBN"],
     ['Fetching the books…', 'Haal tans die boeke…', 'Iyalanda amabhuku…', 'Iyalanda iincwadi…'],
     ["No email address yet – add one on their page first, so they can sign in", "Nog geen e-posadres nie – voeg eers een op hul bladsy by, sodat hulle kan aanmeld", "Alikho ikheli le-imeyili okwamanje – qala ulifake ekhasini labo, ukuze bakwazi ukungena", "Akukabikho dilesi ye-imeyile – qala uyongeze kwiphepha labo, ukuze bakwazi ukungena"],

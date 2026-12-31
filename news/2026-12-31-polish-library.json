@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-31",
+  "who": [
+    "everyone"
+  ],
+  "app": "library",
+  "btn": [
+    "Library",
+    "Status",
+    "Sort by"
+  ],
+  "text": {
+    "en": "The <b>Library</b> is tidier: choose from the <b>Status</b> and <b>Sort by</b> boxes, with the other filters folded away.",
+    "af": "Die <b>Biblioteek</b> is netjieser: kies uit die <b>Status</b>- en <b>Sorteer volgens</b>-blokkies; die ander filters is weggevou.",
+    "zu": "<b>Umtapo wezincwadi</b> usuhlanzekile: khetha emabhokisini athi <b>Isimo</b> nathi <b>Hlela ngo</b>, ezinye izihlungi zigoqiwe.",
+    "xh": "<b>Ithala leencwadi</b> licocekile ngoku: khetha kwiibhokisi ezithi <b>Imeko</b> nethi <b>Lungelelanisa nge</b>, ezinye izihluzi zisongiwe.",
+    "st": "<b>Laeborari</b> e hlophisehile haholwanyane: kgetha mabokoseng a <b>Boemo</b> le <b>Hlophisa ka</b>; disefa tse ding di phutilwe."
+  }
+}

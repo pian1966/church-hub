@@ -283,7 +283,7 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="library:save"]'); await s.settle();
   docs = await s.docsNow(); key = find(docs, 'books', d => d.title === 'Knowing God'); const bk = key ? key.split('/')[1] : '';
   check(!!key && docs[key].author === 'J. I. Packer' && docs[key].how === 'Donated' && docs[key].from === 'The Jacobs family' && docs[key].copies === 1 && docs[key].out === 0 && !!docs[key].acquired, 'a book is added, with how and when it was acquired');
-  check((await s.page.$$eval('#lib-controls [data-act="library:tab"]', bs => bs.map(b => b.dataset.tab).join(','))) !== '' && await s.page.$$eval('#lib-controls .lib-n', ns => ns.slice(1).every(n => n.textContent !== '0')), 'librarians see only the status tabs that have something in them');
+  check(await s.page.$$eval('#lib-filter-status option', o => o.length > 1 && o[0].value === 'all' && o.every(x => /\(\d+\)$/.test(x.textContent)) && o.slice(1).every(x => !/\(0\)$/.test(x.textContent))), 'the Status box offers only the statuses that have something in them, each with its number');
   await click(s, '[data-act="library:lend"][data-id="' + bk + '"]'); await fill(s, '.cg-q[data-for="lib-lend"]', 'tim jac'); await s.page.waitForTimeout(400); await click(s, '.cg-hits .cg-pick'); await s.settle();
   docs = await s.docsNow(); const loan = find(docs, 'loans', d => d.bookId === bk); t = await s.text();
   check(!!loan && docs[loan].personId === 'p14' && docs[loan].name === 'Tim Jacobs' && docs[loan].back === '' && docs[loan].due > docs[loan].out && docs[key].out === 1, 'it is lent to someone, due back in three weeks');
@@ -294,7 +294,8 @@ module.exports = async function (ctx) {
   await select(s, '#lib-filter-borrower', 'Tim Jacobs');
   check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan') && await s.page.isVisible('[data-act="library:filtersclear"]') &&
     await s.page.$eval('#lib-filter-borrower', el => el.options.length > 1), 'choosing a borrower keeps their checkout visible, with the list still there to choose from');
-  check(!!(await s.page.$('#lib-filter-since')) && !!(await s.page.$('#lib-filter-before')) && (await s.page.$$('[data-act="library:sort"]')).length === 9,
+  check(await s.page.textContent('#lib-inuse') === ': Borrower', 'the folded line says which filter is in use');
+  check(!!(await s.page.$('#lib-filter-since')) && !!(await s.page.$('#lib-filter-before')) && (await s.page.$$('#lib-sort option')).length === 9,
     'librarians can filter by a range of dates borrowed and sort by borrower or date borrowed as well as catalogue details');
   await click(s, '[data-act="library:filtersclear"]');
   await fill(s, '#lib-filter-since', docs[loan].out);
@@ -335,21 +336,21 @@ module.exports = async function (ctx) {
   check(!!dvd && docs[dvd].kind === 'DVD' && /The Chosen\s*DVD/.test(await s.text()), 'not only books: a DVD is added, and shown as one');
   await click(s, '[data-act="library:repair"][data-id="' + dv + '"]'); await s.settle(); docs = await s.docsNow();
   check(docs[dvd].repairing === true && !(await s.page.$('[data-act="library:lend"][data-id="' + dv + '"]')) && !!(await s.page.$('[data-act="library:repair"][data-id="' + dv + '"]')), 'a librarian can mark an item as being repaired: it can’t be lent, only brought back from repair');
-  await click(s, '[data-act="library:tab"][data-tab="repairing"]');
+  await select(s, '#lib-filter-status', 'repairing');
   check(await s.page.isVisible('.lib-book[data-title="The Chosen"]'), 'the repair tab shows items being repaired');
   await click(s, '[data-act="library:repair"][data-id="' + dv + '"]'); await s.settle(); docs = await s.docsNow();
-  check(!docs[dvd].repairing && await s.page.isVisible('[data-act="library:tab"][data-tab="repairing"]'), 'a librarian can return a repaired item to the shelf');
-  await click(s, '[data-act="library:tab"][data-tab="all"]');
+  check(!docs[dvd].repairing && await s.page.inputValue('#lib-filter-status') === 'repairing', 'a librarian can return a repaired item to the shelf');
+  await select(s, '#lib-filter-status', 'all');
   await click(s, '[data-act="library:damage"][data-id="' + dv + '"]'); await s.settle(); docs = await s.docsNow();
-  await click(s, '[data-act="library:tab"][data-tab="damaged"]');
+  await select(s, '#lib-filter-status', 'damaged');
   check(docs[dvd].damaged === true && docs[dvd].repairing === true && await s.page.isVisible('.lib-book[data-title="The Chosen"][data-status="damaged"]') &&
     !(await s.page.$('[data-act="library:lend"][data-id="' + dv + '"]')), 'a librarian can mark an item as damaged: it shows under Damaged and can’t be lent');
   await click(s, '[data-act="library:repair"][data-id="' + dv + '"]'); await s.settle(); docs = await s.docsNow();
-  await click(s, '[data-act="library:tab"][data-tab="repairing"]');
+  await select(s, '#lib-filter-status', 'repairing');
   check(!docs[dvd].damaged && docs[dvd].repairing === true && await s.page.isVisible('.lib-book[data-title="The Chosen"]'), 'a damaged item is sent for repair');
   await click(s, '[data-act="library:repair"][data-id="' + dv + '"]'); await s.settle(); docs = await s.docsNow();
   check(!docs[dvd].repairing && !docs[dvd].damaged, '… and comes back from repair');
-  await click(s, '[data-act="library:tab"][data-tab="all"]');
+  await select(s, '#lib-filter-status', 'all');
   await click(s, '[data-act="library:lend"][data-id="' + dv + '"]'); await click(s, '#lib-vname >> xpath=ancestor::details/summary');
   await fill(s, '#lib-vname', 'Jane Visitor'); await click(s, '[data-act="library:lendvisitor"]'); await s.page.waitForTimeout(200);
   docs = await s.docsNow();
@@ -365,12 +366,12 @@ module.exports = async function (ctx) {
     }
   }, [loan.split('/')[1], vl.split('/')[1]]);
   await s.settle();
-  await click(s, '[data-act="library:sort"][data-k="borrowed"]');
+  await select(s, '#lib-sort', 'borrowed');
   check(await s.page.$$eval('.lib-book[data-lent="true"]', rows => {
     const dates = rows.map(row => row.dataset.borrowed);
     return dates.length === 2 && dates[0] < dates[1];
   }), 'the borrowed list sorts by date borrowed');
-  await click(s, '[data-act="library:sort"][data-k="borrower"]');
+  await select(s, '#lib-sort', 'borrower');
   check(await s.page.$$eval('.lib-book[data-lent="true"]', rows => {
     const names = rows.map(row => row.dataset.borrower);
     return names.length === 2 && names[0] < names[1];
@@ -386,21 +387,21 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="library:lost"][data-id="' + loan.split('/')[1] + '"]'); await click(s, '[data-act="library:lost"][data-id="' + loan.split('/')[1] + '"]'); await s.settle();
   docs = await s.docsNow();
   check(docs[loan].lost === true && !!docs[loan].back && !!docs[loan].mobile && docs[key].removed && docs[key].why === 'Lost' && !/Knowing God\s*(Available|On loan)/.test(await s.text()), 'the only copy marked lost: kept on the loan with the mobile number, and the item leaves the shelf');
-  await click(s, '[data-act="library:tab"][data-tab="lost"]');
+  await select(s, '#lib-filter-status', 'lost');
   check(await s.page.isVisible('.lib-book[data-status="lost"]'), 'the Lost tab shows lost items');
   await select(s, '#lib-filter-borrower', 'Tim Jacobs');
   await fill(s, '#lib-filter-since', docs[loan].out);
   check(await s.page.isVisible('.lib-book[data-status="lost"]'), 'the Lost tab filters by the borrower and original date borrowed');
   await click(s, '[data-act="library:filtersclear"]');
   await click(s, '[data-act="library:putback"][data-id="' + bk + '"]'); await s.settle(); docs = await s.docsNow();
-  await click(s, '[data-act="library:tab"][data-tab="all"]');
+  await select(s, '#lib-filter-status', 'all');
   check(!docs[key].removed && /Knowing God\s*Available/.test(await s.text()), 'it can be put back if it turns up');
   await click(s, '[data-act="library:remove"][data-id="' + dv + '"]'); await select(s, '#lib-why', 'Damaged'); await fill(s, '#lib-whynote', 'Scratched'); await click(s, '[data-act="library:removesave"]'); await s.settle();
   docs = await s.docsNow();
   check(docs[dvd].removed && docs[dvd].why === 'Damaged' && docs[dvd].whyNote === 'Scratched', 'an item is taken out of the library with why (not deleted)');
-  await click(s, '[data-act="library:tab"][data-tab="damaged"]');
+  await select(s, '#lib-filter-status', 'damaged');
   check(await s.page.isVisible('.lib-book[data-status="damaged"][data-in="false"]') && await s.page.isHidden('.lib-book[data-title="Knowing God"]'), 'the Damaged tab shows an item taken out because it was damaged');
-  await click(s, '[data-act="library:tab"][data-tab="all"]');
+  await select(s, '#lib-filter-status', 'all');
   await click(s, '[data-act="library:report"]'); await s.page.waitForSelector('#lib-rep');
   // The report starts at 1 January: in the first weeks of a year these loans were made the year before, so a whole year is asked for
   await fill(s, '#lib-rfrom', await s.page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 365); return d.toISOString().slice(0, 10); }));
@@ -503,9 +504,9 @@ module.exports = async function (ctx) {
   await click(covers, '#modal [data-act="library:save"]'); await covers.settle(); docs = await covers.docsNow();
   const dropped = find(docs, 'books', d => d.title === 'Dropped cover test');
   check(!!dropped && /^data:image\/jpeg;base64,/.test(docs['covers/' + dropped.split('/')[1]].data), 'a dropped PNG cover is resized and stored with the new catalogue item');
-  await click(covers, '[data-act="library:tab"][data-tab="duplicates"]');
+  await select(covers, '#lib-filter-status', 'duplicates');
   check(await covers.page.evaluate(() => { const rows = [...document.querySelectorAll('.lib-book')].filter(r => !r.hidden); return rows.length >= 2 && rows.every(r => r.dataset.dup === 'true'); }), 'the Duplicates tab shows only the items that may be duplicates');
-  await click(covers, '[data-act="library:tab"][data-tab="all"]');
+  await select(covers, '#lib-filter-status', 'all');
   await click(covers, '[data-act="library:duplicates"]'); await covers.page.waitForSelector('#modal .lib-duplicate-pair');
   check((await covers.page.textContent('#modal')).includes('The Alpha-Cover!') && (await covers.page.textContent('#modal')).includes('Alpha Cover'),
     'Suggested Duplicates groups titles that differ by an article, punctuation and whitespace');
@@ -652,18 +653,20 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('#lib-mine')) && !(await s.page.$('[data-act="library:add"]')) && !(await s.page.$('#lib-out')) && /Knowing God\s*On loan/.test(t), 'the Library tab shows the catalogue – not the borrowed items or the librarian’s tools');
   check(!(await s.page.$('#lib-covers-selected')) && !(await s.page.$('[data-act="library:coversall"]')) && !(await s.page.$('[data-lib-select]')), 'regular members cannot run book cover searches or save covers');
   check(!(await s.page.$('[data-act="library:purge"]')), 'a regular member has no Purge controls');
-  check(!!(await s.page.$('#lib-filter-kind')) && !!(await s.page.$('#lib-filter-title')) && !!(await s.page.$('#lib-filter-author')) && !!(await s.page.$('#lib-filter-cat')) && !(await s.page.$('#lib-filter-borrower')) && (await s.page.$$('[data-act="library:sort"]')).length === 7, 'everyone can filter and sort the catalogue while the borrower filter stays hidden');
+  check(!!(await s.page.$('#lib-filter-kind')) && !!(await s.page.$('#lib-filter-title')) && !!(await s.page.$('#lib-filter-author')) && !!(await s.page.$('#lib-filter-cat')) && !(await s.page.$('#lib-filter-borrower')) && (await s.page.$$('#lib-sort option')).length === 7, 'everyone can filter and sort the catalogue while the borrower filter stays hidden');
   await select(s, '#lib-filter-kind', 'Book'); await select(s, '#lib-filter-title', 'Knowing God'); await select(s, '#lib-filter-author', 'J. I. Packer'); await select(s, '#lib-filter-cat', 'Theology'); await select(s, '#lib-filter-subcat', 'Doctrine of God');
   check(await s.page.isVisible('.lib-book[data-title="Knowing God"]') && await s.page.$$eval('.lib-book:not([hidden])', rows => rows.length) === 1, 'the catalogue filters on all four fields together');
   check(await s.page.$$eval('#lib-filter-title option', o => o.every(x => !x.value || x.value === 'Knowing God')), 'each filter offers only what the other filters leave');
   await click(s, '.lib-x[data-k="author"]');
   check((await s.page.inputValue('#lib-filter-author')) === '' && (await s.page.inputValue('#lib-filter-title')) === 'Knowing God', 'the cross clears that filter only');
   await select(s, '#lib-filter-kind', ''); await select(s, '#lib-filter-title', ''); await select(s, '#lib-filter-author', ''); await select(s, '#lib-filter-cat', ''); await select(s, '#lib-filter-subcat', '');
-  await click(s, '[data-act="library:sort"][data-k="author"]');
+  await select(s, '#lib-sort', 'author');
   check(await s.page.$$eval('#lib-books .lib-book', rows => {
     const authors = rows.map(row => row.dataset.author || '');
     return authors.every((author, i) => !i || authors[i - 1].localeCompare(author, undefined, { sensitivity: 'base' }) <= 0);
   }), 'the public catalogue sorts by the selected field');
+  await click(s, '[data-act="library:sortdir"]');
+  check(await s.page.$$eval('#lib-books .lib-book', rows => rows.map(row => row.dataset.author || '').every((a, i, all) => !i || all[i - 1].localeCompare(a, undefined, { sensitivity: 'base' }) >= 0)) && await s.page.inputValue('#lib-sort') === 'author', 'the little button turns the order round');
   check(t.includes('Library policy') && !!(await s.page.$('[data-act="library:policyread"]')) && !(await s.page.$('[data-act="library:policy"]')), 'the policy is available from a compact link; editing stays librarian-only');
   await s.page.route('https://www.googleapis.com/books/v1/volumes**', route => route.fulfill({
     status: 200, contentType: 'application/json',
@@ -784,7 +787,7 @@ module.exports = async function (ctx) {
   });
   await s.settle(); await click(s, '[data-act="library:purge"][data-kind="loan"][data-id="purge-librarian-out"]'); await click(s, '[data-act="library:purgeconfirm"]'); await s.settle(); docs = await s.docsNow();
   check(!find(docs, 'loans', d => d.id === 'purge-librarian-out') && docs['books/purge-librarian-out-book'].out === 0, 'a librarian can confirm and purge an active loan');
-  await s.go('library/all'); await click(s, '[data-act="library:tab"][data-tab="damaged"]');
+  await s.go('library/all'); await select(s, '#lib-filter-status', 'damaged');
   await click(s, '[data-act="library:purge"][data-kind="book"][data-id="purge-librarian-removed"]'); await click(s, '[data-act="library:purgeconfirm"]'); await s.settle(); docs = await s.docsNow();
   check(!docs['books/purge-librarian-removed'] && !find(docs, 'loans', d => d.id === 'purge-librarian-history'), 'a librarian can purge a removed book and its linked history');
   await finish(s);
@@ -1088,12 +1091,12 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', sc, phone); await quiet(s); await library(s);
   let rowText = await s.page.$eval('.lib-book[data-id="sc1"]', e => e.textContent);
   check(/4\.3/.test(rowText) && /\(3\)/.test(rowText) && /Borrowed 4 times/.test(rowText) && !(await s.page.$('.lib-book[data-id="sc3"] .rv-rate')), 'the list shows each item’s stars, how many rated it and how often it was borrowed – nothing for an item nobody has rated');
-  check(await s.page.$('[data-act="library:sort"][data-k="borrows"]') && await s.page.$('[data-act="library:sort"][data-k="rated"]'), '“Sort by” has Most borrowed and Highest rated');
-  await click(s, '[data-act="library:sort"][data-k="borrows"]');
+  check(await s.page.$('#lib-sort option[value="borrows"]') && await s.page.$('#lib-sort option[value="rated"]'), '“Sort by” has Most borrowed and Highest rated');
+  await select(s, '#lib-sort', 'borrows');
   check((await order(s)).join() === 'sc2,sc1,sc3', 'Most borrowed: the most lent first, never lent last');
-  await click(s, '[data-act="library:sort"][data-k="rated"]');
+  await select(s, '#lib-sort', 'rated');
   check((await order(s)).join() === 'sc1,sc2,sc3', 'Highest rated: the best rated first (a lone 4 does not beat three good ratings), unrated last');
-  await click(s, '[data-act="library:sort"][data-k="title"]');
+  await select(s, '#lib-sort', 'title');
   check((await order(s)).join() === 'sc3,sc1,sc2', 'Title still sorts by title');
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 391), 'the list fits a phone (390px) with the stars');
   await openBook(s, 'sc1');
@@ -1158,6 +1161,9 @@ module.exports = async function (ctx) {
   await library(s);
   check(!(await s.page.$('nav.lib-section .rv-dot')), '…and the dot goes once they have looked');
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 391), 'the librarian’s list fits a phone (390px)');
+  await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.evaluate(() => { I18n.set('xh'); Store.pref('lang', 'xh'); Hub.render(); }); await s.page.waitForFunction(() => document.querySelector('.page-head h1') && document.querySelector('.page-head h1').textContent.includes('Ithala'));
+  check(await s.page.evaluate(() => { const a = document.querySelector('.page-head .btn.main'), m = document.querySelector('.page-head .lib-tools > summary'); return !!a && !!m && Math.abs(a.getBoundingClientRect().top - m.getBoundingClientRect().top) < 4 && m.textContent.trim().length > 0; }), 'in isiXhosa, Add to the library and ☰ (its name still read out) stand on one row on a phone');
+  await s.page.evaluate(() => { I18n.set('en'); Store.pref('lang', 'en'); Hub.render(); });
   await finish(s);
 
   // Load more, and the Same book warning

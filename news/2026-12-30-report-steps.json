@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-30",
+  "who": ["everyone"],
+  "app": "market",
+  "btn": ["Report to the keepers"],
+  "text": {
+    "en": "Do you share an email address to sign in? <b>Report to the keepers</b> on a Marketplace listing now works for you too. If a listing worried you before, please report it again.",
+    "af": "Deel julle ’n e-posadres om aan te meld? <b>Meld aan by die toesighouers</b> op ’n advertensie op die Markplein werk nou vir julle ook. As ’n advertensie jou voorheen bekommer het, meld dit asseblief weer aan.",
+    "zu": "Ingabe nabelana nge-imeyili eyodwa ukungena? Inkinobho ethi <b>Bika kubaqaphi</b> esikhangisweni saseMakethe manje iyasebenza nakini. Uma isikhangiso sike sakukhathaza ngaphambili, sicela usibike futhi.",
+    "xh": "Ingaba nabelana nge-imeyile enye ukungena? Iqhosha elithi <b>Xela kubajongi</b> kwintengiso yeMarike ngoku liyasebenza nakuni. Ukuba intengiso yakhe yakukhathaza ngaphambili, nceda uyixele kwakhona.",
+    "st": "Na le arolelana aterese e le nngwe ya imeile ho kena? Konopo ya <b>Tlaleha ho bahlokomedi</b> papatsong ya Mmaraka jwale e a sebetsa le ho lona. Haeba papatso e kile ya o tshwenya pele, ka kopo e tlalehe hape."
+  }
+}

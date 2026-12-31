@@ -686,6 +686,7 @@ var Hub = (function () {
     var ink = dark && a ? rgbHex(mix(a, [255, 255, 255], 0.45)) : t.ink, soft = dark && a ? rgbHex(mix(a, [30, 26, 23], 0.76)) : t.soft;
     r.setProperty('--accent', t.accent); r.setProperty('--accent-on', t.on || '#FFFFFF'); r.setProperty('--accent-ink', ink); r.setProperty('--accent-soft', soft);
     r.setProperty('--side', t.side); r.setProperty('--side-2', t.side2);
+    var mb = MainColour.mainFor(t.accent, dark); r.setProperty('--main', mb.main); r.setProperty('--main-on', mb.on);   // the solid main button (css/design.css)
     var al = alertColours(t.accent, dark); if (al) { r.setProperty('--alert', al.strong); r.setProperty('--alert-soft', al.soft); r.setProperty('--alert-ink', al.ink); }
     var meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', t.side);
     Store.pref('theme', JSON.stringify({ accent: t.accent, on: t.on || '#FFFFFF', ink: t.ink, soft: t.soft, side: t.side, side2: t.side2 }));

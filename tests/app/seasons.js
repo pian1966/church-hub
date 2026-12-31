@@ -41,4 +41,24 @@ module.exports = async function (ctx) {
   s = await open(ADMIN, d => { d['settings/church'].look = 'plain'; });
   check(!(await head(s, 'library')).includes(' sn'), 'a church that chose Plain has no season pictures');
   await finish(s);
+
+  // The solid main button (css/design.css, js/main-colour.js): in the heading and at a window's foot, on a season's picture too
+  s = await open(ADMIN);
+  const look = sel => s.page.$eval(sel, e => {
+    const rgb = c => c.match(/[\d.]+/g).slice(0, 3).map(Number), lum = c => { const f = rgb(c).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+    const t = document.createElement('i'); t.style.color = 'var(--main)'; document.body.append(t); const main = getComputedStyle(t).color; t.remove();
+    const c = getComputedStyle(e), a = lum(c.backgroundColor), b = lum(c.color), r = e.getBoundingClientRect(), front = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { solid: c.backgroundColor === main, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), front: e.contains(front) }; });
+  const good = l => l.solid && l.ratio >= 4.5 && l.front;
+  for (const [colour, mode] of [['', 'light'], ['#E8590C', 'light'], ['#FFD400', 'light'], ['', 'dark'], ['#FFD400', 'dark']]) {
+    await head(s, 'home'); await s.page.evaluate(([c, m]) => { Store.pref('myColor', c); Store.pref('mode', m); document.documentElement.removeAttribute('data-mode'); Hub.render(); }, [colour, mode]);
+    await head(s, 'people'); await s.page.waitForTimeout(250);
+    const heading = await look('.page-head [data-act="people:add"]');
+    await s.page.click('.page-head [data-act="people:add"]'); await s.page.waitForSelector('#modal .dlg-foot .btn'); await s.page.evaluate(() => document.querySelector('#modal .dlg-foot').scrollIntoView());
+    await s.page.mouse.move(2, 2); await s.page.waitForTimeout(250);
+    const foot = await s.page.$$eval('#modal .dlg-foot > :is(.primary, .save)', b => b.length), win = await look('#modal .dlg-foot > :is(.primary, .save)');
+    check(good(heading) && foot === 1 && good(win), (colour || 'the church’s own colour') + ', ' + mode + ': the main button is solid and easy to read, in the heading and at the foot of a window (' + heading.ratio.toFixed(1) + ' to 1)');
+    await s.page.evaluate(() => Hub.closeModal());
+  }
+  await finish(s);
 };

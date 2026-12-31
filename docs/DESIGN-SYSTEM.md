@@ -233,8 +233,11 @@ A browser test, `tests/app/design.js`, measures every screen against the rules i
   drawings: the corkboard and photo cards (`css/community.css`), the church year (`css/polish.css`), the certificate and letters (`css/templates.css`).
 - **The same on every computer:** the app's own letters (Inter) come from `tests/fixtures/font`, the clock stands still and nothing
   moves. Without that, one computer finds a screen 1 px too tall that another does not.
+  A few addresses hold a year or a record's number, so a change of that day, or of a record's number in the demo church, can rename a line:
+  don't change either without need.
 - **Where it runs:** list **G** of the eight browser lists in `.github/workflows/tests.yml`, the shortest since list H was also given
-  the roster pages (31 Dec 2026). **Cost:** about 2 minutes on the builder's machine.
+  the roster pages (31 Dec 2026). **Cost:** just under 2 minutes, there and on the
+  builder's machine; list G now takes about 12 minutes.
 - **When a builder adds a screen:** nothing to do; the test finds it through the menu and its links. A page that can only
   be reached by a button is added to the short list `EXTRA` at the top of the test.
 

@@ -1451,8 +1451,13 @@ a.ui-name:active { transform: translateY(1px); box-shadow: inset 0 1px 3px rgba(
 .ms-to-change { color: var(--accent-ink); font-weight: 600; font-size: 14px; flex: 0 0 auto; }
 .ms-ico, .ms-ini { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
 .ms-ico { border-radius: 11px; }
-.ms-ico.k-office { background: #E3ECF7; color: #2D5A8C; } .ms-ico.k-people { background: #EDE6F5; color: #5B3F86; }
+.ms-ico.k-office { background: #E3ECF7; color: #2D5A8C; } .ms-ico.k-one { background: #E3ECF7; color: #2D5A8C; } .ms-ico.k-people { background: #EDE6F5; color: #5B3F86; }
 .ms-ico.k-staff { background: var(--ok-soft); color: var(--ok); } .ms-ico.k-partners { background: #F5ECD9; color: #7A5300; }
+.ms-one { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 2px; font-weight: 400; }
+.ms-one > .btn { align-self: flex-start; }
+.ms-one .cg-hits:empty { display: none; }
+.ms-one-list { max-height: 320px; overflow: auto; }
+.ms-one-list .ms-rowbtn[hidden] { display: none; }
 .ms-choose { display: flex; flex-direction: column; gap: 18px; }
 .ms-find-to { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); color: var(--muted); }
 .ms-find-to input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--ink); min-width: 0; }

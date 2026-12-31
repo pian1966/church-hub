@@ -80,6 +80,21 @@ var PeopleParts = { actions: {} };
     });
   }
   function consentFor(pid, purpose) { return (consentIndex()[pid] || {})[purpose]; }
+  /** The line withdrawn by the link in an email (it has a stopKey), when no answer given since stands – else undefined. */
+  function stoppedBy(pid, purpose) {
+    var ix = memo('stopped', function () {
+      var m = {}, newer = function (a, b) { return (a.date || '') !== (b.date || '') ? (a.date || '') > (b.date || '') : (a.createdAt || '') > (b.createdAt || ''); };
+      S.list('consents').forEach(function (c) {
+        if (!c.withdrawnAt || !c.stopKey) return;
+        var k = c.personId + '|' + c.purpose; if (!m[k] || newer(c, m[k])) m[k] = c;
+      });
+      Object.keys(m).forEach(function (k) { var c = consentFor(m[k].personId, m[k].purpose); if (c && newer(c, m[k])) delete m[k]; });
+      return m;
+    });
+    return ix[pid + '|' + purpose];
+  }
+  /** "Emails stopped on {date}", for a line stoppedBy found. */
+  function stoppedWords(c) { return /^\d{4}-\d{2}-\d{2}/.test(c.withdrawnAt) ? T('Emails stopped on {date}', { date: H.fmt(c.withdrawnAt.slice(0, 10), true) }) : T('Emails stopped'); }
   function hasConsent(pid, purpose) { var c = consentFor(pid, purpose); return !!(c && c.given); }
   /** Becoming a Church Partner includes agreeing to be in the church directory (consent "Church directory", shown as Contact
    *  details): recorded when someone becomes a Church Partner and hasn't agreed yet. They can still say no later (Consent). */
@@ -320,5 +335,5 @@ var PeopleParts = { actions: {} };
     return '<span class="f-lab"><svg class="f-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICO[k] + '"></path></svg>' + text + '</span>';
   }
 
-  Object.assign(P, { F: F, isUnknownWord: isUnknownWord, namesOnly: namesOnly, monthYear: monthYear, purposeTip: purposeTip, purposeWithout: purposeWithout, memo: memo, memoLater: memoLater, partnerAgrees: partnerAgrees, partnersUnrecorded: partnersUnrecorded, PARTNER_AGREED: PARTNER_AGREED, purposeName: purposeName, SHARE: SHARE, TIERS: TIERS, contactHtml: contactHtml, mayShare: mayShare, seeTier: seeTier, sharedValue: sharedValue, tierSees: tierSees, CARE_WEEKS: CARE_WEEKS, CATS: CATS, DUP: DUP, GENDERS: GENDERS, HS: HS, MARITAL: MARITAL, PS: PS, PURPOSES: PURPOSES, RECEIVE: RECEIVE, RECEIVE_P: RECEIVE_P, SORTS: SORTS, WEDDING: WEDDING, addressLines: addressLines, age: age, addressMismatches: addressMismatches, allCouples: allCouples, canBasic: canBasic, canChildren: canChildren, canCouples: canCouples, canDup: canDup, canRecordDeath: canRecordDeath, canSeeAll: canSeeAll, canVolunteer: canVolunteer, canVolunteerView: canVolunteerView, catTags: catTags, cmp: cmp, consentFor: consentFor, coupleOf: coupleOf, couplesToCheck: couplesToCheck, deceased: deceased, dupPeople: dupPeople, dupSens: dupSens, familyOf: familyOf, first: first, hasAccess: hasAccess, hasConsent: hasConsent, householdNames: householdNames, isDead: isDead, isMe: isMe, keyDate: keyDate, known: known, lateSpouse: lateSpouse, linkName: linkName, links: links, members: members, notDup: notDup, serveTimes: serveTimes, slotIds: slotIds, slotName: slotName, state: state, survivingSpouses: survivingSpouses, uniq: uniq, visiblePeople: visiblePeople, yearsSince: yearsSince });
+  Object.assign(P, { F: F, isUnknownWord: isUnknownWord, namesOnly: namesOnly, monthYear: monthYear, purposeTip: purposeTip, purposeWithout: purposeWithout, memo: memo, memoLater: memoLater, partnerAgrees: partnerAgrees, partnersUnrecorded: partnersUnrecorded, PARTNER_AGREED: PARTNER_AGREED, purposeName: purposeName, SHARE: SHARE, TIERS: TIERS, contactHtml: contactHtml, mayShare: mayShare, seeTier: seeTier, sharedValue: sharedValue, tierSees: tierSees, CARE_WEEKS: CARE_WEEKS, CATS: CATS, DUP: DUP, GENDERS: GENDERS, HS: HS, MARITAL: MARITAL, PS: PS, PURPOSES: PURPOSES, RECEIVE: RECEIVE, RECEIVE_P: RECEIVE_P, SORTS: SORTS, WEDDING: WEDDING, addressLines: addressLines, age: age, addressMismatches: addressMismatches, allCouples: allCouples, canBasic: canBasic, canChildren: canChildren, canCouples: canCouples, canDup: canDup, canRecordDeath: canRecordDeath, canSeeAll: canSeeAll, canVolunteer: canVolunteer, canVolunteerView: canVolunteerView, catTags: catTags, cmp: cmp, consentFor: consentFor, stoppedBy: stoppedBy, stoppedWords: stoppedWords, coupleOf: coupleOf, couplesToCheck: couplesToCheck, deceased: deceased, dupPeople: dupPeople, dupSens: dupSens, familyOf: familyOf, first: first, hasAccess: hasAccess, hasConsent: hasConsent, householdNames: householdNames, isDead: isDead, isMe: isMe, keyDate: keyDate, known: known, lateSpouse: lateSpouse, linkName: linkName, links: links, members: members, notDup: notDup, serveTimes: serveTimes, slotIds: slotIds, slotName: slotName, state: state, survivingSpouses: survivingSpouses, uniq: uniq, visiblePeople: visiblePeople, yearsSince: yearsSince });
 })(PeopleParts);

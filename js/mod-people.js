@@ -214,5 +214,5 @@
     actions: P.actions
   });
 
-  window.PeopleHelpers = { hasConsent: hasConsent, consentFor: consentFor, members: members, age: age, exportPerson: exportPerson };
+  window.PeopleHelpers = { hasConsent: hasConsent, consentFor: consentFor, stoppedBy: P.stoppedBy, stoppedWords: P.stoppedWords, members: members, age: age, exportPerson: exportPerson };
 })(PeopleParts);

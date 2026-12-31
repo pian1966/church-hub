@@ -5,3 +5,4 @@
   with "…"; a row that is only read (a consent, a request to answer) keeps all its words. A tag or a ⋯ at the right never squeezes the name.
   New and not used by a screen yet: `chip-pill`, and the list of sections (`list sections`, `sec-ico`, `sec-gl`, `chev`) for Settings on a
   phone. The shared rules are written with `:where()`, so a part's own class always wins over them. No words, rules or access change.
+  Also a test mended (`tests/app/roster-pages.js`): on the last day of a month its made-up service was "today at 19:00", so it failed after 19:00.

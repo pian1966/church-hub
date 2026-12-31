@@ -23,7 +23,7 @@ For: Everyone
 Also asked: Is a book available? Find a book. Books by an author. Show more books at once. Books per page. See the whole list.
 
 Open **Library** to browse the church's books, DVDs and other media. Type in the **Search title, author or ISBN** box, or use **Filter by**: title, author and category, with
-subcategory, media type and ISBN under **More filters** (tap a box and type to narrow its list; each list shows only what your other filters leave; tap the **×** beside a box to clear just that one, or **Clear all** for everything). Choose the order under **Sort by**, including **Most borrowed** and **Highest rated**. The list starts with 20 items: tap the box beside **Show** above the list to see 20, 50 or **All** at a time (your choice is remembered on that phone or computer), or tap the button under the list to see more. Each item shows **Available** or **On loan**, its shelf if the church filled
+subcategory, media type and ISBN under **More filters** (tap a box and type to narrow its list; each list shows only what your other filters leave; tap the **×** beside a box to clear just that one, or **Clear all** for everything). Choose the order under **Sort by**, including **Most borrowed** and **Highest rated**. The list starts with 20 items: tap the box beside **Show** above the list to see 20, 50 or **All** at a time (your choice is remembered on that phone or computer), or tap the button under the list to see more. The same **Show** box is under the list too. Each item shows **Available** or **On loan**, its shelf if the church filled
 that in, and – once someone has rated it – its rating and how many people rated it, with how many times it has been borrowed.
 
 ## How do I borrow a book?

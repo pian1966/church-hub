@@ -145,10 +145,12 @@ Modules never know which mode they are in (apart from `Store.isLive()` for sign-
 | Member | own details (can correct name and contact), own consent, own serving and away dates, offers to serve, own leave (if staff); the church directory |
 | No access | kept on the church records, can't sign in |
 
-**Order in the rules** (measured on GitHub's emulator, 30 Dec 2026; Firebase's own pages don't say): in an `a || b || c` of `firestore.rules`, an alternative that
+**Order in the rules** (measured on GitHub's emulator and on Firebase's live service, in the rules lab, 30 Dec 2026: the same answers; Firebase's own
+pages don't say): in an `a || b || c` of `firestore.rules`, an alternative that
 stops with an error (a record that isn't there, a field a record doesn't have) does **not** spoil one that is true, before it or after it; likewise `error && false` is
 simply false. An error is still not an answer: on its own, or as the question of `? :`, it refuses. What does spoil the rest is **running out**: of the 1,000 steps (nothing more
-is worked out), or of the 10 look-ups of other records one request may make (`exists()` and `get()` of one record count as two; the same `get()` again counts nothing): then every
+is worked out), or of the 10 look-ups of other records allowed for one record or one query (a batch has 20, 10 for each record in it;
+`exists()` and `get()` of one record count as two; the same `get()` again counts nothing): then every
 alternative that still needs a look-up refuses. An error also costs steps, as the
 rest of its `&&` is worked out before it gives up (an event that was deleted cost 179 steps more than a cancelled one). So put what is cheap and what usually decides first, and
 what looks up people or can stop with an error last. `tests/fake-firebase.js` can't show any of this, only the real rules on GitHub (`tools/rule-steps.mjs`).

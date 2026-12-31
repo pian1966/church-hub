@@ -286,7 +286,7 @@ module.exports = async function (ctx) {
   // Asking to serve with someone
   s = await session('tim.jacobs@example.com', screens(seedDocs())); await s.page.setViewportSize({ width: 390, height: 844 });
   await s.go('rosters/together'); await s.page.waitForSelector('.tg-quiet');
-  check(await s.page.textContent('.page-head .btn.primary').then(x => x.trim() === 'Ask to serve with someone') && !(await s.page.$('[data-kind="apart"], .note.warn, .tg-asks')) && (await s.page.textContent('.tg-quiet')).trim() === 'Rather not serve with someone?', 'a volunteer: one blue box, “Ask to serve with someone” and the quiet link “Rather not serve with someone?”');
+  check(await s.page.textContent('.page-head .btn.main').then(x => x.trim() === 'Ask to serve with someone') && !(await s.page.$('[data-kind="apart"], .note.warn, .tg-asks')) && (await s.page.textContent('.tg-quiet')).trim() === 'Rather not serve with someone?', 'a volunteer: one blue box, “Ask to serve with someone” and the quiet link “Rather not serve with someone?”');
   t = await s.text(); const on = await long(today);
   check((await s.page.textContent(row('gThree'))).includes('Clare Jacobs asked on ') && (await s.page.textContent(row('gOffice'))).includes('Set up by the church office') && !/asked on|church office/.test(await s.page.textContent(row('gOld'))), 'each group says who asked and when, “Set up by the church office”, or nothing for one from before');
   check(await s.page.$$eval('[data-act="rosters:tgleave"]', l => l.length) === await s.page.$$eval('.page-body .list .item', l => l.length) && !(await s.page.$('.list [data-act="rosters:group"]')), 'a member who did not ask has Leave this group on every group, and no Edit');

@@ -39,7 +39,7 @@
           esc((s ? s.name + ' · ' : '') + x.name) + '</small></span><span class="sw-arrow" aria-hidden="true">›</span></button>';
       }).join('') + '</div>' : '<p class="sw-said">' + T('Nobody can swap with you for this date. Tap I can’t make it instead.') + '</p>') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-      (list.length ? '' : '<button class="btn primary" data-act="rosters:swapcant" data-id="' + esc(turnId) + '">' + T('I can’t make it') + '</button>') + '</div>', title);
+      (list.length ? '' : '<button class="btn main" data-act="rosters:swapcant" data-id="' + esc(turnId) + '">' + T('I can’t make it') + '</button>') + '</div>', title);
   }
   function confirmWindow(turnId, otherId) {
     var a = S.get('assignments', turnId), y = S.swapDates(turnId).filter(function (d) { return d.id === otherId; })[0];
@@ -49,7 +49,7 @@
       esc(T('{name} will be asked. If {name} says yes, you serve on {yours} and {name} serves on {mine}.', words)) + '</p><p class="sw-said">' +
       esc(T('Then your department leader and the church office are told.')) + '</p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="rosters:swaplist" data-id="' + esc(turnId) + '">' + T('Back') + '</button>' +
-      '<button class="btn primary" data-act="rosters:swapask" data-id="' + esc(turnId) + '" data-with="' + esc(otherId) + '">' + esc(T('Ask {name}', words)) + '</button></div>', title);
+      '<button class="btn main" data-act="rosters:swapask" data-id="' + esc(turnId) + '" data-with="' + esc(otherId) + '">' + esc(T('Ask {name}', words)) + '</button></div>', title);
   }
 
   /* ---------- the person asked ---------- */

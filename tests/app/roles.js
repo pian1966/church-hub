@@ -69,7 +69,8 @@ module.exports = async function (ctx) {
     window.print = () => { window.__printed = { html: document.getElementById('print-only').innerHTML, cls: document.getElementById('print-only').className, on: document.documentElement.classList.contains('printing') }; };
     Hub.download = (name, text, type) => { window.__downloaded = { name, text, type }; };
   });
-  const openPrint = async () => { await s.page.click('.page-head [data-act="rosters:print"]'); await s.page.waitForSelector('#ro-pr .pchip'); };
+  const openPrint = async () => { await s.page.click('.page-head details.menu > summary'); await s.page.click('.page-head .menu-list [data-act="rosters:print"]');   // Rosters keeps Print behind ☰
+    await s.page.waitForSelector('#ro-pr .pchip'); };
   await openPrint();
   check((await s.page.$$('[data-act="rosters:printweeks"]')).length === 6 && !!(await s.page.$('[data-act="rosters:printweeks"][data-w="6"].on')) && !!(await s.page.$('[data-act="rosters:printshape"][data-v="landscape"].on')) && !!(await s.page.$('[data-act="rosters:printsheet"].on')),
     'Print or download the roster: 1 month to a year (6 weeks to begin with), portrait or landscape (landscape to begin with), every service chosen');
@@ -129,7 +130,7 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('th.svc-col.cx')) && /Cancelled/.test(await s.page.textContent('th.svc-col.cx')) && /Cancelled: Public holiday/.test(await s.page.textContent('td.cx .vt')), 'Rosters: the service is a narrow column marked Cancelled, with its reason written down the side');
   const cw = await s.page.evaluate(() => { const th = document.querySelector('th.svc-col.cx').getBoundingClientRect(), vt = document.querySelector('td.cx .vt').getBoundingClientRect(); return { w: th.width, vtw: vt.width, vth: vt.height, add: document.querySelectorAll('td.cx [data-act]').length }; });
   check(cw.w < 100 && cw.vth > cw.vtw * 4 && cw.add === 0, 'Rosters: narrow (' + Math.round(cw.w) + 'px), the text runs up the column, nobody can be added');
-  await s.page.click('[data-act="rosters:print"]').catch(async () => { await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:print"]'); }); await s.page.waitForSelector('#ro-pr .pchip');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('.page-head .menu-list [data-act="rosters:print"]'); await s.page.waitForSelector('#ro-pr .pchip');
   await s.page.evaluate(d => { const el = document.getElementById('ro-pstart'); el.value = d; el.dispatchEvent(new Event('change', { bubbles: true })); }, sv2);
   await s.page.click('[data-act="rosters:printgo"]'); await s.page.waitForFunction(() => window.__printed, null, { timeout: 5000 });
   printed = await s.page.evaluate(() => window.__printed);

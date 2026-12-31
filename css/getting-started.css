@@ -39,7 +39,7 @@
 .mk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line-2); }
 .mk-row .grow { min-width: 9em; }
 .mk-row small { display: block; color: var(--muted); font-size: 13px; }
-.mk-pos { font-weight: 600; text-align: left; }
+.mk-pos { min-height: 40px; font-weight: 600; text-align: left; }
 .mk-go { flex-wrap: wrap; }
 .mk-go .btn, .mk-empty .btn { max-width: 100%; white-space: normal; }
 .mk-choices .pchip { white-space: normal; text-align: left; }

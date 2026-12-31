@@ -113,7 +113,7 @@
   function groupLink(dp, d) {
     if (!H.can('rosters.lineups', dp.id) || teamsOf(dp.id).length || asksFor(dp.id, '').length) return '';
     var h = holders(dp, d), any = S.find('positions', function (p) { return p.teamId === dp.id; }).some(function (p) { return Object.keys(h.by[p.id] || {}).length; });
-    return any ? '<p class="tm-group-link"><button type="button" class="link" data-act="rosters:tmnew" data-id="' + esc(dp.id) + '">' + T('Group people into a team') + '</button></p>' : '';
+    return any ? '<p class="tm-group-link"><button type="button" class="btn quiet small" data-act="rosters:tmnew" data-id="' + esc(dp.id) + '">' + T('Group people into a team') + '</button></p>' : '';
   }
 
   /* ---------- the New team window (and the same window for changing a team: it saves as you go) ---------- */
@@ -197,8 +197,8 @@
     var menu = isNew ? '' : '<div class="tm-menu">' + H.menu(T('More'), ['<button data-act="rosters:tmrest">' + (tw.rest ? T('Serve again') : T('Take a break')) + '</button>',
       '<button class="menu-danger" data-act="rosters:tmdel" data-id="' + esc(tw.id) + '">' + T('Delete team') + '</button>'], 'keep') + '</div>';
     if (isNew) body += '<p class="hint tm-after">' + esc(ready ? T('{team} will be offered first when the roster is filled. Nobody is told until a roster is published.', { team: tw.name.trim() }) : T('Choose at least one person and one service.')) + '</p>';
-    var foot = isNew ? '<div class="dlg-foot"><button class="btn" data-act="rosters:tmcancel">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:tmcreate"' + (ready ? '' : ' disabled') + '>' + T('Create team') + '</button></div>'
-      : '<div class="dlg-foot"><button class="btn primary" data-act="rosters:tmdone">' + T('Done') + '</button></div>';
+    var foot = isNew ? '<div class="dlg-foot"><button class="btn" data-act="rosters:tmcancel">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:tmcreate"' + (ready ? '' : ' disabled') + '>' + T('Create team') + '</button></div>'
+      : '<div class="dlg-foot"><button class="btn main" data-act="rosters:tmdone">' + T('Done') + '</button></div>';
     H.modal(H.dialogHead(title, dp.name) + '<div class="dlg-body tm-win">' + menu + body + '</div>' + foot, title);
   }
   if (typeof document !== 'undefined') document.addEventListener('toggle', function (ev) {   // More options stays open when the window redraws
@@ -313,7 +313,7 @@
       }).join('') + '</div>' + (aw.withIds.length >= 11 ? '<p class="hint">' + T('That is as many as a team can hold.') + '</p>' : '') : '') +
       (aw.team === '' && !people.length ? noteBox : '<details class="tm-note"' + (aw.note ? ' open' : '') + '><summary>' + T('Add a note') + '</summary>' + noteBox + '</details>') +
       '<p class="hint">' + esc(who.length ? T('{who} and the church office will see this. Nothing changes until one of them answers.', { who: listOf(who) }) : T('The church office will see this. Nothing changes until it answers.')) + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:tmasksend">' + T('Ask') + '</button></div>', T('Ask to join a team'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:tmasksend">' + T('Ask') + '</button></div>', T('Ask to join a team'));
   }
 
   /* ---------- a person's page: the teams they are in, where serving groups are listed ---------- */
@@ -381,7 +381,7 @@
       var n = asksFor(g.teamId, g.id).length;
       H.modal(H.dialogHead(T('Delete {team}?', { team: g.name }), (dept(g.teamId) || {}).name) + '<div class="dlg-body"><p>' + T('The team is removed. Scheduled positions already on the roster stay.') + '</p>' +
         (n ? '<p>' + esc(TN('{n} request to join it is removed too.', '{n} requests to join it are removed too.', n)) + '</p>' : '') + '</div>' +
-        '<div class="dlg-foot"><button class="btn" data-act="rosters:tmback" data-id="' + esc(g.id) + '">' + T('Cancel') + '</button><button class="btn primary danger" data-act="rosters:tmdelgo" data-id="' + esc(g.id) + '">' + T('Delete team') + '</button></div>', T('Delete team'));
+        '<div class="dlg-foot"><button class="btn" data-act="rosters:tmback" data-id="' + esc(g.id) + '">' + T('Cancel') + '</button><button class="btn danger" data-act="rosters:tmdelgo" data-id="' + esc(g.id) + '">' + T('Delete team') + '</button></div>', T('Delete team'));
     },
     tmback: function (el) { var g = S.get('groups', el.dataset.id); if (g) { loadWindow(g); win(); } else H.closeModal(); },
     tmdelgo: function (el) {
@@ -400,7 +400,7 @@
     tmnotnow: function (el) {
       var o = S.get('serveOffers', el.dataset.id); if (!o) return;
       H.modal(H.dialogHead(T('Not now'), personName(o.personId)) + '<div class="dlg-body"><label class="field">' + T('A short reply for them (they will see it)') + '<textarea id="tm-reply" rows="2" maxlength="200"></textarea></label></div>' +
-        '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:tmnotnowsend" data-id="' + esc(o.id) + '">' + T('Send') + '</button></div>', T('Not now'));
+        '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:tmnotnowsend" data-id="' + esc(o.id) + '">' + T('Send') + '</button></div>', T('Not now'));
     },
     tmnotnowsend: function (el) {
       var o = S.get('serveOffers', el.dataset.id); if (!o) return H.closeModal();
@@ -585,12 +585,12 @@
   function offWindow(g, sv) {
     var title = T('Take {team} off {date}', { team: g.name, date: H.fmt(sv.date, true) }), who = whoLine(turnsOf(g, sv));
     H.modal(H.dialogHead(title, (dept(g.teamId) || {}).name || '') + '<div class="dlg-body"><p>' + esc(T('Its scheduled positions on {date} are taken off. Nobody else on the roster changes.', { date: H.fmt(sv.date, true) })) + '</p>' +
-      (who ? '<p class="hint">' + esc(who) + '</p>' : '') + '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:tmoffgo" data-t="' + esc(g.id) + '" data-s="' + esc(sv.id) + '">' + esc(title) + '</button></div>', title);
+      (who ? '<p class="hint">' + esc(who) + '</p>' : '') + '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:tmoffgo" data-t="' + esc(g.id) + '" data-s="' + esc(sv.id) + '">' + esc(title) + '</button></div>', title);
   }
   function swapWindow(g, other, sv) {
     var title = T('Put {team} on instead of {other}?', { team: g.name, other: other.name }), who = whoLine(turnsOf(other, sv));
     H.modal(H.dialogHead(title, H.fmt(sv.date, true)) + '<div class="dlg-body"><p>' + esc(T('{other} is taken off {date}, and {team} is put on.', { other: other.name, team: g.name, date: H.fmt(sv.date, true) })) + '</p>' +
-      (who ? '<p class="hint">' + esc(who) + '</p>' : '') + '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:tmswapgo" data-t="' + esc(g.id) + '" data-o="' + esc(other.id) + '" data-s="' + esc(sv.id) + '">' + T('Swap') + '</button></div>', title);
+      (who ? '<p class="hint">' + esc(who) + '</p>' : '') + '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:tmswapgo" data-t="' + esc(g.id) + '" data-o="' + esc(other.id) + '" data-s="' + esc(sv.id) + '">' + T('Swap') + '</button></div>', title);
   }
   Object.assign(actions, {
     tmput: function (el) {

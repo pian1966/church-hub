@@ -64,6 +64,14 @@ async function seed(p, docs) {
     if (!ok) throw new Error('a seed was refused');
   }
 }
+/** Take records away again (the emulator keeps everything in memory). */
+async function unseed(p, paths) {
+  for (let i = 0; i < paths.length; i += 200) await commit(p, paths.slice(i, i + 200).map(path => ({ delete: nameOf(p, path) })), 'owner', 'tidy');
+}
+async function clearAll(p) {
+  const r = await http('http://' + HOST + '/emulator/v1/projects/' + p + '/databases/(default)/documents', { method: 'DELETE' });
+  if (r.s !== 200) console.log('could not clear ' + p + ': ' + r.s);
+}
 async function loadRules(p, rules) {
   const r = await http('http://' + HOST + '/emulator/v1/projects/' + p + ':securityRules', { method: 'PUT', body: JSON.stringify({ rules: { files: [{ content: rules }] } }) });
   if (r.s !== 200) throw new Error('rules for ' + p + ': ' + r.s + ' ' + r.t.slice(0, 400));
@@ -165,7 +173,10 @@ for (const v of VARIANTS) {
       }
     });
     for (const [key, chars] of Object.entries(lines)) console.log('D ' + v + ' ' + key + ' ' + chars.join(''));
+    const paths = jobs.map(o => o.path);
+    await Promise.all(['m', 'r'].map(rs => unseed(pid(rs, v), paths)).concat(more.length ? ['P', 'K', 'R'].map(rs => unseed(pid(rs, v), more.map(k => jobs[k].path))) : []));
   }
+  for (const rs of ['m', 'r', 'P', 'K', 'R']) await clearAll(pid(rs, v));
   console.log('# settings ' + v + ': ' + mine.length + ' sign-ins, ' + asked + ' requests so far, ' + Math.round((Date.now() - started) / 1000) + ' s');
 }
 console.log('SUMMARY shard ' + SHARD + '/' + SHARDS + ' ' + JSON.stringify(count, null, 1));

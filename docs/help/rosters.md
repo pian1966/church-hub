@@ -230,6 +230,14 @@ Also asked: Roster settings. Where did Roster settings go? Every quarter. Every 
 
 Under **Rosters → Set up → How often rosters are made**, **Rosters are made** is **Every month**, **Every quarter**, **Every six months** or **Every year**. A quarter is three months in a row, starting in January, April, July or October; six months start in January or July, and a year in January. All its months are opened and published together, so publishing a long roster tells everyone about all of its dates at once. Set **Due on day {n} of the month before** (a number from 1 to 28) and **Remind leaders {n} days before**. The **Ask your department for dates they are away** card on Home appears in those days, and the window shows when the next roster is due and, where draft rosters are on, the day it opens. The reminder date is also the day the next roster opens by itself as a draft: with the 20th and 10 days, January's roster opens on 10 December. Only the church office can change these settings.
 
+## How do phones load the roster?
+For: Administrators
+Also asked: Roster pages. Check the roster pages. Use the old way of loading. The roster loads the slow way. A database index is missing.
+
+Members' phones read the published roster from a few small pages, so they use much less of the free allowance. The church office's app makes the pages and keeps them right by itself. An Administrator can look at this under **Rosters → Set up → How phones load the roster**, which says how many pages there are and when this phone or computer last checked them. **Check the roster pages** checks every page. **Use the old way of loading** (tap twice) makes every phone load the whole roster again, and **Use the pages again** goes back. If it says **One thing is missing: a database index**, follow **See the steps**; **Church health** on **Home** says so too.
+
+With no signal, **Print** can't show an earlier month that your phone hasn't fetched yet: connect to the internet and try again.
+
 ## Someone changed the roster after it was published. Who is told?
 For: Roster coordinators, Administrators
 Also asked: Send updates. Don’t tell them. Keep quiet. Late changes. Don't tell people about a small change.

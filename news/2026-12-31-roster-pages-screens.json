@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-31",
+  "who": [
+    "admin"
+  ],
+  "app": "usage",
+  "btn": [
+    "Usage",
+    "Database use"
+  ],
+  "text": {
+    "en": "<b>Usage → Database use</b> now says how many full downloads there were today, and why.",
+    "af": "<b>Gebruik → Databasisgebruik</b> sê nou hoeveel volle aflaaie daar vandag was, en hoekom.",
+    "zu": "<b>Ukusetshenziswa → Ukusetshenziswa kwedathabheysi</b> manje kuthi mangaki amadawunilodi agcwele abe khona namuhla, nokuthi kungani.",
+    "xh": "<b>Ukusetyenziswa → Ukusetyenziswa kwedathabheysi</b> ngoku kuthi mangaphi ukhuphelo olupheleleyo olwenzekileyo namhlanje, nokuba kutheni.",
+    "st": "<b>Tshebeliso → Tshebeliso ya database</b> jwale e bolela hore ho jarolla ka botlalo ho bile hangata hakae kajeno, le lebaka."
+  }
+}

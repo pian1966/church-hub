@@ -58,10 +58,13 @@
     if (S.preview() || !S.pushSettings().on) return [];
     return Health.push(S.get('robotStatus', 'push'), S.get('robotStatus', 'reminders'), Date.now());
   }
+  /** The roster on small pages: only while this device found the database index missing. */
+  function pagesChecks() { return H.isOn('rosters') && !S.preview() && S.rosterPagesState ? Health.rosterPages(S.rosterPagesState().why) : []; }
   /** The words of one check that has something to look at. */
   function line(c) {
     var n = c.count, year = function (words) { return words + ' · ' + T('this financial year'); };   // counts kept to the financial year (Petty.health)
     return {
+      rosterPages: function () { return T('The roster loads the slow way: a database index is missing'); },
       rosterGone: function () { return TN('{n} upcoming scheduled position is held by someone who is no longer at the church', '{n} upcoming scheduled positions are held by people who are no longer at the church', n); },
       addresses: function () { return TN('{n} couple with different home addresses', '{n} couples with different home addresses', n); },
       location: function () { return T(c.kind === 'review' ? 'Is your church’s location still hidden for a good reason? Look at it again (Settings → General)' : 'Your church has not given where it is yet (Settings → General)'); },
@@ -103,7 +106,7 @@
   /** Home: only when there is something to look at. all: also when everything is clear (People → Church at a glance, where the tests are always). */
   function card(all) {
     if (!H.can('*') || typeof Health === 'undefined') return '';
-    var list = results().concat(remindChecks(), careMailChecks(), pushChecks()), look = list.filter(function (c) { return c.count > 0; }), clear = list.length - look.length;
+    var list = results().concat(remindChecks(), careMailChecks(), pushChecks(), pagesChecks()), look = list.filter(function (c) { return c.count > 0; }), clear = list.length - look.length;
     if (!look.length && !all) return '';
     return '<section class="panel health-card" id="health-card"><h2>' + T('Church health tests') + '</h2>' +
       (look.length ? '<ul class="todo">' + look.map(function (c) {

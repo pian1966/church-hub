@@ -15,7 +15,7 @@ At the bottom of **Help** is a link, **Open the manual: step-by-step guides with
 ## Write to the church office
 
 1. Tap **Messages**, then **Write**.
-2. The message goes to the **Office** unless you change it. Office staff read it and can reply.
+2. A new message starts with one person. To write to the church office, tap **A group, the Office or someone else**, then **Office**. Office staff read it and can reply.
 3. Fill in **Subject** and **Message**, and tap **Send**.
 
 ![Writing to the Office. Send is ringed.](img/messages-write.png)

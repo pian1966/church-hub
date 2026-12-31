@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-31",
+  "who": [
+    "everyone"
+  ],
+  "app": "messages",
+  "btn": [
+    "Messages",
+    "Write"
+  ],
+  "text": {
+    "en": "A new message under <b>Messages</b> now starts with one person. Groups and the Office are one tap away.",
+    "af": "’n Nuwe boodskap onder <b>Boodskappe</b> begin nou met een persoon. Groepe en die Kantoor is een tik ver.",
+    "zu": "Umlayezo omusha ongaphansi kwe-<b>Imilayezo</b> manje uqala ngomuntu oyedwa. Amaqembu neHhovisi kuthi qhafu nje kanye.",
+    "xh": "Umyalezo omtsha phantsi kwe-<b>Imiyalezo</b> ngoku uqala ngomntu omnye. Amaqela neOfisi zikumcofo omnye.",
+    "st": "Molaetsa o motjha ka tlasa <b>Melaetsa</b> o qala ka motho a le mong. Dihlopha le Ofisi di hole ka ho tobetsa hang."
+  }
+}

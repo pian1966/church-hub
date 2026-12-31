@@ -155,3 +155,40 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1
+
+  # TRIAL ONLY (the Architect's read of step messages-shared-steps): requests and step counts on the emulator only. No key, no publish. Never for main.
+  trials:
+    name: Trials (${{ matrix.what }})
+    needs: changes
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [asks-main-0, asks-main-1, asks-main-2, asks-main-3, asks-head-0, asks-head-1, asks-head-2, asks-head-3, asks-wide-0, asks-wide-1, asks-wide-2, asks-wide-3,
+               mine-main-0, mine-main-1, mine-main-2, mine-head-0, mine-head-1, mine-head-2, mine-wide-0, mine-wide-1, mine-wide-2,
+               callers-main, callers-head, steps-0, steps-1, steps-2, steps-3]
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+
+      - name: Install test tools
+        run: npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
+
+      - name: The trials
+        run: |
+          W='${{ matrix.what }}'
+          F() { echo "$W" | cut -d- -f$1; }
+          case "$W" in
+            steps-*) C="node tests/trial/steps.mjs $(F 2) 4 main,head,f1" ;;
+            asks-*) C="node tests/trial/run-set.mjs asks $(F 2) $(F 3) 4" ;;
+            mine-*) C="node tests/trial/run-set.mjs mine $(F 2) $(F 3) 3" ;;
+            callers-*) C="node tests/trial/run-callers.mjs $(F 2) tests/trial/$(F 2).rules" ;;
+          esac
+          npx firebase emulators:exec --only firestore --project demo-church-hub "$C"

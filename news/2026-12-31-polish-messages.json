@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-31",
+  "who": [
+    "everyone"
+  ],
+  "app": "messages",
+  "btn": [
+    "Write"
+  ],
+  "text": {
+    "en": "In <b>Messages</b>, <b>Write</b> is now at the top of the page.",
+    "af": "In <b>Boodskappe</b> is <b>Skryf</b> nou bo-aan die bladsy.",
+    "zu": "Ku-<b>Imilayezo</b>, <b>Bhala</b> manje ingaphezulu ekhasini.",
+    "xh": "Kwi-<b>Imiyalezo</b>, <b>Bhala</b> ngoku ingasentla kwiphepha.",
+    "st": "Ho <b>Melaetsa</b>, <b>Ngola</b> jwale e kahodimo leqepheng."
+  }
+}

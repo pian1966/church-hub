@@ -33,8 +33,8 @@ roles when there's no communion) are left out. Members see their own schedule un
 For: Everyone
 Also asked: Print the roster. Roster as a PDF. Roster for the notice board. Save the roster. Portrait or landscape.
 
-Roster coordinators: **Rosters → Print** (at the top, beside the button that fills the roster). Everyone else: **Me → Serving →
-Print or download the roster**. Choose **how long** (1 month, 6 weeks, 2 months, a quarter, 6 months or a year, starting on the date
+Roster coordinators: **Rosters → Print** (at the top, beside the button that fills the roster). Everyone else: **Me → Serving**, tap ☰
+at the top, then **Print or download the roster**. Choose **how long** (1 month, 6 weeks, 2 months, a quarter, 6 months or a year, starting on the date
 you pick – the next Sunday to begin with), the **page shape** (portrait or landscape) and **which services** (each regular
 service gets its own page, in its own colours). The positions run down the side and every Sunday across the top. Tap
 **Download PDF** to keep or send it, or **Print**. A Sunday on which a service isn't held stays in the table as a grey

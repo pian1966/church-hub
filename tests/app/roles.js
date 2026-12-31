@@ -69,7 +69,7 @@ module.exports = async function (ctx) {
     window.print = () => { window.__printed = { html: document.getElementById('print-only').innerHTML, cls: document.getElementById('print-only').className, on: document.documentElement.classList.contains('printing') }; };
     Hub.download = (name, text, type) => { window.__downloaded = { name, text, type }; };
   });
-  const openPrint = async () => { await s.page.click('.page-head [data-act="rosters:print"]'); await s.page.waitForSelector('#ro-pr .pchip'); };
+  const openPrint = async () => { if (!(await s.page.isVisible('[data-act="rosters:print"]'))) await s.page.click('.page-head details.menu > summary'); await s.page.click('.page-head [data-act="rosters:print"]'); await s.page.waitForSelector('#ro-pr .pchip'); };
   await openPrint();
   check((await s.page.$$('[data-act="rosters:printweeks"]')).length === 6 && !!(await s.page.$('[data-act="rosters:printweeks"][data-w="6"].on')) && !!(await s.page.$('[data-act="rosters:printshape"][data-v="landscape"].on')) && !!(await s.page.$('[data-act="rosters:printsheet"].on')),
     'Print or download the roster: 1 month to a year (6 weeks to begin with), portrait or landscape (landscape to begin with), every service chosen');
@@ -253,7 +253,8 @@ module.exports = async function (ctx) {
   // Any volunteer prints or downloads the whole roster (names only), not just their own turns
   await s.go('rosters/mine');
   await s.page.evaluate(() => { window.print = () => { window.__printed = { html: document.getElementById('print-only').innerHTML }; }; window.__printed = null; });
-  await s.page.click('.page-head [data-act="rosters:print"]'); await s.page.waitForSelector('#ro-pr .pchip');
+  check(!!(await s.page.$('.page-head details.menu [data-act="rosters:print"]')) && !(await s.page.isVisible('[data-act="rosters:print"]')), 'Me → Serving: Print or download the roster waits behind ☰');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('.page-head [data-act="rosters:print"]'); await s.page.waitForSelector('#ro-pr .pchip');
   await s.page.evaluate(() => { const el = document.getElementById('ro-pstart'); el.value = Store.get('services', 'sv2').date; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await s.page.click('[data-act="rosters:printgo"]'); await s.page.waitForFunction(() => window.__printed, null, { timeout: 5000 }).catch(() => {});
   const mp = await s.page.evaluate(() => (window.__printed || {}).html || '');
@@ -262,6 +263,7 @@ module.exports = async function (ctx) {
   // Me → Consent is its own tab; withdrawing a consent warns what it means, and needs Save pressed twice
   await s.go('me/consent'); t = await s.text();
   check(t.includes('Church directory') && !!(await s.page.$('.me-tabs a[href="#/me/consent"][aria-current]')), 'consent is its own tab on the Me page');
+  check(!!(await s.page.$('.page-head .btns > .btn.main[data-act="people:consent"]')) && !!(await s.page.$('.page-head details.menu [data-act="hub:notice"]')) && !(await s.page.isVisible('.page-head [data-act="hub:notice"]')), '… Change my choices is the main button, the Privacy notice behind ☰');
   await s.go('me'); check(!(await s.text()).includes('Not asked yet') && !(await s.page.$('.panel [data-act="people:consent"]')), '…and no longer on My details');
   await s.go('me/consent'); await s.page.click('[data-act="people:consent"]');
   await s.page.check('.cf-p[data-p="Email"]'); await s.page.click('[data-act="people:saveconsent"]'); await s.settle();
@@ -352,22 +354,29 @@ module.exports = async function (ctx) {
   let taps = 0; const tap1 = async sel => { taps++; await s.page.click(sel); await s.settle(); };
   const budget = (n, what) => { check(taps <= n, what + ': ' + taps + ' tap' + (taps === 1 ? '' : 's') + ' (budget ' + n + ')'); taps = 0; };
   await s.go('me');
-  const mains = await s.page.$$eval('main .btn.primary', b => b.map(x => x.textContent.trim()));
-  check(!!(await s.page.$('.answer-card')) && mains.join() === 'Yes' && !!(await s.page.$('.vol-chip')), 'Me: one card to answer a turn, one main button, and the Volunteer chip (' + mains.join(', ') + ')');
-  const first = await s.page.getAttribute('.answer-card .btn.primary', 'data-id');
-  await tap1('.answer-card .btn.primary'); budget(1, 'accept a request');
+  const mains = await s.page.$$eval('main :is(.btn.ok, .btn.main, .btn.primary)', b => b.map(x => x.textContent.trim()));
+  check(!!(await s.page.$('.answer-card')) && mains.join() === 'Yes' && !!(await s.page.$('.vol-chip')), 'Me: one card to answer a turn, one filled button, and the Volunteer chip (' + mains.join(', ') + ')');
+  const wasWide = s.page.viewportSize(); await s.page.setViewportSize({ width: 390, height: 844 });
+  const under = await s.page.$eval('.answer-card', c => { const t = c.querySelector('.answer-what').getBoundingClientRect(), b = [...c.querySelectorAll(':scope > .answer-btns > .btn')].map(x => x.getBoundingClientRect()); return { under: b.every(r => r.top >= t.bottom - 1), lines: new Set(b.map(r => Math.round(r.top))).size, high: Math.min(...b.map(r => r.height)) }; });
+  check(under.under && under.lines === 1 && under.high >= 36, 'on a phone the answers sit under the date and the position, on one row in English (' + JSON.stringify(under) + ')');
+  await s.page.setViewportSize(wasWide);
+  const first = await s.page.getAttribute('.answer-card .btn.ok', 'data-id');
+  await tap1('.answer-card .btn.ok'); budget(1, 'accept a request');
   docs = await s.docsNow(); check(docs['assignments/' + first].status === 'accepted', '…and it is accepted');
   // Answer what is left of the first month, so the next month (two or more turns) is on the card
-  while (await s.page.$('.answer-card') && !(await s.page.$('.answer-card [data-act="me:yesall"]'))) { await s.page.click('.answer-card .btn.primary'); await s.settle(); }
+  while (await s.page.$('.answer-card') && !(await s.page.$('.answer-card [data-act="me:yesall"]'))) { await s.page.click('.answer-card .btn.ok'); await s.settle(); }
   check((await s.page.textContent('.answer-card [data-act="me:yesall"]')).startsWith('Yes to all'), 'several turns in a month: Yes to all');
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  check(await s.page.$$eval('.answer-card .answer-row', l => l.length > 0 && l.every(row => { const t = row.querySelector(':scope > span').getBoundingClientRect(); return [...row.querySelectorAll('.btns > .btn')].every(x => { const r = x.getBoundingClientRect(); return r.top >= t.bottom - 1 && r.height >= 36; }); })), '… each further one has its buttons under its date too');
+  await s.page.setViewportSize(wasWide);
   check(/Answers your requests in \w+ only\./.test(await s.page.textContent('.answer-card')), 'Yes to all says under the button that it answers that month only');
-  const waitingSound = await s.page.getAttribute('.answer-card .btn.primary', 'data-id');
+  const waitingSound = await s.page.getAttribute('.answer-card .btn.ok', 'data-id');
   check(waitingSound === 'kLater1', 'the soonest turn is on the card');
   await tap1('.answer-card .answer-btns [data-s="declined"]'); await tap1('[data-act="rosters:declinego"]'); budget(3, 'can’t make it and ask the whole team to take my place');
   docs = await s.docsNow(); check(docs['assignments/kLater1'].status === 'declined' && (docs['serveSwaps/kLater1'].toIds || []).join() === 'p15', '…the whole team is asked (the first choice is already ticked)');
   const monthLeft = await s.page.$$eval('.answer-card .answer-btns [data-s="accepted"]', x => x.length);
   if (await s.page.$('.answer-card [data-act="me:yesall"]')) { await tap1('[data-act="me:yesall"]'); budget(1, 'accept a month'); }
-  else if (monthLeft) { await tap1('.answer-card .btn.primary'); budget(1, 'accept a month'); }
+  else if (monthLeft) { await tap1('.answer-card .btn.ok'); budget(1, 'accept a month'); }
   // A trainee's turn says who they are learning with
   await s.go('me/serve');
   check((await s.text()).includes('You’re learning with Clare'), 'a trainee’s turn says who they are learning with');
@@ -866,12 +875,18 @@ module.exports = async function (ctx) {
     await phone('linda.pillay@example.com');
     check(await s.page.isVisible('.top .me-link') && await s.page.textContent('.top .me-link') === 'LP' && await s.page.getAttribute('.top .me-link', 'aria-label') === 'Me' && !(await s.page.$('.top [data-act="hub:menu"]')) && await s.page.isVisible('.top [data-act="hub:viewaspick"]') && await s.page.isVisible('.tabbar [data-act="hub:menu"]'), 'an Administrator: own initials at the top right beside View as; All apps only in the bottom bar');
     await s.page.click('.top .me-link'); await s.page.waitForSelector('main .me-who'); check(await s.page.evaluate(() => location.hash) === '#/me', '…and they open Me');
-    let r = await row(); check(r.n === 5 && r.lines === 1 && r.high <= 48 && !r.icons && r.slides && r.right && !r.left && r.open, 'Me’s five tabs stand on one row, without icons; the end that has more fades (' + JSON.stringify(r) + ')');
-    await s.go('me/themes'); await s.page.waitForSelector('main nav.seg.more-left'); r = await row(); check(r.lines === 1 && r.left && !r.right && r.open, 'the last tab open: the row has slid to it (' + JSON.stringify(r) + ')');
+    let r = await row(); check(r.n === 3 && r.lines === 1 && r.high <= 48 && !r.icons && !r.slides && r.open, 'Me’s three tabs stand on one row, without icons, all in sight (' + JSON.stringify(r) + ')');
+    await s.page.click('main .me-who details.menu > summary'); await s.page.click('main .me-who a[href="#/me/themes"]'); await s.page.waitForSelector('main .me-crumb');
+    check(await s.page.evaluate(() => location.hash) === '#/me/themes' && !(await s.page.$('main nav.seg')) && await s.page.getAttribute('main .me-crumb', 'href') === '#/me', 'Appearance is behind ☰ on Me: a page with the way back and no tabs');
+    await s.go('me/away'); check(await s.page.getAttribute('main .me-tabs a[aria-current]', 'href') === '#/me/serve' && !!(await s.page.$('main .page-head .btn.main[data-act="rosters:addaway"]')), 'Days away still has its address, with Serving as the open tab');
+    // A row that still has more tabs than fit: Leave’s
+    await s.go('leave'); r = await row(); check(r.n > 4 && r.lines === 1 && r.slides && r.right && !r.left && r.open, 'a long tab row slides, and the end that has more fades (' + JSON.stringify(r) + ')');
+    const lastTab = await s.page.$eval('main nav.seg', n => n.lastElementChild.getAttribute('href').slice(2));
+    await s.go(lastTab); await s.page.waitForSelector('main nav.seg.more-left'); r = await row(); check(r.lines === 1 && r.left && !r.right && r.open, 'the last tab open: the row has slid to it (' + JSON.stringify(r) + ')');
     await s.page.$eval('main nav.seg', n => { n.scrollLeft = 0; }); await s.page.waitForTimeout(80); await s.page.evaluate(() => Hub.render()); await s.page.waitForTimeout(80);
     check(await s.page.$eval('main nav.seg', n => n.scrollLeft) === 0, 'slid back by hand, it stays there when the page is drawn again');
-    await s.page.focus('main nav.seg a:first-child'); for (let i = 0; i < 6; i++) await s.page.keyboard.press('ArrowRight');
-    check(await s.page.evaluate(() => { const n = document.querySelector('main nav.seg'); return document.activeElement === n.lastElementChild && document.activeElement.getBoundingClientRect().right <= n.getBoundingClientRect().right + 1 && location.hash === '#/me/themes'; }), 'the arrow keys go along the tabs, in sight, and open nothing by themselves');
+    await s.page.focus('main nav.seg a:first-child'); for (let i = 0; i < r.n + 1; i++) await s.page.keyboard.press('ArrowRight');
+    check(await s.page.evaluate(k => { const n = document.querySelector('main nav.seg'); return document.activeElement === n.lastElementChild && document.activeElement.getBoundingClientRect().right <= n.getBoundingClientRect().right + 1 && location.hash === '#/' + k; }, lastTab), 'the arrow keys go along the tabs, in sight, and open nothing by themselves');
     await s.page.keyboard.press('Tab'); check(await s.page.evaluate(() => !document.activeElement.closest('nav.seg')), '…and Tab goes on to the page');
     const seen = sel => s.page.$$eval(sel, l => l.filter(x => x.getBoundingClientRect().width).map(x => { const b = x.getBoundingClientRect(); return { t: x.textContent.trim() || x.getAttribute('aria-label') || x.title, y: Math.round(b.top / 8), x: b.left }; }));
     const sight = l => l.slice().sort((a, b) => a.y - b.y || a.x - b.x).map(x => x.t).join(' | ');

@@ -14,7 +14,7 @@ Also asked: Can other members see my phone number? Is my information safe?
 - Your care group sees more only if you agreed to the **Care group** consent ([care-groups.md](care-groups.md)).
 - Church staff see what their role needs. Pastoral notes are for Pastors only; children's medical notes are for Children's
   ministry only.
-- Read the church's **Privacy notice** (on the Me page, the sign-in screen and About).
+- Read the church's **Privacy notice** (under ☰ on **Me → Consent**, on the sign-in screen and in About).
 
 ## What is the difference between Church records, Church directory and Care group?
 For: Everyone
@@ -33,7 +33,7 @@ the Me page (**Contact details**) are just your details, not a consent.
 For: Everyone
 Also asked: Take me out of the directory. Unsubscribe. Stop messages.
 
-**Me → My details → Consent → Change my choices**. Withdrawing takes effect straight away.
+**Me → Consent → Change my choices**. Withdrawing takes effect straight away.
 
 ## How do I stop the church's emails?
 For: Everyone

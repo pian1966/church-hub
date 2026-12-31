@@ -74,7 +74,7 @@ module.exports = async function (ctx) {
 
   /* ---------- the screens: print, Swap, Ask to join a team ---------- */
   const sheets = async s => {
-    await s.go('me/serve'); await s.page.click('[data-act="rosters:print"]'); await s.page.fill('#ro-pstart', q[0]); await s.page.dispatchEvent('#ro-pstart', 'change');
+    await s.go('me/serve'); await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:print"]'); await s.page.fill('#ro-pstart', q[0]); await s.page.dispatchEvent('#ro-pstart', 'change');
     await wait(s, () => !document.getElementById('ro-pgo').disabled); const n = await s.page.textContent('#ro-pn');
     await ev(s, () => { window.print = () => { window.__printed = document.getElementById('print-only').innerHTML; }; }); await s.page.click('#ro-pgo'); await wait(s, () => !!window.__printed); return n + (await ev(s, () => window.__printed));
   };
@@ -282,7 +282,7 @@ module.exports = async function (ctx) {
   check(await wait(s, () => /The roster loads the slow way/.test((document.getElementById('health-card') || {}).textContent || '')), 'no index: Church health has one line');
   await s.page.click('#health-card a[href="#/rosters/setup/pages"]'); await wait(s, () => !!document.querySelector('#setup-pages[open]'));
   check(/database index/.test(await card(s)) && !!(await s.page.$('#setup-pages a[href*="ROSTER-REMINDERS"]')), '…which opens the box: the missing index, with the steps'); await finish(s);
-  s = await open(TIM, paged(church())); await s.go('me/serve'); await s.page.click('[data-act="rosters:print"]');
+  s = await open(TIM, paged(church())); await s.go('me/serve'); await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:print"]');
   await ev(s, () => { Store.rosterHas = l => l.every(m => m >= Hub.today().slice(0, 7)); Store.rosterMonths = () => new Promise(() => {}); });   // as a phone that never fetched the earlier months
   await s.page.fill('#ro-pstart', q[0]); await s.page.dispatchEvent('#ro-pstart', 'change');
   check(/^Fetching \S+ \d{4} …$/.test(await s.page.textContent('#ro-pn')) && await ev(s, () => document.getElementById('ro-pgo').disabled), 'Print an earlier month still being fetched: it names the month, and the buttons are off');

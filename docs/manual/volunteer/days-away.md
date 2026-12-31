@@ -8,10 +8,10 @@ Add your days away as soon as you know them. The church office then plans around
 
 ## Add days away
 
-1. Tap **Me**, then the **Days away** tab.
-2. Tap **Add days away**. (You can also tap it under **Coming up** on **Me**.)
+1. Tap **Me**, then the **Serving** tab.
+2. Under **When I can serve**, tap **Add days away**. (You can also tap it under **Coming up** on **Me**.)
 
-![The Days away tab. Add days away is ringed.](img/days-away.png)
+![Me → Serving. Add days away is ringed.](img/days-away.png)
 
 3. Tick each Sunday you cannot serve.
 4. For a longer time away, such as a holiday, use **Longer time away**. Type the *From* and *To* dates and tap **Add dates**.
@@ -20,7 +20,7 @@ Add your days away as soon as you know them. The church office then plans around
 
 ![The window for adding days away. Save is ringed.](img/days-away-window.png)
 
-You see a short message, for example that one away date is saved and you won't be asked on those days. A day you are already on the roster for has the tag *on the roster*; see [If you are already on the roster](#/volunteer/days-away) below. The day now shows on the **Days away** tab.
+You see a short message, for example that one away date is saved and you won't be asked on those days. A day you are already on the roster for has the tag *on the roster*; see [If you are already on the roster](#/volunteer/days-away) below. The day now shows under **When I can serve**. Tap **See all** to see every day away.
 
 ![A day away, saved. The button to take it off is ringed.](img/days-away-saved.png)
 
@@ -38,7 +38,7 @@ Read the line in words, then tap **Save**. It stays until you take it off with *
 
 ## Take days away off
 
-On the **Days away** tab, tap the bin beside the day. Its name is **Remove away dates**. The day goes back on the roster.
+Under **When I can serve**, tap **See all**, then tap the bin beside the day. Its name is **Remove away dates**. The day goes back on the roster.
 
 ## If you are already on the roster
 
@@ -49,7 +49,7 @@ Days away stop new requests. A place you already have stays yours until you answ
 - Tap **I can't make it** beside a position to tell the church. The **Can't make it?** window opens, as on [Answering a request](#/volunteer/answering-a-turn).
 - Tap **I'll still come** to keep your places.
 
-Later, the **Days away** tab still says *You're on the roster* on a day you are away, with **I can't make it**.
+Later, the page under **See all** still says *You're on the roster* on a day you are away, with **I can't make it**.
 
 ## Before a new roster is made
 

@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-31",
+  "who": [
+    "everyone"
+  ],
+  "app": "me",
+  "btn": [
+    "Serving",
+    "Appearance"
+  ],
+  "text": {
+    "en": "<b>Me</b> now has three tabs: your days away are on <b>Serving</b>, and <b>Appearance</b> is under ☰.",
+    "af": "<b>Ek</b> het nou drie oortjies: jou dae weg is onder <b>Dien</b>, en <b>Voorkoms</b> is onder ☰.",
+    "zu": "<b>Mina</b> manje inamathebhu amathathu: izinsuku ongekho ngazo zingaphansi kuka-<b>Ukukhonza</b>, kanti <b>Ukubukeka</b> ingaphansi kuka-☰.",
+    "xh": "<b>Mna</b> ngoku inethebhu ezintathu: iintsuku ongekhoyo ngazo ziphantsi kwe-<b>Ukukhonza</b>, kwaye <b>Inkangeleko</b> iphantsi kwe-☰.",
+    "st": "<b>Nna</b> e se e na le li-tab tse tharo: matsatsi ao o seng teng ka ona a tlas’a <b>Tshebeletso</b>, mme <b>Ponahalo</b> e tlas’a ☰."
+  }
+}

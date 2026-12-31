@@ -9,9 +9,9 @@
  * tools/rule-steps.mjs counts the steps of the dearest of each (RE, SN). x is described in tests/rules-rostering.mjs. Made-up people only (ids start with u).
  */
 export default async function (x) {
-  const { t, can, cannot, user, seed } = x;
+  const { t, can, cannot, user, seed } = x, keep = x.keep || (name => name);   // tests/rules.test.mjs fills in the sender's own name, A and their id, unless it is told to keep this one
   const IDS = ['ua', 'ub', 'uc', 'ud'], d = user('ufour@example.com');
-  const person = (id, category, more) => Object.assign({ firstName: 'U', lastName: id, familyRole: 'adult', category, active: true }, more);
+  const person = (id, category, more) => Object.assign({ firstName: 'A', lastName: id, familyRole: 'adult', category, active: true }, more);
   // The sign-in: a letter for each person – P a Church Partner, S on the staff, A an attender, - no record at all
   const sign = async (who, more) => {
     const docs = { 'roles/ufour@example.com': Object.assign({ role: 'member', personId: 'ua' }, who.length > 1 ? { also: IDS.slice(1, who.length) } : {}, more) };
@@ -21,8 +21,8 @@ export default async function (x) {
   const senders = who => IDS.slice(0, who.length).filter((id, i) => who[i] !== '-');   // a message carries its sender's own name, so the sender has a record
   const church = more => seed({ 'settings/church': Object.assign({ churchName: 'Test church', attendeeCan: ['names', 'write'], rosterTeam: [], rosterExtra: ['uo'] }, more) });
   let n = 0;
-  const send = (from, more) => d.doc('messages/ushared' + (++n)).set(Object.assign({ kind: 'direct', groupId: '', audience: '', title: '', body: 'Made up', fromId: from, fromName: 'U ' + from, to: ['uo'], deliveredBy: [from], readBy: [from], createdAt: 'x', updatedAt: 'x' }, more));
-  const came = (from, more) => Object.assign({ kind: 'direct', groupId: '', audience: '', title: '', body: 'Made up', fromId: from, fromName: 'U ' + from, to: IDS, deliveredBy: [], readBy: [] }, more);
+  const send = (from, more) => d.doc('messages/ushared' + (++n)).set(Object.assign({ kind: 'direct', groupId: '', audience: '', title: '', body: 'Made up', fromId: from, fromName: 'A ' + from, to: ['uo'], deliveredBy: [from], readBy: [from], createdAt: 'x', updatedAt: 'x' }, more));
+  const came = (from, more) => Object.assign({ kind: 'direct', groupId: '', audience: '', title: '', body: 'Made up', fromId: from, fromName: 'A ' + from, to: IDS, deliveredBy: [], readBy: [] }, more);
   const turn = more => Object.assign({ serviceId: 'uoff', positionId: 'upos', personId: 'uo', status: 'accepted', source: 'manual', state: 'published', periodId: '2027-05', teamId: 'ut' }, more);
   await seed({ 'people/uo': person('uo', 'Church Partner'), 'people/um': person('um', 'Staff', { appRole: 'pastor' }), 'people/ugone': null, 'messages/unothere': null,
     'messages/ufromo': came('uo'), 'messages/ufromm': came('um'), 'messages/ufromgone': came('ugone'), 'messages/uother': came('uo', { to: ['um'] }), 'messages/ulib': came('uo', { kind: 'library' }),
@@ -44,7 +44,7 @@ export default async function (x) {
     for (const attendeeCan of [['names', 'write'], ['write', 'reply']]) { await church({ attendeeCan });
       for (const who of ['P', 'A', 'AP', 'AAPA', 'AAAP', 'AAAA', '--PA', 'A--P']) { await sign(who); for (const from of senders(who)) {
         for (const to of ['uo', 'um', 'ugone']) await cannot(send(from, { replyTo: 'unothere', to: [to] }));
-        await cannot(send(from, { replyTo: 'uother' })); await cannot(send(from, { replyTo: 'ufromo', to: ['um'] })); await cannot(send(from, { replyTo: 'ufromo', to: ['uo', 'um'] })); await cannot(send(from, { replyTo: 'ufromo', fromName: 'Someone else' })); } } }
+        await cannot(send(from, { replyTo: 'uother' })); await cannot(send(from, { replyTo: 'ufromo', to: ['um'] })); await cannot(send(from, { replyTo: 'ufromo', to: ['uo', 'um'] })); await cannot(send(from, { replyTo: 'ufromo', fromName: keep('Someone else') })); } } }
   });
   await t('a person with no record is no minister: nobody writes to them first, and a reply to them goes as to anyone else', async () => {
     for (const [attendeeCan, attender] of [[['names', 'write'], 0], [['write', 'reply'], 1], [[], 0]]) { await church({ attendeeCan });

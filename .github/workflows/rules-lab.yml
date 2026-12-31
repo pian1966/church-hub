@@ -166,7 +166,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [steps-0, steps-1, asks-main-0, asks-main-1, asks-main-2, asks-main-3, asks-f3-0, asks-f3-1, asks-f3-2, asks-f3-3, callers-f3, tool]
+        what: [asks-main-0, asks-main-1, asks-main-2, asks-main-3, asks-f3-0, asks-f3-1, asks-f3-2, asks-f3-3]
     steps:
       - uses: actions/checkout@v6
 

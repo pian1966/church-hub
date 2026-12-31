@@ -41,7 +41,7 @@ export default async function (x, part, parts) {
   const CAN = { usual: ['names', 'write'], none: [], write: ['write'], reply: ['reply'], both: ['write', 'reply'], all: ['names', 'directory', 'write', 'reply', 'board'], names: ['names'], dir: ['directory'], board: ['board'] };
   const STATES = (a, k) => ({ nobody: {}, secretary: { rosterExtra: ['zq', a] }, secall: { rosterExtra: WS.concat('zq') }, seckin: { rosterExtra: [k] }, chosen: { keepers: { board: ['zo', a], market: ['zo', a] }, organisers: { events: ['zo', a] } }, others: { rosterExtra: [a], keepers: { board: ['zo'], market: ['zo'] }, organisers: { events: ['zo'] } } });
   const combos = []; for (let len = 1; len <= 4; len++) for (let i = 0; i < 3 ** len; i++) combos.push(i.toString(3).padStart(len, '0').replace(/0/g, 'A').replace(/1/g, 'P').replace(/2/g, 'X'));
-  const jobs = combos.map(c => [c, 'member', {}]);
+  const jobs = combos.map(c => [c, 'member', { role: 'member' }]);
   for (const c of ['A', 'P', 'AP', 'AAAA', 'AAAP', 'AAPA', 'XXXP', 'PAAA']) { for (const [name, e] of [['admin', { role: 'admin' }], ['pastor', { role: 'pastor' }], ['pastorcan', { role: 'pastor', can: ['rosters', 'settings'] }], ['rosters', { role: 'rosters' }], ['kids', { role: 'kids' }], ['two', { role: 'member', roles: ['member', 'rosters'] }], ['listed', { role: 'member', roles: ['member'] }]]) jobs.push([c, name, e]); jobs.push([c, 'pin', { role: 'member', roles: ['member'] }]); }
   jobs.sort((p, q) => q[0].length - p[0].length);
   for (const [combo, name, e] of jobs.filter((j, i) => i % parts === part)) {

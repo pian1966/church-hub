@@ -23,7 +23,7 @@ Church & Trellis is where your church keeps its rosters. For you, as a volunteer
 The bar at the bottom of your phone is your map.
 
 - **Home** is the first page. It shows what is coming up and what needs you.
-- **Me** is your own page: your details, your days away and your serving.
+- **Me** is your own page: your details, your days away and your serving. Your own photo or initials at the top right of your phone open it too, from any page.
 - **Messages** is where the church writes to you, and where you can write back.
 - **People** is the church directory.
 - **All apps** opens everything else, such as **Serve** and **Help**.

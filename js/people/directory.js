@@ -206,7 +206,7 @@
     }
     if (P.mailItem()) items.push(P.mailItem());   // Email a group, while email is switched on (js/people/mail.js)
     var more = !items.length ? '' : H.menu(T('More'), items, waiting.length ? 'has-dot' : '', waiting.length ? T('More') + ' – ' + waiting.join(', ') : '');
-    return more + (canSeeAll() ? '<button class="btn primary" data-act="people:add">' + H.icon(H.ICON.plus, 18) + T('Add person') + '</button>' : '<a class="btn" href="#/people/p/' + H.user().id + '">' + T('My details') + '</a>');
+    return (canSeeAll() ? '<button class="btn primary" data-act="people:add">' + H.icon(H.ICON.plus, 18) + T('Add person') + '</button>' : '<a class="btn" href="#/people/p/' + H.user().id + '">' + T('My details') + '</a>') + more;
   }
   function renderList() {
     var filters = [['all', 'Everyone'], ['Church Partner', 'Church Partners'], ['Attender', 'Attenders'], ['roster', 'Roster Volunteers'], ['Staff', 'Staff'], ['child', 'Children']];

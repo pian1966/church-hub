@@ -1841,11 +1841,13 @@ module.exports = async function (ctx) {
     const wide = [];
     for (const where of ['rosters', 'rosters/teams', 'rosters/setup']) {
       await s.go(where); await s.page.waitForTimeout(500);
-      const over = await s.page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('main nav.seg a, .ro-away, .setup .panel, .setup .pchip, .who-line')].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
+      const over = await s.page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('main nav.seg, main nav.seg a.on, .ro-away, .setup .panel, .setup .pchip, .who-line')].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
       if (over > 1) wide.push(where + ' +' + over);
+      // the tabs stand on one row, which slides where the names are too long; the open one is in sight
+      const lines = await s.page.$$eval('main nav.seg a', l => new Set(l.map(e => Math.round(e.getBoundingClientRect().top))).size); if (lines !== 1) wide.push(where + ': tabs on ' + lines + ' rows');
       if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/' + where.replace('/', '-') + '-' + lang + '.png', fullPage: true });
     }
-    check(!wide.length, lang + ' at 390px: the tabs, Roster, People and positions and Set up fit' + (wide.length ? ' (' + wide.join(', ') + ')' : ''));
+    check(!wide.length, lang + ' at 390px: the tabs keep to one row, the open one in sight, and Roster, People and positions and Set up fit' + (wide.length ? ' (' + wide.join(', ') + ')' : ''));
     await finish(s);
   }
 

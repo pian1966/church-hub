@@ -238,7 +238,8 @@ var Access = (function () {
     'rosters.lineups': 'May set up and change this department’s teams (people who serve together), and answer requests to join one',
     'rosters.conflicts': 'May set which positions conflict (one person can’t do both at the same service)',
     'rosters.cover': 'May list a volunteer as happy to cover two positions that conflict, or take them off',
-    'rosters.okay': 'May put someone on a position that conflicts with one they hold, or at a second service that day, after an Okay (also themselves)'
+    'rosters.okay': 'May put someone on a position that conflicts with one they hold, or at a second service that day, after an Okay (also themselves)',
+    'rosters.message': 'May write, inside the app, to someone with a place on this team’s published roster (whoever rosters it)'
   };
   function isTeamPerm(perm) { return Object.prototype.hasOwnProperty.call(TEAM_PERMS, perm); }
   /** Is one of these people (a sign-in may be shared) a leader of this team? */
@@ -252,6 +253,8 @@ var Access = (function () {
     var w = who || {}, office = w.kind === 'admin' || w.kind === 'rosters' || (w.kind === 'pastor' && (w.ticks || []).indexOf('rosters') >= 0);
     var mine = (teams || []).filter(function (t) { return leadsTeam(t, w.ids); }), open = mine.filter(function (t) { return t.rosteredBy === 'leaders'; });
     if (perm === 'rosters.lead') return mine.length > 0;
+    // Decided 25 and 30 Dec 2026: every department a person leads, whoever rosters it – and nobody else, not the church office as such (firestore.rules ledNote)
+    if (perm === 'rosters.message') return mine.length > 0;
     if (perm === 'rosters.publish') return office;
     // Decided 7 Dec 2026: Administrators, Roster coordinators, every Pastor and the church secretary (never an attendee; firestore.rules services)
     if (perm === 'rosters.dates') return office || w.kind === 'pastor' || (!!w.kind && w.kind !== 'attendee' && (w.ids || []).some(function (id) { return !!id && (w.extra || []).indexOf(id) >= 0; }));

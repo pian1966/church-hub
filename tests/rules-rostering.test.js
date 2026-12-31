@@ -14,7 +14,7 @@ const wrap = (email, o) => new Proxy(o, { get: (x, k) => typeof x[k] !== 'functi
 const user = email => ({ doc: p => wrap(email, db.doc(p)), collection: c => wrap(email, db.collection(c)), batch: () => wrap(email, db.batch()) });
 let fails = 0, here = 0;
 const settled = p => Promise.resolve(p).then(() => true, e => { if (e.code !== 'permission-denied') throw e; return false; });
-const where = () => ((new Error().stack.split('\n').find(l => /rules-(rostering|teams-read|conflicts-read|employed|employed-read|serving-read|opens-read|together-read|push|margin|four|report|messages-shared)\.mjs/.test(l)) || '').match(/mjs:(\d+)/) || [])[1];
+const where = () => ((new Error().stack.split('\n').find(l => /rules-(rostering|teams-read|conflicts-read|employed|employed-read|serving-read|opens-read|together-read|push|margin|four|report|messages-shared|leader-message)\.mjs/.test(l)) || '').match(/mjs:(\d+)/) || [])[1];
 const expect = want => p => { const at = where(); return settled(p).then(got => { here++; if (got !== want) { fails++; console.log('    ✗ line ' + at + ': ' + (want ? 'refused, but should be allowed' : 'allowed, but should be refused')); } }); };
 (async () => {
   const people = { admin: ['linda@example.com', 'p01'], pastor: ['thandi@example.com', 'p02'], kids: ['grace@example.com', 'p04'], rosters: ['sipho@example.com', 'p05'] }, as = {};
@@ -34,6 +34,7 @@ const expect = want => p => { const at = where(); return settled(p).then(got => 
   await (await import('./rules-four.mjs')).default(x);   // a sign-in shared by four people (step signin-four-lookups)
   await (await import('./rules-report.mjs')).default(x);   // reporting a listing or a notice from a shared sign-in (step report-steps)
   await (await import('./rules-messages-shared.mjs')).default(x);   // a reply and the secretary's "cancelled" from a shared sign-in (step messages-shared-steps)
+  await (await import('./rules-leader-message.mjs')).default(x);   // a department leader's message, who else gets it, and the answers (step leader-message)
   console.log(fails ? `\n${fails} FAILED` : '\nAll draft-roster and team-leader checks passed');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-31",
+  "who": [
+    "deptlead"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Rosters",
+    "Serving today",
+    "Message"
+  ],
+  "text": {
+    "en": "Leading a department? On the day of a service, Rosters → Serving today has a Message button beside each person in your department. They read it inside the app.",
+    "af": "Lei jy ’n departement? Op die dag van ’n diens het Roosters → Dien vandag ’n Boodskap-knoppie langs elke persoon in jou departement. Hulle lees dit in die toep.",
+    "zu": "Uhola umnyango? Ngosuku lwenkonzo, ku-Uhlelo lokusebenza → Abakhonza namuhla kunenkinobho ethi Umlayezo eduze komuntu ngamunye emnyangweni wakho. Bayifunda ngaphakathi kwe-app.",
+    "xh": "Ukhokela isebe? Ngemini yenkonzo, ku-Uludwe lomsebenzi → Abakhonza namhlanje kukho iqhosha elithi Umyalezo ecaleni komntu ngamnye kwisebe lakho. Bawufunda ngaphakathi kwe-app.",
+    "st": "O etella lefapha pele? Ka letsatsi la tshebeletso, ho Manane a tshebeletso → Ba sebeletsang kajeno ho na le konopo ya Molaetsa pela motho ka mong lefapheng la hao. Ba o bala ka hare ho app."
+  }
+}

@@ -32,6 +32,7 @@
   function audLong(m) {
     var n = (m.to || []).length;
     if (m.kind === 'people') return m.audience ? esc(m.audience) : esc(TN('{n} person', '{n} people', n));
+    if (Msg.shared(m)) return esc(listed(together(m, m.to)));
     if (m.kind === 'direct') { var u = me(); return u && (m.to || []).indexOf(u.id) >= 0 ? T('you') : esc(m.audience || T('Someone')); }
     if (m.kind === 'library') return esc(libWho(m));   // never their names (the sender isn't shown who they are)
     if (m.kind === 'event') { var w = me(); return w && (m.to || []).indexOf(w.id) >= 0 ? T('you') : esc(TN('Everyone coming ({n})', 'Everyone coming ({n})', n)); }
@@ -69,15 +70,50 @@
   function head(lead, active) { return '<div class="page-head"><div><h1>' + T('Messages') + '</h1><p class="lead">' + lead + '</p></div></div>' + tabs(active); }
 
   /** A reply shows a line of what it answers ("Replying to: Sunday – Please bring…"), when that message is still here. */
+  function listed(a) { return a.length < 2 ? a.join('') : a.length === 2 ? T('{a} and {b}', { a: a[0], b: a[1] }) : T('{list} and {last}', { list: a.slice(0, -1).join(', '), last: a[a.length - 1] }); }
+  /** The first message of a shared conversation (a leader, someone under 18 and who is responsible for children), if this phone still has it: it says who is who. */
+  function firstOf(m) { return Msg.firstOf(m, function (id) { return S.get('messages', id); }); }
+  /** One person of a shared conversation: you; the leader and the person written to by name; anyone else by the job the church gave them. '' when the first message is gone. */
+  function partOf(first, m, id) {
+    var u = me(), p = S.get('people', id);
+    if (u && id === u.id) return T('you');
+    if (id === m.fromId) return sender(m);
+    if (!first) return '';
+    if (id === first.fromId) return sender(first);
+    return id === first.to[0] ? (p ? H.name(p) : first.audience || T('Someone')) : Msg.copyWho(first.groupId, 1, T);
+  }
+  /** These people of a shared conversation, in words: ["Thabo M.", "the children’s minister"]. */
+  function together(m, ids) {
+    var first = firstOf(m), out = [], jobs = 0, unknown = 0, u = me();
+    ids.forEach(function (id) {
+      var job = first && id !== first.fromId && first.to.indexOf(id) > 0 && !(u && id === u.id), w = partOf(first, m, id);
+      if (job) jobs++; else if (w) out.push(w); else unknown++;
+    });
+    if (jobs) out.push(Msg.copyWho(first.groupId, jobs, T));
+    if (unknown) out.push(unknown === 1 ? T('one other person') : T('{n} other people in this conversation', { n: unknown }));
+    return out;
+  }
+  /** For the person who gets a copy: why. Only the one the church made responsible for children is told that somebody is under 18. */
+  var WHY = {
+    children: function (x) { return T('You get a copy because {name} is under 18 and you are a children’s minister.', x); },
+    secretary: function (x) { return T('You get a copy because {name} is under 18 and you are the church secretary.', x); },
+    rector: function (x) { return T('You get a copy because {name} is under 18 and you are the Senior Pastor.', x); }
+  };
+  function whyCopy(m) {
+    if (!Msg.shared(m)) return '';
+    var first = firstOf(m), u = me(); if (!first || !u || first.to.indexOf(u.id) < 1 || !Object.prototype.hasOwnProperty.call(WHY, first.groupId)) return '';
+    return '<p class="msg-re muted small msg-why">' + WHY[first.groupId]({ name: esc(partOf(first, first, first.to[0])) }) + '</p>';
+  }
   function replyContext(m) {
     if (!m.replyTo) return '';
     var o = S.get('messages', m.replyTo); if (!o) return '<p class="msg-re muted small">' + T('A reply') + '</p>';
     var bit = String(o.body || '').replace(/\s+/g, ' ').slice(0, 80) + (String(o.body || '').length > 80 ? '…' : '');
     return '<p class="msg-re muted small">' + T('Replying to: {text}', { text: esc((o.title ? o.title + ' – ' : '') + bit) }) + '</p>';
   }
-  /** Reply privately to a message's sender: a small window with the message and a box to write in. */
+  /** Reply to a message's sender – privately, or in a shared conversation to everyone in it: a small window with the message and a box to write in. */
   function replyDialog(m) {
-    H.modal(H.dialogHead(T('Reply to {name}', { name: esc(sender(m)) }), T('Only {name} will see your reply.', { name: esc(sender(m)) })) +
+    var all = Msg.shared(m) ? Msg.reply(m, '.', me(), S.myIds()).to || [] : [];
+    H.modal(H.dialogHead(T('Reply to {name}', { name: esc(sender(m)) }), all.length ? T('Your reply goes to {who}.', { who: esc(listed(together(m, all))) }) : T('Only {name} will see your reply.', { name: esc(sender(m)) })) +
       '<div class="dlg-body"><blockquote class="msg-quote">' + (m.title ? '<b>' + esc(m.title) + '</b><br>' : '') + bodyHtml(String(m.body || '').slice(0, 400)) + (String(m.body || '').length > 400 ? '…' : '') + '</blockquote>' +
       '<label class="field req">' + T('Your reply') + '<textarea id="ms-reply" rows="5" maxlength="' + Msg.MAX_BODY + '"></textarea></label>' +
       '<p id="ms-rerr" class="note bad" hidden></p>' +
@@ -103,7 +139,7 @@
         : pc ? '<p class="msg-body">' + bodyHtml(pc.body) + '</p><p style="margin:8px 0 0">' + pc.open + '</p>' : '';
       return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : m.about === 'lifeAsk' ? T('Asking to join a group') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
         '<div class="msg-who">' + (m.kind === 'visits' ? T('From {name}', { name: 'Church & Trellis' }) : T('From {name}', { name: esc(m.fromId === 'robot' ? 'Church & Trellis' : sender(m)) }) + ' · ' + T('To {who}', { who: audLong(m) })) + '</div>' +
-        replyContext(m) + (roster || '<p class="msg-body">' + bodyHtml(m.body) + '</p>') + '<div class="msg-foot">' + reply + '<span class="msg-time">' + esc(when(m.createdAt)) + '</span></div></article>';
+        whyCopy(m) + replyContext(m) + (roster || '<p class="msg-body">' + bodyHtml(m.body) + '</p>') + '<div class="msg-foot">' + reply + '<span class="msg-time">' + esc(when(m.createdAt)) + '</span></div></article>';
     }).join('') + '</section>';
   }
   /** A Midweek Group's links for this week (js/mod-life.js): the topic and two big buttons, Join the meeting and Open the notes,
@@ -472,7 +508,7 @@
   /** "Message info", as on WhatsApp: read by, delivered to, and not delivered yet (they haven't opened Church & Trellis since). */
   function readBy(m, s) {
     if (m.kind === 'office' || m.kind === 'library') return '';   // no names, no counts: read once one of them has read it
-    var r = Msg.readers(m), c = Msg.counts(m), a = { kind: m.kind, groupId: m.groupId }, names = function (ids) { return ids.map(function (id) { return personName(id, a); }).sort(function (x, y) { return x.localeCompare(y); }); };
+    var r = Msg.readers(m), c = Msg.counts(m), a = { kind: m.kind, groupId: m.groupId }, shared = Msg.shared(m) && firstOf(m), names = function (ids) { return ids.map(function (id) { return shared ? partOf(shared, m, id) : personName(id, a); }).sort(function (x, y) { return x.localeCompare(y); }); };
     if (!s.of) return T('Read by {n} of {total}', { n: s.n, total: s.of });
     var got = r.unread.filter(function (id) { return c.waiting.indexOf(id) < 0; });
     var list = function (title, ids, cls) { return ids.length ? '<p class="small" style="margin:6px 0 0"><b>' + esc(title) + '</b> ' + names(ids).map(function (n) { return '<span class="tag ' + cls + '">' + esc(n) + '</span>'; }).join(' ') + '</p>' : ''; };
@@ -656,9 +692,9 @@
       replysend: function (el) {
         var o = S.get('messages', el.dataset.id), box = document.getElementById('ms-reply'), e = document.getElementById('ms-rerr');
         if (!o || !box || !Msg.mayReply(o, who(), data())) { H.closeModal(); return; }
-        var m = Msg.reply(o, box.value, me());
+        var m = Msg.reply(o, box.value, me(), S.myIds());
         if (m.error) { e.textContent = m.error === 'empty' ? T('Write the message first.') : m.error === 'long' ? T('The message is too long – please shorten it.') : T('Couldn’t send the reply.'); e.hidden = false; return; }
-        S.put('messages', m, 'Replied to a message (to one person)');
+        S.put('messages', m, 'Replied to a message (' + (m.to.length > 1 ? 'to everyone in the conversation)' : 'to one person)'));
         H.closeModal(); H.toast(T('Reply sent')); H.render();
       },
       choose: function () { chooser(); },

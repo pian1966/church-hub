@@ -168,6 +168,85 @@ module.exports = async function (ctx) {
   check(v.find === 0 && !!(await s.page.$('.td-locked')), 'a leader who may not change a published roster has no button, and is told why');
   await finish(s);
 
+  /* ---------- a leader's message (step leader-message): Tim leads Technical, where Kavi and Ayanda serve today; Grace is the children's minister ---------- */
+  const PUSH = { on: true, key: 'B' + 'x'.repeat(86), wait: 3 };
+  const led = more => church(d => { d['assignments/tProj'] = Object.assign({}, d['assignments/tSound'], { positionId: 'proj', personId: 'p22', status: 'accepted' }); d['settings/church'].push = PUSH; d['settings/church'].childMinisterIds = ['p04']; if (more) more(d); });
+  const young = d => { d['details/p20'] = Object.assign({}, d['details/p20'], { birthDate: '2016-03-01' }); };
+  const msgs = async s => { const d = await s.docsNow(); return Object.keys(d).filter(k => /^messages\//.test(k) && d[k].about === 'turn').map(k => Object.assign({ id: k.split('/')[1], note: d['pushQueue/' + k.split('/')[1]] }, d[k])); };
+  const audits = async s => { const d = await s.docsNow(); return Object.keys(d).filter(k => /^audit\//.test(k)).map(k => JSON.stringify(d[k])); };
+  const press = async (s, id) => { await s.page.click('.td-msg[data-id="' + id + '"]'); await s.page.waitForSelector('#td-words'); };
+  const say = s => s.page.evaluate(() => { const x = document.getElementById('td-say'), b = document.getElementById('td-send'); return { modal: x ? document.querySelector('#modal').textContent.replace(/\s+/g, ' ') : '', say: x ? x.textContent.trim() : '', btn: b ? b.textContent.trim() : '', words: (document.getElementById('td-words') || {}).value }; });
+  const quiet = async s => (await s.page.evaluate(() => document.body.textContent)).match(/under 18|\bchild\b|young/i);
+  const refusedNow = s => s.page.evaluate(() => { const n = window.__fake.denied.length; window.__fake.denied.length = 0; return n; });
+  const buttons = s => s.page.evaluate(() => [...document.querySelectorAll('.td-msg')].map(b => b.dataset.id).sort().join());
+
+  s = await session('tim.jacobs@example.com', led(young), AT);
+  await open(s);
+  check(await buttons(s) === 'tProj,tSound', 'a leader has Message beside each person in their own department, and nowhere else');
+  check(!(await s.page.$('main a[href^="tel:"], main a[href*="wa.me"]')), '…still with no phone number');
+  await press(s, 'tProj'); await s.page.click('#td-send'); await wait(s, () => document.getElementById('td-say').textContent);
+  check((await say(s)).say === 'Write the message first.' && !(await msgs(s)).length, 'an empty box: nothing is sent');
+  await s.page.fill('#td-words', 'Can you come at 8:30?'); await s.page.click('#td-send'); await wait(s, () => !document.getElementById('td-words'));
+  let m = (await msgs(s))[0];
+  check(m && m.to.join() === 'p22' && m.kind === 'direct' && m.aboutId === 'tProj' && m.groupId === '' && m.audience === 'Ayanda N.' && m.body === 'Can you come at 8:30?' && m.fromId === 'p14', 'to an adult: one tap, and to that person alone');
+  check(m.note && m.note.to.join() === 'p22' && (await s.page.evaluate(id => window.__fake.writes.filter(w => w.includes('messages/' + id)).map(w => w.slice().sort().join()), m.id)).join('|') === 'messages/' + m.id + ',pushQueue/' + m.id, '…with its queue note in the same write');
+  let lines = (await audits(s)).filter(x => x.includes(m.id));
+  check(lines.length === 1 && !/8:30|Ayanda/.test(lines[0]), '…and one line in the log, without the words or a name');
+  const logged = (await audits(s)).length;
+  await press(s, 'tSound'); await s.page.fill('#td-words', 'Bring your headphones'); await s.page.click('#td-send'); await wait(s, () => document.getElementById('td-say').textContent);
+  let w = await say(s);
+  check(w.say.startsWith('This message also goes to the children’s minister') && w.say.endsWith('Nothing has been sent yet.') && w.btn === 'Send to both' && w.words === 'Bring your headphones', 'to someone under 18: the window says who else gets it, before anything is sent (' + w.say + ')');
+  check((await msgs(s)).length === 1 && (await audits(s)).length === logged && (await refusedNow(s)) > 0, '…nothing was sent, and the database’s no is told to nobody and leaves no line in the log');
+  check(!(await s.page.$('.toast.bad, .toast.err')) && !(await quiet(s)), '…no error, and not a word about age');
+  await s.page.click('#modal [data-act="hub:close"]'); await s.page.waitForTimeout(150);
+  check((await msgs(s)).length === 1, 'Cancel: nothing is sent');
+  await press(s, 'tSound'); check((await say(s)).btn === 'Send', '…and nothing is remembered: the next time starts afresh');
+  await s.page.fill('#td-words', 'Bring your headphones'); await s.page.click('#td-send'); await wait(s, () => document.getElementById('td-send').dataset.copied === '1');
+  await s.page.click('#td-send'); await wait(s, () => !document.getElementById('td-words'));
+  m = (await msgs(s)).filter(x => x.aboutId === 'tSound')[0];
+  check(m && m.to.join() === 'p20,p04' && m.groupId === 'children' && m.audience === 'Kavi G.' && m.note.to.join() === 'p20,p04', 'Send to both: to the person and the children’s minister, both on the queue note');
+  await refusedNow(s); check(!(await quiet(s)), '…and the leader’s screen still says nothing about age');
+  check(!/"(minor|under18|birthDate|age)"/.test(await s.page.evaluate(() => JSON.stringify(Object.assign({}, localStorage)))), '…nor is anything about it kept on the phone');
+  await finish(s);
+
+  s = await session('tim.jacobs@example.com', led(d => { young(d); Object.assign(d['settings/church'], { childMinisterIds: ['p14'], secretaryIds: [], seniorPastorId: '' }); }), AT);
+  await open(s); await press(s, 'tSound'); await s.page.fill('#td-words', 'Hello'); await s.page.click('#td-send'); await wait(s, () => document.getElementById('td-say').textContent);
+  w = await say(s);
+  check(/^This message can’t be sent from here yet\. The church office first has to choose/.test(w.say) && w.btn === 'Send' && !(await msgs(s)).length && !(await quiet(s)), 'nobody chosen (the leader is the only children’s minister): the leader is sent to the church office, with no reason');
+  await refusedNow(s); await finish(s);
+
+  s = await session('tim.jacobs@example.com', led(d => { young(d); Object.assign(d['settings/church'], { childMinisterIds: ['p04', 'p02'] }); }), AT);
+  await open(s); await press(s, 'tSound'); await s.page.fill('#td-words', 'Hello');
+  // no answer from the database is not a no: nothing about anybody else is said, and the same words sent again can't arrive twice
+  await s.page.evaluate(() => { window.__fake.failWrite = /^messages\//; }); await s.page.click('#td-send'); await wait(s, () => document.getElementById('td-say').textContent);
+  check((await say(s)).say === 'This message could not be sent. Please try again.' && (await say(s)).btn === 'Send' && !(await msgs(s)).length, 'no answer from the database: please try again, and nothing about anyone else');
+  await s.page.evaluate(() => { window.__fake.failWrite = null; }); await s.page.click('#td-send'); await wait(s, () => document.getElementById('td-send').dataset.copied === '1');
+  check((await say(s)).btn === 'Send to all of them' && /the children’s ministers/.test((await say(s)).say), 'two children’s ministers: both are named');
+  await s.page.evaluate(() => { window.__fake.loseAnswer = () => true; }); await s.page.click('#td-send'); await wait(s, () => /try again/.test(document.getElementById('td-say').textContent));
+  await s.page.evaluate(() => { window.__fake.loseAnswer = null; }); await s.page.click('#td-send'); await wait(s, () => !document.getElementById('td-words'));
+  check((await msgs(s)).length === 1 && (await msgs(s))[0].to.join() === 'p20,p04,p02', 'its answer was lost on the way: sent again, it is there once');
+  await refusedNow(s);
+  await press(s, 'tProj'); await s.page.fill('#td-words', 'Are you there?'); await s.page.context().setOffline(true); await s.page.click('#td-send'); await wait(s, () => document.getElementById('td-say').textContent);
+  check(/^You’re offline, so nothing was sent/.test((await say(s)).say) && (await say(s)).words === 'Are you there?' && (await msgs(s)).length === 1, 'offline: it says so, keeps the words and sends nothing');
+  await s.page.click('#modal [data-act="hub:close"]'); await s.page.context().setOffline(false); await s.page.waitForTimeout(600);
+  check((await msgs(s)).length === 1, '…also not later: it never waits on the phone');
+  await finish(s);
+
+  // who has it, and who hasn't: a department the church office rosters too (the names from the directory), never the office as such
+  s = await session('tim.jacobs@example.com', led(d => { d['teams/tech'].rosteredBy = 'office'; delete d['teamPools/tech']; }), AT);
+  await open(s);
+  const known = await s.page.evaluate(() => ['p20', 'p22'].filter(id => { const p = Store.get('people', id); return !!(p && Hub.name(p)); }).map(id => ({ p20: 'tSound', p22: 'tProj' })[id]).sort().join());
+  check(await buttons(s) === known && await s.page.evaluate(() => Hub.can('rosters.message', 'tech') && !Hub.can('rosters.message', 'worship')), 'a department the church office rosters: Message beside those whose name the phone knows (' + (known || 'none here') + '), none beside “Someone”');
+  await finish(s);
+  for (const [email, who] of [['linda.pillay@example.com', 'an Administrator'], ['sipho.dlamini@example.com', 'a Roster coordinator']]) {
+    s = await session(email, led(), AT); await open(s); check(await buttons(s) === '', who + ' who leads no department has no Message button here'); await finish(s);
+  }
+  s = await session('linda.pillay@example.com', led(d => { young(d); d['teams/tech'].leaderIds = ['p01']; d['assignments/tProj'].personId = 'p01'; }), AT);
+  await open(s); check(await buttons(s) === 'tSound', 'an Administrator who leads the department has it, not beside themselves');
+  await press(s, 'tSound'); await s.page.fill('#td-words', 'Hello'); await s.page.click('#td-send'); await wait(s, () => document.getElementById('td-say').textContent);
+  check(/^This message also goes to the children’s minister \(Grace Ndlovu\)\./.test((await say(s)).say), '…and must copy like anyone; the name is shown where this phone knows it');
+  await refusedNow(s); await s.page.click('#modal [data-act="hub:close"]'); await viewAs(s, 'rosters'); await open(s); check(await buttons(s) === '', 'View as: no Message button'); await finish(s);
+
   /* ---------- everyone else: no page, no card, no link ---------- */
   for (const [email, who] of [['kavi.govender@example.com', 'a Church Partner'], ['jason.naidoo@example.com', 'someone who attends']]) {
     s = await session(email, church(), AT);
@@ -194,7 +273,7 @@ module.exports = async function (ctx) {
   /* ---------- on a phone, in three languages ---------- */
   for (const [email, who] of [['linda.pillay@example.com', 'office'], ['tim.jacobs@example.com', 'leader']]) {
     for (const lang of ['en', 'xh', 'st']) {
-      s = await session(email, church(d => { d['rosterConfig/main'].allowLeaderPostPublishEdits = true; }), AT);
+      s = await session(email, led(d => { young(d); d['rosterConfig/main'].allowLeaderPostPublishEdits = true; }), AT);
       await s.page.setViewportSize({ width: 390, height: 844 });
       await s.page.evaluate(l => { I18n.set(l); Store.pref('lang', l); }, lang); await s.page.waitForTimeout(300);
       await s.go('home'); await s.page.waitForSelector('#td-card');
@@ -203,6 +282,12 @@ module.exports = async function (ctx) {
       await open(s);
       const fit = await s.page.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, right: Math.max(...[...document.querySelectorAll('main .td-svc, main .td-svc *')].map(e => e.getBoundingClientRect().right)), w: document.documentElement.clientWidth }));
       if (process.env.SHOTS) { await s.page.waitForTimeout(900); await s.page.screenshot({ path: process.env.SHOTS + '/today-' + who + '-' + lang + '.png', fullPage: true }); }
+      if (who === 'leader') {
+        await press(s, 'tSound'); await s.page.fill('#td-words', 'Hello'); await s.page.click('#td-send'); await wait(s, () => document.getElementById('td-send').dataset.copied === '1');
+        const box = await s.page.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, right: Math.max(...[...document.querySelectorAll('#modal *')].map(e => e.getBoundingClientRect().right)), en: document.getElementById('td-send').textContent.trim() }));
+        if (process.env.SHOTS) { await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/today-message-' + lang + '.png' }); }
+        check(box.over <= 0 && box.right <= 391 && (lang === 'en') === (box.en === 'Send to both'), 'the message window fits a 390px phone, in ' + lang); await refusedNow(s);
+      }
       check(onHome.over <= 0 && onHome.right <= 391 && fit.over <= 0 && fit.right <= fit.w + 1, 'the card and the page fit a 390px phone (' + who + ', ' + lang + ')');
       await finish(s);
     }

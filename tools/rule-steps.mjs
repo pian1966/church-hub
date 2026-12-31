@@ -58,6 +58,9 @@
  * and SN (the church secretary, the fourth of four and their only Church Partner, tells someone their service is cancelled) were added by
  * messages-shared-steps (31 Dec 2026): before it RE was refused for its look-ups (11 of the 10) and SN for its steps. Both in the dearest shape found: a
  * number and PIN, a sender who goes by a known-as name, and for SN all four named in Settings (rosterExtra), so that each one's record is looked up.
+ * LM (a department's leader, the fourth leader and the fourth person on one sign-in, writes to someone under 18 by birth date; no children's minister and no
+ * church secretary, so the Senior Pastor gets it too; with its queue note) and LR (the leader's answer to everyone in that shared conversation) were added
+ * by leader-message (31 Dec 2026): the dearest of each, also with a number and PIN and a known-as name. LM's anchor is the message.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
@@ -196,6 +199,11 @@ const reported = path => (db, pin) => pin(PIN4).doc(path).update({ reports: ['s1
 
 // A month's page of the roster (RP, RL): 1,200 lines, far more than a month has
 const rosterPage = () => ({ v: 1, t: Object.fromEntries([['rl1', 'tsv|tp1|m1']].concat(Array.from({ length: 1199 }, (_, i) => ['rx' + i, 'tsv|tp1|m2']))), _at: at() });
+// A department's leader's message (LM, LR): s1 is under 18 by birth date and has a published position there
+const ledTo = more => Object.assign({ kind: 'direct', fromId: 'q4', fromName: 'Di Four', to: ['s1', 'r1'], body: 'Can you come at 8:30?', title: '', groupId: '', audience: 'Sam Sender', deliveredBy: ['q4'], readBy: ['q4'] }, more);
+const ledSeed = () => Object.assign(base(), { ['roles/' + PIN4]: FOUR['roles/four@example.com'], 'people/q4': P('Diana', 'Four', { preferredName: 'Di' }), 'settings/church': Object.assign({}, church, { childMinisterIds: [], secretaryIds: [] }),
+  'details/s1': { birthDate: (new Date().getUTCFullYear() - 12) + today.slice(4) }, 'teams/tdept': { name: 'Music', rosteredBy: 'office', leaderIds: ['m1', 'm2', 'm3', 'q4'] }, 'assignments/lm1': readerTurn({ personId: 's1' }),
+  'messages/lm0': { kind: 'direct', replyTo: 'lm00', fromId: 's1', fromName: 'Sam Sender', to: ['q4', 'r1'], body: 'Yes', title: '', groupId: '', audience: '', deliveredBy: ['s1'], readBy: ['s1'] } });
 const PATHS = [
   { id: 'A', what: 'an ordinary reply in Messages, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
     seed: () => Object.assign(base(), { 'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q4'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } }),
@@ -211,6 +219,10 @@ const PATHS = [
       'services/sn': { date: today, time: '10:00', name: 'Morning', cancelled: true }, 'assignments/sn': readerTurn({ serviceId: 'sn', personId: 's1' }) }),
     run: (db, pin) => pin(PIN4).doc('messages/sn1').set({ kind: 'roster', roster: 'cancelled', turns: ['sn'], fromId: 'q4', fromName: 'Di Four', to: ['s1'], body: 'The service is cancelled', title: '', groupId: '', audience: '',
       deliveredBy: ['q4'], readBy: ['q4'] }) },
+  { id: 'LM', what: 'a department’s leader (the fourth person on one sign-in, a number and PIN) to someone under 18 and the Senior Pastor, with its queue note', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
+    seed: () => ledSeed(), run: (db, pin) => batch(pin(PIN4), [['set', 'messages/lm1', ledTo({ about: 'turn', aboutId: 'lm1', groupId: 'rector' })], ['set', 'pushQueue/lm1', { to: ['s1', 'r1'], due: 0, at: at() }]]) },
+  { id: 'LR', what: 'an answer to everyone in a shared conversation, the same leader', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
+    seed: () => ledSeed(), run: (db, pin) => pin(PIN4).doc('messages/lr1').set(ledTo({ replyTo: 'lm0' })) },
   { id: 'B', what: 'write 1 by a Council member (the fourth on one sign-in): the visit, its note, a Concern and its flag', anchor: '      allow create: if signedIn() && okAt() && okNew(',
     seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['v1'] }), 'careGroups/g1': { name: 'Hilltop', leaderIds: ['l1'], memberIds: ['l1', 'x1'] },
       'archivePreviewMembers/q4': { name: 'Di Four' } }),

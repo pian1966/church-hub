@@ -2051,6 +2051,7 @@ button.ro-tm { border: 0; font-family: inherit; min-height: 40px; padding: 3px 1
 .setup { display: flex; flex-direction: column; gap: 12px; max-width: 860px; }
 .setup > .panel { margin: 0; }
 .setup h2 { margin-top: 0; }
+.setup .rs-prep.done { display: flex; flex-wrap: wrap; align-items: center; margin: 0; }
 .setup .rs-prep .btn { max-width: 100%; white-space: normal; text-align: center; }   /* a long name in another language wraps */
 .setup-link { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; font: inherit; color: inherit; text-decoration: none; cursor: pointer; }
 .setup-link:hover { border-color: var(--line-strong); }
@@ -2059,8 +2060,17 @@ button.ro-tm { border: 0; font-family: inherit; min-height: 40px; padding: 3px 1
 .setup-link small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
 .setup-val { display: block; margin-top: 6px; font-weight: 600; font-size: 13.5px; }
 .setup-go { flex: none; font-size: 24px; line-height: 1; color: var(--muted); }
-.setup-dept { border-top: 1px solid var(--line-2); padding: 14px 0; }
-.setup-dept h3 { margin: 0 0 8px; font-size: 15px; }
+/* A department: one row with what is chosen now; it opens to its choices */
+.setup-dept { border-top: 1px solid var(--line-2); }
+#setup-who > .hint { margin-bottom: var(--s3); }
+.setup-dept > summary { display: flex; align-items: center; gap: var(--s3); min-height: 60px; padding: var(--s2) 0; box-sizing: border-box; list-style: none; cursor: pointer; }
+.setup-dept > summary::-webkit-details-marker { display: none; }
+.setup-dept > summary .grow { min-width: 0; }
+.setup-dept > summary b { display: block; font-size: var(--t-body); font-weight: 600; }
+.setup-dept > summary small { display: block; color: var(--muted); font-size: var(--t-sm); }
+.setup-dept[open] > summary .setup-go { transform: rotate(90deg); }
+.setup-dept-b { padding: 4px 0 16px; }
+#setup-pages > summary { min-height: 40px; padding: 8px 0; box-sizing: border-box; cursor: pointer; }
 .setup-dept-b { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 24px; align-items: start; }
 .setup-dept .team-who { border: 0; padding: 0; margin: 0; }
 .setup-dept .team-who .pchips { margin-top: 0; }

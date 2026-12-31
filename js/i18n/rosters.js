@@ -744,6 +744,11 @@ I18n.rows([
     ["Stopped asking – they’re serving again", "Gestop met vra – hulle dien weer", "Siyekile ukucela – baphinde basebenze", "Siyekile ukucela – baphinde basebenze"],
     ["the next person", "die volgende persoon", "umuntu olandelayo", "umntu olandelayo"],
     ["Ask everyone in this position", "Vra almal in hierdie posisie", "Cela wonke umuntu kulesi sikhundla", "Cela wonke umntu kwesi sikhundla"],
+    ["Church office", "Kerkkantoor", "Ihhovisi lebandla", "Iofisi yecawe"],   // zu, xh: needs a fluent speaker
+    ["nobody chosen yet", "nog niemand gekies nie", "akukakhethwa muntu", "akukakhethwa mntu"],   // zu, xh: needs a fluent speaker
+    ["tells the leader", "sê vir die leier", "kutshelwa umholi", "kuxelelwa umkhokheli"],   // zu, xh: needs a fluent speaker
+    ["asks the next free person", "vra die volgende vrye persoon", "kucelwa umuntu okhululekile olandelayo", "kucelwa umntu okhululekileyo olandelayo"],   // zu, xh: needs a fluent speaker
+    ["asks everyone in that position", "vra almal in daardie posisie", "kucelwa wonke umuntu kuleso sikhundla", "kucelwa wonke umntu kweso sikhundla"],   // zu, xh: needs a fluent speaker
     ["The first person to say yes takes your place.", "Die eerste persoon wat ja sê, neem jou plek in.", "Umuntu wokuqala osho ukuthi yebo uthatha indawo yakho.", "Umntu wokuqala owamkela uthatha indawo yakho."],
     ["Anything to tell your leader? (only your leader and the church office see it)", "Iets om jou leier te vertel? (net jou leier en die kerkkantoor sien dit)", "Kukhona ofuna ukukutshela umholi wakho? (umholi wakho nehhovisi lebandla kuphela abakubonayo)", "Ikho into ofuna ukuyixelela inkokeli yakho? (inkokeli yakho kuphela ne-ofisi yecawa abayibonayo)"],
     ["Your department leader and the church office are told, and can see who you asked.", "Jou departementsleier en die kerkkantoor word ingelig en kan sien wie jy gevra het.", "Umholi womnyango wakho nehhovisi lebandla bayaziswa, futhi bangabona ukuthi ucele bani.", "Inkokeli yesebe lakho ne-ofisi yecawa bayaziswa, kwaye banokubona ukuba ucele bani."],

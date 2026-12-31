@@ -6513,6 +6513,11 @@ I18n.add('st', {
     "Their place is theirs again, and nobody else is asked.": "Sebaka sa bona se boetse ke sa bona, ’me ha ho motho e mong ea kopuoang.",
     "Tells your leader, and asks the next free person to take your place": "E tsebisa moetapele oa hao, ’me e kopa motho ea lokolohileng ea latelang ho nka sebaka sa hao",
     "Ask everyone in this position": "Kopa bohle ba boemong bona",
+    "Church office": "Ofisi ea kereke",   // needs a fluent speaker
+    "nobody chosen yet": "ha ho motho ea khethiloeng",   // needs a fluent speaker
+    "tells the leader": "moetapele oa bolelloa",   // needs a fluent speaker
+    "asks the next free person": "ho kopuoa motho ea latelang ea lokolohileng",   // needs a fluent speaker
+    "asks everyone in that position": "ho kopuoa bohle ba boemong boo",   // needs a fluent speaker
     "The first person to say yes takes your place.": "Motho oa pele ea reng e, o nka sebaka sa hao.",
     "Anything to tell your leader? (only your leader and the church office see it)": "Na ho na seo o batlang ho se bolella moetapele wa hao? (ke moetapele wa hao le ofisi ya kereke feela ba se bonang)",
     "Your department leader and the church office are told, and can see who you asked.": "Moetapele wa lefapha la hao le ofisi ya kereke ba a tsebiswa, mme ba ka bona hore o kopile mang.",

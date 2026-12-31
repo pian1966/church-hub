@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var H = Hub, esc = H.esc, S = Store, R = RosterCore, T = I18n.t, TN = I18n.tn;
-  var state = { start: 0, moved: false, week: null, pin: '', preview: null, lpreview: null, lt: '', lm: '', others: false, gapsOpen: false, hidden: [], cols: 6, view: 'fit' };   // moved: the person has moved the grid (until then it starts on the roster being made); week: the last week kept with One week at a time; hidden: services (8am, 5pm…) hidden from the roster for now, with the eye; cols: how many side by side; view: 'fit' (as many as fit the screen), 'n' (cols), 'month' or 'quarter'
+  var state = { start: 0, moved: false, week: null, pin: '', dept: '', deptAt: '', preview: null, lpreview: null, lt: '', lm: '', others: false, gapsOpen: false, hidden: [], cols: 6, view: 'fit' };   // moved: the person has moved the grid (until then it starts on the roster being made); week: the last week kept with One week at a time; hidden: services (8am, 5pm…) hidden from the roster for now, with the eye; cols: how many side by side; dept: the department open on Set up, deptAt: the one its address asked for; view: 'fit' (as many as fit the screen), 'n' (cols), 'month' or 'quarter'
   var TX = function (s) { return s; };   // a text kept in a list, translated where it is shown (the language test checks it)
 
   /** A suggestion from R.autoFill as a turn to save: someone still learning stays marked as learning. */
@@ -1725,11 +1725,19 @@
     return '<' + tag + ' class="panel setup-link" ' + attrs + '><span class="grow"><b>' + title + '</b><small>' + line + '</small>' +
       (value ? '<span class="setup-val">' + value + '</span>' : '') + '</span><span class="setup-go" aria-hidden="true">›</span></' + tag + '>';
   }
-  /** Who rosters each department: a row per department, then the church's one switch. '' when this person may change none of it. */
+  /** What is chosen for a department now, in one line: who rosters it, and what happens when someone can't make it ("Church office · tells the leader"). */
+  function deptNow(t) {
+    var by = !draftsOn() || t.rosteredBy !== 'leaders' ? T('Church office') : leaderNames(t) || T('Department leaders') + ' (' + T('nobody chosen yet') + ')';
+    var when = R.onDecline(t);
+    return by + ' · ' + (when === 'next' ? T('asks the next free person') : when === 'team' ? T('asks everyone in that position') : T('tells the leader'));
+  }
+  /** Who rosters each department: a row per department that opens to its choices, one at a time (state.dept), then the church's switches.
+   *  '' when this person may change none of it. */
   function whoCard() {
     var rows = teams().map(function (t) {
       var body = teamWho(t) + teamWhen(t);
-      return body ? '<div class="setup-dept" data-dept="' + esc(t.id) + '"><h3>' + esc(t.name) + '</h3><div class="setup-dept-b">' + body + '</div></div>' : '';
+      return body ? '<details class="setup-dept" data-dept="' + esc(t.id) + '"' + (state.dept === t.id ? ' open' : '') + '><summary><span class="grow"><b>' + esc(t.name) + '</b><small>' + esc(deptNow(t)) + '</small></span><span class="setup-go" aria-hidden="true">›</span></summary>' +
+        '<div class="setup-dept-b">' + body + '</div></details>' : '';
     }).join('');
     var rowsOn = (H.can('rosters.publish') ? '<label class="set-row"><span class="set-l"><b>' + T('Allow leaders to edit after publishing') + '</b><small>' +
       T('Leaders can still change their own department’s roster once a month is published. You choose when people are told, with Send updates.') + '</small></span>' +
@@ -1744,8 +1752,10 @@
   function prepareCard() {
     if (!H.can('*') || !S.list('assignments').length) return '';
     var on = draftsOn();
-    return '<section class="panel rs-prep"><h2>' + T('Prepare existing rosters') + '</h2><p class="hint">' + (on ? T('Done – drafts are on. You can run this again safely.') : T('Run this once to turn on drafts. Every scheduled position already on the roster stays as it is, and nobody is told anything.')) +
-      '</p><button class="btn' + (on ? '' : ' soft') + '" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button></section>';
+    // Once it is done: one quiet line, as it may be run again (the window says so)
+    if (on) return '<p class="rs-prep done"><button type="button" class="btn quiet small" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button><span class="muted small">' + T('Done') + '</span></p>';
+    return '<section class="panel rs-prep"><h2>' + T('Prepare existing rosters') + '</h2><p class="hint">' + T('Run this once to turn on drafts. Every scheduled position already on the roster stays as it is, and nobody is told anything.') +
+      '</p><button class="btn soft" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button></section>';
   }
   /* ---------- How phones load the roster (Set up; Administrators): the roster on small pages (docs/ARCHITECTURE.md), looked at and switched off here ---------- */
   var INDEX_GUIDE = 'https://github.com/pian1966/church-hub/blob/main/docs/ROSTER-REMINDERS.md#the-index-the-app-uses';
@@ -1775,7 +1785,15 @@
       '<p class="hint">' + T('Members’ phones read the published roster from a few small pages, so they use much less of the free allowance.') + '</p>' +
       '<p class="pg-state">' + esc(line) + '</p>' + extra + (btns ? '<div class="btns">' + btns + '</div>' : '') + '</details>';
   }
-  if (typeof document !== 'undefined') document.addEventListener('toggle', function (e) { if (e.target && e.target.id === 'setup-pages') state.pagesOpen = e.target.open; }, true);
+  if (typeof document !== 'undefined') document.addEventListener('toggle', function (e) {
+    var d = e.target; if (!d || !d.classList) return;
+    if (d.id === 'setup-pages') state.pagesOpen = d.open;
+    // A department on Set up: one is open at a time, and it stays open when the page is drawn again
+    if (d.classList.contains('setup-dept')) {
+      if (d.open) { state.dept = d.dataset.dept; document.querySelectorAll('.setup-dept[open]').forEach(function (x) { if (x !== d) x.open = false; }); }
+      else if (state.dept === d.dataset.dept && d.isConnected) state.dept = '';
+    }
+  }, true);
   /** Say how a look or a switch went, and draw the box again. */
   function pagesDone(el, p, done) {
     el.disabled = true;
@@ -1791,6 +1809,10 @@
   }
 
   function renderSetup(deptId) {
+    // From a department's card (#/rosters/setup/<department>): that one is open, until the person opens another
+    var at = deptId && deptId !== 'pages' && state.deptAt !== deptId && !!team(deptId) ? deptId : '';
+    if (at) { state.deptAt = at; state.dept = at; }
+    if (!deptId) state.deptAt = '';
     var mgr = manager(), d = R.dueSettings(config()), every = LENGTHS.filter(function (x) { return x[0] === d.every; })[0];
     var html = head(T('Set up'), T('How rosters work at your church. Set these once and change them when you need to.')) + tabs('setup') +
       (mgr ? '' : '<p style="margin:0 0 14px"><a href="#/rosters/teams">‹ ' + T('People and positions') + '</a></p>') + '<div class="setup">' +
@@ -1800,10 +1822,9 @@
       (mgr ? setupLink('href="#/rosters/together"', 'a', T('Serving together'), T('Families and friends who serve at the same service, and people kept apart.')) : '') +
       ConflictsUI.panel() + prepareCard() + pagesCard(state.pagesOpen || deptId === 'pages') +
       (mgr && !GettingStarted.show(GettingStartedCard.data()) ? setupLink('href="#/rosters/make"', 'a', T('Make a roster'), T('The seven steps from an empty church to a published roster.')) : '') + '</div>';
-    // From Church health: the box about the roster pages is opened and brought into view. From a department's card: its row
+    // From Church health: the box about the roster pages is opened and brought into view. From a department's card: its row, while it is the open one
     if (deptId === 'pages') setTimeout(function () { var box = document.getElementById('setup-pages'); if (box) box.scrollIntoView({ block: 'center' }); }, 0);
-    else
-    if (deptId) setTimeout(function () { var row = [].filter.call(document.querySelectorAll('.setup-dept'), function (x) { return x.dataset.dept === deptId; })[0]; if (row) row.scrollIntoView({ block: 'center' }); }, 0);
+    else if (deptId && state.dept === deptId) setTimeout(function () { var row = [].filter.call(document.querySelectorAll('.setup-dept'), function (x) { return x.dataset.dept === deptId; })[0]; if (row) row.scrollIntoView({ block: 'center' }); }, 0);
     return html;
   }
   /** Before preparing: how many turns it changes (counted on this device, nothing is fetched), and what to know first. Too many for a
@@ -3405,7 +3426,7 @@
   var MOD; H.register(MOD = {
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
     signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(function () { S.awake(remindTick); }, 15 * 60000); },
-    beforeRender: function () { if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!onPage()) { state.others = false; state.week = null; } else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
+    beforeRender: function () { if (!/^#\/rosters\/make/.test(location.hash)) mk.open = {}; if (!/^#\/rosters\/setup/.test(location.hash)) state.dept = state.deptAt = ''; if (!onPage()) { state.others = false; state.week = null; } else if (!draftsOn() && H.can('*')) setTimeout(byItself, 0); },   // Children's ministry: other teams' drafts are hidden again each time the page opens
     after: function () { showMark(); },   // a redraw while something is still marked in the grid (showAt)
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me
     stat: function (u) {

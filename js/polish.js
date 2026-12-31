@@ -39,6 +39,7 @@ var Polish = (function () {
     [/:declinego$/, 'chat'], [/:sendlink$/, 'mail'], [/:pinstart$/, 'phone'],
     [/:mailstop(yes)?$/, 'stop'], [/:mailbounce$/, 'undo'], [/:mailworks$/, 'check'], [/:mailpreview$/, 'eye'], [/:mailarchive$/, 'folder'], [/:mailunfile$/, 'x'],
     [/:rename$/, 'pen'], [/:chainstop$/, 'undo'], [/:asknext$/, 'chat'],
+    [/:pagescheck$/, 'check'], [/:pagesoff$/, 'stop'], [/:pageson$/, 'undo'],
     [/:(offerno|takeno|pendno|lateno)$/, 'x'], [/:(offeryes|takeyes|lateyes|yesall)$|:save|save$|done$/, 'check'],
     [/:(cancelsvc|cancel)$/, 'ban'], [/(restore|putback|reopen)/, 'undo'], [/:(close|ldiscard|discard)$|decline|:no$|reject/, 'x'],
     [/(del|purge|remove|drop|unskill|delask|posdel|trash|clear)/, 'trash'], [/(print)/, 'print'], [/(csv|download|export|backup)/, 'download'],

@@ -307,6 +307,7 @@
       (ps.length > 1 ? '<p class="tm-q"><b>' + T('Which position?') + '</b></p><div class="pchips">' + ps.map(function (p) { return chip(aw.positionId === p, 'taskpos', ' data-v="' + esc(p) + '"', esc((pos(p) || {}).name || '')); }).join('') + '</div>' : '') +
       '<p class="tm-q"><b>' + T('Which team?') + '</b></p><div class="pchips">' + ids.map(function (id) { return chip(aw.team === id, 'taskteam', ' data-v="' + esc(id) + '"', esc(names[id])); }).join('') +
       chip(aw.team === '', 'taskteam', ' data-v=""', esc(T('A new team'))) + '</div>' +
+      (aw.team === '' && crew && aw.missing ? '<p class="note info" id="ta-missing">' + T('This month isn’t on your phone. Connect to the internet and try again.') + '</p>' : '') +
       (aw.team === '' && people.length ? '<p class="tm-q"><b>' + T('Who would you like to serve with?') + '</b></p><div class="pchips">' + people.map(function (id) {
         return chip(aw.withIds.indexOf(id) >= 0, 'taskwith', ' data-id="' + esc(id) + '"', esc(personName(id)));
       }).join('') + '</div>' + (aw.withIds.length >= 11 ? '<p class="hint">' + T('That is as many as a team can hold.') + '</p>' : '') : '') +
@@ -418,7 +419,8 @@
       aw = { dept: dp.id, positionId: ps[0], team: free.length ? free[0] : '', withIds: [], note: '' };
       // Who served here in the past 12 months, for "Who would you like to serve with?": a phone on the roster pages fetches those months now
       if (!S.rosterOnPages() || S.rosterBackHas()) return askWindow();
-      var mine = aw; el.disabled = true; S.rosterBack().then(function () { el.disabled = false; if (aw === mine) askWindow(); });
+      var mine = aw; el.disabled = true; if (!S.offline()) H.toast(T('Fetching earlier months …'));
+      S.rosterBack().then(function (ok) { el.disabled = false; if (aw !== mine) return; aw.missing = !ok && S.offline(); askWindow(); });
     },
     taskpos: function (el) { if (aw) { aw.note = (document.getElementById('ta-note') || {}).value || aw.note; aw.positionId = el.dataset.v; askWindow(); } },
     taskteam: function (el) { if (aw) { aw.note = (document.getElementById('ta-note') || {}).value || aw.note; aw.team = el.dataset.v; aw.withIds = []; askWindow(); } },

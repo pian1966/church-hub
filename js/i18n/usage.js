@@ -1,6 +1,35 @@
 /* Church & Trellis – words for the Usage page (js/mod-usage.js).
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part as it is. Test: node tests/i18n.test.js */
 I18n.rows([
+    ['on a new device', 'op ’n nuwe toestel', 'kudivayisi entsha', 'kwisixhobo esitsha'],   // zu, xh: needs a fluent speaker
+    ['after signing in again', 'ná ’n nuwe aanmelding', 'ngemva kokungena futhi', 'emva kokungena kwakhona'],   // zu, xh: needs a fluent speaker
+    ['after another account on this device', 'ná ’n ander rekening op hierdie toestel', 'ngemva kwenye i-akhawunti kule divayisi', 'emva kwenye iakhawunti kwesi sixhobo'],   // zu, xh: needs a fluent speaker
+    ['after 14 days without one', 'ná 14 dae sonder een', 'ngemva kwezinsuku ezi-14 ngaphandle kwakho', 'emva kweentsuku ezili-14 ngaphandle kwako'],   // zu, xh: needs a fluent speaker
+    ['after View as', 'ná Bekyk as', 'ngemva kokuthi Buka njengo', 'emva kokuthi Jonga njenge'],   // zu, xh: needs a fluent speaker
+    ['on a shared computer', 'op ’n gedeelde rekenaar', 'kukhompyutha okwabelwana ngayo', 'kwikhompyutha ekwabelwana ngayo'],   // zu, xh: needs a fluent speaker
+    ['after a change of role', 'ná ’n verandering van rol', 'ngemva kokushintsha kwendima', 'emva kotshintsho lwendima'],   // zu, xh: needs a fluent speaker
+    ['because the copy on the device looked wrong', 'omdat die kopie op die toestel verkeerd gelyk het', 'ngoba ikhophi ekudivayisi ibibonakala ingalungile', 'kuba ikopi ekwisixhobo ibibonakala ingalunganga'],   // zu, xh: needs a fluent speaker
+    ['{n} new device', '{n} nuwe toestel', 'idivayisi entsha eyi-{n}', 'isixhobo esitsha esi-{n}'],   // zu, xh: needs a fluent speaker
+    ['{n} new devices', '{n} nuwe toestelle', 'amadivayisi amasha angu-{n}', 'izixhobo ezitsha ezi-{n}'],   // zu, xh: needs a fluent speaker
+    ['{n} after signing in again', '{n} ná ’n nuwe aanmelding', '{n} ngemva kokungena futhi', '{n} emva kokungena kwakhona'],   // zu, xh: needs a fluent speaker
+    ['{n} after another account on this device', '{n} ná ’n ander rekening op hierdie toestel', '{n} ngemva kwenye i-akhawunti kule divayisi', '{n} emva kwenye iakhawunti kwesi sixhobo'],   // zu, xh: needs a fluent speaker
+    ['{n} after 14 days without one', '{n} ná 14 dae sonder een', '{n} ngemva kwezinsuku ezi-14 ngaphandle kwakho', '{n} emva kweentsuku ezili-14 ngaphandle kwako'],   // zu, xh: needs a fluent speaker
+    ['{n} after View as', '{n} ná Bekyk as', '{n} ngemva kokuthi Buka njengo', '{n} emva kokuthi Jonga njenge'],   // zu, xh: needs a fluent speaker
+    ['{n} on a shared computer', '{n} op ’n gedeelde rekenaar', '{n} kukhompyutha okwabelwana ngayo', '{n} kwikhompyutha ekwabelwana ngayo'],   // zu, xh: needs a fluent speaker
+    ['{n} after a change of role', '{n} ná ’n verandering van rol', '{n} ngemva kokushintsha kwendima', '{n} emva kotshintsho lwendima'],   // zu, xh: needs a fluent speaker
+    ['{n} because the copy on the device looked wrong', '{n} omdat die kopie op die toestel verkeerd gelyk het', '{n} ngoba ikhophi ekudivayisi ibibonakala ingalungile', '{n} kuba ikopi ekwisixhobo ibibonakala ingalunganga'],   // zu, xh: needs a fluent speaker
+    ['and {n} other', 'en {n} ander', 'nokunye okungu-{n}', 'nenye eyi-{n}'],   // zu, xh: needs a fluent speaker
+    ['and {n} others', 'en {n} ander', 'nokunye okungu-{n}', 'nezinye ezi-{n}'],   // zu, xh: needs a fluent speaker
+    ['{n} full download today: {list}.', '{n} volle aflaai vandag: {list}.', 'Ukulandwa okuphelele okungu-{n} namuhla: {list}.', 'Ukhuphelo olupheleleyo olu-{n} namhlanje: {list}.'],   // zu, xh: needs a fluent speaker
+    ['{n} full downloads today: {list}.', '{n} volle aflaaie vandag: {list}.', 'Ukulandwa okuphelele okungu-{n} namuhla: {list}.', 'Ukhuphelo olupheleleyo olu-{n} namhlanje: {list}.'],   // zu, xh: needs a fluent speaker
+    ['No full downloads today.', 'Geen volle aflaaie vandag nie.', 'Akukho ukulandwa okuphelele namuhla.', 'Akukho khuphelo lupheleleyo namhlanje.'],   // zu, xh: needs a fluent speaker
+    ['{n} in the last 7 days, {how}.', '{n} in die laaste 7 dae, {how}.', 'Okungu-{n} ezinsukwini ezi-7 ezedlule, {how}.', 'Olu-{n} kwiintsuku ezi-7 ezidlulileyo, {how}.'],   // zu, xh: needs a fluent speaker
+    ['{n} in the last 7 days, most of them {how}.', '{n} in die laaste 7 dae, die meeste {how}.', 'Okungu-{n} ezinsukwini ezi-7 ezedlule, iningi {how}.', 'Olu-{n} kwiintsuku ezi-7 ezidlulileyo, uninzi {how}.'],   // zu, xh: needs a fluent speaker
+    ['{n} in the last 7 days: {list}.', '{n} in die laaste 7 dae: {list}.', 'Okungu-{n} ezinsukwini ezi-7 ezedlule: {list}.', 'Olu-{n} kwiintsuku ezi-7 ezidlulileyo: {list}.'],   // zu, xh: needs a fluent speaker
+    ['{n} full download, {how}', '{n} volle aflaai, {how}', 'ukulandwa okuphelele okungu-{n}, {how}', 'ukhuphelo olupheleleyo olu-{n}, {how}'],   // zu, xh: needs a fluent speaker
+    ['{n} full downloads, {how}', '{n} volle aflaaie, {how}', 'ukulandwa okuphelele okungu-{n}, {how}', 'ukhuphelo olupheleleyo olu-{n}, {how}'],   // zu, xh: needs a fluent speaker
+    ['A full download fetches everything afresh. It uses far more of the free allowance than an ordinary opening.', '’n Volle aflaai haal alles van voor af. Dit gebruik baie meer van die gratis toelaag as ’n gewone oopmaak.', 'Ukulanda okuphelele kulanda konke kabusha. Kusebenzisa isabelo samahhala esiningi kakhulu kunokuvula okuvamile.', 'Ukhuphelo olupheleleyo lukhuphela yonke into kwakhona. Lusebenzisa isabelo sasimahla esininzi kakhulu kunokuvula okuqhelekileyo.'],   // zu, xh: needs a fluent speaker
+    ['Stay signed in. If you use two accounts, keep them in two separate browser profiles.', 'Bly aangemeld. As jy twee rekeninge gebruik, hou hulle in twee aparte blaaierprofiele.', 'Hlala ungenile. Uma usebenzisa ama-akhawunti amabili, wagcine kumaphrofayela esiphequluli amabili ahlukene.', 'Hlala ungenile. Ukuba usebenzisa iiakhawunti ezimbini, zigcine kwiiprofayile zebhrawza ezimbini ezahlukeneyo.'],   // zu, xh: needs a fluent speaker
     ['See the numbers', 'Sien die syfers', 'Buka izinombolo', 'Jonga amanani'],
     ['Nothing recorded yet. This fills in as people open Church & Trellis.', 'Nog niks aangeteken nie. Dit vul aan soos mense Church & Trellis oopmaak.', 'Akukho okuqoshiwe okwamanje. Kuzogcwala njengoba abantu bevula i-Church & Trellis.', 'Akukho kurekhodiweyo okwangoku. Kuya kuzaliswa njengoko abantu bevula i-Church & Trellis.'],
     ['People on the app, week by week', 'Mense op die toep, week vir week', 'Abantu abasebenzisa i-app, isonto ngesonto', 'Abantu abasebenzisa i-app, iveki ngeveki'],

@@ -95,7 +95,14 @@ isn't made yet". Make the index once, so the second way is ready. If you made it
 4. **Fields:** first `state` – **Ascending**; then click **Add field**: `periodId` – **Ascending**.
 5. **Query scope:** **Collection** → **Create**. It takes a few minutes to build. When it shows **Enabled**, it's ready.
 
-There is a second index on `assignments`, with `state` and `_at`: the app itself uses that one (`docs/FIREBASE-SETUP.md` step 7). Keep both.
+### The index the app uses
+There is a second index on `assignments`: the app itself uses that one, so that phones fetch only what changed. Keep both. To make it:
+1. In Firebase, open **Firestore** → **Indexes** → **Composite** → **Create index**.
+2. **Collection ID:** `assignments`.
+3. **Fields:** first `state` – **Ascending**; then **Add field**: `_at` (with the line in front) – **Ascending**.
+4. **Query scope:** **Collection** → **Create**. It's ready when it shows **Enabled**.
+
+Then open **Rosters → Set up → How phones load the roster** and tap **Check the roster pages**.
 
 ## Step 6 – Try it
 1. Open **https://github.com/pian1966/church-hub/actions** → **Roster reminders** (left) → **Run workflow** → **Run workflow**.
@@ -123,7 +130,7 @@ There is a second index on `assignments`, with `state` and `_at`: the app itself
 Scheduled positions made before about 8 December 2026 need their month written on them, or the robot won't find them once the index
 (Step 5) is made. Doing this once more puts it right. It only fills in what is missing, nobody is told anything, and it is safe to do again.
 1. Open Church & Trellis as an Administrator and go to **Rosters**.
-2. Click **☰** (top right, beside **Print**) → **Roster settings…**.
+2. Tap the **Set up** tab.
 3. Under **Prepare existing rosters**, click **Prepare existing rosters**, then **Run it again**.
 4. It says how many scheduled positions it prepared. If it says 0, everything was already up to date.
 

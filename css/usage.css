@@ -99,3 +99,4 @@ html[data-mode=dark] .u-grid, html[data-mode=dark] .ud-verdict { --u-on: #3FA89D
 .ud-line { width: 100%; height: auto; display: block; } .ud-lim { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; } .ud-txt { font-size: 11.5px; fill: var(--muted); } .ud-hit { fill: transparent; }
 .ud-who a { color: var(--ink); } @media (min-width: 900px) { .ud-grid { grid-template-columns: 1fr 1fr; } }
 .ud-grid .panel + .panel { margin-top: 0; }
+.ud-full { margin: 10px 0 2px; font-weight: 600; } .ud-fullhint { margin: 0; }

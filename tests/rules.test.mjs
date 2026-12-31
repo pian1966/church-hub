@@ -23,6 +23,7 @@ import push from './rules-push.mjs';
 import margin from './rules-margin.mjs';
 import four from './rules-four.mjs';
 import report from './rules-report.mjs';
+import messagesShared from './rules-messages-shared.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
@@ -2437,6 +2438,8 @@ await margin(rosteringX);   // event sign-ups and the church's settings, every k
 await four(Object.assign({}, rosteringX, {   // a sign-in shared by four people (step signin-four-lookups), with its own made-up people and settings; null: no such record
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await (docs[p] === null ? RAW.delete.call(ctx.firestore().doc(p)) : ctx.firestore().doc(p).set(docs[p])); }) }));
 await report(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX, {   // reporting a listing or a notice from a shared sign-in (step report-steps), with its own made-up people and settings; null: no such record
+  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await (docs[p] === null ? RAW.delete.call(ctx.firestore().doc(p)) : ctx.firestore().doc(p).set(docs[p])); }) }));
+await messagesShared(Object.assign({}, rosteringX, {   // a reply and the secretary's "cancelled" from a shared sign-in (step messages-shared-steps), with its own made-up people and settings; null: no such record
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await (docs[p] === null ? RAW.delete.call(ctx.firestore().doc(p)) : ctx.firestore().doc(p).set(docs[p])); }) }));
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });

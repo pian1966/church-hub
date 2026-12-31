@@ -273,7 +273,11 @@ var Usage = (function () {
       r.lastSeen = last === today && hash('now' + p.id) < 0.12 ? new Date(nowMs - Math.floor(hash('m' + p.id) * 240000)).toISOString() : (last || r.firstSeen) + 'T09:00:00Z';
       out.push(r);
     });
-    return A.demo(out, nowMs, hash, latest);
+    // why everything was downloaded again, made up too (Usage → Database use): a busy computer that keeps signing out, and one new device
+    A.demo(out, nowMs, hash, latest);
+    var today = A.day(nowMs), counted = out.filter(function (r) { return r.days && r.days[today] && r.days[today].q; });
+    counted.sort(function (a, b) { return b.days[today].q.r - a.days[today].q.r || (a.id < b.id ? -1 : 1); }).slice(0, 2).forEach(function (r, i) { r.days[today].q.y = i ? { n: 1 } : { s: 2 }; });
+    return out;
   }
 
   return { PART_IDS: PART_IDS, partOf: partOf, platformOf: platformOf, merge: merge, LEVELS: LEVELS, WINDOW: WINDOW, level: level, levels: levels, spread: spread, eligible: eligible, adoption: adoption, notOn: notOn, onNow: onNow, active: active, daily: daily, weekdays: weekdays, growth: growth,

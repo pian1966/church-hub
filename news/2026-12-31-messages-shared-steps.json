@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-31",
+  "who": [
+    "admin"
+  ],
+  "app": "messages",
+  "btn": [
+    "Messages"
+  ],
+  "text": {
+    "en": "When four people share one email address to sign in, any of them can now reply in <b>Messages</b>. Before, a reply was sometimes refused.",
+    "af": "Wanneer vier mense een e-posadres deel om aan te meld, kan enigeen van hulle nou in <b>Boodskappe</b> antwoord. Voorheen is ’n antwoord soms geweier.",
+    "zu": "Uma abantu abane babelana nge-imeyili eyodwa ukungena, noma ubani kubo manje angaphendula ku-<b>Imilayezo</b>. Ngaphambilini impendulo yayenqatshwa ngezinye izikhathi.",
+    "xh": "Xa abantu abane besabelana nge-imeyile enye ukungena, nabani na kubo ngoku angaphendula ku-<b>Imiyalezo</b>. Ngaphambili impendulo yayisaliwa ngamanye amaxesha.",
+    "st": "Ha batho ba bane ba arolelana aterese e le nngwe ya imeile ho kena, mang kapa mang wa bona jwale a ka araba ho <b>Melaetsa</b>. Pele, karabo e ne e hanwa ka nako tse ding."
+  }
+}

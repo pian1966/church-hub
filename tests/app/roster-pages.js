@@ -267,4 +267,26 @@ module.exports = async function (ctx) {
   await leave(s); const left = await ev(s, () => Object.keys(localStorage).filter(k => /^church_hub_left/.test(k)).map(k => localStorage.getItem(k)).join()); check(/^left [0-9a-z]{2}$/.test(left), 'signing out leaves a word and two characters on the device, never the address (“' + left + '”)');
   await users(s, LINDA); r = await noted(s); check(JSON.parse(r).s === 1 && !(await ev(s, () => Object.keys(localStorage).some(k => /^church_hub_left/.test(k)))), 'signed in again: that is the reason, and the note is gone (' + r + ')');
   await leave(s); await users(s, 'thandi.mokoena@example.com'); r = JSON.parse(await noted(s)); check(r.a === 1 && r.s === 1 && r.n === 1 && Object.keys(r).length === 3, 'another account on this device: one more reason, each of the three once (' + JSON.stringify(r) + ')'); await finish(s);
+
+  /* ---------- the screens: How phones load the roster, Church health, and an earlier month with no signal ---------- */
+  const card = s => ev(s, () => { const c = document.getElementById('setup-pages'); return c ? c.textContent : ''; });
+  s = await open(LINDA, paged(church())); await quiet(s); await look(s, true); await s.go('rosters/setup');
+  check(!!(await s.page.$('#setup-pages:not([open])')), 'Set up: an Administrator has “How phones load the roster”, folded');
+  await s.page.click('#setup-pages summary'); check(/On \d+ small pages, last checked today at \d\d:\d\d/.test(await card(s)), '…it says how many pages and when they were checked (' + (await card(s)) + ')');
+  await s.page.click('[data-act="rosters:pagescheck"]'); check(await wait(s, () => /up to date/.test(document.body.textContent), null, 30000), '…Check the roster pages looks and says so');
+  await s.page.click('[data-act="rosters:pagesoff"]'); check((await s.page.textContent('[data-act="rosters:pagesoff"]')).includes('Click again') && !(await s.docsNow())['rosterPages/now'].off, '…the old way asks once');
+  await s.page.click('[data-act="rosters:pagesoff"]'); await wait(s, () => !!document.querySelector('[data-act="rosters:pageson"]')); check((await s.docsNow())['rosterPages/now'].off === true && /Switched off/.test(await card(s)), '…then switches the pages off');
+  await quiet(s); await s.page.click('[data-act="rosters:pageson"]'); await wait(s, () => !!document.querySelector('[data-act="rosters:pagesoff"]'), null, 30000); check((await s.docsNow())['rosterPages/now'].off === false, '…and Use the pages again switches them back on'); await finish(s);
+  s = await open('thandi.mokoena@example.com', paged(church())); await s.go('rosters/setup'); check(!(await card(s)), 'a Pastor who is not an Administrator has no such box'); await finish(s);
+  s = await open(LINDA, church()); await ev(s, () => { window.__fake.noIndex = true; }); await quiet(s); await look(s); await s.go('home'); await ev(s, () => Hub.render());
+  check(await wait(s, () => /The roster loads the slow way/.test((document.getElementById('health-card') || {}).textContent || '')), 'no index: Church health has one line');
+  await s.page.click('#health-card a[href="#/rosters/setup/pages"]'); await wait(s, () => !!document.querySelector('#setup-pages[open]'));
+  check(/database index/.test(await card(s)) && !!(await s.page.$('#setup-pages a[href*="ROSTER-REMINDERS"]')), '…which opens the box: the missing index, with the steps'); await finish(s);
+  s = await open(TIM, paged(church())); await s.go('me/serve'); await s.page.click('[data-act="rosters:print"]');
+  await ev(s, () => { Store.rosterHas = l => l.every(m => m >= Hub.today().slice(0, 7)); Store.rosterMonths = () => new Promise(() => {}); });   // as a phone that never fetched the earlier months
+  await s.page.fill('#ro-pstart', q[0]); await s.page.dispatchEvent('#ro-pstart', 'change');
+  check(/^Fetching \S+ \d{4} …$/.test(await s.page.textContent('#ro-pn')) && await ev(s, () => document.getElementById('ro-pgo').disabled), 'Print an earlier month still being fetched: it names the month, and the buttons are off');
+  await s.page.context().setOffline(true); await s.page.click('[data-act="rosters:printshape"][data-v="portrait"]');
+  check((await s.page.textContent('#ro-pn')).includes('This month isn’t on your phone') && await ev(s, () => document.getElementById('ro-pgo').disabled && document.getElementById('ro-pdl').disabled), 'Print an earlier month with no signal: it says so, and the buttons are off');
+  await s.page.context().setOffline(false); await ev(s, () => Hub.closeModal()); await finish(s);
 };

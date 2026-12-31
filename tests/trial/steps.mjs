@@ -5,7 +5,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
 firebase.setLogLevel('silent');
-const [shard, of] = process.argv.slice(2, 4).map(Number), labels = process.argv[4].split(','), only = new RegExp(process.argv[5] === 'pick' ? '^(MC01|R0[17]|R11|MR0[14]|W01|MW0[12]|LW1|LW2|LW8)$' : process.argv[5] || '.');
+const [shard, of] = process.argv.slice(2, 4).map(Number), labels = process.argv[4].split(','), only = new RegExp(process.argv[5] === 'pick' ? '^(R07|MR04|W01|MW01|LW.|LN.|LK.)$' : process.argv[5] || '.');
 const RULES = {}; labels.forEach(l => { RULES[l] = readFileSync(new URL('./' + l + '.rules', import.meta.url), 'utf8'); });
 const TERM = 'request.time != null', tree = n => n <= 1 ? TERM : '(' + tree(n >> 1) + ' && ' + tree(n - (n >> 1)) + ')', pad = n => (n >= 1 ? tree(Math.floor(n)) + ' && ' : '') + 'true && '.repeat(Math.round((n % 1) * 100));
 let runs = 0;
@@ -39,7 +39,7 @@ const add = (id, what, o) => { const by = 'q' + (o.by || o.cats.length); PATHS.p
     const item = status => ({ kind: 'need', title: 'Made up', body: 'Made up', phone: '', personId: 'x1', name: 'Made', status, endsAt: now + 20 * DAY, renews: 0, note: '', by: '', decidedAt: 0, doneAt: 0, reports: [], createdAt: 'x', updatedAt: 'x' });
     const turn = more => Object.assign({ serviceId: 'k1', positionId: 'kp', personId: 'x1', status: 'accepted', state: 'published', periodId: today.slice(0, 7), teamId: 'kt' }, more);
     const s = { 'settings/church': Object.assign({}, church, o.st), 'people/x1': person('Church Partner'), 'people/r1': Object.assign(person('Staff'), { appRole: 'pastor' }), 'services/k1': { date: today, time: '23:59', name: 'Evening', cancelled: true }, 'services/k2': { date: today, time: '23:59', name: 'Evening' }, 'rosterConfig/main': { draftsOn: true },
-      'assignments/k1': turn(), 'assignments/k2': turn({ serviceId: 'k2' }), 'board/w1': item('waiting'), 'events/es1': { title: 'x', date: today, who: 'all', status: 'live' }, 'messages/m1': { kind: 'direct', fromId: 'x1', to: [by], body: 'Hello' }, 'messages/m2': { kind: 'direct', fromId: 'r1', to: [by], body: 'Hello' }, 'messages/m3': { kind: 'library', fromId: 'x1', to: ids, body: 'Hello' },
+      'assignments/k1': turn(), 'assignments/k2': turn({ serviceId: 'k2' }), 'board/w1': item('waiting'), 'market/w2': item('live'), 'board/w3': item('live'), 'market/w4': item('waiting'), 'events/es1': { title: 'x', date: today, who: 'all', status: 'live' }, 'messages/m1': { kind: 'direct', fromId: 'x1', to: [by], body: 'Hello' }, 'messages/m2': { kind: 'direct', fromId: 'r1', to: [by], body: 'Hello' }, 'messages/m3': { kind: 'library', fromId: 'x1', to: ids, body: 'Hello' },
       ['roles/' + (o.pin ? PIN : 'who@example.com')]: Object.assign({ role: o.role || 'member', personId: 'q1' }, ids.length > 1 ? { also: ids.slice(1) } : {}, o.a) };
     Object.assign(s, { 'assignments/k3': (t => { delete t.serviceId; return t; })(turn()), 'assignments/k5': turn({ serviceId: 'k0' }), 'assignments/k6': turn({ status: 'declined' }), 'messages/m4': { kind: 'direct', fromId: 'g9', to: [by], body: 'Hello' },
       'careGroups/lg2': { type: 'life', name: 'T', leaderIds: ['q4'], memberIds: ids.concat('x1') }, 'careGroups/cg': { type: 'care', name: 'T', leaderIds: ['q4'], memberIds: ids.concat('x1') }, 'msgGroups/mg': { name: 'T', leaderIds: ['q4'], memberIds: ids.concat('x1') }, 'leaderBodies/lb': { name: 'T', memberIds: ids.concat('x1') }, 'careGroups/lg': { type: 'life', name: 'Tuesday', leaderIds: ['x1'], memberIds: ids.concat('x1') } });
@@ -120,6 +120,12 @@ add('MW02', 'W02, the same', Object.assign({ cats: 'AAAP', st: SEC, m: { kind: '
 const W = more => Object.assign({ cats: 'AAAP', st: SEC, m: { about: 'board', aboutId: 'w1' } }, more);
 add('LW1', 'W01, a number and PIN', W({ pin: 1 })); add('LW2', 'W01, a known-as name', W({ known: 1 })); add('LW3', 'W01, a number and PIN, and a known-as name', W({ pin: 1, known: 1 }));
 add('LW4', 'W01, roles as a list', W({ a: LIST })); add('LW5', 'W01, every box', W({ full: 1 })); add('LW6', 'W01, a number and PIN, roles as a list', W({ pin: 1, a: LIST })); add('LW7', 'W01, a number and PIN, every box', W({ pin: 1, full: 1 })); add('LW8', 'W01, known-as name, every box', W({ known: 1, full: 1 }));
+const live = o => Object.assign({ cats: 'AAAP', by: 1, m: { about: 'market', aboutId: 'w2' } }, o);
+add('LN1', 'the first of four, the 4th the only Church Partner, about a live listing', live({})); add('LN2', 'LN1 with everything', live(MOST)); add('LN3', 'the 4th, about a live listing, everything', live(Object.assign({ by: 4 }, MOST)));
+add('LK1', 'a keeper the church chose, 4th of four, about a waiting notice, everything', Object.assign({ cats: 'AAAP', st: { keepers: { board: ['q4'] } }, m: { about: 'board', aboutId: 'w1' } }, MOST));
+add('LK2', 'an Administrator, 4th of four, about a waiting notice, everything', Object.assign({ cats: 'AAAP', role: 'admin', m: { about: 'board', aboutId: 'w1' } }, { pin: 1, known: 1, full: 1 }));
+add('LK3', 'W01, the notice live, the secretary the 4th', W({ m: { about: 'board', aboutId: 'w3' } })); add('LK4', 'W01, the listing waiting', W({ m: { about: 'market', aboutId: 'w4' } })); add('LK5', 'LK4, a number and PIN', W({ pin: 1, m: { about: 'market', aboutId: 'w4' } }));
+add('LK6', 'W01, a number and PIN, all four in rosterExtra', W({ pin: 1, st: ALL })); add('LK7', 'W01, the first three with no record, a number and PIN', W({ cats: 'XXXP', pin: 1 })); add('LK8', 'W01 three on the sign-in, everything', W(Object.assign({ cats: 'AAP', st: { rosterExtra: ['q3'] } }, MOST)));
 add('LS1', 'a leader of a Midweek Group, 4th of four: the links of this week', { cats: 'AAAP', m: { kind: 'life', about: 'study', aboutId: 'st1', groupId: 'lg2' } });
 add('LS2', 'LS1 with everything', Object.assign({ cats: 'AAAP', m: { kind: 'life', about: 'study', aboutId: 'st1', groupId: 'lg2' } }, MOST));
 add('LC1', 'a carer, 4th of four, to their Care Group, everything', Object.assign({ cats: 'AAAP', m: { kind: 'care', groupId: 'cg' } }, MOST));

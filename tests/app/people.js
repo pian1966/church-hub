@@ -51,13 +51,13 @@ module.exports = async function (ctx) {
   const order = async () => s.page.$$eval('#main .list .item b', (els) => els.map((e) => e.textContent));
   let o = await order();
   check(o.join('|') === 'Jacobs, Clare|Jacobs, Liam|Jacobs, TJ (Tim)', 'People list is sorted by surname by default: ' + o.join('|'));
-  await s.page.click('[data-act="people:sort"][data-k="first"]'); o = await order();
+  await s.page.selectOption('select.pp-sortsel', 'first'); o = await order();
   check(o.join('|') === 'Clare Jacobs|Liam Jacobs|Tim Jacobs (TJ)', 'switching to First name sorts and shows by first name: ' + o.join('|'));
-  await s.page.click('[data-act="people:sort"][data-k="known"]'); o = await order();
+  await s.page.selectOption('select.pp-sortsel', 'known'); o = await order();
   check(o.join('|') === 'Clare Jacobs|Liam Jacobs|TJ Jacobs (Tim)', 'switching to Known as sorts and shows by the name they go by: ' + o.join('|'));
   await s.go('people'); await s.page.fill('#pp-q', 'jacobs'); await s.page.waitForTimeout(500);
-  check(await s.page.getAttribute('[data-act="people:sort"][data-k="known"]', 'aria-pressed') === 'true', 'the chosen sort order is remembered');
-  await s.page.click('[data-act="people:sort"][data-k="last"]');
+  check(await s.page.inputValue('select.pp-sortsel') === 'known', 'the chosen sort order is remembered');
+  await s.page.selectOption('select.pp-sortsel', 'last');
   await s.go('people/families'); await s.page.fill('#fm-q', 'Tim'); await s.page.waitForTimeout(500);
   check((await s.text()).includes('Jacobs'), 'Households search also finds someone by first name when they have a known-as name');
   await s.page.evaluate(() => { Store.get('people', 'p14').preferredName = ''; });
@@ -66,12 +66,43 @@ module.exports = async function (ctx) {
   check(t.includes('Mokoena, Noah'), 'searching a parent’s name also finds the children who live with them');
   await s.go('people/families'); await s.page.fill('#fm-q', 'Liam'); await s.page.waitForTimeout(500); t = await s.text();
   check(t.includes('Tim & Clare Jacobs') && !t.includes('Naidoo'), 'Households page: search by household or anyone in it');
-  await s.go('people'); t = await s.text();
-  check(t.includes('Church Partners') && t.includes('Roster Volunteers') && !t.includes('Visiting ministers') && !/\bMembers\b/.test(t), 'People tabs: Church Partners, Attenders, Roster Volunteers');
-  await s.page.click('button[data-f="roster"]'); await s.page.waitForTimeout(300); t = await s.text();
-  check(t.includes('Volunteers') && /\d+ (person|people)/.test(t), 'the Roster Volunteers tab lists the people on the serving teams');
-  await s.page.click('button[data-f="all"]'); await s.page.waitForTimeout(300);
+  await s.go('people');
+  const choices = await s.page.$$eval('#pp-filter option', os => os.map(o => o.textContent).join('|'));
+  check(choices === 'Everyone|Church Partners|Attenders|Roster Volunteers|Staff|Children|Deceased', 'one filter box, with the same seven choices: ' + choices);
+  await s.page.selectOption('#pp-filter', 'roster'); await s.page.waitForTimeout(300); t = await s.text();
+  check(await s.page.inputValue('#pp-filter') === 'roster' && /\d+ (person|people)/.test(t), 'Roster Volunteers lists the people on the serving teams');
+  await s.page.selectOption('#pp-filter', 'all'); await s.page.waitForTimeout(300);
   await finish(s);
+
+  console.log('People: 30 at a time, and back to the same place:');
+  {
+    const many = seedDocs();
+    for (let i = 100; i < 170; i++) many['people/z' + i] = Object.assign({}, many['people/p14'], { firstName: 'Zed' + i, lastName: 'Zulu' + i, preferredName: '', familyId: '', householdIds: [], email: '', mobile: '' });
+    s = await session('linda.pillay@example.com', many); await s.go('people'); await s.settle();
+    const rows = () => s.page.$$eval('#pp-list .pp-row', r => r.length);
+    const found = () => s.page.textContent('#pp-count').then(x => parseInt(x, 10));
+    const all = await found();
+    check(await rows() === 30 && all > 90 && /Show 30 more/.test(await s.page.textContent('[data-act="people:more"]')), 'the list draws 30, counts all ' + all + ', and offers Show more');
+    check(await s.page.$$eval('#pp-list > a.pp-row', r => r.length) === 30 && !(await s.page.$('.pp-sel')), 'each row is one link, with no tick boxes');
+    await s.page.click('[data-act="people:more"]');
+    check(await rows() === 60, 'Show more draws 30 more');
+    await s.page.evaluate(() => window.scrollTo(0, 2000)); await s.page.waitForTimeout(150);
+    const y = await s.page.evaluate(() => window.scrollY);
+    await s.page.evaluate(() => { const bottom = document.documentElement.clientHeight - 80; const row = [].filter.call(document.querySelectorAll('#pp-list > a.pp-row'), a => { const r = a.getBoundingClientRect(); return r.top > 100 && r.bottom < bottom; })[0]; row.click(); });
+    await s.page.waitForSelector('#main .profile-btns');
+    await s.page.click('#main .crumb'); await s.page.waitForSelector('#pp-list'); await s.page.waitForTimeout(400);
+    check(await rows() === 60 && Math.abs(await s.page.evaluate(() => window.scrollY) - y) < 60, 'back from a person: the same 60 drawn, at the same place');
+    await s.page.selectOption('select.pp-sortsel', 'first');
+    check(await rows() === 30, 'a new order starts again at 30');
+    await s.page.selectOption('select.pp-sortsel', 'last'); await s.page.click('[data-act="people:more"]');
+    await s.go('home'); await s.go('people');
+    check(await rows() === 30, 'coming to People from somewhere else starts at 30');
+    await s.page.fill('#pp-q', 'zed1'); await s.page.waitForTimeout(500);
+    check(await found() === 70 && await rows() === 30, 'search looks at everyone, not only those drawn');
+    await s.page.fill('#pp-q', 'zed169'); await s.page.waitForTimeout(500);
+    check(await rows() === 1, '… so someone far down the list is found');
+    await finish(s);
+  }
 
   console.log('People: one main button, the rest behind ☰:');
   {
@@ -122,10 +153,10 @@ module.exports = async function (ctx) {
   await s.page.selectOption('#adv-match', 'logic'); await s.page.fill('#adv-logic', '1 AND NOT 2'); await s.page.press('#adv-logic', 'Enter');
   want = await s.page.evaluate(() => Store.find('people', p => p.active !== false && p.category === 'Church Partner' && p.familyRole !== 'child').length);
   check((await s.page.$$('.adv-table tbody tr')).length === want, 'your own logic: 1 AND NOT 2');
-  await s.page.click('[data-act="people:sort"][data-k="first"]');
+  await s.page.selectOption('select.pp-sortsel', 'first');
   let names = await s.page.$$eval('.adv-table tbody td a[href^="#/people/p/"]', as => as.map(a => a.textContent));
   check(names.length > 1 && names.every((n, i) => !i || names[i - 1].localeCompare(n, undefined, { sensitivity: 'base' }) <= 0) && !names[0].includes(','), 'Advanced search results can be sorted by first name: ' + names.slice(0, 3).join(' | '));
-  await s.page.click('[data-act="people:sort"][data-k="last"]');
+  await s.page.selectOption('select.pp-sortsel', 'last');
   names = await s.page.$$eval('.adv-table tbody td a[href^="#/people/p/"]', as => as.map(a => a.textContent));
   check(names.every(n => n.includes(', ')), 'and by surname, shown as “Surname, Name”');
   await s.page.fill('#adv-logic', '1 AND 3'); await s.page.click('[data-act="people:advrun"]');

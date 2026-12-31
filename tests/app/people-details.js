@@ -12,7 +12,7 @@ module.exports = async function (ctx) {
   };
   console.log('Edit details at the top, and latitude and longitude on the address:');
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('people/p/p15');
-  check(await s.page.$eval('.profile-btns > [data-act="people:edit"]:first-child', b => !b.classList.contains('primary')) && await s.page.$$eval('[data-act="people:edit"].btn', l => l.length) === 1, 'a person’s page has Edit details once, as the first button');
+  check(await s.page.$eval('.profile-btns > [data-act="people:edit"]:first-child', b => b.classList.contains('main') && !b.classList.contains('primary')) && await s.page.$$eval('[data-act="people:edit"].btn', l => l.length) === 1, 'a person’s page has Edit details once, as the main button, first');
   const save = async () => { await s.page.click('[data-act="people:save"]'); await s.settle(); };
   const errText = async () => (await s.page.textContent('#pf-err')) || '';
   await s.page.click('[data-act="people:edit"]'); await fillHome(s); await s.page.fill('#pf-gps', 'nonsense'); await save();
@@ -32,6 +32,25 @@ module.exports = async function (ctx) {
   await s.page.fill('#pf-gps', '-29.4833, 30.2333'); await save();
   const links = await s.page.$$eval('a.plus-code', l => l.map(a => a.href + '|' + a.textContent.trim()));
   check(links.length === 2 && links[0].includes('google.com/maps/search') && links[0].includes(encodeURIComponent('-29.4833,30.2333')) && links[1].includes('maps.apple.com') && links[1].includes('ll=' + encodeURIComponent('-29.4833,30.2333')), 'the numbers show on the address and open in Google Maps and in Apple Maps');
+  await finish(s);
+
+  console.log('A person’s page: Edit details, Message and the ☰:');
+  s = await session('linda.pillay@example.com', seedDocs()); await s.page.setViewportSize({ width: 390, height: 844 }); await s.go('people/p/p14'); await s.page.waitForSelector('.profile-btns');
+  const heading = () => s.page.$$eval('.profile-btns > *', l => l.map(e => e.matches('details') ? '☰' : e.textContent.trim()).join('|'));
+  check(await heading() === 'Edit details|Message|☰' && await s.page.$eval('.profile-btns > :first-child', b => b.classList.contains('main')), 'two buttons and the ☰, the main one first');
+  check(await s.page.$eval('.profile-btns', e => new Set([...e.children].map(c => Math.round(c.getBoundingClientRect().top))).size) === 1, '… on one row on a phone');
+  check(!!(await s.page.$('#pp-photo')) && !(await s.page.$('.profile-btns #pp-photo')) && !(await s.page.$eval('.profile-btns details.menu', d => d.open)), 'the box for a photo file is in the page while the ☰ is closed');
+  await s.more();
+  const inMenu = await s.page.$$eval('.profile-btns .menu-list [data-act], .profile-btns .menu-list [data-history]', l => l.map(e => e.getAttribute('data-act') || 'history'));
+  check(['people:groups', 'people:photo', 'history', 'people:export', 'people:death'].every(a => inMenu.includes(a)), 'Groups, photo, Version history, export and a death are under the ☰');
+  const low = () => s.page.$$eval('#main a.btn, #main button, #main summary', l => l.filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.height < 35.5 && !e.closest('.menu-list'); }).map(e => e.textContent.trim() || e.getAttribute('aria-label') || e.className));
+  let small = await low();
+  check(!small.length, 'every button on the page is tall enough to tap' + (small.length ? ': ' + small.join(', ') : ''));
+  await s.go('people/families/spouse-addresses'); await s.page.waitForSelector('#main h1'); small = await s.page.$$eval('#main a.btn, #main button.btn', l => l.filter(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.menu-list') && (r.right > document.documentElement.clientWidth || r.left < 0); }).map(e => e.textContent.trim()));
+  await s.go('people/p/p12'); await s.page.waitForSelector('[data-act="people:link"]');
+  await s.page.evaluate(() => { document.querySelector('[data-act="people:link"]:last-of-type').textContent = 'Eketsa motswadi, mohlokomedi kapa monkangwana (long words in another language)'; });
+  const outside = await s.page.$$eval('#main a.btn, #main button.btn', l => l.filter(e => { const r = e.getBoundingClientRect(), p = (e.closest('.panel') || document.body).getBoundingClientRect(); return r.width && !e.closest('.menu-list') && (r.right > p.right + 0.5 || r.left < p.left - 0.5); }).map(e => e.textContent.trim()));
+  check(!small.length && !outside.length, 'long buttons wrap and stay inside their card' + (outside.length ? ': ' + outside.join(', ') : ''));
   await finish(s);
 
   console.log('Email and mobile: “Not known” button and panel:');
@@ -93,11 +112,11 @@ module.exports = async function (ctx) {
 
   console.log('Administrator: leave from a staff member’s page:');
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('people/p/p06');
-  await s.page.click('.page-head a.btn[href="#/leave/staff/p06"]'); await s.page.waitForTimeout(100);
+  await s.more(); await s.page.click('.page-head a.btn[href="#/leave/staff/p06"]'); await s.page.waitForTimeout(100);
   check((await s.page.evaluate(() => location.hash)) === '#/leave/staff/p06' && (await s.text()).includes('Lerato'), 'a staff member’s page has a Leave button that opens their leave');
   await s.go('people/p/p14'); check(!(await s.page.$('.page-head a.btn[href^="#/leave/"]')), 'no Leave button for someone who isn’t staff');
   await elsewhere('people/p14', { category: 'Staff' }); await s.go('people/p/p15'); await s.go('people/p/p14');
-  await s.page.click('.page-head [data-focus="pf-staff"]');
+  await s.more(); await s.page.click('.page-head [data-focus="pf-staff"]');
   check(!!(await s.page.$('#pf-staff')) && await s.page.evaluate(() => document.activeElement && document.activeElement.id === 'pf-staff'), 'marked Staff but not in Leave yet: Set up leave opens the staff details');
   await finish(s);
 

@@ -601,7 +601,7 @@ module.exports = async function (ctx) {
   const gk = Object.keys(docs).find(k => k.startsWith('people/') && docs[k].lastName === 'Newcombe'), gid = gk.split('/')[1];
   check(docs['details/' + gid] && docs['details/' + gid].badgeWanted, '… ticked: she waits for a name badge');
   await s.go('home'); check(/1 name badge to print/.test(await s.text()), 'Home: “1 name badge to print”');
-  await s.go('people/p/p14'); await s.page.click('[data-act="people:badgeon"]'); await s.settle();
+  await s.go('people/p/p14'); await s.more(); await s.page.click('[data-act="people:badgeon"]'); await s.settle();
   await s.go('people/badges');
   check(await s.page.$$eval('.badge-prev .badge', b => b.map(x => x.textContent).join('|')) === 'GraceNewcombe|TimJacobs', 'People → Name badges: the badges waiting (first name, surname), one added from Tim’s page');
   // Printing: only the badge sheets, laid out like the church's Google Doc
@@ -673,7 +673,7 @@ module.exports = async function (ctx) {
   const opened = await s.page.evaluate(() => window.__opened || '');
   check(docs['people/p11'].appRole === 'member' && docs['details/p10'].partnerInvited && docs['details/p11'].partnerInvited, 'Email the invitation: Priya gets Basic access, and both are marked as invited');
   check(/bcc=jason\.naidoo%40example\.com%2Cpriya\.naidoo%40example\.com|bcc=jason\.naidoo@example\.com,priya\.naidoo@example\.com/.test(opened), 'one email, with both in Bcc');
-  await s.go('people/p/p10'); check(/Invited to become a Church Partner on/.test(await s.text()) && await s.page.isVisible('[data-act="people:invite"]'), 'his page says when he was invited, and can invite him again');
+  await s.go('people/p/p10'); await s.more(); check(/Invited to become a Church Partner on/.test(await s.text()) && await s.page.isVisible('[data-act="people:invite"]'), 'his page says when he was invited, and can invite him again');
   await s.go('people/applications'); await s.page.waitForSelector('#app-invite svg');
   check(await s.page.isVisible('#app-invite svg') && /#\/people\/apply/.test(await s.page.textContent('#app-invite')), 'Partnership applications: a QR code and the link for the welcome desk');
   await s.page.evaluate(() => { window.__printed = ''; window.print = () => { window.__printed = document.getElementById('print-only').innerHTML; }; });
@@ -685,8 +685,11 @@ module.exports = async function (ctx) {
   await finish(s);
 
   console.log('Ticking people on the People list:');
+  const chooseSeveral = async () => { await s.page.click('main .page-head details.menu > summary'); await s.page.click('main [data-act="people:choosemany"]'); };
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('people');
-  check(await s.page.isVisible('.pp-sel[value="p01"]') && await s.page.isVisible('#pp-selall') && await s.page.isHidden('#pp-pickbar'), 'People list: a tick box by everyone (and one to tick everyone shown), with no bar until someone is ticked');
+  check(!(await s.page.$('.pp-sel')) && !(await s.page.$('#pp-selall')) && !(await s.page.$('#pp-pickbar')), 'People list: no tick boxes until they are asked for');
+  await chooseSeveral();
+  check(await s.page.isVisible('.pp-sel[value="p01"]') && await s.page.isVisible('#pp-selall') && await s.page.isHidden('#pp-pickbar'), '☰ → Choose several: a tick box by everyone (and one to tick everyone shown), with no bar until someone is ticked');
   await s.page.click('a.pp-link[href="#/people/p/p14"]'); await s.page.waitForTimeout(300);
   check(/#\/people\/p\/p14/.test(s.page.url()), '… the rest of the row still opens the person');
   await s.go('people');
@@ -705,16 +708,21 @@ module.exports = async function (ctx) {
   check(docs['details/p10'].badgeWanted && docs['details/p14'].badgeWanted && /2 added to the name badges to print/.test(await s.page.textContent('#toast')) && await s.page.isHidden('#pp-pickbar'), 'Add to name badges: both go on the list to print, and the ticks are cleared');
   await s.page.fill('#pp-q', ''); await s.page.waitForTimeout(600);
   await s.page.check('#pp-selall');
-  check(new RegExp((await s.page.$$('.pp-sel')).length + ' people selected').test(await s.page.textContent('#pp-pickn')), 'Tick everyone shown');
+  const everyone = parseInt(await s.page.textContent('#pp-count'), 10);
+  check(new RegExp('^' + everyone + ' people selected').test(await s.page.textContent('#pp-pickn')) && (await s.page.$$('.pp-sel:checked')).length === (await s.page.$$('.pp-sel')).length, 'Tick everyone shown ticks everyone found (' + everyone + '), also those below Show more');
+  await s.page.click('[data-act="people:choosedone"]');
+  check(!(await s.page.$('.pp-sel')) && !(await s.page.$('#pp-pickbar')), 'Done: the boxes and the bar go');
+  await chooseSeveral();
+  check((await s.page.$$('.pp-sel:checked')).length === 0, '… and choosing again starts with nothing ticked');
   await finish(s);
   const rSeed = seedDocs(); rSeed['settings/church'].seniorPastorId = 'p03';
-  s = await session('pieter.vanwyk@example.com', rSeed); await s.go('people');
+  s = await session('pieter.vanwyk@example.com', rSeed); await s.go('people'); await chooseSeveral();
   check(await s.page.isVisible('.pp-sel[value="p01"]'), 'the Senior Pastor (Rector) has the tick boxes too');
   await s.page.check('.pp-sel[value="p10"]');
   check(await s.page.isVisible('[data-act="people:pickbadges"]') && !(await s.page.$('[data-act="people:pickchange"]')), '… for badges and invitations (changing many at once stays with Administrators)');
   await finish(s);
   s = await session('thandi.mokoena@example.com', seedDocs()); await s.go('people');
-  check(!(await s.page.$('.pp-sel')), 'another Pastor doesn’t get the tick boxes');
+  check(!(await s.page.$('.pp-sel')) && !(await s.page.$('[data-act="people:choosemany"]')), 'another Pastor doesn’t get the tick boxes, or Choose several');
   await finish(s);
 
   console.log('Membership renewal:');

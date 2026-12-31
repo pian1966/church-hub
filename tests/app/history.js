@@ -27,7 +27,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="people:edit"]'); await fillHome(s);
   await s.page.fill('#pf-last', 'Mistake'); await s.page.click('[data-act="people:save"]'); await s.settle();
   await s.go('people/p/p15'); await s.page.waitForSelector('main h1');
-  await s.page.click('[data-history="people"]');
+  await s.more(); await s.page.click('[data-history="people"]');
   await s.page.waitForSelector('#modal .hist-list', { timeout: 6000 });
   const htext = await s.page.textContent('#modal');
   check(htext.includes('Version history') && htext.includes('Last name') && htext.includes('Mistake'), 'Version history lists the changes and what changed');
@@ -72,7 +72,7 @@ module.exports = async function (ctx) {
   // Even a made-up version only puts back what that change changed: going back can't slip in other details
   const fd = seedDocs(); fd['history/hForged'] = forged;
   s = await session('linda.pillay@example.com', fd); await s.go('people/p/' + timId); await s.page.waitForSelector('main h1');
-  await s.page.click('[data-history="people"]'); await s.page.waitForSelector('#modal .hist-list', { timeout: 6000 });
+  await s.more(); await s.page.click('[data-history="people"]'); await s.page.waitForSelector('#modal .hist-list', { timeout: 6000 });
   await s.page.click('#modal [data-hist-restore]'); await s.settle();
   if (await s.page.$('#modal [data-hist-restore]')) { await s.page.click('#modal [data-hist-restore]'); await s.settle(); }
   docs = await s.docsNow();

@@ -1,0 +1,99 @@
+/* TRIAL ONLY (step messages-shared-steps). NEVER FOR MAIN.   node tests/trial/steps.mjs <shard> <of> <label,label...> [regex of ids]
+ * Rule steps of messages from shared sign-ins, with the method of tools/rule-steps.mjs, on tests/trial/<label>.rules. Made-up people only. */
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
+firebase.setLogLevel('silent');
+const [shard, of] = process.argv.slice(2, 4).map(Number), labels = process.argv[4].split(','), only = new RegExp(process.argv[5] || '.');
+const RULES = {}; labels.forEach(l => { RULES[l] = readFileSync(new URL('./' + l + '.rules', import.meta.url), 'utf8'); });
+const TERM = 'request.time != null', tree = n => n <= 1 ? TERM : '(' + tree(n >> 1) + ' && ' + tree(n - (n >> 1)) + ')', pad = n => n ? tree(n) + ' && ' : '';
+let runs = 0;
+function padded(rules, [from, line], n) { const at = rules.indexOf(line, rules.indexOf(from)); if (at < 0 || rules.indexOf(from) < 0) throw new Error('anchor not found: ' + line); const i = rules.indexOf(': if ', at) + 5; return rules.slice(0, i) + pad(n) + rules.slice(i); }
+async function tryOnce(rules, path, n) {
+  let env;
+  try { env = await initializeTestEnvironment({ projectId: 'demo-rs-' + process.pid + '-' + (++runs), firestore: { rules: padded(rules, path.anchor, n) } }); }
+  catch (e) { console.log('  (rules with ' + n + ' terms would not load: ' + String(e.message).slice(0, 200) + ')'); return false; }
+  try {
+    await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); for (const [p, d] of Object.entries(path.seed())) await f.doc(p).set(d); });
+    await path.run(env.authenticatedContext('uid-w', path.pin ? { email: PIN, email_verified: false } : { email: 'who@example.com', email_verified: true }).firestore());
+    return true;
+  } catch (e) { if (n === 0) path.why = String(e.message).replace(/\s+/g, ' ').trim(); return false; } finally { await env.cleanup(); }
+}
+async function fits(rules, path, top) {
+  if (!(await tryOnce(rules, path, 0))) return -1;
+  let lo = 0, hi = top || 700;
+  if (!top) while (await tryOnce(rules, path, hi)) { lo = hi; hi += 700; if (hi > 5000) return hi; }
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (await tryOnce(rules, path, mid)) lo = mid; else hi = mid; }
+  return lo;
+}
+async function all(jobs) { const out = new Array(jobs.length); let next = 0; await Promise.all(Array.from({ length: 4 }, async () => { while (next < jobs.length) { const i = next++; out[i] = await jobs[i](); } })); return out; }
+
+const PIN = '0820000000-1@pin.church-hub.invalid', now = Date.now(), DAY = 86400000;
+const CAT = { P: 'Church Partner', A: 'Attender' }, today = new Date().toISOString().slice(0, 10), MA = ['', "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl"];
+const church = { churchName: 'Test church', seniorPastorId: 'r1', careCoordIds: ['c1'], communionIds: [], careConcernIds: ['w1'], secretaryIds: ['s1'], carers: { visits: ['q4'] }, careRemindOn: true, attendeeCan: ['names', 'write'] };
+const PATHS = [], FULL = { title: 'x'.repeat(120), audience: 'x'.repeat(120), body: 'x'.repeat(4000), showFrom: 0, some: false, createdAt: 'x', updatedAt: 'x' };
+/** o: cats (a letter a person, X no record), by (who sends, 1 to 4: the last), role, a (more on the access entry), st (settings), pin, known (goes by a known-as name), full (every box filled), m (the message) */
+const add = (id, what, o) => { const by = 'q' + (o.by || o.cats.length); PATHS.push({ id, what, pin: o.pin, anchor: MA,
+  seed: () => { const ids = [...o.cats].map((c, i) => 'q' + (i + 1)), person = c => ({ firstName: 'Made', lastName: 'Up', familyRole: 'adult', active: true, category: c });
+    const item = status => ({ kind: 'need', title: 'Made up', body: 'Made up', phone: '', personId: 'x1', name: 'Made', status, endsAt: now + 20 * DAY, renews: 0, note: '', by: '', decidedAt: 0, doneAt: 0, reports: [], createdAt: 'x', updatedAt: 'x' });
+    const turn = more => Object.assign({ serviceId: 'k1', positionId: 'kp', personId: 'x1', status: 'accepted', state: 'published', periodId: today.slice(0, 7), teamId: 'kt' }, more);
+    const s = { 'settings/church': Object.assign({}, church, o.st), 'people/x1': person('Church Partner'), 'people/r1': Object.assign(person('Staff'), { appRole: 'pastor' }), 'services/k1': { date: today, time: '23:59', name: 'Evening', cancelled: true }, 'services/k2': { date: today, time: '23:59', name: 'Evening' }, 'rosterConfig/main': { draftsOn: true },
+      'assignments/k1': turn(), 'assignments/k2': turn({ serviceId: 'k2' }), 'board/w1': item('waiting'), 'events/es1': { title: 'x', date: today, who: 'all', status: 'live' }, 'messages/m1': { kind: 'direct', fromId: 'x1', to: ids, body: 'Hello' }, 'messages/m2': { kind: 'direct', fromId: 'r1', to: ids, body: 'Hello' }, 'messages/m3': { kind: 'library', fromId: 'x1', to: ids, body: 'Hello' },
+      ['roles/' + (o.pin ? PIN : 'who@example.com')]: Object.assign({ role: o.role || 'member', personId: 'q1' }, ids.length > 1 ? { also: ids.slice(1) } : {}, o.a) };
+    ids.forEach((q, i) => { if (o.cats[i] !== 'X') s['people/' + q] = Object.assign(person(CAT[o.cats[i]]), o.known ? { firstName: 'Magdalena', preferredName: 'Made' } : {}); }); return s; },
+  run: db => db.doc('messages/n1').set(Object.assign({ kind: 'direct', fromId: by, fromName: 'Made Up', to: ['x1'], body: 'Hello', title: '', groupId: '', audience: '', deliveredBy: [by], readBy: [by] }, o.full ? FULL : {}, o.m)) }); };
+const told = (t, more) => Object.assign({ kind: 'roster', roster: 'cancelled', turns: [t || 'k1'] }, more), SEC = { rosterExtra: ['q4'] }, ALL = { rosterExtra: ['q1', 'q2', 'q3', 'q4'] }, LIST = { roles: ['member'] }, MOST = { pin: 1, known: 1, full: 1, a: LIST };
+add('S01', 'the secretary alone: cancelled', { cats: 'P', st: { rosterExtra: ['q1'] }, m: told() });
+add('S02', 'the secretary, 2nd of a couple', { cats: 'PP', st: { rosterExtra: ['q2'] }, m: told() });
+add('S03', 'the secretary, 3rd of three', { cats: 'PPP', st: { rosterExtra: ['q3'] }, m: told() });
+add('S04', 'the secretary, 4th of four Church Partners', { cats: 'PPPP', st: SEC, m: told() });
+add('S05', 'the secretary, 4th and the only Church Partner', { cats: 'AAAP', st: SEC, m: told() });
+add('S06', 'S05, all four named in rosterExtra', { cats: 'AAAP', st: ALL, m: told() });
+add('S07', 'S06, the first three with no record', { cats: 'XXXP', st: ALL, m: told() });
+add('S08', 'S06, a number and PIN', { cats: 'AAAP', st: ALL, pin: 1, m: told() });
+add('S09', 'S06, roles as a list', { cats: 'AAAP', st: ALL, a: LIST, m: told() });
+add('S10', 'S06, goes by a known-as name', { cats: 'AAAP', st: ALL, known: 1, m: told() });
+add('S11', 'S06, every box filled', { cats: 'AAAP', st: ALL, full: 1, m: told() });
+add('S12', 'S06, back on instead of cancelled', { cats: 'AAAP', st: ALL, m: told('k2', { roster: 'back' }) });
+add('S13', 'S06 with S08 to S11 at once', Object.assign({ cats: 'AAAP', st: ALL, m: told() }, MOST));
+add('S14', 'S07 with S08 to S11 at once', Object.assign({ cats: 'XXXP', st: ALL, m: told() }, MOST));
+add('S15', 'S13, the first sends', Object.assign({ cats: 'AAAP', by: 1, st: ALL, m: told() }, MOST));
+add('S16', 'S05 with S08 to S11 at once (only the 4th named)', Object.assign({ cats: 'AAAP', st: SEC, m: told() }, MOST));
+add('C01', 'a Roster coordinator, 4th of four: cancelled', { cats: 'AAAP', role: 'rosters', m: told() });
+add('C02', 'C01, about somebody else\'s position', { cats: 'AAAP', role: 'rosters', m: told('k1', { to: ['r1'] }) });
+add('C03', 'C01, the service is not cancelled', { cats: 'AAAP', role: 'rosters', m: told('k2') });
+add('C04', 'C01, the position is gone', { cats: 'AAAP', role: 'rosters', m: told('k9') });
+add('C05', 'C01, to two people', { cats: 'AAAP', role: 'rosters', m: told('k1', { to: ['x1', 'r1'] }) });
+add('C06', 'a Pastor, 4th of four: cancelled', { cats: 'AAAP', role: 'pastor', m: told() });
+add('C07', 'a Pastor with the rosters tick, 4th of four, the service is not cancelled', { cats: 'AAAP', role: 'pastor', a: { can: ['rosters'] }, m: told('k2') });
+add('C08', 'C07, the position is gone', { cats: 'AAAP', role: 'pastor', a: { can: ['rosters'] }, m: told('k9') });
+add('C09', 'an Administrator, 4th of four, the service is not cancelled', { cats: 'AAAP', role: 'admin', m: told('k2') });
+add('C10', 'C07, the service is gone, roles as a list, known-as name, every box', { cats: 'AAAP', role: 'pastor', a: { roles: ['pastor'], can: ['rosters'] }, known: 1, full: 1, m: told('k2') });
+const re = more => Object.assign({ replyTo: 'm1' }, more), NONE = { attendeeCan: [] };
+add('R01', 'a reply, usual ticks, the 4th the only Church Partner sends', { cats: 'AAAP', m: re() });
+add('R02', 'a reply, usual ticks, the 3rd the only Church Partner, the 4th sends', { cats: 'AAPA', m: re() });
+add('R03', 'a reply, usual ticks, the 4th the only Church Partner, the 1st sends', { cats: 'AAAP', by: 1, m: re() });
+add('R04', 'a reply, usual ticks, four Church Partners', { cats: 'PPPP', m: re() });
+add('R05', 'R02, the first two with no record', { cats: 'XXPA', m: re() });
+add('R06', 'R03, the 2nd and 3rd with no record', { cats: 'AXXP', by: 1, m: re() });
+add('R07', 'R03, a number and PIN, roles as a list, known-as name, every box', Object.assign({ cats: 'AAAP', by: 1, m: re() }, MOST));
+add('R08', 'R06, the same', Object.assign({ cats: 'AXXP', by: 1, m: re() }, MOST));
+add('R09', 'R03, nothing ticked', { cats: 'AAAP', by: 1, st: NONE, m: re() });
+add('R10', 'a reply to a minister, usual ticks, four attenders', { cats: 'AAAA', m: { replyTo: 'm2', to: ['r1'] } });
+add('R11', 'a first message to a minister, nothing ticked, the 4th the only Church Partner, the 1st sends', { cats: 'AAAP', by: 1, st: NONE, m: { to: ['r1'] } });
+add('R12', 'a reply to a message to the librarians, four attenders, nothing ticked', { cats: 'AAAA', st: NONE, m: { replyTo: 'm3' } });
+add('R13', 'R01 with a number and PIN, roles as a list, known-as name, every box', Object.assign({ cats: 'AAAP', m: re() }, MOST));
+add('R14', 'a reply, reply ticked, four attenders', { cats: 'AAAA', st: { attendeeCan: ['reply'] }, m: re() });
+add('W01', 'the secretary (a keeper while none is chosen), 4th and the only Church Partner, about a waiting notice', { cats: 'AAAP', st: SEC, m: { about: 'board', aboutId: 'w1' } });
+add('W02', 'an organiser, 4th and the only Church Partner, to everyone coming', { cats: 'AAAP', st: SEC, m: { kind: 'event', about: 'event', aboutId: 'es1' } });
+
+const jobs = []; PATHS.filter(p => only.test(p.id)).forEach(p => labels.forEach(l => jobs.push({ p, l }))); const mine = jobs.filter((j, i) => i % of === shard);
+const cal = await fits(RULES[labels[0]].replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),
+  { anchor: ['match /stepPad/{id}', '{ allow write'], seed: () => ({}), run: db => db.doc('stepPad/x').set({ a: 1 }) });
+const per = 1000 / (cal + 1), top = cal + 1;
+console.log('RS calibration ' + cal + ' terms, ' + per.toFixed(2) + ' steps each; shard ' + shard + ' of ' + of + ': ' + mine.length + ' of ' + jobs.length);
+const got = await all(mine.map(j => async () => { const q = Object.assign({}, j.p); const n = await fits(RULES[j.l], q, top); return { n, why: q.why }; }));
+mine.forEach((j, i) => { const g = got[i]; console.log('RS\t' + j.p.id + '\t' + j.l + '\t' + (g.n < 0 ? (/maximum of 1000/.test(g.why) ? 'OUT' : /Service call/.test(g.why) ? 'LOOKUPS' : 'NO') : Math.round(1000 - g.n * per)) + '\t' + j.p.what); });
+console.log('RS done');
+await new Promise(go => process.stdout.write('', () => setTimeout(go, 3000))); process.exit(0);

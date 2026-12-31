@@ -1,7 +1,9 @@
 # Making Church & Trellis feel like one app – plan and brief for the Architect
 
-**Status:** ⬜ planned for later (written 24 Nov 2026). Not started – the owner is finishing roster testing first.
-Listed on `docs/ROADMAP.md` under "One app, one feel".
+**Status:** 🟡 the review and the design are done (31 Dec 2026): **read `docs/DESIGN-SYSTEM.md`**, which is the design this brief
+asked for and wins wherever the two differ (shared styles go in `css/design.css`, not `css/hub.css`; the building steps are
+prompts in the project document `claude/polish-build-prompts.md`, not files in `docs/architecture/tasks/`). The building has not started.
+Listed on `docs/ROADMAP.md` under "One app, one feel". What follows is the brief as it was written on 24 Nov 2026.
 
 ## The question that was asked
 Would it be worth asking Fable to redesign and rewrite Church & Trellis from scratch, perhaps in a different

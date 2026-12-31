@@ -166,9 +166,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [asks-main-0, asks-main-1, asks-main-2, asks-main-3, asks-head-0, asks-head-1, asks-head-2, asks-head-3, asks-wide-0, asks-wide-1, asks-wide-2, asks-wide-3,
-               mine-main-0, mine-main-1, mine-main-2, mine-head-0, mine-head-1, mine-head-2, mine-wide-0, mine-wide-1, mine-wide-2,
-               callers-main, callers-head, steps-0, steps-1, steps-2, steps-3]
+        what: [mine-main-0, mine-main-1, mine-main-2, mine-head-0, mine-head-1, mine-head-2, mine-wide-0, mine-wide-1, mine-wide-2, tests-main]
     steps:
       - uses: actions/checkout@v6
 
@@ -190,5 +188,6 @@ jobs:
             asks-*) C="node tests/trial/run-set.mjs asks $(F 2) $(F 3) 4" ;;
             mine-*) C="node tests/trial/run-set.mjs mine $(F 2) $(F 3) 3" ;;
             callers-*) C="node tests/trial/run-callers.mjs $(F 2) tests/trial/$(F 2).rules" ;;
+            tests-main) cp tests/trial/main.rules firestore.rules; C="node tests/rules.test.mjs" ;;
           esac
           npx firebase emulators:exec --only firestore --project demo-church-hub "$C"

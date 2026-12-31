@@ -26,13 +26,13 @@ export default async function (x, part, parts) {
   await put(BASE);
   let n = 0, made = [];
   const sweep = async () => { const d = {}; made.forEach(p => { d[p] = null; }); made = []; if (Object.keys(d).length) await seed(d); };
-  const note = (k, f) => f().then(() => { out[k] = '1'; return true; }, e => { out[k] = e && e.code === 'permission-denied' ? why(e) : 'X:' + (e && (e.code || e.message)); return false; });
+  const note = (k, f) => new Promise(go => go(f())).then(() => { out[k] = '1'; return true; }, e => { out[k] = e && e.code === 'permission-denied' ? why(e) : 'X:' + (e && (e.code || e.message)); return false; });
   const send = async (w, key, a, more, id) => { const p = 'messages/' + (id || 'n' + part + '_' + (++n));
     const m = Object.assign({ kind: 'direct', fromId: a, fromName: 'Made ' + a, to: ['ya'], body: 'Hello', title: '', groupId: '', audience: '', deliveredBy: [a], readBy: [a] }, more);
     if (await note(key, () => w.doc(p).set(m))) { made.push(p); if (id || made.length >= 100) await sweep(); } };
   const Q = (a, k) => ({ r_ok: { replyTo: 'of_ya' }, r_min: { replyTo: 'of_min', to: ['ymin'] }, r_gone: { replyTo: 'of_gone', to: ['ygone'] }, r_robot: { replyTo: 'of_robot', to: ['robot'] }, r_one: { replyTo: 'of_one' }, r_two: { replyTo: 'of_two' }, r_else: { replyTo: 'of_else' },
     r_none: { replyTo: 'of_nil' }, r_nonemin: { replyTo: 'of_nil', to: ['ymin'] }, r_self: { replyTo: 'SELF' }, r_selfmin: { replyTo: 'SELF', to: ['ymin'] }, r_lib: { replyTo: 'of_lib' }, r_noto: { replyTo: 'of_noto' }, r_txt: { replyTo: 'of_txt' }, r_us: { replyTo: 'of_ya', to: [k] }, r_wrong: { replyTo: 'of_ya', to: ['ymin'] },
-    r_2: { replyTo: 'of_ya', to: ['ya', 'ymin'] }, r_2min: { replyTo: 'of_min', to: ['ymin', 'ya'] }, r_0: { replyTo: 'of_ya', to: [] }, r_text: { replyTo: 'of_ya', to: 'ya' }, r_num: { replyTo: 'of_ya', to: 5 }, r_numin: { replyTo: 'of_ya', to: [5] }, r_listin: { replyTo: 'of_ya', to: [['ya']] },
+    r_2: { replyTo: 'of_ya', to: ['ya', 'ymin'] }, r_2min: { replyTo: 'of_min', to: ['ymin', 'ya'] }, r_0: { replyTo: 'of_ya', to: [] }, r_text: { replyTo: 'of_ya', to: 'ya' }, r_num: { replyTo: 'of_ya', to: 5 }, r_numin: { replyTo: 'of_ya', to: [5] }, r_mapin: { replyTo: 'of_ya', to: [{ a: 'ya' }] },
     r_empty: { replyTo: '' }, r_emptymin: { replyTo: '', to: ['ymin'] }, r_slash: { replyTo: 'a/b' }, r_long: { replyTo: 'x'.repeat(101) }, r_notext: { replyTo: 5 },
     f_min: { to: ['ymin'] }, f_gone: { to: ['ygone'] }, f_bare: { to: ['ybare'] }, f_ya: {}, f_lead: { groupId: 'ylife' }, f_leadgone: { groupId: 'ynone' }, f_2: { to: ['ymin', 'ya'] }, f_numin: { to: [5] },
     office: { kind: 'office', to: [] }, office_r: { kind: 'office', to: [], replyTo: 'of_ya' }, office_rn: { kind: 'office', to: [], replyTo: 'of_nil' },

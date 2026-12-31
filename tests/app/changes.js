@@ -83,6 +83,7 @@ module.exports = async function (ctx) {
       }
       if (sessionStorage.getItem('__long')) Object.keys(localStorage).filter(k => k.indexOf('church_hub_last_live:') === 0).forEach(k => localStorage.removeItem(k));   // away for longer than Firebase remembers
       if (sessionStorage.getItem('__fresh')) Object.keys(localStorage).filter(k => k.indexOf('church_hub_sync:') === 0).forEach(k => localStorage.removeItem(k));   // a device that remembers nothing: the first opening
+      if (sessionStorage.getItem('__noUse')) F.failWrite = /^appUse\//;   // the usage record can't be saved: what was counted waits on the device
       if (sessionStorage.getItem('__slow')) F.fromCache = new RegExp(sessionStorage.getItem('__slow'));   // these lists answer from the device's copy until the test says (F.confirm()): a slow connection
       if (sessionStorage.getItem('__hold')) F.hold = new RegExp(sessionStorage.getItem('__hold'));   // these lists or places don't answer at all until the test says (F.release()): theirs is the last answer to come
       if (sessionStorage.getItem('__slowGet')) F.slowGet = new RegExp(sessionStorage.getItem('__slowGet'));   // these records, asked for one at a time, are answered when the test says (F.letGet())
@@ -1111,4 +1112,39 @@ module.exports = async function (ctx) {
     await d.page.evaluate(() => Store.live.signOut()); await d.page.waitForSelector('.signin-card h1'); check((await names()).length === 0, 'signing out removes it'); await finish(d.s);
     d = await device(TIM, withPhoto()); await d.leave(); await d.page.evaluate(() => localStorage.setItem('church_hub_shared_computer', '1')); await d.open(); await ask(d); await d.leave(); await d.open();
     check((await ask(d))[1] === 1 && (await names()).length === 0, 'a shared or public computer: asked for in every visit, and nothing kept'); await finish(d.s); }
+
+  /* ---------- the published roster on small pages, opened again (tests/app/roster-pages.js has the rest), and why everything was downloaded again ---------- */
+  { console.log('Opened again – the roster pages, and why a full download happened:');
+    const R = require(require('path').join(__dirname, '../../js/roster.js')), TIM = 'tim.jacobs@example.com', of = (d, c) => Object.keys(d).filter(k => k.startsWith(c + '/')).map(k => Object.assign({ id: k.slice(c.length + 1) }, d[k]));
+    const paged = docs => { docs['rosterConfig/main'] = { draftsOn: true }; of(docs, 'assignments').forEach(a => { docs['assignments/' + a.id].state = 'published'; }); timed(docs);
+      const mark = { seconds: Date.now() / 1000 - 1800 }, want = R.pagesWant(of(docs, 'assignments'), of(docs, 'services')); Object.keys(want).forEach(m => { docs['rosterPages/' + m] = { v: 1, t: want[m], _at: mark }; });
+      docs['rosterPages/now'] = { v: 1, mark, months: Object.keys(want).sort(), full: mark, _at: mark }; return docs; };
+    const roster = d => d.page.evaluate(() => Store.list('assignments').filter(a => a.brief).map(a => a.id + a.personId).sort().join()), asks = async d => (await d.listening()).filter(l => /^(assignments|rosterPages)$/.test(l.list)).map(l => l.list + (l.since ? ' since' : '')).sort().join();
+    let d = await device(TIM, paged(seedDocs())); await d.still(); const first = await roster(d), how = await asks(d); check(first.length > 60 && how === 'assignments,assignments since,rosterPages', 'a member with the pages: their own places, the pages and what changed since (' + how + ')');
+    for (const mode of ['copy, then refused', 'copy only']) {
+      await d.leave(); await d.open({ mode, only: mode === 'copy only' ? '' : '^(assignments|rosterPages|messages|skills)' }); await d.page.waitForTimeout(400);
+      check((await roster(d)) === first && !(await d.page.evaluate(() => window.__asked.some(a => a.list === 'assignments' && a.part && !a.since && a.n > 40))), (mode === 'copy only' ? 'the database can’t be reached' : 'the allowance used up') + ': the roster stands as this device last had it');
+      d.quiet();
+    }
+    await d.leave(); await d.open(); check((await roster(d)) === first && (await asks(d)) === how, '…and at the next opening the pages again, never the whole list'); d.quiet(); await finish(d.s);
+
+    // Each reason, once for each opening. What waits on the device and what went with the usage record, together
+    const told = d => d.page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); const out = {}, k = Object.keys(localStorage).find(x => /^church_hub_reads_day/.test(x)), o = JSON.parse(localStorage.getItem(k) || '{}');
+      Object.values(o.p || {}).forEach(p => Object.values(p).forEach(x => Object.keys(x.y || {}).forEach(l => { out[l] = (out[l] || 0) + x.y[l]; }))); return out; });
+    /** The next opening, with nothing counted before it. f: what happens elsewhere meanwhile. */
+    const opening = async (d, o, f) => { await d.leave(); if (f) await d.elsewhere(f);
+      await d.page.evaluate(() => { sessionStorage.setItem('__noUse', '1'); Object.keys(localStorage).filter(k => /^church_hub_reads_day/.test(k)).forEach(k => localStorage.removeItem(k)); }); await d.open(o); await d.still(); return JSON.stringify(await told(d)); };
+    d = await device(LINDA, timed(seedDocs())); await d.still(); let y = await opening(d); check(y === '{}', 'an ordinary opening: no full download (' + y + ')');
+    y = await opening(d, { skew: 15 * DAY }); check(y === '{"d":1}', '15 days later: 14 days (' + y + ')');
+    y = await opening(d, { skew: 15 * DAY, fresh: true }); check(y === '{"n":1}', 'nothing remembered: a new device (' + y + ')');
+    y = await opening(d, { skew: 15 * DAY }, (db, copy) => { ['people', 'details', 'skills', 'consents', 'families', 'directory', 'names', 'assignments', 'services', 'contacts', 'pickNames'].forEach(l => Object.keys(copy).filter(k => k.startsWith(l + '/')).slice(3).forEach(k => delete copy[k])); });
+    check(y === '{"w":1}', 'most of the copy is missing: it looked wrong (' + y + ')');
+    y = await opening(d, { skew: 15 * DAY }, db => { Object.keys(db).filter(k => /^roles\/linda/.test(k)).forEach(k => { db[k].role = 'pastor'; }); }); check(y === '{"r":1}', 'another role: that is the reason (' + y + ')');
+    y = await opening(d, { mode: 'refused', skew: 31 * DAY }); check(y === '{}', 'refused, as the allowance ran out: not counted (' + y + ')'); d.quiet();
+    await d.page.evaluate(() => localStorage.setItem('church_hub_shared_computer', '1')); await d.leave(); await d.elsewhere(db => { Object.keys(db).filter(k => /^appUse\//.test(k)).forEach(k => delete db[k]); }); await d.page.evaluate(() => sessionStorage.removeItem('__noUse')); await d.open(); await d.still();
+    y = await d.page.evaluate(async () => { UsageRecord.flush(true); await new Promise(f => setTimeout(f, 500)); return JSON.stringify(Object.keys(window.__fake.docs).filter(k => /^appUse\//.test(k)).map(k => Object.values(window.__fake.docs[k].days).map(x => (x.q || {}).y)[0])[0] || {}); }); check(y === '{"c":1}', 'a shared or public computer: that is the reason (' + y + ')');
+    check(await d.page.evaluate(() => !Object.keys(localStorage).some(k => /^church_hub_(left|roster_pages)/.test(k))), '…and no note about the last sign-in, nor about the pages, is left on it'); await finish(d.s);
+    d = await device(LINDA, timed(seedDocs())); await d.still(); const as = r => d.page.evaluate(x => { Store.preview(x); }, r).then(() => d.page.waitForTimeout(1500)).then(() => d.still());
+    await as('pastor'); y = await told(d); check(!y.v, 'View as, within half an hour of having the lists: Firebase doesn’t charge them again, so not counted (' + JSON.stringify(y) + ')'); await as('admin');
+    await d.page.evaluate(() => { const now = Date.now; Date.now = () => now.call(Date) + 45 * 60000; }); await as('pastor'); y = await told(d); check(y.v === 1, '…later: View as is the reason (' + JSON.stringify(y) + ')'); await as('admin'); await finish(d.s); }
 };

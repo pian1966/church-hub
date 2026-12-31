@@ -182,9 +182,19 @@
       .map(function (c) { return O.words(c, list, names(s)); }).filter(Boolean);
     return lines.length ? '<section class="panel od-log"><h2>' + T('Changed since it was sent') + '</h2><ul>' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></section>' : '';
   }
+  /** Who practised a reading is on the scheduled position itself, which a phone on the roster pages doesn't hold for others: a planner who is not on the
+   *  staff, and somebody whose household shares their sign-in, ask for that service's places when its plan opens (Store.rosterAt). */
+  var askedPlaces = {};
+  function wantPlaces(s, items, can) {
+    var ids = myIds(); if (!S.rosterOnPages() || Date.now() - (askedPlaces[s.id] || 0) < 6e5) return;
+    var pos = items.filter(function (x) { return x.k === 'reading' && x.pos && x.ref; }).map(function (x) { return x.pos; });
+    if (!S.find('assignments', function (a) { return a.brief && a.serviceId === s.id && pos.indexOf(a.positionId) >= 0 && (can || ids.indexOf(a.personId) >= 0); }).length) return;
+    askedPlaces[s.id] = Date.now();
+    S.rosterAt(s.id).then(function (ok) { if (!ok) { delete askedPlaces[s.id]; return; } if (location.hash.indexOf(s.id) > 0) H.render(); });
+  }
   function servicePage(s) {
     var can = planner(), all = full(s), st = O.state(s), d = can ? editFor(s) : null;
-    var items = can ? d.items : all ? O.clean(s.order) : O.clean(O.forAll(s));
+    var items = can ? d.items : all ? O.clean(s.order) : O.clean(O.forAll(s)); wantPlaces(s, items, can);
     var times = O.times(can || all ? items : s.order, s.time), at = {};
     times.items.forEach(function (t) { at[t.id] = t.at; });
     var mine = {}; myItems(s, items).forEach(function (x) { mine[x.id] = 1; });

@@ -1747,4 +1747,70 @@ export default async function (x) {
       await can(rosters.doc('serveSwaps/si_none').set(one()));                                                // the church office's own request
     });
   }
+
+  /* ---------- the published roster on small pages (rosterPages; docs/ARCHITECTURE.md "The roster on small pages") ---------- */
+  {
+    const page = (db, id) => db.doc('rosterPages/' + (id || '2028-01')), line = (n) => 'rgsv|rgpos|' + n, T = x.time;
+    const place = (o) => Object.assign({ serviceId: 'rgsv', positionId: 'rgpos', personId: 'rg1', status: 'accepted', state: 'published', source: 'manual', periodId: '2028-01', teamId: 'rgdept', createdAt: 'x', updatedAt: 'x' }, o);
+    const three = () => ({ v: 1, t: { rga: line('rg1'), rgb: line('rg2'), rgc: line('rg3') }, _at: T(1000) });
+    const set = (cfg) => seed({ 'settings/church': Object.assign({}, church, cfg) });
+    await seed({
+      'people/rg1': person('rg1'), 'people/rg2': person('rg2', 'Attender'), 'people/rg5': person('rg5'), 'people/rg6': person('rg6'), 'people/rg7': person('rg7', 'Attender'), 'people/rg8': person('rg8', 'Attender'), 'people/rg9': person('rg9', 'Attender'), 'people/rg10': person('rg10', 'Attender'),
+      'roles/rg1@example.com': { role: 'member', personId: 'rg1' }, 'roles/rg2@example.com': { role: 'member', personId: 'rg2' }, 'roles/rglead@example.com': { role: 'member', personId: 'rg5' },
+      'roles/rgfour@example.com': { role: 'member', personId: 'rg7', also: ['rg8', 'rg9', 'rg2'] }, 'roles/rgpastor@example.com': { role: 'pastor', personId: 'rg6', can: ['rosters'] },
+      'roles/rgfourth@example.com': { role: 'member', personId: 'rg7', also: ['rg8', 'rg9', 'rg1'] }, 'roles/rgfourlead@example.com': { role: 'member', personId: 'rg7', also: ['rg8', 'rg9', 'rg10'] },
+      'teams/rgdept': { name: 'Welcome', leaderIds: ['rg5'], rosteredBy: 'leaders' }, 'positions/rgpos': { teamId: 'rgdept', name: 'Door' }, 'services/rgsv': { date: '2028-01-09', time: '10:00', name: 'Morning' },
+      'rosterConfig/main': { draftsOn: true, allowLeaderPostPublishEdits: true }, 'rosterConfig/leaders': { by: { rgdept: 'rg5', rgdept2: 'rg10' }, lastTeam: 'rgdept' }, 'rosterPeriods/2028-01': { state: 'published', teams: {} },
+      'assignments/rga': place(), 'assignments/rgb': place({ personId: 'rg2' }), 'assignments/rgc': place({ personId: 'rg3' }),
+      'rosterPages/2028-01': three(), 'rosterPages/now': { v: 1, mark: T(1000), months: ['2028-01'], full: T(1000), _at: T(1000) }
+    });
+    const member = user('rg1@example.com'), att = user('rg2@example.com'), leader = user('rglead@example.com'), four = user('rgfour@example.com'), tick = user('rgpastor@example.com'), nobody = user('rgnobody@example.com');
+    const id = x.docId, asked = (db) => (id ? db.collection('rosterPages').where(id, '>=', '2028-01').get() : db.collection('rosterPages').get());
+    const del = (...k) => k.reduce((l, y) => l.concat([new x.FieldPath('t', y), x.del()]), []);   // take these lines out, as the app writes it
+
+    await t('roster pages: read by exactly whoever may read everyone’s published places', async () => {
+      const who = [['a Church Partner', member], ['an attendee', att], ['four attendees on one sign-in', four], ['a department leader', leader], ['the staff', admin], ['', pastor], ['', rosters], ['', kids], ['someone with no access', nobody],
+        ['four on one sign-in, only the last a Church Partner', user('rgfourth@example.com')], ['four attendees on one sign-in, the last a department leader', user('rgfourlead@example.com')]];   // the most look-ups, once attendees see no names: each of the four is looked up
+      const same = async (yes) => { for (let i = 0; i < who.length; i++) { const db = who[i][1], w = yes(i) ? can : cannot; await w(asked(db)); await w(page(db, 'now').get()); await w(published(db).get()); } };
+      await same((i) => i !== 8);
+      await set({ attendeeCan: ['write'] }); await same((i) => i === 0 || (i >= 3 && i !== 8));      // attendees see no names
+      await set({ attendeeCan: ['directory'] }); await same((i) => i !== 8);
+      await set({ crewView: false }); await same((i) => (i >= 3 && i < 8) || i === 10);                          // "Volunteers see who else is serving" off: the leaders and the staff
+      await set({});
+      await can(member.collection('assignments').where('state', '==', 'published').where('_at', '>', T(1000)).get());   // what changed since: the same places as before
+      await cannot(member.collection('assignments').where('_at', '>', T(1000)).get());                // never without asking for published ones
+    });
+
+    await t('roster pages: written by the church office only, and never deleted', async () => {
+      const good = { v: 1, t: { rgz: line('rg1') }, _at: x.at() };
+      for (const db of [member, att, four, leader, pastor, kids, nobody]) { await cannot(page(db, '2028-02').set(good)); await cannot(page(db, 'now').update({ off: true, _at: x.at() })); await cannot(page(db).update({ v: 2, _at: x.at() })); }
+      await can(page(rosters, '2028-02').set(good)); await can(page(admin, '2028-03').set(good)); await can(page(tick, '2028-04').set(good));   // a Pastor with the roster tick
+      await can(page(rosters).update(new x.FieldPath('t', 'rgz'), line('rg1'), new x.FieldPath('t', 'rgc'), x.del(), '_at', x.at())); await seed({ 'rosterPages/2028-01': three() });
+      await can(page(rosters, 'now').update({ mark: T(2000), months: ['2028-01', '2028-02'], off: true, full: x.at(), _at: x.at() }));
+      for (const db of [admin, rosters, member, leader]) { await cannot(page(db).delete()); await cannot(page(db, 'now').delete()); }
+      for (const bad of ['2028-13', '2028-1', 'now2', 'x', '1999-01', '2028-01-01']) await cannot(page(admin, bad).set(good));
+      await cannot(page(admin, '2028-05').set(Object.assign({ names: ['Ann'] }, good))); await cannot(page(admin, '2028-05').set({ v: 1, t: {} })); await cannot(page(admin, '2028-05').set({ v: 1, t: {}, _at: T(1000) }));   // another box; no time, or not the database's own
+      await cannot(page(admin, '2028-05').set(Object.assign({}, good, { t: 'x' }))); await cannot(page(admin, 'now').update({ mark: T(Date.now() + 3600e3), _at: x.at() }));   // a mark that hasn't been yet
+      const many = (n) => ({ v: 1, t: Object.fromEntries(Array.from({ length: n }, (_, i) => ['m' + i, 's|p|q'])), _at: x.at() });
+      await can(page(admin, '2028-06').set(many(1500))); await cannot(page(admin, '2028-06').set(many(1501)));
+    });
+
+    await t('roster pages: anyone’s app takes out one line, and only when that place is gone after the same write', async () => {
+      const off = (db, turn, lines, more) => { const b = db.batch(); if (turn) b.delete(db.doc('assignments/' + turn)); if (more) more(b); b.update(...[page(db)].concat(del(...lines), ['_at', x.at()])); return b.commit(); };
+      await cannot(off(member, '', ['rga'])); await cannot(off(leader, '', ['rga']));               // the place is still there
+      await cannot(off(member, 'rga', ['rga']));                                                    // a member may delete no place at all
+      await cannot(off(leader, 'rga', ['rga', 'rgb'])); await cannot(off(leader, 'rga', ['rgb']));  // two lines; another line than the place deleted
+      await cannot(off(leader, 'rga', ['rgnone']));                                                 // no line taken out
+      const swap = leader.batch(); swap.delete(leader.doc('assignments/rga')); swap.update(page(leader), ...del('rga'), new x.FieldPath('t', 'rgb'), line('rg5'), '_at', x.at()); await cannot(swap.commit());   // …and another changed
+      const add = leader.batch(); add.delete(leader.doc('assignments/rga')); add.update(page(leader), ...del('rga'), new x.FieldPath('t', 'rgnew'), line('rg5'), '_at', x.at()); await cannot(add.commit());
+      const v = leader.batch(); v.delete(leader.doc('assignments/rga')); v.update(page(leader), ...del('rga'), 'v', 2, '_at', x.at()); await cannot(v.commit());   // …or another box
+      const stale = leader.batch(); stale.delete(leader.doc('assignments/rga')); stale.update(page(leader), ...del('rga'), '_at', T(1000)); await cannot(stale.commit());
+      // As the app does it: the place, its note with who was on it, and the line, in one write
+      await can(off(leader, 'rga', ['rga'], (b) => b.set(leader.doc('goneStaff/assignments~rga'), { c: 'assignments', id: 'rga', personId: 'rg1', teamId: 'rgdept', by: 'rg5', _at: x.at() })));
+      await can(off(rosters, 'rgb', ['rgb'], (b) => b.set(rosters.doc('goneStaff/assignments~rgb'), { c: 'assignments', id: 'rgb', _at: x.at() })));
+      await seed({ 'rosterPages/2028-01': three() });                                               // an old page still has a line of a place that is gone: whoever takes it out makes the page truer
+      await can(off(member, '', ['rga']));
+    });
+    await seed({ 'settings/church': church });
+  }
 }

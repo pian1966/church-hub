@@ -99,6 +99,7 @@
     var html = '<div class="page-head"><div><h1>' + T('Serving today') + '</h1><p class="lead">' + esc(H.fmt(today, true)) + ' · ' +
       (v.all ? T('Who is on, who said no and what is empty.') : T('Your department with its answers; other departments as names only.')) + '</p></div></div><p class="td-back">' + back + '</p>';
     if (!res.services.length) return html + '<p class="empty">' + T('There’s no service today.') + '</p>';
+    if (!S.rosterHere()) return html + '<p class="hint">' + T('Loading…') + '</p>';
     // A leader who may not change today's roster is told why there is no button
     var locked = !v.all && res.services.some(function (e) { return e.departments.some(function (d) { return d.answers && d.need && !H.can('rosters.leaderEdit', d.id, R.monthOf(e.service.date)); }); });
     return html + untoldNote(res) + (locked ? '<p class="hint td-locked">' + T('This month’s roster is already out. Ask the church office if something needs to change.') + '</p>' : '') +
@@ -111,6 +112,7 @@
     try {
       var today = H.today(), v = viewer();
       if (!v || S.pref(key()) === today || !S.list('services').some(function (x) { return x.date === today; })) return '';   // most days: nothing to work out
+      if (!S.rosterHere()) return '';   // the roster is still coming: no card rather than a wrong number
       var res = Today.page(data(), H.today(), v);
       if (!res.services.some(function (e) { return e.state === 'on'; })) return '';
       var line = res.need ? TN('Serving today: {n} place needs someone', 'Serving today: {n} places need someone', res.need)

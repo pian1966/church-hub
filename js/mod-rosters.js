@@ -2232,6 +2232,8 @@
   /** The next Sunday (today when it is one): where a printed roster starts unless the date is changed. */
   function nextSunday() { var t = H.today(), d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), 12); return R.addDays(t, (7 - d.getDay()) % 7); }
   function printOpts() { var pr = state.print; return { from: pr.start, to: R.rangeEnd(pr.start, pr.weeks), sheets: pr.sheets, gaps: pr.gaps, drafts: pr.drafts === true && heldDrafts() > 0, name: H.name }; }
+  /** The months the chosen dates touch. */
+  function printMonths() { var o = printOpts(), l = [], ym = R.monthOf(o.from), end = R.monthOf(o.to); while (ym <= end && l.length < 60) { l.push(ym); ym = R.ymAdd(ym, 1); } return l; }
   /** Draft turns I hold between the chosen dates (volunteers hold none). */
   function heldDrafts() { var pr = state.print; return R.draftsBetween(printData(), pr.start, R.rangeEnd(pr.start, pr.weeks)); }
   function printDialog() {
@@ -2249,9 +2251,15 @@
   /** The parts of the window that change with the choices: how long, the page shape, which services, and how many pages. */
   function printParts() {
     var box = document.getElementById('ro-pr'), pr = state.print; if (!box || !pr) return;
+    // A volunteer's phone holds the roster from this month on; the pages of earlier months are fetched when they are chosen (one read each)
+    var months = printMonths(), here = S.rosterHas(months), ask = months.join();
+    if (!here && pr.asking !== ask) {
+      pr.asking = ask; pr.failed = '';
+      S.rosterMonths(months).then(function (ok) { if (pr.asking !== ask) return; pr.asking = ''; pr.failed = ok ? '' : ask; if (state.print === pr) printParts(); });
+    } else if (here) pr.failed = '';
     var o = printOpts(), choices = R.printChoices(printData(), o.from, o.to);
     var on = function (k) { return !pr.sheets || pr.sheets.indexOf(k) >= 0; };
-    var n = sheetPages().length, dr = heldDrafts();
+    var n = here ? sheetPages().length : 0, dr = heldDrafts();
     var chip = function (sel, act, attrs, label, extra) {
       return '<button type="button" class="pchip' + (sel ? ' on' : '') + '" aria-pressed="' + sel + '" data-act="' + act + '" ' + attrs + '>' + (sel ? H.icon(H.ICON.check, 15) : '') + label + (extra ? ' <span class="muted small">' + extra + '</span>' : '') + '</button>';
     };
@@ -2266,7 +2274,7 @@
       }).join('') + '</div>' : '<p class="muted">' + T('There are no services between these dates.') + '</p>') +
       (dr ? '<p style="margin:14px 0 6px"><b>' + T('Drafts') + '</b></p><div class="pchips" id="ro-pdr">' + chip(pr.drafts, 'rosters:printdrafts', '', esc(T('Include drafts')), '(' + dr + ')') + '</div>' +
         '<p class="hint" style="margin:6px 0 0">' + (pr.drafts ? T('Every page says DRAFT, and each name not yet published is marked. Please don’t pin it up.') : T('Names not yet published are left out.')) + '</p>' : '') +
-      '<p class="hint" id="ro-pn" style="margin-top:10px">' + (n ? esc(TN('{n} page', '{n} pages', n)) : esc(choices.length ? T('Nobody is on the roster for these services yet.') : '')) + '</p>';
+      '<p class="hint" id="ro-pn" style="margin-top:10px">' + (!here ? esc(pr.failed === ask ? T('That didn’t work – please try again') : T('Loading…')) : n ? esc(TN('{n} page', '{n} pages', n)) : esc(choices.length ? T('Nobody is on the roster for these services yet.') : '')) + '</p>';
     ['ro-pgo', 'ro-pdl'].forEach(function (id) { var b = document.getElementById(id); if (b) b.disabled = !n; });
   }
   if (typeof document !== 'undefined') document.addEventListener('change', function (e) {
@@ -2978,6 +2986,26 @@
     })();
     return { full: base, own: Object.assign({}, base, { positions: base.positions.filter(function (p) { return p.teamId === t.id; }), allPositions: base.positions }) };   // allPositions: a conflict with a position elsewhere still counts
   }
+  /** For a leader who isn't staff: whose turn it is and who may be overcommitted are worked out from the past too: 12 months of it, or back to the day the
+   *  department's oldest team was made (24 at most). True when that is here; otherwise it is fetched, once, and the page is drawn again. */
+  function backMonths(t) {
+    var first = S.list('groups').filter(function (g) { return g.kind === 'lineup' && t && g.teamId === t.id && g.createdAt; }).map(function (g) { return R.monthOf(g.createdAt); }).sort()[0], ym = R.monthOf(H.today()), n = 12;
+    while (first && n < 24 && R.ymAdd(ym, -n) > first) n++;
+    return n;
+  }
+  var backAsked = {};
+  function backHere(t) {
+    if (manager() || !S.rosterOnPages()) return true;
+    var n = backMonths(t); if (S.rosterBackHas(n)) return true;
+    if (Date.now() - (backAsked[n] || 0) > 60000) { backAsked[n] = Date.now(); S.rosterBack(n).then(function (ok) { if (ok) H.render(); }); }
+    return false;
+  }
+  /** Do this once the past is here (at once when it is). */
+  function withBack(t, el, then) {
+    if (backHere(t)) return then();
+    if (el) el.disabled = true;
+    S.rosterBack(backMonths(t)).then(function (ok) { if (el) el.disabled = false; if (ok) then(); else H.toast(T('That didn’t work – please try again'), true); });
+  }
   function poolName(t, id) {
     var pl = S.get('teamPools', t.id), x = pl && (pl.people || []).filter(function (q) { return q.id === id; })[0];
     return x ? x.n : H.name(person(id));
@@ -3020,6 +3048,7 @@
   function renderTeamRoster() {
     var t = leaderTeam();
     if (!t) return head(T('My department'), T('You don’t lead a department yet.'), '') + '<p class="empty">' + T('When you are chosen as a department’s leader, its roster is here.') + '</p>';
+    backHere(t);
     var all = S.list('services').filter(function (x) { return !R.isCancelled(x); }).sort(Serving.byWhen), ym = leaderMonth(t);
     var svcs = all.filter(function (x) { return R.monthOf(x.date) === ym && x.date >= H.today(); });
     var st = R.periodState(periods(), ym), can = H.can('rosters.leaderEdit', t.id, ym), ready = H.can('rosters.leaderReady', t.id, ym);
@@ -3457,6 +3486,7 @@
       lmonth: function (el) {
         var cur = leaderMonth(leaderTeam()), n = +el.dataset.d;
         state.lm = R.monthOf(addMonths(cur + '-01', n)); state.lpreview = null; H.render();
+        if (S.rosterOnPages() && state.lm < R.monthOf(H.today())) S.rosterMonthOf((leaderTeam() || {}).id, state.lm).then(function (ok) { if (ok) H.render(); });   // an earlier month isn't on this phone whole
       },
       openearly: function (el) {
         var ym = el.dataset.m, t = team(el.dataset.id); if (!t) return; el.disabled = true;
@@ -3468,15 +3498,14 @@
         var chip = document.querySelector('.lsvc .chip[data-id="' + el.dataset.id + '"]'); if (!chip) return;
         chip.scrollIntoView({ block: 'center' }); chip.focus({ preventScroll: true });
       },
-      lfill: function () {
-        var t = leaderTeam(); if (!t) return;
+      lfill: function (el) { var t = leaderTeam(); if (t) withBack(t, el, function () {
         var all = S.list('services').filter(function (x) { return !R.isCancelled(x); }), ym = leaderMonth(t);
         var ids = all.filter(function (x) { return R.monthOf(x.date) === ym && x.date >= H.today(); }).map(function (x) { return x.id; });
         var res = R.autoFill(leaderData(t).own, ids, {});
         state.lm = ym; state.lpreview = res.assignments; state.ldoubles = res.doubles || []; state.llineups = res.lineups || []; state.lgaps = res.gaps || []; H.render();   // the page stays on this month while they look
         var bar = document.querySelector('main .ro-filled'); if (bar) bar.scrollIntoView({ block: 'center' });
         H.toast(res.assignments.length ? TN('{n} suggestion ready – check and keep it', '{n} suggestions ready – check and keep them', res.assignments.length) : T('Nothing more can be filled automatically'));
-      },
+      }); },
       lkeep: function () {
         if (S.offline()) { H.toast(T('You’re offline – this can only be changed once you’re back online.'), true); return; }   // before anything: the suggestions stay on the page
         var kept = (state.lpreview || []).map(function (a) { return S.put('assignments', keepTurn(a, 'auto')); });
@@ -3485,7 +3514,7 @@
         H.toast(keptLine(filled(kept), asked, r));
       },
       ldiscard: function () { state.lpreview = null; H.render(); },
-      lassign: function (el) { var t = leaderTeam(); if (t) leaderCandDialog(t, el.dataset.s, el.dataset.p); },
+      lassign: function (el) { var t = leaderTeam(); if (t) withBack(t, el, function () { leaderCandDialog(t, el.dataset.s, el.dataset.p); }); },
       lpickgo: function (el) {
         var t = team(el.dataset.id); if (!t) return;
         var turn = { serviceId: el.dataset.s, positionId: el.dataset.p, personId: el.dataset.person, status: 'pending', source: 'manual', reason: '' };
@@ -4140,7 +4169,7 @@
   });
   if (window.TodayUI) TodayUI.join(MOD);   // Serving today (js/today-ui.js): its page, the link to it and its card on Home
   TeamsUI.setHelpers({ tell: tell, untell: untell, toldText: toldText, held: held, lateMode: lateMode });   // putting a team on a date tells people exactly as one person does
-  ConflictsUI.setHelpers({ monthName: monthName });
+  ConflictsUI.setHelpers({ monthName: monthName, back: function (deptId) { var t = team(deptId); return !t || backHere(t); } });
   TogetherUI.setHelpers({ openGroup: function (id) { var g = S.get('groups', id); if (g) groupDialog(g, g.kind); } });   // from the church office's note in Messages
   ConflictsUI.setData(function (deptId) { var t = deptId && team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });
   TeamsUI.setData(function (deptId) { var t = team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });   // what a team's card and window need from the roster engine (js/teams-ui.js)

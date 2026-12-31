@@ -706,6 +706,10 @@ nobody connects a Google account, and what is in the meeting or the document sta
   asked, how often it was opened or come back to, in which part of the day (eight parts of three hours, kept for two weeks), the app's version, when the free allowance ran out, and how many
   sign-in links were emailed. **Numbers only**: never which record, list or page, and never the email address a link went to. What is not saved yet waits on the person's own
   device (never on a shared or public computer) and is wiped at sign-out.
+  Since 30 Dec 2026 also **how often everything was downloaded again, and why**, as numbers only, for one of eight reasons: viewing as someone else, a shared or public computer, another account on the device,
+  signing in again, a changed role, 14 days since the last time, a copy on the device that looked wrong, a new device or cleared browser. Administrators and Pastors can see these for each person by name, to find out
+  what uses up the free allowance; they do show who signed out, changed phones or used View as. To tell signing in again from another account, signing out leaves on the device a word and **two characters worked out from the
+  email address**: they fit about one address in 1,300, so they name nobody, are never left on a shared or public computer, and go at the next sign-in.
 - **Purpose and basis:** so the church can see who hasn't started using Church & Trellis and help or invite them, notice people
   who were using it and stopped (a possible pastoral need), know which parts are worth improving, and tell whether people need to
   update, and – for database use – so the church can see whether Google's free allowance is enough and what to do when it isn't. The church's legitimate interest in running its ministry and looking after its people, as for the rest of the church
@@ -1445,6 +1449,10 @@ attendees see names, can read which person is on which position at which service
 contact details, away dates, reasons or leave are in it: those stay with the person and the roster team. Someone who said no is not printed. **Drafts are not printed**
 either, unless someone who may see them chooses "Include drafts" (off every time): then every page says DRAFT and each draft name is marked. Printing or
 downloading is written to the audit log (dates only, and whether drafts were included).
+**The same roster on small pages** (30 Dec 2026; `rosterPages`): so that phones fetch less, the published roster is also kept as one page a month, with record numbers only – which person, position and service, whether they are
+learning, and the team they serve in. No name, contact detail, answer or reason, never a draft, and nobody who said no. Read by exactly the people who may read everyone's scheduled positions (nobody else when “Volunteers see who
+else is serving” is off); written by the church office's app. A name still comes only from the names list, so somebody who withdraws “Church directory”, leaves or dies shows nowhere, whatever a page says. A position taken off leaves the
+page in the same write (when the church office deletes a whole service: straight after, before the service itself goes). When a person is deleted their coming positions leave the pages; past ones stay as a number without a name, as the past positions themselves do.
 
 
 

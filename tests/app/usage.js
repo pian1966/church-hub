@@ -157,7 +157,7 @@ module.exports = async function (ctx) {
   const waits = () => s.page.evaluate(([id, d]) => { Store.stats(); const k = Object.keys(localStorage).find(x => x.startsWith('church_hub_reads_day')), o = JSON.parse(localStorage.getItem(k) || '{}'); return ((o.p || {})[id] || {})[d] || {}; }, [tim, today]);
   const all = async () => (await stored()).r + ((await waits()).r || 0), writes = () => s.page.evaluate(() => window.__fake.writes.filter(w => /appUse/.test(w.join())).length);
   await flush(); let u1 = await stored(), u1w = await writes();
-  check(u1.r > 20 && u1.a > 5 && u1.b === 1 && Array.isArray(u1.h) && Object.keys(u1).every(k => 'rwdlabfohx'.includes(k)), 'what the app asked goes along with the person’s own usage record (' + u1.r + ' reads for ' + u1.a + ' questions): numbers only');
+  check(u1.r > 20 && u1.a > 5 && u1.b === 1 && Array.isArray(u1.h) && Object.keys(u1).every(k => 'rwdlabfohxy'.includes(k)) && Object.keys(u1.y || {}).every(k => 'vcasrdwn'.includes(k) && Number.isInteger(u1.y[k])), 'what the app asked goes along with the person’s own usage record (' + u1.r + ' reads for ' + u1.a + ' questions): numbers only');
   await s.page.waitForTimeout(4500); check(await writes() === u1w && !Object.keys(await s.docsNow()).some(k => /^appUse\//.test(k) && k !== 'appUse/' + tim), '… and causes no write of its own');
   const b0 = await all(); await flush(); const b1 = await all();
   check(b1 - b0 < 6, 'what has been sent is not sent again (' + (b1 - b0).toFixed(1) + ' more: that save itself)');

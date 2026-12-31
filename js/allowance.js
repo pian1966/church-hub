@@ -8,7 +8,8 @@
  *
  * A day's counts, q: { r: reads, w: writes, d: deletes, l: sign-in links emailed, a: questions asked, b: times opened or come back to,
  *   f: reads that were big downloads (BIG records or more in one answer), h: [reads in each 3 hours of the allowance day, 8 numbers],
- *   o: minutes after the start of the allowance day when the database first refused because the allowance had run out, x: version }
+ *   o: minutes after the start of the allowance day when the database first refused because the allowance had run out, x: version,
+ *   y: how often everything was downloaded again, by reason: { letter: times } (FULLS) }
  * Counts only: never which record or page, never an address. The day is Google's (midnight in California), not the church's. */
 var Allowance = (function () {
   'use strict';
@@ -17,6 +18,9 @@ var Allowance = (function () {
   /* The database's rules look up the person's own access for each request, and Google charges for that too: once for a question, again when an answer
    * changes, once for a save – now and then a second look-up (a group, a department). Measured at 1 to 1.3; this is the estimate used everywhere. */
   var LOOKUPS = 1.15;
+  /* Why a full download happened (js/store.js fullStart): v View as, c a shared computer, a another account on this device, s signed in again, r a changed role,
+   * d 14 days since the last, w the copy looked wrong, n a new device or a cleared browser. */
+  var FULLS = ['v', 'c', 'a', 's', 'r', 'd', 'w', 'n'];
   var BIG = 200, SLOT = 180, SLOTS = 8, CATCH_UP = 120000, NUMS = ['r', 'w', 'd', 'l', 'a', 'b', 'f'];
 
   /* ---------- the allowance day: from midnight to midnight in California, summer and winter ---------- */
@@ -34,12 +38,18 @@ var Allowance = (function () {
 
   /* ---------- a day's counts ---------- */
   function num(x) { x = Number(x); return x > 0 && isFinite(x) ? x : 0; }
+  /** The full downloads by reason, as whole numbers of at most 999, only the letters of FULLS and nothing that is 0; null: none. */
+  function fulls(y) {
+    var out = null; if (y && typeof y === 'object') FULLS.forEach(function (k) { var n = Math.min(999, Math.floor(num(y[k]) + 1e-6)); if (n) (out = out || {})[k] = n; });
+    return out;
+  }
   /** b added to a (a is changed and returned). The time it ran out: the earlier. */
   function add(a, b) {
     if (!b) return a;
     NUMS.forEach(function (k) { if (b[k]) a[k] = (a[k] || 0) + b[k]; });
     if (b.h) { a.h = a.h || []; for (var i = 0; i < SLOTS; i++) a.h[i] = (a.h[i] || 0) + (b.h[i] || 0); }
     if (b.o !== undefined) a.o = a.o === undefined ? b.o : Math.min(a.o, b.o);
+    if (b.y) { a.y = a.y || {}; FULLS.forEach(function (k) { if (num(b.y[k])) a.y[k] = num(a.y[k]) + num(b.y[k]); }); }
     if (b.x) a.x = b.x;
     return a;
   }
@@ -49,6 +59,7 @@ var Allowance = (function () {
     NUMS.forEach(function (k) { var n = Math.floor(num(q[k]) + 1e-6); if (n) { out[k] = n; any = true; } });
     if (q.h) { var h = []; for (var i = 0; i < SLOTS; i++) h[i] = Math.floor(num(q.h[i]) + 1e-6); if (h.some(Boolean)) out.h = h; }
     if (q.o !== undefined && !q.told) { out.o = q.o; any = true; }
+    var y = fulls(q.y); if (y) { out.y = y; any = true; }
     return any ? out : null;
   }
   /** What is left after `sent` (from whole) has been saved. The time it ran out stays known, and isn't sent again. */
@@ -56,6 +67,7 @@ var Allowance = (function () {
     NUMS.forEach(function (k) { if (sent[k]) q[k] = Math.max(0, (q[k] || 0) - sent[k]); });
     if (sent.h && q.h) sent.h.forEach(function (n, i) { q.h[i] = Math.max(0, (q.h[i] || 0) - n); });
     if (sent.o !== undefined && q.o === sent.o) q.told = 1;
+    if (sent.y && q.y) { FULLS.forEach(function (k) { if (sent.y[k]) { q.y[k] = Math.max(0, num(q.y[k]) - sent.y[k]); if (!q.y[k]) delete q.y[k]; } }); if (!Object.keys(q.y).length) delete q.y; }
     return q;
   }
   /** One day as it goes into a usage record: whole numbers, nothing that is 0, nothing else. */
@@ -196,6 +208,7 @@ var Allowance = (function () {
   /* ---------- what the records say together ---------- */
   var SPAN = 14, WEEK = 7;
   function median(l) { var s = l.slice().sort(function (a, b) { return a - b; }), m = s.length >> 1; return !s.length ? 0 : s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); }
+  function tell(y) { var by = fulls(y) || {}; return { n: Object.keys(by).reduce(function (n, k) { return n + by[k]; }, 0), by: by }; }
   function reason(q) {   // what most of these reads were: asking again and again, big downloads, or neither
     if (!q.r) return '';
     if ((q.f || 0) >= q.r * 0.5) return 'downloads';
@@ -208,10 +221,12 @@ var Allowance = (function () {
    *    week: the last 7 days together, counted: people whose apps count, older: how many people opened an app that doesn't count yet,
    *    level: 'little' | 'ok' | 'near' | 'better' | 'out', ordinary, busiest: { date, r }, outs: [{ date, o }], full: whole days counted,
    *    cause: null or { kind: 'person' | 'version' | 'returns' | 'downloads' | 'many', id, share, why }, also: ['w', 'd', 'l'] the others close to their limits,
+   *    fulls: { today: { n, by }, week: { n, by } } the full downloads of everyone together, today and the last 7 days, by reason (FULLS); each of people has
+   *    its own for the last 7 days: fulls: { n, by },
    *    steps: what to do next, one or two of 'nothing' 'tabs' 'signout' 'update' 'watch' 'plan' 'wait' 'links' }
    */
   function look(records, now) {
-    var today = day(now), days = [], at = {}, who = [], ver = {}, week = {}, older = 0, i, from7 = back(today, WEEK - 1);
+    var today = day(now), days = [], at = {}, who = [], ver = {}, week = {}, older = 0, i, from7 = back(today, WEEK - 1), day1 = {};
     for (i = SPAN - 1; i >= 0; i--) { var d = { date: back(today, i), r: 0, w: 0, d: 0, l: 0, people: 0, h: null, today: i === 0 }; at[d.date] = d; days.push(d); }
     (records || []).forEach(function (rec) {
       var all = (rec && rec.days) || {}, mine = {}, seen = false, opened = false, newest = '', has = '';
@@ -221,11 +236,12 @@ var Allowance = (function () {
         var x = at[k]; x.r += num(q.r); x.w += num(q.w); x.d += num(q.d); x.l += num(q.l); x.people++;
         if (q.h) { x.h = x.h || [0, 0, 0, 0, 0, 0, 0, 0]; q.h.forEach(function (n, j) { if (j < SLOTS) x.h[j] += num(n); }); }
         if (typeof q.o === 'number' && (x.o === undefined || q.o < x.o)) x.o = q.o;
+        if (k === today) add(day1, { y: q.y });
         if (k < from7) return;
         seen = true; add(mine, q); add(week, q); if (k >= newest) { newest = k; has = q.x || ''; }   // the version they have: that of the newest day, in whatever order the days come
         var v = q.x || rec.version || ''; ver[v] = ver[v] || { version: v, r: 0, people: 0, by: {} }; ver[v].r += num(q.r); if (!ver[v].by[rec.id]) { ver[v].by[rec.id] = 1; ver[v].people++; }
       });
-      if (seen) who.push({ id: rec.id, r: mine.r || 0, a: mine.a || 0, b: mine.b || 0, f: mine.f || 0, version: has || rec.version || '' });
+      if (seen) who.push({ id: rec.id, r: mine.r || 0, a: mine.a || 0, b: mine.b || 0, f: mine.f || 0, version: has || rec.version || '', fulls: tell(mine.y) });
       else if (opened) older++;
     });
     var sum = week.r || 0, share = function (x) { x.share = sum ? x.r / sum : 0; return x; }, most = function (a, b) { return b.r - a.r || (String(a.id || a.version) < String(b.id || b.version) ? -1 : 1); };
@@ -233,7 +249,7 @@ var Allowance = (function () {
     var versions = Object.keys(ver).map(function (k) { delete ver[k].by; return share(ver[k]); }).sort(most);
     var past = days.filter(function (x) { return !x.today && x.people; }), any = days.filter(function (x) { return x.people; });
     var outs = days.filter(function (x) { return x.o !== undefined; }).map(function (x) { return { date: x.date, o: x.o }; });
-    var out = { days: days, people: who, versions: versions, week: week, counted: who.length, older: older, full: past.length, outs: outs,
+    var out = { days: days, people: who, versions: versions, week: week, counted: who.length, older: older, full: past.length, outs: outs, fulls: { today: tell(day1.y), week: tell(week.y) },
       ordinary: median(past.map(function (x) { return x.r; })), busiest: any.reduce(function (b, x) { return !b || x.r > b.r ? { date: x.date, r: x.r } : b; }, null), cause: null, also: [], steps: [] };
     // The verdict. That it ran out is a fact, however little else is known; everything else needs three whole days, and at least half the people's apps counting
     var recent = outs.filter(function (x) { return x.date >= from7; }).length, top = Math.max(out.busiest ? out.busiest.r : 0, 0);
@@ -284,6 +300,6 @@ var Allowance = (function () {
     return records;
   }
 
-  return { LIMITS: LIMITS, LOOKUPS: LOOKUPS, BIG: BIG, SLOTS: SLOTS, SLOT: SLOT, day: day, start: start, minute: minute, back: back, add: add, whole: whole, less: less, tidy: tidy, meter: meter, look: look, climb: climb, demo: demo };
+  return { LIMITS: LIMITS, LOOKUPS: LOOKUPS, BIG: BIG, FULLS: FULLS, SLOTS: SLOTS, SLOT: SLOT, day: day, start: start, minute: minute, back: back, add: add, whole: whole, less: less, tidy: tidy, meter: meter, look: look, climb: climb, demo: demo };
 })();
 if (typeof module !== 'undefined') module.exports = Allowance;

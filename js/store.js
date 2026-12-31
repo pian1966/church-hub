@@ -318,6 +318,7 @@ var Store = (function () {
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
     if (c === 'archive' && !isAdmin() && (obj.access === 'church' || (obj.id && (get('archive', obj.id) || {}).access === 'church'))) { tell('Only Administrators can share a record with the whole church or change one that is.'); return obj; }
     if (c === 'blockouts' && !awayReady(obj)) { tell('That didn’t work – please try again'); return obj; }
+    if (c === 'assignments' && obj && obj.brief) { console.warn('Not saved: a line of a roster page is not the scheduled position itself', obj.id); return obj; }   // it has no answer, and would wipe the one there is
     var brandNew = !obj.id; if (brandNew) obj.id = (c === 'skills' && skillId(obj)) || uid(c.slice(0, 2));
     if (c === 'lifeGroups') obj.type = 'life';
     c = real(c);
@@ -349,6 +350,7 @@ var Store = (function () {
     if (c === 'groups') { var gr = held('groups', id); if (held('apart', id) || (gr && gr.kind === 'apart')) return removeApart(id); if (gr && gr.kind !== 'lineup' && !groupMay(id).remove) return groupNo(groupMay(id).why); }
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return; }
     var prev = get(c, id); c = real(c);
+    if (c === 'assignments' && prev && prev.brief) { console.warn('Not deleted: a line of a roster page is not the scheduled position itself', id); return; }
     if (c === 'services' && all('assignments').some(function (a) { return a.serviceId === id; })) {   // never leaves turns behind (Undo of a service just added, too)
       removeServices([id]).catch(function () { tell('Couldn’t delete this. Please try again.'); }); return;
     }
@@ -572,6 +574,7 @@ var Store = (function () {
       var asked = Date.now();
       ids.forEach(function (id) { var a = get('assignments', id); if (a) { a.state = 'published'; a.askedAt = asked; } });
       put('rosterPeriods', p, 'Published the roster for ' + ym + ': ' + ids.length + ' turns');
+      if (LIVE) Live.pagesPublished(ym, ids);   // its page for members' phones, at once; nobody waits for it
       return { ids: ids };
     });
   }
@@ -1523,6 +1526,8 @@ var Store = (function () {
     if (LIVE) return Live.rosterWhole();
     return ['admin', 'pastor', 'rosters', 'kids'].indexOf(user.appRole) >= 0 || Msg.partnerLevel(user) || Msg.attendeeCan(settings()).some(function (x) { return x === 'names' || x === 'directory'; });
   }
+  /** Is the roster here that a screen about everybody counts from (Serving today)? In the demo always. */
+  function rosterHere() { return !LIVE || Live.rosterHere(); }
   /** What the engine is given: this person's own record, choices, days away and leave – nobody else's, whatever this phone holds – and the roster. */
   function swapData() {
     var me = user.id, mine = function (x) { return x.personId === me; }, ex = rosterExtras(), gone = function (from, to, more) { return Object.assign({ personId: me, from: from, to: to || from, reason: 'Away' }, more); };
@@ -1532,6 +1537,45 @@ var Store = (function () {
       staffIds: ex.staffIds, rosterDouble: ex.rosterDouble, swaps: all('serveSwaps'), whole: rosterWhole() };
   }
   function swapName(id) { var p = get('people', id) || get('pickNames', id); return p ? Msg.nameOf(p) || p.name || '' : ''; }
+  /* ---------- everyone's published places, when this phone has them from the roster pages (docs/ARCHITECTURE.md "The roster on small pages") ----------
+   * A place that comes from a page is marked brief and has no answer on it: no screen may show one for it, and put refuses it. A phone holds this month's page and
+   * the coming ones; a screen that needs more asks here first and draws when the promise is there. true: it is here (at once for the staff, for a phone that
+   * holds the whole list, and in the demo); false: not all of it could be had. */
+  /** The pages of the n months before this one (12 when left out; at most 24). */
+  function rosterBack(n) { return LIVE ? Live.rosterBack(Math.max(1, Math.min(24, n || 12))) : Promise.resolve(true); }
+  /** Everyone's places at one service, whole: who said no, who practised. */
+  function rosterAt(serviceId) { return LIVE && serviceId ? Live.rosterAt(serviceId) : Promise.resolve(true); }
+  /** The pages of these months ['yyyy-mm'], one read each; and whether they are here already. */
+  function rosterMonths(list) { return LIVE ? Live.rosterMonths(list || []) : Promise.resolve(true); }
+  function rosterHas(list) { return !LIVE || Live.rosterHas(list || []); }
+  /** Are the pages of the n months before this one here already (12 when left out; at most 24)? */
+  function rosterBackHas(n) { var ym = RosterCore.monthOf(serveDay()), l = []; for (var i = 1; i <= Math.max(1, Math.min(24, n || 12)); i++) l.push(RosterCore.ymAdd(ym, -i)); return rosterHas(l); }
+  /** An earlier month of a department, whole, for its leader. */
+  function rosterMonthOf(teamId, ym) { return LIVE ? Live.rosterMonthOf(teamId, ym) : Promise.resolve(true); }
+  /** Does this phone have the roster from the pages (true), or whole, as the staff do? */
+  function rosterOnPages() { return LIVE && Live.onPages(); }
+  /** What the dates to swap a place for are worked out from: who is, or said no, at that service, and who served there in the past 12 months. */
+  function swapReady(turnId) {
+    var a = held('assignments', turnId); if (!rosterOnPages() || !a) return Promise.resolve(true);
+    return Promise.all([rosterBack(), rosterAt(a.serviceId)]).then(function (l) { return l[0] && l[1]; });
+  }
+  /** The church office: look at every page now. Resolves { ok, why, wrote }. */
+  function rosterPagesCheck(full) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    if (!LIVE) return Promise.resolve({ ok: false, why: 'demo', wrote: 0 });
+    return Live.rosterPagesCheck({ full: !!full }).then(function (r) { if (full && r.ok && !r.why) audit('Checked the roster pages: ' + r.wrote + ' lines put right', 'rosterPages/now'); changed(); return r; });
+  }
+  /** Administrators: off (every phone loads the roster the old way again), or on again. Resolves { ok, why }. */
+  function rosterPagesOff(on) {
+    if (blocked()) return refuse('view only');
+    if (!isAdmin()) return refuse('Only an Administrator can do this.');
+    if (!LIVE) return Promise.resolve({ ok: false, why: 'demo' });
+    return Live.rosterPagesOff(!!on).then(function (r) { if (r.ok) audit(on ? 'Switched the roster pages off (the old way of loading)' : 'Switched the roster pages on again', 'rosterPages/now'); changed(); return r; });
+  }
+  /** { on, months: ['yyyy-mm'] that have a page, checked: when this device last looked (ISO, or ''), why they are not in use: 'index', 'rules', 'drafts', 'off' or '' }. */
+  function rosterPagesState() { return LIVE ? Live.rosterPagesState() : { on: false, months: [], checked: '', why: '' }; }
+
   /** The dates the person using the app could swap this place of theirs for: [{ id, personId, name, serviceId, positionId, date }] in date order;
    *  [] when there is nothing to offer. Never a reason for a date that is missing. Reads nothing: it is worked out from what the phone holds. */
   function swapDates(turnId) {
@@ -1563,6 +1607,10 @@ var Store = (function () {
    */
   function swapAsk(turnId, otherId) {
     if (blocked()) return refuse('view only');
+    return swapReady(turnId).then(function (ok) { return ok ? swapAskNow(turnId, otherId) : swapStop('failed'); });
+  }
+  function swapAskNow(turnId, otherId) {
+    if (!user || blocked()) return refuse('view only');
     var y = swapDates(turnId).filter(function (d) { return d.id === otherId; })[0], x = held('assignments', turnId), who = user.id, t = now(); if (!x || !y) return swapStop('changed');
     var turn = copy(x); ['id', 'cover', 'coverNames'].forEach(function (k) { delete turn[k]; });   // never who could step in
     var until = RosterCore.swapUntil(Date.now(), RosterCore.serviceMs(get('services', x.serviceId)), RosterCore.serviceMs(get('services', y.serviceId)));
@@ -1619,7 +1667,7 @@ var Store = (function () {
     var done = Object.assign({}, q, { status: 'taken', toId: who, toName: Msg.nameOf(user).slice(0, 120), updatedAt: t });
     return (LIVE ? Live.swapYes(done, t) : Promise.resolve()).then(function () {
       if (!user || user.id !== who) return done;
-      var x = Object.assign({}, copy(held('assignments', q.id) || q.turn), { id: q.id, personId: who, status: 'accepted', updatedAt: t }), y = Object.assign({}, copy(held('assignments', q.swap)), { id: q.swap, personId: q.fromId, status: 'accepted', swapped: q.id, updatedAt: t });
+      var had = held('assignments', q.id), x = Object.assign({}, copy(had && !had.brief ? had : q.turn), { id: q.id, personId: who, status: 'accepted', updatedAt: t }), y = Object.assign({}, copy(held('assignments', q.swap)), { id: q.swap, personId: q.fromId, status: 'accepted', swapped: q.id, updatedAt: t });
       db.assignments = all('assignments').filter(function (a) { return a.id !== x.id && a.id !== y.id; }).concat([x, y]); swapKeep(done);
       audit('Swapped dates with someone', 'serveSwaps/' + q.id);
       var names = { name: done.toName, other: q.fromName }, lines = swapLines(done, x, y);
@@ -2228,17 +2276,19 @@ var Store = (function () {
   /** Delete services (the roster team). Each one's turns go first, drafts too, and the service only once they are all gone – so no turn
    *  is ever left pointing at a service that isn't there. Not one batch: every turn leaves its own note for the other devices
    *  (goneNote), which takes a look-up each, and Firestore allows 20 in a batch. If it stops halfway the service is still there:
-   *  press again. Rejects when something couldn't be deleted. */
+   *  press again. Their lines on the month's roster page go in one write in between (Live.pageWithout), or Undo would bring the service
+   *  back with people who are no longer on it. Rejects when something couldn't be deleted. */
   function removeServices(ids) {
     if (blocked('services')) return refuse('view only');
     if (!rosterOffice()) return refuse('Only the roster team can change this.');
     var one = function (id) {
-      var turns = all('assignments').filter(function (a) { return a.serviceId === id; }).map(function (a) { return a.id; });
+      var list = all('assignments').filter(function (a) { return a.serviceId === id; }), turns = list.map(function (a) { return a.id; }), sv = get('services', id);
       if (!turns.length) { remove('services', id, 'Removed a service'); return Promise.resolve(); }
-      return (LIVE ? Live.dropTurns(turns) : Promise.resolve()).then(function () {
+      return (LIVE ? Live.dropTurns(turns, true) : Promise.resolve()).then(function () {
         db.assignments = all('assignments').filter(function (a) { return turns.indexOf(a.id) < 0; }); swapsDrop(turns);
-        return one(id);   // someone may have been added meanwhile
-      });
+        // also of who said no: their line may still be on the page (it goes when the office's app next looks). A draft never has one
+        return LIVE && sv ? Live.pageWithout(sv.date, list.filter(function (a) { return !RosterCore.isDraft(a); }).map(function (a) { return a.id; })) : null;
+      }).then(function () { return one(id); });   // someone may have been added meanwhile
     };
     return Promise.all(ids.map(one)).then(function () { return ids.length; });
   }
@@ -3654,6 +3704,37 @@ var Store = (function () {
       if (pid) { delete o.p[pid]; useWrite(o); return; }
       useKept = null; try { localStorage.removeItem(USE_KEY); localStorage.removeItem(ASK_KEY); } catch (x) {}
     }
+    /* ---------- why a full download happened (docs/ARCHITECTURE.md "Counting database use") ----------
+     * An opening in which at least half of the records of the whole lists, and at least 50, came whole from the database itself is one full download, and gets
+     * exactly one reason, the first that fits: v View as; c a shared computer; a another account here; s signed in again; r this person's lists are remembered under
+     * another role or other ticks; d the last full download is 14 days old; w the copy looked wrong and was thrown away; n none of these (a new device, a cleared
+     * browser). It goes with the day's counts (q.y), on no write of its own. To tell s from a, signing out leaves one note on the device: a word and two
+     * characters worked out from the email address (about 1,300 different ones, so it names nobody). It goes once it has been used; noteWipe leaves it.
+     * fd: this opening – whole, all: records counted; left: the lists that haven't come yet; odd: a copy was thrown away. wholeAt: when this page last had each
+     * list whole: within 30 minutes Firebase doesn't charge it again (View as, and back). */
+    var LEFT_KEY = here('church_hub_left'), FULL_LEAST = 50, wholeAt = {}, fd = null;
+    function twoOf(email) { return ('0' + (parseInt(shortOf(String(email).toLowerCase()), 36) % 1296).toString(36)).slice(-2); }
+    function leftNote(email) { if (email && !sharedComputer()) try { localStorage.setItem(LEFT_KEY, 'left ' + twoOf(email)); } catch (x) {} }
+    function fullStart() {
+      var left = '', pre = SYNC_KEY + session.email + ':' + session.personId + ':', other = false;
+      try { left = localStorage.getItem(LEFT_KEY) || ''; other = Object.keys(localStorage).some(function (k) { return k.indexOf(pre) === 0 && k !== syncKey(); }); } catch (x) {}
+      var had = Object.keys(syncRecs), old = had.some(function (k) { return !(Math.abs(Date.now() - (syncRecs[k] || {}).full) < FULL_EVERY); });
+      fd = { whole: 0, all: 0, left: {}, told: false, odd: false, why: previewRole ? 'v' : sharedComputer() ? 'c' : left ? (left.slice(-2) === twoOf(session.email) ? 's' : 'a') : other && !had.length ? 'r' : old ? 'd' : '' };
+    }
+    /** A list of this opening: 'wait', then once 'whole' or 'part' (from the copy and what changed) with how many records, or 'none' (refused). */
+    function fullOf(k, how, n) {
+      if (!fd) return; if (how === 'wait') { fd.left[k] = 1; return; } if (!fd.left[k]) return;
+      delete fd.left[k];
+      if (how === 'whole') { if (Date.now() - (wholeAt[k] || 0) >= GAP_MS) fd.whole += n; wholeAt[k] = Date.now(); }
+      if (how !== 'none') fd.all += n;
+      fullLook();
+    }
+    function fullLook() {
+      if (!fd || fd.told || !ready || Object.keys(fd.left).length) return;
+      if (!previewRole) try { localStorage.removeItem(LEFT_KEY); } catch (x) {}
+      if (quotaLoad || fd.whole < FULL_LEAST || fd.whole * 2 < fd.all) return;
+      var y = {}; y[fd.why || (fd.odd ? 'w' : 'n')] = 1; fd.told = true; useSpend({ y: y });
+    }
     function shortOf(id) { var h = 2166136261; for (var i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return (h >>> 0).toString(36); }
     function askRead() { try { var o = JSON.parse(localStorage.getItem(ASK_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (x) { return {}; } }
     /** This tab's open questions, for the other tabs; ids: they have changed. Without a copy on the device each tab has its own connection. */
@@ -3894,7 +3975,7 @@ var Store = (function () {
     function clean(o) { var c = copy(o); if (c) delete c.id; return c; }
     function doc(path) { return fs.doc(path); }
     /** answer: true – the promise is refused too when the database refuses (Store.setSettings); otherwise the person is told and it is kept. */
-    function write(path, data, answer) { if (offlineNow()) return outRides(path) ? queue(path, data) : outNo(answer); lastWrite = Date.now(); local[path] = clean(data); return setDoc(path, clean(data)).catch(function (e) { delete local[path]; err(e, 'save this'); if (answer === true) throw e; }); }
+    function write(path, data, answer) { if (offlineNow()) return outRides(path) ? queue(path, data) : outNo(answer); lastWrite = Date.now(); local[path] = clean(data); if (path.indexOf('assignments/') === 0) delete rp.gone[path.slice(12)]; return setDoc(path, clean(data)).catch(function (e) { delete local[path]; err(e, 'save this'); if (answer === true) throw e; }); }
     /** Save one record. A message for other people takes its queue note with it (pushQueue/{its id}: who it went to, no words; js/push.js queueNote), in the same
      *  write, while the church has notifications on – so the robot hears of a message exactly when it is in the database, also one that waited
      *  offline. A note the database refuses (older rules) never holds the message up: then the message goes alone. */
@@ -4082,7 +4163,7 @@ var Store = (function () {
       return fs.collection('assignments').where('periodId', '==', ym).limit(1).get({ source: 'server' }).then(function (snap) { took('assignments', 1); return !snap.docs.length; });
     }
     /** Does this phone hold the turns and the months (a leader's come a moment after the rest: extras())? */
-    function monthsHeld() { return ready && !quotaLoad && !!(raw['assignments:all'] || raw.assignments) && !!(raw['rosterPeriods:lead'] || raw.rosterPeriods); }
+    function monthsHeld() { return ready && !quotaLoad && leaderHeld() && !!(raw['rosterPeriods:lead'] || raw.rosterPeriods); }
     /** Only this team's mark changes (two leaders at once don't undo each other). */
     function markTeam(ym, teamId, state) {
       var t = {}; t[teamId] = state; lastWrite = Date.now(); stats.writes++;
@@ -4303,8 +4384,6 @@ var Store = (function () {
         }), 1).then(function () { if (went) local[p] = null; return went; }, function (e) { if (e && e.code === 'permission-denied') return false; throw e; });   // gone already: a record that isn't there can't be read
       });
     }
-    /** Everyone's published places are on this phone: the staff's and leaders' whole list, or the published ones of someone who may see names. */
-    function rosterWhole() { return !!session && ready && (is('admin', 'pastor', 'rosters', 'kids') ? !!raw.assignments : !!(raw['assignments:pub'] || raw['assignments:all'])); }
     /** May the app take back a request by itself now? Not while the page is still being filled, or shows a kept copy only. */
     function swapSure() { return !!session && ready && !stale() && !quotaLoad && !offlineNow() && !rebuildTimer; }
     /** Stopping: each record with its note for other devices (delDoc) – the last of them in one write with the record of the stop, which tells the
@@ -4355,11 +4434,11 @@ var Store = (function () {
     /** …and each month's state and the roster's settings too: what opening a month is judged by (Store.openDue, startDrafts). */
     function monthsSure() { return rosterSure() && Object.keys(MONTHS).every(function (k) { return fromServer[k] === true; }); }
     /** Delete these turns, each with its note for other devices; rejects if any is refused or fails (removeServices). */
-    function dropTurns(ids) {
+    function dropTurns(ids, noPage) {
       lastWrite = Date.now();
       return Promise.all(ids.map(function (id) {
         var p = 'assignments/' + id, was = known(p); local[p] = null;
-        return delDoc(p, was !== null, was).catch(function (e) { delete local[p]; throw e; });
+        return delDoc(p, was !== null, was, null, noPage).catch(function (e) { delete local[p]; throw e; });
       }));
     }
     /** The reason that went with a "can't make it" message (there may be none, or this person may not have seen it). */
@@ -4437,9 +4516,10 @@ var Store = (function () {
       if (path in local) return local[path];
       var s = path.split('/'), from = { people: ['people'], details: ['details', 'detailsMe'], medical: ['medical'], directory: ['directory'], names: ['names'],
         away: ['away', 'away:all'],   // the Rector holds everyone's in a list of its own: without it, taking back somebody's leave left no deletion note (del)
-        assignments: ['assignments', 'assignments:own', 'assignments:pub', 'assignments:all'] }[s[0]] || [s[0]];
+        assignments: Object.keys(raw).filter(function (k) { return k.indexOf('assignments') === 0; }) }[s[0]] || [s[0]];   // never a line of a roster page: that isn't the record
       var v;   // later collections win, as in merged(), but without copying every record just to read one
       from.forEach(function (k) { var m = raw[k]; if (m && m[s[1]] !== undefined) v = m[s[1]]; });
+      if (v === undefined && s[0] === 'assignments' && rp.at[s[1]]) v = rp.at[s[1]];   // fetched whole (rosterAt)
       return v === undefined ? null : v;
     }
     /** The same, looked for in every part of its list this device holds (pettyEntries:mine, eventSignups:by, leaveRequests:all, messagesFrom…):
@@ -4541,6 +4621,7 @@ var Store = (function () {
       officeOut(); pushForget();   // and this device gets no more notifications for whoever was here
       try { if (typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'wipe'); } catch (x) {}   // the fingerprint and face lock belongs to this sign-in (js/biolock.js)
       try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf(here('church_hub_covers:')) === 0 || k.indexOf(here('church_hub_remind:')) === 0) localStorage.removeItem(k); }); } catch (x) {}
+      pagesMem = null; wholeAt = {}; try { localStorage.removeItem(PAGES_KEY); } catch (x) {}
       coverSeen = null; photoForget(); songForget(); noteWipe();   // read or hidden worked-out notes (noteSeen) go with the rest
       contactNoteWipe();
       syncForget();   // what this device remembers of each list ("download only what changed") is only true beside the copy
@@ -4554,7 +4635,7 @@ var Store = (function () {
     /** The offline copy belongs to one sign-in: wipe it first if someone else's is still there. */
     function ownCopy(email) {
       var was = ''; try { was = localStorage.getItem(OWNER_KEY) || ''; } catch (x) {}
-      return (was && was !== email ? wipe() : Promise.resolve()).then(function () { try { localStorage.setItem(OWNER_KEY, email); } catch (x) {} });
+      return (was && was !== email ? wipe().then(function () { leftNote(was); }) : Promise.resolve()).then(function () { try { localStorage.setItem(OWNER_KEY, email); } catch (x) {} });
     }
     function offlineNow() { return typeof navigator !== 'undefined' && navigator.onLine === false; }
 
@@ -4924,7 +5005,7 @@ var Store = (function () {
       auth.onAuthStateChanged(function (u) {
         authGen++;
         stop();
-        if (!u && session) { officeOut(); pushForget(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
+        if (!u && session) { leftNote(session.email); officeOut(); pushForget(); syncForget(); photoForget(); songForget(); }   // the sign-in ended by itself (switched off, or signed out in another tab: stop() above saved what that tab had just wiped)
         if (u) { elsewhere = false; startSession(u); }
         else if (elsewhere) { elsewhere = false; onState({ stage: 'signedOut', message: 'That sign-in link didn’t work. Please ask for a new one.' }); }
         else if (linkStage === 'needEmail') onState({ stage: 'needEmail' });
@@ -5022,7 +5103,8 @@ var Store = (function () {
       outClear(session && session.email);   // changes still waiting are lost (the screens warn first)
       // Names from before each church had its own. On someone's own phone, changes in them that were never sent stay for their church
       try { Church.clearOld(localStorage, !sharedComputer()); } catch (x) {}
-      return flushed.then(function () { session = null; db = blank(); return auth ? auth.signOut() : null; }).then(wipe);
+      var who = session ? session.email : ''; try { who = who || localStorage.getItem(OWNER_KEY) || ''; } catch (x) {}
+      return flushed.then(function () { session = null; db = blank(); return auth ? auth.signOut() : null; }).then(wipe).then(function () { leftNote(who); });
     }
 
     /* ---------- session: who is this, and what may they see ---------- */
@@ -5465,24 +5547,31 @@ var Store = (function () {
     function tierReadable(t) { return t === 'gone' ? true : t === 'goneStaff' ? is('admin', 'pastor', 'rosters', 'kids') : t === 'goneOffice' ? is('admin', 'pastor') : false; }
     function stamped(path, data) { return stamps(path) && data ? Object.assign({}, data, { _at: serverTime() }) : data; }
     /** Delete a record; one of the GONE_LISTS leaves gone/{list}~{id} in the same write, so other devices drop it too. */
-    function delDoc(path, had, was, also) {
+    function delDoc(path, had, was, also, noPage) {
       // also(batch): more that must be in the same write, whichever way it goes (serveStop)
       // A note only with a record this device knows exists (the rules allow one only in the write that deletes a real record, G2);
       // if the note is refused anyway, the record is still deleted (other devices catch up at their next full load).
       // had: whether it existed, when the caller has already marked it deleted here (del)
       // was: the record, when the caller has it (a team leader's turn: the note then also says who was on it, see takenOff)
+      // noPage: a place of a service that is being deleted: the lines of all its places go together, in a write of their own (pageWithout)
       var there = had === undefined ? known(path) !== null : had, b = path.split('/'), off = there ? takenOff(b, was) : null;
-      var withNote = function (more) {
+      var withNote = function (more, ym) {
         var w = fs.batch();
         w.delete(doc(path)); w.set(doc(GONE_TIER[b[0]] + '/' + b[0] + '~' + b[1]), Object.assign({ c: b[0], id: b[1], _at: serverTime() }, more));
+        if (ym) w.update(doc(PAGES + '/' + ym), fpath('t', b[1]), fvDel(), '_at', serverTime());
         if (also) also(w);
         return w.commit();
       };
       var orElse = function (next) { return function (e) { if (e && e.code === 'permission-denied') return next(); throw e; }; };
       var alone = function () { if (!also) return doc(path).delete(); var w = fs.batch(); w.delete(doc(path)); also(w); return w.commit(); };
       var usual = function () { return there && stamps(path) ? withNote().catch(orElse(alone)) : alone(); };
+      var plainly = function () { return off ? withNote(off).catch(orElse(usual)) : usual(); };
+      // A published place whose line is on a roster page this phone knows: the line comes off in the same write. A page may never stop a deletion: refused, or
+      // no such page, and it goes as it always did; the church office's app then takes the line off (pagesCheck)
+      var page = there && stamps(path) && !noPage ? pageWith(b, was) : '';
+      if (b.length === 2 && b[0] === 'assignments') rp.gone[b[1]] = 1;
       var out = takeOut(path);
-      return (off ? withNote(off).catch(orElse(usual)) : usual()).then(function (r) { out.done(); return r; }, function (e) { out.back(); throw e; });   // refused with off: the database still has the older rules
+      return (page ? withNote(off, page).catch(function (e) { if (e && (e.code === 'permission-denied' || e.code === 'not-found')) return plainly(); throw e; }) : plainly()).then(function (r) { out.done(); return r; }, function (e) { delete rp.gone[b[1]]; out.back(); throw e; });   // refused with off: the database still has the older rules
     }
     /** A record this device deletes leaves the lists it opened from "only what changed" at once: Firestore doesn't tell such a list of an old
      *  record that goes, so it would be back on the screen when the lists are next drawn. A whole list needs nothing: Firestore takes it out
@@ -5729,6 +5818,7 @@ var Store = (function () {
 
     function subscribe() {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
+      rp = rpNew(); clearTimeout(pc.timer); pc = pcNew();
       db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; standInNo = false; standInDone = false; local = {}; quotaLoad = false; sizes = {};
       mailForget(); mailGave = {};
       circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
@@ -5741,7 +5831,7 @@ var Store = (function () {
       // Here (listening) less than 30 minutes ago: Firebase sends only what changed since, so it isn't charged in full
       wasLive = sharedComputer() ? 0 : Math.max(lastLive(), beat); beatStart(); heartbeat(); if (use) useOpened();   // a shared computer keeps no copy: always a full download
       onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: 0, total: total });
-      syncLoad(); syncReal = !previewRole;
+      syncLoad(); syncReal = !previewRole; fullStart(); sources.forEach(function (s) { if (s.whole) fullOf(s.key, 'wait'); });
       goneUpTo = Object.keys(syncRecs).reduce(function (t, k) { var r = syncRecs[k] || {}; return Math.max(t, r.at || 0, r.gone || 0); }, 0);
       var since = {}, small = {};   // each place from the oldest mark of its own lists: one list left behind asks further back, for its own place only
       sources.forEach(function (s) { inPlan[s.key] = 1; });
@@ -5846,7 +5936,7 @@ var Store = (function () {
         listenSince(s, gen, total, { whole: function () { if (!mayGo()) return false; over = true; off(); return true; } });
       };
       if (s.whole && !tried[s.key]) tried[s.key] = goOver;
-      var note = !s.whole ? null : function (snap) { if (past(s, gen) || over || fromCopy(snap)) return; full = full || Date.now(); noteFull(s.key, full); laterSave(s); goOver(); };
+      var note = !s.whole ? null : function (snap) { if (past(s, gen) || over || fromCopy(snap)) return; if (!full) fullOf(s.key, 'whole', snap.docs ? snap.docs.length : 0); full = full || Date.now(); noteFull(s.key, full); laterSave(s); goOver(); };
       var take = function (snap, anyway) {
         if (past(s, gen) || over) return;
         var again = !!held;   // the copy's answer was counted when it came
@@ -5864,7 +5954,7 @@ var Store = (function () {
       };
       keep(s, off = follow(s, s.ref, function (snap) { take(snap); }, function (e) {
         if (past(s, gen) || over) return;
-        held = null;
+        held = null; if (!full) fullOf(s.key, 'none', 0);
         if (s.later && !overQuota(e)) return laterFailed(s, e);
         // An attendee isn't allowed the church directory (or names) unless Settings → Attendees says so: expected, not an error
         if (s.key === 'directory' || s.key === 'names') console.warn('Not loaded (not allowed): ' + s.key); else console.error('Could not load ' + s.key, e);
@@ -5896,11 +5986,11 @@ var Store = (function () {
         // "a tenth fewer" alone would let a list of two be opened from a copy that was emptied. Never "lost" alone: it also counts records
         // made and deleted elsewhere that this copy never held, so it can make an emptied copy look complete
         var few = !n || n < rec.n * 0.9 - 2 || (rec.n <= 50 && n + lost < rec.n);
-        if (noAt[s.key] || few || n > rec.n * 1.1 + 5) { delete syncRecs[s.key]; return startFull(s, gen, total); }
-        raw[s.key] = m; mode[s.key] = 'delta';
+        if (noAt[s.key] || few || n > rec.n * 1.1 + 5) { if (fd) fd.odd = true; delete syncRecs[s.key]; return startFull(s, gen, total); }
+        raw[s.key] = m; mode[s.key] = 'delta'; fullOf(s.key, 'part', n);
         letGoAll(s.key);   // deleted while the copy was being read
         listenSince(s, gen, total, { upTo: gone.sure ? upTo : 0 });
-      }, function () { if (!past(s, gen)) { delete syncRecs[s.key]; startFull(s, gen, total); } });
+      }, function () { if (!past(s, gen)) { if (fd) fd.odd = true; delete syncRecs[s.key]; startFull(s, gen, total); } });
     }
     /** Listen only to the records of a list that change from now on (_at after the newest seen, less EARLIER), on top of what the page holds.
      *  o.upTo: opened from the copy (startDelta) – up to when the database itself has told this opening every deletion; 0: it hasn't.
@@ -5970,7 +6060,7 @@ var Store = (function () {
     function startLater(k, ref) {
       var s = { key: k, ref: ref, coll: k.split(':')[0], whole: true, later: true, off: false, subs: [] }, live = liveGone[laterTier(k)];
       extraSubs[k] = function () { s.off = true; s.subs.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); };
-      delete tried[k]; delete knows[k]; deltaIds[k] = {};
+      delete tried[k]; delete knows[k]; deltaIds[k] = {}; fullOf(k, 'wait');
       if (openGone && openGone.sure && openSmall[k] && deltaOk(s) && live && (live.ok || !ready)) startDelta(s, openGone, subGen, 0); else startFull(s, subGen, 0);
     }
     /** An answer from the device's copy waits for the database's (startFull), while that can be reached. */
@@ -6068,8 +6158,10 @@ var Store = (function () {
       // join and the people they can roster (firestore.rules assignments, rosterPeriods, serveOffers, teamPools) – and who was asked to
       // take someone's place on their teams' turns ("Ask the next free person": serveSwaps with teamId)
       var drafts = ((raw.rosterConfig || {}).main || {}).draftsOn === true, led = ledTeams(), staffNow = is('admin', 'pastor', 'rosters', 'kids');
+      var leadHere = led.length > 0 && !!me && !staffNow;
       if (led.length && me) {
-        if (!staffNow) { want['assignments:all'] = c('assignments'); want['rosterPeriods:lead'] = c('rosterPeriods'); }
+        // Everyone's places: on the roster pages once drafts are on (rosterWant); before that the whole list
+        if (!staffNow) { if (drafts) rosterWant(want, led); else if (raw.rosterConfig) want['assignments:all'] = c('assignments'); want['rosterPeriods:lead'] = c('rosterPeriods'); }
         if (!rosterer()) {
           led.forEach(function (t) { want['serveOffers:' + t] = c('serveOffers').where('teamId', '==', t); want['serveSwaps:' + t] = c('serveSwaps').where('teamId', '==', t); });
           // …their team's list, and their team's "Are you away soon?" asks (who was asked and who has answered – never dates)
@@ -6096,10 +6188,10 @@ var Store = (function () {
         if (partner || ac.indexOf('names') >= 0 || ac.indexOf('directory') >= 0) {
           want.names = c('names');
           // A team leader already has every turn (above): never asked for twice
-          if (st.crewView !== false && raw.rosterConfig && !want['assignments:all']) want[drafts ? 'assignments:pub' : 'assignments:all'] = drafts ? c('assignments').where('state', '==', 'published') : c('assignments');   // who is serving where, so any volunteer can print the whole roster (names come from names); the same switch as Who's serving with you
+          if (st.crewView !== false && raw.rosterConfig && !leadHere) { if (drafts) rosterWant(want, null); else want['assignments:all'] = c('assignments'); }   // who is serving where, so any volunteer can print the whole roster (names come from names); the same switch as Who's serving with you
         }
       }
-      if (!staffNow && me && raw.rosterConfig && !drafts && !want['assignments:all']) want['assignments:own'] = c('assignments').where('personId', '==', me);
+      if (!staffNow && me && raw.rosterConfig && !drafts && !leadHere && !want['assignments:all']) want['assignments:own'] = c('assignments').where('personId', '==', me);
       // The Rector: everyone's leave and dates away (decided 4 Dec 2026; firestore.rules leaveAll). Other staff see only their own.
       if (rectorNow()) { want['away:all'] = c('away'); want['leaveRequests:all'] = c('leaveRequests'); want['leaveAdjustments:all'] = c('leaveAdjustments'); want['leaveCheck:all'] = c('leaveCheck'); }   // and the Leave Manager check
       // The Rector also reads everyone's volunteering, and only reads it (15 Dec 2026; firestore.rules teamPools, serveSwaps,
@@ -6203,6 +6295,7 @@ var Store = (function () {
         }
       }
       var gone = false;
+      if (rp.key && !want[PAGES] && !want[rp.key]) { rosterDrop(); gone = true; }   // not given everyone's places any more: nothing of them stays
       Object.keys(extraSubs).forEach(function (k) { if (!want[k]) { try { extraSubs[k](); } catch (e) {} delete extraSubs[k]; delete raw[k]; gone = true; } });
       // A list this person isn't given (any more): its memory goes too, or its old mark would go on asking for the notes since then
       if (raw.settings && raw.people && raw.careGroups) Object.keys(LATER).forEach(function (k) { if (!want[k] && !inPlan[k]) laterDrop(k); });
@@ -6210,14 +6303,452 @@ var Store = (function () {
       Object.keys(want).forEach(function (k) {
         if (extraSubs[k]) return;
         if (LATER[k] && !inPlan[k] && tierReadable(laterTier(k))) return startLater(k, want[k]);
+        if (rosterStart(k, want[k])) return;
         var firstX = true;
         extraSubs[k] = follow({ key: k }, want[k], function (snap) {
           var m = fromSnap(k, snap); raw[k] = m;   // a collection, or one document
           counted(k, snap, firstX); firstX = false; seen(k, snap);
           if (ready) rebuildSoon(!snap.metadata.hasPendingWrites);
-        }, function (e) { console.warn('Could not load ' + k + ' (re-publish the database rules?)', e && e.code); if (overQuota(e)) quotaTell(); delete extraSubs[k]; });
+        }, function (e) { console.warn('Could not load ' + k + ' (re-publish the database rules?)', e && e.code); delete extraSubs[k]; if (overQuota(e)) quotaTell(); else if (rosterKey(k)) rosterToWhole('failed'); });
       });
     }
+    /* ---------- the published roster on small pages (docs/ARCHITECTURE.md "The roster on small pages"; RosterCore.pageLine, pagesWant) ----------
+     * rosterPages/{yyyy-mm} is a copy of the published roster, one line for each place; rosterPages/now says up to when it is right (mark). A phone that
+     * used to be given every published place (a member's assignments:pub, a department leader's assignments:all) listens to this month's page and the
+     * coming ones, and to the published places changed after mark (assignments:since), laid over them. assignments/{id} stays the real record, and a
+     * member's phone never writes a page. The person's own places come only from their own list, so an old page can never show them a date they lost.
+     * rp: this opening. mode '' (not known yet), 'pages', or 'whole': as it was before the pages, also whenever the database says there is no `now`,
+     * they are switched off, a month's page is missing, they are refused, or the question for what changed fails (no index). Decided once in an opening.
+     * keep: over to the whole list, which hasn't answered yet: the pages stay until it has. key, whole: that list. from: the first month listened to.
+     * since: the mark the question for what changed was asked from. back: pages of earlier months, fetched when a screen needs them (backFrom: from
+     * which month they are all here); at: places fetched whole, by id; gone: places this device deleted, whose line may still be on a page. */
+    var rp = rpNew(), PAGES = 'rosterPages', SINCE = 'assignments:since', SINCE_MOST = 20;
+    function rpNew() { return { mode: '', why: '', key: '', whole: null, from: '', since: 0, asked: false, sure: false, keep: false, copying: false, drawn: false, back: {}, backFrom: '', at: {}, atWhen: {}, gone: {}, asks: {} }; }
+    function monthNow() { return RosterCore.monthOf(RosterCore.churchDay(Date.now())); }
+    function timeOf(ms) { return fb.firestore.Timestamp.fromMillis(ms); }
+    function pageId() { return fb.firestore.FieldPath.documentId(); }
+    function pub() { return fs.collection('assignments').where('state', '==', 'published'); }
+    function rosterKey(k) { return k === PAGES || k === SINCE || k === 'assignments:drafts' || k === 'assignments:no' || k.indexOf('assignments:dept:') === 0; }
+    /** What extras() asks for, for someone who is given everyone's published places. led: the departments they lead (a leader who isn't staff), or null. */
+    function rosterWant(want, led) {
+      var key = led ? 'assignments:all' : 'assignments:pub', c = fs.collection('assignments');
+      if (rp.key !== key) { rosterDrop(); rp.key = key; rp.whole = led ? c : pub(); rp.from = RosterCore.ymAdd(monthNow(), led ? -1 : 0); }   // a leader: also last month's page
+      if (rp.mode === 'whole') want[key] = rp.whole;
+      if (rp.mode === 'whole' && !rp.keep) return;
+      want[PAGES] = fs.collection(PAGES).where(pageId(), '>=', rp.from);   // `now` sorts after every month: one question brings both
+      if (!rp.asked) return;
+      want[SINCE] = pub().where('_at', '>', timeOf(rp.since));   // no overlap: mark already allows for it
+      if (!led) return;
+      // A leader: their own departments' places whole (answers, who was asked), every draft (so that clashes show), and who said no to a coming service
+      var months = [], ym = monthNow(); for (var i = 0; i < 14; i++) months.push(RosterCore.ymAdd(ym, i));
+      led.forEach(function (t) { want['assignments:dept:' + t] = c.where('teamId', '==', t).where('periodId', 'in', months); });
+      want['assignments:drafts'] = c.where('state', '==', 'draft');
+      want['assignments:no'] = pub().where('status', '==', 'declined').where('periodId', 'in', months);
+    }
+    /** Not given it (any more), or a page that starts afresh: nothing of it stays. */
+    function rosterDrop() {
+      Object.keys(raw).forEach(function (k) { if (rosterKey(k)) { if (extraSubs[k]) { try { extraSubs[k](); } catch (e) {} delete extraSubs[k]; } delete raw[k]; } });
+      Object.keys(extraSubs).forEach(function (k) { if (rosterKey(k)) { try { extraSubs[k](); } catch (e) {} delete extraSubs[k]; } });
+      if (rp.key && !extraSubs[rp.key]) delete raw[rp.key];   // the device's own copy of the list, shown without a connection
+      rp = rpNew();
+    }
+    /** Listen to one of them (extras()). True when it is one of these. */
+    function rosterStart(k, q) {
+      if (k === PAGES) {
+        var first = true, all = {};
+        extraSubs[k] = follow({ key: k }, q, function (snap) { all = fromSnap(k, snap); counted(k, snap, first); first = false; seen(k, snap); pagesHeard(all, fromCopy(snap)); }, function (e) {
+          delete extraSubs[k]; console.warn('The roster pages were not loaded', e && e.code);
+          if (overQuota(e)) { quotaTell(); if (!raw[PAGES]) rosterCopy(); return; }   // what this device has is shown, as with the list
+          rosterToWhole(e && e.code === 'permission-denied' ? 'rules' : 'failed', e && e.code === 'permission-denied');
+        }, function () { pagesHeard(all, false, true); });   // the database says it holds just that
+        return true;
+      }
+      if (k === SINCE) {
+        var one = true, last = null;
+        extraSubs[k] = follow({ key: k }, q, function (snap) {
+          if (fromCopy(snap) && raw[k] && !offlineNow()) return;   // asked anew: what the page has stays until the database answers
+          sinceHere(last = fromSnap(k, snap)); counted(k, snap, one, true); one = false; seen(k, snap);
+          if (ready) rebuildSoon(!(snap.metadata && snap.metadata.hasPendingWrites));
+        }, function (e) {
+          delete extraSubs[k]; console.warn('What changed on the roster was not loaded', e && e.code);
+          if (overQuota(e)) { quotaTell(); if (!raw[k]) { raw[k] = {}; if (ready) rebuildSoon(true); } return; }
+          rosterToWhole(e && e.code === 'failed-precondition' ? 'index' : 'failed', e && e.code === 'permission-denied');
+        }, function (snap) { if (last && raw[k] === last) return; sinceHere(last = fromSnap(k, snap)); if (ready) rebuildSoon(true); });
+        return true;
+      }
+      if (k !== rp.key || !rp.keep) return false;
+      // Over from the pages: they stay until the database itself has given the list
+      var was = true, over = function (snap) { if (fromCopy(snap)) return; raw[k] = fromSnap(k, snap); counted(k, snap, was); was = false; seen(k, snap); if (rp.keep) { rp.keep = false; setTimeout(extras, 0); } if (ready) rebuildSoon(true); };
+      extraSubs[k] = follow({ key: k }, q, over, function (e) {
+        delete extraSubs[k]; console.warn('Could not load ' + k + ' (re-publish the database rules?)', e && e.code); if (overQuota(e)) return quotaTell();
+        rp.keep = false; setTimeout(extras, 0);
+      }, over);
+      return true;
+    }
+    /** An answer about the pages. copy: only this device's own copy of them, which may be shown but never decides that there are none. */
+    function pagesHeard(all, copy, same) {
+      if (rp.mode === 'whole') { if (rp.keep && !same && !pagesWrong(all)) { raw[PAGES] = all; if (ready) rebuildSoon(true); } return; }
+      var why = pagesWrong(all);
+      if (why && copy) { if (offlineNow()) rosterCopy(); return; }
+      if (why) return rosterToWhole(why);
+      var mark = atMs(all.now.mark), start = !rp.mode;
+      raw[PAGES] = all; rp.mode = 'pages'; if (!copy) rp.sure = true;
+      if (!extraSubs[rp.key]) delete raw[rp.key];
+      if (!rp.asked) {   // what changed is asked for from the database's own mark: an old copy's would fetch again what is on the pages by now
+        if (rp.sure || offlineNow()) { rp.asked = true; rp.since = mark; extras(); }
+        else if (start) { var mine = rp; setTimeout(function () { if (rp === mine && session && rp.mode === 'pages' && !rp.asked) { rp.asked = true; rp.since = atMs(((raw[PAGES] || {}).now || {}).mark); extras(); } }, 8000); }
+      } else if (!copy && mark > rp.since && Object.keys(raw[SINCE] || {}).length > SINCE_MOST) {   // most of what it holds is on the pages now
+        sinceOver(); rp.since = mark;
+        if (extraSubs[SINCE]) { extraSubs[SINCE](); delete extraSubs[SINCE]; }
+        extras();
+      }
+      if (ready && !same) rebuildSoon(true);
+    }
+    /** Can't these pages be used? '' or why: 'none' (never made), 'off', 'missing' (one that should be there isn't). */
+    function pagesWrong(all) {
+      var n = (all || {}).now; if (!n || (!n.off && !atMs(n.mark))) return 'none'; if (n.off === true) return 'off';
+      return (n.months || []).some(function (ym) { return ym >= rp.from && !all[ym]; }) ? 'missing' : '';
+    }
+    /** As it was before the pages, for the rest of this opening. now: refused – nothing of the pages may stay on the screen. */
+    function rosterToWhole(why, now) {
+      if (rp.mode === 'whole') { if (now && rp.keep) { rp.keep = false; extras(); } return; }
+      rp.keep = rp.mode === 'pages' && !!raw[PAGES] && !now; rp.mode = 'whole'; rp.why = why; rp.asked = rp.asked && rp.keep; rp.at = {};
+      if (!rp.keep) { rp.back = {}; Object.keys(raw).forEach(function (k) { if (rosterKey(k) && !extraSubs[k]) delete raw[k]; }); }
+      extras(); if (ready) rebuildSoon(true);
+    }
+    /** No connection, or the day's allowance is used up, and this device has no pages yet: the list it kept from before them. Nothing is asked for. */
+    function rosterCopy() {
+      if (!rp.key || rp.mode || rp.copying || raw[rp.key]) return;
+      var mine = rp; rp.copying = true;
+      rp.whole.get({ source: 'cache' }).then(function (snap) {
+        if (rp !== mine || rp.mode || !snap.docs.length) return;
+        raw[rp.key] = fromSnap(rp.key, snap); if (ready) rebuildSoon(true);
+      }, function () {});
+    }
+    if (typeof window !== 'undefined') window.addEventListener('offline', function () { if (session) rosterCopy(); });
+    function sinceHere(m) { raw[SINCE] = m; Object.keys(m).forEach(function (id) { delete rp.gone[id]; }); }
+    /** Before the question for what changed is asked anew: what it held about earlier months goes onto the pages fetched for those, which aren't listened to. */
+    function sinceOver() {
+      var old = raw[SINCE] || {};
+      Object.keys(old).forEach(function (id) {
+        var l = RosterCore.pageLine(old[id]), ym = monthOfTurn(old[id]);
+        Object.keys(rp.back).forEach(function (m) { var t = rp.back[m].t || {}; if (m === ym && l) t[id] = l; else delete t[id]; });
+      });
+    }
+    function monthOfTurn(a) { var s = (raw.services || {})[a.serviceId]; return s ? RosterCore.monthOf(s.date) : ''; }
+    /** The scheduled positions as this device has them: { id: record }. With the pages: their lines first (marked brief: no answer), then those fetched
+     *  whole, then what changed since, then a leader's own lists, and the person's own list last, which always wins. */
+    function rosterNow() {
+      if (!raw[PAGES] || !(rp.mode === 'pages' || rp.keep)) return merged('assignments', 'assignments:own', 'assignments:pub', 'assignments:all');
+      var out = {}, me = session.personId, P = Object.assign({}, rp.back, raw[PAGES]), at = {}, since = raw[SINCE] || {}, pos = raw.positions || {};
+      Object.keys(P).sort().forEach(function (ym) {
+        if (ym === 'now') return; var t = P[ym].t || {};
+        Object.keys(t).forEach(function (id) {   // a service that moved to another month may be on two pages for a moment: that of its own month counts
+          var a = at[id] && monthOfTurn(at[id]) === at[id].periodId ? null : RosterCore.pageTurn(id, t[id], ym, pos); if (a) at[id] = a;
+        });
+      });
+      Object.keys(at).forEach(function (id) { if (at[id].personId !== me && !rp.gone[id]) out[id] = at[id]; });
+      // Fetched whole a while ago: only while the page says the same of it, or its month's page isn't here
+      Object.keys(rp.at).forEach(function (id) {
+        var a = rp.at[id], ym = monthOfTurn(a); if (a.personId === me || rp.gone[id]) return;
+        if (!P[ym] || RosterCore.pageLine(a) === (at[id] ? RosterCore.pageLine(at[id]) : '')) out[id] = a;
+      });
+      Object.keys(since).forEach(function (id) { if (since[id].personId === me) delete out[id]; else out[id] = since[id]; });
+      Object.keys(raw).forEach(function (k) { if (rosterKey(k) && k !== PAGES && k !== SINCE) Object.assign(out, raw[k]); });
+      return Object.assign({}, raw.assignments || {}, out, raw.assignments || {});   // their own first, as in the whole list: two names on one position keep their order
+    }
+    /** Does this device hold everyone's published places (from this month on, for someone on the pages)? */
+    function rosterWhole() {
+      if (!session || !ready) return false;
+      if (is('admin', 'pastor', 'rosters', 'kids')) return !!raw.assignments;
+      if (rp.mode === 'pages' || rp.keep) return !!raw[PAGES] && !!raw[SINCE];
+      return !!(raw['assignments:pub'] || raw['assignments:all']);
+    }
+    function onPages() { return !!session && rp.mode === 'pages'; }
+    /** Everything a department leader's page is worked out from is here. */
+    function leaderHeld() {
+      if (raw['assignments:all'] || !rp.key) return !!(raw['assignments:all'] || raw.assignments);
+      return rosterWhole() && !!raw['assignments:drafts'] && !!raw['assignments:no'] && ledTeams().every(function (t) { return !!raw['assignments:dept:' + t]; });
+    }
+    /** Is everything here that a screen about the whole roster counts from? Until then it says nothing rather than something wrong ("2 places need someone"). */
+    function rosterHere() {
+      if (!session || !ready) return false;
+      if (is('admin', 'pastor', 'rosters', 'kids')) return !!raw.assignments;
+      return !rp.key ? !!raw['assignments:all'] : ledTeams().length ? leaderHeld() : rosterWhole();
+    }
+    /** The roster has just come: the screen is drawn at once (once), as the news of an opening can hold the ordinary redraw back for some seconds. */
+    function rosterDraw() { if (rp.drawn || !rp.key || !rosterHere()) return; rp.drawn = true; rebuildWantsRemote = false; clearTimeout(remoteTimer); Promise.resolve().then(function () { if (session) toldRemote(); }); }   // not a timer: at an opening those wait behind everything else
+    /** Resolves once the roster is here in one of the two ways, at the latest after 10 seconds. */
+    function rosterReady() {
+      return new Promise(function (done) { var t = Date.now(); (function look() { if (!session || !rp.key || (rosterWhole() && !rebuildTimer) || Date.now() - t > 10000) return done(!!session && rosterWhole()); setTimeout(look, 60); })(); });
+    }
+    /** One question of these for each thing asked for, shared while it is on its way. fn: → a promise of true (it is here now) or false (not all of it). */
+    function rosterAsk(name, fn) {
+      if (rp.asks[name]) return rp.asks[name];
+      var mine = null, p = rosterReady().then(function (ok) {
+        mine = rp; if (!ok) return false; if (!onPages()) return true;   // the whole list is here
+        return Promise.resolve(fn()).then(function (y) { if (rp !== mine || !session) return false; if (ready) rebuild(); return y; });
+      }).catch(function (e) { if (overQuota(e)) quotaTell(); console.warn('Roster: ' + name, e && (e.code || e.message)); return false; }).then(function (y) { delete rp.asks[name]; return y; });
+      return (rp.asks[name] = p);
+    }
+    /** The pages of the n months before this one (12), once in an opening: one question. True when they are all here. */
+    function rosterBack(n) {
+      return rosterAsk('back' + (n || 12), function () {
+        var from = RosterCore.ymAdd(monthNow(), -(n || 12)), to = rp.backFrom || rp.from; if (from >= to) return true;
+        return fs.collection(PAGES).where(pageId(), '>=', from).where(pageId(), '<', to).get().then(function (snap) {
+          took(PAGES, size(snap)); var m = fromSnap(PAGES, snap); Object.keys(m).forEach(function (ym) { rp.back[ym] = m[ym]; });
+          var all = !(raw[PAGES].now.months || []).some(function (ym) { return ym >= from && ym < to && !m[ym]; }); if (all) rp.backFrom = from; return all;
+        });
+      });
+    }
+    /** Months whose page isn't here yet, though there is one. */
+    function monthsMissing(list) { return onPages() ? (list || []).filter(function (ym) { return ym < rp.from && !rp.back[ym] && ((raw[PAGES].now || {}).months || []).indexOf(ym) >= 0; }) : []; }
+    /** The pages of these months, one read each. True when they are all here. */
+    function rosterMonths(list) {
+      return rosterAsk('months ' + list.join(), function () {
+        return Promise.all(monthsMissing(list).map(function (ym) { return doc(PAGES + '/' + ym).get().then(function (s) { took(PAGES, 1); if (s.exists) rp.back[ym] = fromSnap(PAGES, s)[ym]; }); })).then(function () { return !monthsMissing(list).length; });
+      });
+    }
+    function rosterHas(list) { return !monthsMissing(list).length; }
+    /** Places as the database has them, whole (equal values only: no index). Asked again after 10 minutes. */
+    function rosterFetch(name, q) {
+      return rosterAsk(name, function () {
+        if (Date.now() - (rp.atWhen[name] || 0) < 6e5) return true;
+        return q().get().then(function (snap) { took('assignments', size(snap)); var m = fromSnap('assignments:at', snap); Object.assign(rp.at, m); if (!fromCopy(snap)) rp.atWhen[name] = Date.now(); return !fromCopy(snap) || snap.docs.length > 0; });
+      });
+    }
+    /** Everyone's published places at one service, with their answers (who said no, who practised). */
+    function rosterAt(sid) { return rosterFetch('service ' + sid, function () { return pub().where('serviceId', '==', sid); }); }
+    /** A department's places of an earlier month, for its leader. */
+    function rosterMonthOf(teamId, ym) {
+      if (ym >= monthNow() || ledTeams().indexOf(teamId) < 0) return Promise.resolve(true);
+      return rosterFetch('month ' + teamId + ' ' + ym, function () { return fs.collection('assignments').where('teamId', '==', teamId).where('periodId', '==', ym); });
+    }
+    /** The month's page that has a line for this published place, as far as this device knows ('' : none), so that the line goes in the same write as the
+     *  place. The church office doesn't listen to the pages: it knows which there are from its check. */
+    function pageWith(b, was) {
+      if (b.length !== 2 || b[0] !== 'assignments' || !RosterCore.pageLine(was)) return '';
+      if (rosterer()) { var ym = monthOfTurn(was); return pagesNote().on === true && (pagesNote().months || []).indexOf(ym) >= 0 ? ym : ''; }
+      var P = Object.assign({}, rp.back, onPages() ? raw[PAGES] : {});
+      return Object.keys(P).filter(function (m) { return m !== 'now' && !!(P[m].t || {})[b[1]]; })[0] || '';
+    }
+    /** The church office deletes a service (removeServices): its places are gone (dropTurns, noPage), so now their lines go from its month's page, in one
+     *  write for all of them. Always resolves: a page that refuses or isn't there never stops the deletion, and the office's next look puts it right. */
+    function pageWithout(date, ids) {
+      return Promise.resolve().then(function () {
+        var ym = RosterCore.monthOf(date); if (!ids.length || pagesNote().on !== true || (pagesNote().months || []).indexOf(ym) < 0) return;
+        var ref = doc(PAGES + '/' + ym), args = []; ids.forEach(function (id) { args.push(fpath('t', id), fvDel()); }); args.push('_at', serverTime()); lastWrite = Date.now();
+        return ref.update.apply(ref, args).then(function () { stats.writes++; });
+      }).catch(function (e) { console.warn('The roster page follows in a moment', e && (e.code || e.message)); });
+    }
+
+    /* ---------- the church office's app keeps the pages right ----------
+     * Members never write a page, and nothing but a deletion touches one in its own write. So the office's app looks by itself: half a minute after an opening
+     * (once an hour on a device), 21 seconds after changes to published places go quiet (2 minutes at the latest), a month at once when it is published,
+     * and every page once in 30 days or when asked. One look: `now`, the pages, and what changed since mark, from the database; laid over this phone's own list;
+     * only lines that differ are written, one by one, in a transaction in which `now` must still be the one seen.
+     * mark moves to the newest change seen, plus one millisecond (this file counts whole milliseconds), and only when that change had been heard of for 20
+     * seconds when the question was asked: a save can become visible a moment after one with a later time. So a change may be read twice, never missed.
+     * pc: busy – the look on its way; heard – when this page first heard of each newest change; lines – what the page would say now, to notice changes. */
+    var PAGES_KEY = here('church_hub_roster_pages'), QUIET = 21000, QUIET_MOST = 120000, HEARD = 20000, PAGES_FULL = 30 * 864e5, PAGE_MOST = 1500, FOLD_AT = 15;
+    var pc = pcNew(), pagesMem = null;
+    function pcNew() { return { busy: null, timer: null, first: 0, heard: [], lines: null, sure: false, counted: 0, tries: 0, why: '' }; }
+    /** What this device remembers of the pages: { at: its last look (ms), months, mark, on, tried: the day the first build didn't check out }. Numbers and months only. */
+    function pagesNote(set) {
+      if (!pagesMem) { try { pagesMem = JSON.parse(localStorage.getItem(PAGES_KEY) || 'null'); } catch (e) {} if (!pagesMem || typeof pagesMem !== 'object') pagesMem = {}; }
+      if (set) { Object.assign(pagesMem, set); if (!sharedComputer()) try { localStorage.setItem(PAGES_KEY, JSON.stringify(pagesMem)); } catch (e) {} }
+      return pagesMem;
+    }
+    function draftsNow() { return ((raw.rosterConfig || {}).main || {}).draftsOn === true; }
+    function pagesMay() { return rosterSure() && !outbox.length && stampOn && draftsNow() && !rebuildTimer; }
+    /** After the records have been put together (rebuildAll): has something changed that the pages should say, or enough else to move mark on? */
+    function pagesLook() {
+      if (!rosterer() || !raw.assignments || !raw.services || !draftsNow()) return;
+      var top = atMax.assignments || 0, h = pc.heard; if (top && (!h.length || h[h.length - 1].at < top)) { h.push({ at: top, when: Date.now() }); if (h.length > 50) h.shift(); }
+      var now = {}, was = pc.lines, moved = false, list = raw.assignments;
+      Object.keys(list).forEach(function (id) { var a = list[id], l = RosterCore.pageLine(a); if (l) { now[id] = l + ' ' + monthOfTurn(a); if (was && was[id] !== now[id]) moved = true; } });
+      if (was && !moved) moved = Object.keys(was).some(function (id) { return !now[id]; });
+      if (!was || !ready || (!pc.sure && !rosterSure())) { pc.lines = now; return; }   // what changed before this opening: the look after it sees to that
+      if (!pc.sure) { pc.sure = true; pc.lines = now; return; }
+      if (!rosterSure()) return;   // resting, or catching up: compared with what it was before, once every list is sure again
+      pc.lines = now;
+      var mark = pagesNote().mark || 0, ats = atOf.assignments || {};
+      if (!moved && mark && top > pc.counted) moved = Object.keys(list).filter(function (id) { return ats[id] > mark && list[id].state === 'published'; }).length >= FOLD_AT;
+      if (moved) { pc.counted = top; pagesSoon(); }
+    }
+    function pagesSoon() {
+      var t = Date.now(); pc.first = pc.first || t; clearTimeout(pc.timer);
+      pc.timer = setTimeout(function () { pc.timer = null; pc.first = 0; awake(pagesQuiet); }, Math.max(1000, Math.min(QUIET, pc.first + QUIET_MOST - t)));
+    }
+    function pagesQuiet() {
+      if (!session || !ready || !rosterer()) return;
+      if (!pagesMay() || pc.busy) { if (pc.tries++ < 5) pagesSoon(); return; }
+      pc.tries = 0; pagesCheck({});
+    }
+    /** After an opening. */
+    function pagesOpening() {
+      if (!session || !ready || !rosterer()) return;
+      if (!pagesMay()) { if (draftsNow() && pc.tries++ < 5) setTimeout(function () { awake(pagesOpening); }, QUIET); return; }
+      pc.tries = 0; var ago = Date.now() - (pagesNote().at || 0); if (ago >= 0 && ago < 3600e3) return;
+      pagesCheck({});
+    }
+    /** One look at a time. o: full – every page there is; on – switch the pages on again (Store.rosterPagesOff(false)). Resolves { ok, why, wrote: how many lines, months }. */
+    function pagesCheck(o) {
+      if (pc.busy) return pc.busy.then(function () { return o.full || o.on ? pagesCheck(o) : { ok: true, why: '', wrote: 0 }; });
+      if (!pagesMay()) return Promise.resolve({ ok: false, why: draftsNow() ? 'later' : 'drafts', wrote: 0 });
+      var mine = pc, out = function (r) { mine.busy = null; if (mine === pc) pc.why = r.why; return r; };
+      return (pc.busy = pagesCheckNow(o).then(out, function (e) {
+        var code = (e && e.code) || ''; if (overQuota(e)) quotaTell(); console.warn('The roster pages were not checked', code || (e && e.message));
+        return out({ ok: false, why: code === 'failed-precondition' ? 'index' : code === 'permission-denied' ? 'rules' : 'later', wrote: 0 });
+      }));
+    }
+    function pagesAsk(q) { return q.get({ source: 'server' }).then(function (snap) { took(PAGES, size(snap)); return fromSnap(PAGES, snap); }); }
+    /** The published places changed after ms, from the database: { ids: { id: 1 }, newest, n, list: this phone's own list with them laid over it }. */
+    function changedSince(ms) {
+      return pub().where('_at', '>', timeOf(ms)).get({ source: 'server' }).then(function (snap) {
+        took('assignments', size(snap));
+        var r = { ids: {}, newest: 0, n: snap.docs.length, list: Object.assign({}, raw.assignments) };
+        snap.docs.forEach(function (d) { var x = d.data() || {}; r.newest = Math.max(r.newest, atMs(x._at)); delete x._at; r.ids[d.id] = 1; r.list[d.id] = x; });
+        return r;
+      });
+    }
+    function wantOf(list) { return RosterCore.pagesWant(Object.keys(list).map(function (id) { return Object.assign({}, list[id], { id: id }); }), arr('services')); }
+    /** Had this page heard of a change of that time (or a later one) 20 seconds before `t`? Then everything up to it could be seen at t. */
+    function heardBy(at, t) { var h = pc.heard.filter(function (x) { return x.at >= at; })[0]; return !!h && t - h.when >= HEARD; }
+    function pagesCheckNow(o) {
+      var from = monthNow(), asked = Date.now(), run = { gen: subGen, asked: asked };
+      return pagesAsk(o.full ? fs.collection(PAGES) : fs.collection(PAGES).where(pageId(), '>=', from)).then(function (have) {
+        var now = have.now, mark = now ? atMs(now.mark) : 0; if (now) now._seen = (atOf[PAGES] || {}).now || 0;   // when it was last written: nobody else may have written it since (pagesSave)
+        if (now && now.off === true && !o.on) { pagesNote({ at: Date.now(), months: now.months || [], mark: 0, on: false }); return { ok: true, why: 'off', wrote: 0 }; }
+        if (!mark) return pagesFirst(now || null);
+        pagesNote({ months: now.months || [], mark: mark, on: true });
+        var full = !!o.full || !(Date.now() - atMs(now.full) < PAGES_FULL); if (full && !o.full) return pagesCheckNow({ full: true });
+        run.asked = Date.now();
+        return changedSince(mark).then(function (ch) {
+          var want = wantOf(ch.list), look = {}, svc = raw.services || {};
+          Object.keys(want).concat(Object.keys(have)).forEach(function (ym) { if (ym !== 'now' && (full || ym >= from)) look[ym] = 1; });
+          Object.keys(ch.ids).forEach(function (id) { var s = svc[ch.list[id].serviceId]; if (s) look[RosterCore.monthOf(s.date)] = 1; });
+          var fetch = Object.keys(look).filter(function (ym) { return !have[ym] && (now.months || []).indexOf(ym) >= 0; });
+          return Promise.all(fetch.map(function (ym) { return doc(PAGES + '/' + ym).get({ source: 'server' }).then(function (s) { took(PAGES, 1); if (s.exists) have[ym] = s.data(); }); })).then(function () {
+            var w = {}, h = {}; Object.keys(look).forEach(function (ym) { w[ym] = want[ym] || {}; if (have[ym]) h[ym] = have[ym]; });
+            return linesSure(RosterCore.pagesDiff(w, h), ch.ids);
+          }).then(function (diff) {
+            var next = ch.newest && heardBy(ch.newest, run.asked) ? Math.floor(ch.newest) + 1 : 0, gap = Object.keys(have).some(function (ym) { return ym !== 'now' && (now.months || []).indexOf(ym) < 0; });
+            if (!diff.length && ch.n < FOLD_AT && !full && !o.on && !gap) { pagesNote({ at: Date.now() }); return { ok: true, why: '', wrote: 0 }; }
+            if (!diff.length && !next && !full && !o.on && !gap) { pagesSoon(); return { ok: true, why: '', wrote: 0 }; }
+            return pagesSave(now, diff, { mark: next, full: full, on: !!o.on, have: Object.keys(have) }, run).then(function (n) {
+              pagesNote({ at: Date.now() }); if (ch.n && !next) pagesSoon();
+              return { ok: true, why: '', wrote: n };
+            });
+          });
+        });
+      });
+    }
+    /** Lines that differ though their place has not changed since mark: another phone may just have deleted it, or have written a change this one has not
+     *  heard of yet. So the database is asked for the place itself, once, and its answer counts (many of one month: with one question for that month). */
+    function linesSure(diff, changedIds) {
+      var dead = ((syncRecs.assignments || {}).dead) || {}, list = raw.assignments || {}, ask = {}, by = {}, got = {};
+      diff.forEach(function (d) {
+        if (changedIds[d.id] || (!d.line && !list[d.id] && (heard['assignments~' + d.id] || dead[d.id]))) return;   // this phone knows
+        if (!ask[d.id]) { ask[d.id] = 1; (by[d.ym] = by[d.ym] || []).push(d.id); }
+      });
+      return Promise.all(Object.keys(by).map(function (ym) {
+        if (by[ym].length > 20) return pub().where('periodId', '==', ym).get({ source: 'server' }).then(function (snap) { took('assignments', size(snap)); snap.docs.forEach(function (d) { got[d.id] = d.data(); }); });
+        return Promise.all(by[ym].map(function (id) { return doc('assignments/' + id).get({ source: 'server' }).then(function (s) { took('assignments', 1); got[id] = s.exists ? s.data() : null; }); }));
+      })).then(function () {
+        return diff.filter(function (d) {
+          if (!ask[d.id]) return true;
+          if (got[d.id] === undefined) return false;   // not in that month's answer: left alone, looked at again the next time
+          var a = got[d.id]; d.line = a && monthOfTurn(a) === d.ym ? RosterCore.pageLine(a) : '';
+          return d.line !== d.was;
+        });
+      });
+    }
+    /** Write the lines, and `now` with them, in one transaction. now: as it was seen; o: { mark: 0 leaves it, full, on, have: the pages seen }. A line
+     *  somebody has changed since is left as it is. Not after 45 seconds (a phone that slept in between): then it looks again. Resolves how many lines. */
+    function pagesSave(now, diff, o, run) {
+      var by = {}, n = 0; diff.forEach(function (d) { (by[d.ym] = by[d.ym] || []).push(d); });
+      var months = Object.keys(by), nref = doc(PAGES + '/now'), stop = function (m) { var e = new Error(m); e.code = 'aborted-here'; return e; };
+      return fs.runTransaction(function (tx) {
+        n = 0; if (run.gen !== subGen || !session || Date.now() - run.asked > 45000) throw stop('too long ago');
+        return Promise.all([tx.get(nref)].concat(months.map(function (ym) { return tx.get(doc(PAGES + '/' + ym)); }))).then(function (s) {
+          var cur = s[0].exists ? s[0].data() : null, list = {};
+          if (!cur || atMs(cur.mark) !== atMs(now.mark) || atMs(cur._at) !== (now._seen || 0) || !!cur.off !== !!now.off) throw stop('another phone was first');
+          (cur.months || []).concat(o.have || []).forEach(function (ym) { if (ym !== 'now') list[ym] = 1; });
+          months.forEach(function (ym, i) {
+            var page = s[i + 1].exists ? s[i + 1].data() : null, t = (page && page.t) || {}, lines = by[ym].filter(function (d) { return (t[d.id] || '') === d.was; });
+            if (!lines.length || (!page && !lines.some(function (d) { return d.line; }))) return;
+            n += lines.length; list[ym] = 1;
+            if (!page) { var all = {}; lines.forEach(function (d) { if (d.line) all[d.id] = d.line; }); tx.set(doc(PAGES + '/' + ym), { v: 1, t: all, _at: serverTime() }); return; }
+            var args = [doc(PAGES + '/' + ym)]; lines.forEach(function (d) { args.push(fpath('t', d.id), d.line || fvDel()); }); args.push('_at', serverTime());
+            tx.update.apply(tx, args);
+          });
+          var up = { months: Object.keys(list).sort(), _at: serverTime() }; if (o.mark) up.mark = timeOf(o.mark); if (o.full) up.full = serverTime(); if (o.on) up.off = false;
+          tx.update(nref, up);
+        });
+      }).then(function () { lastWrite = Date.now(); stats.writes += months.length + 1; var set = { on: true }; if (o.mark) set.mark = o.mark; set.months = (now.months || []).concat(months).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(); pagesNote(set); return n; });
+    }
+    /** The first time (or switched on again with none there): every page, read back and compared; `now` last, and only when all is right. Until it is there no phone
+     *  uses the pages. seen: `now` as it is, without a mark (switched off before there were any), or null. */
+    function pagesFirst(seen) {
+      var day = now().slice(0, 10), run = { gen: subGen, asked: Date.now() }, no = function (why) { return { ok: false, why: why, wrote: 0 }; }, top = atMax.assignments || 0;
+      if (pagesNote().tried === day || noAt.assignments) return Promise.resolve(no('later'));   // noAt: places without a change time yet (stampOld) would each be fetched again by every phone once they have one
+      return changedSince(top || 1).then(function (ch) {   // answered: the index is there
+        top = Math.max(top, ch.newest); if (top && !heardBy(top, run.asked)) { pagesSoon(); return no('later'); }   // a change of a moment ago: once it is quiet
+        var want = wantOf(ch.list), months = Object.keys(want).sort(), places = months.reduce(function (n, ym) { return n + Object.keys(want[ym]).length; }, 0);
+        var giveUp = function (why) { pagesNote({ tried: day }); audit('Tried to put the roster on small pages; it didn’t check out, so phones load it as before (' + why + ')', PAGES + '/now'); return no('later'); };
+        if (months.some(function (ym) { return Object.keys(want[ym]).length > PAGE_MOST; })) return giveUp('a month is too big');
+        return pagesAsk(fs.collection(PAGES)).then(function (had) {
+          var sets = months.map(function (ym) { return [ym, want[ym]]; }).concat(Object.keys(had).filter(function (ym) { return ym !== 'now' && !want[ym]; }).map(function (ym) { return [ym, {}]; }));
+          var step = function () {
+            var part = sets.splice(0, 10); if (!part.length) return null; if (run.gen !== subGen) throw new Error('stopped');
+            var b = fs.batch(); part.forEach(function (x) { b.set(doc(PAGES + '/' + x[0]), { v: 1, t: x[1], _at: serverTime() }); }); lastWrite = Date.now(); stats.writes += part.length;
+            return b.commit().then(step);
+          };
+          return Promise.resolve(step()).then(function () { return pagesAsk(fs.collection(PAGES)); });
+        }).then(function (back) {
+          if (RosterCore.pagesDiff(want, back).length) return giveUp('read back differs');
+          var left = Object.keys(back).filter(function (ym) { return ym !== 'now'; }).sort(), nref = doc(PAGES + '/now'), over = {};
+          Object.keys(want).forEach(function (ym) { Object.keys(want[ym]).forEach(function (id) { if (raw.assignments && !raw.assignments[id] && !ch.ids[id]) (over[ym] = over[ym] || []).push(id); }); });   // deleted in these seconds
+          return fs.runTransaction(function (tx) {
+            if (run.gen !== subGen) throw new Error('stopped');
+            return tx.get(nref).then(function (s) {
+              if (s.exists && (!seen || atMs(s.data().mark))) throw Object.assign(new Error('another phone was first'), { code: 'aborted-here' });
+              Object.keys(over).forEach(function (ym) { var args = [doc(PAGES + '/' + ym)]; over[ym].forEach(function (id) { args.push(fpath('t', id), fvDel()); }); args.push('_at', serverTime()); tx.update.apply(tx, args); });
+              tx.set(nref, { v: 1, mark: timeOf(Math.floor(top) + 1), months: left, full: serverTime(), _at: serverTime() });
+            });
+          }).then(function () {
+            lastWrite = Date.now(); stats.writes++; pagesNote({ at: Date.now(), months: left, mark: Math.floor(top) + 1, on: true, tried: '' }); pagesSoon();   // once more when it is quiet: what changed meanwhile
+            audit('Put the roster on small pages: ' + months.length + (months.length === 1 ? ' month, ' : ' months, ') + places + ' scheduled positions', PAGES + '/now');
+            return { ok: true, why: '', wrote: places };
+          });
+        });
+      });
+    }
+    /** Right after a month was published: its page, at once, for the places just published. mark stays as it was, so the pages' readers get them either way. */
+    function pagesPublished(ym, ids) {
+      if (!rosterer() || offlineNow() || quotaLoad || !ids.length || !pagesNote().on) return Promise.resolve(false);
+      var run = { gen: subGen, asked: Date.now() };
+      return Promise.all([doc(PAGES + '/now').get({ source: 'server' }), doc(PAGES + '/' + ym).get({ source: 'server' })]).then(function (s) {
+        took(PAGES, 2); var n = s[0].exists ? s[0].data() : null; if (!n || n.off || !atMs(n.mark)) return false; n._seen = atMs(n._at);
+        var t = s[1].exists ? s[1].data().t || {} : {}, diff = [];
+        ids.forEach(function (id) { var a = get('assignments', id), l = a && monthOfTurn(a) === ym ? RosterCore.pageLine(a) : ''; if (l && l !== t[id]) diff.push({ ym: ym, id: id, line: l, was: t[id] || '' }); });
+        return diff.length ? pagesSave(n, diff, {}, run) : 0;
+      }).catch(function (e) { console.warn('The page of ' + ym + ' follows in a moment', e && (e.code || e.message)); pagesSoon(); return false; });
+    }
+    /** Administrators: the pages off (every phone goes back to the whole list at once), or on again after every page has been checked. */
+    function rosterPagesOff(on) {
+      if (!session || previewRole || !is('admin') || offlineNow()) return Promise.resolve({ ok: false, why: 'later' });
+      if (!on) { pagesNote({ tried: '' }); return pagesCheck({ full: true, on: true }); }
+      var ref = doc(PAGES + '/now');
+      return fs.runTransaction(function (tx) { return tx.get(ref).then(function (s) { if (s.exists) tx.update(ref, { off: true, _at: serverTime() }); else tx.set(ref, { v: 1, months: [], off: true, _at: serverTime() }); }); })
+        .then(function () { lastWrite = Date.now(); stats.writes++; pagesNote({ on: false, mark: 0 }); pc.why = 'off'; return { ok: true, why: 'off' }; }, function (e) { err(e, 'save this'); return { ok: false, why: 'later' }; });
+    }
+    function rosterPagesState() {
+      var n = pagesNote(), on = n.on === true && draftsNow();
+      return { on: on, months: (n.months || []).slice(), checked: n.at ? new Date(n.at).toISOString() : '', why: !draftsNow() ? 'drafts' : pc.why === 'index' || pc.why === 'rules' ? pc.why : n.on === false ? 'off' : '' };
+    }
+
     function stopExtras() { Object.keys(extraSubs).forEach(function (k) { try { extraSubs[k](); } catch (e) {} }); extraSubs = {}; }
     /** Archive source files remain available to each record's readers; preview copies have stricter read rules. */
     // The file first, then its preview copy: the rules only accept a preview that is an exact copy of a saved part.
@@ -6285,11 +6816,12 @@ var Store = (function () {
       });
     }
     function forget(coll) { Object.keys(local).forEach(function (k) { if (k.split('/')[0] === coll) delete local[k]; }); }
-    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; sureEnd(); unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); restEnd(); clearTimeout(remoteTimer); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; mailForget(); }
+    function stop() { if (session && ready) syncSave(); subGen++; dirDue = null; sureEnd(); unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); restEnd(); clearTimeout(pc.timer); pc = pcNew(); rp = rpNew(); clearTimeout(remoteTimer); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; mailForget(); }
     function remoteChanged() {
       clearTimeout(remoteTimer);
-      remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);
+      remoteTimer = setTimeout(toldRemote, 300);
     }
+    function toldRemote() { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }
     /* ---------- the audit log: only under Privacy → Audit log, a page at a time (it was 1,000 records on every sign-in) ----------
      * auditPage(false): the newest AUDIT_PAGE entries; auditPage(true): the next page ("Load more"). Asked once, not listened to:
      * entries written on this device are added as they are written (auditEntry); others' appear when the page is opened again. */
@@ -6593,7 +7125,7 @@ var Store = (function () {
       if (!db.settings && role() === 'admin') return onState({ stage: 'setup', email: session.email, needChurch: true });
       if (!db.settings) return onState({ stage: 'noAccess', email: session.email, reason: 'notReady' });
       if (!meP) return onState(role() === 'admin' ? { stage: 'setup', email: session.email } : { stage: 'noAccess', email: session.email, reason: 'noPerson' });
-      ready = true; restSoon(REST_AFTER); stats.loaded = Date.now(); stats.marks.ready = Math.round(performance.now());
+      ready = true; fullLook(); restSoon(REST_AFTER); stats.loaded = Date.now(); stats.marks.ready = Math.round(performance.now());
       // Opened from this device's copy because the allowance is used up: some lists may be missing, so nothing is tidied or
       // kept in step automatically (that could take people out of the directory), and changes wait until it starts again (blocked())
       if (quotaLoad) return onState({ stage: 'ready', person: meP, email: session.email, role: role() });
@@ -6602,6 +7134,8 @@ var Store = (function () {
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
       // The church office's app: draft places of someone who stopped, dropped that service or is on a break (Store.clearDrafts asks again itself)
       if (rosterer()) setTimeout(function () { if (ready && session) clearDrafts(); }, 1200);
+      // …and the roster pages, half a minute after an opening, at most once an hour on a device
+      if (rosterer()) setTimeout(function () { if (ready && session) awake(pagesOpening); }, 30000);
       // …and Keep apart groups still in the old place, people who are gone, and a note about private requests when none is waiting any more
       if (rosterer()) setTimeout(function () {
         if (!ready || !session || !rosterer() || offlineNow()) return;
@@ -6740,6 +7274,7 @@ var Store = (function () {
       if (outbox.length) { var real = raw; raw = overlaid(real); try { rebuildAll(); } finally { raw = real; } }
       else rebuildAll();
       var ms = Date.now() - t0; stats.rebuilds++; stats.rebuildMs += ms; if (ms > stats.slowestRebuild) stats.slowestRebuild = ms;
+      rosterDraw();
       lookSoon();   // the directory's check, or a screen, was waiting for these records to be put together
     }
     function rebuildAll() {
@@ -6796,7 +7331,7 @@ var Store = (function () {
       db.lifeList = copy((raw.lifeList || {}).lifeList) || null;   // Find a Midweek Group, once the page has asked for it (need('lifeList'))
       var rps = merged('remindPrefs', 'remindPrefsMe');   // how people want to be reminded: everyone's (the office) or their own
       db.remindPrefs = Object.keys(rps).map(function (id) { var o = copy(rps[id]); o.id = id; return o; });
-      var asg = merged('assignments', 'assignments:own', 'assignments:pub', 'assignments:all');   // staff: all of them; members: their own, and everyone's when they may see names
+      var asg = rosterNow();   // staff: all of them; members: their own, and everyone's when they may see names (from the roster pages)
       db.assignments = Object.keys(asg).map(function (id) { var o = copy(asg[id]); o.id = id; return o; });
       var picks = merged('pickNames', 'pickNames:lead');   // every adult's name (Administrators, Pastors, Midweek Group leaders)
       db.pickNames = Object.keys(picks).map(function (id) { var o = copy(picks[id]); o.id = id; return o; });
@@ -6845,6 +7380,7 @@ var Store = (function () {
       db.officeNotes = [];
       Object.keys(raw.officeNotes || {}).forEach(function (pid) { (raw.officeNotes[pid].entries || []).forEach(function (n) { db.officeNotes.push(Object.assign({}, n, { personId: pid })); }); });
       if (raw.audit) db.audit = arr('audit').sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+      pagesLook();   // the church office: has something changed that the roster pages should say?
       rebuildLeave();
     }
     function rebuildLeave() {
@@ -8333,7 +8869,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
-      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, swapAsk: swapAsk, swapYes: swapYes, swapNo: swapNo, swapBack: swapBack, swapSure: swapSure, rosterWhole: rosterWhole, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      signers: function (p) { return signers(mailOf(p)); }, rosterer: rosterer, rosterSure: rosterSure, monthsSure: monthsSure, monthsHeld: monthsHeld, rosterHere: rosterHere, openMonths: openMonths, monthEmpty: monthEmpty, clearDrafts: clearDraftTurns, serveOwn: serveOwn, serveAsk: serveAsk, serveJoin: serveJoin, serveStop: serveStop, swapAsk: swapAsk, swapYes: swapYes, swapNo: swapNo, swapBack: swapBack, swapSure: swapSure, rosterWhole: rosterWhole, onPages: onPages, rosterBack: rosterBack, rosterAt: rosterAt, rosterMonths: rosterMonths, rosterHas: rosterHas, rosterMonthOf: rosterMonthOf, pagesPublished: pagesPublished, rosterPagesCheck: pagesCheck, rosterPagesOff: rosterPagesOff, rosterPagesState: rosterPagesState, dropStops: dropStops, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, pageWithout: pageWithout, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       pushGet: pushGet, pushSet: pushSet, pushQueue: pushQueue, pushSeen: pushSeen, pushDelete: pushDelete,
       mail: mail, mailSure: mailSure, careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
@@ -10008,6 +10544,9 @@ var Store = (function () {
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
     libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost, libraryLoanPurge: libraryLoanPurge, booksPatch: booksPatch, setCovers: setCovers, libraryOutSync: libraryOutSync,
+    // The published roster on small pages (docs/architecture/handover/roster-pages-design.md; the functions above say what each gives)
+    rosterBack: rosterBack, rosterAt: rosterAt, rosterMonths: rosterMonths, rosterHas: rosterHas, rosterBackHas: rosterBackHas, rosterMonthOf: rosterMonthOf, rosterOnPages: rosterOnPages, rosterHere: rosterHere, swapReady: swapReady,
+    rosterPagesCheck: rosterPagesCheck, rosterPagesOff: rosterPagesOff, rosterPagesState: rosterPagesState,
     libraryPagesBuild: libraryPagesBuild, libraryPagesOff: libraryPagesOff, libraryCatalogueCheck: libraryCatalogueCheck, libraryPagesState: libraryPagesState, onLibraryPages: onLibraryPages,
     libraryStats: libraryStats, isLibrarian: librarianNow, reviewAllowed: reviewAllowed, reviewsFor: reviewsFor, myReview: myReview, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide,
     reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, reviewsUnname: reviewsUnname, reviewsForget: reviewsForget, reviewsDropBook: reviewsDropBook, reviewsBy: reviewsBy,

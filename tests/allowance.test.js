@@ -107,5 +107,20 @@ const wait = () => new Promise(r => setTimeout(r, 5));
   ok(l.level !== 'little' && l.outs.length === 1 && l.older > 0 && l.busiest.r < 90000, 'the demo has something to show');
   ok(l.people.length > 2 && l.people.every(p => { const r = demo.find(x => x.id === p.id), k = Object.keys(r.days).filter(d => r.days[d].q && d > A.back(today, 7)).sort().pop(); return p.version === r.days[k].q.x; }) && l.versions.reduce((n, v) => n + v.r, 0) === l.people.reduce((n, p) => n + p.r, 0),
     '…and in it the version beside each name is that of their newest day, and the versions add up to the same reads as the people');
+
+  console.log('Why everything was downloaded again');
+  {
+  let q = A.add(A.add({}, { y: { s: 1 } }), { r: 3, y: { s: 1, n: 1, zz: 4, x: 2 } }); ok(JSON.stringify(q.y) === '{"s":2,"n":1}', 'counted by reason; only the eight letters');
+  let w = A.whole(q); ok(JSON.stringify(w) === '{"r":3,"y":{"s":2,"n":1}}' && JSON.stringify(A.whole({ y: { d: 1 } })) === '{"y":{"d":1}}' && A.whole({ y: {} }) === null && A.whole({ y: { s: 0 } }) === null, 'it goes with the day’s counts, also alone; nothing that is 0');
+  A.add(q, { y: { s: 1, v: 1 } }); A.less(q, w); ok(JSON.stringify(q.y) === '{"s":1,"v":1}', 'what was sent is taken off; what came meanwhile waits on'); A.less(q, A.whole(q)); ok(!('y' in q) && A.whole(q) === null, '…until nothing waits');
+  ok(JSON.stringify(A.tidy({ r: 1, y: { s: 5000, a: 1.9, w: -3, n: 'x', zz: 9, v: 0 } })) === '{"r":1,"y":{"a":1,"s":999}}' && JSON.stringify(A.tidy({ r: 1, y: 'x' })) === '{"r":1}' && A.tidy({ y: { q: 1 } }) === null, 'as it is kept: whole numbers, at most 999, no other letters');
+  ok(A.FULLS.join('') === 'vcasrdwn', 'the eight reasons, in the order in which the first that fits is taken');
+  const u = Usage.merge({ days: { [today]: { n: 1, v: {}, q: { r: 5, y: { s: 1 } } } } }, { [today]: { n: 0, v: {}, q: { r: 2, y: { s: 1, a: 1 } } } }, { id: 'p1', today, now: '2026-12-29T18:00:00Z', version: '1.0.0' }); ok(JSON.stringify(u.days[today].q.y) === '{"a":1,"s":2}', 'in the person’s usage record: added to what is there');
+  const y = (id, l) => ({ id, version: '1.0.0', days: Object.fromEntries(l.map((v, i) => [A.back(today, i), { n: 1, v: {}, q: Object.assign({ r: 10 }, v && { y: v }) }])) });
+  l = A.look([y('p1', [{ s: 2 }, null, { s: 1 }]), y('p2', [{ n: 1 }, null, null, null, null, null, null, { a: 9 }]), y('p3', [null])], now);
+  ok(JSON.stringify(l.fulls) === '{"today":{"n":3,"by":{"s":2,"n":1}},"week":{"n":4,"by":{"s":3,"n":1}}}', 'everyone together: today, and the last 7 days');
+  const of = id => JSON.stringify(l.people.find(p => p.id === id).fulls); ok(of('p1') === '{"n":3,"by":{"s":3}}' && of('p2') === '{"n":1,"by":{"n":1}}' && of('p3') === '{"n":0,"by":{}}', '…and each person’s own last 7 days');
+  l = A.look([], now); ok(l.fulls.today.n === 0 && l.fulls.week.n === 0, 'nothing recorded: none');
+  }
   console.log(fails ? fails + ' failed' : 'All passed'); process.exit(fails ? 1 : 0);
 })();

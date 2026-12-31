@@ -469,7 +469,7 @@
   }
   /** Administrators: the documents people should read (links). Admin-only words. */
   function docsPanel() {
-    var pa = (S.settings() || {}).partnerApp || {}, links = (pa.links || []).slice(), eg = ['Constitution of ' + ((S.settings() || {}).churchName || 'the church'), 'Constitution of the denomination', 'Statement of faith'];
+    var pa = (S.settings() || {}).partnerApp || {}, links = (docsTyped || pa.links || []).slice(), eg = ['Constitution of ' + ((S.settings() || {}).churchName || 'the church'), 'Constitution of the denomination', 'Statement of faith'];
     while (links.length < Math.max(3, (pa.links || []).length + 1) && links.length < 8) links.push({ label: '', url: '' });
     return '<section class="panel" id="ap-docs" data-noauto><h2>Documents to read</h2>' +
       '<p class="hint" style="margin-top:0">Links shown on the form under “Please read before you apply”: your church’s constitution, the denomination’s or affiliation’s constitution, statements of faith. Put the documents online first (your website, or Google Drive shared with “Anyone with the link”) and paste the links here.</p>' +
@@ -477,7 +477,18 @@
         return '<div class="two ap-doc"><label class="field">Name of the document<input class="ap-dl" data-i="' + i + '" maxlength="100" value="' + esc(l.label || '') + '" placeholder="' + esc(eg[i] || '') + '"></label>' +
           '<label class="field">Link<input class="ap-du" data-i="' + i + '" type="url" maxlength="500" value="' + esc(l.url || '') + '" placeholder="https://…"></label></div>';
       }).join('') +
-      '<p id="ap-docerr" class="note bad" role="alert" hidden></p><button class="btn small save" data-act="people:appdocssave">Save</button></section>';
+      '<p id="ap-docerr" class="note bad" role="alert"' + (docsWrong ? '' : ' hidden') + '>' + esc(docsWrong) + '</p><button class="btn small save" data-act="people:appdocssave">Save</button></section>';
+  }
+
+  // Typed in "Documents to read" and not saved yet, and why it was refused: a change from elsewhere draws the page again
+  var docsTyped = null, docsWrong = '';
+  function docsBoxes() {
+    var labels = document.querySelectorAll('.ap-dl'), urls = document.querySelectorAll('.ap-du');
+    return Array.prototype.map.call(urls, function (u, i) { return { label: labels[i].value, url: u.value }; });
+  }
+  if (typeof window !== 'undefined') {
+    document.addEventListener('input', function (ev) { if (ev.target.closest && ev.target.closest('#ap-docs')) docsTyped = docsBoxes(); });
+    window.addEventListener('hashchange', function () { docsTyped = null; docsWrong = ''; });
   }
 
   /* ---------- printing: only the part asked for, on A4 (an application, or a sheet of name badges) ---------- */
@@ -923,7 +934,8 @@
         if (!/^https?:\/\/\S+$/i.test(u)) { wrong = wrong || (l || u || 'A document') + ': the link must start with https://'; continue; }
         links.push({ label: l || u, url: u });
       }
-      if (wrong) { err.textContent = wrong; err.hidden = false; return; }
+      if (wrong) { docsTyped = docsBoxes(); docsWrong = wrong; err.textContent = wrong; err.hidden = false; return; }
+      docsTyped = null; docsWrong = '';
       S.setSettings({ partnerApp: Object.assign({}, (S.settings() || {}).partnerApp, { links: links }) }, 'Partnership applications: changed the documents to read');
       H.render(); H.toast(T('Saved'));
     },

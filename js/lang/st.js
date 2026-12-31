@@ -1932,6 +1932,8 @@ I18n.add('st', {
     "Declined {date}": "O hanne ka {date}",
     "by {name}": "ke {name}",
     "Not asked yet": "Ha a so botswe",
+    "Emails stopped on {date}": "Di-imeile di emisitswe ka {date}",
+    "Emails stopped": "Di-imeile di emisitswe",
     "Yes": "E",
     "Which spelling would you like?": "O batla mopeleto ofe?",
     "South Africa": "Afrika Borwa",
@@ -2044,6 +2046,11 @@ I18n.add('st', {
     "Add any days you’re unavailable under Days away. You won’t be asked or scheduled to serve then.": "Kenya matsatsi ao o sa fumanehang ka tlasa Matsatsi a ho ba siyo. O ke ke wa kopuwa kapa wa beelwa ho sebeletsa ka nako eo.",
     "Office": "Ofisi",
     "Sent to the Office; office staff can read it and reply.": "E rometswe Ofising; basebetsi ba ofisi ba ka e bala mme ba araba.",
+    "Send a message to one person, a group or the Office. Office staff can read messages to the Office and reply.": "Romela molaetsa ho motho a le mong, sehlopheng kapa Ofising. Basebetsi ba ofisi ba ka bala melaetsa e yang Ofising mme ba araba.",
+    "A group, the Office or someone else": "Sehlopha, Ofisi kapa motho e mong",
+    "One person": "Motho a le mong",
+    "Search for them by name": "Ba batle ka lebitso",
+    "Choose who it’s for.": "Khetha hore ke wa mang.",
     "Send a message to a group or the Office. Office staff can read messages to the Office and reply.": "Romela molaetsa sehlopheng kapa Ofising. Basebetsi ba ofisi ba ka bala melaetsa e yang Ofising mme ba araba.",
     "Delivered": "E fihlile",
     "Read by some": "E badilwe ke ba bang",
@@ -2159,6 +2166,7 @@ I18n.add('st', {
     "This email is waiting. The church office has no email address in Settings yet, and it gets a copy of every email you send. Ask an Administrator to fill it in.": "Imeile ena e emetse. Ofisi ya kereke ha e eso be le aterese ya imeile ho Disetting, mme e fumana khopi ya imeile ka nngwe eo o e romelang. Kopa Motsamaisi a e tlatse.",   // needs a fluent speaker
     "1 email by a Roster coordinator is waiting for the church office’s email address. Fill it in under Settings → Templates → Church email address.": "Imeile e 1 ya Mohokahanyi wa lenane e emetse aterese ya imeile ya ofisi ya kereke. E tlatse tlasa Disetting → Dithempleiti → Aterese ya imeile ya kereke.",   // needs a fluent speaker
     "People chosen one by one": "Batho ba kgethilweng ka bonngwe",   // needs a fluent speaker
+    "{n} person you chose": "Motho a le {n} eo o mo kgethileng",
     "{n} people you chose": "Batho ba {n} bao o ba kgethileng",   // needs a fluent speaker
     "Who gets it": "Ke mang ya e fumanang",   // needs a fluent speaker
     "Choose who gets it.": "Kgetha hore na ke mang ya e fumanang.",   // needs a fluent speaker

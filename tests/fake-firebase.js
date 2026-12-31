@@ -441,15 +441,16 @@
         if (op === 'delete') return (is(c, ANY) && isMe(c, b.personId)) || keepsPart(c, p);
         if (op === 'create') return communityPerson(c) && isMe(c, a.personId) && okCommunity(p, a) && a.status === 'waiting' && in31(a.endsAt) && !a.note && !(a.renews || 0) && !(a.reports || []).length;
         if (!okCommunity(p, a)) return false;
+        if ('_at' in b) { b = Object.assign({}, b); delete b._at; }   // firestore.rules changesItem: an old _at may go with any change (okCommunity takes no new one)
         var poster = is(c, ANY) && isMe(c, b.personId) && a.personId === b.personId && (
           (a.status === 'waiting' && in31(a.endsAt) && (a.renews || 0) === (b.renews || 0) && !(a.reports || []).length && !a.by && !a.decidedAt)
           || (b.status === 'live' && a.status === 'done' && onlyChanges(b, a, ['status', 'doneAt', 'updatedAt']))
           || (b.status === 'live' && onlyChanges(b, a, ['endsAt', 'renews', 'updatedAt']) && (a.renews || 0) === (b.renews || 0) + 1 && in31(a.endsAt))
           || (p === 'market' && b.status === 'live' && onlyChanges(b, a, ['price', 'updatedAt']) && (a.price || 0) < (b.price || 0)));
         var before = b.reports || [], after = a.reports || [];
-        return poster || (onlyChanges(b, a, ['status', 'note', 'by', 'decidedAt', 'endsAt', 'reports', 'updatedAt']) && ['live', 'change', 'declined'].indexOf(a.status) >= 0 && in31(a.endsAt) && keepsPart(c, p))
-          || (communityPerson(c) && b.status === 'live' && onlyChanges(b, a, ['reports', 'updatedAt']) && before.every(function (x) { return after.indexOf(x) >= 0; })
-            && after.filter(function (x) { return before.indexOf(x) < 0; }).every(function (x) { return c.ids.indexOf(x) >= 0; }));
+        return (onlyChanges(b, a, ['reports', 'updatedAt']) && b.status === 'live' && Array.isArray(before) && before.every(function (x) { return after.indexOf(x) >= 0; })
+            && after.filter(function (x) { return before.indexOf(x) < 0; }).every(function (x) { return c.ids.indexOf(x) >= 0; }) && communityPerson(c))   // a report first, as firestore.rules
+          || poster || (onlyChanges(b, a, ['status', 'note', 'by', 'decidedAt', 'endsAt', 'reports', 'updatedAt']) && ['live', 'change', 'declined'].indexOf(a.status) >= 0 && in31(a.endsAt) && keepsPart(c, p));
       } };
   }
   /** A private message about a notice or listing (firestore.rules aboutItem). */
@@ -1517,7 +1518,12 @@
     // The Library: everyone reads the books; librarians write; a loan is read by the librarians and its borrower
     books: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a, after) {
-        if (librarian(c)) return op === 'delete' || (typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150);
+        if (op === 'delete') return librarian(c);
+        // The lock (firestore.rules outKept): a librarian's write sets or changes the number on loan only with the mirror, libraryStats/out,
+        // written in this same write (its time is this write's) to the same number; it can still be the librarian's own request, below
+        var num = function (o, k) { return o && o[k] !== undefined ? o[k] : 0; }, m = (after || {})['libraryStats/out'];
+        var outKept = num(a, 'out') === num(b, 'out') || (!!m && !!m.at && m.at.__serverTs === true && isMap(m.o) && num(m.o, id) === num(a, 'out'));
+        if (librarian(c) && typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150 && outKept) return true;
         if (!is(c, ANY) || op !== 'update' || !onlyChanges(b, a, ['out', 'lastClaimId'])) return false;
         var l = after && after['loans/' + a.lastClaimId];
         return !!l && !docs['loans/' + a.lastClaimId] && l.bookId === id && l.status === 'pending' && l.back === '' && isMe(c, l.personId) &&

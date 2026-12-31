@@ -291,7 +291,8 @@
     var ids = draft.only.split(','), ps = ids.map(function (id) { return S.get('people', id); }).filter(function (p) { return p && !p.binnedAt; });
     return ps.length === ids.length ? ps : [];
   }
-  function folksName(ps, full) { if (ps.length > 3) return TN('{n} person', '{n} people', ps.length); var n = ps.map(function (p) { return full && ps.length === 1 ? H.name(p) : p.preferredName || p.firstName || H.name(p); }); return n.length === 2 ? T('{a} and {b}', { a: n[0], b: n[1] }) : n.join(', '); }
+  /** full: by name and surname (the To box, "Goes to"); otherwise the name a greeting uses. */
+  function folksName(ps, full) { if (ps.length > 3) return TN('{n} person', '{n} people', ps.length); var n = ps.map(function (p) { return full ? H.name(p) : p.preferredName || p.firstName || H.name(p); }); return n.length === 2 ? T('{a} and {b}', { a: n[0], b: n[1] }) : n.join(', '); }
   /** The ready-made words for a birthday or a wedding anniversary, in the language of the person writing. */
   function template(kind, ps) {
     if (kind === 'update') return { title: T('A new version of Church & Trellis is ready'), body: T('A new version of Church & Trellis is ready. Please close the app and open it again.') };   // from Usage → Show everyone not on the latest version
@@ -318,6 +319,26 @@
     }
     return txt;
   }
+  /* A new message starts as one to a single person, where the writer may write to a chosen person: Administrators and
+   * Pastors (anyone who may be chosen), others the ministers and their Midweek Group leaders. draft.to '' or 'one'. */
+  function canOne(as) { return as.some(function (a) { return a.kind === 'people' || a.kind === 'direct'; }); }
+  function choosingOne(as) { return (!draft.to || draft.to === 'one') && canOne(as); }
+  function onePicker(as) {
+    var direct = as.filter(function (a) { return a.kind === 'direct'; });
+    var box = '';
+    if (as.some(function (a) { return a.kind === 'people'; }) && window.CareUI) {
+      var u = me(), folk = Msg.recipients('people', '', data()).filter(function (id) { return !u || id !== u.id; })
+        .map(function (id) { return S.get('people', id); }).filter(Boolean).sort(H.byName);
+      box = CareUI.finder('ms-one', folk, 'messages:one', null, null, T('Type part of their name'));
+    } else {   // a short list: all of them shown, narrowed as you type
+      box = '<input id="ms-one-find" class="ms-find" autocomplete="off" placeholder="' + esc(T('Type part of their name')) + '" aria-label="' + esc(T('Type part of their name')) + '">' +
+        '<div class="ms-rows ms-one-list">' + direct.map(function (a) {
+          return '<button type="button" class="ms-aud ms-rowbtn" data-act="messages:pickto" data-key="' + esc(key(a)) + '" data-name="' + esc(audLabel(a).toLowerCase()) + '">' + badge(a, 36) +
+            '<span class="grow"><b>' + esc(audLabel(a)) + '</b>' + (a.group ? '<small>' + esc(a.group) + '</small>' : '') + '</span></button>';
+        }).join('') + '</div>';
+    }
+    return '<div class="ms-one">' + box + '<button type="button" class="btn small" id="ms-to-btn" data-act="messages:choose" aria-haspopup="dialog">' + T('A group, the Office or someone else') + '</button></div>';
+  }
   function renderSend(pre) {
     var as = audiences();
     if (!as.length) return head(T('Messages from the church to you and the groups you are in.'), 'send') + '<p class="empty">' + T('You can read the messages the church sends you here.') + '</p>';
@@ -329,10 +350,17 @@
       if (pp[2] && who1.length && draft.tpl !== pp[1] + '/' + pp[2]) { var t = template(pp[2], who1); draft.title = t.title; draft.body = t.body; draft.tpl = pp[1] + '/' + pp[2]; }
     }
     else if (pre && as.some(function (a) { return key(a) === pre; }) && pre !== draft.to) { draft.to = pre; draft.chosen = {}; draft.some = false; draft.only = ''; }
-    var cur = as.filter(function (a) { return key(a) === draft.to; })[0] || as[0]; draft.to = key(cur);
-    var one = folks(cur), shown = one.length ? { kind: 'direct', personId: one[0].id, name: folksName(one, true) } : cur;
-    return head(T('Send a message to a group or the Office. Office staff can read messages to the Office and reply.'), 'send') +
-      '<section class="panel">' + H.reqKey() + '<div class="field req">' + T('To') + toButton(shown) + '<input type="hidden" id="ms-to" value="' + esc(key(cur)) + '"></div><p class="hint" id="ms-reach" style="margin:-6px 0 16px">' + esc(reach(cur)) + '</p>' + (one.length ? '' : checklist(cur)) +
+    var cur = as.filter(function (a) { return key(a) === draft.to; })[0], to;
+    if (!cur && choosingOne(as)) {
+      draft.to = 'one';
+      to = '<div class="field req">' + T('To') + onePicker(as) + '<input type="hidden" id="ms-to" value="one"></div>';
+    } else {
+      cur = cur || as[0]; draft.to = key(cur);
+      var one = folks(cur), shown = one.length ? { kind: 'direct', personId: one[0].id, name: folksName(one, true) } : cur;
+      to = '<div class="field req">' + T('To') + toButton(shown) + '<input type="hidden" id="ms-to" value="' + esc(key(cur)) + '"></div><p class="hint" id="ms-reach" style="margin:-6px 0 16px">' + esc(reach(cur)) + '</p>' + (one.length ? '' : checklist(cur));
+    }
+    return head(canOne(as) ? T('Send a message to one person, a group or the Office. Office staff can read messages to the Office and reply.') : T('Send a message to a group or the Office. Office staff can read messages to the Office and reply.'), 'send') +
+      '<section class="panel">' + H.reqKey() + to +
       '<label class="field">' + T('Subject') + '<input id="ms-title" maxlength="' + Msg.MAX_TITLE + '" value="' + esc(draft.title) + '" placeholder="' + esc(T('e.g. No meeting this Tuesday')) + '"></label>' +
       '<label class="field req">' + T('Message') + '<textarea id="ms-body" maxlength="' + Msg.MAX_BODY + '">' + esc(draft.body) + '</textarea></label>' +
       '<p id="ms-err" class="note bad" hidden></p>' +
@@ -341,13 +369,14 @@
   }
   /* "Who is this for?": the choices as big cards (the Office, chosen people, the staff, the Church Partners) and short
    * lists with coloured initials (ministers, leaders, each kind of group), each saying how many people it reaches. */
-  var AUD_ICON = { office: 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01', people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c.6-3.6 3.4-6 7-6s6.4 2.4 7 6M16 3.5a4 4 0 0 1 0 7.5M19 14c1.8.8 2.8 3 3 7',
+  var AUD_ICON = { one: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.8-3.800 4-6 8-6s7.2 2.200 8 6', office: 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01', people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c.6-3.6 3.4-6 7-6s6.4 2.4 7 6M16 3.5a4 4 0 0 1 0 7.5M19 14c1.8.8 2.8 3 3 7',
     staff: 'M3 7h18v13H3zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2', library: 'M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h12', partners: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z' };
   var TINTS = [['#E3ECF7', '#2D5A8C'], ['#F6E3E0', '#9A3B2E'], ['#EDE6F5', '#5B3F86'], ['#E2F1EA', '#1F6B4A'], ['#F5ECD9', '#7A5300'], ['#E0EEF0', '#1F5F66'], ['#F7E4EE', '#8C2D5E']];
   function tint(s) { var h = 0; String(s || '').split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 997; }); return TINTS[h % TINTS.length]; }
   function initials(s) { var w = String(s || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/); return ((w[0] || '?').charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase(); }
-  function audLabel(a) { return audName(a.kind, a.kind === 'direct' ? a.name || personName(a.personId, a) : a.name); }
+  function audLabel(a) { if (a.kind === 'one') return T('One person'); return audName(a.kind, a.kind === 'direct' ? a.name || personName(a.personId, a) : a.name); }
   function audSub(a) {
+    if (a.kind === 'one') return T('Search for them by name');
     if (a.kind === 'office') return T('Office staff read it and can reply');
     if (a.kind === 'library') return T('The librarians read it and can reply');
     if (a.kind === 'people') return T('You tick who gets it');
@@ -368,7 +397,7 @@
   function audSections() {
     var as = audiences(), of = function (k) { return as.filter(function (a) { return a.kind === k; }); };
     var direct = of('direct'), byGroup = function (g) { return direct.filter(function (a) { return !!a.groupId === g; }); };
-    return [['', of('office').concat(of('library'), of('people'), of('staff'), of('partners'))], [T('Ministers'), byGroup(false)], [T('Midweek Group leaders'), byGroup(true)], [T('Care Groups'), of('care')],
+    return [['', (canOne(as) ? [{ kind: 'one', groupId: '' }] : []).concat(of('office'), of('library'), of('people'), of('staff'), of('partners'))], [T('Ministers'), byGroup(false)], [T('Midweek Group leaders'), byGroup(true)], [T('Care Groups'), of('care')],
       [T('Midweek Groups'), of('life')], [T('Leadership'), of('leaders')], [T('Message groups'), of('group')]].filter(function (g) { return g[1].length; });
   }
   function chooser() {
@@ -377,7 +406,8 @@
     var html = H.dialogHead(T('Who is this for?')) + '<div class="dlg-body ms-choose">' +
       (all > 4 ? '<label class="ms-find-to">' + H.icon(H.ICON.search, 18) + '<input id="ms-aud-find" type="search" autocomplete="off" placeholder="' + esc(T('Search a name or group')) + '" aria-label="' + esc(T('Search a name or group')) + '"></label>' : '') +
       secs.map(function (g) {
-        var on = function (a) { return key(a) === draft.to; };
+        var onePerson = draft.to === 'one' || !!draft.only;   // searched for, or one person chosen
+        var on = function (a) { return a.kind === 'one' ? onePerson : !onePerson && key(a) === draft.to; };
         var attrs = function (a) { return ' data-act="messages:pickto" data-key="' + esc(key(a)) + '" data-name="' + esc((audLabel(a) + ' ' + (a.group || '')).toLowerCase()) + '" aria-pressed="' + on(a) + '"'; };
         if (!g[0]) return '<div class="ms-cards">' + g[1].map(function (a) {
           return '<button type="button" class="ms-aud ms-card' + (on(a) ? ' on' : '') + '"' + attrs(a) + '>' + badge(a, 38) + '<b>' + esc(audLabel(a)) + '</b><small>' + esc(audSub(a)) + '</small>' + tick + '</button>';
@@ -407,7 +437,8 @@
       (ids.length > 8 ? '<input id="ms-find" class="ms-find" autocomplete="off" placeholder="' + esc(T('Type part of their name')) + '" aria-label="' + esc(T('Type part of their name')) + '">' : '') +
       '<div class="btns" style="margin:8px 0"><button type="button" class="btn small" data-act="messages:tick" data-on="1">' + T('Tick all') + '</button><button type="button" class="btn small" data-act="messages:tick" data-on="">' + T('Untick all') + '</button></div>' +
       '<div class="ms-list">' + ids.map(function (x) {
-        return '<label class="check ms-row" data-name="' + esc(x.name.toLowerCase()) + '"><input type="checkbox" class="ms-pick" value="' + esc(x.id) + '"' + (draft.chosen[x.id] ? ' checked' : '') + '><span>' + esc(x.name) + '</span></label>';
+        var p = S.get('people', x.id);   // found by the first name or the name they're known by
+        return '<label class="check ms-row" data-name="' + esc((p ? H.names(p) : []).concat(x.name).join(' | ').toLowerCase()) + '"><input type="checkbox" class="ms-pick" value="' + esc(x.id) + '"' + (draft.chosen[x.id] ? ' checked' : '') + '><span>' + esc(x.name) + '</span></label>';
       }).join('') + '</div></div>';
   }
   function current() { return audiences().filter(function (x) { return key(x) === draft.to; })[0]; }
@@ -415,6 +446,10 @@
   function wireSend() {
     var to = document.getElementById('ms-to'), title = document.getElementById('ms-title'), body = document.getElementById('ms-body');
     if (!to) return;
+    var oneFind = document.getElementById('ms-one-find');
+    if (oneFind) oneFind.addEventListener('input', H.pause(function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.ms-one-list .ms-rowbtn'), function (b) { b.hidden = !H.matches(b.dataset.name, oneFind.value); });
+    }, 150));
     var some = document.getElementById('ms-some');
     if (some) some.addEventListener('change', function () {   // start with everyone ticked, then untick who shouldn't get it
       var a = current(); draft.some = some.checked; draft.chosen = {};
@@ -571,6 +606,11 @@
   }
   function saveGroup(g, why) { S.put('msgGroups', g, why); H.render(); }
 
+  // A new message starts with one person again, unless something has been written and not sent
+  if (typeof window !== 'undefined') window.addEventListener('hashchange', function () {
+    if (!draft.title && !draft.body) { draft.to = ''; draft.some = false; draft.chosen = {}; draft.only = ''; draft.tpl = ''; }
+  });
+
   H.register({
     id: 'messages', name: 'Messages', desc: 'Messages from the church to you and your groups', icon: BUBBLE, tint: '#2F6FB0',
     render: function (p) {
@@ -595,6 +635,7 @@
         var m = a ? Msg.make(a, title, body, a.kind === 'library' ? writer() : me(), data(), picking(a) ? ticked() : null) : { error: 'nobody' };
         if (m.error) {
           e.textContent = m.error === 'empty' ? T('Write the message first.') : m.error === 'long' ? T('The message is too long – please shorten it.') : m.error === 'none' ? T('Tick who should get it.') : m.error === 'grownup' ? T('Please speak to a parent or a leader at church about this.') : T('There is no one in that group yet.');
+          if (!a && choosingOne(audiences())) e.textContent = T('Choose who it’s for.');
           e.hidden = false; return;
         }
         var n = m.to.filter(function (x) { return x !== m.fromId; }).length;
@@ -608,7 +649,7 @@
         var m = pending; if (!m) return; pending = null;
         var target = m.kind === 'office' ? 'the Office' : m.kind === 'library' ? Msg.libraryWho(m.audience, 2) : m.kind === 'people' ? 'chosen people' : m.kind === 'direct' ? 'one person' : (m.some ? 'some of ' : '') + (m.kind === 'staff' ? 'the staff' : m.kind === 'partners' ? 'the Church Partners' : m.audience);
         S.put('messages', m, 'Sent a message to ' + target + (m.kind === 'office' ? '' : ' (' + m.to.length + (m.to.length === 1 ? ' person)' : ' people)')));
-        draft = { to: draft.to, title: '', body: '', some: false, chosen: {}, only: '', tpl: '' };
+        draft = { to: '', title: '', body: '', some: false, chosen: {}, only: '', tpl: '' };
         H.closeModal(); H.toast(T('Message sent')); H.go('messages/sent');
       },
       reply: function (el) { var m = S.get('messages', el.dataset.id); if (m && Msg.mayReply(m, who(), data())) replyDialog(m); },
@@ -621,6 +662,10 @@
         H.closeModal(); H.toast(T('Reply sent')); H.render();
       },
       choose: function () { chooser(); },
+      one: function (el) {   // the person picked in the search: to them alone, shown by name
+        draft.to = 'people'; draft.some = false; draft.chosen = {}; draft.chosen[el.dataset.id] = true; draft.only = el.dataset.id;
+        H.render();
+      },
       pickto: function (el) {   // a choice in "Who is this for?": it becomes the To, and the page is drawn again
         if (el.dataset.key !== draft.to || draft.only) { draft.to = el.dataset.key; draft.some = false; draft.chosen = {}; }
         draft.only = '';   // choosing from the list means choosing again: back to the usual checklist

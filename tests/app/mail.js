@@ -341,6 +341,10 @@ module.exports = async function (ctx) {
   await send(s); docs = await s.docsNow();
   key = sends(docs).filter(k => docs[k].subject === 'Made-up reminder')[0];
   check(docs[key].kind === 'group' && !listed(docs, key).includes(tim) && !listed(docs, key).includes(grace) && listed(docs, key).join() === 'p02', 'it reaches only people who have not opened it and agreed to email ' + listed(docs, key));
+  await s.go('people');
+  await s.page.evaluate(() => PeopleParts.mailThese(['p02']));
+  await s.page.waitForSelector('#em-subject');
+  check(/1 person you chose/.test(await main(s)) && !/1 people/.test(await main(s)), 'one chosen person is "1 person", not "1 people"');
   const after = clone(docs);
   await finish(s);
 

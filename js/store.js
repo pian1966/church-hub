@@ -2721,7 +2721,7 @@ var Store = (function () {
    *  - a catalogue save (put / booksPatch) sends only the boxes that changed – never `out` or `lastClaimId` – with the item's page
    *    (libraryCatalogue/{p0001…}) in the same write while the pages are in use;
    *  - everything that changes how many copies are out (lending, returns, lost, a request, rejecting one, deleting an active loan)
-   *    is one transaction that reads the book first, and moves libraryStats/out (the mirror) with it once it exists.
+   *    is one transaction that reads the book first, and moves libraryStats/out (the mirror) with it, pages on or off.
    * The demo keeps whole records, as before. Each function below resolves when the database has the change, or rejects with an
    * Error whose message the screens can show (code: 'none' – every copy is on loan; 'gone' – no longer in the library or deleted;
    * 'done' – already returned); offline or "View as": 'view only'. */
@@ -8442,14 +8442,16 @@ var Store = (function () {
       stats.writes += n;
       return b.commit().catch(function (e) { delete local['books/' + prev.id]; err(e, 'delete this'); pagesReload(); });
     }
-    /** The mirror's new number for one item, in transaction `tx` (got: the mirror as read in it; nothing until the pages exist). */
-    function mirrorMove(tx, got, bookId, n) {
-      if (!got || !got.exists) return;
-      tx.update(doc('libraryStats/out'), fpath('o', bookId), n > 0 ? n : fvDel(), 'last', bookId, 'at', serverTime());
+    /** The mirror's new number for one item, in transaction `tx` (got: the mirror as read in it). Every change of a book's number on loan
+     *  goes with it, pages on or off: the database refuses a librarian's change without it (firestore.rules, match /books: outKept).
+     *  make: a librarian's save – where there is no mirror yet, it makes one. A member's request may not, and doesn't need to. */
+    function mirrorMove(tx, got, bookId, n, make) {
+      if (got.exists) tx.update(outRef(), fpath('o', bookId), n > 0 ? n : fvDel(), 'last', bookId, 'at', serverTime());
+      else if (make) { var o = {}; if (n > 0) o[bookId] = n; tx.set(outRef(), { o: o, last: bookId, at: serverTime() }); }
     }
     function outRef() { return doc('libraryStats/out'); }
-    /** Reads the mirror in the transaction too, once it exists (so it is written from the truth). */
-    function mirrorGet(tx) { return outRec() ? tx.get(outRef()) : Promise.resolve(null); }
+    /** Reads the mirror in the transaction, every time – also when this phone has not heard of it – so it is written from the truth. */
+    function mirrorGet(tx) { return tx.get(outRef()); }
     /** The book's own update: its number on loan, and any catalogue boxes that changed (then also its page, and updatedAt). */
     function bookMove(tx, ref, bookId, before, after) {
       var p = Library.patchOf(before, after), u = patchFields(p);
@@ -8496,7 +8498,7 @@ var Store = (function () {
             if (book) {
               updated = Object.assign({}, book, { out: Math.max(0, (+book.out || 0) - 1) });
               tx.update(bookRef, { out: updated.out });
-              mirrorMove(tx, got[1], loan.bookId, updated.out);
+              mirrorMove(tx, got[1], loan.bookId, updated.out, true);
             }
             return { loan: Object.assign({ id: id }, loan, rejected), book: updated && Object.assign({ id: loan.bookId }, updated) };
           });
@@ -8519,7 +8521,7 @@ var Store = (function () {
           if (book.repairing || out >= copies) throw libFail('Every copy is on loan.', 'none');
           tx.set(doc('loans/' + id), clean(loan));
           tx.update(bookRef, { out: out + 1 });
-          mirrorMove(tx, got[1], bookId, out + 1);
+          mirrorMove(tx, got[1], bookId, out + 1, true);
           tx.set(doc('libraryStats/borrows'), borrowInc(bookId), { merge: true });   // one more time borrowed
           res = { loan: Object.assign({}, clean(loan), { id: id }), book: Object.assign({}, book, { id: bookId, out: out + 1 }) };
         });
@@ -8536,7 +8538,7 @@ var Store = (function () {
           return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
             var before = got[0].exists ? Object.assign({ id: loan.bookId }, got[0].data()) : null, r = change(loan, before);
             if (r.loan === null) tx.delete(loanRef); else { r.loan.updatedAt = now(); tx.set(loanRef, clean(r.loan)); }
-            if (before && r.book) { bookMove(tx, bookRef, loan.bookId, before, r.book); mirrorMove(tx, got[1], loan.bookId, r.book.out); }
+            if (before && r.book) { bookMove(tx, bookRef, loan.bookId, before, r.book); mirrorMove(tx, got[1], loan.bookId, r.book.out, true); }
             res = { loan: r.loan, book: before && r.book ? Object.assign({}, before, r.book, { id: loan.bookId }) : null };
           });
         });
@@ -8569,10 +8571,12 @@ var Store = (function () {
       var bookRef = doc('books/' + bookId);
       return fs.runTransaction(function (tx) {
         return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
-          var book = got[0].exists ? got[0].data() : null, o = got[1] && got[1].exists ? (got[1].data().o || {}) : {};
+          var book = got[0].exists ? got[0].data() : null, o = got[1].exists ? (got[1].data().o || {}) : {};
           if (guard && !guard(book, Math.max(0, +o[bookId] || 0))) return false;
-          if (book && Math.max(0, +book.out || 0) !== n) tx.update(bookRef, { out: n });
-          if (got[1] && got[1].exists && (Math.max(0, +o[bookId] || 0) !== n || (!book && o[bookId] !== undefined))) mirrorMove(tx, got[1], bookId, book ? n : 0);
+          var moved = !!book && Math.max(0, +book.out || 0) !== n;
+          if (moved) tx.update(bookRef, { out: n });
+          // With the book's number always the mirror too, even when it was already right (the lock); on its own only when it is wrong
+          if (moved || (got[1].exists && (Math.max(0, +o[bookId] || 0) !== n || (!book && o[bookId] !== undefined)))) mirrorMove(tx, got[1], bookId, book ? n : 0, true);
           return true;
         });
       }).then(function (did) { if (did) { lastWrite = Date.now(); stats.writes += 2; } return did; }, function (e) { console.warn('Library on loan', e && e.code); return false; });

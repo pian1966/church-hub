@@ -46,6 +46,11 @@
  * OW (an organiser's own event sign-up once the ordinary way for one's own says no: it is tried first, then the organiser's) was added by
  * signin-four-lookups (30 Dec 2026), the dearest shape found: the last thing the ordinary way asks before "may they see the event" says no, and the
  * organiser is the only Church Partner of four. It goes through the same rule as ES and is dearer than every way of the staff member who added it.
+ * RB and RM (reporting a Community board notice and a Marketplace listing) and RK (a keeper keeps a reported listing up, as the app saves it: the dearest
+ * of a keeper's decisions there)
+ * were added by report-steps (30 Dec 2026), which asks the report first: a listing took 988 for one person and ran out for four, a notice up to 964.
+ * LL (a librarian, the fourth person on one sign-in, lends an item: the loan, the book, the mirror of what is on loan and the times borrowed in
+ * one write, counted on the book) was added by library-final-lock (docs/architecture/handover/library-reads-design.md, job 2).
  * RP (an attendee, the fourth person on one sign-in, asks for the roster pages) and RL (a department's leader, the fourth person on theirs, takes
  * someone off a published position: the position, its note and its line on the month's page in one write) were added by roster-pages-data
  * (docs/architecture/handover/roster-pages-design.md). RL's anchor is the page's own line; the position and its note pass theirs in the same write.
@@ -82,7 +87,8 @@ async function tryOnce(rules, path, n) {
   try {
     await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); for (const [p, d] of Object.entries(path.seed())) await f.doc(p).set(d); });
     const db = email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore();
-    await path.run(db);
+    const pin = email => env.authenticatedContext('uid-' + email, { email, email_verified: false }).firestore();   // a number and PIN: never a verified address
+    await path.run(db, pin);
     return true;
   } catch (e) { return false; } finally { await env.cleanup(); }
 }
@@ -174,6 +180,16 @@ const eventOn = { title: 'Breakfast', date: today, time: '07:30', who: 'all', si
 const signedUp = { eventId: 'es1', by: 'x1', people: TWELVE.slice(0, 11).concat('x1'), names: TWELVE.map(() => 'Made up'), guests: 1, email: '', lang: 'en', mailed: [], addedBy: 'q4', createdAt: today, updatedAt: today };
 const ownSignUp = Object.assign({}, signedUp, { by: 'q4', people: TWELVE, addedBy: '' });   // OW
 
+// A notice and a listing of somebody else's with every box filled (RB, RM, RK), and a sign-in of four on which the fourth is the only Church Partner. The
+// report is sent from a sign-in with a number and PIN, the dearest kind of "signed in".
+const PIN4 = '0820000000-1@pin.church-hub.invalid', x = n => 'x'.repeat(n);
+const LAST_ONLY = { 'people/q1': P('Ada', 'Four', { category: 'Attender' }), 'people/q2': P('Bo', 'Four', { category: 'Attender' }), 'people/q3': P('Cy', 'Four', { category: 'Attender' }) };
+const pinned = more => Object.assign({ title: x(80), personId: 'x1', name: x(60), status: 'live', endsAt: Date.now() + 20 * 86400000, renews: 2, note: x(300), by: x(60), decidedAt: 1, doneAt: 0, reports: ['s1'],
+  createdAt: today, updatedAt: today }, more);
+const noticeUp = () => pinned({ kind: 'thanks', body: x(600), phone: x(30) });
+const listingUp = () => pinned({ kind: 'free', body: x(1000), price: 100, offer: true, condition: x(20), category: x(20), area: x(60), photos: 3, thumb: x(60000) });
+const reported = path => (db, pin) => pin(PIN4).doc(path).update({ reports: ['s1', 'q4'], updatedAt: today + ' 11:00' });
+
 // A month's page of the roster (RP, RL): 1,200 lines, far more than a month has
 const rosterPage = () => ({ v: 1, t: Object.fromEntries([['rl1', 'tsv|tp1|m1']].concat(Array.from({ length: 1199 }, (_, i) => ['rx' + i, 'tsv|tp1|m2']))), _at: at() });
 const PATHS = [
@@ -231,6 +247,13 @@ const PATHS = [
     run: db => db('four@example.com').doc('board/m1').set({ kind: 'need', title: 'Looking for a plumber', body: 'A dripping tap, made-up notice', phone: '',
       personId: 'q4', name: 'Di', status: 'waiting', endsAt: Date.now() + 30 * 86400000, renews: 0, note: '', by: '', decidedAt: 0, doneAt: 0, reports: [],
       createdAt: today + ' 10:00', updatedAt: today + ' 10:00' }) },
+  { id: 'RB', what: 'the only Church Partner of four on one sign-in (a number and PIN) reports a Community board notice', anchor: ['match /board/{id}', '      allow update: if changesItem('],
+    seed: () => Object.assign(base(), LAST_ONLY, { ['roles/' + PIN4]: FOUR['roles/four@example.com'], 'board/r1': noticeUp() }), run: reported('board/r1') },
+  { id: 'RM', what: 'the same person reports a Marketplace listing with every box filled', anchor: ['match /market/{id}', '      allow update: if changesItem('],
+    seed: () => Object.assign(base(), LAST_ONLY, { ['roles/' + PIN4]: FOUR['roles/four@example.com'], 'market/r1': listingUp() }), run: reported('market/r1') },
+  { id: 'RK', what: 'the church secretary (a keeper while none is chosen), the only Church Partner of four on one sign-in, keeps a reported listing up', anchor: ['match /market/{id}', '      allow update: if changesItem('],
+    seed: () => Object.assign(base(), LAST_ONLY, { 'settings/church': Object.assign({}, church, { rosterExtra: ['q4'] }), 'market/r1': listingUp() }),
+    run: db => db('four@example.com').doc('market/r1').update({ reports: [], note: '', by: 'Di', decidedAt: 2, updatedAt: today + ' 11:00' }) },
   // N: Find a Midweek Group (find-group-opus-55): the fourth person on one sign-in asks to join a group in the list
   { id: 'N', what: 'the fourth person on one sign-in asks to join a Midweek Group in the list', anchor: "      allow create: if mine(request.resource.data.personId) && onlyKeys(['groupId'",
     seed: () => Object.assign(base(), { 'settings/lifeList': { groups: { lg1: { name: 'Tuesday group', day: 2, time: '19:00', freq: 'weekly', where: { home: true, town: 'Hilton' }, leaders: 'Lee' } }, updatedAt: today },
@@ -319,6 +342,13 @@ const PATHS = [
   { id: 'LA', what: 'a librarian, the fourth person on one sign-in, hides a review: the review and its score in one write', anchor: ['match /bookReviews/{rid}', '      allow update: if librarian()'],
     seed: () => libSeed({ 'settings/church': Object.assign({}, church, { librarianIds: ['q4'] }), 'people/w1': P('Wes', 'Writer'), 'bookReviews/w1~bk2': reviewOf('w1', 'Wes Writer', 4) }),
     run: db => { const d = db('four@example.com'); return scored(d, b => b.update(d.doc('bookReviews/w1~bk2'), { hidden: true, hiddenBy: 'q4', hiddenAt: at() }), -4, -1, 'w1~bk2'); } },
+  { id: 'LL', what: 'a librarian, the fourth person on one sign-in, lends an item: the loan, the book, the mirror and the times borrowed in one write', anchor: ['match /books/{id}', '      allow update: if (librarian()'],
+    seed: () => libSeed({ 'settings/church': Object.assign({}, church, { librarianIds: ['q4'] }), 'libraryStats/out': { o: { bk7: 1 }, last: 'bk7', at: at() }, 'libraryStats/borrows': { n: { bk2: 3 }, since: today } }),
+    run: db => { const d = db('four@example.com'), b = d.batch();
+      b.set(d.doc('loans/ll1'), { bookId: 'bk2', title: 'Mere Christianity', personId: 's1', name: 'Sam Sender', mobile: '082 000 0001', visitor: false, out: today, due: today, back: '', note: '', createdAt: today, updatedAt: today });
+      b.update(d.doc('books/bk2'), { out: 1 });
+      b.update(d.doc('libraryStats/out'), new firebase.firestore.FieldPath('o', 'bk2'), 1, 'last', 'bk2', 'at', at());
+      b.set(d.doc('libraryStats/borrows'), { n: { bk2: inc(1) }, updatedAt: today }, { merge: true }); return b.commit(); } },
   { id: 'PL', what: 'a service planner, the fourth person on one sign-in, saves a plan of 40 items with its log of changes', anchor: ['match /services/{id}', '      allow update: if anyone() && meIn('],
     seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { rosterExtra: ['s1'], keepers: { order: ['q4'] } }), 'services/tsv': planned(0) }),
     run: db => db('four@example.com').doc('services/tsv').set(planned(1)) },

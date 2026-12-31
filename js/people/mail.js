@@ -105,7 +105,7 @@
       html.push(openChip(m[0], T(m[1]), sel));
       if (draft.open === m[0]) under = vol ? volunteerRows(all) : row(mine.map(function (g) { return pickChip(g); }), T(m[1]));
     });
-    if (draft.group && draft.group.kind === 'ids') html.unshift(chip(esc(T('{n} people you chose', { n: draft.group.ids.length })), 'mailpick', ' data-k="ids" data-id=""', true));
+    if (draft.group && draft.group.kind === 'ids') html.unshift(chip(esc(TN('{n} person you chose', '{n} people you chose', draft.group.ids.length)), 'mailpick', ' data-k="ids" data-id=""', true));
     return row(html, T('Who gets it')) + under;
   }
 

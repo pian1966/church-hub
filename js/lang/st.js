@@ -1932,6 +1932,8 @@ I18n.add('st', {
     "Declined {date}": "O hanne ka {date}",
     "by {name}": "ke {name}",
     "Not asked yet": "Ha a so botswe",
+    "Emails stopped on {date}": "Di-imeile di emisitswe ka {date}",
+    "Emails stopped": "Di-imeile di emisitswe",
     "Yes": "E",
     "Which spelling would you like?": "O batla mopeleto ofe?",
     "South Africa": "Afrika Borwa",
@@ -2159,6 +2161,7 @@ I18n.add('st', {
     "This email is waiting. The church office has no email address in Settings yet, and it gets a copy of every email you send. Ask an Administrator to fill it in.": "Imeile ena e emetse. Ofisi ya kereke ha e eso be le aterese ya imeile ho Disetting, mme e fumana khopi ya imeile ka nngwe eo o e romelang. Kopa Motsamaisi a e tlatse.",   // needs a fluent speaker
     "1 email by a Roster coordinator is waiting for the church office’s email address. Fill it in under Settings → Templates → Church email address.": "Imeile e 1 ya Mohokahanyi wa lenane e emetse aterese ya imeile ya ofisi ya kereke. E tlatse tlasa Disetting → Dithempleiti → Aterese ya imeile ya kereke.",   // needs a fluent speaker
     "People chosen one by one": "Batho ba kgethilweng ka bonngwe",   // needs a fluent speaker
+    "{n} person you chose": "Motho a le {n} eo o mo kgethileng",
     "{n} people you chose": "Batho ba {n} bao o ba kgethileng",   // needs a fluent speaker
     "Who gets it": "Ke mang ya e fumanang",   // needs a fluent speaker
     "Choose who gets it.": "Kgetha hore na ke mang ya e fumanang.",   // needs a fluent speaker

@@ -107,6 +107,12 @@
 
   /* The audit log is fetched only when this page opens, a page at a time (Store.auditLoad; it used to be 1,000 records on every
    * sign-in). The demo has every entry: shown AUDIT_STEP at a time. Loading state and styling: Sonnet (docs/architecture/handover/reads-quota-sonnet.md). */
+  /** A stored time ('yyyy-mm-dd HH:MM', UTC) on the clock of whoever is reading, as Version history shows it. */
+  function localWhen(at) {
+    var d = new Date(String(at).replace(' ', 'T') + ':00Z'); if (isNaN(d)) return String(at);
+    var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    return H.fmt(d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()), true) + ' · ' + two(d.getHours()) + ':' + two(d.getMinutes());
+  }
   var AUDIT_STEP = 150, auditShown = AUDIT_STEP, auditAsked = false, onAudit = false;
   function renderAudit(fresh) {
     var live = S.isLive(), loading = live && !S.auditLoaded();
@@ -115,7 +121,7 @@
     var all = S.list('audit'), list = live ? all : all.slice(0, auditShown), more = live ? S.auditMore() : all.length > auditShown;
     return head() + tabs('audit') + '<p class="muted">' + T('Who did what, and when – including every view of pastoral and children’s medical notes.') + '</p>' +
       (loading ? '<div class="quiet-load" role="status" data-audit-loading><svg class="busy-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg><p>' + T('Getting the audit log…') + '</p><p class="muted small">' + T('This only takes a moment.') + '</p></div>' :
-      '<div class="panel table-wrap"><table class="simple"><thead><tr><th>' + T('When') + '</th><th>' + T('Who') + '</th><th>' + T('What') + '</th></tr></thead><tbody>' + list.map(function (a) { return '<tr><td class="small">' + esc(a.at) + '</td><td>' + esc(a.who) + '</td><td>' + esc(a.action) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<div class="panel table-wrap"><table class="simple"><thead><tr><th>' + T('When') + '</th><th>' + T('Who') + '</th><th>' + T('What') + '</th></tr></thead><tbody>' + list.map(function (a) { return '<tr><td class="small">' + esc(localWhen(a.at)) + '</td><td>' + esc(a.who) + '</td><td>' + esc(a.action) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<p class="muted small" data-audit-count style="margin-top:10px">' + esc(TN('Showing {n} entry', 'Showing {n} entries', list.length)) + '</p>' +
       (more ? '<div class="btns" style="margin-top:12px"><button class="btn" data-act="privacy:auditmore">' + T('Load more') + '</button></div>' : ''));
   }

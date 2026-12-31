@@ -348,6 +348,12 @@
   }
   var hiding = false;
   var pendingPlace = null;   // a spot OpenStreetMap accepted, waiting for the church to look at it on the map and confirm   // the "are you sure?" panel for keeping the location from other churches is open
+  // The numbers typed and not saved yet, and the last thing said under them: a change from elsewhere draws the page again
+  var placeTyped = null, placeSaid = null;   // placeSaid: { text, bad }
+  if (typeof window !== 'undefined') {
+    document.addEventListener('input', function (ev) { if (ev.target.id === 'st-gps') { placeTyped = ev.target.value; placeSaid = null; } });
+    window.addEventListener('hashchange', function () { placeTyped = null; placeSaid = null; });
+  }
   /** General → Where your church is: the spot as latitude and longitude, checked with OpenStreetMap (js/church-place.js).
    *  Every church gives one – many small rural churches have no street address – so other churches can pray knowing the place.
    *  Keeping it from other churches is a deliberate choice for safety, with a reason and a review every 90 days; it is never the easy way out. */
@@ -370,8 +376,8 @@
     return '<section class="panel" id="set-place"><h2>' + T('Where your church is') + '</h2>' +
       '<p class="hint" style="margin-top:0">' + T('Many churches – especially small rural ones – have no street address. Give the spot where your church meets as two numbers (latitude and longitude). Church & Trellis checks it with OpenStreetMap, so that other churches can pray for you knowing your place and your area.') + '</p>' +
       '<div class="set-rows"><div class="set-row"><label class="set-l req" for="st-gps"><b>' + T('Latitude and longitude') + '</b><small>' + T('e.g. -29.4833, 30.2333') + '</small></label>' +
-        '<div class="set-c"><input id="st-gps" value="' + esc(loc ? Countries.gpsText(loc.lat, loc.lng) : '') + '" placeholder="' + esc(T('e.g. -29.4833, 30.2333')) + '" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div></div></div>' +
-      '<p class="hint" id="st-gps-say" role="status">' + say + '</p>' +
+        '<div class="set-c"><input id="st-gps" value="' + esc(placeTyped !== null ? placeTyped : loc ? Countries.gpsText(loc.lat, loc.lng) : '') + '" placeholder="' + esc(T('e.g. -29.4833, 30.2333')) + '" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div></div></div>' +
+      '<p class="hint' + (placeSaid && placeSaid.bad ? ' bad' : '') + '" id="st-gps-say" role="status">' + (placeSaid ? esc(placeSaid.text) : say) + '</p>' +
       '<p class="hint">' + H.tip(T('Latitude and longitude are two numbers that mark an exact spot on the map, like -29.4833, 30.2333. In Google Maps, press and hold on the church (or the gate, or the tree where you meet) and tap the numbers at the top to copy them. In Apple Maps, press and hold to drop a pin, swipe up and tap Copy Coordinates. If you are standing there, tap the blue dot first. South of the equator the first number has a minus sign, and west of Greenwich the second one does. A church with no building can use the place where people gather.')) + ' ' + T('How do I find these numbers?') + '</p>' +
       (pendingPlace ? confirmPanel(pendingPlace) : '<button class="btn small" data-act="settings:saveplace">' + T('Check and save') + '</button>') + privacy + '</section>';
   }
@@ -1129,9 +1135,11 @@
         H.render(); H.toast(T('Saved'));
       },
       saveplace: function () {
-        var st = S.settings(), box = document.getElementById('st-gps'), sayEl = document.getElementById('st-gps-say'), co = Countries.church(st);
-        var oops = function (m) { sayEl.textContent = m; sayEl.classList.add('bad'); H.toast(m, true); };
-        sayEl.classList.remove('bad');
+        var st = S.settings(), box = document.getElementById('st-gps'), co = Countries.church(st);
+        // the page may have been drawn again while OpenStreetMap was asked: find the line afresh
+        var tell = function (m, bad) { placeSaid = { text: m, bad: !!bad }; var el = document.getElementById('st-gps-say'); if (el) { el.textContent = m; el.classList.toggle('bad', !!bad); } };
+        var oops = function (m) { tell(m, true); H.toast(m, true); };
+        placeTyped = box.value; placeSaid = null;
         var gt = (box.value || '').replace(/\s+/g, ' ').trim(), gp = Countries.parseGps(gt);
         if (gp.error === 'empty') { oops(T('Please give the latitude and longitude of your church.')); return; }
         if (gp.error) {
@@ -1142,7 +1150,7 @@
         }
         var chk = Countries.gpsCheck(gp.lat, gp.lng, co.code);
         if (chk && chk.kind === 'flip') { oops(T('That spot isn’t in {country}. Did you mean {fix}? South of the equator and west of Greenwich the number has a minus sign.', { country: co.name, fix: Countries.gpsText(chk.lat, chk.lng) })); return; }
-        sayEl.textContent = T('Checking with OpenStreetMap…');
+        tell(T('Checking with OpenStreetMap…'));
         ChurchPlace.check(gp.lat, gp.lng, co.code, function (u) { return fetch(u, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }).then(function (res) {
           if (!res.ok) {
             oops(res.kind === 'offline' ? T('Church & Trellis could not reach OpenStreetMap just now, so the spot could not be checked. Please try again when you have a signal.') :
@@ -1151,7 +1159,7 @@
               T('OpenStreetMap gave an answer that could not be used. Please try again.'));
             return;
           }
-          pendingPlace = { lat: gp.lat, lng: gp.lng, place: res.place };   // not saved yet: the church confirms the pin on the map first
+          placeSaid = null; pendingPlace = { lat: gp.lat, lng: gp.lng, place: res.place };   // not saved yet: the church confirms the pin on the map first
           H.render(); H.toast(T('Look at the map and confirm it'));
         });
       },
@@ -1161,7 +1169,7 @@
       },
       placeconfirm: function () {
         if (!pendingPlace) return;
-        var p = pendingPlace; pendingPlace = null;
+        var p = pendingPlace; pendingPlace = null; placeTyped = null; placeSaid = null;
         S.setSettings({ location: ChurchPlace.save(S.settings(), p, H.today()) }, 'Church location set (' + p.place + ')');
         H.render(); H.toast(T('Saved'));
       },

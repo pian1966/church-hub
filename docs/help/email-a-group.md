@@ -25,7 +25,7 @@ For: Administrators and Pastors
 
 Each email ends with who sent it, why the person gets it, and a link of their own. They open it and tap **Stop these emails**. No
 sign-in is needed. It stops the emails for everyone who uses that email address. An email already on its way may still arrive in the
-next two days. If someone asks you to stop in any other way, open their page and untick **Email** the same day.
+next two days. Their **Consent** then says **Emails stopped on** that date. If someone asks you to stop in any other way, open their page and untick **Email** the same day.
 
 ## How do I see what was sent, or stop it?
 For: Administrators and Pastors

@@ -380,4 +380,22 @@ await s.page.waitForFunction(() => {
   await s.page.click('.edit-main'); check(!!(await s.page.$('#pf #pf-birth')) && !!(await s.page.$('#pf #pf-email')) && !(await s.page.$('#cn-f')) && !(await s.page.$('.cn-row')), 'with a signal, Edit details opens the edit window, whole, as before');
   await s.page.click('#modal [data-act="people:save"]');
   await finish(s);
+
+  // Someone stopped the emails with the link in an email: their consent says so, not "Missing" or "Not asked yet"
+  const stopped = seedDocs(), who = Object.keys(stopped).filter(k => k.startsWith('people/') && stopped[k].email === 'linda.pillay@example.com')[0].slice(7);
+  Object.keys(stopped).forEach(k => { if (k.startsWith('consents/') && stopped[k].personId === who) delete stopped[k]; });
+  const line = (purpose) => ({ personId: who, purpose, given: true, date: '2026-01-05', method: 'Changed in the app', createdAt: '2026-01-05 10:00', withdrawnAt: '2026-03-07', stopKey: 'made-up-key' });
+  stopped['consents/stop1'] = line('Email'); stopped['consents/stop2'] = line('Weekly Church Notices (via Email)');
+  s = await session('linda.pillay@example.com', stopped);
+  await s.go('people/p/' + who);
+  let said = await s.page.textContent('#main');
+  check((said.match(/Emails stopped on [^0-9]*7 (March|Mar) 2026/g) || []).length === 2, 'their page says that they stopped the emails, and when');
+  await s.go('me/consent');
+  said = await s.page.textContent('#main');
+  check(/Emails stopped on [^0-9]*7 (March|Mar) 2026/.test(said), '… and so does their own Me page');
+  await s.page.evaluate(() => { Store.put('consents', { id: 'later', personId: Hub.user().id, purpose: 'Email', given: true, date: '2026-04-01', method: 'Changed in the app', createdAt: '2026-04-01 10:00' }); });
+  await s.settle(); await s.go('people/p/' + who);
+  said = await s.page.textContent('#main');
+  check((said.match(/Emails stopped/g) || []).length === 1, 'an answer given later stands instead');
+  await finish(s);
 };

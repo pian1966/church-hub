@@ -363,6 +363,10 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { for (let i = 0; i < 170; i++) window.__fake.docs['audit/old' + i] = { at: '2025-01-01 10:00', who: 'Test', action: 'Older entry ' + i, target: '', byEmail: 'x@example.com', ts: { seconds: 1700000000 - i * 60 } }; });
   await s.go('home'); await s.go('privacy/audit'); await s.page.waitForSelector('[data-act="privacy:auditmore"]');
   check((await s.text()).includes('Signed in'), 'audit log shows sign-ins');
+  const clock = await s.page.context().newCDPSession(s.page); await clock.send('Emulation.setTimezoneOverride', { timezoneId: 'Africa/Johannesburg' });
+  await s.go('home'); await s.go('privacy/audit'); await s.page.waitForSelector('[data-act="privacy:auditmore"]');
+  const oldRow = await s.page.$$eval('table.simple tbody tr', rows => { const r = rows.find(x => x.textContent.includes('Older entry 0')); return r ? r.cells[0].textContent : ''; });
+  check(/1 Jan 2025 · 12:00$/.test(oldRow), 'an entry stored as 10:00 UTC shows as 12:00 on a South African clock: ' + oldRow);
   const auditRows = () => s.page.$$eval('table.simple tbody tr', r => r.length);
   const firstPage = await auditRows();
   check(firstPage === 150 && !(await s.text()).includes('Older entry 169'), 'opening the audit log fetches the newest 150 entries (again each time it is opened)');

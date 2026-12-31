@@ -1855,6 +1855,7 @@ module.exports = async function (ctx) {
       await s.go(where); await s.page.waitForTimeout(500);
       const over = await s.page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('main nav.seg, main nav.seg a.on, .ro-away, .setup .panel, .setup .pchip, .who-line')].map(e => Math.round(e.getBoundingClientRect().right - innerWidth))));
       if (over > 1) wide.push(where + ' +' + over);
+      const thin = await s.page.$$eval('.ro-sum .ro-line > .grow', els => els.filter(e => e.getBoundingClientRect().width < 120).length); if (thin) wide.push(where + ': ' + thin + ' line(s) of the summary squeezed by their button');
       // the tabs stand on one row, which slides where the names are too long; the open one is in sight
       const lines = await s.page.$$eval('main nav.seg a', l => new Set(l.map(e => Math.round(e.getBoundingClientRect().top))).size); if (lines !== 1) wide.push(where + ': tabs on ' + lines + ' rows');
       if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/' + where.replace('/', '-') + '-' + lang + '.png', fullPage: true });
@@ -2181,7 +2182,7 @@ module.exports = async function (ctx) {
   let f = await phone(fillChurch({ '2031-01': 'draft' })), taps = 0;
   const tap = async sel => { await f.page.click(sel); taps++; await f.page.waitForTimeout(120); };
   await f.go('home'); await f.page.waitForSelector('main h1'); await tap('main a[href="#/rosters"] >> visible=true'); await f.page.waitForSelector('#ro-wrap');
-  check((await cols(f)).join() === 'a2031-01-05,b2031-01-05,a2031-01-12' && /January 2031 · Draft/.test(await words(f, '.ro-sum h2')) && !(await f.page.$('.ro-below')), 'a draft is open and nobody moved the grid: it starts at the first service of the draft, as the card says (' + (await cols(f)).join() + ')');
+  check((await cols(f)).join() === 'a2031-01-05,b2031-01-05,a2031-01-12' && /January 2031 · Draft/.test(await words(f, '.ro-sum h2')) && !(await f.page.$('.ro-sum [data-line="below"]')), 'a draft is open and nobody moved the grid: it starts at the first service of the draft, as the card says (' + (await cols(f)).join() + ')');
   check(await words(f, FILL) === 'Fill all of January' && await words(f, WEEK) === 'One week at a time' && (await f.page.$$('.page-head .btn.main')).length === 1 && (await f.page.$$eval('.page-head .btns > *', e => e.map(x => x.dataset.act || x.tagName).join())) === 'rosters:autofill,rosters:weekfill,DETAILS', 'the main button names the month, with One week at a time beside it and ☰ last');
   await tap(FILL); await f.page.waitForSelector('.ro-filled');
   check(/^8 places filled in January 2031$/.test(await words(f, '.ro-filled .ro-head')) && (await words(f, '.ro-filled')).includes('Nobody is told until you publish.') && !(await words(f, '.ro-filled')).includes(LIVE), 'the preview says how many, in which month, and that nobody is told (' + await words(f, '.ro-filled .ro-head') + ')');
@@ -2202,7 +2203,7 @@ module.exports = async function (ctx) {
 
   // Back at the published dates: the card stays about the draft, says so, and one tap still never touches them
   f = await phone(fillChurch({ '2031-01': 'draft' })); await onRoster(f); await earlier(f);
-  check((await cols(f)).every(id => /2030-12/.test(id)) && /January 2031 · Draft/.test(await words(f, '.ro-sum h2')) && await words(f, '.ro-below') === 'The dates below are already published. Show January 2031', 'moving back to published dates: the line says so, with Show January');
+  check((await cols(f)).every(id => /2030-12/.test(id)) && /January 2031 · Draft/.test(await words(f, '.ro-sum h2')) && (await words(f, '.ro-sum [data-line="below"]')).startsWith('The dates below are already published.') && await f.page.getAttribute('.ro-sum [data-line="below"] .ro-go', 'aria-label') === 'The dates below are already published. Show January 2031', 'moving back to published dates: the line says so, with Show January');
   await f.page.click(FILL); await f.page.waitForSelector('.ro-filled');
   check((await cols(f))[0] === 'a2031-01-05' && !!(await f.page.$('.matrix .chip.auto')), 'Fill all of January from there brings January into view');
   await f.page.click(KEEP); await f.settle(); check(Object.keys(await on(f)).sort().join() === both(JAN), '…and writes nothing to the published dates');

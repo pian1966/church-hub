@@ -2003,7 +2003,8 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 .ro-line:last-child { padding-bottom: 0; }
 .ro-line .grow { flex: 1 1 0; min-width: 0; }
 .ro-line .grow b { font-weight: 400; }
-.ro-line .btn { flex: none; max-width: 60%; }
+.ro-line .btn { flex: none; }
+.ro-sum .ro-line > .btn { max-width: 50%; }   /* a long language: the words and the button share the line, each on two rows if need be */
 @media (max-width: 700px) { .ro-sum .ro-line > .btn > svg { display: none; } }   /* the words and the button on one line */
 .ro-line details { flex-basis: 100%; }
 .ro-line summary { min-height: 36px; padding: 8px 0; box-sizing: border-box; cursor: pointer; }

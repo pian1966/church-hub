@@ -19,11 +19,13 @@ people who don't use the app, are planned.
 
 ## Can I reply to a message?
 For: Everyone
-Also asked: Answer a message. Reply privately.
+Also asked: Answer a message. Reply privately. Why does my reply go to the children's minister too?
 
 Yes – tap **Reply** on the message. Your reply goes privately to the person who sent it, and only they see it (not the
 whole group). People who aren't Church Partners yet can always reply to a minister; whether they can reply to other
 messages is up to the church (**Settings → Access and roles → Attendees**). A librarian can always reply to a message sent to the librarians.
+
+If a personal message went to you **and** somebody else, such as the children's minister, your reply goes to everyone in it. The reply window says who. Everyone in such a conversation may always reply.
 
 ## Who can send messages?
 For: Everyone
@@ -32,6 +34,8 @@ Also asked: Why can't I write a message? Can I message the minister?
 - **Administrators and Pastors**: anyone – chosen people, the staff, all Church Partners or any group.
 - **Carers, Midweek Group leaders and message-group leaders**: their own group. **Leadership** members: their own body
   (e.g. the Council).
+- **Department leaders**: someone with a place on the published roster in their department, from **Rosters → Serving today**, on the day (**Message** beside the name). To some people the message also goes to
+  someone the church has chosen, such as the children's minister: the screen says who before anything is sent, and every answer goes to both.
 - **Everyone else**: the **Office**, the ministers, and the leaders of their own Midweek Groups.
 - **Everyone**, once the Library is on and the church has chosen librarians: the **Librarians** (also from the Library's
   **Message the librarians** button). It reaches every librarian; you aren't shown who they are. From someone under 18 it
@@ -90,7 +94,7 @@ App access). Contact them another way meanwhile.
 ## How do I see or delete messages I've sent?
 For: Senders, Administrators
 
-**Messages → Sent** lists what you've sent (for Administrators and Pastors this tab is called **All messages**). You can delete your own messages (**Delete the message**), except a welcome to a department. Administrators and
+**Messages → Sent** lists what you've sent (for Administrators and Pastors this tab is called **All messages**). You can delete your own messages (**Delete the message**), except a welcome to a department and a personal message that also went to somebody else, such as the children's minister. Administrators and
 Pastors see every message sent in Church & Trellis and can delete any of them.
 
 ## How long do messages stay?

@@ -373,8 +373,33 @@
     var d = docs['details/' + id] || {}, b = typeof d.birthDate === 'string' ? d.birthDate : '', t = new Date(nowMs()).toISOString();
     return /^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(b) && b.slice(0, 10) > String(Number(t.slice(0, 4)) - 18) + t.slice(4, 10);
   }
+  /** Who a message goes to when someone who may be under 18 (pid) is in it (firestore.rules sentWith): base, and for someone under 18 also the first
+   *  group with anyone in it once mine is left out, named by label; nobody else, nobody twice. */
+  function sentWith(a, mine, base, pid, label) {
+    var st = docs['settings/church'] || {}, want = base, aud = '';
+    if (minorRec(pid)) {
+      var grps = [st.childMinisterIds || [], st.secretaryIds || [], st.seniorPastorId ? [st.seniorPastorId] : []].map(function (g) { return g.filter(function (x) { return mine.indexOf(x) < 0; }); });
+      var gi = grps.map(function (g) { return g.length > 0; }).indexOf(true);
+      if (gi < 0) return false;
+      want = base.concat(grps[gi]); aud = ['children', 'secretary', 'rector'][gi];
+    }
+    return label === aud && a.to.every(function (x) { return want.indexOf(x) >= 0; }) && want.every(function (x) { return a.to.indexOf(x) >= 0; })
+      && a.to.length === want.filter(function (x, i) { return want.indexOf(x) === i; }).length;
+  }
+  /** A department's leader to someone with a published place there (about turn; firestore.rules ledNote), an Administrator or a Pastor who leads too. */
+  function ledNote(c, a) {
+    var t = typeof a.aboutId === 'string' && a.aboutId ? docs['assignments/' + a.aboutId] : null;
+    return !!t && shownTurn(t) && !!t.teamId && !!docs['teams/' + t.teamId] && leadsTeam(c, t.teamId) && !!docs['people/' + t.personId]
+      && sentWith(a, c.ids.concat([t.personId]), [t.personId], t.personId, a.groupId === undefined ? '' : a.groupId);
+  }
+  /** A personal message that went to more than one person: a shared conversation (firestore.rules mayDirect and the delete line). */
+  function shared(m) { return m.kind === 'direct' && (m.to || []).length > 1; }
   function mayDirect(c, a) {
-    if (a.kind !== 'direct' || a.to.length !== 1 || isMe(c, a.to[0])) return false;
+    if (a.kind !== 'direct') return false;
+    var was = a.replyTo ? docs['messages/' + a.replyTo] : null;
+    if (was && shared(was) && ('about' in was || 'replyTo' in was) && was.fromId === a.to[0] && meIn(c, was.to))   // everyone in it, in that order, without the replier's own sign-in
+      return JSON.stringify(a.to) === JSON.stringify([was.fromId].concat(was.to).filter(function (x) { return c.ids.indexOf(x) < 0; }));
+    if (a.to.length !== 1 || isMe(c, a.to[0])) return false;
     if (a.replyTo) {
       var o = docs['messages/' + a.replyTo];
       return !!o && meIn(c, o.to || []) && o.fromId === a.to[0] && (attendeeMay(c, 'reply') || (attendeeMay(c, 'write') && minister(a.to[0])) || o.kind === 'library');   // a librarian answers
@@ -1322,7 +1347,7 @@
         if (c.robot) return op === 'create' && robotNote(id, a);   // firestore.rules robotNote
         if (op === 'create' && /^pc_[a-z0-9]+_.+/.test(id) && is(c, ANY) && pcNote(c, id, a)) return true;   // Pastoral care's notices (firestore.rules pcNote)
         if (op === 'create' && /^(chain|needed|rr|rl|ro|pc|petty)_/.test(id) && !(a.kind === 'roster' && a.roster === 'remindoff')) return false;   // ids kept for the robot, for the notes phones work out (rr, rl, petty) and "switched off" notes
-        if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId) && b.roster !== 'welcome');   // a welcome is sent once
+        if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId) && b.roster !== 'welcome' && !shared(b));   // a welcome is sent once; a shared conversation stays
         if (op === 'update') {
           // The name off a deleted person's messages (firestore.rules, the last update of messages)
           if (is(c, ['admin']) && onlyChanges(b, a, ['fromName', 'title', '_at']) && a.fromName === 'Deleted person' && typeof b.fromName === 'string' && typeof b.title === 'string'
@@ -1340,7 +1365,7 @@
         if (a.some !== undefined && typeof a.some !== 'boolean') return false;
         if (a.replyTo !== undefined && (typeof a.replyTo !== 'string' || a.replyTo.length > 100)) return false;
         if (a.kind !== 'roster' && (a.roster !== undefined || a.turns !== undefined)) return false;
-        if (a.about !== undefined && a.about !== '' && !((a.about === 'board' || a.about === 'market') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !(a.about === 'event' && a.kind === 'event')) return false;
+        if (a.about !== undefined && a.about !== '' && !((a.about === 'board' || a.about === 'market' || a.about === 'turn') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !(a.about === 'event' && a.kind === 'event')) return false;
         if (a.turns !== undefined && (!Array.isArray(a.turns) || a.turns.length > 100)) return false;
         if (['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event', 'library'].indexOf(a.kind) < 0 || typeof a.body !== 'string' || !a.body.length || a.body.length > 4000) return false;
         if (a.title !== undefined && (typeof a.title !== 'string' || a.title.length > 120)) return false;
@@ -1374,20 +1399,13 @@
           return a.about === 'event' && organises(c);
         }
         if (a.kind === 'library') {   // to exactly the librarians in the settings other than the sender's sign-in, nobody twice; nothing rides on it (firestore.rules libNote)
-          var lst = docs['settings/church'] || {}, notMine = function (x) { return !isMe(c, x); }, lib = (lst.librarianIds || []).filter(notMine), want = lib, aud = '';
-          if (minorRec(a.fromId)) {   // under 18: and the first group with anyone in it once the sign-in is left out, named in audience
-            var grps = [lst.childMinisterIds || [], lst.secretaryIds || [], lst.seniorPastorId ? [lst.seniorPastorId] : []].map(function (g) { return g.filter(notMine); });
-            var gi = grps.map(function (g) { return g.length > 0; }).indexOf(true);
-            if (gi < 0) return false;
-            want = lib.concat(grps[gi]); aud = ['children', 'secretary', 'rector'][gi];
-          }
-          if ((a.audience || '') !== aud) return false;
-          var distinct = want.filter(function (x, i) { return want.indexOf(x) === i; });
+          var lib = ((docs['settings/church'] || {}).librarianIds || []).filter(function (x) { return !isMe(c, x); });
           return lib.length > 0 && ['roster', 'turns', 'aboutId', 'replyTo', 'showFrom', 'some'].every(function (k) { return a[k] === undefined; }) && (a.groupId || '') === ''
-            && a.to.every(function (x) { return want.indexOf(x) >= 0; }) && want.every(function (x) { return a.to.indexOf(x) >= 0; }) && a.to.length === distinct.length;
+            && sentWith(a, c.ids, lib, a.fromId, a.audience || '');
         }
         if (a.about === 'board' || a.about === 'market') return aboutItem(c, a);   // checked on its own (firestore.rules maySendTo)
         if (a.about === 'study') { var sg = docs['careGroups/' + a.groupId]; return !!sg && typeof a.aboutId === 'string' && !!a.aboutId && (mgr || postsLife(c, sg)) && a.to.every(function (x) { return (sg.memberIds || []).indexOf(x) >= 0; }); }
+        if (a.about === 'turn') return ledNote(c, a);   // before the shortcut for Administrators and Pastors: one who leads a department copies too
         if (mgr) return true;
         if (a.kind === 'direct') return mayDirect(c, a);
         if (a.kind === 'leaders') { var lb = docs['leaderBodies/' + a.groupId]; return !!lb && meIn(c, lb.memberIds || []) && a.to.every(function (x) { return (lb.memberIds || []).indexOf(x) >= 0; }); }

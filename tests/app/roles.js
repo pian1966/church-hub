@@ -882,6 +882,14 @@ module.exports = async function (ctx) {
     check(new Set(bar.map(x => x[0])).size === 1 && bar[0][0] < 24 && bar.every(x => x[1] === x[2]), 'isiXhosa: the bottom bar’s names keep to one line, the whole name in the tooltip');
     await s.go('rosters'); const i = await s.page.evaluate(() => { const h = document.querySelector('main .page-head').getBoundingClientRect(), r = document.querySelector('main .lead-i').getBoundingClientRect(); return (r.right - 12 - h.left) / h.width; });
     check(i <= 0.76, 'isiXhosa: Rosters’ title and its “i” keep to three quarters of the strip (' + i.toFixed(2) + ')');
+    // The list of sections (css/design.css): no screen uses it yet, so the test puts one row on the page itself
+    const sec = await s.page.evaluate(() => {
+      const d = document.createElement('div');
+      d.innerHTML = '<p class="sec-gl">Church</p><div class="list sections"><a class="item" href="#/home"><span class="sec-ico" style="--c:#24584D">' + Hub.icon('M4 6h16M4 12h16', 20) + '</span><span class="grow"><b>A section with a name that is much too long for one line on a phone</b><small>One line about it that is also much too long for one line on a phone</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a></div>';
+      document.querySelector('main').prepend(d); const box = q => d.querySelector(q).getBoundingClientRect(), r = box('.item'), i = box('.sec-ico'), c = box('.chev');
+      const out = { row: r.height, ico: [i.width, i.height], chev: c.width > 0 && c.left >= box('.grow').right && c.right <= r.right && c.right <= innerWidth, lines: [box('b').height, box('small').height] }; d.remove(); return out;
+    });
+    check(sec.row >= 60 && sec.ico[0] === 36 && sec.ico[1] === 36 && sec.chev && sec.lines.every(h => h < 26), 'a list of sections: a row is 60px high or more, its icon 36px, its arrow in sight, its name and line on one line each (' + JSON.stringify(sec) + ')');
     await speak('en'); await s.page.evaluate(() => Store.setSettings({ modules: Object.assign({}, Store.settings().modules, { me: false }) })); await s.go('home');
     check(!(await s.page.$('.top .me-link')), 'Me switched off: no initials at the top'); await finish(s);
     await phone('tim.jacobs@example.com');

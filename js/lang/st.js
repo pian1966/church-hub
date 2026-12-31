@@ -6135,6 +6135,26 @@ I18n.add('st', {
     "Groups": "Dihlopha",
     "Messages": "Melaetsa",
     "Sent to {who}; any of them can read it and reply to you.": "E romelwa ho {who}; mang kapa mang wa bona a ka e bala mme a o araba.",
+    "{name} reads it in Messages, inside the app.": "{name} o o bala ho Melaetsa, ka hare ho app.",   // needs a fluent speaker
+    "Your message": "Molaetsa wa hao",   // needs a fluent speaker
+    "This message also goes to {who}.": "Molaetsa ona o ya hape ho: {who}.",   // needs a fluent speaker
+    "Nothing has been sent yet.": "Ha ho letho le seng le rometswe.",   // needs a fluent speaker
+    "Send to both": "Romella bobedi",   // needs a fluent speaker
+    "Send to all of them": "Romella bona bohle",   // needs a fluent speaker
+    "This message can’t be sent from here yet. The church office first has to choose who else receives messages like this one (Settings → Access and roles → Designated jobs). Please ask the church office.": "Molaetsa ona o ke ke wa romelwa ho tloha mona hajwale. Ofisi ya kereke e tlameha ho qala ka ho kgetha hore na ke mang e mong ya fumanang melaetsa e kang ona (Disetting → Phihlello le mesebetsi → Mesebetsi e kgethilweng). Ka kopo botsa ofisi ya kereke.",   // needs a fluent speaker
+    "This message could not be sent. Please ask the church office.": "Molaetsa ona ha o a kgona ho romelwa. Ka kopo botsa ofisi ya kereke.",   // needs a fluent speaker
+    "This message could not be sent. Please try again.": "Molaetsa ona ha o a kgona ho romelwa. Ka kopo leka hape.",   // needs a fluent speaker
+    "You’re offline, so nothing was sent. Keep this window open and send it once you’re back online.": "Ha o inthaneteng, kahoo ha ho letho le rometsweng. Siya fensetere ena e butswe mme o o romele ha o kgutletse inthaneteng.",   // needs a fluent speaker
+    "the children’s minister": "moruti wa bana",   // needs a fluent speaker
+    "the children’s ministers": "baruti ba bana",   // needs a fluent speaker
+    "the church secretary": "mongodi wa kereke",   // needs a fluent speaker
+    "the Senior Pastor": "Moruti e Moholo",   // needs a fluent speaker
+    "one other person": "motho e mong hape",   // needs a fluent speaker
+    "{n} other people in this conversation": "batho ba bang ba {n} puisanong ena",   // needs a fluent speaker
+    "Your reply goes to {who}.": "Karabo ya hao e ya ho: {who}.",   // needs a fluent speaker
+    "You get a copy because {name} is under 18 and you are a children’s minister.": "O fumana khopi hobane {name} o ka tlase ho dilemo tse 18 mme wena o moruti wa bana.",   // needs a fluent speaker
+    "You get a copy because {name} is under 18 and you are the church secretary.": "O fumana khopi hobane {name} o ka tlase ho dilemo tse 18 mme wena o mongodi wa kereke.",   // needs a fluent speaker
+    "You get a copy because {name} is under 18 and you are the Senior Pastor.": "O fumana khopi hobane {name} o ka tlase ho dilemo tse 18 mme wena o Moruti e Moholo.",   // needs a fluent speaker
     "the librarians and the children’s minister": "basebetsi ba laeborari le moruti wa bana",
     "the librarians and the children’s ministers": "basebetsi ba laeborari le baruti ba bana",
     "the librarians and the church secretary": "basebetsi ba laeborari le mongodi wa kereke",

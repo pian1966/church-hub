@@ -25,7 +25,12 @@
  *            as a new message all the same, and isn't listed as sent); about 'event' – the organisers to everyone coming.
  *   direct   one person: a reply to a message (replyTo: its id) goes back to its sender only; or a new message to a
  *            minister (a Pastor) or to a leader of one of your own Midweek Groups (groupId: that group). Petty cash's notes
- *            (about 'petty') are worked out on the reader's phone (js/notes.js) and never written (one shape for notes, step 2b)
+ *            (about 'petty') are worked out on the reader's phone (js/notes.js) and never written (one shape for notes, step 2b).
+ *            about 'turn': a department's leader to someone with a published scheduled position there (aboutId: its id; Serving today,
+ *            ledMessage below; Store.leaderWrite). To that person alone; for someone under 18 the database wants the first of the children's
+ *            ministers, the church secretary and the Rector on it too, and groupId then says which ('children', 'secretary', 'rector').
+ *            A personal message to more than one person is a shared conversation: every reply goes to everyone in it, and only Administrators
+ *            and Pastors may delete there (firestore.rules ledNote, sentWith, mayDirect; the owner, 28 and 30 Dec 2026)
  * Attendees (Basic access, not Church Partners or staff – Hub.attendee()) only do what Settings → Attendees allows
  * (settings.attendeeCan, default ATTENDEE_CAN): 'write' – the Office, the ministers and their Midweek Group leaders;
  * 'reply' – reply to any message sent to them. Without 'reply' they may still reply to a minister when they may write.
@@ -55,6 +60,7 @@ var Msg = (function () {
   function mayReplyAll(who) { return !who.attendee || (who.can || []).indexOf('reply') >= 0; }
   function isMinister(pid, d) { return ((d || {}).ministers || []).some(function (x) { return x.id === pid; }); }
 
+  var TX = function (x) { return x; };   // translated where shown (the language test checks each has its words)
   function alive(p) {
     return !!p && p.active !== false && p.familyRole !== 'child' && p.category !== 'Deceased' && !p.binnedAt && !p.mergedInto && !p.deletedAt && p.firstName !== 'Deleted';
   }
@@ -118,16 +124,49 @@ var Msg = (function () {
   function libraryTo(from, d) {
     d = d || {}; var me = { id: (from || {}).id, ids: d.myIds }, lib = others(uniq(d.librarianIds), me);
     if (!A.under18(from, d.today)) return { to: lib, extra: '' };
+    var g = guardians(d, me);
+    return g.extra === 'none' ? { to: lib, extra: 'none' } : { to: uniq(lib.concat(g.ids)), extra: g.extra, n: g.ids.length };
+  }
+  /** Who else gets a message with someone under 18 in it: the first of the children's ministers, the church secretary and the Rector with
+   *  anyone in it once the people of me ({ id, ids }) are left out: { extra, ids }, extra 'none' when there is nobody. d: libraryData.
+   *  firestore.rules sentWith works out the same. */
+  function guardians(d, me) {
     var lists = { children: d.childMinisterIds, secretary: d.secretaryIds, rector: d.seniorPastorId ? [d.seniorPastorId] : [] };
     for (var i = 0; i < A.CHILD_EXTRA.length; i++) {
       var k = A.CHILD_EXTRA[i], g = others(uniq(lists[k]), me);
-      if (g.length) return { to: uniq(lib.concat(g)), extra: k, n: g.length };
+      if (g.length) return { extra: k, ids: g };
     }
-    return { to: lib, extra: 'none' };
+    return { extra: 'none', ids: [] };
   }
+
+  /* ---------- a department leader's message, and shared conversations ---------- */
+  /** A personal message that went to more than one person: everyone in it sees every answer. */
+  function shared(m) { return !!m && m.kind === 'direct' && uniq(m.to).length > 1; }
+  /** Who gets the copy when the database asks for one (guardians, without the leader's sign-in and the person written to). */
+  function ledCopy(personId, from, d) { return guardians(d || {}, { id: from.id, ids: ((d || {}).myIds || []).concat([personId]) }); }
+  /** A leader's message, ready to save, or { error }. a = { turnId, personId, name (as this phone shows it) }; copied: with the people
+   *  ledCopy names ({ error: 'grownup' } when there are none). The phone never knows whether a copy is needed: the database says so. */
+  function ledMessage(a, body, from, d, copied) {
+    if (!a || !a.turnId) return { error: 'nobody' };
+    var m = make({ kind: 'direct', groupId: '', personId: a.personId, name: String(a.name || '').slice(0, 120) }, '', body, from, {});
+    if (m.error) return m;
+    m.about = 'turn'; m.aboutId = a.turnId;
+    if (copied) {
+      var g = ledCopy(a.personId, from, d); if (g.extra === 'none') return { error: 'grownup' };
+      m.groupId = g.extra; m.to = uniq(m.to.concat(g.ids));
+    }
+    return m;
+  }
+  /** The first message of the conversation an answer belongs to, as far as this phone holds it (get(id)); null when it is gone. */
+  function firstOf(m, get) {
+    for (var i = 0, x = m; x && i < 200; i++) { if (x.about === 'turn' || !x.replyTo) return x.about === 'turn' ? x : null; x = get(x.replyTo); }
+    return null;
+  }
+  /** Who else has it, by the job the church gave them (extra: groupId of the first message; n: how many). */
+  var COPY_WHO = { children: TX('the children’s minister'), childrenMany: TX('the children’s ministers'), secretary: TX('the church secretary'), rector: TX('the Senior Pastor') };
+  function copyWho(extra, n, t) { var k = n > 1 && COPY_WHO[extra + 'Many'] ? extra + 'Many' : extra; return Object.prototype.hasOwnProperty.call(COPY_WHO, k) ? (t || String)(COPY_WHO[k]) : ''; }
   /** Who a message to the librarians went to, as words (t: the translator, T on screens; English otherwise): "the librarians", or
    *  "the librarians and the children's minister(s) / church secretary / Senior Pastor" (the church's own word for the Rector). */
-  var TX = function (x) { return x; };   // translated where shown (the language test checks each has its words)
   var LIB_WHO = { '': TX('the librarians'), children: TX('the librarians and the children’s minister'), childrenMany: TX('the librarians and the children’s ministers'),
     secretary: TX('the librarians and the church secretary'), rector: TX('the librarians and the Senior Pastor') };
   function libraryWho(extra, n, t) {
@@ -156,14 +195,18 @@ var Msg = (function () {
     if (!m || !m.fromId || m.fromId === who.id || m.fromName === 'Deleted person' || m.local) return false;   // a note the phone worked out (js/notes.js) isn't stored: nothing to answer
     var got = (m.to || []).indexOf(who.id) >= 0 || (!!who.manager && m.kind === 'office');
     if (!got) return false;
+    if (shared(m)) return others([m.fromId], who).length > 0;   // everyone it reached, whatever attendees may do – but not when somebody on their own sign-in sent it
     if (who.manager || mayReplyAll(who) || m.kind === 'library') return true;   // a librarian answers a message to the librarians
     return mayWrite(who) && isMinister(m.fromId, d);
   }
-  /** A reply, ready to save (or { error }): privately to the original's sender, "Re: …" as its subject. */
-  function reply(orig, body, from) {
+  /** A reply, ready to save (or { error }): privately to the original's sender, "Re: …" as its subject. In a shared conversation to its
+   *  sender and then everyone it went to, in that order, without the replier's own sign-in (myIds) – exactly what firestore.rules mayDirect asks. */
+  function reply(orig, body, from, myIds) {
     var t = String(orig.title || '').trim(), title = !t ? '' : /^re:/i.test(t) ? t : 'Re: ' + t;
     var m = make({ kind: 'direct', groupId: '', personId: orig.fromId, name: orig.fromName || '' }, title, body, from, {});
-    if (!m.error) m.replyTo = orig.id || '';
+    if (m.error) return m;
+    m.replyTo = orig.id || '';
+    if (shared(orig)) { var to = others([orig.fromId].concat(orig.to), { id: from.id, ids: myIds }); if (!to.length) return { error: 'nobody' }; m.to = to; }
     return m;
   }
 
@@ -289,8 +332,8 @@ var Msg = (function () {
   function inApp(ids, people) {
     return (ids || []).filter(function (id) { var p = byId(people, id); return !!p && !!p.email && !!p.appRole && p.appRole !== 'none'; });
   }
-  /** The sender, Administrators and Pastors; a welcome to a team only Administrators and Pastors, as it is sent once (firestore.rules messages). */
-  function mayDelete(m, who) { return !!who.manager || (m.fromId === who.id && m.roster !== 'welcome'); }
+  /** The sender (never in a shared conversation: the person responsible must be able to read it), Administrators and Pastors; a welcome to a team only Administrators and Pastors, as it is sent once (firestore.rules messages). */
+  function mayDelete(m, who) { return !!who.manager || (m.fromId === who.id && m.roster !== 'welcome' && !shared(m)); }
 
   /* ---------- deleted two years after they were sent ---------- */
   var KEEP_DAYS = 730, QUIET_DAYS = 90, DAY = 864e5;
@@ -336,7 +379,7 @@ var Msg = (function () {
   }
 
   return { old: old, KEEP_DAYS: KEEP_DAYS, QUIET_DAYS: QUIET_DAYS, arrived: arrived, selfNote: selfNote, officeNotice: officeNotice, ATTENDEE_CAN: ATTENDEE_CAN, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, attendeeCan: attendeeCan, partnerLevel: partnerLevel, mayWrite: mayWrite, mayReply: mayReply, reply: reply, isMinister: isMinister,
-    counts: counts, KINDS: KINDS, rosterNote: rosterNote, MAX_TURNS: MAX_TURNS, MAX_BODY: MAX_BODY, MAX_TITLE: MAX_TITLE, recipients: recipients, libraryData: libraryData, libraryTo: libraryTo, libraryWho: libraryWho, audiences: audiences, maySend: maySend, make: make,
+    counts: counts, KINDS: KINDS, rosterNote: rosterNote, MAX_TURNS: MAX_TURNS, MAX_BODY: MAX_BODY, MAX_TITLE: MAX_TITLE, recipients: recipients, libraryData: libraryData, libraryTo: libraryTo, libraryWho: libraryWho, guardians: guardians, shared: shared, ledCopy: ledCopy, ledMessage: ledMessage, firstOf: firstOf, copyWho: copyWho, audiences: audiences, maySend: maySend, make: make,
     inbox: inbox, sent: sent, isUnread: isUnread, unread: unread, status: status, MARK_STYLES: MARK_STYLES, markStyle: markStyle, seen: seen, readers: readers, inApp: inApp, mayDelete: mayDelete, nameOf: nameOf, placeIn: placeIn, takeOut: takeOut, leads: leads };
 })();
 if (typeof module !== 'undefined') module.exports = Msg;

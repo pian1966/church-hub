@@ -36,7 +36,7 @@ service cloud.firestore {
     // it was repeated: pettyRef(c, id) is the address of any record (outside settings, which stay as they were), existing helpers
     // stand where their bodies were written out, and a check repeated inside one block is a helper in that block. 0.158.x
     // (one-shape-notes-1) did the same in Messages, Pastoral care and the reminder robot's records; three addresses in Messages stay
-    // written out on purpose (msgRef, the sender's own record in okMessage, the service in dayNote: the paths nearest the step limit).
+    // written out on purpose (the message being answered in mayDirect, the sender's own record in okMessage, the service in dayNote: the paths nearest the step limit).
     // 0.160.18 (rules-room-3) added listUpTo, between, textLike, okNewStr, changed, kept, rec, recAfter, mineOld, mineNew and listedIn
     // below (and unchanged inside pettyEntries) for checks written out in about 160 places. Not in Messages, Pastoral care or the
     // rules of the paths tools/rule-steps.mjs measures then: a call costs a step. Give kept and unchanged a real default, never null.
@@ -1216,15 +1216,12 @@ service cloud.firestore {
       // it, or only some of its people (to is checked).
       // Read by the people it went to, its sender, Administrators and Pastors. Recipients can add themselves to
       // deliveredBy and readBy; Administrators and Pastors can add their own status to Office messages.
-      // The sender, Administrators and Pastors may delete it. After a deletion an Administrator takes the sender's name off (last update).
+      // The sender (not in a shared conversation, mayDirect), Administrators and Pastors may delete it. After a deletion an Administrator takes the sender's name off (last update).
       function mayTrackMessage(m) { return meIn(m.get('to', [])) || (m.kind == 'office' && manager() && !isMe(m.fromId)); }
       // One look-up each for the person a message goes to and for the message being answered, so no exists() (as partnerPerson, above): four people
       // on one sign-in need their own in the 10 a request has (messages-shared-steps, 31 Dec 2026). No such record is an error, not a no: ask
-      // these only where a yes beside it still counts, or where a no refuses anyway.
+      // these (minister, and o and got in mayDirect) only where a yes beside it still counts, or where a no refuses anyway - never under a "not".
       function minister(pid) { return get(personRef(pid)).data.get('appRole', '') == 'pastor'; }
-      function msgRef(id) { return /databases/$(database)/documents/messages/$(id); }
-      // The message being answered (replyTo), read once for both the librarians' reply and an ordinary one ({} when this is not a reply)
-      function answered(rt) { return rt != '' ? get(msgRef(rt)).data : {}; }
       // A leader of a Midweek Group (life group) this sign-in is in
       function lifeLeader(gid, pid) {
         let g = careOf(gid);
@@ -1245,21 +1242,28 @@ service cloud.firestore {
       // again: an ordinary reply from the fourth person on a shared sign-in went over Firestore's 1000 steps, also on main).
       // A librarian answers a message to the librarians (kind library) that reached them - decided before what attendees may do
       // (never to oneself: a sender's sign-in is never on its to).
+      // A personal message that went to more than one person is a shared conversation (a leader, someone under 18 and who is responsible
+      // for children, ledNote): a reply goes to its sender and everyone it went to, in that order, without the replier's own sign-in - never
+      // to one of them alone. Nothing about attendees is asked: a young person may always answer there (the owner, 30 Dec 2026).
+      // It is known by about or replyTo as well: the first one always has about (ledNote), every answer replyTo (no got without it), and
+      // nobody can take either off (the updates below) - so none a leader started can turn private.
       function mayDirect(m, mine) {
         let rt = m.get('replyTo', '');
         let ids = mine.removeAll(['']);
-        let o = answered(rt);
+        let o = rt != '' ? get(/databases/$(database)/documents/messages/$(rt)).data : {};   // the message being answered, read once ({}: not a reply)
         let got = o.get('fromId', '') == m.to[0] && o.get('to', []).hasAny(ids);   // no reply: o is {} and this is no
-        return m.kind == 'direct' && m.to.size() == 1 && ((got && o.get('kind', '') == 'library') || directOk(m, m.to[0], rt, got, ids));
+        return m.kind == 'direct' && (got && o.to.size() > 1 && o.kind == 'direct' && o.keys().hasAny(['about', 'replyTo']) ? m.to == [m.to[0]].concat(o.to).removeAll(ids)
+          : m.to.size() == 1 && ((got && o.get('kind', '') == 'library') || directOk(m, m.to[0], rt, got, ids)));
       }
       // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
       // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.
       function aboutItem(m, mine) {
-        return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == ''   // about is board or market (maySendTo)
-          && m.get('aboutId', '') is string && m.get('aboutId', '') != '' && !(m.to[0] in mine)
-          && aboutPoster(m.about, get(pettyRef(m.about, m.aboutId)).data, m.to[0]);
+        let id = m.get('aboutId', '');
+        let x = get(pettyRef(m.about, id)).data;
+        return m.to.size() == 1 && m.get('replyTo', '') == ''   // about is board or market (maySendTo) and kind direct (okMessage asks both)
+          && id is string && id != '' && !(m.to[0] in mine)
+          && x.personId == m.to[0] && ((x.status == 'live' && !attendee()) || keepsPart(m.about));   // anyone() is already checked
       }
-      function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && !attendee()) || keepsPart(p)); }   // anyone() is already checked
       // Roster messages (kind roster): a roster coordinator or Administrator tells volunteers they are on the roster or
       // reminds them to reply (ask, remind); a volunteer who can't make it tells the roster team (declined) - the
       // Administrators, Roster coordinators and chosen people listed in settings.rosterTeam.
@@ -1375,7 +1379,7 @@ service cloud.firestore {
         return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && attendeeMay('write'))
           || manager()
           || mayDirect(m, mine)
-          || ((m.kind == 'care' || m.kind == 'life') && meIn(get(careRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(careRef(m.groupId)).data.get('memberIds', [])))
+          || ((m.kind == 'care' || m.kind == 'life') && meIn(careOf(m.groupId).get('leaderIds', [])) && m.to.hasOnly(careOf(m.groupId).get('memberIds', [])))
           || (m.kind == 'group' && meIn(get(pettyRef('msgGroups', m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(pettyRef('msgGroups', m.groupId)).data.get('memberIds', []).concat(get(pettyRef('msgGroups', m.groupId)).data.get('leaderIds', []))))
           || (m.kind == 'leaders' && meIn(get(pettyRef('leaderBodies', m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(pettyRef('leaderBodies', m.groupId)).data.get('memberIds', []))));
       }
@@ -1406,31 +1410,46 @@ service cloud.firestore {
         let dp = pettyRef('details', id);
         return p.get('familyRole', '') == 'child' || (exists(dp) && bornAfter(get(dp).data.get('birthDate', '')));
       }
+      // Who a message goes to when someone who may be under 18 (pid) is in it, for libNote and ledNote: base, and for someone under 18 also
+      // the first of these, once mine is left out, that has anyone in it - the children's ministers (childMinisterIds), the church
+      // secretary (secretaryIds), the Rector (seniorPastorId); none of them: refused (decided 10 Dec 2026). Chosen in Settings, never guessed
+      // from roles or rosterExtra. label must name the group used ('children', 'secretary', 'rector'; '' for an adult), so nobody can
+      // say a message reached a group it didn't. Nobody twice.
+      function sentWith(m, mine, st, base, pid, label) {
+        let g1 = st.get('childMinisterIds', []).removeAll(mine);
+        let g2 = st.get('secretaryIds', []).removeAll(mine);
+        let kid = minor(get(personRef(pid)).data, pid);
+        let want = kid ? base.concat(g1.size() > 0 ? g1 : (g2.size() > 0 ? g2 : [st.get('seniorPastorId', '')].removeAll(mine.concat([''])))) : base;
+        return (!kid || want.size() > base.size())
+          && label == (kid ? (g1.size() > 0 ? 'children' : (g2.size() > 0 ? 'secretary' : 'rector')) : '')
+          && m.to.hasOnly(want) && m.to.hasAll(want) && m.to.size() == want.toSet().size();
+      }
       // To the librarians (kind library; js/messages.js): from anyone signed in, to exactly the librarians in the settings
       // (librarianIds) other than the sender's sign-in, read as it is sent - nobody else can be reached this way, and nobody twice.
-      // From someone under 18: the librarians and the first of these, once the sender's sign-in is left out, that has anyone in it -
-      // the children's ministers (childMinisterIds), the church secretary (secretaryIds), the Rector (seniorPastorId); none of them:
-      // refused (decided 10 Dec 2026). Chosen in Settings, never guessed from roles or rosterExtra. Nothing rides on it. audience names
-      // the group used ('children', 'secretary', 'rector'; '' for an adult), so nobody can label it as reaching a group it didn't.
+      // From someone under 18: the librarians and the people sentWith names. Nothing rides on it. audience is the label.
       function libNote(m, mine) {
         let st = churchSettings();
         let lib = st.get('librarianIds', []).removeAll(mine);
-        let g1 = st.get('childMinisterIds', []).removeAll(mine);
-        let g2 = st.get('secretaryIds', []).removeAll(mine);
-        let kid = minor(get(personRef(m.fromId)).data, m.fromId);
-        let want = kid ? lib.concat(g1.size() > 0 ? g1 : (g2.size() > 0 ? g2 : [st.get('seniorPastorId', '')].removeAll(mine.concat([''])))) : lib;
-        return lib.size() > 0 && (!kid || want.size() > lib.size())
-          && m.get('audience', '') == (kid ? (g1.size() > 0 ? 'children' : (g2.size() > 0 ? 'secretary' : 'rector')) : '')
-          && m.to.hasOnly(want) && m.to.hasAll(want) && m.to.size() == want.toSet().size()
+        return lib.size() > 0 && sentWith(m, mine, st, lib, m.fromId, m.get('audience', ''))
           && !m.keys().hasAny(['roster', 'turns', 'aboutId', 'replyTo', 'showFrom', 'some']) && m.get('groupId', '') == '';
+      }
+      // A department's leader to someone with a published place in that department (about turn, aboutId: the scheduled position; js/messages.js
+      // ledMessage), whoever rosters the department. To that person alone - or, for someone under 18, to them and the people sentWith
+      // names, and to nobody else (the owner, 28 Dec 2026). groupId is the label. The person written to is left out of the groups, as the
+      // sender's sign-in is, so nobody can be their own copy. No attendee check, as with a leader's other notes.
+      function ledNote(m, mine) {
+        let t = turnData(m.aboutId);
+        return shownTurn(t) && leadsTeam(t.teamId) && sentWith(m, mine.concat([t.personId]), churchSettings(), [t.personId], t.personId, m.get('groupId', ''));
       }
       // Roster first (near the step limit); the librarians second, and always before mayWriteTo, where an Administrator or a
       // Pastor (manager) could otherwise send kind library to anyone - and so have the librarians' reply right.
+      // The last way out (ledNote) is reached only for about turn, because okMessage lets no other word through there: a new word for about
+      // needs a line of its own here. A message about turn never reaches mayWriteTo, so a Pastor who leads must copy like anyone.
       function maySendTo(m, id, about, mine) {
         return m.kind == 'roster' ? mayRosterNote(m, id)
           : (m.kind == 'library' ? libNote(m, mine)
           : (m.kind == 'event' ? eventNote(m)
-          : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m, mine)))));
+          : (about == '' ? mayWriteTo(m, mine) : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : ledNote(m, mine))))));
       }
       // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
       // spaces and capitals aside - so nobody can send under someone else's name. Written with local names (let) to stay well inside
@@ -1451,7 +1470,7 @@ service cloud.firestore {
         let got = d.get('deliveredBy', []);
         return d.fromId != '' && d.fromId in mine
           && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
-          && (about == '' || (about in ['board', 'market'] && kind == 'direct')
+          && (about == '' || (about in ['board', 'market', 'turn'] && kind == 'direct')
             || (about == 'study' && kind == 'life') || (about == 'event' && kind == 'event'))
           && d.get('showFrom', 0) is int
           && kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event', 'library']
@@ -1491,8 +1510,8 @@ service cloud.firestore {
       // cash petty_; js/notes.js) and of the "switched off" notes (ro_) are kept for them: nobody may take one first with another message
       // (offNote ties ro_ to its own id). Checked here, not in okMessage, to stay inside the step limit.
       allow create: if anyone() && okAt()
-        && (!id.matches('^(chain|needed|rr|rl|ro|pc|petty)_.*') || (request.resource.data.get('kind', '') == 'roster' && request.resource.data.get('roster', '') == 'remindoff'))
-        && okMessage(request.resource.data, id);
+        && (!id.matches('^(chain|needed|rr|rl|ro|pc|petty)_.*') || (nd().get('kind', '') == 'roster' && nd().get('roster', '') == 'remindoff'))
+        && okMessage(nd(), id);
       // Pastoral care (pc_): no words; a code, an id or a date, one person; id tested first
       function pcNote(m, id) {
         let to0 = m.to[0];
@@ -1506,17 +1525,17 @@ service cloud.firestore {
             || m.care == 'clist' && id.matches('pc_clist_(in|out|same)_[0-9]+_' + to0) && admin());
       }
       function pcHelp(n, to0, w) { return to0 == n.who && (pcTeam(w) || isMe(n.createdBy) || pcNamed(w, pcEntry(n.pid)) || pcLeads(w, n.gid)); }
-      allow create: if id.matches('pc_[a-z0-9]+_.+') && anyone() && okAt() && pcNote(request.resource.data, id);
-      allow create: if robot() && okAt() && robotNote(request.resource.data, id);
+      allow create: if id.matches('pc_[a-z0-9]+_.+') && anyone() && okAt() && pcNote(nd(), id);
+      allow create: if robot() && okAt() && robotNote(nd(), id);
       allow get: if robot() && (resource == null ? id.matches('^(chain|needed)_.+') : resource.data.get('fromId', '') == 'robot');
       allow update: if stampOnly();
       allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy']) && okAt()
-        && request.resource.data.get('deliveredBy', []) is list
-        && request.resource.data.get('deliveredBy', []).hasAll(resource.data.get('deliveredBy', []))
-        && request.resource.data.get('deliveredBy', []).removeAll(resource.data.get('deliveredBy', [])).hasOnly(myIds())
-        && request.resource.data.get('readBy', []) is list
-        && request.resource.data.readBy.hasAll(resource.data.get('readBy', []))
-        && request.resource.data.readBy.removeAll(resource.data.get('readBy', [])).hasOnly(myIds());
+        && nd().get('deliveredBy', []) is list
+        && nd().get('deliveredBy', []).hasAll(resource.data.get('deliveredBy', []))
+        && nd().get('deliveredBy', []).removeAll(resource.data.get('deliveredBy', [])).hasOnly(myIds())
+        && nd().get('readBy', []) is list
+        && nd().readBy.hasAll(resource.data.get('readBy', []))
+        && nd().readBy.removeAll(resource.data.get('readBy', [])).hasOnly(myIds());
       // After a deletion (js/mod-privacy.js): an Administrator takes the sender's name off, only when the sender's own record says it was
       // deleted. fromName becomes these words and nothing else, and the title is the title as it was with that name replaced by them: so
       // nobody can use this to change what a message says, who sent it or who it went to. Last, so that no other change pays for it (nd and
@@ -1525,8 +1544,10 @@ service cloud.firestore {
         && nd().title == resource.data.title.replace(resource.data.fromName, nd().fromName)
         && rec('people', resource.data.fromId).category == 'Deleted';
       // The sender may delete their own message, except a welcome to a team: it is sent once (its id says for whom), and deleting it
-      // would let them send another
-      allow delete: if manager() || (anyone() && isMe(resource.data.get('fromId', '')) && resource.data.get('roster', '') != 'welcome');
+      // would let them send another. Nobody deletes their own in a shared conversation (a personal message to more than one person, mayDirect):
+      // the person responsible for children must be able to read it (the owner, 30 Dec 2026)
+      allow delete: if manager() || (anyone() && isMe(resource.data.get('fromId', '')) && resource.data.get('roster', '') != 'welcome'
+        && (resource.data.kind != 'direct' || resource.data.to.size() < 2));
     }
     // Why someone can't make a turn (id = their "can't make it" message, which says only that they can't). Kept apart from the
     // message because Administrators and Pastors can open every message, and Pastors see only counts (decided 7 Dec 2026): read by

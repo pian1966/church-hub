@@ -2300,6 +2300,44 @@ var Store = (function () {
     var keep = function () { db.messages = all('messages').filter(function (x) { return x.id !== o.id; }).concat([o]); if (auditText) audit(auditText, 'messages/' + o.id); save(); changed(); return true; };
     return LIVE ? Live.quietWrite('messages/' + o.id, o).then(function (sent) { return sent ? keep() : false; }) : Promise.resolve(keep());
   }
+  /* ---------- a department leader's message (Serving today; js/messages.js ledMessage; docs/POPIA.md "A department leader's message") ---------- */
+  var ledTry = null;   // the last message whose answer never came: the same words again are the same message, so it can't arrive twice
+  /**
+   * A department's leader writes to someone with a published scheduled position there. a = { turnId, name: the person as the screen shows them }.
+   * Nothing on this phone says how old anybody is: it sends to the one person, and a no from the database means that somebody else must get it too
+   * (firestore.rules ledNote). So the first no is an answer, not a fault: it is told to nobody and leaves no line in the log. copied: true – the leader
+   * has seen who else gets it and tapped Send to both. Never waits on the phone, never while viewing as someone else.
+   * Always resolves { state }: 'sent' | 'share' (ask again with copied; copy: { extra: which group, n, names: those this phone knows }) | 'nobody'
+   * (someone else must get it, and nobody has been chosen) | 'refused' (the database said no to that too) | 'failed' (no answer: try again) |
+   * 'offline' | 'view' (said already) | 'notyours' | 'empty' | 'long'.
+   */
+  function leaderWrite(a, body, copied) {
+    var is = function (state, more) { return Promise.resolve(Object.assign({ state: state }, more)); };
+    if (previewing() || !user) return is('view');
+    if (offline()) return is('offline');
+    if (blocked()) return is('view');
+    var t = getRaw('assignments', (a || {}).turnId);
+    if (!t || !t.personId || RosterCore.isDraft(t) || myIds().indexOf(t.personId) >= 0 || !Access.leadsTeam(get('teams', t.teamId), myIds())) return is('notyours');
+    var d = Msg.libraryData(settings(), myIds()), copy_ = Msg.ledCopy(t.personId, user, d);
+    var m = Msg.ledMessage({ turnId: t.id, personId: t.personId, name: a.name }, body, user, d, !!copied);
+    if (m.error) return is(m.error === 'grownup' ? 'nobody' : m.error === 'nobody' ? 'notyours' : m.error);
+    var key = JSON.stringify([m.to, m.aboutId, m.body]);
+    m.id = ledTry && ledTry.key === key ? ledTry.id : uid('ms'); ledTry = { key: key, id: m.id };
+    m.createdAt = now(); m.updatedAt = m.createdAt;
+    var answer = LIVE ? Live.leadSend('messages/' + m.id, m) : Promise.resolve(Access.under18(getRaw('people', t.personId)) === !!copied ? 'sent' : 'no');   // the demo is one browser: it answers as the database would
+    return answer.then(function (said) {
+      if (said === 'failed') return { state: 'failed' };
+      ledTry = null;
+      if (said === 'sent') {
+        db.messages = all('messages').filter(function (x) { return x.id !== m.id; }).concat([m]);
+        audit('Sent a message about a scheduled position in their department', 'messages/' + m.id); save(); changed();
+        return { state: 'sent' };
+      }
+      if (copied) return { state: 'refused' };
+      if (copy_.extra === 'none') return { state: 'nobody' };
+      return { state: 'share', copy: { extra: copy_.extra, n: copy_.ids.length, names: copy_.ids.map(function (id) { return get('people', id) ? personName(id) : ''; }).filter(Boolean) } };
+    });
+  }
   /* ---------- Notes this phone works out for itself (js/notes.js; one shape for notes, step 2a; docs/POPIA.md "Messages") ----------
    * Messages, the menu's count and Home all read list('messages'): the stored messages plus the notes this phone works out from
    * records it already holds – own roster and event reminders, a leader's "still to answer", the two Office notices (Administrators
@@ -3992,6 +4030,21 @@ var Store = (function () {
       if (offlineNow()) return Promise.resolve(false);
       lastWrite = Date.now(); stats.writes++;
       return setDoc(path, clean(data)).then(function () { local[path] = clean(data); return true; }, function (e) { console.warn('Not sent: ' + path.split('/')[0], e && e.code); return false; });
+    }
+    /** A department leader's message (Store.leaderWrite): in a transaction with nothing to read, so it goes straight to the database or not at all
+     *  (an ordinary write could wait in the library's own queue here), its queue note in the same write (setDoc says when the message goes alone).
+     *  Resolves 'sent', 'no' (refused: an answer, told to nobody) or 'failed' (no answer came). A try whose answer was lost may have arrived: a
+     *  refusal after one is looked into, as a message that is there can't be written again. */
+    var ledDoubt = {};
+    function leadSend(path, data) {
+      if (offlineNow()) return Promise.resolve('failed');
+      var d = clean(data), q = queueOf(path, d), denied = function (e) { return !!e && e.code === 'permission-denied'; };
+      var go = function (note) { var n = 0; stats.writes++; return fs.runTransaction(function (tx) { if (++n > 1) ledDoubt[path] = true; tx.set(doc(path), stamped(path, d)); if (note) queueIn(tx, path, q); return Promise.resolve(); }); };
+      lastWrite = Date.now();
+      return go(!!q).catch(function (e) { if (q && denied(e)) return go(false); throw e; }).then(function () { return 'sent'; }, function (e) {
+        if (!denied(e)) { ledDoubt[path] = true; console.warn('Not sent: a message', e && e.code); return 'failed'; }
+        return ledDoubt[path] ? doc(path).get({ source: 'server' }).then(function (s) { return s.exists ? 'sent' : 'no'; }, function (x) { return denied(x) ? 'no' : 'failed'; }) : 'no';
+      }).then(function (said) { if (said === 'sent') local[path] = d; if (said !== 'failed') delete ledDoubt[path]; return said; });
     }
     /** Change only some fields of a document (for someone allowed to change only those, e.g. the Senior Pastor choosing librarians). */
 
@@ -8876,7 +8929,7 @@ var Store = (function () {
       put: put, planSave: planSave, songPages: songPages, songsLook: songsLook, songPut: songPut, songKeysWithout: songKeysWithout, remove: remove, purge: purge, saved: saved, personNow: personNow, personKept: personKept, dirStands: dirStands, waits: waits, putBack: putBack, leaveSetMoved: leaveSetMoved, leaveBack: function () { rebuild(); }, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { var x = Offline.find(outbox, path); outChange(function (l) { return Offline.takeOut(l, path); }); if (x) outLet(x); if (ready) rebuildSoon(true); },
       apartWrite: apartWrite, apartMove: apartMove, apartHistory: apartHistory, apartAsk: apartAsk, apartAnswer: apartAnswer, groupLeave: groupLeave,
-      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, useTake: useTake, useSent: useSent, useForget: useForget, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, standInGet: standInGet, standInSet: standInSet, standInsOld: standInsOld, standInTidy: standInTidy, standInsWithout: standInsWithout, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      onOut: function (fn) { outListeners.push(fn); }, leadSend: leadSend, onClash: function (fn) { clashFn = fn; setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, versionsDrop: versionsDrop, messagesUnname: messagesUnname, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, useTake: useTake, useSent: useSent, useForget: useForget, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, standInGet: standInGet, standInSet: standInSet, standInsOld: standInsOld, standInTidy: standInTidy, standInsWithout: standInsWithout, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost,
       libraryLoanPurge: libraryLoanPurge, booksWrite: booksWrite, outSet: outSet, pagesBuild: pagesBuild, pagesOff: pagesOff, pagesState: pagesState, catalogueCheck: catalogueCheck,
       reviewsFor: reviewsFor, reviewsWhere: reviewsWhere, reviewGet: reviewGet, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide, reviewUnname: reviewUnname, reviewDrop: reviewDrop,
@@ -10540,7 +10593,7 @@ var Store = (function () {
     mailData: mailData, mailWho: mailWho, mailDay: mailDay, mailOwn: mailOwn,
     mailQueue: mailQueue,   // on since the stop page (stop.html) was tried on the live database, 29 Dec 2026: with it the pages offer email to groups
     mailStop: mailStop, mailLeft: mailLeft, mailTidy: mailTidy,
-    noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, takeOff: takeOff, saveDeclineNote: saveDeclineNote,
+    leaderWrite: leaderWrite, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, takeOff: takeOff, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
     libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost, libraryLoanPurge: libraryLoanPurge, booksPatch: booksPatch, setCovers: setCovers, libraryOutSync: libraryOutSync,

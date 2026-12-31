@@ -420,7 +420,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
   they received, only mark it as delivered or opened. Office messages are shared with Administrators and Pastors, not with
   other members.
 - Who may send: anyone signed in to the Office; Administrators and Pastors to any group or to people they tick; carers to their own care group; group leaders
-  to their own group; anyone on a leadership group (e.g. the Council) to that group. Anyone may reply privately to the
+  to their own group; anyone on a leadership group (e.g. the Council) to that group; a department's leader to someone with a place on the
+  published roster in that department ("A department leader's message", below). Anyone may reply privately to the
   sender of a message they received, or write to a minister or the leader of a Midweek Group they are in – a reply holds
   nothing new beyond the text and which message it answers. Attendees (Basic access, not Church Partners) write to the
   Office, the ministers and their Midweek Group leaders, and reply, only as far as Settings → Attendees allows (by default
@@ -451,6 +452,21 @@ nobody connects a Google account, and what is in the meeting or the document sta
   adult), so everyone it reached sees who else has it. Anyone it reached may reply privately to the child,
   as a librarian may; a librarian's reply goes to the child alone (Administrators and Pastors can open every message).
   On a sign-in shared with a parent, the message goes as whichever person is chosen as the sender.
+- **A department leader's message** (kind `direct`, about `turn`; decided by the church, 23, 25, 28 and 30 Dec 2026). On **Serving today** a leader writes, inside the app only, to someone
+  with a published scheduled position in a department they lead, whoever rosters it (the rules check both: `ledNote`). They are shown no phone number, email or birth date. Purpose: arranging who serves; basis:
+  the church's legitimate interest (the person serves in that department, and the leader already sees them on its roster).
+  - **To an adult** it goes to that person alone, and they may answer privately, as with any message.
+  - **To someone under 18** (as for the librarians, above) it also goes to someone responsible for children: the first of the children's ministers, the church secretary and the Rector that has anyone in it once the
+    leader's own sign-in and the young person are left out. The database refuses it without them, with anybody else, or when nobody has been chosen (the leader is then sent to the church office). Purpose:
+    safeguarding – what an adult and a child write to each other is also seen by someone the church has made responsible for children; basis: the church's legitimate interest in caring for children.
+  - **Every answer goes to everyone in the conversation**, or is refused (`mayDirect`). A young person may always answer there, whatever Settings → Attendees says. Nobody can delete their own message there before the
+    person responsible has read it: only an Administrator or a Pastor can (and the two years still hold).
+  - **Who newly learns what.** The leader is told who else gets the message, before it is sent, so they can work out that this one person is under 18 – never from a list, and nothing about age is kept on their phone: it
+    asks the database by sending (a refused try sends nothing and is not logged). The one who gets the copy sees the message, the young person's name as the leader's phone shows it, and that they are under 18; that is new
+    for a church secretary with ordinary access. Nobody is shown the birth date: the rules read it as the message is sent, as for the librarians.
+  - **What the message holds:** the record number of the scheduled position and which of the three groups also got it, so that the database can check both; no reason and no age. The log has one line: that a leader wrote,
+    never to whom or what.
+  - What stays as it was: the set notes about the roster (below) still go to the one person, also under 18, and an answer to one of those is private.
 - Roster messages (kind `roster`): a person put on the roster, or reminded to reply, gets a message about their own turns
   (record numbers of the turns, plus the service, position and date in the text) from a Roster coordinator or Administrator,
   who already see the roster. When they say they can't make it, a message goes to the roster team only
@@ -496,7 +512,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **How long:** two years after a message was sent, as it is for keeping in touch and is not a record; then it is deleted, from the database and from
   every phone. An Administrator's app does it, quietly, once a day when it is opened: at most 100 a day on a device, oldest first (`Store`
   `messagesTidy`, `Msg.old`), so after a long time without an Administrator it can take some days more. Never a Pastor's or a member's app, never in
-  "View as", offline or from the device's own copy. Before two years Administrators, Pastors and the sender can delete a message by hand (the sender
+  "View as", offline or from the device's own copy. Before two years Administrators, Pastors and the sender can delete a message by hand (the sender not in a shared conversation, "A department leader's message", and
   not a welcome).
   - A wrong clock never deletes a message early: "now" is never more than a day after the newest time the app has had from the database, and
     the database's own time of the last change to the message (sent, received, opened) must be more than 90 days ago. So a message somebody first

@@ -2,7 +2,7 @@
 
 **31 Dec 2026 (step polish-2, Claude Fable 5.2, effort high). The owner chose on 31 Dec 2026:** at most four short tabs, the rest
 inside a tab or behind ☰; Settings on a phone as a list of sections with coloured icons; a person's own picture or initials at
-the top right opens Me. Built so far: the measures and the buttons (step 2a), headings, tabs and the phone's two bars (step 2b). The other steps are in the project document `claude/polish-build-prompts.md`.
+the top right opens Me. Built so far: the measures and the buttons (step 2a), headings, tabs and the phone's two bars (step 2b), lists, cards, tags and chips (step 2c). The other steps are in the project document `claude/polish-build-prompts.md`.
 Read all of this before you build or change a screen. `CLAUDE.md` "Screen layout" still holds; where this page says more, this page wins.
 The older brief is `docs/architecture/COHESION-PLAN.md`.
 
@@ -122,15 +122,20 @@ One look, one row: the pale track with a white pill (`nav.seg`, links with an ad
 - **A card** (`panel`): white, `--r-lg`, 16 px inside on a phone. A title (`--t-lg`), one line of explanation at most, and at
   most one card button. Cards that ask the person for something come before cards that tell.
 - **A list** (`list` of `item`): one row is a picture, initials or icon; a name (600); one line under it (`--t-sm`, grey);
-  and at the right a tag or an arrow. 60 px high. The whole row is tapped. A row's own actions: up to three icon buttons
+  and at the right a tag or an arrow. 60 px high. The whole row is tapped.
+  A row that is tapped keeps its name and its line to one line each, cut with "…" (the page behind it has the rest), so put what matters
+  first. A row that is only read (what a consent means, a request to answer) keeps all its words. What stands at the right takes at
+  most 44% of the row. A row's own actions: up to three icon buttons
   (`Hub.menu('⋯', …, 'row-menu', label)`), four or more behind ⋯.
 - **Tick boxes** appear only after **Choose several** in ☰. They are not on every row all the time.
 - **A long list** shows 30, then **Show more** (`btn quiet`), as the Library does.
 - **A tag** (`tag`) says what something is (Church Partner, Draft, No consent). It is small, has `--r-sm` corners and can't be
   tapped. Colour only where it warns or confirms: `tag ok`, `tag warn`, `tag bad`; otherwise grey.
-- **A chip** (`chip`) can be tapped: a choice, a person's name (`Hub.nameChip`), a place on the roster. Round ends.
-- **A list of sections** (`list sections`; Settings on a phone, the owner's choice): under each group's small heading, rows with
-  a small coloured icon (36 px, `--r-md`, the icon white), a name, one line, and an arrow. A tap opens the section, with
+- **A chip** can be tapped: a choice (`chip-pill`) or a person's name that opens their page (`name-chip`): round ends, a thin edge,
+  40 px high. A place on the roster (`chip`) has a look of its own. (`Hub.nameChip` is something else: a button's name inside a sentence,
+  in Help and What's new.)
+- **A list of sections** (`list sections`; Settings on a phone, the owner's choice): under each group's small heading (`sec-gl`), rows (`item`) with
+  a small coloured icon (`sec-ico`, 36 px, `--r-md`, the icon white on the colour in `--c`), a name, one line, and an arrow (`chev`). A tap opens the section, with
   **‹ Settings** above its title to go back. Search stays at the top. On a computer Settings keeps its list down the side.
   The colours are the nine theme colours of `THEMES` in `js/app.js`, in order; not new ones.
 - **Numbers** (`stat`): a figure with a few words. At most four in a row of two on a phone.
@@ -154,7 +159,7 @@ One look, one row: the pale track with a white pill (`nav.seg`, links with an ad
 ## Choosing people
 
 - **One person:** `<select class="findable">`, with the microphone and "Sounds like".
-- **Several:** the find box with the chosen people under it as chips (`Hub.nameChip`), each with a ✕.
+- **Several:** the find box with the chosen people under it as chips (`chip-pill`), each with a ✕.
 - **A place on the roster:** Rosters' own picker. Other parts open it, they don't build another.
 
 ## Windows and confirmations

@@ -1755,11 +1755,12 @@ export default async function (x) {
     const three = () => ({ v: 1, t: { rga: line('rg1'), rgb: line('rg2'), rgc: line('rg3') }, _at: T(1000) });
     const set = (cfg) => seed({ 'settings/church': Object.assign({}, church, cfg) });
     await seed({
-      'people/rg1': person('rg1'), 'people/rg2': person('rg2', 'Attender'), 'people/rg5': person('rg5'), 'people/rg6': person('rg6'), 'people/rg7': person('rg7', 'Attender'), 'people/rg8': person('rg8', 'Attender'), 'people/rg9': person('rg9', 'Attender'),
+      'people/rg1': person('rg1'), 'people/rg2': person('rg2', 'Attender'), 'people/rg5': person('rg5'), 'people/rg6': person('rg6'), 'people/rg7': person('rg7', 'Attender'), 'people/rg8': person('rg8', 'Attender'), 'people/rg9': person('rg9', 'Attender'), 'people/rg10': person('rg10', 'Attender'),
       'roles/rg1@example.com': { role: 'member', personId: 'rg1' }, 'roles/rg2@example.com': { role: 'member', personId: 'rg2' }, 'roles/rglead@example.com': { role: 'member', personId: 'rg5' },
       'roles/rgfour@example.com': { role: 'member', personId: 'rg7', also: ['rg8', 'rg9', 'rg2'] }, 'roles/rgpastor@example.com': { role: 'pastor', personId: 'rg6', can: ['rosters'] },
+      'roles/rgfourth@example.com': { role: 'member', personId: 'rg7', also: ['rg8', 'rg9', 'rg1'] }, 'roles/rgfourlead@example.com': { role: 'member', personId: 'rg7', also: ['rg8', 'rg9', 'rg10'] },
       'teams/rgdept': { name: 'Welcome', leaderIds: ['rg5'], rosteredBy: 'leaders' }, 'positions/rgpos': { teamId: 'rgdept', name: 'Door' }, 'services/rgsv': { date: '2028-01-09', time: '10:00', name: 'Morning' },
-      'rosterConfig/main': { draftsOn: true, allowLeaderPostPublishEdits: true }, 'rosterConfig/leaders': { by: { rgdept: 'rg5' }, lastTeam: 'rgdept' }, 'rosterPeriods/2028-01': { state: 'published', teams: {} },
+      'rosterConfig/main': { draftsOn: true, allowLeaderPostPublishEdits: true }, 'rosterConfig/leaders': { by: { rgdept: 'rg5', rgdept2: 'rg10' }, lastTeam: 'rgdept' }, 'rosterPeriods/2028-01': { state: 'published', teams: {} },
       'assignments/rga': place(), 'assignments/rgb': place({ personId: 'rg2' }), 'assignments/rgc': place({ personId: 'rg3' }),
       'rosterPages/2028-01': three(), 'rosterPages/now': { v: 1, mark: T(1000), months: ['2028-01'], full: T(1000), _at: T(1000) }
     });
@@ -1768,12 +1769,13 @@ export default async function (x) {
     const del = (...k) => k.reduce((l, y) => l.concat([new x.FieldPath('t', y), x.del()]), []);   // take these lines out, as the app writes it
 
     await t('roster pages: read by exactly whoever may read everyone’s published places', async () => {
-      const who = [['a Church Partner', member], ['an attendee', att], ['four attendees on one sign-in', four], ['a department leader', leader], ['the staff', admin], ['', pastor], ['', rosters], ['', kids], ['someone with no access', nobody]];
+      const who = [['a Church Partner', member], ['an attendee', att], ['four attendees on one sign-in', four], ['a department leader', leader], ['the staff', admin], ['', pastor], ['', rosters], ['', kids], ['someone with no access', nobody],
+        ['four on one sign-in, only the last a Church Partner', user('rgfourth@example.com')], ['four attendees on one sign-in, the last a department leader', user('rgfourlead@example.com')]];   // the most look-ups, once attendees see no names: each of the four is looked up
       const same = async (yes) => { for (let i = 0; i < who.length; i++) { const db = who[i][1], w = yes(i) ? can : cannot; await w(asked(db)); await w(page(db, 'now').get()); await w(published(db).get()); } };
-      await same((i) => i < 8);
-      await set({ attendeeCan: ['write'] }); await same((i) => i === 0 || (i >= 3 && i < 8));      // attendees see no names
-      await set({ attendeeCan: ['directory'] }); await same((i) => i < 8);
-      await set({ crewView: false }); await same((i) => i >= 3 && i < 8);                          // "Volunteers see who else is serving" off: the leaders and the staff
+      await same((i) => i !== 8);
+      await set({ attendeeCan: ['write'] }); await same((i) => i === 0 || (i >= 3 && i !== 8));      // attendees see no names
+      await set({ attendeeCan: ['directory'] }); await same((i) => i !== 8);
+      await set({ crewView: false }); await same((i) => (i >= 3 && i < 8) || i === 10);                          // "Volunteers see who else is serving" off: the leaders and the staff
       await set({});
       await can(member.collection('assignments').where('state', '==', 'published').where('_at', '>', T(1000)).get());   // what changed since: the same places as before
       await cannot(member.collection('assignments').where('_at', '>', T(1000)).get());                // never without asking for published ones

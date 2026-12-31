@@ -46,6 +46,7 @@ var UsageDatabase = (function () {
       c.kind === 'downloads' ? T('Most of it is whole lists being downloaded: on a new phone, on a shared computer, or after a long time away.') : T('It is spread over everyone, and nothing stands out.');
   }
   var STEPS = {
+    accounts: function () { return T('Stay signed in. If you use two accounts, keep them in two separate browser profiles.'); },
     nothing: function () { return T('There is nothing you need to do.'); },
     wait: function () { return T('Nothing to do now. Look here again in a few days.'); },
     watch: function () { return T('Look here again in a week, and see which days stand out.'); },
@@ -65,10 +66,44 @@ var UsageDatabase = (function () {
   function verdict(l, now) {
     var mark = l.level === 'ok' ? '✓' : l.level === 'little' ? '…' : '!', lines = facts(l, now), why = cause(l), more = also(l);
     if (why) lines.push(why); if (more) lines.push(more);
+    var full = fullWords(l.fulls), steps = l.steps;
+    if (signsOut(l.fulls)) steps = ['accounts'].concat(steps.filter(function (s) { return s !== 'signout' && s !== 'nothing'; }));
     return '<section class="panel u-card ud-verdict ' + l.level + '"><h2><span class="ud-mark" aria-hidden="true">' + mark + '</span>' + esc(headline(l)) + '</h2>' +
-      lines.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '<h3 class="u-sub">' + T('What to do next') + '</h3><ul class="ud-steps">' + l.steps.map(function (s) { return '<li>' + esc(STEPS[s]()) + '</li>'; }).join('') + '</ul>' +
+      lines.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
+      (full ? '<p class="ud-full">' + esc(full) + '</p><p class="hint ud-fullhint">' + esc(T('A full download fetches everything afresh. It uses far more of the free allowance than an ordinary opening.')) + '</p>' : '') +
+      '<h3 class="u-sub">' + T('What to do next') + '</h3><ul class="ud-steps">' + steps.map(function (s) { return '<li>' + esc(STEPS[s]()) + '</li>'; }).join('') + '</ul>' +
       (l.older && !(l.level === 'little' && l.counted < l.older) ? '<p class="hint">' + esc(TN('{n} person’s app is an older version and isn’t counted yet, so the real number is higher.', '{n} people’s apps are an older version and aren’t counted yet, so the real number is higher.', l.older)) + '</p>' : '') + (under(l) ? '<p class="hint">' + esc(estimates()) + '</p>' : '') + '</section>';
   }
+
+  /* ---------- why everything was downloaded again ---------- */
+  /** The reason as it follows a number or "most of them" (the letters are Allowance.FULLS; docs/ARCHITECTURE.md "Counting database use"). It is about the device. */
+  function how(k) {
+    return ({ n: T('on a new device'), s: T('after signing in again'), a: T('after another account on this device'), d: T('after 14 days without one'),
+      v: T('after View as'), c: T('on a shared computer'), r: T('after a change of role'), w: T('because the copy on the device looked wrong') })[k] || '';
+  }
+  function counted(k, n) {
+    var o = { n: n };
+    return k === 'n' ? TN('{n} new device', '{n} new devices', n) : k === 's' ? T('{n} after signing in again', o) : k === 'a' ? T('{n} after another account on this device', o) :
+      k === 'd' ? T('{n} after 14 days without one', o) : k === 'v' ? T('{n} after View as', o) : k === 'c' ? T('{n} on a shared computer', o) :
+      k === 'r' ? T('{n} after a change of role', o) : T('{n} because the copy on the device looked wrong', o);
+  }
+  function reasons(by) { return Object.keys(by).sort(function (a, b) { return by[b] - by[a] || A.FULLS.indexOf(a) - A.FULLS.indexOf(b); }); }
+  /** Most first, at most three reasons, then how many others. */
+  function listed(by) {
+    var keys = reasons(by), rest = keys.slice(3).reduce(function (n, k) { return n + by[k]; }, 0), out = keys.slice(0, 3).map(function (k) { return counted(k, by[k]); }).join(', ');
+    return rest ? out + ' ' + TN('and {n} other', 'and {n} others', rest) : out;
+  }
+  /** One sentence for the whole church: today's (Google's day), or else the last 7 days'. '' when there was none at all. */
+  function fullWords(f) {
+    var today = f.today, week = f.week;
+    if (today.n) return TN('{n} full download today: {list}.', '{n} full downloads today: {list}.', today.n, { list: listed(today.by) });
+    if (!week.n) return '';
+    var top = reasons(week.by)[0], o = { n: week.n, how: how(top), list: listed(week.by) };
+    return T('No full downloads today.') + ' ' + (week.by[top] === week.n ? T('{n} in the last 7 days, {how}.', o) :
+      week.by[top] * 2 > week.n ? T('{n} in the last 7 days, most of them {how}.', o) : T('{n} in the last 7 days: {list}.', o));
+  }
+  /** Most of the ones the sentence is about came after signing in again, or after another account. */
+  function signsOut(f) { var x = f.today.n ? f.today : f.week; return x.n > 0 && ((x.by.s || 0) + (x.by.a || 0)) * 2 > x.n; }
 
   /* ---------- the charts ---------- */
   function daysChart(l, now) {
@@ -109,7 +144,7 @@ var UsageDatabase = (function () {
   function whoCard(l) {
     var top = l.people.slice(0, 8), rest = l.people.slice(8), sum = rest.reduce(function (n, p) { return n + p.r; }, 0);
     var rows = top.map(function (p) {
-      return { label: S.get('people', p.id) ? '<a href="#/people/p/' + esc(p.id) + '">' + esc(nameOf(p.id)) + '</a>' : esc(nameOf(p.id)), n: p.r, note: pct(p.share, 1) + ' · ' + T('version {v}', { v: p.version }) + ' · ' + TN('opened or come back to {n} time', 'opened or come back to {n} times', p.b) };
+      return { label: S.get('people', p.id) ? '<a href="#/people/p/' + esc(p.id) + '">' + esc(nameOf(p.id)) + '</a>' : esc(nameOf(p.id)), n: p.r, note: pct(p.share, 1) + ' · ' + T('version {v}', { v: p.version }) + ' · ' + TN('opened or come back to {n} time', 'opened or come back to {n} times', p.b) + (p.fulls.n ? ' · ' + TN('{n} full download, {how}', '{n} full downloads, {how}', p.fulls.n, { how: reasons(p.fulls.by).slice(0, 2).map(how).join(', ') }) : '') };
     });
     if (rest.length) rows.push({ label: esc(TN('{n} other person', '{n} other people', rest.length)), n: sum, note: '' });
     return card(T('Whose app reads the most'), T('Reads in the last 7 days. It shows how the app is used on their phone or computer, not anything they did wrong.'), bars(rows));

@@ -551,7 +551,7 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .offer-item { flex-wrap: wrap; } .offer-item .grow { flex: 1 1 60%; min-width: 0; }
 @media (max-width: 700px) { .offer-item .btns { width: 100%; justify-content: flex-end; } }
 /* Settings → Who can see what: the number opens the list of names */
-.who-has summary { cursor: pointer; color: var(--accent-ink); text-decoration: underline dotted; text-underline-offset: 3px; list-style: none; }
+.who-has summary { display: inline-block; min-width: 36px; line-height: 36px; text-align: center; cursor: pointer; color: var(--accent-ink); text-decoration: underline dotted; text-underline-offset: 3px; list-style: none; }
 .who-has summary::-webkit-details-marker { display: none; }
 .see-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; }
 .me-chips { margin: 6px 0 2px; gap: 6px; flex-wrap: wrap; }
@@ -825,7 +825,7 @@ main { flex: 1 0 auto; display: flex; flex-direction: column; }   /* so the line
 .th-pcross svg { width: 30px; height: 30px; fill: var(--a); display: block; animation: busy-turn 1.4s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .th-pcross svg { animation: none; } }
 .th-sws { display: flex; flex-wrap: wrap; gap: 10px; max-width: 560px; }
-.th-sw { width: 34px; height: 34px; border-radius: 50%; background: var(--c); border: 0; padding: 0; cursor: pointer; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line); transition: transform .12s, box-shadow .12s; }
+.th-sw { width: 36px; height: 36px; border-radius: 50%; background: var(--c); border: 0; padding: 0; cursor: pointer; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line); transition: transform .12s, box-shadow .12s; }
 .th-sw:hover { transform: scale(1.08); }
 .th-sw.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--c); }
 .th-sw:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
@@ -844,7 +844,7 @@ main { flex: 1 0 auto; display: flex; flex-direction: column; }   /* so the line
 .th-hexrow { display: flex; align-items: center; gap: 10px; }
 .th-chip { width: 40px; height: 40px; border-radius: 10px; flex: 0 0 auto; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
 .th-hexin { flex: 1; min-width: 0; font: 600 15px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; text-transform: uppercase; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink); }
-#st-theme .btn.save { margin-top: 10px; }
+#st-theme .btn.soft { margin-top: 10px; }
 
 /* ---------- Dark (html[data-mode=dark]; js/app.js applyMode – each person chooses: Light, Dark or Same as this device) ----------
  * The church's colour stays: js/app.js gives it a lighter shade for writing and a dark pale shade (--accent-ink, --accent-soft). */
@@ -936,6 +936,7 @@ html[data-mode=dark] .page-head.hero { --ttl: color-mix(in srgb, var(--tint) 14%
 .set-q { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; color: var(--muted); }
 .set-q:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .set-q input { border: 0; background: transparent; padding: 9px 0; min-width: 0; flex: 1; outline: none; font-size: 14px; }
+html[data-mode=dark] .set-q input[type=search]:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]) { background-color: transparent; }
 .set-grp { display: flex; flex-direction: column; gap: 1px; }
 .set-gl { margin: 0 0 4px; padding: 0 10px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .set-link { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--ink); text-decoration: none; font-weight: 500; font-size: 14.5px; min-height: 38px; }
@@ -956,11 +957,31 @@ html[data-mode=dark] .page-head.hero { --ttl: color-mix(in srgb, var(--tint) 14%
 label.set-row { cursor: pointer; }
 .set-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .set-l b { font-weight: 600; }
-.set-l.req b::after { content: ' *'; color: var(--bad); }
 .set-l small { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .set-c { flex: 0 0 300px; }
 .set-c input:not([type=checkbox]), .set-c select { width: 100%; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 9px; background-color: var(--surface); }
 .set-c.sw { flex: none; }
+/* Pastoral care's settings: nothing wider than the phone, whatever the language; its small buttons are big enough to tap */
+.set-main .v-settings { grid-template-columns: minmax(0, 1fr); }
+.set-main .v-settings .act-ic { width: 36px; height: 36px; min-height: 36px; }
+.set-main .v-settings .v-tags .link { display: inline-block; min-width: 36px; min-height: 36px; }
+/* What must be filled in is shaded, like .field.req, without a star */
+.set-c input[aria-required], .set-c input.find-in[aria-required], .set-c .find-box.is-req .find-in,
+html[data-mode=dark] .set-c input[aria-required]:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]) { background-color: var(--req-bg); border-color: var(--req-line); box-shadow: inset 3px 0 0 var(--req-mark); }
+/* A phone's Settings (700px and under): #/settings is only the list of sections (.set-phone); a section has a way back and no strip */
+.set-phone, .set-back { display: none; }
+@media (max-width: 700px) {
+  .set-home .set-wrap { display: none; }
+  .set-phone { display: block; }
+  .set-phone .set-grp { display: block; }
+  .set-phone [hidden] { display: none; }
+  .set-phone .set-q { display: flex; min-height: 44px; }
+  .set-phone .set-none { display: block; }
+  .set-phone .set-none[hidden] { display: none; }
+  .set-back { display: inline-flex; align-items: center; min-height: 40px; }
+  .set-page:not(.set-home) > .page-head, .set-page:not(.set-home) .set-nav { display: none; }
+  .set-head h2 { font-size: 24px; }
+}
 /* A switch (a tick box that looks like one): on = the church's colour */
 .sw input { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 13px; background: var(--line-strong); position: relative; cursor: pointer; margin: 0; transition: background .15s; flex: none; }
 .sw input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
@@ -1741,7 +1762,7 @@ button.appcard.ar-folder { font: inherit; text-align: left; cursor: pointer; ali
 #st-body small.ok { color: #1F8A4C; } #st-body small.bad { color: var(--bad); }
 /* Settings → Access and roles (js/mod-settings.js renderAccessPage) */
 .acc-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
-.acc-jump button { border: 1px solid var(--line); background: var(--surface); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.acc-jump button { min-height: 36px; border: 1px solid var(--line); background: var(--surface); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .acc-jump button:hover { border-color: var(--a, #E8590C); color: var(--a, #E8590C); }
 .acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
 .acc-card { --c: #6B625A; border: 1px solid color-mix(in srgb, var(--c) 22%, var(--line)); border-radius: 16px; padding: 14px 14px 10px; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 9%, var(--surface)), var(--surface) 55%); display: flex; flex-direction: column; transition: transform .2s ease, box-shadow .2s ease; }
@@ -1759,7 +1780,7 @@ button.appcard.ar-folder { font: inherit; text-align: left; cursor: pointer; ali
 .acc-job-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .acc-job-top b { flex: 1; min-width: 0; font-size: 15px; }
 .acc-job small { line-height: 1.4; }
-.acc-where { align-self: flex-start; margin-top: 6px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; background: var(--surface); }
+.acc-where { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; align-self: flex-start; margin-top: 6px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; background: var(--surface); }
 .acc-where span { font-weight: 500; color: var(--muted); }
 .acc-where:hover { border-color: var(--a, #E8590C); color: var(--a, #E8590C); }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }   /* names in a serving group, each opening the person's page */

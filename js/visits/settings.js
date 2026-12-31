@@ -54,7 +54,7 @@
           H.menu('⋯', ['<button class="menu-danger" data-act="visits:placeoff" data-id="' + esc(x.id) + '">' + H.icon(H.ICON.trash, 16) + esc(T('Remove this place')) + '</button>'], 'row-menu', T('Remove {name}', { name: x.name })) + '</div>';
       }).join('') + '</div>' : '') +
       '<div class="v-place-add"><input type="text" id="vs-place" maxlength="60" placeholder="' + esc(T('Name of a hospital or care home')) + '"><select id="vs-placekind" data-plain><option value="hospital">' + esc(T('Hospital')) + '</option><option value="carehome">' + esc(T('Care home')) + '</option></select>' +
-      '<button type="button" class="btn" data-act="visits:placeadd">' + P.ico('plus', 16) + esc(T('Add')) + '</button></div>');
+      '<button type="button" class="btn soft" data-act="visits:placeadd">' + P.ico('plus', 16) + esc(T('Add')) + '</button></div>');
   }
   function assistantsPart() {
     var ids = st().communionIds || [], have = {}; ids.forEach(function (x) { have[x] = 1; });
@@ -125,7 +125,7 @@
       (rows || '<p class="v-none"><i>' + esc(T('Nobody chosen')) + '</i></p>') +
       (full ? '<p class="note info">' + esc(T('Take one off first to choose someone else.')) + '</p>' :
         CareUI.finder('vjob', offered(job, have), 'visits:jobadd', { job: job }, null, T('Type part of their name'), { keep: false })) +
-      '</div><div class="dlg-foot"><button type="button" class="btn primary" data-act="hub:close">' + P.ico('check', 16) + esc(T('Done')) + '</button></div>';
+      '</div><div class="dlg-foot"><button type="button" class="btn main" data-act="hub:close">' + P.ico('check', 16) + esc(T('Done')) + '</button></div>';
     H.modal(html, j.title);
     // never start on a ×: the name box while nobody is chosen, otherwise Done (on a phone that also keeps the keyboard away)
     var at = document.querySelector(ids.length ? '#modal .dlg-foot .btn' : '#modal .cg-q'); if (at) at.focus();
@@ -160,8 +160,8 @@
     var ids = st().careConcernIds || [], can = mayChangeContacts(), pastorAdmin = H.can('*') && S.careWho().pastor;
     return section(T('The concern contacts'), T('They are the only people who read a concern about a minister. No minister sees it.'),
       '<div class="v-job"><b>' + esc(T('Now')) + '</b><span>' + (ids.length ? esc(names(ids).join(', ')) : '<i>' + esc(T('Nobody chosen')) + '</i>') + '</span></div><p class="hint">' + esc(confirmedWord()) + '</p>' +
-      (can ? '<div class="btns">' + (ids.length ? '<button type="button" class="btn primary" data-act="visits:ccok">' + P.ico('check', 16) + esc(T('This list is right')) + '</button><button type="button" class="btn" data-act="visits:ccchange">' + esc(T('Change the list')) + '</button>' :
-        '<button type="button" class="btn primary" data-act="visits:ccchange">' + esc(T('Choose people')) + '</button>') + '</div>' :
+      (can ? '<div class="btns">' + (ids.length ? '<button type="button" class="btn soft" data-act="visits:ccok">' + P.ico('check', 16) + esc(T('This list is right')) + '</button><button type="button" class="btn" data-act="visits:ccchange">' + esc(T('Change the list')) + '</button>' :
+        '<button type="button" class="btn soft" data-act="visits:ccchange">' + esc(T('Choose people')) + '</button>') + '</div>' :
         pastorAdmin ? '<p class="note info">' + esc(T('You are an Administrator and a minister, so you cannot change this list: no minister may. A church whose only Administrator is a minister needs a second Administrator for this.')) + '</p>' :
         '<p class="hint">' + esc(T('Only an Administrator who is not a minister can change this list.')) + '</p>'));
   }
@@ -171,7 +171,7 @@
       (cc.length ? '<div class="v-tags">' + cc.map(function (id) { return '<span class="tag">' + esc(P.nameOf(id)) + ' <button type="button" class="link" data-act="visits:ccoff" data-id="' + esc(id) + '" aria-label="' + esc(T('Take {name} off', { name: P.nameOf(id) })) + '">×</button></span>'; }).join('') + '</div>' : '') +
       (cc.length < 5 ? CareUI.finder('vcc', P.people().filter(function (p) { return !have[p.id] && p.appRole !== 'pastor'; }), 'visits:ccadd', {}, null, T('Type part of their name'), { keep: false }) : '') +
       (V.ccAsk ? '<p class="note warn">' + P.ico('alert', 16) + ' ' + esc(T('Everyone on the old and the new list will be told. Go ahead?')) + '</p>' : '') + '</div>' +
-      '<div class="dlg-foot"><button type="button" class="btn" data-act="visits:ccclose">' + esc(T('Cancel')) + '</button><button type="button" class="btn primary" data-act="' + (V.ccAsk ? 'visits:ccgo' : 'visits:ccsave') + '">' + esc(V.ccAsk ? T('Go ahead') : T('Save the list')) + '</button></div>';
+      '<div class="dlg-foot"><button type="button" class="btn quiet" data-act="visits:ccclose">' + esc(T('Cancel')) + '</button><button type="button" class="btn main" data-act="' + (V.ccAsk ? 'visits:ccgo' : 'visits:ccsave') + '">' + esc(V.ccAsk ? T('Go ahead') : T('Save the list')) + '</button></div>';
     H.modal(html, T('Change the concern contacts'));
   }
 
@@ -185,7 +185,7 @@
     if (!H.isOn('visits') || !(H.can('*') || S.careWho().pastor) || !(st().careConcernIds || []).length || !checkDue()) return '';
     var can = mayChangeContacts();
     return '<section class="panel v-concern-card"><h2>' + P.ico('shield', 20) + ' ' + esc(T('Is the list of concern contacts still right?')) + '</h2><p>' + esc(names(st().careConcernIds).join(', ')) + '</p>' +
-      (can ? '<div class="btns"><button type="button" class="btn primary" data-act="visits:ccok">' + esc(T('This list is right')) + '</button><button type="button" class="btn" data-act="visits:ccchange">' + esc(T('Change the list')) + '</button></div>' :
+      (can ? '<div class="btns"><button type="button" class="btn soft" data-act="visits:ccok">' + esc(T('This list is right')) + '</button><button type="button" class="btn" data-act="visits:ccchange">' + esc(T('Change the list')) + '</button></div>' :
         '<p class="hint">' + esc(T('Please tell an Administrator if it is not.')) + '</p>') + '</section>';
   }
 

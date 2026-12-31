@@ -277,6 +277,9 @@ console.log('Team leaders');
   ok(A.teamAllows('rosters.okay', kavi, [sound]) && !A.teamAllows('rosters.okay', kavi, [wel]) && !A.teamAllows('rosters.okay', anja, [wel]) && A.teamAllows('rosters.okay', { kind: 'rosters', ids: ['sipho'] }, [wel])
     && A.teamAllows('rosters.okay', { kind: 'admin', ids: ['l'] }, all) && !A.teamAllows('rosters.okay', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.okay', { kind: 'partner', ids: ['tim'] }, all),
     'the Okay: the office and a department’s leaders for a department they roster (not one the office rosters)');
+  ok(A.teamAllows('rosters.message', kavi, [sound]) && A.teamAllows('rosters.message', anja, [wel]) && !A.teamAllows('rosters.message', kavi, [wel]) && !A.teamAllows('rosters.message', { kind: 'rosters', ids: ['sipho'] }, all) && !A.teamAllows('rosters.message', { kind: 'admin', ids: ['l'] }, all)
+    && !A.teamAllows('rosters.message', { kind: 'pastor', ids: ['t'], ticks: ['rosters'] }, all) && !A.teamAllows('rosters.message', { kind: 'partner', ids: ['tim'] }, all) && !A.teamAllows('rosters.message', { kind: 'attendee', ids: [''] }, all) && A.teamAllows('rosters.message', { kind: 'admin', ids: ['kavi'] }, [sound]),
+    'a leader’s message: every department they lead, whoever rosters it; not the church office, a Pastor or a volunteer as such (firestore.rules ledNote)');
   ok(A.teamAllows('rosters.reminders', { kind: 'rosters', ids: ['sipho'] }, all) && !A.teamAllows('rosters.reminders', kavi, all) && !A.teamAllows('rosters.reminders', { kind: 'pastor', ids: ['t'] }, all)
     && A.teamAllows('rosters.sms', { kind: 'admin', ids: ['l'] }, all) && !A.teamAllows('rosters.sms', { kind: 'rosters', ids: ['sipho'] }, all),
     'reminders: the roster team says when they go; only an Administrator switches SMS on or sets its limit');

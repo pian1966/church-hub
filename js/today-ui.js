@@ -1,12 +1,16 @@
 /*
  * Church & Trellis – Serving today (Rostering step 17): the page #/rosters/today, its card on Home and the link on the Roster tab.
- * What the page holds is js/today.js. Nothing here sends or saves anything: Find someone opens the picker Rosters already has.
+ * What the page holds is js/today.js. Nothing here saves anything: Find someone opens the picker Rosters already has, and Message (step leader-message)
+ * sends only through Store.leaderWrite.
  *
  * Who sees what is only ever asked of Hub.can, with permissions that were there before this page:
  *   'rosters.manage' or '*'      the church office, as on the Roster tab (manager() in js/mod-rosters.js): everything, with Call and
  *                               WhatsApp where People would show this person that cellphone number (PeopleParts.mayShare);
  *   'rosters.lead' (a department) anyone else who leads a department: that department with answers, the others as names only, no phone buttons;
- *   'rosters.leaderEdit' (a department, a month): who of those leaders has Find someone (the church office always has it).
+ *   'rosters.leaderEdit' (a department, a month): who of those leaders has Find someone (the church office always has it);
+ *   'rosters.message' (a department): whoever leads it has Message beside each person there, whoever rosters it.
+ * The leader's screen never says how old anybody is, and this phone doesn't know: when the database wants somebody else on the message
+ * too, the window says who, before anything is sent.
  * Anyone else has no page, no card and no link. js/mod-rosters.js hands over its module with TodayUI.join.
  */
 (function () {
@@ -39,7 +43,13 @@
     var x = pool && (pool.people || []).filter(function (q) { return q.id === pid; })[0];
     if (x) return x.n;
     var p = S.get('people', pid);
-    return (p && H.name(p)) || T('Someone');
+    return (p && H.name(p)) || '';
+  }
+  var MSG = 'M4 5h16v11H9l-5 4z';
+  /** Message: only inside the app, to somebody else than the reader and anyone on their sign-in, and only to someone whose name this phone knows. */
+  function writeTo(x, teamId, name) {
+    if (!name || !x.aid || !H.can('rosters.message', teamId) || S.myIds().indexOf(x.personId) >= 0) return '';
+    return '<button type="button" class="btn small td-msg" data-act="rosters:todaymsg" data-id="' + esc(x.aid) + '" data-t="' + esc(teamId) + '" aria-label="' + esc(T('Message {name}', { name: name })) + '">' + H.icon(MSG, 16) + T('Message') + '</button>';
   }
   /** Call and WhatsApp, with the phone's own apps: only for the church office, only a number this phone already holds, and only where
    *  People would show them that number. Holding it is not enough: a Roster coordinator's phone holds every number. */
@@ -60,8 +70,8 @@
   };
   function row(cls, who, btns) { return '<div class="td-row' + cls + '"><span class="td-who">' + who + '</span>' + (btns ? '<span class="td-btns">' + btns + '</span>' : '') + '</div>'; }
   function personRow(x, teamId, amber) {
-    var name = nameOf(x.personId, teamId);
-    return { name: name, who: '<b>' + esc(name) + '</b>' + (x.learning ? ' <span class="small muted">' + esc(T('learning')) + '</span>' : '') + (x.answer ? ' ' + ANSWER[x.answer]() : ''), btns: contact(x.personId, name), cls: amber ? ' td-gap' : '' };
+    var known = nameOf(x.personId, teamId), name = known || T('Someone');
+    return { name: name, who: '<b>' + esc(name) + '</b>' + (x.learning ? ' <span class="small muted">' + esc(T('learning')) + '</span>' : '') + (x.answer ? ' ' + ANSWER[x.answer]() : ''), btns: contact(x.personId, name) + writeTo(x, teamId, known), cls: amber ? ' td-gap' : '' };
   }
   function positionHtml(p, dept, svc) {
     var ym = R.monthOf(svc.date), fill = dept.answers && (manages() || H.can('rosters.leaderEdit', dept.id, ym));
@@ -140,6 +150,45 @@
       rosters.actions.lassign({ dataset: { s: d.s, p: d.p } });
     }
   }
+
+  /* ---------- a leader's message: one box; who else gets it is said before anything is sent ---------- */
+  function write(el) {
+    var t = S.get('assignments', el.dataset.id), name = t && nameOf(t.personId, el.dataset.t); if (!name) return;
+    H.modal(H.dialogHead(T('Message {name}', { name: esc(name) }), T('{name} reads it in Messages, inside the app.', { name: esc(name) })) +
+      '<div class="dlg-body"><label class="field req">' + T('Your message') + '<textarea id="td-words" rows="5" maxlength="' + Msg.MAX_BODY + '"></textarea></label>' +
+      '<div id="td-say" role="status" aria-live="polite"></div></div>' +
+      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" id="td-send" data-act="rosters:todaysend" data-id="' + esc(t.id) + '" data-name="' + esc(name) + '">' +
+      H.icon(MSG, 16) + '<span>' + T('Send') + '</span></button></div>', T('Message {name}', { name: name }));
+    var box = document.getElementById('td-words'); if (box) box.focus();
+  }
+  var SAID = {
+    empty: function () { return T('Write the message first.'); },
+    long: function () { return T('The message is too long – please shorten it.'); },
+    offline: function () { return T('You’re offline, so nothing was sent. Keep this window open and send it once you’re back online.'); },
+    failed: function () { return T('This message could not be sent. Please try again.'); },
+    nobody: function () { return T('This message can’t be sent from here yet. The church office first has to choose who else receives messages like this one (Settings → Access and roles → Designated jobs). Please ask the church office.'); }
+  };
+  function send(el) {
+    var box = document.getElementById('td-words'), say = document.getElementById('td-say'); if (!box || !say || el.disabled) return;
+    var copied = el.dataset.copied === '1';
+    el.disabled = true;
+    S.leaderWrite({ turnId: el.dataset.id, name: el.dataset.name }, box.value, copied).then(function (res) {
+      var open = document.getElementById('td-send') === el;   // the window may have been closed meanwhile
+      if (res.state === 'sent') { if (open) H.closeModal(); H.toast(T('Message sent')); return; }
+      if (!open) { if (res.state !== 'share' && res.state !== 'view') H.toast((SAID[res.state] || refused)(), true); return; }
+      el.disabled = false;
+      if (res.state === 'view') return;   // said already
+      if (res.state === 'share') {
+        var c = res.copy, who = Msg.copyWho(c.extra, c.n, T) + (c.names.length ? ' (' + c.names.join(', ') + ')' : '');
+        say.innerHTML = '<p class="note warn td-share">' + esc(T('This message also goes to {who}.', { who: who })) + ' <span class="muted">' + T('Nothing has been sent yet.') + '</span></p>';
+        el.dataset.copied = '1'; el.querySelector('span').textContent = c.n > 1 ? T('Send to all of them') : T('Send to both');
+        el.focus(); return;
+      }
+      say.innerHTML = '<p class="note bad">' + esc((SAID[res.state] || refused)()) + '</p>';
+    });
+  }
+  function refused() { return T('This message could not be sent. Please ask the church office.'); }
+
   function hide() { S.pref(key(), H.today()); H.render(); H.toast(T('Hidden until tomorrow.')); }
 
   /** Rosters hands over its module: the page, the link and the card are added to what it already does. */
@@ -152,6 +201,8 @@
     mod.homeCard = function (u) { return card() + ((homeCard && homeCard.call(this, u)) || ''); };
     mod.actions.todayfind = find;
     mod.actions.todayhide = hide;
+    mod.actions.todaymsg = write;
+    mod.actions.todaysend = send;
   }
 
   window.TodayUI = { join: join };

@@ -229,5 +229,30 @@ ok(ln.kind === 'office' && ln.about === 'lifeAsk' && ln.to.length === 0 && ln.fr
   ok(go([msg('o', 740), msg('re', 700, { kind: 'direct', replyTo: 'o' })]) === 'o', 'a reply is judged by its own date');
   ok(go([msg('welcome_k1', 900, { kind: 'roster', roster: 'welcome', turns: ['k1'] }), msg('j', 900, { kind: 'roster', roster: 'joined', turns: ['k1', 'po'] })]) === 'j', 'a welcome to a department stays: it says that it was sent');
 }
+console.log('A department leader’s message, and shared conversations:');
+{
+  const lead = { id: 'le', firstName: 'Sipho', preferredName: '', lastName: 'Dlamini' }, a = { turnId: 't1', personId: 'th', name: 'Thabo M.' };
+  const d = more => Object.assign({ myIds: ['le', 'wife'], childMinisterIds: ['cm'], secretaryIds: ['se'], seniorPastorId: 're' }, more);
+  const one = M.ledMessage(a, '  Can you come at 8:30?  ', lead, d());
+  ok(JSON.stringify(one) === JSON.stringify({ kind: 'direct', groupId: '', audience: 'Thabo M.', title: '', body: 'Can you come at 8:30?', fromId: 'le', fromName: 'Sipho Dlamini', to: ['th'], deliveredBy: ['le'], readBy: ['le'], about: 'turn', aboutId: 't1' }), 'to the person alone, about their scheduled position');
+  const go = (more, x) => { const m = M.ledMessage(x || a, 'Hi', lead, d(more), true); return m.error || m.to.join() + ' ' + m.groupId; };
+  ok(go() === 'th,cm children' && go({ childMinisterIds: ['cm', 'c2', 'cm'] }) === 'th,cm,c2 children', 'with the copy: the person first, then every children’s minister, each once, and which group it was');
+  ok(go({ childMinisterIds: [] }) === 'th,se secretary' && go({ childMinisterIds: ['wife'] }) === 'th,se secretary' && go({ childMinisterIds: ['le', 'cm'] }) === 'th,cm children', 'the first group with anyone in it, the leader’s own sign-in left out');
+  ok(go({ childMinisterIds: ['th'] }) === 'th,se secretary' && go({ childMinisterIds: [], secretaryIds: ['th'] }) === 'th,re rector', 'nobody is their own copy');
+  ok(go({ childMinisterIds: [], secretaryIds: [], seniorPastorId: '' }) === 'grownup' && go({ childMinisterIds: ['le'], secretaryIds: ['wife'], seniorPastorId: 'le' }) === 'grownup', 'nobody chosen: it says so');
+  ok(M.ledMessage(a, ' ', lead, d()).error === 'empty' && M.ledMessage(a, 'x'.repeat(4001), lead, d()).error === 'long' && M.ledMessage({ turnId: '', personId: 'th' }, 'Hi', lead, d()).error === 'nobody' && M.ledMessage({ turnId: 't', personId: 'le' }, 'Hi', lead, d()).error === 'nobody', 'nothing written, too long, no position, or to oneself');
+  const m1 = Object.assign({ id: 'm1' }, M.ledMessage(a, 'Hi', lead, d(), true)), th = { id: 'th', firstName: 'Thabo', lastName: 'M' }, cm = { id: 'cm', firstName: 'Naledi', lastName: 'K' };
+  const m2 = Object.assign({ id: 'm2' }, M.reply(m1, 'Yes', th, ['th'])), m3 = Object.assign({ id: 'm3' }, M.reply(m2, 'Good', lead, ['le', 'wife'])), m4 = Object.assign({ id: 'm4' }, M.reply(m3, 'Thanks', cm, ['cm']));
+  ok(m2.to.join() === 'le,cm' && m2.replyTo === 'm1' && !('about' in m2) && m2.groupId === '', 'the answer goes to the leader and the children’s minister');
+  ok(m3.to.join() === 'th,cm' && m4.to.join() === 'le,th', 'and so does every answer after it: its sender, then everyone it went to, without oneself');
+  ok(M.reply(m1, 'Yes', { id: 'par', firstName: 'P', lastName: 'M' }, ['par', 'th']).to.join() === 'le,cm', 'from a shared sign-in: the whole sign-in is left out');
+  ok(M.reply(Object.assign({ id: 'x' }, one), 'Yes', th, ['th']).to.join() === 'le' && M.reply({ id: 'g', kind: 'care', fromId: 'ca', to: ['th', 'le'] }, 'Yes', th, ['th']).to.join() === 'ca', 'an adult’s answer, and one to a group’s message, go to the sender alone as before');
+  const teen = { id: 'th', ids: ['th'], attendee: true, can: ['names'] };
+  ok(M.mayReply(m1, teen, {}) && !M.mayReply(Object.assign({ id: 'x' }, one), teen, {}) && !M.mayReply(m2, { id: 'zz', ids: ['zz'], manager: true }, {}) && !M.mayReply(m1, { id: 'le', ids: ['le'] }, {}) && !M.mayReply(m1, { id: 'cm', ids: ['cm', 'le'] }, {}), 'everyone it reached may answer, whatever attendees may do; nobody else, and not to one’s own sign-in');
+  ok(!M.mayDelete(m1, { id: 'le' }) && !M.mayDelete(m2, { id: 'th' }) && M.mayDelete(m1, { id: 'x', manager: true }) && M.mayDelete(one, { id: 'le' }), 'nobody deletes their own there; Administrators and Pastors may, and one to an adult is as any message');
+  const all = { m1, m2, m3, m4 }, get = id => all[id];
+  ok(M.firstOf(m4, get) === m1 && M.firstOf(m1, get) === m1 && M.firstOf(m4, id => id === 'm1' ? null : all[id]) === null && M.firstOf({ id: 'a', replyTo: 'a' }, () => ({ id: 'a', replyTo: 'a' })) === null, 'the first message of the conversation, or nothing when it is gone');
+  ok(M.copyWho('children', 1) === 'the children’s minister' && M.copyWho('children', 2) === 'the children’s ministers' && M.copyWho('secretary', 2) === 'the church secretary' && M.copyWho('rector', 1) === 'the Senior Pastor' && M.copyWho('', 1) === '' && M.copyWho('toString', 1) === '', 'the words for who else has it');
+}
 if (fails) { console.log('\n' + fails + ' test(s) FAILED'); process.exit(1); }
 console.log('\nAll message tests passed');

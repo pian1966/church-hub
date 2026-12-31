@@ -124,5 +124,15 @@ I18n.rows([    ['{n} new', '{n} nuut', '{n} ezintsha', '{n} ezintsha'],
     ["Please ask them yourself, or ask the church office to remind them.", "Vra hulle asseblief self, of vra die kerkkantoor om hulle te herinner.", "Sicela ubabuze wena, noma ucele ihhovisi lebandla ukuba libakhumbuze.", "Nceda ubabuze ngokwakho, okanye ucele iofisi yecawa ukuba ibakhumbuze."],
     ['A new version of Church & Trellis is ready', '’n Nuwe weergawe van Church & Trellis is gereed', 'Inguqulo entsha ye-Church & Trellis isilungile', 'Uguqulelo olutsha lwe-Church & Trellis lulungile'],
     ['A new version of Church & Trellis is ready. Please close the app and open it again.', '’n Nuwe weergawe van Church & Trellis is gereed. Maak asseblief die toep toe en maak dit weer oop.', 'Inguqulo entsha ye-Church & Trellis isilungile. Sicela uvale i-app bese uyivula futhi.', 'Uguqulelo olutsha lwe-Church & Trellis lulungile. Nceda uyivale i-app uze uyivule kwakhona.'],
-    ["See which", "Kyk watter", "Bona ukuthi yiziphi", "Bona ukuba zeziphi"]
+    ["See which", "Kyk watter", "Bona ukuthi yiziphi", "Bona ukuba zeziphi"],
+    ["the children’s minister", "die kinderbedienaar", "umfundisi wezingane", "umlungiseleli wabantwana"],   // zu, xh: needs a fluent speaker
+    ["the children’s ministers", "die kinderbedienaars", "abafundisi bezingane", "abalungiseleli babantwana"],   // zu, xh: needs a fluent speaker
+    ["the church secretary", "die kerksekretaris", "unobhala webandla", "unobhala wecawa"],   // zu, xh: needs a fluent speaker
+    ["the Senior Pastor", "die Senior Pastoor", "uMfundisi Omkhulu", "uMfundisi Omkhulu"],   // zu, xh: needs a fluent speaker
+    ["one other person", "een ander persoon", "omunye umuntu oyedwa", "omnye umntu omnye"],   // zu, xh: needs a fluent speaker
+    ["{n} other people in this conversation", "{n} ander mense in hierdie gesprek", "abanye abantu abangu-{n} kule ngxoxo", "abanye abantu aba-{n} kule ncoko"],   // zu, xh: needs a fluent speaker
+    ["Your reply goes to {who}.", "Jou antwoord gaan na {who}.", "Impendulo yakho iya kulaba: {who}.", "Impendulo yakho iya kwaba: {who}."],   // zu, xh: needs a fluent speaker
+    ["You get a copy because {name} is under 18 and you are a children’s minister.", "Jy kry ’n kopie omdat {name} onder 18 is en jy ’n kinderbedienaar is.", "Uthola ikhophi ngoba u-{name} ungaphansi kweminyaka engu-18 futhi wena ungumfundisi wezingane.", "Ufumana ikopi kuba u-{name} ungaphantsi kweminyaka eli-18 kwaye wena ungumlungiseleli wabantwana."],   // zu, xh: needs a fluent speaker
+    ["You get a copy because {name} is under 18 and you are the church secretary.", "Jy kry ’n kopie omdat {name} onder 18 is en jy die kerksekretaris is.", "Uthola ikhophi ngoba u-{name} ungaphansi kweminyaka engu-18 futhi wena ungunobhala webandla.", "Ufumana ikopi kuba u-{name} ungaphantsi kweminyaka eli-18 kwaye wena ungunobhala wecawa."],   // zu, xh: needs a fluent speaker
+    ["You get a copy because {name} is under 18 and you are the Senior Pastor.", "Jy kry ’n kopie omdat {name} onder 18 is en jy die Senior Pastoor is.", "Uthola ikhophi ngoba u-{name} ungaphansi kweminyaka engu-18 futhi wena unguMfundisi Omkhulu.", "Ufumana ikopi kuba u-{name} ungaphantsi kweminyaka eli-18 kwaye wena unguMfundisi Omkhulu."]   // zu, xh: needs a fluent speaker
 ]);

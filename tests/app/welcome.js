@@ -23,7 +23,7 @@ module.exports = async function (ctx) {
   check(/bcc=jason\.naidoo%40example\.com%2Cpriya\.naidoo%40example\.com|bcc=jason\.naidoo@example\.com,priya\.naidoo@example\.com/.test(opened), 'one email, with both in Bcc');
   await s.go('people/p/p11'); t = await s.text();
   check(/Invited to Church & Trellis on .* – not signed in yet/.test(t) && /Remind them/.test(await s.page.textContent('[data-act="people:welinvite"]')), 'her page says she was invited and hasn’t signed in, with Remind them');
-  await s.page.click('[data-act="people:welinvite"]'); await s.page.waitForSelector('#ia-body');
+  await s.more(); await s.page.click('[data-act="people:welinvite"]'); await s.page.waitForSelector('#ia-body');
   await s.page.evaluate(() => { window.open = u => { window.__wa = u; }; });
   check(/Remind them about Church & Trellis/.test(await s.page.textContent('#modal')), 'Remind them: the same invitation again');
   await s.page.evaluate(() => { document.querySelector('details.ia-wa').open = true; });

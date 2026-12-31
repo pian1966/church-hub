@@ -500,7 +500,7 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .pp-searchcol { flex: 1; min-width: 220px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .pp-searchcol .search { width: 100%; }
 .pp-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-bottom: var(--s2); }
-.pp-filters > .find-box, .pp-filters > select { flex: 1 1 150px; max-width: 260px; }
+.pp-filters > .find-box.find-inline, .pp-filters > select { flex: 1 1 150px; max-width: 260px; }
 .pp-sort { display: flex; flex: 1 1 170px; max-width: 280px; align-items: center; gap: var(--s2); }
 .pp-sort > .find-box, .pp-sort > select { flex: 1 1 0; min-width: 0; }
 .pp-countrow { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); min-height: 36px; margin-bottom: var(--s1); }
@@ -1039,7 +1039,15 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .badge-prev .badge { position: relative; width: 210px; height: 118px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 6px; font-family: "Open Sans", Inter, sans-serif; }
 .badge-prev .badge b { font-size: 28px; line-height: 1.15; } .badge-prev .badge span { font-size: 20px; line-height: 1.2; }
 .badge-prev .badge .icon-btn { position: absolute; top: 2px; right: 2px; }
-.badge-line { margin: 8px 0 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.badge-line { margin: 0 0 var(--s3); display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }   /* a person's page, the first card */
+.pp-head-tags { margin-top: 6px; }
+@media (max-width: 700px) {   /* a person's page: Edit details, Message and ☰ stay on one row; long words wrap inside a button */
+  main .page-head > .btns.profile-btns { flex-wrap: nowrap; }
+  main .page-head > .profile-btns > .btn { min-width: 0; white-space: normal; line-height: 1.2; text-align: left; }
+  main .page-head > .profile-btns > details.menu { flex: none; }
+}
+/* Long words stay inside the phone, in every language */
+.btn[data-act="people:addrcopy"], .btn[data-act="people:addrapart"], .btn[data-act="people:link"], .btn[data-act="people:nc"] { white-space: normal; max-width: 100%; text-align: left; line-height: 1.25; padding-block: 8px; }
 
 /* Printing only one part (an application, or sheets of name badges): everything else is hidden */
 #print-only { display: none; }

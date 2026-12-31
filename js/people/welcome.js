@@ -92,11 +92,11 @@
 
   /** On a person's page: whether they use Church & Trellis yet, and Invite / Remind. */
   function welcomeLine(p) {
-    if (!canInvite() || !invitable(p)) return '';
-    var u = H.user(); if (u && u.id === p.id) return '';
-    if (started(p)) return '<p class="badge-line"><span class="muted small">' + T('Using Church & Trellis since {date}', { date: esc(H.fmt(p.appFirstSeen, true)) }) + '</span>' + (window.UsageUI ? ' ' + UsageUI.meter(p) : '') + '</p>';
-    return '<p class="badge-line">' + (p.appInvited ? '<span class="muted small">' + T('Invited to Church & Trellis on {date} – not signed in yet', { date: esc(H.fmt(p.appInvited, true)) }) + '</span> ' : '') +
-      '<button class="btn small" data-act="people:welinvite" data-id="' + p.id + '">' + T(p.appInvited ? 'Remind them' : 'Invite to Church & Trellis') + '</button></p>';
+    if (!canInvite() || !invitable(p)) return null;
+    var u = H.user(); if (u && u.id === p.id) return null;
+    if (started(p)) return { say: '<span class="muted small">' + T('Using Church & Trellis since {date}', { date: esc(H.fmt(p.appFirstSeen, true)) }) + '</span>' + (window.UsageUI ? ' ' + UsageUI.meter(p) : ''), act: '' };
+    return { say: p.appInvited ? '<span class="muted small">' + T('Invited to Church & Trellis on {date} – not signed in yet', { date: esc(H.fmt(p.appInvited, true)) }) + '</span>' : '',
+      act: '<button class="btn" data-act="people:welinvite" data-id="' + p.id + '">' + T(p.appInvited ? 'Remind them' : 'Invite to Church & Trellis') + '</button>' };
   }
 
   /** Invited, but not signed in yet (oldest invitation first). */

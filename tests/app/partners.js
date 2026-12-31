@@ -601,7 +601,7 @@ module.exports = async function (ctx) {
   const gk = Object.keys(docs).find(k => k.startsWith('people/') && docs[k].lastName === 'Newcombe'), gid = gk.split('/')[1];
   check(docs['details/' + gid] && docs['details/' + gid].badgeWanted, '… ticked: she waits for a name badge');
   await s.go('home'); check(/1 name badge to print/.test(await s.text()), 'Home: “1 name badge to print”');
-  await s.go('people/p/p14'); await s.page.click('[data-act="people:badgeon"]'); await s.settle();
+  await s.go('people/p/p14'); await s.more(); await s.page.click('[data-act="people:badgeon"]'); await s.settle();
   await s.go('people/badges');
   check(await s.page.$$eval('.badge-prev .badge', b => b.map(x => x.textContent).join('|')) === 'GraceNewcombe|TimJacobs', 'People → Name badges: the badges waiting (first name, surname), one added from Tim’s page');
   // Printing: only the badge sheets, laid out like the church's Google Doc
@@ -673,7 +673,7 @@ module.exports = async function (ctx) {
   const opened = await s.page.evaluate(() => window.__opened || '');
   check(docs['people/p11'].appRole === 'member' && docs['details/p10'].partnerInvited && docs['details/p11'].partnerInvited, 'Email the invitation: Priya gets Basic access, and both are marked as invited');
   check(/bcc=jason\.naidoo%40example\.com%2Cpriya\.naidoo%40example\.com|bcc=jason\.naidoo@example\.com,priya\.naidoo@example\.com/.test(opened), 'one email, with both in Bcc');
-  await s.go('people/p/p10'); check(/Invited to become a Church Partner on/.test(await s.text()) && await s.page.isVisible('[data-act="people:invite"]'), 'his page says when he was invited, and can invite him again');
+  await s.go('people/p/p10'); await s.more(); check(/Invited to become a Church Partner on/.test(await s.text()) && await s.page.isVisible('[data-act="people:invite"]'), 'his page says when he was invited, and can invite him again');
   await s.go('people/applications'); await s.page.waitForSelector('#app-invite svg');
   check(await s.page.isVisible('#app-invite svg') && /#\/people\/apply/.test(await s.page.textContent('#app-invite')), 'Partnership applications: a QR code and the link for the welcome desk');
   await s.page.evaluate(() => { window.__printed = ''; window.print = () => { window.__printed = document.getElementById('print-only').innerHTML; }; });

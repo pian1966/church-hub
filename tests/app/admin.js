@@ -51,7 +51,7 @@ module.exports = async function (ctx) {
   await s.page.uncheck('.ls-tappr[data-i="7"]'); await s.page.waitForTimeout(1200); await s.settle();
   docs = await s.docsNow(); check(docs['leave/config'].autoApprove.includes('UL'), 'a kind of leave can be set to not need approval');
   // Record a death: Johan (married to Elsa, on the Door team)
-  await s.go('people/p/p23'); await s.page.click('[data-act="people:death"]');
+  await s.go('people/p/p23'); await s.more(); await s.page.click('[data-act="people:death"]');
   check(await s.page.isVisible('.dd-sp[value="p24"]'), 'offers to change the spouse to Widowed');
   await s.page.click('[data-act="people:savedeath"]'); await s.settle();
   docs = await s.docsNow();

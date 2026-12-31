@@ -2,7 +2,7 @@
 
 **Set up** holds what you choose once and change when you need to.
 
-![The Set up tab. Let a leader roster Welcome is ringed.](img/co-setup.png)
+![The Set up tab, with Welcome open. Let a leader roster Welcome is ringed.](img/co-setup.png)
 
 ## Services
 
@@ -20,13 +20,15 @@ On the reminder date the next roster opens by itself, as a draft, the first time
 
 ## Who rosters each department
 
-Each department is rostered by the **Office** (the usual choice) or by its **Department leaders**. To hand one over, tap **Let a leader roster** and the department's name, choose the person, tap **Next**, and say yes to the question.
+Each department is one row. It says what is chosen now, such as *Church office · tells the leader*. Tap the row to open it; one is open at a time.
+
+A department is rostered by the **Office** (the usual choice) or by its **Department leaders**. To hand one over, open it, tap **Let a leader roster** and the department's name, choose the person, tap **Next**, and say yes to the question.
 
 ![Choosing who will lead a department. Next is ringed.](img/co-leader-add.png)
 
 They must be able to sign in. To change it back, tap the other choice and read the window before you agree. The office can always step in. The new leader gets one message about it in **Messages**; nobody else is told.
 
-Under each department, **When someone can't make it** is **Tell my leader**, **Ask the next free person** or **Ask everyone in this position**. See [Changes after publishing](#/coordinator/after-publishing).
+In the same place, **When someone can't make it** is **Tell my leader**, **Ask the next free person** or **Ask everyone in this position**. See [Changes after publishing](#/coordinator/after-publishing).
 
 **Allow leaders to edit after publishing** is off until you switch it on.
 

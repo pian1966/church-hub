@@ -3327,7 +3327,7 @@
       (manager() ? '<button class="btn" data-act="rosters:group" data-kind="apart">' + H.icon(H.ICON.split, 18) + T('Keep apart') + '</button>' : '')) + tabs('setup');
     if (manager()) html += TogetherUI.officeCard();   // private requests waiting (js/together-ui.js)
     html += '<div' + (manager() ? ' class="grid2"' : '') + ' style="margin-bottom:16px"><div class="note info" style="margin:0"><b>' + H.icon(H.ICON.link, 16) + ' ' + T('Serve together') + '</b><br>' + T('“Always” = rostered together or not at all (e.g. a family sharing a car). “When possible” = together when it works, otherwise separately.') + '</div>' +
-      (manager() ? '<div class="note warn" style="margin:0"><b>' + H.icon(H.ICON.split, 16) + ' ' + T('Keep apart') + '</b><br>' + T('Never rostered at the same service – e.g. parents taking turns with a baby.') + '</div>' : '') + '</div>';
+      (manager() ? '<div class="note warn" style="margin:0"><span><b>' + H.icon(H.ICON.split, 16) + ' ' + T('Keep apart') + '</b><br>' + T('Never rostered at the same service – e.g. parents taking turns with a baby.') + '</span></div>' : '') + '</div>';
     html += mine.length ? '<div class="list">' + mine.map(function (g) {
       return '<div class="item wrap-phone"><span class="ic" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:' + (g.kind === 'together' ? '#E6EEF7;color:#1E4E8C' : '#FFF1CC;color:#7A5300') + '">' + H.icon(g.kind === 'together' ? H.ICON.link : H.ICON.split) + '</span>' +
         '<span class="grow"><b>' + esc(g.name) + '</b><span class="chip-row">' + g.memberIds.map(person).filter(Boolean).sort(byName).map(nameLink).join('') + '</span>' + (g.note ? '<small>' + esc(g.note) + '</small>' : '') + (g.kind === 'together' ? TogetherUI.askedLine(g, manager()) : '') + '</span>' +
@@ -4173,7 +4173,7 @@
         var role = po.name + ' · ' + ((team(po.teamId) || {}).name || '');
         // A leader writes to one person at a time (firestore.rules leaderNote lead); turns = the role it is about
         S.rosterTeam().forEach(function (id) {
-          var m = Msg.rosterNote('lead', [id], [po.id], me, T('Someone for a department'), T('{name} would like {who} to join {role}. Please speak to them first, and add them under Rosters → People and positions if they say yes.', { name: Msg.nameOf(me), who: nm, role: role }) + (note ? '\n\n' + note : ''));
+          var m = Msg.rosterNote('lead', [id], [po.id], me, T('Someone for a department'), T('{name} would like {who} to join {role}. Please speak to them first, and add them under Rosters → People if they say yes.', { name: Msg.nameOf(me), who: nm, role: role }) + (note ? '\n\n' + note : ''));
           if (!m.error && S.put('messages', m).id) n++;
         });
         if (n) S.audit('Asked the roster team to add someone to a team', 'positions/' + po.id);

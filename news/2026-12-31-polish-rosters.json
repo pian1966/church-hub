@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-31",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters", "Print"],
+  "text": {
+    "en": "Rosters is simpler: four short tabs, one line for each thing that needs you, and Print now under ☰ at the top.",
+    "af": "Roosters is eenvoudiger: vier kort oortjies, een reël vir elke ding wat jou nodig het, en Druk is nou onder ☰ bo-aan.",
+    "zu": "Uhlelo lokusebenza lulula manje: amathebhu amane amafushane, umugqa owodwa ngento ngayinye edinga wena, futhi okuthi Phrinta sekungaphansi kuka-☰ phezulu.",
+    "xh": "Uludwe lomsebenzi lulula ngoku: iithebhu ezine ezimfutshane, umgca omnye ngento nganye ekufunayo, kwaye u-Printa ngoku uphantsi ko-☰ phezulu.",
+    "st": "Manane a tshebeletso a bonolo jwale: ditabo tse nne tse kgutshwane, mola o le mong bakeng sa ntho ka nngwe e o hlokang, mme Hatisa e se e le tlasa ☰ hodimo."
+  }
+}

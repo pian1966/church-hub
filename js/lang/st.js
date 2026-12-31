@@ -6576,7 +6576,7 @@ I18n.add('st', {
     "It opens by itself on {date}.": "Le ipulehela ka bo lona ka la {date}.",   // needs a fluent speaker
     "Draft – nobody else can see it yet.": "Moralo – ha ho motho e mong ya ka o bonang hajoale.",   // needs a fluent speaker
     "Ready – nobody is told until you publish.": "E loketse – ha ho motho ya bolellwang ho fihlela u phatlalatsa.",   // needs a fluent speaker
-    "Published – volunteers see names as soon as you add them.": "E hatisitswe – baithaupi ba bona mabitso hang ha u a kenya.",   // needs a fluent speaker
+    "Volunteers see names as soon as you add them.": "Baithaupi ba bona mabitso hang ha u a kenya.",   // needs a fluent speaker
     "The dates below are already published.": "Matsatsi a ka tlase a se a phatlaladitswe.",   // needs a fluent speaker
     "Fill all of {month}": "Tlatsa kgwedi yohle: {month}",   // needs a fluent speaker
     "Fill {months}": "Tlatsa {months}",   // needs a fluent speaker
@@ -6597,8 +6597,8 @@ I18n.add('st', {
     "The roster for {months} opens by itself on {date}.": "Lenane la {months} le ipulehela ka bo lona ka la {date}.",   // needs a fluent speaker
     "{n} position has nobody yet": "Boemo bo {n} ha bo na motho hajoale",   // needs a fluent speaker
     "{n} positions have nobody yet": "Maemo a {n} ha a na motho hajoale",   // needs a fluent speaker
-    "{n} person hasn’t given days away": "Motho a le {n} ha a so fane ka matsatsi a ho ba siyo",   // needs a fluent speaker
-    "{n} people haven’t given days away": "Batho ba {n} ha ba so fane ka matsatsi a ho ba siyo",   // needs a fluent speaker
+    "{n} hasn’t given days away": "{n} ha a so fane ka matsatsi a ho ba siyo",   // needs a fluent speaker
+    "{n} haven’t given days away": "{n} ha ba so fane ka matsatsi a ho ba siyo",   // needs a fluent speaker
     "{n} department still in draft": "Lefapha le {n} le sa le moralong",   // needs a fluent speaker
     "{n} departments still in draft": "Mafapha a {n} a sa le moralong",   // needs a fluent speaker
     "Every department is ready": "Lefapha ka leng le loketse",   // needs a fluent speaker

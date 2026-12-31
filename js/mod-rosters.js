@@ -272,7 +272,7 @@
   function missing(gaps) { return (gaps || []).reduce(function (n, g) { return n + g.missing; }, 0); }
   function moreDetails(inner) { return '<details class="ro-more"><summary>' + T('See details') + '</summary>' + inner + '</details>'; }
   function keepButtons(list, keep, discard, more) {
-    return '<div class="btns">' + (more || '') + (list.length ? '<button class="btn primary small" data-act="rosters:' + keep + '">' + (askedNow(list) ? T('Keep these and ask people') : T('Keep these')) + '</button>' : '') +
+    return '<div class="btns">' + (more || '') + (list.length ? '<button class="btn soft small" data-act="rosters:' + keep + '">' + (askedNow(list) ? T('Keep these and ask people') : T('Keep these')) + '</button>' : '') +
       '<button class="btn small" data-act="rosters:' + discard + '">' + T('Discard') + '</button></div>';
   }
   /** Fill the gaps over these services. A suggestion taken out by hand (dropped) stays out when it is worked out again.
@@ -359,7 +359,7 @@
   /** After Keep these on one week: the next week that still has an empty place. */
   function weekOffer() {
     var w = state.week, next = w && !state.preview ? nextWeek(w.months, w.week) : ''; if (!next) return '';
-    return '<div class="note info ro-week"><p class="ro-head"><b>' + esc(T('Next: {week}', { week: weekName(w.months, next) })) + '</b></p><div class="btns"><button class="btn primary small" data-act="rosters:weekfill" data-w="' + next + '">' + T('Fill this week') + '</button>' +
+    return '<div class="note info ro-week"><p class="ro-head"><b>' + esc(T('Next: {week}', { week: weekName(w.months, next) })) + '</b></p><div class="btns"><button class="btn soft small" data-act="rosters:weekfill" data-w="' + next + '">' + T('Fill this week') + '</button>' +
       '<button class="btn small" data-act="rosters:weekstop">' + T('Not now') + '</button></div></div>';
   }
 
@@ -464,7 +464,7 @@
           : lead ? T('Your department leader, {name}, will be told and will find someone.', { name: lead }) : T('The church office will be told and will find someone.')) + '</p>') +
       '<label class="field">' + T('Anything to tell your leader? (only your leader and the church office see it)') + '<input type="text" id="cv-note" maxlength="300"></label>' +
       (team ? '<p class="hint">' + T('Your department leader and the church office are told, and can see who you asked.') + '</p>' : '') + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:declinego" data-id="' + esc(a.id) + '">' + T('Send') + '</button></div>', T('Can’t make it?'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:declinego" data-id="' + esc(a.id) + '">' + T('Send') + '</button></div>', T('Can’t make it?'));
   }
   /** "I can't make it" in a team that asks the next free person: one line to the leader if they like, then Send. Nothing to choose. */
   function nextDialog(a, list) {
@@ -472,7 +472,7 @@
     H.modal(H.dialogHead(T('Can’t make it?'), turnText(a)) + '<div class="dlg-body"><p>' + (free ? T('We’ll ask the next free person to take your place, one at a time.') : T('Nobody else is free that day, so your leader will find someone.')) + '</p>' +
       '<label class="field">' + T('Anything to tell your leader? (only your leader and the church office see it)') + '<input type="text" id="cv-note" maxlength="300"></label>' +
       '<p class="hint">' + T('Your department leader and the church office are told, and can see who you asked.') + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:asknext" data-id="' + esc(a.id) + '">' + T('Send') + '</button></div>', T('Can’t make it?'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:asknext" data-id="' + esc(a.id) + '">' + T('Send') + '</button></div>', T('Can’t make it?'));
   }
   /** Who of a place's list of people who could step in can be asked: never the person who has it. A place keeps its list when it changes hands, so
    *  after a swap the list often holds the person who now has it. */
@@ -756,11 +756,11 @@
       var who = '<b>' + esc(T('Departments: {names}. Everyone who serves in them is asked for their dates away.', { names: teamNames.length ? teamNames.join(', ') : T('the departments the church office rosters') })) + '</b> · ';
       var line = d.late ? T('The roster for {months} was due on {date}. It’s not too late to ask.', { months: months, date: date }) : T('The roster for {months} is due on {date}. The church office needs replies by then.', { months: months, date: date });
       var body;
-      if (!c) body = '<button class="btn primary" data-act="rosters:askteam" data-t="' + esc(p.teamId) + '">' + H.icon(CAL_OFF, 18) + T('Ask my department') + '</button>';
+      if (!c) body = '<button class="btn soft" data-act="rosters:askteam" data-t="' + esc(p.teamId) + '">' + H.icon(CAL_OFF, 18) + T('Ask my department') + '</button>';
       else if (c.waiting.length) {
         var names = c.waiting.filter(function (id) { return person(id); });
         body = '<p class="away-count"><b>' + esc(T('{n} of {all} have replied', { n: c.answered, all: c.asked })) + '</b></p>' +
-          '<button class="btn primary" data-act="rosters:awayremind" data-id="' + esc(p.ask.id) + '">' + H.icon(BELL, 16) + T('Remind those who haven’t replied') + '</button>' +
+          '<button class="btn soft" data-act="rosters:awayremind" data-id="' + esc(p.ask.id) + '">' + H.icon(BELL, 16) + T('Remind those who haven’t replied') + '</button>' +
           (names.length ? '<details class="pos-names"><summary>' + esc(TN('{n} person hasn’t replied yet', '{n} people haven’t replied yet', c.waiting.length)) + '</summary>' + waitingList(names) + '</details>' : '');
       } else body = '<p class="away-count"><b>' + esc(T('Everyone has answered')) + '</b> · ' + esc(T('{n} of {all} have replied', { n: c.answered, all: c.asked })) + '</p>';
       return '<section class="panel away-panel away-home" data-t="' + esc(p.teamId) + '" style="margin-bottom:14px"><h2>' + H.icon(CAL_OFF, 18) + ' ' + esc(T('Ask volunteers when they’ll be away')) + '</h2>' +
@@ -775,7 +775,7 @@
       '<p>' + esc(T('They add their days away, or say they’re free. You will see how many have answered, never their dates.')) + '</p>' +
       (w.use.length ? '<p class="hint" id="at-n">' + esc(TN('{n} volunteer will be asked in Messages', '{n} volunteers will be asked in Messages', w.use.length)) + (w.missed ? ' · ' + esc(TN('{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', '{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', w.missed)) : '') + '</p>'
         : '<p class="note bad" id="at-none">' + esc(T('Nobody serving in a department can sign in to Church & Trellis yet.')) + '</p>') + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' + (w.use.length ? '<button class="btn primary" data-act="rosters:askteamgo" data-t="' + esc(teamId) + '">' + T('Ask them') + '</button>' : '') + '</div>', T('Ask your department for dates they are away'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' + (w.use.length ? '<button class="btn main" data-act="rosters:askteamgo" data-t="' + esc(teamId) + '">' + T('Ask them') + '</button>' : '') + '</div>', T('Ask your department for dates they are away'));
   }
   function person(id) { return S.get('people', id); }
   var byName = H.byName;
@@ -909,8 +909,9 @@
     // Rosters is the planners' workroom; everyone's own serving (their turns, positions, days away) is on Me → Serving
     // Someone who only sets service dates (a Pastor, the church secretary) gets the way back too, not the planners' tabs
     if (!manager()) return '<p style="margin:0 0 14px"><a href="#/me/serve">‹ ' + T('My serving') + '</a>' + (active !== 'dates' && setsDates() ? ' · <a href="#/rosters/dates">' + T('Service dates') + '</a>' : '') + '</p>';
-    // Three tabs (Days away is reached from Roster; Services and Serving together from Set up) and Service dates for those who set them
-    var t = [['', T('Roster')], ['teams', T('People and positions')], ['setup', T('Set up')]].concat(setsDates() ? [['dates', T('Service dates')]] : []);
+    // Three tabs (Days away is reached from Roster; Services and Serving together from Set up) and Dates for those who set them. Their names are
+    // short (docs/DESIGN-SYSTEM.md "The tabs"); the pages keep their titles, People and positions and Service dates
+    var t = [['', T('Roster')], ['teams', T('People')], ['setup', T('Set up')]].concat(setsDates() ? [['dates', T('Dates')]] : []);
     return '<nav class="seg" aria-label="' + T('Rosters') + '" style="margin-bottom:18px">' + t.map(function (x) { return '<a href="#/rosters' + (x[0] ? '/' + x[0] : '') + '" class="' + (x[0] === active ? 'on' : '') + '"' + (x[0] === active ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>';
   }
   function head(title, lead, btns) { return '<div class="page-head"><div><h1>' + esc(title) + '</h1><p class="lead">' + lead + '</p></div>' + (btns ? '<div class="btns">' + btns + '</div>' : '') + '</div>'; }
@@ -1001,7 +1002,7 @@
         esc(TN('{n} person is on the roster. They get a friendly message in Church & Trellis.', '{n} people are on the roster. They get a friendly message in Church & Trellis.', n)) + '</small></span></label>' : '') +
       // The church secretary on Basic access, with "Who's serving with you" off: they can't see who to tell, so say so
       (!canTell && H.isOn('messages') && !knowsSignIns() && S.settings().crewView === false ? '<p class="hint" id="cx-nobody">' + T('You can’t see who is serving, so no message goes from here. Please ask the church office to tell them.') + '</p>' : '') +
-      '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Not now') + '</button><button class="btn primary" data-act="rosters:cancelsave" data-s="' + esc(s.id) + '" data-back="' + (back ? 1 : 0) + '">' + (back ? T('Put it back') : T('Yes, cancel it')) + '</button></div>',
+      '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Not now') + '</button><button class="btn main" data-act="rosters:cancelsave" data-s="' + esc(s.id) + '" data-back="' + (back ? 1 : 0) + '">' + (back ? T('Put it back') : T('Yes, cancel it')) + '</button></div>',
       back ? T('Put this service back') : T('Cancel this service'));
   }
   function cancelSave(el) {
@@ -1039,10 +1040,10 @@
   function renderDates() {
     var st = S.settings(), sl = Serving.slots(st), svcs = S.list('services').filter(function (s) { return s.date >= H.today(); }).sort(Serving.byWhen), shown = state.allDates ? svcs : svcs.slice(0, 12);
     var html = head(T('Service dates'), T('The Sundays and special services coming up. Add one, change its time or venue, or cancel it.'),
-      '<button class="btn primary" data-act="rosters:adddates">' + H.icon(H.ICON.plus, 18) + T('Add services') + '</button>') + tabs('dates');
+      '<button class="btn main" data-act="rosters:adddates">' + H.icon(H.ICON.plus, 18) + T('Add services') + '</button>') + tabs('dates');
     if (!svcs.length) return html + '<p class="empty">' + T('No services planned') + '</p>';
     html += '<section class="panel"><div class="list">' + shown.map(function (s) { return dateRow(s, st); }).join('') + '</div>' +
-      (svcs.length > 12 ? '<p class="hint"><button class="link" data-act="rosters:alldates">' + (state.allDates ? T('Show fewer') : T('Show all {n}', { n: svcs.length })) + '</button></p>' : '') + '</section>';
+      (svcs.length > 12 ? '<p class="ro-all"><button type="button" class="btn quiet" data-act="rosters:alldates">' + (state.allDates ? T('Show fewer') : T('Show all {n}', { n: svcs.length })) + '</button></p>' : '') + '</section>';
     if (manager() && svcs.some(function (s) { return !s.special; })) html += '<details class="sub" id="sv-stopper"><summary>' + T('Stop holding a regular service…') + '</summary><p class="hint">' + T('Removes the upcoming ones (and their rosters) from a date. The regular times and venues are under Settings → Church Services.') + '</p>' +
       '<div class="two"><label class="field">' + T('Service') + '<select id="sv-stop">' + slotOptions(sl) + '</select></label>' +
       '<label class="field">' + T('From') + '<input type="date" id="sv-stop-from" value="' + H.today() + '"></label></div><button class="btn small" data-act="rosters:stopsvc">' + T('Remove these services') + '</button></details>';
@@ -1070,7 +1071,7 @@
           return '<p style="margin:8px 0 2px"><b>' + esc(g) + '</b></p><p style="margin:0">' + specials.filter(function (x) { return x.when === g; }).map(function (x) { return esc(x.name) + (x.used ? ' <span class="muted">(' + esc(x.used) + ')</span>' : ''); }).join(' · ') + '</p>';
         }).join('') + '</div></details>';
     H.modal(H.dialogHead(T('Add services')) + '<div class="dlg-body"><div class="seg" role="group" style="margin-bottom:14px">' + tab('weekly', T('Every week')) + tab('special', T('A special service')) + '</div>' + body + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:' + (special ? 'addspecial' : 'addsvc') + '">' + (special ? T('Add special service') : T('Add these services')) + '</button></div>', T('Add services'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:' + (special ? 'addspecial' : 'addsvc') + '">' + (special ? T('Add special service') : T('Add these services')) + '</button></div>', T('Add services'));
     var slot = document.getElementById('sv-slot'); if (slot) { slot.addEventListener('change', willAdd); willAdd(); }
     var sn = document.getElementById('sp-name'), sd = document.getElementById('sp-date');
     if (sn && sd) sn.addEventListener('input', function () {
@@ -1084,7 +1085,7 @@
       '<label class="field req">' + T('Time') + '<input type="time" id="ed-time" value="' + esc(s.time || '') + '"></label>' +
       '<label class="field">' + T('Campus or venue') + '<input id="ed-venue" value="' + esc(s.venue || '') + '" placeholder="' + esc(T('Leave empty for the church itself')) + '"></label>' +
       '<p class="hint">' + T('Only this date changes. Nobody is sent a message, so please tell the people serving.') + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:savedate" data-s="' + esc(s.id) + '">' + T('Save') + '</button></div>', T('Change time or venue'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:savedate" data-s="' + esc(s.id) + '">' + T('Save') + '</button></div>', T('Change time or venue'));
   }
   function clash(date, time, venue, but) { return S.find('services', function (s) { return s.id !== but && s.date === date && s.time === time && (s.venue || '') === venue; }).length > 0; }
   function saveDate(id) {
@@ -1240,9 +1241,19 @@
     var now = R.askTime(cfg, today), on = now && d.from > now.from && d.prompt < now.from ? now.from : d.prompt;
     return on > today ? on : '';
   }
-  /** Which roster is open, its stage and the one next step – for those who may open and publish a month. */
+  /** The little "i" of a line in the summary: { btn, box }. What it explains opens under the line, in the page, and stays open when the page is
+   *  drawn again (state.why, forgotten when the page is left). k: which line. */
+  function why(k, html) {
+    var open = !!whyOpen[k];
+    return { btn: '<button type="button" class="ro-i" data-act="rosters:why" data-k="' + k + '" aria-expanded="' + open + '" aria-controls="ro-why-' + k + '" aria-label="' + esc(T('More about this')) + '" title="' + esc(T('More about this')) + '">i</button>', box: whyBox(k, html) };
+  }
+  function whyBox(k, html) { return '<div class="ro-why" id="ro-why-' + k + '"' + (whyOpen[k] ? '' : ' hidden') + '>' + html + '</div>'; }
+  var whyOpen = {};
+  if (typeof window !== 'undefined') window.addEventListener('hashchange', function () { whyOpen = {}; });
+  /** Which roster is open, its stage and the one next step – for those who may open and publish a month. Returns { head, line }: line is the way back
+   *  to it while the grid shows dates before it. */
   function stageHead(ym, svcs) {
-    if (!draftsOn() || !H.can('rosters.publish', '', ym)) return '';
+    if (!draftsOn() || !H.can('rosters.publish', '', ym)) return { head: '', line: '' };
     var st = R.periodState(periods(), ym), names = { draft: T('Draft'), ready: T('Ready'), published: T('Published') }, here = openTogether(ym), named = namedMonths(ym);
     // The main button never offers a month whose record says published (one tap would turn it back into a draft, with no question):
     // after a published roster it offers the first later month (or quarter) that has no record yet – never this month or the one shown
@@ -1257,18 +1268,22 @@
       }
       if (!next && !rec) next = ym;
     }
-    var main = st === 'published' ? (next ? '<button class="btn primary small" data-act="rosters:startdraft" data-m="' + next + '">' + T('Start a draft for {month}', { month: blockName(openTogether(next)) }) + '</button>' : '')
-      : st === 'draft' ? '<button class="btn primary small" data-act="rosters:monthready" data-m="' + ym + '">' + T('Mark {month} ready', { month: blockName(here) }) + '</button>'
-      : '<button class="btn primary small" data-act="rosters:greenlight" data-m="' + ym + '">' + T('Check and publish') + '</button>';
+    var main = st === 'published' ? (next ? '<button class="btn soft small" data-act="rosters:startdraft" data-m="' + next + '">' + T('Start a draft for {month}', { month: blockName(openTogether(next)) }) + '</button>' : '')
+      : st === 'draft' ? '<button class="btn soft small" data-act="rosters:monthready" data-m="' + ym + '">' + T('Mark {month} ready', { month: blockName(here) }) + '</button>'
+      : '<button class="btn soft small" data-act="rosters:greenlight" data-m="' + ym + '">' + T('Check and publish') + '</button>';
     var note = st === 'draft' ? T('Draft – nobody else can see it yet.') : st === 'ready' ? T('Ready – nobody is told until you publish.')
-      : rec ? T('Published – volunteers can see it and answer.') : T('Published – volunteers see names as soon as you add them.');
+      : rec ? T('Published – volunteers can see it and answer.') : T('Volunteers see names as soon as you add them.');
     // The grid is on weeks before this roster: say what those are, and give the way to the roster itself
     var seen = svcs.map(function (x) { return R.monthOf(x.date); }), elsewhere = st !== 'published' && seen.length && seen.every(function (m) { return here.indexOf(m) < 0 && R.periodState(periods(), m) === 'published'; });
     var opens = nextOpening(), go = fillMonths(ym)[0] || here[0];
-    return '<div class="ro-sum-head"><div class="ro-sum-title"><h2><b>' + esc(blockName(named)) + '</b> · <span class="ro-stage ' + st + '">' + esc(names[st]) + '</span></h2>' +
-      '<p class="muted small ro-note">' + esc(note) + '</p></div>' + main + '</div>' +
-      (elsewhere ? '<p class="small ro-below">' + esc(T('The dates below are already published.')) + ' <button type="button" class="link" data-act="rosters:showmonth" data-m="' + go + '">' + esc(T('Show {month}', { month: monthName(go) })) + '</button></p>' : '') +
-      (opens ? '<p class="muted small ro-next">' + esc(T('The roster for {months} opens by itself on {date}.', { months: blockName(opens.months), date: H.fmt(opens.date, true) })) + '</p>' : '');
+    // What the stage means is behind the "i"; that names added now show at once is a warning, so it stays in sight
+    var warn = st === 'published' && !rec, below = T('The dates below are already published.'), show = T('Show {month}', { month: monthName(go) });
+    var says = (warn ? '' : '<p class="ro-note">' + esc(note) + '</p>') +
+      (opens ? '<p class="ro-next">' + esc(T('The roster for {months} opens by itself on {date}.', { months: blockName(opens.months), date: H.fmt(opens.date, true) })) + '</p>' : '');
+    var i = says ? why('stage', says) : { btn: '', box: '' };
+    return { head: '<div class="ro-sum-head"><div class="ro-sum-title"><h2><b>' + esc(blockName(named)) + '</b> · <span class="ro-stage ' + st + '">' + esc(names[st]) + '</span></h2>' + i.btn + '</div>' + main + '</div>' + i.box +
+      (warn ? '<p class="muted small ro-note">' + esc(note) + '</p>' : ''),
+      line: elsewhere ? goLine('below', 'data-act="rosters:showmonth" data-m="' + go + '" title="' + esc(show) + '" aria-label="' + esc(below + ' ' + show) + '"', esc(below)) : '' };
   }
   /** A line of the summary that is itself the way to the place where it is dealt with. */
   function goLine(kind, attrs, text, tag) {
@@ -1362,20 +1377,21 @@
     var here = openTogether(ym), today = H.today(), from = here[0] + '-01', to = LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(addMonths(here[here.length - 1] + '-01', 1)), -1)), out = '', offers = false;
     if (from < today) from = today;
     var asks = S.find('awayAsks', function (x) { return askOpen(x) && !x.teamId; }).sort(function (a, b) { return (a.createdAt || '') < (b.createdAt || '') ? 1 : -1; }), q = asks[0];
-    var line = function (kind, n, sub, btn, more) {
-      return '<li class="ro-line" data-line="' + kind + '"><span class="grow"><b>' + esc(TN('{n} person hasn’t given days away', '{n} people haven’t given days away', n)) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + btn + (more || '') + '</li>';
+    var line = function (kind, n, btn, says) {
+      var i = says ? why(kind, says) : { btn: '', box: '' };
+      return '<li class="ro-line" data-line="' + kind + '"><span class="grow"><b>' + esc(TN('{n} hasn’t given days away', '{n} haven’t given days away', n)) + '</b>' + i.btn + '</span>' + btn + i.box + '</li>';
     };
     if (q) {
       var ppl = q.people || [], free = (q.free || []).length, away = (q.away || []).length, left = ppl.filter(function (id) { return !answered(q, id); });
-      if (left.length) out += line('asked', left.length, esc(T('Days away for {dates}', { dates: askDates(q) })) + ' · ' + esc(T('{n} of {all} answered', { n: ppl.length - left.length, all: ppl.length })) + ' · ' + esc(T('{free} free, {away} away', { free: free, away: away })),
-        '<button class="btn small" data-act="rosters:awayremind" data-id="' + esc(q.id) + '">' + H.icon(BELL, 16) + T('Remind the others') + '</button>',
-        '<details class="pos-names"><summary>' + esc(TN('{n} hasn’t answered yet', '{n} haven’t answered yet', left.length)) + '</summary><p class="small">' + left.map(function (id) { return esc(H.name(person(id))); }).sort().join(', ') + '</p></details>');
+      if (left.length) out += line('asked', left.length, '<button class="btn soft small" data-act="rosters:awayremind" data-id="' + esc(q.id) + '">' + H.icon(BELL, 16) + T('Remind the others') + '</button>',
+        '<p>' + esc(T('Days away for {dates}', { dates: askDates(q) })) + ' · ' + esc(T('{n} of {all} answered', { n: ppl.length - left.length, all: ppl.length })) + ' · ' + esc(T('{free} free, {away} away', { free: free, away: away })) + '</p>' +
+        '<p><b>' + esc(TN('{n} hasn’t answered yet', '{n} haven’t answered yet', left.length)) + ':</b> ' + left.map(function (id) { return esc(H.name(person(id))); }).sort().join(', ') + '</p>');
     }
     if (draftsOn() && R.periodState(periods(), ym) === 'draft' && from <= to && !asks.some(function (x) { return x.from <= to && x.to >= from; })) {
       var given = {};
       awayList().forEach(function (a) { if (R.awayTouches(a, from, to)) given[a.personId] = true; });
       var n = askWho().use.filter(function (id) { return !given[id]; }).length;
-      if (n) { offers = true; out += line('away', n, '', '<button class="btn small" data-act="rosters:awayask" data-f="' + from + '" data-t="' + to + '">' + H.icon(CAL_OFF, 16) + T('Ask who’s away') + '</button>'); }
+      if (n) { offers = true; out += line('away', n, '<button class="btn soft small" data-act="rosters:awayask" data-f="' + from + '" data-t="' + to + '">' + H.icon(CAL_OFF, 16) + T('Ask who’s away') + '</button>'); }
     }
     return { html: out, offers: offers };
   }
@@ -1408,7 +1424,7 @@
       var sv = S.get('services', a.serviceId);
       return '<div class="item"><span class="grow"><b>' + esc((pos(a.positionId) || {}).name || T('A role that has been removed')) + '</b><small>' + esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small></span>' +
         '<button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined" data-more="' + esc(ids.join()) + '">' + T('I can’t make it') + '</button></div>';
-    }).join('') + '</div></div><div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('I’ll still come') + '</button></div>', title);
+    }).join('') + '</div></div><div class="dlg-foot"><button class="btn main" data-act="hub:close">' + T('I’ll still come') + '</button></div>', title);
   }
   /** I can't make it was used in that window: show it again with what is still to answer, or close it. */
   function onRosterAgain() {
@@ -1534,25 +1550,26 @@
   /** The whole card. view: { svcs, ids (in view), ed (engineData), over (may be overcommitted) }. Returns { html, asks: it shows Ask who's away }. */
   function summary(view) {
     var ym = openMonth(view.svcs), here = openTogether(ym), t = H.today(), ed = view.ed;
-    var stage = stageHead(ym, view.svcs), st = R.periodState(periods(), ym), lines = '';
+    var stage = stageHead(ym, view.svcs), st = R.periodState(periods(), ym), lines = stage.line;
     // The roster's own coming services, and whatever else is in view (as "Please check" always covered)
     var ids = view.ids.concat(S.list('services').filter(function (x) { return x.date >= t && !R.isCancelled(x) && here.indexOf(R.monthOf(x.date)) >= 0 && view.ids.indexOf(x.id) < 0; }).map(function (x) { return x.id; }));
     // Weeks of the open roster with no service at all: they can't be filled until the dates are added
     var short = setsDates() && GettingStarted.datesShort(datesData());
-    if (short) lines += '<li class="ro-line" data-line="nodates"><span class="grow"><b>' + esc(T('No services yet after {date}', { date: H.fmt(short.until) })) + '</b></span><button class="btn small" data-act="rosters:adddates">' + T('Add services') + '</button></li>';
+    if (short) lines += '<li class="ro-line" data-line="nodates"><span class="grow"><b>' + esc(T('No services yet after {date}', { date: H.fmt(short.until) })) + '</b></span><button class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button></li>';
     var gaps = emptyPlaces(ed, here);
     if (gaps.n) lines += goLine('empty', 'data-act="rosters:tochip" data-s="' + esc(gaps.first.serviceId) + '" data-p="' + esc(gaps.first.positionId) + '"', esc(TN('{n} position has nobody yet', '{n} positions have nobody yet', gaps.n)));
     var away = awayLines(ym); lines += away.html;
     var deps = draftsOn() && st !== 'published' ? departmentStates(here) : [];
     if (deps.length) {
       var still = deps.filter(function (x) { return x.state !== 'ready'; }).length;
-      lines += '<li class="ro-line" data-line="depts"><span class="grow"><b>' + esc(still ? TN('{n} department still in draft', '{n} departments still in draft', still) : T('Every department is ready')) + '</b></span><div class="ro-month-teams">' +
-        deps.map(function (x) { return '<button type="button" class="ro-tm ' + x.state + '" data-act="rosters:todept" data-id="' + esc(x.teamId) + '">' + esc((team(x.teamId) || {}).name || '') + ' · ' + esc(x.state === 'ready' ? T('Ready') : T('Draft')) + '</button>'; }).join('') + '</div></li>';
+      // One line; tapped, it opens to the departments, each the way to its own rows
+      lines += '<li class="ro-line" data-line="depts"><button type="button" class="ro-go" data-act="rosters:why" data-k="depts" aria-expanded="' + !!whyOpen.depts + '" aria-controls="ro-why-depts"><span>' +
+        esc(still ? TN('{n} department still in draft', '{n} departments still in draft', still) : T('Every department is ready')) + '</span><span aria-hidden="true">›</span></button>' + whyBox('depts', '<div class="ro-month-teams">' + deps.map(function (x) { return '<button type="button" class="ro-tm ' + x.state + '" data-act="rosters:todept" data-id="' + esc(x.teamId) + '">' + esc((team(x.teamId) || {}).name || '') + ' · ' + esc(x.state === 'ready' ? T('Ready') : T('Draft')) + '</button>'; }).join('') + '</div>') + '</li>';
     }
     lines += staleLines();
     var late = lateBar(); if (late) lines += '<li class="ro-line" data-line="late">' + late + '</li>';
     var wait = unanswered();
-    if (wait.length) lines += '<li class="ro-line" data-line="unanswered"><span class="grow"><b>' + esc(TN('{n} person hasn’t answered', '{n} people haven’t answered', wait.length)) + '</b></span><button class="btn small" data-act="rosters:remind">' + H.icon(BELL, 16) + T('Remind them') + '</button></li>';
+    if (wait.length) lines += '<li class="ro-line" data-line="unanswered"><span class="grow"><b>' + esc(TN('{n} person hasn’t answered', '{n} people haven’t answered', wait.length)) + '</b></span><button class="btn soft small" data-act="rosters:remind">' + H.icon(BELL, 16) + T('Remind them') + '</button></li>';
     var flagged = null, over = 0, seen = {};
     ed.assignments.concat(state.preview ? state.preview.assignments : []).forEach(function (a) {
       if (a.status === 'declined' || !view.over[a.personId] || ids.indexOf(a.serviceId) < 0 || seen[a.personId]) return;
@@ -1561,8 +1578,8 @@
     });
     if (over) lines += goLine('over', 'data-act="rosters:tochip" data-s="' + esc(flagged.serviceId) + '" data-id="' + esc(flagged.id || '') + '"', esc(TN('{n} person may be overcommitted', '{n} people may be overcommitted', over)));
     lines += checkLine(R.check(ed, ids));
-    if (!stage && !lines) return { html: '', asks: away.offers };
-    return { html: '<section class="ro-month ro-sum" data-m="' + ym + '" aria-label="' + esc(blockName(namedMonths(ym))) + '">' + stage + (lines ? '<ul class="ro-lines">' + lines + '</ul>' : '') + '</section>', asks: away.offers };
+    if (!stage.head && !lines) return { html: '', asks: away.offers };
+    return { html: '<section class="ro-month ro-sum" data-m="' + ym + '" aria-label="' + esc(blockName(namedMonths(ym))) + '">' + stage.head + (lines ? '<ul class="ro-lines">' + lines + '</ul>' : '') + '</section>', asks: away.offers };
   }
   /** The main button's words: what one tap fills. */
   function fillWord(months) { return !months.length ? T('Fill the gaps for me') : months.length > 1 ? T('Fill {months}', { months: plainMonths(months) }) : T('Fill all of {month}', { month: plainMonths(months) }); }
@@ -1636,7 +1653,7 @@
         : T('They stay on the roster and can see it in the app.') + ' ' + T('They get no message now. They are still reminded to answer before the day.'))
         : off ? T('Your changes stay and show in the app, but these people get no message.') : T('They stay on the roster and can see it in the app, but get no message.')) + '</p>' +
       '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn" data-act="rosters:quietgo" data-m="' + esc(ym) + '">' + T('Don’t tell them') +
-      '</button><button class="btn primary" data-act="rosters:sendupdates" data-m="' + esc(ym) + '">' + T('Send updates instead') + '</button></div>', title);
+      '</button><button class="btn main" data-act="rosters:sendupdates" data-m="' + esc(ym) + '">' + T('Send updates instead') + '</button></div>', title);
     fromTop();
     return true;
   }
@@ -1662,7 +1679,7 @@
         '<button type="button" class="link" data-act="rosters:latelist" data-m="' + esc(ym) + '" data-open="' + (open ? '' : '1') + '" aria-expanded="' + open + '">' + T(open ? 'Hide list' : 'Show list') + '</button></div>' +
         (open ? '<p>' + T('Nobody has been told yet. These people will hear from you:') + '</p><ul>' + lateLines(q) + '</ul>' + (kept ? '<p class="small">' + T('These changes are waiting on this device.') + '</p>' : '') : '<p>' + T('Nobody has been told yet') + '.</p>') +
         lateCant(q) + (kept ? '' : '<p class="small">' + T('This is a shared or public computer, so choose before you close this page.') + '</p>') +
-        '<div class="btns"><button class="btn primary small" data-act="rosters:sendupdates" data-m="' + esc(ym) + '"' + off + '>' + (off ? T('Sending…') : T('Send updates')) + '</button><button class="btn small" data-act="rosters:keepquiet" data-m="' + esc(ym) + '"' + off + '>' + T('Don’t tell them') + '</button></div></div>';
+        '<div class="btns"><button class="btn soft small" data-act="rosters:sendupdates" data-m="' + esc(ym) + '"' + off + '>' + (off ? T('Sending…') : T('Send updates')) + '</button><button class="btn small" data-act="rosters:keepquiet" data-m="' + esc(ym) + '"' + off + '>' + T('Don’t tell them') + '</button></div></div>';
     }).join('');
   }
 
@@ -1690,7 +1707,7 @@
       '<p class="rs-num">' + num('rs-before', d.before, T('Remind leaders {n} days before', { n: '\u0001' })) + '</p>' +
       '<p class="hint" id="rs-next" aria-live="polite">' + esc(dueLine(c)) + '</p>' +
       '<p id="rs-err" class="note bad" hidden></p></div></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:rhythmsave">' + T('Save') + '</button></div>', T('How often rosters are made'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:rhythmsave">' + T('Save') + '</button></div>', T('How often rosters are made'));
     ['rs-day', 'rs-before'].forEach(function (id) { document.getElementById(id).addEventListener('input', duePreview); });
   }
   /** What is in the window now, as rosterConfig says it; null while a number isn't 1 to 28. */
@@ -1728,7 +1745,7 @@
     if (!H.can('*') || !S.list('assignments').length) return '';
     var on = draftsOn();
     return '<section class="panel rs-prep"><h2>' + T('Prepare existing rosters') + '</h2><p class="hint">' + (on ? T('Done – drafts are on. You can run this again safely.') : T('Run this once to turn on drafts. Every scheduled position already on the roster stays as it is, and nobody is told anything.')) +
-      '</p><button class="btn' + (on ? '' : ' primary') + '" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button></section>';
+      '</p><button class="btn' + (on ? '' : ' soft') + '" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button></section>';
   }
   /* ---------- How phones load the roster (Set up; Administrators): the roster on small pages (docs/ARCHITECTURE.md), looked at and switched off here ---------- */
   var INDEX_GUIDE = 'https://github.com/pian1966/church-hub/blob/main/docs/ROSTER-REMINDERS.md#the-index-the-app-uses';
@@ -1750,7 +1767,7 @@
       extra = '<p><a href="' + INDEX_GUIDE + '" target="_blank" rel="noopener">' + T('See the steps') + '</a></p>';
     } else if (st.why === 'off') {
       line = T('Switched off: phones load the roster the old way.');
-      btns = button('pageson', T('Use the pages again'), ' primary');
+      btns = button('pageson', T('Use the pages again'), ' soft');
     } else if (st.why === 'rules') line = T('The database rules are older than the app. Publish the newest rules first.');
     else if (st.why === 'drafts') { line = T('Not on yet: draft rosters have to be switched on first (Prepare existing rosters).'); btns = ''; }
     else line = T('Not made yet. The church office’s app makes the pages by itself while it is open.');
@@ -1802,7 +1819,7 @@
         line('clock', T('Pick a quiet time, not a Sunday'), T('Every phone fetches the roster again the next time it opens.')) +
         line('info', T('Older phones show an empty Serving list'), T('It comes back as soon as they update. Their schedules are safe.')) +
         line('lock', T('This can’t be undone'), T('Nobody is sent a message, and every scheduled position stays as it is.')) + '</ul>') + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + (n.fits ? T('Not now') : T('Close')) + '</button>' + (n.fits ? '<button class="btn primary" data-act="rosters:prepare">' + (again ? T('Run it again') : T('Yes, prepare them')) + '</button>' : '') + '</div>', T('Prepare existing rosters'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + (n.fits ? T('Not now') : T('Close')) + '</button>' + (n.fits ? '<button class="btn main" data-act="rosters:prepare">' + (again ? T('Run it again') : T('Yes, prepare them')) + '</button>' : '') + '</div>', T('Prepare existing rosters'));
   }
   function refusedToast(e) {
     var m = (e && e.message) || ''; if (m === 'view only') return;   // the app has already said why (offline, or viewing as another role)
@@ -1891,7 +1908,7 @@
     var list = function (title, items) { return '<div class="gl-sec"><b>' + esc(title) + '</b><ul>' + items.slice(0, 5).map(function (x) { return '<li>' + x + '</li>'; }).join('') + (items.length > 5 ? '<li class="muted">' + T('and {n} more', { n: items.length - 5 }) + '</li>' : '') + '</ul></div>'; };
     H.modal(H.dialogHead(T('Check and publish'), blockName(plan.months)) + '<div class="dlg-body">' + publishFacts(plan) +
       (found.length ? '<div class="note warn">' + T('Worth a look before you publish – you can still publish if you are happy.') + '</div>' + found.map(function (x) { return list(x[0], x[1]); }).join('') : '<p class="note ok">' + T('Everything looks good.') + '</p>') +
-      '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Not yet') + '</button><button class="btn primary" data-act="rosters:publishgo" data-m="' + ym + '">' + (found.length ? T('Publish anyway') : T('Publish roster')) + '</button></div>', blockName(plan.months));
+      '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Not yet') + '</button><button class="btn main" data-act="rosters:publishgo" data-m="' + ym + '">' + (found.length ? T('Publish anyway') : T('Publish roster')) + '</button></div>', blockName(plan.months));
     fromTop();
   }
   /** The roster after these months: the first later one that isn't out yet (null when there is none in two years). */
@@ -1924,7 +1941,7 @@
       (missed.length ? '<p class="pub-missed">' + esc(TN('{n} person couldn’t be reached in the app. Reach them by email, WhatsApp or SMS.', '{n} people couldn’t be reached in the app. Reach them by email, WhatsApp or SMS.', missed.length)) + '</p>' +
         '<details class="pos-names"><summary>' + esc(T('Who are they?')) + '</summary><p class="small">' + missed.map(function (id) { return esc(person(id) ? H.name(person(id)) : T('Someone')); }).sort().join(', ') + '</p></details>' : '') +
       '</div><ul class="ro-lines pub-next">' + rows + '</ul></div>' +
-      '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Done') + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn main" data-act="hub:close">' + T('Done') + '</button></div>', title);
     fromTop();
   }
 
@@ -2009,29 +2026,29 @@
     } else facts = '<p class="hint">' + T('Choose a department.') + '</p>';
     var go = ready && w.use.length && !asked.length;
     H.modal(H.dialogHead(T('Ask who’s away'), months) + '<div class="dlg-body mk-ask">' + chips + facts + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + (go ? T('Cancel') : T('Close')) + '</button>' + (go ? '<button class="btn primary" data-act="rosters:mkaskgo" data-t="' + esc(teamId) + '">' + T('Ask them') + '</button>' : '') + '</div>', T('Ask who’s away'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + (go ? T('Cancel') : T('Close')) + '</button>' + (go ? '<button class="btn main" data-act="rosters:mkaskgo" data-t="' + esc(teamId) + '">' + T('Ask them') + '</button>' : '') + '</div>', T('Ask who’s away'));
   }
 
-  function mkLink(to, text, primary) { return '<a class="btn' + (primary ? ' primary' : '') + ' small" href="#/' + to + '">' + text + '</a>'; }
+  function mkLink(to, text, soft) { return '<a class="btn' + (soft ? ' soft' : '') + ' small" href="#/' + to + '">' + text + '</a>'; }
   function mkGo(html) { return '<div class="btns mk-go">' + html + '</div>'; }
   function mkP(text, cls) { return '<p' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</p>'; }
   /** What is inside each step, by its id in js/getting-started.js. */
   var MK_BODY = {
     prepare: function () {
-      return mkGo('<button type="button" class="btn primary small" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button>');
+      return mkGo('<button type="button" class="btn soft small" data-act="rosters:prepareask">' + T('Prepare existing rosters') + '</button>');
     },
     services: function (d) {
       var soon = upcoming(), s = soon[0], short = s && GettingStarted.datesShort(d);
       if (!s) return mkP(T('No service dates yet.')) + mkP(T('Each service has a name, a day, a time and a venue.'), 'hint') +
-        mkGo('<button type="button" class="btn primary small" data-act="rosters:adddates">' + T('Add services') + '</button>' + mkLink('rosters/dates', T('Service dates')));
+        mkGo('<button type="button" class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button>' + mkLink('rosters/dates', T('Service dates')));
       return (short ? mkP(esc(T('Dates until {date} only', { date: H.fmt(short.until, true) }))) +
-        mkGo('<button type="button" class="btn primary small" data-act="rosters:adddates">' + T('Add services') + '</button>') : '') +
+        mkGo('<button type="button" class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button>') : '') +
         mkP(esc(TN('{n} service coming', '{n} services coming', soon.length))) +
         mkP(esc([H.fmt(s.date, true), s.time, s.name, s.venue && s.name.indexOf(s.venue) < 0 ? s.venue : ''].filter(Boolean).join(' · ')), 'muted small') + mkGo(mkLink('rosters/dates', T('Service dates')));
     },
     departments: function () {
       var tl = teams();
-      if (!tl.length) return mkP(T('No departments yet.')) + starterList(starterSet()) + mkGo('<button type="button" class="btn primary small" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button>' +
+      if (!tl.length) return mkP(T('No departments yet.')) + starterList(starterSet()) + mkGo('<button type="button" class="btn soft small" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button>' +
         '<button type="button" class="btn small" data-act="rosters:newteam">' + T('Add the first department') + '</button>');
       return tl.map(function (t) {
         var ps = deptPositions(t);
@@ -2098,7 +2115,7 @@
       var choices = startChoices();
       if (!choices.length) return mkP(T('The coming months are already published.')) + mkGo(mkLink('rosters', T('Open the roster')));
       return mkP(T('Start a draft first. In a month that is not a draft, volunteers see names as soon as you add them.')) + mkGo(choices.map(function (m, i) {
-        return '<button type="button" class="btn small' + (i ? '' : ' primary') + '" data-act="rosters:mkstart" data-m="' + m[0] + '">' + esc(T('Start a draft for {month}', { month: blockName(m) })) + '</button>';
+        return '<button type="button" class="btn small' + (i ? '' : ' soft') + '" data-act="rosters:mkstart" data-m="' + m[0] + '">' + esc(T('Start a draft for {month}', { month: blockName(m) })) + '</button>';
       }).join(''));
     },
     publish: function (d) {
@@ -2106,9 +2123,9 @@
         : mkP(T('Start a draft and fill it first.'));
       var ym = openDrafts()[0];
       if (ym && R.periodState(periods(), ym) === 'ready') return mkP(T('You see who will be told before anything is sent.')) +
-        mkGo('<button type="button" class="btn primary small" data-act="rosters:greenlight" data-m="' + ym + '">' + T('Check and publish') + '</button>');
+        mkGo('<button type="button" class="btn soft small" data-act="rosters:greenlight" data-m="' + ym + '">' + T('Check and publish') + '</button>');
       if (ym) return mkP(T('When the names are in, mark it ready. Then check and publish.')) +
-        mkGo('<button type="button" class="btn primary small" data-act="rosters:monthready" data-m="' + ym + '">' + esc(T('Mark {month} ready', { month: blockName(openTogether(ym)) })) + '</button>');
+        mkGo('<button type="button" class="btn soft small" data-act="rosters:monthready" data-m="' + ym + '">' + esc(T('Mark {month} ready', { month: blockName(openTogether(ym)) })) + '</button>');
       if (GettingStarted.released(d)) return mkP(T('Published – volunteers can see it and answer.')) + mkGo(mkLink('rosters', T('Open the roster')));
       return mkP(T('Start a draft and fill it first.'));
     }
@@ -2146,22 +2163,21 @@
   function renderMatrix() {
     // No service dates, or no positions: an empty grid helps nobody, so the way to Make a roster instead
     if (!S.list('services').length || !hasPositions()) return head(T('Rosters'), T('Who is serving at each service. Families and friends who asked to serve together are kept together.')) + tabs('') +
-      '<div class="empty mk-empty"><p>' + T('A roster needs service dates and positions first. Make a roster shows what to do, one step at a time.') + '</p><div class="btns"><a class="btn primary" href="#/rosters/make">' + T('Make a roster') + '</a></div></div>';
+      '<div class="empty mk-empty"><p>' + T('A roster needs service dates and positions first. Make a roster shows what to do, one step at a time.') + '</p><div class="btns"><a class="btn main" href="#/rosters/make">' + T('Make a roster') + '</a></div></div>';
     var svcs = inView(), ids = svcs.map(function (s) { return s.id; });
     var extra = state.preview ? state.preview.assignments : [];
     var all = S.list('assignments').filter(seeable).concat(extra), away = awayList();
     var ed = engineData(), st = S.settings();
     // who may be overcommitted, counting the suggestions too (so an auto-fill shows who it would overload); staff are never flagged
     var over = R.overcommitted(Object.assign({}, ed, { assignments: ed.assignments.concat(extra) }));
-    // The title keeps only its actions: Fill the gaps (the main one), Print (everyone may print the roster) and the coordinators' tools
-    // under More, each with a line saying what it does. Moving between Sundays sits with the other view controls, under the tabs.
+    // The title keeps only its actions: Fill the gaps (the main one), One week at a time, and behind ☰ Print and Ask who's away, each with a
+    // line saying what it does. Moving between Sundays sits with the other view controls, under the tabs.
     var mi = function (act, icon, title, hint) { return '<button data-act="rosters:' + act + '">' + H.icon(icon, 18) + '<span class="mi"><b>' + title + '</b><small>' + hint + '</small></span></button>'; };
     var sum = summary({ svcs: svcs, ids: ids, ed: ed, over: over }), target = fillMonths(openMonth(svcs));   // what the main button fills: the roster the summary names
     var html = head(T('Rosters'), T('Who is serving at each service. Families and friends who asked to serve together are kept together.'),
-      (state.preview ? '' : '<button class="btn primary" data-act="rosters:autofill">' + H.icon(H.ICON.sparkle, 18) + esc(fillWord(target)) + '</button>' +
-      (target.length ? '<button class="btn small" data-act="rosters:weekfill">' + T('One week at a time') + '</button>' : '') +
-      '<button class="btn ro-print" data-act="rosters:print" title="' + esc(T('Print or download the roster')) + '">' + H.icon(PRINTER, 18) + '<span>' + T('Print') + '</span></button>' +
-      (sum.asks ? '' : H.menu(T('More'), [mi('awayask', CAL_OFF, T('Ask who’s away…'), T('Before you fill the roster'))], 'keep')))) + tabs('') +
+      (state.preview ? '' : '<button class="btn main" data-act="rosters:autofill">' + H.icon(H.ICON.sparkle, 18) + esc(fillWord(target)) + '</button>' +
+      (target.length ? '<button class="btn" data-act="rosters:weekfill">' + T('One week at a time') + '</button>' : '')) +
+      H.menu(T('More'), [mi('print', PRINTER, T('Print'), T('Print or download the roster'))].concat(state.preview || sum.asks ? [] : [mi('awayask', CAL_OFF, T('Ask who’s away…'), T('Before you fill the roster'))]), 'keep')) + tabs('') +
       // Until the church's first roster is published, the steps are one tap away; after that they are under Set up
       (GettingStarted.show(GettingStartedCard.data()) ? '<p class="mk-link"><a href="#/rosters/make">' + T('Make a roster') + ' ›</a></p>' : '');
     var nav = '<div class="ro-nav" role="group" aria-label="' + esc(T('Go to a date')) + '">' +
@@ -2177,7 +2193,7 @@
       var skip = about.scope === 'week' && !sug.length ? nextWeek(about.months, about.week) : '';   // nobody for this week: the way on to the next
       html += '<div class="note info ro-filled">' + (live ? '<p class="ro-live">' + T('This roster is already published. Volunteers will see the change at once.') + '</p>' : '') +
         headline(sug, missing(state.preview.gaps) + dropped, filledIn(state.preview)) + (sug.length && !live ? '<p class="ro-told">' + T('Nobody is told until you publish.') + '</p>' : '') +
-        keepButtons(sug, 'keep', 'discard', skip ? '<button class="btn primary small" data-act="rosters:weekfill" data-w="' + skip + '">' + T('Go on to the next week') + '</button>' : '') +
+        keepButtons(sug, 'keep', 'discard', skip ? '<button class="btn soft small" data-act="rosters:weekfill" data-w="' + skip + '">' + T('Go on to the next week') + '</button>' : '') +
         moreDetails('<p>' + TN('{n} suggestion', '{n} suggestions', sug.length) + ' ' + T('shown with a dashed border. Families and friends are kept together, people who are away are skipped, and scheduling is shared fairly.') +
         (state.preview.emergency ? ' ' + T('Emergency-only volunteers are included in these suggestions.') : '') +
         (nFlag ? ' <b class="over-note">' + TN('{n} person may be overcommitted – their name flashes', '{n} people may be overcommitted – their names flash', nFlag) + '</b>.' : '') + ' ' +
@@ -2290,7 +2306,7 @@
       '<label class="check"><input type="checkbox" id="ro-pgaps"' + (pr.gaps ? ' checked' : '') + '><span>' + T('Also print positions that are still empty, to fill in by hand') +
       '<small class="muted" style="display:block;font-weight:400">' + T('Otherwise only positions with names on them are printed.') + '</small></span></label></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn" id="ro-pdl" data-act="rosters:printpdf">' + H.icon(H.ICON.download, 18) + T('Download PDF') + '</button>' +
-      '<button class="btn primary" id="ro-pgo" data-act="rosters:printgo">' + H.icon(PRINTER, 18) + T('Print') + '</button></div>', T('Print or download the roster'));
+      '<button class="btn main" id="ro-pgo" data-act="rosters:printgo">' + H.icon(PRINTER, 18) + T('Print') + '</button></div>', T('Print or download the roster'));
     printParts();
   }
   /** The parts of the window that change with the choices: how long, the page shape, which services, and how many pages. */
@@ -2503,7 +2519,7 @@
         '<input id="sv-special" list="sv-special-list" maxlength="40" autocomplete="off" placeholder="' + esc(T('e.g. Palm Sunday')) + '"><datalist id="sv-special-list">' +
         Serving.specials(+H.today().slice(0, 4)).filter(function (x) { return have.indexOf(x.name.toLowerCase()) < 0; }).map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist></label>' +
         '<button class="btn" data-act="rosters:svcadd">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div>';
-      if (gone.length) html += '<p class="hint" style="margin-top:10px">' + gone.map(function (x) { return '<button class="link" data-act="rosters:svcback" data-s="' + esc(x.id) + '">' + esc(T('Bring back {name}', { name: x.label })) + '</button>'; }).join(' · ') + '</p>';
+      if (gone.length) html += '<div class="btns" style="margin-top:10px">' + gone.map(function (x) { return '<button type="button" class="btn quiet small" data-act="rosters:svcback" data-s="' + esc(x.id) + '">' + esc(T('Bring back {name}', { name: x.label })) + '</button>'; }).join('') + '</div>';
     }
     return html + '</section>';
   }
@@ -2536,7 +2552,7 @@
         var ps = S.find('positions', function (p) { return p.teamId === t.id; }); if (!ps.length) return '';
         var onN = ps.filter(function (p) { return Serving.runsAtSlot(p, x); }).length;
         return '<div class="dept' + (onN ? '' : ' off') + '"><div class="row"><b class="grow">' + esc(t.name) + '</b>' +
-          '<button class="link small" data-act="rosters:svcdept" data-s="' + esc(x.id) + '" data-t="' + esc(t.id) + '" data-on="' + (onN < ps.length ? 1 : 0) + '">' + (onN < ps.length ? T('Switch all on') : T('Switch all off')) + '</button></div><div class="pchips">' +
+          '<button type="button" class="btn quiet small" data-act="rosters:svcdept" data-s="' + esc(x.id) + '" data-t="' + esc(t.id) + '" data-on="' + (onN < ps.length ? 1 : 0) + '">' + (onN < ps.length ? T('Switch all on') : T('Switch all off')) + '</button></div><div class="pchips">' +
           ps.map(function (p) {
             var on = Serving.runsAtSlot(p, x);
             return '<button class="pchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="rosters:svcpos" data-s="' + esc(x.id) + '" data-p="' + esc(p.id) + '">' + (on ? H.icon(H.ICON.check, 15) : '') + esc(p.name) +
@@ -2623,7 +2639,7 @@
     H.modal(H.dialogHead(T('Join with another department'), t.name) + '<div class="dlg-body">' +
       '<label class="field"><span>' + esc(T('Join {team} to', { team: t.name })) + '</span><select id="tm-to" data-plain>' + others.map(function (x) { return '<option value="' + esc(x.id) + '"' + (same && same.id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
       '<p class="hint">' + esc(T('Its positions, the people on them and their place on the roster move across. A position with the same name is joined to the one already there, so nobody is listed twice. Then {team} is removed.', { team: t.name })) + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:teammergego" data-id="' + esc(t.id) + '">' + T('Join them') + '</button></div>', T('Join with another department'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:teammergego" data-id="' + esc(t.id) + '">' + T('Join them') + '</button></div>', T('Join with another department'));
   }
   var openPos = {};   // which positions' lists of names are open on Teams (they stay open when the page redraws)
   var openNeed = {};   // and, in Position settings, "A different number at one service"
@@ -2652,7 +2668,7 @@
       '<label class="field req" id="rn-f"><span>' + esc(isPos ? T('New name of the position') : T('New name of the department')) + '</span><input id="rn-name" maxlength="' + Serving.NAME_MAX + '" value="' + esc(name == null ? rec.name : name) + '" autocomplete="off"' + (err ? ' aria-invalid="true"' : '') + '>' +
       '<small class="field-err" id="rn-err" role="alert"' + (err ? '' : ' hidden') + '><span class="fe-t">' + esc(err ? T(err) : '') + '</span></small></label>' +
       '<p class="hint">' + esc(T('Everything that uses {old} will show {new}. Messages already sent keep the old name.', { old: rec.name, new: '\u0001' })).replace('\u0001', '<b id="rn-new">' + esc(name == null ? rec.name : (String(name).trim() || '…')) + '</b>') + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:renamego" data-kind="' + esc(kind) + '" data-id="' + esc(rec.id) + '">' + T('Rename') + '</button></div>', ttl);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:renamego" data-kind="' + esc(kind) + '" data-id="' + esc(rec.id) + '">' + T('Rename') + '</button></div>', ttl);
     var b = document.getElementById('rn-name');
     if (b) {
       b.focus(); b.select();
@@ -2723,7 +2739,7 @@
     var title = T('Position settings');
     H.modal(H.dialogHead(title, p.name + ' · ' + ((team(p.teamId) || {}).name || '')) + '<div class="dlg-body pos-set" data-autoscope>' +
       (manager() ? needPart(p) + joinPart(p) : '') + (canTooltip() ? involvesPart(p) : '') + (more ? '<div class="ps-more">' + more + '</div>' : '') + '</div>' +
-      '<div class="dlg-foot"><button class="btn primary" data-act="rosters:posdone" data-p="' + esc(p.id) + '">' + T('Done') + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn main" data-act="rosters:posdone" data-p="' + esc(p.id) + '">' + T('Done') + '</button></div>', title);
   }
   /** A change in Position settings: what is typed is saved first, then the change, then the window and the page are drawn again. */
   function posChange(el, change) {
@@ -2761,7 +2777,7 @@
         '<div id="am-how">' + ServeChoice.html(adding.st, 'rosters') + '</div><p class="note warn" id="am-err" role="alert"></p>'
       : '<p class="empty">' + T('Everyone is on this position already.') + '</p>') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-      (people.length ? '<button class="btn primary" data-act="rosters:savemember" data-p="' + esc(po.id) + '" disabled>' + T('Add people') + '</button>' : '') + '</div>', T('Add someone to this position'));
+      (people.length ? '<button class="btn main" data-act="rosters:savemember" data-p="' + esc(po.id) + '" disabled>' + T('Add people') + '</button>' : '') + '</div>', T('Add someone to this position'));
     addState();
     var box = document.getElementById('am-find'); if (!box) return;
     box.addEventListener('input', function () {
@@ -2779,7 +2795,7 @@
     var title = T('New department');
     H.modal(H.dialogHead(title) + '<div class="dlg-body"><label class="field req"><span>' + T('Name of the new department (e.g. Music)') + '</span><input id="nd-name" maxlength="' + Serving.NAME_MAX + '" autocomplete="off" value="' + esc(value || '') + '"' + (err ? ' aria-invalid="true"' : '') + '>' +
       (err ? '<small class="field-err" role="alert"><span class="fe-t">' + esc(T(err)) + '</span></small>' : '') + '</label></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:newteamgo">' + T('Add') + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:newteamgo">' + T('Add') + '</button></div>', title);
     var b = document.getElementById('nd-name');
     if (b) { b.focus(); b.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); var go = document.querySelector('[data-act="rosters:newteamgo"]'); if (go) go.click(); } }); }
   }
@@ -2798,7 +2814,7 @@
       (mayHandOver(t) ? '<div class="ps-part"><span class="fl">' + T('Who rosters it') + '</span><p class="hint">' + esc(rosteredLine(t)) + '</p>' +
         '<button type="button" class="btn small" data-act="rosters:leaderadd" data-id="' + esc(t.id) + '" data-hand="1">' + esc(T('Let a leader roster {department}', { department: t.name })) + '</button></div>' : '') +
       (more.length ? '<div class="ps-more">' + more.join('') + '</div>' : '') + (manager() && ps.length ? '<p class="hint">' + T('A department can be deleted once it has no positions.') + '</p>' : '') + '</div>' +
-      '<div class="dlg-foot"><button class="btn primary" data-act="rosters:deptdone">' + T('Done') + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn main" data-act="rosters:deptdone">' + T('Done') + '</button></div>', title);
   }
   /** "Rostered by the office", or by its leaders, by name. */
   function rosteredLine(t) {
@@ -2863,12 +2879,12 @@
     if (!slot) state.teamSlot = '';
     var tl = teams();
     var html = head(T('People and positions'), T('Each position, the services it’s needed at, and who can fill it.'),
-      manager() && tl.length ? '<button class="btn" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button>' : '') + tabs('teams');
+      manager() && tl.length ? '<button class="btn main" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button>' : '') + tabs('teams');
     html += renderOffers();
-    if (!tl.length) return html + '<div class="empty"><p>' + T('No departments yet.') + '</p>' + (manager() ? starterList(starterSet()) + '<div class="btns"><button class="btn primary" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button><button class="btn" data-act="rosters:newteam">' + T('Add the first department') + '</button></div>' : '') + '</div>';
+    if (!tl.length) return html + '<div class="empty"><p>' + T('No departments yet.') + '</p>' + (manager() ? starterList(starterSet()) + '<div class="btns"><button class="btn main" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button><button class="btn" data-act="rosters:newteam">' + T('Add the first department') + '</button></div>' : '') + '</div>';
     var add = starterSet();
     if (add.positions.length && (H.can('*') || H.can('rosters.manage'))) html += '<div class="note info" style="margin-bottom:16px"><b>' + T('Set up the church’s departments.') + '</b> ' +
-      starterList(add) + T('Nothing here is changed or removed.') + ' <button class="btn small primary" data-act="rosters:setupdepts">' + T('Add them') + '</button></div>';
+      starterList(add) + T('Nothing here is changed or removed.') + ' <button class="btn soft small" data-act="rosters:setupdepts">' + T('Add them') + '</button></div>';
     // Which service? All of them, or one at a time – so it is always clear which service a team is for
     var used = all.filter(function (x) { return S.list('positions').some(function (p) { return Serving.runsAtSlot(p, x); }); });
     var regular = used.filter(function (x) { return !x.special; }), specials = used.filter(function (x) { return x.special; });
@@ -2933,7 +2949,7 @@
   function sureWindow(title, lines, verb, act, data) {
     var attrs = Object.keys(data).map(function (k) { return ' data-' + k + '="' + esc(data[k]) + '"'; }).join('');
     H.modal(H.dialogHead(title) + '<div class="dlg-body sure">' + lines.filter(Boolean).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="' + act + '"' + attrs + '>' + esc(verb) + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="' + act + '"' + attrs + '>' + esc(verb) + '</button></div>', title);
   }
   function whenDialog(t, v) {
     sureWindow(T('Change what happens when someone in {department} can’t make it?', { department: t.name }),
@@ -2996,12 +3012,12 @@
     H.modal(H.dialogHead(title, t.name) + '<div class="dlg-body"><label class="field req findable">' + T('Who will lead this department?') +
       '<select id="ld-who" class="findable"><option value="">' + T('Choose a person…') + '</option>' + ppl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(H.name(x)) + '</option>'; }).join('') + '</select></label>' +
       '<p class="hint">' + T('They need to be able to sign in to Church & Trellis.') + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:leaderaddgo" data-id="' + esc(t.id) + '">' + T('Next') + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:leaderaddgo" data-id="' + esc(t.id) + '">' + T('Next') + '</button></div>', title);
   }
   function handOverConfirm(t, who) {
     var name = H.name(person(who)), title = T('Let {name} roster {department}?', { name: name, department: t.name });
     H.modal(H.dialogHead(title) + '<div class="dlg-body"><p style="margin:0">' + esc(T('{name} will make this department’s roster and will see other departments’ drafts (names and dates only). The church office still publishes.', { name: name })) + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:leadergo" data-id="' + esc(t.id) + '" data-person="' + esc(who) + '">' + T('Let {name} roster', { name: name }) + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:leadergo" data-id="' + esc(t.id) + '" data-person="' + esc(who) + '">' + T('Let {name} roster', { name: name }) + '</button></div>', title);
   }
 
   /* ---------- A team leader's own roster (Rosters → My team; docs/ROSTERING-PLAN.md) ----------
@@ -3108,7 +3124,7 @@
     away.forEach(function (x) { isAway[x.id] = x; });
     var many = leaderTeams().length > 1;
     var html = head(t.name, T('Who is serving in {team} each Sunday. You can only change your own department.', { team: t.name }),
-      (can && !state.lpreview ? '<button class="btn primary" data-act="rosters:lfill">' + H.icon(H.ICON.sparkle, 18) + T('Fill the gaps for me') + '</button>' : '') +
+      (can && !state.lpreview ? '<button class="btn main" data-act="rosters:lfill">' + H.icon(H.ICON.sparkle, 18) + T('Fill the gaps for me') + '</button>' : '') +
       (!manager() && H.isOn('messages') && S.rosterTeam().length ? '<button class="btn" data-act="rosters:askjoin" data-id="' + esc(t.id) + '">' + T('Ask for someone to join') + '</button>' : '')) +
       '<p style="margin:0 0 14px"><a href="#/me/serve">‹ ' + T('My serving') + '</a>' + (setsDates() ? ' · <a href="#/rosters/dates">' + T('Service dates') + '</a>' : '') + '</p>';
     if (many) html += '<div class="pchips" role="group" aria-label="' + esc(T('Your departments')) + '">' + leaderTeams().map(function (x) { return '<button type="button" class="pchip' + (x.id === t.id ? ' on' : '') + '" data-act="rosters:lteam" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
@@ -3118,13 +3134,13 @@
     html += '<div class="ro-month" data-m="' + ym + '"><div class="ro-month-top"><button type="button" class="ro-arrow" data-act="rosters:lmonth" data-d="-1" aria-label="' + esc(T('Earlier month')) + '">' + H.icon(H.ICON.back, 18) + '</button><b>' + esc(monthName(ym)) + '</b>' +
       '<button type="button" class="ro-arrow next" data-act="rosters:lmonth" data-d="1" aria-label="' + esc(T('Later month')) + '">' + H.icon(H.ICON.back, 18) + '</button>' +
       '<span class="tag ' + (closed && !out ? 'grey' : st === 'published' ? 'ok' : 'warn') + '">' + esc(closed && !out ? T('Not open yet') : st === 'published' ? T('Published') : st === 'ready' ? T('Ready') : T('Draft')) + '</span>' +
-      (canMark ? '<button class="btn primary small" data-act="rosters:lready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Mark my department ready') + '</button>' : '') +
+      (canMark ? '<button class="btn soft small" data-act="rosters:lready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Mark my department ready') + '</button>' : '') +
       (ready && mineReady && st !== 'published' ? '<button class="btn small" data-act="rosters:lunready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Not ready after all') + '</button>' : '') + '</div>' +
       (theirs && !closed && st !== 'published' ? '<p class="ro-mine"><span class="tag ' + (mineReady ? 'ok' : 'warn') + '">' + esc(mineReady ? T('Marked ready') : T('Not marked ready yet')) + '</span></p>' : '') +
       (theirs ? '<p class="small ro-job">' + esc(T('You mark your department ready. The church office publishes.')) + '</p>' : '') +
       (canMark && st === 'ready' ? '<p class="small ro-job" id="lm-office-ready">' + esc(T('The church office has marked this roster ready. Mark your department ready when you are finished.')) + '</p>' : '') +
       (st !== 'published' ? '<p class="muted small">' + (mineReady ? T('Your department is marked ready. The office will publish the month when every department is ready.') : T('Nobody sees this yet, and nobody is asked until the office publishes the month.')) + '</p>'
-        : early ? '<div class="btns" style="margin-top:10px"><button class="btn primary small" style="white-space:normal;text-align:left;max-width:100%" data-act="rosters:openearly" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + esc(T('Start {month} early for {department}', { month: monthName(ym), department: t.name })) + '</button></div>' +
+        : early ? '<div class="btns" style="margin-top:10px"><button class="btn soft small" style="white-space:normal;text-align:left;max-width:100%" data-act="rosters:openearly" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + esc(T('Start {month} early for {department}', { month: monthName(ym), department: t.name })) + '</button></div>' +
           '<p class="muted small" id="lm-early">' + T('Nobody sees it until the church office publishes.') + '</p>'
         : closed ? '<p class="muted small" id="lm-closed">' + (out ? T('This month’s roster is already out. Ask the church office if something needs to change.')
           : T('The church office hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.', { month: monthName(ym) })) + '</p>'
@@ -3208,7 +3224,7 @@
         var tm = team(c.elsewhere[0].teamId), to = ((tm && tm.leaderIds) || []).filter(function (x) { return x !== (H.user() || {}).id; })[0] || (S.rosterTeam() || []).filter(function (x) { return x !== (H.user() || {}).id; })[0];
         if (to) msgBtn = '<button class="btn small" data-act="rosters:lmsg" data-s="' + esc(sid) + '" data-to="' + esc(to) + '" data-person="' + esc(c.personId) + '" data-id="' + esc(t.id) + '">' + T('Message') + '</button>';
       }
-      var add = c.level !== 'red' ? '<button class="btn small' + (c.level === 'green' ? ' primary' : '') + '" data-act="rosters:lpickgo" data-s="' + esc(sid) + '" data-p="' + esc(pid) + '" data-person="' + esc(c.personId) + '" data-id="' + esc(t.id) + '"' + (c.trainee ? ' data-trainee="1"' : '') + '>' + (c.trainee ? T('Add to learn') : T('Add')) + '</button>'
+      var add = c.level !== 'red' ? '<button class="btn small' + (c.level === 'green' ? ' soft' : '') + '" data-act="rosters:lpickgo" data-s="' + esc(sid) + '" data-p="' + esc(pid) + '" data-person="' + esc(c.personId) + '" data-id="' + esc(t.id) + '"' + (c.trainee ? ' data-trainee="1"' : '') + '>' + (c.trainee ? T('Add to learn') : T('Add')) + '</button>'
         : c.ask && H.can('rosters.okay', t.id) ? '<button class="btn small" data-act="rosters:cfokay" data-s="' + esc(sid) + '" data-p="' + esc(pid) + '" data-person="' + esc(c.personId) + '" data-lead="' + esc(t.id) + '" data-n="' + esc(poolName(t, c.personId)) + '"' + (c.trainee ? ' data-trainee="1"' : '') + '>' + T('Add with an Okay…') + '</button>' : '';
       // a real turn: "Hospitality is rostering them"; a draft (no answer yet): "is on a draft for Music" – never "serving"
       var why = c.level === 'amber' ? [real.length ? T('{team} is rostering them', { team: whoElse({ elsewhere: real }).join(' + ') }) : '', draftWhere(drafts, sid), c.why].filter(Boolean).join(' · ') : c.why || '';
@@ -3265,7 +3281,7 @@
       '<label class="field req">' + T('Who do you have in mind?') + '<input id="aj-who" maxlength="80" autocomplete="off" placeholder="' + esc(T('Name and surname')) + '"></label>' +
       '<label class="field">' + T('For which role?') + '<select id="aj-p">' + ps.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === positionId ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field">' + T('A short note for the coordinator') + '<textarea id="aj-note" rows="2" maxlength="300"></textarea></label></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:askjoingo">' + T('Ask the coordinator') + '</button></div>', T('Ask for someone to join'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:askjoingo">' + T('Ask the coordinator') + '</button></div>', T('Ask for someone to join'));
     var b = document.getElementById('aj-who'); if (b) b.focus();
   }
   function renderOffers(teamId) {
@@ -3286,7 +3302,7 @@
     // Keep apart is for the church office only: nobody else is shown the box, a row or Edit for one
     var mine = manager() ? gs : gs.filter(function (g) { return g.kind === 'together' && g.memberIds.indexOf(me.id) >= 0; });
     var html = head(T('Serving together'), manager() ? T('Families and friends who want to serve at the same service – and people who mustn’t serve at the same time.') : T('Families and friends who would like to serve at the same service.'),
-      '<button class="btn primary" data-act="rosters:group" data-kind="together">' + H.icon(H.ICON.link, 18) + (manager() ? T('Serve together') : T('Ask to serve with someone')) + '</button>' +
+      '<button class="btn main" data-act="rosters:group" data-kind="together">' + H.icon(H.ICON.link, 18) + (manager() ? T('Serve together') : T('Ask to serve with someone')) + '</button>' +
       (manager() ? '<button class="btn" data-act="rosters:group" data-kind="apart">' + H.icon(H.ICON.split, 18) + T('Keep apart') + '</button>' : '')) + tabs('setup');
     if (manager()) html += TogetherUI.officeCard();   // private requests waiting (js/together-ui.js)
     html += '<div' + (manager() ? ' class="grid2"' : '') + ' style="margin-bottom:16px"><div class="note info" style="margin:0"><b>' + H.icon(H.ICON.link, 16) + ' ' + T('Serve together') + '</b><br>' + T('“Always” = rostered together or not at all (e.g. a family sharing a car). “When possible” = together when it works, otherwise separately.') + '</div>' +
@@ -3320,7 +3336,7 @@
       (manager() ? '' : '<p class="hint">' + T('To serve with a child, ask the church office.') + '</p>') + '</fieldset>' +
       '<label class="field" style="margin-top:14px">' + T('Note') + '<input id="gr-note" value="' + esc(g.note || '') + '" placeholder="' + T('Why – helps whoever does the roster') + '"></label>' +
       (manager() ? '' : '<p class="hint tg-will" id="gr-will" role="status" hidden></p>') + '<p id="gr-err" class="note bad" hidden></p></div>' +
-      '<div class="dlg-foot">' + (!isNew ? '<button class="btn" style="margin-right:auto" data-act="rosters:delgroup" data-id="' + g.id + '">' + T('Delete') + '</button>' : '') + '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="rosters:savegroup">' + T('Save') + '</button></div>', T('Serving together'));
+      '<div class="dlg-foot">' + (!isNew ? '<button class="btn" style="margin-right:auto" data-act="rosters:delgroup" data-id="' + g.id + '">' + T('Delete') + '</button>' : '') + '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:savegroup">' + T('Save') + '</button></div>', T('Serving together'));
     TogetherUI.wireWindow(isNew ? null : g);
     var famSel = document.getElementById('gr-fam');
     if (famSel) famSel.addEventListener('change', function () {
@@ -3334,7 +3350,7 @@
   function renderAway() {
     var t = H.today(), me = H.user();
     var list = awayList().filter(function (a) { return (manager() || a.personId === me.id) && R.awayNext(a, t); }).sort(function (a, b) { return R.awayNext(a, t).from < R.awayNext(b, t).from ? -1 : 1; });
-    return head(T('Away dates'), T('Dates people can’t serve. Approved leave from the Leave app is included automatically.'), '<button class="btn primary" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add away dates') + '</button>') + tabs('') +
+    return head(T('Away dates'), T('Dates people can’t serve. Approved leave from the Leave app is included automatically.'), '<button class="btn main" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add away dates') + '</button>') + tabs('') +
       (list.length ? '<div class="list">' + list.map(function (a) {
         var p = person(a.personId);
         var once = a.slot && !R.awayRepeats(a);   // one service only, and not a repeat: the dates, then "Away at 8am"
@@ -3716,6 +3732,11 @@
         }, function (e) { el.disabled = false; refusedToast(e); });
       },
       sendupdates: function (el) { lateSend(el.dataset.m); },
+      /** An "i", or a line that opens: what it explains, under the line. */
+      why: function (el) {
+        var k = el.dataset.k, box = document.getElementById('ro-why-' + k), open = !whyOpen[k]; if (!box) return;
+        whyOpen[k] = open; box.hidden = !open; el.setAttribute('aria-expanded', String(open));
+      },
       latelist: function (el) {
         var ym = el.dataset.m; lateOpen[ym] = !!el.dataset.open; H.render();
         var again = document.querySelector('[data-act="rosters:latelist"][data-m="' + ym + '"]'); if (again) again.focus({ preventScroll: true });
@@ -3915,7 +3936,7 @@
             return '<button type="button" class="pchip" data-act="rosters:awayterm" data-f="' + x.from + '" data-t="' + x.to + '">' + esc(H.fmt(x.from) + ' – ' + H.fmt(x.to, true)) + '</button>';
           }).join('') + '</div><div class="two" style="margin-top:10px"><label class="field req">' + T('From') + '<input type="date" id="aa-f" value="' + t.from + '"></label><label class="field req">' + T('To') + '<input type="date" id="aa-t" value="' + t.to + '"></label></div>' +
           '<p class="hint">' + esc(TN('{n} volunteer will be asked in Messages', '{n} volunteers will be asked in Messages', w.use.length)) + (w.missed ? ' · ' + esc(TN('{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', '{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', w.missed)) : '') + '</p><p id="aa-err" class="note bad" hidden></p></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:awaysend">' + T('Ask them') + '</button></div>', T('Ask who’s away'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:awaysend">' + T('Ask them') + '</button></div>', T('Ask who’s away'));
       },
       awayterm: function (el) { document.getElementById('aa-f').value = el.dataset.f; document.getElementById('aa-t').value = el.dataset.t; },
       awaysend: function () {
@@ -3959,13 +3980,13 @@
         state.remind = people;
         H.modal(H.dialogHead(TN('Remind {n} person?', 'Remind {n} people?', people.length), T('They get a message in Messages about the requests they haven’t replied to yet.')) +
           '<div class="dlg-body">' + remindRows(people) + '</div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:remindnow">' + H.icon(BELL, 16) + T('Send reminders') + '</button></div>', T('Remind those who haven’t replied'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:remindnow">' + H.icon(BELL, 16) + T('Send reminders') + '</button></div>', T('Remind those who haven’t replied'));
       },
       lunanswered: function () {
         var t = leaderTeam(); if (!t) return;
         var people = leaderUnanswered(t); if (!people.length) { H.toast(T('Everyone on these services has replied')); return; }
         H.modal(H.dialogHead(T('Remind those who haven’t replied'), t.name) + '<div class="dlg-body">' + remindRows(people, t.id) + '</div>' +
-          '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Remind those who haven’t replied'));
+          '<div class="dlg-foot"><button class="btn main" data-act="hub:close">' + T('Close') + '</button></div>', T('Remind those who haven’t replied'));
       },
       washare: function (el) { var text = (state.share || {})[el.dataset.id]; if (text) shareWords(text); },
       remindnow: function () {
@@ -4004,7 +4025,7 @@
           '<button class="btn small" type="button" data-act="rosters:awayrange">' + H.icon(H.ICON.plus, 16) + T('Add dates') + '</button></div>' +
           awMore() + '<p id="aw-say" class="note info aw-say" aria-live="polite" hidden></p>' +
           '<label class="field" style="margin-top:12px">' + T('Reason') + '<input id="aw-r" placeholder="' + T('e.g. holiday') + '"><small>' + T('Only the church office sees it.') + '</small></label><p id="aw-err" class="note bad" hidden></p></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="rosters:saveaway">' + T('Save') + '</button></div>', awHead);
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:saveaway">' + T('Save') + '</button></div>', awHead);
         if (!days.length) MOD.actions.awayrange();
         awSlotRow();
         markRostered();
@@ -4091,7 +4112,7 @@
           '<label class="field req">' + T('Name of the position (e.g. Camera)') + '<input id="np-name" maxlength="60"></label>' +
           '<label class="field">' + T('How many people are needed per service?') + '<input id="np-n" type="number" min="1" max="20" value="1"></label>' +
           '<label class="field">' + T('What it involves') + '<textarea id="np-tip" rows="2" maxlength="300"></textarea></label></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:newposgo" data-t="' + esc(el.dataset.t) + '">' + T('Add') + '</button></div>', T('New position'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:newposgo" data-t="' + esc(el.dataset.t) + '">' + T('Add') + '</button></div>', T('New position'));
         var b = document.getElementById('np-name'); if (b) b.focus();
       },
       newposgo: function (el) {
@@ -4181,7 +4202,7 @@
       offerno: function (el) {
         var o = S.get('serveOffers', el.dataset.id); if (!o) return;
         H.modal(H.dialogHead(T('Not now'), offerWho(o)) + '<div class="dlg-body"><label class="field">' + T('A short reply for them (they will see it)') + '<textarea id="of-reply" rows="2" maxlength="200" placeholder="' + esc(T('e.g. This position is full for now – we’ll ask you in the new year')) + '"></textarea></label></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:offernosend" data-id="' + esc(o.id) + '">' + T('Send') + '</button></div>', T('Not now'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:offernosend" data-id="' + esc(o.id) + '">' + T('Send') + '</button></div>', T('Not now'));
       },
       offernosend: function (el) {
         var o = S.get('serveOffers', el.dataset.id); if (!o) return H.closeModal();
@@ -4204,7 +4225,7 @@
           (drafts ? '<p>' + esc(TN('{n} scheduled position not yet published will be cleared.', '{n} scheduled positions not yet published will be cleared.', drafts)) + '</p>' : '') +
           (later ? '<p>' + esc(TN('{n} coming scheduled position on the roster will be removed.', '{n} coming scheduled positions on the roster will be removed.', later)) + '</p>' +
             '<p class="hint">' + (draftsOn() ? T('Nobody is told until you choose Send updates.') : T('If they have already been asked, they are told or the message is taken back.')) + '</p>' : '') + '</div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:unskillgo" data-id="' + esc(k.id) + '">' + T('Yes, take them off') + '</button></div>', T('Take off the position'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:unskillgo" data-id="' + esc(k.id) + '">' + T('Yes, take them off') + '</button></div>', T('Take off the position'));
       },
       unskillgo: function (el) {
         var k = S.get('skills', el.dataset.id); if (!k || !manager()) return H.closeModal();

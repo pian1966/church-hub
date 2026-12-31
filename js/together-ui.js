@@ -27,7 +27,7 @@
   }
   /** A window that says what happened, with one Done button: for words too long for the pop-up line. */
   function said(title, words) {
-    H.modal(H.dialogHead(title) + '<div class="dlg-body"><p class="tg-said">' + esc(words) + '</p></div><div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Done') + '</button></div>', title);
+    H.modal(H.dialogHead(title) + '<div class="dlg-body"><p class="tg-said">' + esc(words) + '</p></div><div class="dlg-foot"><button class="btn main" data-act="hub:close">' + T('Done') + '</button></div>', title);
   }
 
   /* ---------- a serving group's row ---------- */
@@ -101,7 +101,7 @@
     if (may.asker && g.memberIds.indexOf(may.asker.id) >= 0) words.push(T('{asker} is not sent a message. They will see on their own Me page that you are no longer in the group.', { asker: may.asker.name || T('Someone') }));
     if (g.memberIds.length <= 2) words.push(T('This removes the group.'));
     H.modal(H.dialogHead(T('Leave this group')) + '<div class="dlg-body"><p class="tg-said">' + esc(words.join(' ')) + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:tgleavego" data-id="' + esc(id) + '">' + T('Leave this group') + '</button></div>', T('Leave this group'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:tgleavego" data-id="' + esc(id) + '">' + T('Leave this group') + '</button></div>', T('Leave this group'));
   }
 
   /* ---------- the private request: Ask not to serve with someone ---------- */
@@ -116,7 +116,7 @@
       '<label class="field">' + T('Why') + '<textarea id="tg-why" rows="3" maxlength="300" autocomplete="off"></textarea><small>' + T('You don’t have to say why. Only the church office reads this. If you feel unsafe, please speak to a pastor.') + '</small></label>' +
       '<p class="note warn" id="tg-off" hidden>' + T('You need to be online to send this. Nothing is kept on this phone.') + '</p>' +
       '<p class="note bad" id="tg-err" role="alert" hidden></p></div>' +
-      '<div class="dlg-foot" id="tg-foot"><button class="btn primary" data-act="rosters:tgsend" id="tg-go">' + T('Send privately') + '</button></div>', title);
+      '<div class="dlg-foot" id="tg-foot"><button class="btn main" data-act="rosters:tgsend" id="tg-go">' + T('Send privately') + '</button></div>', title);
     document.getElementById('tg-who').addEventListener('change', askState);
     askState();
   }
@@ -203,7 +203,7 @@
       var q = ask(el.dataset.id); if (!q) return H.render();
       var words = T('Remove this request? Nothing is sent to {asker}.', askNames(q));
       H.modal(H.dialogHead(T('Not now')) + '<div class="dlg-body"><p class="tg-said">' + esc(words) + '</p></div>' +
-        '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:tgnogo" data-id="' + esc(q.id) + '">' + T('Remove') + '</button></div>', T('Not now'));
+        '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:tgnogo" data-id="' + esc(q.id) + '">' + T('Remove') + '</button></div>', T('Not now'));
     },
     tgnogo: function (el) {
       el.disabled = true;

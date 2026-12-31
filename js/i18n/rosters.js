@@ -1259,7 +1259,7 @@ I18n.rows([
     /* ---------- the summary above the roster, and a leader’s page (step 8a) ---------- */
     ["Draft – nobody else can see it yet.", "Konsep – niemand anders kan dit nog sien nie.", "Okungaqediwe – akekho omunye okubonayo okwamanje.", "Okungagqitywanga – akukho mntu wumbi ukubonayo okwangoku."],   // zu, xh: needs a fluent speaker
     ["Ready – nobody is told until you publish.", "Gereed – niemand word gesê voordat jy publiseer nie.", "Kulungile – akekho otshelwayo kuze kube ushicilela.", "Kulungile – akukho mntu uxelelwayo de upapashe."],   // zu, xh: needs a fluent speaker
-    ["Published – volunteers see names as soon as you add them.", "Gepubliseer – vrywilligers sien name sodra jy hulle byvoeg.", "Kushicilelwe – amavolontiya abona amagama ngokushesha uma uwengeza.", "Kupapashwe – amavolontiya abona amagama kwakamsinya nje ukuba uwongeze."],   // zu, xh: needs a fluent speaker
+    ["Volunteers see names as soon as you add them.", "Vrywilligers sien name sodra jy hulle byvoeg.", "Amavolontiya abona amagama ngokushesha uma uwengeza.", "Amavolontiya abona amagama kwakamsinya nje ukuba uwongeze."],   // zu, xh: needs a fluent speaker
     ["The dates below are already published.", "Die datums hieronder is reeds gepubliseer.", "Izinsuku ezingezansi sezivele zishicilelwe.", "Imihla engezantsi sele ipapashiwe."],   // zu, xh: needs a fluent speaker
     // Fill all of {month}, or one week at a time (step 13a)
     ["Fill all of {month}", "Vul die hele {month}", "Gcwalisa yonke inyanga: {month}", "Zalisa yonke inyanga: {month}"],   // zu, xh: needs a fluent speaker
@@ -1281,8 +1281,8 @@ I18n.rows([
     ["The roster for {months} opens by itself on {date}.", "Die rooster vir {months} gaan vanself oop op {date}.", "Uhlelo lwe-{months} luzivulekela ngokwalo ngomhla ka-{date}.", "Uludwe lwe-{months} luzivulekela ngokwalo ngomhla we-{date}."],   // zu, xh: needs a fluent speaker
     ["{n} position has nobody yet", "{n} posisie het nog niemand nie", "Isikhundla esingu-{n} asinamuntu okwamanje", "Isikhundla esi-{n} asinamntu okwangoku"],   // zu, xh: needs a fluent speaker
     ["{n} positions have nobody yet", "{n} posisies het nog niemand nie", "Izikhundla ezingu-{n} azinamuntu okwamanje", "Izikhundla ezi-{n} azinamntu okwangoku"],   // zu, xh: needs a fluent speaker
-    ["{n} person hasn’t given days away", "{n} persoon het nog nie dae weg gegee nie", "Umuntu o-{n} akakazinikezi izinsuku angeke abe khona", "Umntu o-{n} akakazinikeli iintsuku angayi kubakho"],   // zu, xh: needs a fluent speaker
-    ["{n} people haven’t given days away", "{n} mense het nog nie dae weg gegee nie", "Abantu abangu-{n} abakazinikezi izinsuku abangeke babe khona", "Abantu aba-{n} abakazinikeli iintsuku abangayi kubakho"],   // zu, xh: needs a fluent speaker
+    ["{n} hasn’t given days away", "{n} het nog nie dae weg gegee nie", "{n} akakazinikezi izinsuku angeke abe khona", "{n} akakazinikeli iintsuku angayi kubakho"],   // zu, xh: needs a fluent speaker
+    ["{n} haven’t given days away", "{n} het nog nie dae weg gegee nie", "{n} abakazinikezi izinsuku abangeke babe khona", "{n} abakazinikeli iintsuku abangayi kubakho"],   // zu, xh: needs a fluent speaker
     ["{n} department still in draft", "{n} departement nog in konsep", "Umnyango ongu-{n} usengakaqedi", "Isebe eli-{n} alikagqibi"],   // zu, xh: needs a fluent speaker
     ["{n} departments still in draft", "{n} departemente nog in konsep", "Iminyango engu-{n} isengakaqedi", "Amasebe ali-{n} akakagqibi"],   // zu, xh: needs a fluent speaker
     ["Every department is ready", "Elke departement is gereed", "Yonke iminyango isilungile", "Onke amasebe alungile"],   // zu, xh: needs a fluent speaker

@@ -10,7 +10,7 @@ edits neither: it writes its own small file in `docs/changes/` ("Rules" below), 
 ## Which file does what
 | Area | Code | Words (`T('…')`) | Tests |
 |---|---|---|---|
-| Shell: sign-in, roles, router, Home, UI helpers; shared styles (`css/design.css`: the measures, buttons, headings and tabs, as `docs/DESIGN-SYSTEM.md` says; the frame and older styles are still in `css/hub.css`) and the solid main button's colour (`--main`, `--main-on`, set by `applyTheme`) | `js/app.js`, `css/design.css`, `css/hub.css`, `js/main-colour.js` (rules) | `js/i18n/common.js` | `tests/app/admin.js`, `signin.js`, `tests/main-colour.test.js` |
+| Shell: sign-in, roles, router, Home, UI helpers; shared styles (`css/design.css`: the measures, buttons, headings, tabs, lists, cards, tags and chips, as `docs/DESIGN-SYSTEM.md` says; the frame and older styles are still in `css/hub.css`) and the solid main button's colour (`--main`, `--main-on`, set by `applyTheme`) | `js/app.js`, `css/design.css`, `css/hub.css`, `js/main-colour.js` (rules) | `js/i18n/common.js` | `tests/app/admin.js`, `signin.js`, `tests/main-colour.test.js` |
 | Actions under buttons or ☰, icons on buttons and tabs, tabs on one row (sliding, the open one in sight), tooltips, drag to reorder | `js/polish.js` | `js/i18n/common.js` | `tests/app/roles.js` |
 | Data layer (demo or Firestore), who may ask for what (`plan()`) | `js/store.js`, `js/firebase-config.js` | – | `tests/rules.test.mjs`, `tests/fake-firebase.js` |
 | Which church a page talks to (`?c=<projectId>`, remembered on the device; loads before `firebase-config.js`) | `js/church.js` | – | `tests/church.test.js`, `tests/app/signin.js` |

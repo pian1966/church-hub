@@ -210,3 +210,71 @@ nav.seg a > svg.pi, nav.seg button > svg.pi { margin-right: 6px; vertical-align:
   nav.seg > :is(a, button) { flex: 1 0 auto; justify-content: center; padding-inline: 10px; font-size: var(--t-md); }
   nav.seg svg.pi { display: none; }
 }
+
+/* ---------- cards, lists, tags, chips, notes (docs/DESIGN-SYSTEM.md "Lists, rows, cards, tags and chips") ----------
+ * :where() keeps these below any class of a part's own, wherever its file stands: a part may add to a card or a row without a fight. */
+
+/* A card */
+:where(.panel) { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px; box-shadow: var(--shadow); }
+@media (max-width: 700px) { :where(.panel) { padding: var(--s4); } }
+:where(.panel + .panel) { margin-top: 16px; }
+:where(.panel) > h2 { font-size: var(--t-lg); margin: 0 0 10px; }
+:where(.panel) h2 { font-size: var(--t-lg); }
+/* A person who has died (js/people/profile.js): their information blocks are grey. Setting --surface on the block greys
+   everything inside that uses it too (lists, boxes), without touching the rest of the page. */
+.deceased .panel { --surface: #ECEAE6; --surface-2: #E4E1DC; --line-2: #DAD5CF; background: var(--surface); border-color: #DAD5CF; box-shadow: none; }
+html[data-mode=dark] .deceased .panel { --surface: #2A2724; --surface-2: #26231F; --line-2: #3A3530; border-color: #3A3530; }
+
+/* A list of rows: a picture, initials or icon; a name (b) with one line under it (small), in .grow; and at the right a tag, an arrow (.chev) or the row's buttons */
+:where(.list) { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; }
+:where(.item) { display: flex; align-items: center; gap: var(--s3); min-height: 60px; padding: 12px 16px; text-decoration: none; }
+a:where(.item), button:where(.item), :where(.item) { color: var(--ink); }
+:where(.item + .item) { border-top: 1px solid var(--line-2); }
+a.item:hover, button.item:hover { background: var(--surface-2); }
+button.item { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
+:where(.item) b { display: block; font-size: var(--t-body); font-weight: 600; }
+:where(.item) small { display: block; color: var(--muted); font-size: var(--t-sm); }
+.item b:has(+ .tip) { display: inline; }
+/* A row that is tapped to open something keeps its name and the line under it to one line each, cut with "…": the page behind it has the rest.
+ * A row that is only read there (a consent and what it means, a request to answer) keeps all its words */
+:where(a.item, button.item, a.item > .grow, button.item > .grow, .item a > .grow, .item a.grow, .item:not(.wrap-phone) > .grow:has(> b > button)) > :where(b, small) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* What stands at the right never squeezes the name: it wraps instead */
+:where(.item > .grow ~ :is(.tag, small, .muted, .chev, .row-menu)) { max-width: 44%; }
+.item > .grow ~ :is(.tag, small) { white-space: normal; }
+.item .chev { flex: none; width: 20px; height: 20px; color: var(--muted); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* A row whose text would be squeezed by its buttons on a phone: the buttons drop below the text instead */
+@media (max-width: 560px) { .item.wrap-phone { flex-wrap: wrap; row-gap: 8px; } .item.wrap-phone > .grow { flex: 1 1 200px; min-width: 200px; } }
+
+/* A list of sections (Settings on a phone): .list.sections, each row a small coloured icon (.sec-ico, its colour in --c), a name, one line and .chev; .sec-gl is the small heading above a group */
+.sec-ico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-md); background: var(--c, var(--accent)); color: #fff; }
+.sec-gl { margin: var(--s5) 0 var(--s2); padding: 0 var(--s1); font-size: var(--t-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* A tag says what something is; it can't be tapped. Grey, unless it warns or confirms */
+.tag { --c: #6B625A; display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-xs); font-weight: 700; padding: 3px 8px; border-radius: var(--r-sm); color: color-mix(in srgb, var(--c) 82%, var(--tag-ink)); background: color-mix(in srgb, var(--c) 13%, var(--surface)); white-space: nowrap; }
+.tag.ok { --c: #1F8A4C; } .tag.warn { --c: #B7791F; } .tag.bad { --c: #C0392B; } .tag.grey { --c: #6B625A; }
+a.tag.tag-link { text-decoration: none; cursor: pointer; }
+a.tag.tag-link:hover, a.tag.tag-link:focus-visible { outline: 2px solid color-mix(in srgb, var(--c) 45%, transparent); outline-offset: 1px; }
+
+/* A chip can be tapped: a choice (.chip-pill), or a person's name that opens their page (.name-chip) */
+:where(.chip-pill, .name-chip) { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 40px; padding: 4px 14px; border-radius: var(--r-full); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 600; font-size: var(--t-md); line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
+a:where(.chip-pill, .name-chip) { color: var(--ink); }
+:where(a, button, label).chip-pill { cursor: pointer; }
+:is(.chip-pill, .name-chip):is(:hover, :focus-visible) { border-color: var(--accent); color: var(--accent-ink); }
+.chip-pill:is(.on, [aria-pressed=true], [aria-checked=true]) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+
+/* Notes on the page */
+:where(.note) { border-radius: var(--r-md); padding: 12px 14px; font-size: var(--t-md); margin: 0 0 14px; }
+.note.warn { background: var(--warn-soft); color: var(--warn); }
+.note.info { background: var(--info-soft); color: var(--info); }
+.note.ok { background: var(--ok-soft); color: var(--ok); }
+.note ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* Nothing here yet */
+:where(.empty) { color: var(--muted); background: var(--surface-2); border: 1px dashed var(--line); border-radius: var(--r-md); padding: 18px; text-align: center; margin: 0; }
+.empty p { margin: 0 0 10px; } .empty p:last-child { margin: 0; }
+.empty .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+/* Numbers */
+:where(.stat) { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--shadow); }
+.stat span { color: var(--muted); font-size: var(--t-sm); } .stat b { display: block; font-size: 28px; line-height: 1.1; margin-top: 2px; }
+a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color: var(--accent); } .stat.warn b { color: #B45309; }

@@ -5,9 +5,9 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
 firebase.setLogLevel('silent');
-const [shard, of] = process.argv.slice(2, 4).map(Number), labels = process.argv[4].split(','), only = new RegExp(process.argv[5] === 'pick' ? '^(S13|C01|MC01|MC13|R0[1378]|R1.|MR0[1234]|W0.|MW0.|L..)$' : process.argv[5] || '.');
+const [shard, of] = process.argv.slice(2, 4).map(Number), labels = process.argv[4].split(','), only = new RegExp(process.argv[5] === 'pick' ? '^(MC01|R0[17]|R11|MR0[14]|W01|MW0[12]|LW1|LW2|LW8)$' : process.argv[5] || '.');
 const RULES = {}; labels.forEach(l => { RULES[l] = readFileSync(new URL('./' + l + '.rules', import.meta.url), 'utf8'); });
-const TERM = 'request.time != null', tree = n => n <= 1 ? TERM : '(' + tree(n >> 1) + ' && ' + tree(n - (n >> 1)) + ')', pad = n => n ? tree(n) + ' && ' : '';
+const TERM = 'request.time != null', tree = n => n <= 1 ? TERM : '(' + tree(n >> 1) + ' && ' + tree(n - (n >> 1)) + ')', pad = n => (n >= 1 ? tree(Math.floor(n)) + ' && ' : '') + 'true && '.repeat(Math.round((n % 1) * 100));
 let runs = 0;
 function padded(rules, [from, line], n) { const at = rules.indexOf(line, rules.indexOf(from)); if (at < 0 || rules.indexOf(from) < 0) throw new Error('anchor not found: ' + line); const i = rules.indexOf(': if ', at) + 5; return rules.slice(0, i) + pad(n) + rules.slice(i); }
 async function tryOnce(rules, path, n) {
@@ -130,7 +130,7 @@ const cal = await fits(RULES[labels[0]].replace('    match /audit/{id} {', '    
   { anchor: ['match /stepPad/{id}', '{ allow write'], seed: () => ({}), run: db => db.doc('stepPad/x').set({ a: 1 }) });
 const per = 1000 / (cal + 1), top = cal + 1;
 console.log('RS calibration ' + cal + ' terms, ' + per.toFixed(2) + ' steps each; shard ' + shard + ' of ' + of + ': ' + mine.length + ' of ' + jobs.length);
-const got = await all(mine.map(j => async () => { const q = Object.assign({}, j.p); const n = await fits(RULES[j.l], q, top); return { n, why: q.why }; }));
-mine.forEach((j, i) => { const g = got[i]; console.log('RS\t' + j.p.id + '\t' + j.l + '\t' + (g.n < 0 ? (/maximum of 1000/.test(g.why) ? 'OUT' : /Service call/.test(g.why) ? 'LOOKUPS' : 'NO') : Math.round(1000 - g.n * per)) + '\t' + j.p.what); });
+const got = await all(mine.map(j => async () => { const q = Object.assign({}, j.p); let n = await fits(RULES[j.l], q, top); if (n >= 0) { let k = 0; while (k < 12 && await tryOnce(RULES[j.l], q, n + (k + 1) / 100)) k++; q.k = k; } return { n, k: q.k, why: q.why }; }));
+mine.forEach((j, i) => { const g = got[i]; console.log('RS\t' + j.p.id + '\t' + j.l + '\t' + (g.n < 0 ? (/maximum of 1000/.test(g.why) ? 'OUT' : /Service call/.test(g.why) ? 'LOOKUPS' : 'NO') : g.n + ' terms + ' + g.k + ' marks, ' + Math.round(1000 - g.n * per)) + '\t' + j.p.what); });
 console.log('RS done');
 await new Promise(go => process.stdout.write('', () => setTimeout(go, 3000))); process.exit(0);

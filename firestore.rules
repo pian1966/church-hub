@@ -1256,9 +1256,10 @@ service cloud.firestore {
       // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
       // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.
       function aboutItem(m, mine) {
-        return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == ''   // about is board or market (maySendTo)
-          && m.get('aboutId', '') is string && m.get('aboutId', '') != '' && !(m.to[0] in mine)
-          && aboutPoster(m.about, get(pettyRef(m.about, m.aboutId)).data, m.to[0]);
+        let id = m.get('aboutId', '');
+        return m.to.size() == 1 && m.get('replyTo', '') == ''   // about is board or market (maySendTo) and kind direct (okMessage asks both)
+          && id is string && id != '' && !(m.to[0] in mine)
+          && aboutPoster(m.about, get(pettyRef(m.about, id)).data, m.to[0]);
       }
       function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && !attendee()) || keepsPart(p)); }   // anyone() is already checked
       // Roster messages (kind roster): a roster coordinator or Administrator tells volunteers they are on the roster or

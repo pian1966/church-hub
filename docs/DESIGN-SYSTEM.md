@@ -92,8 +92,8 @@ Today the style files hold 564 different colour codes, 75 text sizes and 38 corn
 `page-head` (made slim on phones by `js/banners.js`):
 
 - **A phone:** the strip with the picture, the title and the "i" (the one-line introduction opens under it). If the page has
-  buttons they sit under the title inside the strip. The title and its "i" keep to three quarters of the strip; a longer title wraps, and
-  where they reach the picture it fades out beside them. No buttons: 54 px. With buttons: about 100 px. Never taller than 160 px.
+  buttons they sit under the title inside the strip. The title and its "i" keep to three quarters of the strip; a longer title
+  is written a size smaller (22 px), or wraps if that is not enough, and where they reach the picture it fades out beside them. No buttons: 54 px. With buttons: about 100 px. Never taller than 160 px.
 - **A computer:** title, one-line introduction, the buttons under it, the picture on the right, as today.
 - Tabs come **under** the heading, never inside it. A way back (`crumb`) comes above it.
 - **A person's page:** the photo or initials (48 px), the name and the tags in the strip; then **Edit details** (main),

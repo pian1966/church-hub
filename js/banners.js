@@ -220,7 +220,7 @@ var Banners = (function () {
     var head = root && root.querySelector('main .page-head, main .me-who');
     if (!head || !eligible(head)) return false;
     slim(head, hash);
-    if (plain(settings)) return false;
+    if (plain(settings)) { oneLine(head); return false; }
     // A season of the church year takes the place of the page's own picture and colours (a photo or initials in the heading stay)
     var key = keyOf(hash), season = typeof Seasons !== 'undefined' ? Seasons.current(settings) : '';
     if (season) head.classList.add('hero', 'sn', 'sn-' + season, 'page-head');
@@ -229,8 +229,13 @@ var Banners = (function () {
       head.style.setProperty('--tint', tintOf(key));
     }
     head.insertAdjacentHTML('afterbegin', '<span class="hero-bg" aria-hidden="true">' + (season ? Seasons.svg(season) : svg(key)) + '</span>');
-    makeRoom(head);
+    oneLine(head); makeRoom(head);
     return true;
+  }
+  /** On a phone: a title that takes two lines only because its "i" needs room is written a size smaller (.snug) if it then fits on one. */
+  function oneLine(head) {
+    var h1 = head.querySelector('h1'), i = head.querySelector('.lead-i'); if (!h1 || !i || !i.offsetWidth || h1.getClientRects().length < 2) return;
+    head.classList.add('snug'); if (h1.getClientRects().length > 1) head.classList.remove('snug');
   }
   /** On a phone a long title and its "i" reach the picture: the picture then fades out beside them (--clear: how much of it), so the "i" never stands on it. */
   function makeRoom(head) {

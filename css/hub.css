@@ -1455,6 +1455,7 @@ a.ui-name:active { transform: translateY(1px); box-shadow: inset 0 1px 3px rgba(
 .ms-ico.k-staff { background: var(--ok-soft); color: var(--ok); } .ms-ico.k-partners { background: #F5ECD9; color: #7A5300; }
 .ms-one { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 2px; font-weight: 400; }
 .ms-one > .btn { align-self: flex-start; }
+.ms-one .cg-hits:empty { display: none; }
 .ms-one-list { max-height: 320px; overflow: auto; }
 .ms-one-list .ms-rowbtn[hidden] { display: none; }
 .ms-choose { display: flex; flex-direction: column; gap: 18px; }

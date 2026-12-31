@@ -1,6 +1,8 @@
 # The shared design: how every screen looks and works
 
-**Draft, 31 Dec 2026 (step polish-2, Claude Fable 5.2).** Three points wait for the owner's answer and are marked **Open**.
+**31 Dec 2026 (step polish-2, Claude Fable 5.2, effort high). The owner chose on 31 Dec 2026:** at most four short tabs, the rest
+inside a tab or behind ☰; Settings on a phone as a list of sections with coloured icons; a person's own picture or initials at
+the top right opens Me. Nothing here is built yet: the steps are in the project document `claude/polish-build-prompts.md`.
 Read all of this before you build or change a screen. `CLAUDE.md` "Screen layout" still holds; where this page says more, this page wins.
 The older brief is `docs/architecture/COHESION-PLAN.md`.
 
@@ -110,9 +112,8 @@ One look, one row: the pale track with a white pill (`nav.seg`, links with an ad
   - **A view of the same thing** (Wallchart, Calendar, List) is a small `seg` of buttons inside the page. At most three.
   - **Something to do** (Write) is a button.
   - **Set-up and once-only pages** go under ☰.
-- **Open (question 1):** where the extra tabs go. Proposed: into ☰ or into the tab they belong to (choice A).
-- The names for every screen that has more than four tabs today, in all five languages, are in the table at the end
-  (added when question 1 is answered).
+- **Where the extra ones go** (the owner's choice): into the tab they belong to, or behind ☰. Never a "More" tab.
+- The tabs of every screen that has more than four today are in "The tabs, screen by screen" at the end.
 
 ## Lists, rows, cards, tags and chips
 
@@ -126,8 +127,10 @@ One look, one row: the pale track with a white pill (`nav.seg`, links with an ad
 - **A tag** (`tag`) says what something is (Church Partner, Draft, No consent). It is small, has `--r-sm` corners and can't be
   tapped. Colour only where it warns or confirms: `tag ok`, `tag warn`, `tag bad`; otherwise grey.
 - **A chip** (`chip`) can be tapped: a choice, a person's name (`Hub.nameChip`), a place on the roster. Round ends.
-- **A list of sections** (Settings on a phone, **Open, question 2**): a list whose rows have a small coloured icon, a name,
-  one line, and an arrow.
+- **A list of sections** (`list sections`; Settings on a phone, the owner's choice): under each group's small heading, rows with
+  a small coloured icon (36 px, `--r-md`, the icon white), a name, one line, and an arrow. A tap opens the section, with
+  **‹ Settings** above its title to go back. Search stays at the top. On a computer Settings keeps its list down the side.
+  The colours are the nine theme colours of `THEMES` in `js/app.js`, in order; not new ones.
 - **Numbers** (`stat`): a figure with a few words. At most four in a row of two on a phone.
 
 ## Empty and "all clear"
@@ -189,10 +192,68 @@ One look, one row: the pale track with a white pill (`nav.seg`, links with an ad
 ## The bottom bar and the top bar (phones)
 
 - The bottom bar: Home, three places chosen by what the person does, and **All apps**. Names on one line; a long name is cut with "…".
-- **Open (question 3):** where Me is for coordinators and Administrators. Proposed: the person's own picture at the top
-  right opens Me, for everyone, and the second **All apps** button there goes (choice A).
+- **Me** (the owner's choice): the person's own picture or initials (`Hub.avatar`, 40 px, with the name "Me") at the top right
+  opens Me, for everyone. It takes the place of the second **All apps** button there. The bottom bar keeps its places,
+  Me included for members. "View as" stays beside it for those who have it.
 
 ## The check
 
-Written in full when the open questions are answered: a browser test that visits every screen as four kinds of person,
-measures the nine rules, and fails on anything that is not on the list of today's exceptions; the list may only get shorter.
+A browser test, `tests/app/design.js`, measures every screen against the rules in every pull request, so the app can't drift again.
+
+- **What it visits:** the demo church with every part switched on, at 390 px, as an Administrator, a Pastor, a Roster
+  coordinator and a volunteer in English, and as an Administrator and a volunteer in isiXhosa (the longest words). Every page
+  in the menu, every tab, and the first page of each kind linked from a page: about 500 screens. Out of season, like the other tests.
+- **What it measures on each:**
+
+  | Rule | Fails when |
+  |---|---|
+  | One main button | more than one solid main button outside a window, or more than one in a window |
+  | The heading's buttons | more than two buttons besides ☰, or ☰ not last, or the main button not first |
+  | Tabs | a tab row with more than four tabs; a tab row on more than one row in English; a tab row that slides in English |
+  | The heading's height | on a phone the content starts more than 220 px down (160 px for the heading itself) |
+  | Nothing wider than the phone | anything sticks out past 390 px, in English or isiXhosa |
+  | Nothing floats over a button | something fixed covers a button after the page has settled |
+  | Long lists | more than 60 rows drawn in one list |
+  | Empty | two "nothing here" blocks on one screen |
+  | Touch | a button or link under 36 px high |
+  | Reading | the main button's writing under 4.5 to 1 against its fill |
+- **Told, not failed** (printed with the run, for the owner's eye): the number of controls open at once and the page's
+  length in phone screens. They are judged per screen in that screen's own step.
+- **Today's exceptions:** `tests/fixtures/design-exceptions.json`, one line for each screen and rule that is broken today,
+  made by the test itself the first time (`DESIGN_WRITE=1`). A screen that breaks a rule and is not on the list fails. A line
+  whose screen now keeps the rule also fails, with "take this line off": so the list is always exactly today's.
+- **Only shorter:** the quick `checks` job compares the list with main's: a pull request may take lines off, never add one
+  (`tests/design-exceptions.test.js`, which passes when main's copy can't be read). The same test holds
+  `tests/fixtures/design-budget.json`: for each style file, how many loose colour codes, text sizes and corners it has
+  outside the measures; no number may rise. Drawing files are named there and not counted.
+- **Where it runs:** list **H** of the eight browser lists in `.github/workflows/tests.yml`, the shortest (7 to 8 minutes; the
+  longest, D, takes 19). **Cost:** the six sweeps took 2 minutes 43 seconds on the Architect's machine; allow 4 to 5 minutes
+  on GitHub, which brings H to about 12.
+- **When a builder adds a screen:** nothing to do; the test finds it through the menu and its links. A page that can only
+  be reached by a button is added to the short list `EXTRA` at the top of the test.
+
+## The tabs, screen by screen
+
+The nine tab rows with more than four tabs today, and Rosters, whose four long names wrap. Names in **bold** are today's
+words, already in all five languages. The two new names are given in full. A fluent speaker should check them.
+
+| Screen | Today | Becomes | Where the rest goes |
+|---|---|---|---|
+| Me | 5: My details, Consent, Days away, Serving, Appearance | **My details** · **Serving** · **Consent** | Days away is inside Serving (it is there already). Appearance behind ☰ |
+| Messages | 5: Inbox, Write, Sent, All messages, Message groups | **Inbox** · **Sent** · **All messages** (staff only) | **Write** is the main button. Message groups behind ☰ |
+| Marketplace | 5: Everything, For sale, Wanted, Free, Waiting for approval | **Marketplace** · **Waiting for approval** (keepers) | For sale, Wanted and Free are a filter box |
+| People | 7 filters | no tabs | One filter box (Everyone …) beside the sort box |
+| Groups | 5: My groups, Care Groups, Midweek Groups, Staff Group, Leadership | **My groups** · All groups | On All groups, a box chooses the kind of group |
+| Leave | 6: Dashboard, Approvals, Team balances, Who's away, Settings, Elvanto | **Dashboard** · **Approvals** · **Who's away** · **Team balances** | Settings and Elvanto behind ☰ |
+| Petty cash | 5: Wallets, Waiting for approval, All spends, Month end, Reports | **Wallets** · **Waiting** (with its number) · **All spends** · **Month end** | Reports behind ☰ |
+| Privacy | 5: Overview, Requests, Retention, Breaches, Audit log | **Overview** · **Requests** · **Breaches** · **Audit log** | Retention is a card on Overview |
+| Pastoral care | 8: Care list, Overview, Map, Reports, Referrals, Team, Communion round, Concerns | **Care list** · **Referrals** · **Communion round** · **Concerns** | Overview, Map, Reports and Team behind ☰ |
+| Rosters | 4: Roster, People and positions, Set up, Service dates | **Roster** · **People** · **Set up** · Dates | Nothing moves; two names get shorter. The page's own title stays "People and positions" |
+
+| New name | English | Afrikaans | isiZulu | isiXhosa | Sesotho |
+|---|---|---|---|---|---|
+| All groups | All groups | Alle groepe | Wonke amaqembu | Onke amaqela | Dihlopha tsohle |
+| Dates (a tab) | Dates | Datums | Izinsuku | Imihla | Matsatsi |
+
+In isiZulu and isiXhosa four tabs often can't share a phone's width (Leave, Privacy, Pastoral care): there the row slides,
+as "Tabs" says. Three tabs fit in all five languages on every screen measured.

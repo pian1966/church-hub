@@ -278,3 +278,16 @@ a:where(.chip-pill, .name-chip) { color: var(--ink); }
 :where(.stat) { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--shadow); }
 .stat span { color: var(--muted); font-size: var(--t-sm); } .stat b { display: block; font-size: 28px; line-height: 1.1; margin-top: 2px; }
 a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color: var(--accent); } .stat.warn b { color: #B45309; }
+
+/* ---------- Me (js/mod-me.js) ---------- */
+.me-who { position: relative; z-index: 4; }   /* its ☰ opens over the tabs */
+.me-who > .btns { margin-left: auto; flex: none; }
+.me-who.hero > div.btns { max-width: none; }
+.answer-row > .btns { flex: none; gap: var(--s2); }
+@media (max-width: 700px) {
+  /* The answers sit under the date and the position, never beside them */
+  .answer-card .answer-row { flex-direction: column; align-items: flex-start; gap: var(--s1); }
+  .answer-card .answer-btns { gap: var(--s2); }
+  .answer-card .answer-btns .btn { flex: 1 1 auto; padding: 0 var(--s2); }
+  .item.me-turn > :is(.turn-ask, .sw-row:has(.btn)) { flex: 0 0 100%; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--s2); }
+}

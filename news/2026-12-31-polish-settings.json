@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-31",
+  "who": [
+    "admin",
+    "pastor",
+    "rosters"
+  ],
+  "btn": [
+    "Settings"
+  ],
+  "text": {
+    "en": "On a phone, <b>Settings</b> now opens as a list of sections: tap the one you want.",
+    "af": "Op ’n foon maak <b>Instellings</b> nou as ’n lys van afdelings oop: tik op die een wat jy wil hê.",
+    "zu": "Efonini, <b>Izilungiselelo</b> manje zivuleka njengohlu lwezingxenye: thepha leyo oyifunayo.",
+    "xh": "Efowunini, <b>iiSetingi</b> ngoku zivuleka njengoluhlu lwamacandelo: cofa lelo ulifunayo.",
+    "st": "Founong, <b>Disetting</b> jwale di bulwa e le lenane la dikarolo: tobetsa eo o e batlang."
+  }
+}

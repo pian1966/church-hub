@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["admin", "pastor"],
+  "app": "privacy",
+  "btn": ["Privacy", "Retention"],
+  "text": {
+    "en": "On <b>Privacy</b>, <b>Retention</b> is now a button on the first page, under how long we keep information.",
+    "af": "By <b>Privaatheid</b> is <b>Bewaring</b> nou ’n knoppie op die eerste bladsy, onder hoe lank ons inligting hou.",
+    "zu": "Ku-<b>Ubumfihlo</b>, <b>Ukugcinwa</b> manje yinkinobho ekhasini lokuqala, ngaphansi kokuthi sigcina imininingwane isikhathi esingakanani.",
+    "xh": "Ku-<b>Ubumfihlo</b>, <b>Ukugcinwa</b> ngoku liqhosha kwiphepha lokuqala, phantsi kokuba silugcina ixesha elingakanani ulwazi.",
+    "st": "Ho <b>Lekunutu</b>, <b>Ho boloka</b> jwale ke konopo leqepheng la pele, tlasa nako eo re bolokang tlhahisoleseding ka yona."
+  }
+}

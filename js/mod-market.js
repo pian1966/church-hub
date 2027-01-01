@@ -50,7 +50,7 @@
   function grid(list, empty) { return list.length ? '<ul class="mk-grid">' + list.map(card).join('') + '</ul>' : empty; }
   function emptyState() {
     return '<div class="mk-empty">' + H.icon(ICON, 40) + '<h2>' + T('Nothing here yet.') + '</h2><p>' + T('Sell what you no longer need, ask for what you’re looking for, or give something away.') + '</p>' +
-      '<button class="btn primary" data-act="market:list">' + T('List something') + '</button></div>';
+      '<button class="btn soft" data-act="market:list">' + T('List something') + '</button></div>';
   }
 
   /* ---------- the page ---------- */
@@ -61,34 +61,39 @@
     var mine = C.own(items(), me, t), waitingN = keeper ? C.waiting(items()).length + C.reported(items(), t).length : 0;
     if (tab === 'waiting' && !keeper) tab = '';
     if (tab === 'mine' && !mine.length) tab = '';
-    var more = U.manager() ? H.menu(T('More'), ['<button class="btn ghost" data-act="market:keepers">' + T('Keepers…') + '</button>', '<button class="btn ghost" data-act="market:rulestext">' + T('Marketplace rules…') + '</button>']) :
+    // A keeper or whoever sets the Marketplace up has more than one: behind the ☰. Everyone else has the rules, as one plain button
+    var more = U.manager() ? H.menu(T('More'), ['<button class="btn ghost" data-act="market:keepers">' + T('Keepers…') + '</button>', '<button class="btn ghost" data-act="market:rulestext">' + T('Marketplace rules…') + '</button>'], 'keep') :
       H.menu(T('More'), ['<button class="btn ghost" data-act="market:rules">' + T('Marketplace rules') + '</button>']);
-    var html = '<div class="page-head"><div><h1>' + T('Marketplace') + '</h1><p class="lead">' + T('Buy, sell and give away within the church. A keeper checks every listing first.') + '</p></div>' +
-      '<div class="btns">' + more + '<button class="btn primary" data-act="market:list">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('List something') + '</button></div></div>';
+    var html = '<div class="page-head mk-head"><div><h1>' + T('Marketplace') + '</h1><p class="lead">' + T('Buy, sell and give away within the church. A keeper checks every listing first.') + '</p></div>' +
+      '<div class="btns"><button class="btn main" data-act="market:list">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('List something') + '</button>' + more + '</div></div>';
     var shown = C.shown(items(), me, t).filter(function (x) { return C.isLive(x, t) || C.stamped(x, t); });
     var kinds = C.MARKET_KINDS.filter(function (k) { return shown.some(function (x) { return x.kind === k[0]; }); });
-    if (state.kind && !kinds.some(function (k) { return k[0] === state.kind; })) state.kind = '';
-    var tabs = (kinds.length > 1 ? [['', T('Everything')]].concat(kinds.map(function (k) { return [k[0], T(k[1])]; })) : shown.length ? [['', T('Everything')]] : []);
-    if (tabs.length > 1 || mine.length || keeper) html += '<nav class="seg cm-seg">' + (tabs.length ? tabs : [['', T('Everything')]]).map(function (k) {
-      return '<a href="#/market" data-act="market:kind" data-k="' + k[0] + '"' + (tab === '' && state.kind === k[0] ? ' class="on"' : '') + '>' + esc(k[1]) + '</a>';
-    }).join('') + (mine.length ? '<a href="#/market/mine"' + (tab === 'mine' ? ' class="on"' : '') + '>' + T('My listings') + '</a>' : '') +
+    if (state.kind && (kinds.length < 2 || !kinds.some(function (k) { return k[0] === state.kind; }))) state.kind = '';
+    if (mine.length || keeper) html += '<nav class="seg cm-seg"><a href="#/market"' + (tab === '' ? ' class="on"' : '') + '>' + T('Marketplace') + '</a>' +
+      (mine.length ? '<a href="#/market/mine"' + (tab === 'mine' ? ' class="on"' : '') + '>' + T('My listings') + '</a>' : '') +
       (keeper ? '<a href="#/market/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (waitingN ? ' <span class="badge">' + waitingN + '</span>' : '') + '</a>' : '') + '</nav>';
     if (tab === 'waiting') return html + U.queue(PART, function (x) { return '<span class="mk-qphoto">' + photo(x, 26) + '</span>'; }, money);
     if (tab === 'mine') return html + grid(mine, '') + safeLine();
     var list = shown.filter(function (x) {
       return (!state.kind || x.kind === state.kind) && (!state.cat || x.category === state.cat) && (!state.q || H.matches(x.title + ' ' + (x.body || '') + ' ' + (x.area || ''), state.q));
     });
-    if (shown.length > 4) html += '<details class="cm-filter"' + (state.q || state.cat ? ' open' : '') + '><summary>' + T('Search and categories') + '</summary>' +
+    var box = kinds.length > 1 ? '<select id="mk-kind" data-plain aria-label="' + esc(T('Show')) + '">' + [['', TX('Everything')]].concat(kinds).map(function (k) {
+      return '<option value="' + k[0] + '"' + (state.kind === k[0] ? ' selected' : '') + '>' + esc(T(k[1])) + '</option>';
+    }).join('') + '</select>' : '';
+    var search = shown.length > 4 ? '<details class="cm-filter"' + (state.q || state.cat ? ' open' : '') + '><summary>' + T('Search and categories') + '</summary>' +
       '<label class="search mk-search">' + H.icon('M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM21 21l-5-5', 16) + '<input id="mk-q" type="search" value="' + esc(state.q) + '" placeholder="' + esc(T('Search the Marketplace')) + '" aria-label="' + esc(T('Search the Marketplace')) + '"></label>' +
       '<div class="cm-chips">' + [['', TX('Everything')]].concat(C.CATEGORIES).filter(function (c) { return !c[0] || shown.some(function (x) { return x.category === c[0]; }); }).map(function (c) {
         return '<button class="cm-chip' + (state.cat === c[0] ? ' on' : '') + '" data-act="market:cat" data-c="' + c[0] + '" aria-pressed="' + (state.cat === c[0]) + '">' + (c[0] ? H.icon(CAT_ICON[c[0]], 14) + ' ' : '') + esc(T(c[1])) + '</button>';
-      }).join('') + '</div></details>';
+      }).join('') + '</div></details>' : '';
+    if (box || search) html += '<div class="mk-filters">' + box + search + '</div>';
     html += grid(list, shown.length ? '<p class="empty">' + T('Nothing matches. Try another word or category.') + '</p>' : emptyState());
     setTimeout(wireSearch, 0);
     return html + safeLine();
   }
   function safeLine() { return '<p class="cm-foot">' + H.icon('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 16) + '<span>' + T(SAFE) + ' ' + T('The church is not part of any sale.') + '</span></p>'; }
   function wireSearch() {
+    var k = document.getElementById('mk-kind');
+    if (k && !k.dataset.wired) { k.dataset.wired = '1'; k.addEventListener('change', function () { state.kind = k.value; H.render(); var n = document.getElementById('mk-kind'); if (n) n.focus(); }); }
     var q = document.getElementById('mk-q'); if (!q || q.dataset.wired) return; q.dataset.wired = '1';
     var timer = null;
     q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { state.q = q.value; H.render(); var n = document.getElementById('mk-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); });
@@ -137,7 +142,7 @@
       '<details class="mk-rules"><summary>' + T('Read the Marketplace rules') + '</summary><p>' + esc(st.marketRules || T(DEFAULT_RULES)) + '</p></details>' +
       '<label class="check"><input type="checkbox" id="mk-ok"' + (x ? ' checked' : '') + '> ' + T('I accept the Marketplace rules') + '</label>' +
       '<p class="cm-err" id="mk-err" role="alert"></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="market:save">' + T('Send to a keeper') + '</button></div>', T('List something'), true);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="market:save">' + T('Send to a keeper') + '</button></div>', T('List something'), true);
     kindFields();
     drawPhotos();
     if (x && x.photos) S.listingPhotos(x.id).then(function (p) { if (draft && draft.id === x.id && !draft.changed) { draft.photos = p; drawPhotos(); } });
@@ -202,7 +207,7 @@
     var st = S.settings() || {}, text = st.marketRules || T(DEFAULT_RULES);
     H.modal(H.dialogHead(T('Marketplace rules'), edit ? T('Everyone who lists something accepts these first.') : '') + '<div class="dlg-body">' +
       (edit ? '<label class="field">' + T('The rules') + '<textarea id="mk-rules" rows="7" maxlength="3000">' + esc(text) + '</textarea></label>' : '<p class="mk-rules-text">' + esc(text) + '</p><p class="mk-safe">' + T(SAFE) + '</p>') + '</div>' +
-      '<div class="dlg-foot">' + (edit ? '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="market:rulessave">' + T('Save') + '</button>' : '<button class="btn primary" data-act="hub:close">' + T('Done') + '</button>') + '</div>', T('Marketplace rules'));
+      '<div class="dlg-foot">' + (edit ? '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="market:rulessave">' + T('Save') + '</button>' : '<button class="btn main" data-act="hub:close">' + T('Done') + '</button>') + '</div>', T('Marketplace rules'));
   }
 
   var acts = Object.assign(U.actions(PART), {

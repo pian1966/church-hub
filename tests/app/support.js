@@ -142,7 +142,7 @@ module.exports = async function (ctx) {
   check(/Registering sends exactly this:/.test(t) && /Church: Christ Church Howick/.test(t) && /Country: South Africa/.test(t) && /The Google address you sign in with/.test(t) && /A contact address/.test(t) && /What is sent once a day/.test(t), 'it shows exactly what is sent before anything is');
   check(!(await s.page.$('#sp-members')) && (await office()).calls.length === 0, '… and nothing has gone to the office');
   await nextUser(OFFICE); await s.page.click('[data-act="support:regin"]'); await s.page.waitForSelector('#sp-members');
-  check((await box()).includes(OFFICE) && await s.page.locator('.sp-regform .btn.primary').count() === 1 && await s.page.locator('.field.req #sp-members').count() === 1, 'signed in: the Google address is shown, the number is a box that must be filled in, one main button');
+  check((await box()).includes(OFFICE) && await s.page.locator('.sp-regform .btn.soft').count() === 1 && await s.page.locator('.field.req #sp-members').count() === 1, 'signed in: the Google address is shown, the number is a box that must be filled in, one main button');
   const reg = () => s.page.click('#sp-register [data-act="support:register"]');
   await reg(); await s.settle();
   check(!(await office()).docs['churches/' + PID] && /Type the number of official members first/.test(await s.page.textContent('body')), 'without the number nothing is sent, and it says so');
@@ -316,7 +316,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', church(), June); await look();
   await s.page.setViewportSize({ width: 390, height: 844 });
   await home(); await s.page.waitForSelector('.sp-review');
-  check(await s.page.locator('.sp-review').count() === 1 && await s.page.locator('.sp-nudge').count() === 1 && /Answers to prayer[\s\S]*Time to look at your prayer card/.test(await s.page.textContent('.sp-review')) && await s.page.locator('.sp-review .btn.primary').count() === 1 && await notes() === 1,
+  check(await s.page.locator('.sp-review').count() === 1 && await s.page.locator('.sp-nudge').count() === 1 && /Answers to prayer[\s\S]*Time to look at your prayer card/.test(await s.page.textContent('.sp-review')) && await s.page.locator('.sp-review .btn.soft').count() === 1 && await notes() === 1,
     'the writer sees one Home card, with the monthly look at the card in it and one main button, and the note');
   await s.page.click('.sp-review a[href="#/support/answers"]'); await s.page.waitForSelector('.sp-q');
   check(await s.page.locator('.sp-q').count() === 3 && /5 Mar[\s\S]*Rain for the farmers/.test(await s.page.textContent('.sp-q >> nth=0')) && !(await s.page.locator('.sp-thank:visible').count()) && !(await s.page.$('.sp-ans input[type="checkbox"]')),
@@ -1111,7 +1111,7 @@ module.exports = async function (ctx) {
   await narrow('the answers page, with the preview,');
   await s.page.click('[data-act="support:ansdone"]'); await s.page.waitForSelector('.sp-send'); await s.settle();
   await narrow('after Done, with the Send panel,');
-  check(/1 answer is ready to share/.test(await main()) && !!(await s.page.$('.sp-send [data-act="support:thanksin"].primary')) && await s.page.locator('main .btn.primary').count() === 1 && !(await officeDocs())[T(D2, 0)], 'Done: the tick is kept, “1 answer is ready to share”, sign in first; nothing has left the church');
+  check(/1 answer is ready to share/.test(await main()) && !!(await s.page.$('.sp-send [data-act="support:thanksin"].soft')) && await s.page.locator('main .btn.soft').count() === 1 && !(await officeDocs())[T(D2, 0)], 'Done: the tick is kept, “1 answer is ready to share”, sign in first; nothing has left the church');
   await s.page.evaluate(m => { window.__fake.office.nextUser = { email: m, provider: 'google.com' }; }, LINDA);
   await s.page.click('[data-act="support:thanksin"]'); await s.page.waitForSelector('[data-act="support:thankssend"]');
   await s.page.click('[data-act="support:thankssend"]');

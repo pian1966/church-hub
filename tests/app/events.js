@@ -13,8 +13,12 @@ module.exports = async function (ctx) {
   await s.go('events'); let t = await s.text();
   check(/Men’s breakfast/.test(t) && /Church Partners’ evening/.test(t) && /Carols by candlelight/.test(t) && await s.page.isVisible('[data-act="events:new"]'), 'an organiser sees the events and New event');
   check(/3 coming/.test(t), 'the card shows how many are coming (Tim, Clare and a guest)');
+  check(await s.page.$$eval('main .page-head .btns :is(button, summary)', b => b.map(x => x.getAttribute('data-act') || x.tagName.toLowerCase()).join()) === 'events:new,events:report', 'New event is written first; with only one other thing, that is one plain button');
   await s.go('events/e/ev1'); t = await s.text();
   check(/Who’s coming/.test(t) && /Tim Jacobs, Clare Jacobs/.test(t) && /\+ 1 guest/.test(t), 'Who’s coming lists them, with the guest');
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  check(await s.page.$$eval('.ev-list [data-act="people:edit"], .ev-crumb', n => n.length > 1 && n.every(e => e.getBoundingClientRect().height >= 36)), 'on a phone the names and the way back are big enough to tap');
+  await s.page.setViewportSize({ width: 1280, height: 720 });
   // The sign-up report: everyone coming, with their cellphone numbers, ready to print or save as a PDF
   await s.page.click('.ev-who-h [data-act="events:report"]'); await s.page.waitForSelector('[data-act="events:repprint"]');
   t = await s.page.textContent('#ev-rep');

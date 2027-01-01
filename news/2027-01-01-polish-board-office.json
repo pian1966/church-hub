@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["everyone"],
+  "app": "market",
+  "btn": ["Marketplace", "List something"],
+  "text": {
+    "en": "<b>Marketplace</b> is tidier: <b>List something</b> comes first, and one box chooses what you see – for sale, wanted or free.",
+    "af": "<b>Markplein</b> is netjieser: <b>Adverteer iets</b> kom eerste, en een kassie kies wat jy sien – te koop, gesoek of gratis.",
+    "zu": "<b>Imakethe</b> ihlelekile manje: <b>Khangisa okuthile</b> kuvela kuqala, futhi ibhokisi elilodwa likhetha okubonayo – okuthengiswayo, okufunwayo noma okwamahhala.",
+    "xh": "<b>Imarike</b> icocekile ngoku: <b>Bhengeza into</b> iza kuqala, yaye ibhokisi enye ikhetha oko ukubonayo – okuthengiswayo, okufunwayo okanye okusimahla.",
+    "st": "<b>Mmaraka</b> o hlophisehile jwale: <b>Phatlalatsa ntho</b> e tla pele, mme lebokose le le leng le kgetha seo o se bonang – se rekiswang, se batlwang kapa sa mahala."
+  }
+}

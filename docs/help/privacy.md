@@ -80,12 +80,12 @@ Also asked: POPIA checklist. Information Officer. Audit log.
 
 **Privacy** (Administrators, and Pastors the church gave the Privacy tick):
 - **Overview** – a checklist (Information Officer registered, everyone has recorded consent, children's medical notes have
-  guardian consent…) and the **Privacy notice** to write and save.
+  guardian consent…), the **Privacy notice** to write and save, and **How long we keep information**. The **Retention** button there
+  shows people who have left or died who are due for review. Messages are deleted by themselves two years after they were sent, except a
+  welcome to a department. Keep anything you need longer somewhere else.
 - **Requests** – **Log a request** (access, correction, deletion, objection), then **Export their data**, **Delete their
   information** (only an Administrator) and **Mark done**. Overdue requests are flagged. If the person started the form to become a Church
   Partner and has not sent it, the export says only that, and when; they can see their answers themselves on the form (**Me → Carry on**).
-- **Retention** – **How long we keep information**, and people who have left or died who are due for review.
-  Messages are deleted by themselves two years after they were sent, except a welcome to a department. Keep anything you need longer somewhere else.
 - **Breaches** – **Record an incident**: what happened, who was affected, and when the regulator and people affected were
   told.
 - **Audit log** – who viewed or changed sensitive information, and when.

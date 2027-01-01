@@ -21,7 +21,8 @@ I18n.rows([
     ['The name in Elvanto matches more than one person in Church & Trellis, or no one exactly.', 'Die naam in Elvanto pas by meer as een persoon in Church & Trellis, of by niemand presies nie.', 'Igama elisku-Elvanto lifana nomuntu ongaphezu koyedwa ku-Church & Trellis, noma alifani ncamashi naye nanoyedwa.', 'Igama elikwi-Elvanto lihambelana nomntu ongaphezu komnye kwi-Church & Trellis, okanye alihambelani ncam namntu.'],
     ['No one is unavailable in Elvanto from today on.', 'Niemand is van vandag af in Elvanto onbeskikbaar nie.', 'Akekho ongatholakali ku-Elvanto kusukela namuhla.', 'Akukho mntu ungafumanekiyo kwi-Elvanto ukusukela namhlanje.'],
     ['Import from', 'Voer in uit', 'Ngenisa kusuka ku', 'Ngenisa usuka ku'],
-    ['From Leave Manager', 'Uit Leave Manager', 'Kusuka ku-Leave Manager', 'Usuka kwi-Leave Manager'],
+    ['Leave Manager', 'Leave Manager', 'Leave Manager', 'Leave Manager'],
+    ['Unavailable dates', 'Onbeskikbaar', 'Ukungatholakali', 'Ukungafumaneki'],   // a tab: kept short so the three fit on a phone
     ['Import from Elvanto', 'Voer in uit Elvanto', 'Ngenisa kusuka ku-Elvanto', 'Ngenisa usuka kwi-Elvanto'],
     ['Bring your people and households (Elvanto’s “families”) across from Elvanto. Nothing is changed in Elvanto.', 'Bring jou mense en huishoudings (Elvanto se “families”) oor uit Elvanto. Niks word in Elvanto verander nie.', 'Letha abantu bakho namakhaya (“imindeni” ka-Elvanto) besuka ku-Elvanto. Akukho okushintshwayo ku-Elvanto.', 'Zisa abantu bakho namakhaya (“iintsapho” ze-Elvanto) besuka kwi-Elvanto. Akukho nto itshintshwayo kwi-Elvanto.'],
     ['Imported.', 'Ingevoer.', 'Kungenisiwe.', 'Kungenisiwe.'],

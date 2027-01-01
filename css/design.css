@@ -289,6 +289,11 @@ a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color
   .item.me-turn > :is(.turn-ask, .sw-row:has(.btn)) { flex: 0 0 100%; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--s2); }
 }
 :is(.me-crumb, .msg-crumb) { min-height: 36px; }
+/* ---------- Privacy (js/mod-privacy.js) ---------- */
+.pv-crumb { min-height: 36px; }
+.pv-tabs { margin-bottom: var(--s4); }
+/* ---------- Import (js/mod-import.js) ---------- */
+.im-tabs { margin-bottom: var(--s4); }
 
 /* ---------- Messages (js/mod-messages.js) ---------- */
 .msg-chat, .msg-legend, .msg-write { max-width: 660px; }   /* about 70 letters a line on a computer */

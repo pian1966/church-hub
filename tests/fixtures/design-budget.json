@@ -18,7 +18,7 @@
     "css/mail.css": {"colours": 0, "sizes": 1, "corners": 0},
     "css/name-scan.css": {"colours": 5, "sizes": 5, "corners": 4},
     "css/order.css": {"colours": 2, "sizes": 4, "corners": 2},
-    "css/petty.css": {"colours": 15, "sizes": 14, "corners": 8},
+    "css/petty.css": {"colours": 15, "sizes": 13, "corners": 8},
     "css/prayer.css": {"colours": 3, "sizes": 0, "corners": 2},
     "css/reading.css": {"colours": 17, "sizes": 6, "corners": 3},
     "css/serve.css": {"colours": 2, "sizes": 4, "corners": 1},

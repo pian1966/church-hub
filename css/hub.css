@@ -2150,17 +2150,24 @@ details.menu > summary::-webkit-details-marker { display: none; }
 .rm-eg li { margin: 3px 0; }
 #sms-rec > summary { cursor: pointer; }
 
-/* ---------- Leave → Settings: every card has its own soft tint, an icon heading, and the same boxes, rows and buttons (js/mod-leave.js) ----------
+/* ---------- Leave → Settings: a row a section, one open at a time, each with its own soft tint, and the same boxes, rows and buttons (js/mod-leave.js) ----------
  * The tints are made from one hue per card mixed into the page's own surface, so they follow Light and Dark. Boxes sit on a lighter surface than the card. */
 .ls-card { --tone: var(--accent); --ls-card: color-mix(in srgb, var(--tone) 11%, var(--surface)); --ls-row: color-mix(in srgb, var(--tone) 5%, var(--surface)); --ls-field: var(--surface);
   --ls-ink: color-mix(in srgb, var(--tone) 45%, var(--ink));
-  background: var(--ls-card); border-color: color-mix(in srgb, var(--tone) 30%, var(--line)); padding: 16px; min-width: 0; }
+  background: var(--ls-card); border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--line)); border-radius: var(--r-lg); min-width: 0; }
 .ls-general { --tone: #3F8F63; } .ls-terms { --tone: #3B78B8; } .ls-cats { --tone: #B9801F; } .ls-rules { --tone: #8352B5; } .ls-kinds { --tone: #BF4F6E; } .ls-hols { --tone: #2E8E8E; }
 html[data-mode=dark] .ls-card { --ls-card: color-mix(in srgb, var(--tone) 14%, var(--surface)); --ls-row: color-mix(in srgb, var(--tone) 8%, var(--surface)); --ls-field: color-mix(in srgb, var(--ls-card) 88%, #fff); --ls-ink: color-mix(in srgb, var(--tone) 50%, var(--ink)); }
-.grid2.ls-grid2 > .ls-card + .ls-card { margin-top: 0; } .ls-wide { grid-column: 1 / -1; }
-.ls-head { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 14px; }
+.ls-list { display: flex; flex-direction: column; gap: var(--s2); max-width: 860px; }
+.ls-sec > summary { display: flex; align-items: center; gap: var(--s3); min-height: 60px; padding: var(--s2) var(--s4); box-sizing: border-box; list-style: none; cursor: pointer; border-radius: var(--r-lg); }
+.ls-sec > summary::-webkit-details-marker { display: none; }
+.ls-sec > summary .grow { min-width: 0; overflow-wrap: anywhere; }
+.ls-sec > summary b { display: block; color: var(--ls-ink); font-size: var(--t-body); font-weight: 600; line-height: 1.3; }
+.ls-sec > summary small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--t-sm); }
+.ls-sec[open] > summary .setup-go { transform: rotate(90deg); }
+.ls-body { padding: var(--s2) var(--s4) var(--s4); }
+.ls-intro { display: flex; align-items: flex-start; gap: var(--s3); margin: 0 0 var(--s3); }
+.ls-intro .ls-lead { flex: 1; min-width: 0; margin: 0; }
 .ls-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--ls-ink); background: color-mix(in srgb, var(--tone) 20%, var(--surface)); }
-.ls-ht { flex: 1; min-width: 0; } .ls-card .ls-ht h2 { margin: 0; color: var(--ls-ink); font-size: 18px; line-height: 1.25; }
 .ls-lead { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
 .icon-btn.ls-i { flex: none; width: 40px; height: 40px; color: var(--muted); }
 /* the same boxes everywhere: 44px high, one corner radius, one label style */
@@ -2220,7 +2227,14 @@ html[data-mode=dark] .ls-card { --ls-card: color-mix(in srgb, var(--tone) 14%, v
 .ls-review { margin: 0 0 12px; padding: 10px; border: 1px dashed color-mix(in srgb, var(--tone) 55%, var(--line-strong)); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
 .ls-review .ls-calm { margin: 0; }
 html[data-mode=dark] .ls-card .field input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .field select { background-color: var(--ls-field); }
-.ls-hols > .link { margin-top: 12px; }
+.ls-hols .ls-body > .link { min-height: 36px; margin-top: var(--s3); }
+.ls-hols .note .btn { max-width: 100%; white-space: normal; text-align: center; }   /* a long name in another language wraps */
+/* Leave: one person's page starts high enough on a phone */
+@media (max-width: 700px) { .page-head.lv-staff-head.slim > .row .av { --s: 36px !important; } }
+/* Leave: tabs, and the long buttons (a name in another language wraps instead of sticking out) */
+.lv-tabs { margin-bottom: var(--s4); }
+@media (max-width: 700px) { nav.seg.lv-tabs > a { padding-inline: var(--s1); font-size: var(--t-sm); } }   /* four tabs on one row of a phone */
+.lv-team-btns .btn, .ls-body .btn.ls-add { max-width: 100%; white-space: normal; text-align: center; }
 .ls-card .find-box .find-in { background: var(--ls-field); border-radius: 10px; }
 html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .date-typed input.date-text:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .field .date-cal { background-color: var(--ls-field); }
 

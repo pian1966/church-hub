@@ -55,7 +55,7 @@ applies.
 For: Keepers, Administrators, Council members
 Also asked: Waiting for approval. Please retake the photo.
 
-Open **Petty cash** and then **Waiting for approval**. Tap a spend to see its amount, who spent it and the photo of the slip.
+Open **Petty cash** and then **Waiting**. Tap a spend to see its amount, who spent it and the photo of the slip.
 Tap **Approve**, or **Send back…** and write what is needed (for example, "please retake the photo"). The person sees your note
 and fixes it. The Keeper or an Administrator can also use **Void this…** with a reason when something was recorded
 by mistake; a voided entry no longer counts and is never deleted.
@@ -72,14 +72,14 @@ For: Keepers, Administrators
 Also asked: Reimburse. Add cash to the wallet.
 
 When an approved **I paid and need reimbursing** spend has been paid back from the wallet, open it and tap **Mark as paid back**.
-The cash leaves the wallet then. To put cash into a wallet, tap the **Top up a wallet** card (or **Top up** on the wallet's card), choose
+The cash leaves the wallet then. To put cash into a wallet, tap **Top up** at the top of the page (or on the wallet's card), choose
 the wallet and write the amount.
 
 ## How do I make a wallet, or change who may use it?
 For: Keepers, Administrators
 Also asked: New wallet. Personal wallet. Float.
 
-Tap the **Manage wallets** card. Tap **Make a wallet** (or a wallet's name to change it). Give it a name, choose whether it is shared by
+Open **Petty cash**, tap ☰ at the top, then **Manage wallets**. Tap **Make a wallet** (or a wallet's name to change it). Give it a name, choose whether it is shared by
 several people or kept by one person, choose who may spend from it, and write its usual amount and the amount under which it
 says **Running low**. A wallet that is **Not in use any more** drops off the wallet cards. A new wallet starts empty; tap **Top up** to
 put cash in.
@@ -88,7 +88,7 @@ put cash in.
 For: Administrators
 Also asked: Petty cash settings. Own spends switch. Own spends for one wallet.
 
-Tap the settings button (**Petty cash settings**) at the top right of the page (Administrators and the Rector only). Tick the people who are Keepers (until you choose,
+Open **Petty cash**, tap ☰ at the top, then **Petty cash settings** (Administrators and the Rector only). Tick the people who are Keepers (until you choose,
 it is the church secretary), write the amount over which a second approver is needed, and choose whether people may approve their
 own spends. Under **Own spends, wallet by wallet**, each wallet can follow that choice (**Church's setting**), or be **Allowed** or
 **Not allowed** – for example, allowed only on the Rector's personal wallet. Administrators also choose the month **The financial year starts in** (May to begin with). Every change is written in the
@@ -98,11 +98,11 @@ audit log.
 For: Keepers, Administrators, Council members
 Also asked: Transfer. Move money between wallets. One wallet has too much cash.
 
-Tap the **Move cash** card (Keepers and Administrators). Choose the wallet it comes **From** and the wallet it goes **To**,
+Open **Petty cash**, tap ☰ at the top, then **Move cash** (Keepers and Administrators). Choose the wallet it comes **From** and the wallet it goes **To**,
 write the amount and **Why is the cash moving?**, and tap **Send for approval**. The window shows what each wallet holds, what it will
 hold afterwards, and says when a second approver will be needed. In the lists a transfer shows **⇄** and the two wallets; on a month
-summary it shows **+** into that wallet and **−** out of it. Nothing changes yet: it waits on **Waiting for
-approval** as **Cash moved to …**. Someone other than the person who recorded it approves it – another Keeper or an Administrator,
+summary it shows **+** into that wallet and **−** out of it. Nothing changes yet: it waits on the **Waiting**
+tab as **Cash moved to …**. Someone other than the person who recorded it approves it – another Keeper or an Administrator,
 and over the second-approver amount also an Administrator or a Council member. Once it is approved both wallets change together; then
 move the cash itself. A transfer waiting can be voided with a reason; once approved it can't be – move the cash back with another
 transfer. Transfers need a connection, and neither wallet's month may be closed.
@@ -122,7 +122,7 @@ For: Keepers, Administrators
 Also asked: Short. Over. Adjustment. The cash doesn't add up.
 
 Write what you really counted and say **Why is it different?** – the month can't be closed without a reason. The month closes, and the
-difference waits under **Waiting for approval** as **The cash count for** (that month) **was short** (or **over**). It is dated the
+difference waits on the **Waiting** tab as **The cash count for** (that month) **was short** (or **over**). It is dated the
 day the month was closed, so it belongs to the next month's figures; its title says which month was counted. An Administrator who did not do the
 count opens it and taps **Approve**; only then does the wallet's cash change to match what was counted. If it was a mistake, the Keeper or
 an Administrator can use **Void this…** with a reason, and the difference shows again at the next count.
@@ -148,14 +148,14 @@ For: Keepers, Administrators, Council members
 Also asked: Month summary. Print the petty cash. Export to a spreadsheet.
 
 Open **Petty cash** → **Month end**, then tap a closed month. The summary shows the opening cash, top-ups, spending, the count and who
-confirmed it, with every entry in the month. Tap **Print**  for a page you can print or save as a PDF, or
-**Download as a spreadsheet** for a file you can open in a spreadsheet program.
+confirmed it, with every entry in the month. Tap **Print** for a page you can print or save as a PDF, or
+☰ then **Download as a spreadsheet** for a file you can open in a spreadsheet program.
 
 ## How do I get a petty cash report for the year, a quarter or a month?
 For: Keepers, Administrators, Council members
 Also asked: Reports. Treasurer report. Annual petty cash. Year end. Totals by category.
 
-Open **Petty cash** → **Reports**. Under **Period** choose **A financial year**, **A quarter**, **A month** or **Any dates**, then
+Open **Petty cash**, tap ☰ at the top, then **Reports**. Under **Period** choose **A financial year**, **A quarter**, **A month** or **Any dates**, then
 the **Wallet** (or **All wallets**) and **Which transactions?**: **Confirmed** (in a month a second person has confirmed),
 **Unconfirmed** (everything else) or **Both**. The report shows the opening and closing cash, top-ups, spending, adjustments,
 cash moved between wallets (for one wallet), totals by category and by person, and every entry. With **Both**, unconfirmed entries are
@@ -164,7 +164,7 @@ left out. A month's report gives the same figures as that month's summary, and a
 A count difference is dated the day its month was closed, so it can fall in the next month or the next financial year: the report
 says when it lists one for a month before the period, and when a month in the period has one dated after it (not in these
 figures). Names are shown for everyone, including people who have left. Tap **Print** for a page you can print or save as a PDF,
-or **Download as a spreadsheet**.
+or ☰ then **Download as a spreadsheet**.
 
 ## What does "running low" on my To do list mean?
 For: Keepers, Administrators

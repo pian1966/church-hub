@@ -820,13 +820,14 @@ async function lastWords(ctx) {
 
   console.log('With no signal, the last words in Leave’s settings (Linda – Administrator):');
   const LI = 'linda.pillay@example.com'; seed = church();
-  s = await session(LI, seed); await s.go('leave/settings'); await s.page.waitForSelector('#ls-prorata'); const conf = JSON.stringify((await s.docsNow())['leave/config']);
+  s = await session(LI, seed); await s.go('leave/settings/general'); await s.page.waitForSelector('#ls-prorata'); const conf = JSON.stringify((await s.docsNow())['leave/config']);
   const lv = () => s.page.evaluate(() => JSON.stringify([Store.leave().settings, Store.leave().rules, Store.leave().terms, Store.leave().types, Store.leave().levels, Store.leave().holidays, Store.leave().adjustments || []]));
   await off(s, true); const before = await lv();
+  const openRow = k => s.page.click('#lv-sec-' + k + ':not([open]) > summary', { timeout: 2000 }).catch(() => {});   // one section is open at a time
   await says(s, LI, 'a tick that saves by itself', () => s.page.click('#ls-prorata'));
   check(await s.page.evaluate(() => document.getElementById('ls-prorata').checked) === !/^false$/i.test(String(seed['leave/config'].settings.ProRata)) && !(await s.page.$('.just-saved')), '…the tick goes back to what is saved, and nothing lights up as saved');
-  await says(s, LI, 'a number typed for a category', async () => { await s.page.fill('.ls-ent', '7'); await s.page.waitForTimeout(1100); });
-  await says(s, LI, 'the name of a kind of leave', async () => { await s.page.fill('.ls-tname', 'Changed offline'); await s.page.waitForTimeout(1100); });
+  await openRow('cats'); await says(s, LI, 'a number typed for a category', async () => { await s.page.fill('.ls-ent', '7'); await s.page.waitForTimeout(1100); });
+  await openRow('kinds'); await says(s, LI, 'the name of a kind of leave', async () => { await s.page.fill('.ls-tname', 'Changed offline'); await s.page.waitForTimeout(1100); });
   await says(s, LI, 'the school terms', () => act(s, 'leave:saveterms'));
   await act(s, 'leave:copyterms', { y: seed['leave/config'].terms[0].start.slice(0, 4) }); const copied = await s.page.$$eval('#ls-review .ls-term', l => l.length);
   await says(s, LI, 'the copied terms', () => s.page.evaluate(() => document.querySelector('#ls-review [data-act="leave:saveterms"]').click()));
@@ -837,7 +838,7 @@ async function lastWords(ctx) {
   await says(s, LI, 'a cover rule removed', () => act(s, 'leave:delrule', { i: '0' }));
   s.page.once('dialog', d => d.accept('Youth Worker')); await says(s, LI, 'a new category', () => act(s, 'leave:addlevel'));
   await says(s, LI, 'a new kind of leave', async () => { await act(s, 'leave:addtype'); await s.page.fill('#nt-n', 'Study Leave'); await s.page.click('#modal [data-act="leave:savetype"]'); });
-  await says(s, LI, 'a day the church is closed', async () => { await s.page.fill('#ls-hd', later(50)); await s.page.fill('#ls-hn', 'Made-up day'); await s.page.click('[data-act="leave:addhol"]'); });
+  await openRow('hols'); await says(s, LI, 'a day the church is closed', async () => { await s.page.fill('#ls-hd', later(50)); await s.page.fill('#ls-hn', 'Made-up day'); await s.page.click('[data-act="leave:addhol"]'); });
   await says(s, LI, 'public holidays', () => act(s, 'leave:addsa', { y: '2040' }));
   await says(s, LI, 'a public holiday removed', () => act(s, 'leave:delhol', { date: seed['leave/config'].holidays[0].date }));
   for (const x of ['weeklydone', 'reminddone']) await says(s, LI, 'an email marked as sent (' + x + ')', () => act(s, 'leave:' + x));

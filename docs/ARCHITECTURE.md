@@ -488,7 +488,7 @@ Later phases must leave deceased people out of messages, birthday reminders and 
 `MODE=read` of the robot (nightly 03:07, `.github/workflows/elvanto-robot.yml`; only if `settings.elvanto.read`) reads the whole
 Unavailable Volunteers list (all pages) – each row's name and dates, never the reason – with `readRows`/`datesIn` in
 `robot/robot.js` (tested), and writes `elvantoFound/unavailable` = { readAt, entries: [{ name, from, to, fromLeave }], rows,
-unread, pages } (robot writes only those fields; Administrators read/delete). Import → *Unavailable dates from Elvanto*
+unread, pages } (robot writes only those fields; Administrators read/delete). Import → *Unavailable dates*
 matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname, First", several/no match → choose) and adds
 `blockouts` with `source: 'elvanto'`; entries made for leave (note "Church & Trellis …"/"Leave Manager …") count as already there.
 
@@ -828,7 +828,7 @@ in Edit details. Leave → Settings (Administrators) edits `leave/config`: the s
 working days and allowances), leave types and holidays as Leave Manager's sheet tabs (`church: true` marks a church closure).
 The Leave module uses `LeaveCore` (the same rules file as Leave Manager), so balances, pro-rata, carry-over, public holidays
 and Sunday-holiday handling behave identically. Approved leave automatically makes a person unavailable for rosters.
-**Import → From Leave Manager** (Administrators) moves the Leave Manager Google Sheet into Firebase: the Administrator downloads
+**Import → Leave Manager** (Administrators) moves the Leave Manager Google Sheet into Firebase: the Administrator downloads
 the sheet as Excel (or its tabs as CSV) and chooses the file; it is read in the browser (never uploaded anywhere else).
 Tabs are recognised by their headings; the Staff tab's PINs are dropped on reading; History isn't needed. Staff are matched to
 people by email, then name (the Administrator can change each match, add someone as a new person without app access, or leave

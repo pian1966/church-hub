@@ -151,6 +151,8 @@ module.exports = async function (ctx) {
     check(/Tyd: 10:45 \(dit was 09:30\)/.test(words) && /Plek: School hall \(dit was die kerk\)/.test(words) && !/back on|weer aan/.test(words), 'the person serving reads it in their own language, and not that the service is back on');
     check((await s.page.$$('.msg-turns [data-act="rosters:reply"][data-id="aSam"][data-s="declined"], .msg-turns [data-act="rosters:canttell"][data-id="aSam"]')).length === 1 && !!(await s.page.$('.msg-turns [data-id="aSam2"][data-s="accepted"]')), '…with “I can’t make it” there, and Yes where they haven’t answered');
     if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/tell-read-af.png', fullPage: true });
+    await s.go('me/serve'); await s.page.waitForSelector('.me-turn[data-turn="aSam"]'); words = await s.page.textContent('.me-turn[data-turn="aSam"]');
+    check(/10:45 · School hall/.test(words) && !/09:30/.test(words), 'Me → Serving shows the time and venue it has now, not the usual ones of that service: ' + words.slice(0, 90));
     await finish(s);
 
     // A Pastor, and the church secretary on Basic access: as for a cancelled service

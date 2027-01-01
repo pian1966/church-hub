@@ -1008,8 +1008,8 @@ var Hub = (function () {
   }
   function liveCard(inner) {
     return '<div class="signin"><div class="signin-card">' +
-      '<div class="brand big"><span class="mark">' + brandMark(22) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc((Store.settings() || {}).churchName || 'Christ Church Howick') + '</small></span></div>' +
-      '<div class="signin-lang">' + I18n.picker() + '</div>' + inner + '</div></div>';
+      '<div class="si-top"><div class="brand big"><span class="mark">' + brandMark(22) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc((Store.settings() || {}).churchName || 'Christ Church Howick') + '</small></span></div>' +
+      '<div class="signin-lang">' + I18n.picker() + '</div></div>' + inner + '</div></div>';
   }
   /** Opened from an invitation (…#/start, People → Invitations): a welcome, and how to get Church & Trellis on this phone. */
   function welcomeCard() {
@@ -1081,67 +1081,72 @@ var Hub = (function () {
     // also when the sign-in link from the email opens Church & Trellis again without it
     if (/^#\/\w/.test(location.hash) && location.hash !== '#/home') Store.pref('afterSignIn', location.hash + '|' + Date.now());
     if (st.stage === 'loading') { updateSplash(st); return; }
-    else if (st.stage === 'error' && st.reason === 'quota') html = '<h1>' + T('Please come back a little later') + '</h1><p class="note">' + esc(T(Store.QUOTA_MSG, { time: Store.quotaReset() })) + '</p><button class="btn" onclick="window.churchHubReload()">' + T('Try again') + '</button>';
-    else if (st.stage === 'error') html = '<h1>' + T('Something went wrong') + '</h1><p class="note bad">' + esc(st.message) + '</p><button class="btn" onclick="window.churchHubReload()">' + T('Try again') + '</button>';
+    else if (st.stage === 'error' && st.reason === 'quota') html = '<h1>' + T('Please come back a little later') + '</h1><p class="note">' + esc(T(Store.QUOTA_MSG, { time: Store.quotaReset() })) + '</p><button class="btn main big-btn" onclick="window.churchHubReload()">' + T('Try again') + '</button>';
+    else if (st.stage === 'error') html = '<h1>' + T('Something went wrong') + '</h1><p class="note bad">' + esc(st.message) + '</p><button class="btn main big-btn" onclick="window.churchHubReload()">' + T('Try again') + '</button>';
     else if (st.stage === 'linkSent' && phoneApp()) html = '<h1>' + T('Check your email') + '</h1><p class="lead">' + T('We sent a sign-in link to {email}. It may take a minute, and could land in your spam folder.', { email: '<b>' + esc(st.email) + '</b>' }) + '</p>' +
       '<ol class="steps"><li>' + T('Open the email on this phone.') + '</li><li>' + T('Press and hold the sign-in link, then choose Copy link.') + '</li><li>' + T('Come back here, paste it in the box and tap Sign in.') + '</li></ol>' +
       '<form id="si-form" novalidate><label class="field">' + T('Sign-in link') + '<input id="si-link" type="url" inputmode="url" autocomplete="off" placeholder="https://…"></label><p id="si-err" class="note bad" hidden></p>' +
-      '<button class="btn primary" data-act="hub:pastelink">' + T('Sign in') + '</button> <button class="btn" type="button" data-act="hub:restart">' + T('Use a different way') + '</button></form>';
-    else if (st.stage === 'linkSent') html = '<h1>' + T('Check your email') + '</h1><p class="lead">' + T('We sent a sign-in link to {email}. Open it on this device to sign in. It may take a minute, and could land in your spam folder.', { email: '<b>' + esc(st.email) + '</b>' }) + '</p><button class="btn" data-act="hub:restart">' + T('Use a different way') + '</button>';
+      '<button class="btn main" data-act="hub:pastelink">' + T('Sign in') + '</button> <button class="btn quiet" type="button" data-act="hub:restart">' + T('Use a different way') + '</button></form>';
+    else if (st.stage === 'linkSent') html = '<h1>' + T('Check your email') + '</h1><p class="lead">' + T('We sent a sign-in link to {email}. Open it on this device to sign in. It may take a minute, and could land in your spam folder.', { email: '<b>' + esc(st.email) + '</b>' }) + '</p><button class="btn quiet big-btn" data-act="hub:restart">' + T('Use a different way') + '</button>';
     else if (st.stage === 'needEmail') html = '<h1>' + T('Confirm your email') + '</h1><p class="lead">' + T('For your safety, type the email address you asked the sign-in link for.') + '</p>' +
-      '<form id="si-form" novalidate><label class="field">' + T('Email') + '<input id="si-email" type="email" autocomplete="email" required></label><p id="si-err" class="note bad" hidden></p><button class="btn primary" data-act="hub:finishlink">' + T('Sign in') + '</button></form>';
+      '<form id="si-form" novalidate><label class="field">' + T('Email') + '<input id="si-email" type="email" autocomplete="email" required></label><p id="si-err" class="note bad" hidden></p><button class="btn main" data-act="hub:finishlink">' + T('Sign in') + '</button></form>';
     else if (st.stage === 'choosePerson') html = '<h1>' + T('Who is using Church & Trellis?') + '</h1><p class="lead">' + T('{email} is shared by more than one person. Choose who you are – you can switch at any time.', { email: '<b>' + esc(st.email) + '</b>' }) + '</p>' +
-      whoButtons(st.people, '') + '<button class="btn" data-act="hub:signout">' + icon(ICON.out, 18) + T('Sign out') + '</button>';
+      whoButtons(st.people, '') + '<button class="btn quiet big-btn" data-act="hub:signout">' + icon(ICON.out, 18) + T('Sign out') + '</button>';
     else if (st.stage === 'code') html = '<h1>' + T('Sign in with a code') + '</h1><p class="lead">' + T('Type the code the church office gave you. It has 8 letters and numbers.') + '</p>' +
       '<form id="si-form" novalidate><label class="field">' + T('Sign-in code') + '<input id="si-code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABCD-EFGH" value="' + esc(st.code || '') + '" style="font-size:1.4rem;letter-spacing:.12em;text-transform:uppercase"></label>' +
       '<p id="si-err" class="note bad"' + (st.message ? '' : ' hidden') + '>' + esc(st.message || '') + '</p>' +
-      '<button class="btn primary" data-act="hub:claimcode">' + T('Continue') + '</button> <button class="btn" type="button" data-act="hub:restart">' + T('Use a different way') + '</button></form>';
+      '<button class="btn main" data-act="hub:claimcode">' + T('Continue') + '</button> <button class="btn quiet" type="button" data-act="hub:restart">' + T('Use a different way') + '</button></form>';
     else if (st.stage === 'codeYou') html = '<h1>' + T('Is this you?') + '</h1><p class="lead">' + T('You’re signing in as {name}', { name: '<b>' + esc(st.name) + '</b>' }) + '</p>' +
       '<p class="muted">' + T('Only say yes if this is your name. Next you’ll choose a PIN to sign in with.') + '</p>' +
-      '<div class="btns"><button class="btn primary big-btn" data-act="hub:codeyes">' + T('Yes, that’s me') + '</button> <button class="btn" data-act="hub:codeno">' + T('No, that isn’t me') + '</button></div>';
+      '<div class="btns"><button class="btn main big-btn" data-act="hub:codeyes">' + T('Yes, that’s me') + '</button> <button class="btn quiet big-btn" data-act="hub:codeno">' + T('No, that isn’t me') + '</button></div>';
     else if (st.stage === 'choosePin') html = '<h1>' + T('Choose your PIN') + '</h1><p class="lead">' + T('From now on you’ll sign in with your number and an 8-digit PIN, on any phone.') + '</p>' +
       '<form id="si-form" novalidate>' + (st.noNumber ?
-        '<p class="note">' + T('Church & Trellis will give you a church number to sign in with.') + ' <button class="link" type="button" data-act="hub:pinnumber">' + T('I do have a number') + '</button></p>' :
+        '<p class="note">' + T('Church & Trellis will give you a church number to sign in with.') + '</p><button class="btn quiet" type="button" data-act="hub:pinnumber">' + T('I do have a number') + '</button>' :
         '<label class="field req">' + T('Your cellphone number') + '<input id="si-num" type="tel" inputmode="tel" autocomplete="tel" value="' + esc(st.number || '') + '"></label>' +
-        '<p style="margin:-4px 0 12px"><button class="link" type="button" data-act="hub:pinnonumber">' + T('I don’t have my own number') + '</button></p>') +
+        '<button class="btn quiet si-under" type="button" data-act="hub:pinnonumber">' + T('I don’t have my own number') + '</button>') +
       pinBox('si-pin', T('PIN (8 numbers)'), 'new-password') + pinBox('si-pin2', T('Type the PIN again'), 'new-password') +
       '<p id="si-err" class="note bad"' + (st.message ? '' : ' hidden') + '>' + esc(st.message || '') + '</p>' +
-      '<button class="btn primary" data-act="hub:pinset">' + T('Done') + '</button> <button class="btn" type="button" data-act="hub:restart">' + T('Cancel') + '</button></form>';
+      '<button class="btn main" data-act="hub:pinset">' + T('Done') + '</button> <button class="btn quiet" type="button" data-act="hub:restart">' + T('Cancel') + '</button></form>';
     else if (st.stage === 'churchNumber') html = '<h1>' + T('Your church number') + '</h1><p class="code-big" style="text-align:center">' + esc(churchNumber(st.login)) + '</p>' +
       '<p class="lead">' + T('Write it down. You’ll sign in with this number and your PIN. The church office can also look it up for you.') + '</p>' +
-      '<button class="btn primary big-btn" data-act="hub:pinbegin">' + T('Continue') + '</button>';
+      '<button class="btn main big-btn" data-act="hub:pinbegin">' + T('Continue') + '</button>';
     else if (st.stage === 'pin') html = '<h1>' + T('Sign in with your number') + '</h1><p class="lead">' + T('Use your cellphone number (or church number) and your PIN.') + '</p>' +
       '<form id="si-form" novalidate><label class="field">' + T('Cellphone or church number') + '<input id="si-num" type="tel" inputmode="tel" autocomplete="username" value="' + esc(st.number || '') + '"></label>' +
       pinBox('si-pin', T('PIN'), 'current-password') +
       '<p id="si-err" class="note bad"' + (st.message ? '' : ' hidden') + '>' + esc(st.message || '') + '</p>' +
-      '<button class="btn primary" data-act="hub:pinsignin">' + T('Sign in') + '</button> <button class="btn" type="button" data-act="hub:restart">' + T('Use a different way') + '</button></form>' +
+      '<button class="btn main" data-act="hub:pinsignin">' + T('Sign in') + '</button> <button class="btn quiet" type="button" data-act="hub:restart">' + T('Use a different way') + '</button></form>' +
       '<p class="fine">' + T('Forgot your PIN? Ask the church office for a new sign-in code.') + '</p>';
     else if (st.stage === 'noAccess') html = '<h1>' + T('No access yet') + '</h1><p class="lead">' + ({
       unverified: T('Your email address ({email}) hasn’t been verified. Sign in with Google or an email link instead.', { email: esc(st.email) }),
       notReady: T('Church & Trellis hasn’t been set up yet. Please try again later.'),
       noPerson: T('You have access, but your person record is missing. Please ask the church office.')
     }[st.reason] || T('You are signed in as {email}, but this email address hasn’t been given access to Church & Trellis. Ask the church office to add it, or sign out and use another account.', { email: '<b>' + esc(st.email) + '</b>' })) + '</p>' +
-      '<button class="btn" data-act="hub:signout">' + icon(ICON.out, 18) + T('Sign out') + '</button>';
+      '<button class="btn main big-btn" data-act="hub:signout">' + icon(ICON.out, 18) + T('Sign out') + '</button>';
     else if (st.stage === 'setup') html = '<h1>' + T(st.needChurch ? 'Set up Church & Trellis' : 'Welcome') + '</h1><p class="lead">' + T(st.needChurch ? 'You are the first Administrator. This creates the church’s settings and the leave rules (you can change them all later).' : 'Please add your name to finish setting up your access.') + '</p>' +
       '<form id="su-form" novalidate>' + reqKey() + (st.needChurch ? '<label class="field req">' + T('Church name') + '<input id="su-church" value="Christ Church Howick"></label>' : '') +
       '<div class="two"><label class="field req">' + T('Your first name') + '<input id="su-first" autocomplete="given-name"></label><label class="field req">' + T('Last name') + '<input id="su-last" autocomplete="family-name"></label></div>' +
-      '<p id="su-err" class="note bad" hidden></p></form><button class="btn primary" data-act="hub:setup">' + T(st.needChurch ? 'Set up' : 'Continue') + '</button> <button class="btn" data-act="hub:signout">' + T('Sign out') + '</button>';
-    else html = welcomeCard() + '<h1>' + T('Sign in') + '</h1><p class="lead">' + T('For church staff, leaders and members who have been given access.') + '</p>' +
-      (st.message ? '<p class="note bad">' + esc(st.message === 'unlinked' ? T('This sign-in has been switched off. Ask the church office for a new sign-in code.') : st.message) + '</p>' : '') +
-      (inApp() && !(window.CHURCH_HUB_FIREBASE || {}).googleWebClientId ? '' : '<button class="btn primary big-btn" data-act="hub:google">' + icon('M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5c-.2 1.2-.9 2.2-1.9 2.8v2.4h3.1c1.8-1.7 2.8-4.1 2.8-6.9zM12 21c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.4C5.1 18.9 8.3 21 12 21zM6.7 13.3a5.4 5.4 0 0 1 0-3.4V7.5H3.5a9 9 0 0 0 0 8.2zM12 6.6c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9 9 0 0 0 3.5 7.5l3.2 2.4C7.4 8.2 9.5 6.6 12 6.6z', 18) + T('Sign in with Google') + '</button>' +
-      '<p class="muted" style="text-align:center;margin:14px 0 6px">' + T('or get a sign-in link by email') + '</p>') +
-      '<form id="si-form" novalidate><label class="field"><span class="sr">' + T('Email') + '</span><input id="si-email" type="email" placeholder="' + 'you@example.com' + '" autocomplete="email"></label><p id="si-err" class="note bad" hidden></p>' +
-      '<button class="btn" data-act="hub:sendlink">' + T('Email me a link') + '</button></form>' +
-      (phoneApp() && Store.live.pendingEmail() ? '<p style="margin:10px 0 0"><button class="link" data-act="hub:havelink">' + T('I already have a sign-in link') + '</button></p>' : '') +
-      '<p class="muted" style="text-align:center;margin:18px 0 6px">' + T('No email? Sign in with your cellphone number and PIN.') + '</p>' +
-      '<button class="btn" style="width:100%" data-act="hub:pinstart">' + T('Sign in with my number') + '</button>' +
-      '<label class="check shared-pc"><input type="checkbox" id="si-shared"' + (Store.sharedComputer() ? ' checked' : '') + '> <span>' + T('This is a shared or public computer – don’t keep a copy on it') +
-        '<small class="muted">' + T('Tick this on a computer other people use too, such as the church office, a library or an internet café. Nothing is kept on it after you sign out, and it can’t save changes offline.') + '</small></span></label>' +
-      '<p style="margin:10px 0 0;text-align:center"><button class="link" data-act="hub:havecode">' + T('I have a sign-in code') + '</button></p>' +
-      '<p class="fine">' + esc(((Store.settings() || {}).privacyNotice || T('The church keeps your information secure and stores it in South Africa')).split('.')[0]) + '. ' + T('Want to look around first?') + ' <a href="?demo">' + T('Try the demo with made-up people') + '</a>.</p>';
+      '<p id="su-err" class="note bad" hidden></p></form><button class="btn main big-btn" data-act="hub:setup">' + T(st.needChurch ? 'Set up' : 'Continue') + '</button> <button class="btn quiet big-btn" data-act="hub:signout">' + T('Sign out') + '</button>';
+    else {
+      // Google is not offered in an Android app built without its sign-in number: Email me a link is then the main button
+      var google = !(inApp() && !(window.CHURCH_HUB_FIREBASE || {}).googleWebClientId);
+      html = welcomeCard() + '<h1>' + T('Sign in') + '</h1><p class="lead">' + T('For church staff, leaders and members who have been given access.') + '</p>' +
+        (st.message ? '<p class="note bad">' + esc(st.message === 'unlinked' ? T('This sign-in has been switched off. Ask the church office for a new sign-in code.') : st.message) + '</p>' : '') +
+        (google ? '<button class="btn main big-btn" data-act="hub:google">' + icon('M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5c-.2 1.2-.9 2.2-1.9 2.8v2.4h3.1c1.8-1.7 2.8-4.1 2.8-6.9zM12 21c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.4C5.1 18.9 8.3 21 12 21zM6.7 13.3a5.4 5.4 0 0 1 0-3.4V7.5H3.5a9 9 0 0 0 0 8.2zM12 6.6c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9 9 0 0 0 3.5 7.5l3.2 2.4C7.4 8.2 9.5 6.6 12 6.6z', 18) + T('Sign in with Google') + '</button>' : '') +
+        '<form id="si-form" class="si-way" novalidate><label class="field"><span class="sr">' + T('Email') + '</span><input id="si-email" type="email" placeholder="' + 'you@example.com' + '" autocomplete="email"></label><p id="si-err" class="note bad" hidden></p>' +
+        '<button class="btn' + (google ? '' : ' main') + '" data-act="hub:sendlink">' + T('Email me a link') + '</button></form>' +
+        (phoneApp() && Store.live.pendingEmail() ? '<button class="btn quiet big-btn" data-act="hub:havelink">' + T('I already have a sign-in link') + '</button>' : '') +
+        '<button class="btn big-btn si-way" data-act="hub:pinstart">' + T('Sign in with my number') + '</button>' +
+        '<button class="btn quiet big-btn" data-act="hub:havecode">' + T('I have a sign-in code') + '</button>' +
+        '<div class="si-shared"><label class="check shared-pc"><input type="checkbox" id="si-shared"' + (Store.sharedComputer() ? ' checked' : '') + '> <span>' + T('This is a shared or public computer – don’t keep a copy on it') + '</span></label>' +
+        '<button type="button" class="si-i" aria-expanded="false" aria-controls="si-why" aria-label="' + esc(T('More about this')) + '" title="' + esc(T('More about this')) + '">i</button></div>' +
+        '<p id="si-why" class="muted si-why" hidden>' + T('Tick this on a computer other people use too, such as the church office, a library or an internet café. Nothing is kept on it after you sign out, and it can’t save changes offline.') + '</p>' +
+        '<p class="fine">' + esc(((Store.settings() || {}).privacyNotice || T('The church keeps your information secure and stores it in South Africa')).split('.')[0]) + '.</p>' +
+        '<a class="si-demo" href="?demo">' + T('Try the demo with made-up people') + '</a>';
+    }
     root.innerHTML = liveCard(html);
     var f = root.querySelector('input'); if (f) f.focus();
     var sh = document.getElementById('si-shared'); if (sh) sh.addEventListener('change', function () { Store.setSharedComputer(sh.checked); });
+    var more = root.querySelector('.si-i'); if (more) more.addEventListener('click', function () { var why = document.getElementById('si-why'); why.hidden = !why.hidden; more.setAttribute('aria-expanded', String(!why.hidden)); });
     langWire();
   }
   /** A sign-in code, typed or from its link (?j=…): check it, then ask "is this you?" */
@@ -1233,8 +1238,8 @@ var Hub = (function () {
     people.forEach(function (p) { (byRole[p.appRole] = byRole[p.appRole] || []).push(p); });
     var order = ['admin', 'pastor', 'rosters', 'kids', 'member'];
     root.innerHTML = '<div class="signin"><div class="signin-card">' +
-      '<div class="brand big"><span class="mark">' + brandMark(22) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc(s.churchName) + '</small></span></div>' +
-      '<div class="signin-lang">' + I18n.picker() + '</div><h1>' + T('Sign in') + '</h1>' +
+      '<div class="si-top"><div class="brand big"><span class="mark">' + brandMark(22) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc(s.churchName) + '</small></span></div>' +
+      '<div class="signin-lang">' + I18n.picker() + '</div></div><h1>' + T('Sign in') + '</h1>' +
       '<p class="lead">' + T('This is a demo with made-up people. Choose who to be: each role sees different things.') + '</p>' +
       order.filter(function (r) { return byRole[r]; }).map(function (r) {
         return '<h2 class="role-h">' + esc(roleLabel(r)) + '</h2><div class="pick">' + byRole[r].slice(0, r === 'member' ? 4 : 3).map(function (p) {

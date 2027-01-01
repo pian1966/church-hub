@@ -331,3 +331,40 @@ main:has(.groups-tabs) .item small a:is([href^="tel:"], [href^="mailto:"]) { dis
 main:has(.groups-tabs) .map-link { width: 36px; height: 36px; margin-block: -8px; }
 /* A long button name wraps rather than make the page wider than the phone (isiXhosa, Sesotho) */
 main:has(.groups-tabs) .btns > .btn { white-space: normal; max-width: 100%; }
+
+/* ---------- sign in, and the demo's "Choose who to be" (the frame of the card is in css/hub.css) ---------- */
+.si-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.si-top .brand { flex: 1 1 0; min-width: 0; }
+.si-top .brand span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.si-top .mark { width: 32px; height: 32px; }
+.signin-lang { flex: none; max-width: 150px; }
+.signin-card .welcome-card { margin-top: var(--s3); }
+.signin-card h1 { margin: var(--s4) 0 var(--s1); font-size: var(--t-title); line-height: 1.25; }
+.signin-card .lead { margin: 0 0 var(--s4); font-size: var(--t-md); }
+.signin-card .field { margin-bottom: var(--s2); }
+.signin-card .btns { gap: var(--s2); }
+.signin-card .si-way { margin-top: var(--s4); }
+.signin-card .btn.quiet.big-btn, #si-form .btn + .btn, .signin-card #su-form + .btn.main { margin-top: var(--s2); }
+.signin-card .btn.si-under { align-self: flex-start; margin-bottom: var(--s2); }
+.signin-card .btn.main + .btn.quiet.big-btn { margin-top: var(--s2); }
+.signin-card .note + .btn.main { margin-top: var(--s2); }
+.si-shared { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s2); }
+.shared-pc { flex: 1 1 auto; align-items: flex-start; min-height: 44px; margin: 0; text-align: left; font-size: var(--t-md); cursor: pointer; }
+/* The "i" beside the tick: 36 px to tap, a small ring to see; what it explains opens under the tick */
+.si-i { position: relative; z-index: 0; flex: none; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: var(--muted); font: 700 var(--t-sm)/1 Georgia, serif; cursor: pointer; }
+.si-i::before { content: ""; position: absolute; inset: var(--s2); z-index: -1; border: 1px solid var(--line-strong); border-radius: var(--r-full); }
+.si-i[aria-expanded=true] { color: var(--surface); }
+.si-i[aria-expanded=true]::before { border-color: var(--ink); background: var(--ink); }
+.si-why { margin: var(--s1) 0 0; font-size: var(--t-sm); }
+.signin-card .fine { margin: var(--s3) 0 0; font-size: var(--t-xs); }
+.si-demo { display: inline-flex; align-items: center; min-height: 36px; font-size: var(--t-sm); }
+@media (max-width: 700px) {
+  .signin { padding: var(--s3); }
+  .signin-card { padding: var(--s4); }
+  /* The demo: two people beside each other */
+  .signin .role-h { margin: var(--s3) 0 var(--s1); }
+  .signin .pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .signin .pick button { gap: var(--s2); min-width: 0; min-height: 48px; padding: var(--s2); }
+  .signin .pick button > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .signin .pick .avatar { width: 32px; height: 32px; font-size: var(--t-xs); }
+}

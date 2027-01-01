@@ -14,6 +14,23 @@ module.exports = async function (ctx) {
   s = await session('', seedDocs());
   const card = await s.page.textContent('.signin-card');
   check(card.includes('Sign in with Google') && card.includes('Email me a link') && card.includes('Try the demo'), 'offers Google, email link and the demo');
+  // On a phone every way in is on one screen, with one main button; the long words about a shared computer wait behind the "i"
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  const phone = await s.page.evaluate(() => {
+    const ways = ['[data-act="hub:google"]', '#si-email', '[data-act="hub:sendlink"]', '[data-act="hub:pinstart"]', '[data-act="hub:havecode"]', '#si-shared', '.si-demo'];
+    const low = ways.filter(q => { const e = document.querySelector('.signin-card ' + q); return !e || e.getBoundingClientRect().bottom > 844; });
+    const small = [...document.querySelectorAll('.signin-card :is(.btn, .si-i, .si-demo, .shared-pc, #si-email)')].filter(e => e.getBoundingClientRect().height < 36).map(e => e.className);
+    return { low, small, scroll: document.documentElement.scrollHeight, main: [...document.querySelectorAll('.signin-card .btn.main')].map(e => e.dataset.act),
+      why: document.getElementById('si-why').textContent, shown: document.querySelector('.signin-card').innerText };
+  });
+  check(!phone.low.length && phone.scroll <= 844, 'on a phone every way in is on one screen (390 × 844)' + (phone.low.length ? ': below it ' + phone.low.join(' ') : ''));
+  check(phone.main.join() === 'hub:google' && !phone.small.length, 'one main button, Sign in with Google, and nothing to tap is under 36 px');
+  check(phone.why.includes('can’t save changes offline') && !phone.shown.includes('can’t save changes offline') && phone.shown.includes('This is a shared or public computer'), 'the shared-computer tick stays in sight, its long explanation behind the “i”');
+  await s.page.click('.si-i');
+  check(await s.page.isVisible('#si-why') && await s.page.getAttribute('.si-i', 'aria-expanded') === 'true' && !(await s.page.isChecked('#si-shared')), 'tapping the “i” explains and does not tick the box');
+  await s.page.click('.si-i');
+  check(!(await s.page.isVisible('#si-why')), '…and tapping it again puts the explanation away');
+  await s.page.setViewportSize({ width: 1280, height: 720 });
   await s.page.fill('#si-email', 'tim.jacobs@example.com'); await s.page.click('[data-act="hub:sendlink"]'); await s.settle();
   check((await s.page.textContent('.signin-card')).includes('Check your email'), 'email link: asks them to check their email');
   await s.page.click('[data-act="hub:restart"]');
@@ -45,6 +62,13 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { window.__fake.nextUser = { email: 'tim.jacobs@example.com', emailVerified: true }; });
   await s.page.fill('#si-email', 'tim.jacobs@example.com'); await s.page.click('[data-act="hub:finishlink"]'); await s.page.waitForSelector('.app', { timeout: 5000 }).catch(() => {});
   check(!!(await s.page.$('.app')) && await s.page.evaluate(() => window.__fake.linkSignIns[0][0] === 'tim.jacobs@example.com'), 'typing the email signs them in');
+  await finish(s);
+
+  console.log('The demo’s “Choose who to be”, on a phone:');
+  s = await session('', seedDocs());
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.page.goto(BASE + '?demo'); await s.page.waitForSelector('#si-any', { state: 'attached' });
+  check(await s.page.evaluate(() => { const two = [...document.querySelectorAll('.pick')].find(p => p.children.length > 1), a = two.children[0].getBoundingClientRect(), b = two.children[1].getBoundingClientRect(); return a.top === b.top && b.left > a.right && document.documentElement.scrollWidth <= 390; }), 'two people beside each other');
   await finish(s);
 
   /* ---------- One device, two churches (step 19.3): the link, the email, "who", and the shared-computer tick ---------- */
@@ -202,6 +226,7 @@ module.exports = async function (ctx) {
 
   s = await session('', seedDocs(), { app: {} });
   check(!(await s.page.$('[data-act="hub:google"]')), 'app without a Google client ID: only the email link is offered');
+  check(await s.page.evaluate(() => [...document.querySelectorAll('.signin-card .btn.main')].map(e => e.dataset.act).join()) === 'hub:sendlink', '…and Email me a link is then the main button');
   await s.page.fill('#si-email', 'tim.jacobs@example.com'); await s.page.click('[data-act="hub:sendlink"]'); await s.settle();
   check(!!(await s.page.$('#si-link')) && (await s.page.textContent('.signin-card')).includes('Press and hold the sign-in link'), 'after sending the link, the app explains how to paste it');
   await s.page.fill('#si-link', 'https://example.com/not-a-link'); await s.page.click('[data-act="hub:pastelink"]');

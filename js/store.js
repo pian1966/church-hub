@@ -172,7 +172,7 @@ var Store = (function () {
     if (KIND[c]) return list(c).filter(function (x) { return x.id === id; })[0] || null;   // care / life groups: small lists, split by kind
     if (c === 'groups') return groupNow(id);
     if (c === 'apart' && !rosterOffice()) return null;
-    if (c === 'teamPools' && !LIVE) return demoPool(id);
+    if (c === 'teamPools' && !LIVE) return held(c, id) || demoPool(id);   // a list that was stored is still kept in step, and emptied of someone deleted, by syncPools
     if (/^(mail(Out|To|Roll)|songs)$/.test(c)) return list(c).filter(function (x) { return x.id === id; })[0] || null;
     return held(c, id);
   }

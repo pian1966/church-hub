@@ -475,11 +475,11 @@ footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space
   }
 
   function field(ch, c, f) {
-    var v = f.key === 'adminEmail' ? (ch.adminEmail || ch.churchEmail || '') : (ch[f.key] || ''), cls = 'field' + (f.req ? ' req' : ''), input;
-    if (f.type === 'tick') return '<label class="' + cls + ' tick-field"><input type="checkbox" data-key="' + f.key + '"' + (v ? ' checked' : '') + '><span>' + esc(f.label) + '</span></label>';
-    if (f.type === 'country') input = '<select data-key="' + f.key + '">' + countryOptions(v) + '</select>';
-    else if (f.type === 'config') input = '<textarea data-key="' + f.key + '" spellcheck="false" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;…&quot;,&#10;  …&#10;};">' + esc(v) + '</textarea><div class="found" id="found"></div>';
-    else input = '<input data-key="' + f.key + '" value="' + esc(v) + '"' + (f.type === 'email' ? ' type="email" autocomplete="off"' : ' autocomplete="off"') + ' spellcheck="false">';
+    var v = f.key === 'adminEmail' ? (ch.adminEmail || ch.churchEmail || '') : (ch[f.key] || ''), cls = 'field' + (f.req ? ' req' : ''), need = f.req ? ' aria-required="true"' : '', input;
+    if (f.type === 'tick') return '<label class="' + cls + ' tick-field"><input type="checkbox" data-key="' + f.key + '"' + need + (v ? ' checked' : '') + '><span>' + esc(f.label) + '</span></label>';
+    if (f.type === 'country') input = '<select data-key="' + f.key + '"' + need + '>' + countryOptions(v) + '</select>';
+    else if (f.type === 'config') input = '<textarea data-key="' + f.key + '"' + need + ' spellcheck="false" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;…&quot;,&#10;  …&#10;};">' + esc(v) + '</textarea><div class="found" id="found"></div>';
+    else input = '<input data-key="' + f.key + '" value="' + esc(v) + '"' + need + (f.type === 'email' ? ' type="email" autocomplete="off"' : ' autocomplete="off"') + ' spellcheck="false">';
     var ideas = '';
     if (f.ideas) ideas = '<div class="ideas">' + c[f.ideas].map(function (e) { return '<button type="button" class="idea" data-fill="' + f.key + '" data-v="' + esc(e) + '">' + esc(e) + '</button>'; }).join('') + '</div>';
     if (f.idea && !v) ideas = '<div class="ideas"><button type="button" class="idea" data-fill="' + f.key + '" data-v="' + esc(c[f.idea]) + '">' + esc(c[f.idea]) + '</button></div>';

@@ -5,6 +5,14 @@
 'use strict';
 module.exports = async function (ctx) {
   const { check, seedDocs, session } = ctx;
+  console.log('Pastoral care – an Administrator with no part in it:');
+  const bare = seedDocs(); bare['settings/church'] = Object.assign({}, bare['settings/church'], { modules: Object.assign({}, bare['settings/church'].modules || {}, { visits: true }) });
+  const a = await session('linda.pillay@example.com', bare); await a.go('visits'); await a.page.waitForSelector('main .v-page');
+  const said = await a.page.textContent('main');
+  check(!/Record a visit in about thirty seconds/.test(said) && !(await a.page.$('main [data-act="visits:record"]')), 'is not told to record a visit, and is given no button for it');
+  check(/care list, visits and needs/.test(said) && /pastoral visitors and Care Group leaders/.test(said) && /Settings → Pastoral care/.test(said), '…but is told what the page is, who it is for, and where they are chosen');
+  await a.close();
+
   console.log('Pastoral care and visits (data layer):');
   const seed = seedDocs(), st = seed['settings/church'] || {};
   // Thandi is the Rector (a pastor); Tim coordinates pastoral care; Megan is a pastoral visitor; Thabo is a concern contact

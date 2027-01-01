@@ -436,6 +436,12 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .simple td.lt { text-align: center; }
 .simple thead th { vertical-align: bottom; }
 .grid2 > .panel + .panel { margin-top: 0; }   /* the grid gap spaces them */
+/* One person's leave (js/mod-leave.js renderStaff): on a phone each kind of leave is a card, its figures three to a row */
+@media (max-width: 560px) {
+  table.lv-bal tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--s2); }
+  table.simple.lv-bal td { text-align: left; overflow-wrap: anywhere; }
+  table.lv-bal td:first-child { grid-column: 1 / -1; font-weight: 600; }
+}
 /* A person's page (js/people/profile.js): up to three columns, each stacking its own blocks, so short blocks sit under each
    other instead of leaving gaps beside a long one. Two columns on smaller screens (the third, Consent, across the bottom). */
 .person-cols { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1fr); }
@@ -530,13 +536,12 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 
 /* Boxes that must be filled in: shaded (key at the top of the form) */
 :root { --req-bg: #FFF3E6; --req-line: #D9A56B; --req-mark: #94540F; }
-/* Shading alone vanished in dark mode, so every compulsory box also has a quiet * beside its label and a solid edge on the left (more than colour alone) */
+/* Shading alone vanished in dark mode, so every compulsory box also has a solid edge on the left (more than colour alone). Shading only: no star (the owner, 1 Jan 2027) */
 .field.req { position: relative; }
-.field.req::after { content: '*'; position: absolute; top: -2px; right: 2px; font-size: 18px; line-height: 1; font-weight: 700; color: var(--req-mark); pointer-events: none; }
 .field.req input:not([type=checkbox]):not([type=radio]):not([type=file]), .field.req select, .field.req textarea { background-color: var(--req-bg); border-color: var(--req-line); box-shadow: inset 3px 0 0 var(--req-mark); }
 .field.req select { background-color: var(--req-bg); }
 .req-key { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
-.req-swatch { width: 22px; height: 16px; border-radius: 4px; background: var(--req-bg); border: 1px solid var(--req-line); box-shadow: inset 3px 0 0 var(--req-mark); flex: 0 0 auto; display: grid; place-items: center; font-size: 13px; line-height: 1; font-weight: 700; color: var(--req-mark); padding-left: 3px; }
+.req-swatch { width: 22px; height: 16px; border-radius: 4px; background: var(--req-bg); border: 1px solid var(--req-line); box-shadow: inset 3px 0 0 var(--req-mark); flex: 0 0 auto; }
 .live-n { color: var(--ink) !important; font-weight: 500; }
 .field input::placeholder, .field textarea::placeholder { color: #A39A92; opacity: 1; }
 
@@ -1667,7 +1672,7 @@ html[data-mode=dark] .sp-past > summary { color: #F5B53B; }
   .sp-cups { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 42%; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 10px; }
   .sp-cup { scroll-snap-align: start; }
   .sp-plans, .sp-who, .sp-card-grid { grid-template-columns: 1fr; }
-  .sp-total { bottom: 78px; } .sp-total .btn { width: 100%; }
+  .sp-total { position: static; } .sp-total .btn { width: 100%; }
   .sp-circle-intro { grid-template-columns: 1fr; text-align: center; } .sp-circle-art { display: flex; justify-content: center; }
   .pcard.big { flex-direction: column; } .pcard.big .pc-pic { aspect-ratio: 16 / 9; min-height: 0; } .sp-preview { position: static; }
 }
@@ -2163,24 +2168,17 @@ details.menu > summary::-webkit-details-marker { display: none; }
 .rm-eg li { margin: 3px 0; }
 #sms-rec > summary { cursor: pointer; }
 
-/* ---------- Leave → Settings: a row a section, one open at a time, each with its own soft tint, and the same boxes, rows and buttons (js/mod-leave.js) ----------
+/* ---------- Leave → Settings: a list of sections as Settings has, then a section a page, each with its own soft tint, and the same boxes, rows and buttons (js/mod-leave.js) ----------
  * The tints are made from one hue per card mixed into the page's own surface, so they follow Light and Dark. Boxes sit on a lighter surface than the card. */
 .ls-card { --tone: var(--accent); --ls-card: color-mix(in srgb, var(--tone) 11%, var(--surface)); --ls-row: color-mix(in srgb, var(--tone) 5%, var(--surface)); --ls-field: var(--surface);
   --ls-ink: color-mix(in srgb, var(--tone) 45%, var(--ink));
   background: var(--ls-card); border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--line)); border-radius: var(--r-lg); min-width: 0; }
 .ls-general { --tone: #3F8F63; } .ls-terms { --tone: #3B78B8; } .ls-cats { --tone: #B9801F; } .ls-rules { --tone: #8352B5; } .ls-kinds { --tone: #BF4F6E; } .ls-hols { --tone: #2E8E8E; }
 html[data-mode=dark] .ls-card { --ls-card: color-mix(in srgb, var(--tone) 14%, var(--surface)); --ls-row: color-mix(in srgb, var(--tone) 8%, var(--surface)); --ls-field: color-mix(in srgb, var(--ls-card) 88%, #fff); --ls-ink: color-mix(in srgb, var(--tone) 50%, var(--ink)); }
-.ls-list { display: flex; flex-direction: column; gap: var(--s2); max-width: 860px; }
-.ls-sec > summary { display: flex; align-items: center; gap: var(--s3); min-height: 60px; padding: var(--s2) var(--s4); box-sizing: border-box; list-style: none; cursor: pointer; border-radius: var(--r-lg); }
-.ls-sec > summary::-webkit-details-marker { display: none; }
-.ls-sec > summary .grow { min-width: 0; overflow-wrap: anywhere; }
-.ls-sec > summary b { display: block; color: var(--ls-ink); font-size: var(--t-body); font-weight: 600; line-height: 1.3; }
-.ls-sec > summary small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--t-sm); }
-.ls-sec[open] > summary .setup-go { transform: rotate(90deg); }
+.ls-list { max-width: 860px; }
 .ls-body { padding: var(--s2) var(--s4) var(--s4); }
 .ls-intro { display: flex; align-items: flex-start; gap: var(--s3); margin: 0 0 var(--s3); }
 .ls-intro .ls-lead { flex: 1; min-width: 0; margin: 0; }
-.ls-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--ls-ink); background: color-mix(in srgb, var(--tone) 20%, var(--surface)); }
 .ls-lead { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
 .icon-btn.ls-i { flex: none; width: 40px; height: 40px; color: var(--muted); }
 /* the same boxes everywhere: 44px high, one corner radius, one label style */

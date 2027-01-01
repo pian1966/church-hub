@@ -412,6 +412,12 @@ module.exports = async function (ctx) {
   await rest(2800); const now3 = flat(await read()); judge('run again', was3, now3, past, next, DEMO);
   check(!now3['people/pz9'].erasure && !(await page.$('#pv-unfinished')), '… and Retention lists it no more');
   check(!!now3['families/fz7'], 'run again: an empty household that was never theirs stays');
+  // Retention is a card on Overview, not a tab, with a way back
+  await page.goto(BASE + '?demo#/privacy'); await page.waitForTimeout(300);
+  check(await page.$$eval('main .pv-tabs a', a => a.map(x => x.getAttribute('href')).join()) === '#/privacy,#/privacy/requests,#/privacy/breaches,#/privacy/audit', 'Privacy has four tabs, Retention is not one of them');
+  await page.click('main a[href="#/privacy/retention"]'); await page.waitForSelector('main .pv-crumb');
+  check(!(await page.$('main nav.seg')) && await page.locator('main .empty').count() <= 1, 'Retention opens from its card on Overview: a way back, no tab, at most one “nothing here”');
+  await page.click('main .pv-crumb'); await page.waitForSelector('main .pv-tabs');
   check(!errs.filter(e => !/deletion|made-up stop/.test(e)).length, 'no other errors after a stop'); errs.length = 0;
 
   // From the Bin (PrivacyErase): the same, only their review stays, without the name

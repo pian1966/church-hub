@@ -155,7 +155,7 @@ module.exports = async function (ctx) {
   await s.go('visits'); await s.page.waitForTimeout(400);
   const tabNames = await s.page.$$eval('main nav.seg > a', a => a.map(x => x.textContent.replace(/[0-9]+/g, '').trim()));
   check(tabNames.join('|') === 'Care list|Referrals|Communion round|Concerns', 'the Pastor has four tabs: ' + tabNames.join(', '));
-  check(await s.page.$eval('main nav.seg', n => n.scrollWidth <= n.clientWidth + 1), '… which all fit a phone, without sliding');
+  // (that the four fit a phone without sliding is the design check's job, tests/app/design.js, which measures with the app's own letters)
   const behind = await s.page.$$eval('.page-head details.menu .menu-list a[href^="#/visits/"]', a => a.map(x => x.getAttribute('href').slice(9)));
   check(behind.join() === 'overview,map,reports,team', 'Overview, Map, Reports and Team are behind ☰: ' + behind.join());
   await s.page.click('.page-head details.menu > summary'); await s.page.click('.page-head details.menu .menu-list a[href="#/visits/overview"]'); await s.page.waitForSelector('main a.v-crumb');

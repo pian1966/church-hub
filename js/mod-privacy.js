@@ -6,7 +6,7 @@
   var KINDS = [TX('Access (copy of their information)'), TX('Correction'), TX('Deletion'), TX('Objection to processing')];
 
   function tabs(a) {
-    return '<nav class="seg" aria-label="' + esc(T('Privacy')) + '" style="margin-bottom:18px">' + [['', T('Overview')], ['requests', T('Requests')], ['retention', T('Retention')], ['breaches', T('Breaches')], ['audit', T('Audit log')]].map(function (x) {
+    return '<nav class="seg pv-tabs" aria-label="' + esc(T('Privacy')) + '">' + [['', T('Overview')], ['requests', T('Requests')], ['breaches', T('Breaches')], ['audit', T('Audit log')]].map(function (x) {
       return '<a href="#/privacy' + (x[0] ? '/' + x[0] : '') + '" class="' + (x[0] === a ? 'on' : '') + '">' + x[1] + '</a>'; }).join('') + '</nav>';
   }
   /** The privacy law of the church's country (Settings → Country): POPIA in South Africa, GDPR in Europe, … */
@@ -36,9 +36,9 @@
       return '<div class="item"><span style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:' + (c[0] ? 'var(--ok-soft);color:var(--ok)' : 'var(--warn-soft);color:var(--warn)') + '">' + (c[0] ? H.icon(H.ICON.check, 16) : '<b aria-hidden="true">!</b>') + '<span class="sr">' + T(c[0] ? 'Done' : 'To do') + '</span></span><span class="grow"><b>' + esc(c[1]) + '</b>' + (c[0] ? '' : '<small>' + esc(c[2]) + '</small>') + '</span></div>';
     }).join('') + '</div></section>' +
       '<section class="panel"><h2>' + esc(law().officer) + '</h2><dl class="kv"><dt>' + T('Name') + '</dt><dd>' + esc(io.name) + '</dd><dt>' + T('Email') + '</dt><dd>' + esc(io.email) + '</dd><dt>' + T('Phone') + '</dt><dd>' + esc(io.phone) + '</dd><dt>' + T('Deputy') + '</dt><dd>' + esc(io.deputy || '—') + '</dd>' + (law().register ? '<dt>' + T('Registered') + '</dt><dd>' + (io.registered ? '<span class="tag ok">' + T('Yes') + '</span>' : '<span class="tag warn">' + T('Not yet') + '</span>') + '</dd>' : '') + '<dt>' + T('Regulator') + '</dt><dd>' + esc(law().regulator) + '</dd></dl>' +
-      '<div class="btns" style="margin-top:12px"><button class="btn small" data-act="privacy:io">' + T('Edit') + '</button></div></section>' +
+      '<div class="btns" style="margin-top:12px"><button class="btn soft small" data-act="privacy:io">' + T('Edit') + '</button></div></section>' +
       '<section class="panel"><h2>' + T('Privacy notice') + '</h2><p class="hint" style="margin-top:0">' + T('Plain words: what the church collects, why, how long, and how to ask for it to be corrected or deleted.') + '</p><label class="field"><span class="sr">' + T('Privacy notice') + '</span><textarea id="pv-notice" rows="7">' + esc(st.privacyNotice) + '</textarea></label><button class="btn small" data-autosave data-act="privacy:notice">' + T('Save notice') + '</button></section>' +
-      '<section class="panel"><h2>' + T('How long we keep information') + '</h2><label class="field">' + T('Review people who have left or been inactive after') + '<select id="pv-ret">' + [12, 24, 36, 60].map(function (m) { return '<option value="' + m + '"' + (st.retentionMonths === m ? ' selected' : '') + '>' + T('{n} months', { n: m }) + '</option>'; }).join('') + '</select></label><button class="btn small" data-autosave data-act="privacy:ret">' + T('Save') + '</button><p class="hint">' + T('Staff leave records are kept as employment records.') + '</p></section></div>';
+      '<section class="panel"><h2>' + T('How long we keep information') + '</h2><label class="field">' + T('Review people who have left or been inactive after') + '<select id="pv-ret">' + [12, 24, 36, 60].map(function (m) { return '<option value="' + m + '"' + (st.retentionMonths === m ? ' selected' : '') + '>' + T('{n} months', { n: m }) + '</option>'; }).join('') + '</select></label><button class="btn small" data-autosave data-act="privacy:ret">' + T('Save') + '</button><p class="hint">' + T('Staff leave records are kept as employment records.') + '</p><div class="btns"><a class="btn soft" href="#/privacy/retention">' + T('Retention') + '</a></div></section></div>';
   }
 
   /** Only an Administrator deletes someone's information (the owner, 24 Dec 2026): the database lets nobody else do all of it. A Pastor with
@@ -66,7 +66,7 @@
 
   function renderRequests() {
     var list = S.list('dsr').slice().sort(function (a, b) { return a.received < b.received ? 1 : -1; });
-    return head() + tabs('requests') + '<div class="row" style="margin-bottom:12px"><p class="muted grow" style="margin:0">' + T('When someone asks to see, correct or delete their information, or objects to how it’s used.') + '</p><button class="btn primary" data-act="privacy:newreq">' + H.icon(H.ICON.plus, 18) + T('Log a request') + '</button></div>' + askedBlock() +
+    return head() + tabs('requests') + '<div class="row" style="margin-bottom:12px"><p class="muted grow" style="margin:0">' + T('When someone asks to see, correct or delete their information, or objects to how it’s used.') + '</p><button class="btn main" data-act="privacy:newreq">' + H.icon(H.ICON.plus, 18) + T('Log a request') + '</button></div>' + askedBlock() +
       (list.length ? '<div class="list">' + list.map(function (d) {
         var p = S.get('people', d.personId), late = d.status !== 'Done' && d.due < H.today(), back = withdrawn(d, p);
         return '<div class="item" style="align-items:flex-start;flex-wrap:wrap;gap:8px"><span class="grow" style="min-width:220px"><b>' + esc(H.name(p) || T('Deleted person')) + ' · ' + esc(T(d.kind)) + '</b><small>' + esc(T('Received {date}', { date: H.fmt(d.received, true) })) + ' · ' + esc(T('respond by {date}', { date: H.fmt(d.due, true) })) + (d.notes ? ' · ' + esc(d.notes) : '') + '</small></span>' +
@@ -82,12 +82,16 @@
     var left = S.find('people', function (p) { return p.active === false && p.firstName !== 'Deleted' && !p.binnedAt; });
     var stale = S.find('people', function (p) { return p.active !== false && (p.updatedAt || p.createdAt || '9') < cutoff && !S.find('assignments', function (a) { return a.personId === p.id; }).length; });
     var row = function (p, why) { return '<div class="item" style="flex-wrap:wrap">' + H.avatar(p, 32) + '<span class="grow">' + '<a class="name-chip" href="#/people/p/' + esc(p.id) + '">' + esc(H.name(p)) + '</a>' + '<small>' + esc(why) + '</small></span>' + (S.isAdmin() ? eraseBtn(p) + thinkFirst(p) : '') + '</div>'; };
-    return head() + tabs('retention') + '<p class="muted">' + T('{law} says information should not be kept longer than needed. Review these people: delete their information, or keep them if they’re still connected.', { law: esc(law().short) }) + '</p>' +
+    // Opened from its card on Overview (and from To do): not a tab, so it has a way back
+    return '<a class="crumb pv-crumb" href="#/privacy">' + H.icon(H.ICON.back, 16) + T('Privacy') + '</a><div class="page-head"><div><h1>' + T('Retention') + '</h1></div></div>' +
+      '<p class="muted">' + T('{law} says information should not be kept longer than needed. Review these people: delete their information, or keep them if they’re still connected.', { law: esc(law().short) }) + '</p>' +
       '<p class="hint" id="pv-messages">' + T('Messages are deleted two years after they were sent, except a welcome to a department.') + '</p>' +
       (S.isAdmin() ? '' : '<p class="note pv-who">' + esc(adminDeletes()) + '</p>') +
       unfinishedBlock() +
-      '<section class="block"><h2>' + T('People who have left or died') + '</h2>' + (left.length ? '<div class="list">' + left.slice().sort(H.byName).map(function (p) { return row(p, p.deceasedAt ? T('Died {date}', { date: H.fmt(p.deceasedAt, true) }) : T('Marked as left {date}', { date: p.archivedAt ? H.fmt(p.archivedAt, true) : '' }).trim()); }).join('') + '</div>' : '<p class="empty">' + T('No one has been marked as left.') + '</p>') + '</section>' +
-      '<section class="block"><h2>' + T('No activity for {n} months', { n: months }) + '</h2>' + (stale.length ? '<div class="list">' + stale.slice().sort(H.byName).map(function (p) { return row(p, T('Last updated {date}', { date: (p.updatedAt || '').slice(0, 10) })); }).join('') + '</div>' : '<p class="empty">' + T('No one is overdue for review.') + '</p>') + '</section>';
+      // No empty sections: with nobody in either list, one line says so
+      (left.length ? '<section class="block"><h2>' + T('People who have left or died') + '</h2><div class="list">' + left.slice().sort(H.byName).map(function (p) { return row(p, p.deceasedAt ? T('Died {date}', { date: H.fmt(p.deceasedAt, true) }) : T('Marked as left {date}', { date: p.archivedAt ? H.fmt(p.archivedAt, true) : '' }).trim()); }).join('') + '</div></section>' : '') +
+      (stale.length ? '<section class="block"><h2>' + T('No activity for {n} months', { n: months }) + '</h2><div class="list">' + stale.slice().sort(H.byName).map(function (p) { return row(p, T('Last updated {date}', { date: (p.updatedAt || '').slice(0, 10) })); }).join('') + '</div></section>' : '') +
+      (left.length || stale.length ? '' : '<p class="empty">' + T('No one has been marked as left.') + ' ' + T('No one is overdue for review.') + '</p>');
   }
 
   /** Deletions that are not finished (erasure on the record, see erase): for Administrators, from the lists the phone holds. Not one that is running now. */
@@ -101,7 +105,7 @@
 
   function renderBreaches() {
     var list = S.list('breaches');
-    return head() + tabs('breaches') + '<div class="row" style="margin-bottom:12px"><p class="muted grow" style="margin:0">' + T('If personal information is lost, stolen or seen by someone who shouldn’t (e.g. a lost phone, a wrong email), record it here.') + ' ' + esc(law().breach) + '</p><button class="btn primary" data-act="privacy:newbreach">' + H.icon(H.ICON.plus, 18) + T('Record an incident') + '</button></div>' +
+    return head() + tabs('breaches') + '<div class="row" style="margin-bottom:12px"><p class="muted grow" style="margin:0">' + T('If personal information is lost, stolen or seen by someone who shouldn’t (e.g. a lost phone, a wrong email), record it here.') + ' ' + esc(law().breach) + '</p><button class="btn main" data-act="privacy:newbreach">' + H.icon(H.ICON.plus, 18) + T('Record an incident') + '</button></div>' +
       (list.length ? '<div class="list">' + list.map(function (b) { return '<div class="item"><span class="grow"><b>' + esc(H.fmt(b.date, true) + ' · ' + b.what) + '</b><small>' + esc(T('People affected: {n}', { n: b.affected || '?' }) + ' · ' + T('Regulator told: {when}', { when: b.regulator || T('not yet') }) + ' · ' + T('People told: {when}', { when: b.told || T('not yet') })) + '</small></span></div>'; }).join('') + '</div>' : '<p class="empty">' + T('No incidents recorded.') + '</p>');
   }
 
@@ -453,7 +457,7 @@
     ].filter(Boolean)), care = window.PrivacyCareNote().trim();
     H.modal(H.dialogHead(T('Still to do by hand'), left.length ? T('Not everything could be deleted. What is left comes first:') : T('Their information has been deleted from Church & Trellis. These it can’t do for you:')) + '<div class="dlg-body"><ul id="pv-hand" data-id="' + esc(p.id) + '">' +
       list.map(function (t) { return '<li style="margin:0 0 10px;overflow-wrap:anywhere">' + esc(t) + '</li>'; }).join('') + '</ul>' + (care ? '<p class="hint">' + esc(care) + '</p>' : '') + '</div>' +
-      '<div class="dlg-foot">' + (done.left.length ? '<button class="btn" data-act="privacy:erase" data-id="' + esc(p.id) + '">' + T('Run the deletion again') + '</button>' : '') + '<button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Still to do by hand'));
+      '<div class="dlg-foot">' + (done.left.length ? '<button class="btn" data-act="privacy:erase" data-id="' + esc(p.id) + '">' + T('Run the deletion again') + '</button>' : '') + '<button class="btn main" data-act="hub:close">' + T('Close') + '</button></div>', T('Still to do by hand'));
   }
 
   /** After a deletion: the window, now and again when the database has answered. always: also when nothing is left (Privacy, where someone asked). */
@@ -496,7 +500,7 @@
         var io = S.settings().informationOfficer;
         H.modal(H.dialogHead(law().officer, T('The person responsible for {law} at the church.', { law: law().short })) + '<div class="dlg-body"><label class="field req">' + T('Name') + '<input id="io-n" value="' + esc(io.name) + '"></label><div class="two"><label class="field req">' + T('Email') + '<input id="io-e" type="email" value="' + esc(io.email) + '"></label><label class="field">' + T('Phone') + '<input id="io-p" value="' + esc(io.phone) + '"></label></div>' +
           '<label class="field">' + T('Deputy') + '<input id="io-d" value="' + esc(io.deputy || '') + '"></label><label class="check"><input type="checkbox" id="io-r"' + (io.registered ? ' checked' : '') + '>' + esc(T('Registered with the {regulator}', { regulator: law().regulator })) + '</label></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="privacy:saveio">' + T('Save') + '</button></div>', law().officer);
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="privacy:saveio">' + T('Save') + '</button></div>', law().officer);
       },
       saveio: function () {
         var v = function (id) { return document.getElementById(id).value.trim(); };
@@ -509,7 +513,7 @@
         var people = S.find('people', function (p) { return p.firstName !== 'Deleted'; }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
         H.modal(H.dialogHead(T('Log a request')) + '<div class="dlg-body"><label class="field req">' + T('From') + '<select class="findable" id="rq-p">' + people.map(function (p) { return '<option value="' + p.id + '">' + esc(H.name(p)) + '</option>'; }).join('') + '</select></label>' +
           '<label class="field req">' + T('They asked for') + '<select id="rq-k">' + KINDS.map(function (k) { return '<option value="' + esc(k) + '">' + esc(T(k)) + '</option>'; }).join('') + '</select></label><label class="field req">' + T('Received') + '<input type="date" id="rq-d" value="' + H.today() + '"></label><label class="field">' + T('Notes') + '<input id="rq-n"></label></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="privacy:savereq">' + T('Save') + '</button></div>', T('Log a request'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="privacy:savereq">' + T('Save') + '</button></div>', T('Log a request'));
       },
       savereq: function () {
         var d = document.getElementById('rq-d').value || H.today();
@@ -542,7 +546,7 @@
       newbreach: function () {
         H.modal(H.dialogHead(T('Record an incident'), T('What happened to whose information.')) + '<div class="dlg-body"><label class="field req">' + T('Date') + '<input type="date" id="br-d" value="' + H.today() + '"></label><label class="field req">' + T('What happened') + '<textarea id="br-w" rows="3" placeholder="' + esc(T('e.g. A printed roster with phone numbers was left at the coffee shop')) + '"></textarea></label>' +
           '<div class="two"><label class="field">' + T('People affected') + '<input id="br-a" placeholder="' + esc(T('e.g. 14 volunteers')) + '"></label><label class="field">' + T('Regulator told on') + '<input type="date" id="br-r"></label></div><label class="field">' + T('People affected told on') + '<input type="date" id="br-t"></label></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="privacy:savebreach">' + T('Save') + '</button></div>', T('Record an incident'));
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="privacy:savebreach">' + T('Save') + '</button></div>', T('Record an incident'));
       },
       savebreach: function () {
         var v = function (id) { return document.getElementById(id).value.trim(); };

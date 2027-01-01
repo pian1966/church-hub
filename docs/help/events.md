@@ -55,7 +55,7 @@ For: Administrators
 Also asked: Event organisers. Who can create events. Add an organiser.
 
 Organisers put events up, see who's coming and write to them. Until you choose, they are the Administrators, the Pastors and the
-church secretary. On **Events**, open **Event organisers…**, type part of a person's name under **Add an organiser**, and choose
+church secretary. On **Events**, tap ☰, then **Event organisers…**, type part of a person's name under **Add an organiser**, and choose
 them. **Use the first organisers again** goes back to the original three.
 
 ## How do I see who's coming, and write to them?
@@ -70,7 +70,7 @@ them off the list** clears it).
 For: Administrators, Pastors, Event organisers, Roster coordinators, Children's ministry
 Also asked: Sign-up report. Print the sign-up sheet. Save as PDF.
 
-On **Events**, tap **Sign-up report…**, choose **Which events**, then **Print** – or choose "Save as PDF" as the printer to make a
+On **Events**, tap ☰, then **Sign-up report…** (if it is the only extra thing you can do there, it is a button of its own), choose **Which events**, then **Print** – or choose "Save as PDF" as the printer to make a
 PDF. Tick **Also show email addresses** if you need them, or tap **Download (spreadsheet)**. It has people's personal details on
 it, so keep it safe and shred it after the event.
 

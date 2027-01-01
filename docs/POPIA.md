@@ -78,7 +78,7 @@ read are `site/terms.html`. *Not legal advice.*
 ## What the robot reads in Elvanto
 - Nightly, only when switched on (Leave → Elvanto): Elvanto's Unavailable Volunteers list – **names and dates from today on,
   never the reason** (POPIA s10, minimality) – kept in `elvantoFound/unavailable`, which only Administrators can read or delete.
-  An Administrator decides what becomes an away date (Import → Unavailable dates from Elvanto); that is audit-logged. The
+  An Administrator decides what becomes an away date (Import → Unavailable dates); that is audit-logged. The
   robot's public log has counts only.
 
 ## Photos of people

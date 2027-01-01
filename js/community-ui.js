@@ -74,7 +74,7 @@ var CommunityUI = (function () {
         (C.chosen(x) ? ' · ' + esc(T('Up until {date}', { date: day(+x.endsAt) })) : '') +
         (reported ? ' · <span class="cm-flag">' + esc(TN('Reported by {n} person', 'Reported by {n} people', x.reports.length)) + '</span>' : '') + '</small>' +
         (reported ? '<div class="cm-what"><strong>' + T('Reported – it is still up, and nothing in it was changed') + '</strong></div>' : changed(part, x, money)) +
-        '<div class="btns cm-q-btns"><button class="btn primary small" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="approve">' + H.icon('M5 12l5 5L20 7', 16) + ' ' + T('Approve') + '</button>' +
+        '<div class="btns cm-q-btns"><button class="btn ok small" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="approve">' + H.icon('M5 12l5 5L20 7', 16) + ' ' + T('Approve') + '</button>' +
         '<button class="btn small" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="change">' + T('Ask for a change') + '</button>' +
         '<button class="btn small" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="decline">' + (reported ? T('Take it down') : T('Decline')) + '</button></div></div></article>';
     };
@@ -89,7 +89,7 @@ var CommunityUI = (function () {
     H.modal(H.dialogHead(change ? T('Ask for a change') : T('Decline'), x.title) + '<div class="dlg-body">' +
       '<label class="field req">' + (change ? T('What should they change?') : T('A kind word on why')) + '<textarea id="cm-note" maxlength="300" rows="3"></textarea><small>' + T('This goes to them in Messages.') + '</small></label>' +
       '<p class="cm-err" id="cm-note-err" role="alert"></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="' + part + ':decided" data-id="' + esc(id) + '" data-a="' + action + '">' + (change ? T('Send') : T('Decline')) + '</button></div>', change ? T('Ask for a change') : T('Decline'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="' + part + ':decided" data-id="' + esc(id) + '" data-a="' + action + '">' + (change ? T('Send') : T('Decline')) + '</button></div>', change ? T('Ask for a change') : T('Decline'));
   }
   function decide(part, id, action, note) {
     var x = S.get(part, id), u = me(); if (!x || !u) return false;
@@ -122,7 +122,7 @@ var CommunityUI = (function () {
       T('Keepers check every new one before anyone else sees it. Until you choose, they are the Administrators, the Pastors and the church secretary.') + '</p>' +
       '<div class="list" id="cm-keeper-list">' + rows + '</div><div style="margin-top:10px">' + finder + '</div>' +
       (chosen ? '<p><button class="link" data-act="' + part + ':keepersreset">' + T('Use the first keepers again') + '</button></p>' : '') + '</div>' +
-      '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Done') + '</button></div>', T('Keepers'));
+      '<div class="dlg-foot"><button class="btn main" data-act="hub:close">' + T('Done') + '</button></div>', T('Keepers'));
   }
   function setKeepers(part, ids, what) {
     var k = Object.assign({}, (S.settings() || {}).keepers || {});
@@ -136,7 +136,7 @@ var CommunityUI = (function () {
     H.modal(H.dialogHead(T(W(part, 'contact')), x.title) + '<div class="dlg-body">' +
       '<label class="field req">' + T('Message {name}', { name: x.name || T('Someone') }) + '<textarea id="cm-msg" rows="4" maxlength="2000"></textarea>' +
       '<small>' + T('It goes privately to {name} in Messages.', { name: x.name || T('Someone') }) + '</small></label><p class="cm-err" id="cm-msg-err" role="alert"></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="' + part + ':send" data-id="' + esc(id) + '">' + T('Send') + '</button></div>', T(W(part, 'contact')));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="' + part + ':send" data-id="' + esc(id) + '">' + T('Send') + '</button></div>', T(W(part, 'contact')));
   }
   function send(part, id) {
     var x = S.get(part, id), box = document.getElementById('cm-msg'), u = me(); if (!x || !box || !u) return;
@@ -201,8 +201,8 @@ var CommunityUI = (function () {
   /** The poster's own buttons in the open view. */
   function ownButtons(part, x) {
     var t = now(), b = [];
-    if (C.isLive(x, t)) b.push('<button class="btn primary" data-act="' + part + ':done" data-id="' + esc(x.id) + '">' + H.icon('M5 12l5 5L20 7', 16) + ' ' + esc(T(doneLabel(part, x))) + '</button>');
-    if (C.ended(x, t) && H.can(part + '.post')) b.push('<button class="btn primary" data-act="' + part + ':again" data-id="' + esc(x.id) + '">' + ((+x.renews || 0) < C.RENEWS ? T('Put it up again') : T('Ask a keeper to put it up again')) + '</button>');
+    if (C.isLive(x, t)) b.push('<button class="btn main" data-act="' + part + ':done" data-id="' + esc(x.id) + '">' + H.icon('M5 12l5 5L20 7', 16) + ' ' + esc(T(doneLabel(part, x))) + '</button>');
+    if (C.ended(x, t) && H.can(part + '.post')) b.push('<button class="btn main" data-act="' + part + ':again" data-id="' + esc(x.id) + '">' + ((+x.renews || 0) < C.RENEWS ? T('Put it up again') : T('Ask a keeper to put it up again')) + '</button>');
     if (x.status !== 'done') b.push('<button class="btn" data-act="' + part + ':edit" data-id="' + esc(x.id) + '">' + T('Change') + '</button>');
     if (C.isLive(x, t) && (+x.renews || 0) < C.RENEWS && C.daysLeft(x, t) <= C.REMIND) b.push('<button class="btn" data-act="' + part + ':renew" data-id="' + esc(x.id) + '">' + T('Renew for 30 days') + '</button>');
     b.push('<button class="btn cm-down" data-act="' + part + ':remove" data-id="' + esc(x.id) + '">' + T('Take it down') + '</button>');
@@ -215,9 +215,9 @@ var CommunityUI = (function () {
     var b = [];
     // An attendee with the board tick only reads (firestore.rules seesItem): nothing to write to the poster, and nothing to report
     var posts = H.can(part + '.post');
-    if (posts && C.isLive(x, now()) && messagesOn()) b.push('<button class="btn primary" data-act="' + part + ':contact" data-id="' + esc(x.id) + '">' + H.icon('M4 5h16v11H8l-4 4z', 16) + ' ' + esc(T(W(part, 'contact'))) + '</button>');
+    if (posts && C.isLive(x, now()) && messagesOn()) b.push('<button class="btn main" data-act="' + part + ':contact" data-id="' + esc(x.id) + '">' + H.icon('M4 5h16v11H8l-4 4z', 16) + ' ' + esc(T(W(part, 'contact'))) + '</button>');
     if (x.status === 'waiting' && keeper(part)) ['approve', 'change', 'decline'].forEach(function (a, i) {
-      b.push('<button class="btn' + (i || b.length ? '' : ' primary') + '" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="' + a + '">' + (a === 'approve' ? T('Approve') : a === 'change' ? T('Ask for a change') : T('Decline')) + '</button>');
+      b.push('<button class="btn' + (i || b.length ? '' : ' main') + '" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="' + a + '">' + (a === 'approve' ? T('Approve') : a === 'change' ? T('Ask for a change') : T('Decline')) + '</button>');
     });
     if (posts && C.isLive(x, now())) b.push('<button class="btn" data-act="' + part + ':report" data-id="' + esc(x.id) + '">' + H.icon('M6 21V4M6 4h12l-3 4.500 3 4.500H6', 16) + ' ' + T('Report to the keepers') + '</button>' +   // in words: a picture alone didn't say what it does
       (keeper(part) ? '<button class="btn cm-down" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="decline">' + H.icon('M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15', 16) + ' ' + T('Take it down') + '</button>' : ''));

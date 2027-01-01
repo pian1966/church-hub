@@ -67,7 +67,7 @@
     rows.forEach(function (x, i) { x.key = unKey(x, i); if (x.status === 'new') groups.new.push(x); else if (x.status === 'several' || x.status === 'nomatch') groups.pick.push(x); else groups[x.status].push(x); });
     var ready = groups.new.filter(function (x) { return !un.skip[x.key]; }).length + groups.pick.filter(function (x) { return un.pick[x.key] && !un.skip[x.key]; }).length;
     h += '<p class="muted small">' + esc(T('Read {when}', { when: f.readAt ? new Date(f.readAt).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }) : '' })) + ' · ' + T('{n} entries from today on', { n: (f.entries || []).length }) + (f.unread ? ' · ' + T('{n} row(s) the robot couldn’t read – check those in Elvanto', { n: f.unread }) : '') + '</p>';
-    if (groups.new.length || groups.pick.length) h += '<div class="btns" style="margin:0 0 14px"><button class="btn primary" data-act="import:unapply"' + (ready ? '' : ' disabled') + '>' + TN('Add {n} away date', 'Add {n} away dates', ready) + '</button></div>';
+    if (groups.new.length || groups.pick.length) h += '<div class="btns" style="margin:0 0 14px"><button class="btn main" data-act="import:unapply"' + (ready ? '' : ' disabled') + '>' + TN('Add {n} away date', 'Add {n} away dates', ready) + '</button></div>';
     var tick = function (x) { return '<input type="checkbox" class="un-on" data-k="' + esc(x.key) + '"' + (un.skip[x.key] ? '' : ' checked') + ' aria-label="' + esc(T('Add this')) + '">'; };
     if (groups.new.length) h += '<section class="panel"><h2>' + T('Ready to add ({n})', { n: groups.new.length }) + '</h2><div class="list">' + groups.new.map(function (x) {
       return '<label class="item">' + tick(x) + '<span class="grow"><b>' + esc(name(x.personId)) + '</b><small>' + esc(when(x)) + (x.name.toLowerCase() !== name(x.personId).toLowerCase() ? ' · <span style="color:var(--bad)">' + esc(T('in Elvanto: {name}', { name: x.name })) + '</span>' : '') + '</small></span></label>';
@@ -100,7 +100,7 @@
   function fromElvanto() { return S.find('people', function (p) { return p.source === 'elvanto' && p.firstName !== 'Deleted'; }); }
 
   function tabs(active) {
-    return '<nav class="seg" aria-label="' + esc(T('Import from')) + '" style="margin-bottom:18px"><a href="#/import" class="' + (active === 'elvanto' ? 'on' : '') + '">' + T('From Elvanto') + '</a><a href="#/import/leave" class="' + (active === 'leave' ? 'on' : '') + '">' + T('From Leave Manager') + '</a><a href="#/import/unavailable" class="' + (active === 'unavailable' ? 'on' : '') + '">' + T('Unavailable dates from Elvanto') + '</a></nav>';
+    return '<nav class="seg im-tabs" aria-label="' + esc(T('Import from')) + '"><a href="#/import" class="' + (active === 'elvanto' ? 'on' : '') + '">' + T('Elvanto') + '</a><a href="#/import/leave" class="' + (active === 'leave' ? 'on' : '') + '">' + T('Leave Manager') + '</a><a href="#/import/unavailable" class="' + (active === 'unavailable' ? 'on' : '') + '">' + T('Unavailable dates') + '</a></nav>';
   }
 
   function render() {
@@ -108,7 +108,7 @@
     var already = fromElvanto().length;
     if (st.done) {
       h += photoNote() + '<div class="note ok"><b>' + T('Imported.') + '</b> ' + T('{a} added, {u} updated, {f} households created.', { a: st.done.added, u: st.done.updated, f: st.done.families }) + (st.done.serving ? ' ' + T('{n} volunteering positions.', { n: st.done.serving }) : '') + (st.done.receive ? ' ' + T('{n} “would like to receive” choices.', { n: st.done.receive }) : '') +
-        (st.done.unknown && st.done.unknown.length ? ' ' + T('Positions Church & Trellis doesn’t have (left out): {list}.', { list: esc(st.done.unknown.join(', ')) }) : '') + (st.done.links ? ' ' + T('{n} children linked to their parents – please confirm them (see Home).', { n: st.done.links }) : '') + (st.done.noConsent ? ' ' + T('{n} people need consent recorded – see the to-do list on Home.', { n: st.done.noConsent }) : '') + '</div><div class="btns"><a class="btn primary" href="#/people">' + T('Open People') + '</a><button class="btn" data-act="import:again">' + T('Import another file') + '</button></div>';
+        (st.done.unknown && st.done.unknown.length ? ' ' + T('Positions Church & Trellis doesn’t have (left out): {list}.', { list: esc(st.done.unknown.join(', ')) }) : '') + (st.done.links ? ' ' + T('{n} children linked to their parents – please confirm them (see Home).', { n: st.done.links }) : '') + (st.done.noConsent ? ' ' + T('{n} people need consent recorded – see the to-do list on Home.', { n: st.done.noConsent }) : '') + '</div><div class="btns"><a class="btn main" href="#/people">' + T('Open People') + '</a><button class="btn" data-act="import:again">' + T('Import another file') + '</button></div>';
       return h;
     }
     if (!st.rows) {
@@ -135,7 +135,7 @@
         return '<label class="field">' + esc(c || T('(no category)')) + ' <small>(' + pl.categories[c] + ')</small><select class="im-cat" data-c="' + esc(c) + '">' + E.CATEGORIES.map(function (x) { return '<option value="' + esc(x) + '"' + (st.cats[c] === x ? ' selected' : '') + '>' + esc(T(x)) + '</option>'; }).join('') + '</select></label>';
       }).join('') + '</section>' +
       '<section class="panel"><label class="check"><input type="checkbox" id="im-consent"><span>' + T('Elvanto records show these people agreed to the church keeping their details.') + ' <span class="muted small">' + T('Only tick if that’s true – otherwise you’ll be reminded to ask them ({law}).', { law: esc(PrivacyLaw.forChurch(S.settings()).short) }) + '</span></span></label>' +
-      '<div class="btns" style="margin-top:12px"><button class="btn primary" data-act="import:go"' + (st.map.firstName == null || st.map.lastName == null ? ' disabled' : '') + '>' + TN('Import {n} person', 'Import {n} people', r.length) + '</button><button class="btn" data-act="import:again">' + T('Start again') + '</button></div></section></div></div>';
+      '<div class="btns" style="margin-top:12px"><button class="btn main" data-act="import:go"' + (st.map.firstName == null || st.map.lastName == null ? ' disabled' : '') + '>' + TN('Import {n} person', 'Import {n} people', r.length) + '</button><button class="btn" data-act="import:again">' + T('Start again') + '</button></div></section></div></div>';
     return h;
   }
 
@@ -174,7 +174,7 @@
       var d = lst.done;
       return h + '<div class="note ok"><b>' + T('Imported.') + '</b> ' + T('{a} leave requests added, {u} updated, {j} adjustments', { a: d.added, u: d.updated, j: d.adjustments }) + (d.newPeople ? ', ' + T('{n} new staff added to People', { n: d.newPeople }) : '') + (d.skipped ? '. ' + T('{n} requests skipped (staff not brought across).', { n: d.skipped }) : '.') + '</div>' +
         '<p>' + T('Check {link} against Leave Manager. You can run the import again just before switching over: leave already brought in is updated, not doubled.', { link: '<a href="#/leave/team">' + T('Leave → Team balances') + '</a>' }) + '</p>' +
-        '<div class="btns"><a class="btn primary" href="#/leave/team">' + T('Team balances') + '</a><button class="btn" data-act="import:lagain">' + T('Import again') + '</button></div>';
+        '<div class="btns"><a class="btn main" href="#/leave/team">' + T('Team balances') + '</a><button class="btn" data-act="import:lagain">' + T('Import again') + '</button></div>';
     }
     if (!lst.tables) {
       return h + '<div class="grid2"><section class="panel"><h2>' + T('1. Download the sheet') + '</h2><ol style="margin:0;padding-left:20px;line-height:1.7">' +
@@ -205,7 +205,7 @@
       '<label class="check" style="margin-top:10px"><input type="checkbox" id="lm-set"' + (lst.opt.settings ? ' checked' : '') + '><span>' + T('Use the sheet’s settings: kinds of leave, categories and allowances, school terms, public holidays and cover rules') + ' <span class="muted small">' + T('(replaces what’s in Leave → Settings)') + '</span></span></label>' +
       '<label class="check"><input type="checkbox" id="lm-det"' + (lst.opt.details ? ' checked' : '') + '><span>' + T('Update staff details (category, start date, working days) from the sheet') + '</span></label>' +
       '<p class="hint">' + T('Leave already in Church & Trellis stays. Running this again later updates what was brought in, without doubling it.') + '</p>' +
-      '<div class="btns"><button class="btn primary" data-act="import:lgo"' + (pl.missing.length ? ' disabled' : '') + '>' + T('Import leave') + '</button><button class="btn" data-act="import:lagain">' + T('Start again') + '</button></div></section>' +
+      '<div class="btns"><button class="btn main" data-act="import:lgo"' + (pl.missing.length ? ' disabled' : '') + '>' + T('Import leave') + '</button><button class="btn" data-act="import:lagain">' + T('Start again') + '</button></div></section>' +
       '<section class="panel"><h2>' + esc(T('Balances after importing ({year})', { year: LeaveCore.lyLabel(y, LeaveCore.ctx(lv).S) })) + '</h2>' + '<p class="hint" style="margin-top:0">' + T('Compare these with {team} in Leave Manager – they should be the same, apart from any leave already booked in Church & Trellis itself.', { team: '<b>' + T('Team') + '</b>' }) + '</p><div class="table-wrap"><table class="simple"><thead><tr><th>' + T('Staff') + '</th>' +
       ded.map(function (t) { return '<th class="lt">' + esc(t.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       lv.staff.filter(function (st) { return LeaveCore.tracksLeave({ level: st.level }); }).map(function (st) {

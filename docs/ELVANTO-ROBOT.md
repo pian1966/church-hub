@@ -6,7 +6,7 @@ The robot does two jobs:
 2. **Elvanto → Church & Trellis (until you switch over):** every night it reads who is unavailable in Elvanto – names and dates only,
    never the reason – and an Administrator checks and adds them to Church & Trellis as away dates (step 7).
 
-Volunteers' **departments and positions** come across with the Elvanto import (Import → From Elvanto, the "Department
+Volunteers' **departments and positions** come across with the Elvanto import (Import → Elvanto, the "Department
 Positions" column), not the robot: the export already holds them exactly, and reading them page by page in Elvanto would be
 slow and break easily. Run the import again whenever you want them refreshed – it adds, never removes.
 
@@ -58,7 +58,7 @@ GitHub keeps secrets hidden – not even the robot's log shows them.
 Do these together, so entries aren't made twice:
 1. **Leave Manager:** on the Settings tab of its Google Sheet, set `ElvantoSync` to `FALSE`; then on GitHub open
    leave-manager → **Actions** → **Elvanto robot** → **⋯** → **Disable workflow**.
-2. **Church & Trellis:** run the Leave Manager import one last time (Import → From Leave Manager), then go to **Leave → Elvanto**,
+2. **Church & Trellis:** run the Leave Manager import one last time (Import → Leave Manager), then go to **Leave → Elvanto**,
    tick **Keep Elvanto up to date** and **Save**.
 3. **Retire the Leave Manager check** (`docs/LEAVE-CHECK.md`), so it doesn't keep running against an archived sheet: on GitHub open
    church-hub → **Actions** → **Leave Manager check** → **⋯** → **Disable workflow**, delete the secrets `LEAVE_SHEET_ROBOT_KEY` and
@@ -75,7 +75,7 @@ robot finds Leave Manager's entry by its note ("Leave Manager ‹request ID›")
 1. In Church & Trellis, **Leave → Elvanto**: tick **Read Elvanto's unavailable dates every night** and **Save**.
 2. To try it now: GitHub → **Actions** → **Elvanto robot** → **Run workflow** → mode **read** → **Run workflow**. A green tick
    after a few minutes means it read the list. (From then on it runs by itself every day at about 10:37, just after the free daily database allowance starts again.)
-3. In Church & Trellis, **Import → Unavailable dates from Elvanto**: each entry is matched to a person by name.
+3. In Church & Trellis, **Import → Unavailable dates**: each entry is matched to a person by name.
    - **Ready to add** – untick any you don't want.
    - **Choose who it is** – the name matches several people, or no one exactly: choose the person, or untick it.
    - **Already in Church & Trellis** – away dates you added before, and leave (already in Church & Trellis).

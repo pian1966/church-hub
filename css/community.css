@@ -67,10 +67,10 @@
 .bd-form { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 18px; align-items: start; }
 
 /* ---------- shared bits ---------- */
-.cm-seg { margin-bottom: 18px; }
+.cm-seg { margin-bottom: var(--s4); }
 .cm-seg .badge { margin-left: 6px; }
 .cm-filter { margin: 0 0 14px; }
-.cm-filter > summary { cursor: pointer; font-weight: 600; color: var(--accent-ink); padding: 6px 0; }
+.cm-filter > summary { cursor: pointer; font-weight: 600; color: var(--accent-ink); padding: 8px 0; }
 .cm-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .cm-chip { --c: var(--surface-2); display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line-strong);
   background: color-mix(in srgb, var(--c) 55%, var(--surface)); color: var(--ink); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; transition: transform .15s, background .15s; }
@@ -127,6 +127,16 @@
   background: radial-gradient(circle at 50% 0, color-mix(in srgb, #2E7D6B 14%, var(--surface)), var(--surface-2) 70%); border: 1px dashed var(--line); }
 .mk-empty h2 { margin: 6px 0 0; color: var(--ink); } .mk-empty p { margin: 0 0 8px; color: var(--muted); max-width: 42ch; }
 .mk-search { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+/* What kind (one box), with Search and categories beside it; opened, the search takes a line of its own */
+/* The two buttons of the heading stay on one line on a phone (so the listings start near the top): long words go onto two lines instead */
+.page-head.mk-head .btns { flex-wrap: nowrap; }
+.page-head.mk-head .btns > .btn.main { flex: 0 0 auto; }
+.page-head.mk-head .btns > .acts:not(.acts-row) { flex: 0 1 auto; overflow: visible; padding: 0; }
+.page-head.mk-head .btns > .acts .btn.act { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: left; line-height: 1.2; }
+.mk-filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2) var(--s4); margin: 0 0 var(--s4); }
+.mk-filters select { width: auto; max-width: 100%; min-height: 40px; padding: var(--s2) var(--s3); font-size: var(--t-md); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+.mk-filters .cm-filter { margin: 0; min-width: 0; }
+.mk-filters .cm-filter[open] { flex-basis: 100%; }
 .mk-qphoto { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 10px; overflow: hidden; background: var(--surface-2); display: grid; place-items: center; }
 .mk-qphoto img { width: 100%; height: 100%; object-fit: cover; }
 .mk-gallery { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 14px; background: var(--surface-2); min-height: 120px; }

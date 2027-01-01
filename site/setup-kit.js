@@ -696,7 +696,7 @@ var SetupKit = (function () {
       what: 'Every church that uses Church & Trellis shares a photo and two things to pray for, and looks at them once a month. Every week, everyone’s Home shows another church to pray for – and other churches pray for yours.',
       how: function (c) { return ol([open(c.app('support/card'), 'Open your prayer card') + ' and add a photo and two prayer points. Pray for things, not people by name.',
         'Each month Home asks you to look at it again: change it, or tap ' + ui('Keep it as it is') + '.',
-        'Churches that pay may turn off the weekly card on Home under ' + ui('Churches to pray for') + '; churches that pray instead of paying keep it on.']); } },
+        'Churches that pay may turn off the weekly card on Home under ' + ui('Churches') + '; churches that pray instead of paying keep it on.']); } },
     { id: 'sync', group: 'care', title: 'Get the latest Church & Trellis', mods: ['about'], since: '0.1', every: 30,
       what: 'New features arrive on the main Church & Trellis first. Bring them into the church’s copy about once a month: the website and the database rules then update together by themselves.',
       how: function (c) {

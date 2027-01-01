@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "who": ["admin", "rosters"],
+  "app": "rosters",
+  "btn": ["Rosters", "Add"],
+  "text": {
+    "en": "In <b>Rosters</b>, searching in <b>Add</b> now shows who is already on the position, and choosing one service shows only that service.",
+    "af": "In <b>Roosters</b> wys ’n soektog by <b>Voeg by</b> nou wie reeds op die posisie is, en as jy een diens kies, word net daardie diens gewys.",
+    "zu": "Ku-<b>Uhlelo lokusebenza</b>, ukusesha ku-<b>Engeza</b> manje kukhombisa ukuthi ubani osevele esikhundleni, futhi ukukhetha inkonzo eyodwa kubonisa leyo nkonzo kuphela.",
+    "xh": "Ku-<b>Uludwe lomsebenzi</b>, ukukhangela ku-<b>Yongeza</b> ngoku kubonisa ukuba ngubani osele ekwisikhundla, kwaye ukukhetha inkonzo enye kubonisa loo nkonzo kuphela.",
+    "st": "Ho <b>Manane a tshebeletso</b>, ho batla ho <b>Kenya</b> jwale ho bontsha hore na ke mang ya seng a le maemong ao, mme ho kgetha tshebeletso e le nngwe ho bontsha tshebeletso eo feela."
+  }
+}

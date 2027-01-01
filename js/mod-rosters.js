@@ -1079,7 +1079,9 @@
         }).join('') + '</div></details>';
     H.modal(H.dialogHead(T('Add services')) + '<div class="dlg-body"><div class="seg" role="group" style="margin-bottom:14px">' + tab('weekly', T('Every week')) + tab('special', T('A special service')) + '</div>' + body + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn main" data-act="rosters:' + (special ? 'addspecial' : 'addsvc') + '">' + (special ? T('Add special service') : T('Add these services')) + '</button></div>', T('Add services'));
-    var slot = document.getElementById('sv-slot'); if (slot) { slot.addEventListener('change', willAdd); willAdd(); }
+    // The regular service that ran out, when only one did, is chosen already
+    var slot = document.getElementById('sv-slot'), short = GettingStarted.datesShort(datesData());
+    if (slot) { if (short && short.slot) slot.value = short.slot; slot.addEventListener('change', willAdd); willAdd(); }
     var sn = document.getElementById('sp-name'), sd = document.getElementById('sp-date');
     if (sn && sd) sn.addEventListener('input', function () {
       var d = Serving.specialDate(sn.value.trim(), H.today()); if (d) sd.value = d;   // a suggestion fills in its date
@@ -1209,7 +1211,12 @@
     });
   }
   /** The open roster's dates (GettingStarted.openRosters): what Rosters, Make a roster and Add services go by. */
-  function datesData() { return { today: H.today(), draftsOn: draftsOn(), services: S.list('services'), rosterPeriods: periods(), blockOf: S.rosterBlock }; }
+  function datesData() { return { today: H.today(), draftsOn: draftsOn(), services: S.list('services'), rosterPeriods: periods(), blockOf: S.rosterBlock, slots: Serving.slots(S.settings()).map(function (x) { return x.id; }) }; }
+  /** The words for dates that stop before the roster does: naming the regular service, when only one has run out. */
+  function shortWords(short) {
+    var x = short.slot && Serving.slots(S.settings()).filter(function (y) { return y.id === short.slot; })[0];
+    return x ? T('No {service} services after {date}', { service: slotText(x), date: H.fmt(short.until) }) : '';
+  }
   /** The last day "To the end of …" reaches: of the open roster that still wants dates (else the last open one), or of the next roster
    *  when that is longer than a month; '' when there is neither. */
   function rosterEnd() {
@@ -1257,6 +1264,12 @@
   /** Their turns go first, then the services (S.removeServices). */
   function removeServices(list) { return S.removeServices(list.map(function (sv) { return sv.id; })); }
   function stopFrom(id, from) { return S.find('services', function (s) { return !s.special && Serving.slotOf(s) === id && s.date >= from; }); }
+  /** After Stop holding a regular service: its last service before then is marked, so that the app doesn't ask for more dates of it
+   *  (GettingStarted ranOut). Dates added later are newer than the mark, so it is spoken for again. */
+  function markEnded(id, from) {
+    var last = S.find('services', function (s) { return !s.special && Serving.slotOf(s) === id && s.date < from; }).sort(Serving.byWhen).pop();
+    if (last && !stopFrom(id, from).length) S.put('services', Object.assign({}, last, { ended: true }));
+  }
 
   /* ---------- the month: Draft, Ready, Published (rosterPeriods) ---------- */
   function monthName(ym) {
@@ -1663,7 +1676,7 @@
     var ids = view.ids.concat(S.list('services').filter(function (x) { return x.date >= t && !R.isCancelled(x) && here.indexOf(R.monthOf(x.date)) >= 0 && view.ids.indexOf(x.id) < 0; }).map(function (x) { return x.id; }));
     // Weeks of the open roster with no service at all: they can't be filled until the dates are added
     var short = setsDates() && GettingStarted.datesShort(datesData());
-    if (short) lines += '<li class="ro-line" data-line="nodates"><span class="grow"><b>' + esc(T('No services yet after {date}', { date: H.fmt(short.until) })) + '</b></span><button class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button></li>';
+    if (short) lines += '<li class="ro-line" data-line="nodates"><span class="grow"><b>' + esc(shortWords(short) || T('No services yet after {date}', { date: H.fmt(short.until) })) + '</b></span><button class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button></li>';
     var gaps = emptyPlaces(ed, here);
     if (gaps.n) lines += goLine('empty', 'data-act="rosters:tochip" data-s="' + esc(gaps.first.serviceId) + '" data-p="' + esc(gaps.first.positionId) + '"', esc(TN('{n} position has nobody yet', '{n} positions have nobody yet', gaps.n)));
     var away = awayLines(ym); lines += away.html;
@@ -2190,7 +2203,7 @@
       var soon = upcoming(), s = soon[0], short = s && GettingStarted.datesShort(d);
       if (!s) return mkP(T('No service dates yet.')) + mkP(T('Each service has a name, a day, a time and a venue.'), 'hint') +
         mkGo('<button type="button" class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button>' + mkLink('rosters/dates', T('Service dates')));
-      return (short ? mkP(esc(T('Dates until {date} only', { date: H.fmt(short.until, true) }))) +
+      return (short ? mkP(esc(shortWords(short) || T('Dates until {date} only', { date: H.fmt(short.until, true) }))) +
         mkGo('<button type="button" class="btn soft small" data-act="rosters:adddates">' + T('Add services') + '</button>') : '') +
         mkP(esc(TN('{n} service coming', '{n} services coming', soon.length))) +
         mkP(esc([H.fmt(s.date, true), s.time, s.name, s.venue && s.name.indexOf(s.venue) < 0 ? s.venue : ''].filter(Boolean).join(' · ')), 'muted small') + mkGo(mkLink('rosters/dates', T('Service dates')));
@@ -4029,6 +4042,7 @@
         var id = el.dataset.id, from = el.dataset.from, gone = stopFrom(id, from);
         H.closeModal();
         removeServices(gone).then(function () {
+          markEnded(id, from);
           S.audit('Stopped ' + Serving.slotLabel(id, S.settings()) + ' services from ' + from + ': removed ' + gone.length + ' (with their rosters)', 'services');
           H.render(); H.toast(TN('{n} service removed', '{n} services removed', gone.length));
         }, function (e) { H.render(); refusedToast(e); });

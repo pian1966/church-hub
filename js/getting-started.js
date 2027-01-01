@@ -6,7 +6,8 @@
  * never a tick for something it only hopes.
  *
  * data: { today: 'yyyy-mm-dd', draftsOn, admin, services, teams, positions, skills, people, assignments, rosterPeriods, awayAsks,
- *         blockOf (a month 'yyyy-mm' → the months of its roster: Store.rosterBlock; without it, that month alone) }
+ *         blockOf (a month 'yyyy-mm' → the months of its roster: Store.rosterBlock; without it, that month alone),
+ *         slots (the ids of the regular services in Settings → Church Services; without it, every one the services name) }
  * steps(data) → [{ id, n, state, optional, to, act }], and until on 'services' when the open roster's dates stop before its end
  *   n: 1 to 7; 0 for 'prepare', which is there only for an Administrator of a church that has scheduled positions and no drafts.
  *   to: the screen that does it ('rosters/dates' → #/rosters/dates), or ''; act: the button that does it (a data-act), or ''.
@@ -52,8 +53,26 @@ var GettingStarted = (function () {
     }
     return '';
   }
+  /** The regular service that runs out first before `to`: { slot, until: its last date }, or null. Spoken for: one held in the last four
+   *  weeks, still in Settings' list, and not stopped (Stop holding a regular service marks its last service `ended`). Each is weekly, so it
+   *  has run out when its last date is before the last whole week of the roster. */
+  function ranOut(d, to) {
+    var last = {}, held = {}, since = day(ms(d.today) - 28 * DAY), end = ms(to);
+    while (new Date(end).getUTCDay() !== 0) end -= DAY;
+    var lastWeek = day(end - 6 * DAY);
+    list(d.services).forEach(function (s) {
+      var slot = s.slot || s.time;
+      if (s.special || !slot || (d.slots && d.slots.indexOf(slot) < 0)) return;
+      if (s.date >= since && s.date <= d.today) held[slot] = true;
+      if (!last[slot] || s.date > last[slot].date) last[slot] = s;
+    });
+    return Object.keys(held).filter(function (k) { return !last[k].ended && last[k].date < lastWeek; })
+      .sort(function (a, b) { return last[a].date < last[b].date ? -1 : last[a].date > last[b].date ? 1 : a < b ? -1 : 1; })
+      .map(function (k) { return { slot: k, until: last[k].date }; })[0] || null;
+  }
   /** The rosters that are open (a month from this one on is a draft or ready), soonest first: [{ from, to, until }] – from today or
-   *  the roster's first day, to its last day; until: '' when it has dates to its end. */
+   *  the roster's first day, to its last day; until: '' when it has dates to its end; slot: the one regular service that runs out, when it does
+   *  so before all of them. */
   function openRosters(d) {
     if (!d.draftsOn) return [];
     var seen = {};
@@ -63,7 +82,8 @@ var GettingStarted = (function () {
         if (seen[block[0]]) return out;
         seen[block[0]] = true;
         var last = block[block.length - 1], first = block[0] + '-01', from = first > d.today ? first : d.today, to = day(Date.UTC(+last.slice(0, 4), +last.slice(5, 7), 0));
-        return out.concat({ from: from, to: to, until: runsTo(d.services, d.today, from, to) });
+        var until = runsTo(d.services, d.today, from, to), one = ranOut(d, to);
+        return out.concat(one && (!until || one.until < until) ? { from: from, to: to, until: one.until, slot: one.slot } : { from: from, to: to, until: until });
       }, []);
   }
   /** The first open roster whose dates stop before its end, or null. */
@@ -74,7 +94,7 @@ var GettingStarted = (function () {
     function step(n, id, state, more) { return Object.assign({ id: id, n: n, state: state, optional: false, to: '', act: '' }, more); }
     function yes(x) { return x ? 'done' : 'todo'; }
     var all = [
-      step(1, 'services', yes(Object.keys(soon).length && !short), Object.assign({ to: 'rosters/dates' }, short && Object.keys(soon).length ? { until: short.until } : {})),
+      step(1, 'services', yes(Object.keys(soon).length && !short), Object.assign({ to: 'rosters/dates' }, short && Object.keys(soon).length ? Object.assign({ until: short.until }, short.slot ? { slot: short.slot } : {}) : {})),
       step(2, 'departments', yes(Object.keys(pos).length), { to: 'rosters/teams' }),
       step(3, 'people', yes(list(d.skills).some(function (k) { var p = people[k.personId]; return !!pos[k.positionId] && !!p && p.active !== false; })), { to: 'rosters/teams' }),
       // Leaving every roster to the office is a choice the app can't see being made

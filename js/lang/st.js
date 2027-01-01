@@ -5174,6 +5174,7 @@ I18n.add('st', {
     "Adds {n} {service} services, from {first} to {last}.": "E kenya ditshebeletso tse {n} tsa {service}, ho tloha ka {first} ho isa ho {last}.",   // needs a fluent speaker
     "Every date is already there.": "Matsatsi ohle a se a le teng.",   // needs a fluent speaker
     "No services yet after {date}": "Ha ho ditshebeletso hajwale kamora {date}",   // needs a fluent speaker
+    "No {service} services after {date}": "Ha ho ditshebeletso tsa {service} kamora {date}",   // needs a fluent speaker
     "Dates until {date} only": "Matsatsi a fihlela {date} feela",   // needs a fluent speaker
     "Service dates": "Matsatsi a ditshebeletso",
     "Add services": "Kenya ditshebeletso",

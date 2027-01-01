@@ -175,6 +175,7 @@ var History = (function () {
     if (e.c === 'leaderBodies' && (e.fields || []).join() === 'certs') return false;   // js/people/apply.js syncCerts
     if (e.c === 'services' && current && current.known && (current.known.told || !current.known.time) && /(^|,)(time|venue)(,|$)/.test((e.fields || []).join())) return false;
     if (e.c === 'services' && e.kind === 'add' && current && !empty(current.order)) return false;
+    if (e.c === 'services' && (e.fields || []).join() === 'ended') return false;   // Stop holding a regular service: that can't be undone
     return !(e.c === 'people' && (e.fields || []).indexOf('serveDouble') >= 0 && !office);
   }
   /** Take a version off the Undo list (a change that may not be undone joined it: the same id, saved minutes apart). */

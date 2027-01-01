@@ -53,6 +53,7 @@ I18n.rows([
     ['Every date is already there.', 'Elke datum is reeds daar.', 'Zonke izinsuku sezikhona.', 'Yonke imihla sele ikhona.'],   // needs a fluent speaker (zu, xh)
     ['No services yet after {date}', 'Nog geen dienste na {date} nie', 'Azikabi bikho izinkonzo ngemva kuka-{date}', 'Akukabikho zinkonzo emva kuka-{date}'],   // needs a fluent speaker (zu, xh)
     ['Dates until {date} only', 'Datums slegs tot {date}', 'Izinsuku kuze kube ngu-{date} kuphela', 'Imihla kude kube ngu-{date} kuphela'],   // needs a fluent speaker (zu, xh)
+    ['No {service} services after {date}', 'Geen {service}-dienste na {date} nie', 'Azikho izinkonzo zika-{service} ngemva kuka-{date}', 'Akukho zinkonzo ze-{service} emva kuka-{date}'],   // needs a fluent speaker (zu, xh)
     ['A special service', '’n Spesiale diens', 'Inkonzo ekhethekile', 'Inkonzo ekhethekileyo'],
     ['E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.', 'Bv. Witdonderdag, Goeie Vrydag of Kersdag. Kies een van die voorstelle (die datum word ingevul) of tik jou eie.', 'Isb. uLwesine Olungcwele, uLwesihlanu Oluhle noma uSuku lukaKhisimusi. Khetha esinye seziphakamiso (usuku luyagcwaliswa) noma ubhale okwakho.', 'Umz. uLwesine oNgcwele, uLwesihlanu oLungileyo okanye uMhla weKrisimesi. Khetha esinye sezindululo (umhla uyazaliswa) okanye ubhale owakho.'],
     ['e.g. Good Friday', 'bv. Goeie Vrydag', 'isb. uLwesihlanu Oluhle', 'umz. uLwesihlanu oLungileyo'],

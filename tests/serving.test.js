@@ -79,6 +79,17 @@ const DR = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, order: i })), dragged = sh
 ok(dragged(['d', 'a', 'b', 'c']) === 'd,a,b,c', 'a team dragged to the front');
 ok(dragged(['c', 'a']) === 'c,b,a,d', 'with a service chosen, the teams not shown stay where they are');
 ok(dragged(['zz', 'b', 'b']) === 'a,b,c,d', 'unknown or repeated ids change nothing');
+// The order of positions inside a department (dragged on Volunteers and positions)
+const CP = [{ id: 'asst', teamId: 'kids' }, { id: 'door', teamId: 'wel' }, { id: 'teach', teamId: 'kids' }, { id: 'helper', teamId: 'kids' }];
+const pids = l => l.map(p => p.id).join();
+ok(pids(S.orderPositions(CP)) === 'asst,door,teach,helper', 'positions nobody has moved stay as they were');
+const put = (list, moves) => list.map(p => { const m = moves.filter(x => x.id === p.id)[0]; return m ? Object.assign({}, p, { order: m.order }) : p; });
+const up = S.arrangePositions(CP.filter(p => p.teamId === 'kids'), ['teach', 'asst', 'helper']);
+ok(pids(S.orderPositions(put(CP, up))) === 'teach,door,asst,helper', 'the teacher moves above the assistant; another department’s position keeps its place');
+ok(pids(S.orderPositions(put(CP, up).concat({ id: 'new', teamId: 'kids' }))) === 'teach,door,asst,helper,new', 'a position added later goes to the end of its department');
+ok(S.arrangePositions(CP.filter(p => p.teamId === 'kids'), ['helper', 'asst']).map(x => x.id).join() === 'helper,teach,asst', 'with a service chosen, the positions not shown stay where they are');
+const KP = [{ id: 'a', teamId: 'm1', name: 'Singers', order: 1 }, { id: 'b', teamId: 'm1', name: 'Piano', order: 0 }, { id: 'c', teamId: 'm2', name: 'Drums', order: 0 }];
+ok(S.orderPositions(put(KP, []).map(p => { const q = S.mergeTeam('m2', 'm1', KP, [], []).positions.filter(x => x.id === p.id)[0]; return q || p; })).filter(p => p.teamId === 'm1').map(p => p.id).join() === 'b,a,c', 'merging departments: the positions that move across go after the ones already there');
 const MP = [{ id: 'a', teamId: 'm1', name: 'Singers', needed: 2 }, { id: 'b', teamId: 'm2', name: 'singers', needed: 3 }, { id: 'c', teamId: 'm2', name: 'Keyboard', needed: 1 }];
 const MK = [{ id: 'k1', positionId: 'a', personId: 'p1' }, { id: 'k2', positionId: 'b', personId: 'p1' }, { id: 'k3', positionId: 'b', personId: 'p2' }];
 const mg = S.mergeTeam('m2', 'm1', MP, MK, [{ id: 'x', positionId: 'b', personId: 'p2' }]);
@@ -182,6 +193,8 @@ ok(S.timesFor(['08:00', '10:00'], three).join() === '08:00,10:00' && S.timesFor(
   const last = gp.groups[gp.groups.length - 1];
   ok(last.slot === null && last.ids.map(id => names[id]).join() === 'Lindiwe L.,Zed Z.', 'grouped list: someone with no position, or whose department is gone, is in “not yet placed”, never dropped');
   ok(gp.people === 5 && gp.many === true, 'grouped list: five different people (Anna given twice counts once), and “more than once” is true because Anna is in two places');
+  const two = S.placePeople(['anna', 'peter'], { skills: [k('anna', 'piano'), k('peter', 'band', { times: ['08:00'] })], positions: [Object.assign({}, positions[0], { order: 0 }), Object.assign({}, positions[2], { order: 1 })], teams, settings: {}, nameOf: id => names[id] });
+  ok(two.groups[0].departments[0].positions.map(q => q.position.name).join() === 'Piano,Band', 'grouped list: positions in the church’s own order once it has one');
   const one = S.placePeople(['peter'], { skills, positions, teams, settings: {}, nameOf: id => names[id] });
   ok(one.many === false && one.groups.length === 1, 'grouped list: nobody appears twice → “more than once” is false');
   ok(S.placePeople([], { skills, positions, teams, settings: {} }).groups.length === 0, 'grouped list: nobody waiting → nothing');

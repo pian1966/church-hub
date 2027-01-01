@@ -155,6 +155,7 @@ var Store = (function () {
     if (c === 'messages') return messagesNow();   // with the notes this phone works out (workedOut)
     if (c === 'groups') return groupsNow();       // with the Keep apart groups, for the church office only
     if (c === 'apart') return rosterOffice() ? all(c) : [];
+    if (c === 'positions') return Serving.orderPositions(all(c));   // each department's in the church's order (dragged), on every screen
     if (c === 'mailOut') return mailSends();      // a Roster coordinator: their own only
     if (c === 'mailTo' || c === 'mailRoll' || c === 'songs') return [];   // songs: Store.songs()
     var k = KIND[c]; if (!k) return all(c);
@@ -8406,7 +8407,7 @@ var Store = (function () {
     }
 
     /** First Administrator: create the church settings, leave rules and their own person record.
-     *  No departments: the church adds the short starter set itself, in one tap (Rosters → People and positions). */
+     *  No departments: the church adds the short starter set itself, in one tap (Rosters → Volunteers and positions). */
     function setup(info, sampleFactory) {
       var t = sampleFactory(), batch = fs.batch(), pid = session.personId || uid('pe');
       var set = function (path, data) { batch.set(doc(path), stamped(path, clean(data))); };

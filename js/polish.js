@@ -264,7 +264,7 @@ var Polish = (function () {
           if (Math.abs(x - ev.clientX) + Math.abs(y - ev.clientY) < 5) return;
           moving = true;
           ghost = document.createElement('div'); ghost.className = 'drag-ghost'; ghost.style.width = Math.round(r.width) + 'px';
-          var head = el.querySelector('h2'); ghost.textContent = head ? head.textContent.trim() : words(el).slice(0, 60);
+          var head = el.querySelector('h2, .pos-name'); ghost.textContent = head ? head.textContent.trim() : words(el).slice(0, 60);
           dx = Math.min(dx, 40); dy = Math.min(dy, 24);
           document.body.appendChild(ghost); el.classList.add('dragging'); document.body.classList.add('sorting');
           frame = requestAnimationFrame(scroll);
